@@ -1,4 +1,3 @@
-import { serveStatic } from '@hono/node-server/serve-static'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { cors } from 'hono/cors'
@@ -21,11 +20,11 @@ import { moduleDispatcher } from './routes/modules'
 import type { Runtime } from './runtime'
 
 /**
- * Builds the HTTP app for this process's role.
+ * Builds the HTTP app for this process's role. Mounted inside the Nuxt server (server/routes), which serves the
+ * admin screens itself.
  *
  * admin role  — /api/* for editors (session cookie), /api/public/* read API (read token, site build and
- *               /preview server), /api/mcp (mcp token), /api/modules/<module>/* (session/token auth), /uploads,
- *               and the admin SPA.
+ *               /preview server), /api/mcp (mcp token), /api/modules/<module>/* (session/token auth) and /uploads.
  * public role — /api/visitor/<module>/*: module routes with `auth: 'public'` (visitor traffic),
  *               CORS for the site origin only.
  * all         — both, for development and small sites.
@@ -80,20 +79,7 @@ export function createApp(runtime: Runtime): Hono<AppEnv> {
 
   app.route('/api', api)
 
-  if (config.serveAdmin) {
-    app.route('/uploads', uploadRoutes(config))
-    if (config.ADMIN_DIST) {
-      // The admin SPA: static files, then index.html for client-side routes. API and upload paths
-      // never fall through to the SPA (unknown ones get the JSON 404 above).
-      const spa = new Hono<AppEnv>()
-      spa.use('/*', serveStatic({ root: config.ADMIN_DIST }))
-      spa.get('*', serveStatic({ root: config.ADMIN_DIST, path: 'index.html' }))
-      app.use('*', async (c, next) => {
-        if (c.req.path.startsWith('/api/') || c.req.path.startsWith('/uploads/')) return next()
-        return spa.fetch(c.req.raw, c.env)
-      })
-    }
-  }
+  if (config.serveAdmin) app.route('/uploads', uploadRoutes(config))
 
   return app
 }

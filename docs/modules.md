@@ -22,7 +22,7 @@ modules/contact-form/
     mcp.ts              MCP tool(s), each marked safe-for-ai or admin-only
     notify.ts           side effects (email)
     admin/InboxPage.vue admin page (Nuxt UI components and CMS composables are auto-imported like in
-                        apps/cms; do not import types from '@nuxt/ui' — the module does not depend on it)
+                        apps/admin; do not import types from '@nuxt/ui' — the module does not depend on it)
     astro/              block components for the site
 ```
 
@@ -33,9 +33,9 @@ export default defineModule({
   name: 'contact-form',            // kebab-case; prefixes everything below
   version: '0.1.0',
   description: '…',
-  db: { tables: { contactFormSubmissions }, migrationsFolder },
+  db: { tables: { contactFormSubmissions }, migrationsFolder: 'migrations' },
   server: { routes },              // /api/modules/contact-form/… and /api/visitor/contact-form/… (public)
-  admin: { pages: [...], sidebar: [...] },
+  admin: { pages: [{ path: '/modules/contact-form/inbox', file: 'src/admin/InboxPage.vue' }], sidebar: [...] },
   permissions: { actions: CONTACT_FORM_ACTIONS, grants: { editor: [...] } },
   blocks: { definitions: [contactFormBlock], astro: '@shadecms/contact-form/astro' },
   mcp: { tools: [listSubmissionsTool] },
@@ -44,6 +44,11 @@ export default defineModule({
 ```
 
 `defineModule` checks at compile time that action names start with the module name and are declared.
+
+Paths in the manifest (`migrationsFolder`, admin page `file`) are relative to the module's folder
+(`modules/<name>/`). Never build them from `import.meta.url`: the server is bundled, so it would point into the
+bundle. The admin build resolves page files against `modules/`; the server resolves migrations against
+`MODULES_DIR` (`/app/modules` in the image).
 
 ## Naming rules (enforced by `validateModule`)
 
@@ -138,12 +143,12 @@ the handler then gets `request.rawBody`. Never trust a webhook body: re-fetch th
 
 ## Configuration
 
-Modules never read the environment. The API reads module settings in `apps/api/src/config.ts` and hands them
+Modules never read the environment. The API reads module settings in `apps/admin/server/app/config.ts` and hands them
 to the module at startup (e.g. `configureCommerce({ … })`).
 
 ## Enabling a module on an instance
 
-1. Add the package to `apps/cms/package.json` (and `apps/site/package.json` if it has blocks).
+1. Add the package to `apps/admin/package.json` (and `apps/site/package.json` if it has blocks).
 2. List it in `packages/config/src/modules.ts`.
 3. If it has blocks, register its components in `apps/site/src/modules.ts` and add it to `noExternal`.
 4. Deploy. Migrations run on start; the sidebar entry appears for users with the required action.

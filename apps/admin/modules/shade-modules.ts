@@ -1,4 +1,4 @@
-import { dirname, join, relative } from 'node:path'
+import { dirname, join, relative, resolve } from 'node:path'
 import { defineNuxtModule, extendPages } from 'nuxt/kit'
 import type { ShadeConfig } from '@shadecms/shade/modules'
 
@@ -28,11 +28,14 @@ export default defineNuxtModule({
   meta: { name: 'shade-modules' },
   async setup(_options, nuxt) {
     const { default: config } = await import('@shadecms/config/modules') as { default: ShadeConfig }
+    // Manifest paths are relative to the module's folder, `modules/<name>/` in the repository.
+    const modulesDir = resolve(nuxt.options.rootDir, '../../modules')
+    const pageFile = (moduleName: string, file: string) => resolve(modulesDir, moduleName, file)
 
     extendPages((pages) => {
       for (const module of config.modules) {
         for (const page of module.admin?.pages ?? []) {
-          pages.push({ path: page.path, file: page.file, name: page.name ?? `${module.name}${page.path.replaceAll('/', '-')}` })
+          pages.push({ path: page.path, file: pageFile(module.name, page.file), name: page.name ?? `${module.name}${page.path.replaceAll('/', '-')}` })
         }
       }
     })
@@ -57,7 +60,7 @@ export default defineNuxtModule({
       }))
 
     // Typecheck module admin pages together with the app (`nuxt typecheck`).
-    const adminDirs = [...new Set(config.modules.flatMap(module => (module.admin?.pages ?? []).map(page => dirname(page.file))))]
+    const adminDirs = [...new Set(config.modules.flatMap(module => (module.admin?.pages ?? []).map(page => dirname(pageFile(module.name, page.file)))))]
     nuxt.hook('prepare:types', ({ tsConfig }) => {
       tsConfig.include ??= []
       for (const dir of adminDirs) tsConfig.include.push(join(relative(nuxt.options.buildDir, dir), '**/*'))

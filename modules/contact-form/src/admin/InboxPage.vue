@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * Admin inbox for contact form submissions. Mounted at /modules/contact-form/inbox by the CMS Nuxt
- * module; Nuxt UI components and CMS composables (useCan) are auto-imported like in apps/cms.
+ * module; Nuxt UI components and CMS composables (useCan) are auto-imported like in apps/admin.
  * TODO(07-modules):
  * - Fetch GET /api/modules/contact-form/submissions (search, unread filter, pagination).
  * - List on the left (name, excerpt, time, unread dot), selected message on the right (UDashboardPanel pair).

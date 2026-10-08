@@ -6,9 +6,9 @@ site, and the preview server. No shared infrastructure between clients.
 
 ```
  ┌───────────────────────── client's server (Coolify) ─────────────────────────┐
- │ cms.example.com      → shade-api (role admin)   admin SPA, /api, MCP, /uploads│
+ │ cms.example.com      → shade-admin (role admin)   admin SPA, /api, MCP, /uploads│
  │ cms.example.com/api/visitor/* (visitor routes)                               │
- │                      → shade-api (role public)  forms, checkout, webhooks    │
+ │                      → shade-admin (role public)  forms, checkout, webhooks    │
  │ www.example.com      → shade-site (target static)  Caddy, files only         │
  │ preview.example.com  → shade-site (target preview) Node, /preview, editors   │
  │ Postgres                                                                      │
@@ -25,7 +25,7 @@ Small sites can skip the separate public container: run one API container with `
 
 ## 2. API (+ admin)
 
-1. **New resource → Application** from this repository. Build pack **Dockerfile**, location `apps/api/Dockerfile`, base directory `/`.
+1. **New resource → Application** from this repository. Build pack **Dockerfile**, location `apps/admin/Dockerfile`, base directory `/`.
 2. Port `4000`. Domain `https://cms.example.com`.
 3. **Storage**: persistent volume at `/app/data` (uploaded media).
 4. **Environment variables** (see `.env.example` for all):

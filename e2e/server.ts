@@ -1,6 +1,6 @@
 /**
- * Starts the API for the browser tests: a fresh database with migrations and one admin, empty uploads, and the
- * built admin SPA (`pnpm --filter @shadecms/cms build`). Started by Playwright's `webServer` (playwright.config.ts),
+ * Starts the admin app for the browser tests: a fresh database with migrations and one admin, empty uploads, and
+ * the built app (`pnpm --filter @shadecms/admin build`). Started by Playwright's `webServer` (playwright.config.ts),
  * which passes the test admin's credentials in E2E_ADMIN_EMAIL / E2E_ADMIN_PASSWORD.
  *
  * The database is `<E2E_DATABASE_URL's database>_e2e` on the same server, dropped and recreated on every run.
@@ -13,7 +13,7 @@ import { createUser, noopHooks, SYSTEM_ACTOR_ID, type ServiceContext } from '@sh
 import { createDb, runMigrations } from '@shadecms/shade/db'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
-const adminDist = `${root}apps/cms/.output/public`
+const serverEntry = `${root}apps/admin/.output/server/index.mjs`
 const uploads = `${root}e2e/.data/uploads`
 
 function required(name: string): string {
@@ -67,8 +67,8 @@ async function seed(databaseUrl: string): Promise<void> {
 }
 
 async function main(): Promise<void> {
-  if (!existsSync(`${adminDist}/index.html`)) {
-    throw new Error('The admin is not built: run `pnpm --filter @shadecms/cms build` first (pnpm test:e2e does)')
+  if (!existsSync(serverEntry)) {
+    throw new Error('The admin is not built: run `pnpm --filter @shadecms/admin build` first (pnpm test:e2e does)')
   }
   const databaseUrl = await prepareDatabase(
     process.env.E2E_DATABASE_URL ?? process.env.SHADE_TEST_DATABASE_URL ?? 'postgres://shade:shade@localhost:5432/shade'
@@ -77,18 +77,18 @@ async function main(): Promise<void> {
   rmSync(uploads, { recursive: true, force: true })
 
   const port = required('E2E_PORT')
-  const api = spawn(process.execPath, ['--import', 'tsx', 'src/server.ts'], {
-    cwd: `${root}apps/api`,
+  const api = spawn(process.execPath, [serverEntry], {
+    cwd: `${root}apps/admin`,
     stdio: 'inherit',
     env: {
       ...process.env,
       SHADE_API_ROLE: 'all',
       HOST: '127.0.0.1',
       PORT: port,
+      MIGRATIONS_DIR: `${root}shade/platform/db/migrations`,
       PUBLIC_URL: `http://127.0.0.1:${port}`,
       DATABASE_URL: databaseUrl,
       APP_SECRET: randomBytes(48).toString('base64'),
-      ADMIN_DIST: adminDist,
       STORAGE_DRIVER: 'local',
       STORAGE_LOCAL_ROOT: uploads,
       MIGRATE_ON_START: 'false',

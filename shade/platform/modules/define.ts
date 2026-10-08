@@ -87,7 +87,11 @@ export interface ShadeModule<N extends string = string> {
   db?: {
     /** Drizzle tables. Every table name must start with `<name in snake_case>_`. */
     tables: Record<string, PgTable>
-    /** Absolute path to the module's drizzle-kit migrations folder. */
+    /**
+     * The module's drizzle-kit migrations folder, relative to the module's own folder (`modules/<name>/`), e.g.
+     * `migrations`. Resolved against the server's modules directory (`MODULES_DIR`), never through
+     * `import.meta.url`, which points into the bundle once the server is built.
+     */
     migrationsFolder: string
   }
 
@@ -97,7 +101,7 @@ export interface ShadeModule<N extends string = string> {
   }
 
   admin?: {
-    /** Admin pages, mounted at `path` (must start with `/modules/<name>/`). `file` = absolute path to a .vue page. */
+    /** Admin pages, mounted at `path` (must start with `/modules/<name>/`). `file` = path of a .vue page relative to the module's folder (`modules/<name>/`), e.g. `src/admin/InboxPage.vue`. */
     pages: { path: string, file: string, name?: string }[]
     sidebar?: ModuleSidebarEntry<N>[]
   }

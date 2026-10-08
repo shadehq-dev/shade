@@ -1,9 +1,9 @@
 /**
  * Creates the first admin (or any admin) from the command line — the way into a fresh instance.
  *
- * Usage (from apps/api; in the production container: `node dist/create-admin.mjs …`):
+ * Usage (from apps/admin; in the production container: `node .output/server/cli/create-admin.mjs …`):
  *   pnpm create-admin --email you@example.com --name "Your Name"
- *   echo "$PASSWORD" | node dist/create-admin.mjs --email you@example.com --name "You" --password-stdin
+ *   echo "$PASSWORD" | node .output/server/cli/create-admin.mjs --email you@example.com --name "You" --password-stdin
  *
  * Without `--password-stdin` the password is prompted twice on the terminal without echo. There is deliberately
  * no `--password <pw>` flag: it would end up in shell history and the process list.
@@ -157,7 +157,7 @@ export async function main(argv: string[]): Promise<number> {
   }
 }
 
-// Run only when executed directly (tsx or the bundled dist/create-admin.mjs), not when imported by tests.
+// Run only when executed directly (tsx or the bundled .output/server/cli/create-admin.mjs), not when imported by tests.
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main(process.argv.slice(2)).then(code => process.exit(code), (error: unknown) => {
     console.error(error)

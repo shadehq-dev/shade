@@ -9,8 +9,8 @@ adds their own (team members, products, events, vacancies…). One definition in
 | Validation (Zod, per mode: draft / publish / patch) | `buildEntrySchema` |
 | Database tables, versions, child and join tables | generator → `shade/features/entries/server/collections.generated.sql.ts` → migration |
 | Permissions `collections.<slug>.<verb>` | registered at API startup, typed via `ActionRegistry` |
-| Admin API `/api/collections/:slug` and read API `/api/public/collections/:slug` | `apps/api` |
-| Admin list and edit screens, sidebar group | `apps/cms/app/pages/collections` |
+| Admin API `/api/collections/:slug` and read API `/api/public/collections/:slug` | `apps/admin` |
+| Admin list and edit screens, sidebar group | `apps/admin/app/pages/collections` |
 | SDK client `shade.collection('…')` | `shade/sdk` |
 | MCP access (opt-in, drafts only) | `shade/features/ai/server/mcp/collection-tools.ts` |
 

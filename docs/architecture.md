@@ -1,18 +1,18 @@
 # Architecture
 
-SHADE is a self-hosted, block-based CMS. Editors work in a Nuxt admin (`apps/cms`) backed by a standalone
-TypeScript API (`apps/api`); visitors get a fully static Astro site (`apps/site`) rebuilt on publish.
+SHADE is a self-hosted, block-based CMS. Editors work in a Nuxt app (`apps/admin`) that holds both the admin
+screens and the API; visitors get a fully static Astro site (`apps/site`) rebuilt on publish.
 Each client runs their own instance on their own server. The reasons behind these choices are in
 [docs/decisions](decisions/README.md).
 
 ## Runtime picture
 
 ```
- editors ──► API (role: admin) ── serves the admin SPA, /api/*, /api/mcp, /uploads
+ editors ──► admin app (role: admin) ── admin screens, /api/*, /api/mcp, /uploads
                  │   ▲  read API (token)
                  │   └──────────── site build (Astro) ──► static files ──► Caddy (target: static) ◄── visitors
                  │                       preview server (target: preview) ◄── editors' /preview iframe
- visitors' forms, checkout ──► API (role: public) — module routes with `auth: 'public'`, CORS for the site
+ visitors' forms, checkout ──► admin app (role: public) — module routes with `auth: 'public'`, CORS for the site
                  │
               Postgres
 ```
@@ -67,8 +67,7 @@ The apps import by subpath:
 | Other packages | Responsibility |
 | --- | --- |
 | `packages/config` (`@shadecms/config`) | This instance's configuration: content model (`/collections`, browser- and site-safe) and enabled modules (`/modules`, server-only). |
-| `apps/api` | Hono HTTP layer: auth, input parsing, error mapping, routes per role, admin SPA and uploads. |
-| `apps/cms` | Nuxt 4 + Nuxt UI admin, a static SPA calling `/api`. Imports `schema`, `blocks`, `collections`, `core/permissions`. |
+| `apps/admin` | Nuxt 4 + Nuxt UI. `app/`: the admin screens, a single-page app calling `/api` (imports `schema`, `blocks`, `collections`, `core/permissions`). `server/app/`: the Hono API (auth, input parsing, error mapping, routes per role, uploads), mounted by `server/routes/` (decision 0010). |
 | `apps/site` | Astro static site; only `/preview` is server-rendered. Imports `sdk`, `schema`, `blocks`. |
 | `modules/*` | Optional extension modules, enabled in `packages/config/src/modules.ts`. See docs/modules.md. |
 | `e2e` | Playwright browser tests (`pnpm test:e2e`). |
@@ -77,20 +76,20 @@ Rules:
 
 - **`shared/` depends on nothing but zod and other `shared/` parts.** Anything shared crosses into the browser as a schema type.
 - **Services never import an HTTP framework, Astro or `process.env`.** Everything they need arrives through `ServiceContext`.
-- **Only apps/api reads the environment** (`apps/api/src/config.ts`, parsed once at start).
+- **Only apps/admin reads the environment** (`apps/admin/server/app/config.ts`, parsed once at start).
 - **The admin and the site never import services or db.** The admin calls `/api`; the site calls the
   read API through the sdk, so it can build anywhere.
 - **Client sites never use Nuxt UI.** Blocks style themselves with theme CSS variables only.
-- The package exports TypeScript source. Nuxt, Astro and Vitest compile it directly; the API is bundled with
-  esbuild into `apps/api/dist/server.mjs`. The only runtime `node_modules` is sharp (native image processing),
-  installed for the image's platform by `apps/api/Dockerfile`.
+- The package exports TypeScript source. Nuxt, Astro and Vitest compile it directly; `nuxt build` bundles the
+  server into `apps/admin/.output/server` and copies its runtime dependencies (including sharp's native binary
+  for the build platform) next to it. `create-admin` is bundled into `.output/server/cli/`.
 
 ## Request flow
 
 ```
-Vue page (apps/cms/app/pages)
+Vue page (apps/admin/app/pages)
   └─ $fetch('/api/pages/123')
-      └─ Hono route (apps/api/src/routes/admin/pages.ts)
+      └─ Hono route (apps/admin/server/app/routes/admin/pages.ts)
           withSession() → ServiceContext { db, actor, via, storage, deploy, hooks }
           1. parse params/body/query with a schema (param/body/query helpers)
           2. call the core service
