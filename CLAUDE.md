@@ -5,6 +5,7 @@ A self-hosted, block-based CMS. Content is edited in a Nuxt admin app and render
 ## Working mode
 Claude implements features end to end: logic, admin UI, tests and docs. Dimitri reviews the PRs and makes the product decisions.
 - Read docs/decisions before proposing a change of direction; record new decisions there.
+- docs/roadmap.md lists the remaining steps in order; tick them off there as they land.
 - Ask before adding a dependency.
 - Commit, push and merge only when asked. One PR per step, each leaving typecheck and tests green.
 - Test what you build: Postgres integration tests for services, browser checks (and Playwright tests once added) for admin screens.

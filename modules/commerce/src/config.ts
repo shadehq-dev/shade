@@ -13,6 +13,6 @@ export function configureCommerce(value: CommerceConfig): void {
 
 /** The configuration, or an Error telling the operator what is missing. */
 export function commerceConfig(): CommerceConfig {
-  if (!config) throw new Error('Commerce is not configured: call configureCommerce() at startup (see docs/todo/10-commerce.md)')
+  if (!config) throw new Error('Commerce is not configured: call configureCommerce() at startup (see docs/archive/todo/10-commerce.md)')
   return config
 }
