@@ -9,7 +9,7 @@
  * - Focal point: `object-position: {x*100}% {y*100}%` when `fit="cover"`.
  * - Missing media → render nothing (publishing already guarantees alt text and existence).
  */
-import type { ImageValue } from '../../schema'
+import type { ImageValue } from '../../features/entries/shared/values'
 import { resolveImage, type RenderContext } from '../render'
 
 interface Props {

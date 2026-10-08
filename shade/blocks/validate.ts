@@ -1,4 +1,6 @@
-import { BlockTree, type BlockNode, type FieldDescriptor, type ValidationIssue } from '../schema'
+import { BlockTree, type BlockNode } from './types'
+import type { FieldDescriptor } from '../features/entries/shared/fields'
+import type { ValidationIssue } from '../platform/common'
 import type { BlockDefinition } from './define'
 import { nestingProblem } from './nesting'
 import { getBlock } from './registry'

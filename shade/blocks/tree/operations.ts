@@ -1,4 +1,4 @@
-import type { BlockNode, BlockTree } from '../../schema'
+import type { BlockNode, BlockTree } from '../types'
 import { nestingProblem } from '../nesting'
 
 /*

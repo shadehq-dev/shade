@@ -5,14 +5,14 @@ adds their own (team members, products, events, vacancies…). One definition in
 
 | From the definition | Where |
 | --- | --- |
-| TypeScript types (`EntryData<typeof collection>`) | `shade/collections/infer.ts` |
+| TypeScript types (`EntryData<typeof collection>`) | `shade/features/entries/shared/infer.ts` |
 | Validation (Zod, per mode: draft / publish / patch) | `buildEntrySchema` |
-| Database tables, versions, child and join tables | generator → `shade/db/schema/collections.generated.ts` → migration |
+| Database tables, versions, child and join tables | generator → `shade/features/entries/server/collections.generated.sql.ts` → migration |
 | Permissions `collections.<slug>.<verb>` | registered at API startup, typed via `ActionRegistry` |
 | Admin API `/api/collections/:slug` and read API `/api/public/collections/:slug` | `apps/api` |
 | Admin list and edit screens, sidebar group | `apps/cms/app/pages/collections` |
 | SDK client `shade.collection('…')` | `shade/sdk` |
-| MCP access (opt-in, drafts only) | `shade/mcp/collection-tools.ts` |
+| MCP access (opt-in, drafts only) | `shade/features/ai/server/mcp/collection-tools.ts` |
 
 Decision record: [0003 — collections compile to real SQL tables](decisions/0003-collections-as-tables.md).
 
@@ -53,7 +53,7 @@ export const teamMembers = defineCollection({
 Then:
 
 ```sh
-pnpm db:collections   # regenerate shade/db/schema/collections.generated.ts
+pnpm db:collections   # regenerate shade/features/entries/server/collections.generated.sql.ts
 pnpm db:generate      # drizzle-kit writes the SQL migration — review it in the PR
 pnpm db:migrate
 ```

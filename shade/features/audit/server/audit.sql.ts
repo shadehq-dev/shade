@@ -1,0 +1,20 @@
+import { index, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core'
+import { createdAt, id } from '../../../platform/db/columns'
+import { users, viaEnum } from '../../users/server/users.sql'
+
+export const auditLog = pgTable('audit_log', {
+  id: id(),
+  actorId: uuid('actor_id').references(() => users.id, { onDelete: 'set null' }),
+  actorName: text('actor_name'),
+  action: text('action').notNull(),
+  targetType: text('target_type').notNull(),
+  targetId: text('target_id'),
+  summary: text('summary').notNull(),
+  meta: jsonb('meta').$type<Record<string, unknown>>(),
+  via: viaEnum('via').notNull(),
+  createdAt: createdAt()
+}, t => [
+  index('audit_log_created_at_idx').on(t.createdAt),
+  index('audit_log_actor_id_idx').on(t.actorId),
+  index('audit_log_target_idx').on(t.targetType, t.targetId)
+])

@@ -1,4 +1,4 @@
-import type { FieldDescriptor } from '../schema'
+import type { FieldDescriptor } from '../features/entries/shared/fields'
 import type * as z from 'zod'
 
 export type BlockCategory = 'hero' | 'content' | 'marketing' | 'media' | 'layout' | 'form'

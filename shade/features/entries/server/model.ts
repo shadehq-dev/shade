@@ -1,0 +1,80 @@
+import { getCollection, propertyName, type CollectionConfig } from '../shared'
+import { tables } from '../../../platform/db'
+import type { FieldDescriptor } from '../shared/fields'
+import { getTableColumns, getTableName } from 'drizzle-orm'
+import type { PgColumn, PgTable } from 'drizzle-orm/pg-core'
+import { notFound } from '../../../platform/errors'
+
+/*
+ * How the generic entry service finds a collection's tables. The generated schema
+ * (shade/features/entries/server/collections.generated.sql.ts) exports `collectionTables`: per slug the main and versions
+ * tables, and their child tables keyed by field path. Everything here works on those Drizzle objects and the
+ * collection's field descriptors; column names follow @shadecms/collections' naming rules.
+ */
+
+/** One side of a collection: the main (working copy) or versions (snapshots) table with its child tables. */
+export interface Side {
+  kind: 'main' | 'versions'
+  table: PgTable
+  /** Repeater and join tables keyed by field path (`items`, `items.children`). */
+  children: Record<string, PgTable>
+}
+
+export interface Model {
+  slug: string
+  config: CollectionConfig
+  fields: readonly FieldDescriptor[]
+  drafts: boolean
+  singleton: boolean
+  main: Side
+  versions: Side | null
+  /** Field used as the entry title in lists, references and history: `titleField` or the first text field. */
+  titleField: string | null
+}
+
+type GeneratedTables = Record<string, {
+  main: PgTable
+  versions: PgTable | null
+  children: Record<string, PgTable>
+  versionChildren: Record<string, PgTable>
+}>
+
+/**
+ * Resolves a registered collection and its tables. NOT_FOUND for unknown slugs; an Error (a deployment bug, not
+ * a user error) when the collection is registered but its tables were never generated.
+ */
+export function resolveModel(slug: string): Model {
+  const config = getCollection(slug)
+  if (!config) throw notFound(`Unknown collection "${slug}"`)
+  const generated = (tables.collectionTables as unknown as GeneratedTables)[slug]
+  if (!generated) {
+    throw new Error(`Collection "${slug}" has no tables. Run \`pnpm db:collections && pnpm db:generate\` and migrate.`)
+  }
+  const drafts = config.drafts !== false
+  return {
+    slug,
+    config,
+    fields: config.fields,
+    drafts,
+    singleton: config.singleton === true,
+    main: { kind: 'main', table: generated.main, children: generated.children },
+    versions: drafts && generated.versions ? { kind: 'versions', table: generated.versions, children: generated.versionChildren } : null,
+    titleField: config.titleField ?? config.fields.find(field => field.kind === 'text')?.name ?? null
+  }
+}
+
+/** A Drizzle column by its snake_case database name. */
+export function column(table: PgTable, name: string): PgColumn {
+  const found = (getTableColumns(table) as Record<string, PgColumn>)[propertyName(name)]
+  if (!found) {
+    throw new Error(`Column "${name}" is missing on table "${getTableName(table)}". Regenerate with \`pnpm db:collections\`.`)
+  }
+  return found
+}
+
+/** A child table by field path, or an Error when the generated schema is stale. */
+export function childTable(side: Side, path: readonly string[]): PgTable {
+  const table = side.children[path.join('.')]
+  if (!table) throw new Error(`Child table for "${path.join('.')}" is missing. Regenerate with \`pnpm db:collections\`.`)
+  return table
+}

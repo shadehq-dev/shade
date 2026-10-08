@@ -25,19 +25,17 @@ Decisions 0009–0019 describe where the codebase is going. The stack below desc
 - apps/api: the backend. Hono on Node, TypeScript. One image, roles `admin` (editors, build, MCP) and `public` (visitor-facing routes). Serves the admin SPA.
 - apps/cms: Nuxt 4 + Nuxt UI v4 admin, based on the official Nuxt UI dashboard template. Static SPA (`nuxt generate`), no server code.
 - apps/site: Astro, static output; only /preview is server-rendered.
-- shade/ (`@shadecms/shade`): everything shared, imported by subpath (`@shadecms/shade/core`, …):
-  - schema: Zod schemas and types, depends only on zod. The shared contract.
-  - collections: the content model (definitions, validation, table generator).
-  - blocks: block definitions (Zod props, editor fields, variants, Astro component) — single source of truth.
-  - db: Postgres + Drizzle tables and migrations.
-  - core: business logic (services, permissions, errors, storage). Framework-agnostic.
-  - sdk: typed read client for the public API. mcp: MCP server. modules: module contract and loader.
+- shade/ (`@shadecms/shade`): everything shared, organised by feature (see docs/architecture.md):
+  - platform/: service context, errors, permissions, hooks, database client and migrations, module loader.
+  - features/<name>/shared: browser-safe types and input schemas. features/<name>/server: tables (`*.sql.ts`), services, tests.
+  - blocks/: block definitions (Zod props, editor fields, variants, Astro component) — single source of truth.
+  - sdk/: typed read client for the public API. exports/: the `schema` and `core` entry points for the apps.
 - modules/*: extension modules. packages/config: this instance's configuration.
 - Decisions and their reasons: docs/decisions/. Read them before proposing a change of direction.
 
 ## Architecture rules
 - API routes stay thin: parse input with a schema, call a core service, return.
-- Core services take a `ServiceContext` ({ db, actor, via, storage, deploy, hooks }) as first argument. No globals or env reads inside core.
+- Services take a `ServiceContext` ({ db, actor, via, storage, deploy, hooks }) as first argument. No globals or env reads inside core.
 - Every service starts with a permission check, validates input, writes in a transaction, records an audit entry.
 - Core throws its own `ShadeError` (NOT_FOUND, FORBIDDEN, UNAUTHORIZED, VALIDATION, CONFLICT); the CMS maps it to HTTP.
 - The site never imports core or db — only the sdk over HTTP.

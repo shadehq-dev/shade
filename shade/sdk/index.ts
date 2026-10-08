@@ -1,15 +1,6 @@
-import type {
-  ApiErrorBody,
-  EntryFilter,
-  ErrorCode,
-  Paginated,
-  PublicEntry,
-  PublicMedia,
-  PublicPage,
-  PublicPageSummary,
-  PublicSiteData,
-  ValidationIssue
-} from '../schema'
+import type { EntryFilter, PublicEntry } from '../features/entries/shared/entries'
+import type { PublicMedia, PublicPage, PublicPageSummary, PublicSiteData } from '../features/publishing/shared/public'
+import type { ApiErrorBody, ErrorCode, Paginated, ValidationIssue } from '../platform/common'
 
 export interface ShadeClientOptions {
   /** CMS base URL, e.g. `https://cms.example.com` (no trailing slash needed). */

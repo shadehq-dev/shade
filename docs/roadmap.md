@@ -15,10 +15,7 @@ are listed below under the step that picks them up.
 - API (Hono) and the admin SPA; Docker images; CI.
 - Browser tests: Playwright in `e2e/` (login, pages, footer entry, media, users), run in CI on a fresh database.
 - One `shade` package for the shared code (0009, first step).
-
-## 3. Server-side feature folders (0009)
-Group the server code by feature (`features/<name>/shared|server`), with one Drizzle config reading every
-`*.sql.ts`. Proof that nothing changed: a regenerated migration comes out empty.
+- Server code grouped by feature (`shade/platform`, `shade/features/<name>/shared|server`), one Drizzle config over every `*.sql.ts`.
 
 ## 4. Admin and API in one Nuxt app (0010)
 Hono runs inside Nitro; one app, one image, one dev server. Measure memory against 0005.
