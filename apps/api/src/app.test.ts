@@ -1,0 +1,76 @@
+import { describe, expect, it } from 'vitest'
+import { createApp } from './app'
+import { loadConfig } from './config'
+import { createRuntime } from './runtime'
+
+// postgres.js connects lazily, so no database is needed for routes that fail before a query.
+function app(env: Record<string, string> = {}) {
+  const config = loadConfig({
+    DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test',
+    APP_SECRET: 'x'.repeat(32),
+    SITE_URL: 'https://www.example.test',
+    ...env
+  })
+  return createApp(createRuntime(config))
+}
+
+describe('api app', () => {
+  it('answers the health check with its role', async () => {
+    const res = await app({ SHADE_API_ROLE: 'public' }).request('/health')
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ ok: true, role: 'public' })
+  })
+
+  it('returns a JSON 404 for unknown API paths', async () => {
+    const res = await app().request('/api/nope')
+    expect(res.status).toBe(404)
+    expect(await res.json()).toMatchObject({ error: { code: 'NOT_FOUND' } })
+  })
+
+  it('maps validation errors to 422 with issues', async () => {
+    const res = await app().request('/api/pages?page=abc')
+    expect(res.status).toBe(422)
+    expect(await res.json()).toMatchObject({ error: { code: 'VALIDATION', issues: [{ path: 'page' }] } })
+  })
+
+  it('rejects malformed JSON bodies with 422', async () => {
+    const res = await app().request('/api/auth/login', { method: 'POST', body: 'not json', headers: { 'content-type': 'application/json' } })
+    expect(res.status).toBe(422)
+  })
+
+  it('requires a bearer token on the read API', async () => {
+    const res = await app().request('/api/public/site')
+    expect(res.status).toBe(401)
+    expect(await res.json()).toMatchObject({ error: { code: 'UNAUTHORIZED' } })
+  })
+
+  it('rejects bodies over the limit with 413', async () => {
+    const res = await app({ BODY_LIMIT_BYTES: '1024' }).request('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email: 'a@b.c', password: 'x'.repeat(5000) }),
+      headers: { 'content-type': 'application/json' }
+    })
+    expect(res.status).toBe(413)
+  })
+
+  describe('roles', () => {
+    it('public role does not serve admin routes', async () => {
+      const res = await app({ SHADE_API_ROLE: 'public' }).request('/api/pages')
+      expect(res.status).toBe(404)
+    })
+
+    it('admin role does not serve visitor routes', async () => {
+      const res = await app({ SHADE_API_ROLE: 'admin' }).request('/api/visitor/contact-form/submit', { method: 'POST' })
+      expect(res.status).toBe(404)
+    })
+
+    it('answers CORS preflight for visitor routes from the site origin only', async () => {
+      const preflight = (origin: string) => app({ SHADE_API_ROLE: 'public' }).request('/api/visitor/contact-form/submit', {
+        method: 'OPTIONS',
+        headers: { 'origin': origin, 'access-control-request-method': 'POST' }
+      })
+      expect((await preflight('https://www.example.test')).headers.get('access-control-allow-origin')).toBe('https://www.example.test')
+      expect((await preflight('https://evil.test')).headers.get('access-control-allow-origin')).toBeNull()
+    })
+  })
+})

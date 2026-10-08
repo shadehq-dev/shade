@@ -1,0 +1,14 @@
+---
+/**
+ * Content for the order confirmation page the provider redirects to (`/order?id=<orderId>`).
+ * The page is static, so the status is fetched client-side.
+ * TODO(10-commerce): a public, rate-limited `GET /api/visitor/commerce/orders/:id/status` returning only
+ * `{ number, status }` (the order id is an unguessable uuid); poll briefly while `pending` (webhook may lag);
+ * on `paid` clear the cart and thank the customer; on `failed`/`expired` offer to retry with the cart intact.
+ */
+---
+
+<section class="order-confirmation" data-order-confirmation>
+  <h1>Thank you for your order</h1>
+  <p data-status>Checking your payment…</p>
+</section>

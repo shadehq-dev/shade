@@ -1,0 +1,24 @@
+{
+  "name": "@shadecms/config",
+  "version": "0.0.0",
+  "private": true,
+  "description": "This instance's configuration: the content model (/collections, browser- and site-safe) and enabled modules (/modules, server-only).",
+  "type": "module",
+  "exports": {
+    "./modules": "./src/modules.ts",
+    "./collections": "./src/collections.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@shadecms/collections": "workspace:*",
+    "@shadecms/contact-form": "workspace:*",
+    "@shadecms/modules": "workspace:*",
+    "@shadecms/schema": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.0",
+    "typescript": "^6.0.3"
+  }
+}

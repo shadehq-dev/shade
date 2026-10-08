@@ -1,0 +1,41 @@
+import Column from './blocks/Column.astro'
+import Columns from './blocks/Columns.astro'
+import Cta from './blocks/Cta.astro'
+import Faq from './blocks/Faq.astro'
+import Features from './blocks/Features.astro'
+import Grid from './blocks/Grid.astro'
+import Hero from './blocks/Hero.astro'
+import RichText from './blocks/RichText.astro'
+import Section from './blocks/Section.astro'
+import Spacer from './blocks/Spacer.astro'
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type AstroComponent = (props: any) => any
+
+/**
+ * Block type → Astro component. Every registered block type needs an entry; modules add theirs
+ * through the module loader (phase 07).
+ */
+export const blockComponents: Record<string, AstroComponent> = {
+  'hero': Hero,
+  'rich-text': RichText,
+  'cta': Cta,
+  'features': Features,
+  'faq': Faq,
+  'section': Section,
+  'columns': Columns,
+  'column': Column,
+  'grid': Grid,
+  'spacer': Spacer
+}
+
+/**
+ * Adds module block components (the site calls this in src/modules.ts before rendering).
+ * Throws when a type already has a component.
+ */
+export function registerBlockComponents(components: Record<string, AstroComponent>): void {
+  for (const [type, component] of Object.entries(components)) {
+    if (blockComponents[type]) throw new Error(`Block component "${type}" is already registered`)
+    blockComponents[type] = component
+  }
+}

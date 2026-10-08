@@ -1,0 +1,20 @@
+---
+/**
+ * Site footer from the footer global.
+ * TODO(04-site-publish): link columns, social icons (inline SVG), copyright with `{year}` replaced.
+ */
+import type { PublicSiteData } from '@shadecms/schema'
+
+interface Props {
+  site: PublicSiteData
+}
+
+const { site } = Astro.props
+const copyright = site.footer.copyright.replaceAll('{year}', String(new Date().getFullYear()))
+---
+
+<footer class="site-footer">
+  <div class="container">
+    {copyright && <p>{copyright}</p>}
+  </div>
+</footer>

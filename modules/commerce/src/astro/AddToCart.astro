@@ -1,0 +1,22 @@
+---
+/**
+ * "Add to cart" for one variant. Static HTML + a small script (cart.ts).
+ * TODO(10-commerce): variant picker when the product has several variants; live stock badge from
+ * GET /api/visitor/commerce/stock?skus=… (out of stock → disabled); quantity input; toast/drawer on add.
+ * Styles from theme variables only.
+ */
+interface Props {
+  sku: string
+  label: string
+  priceCents: number
+  compareAtCents?: number | null
+}
+
+const { sku, label, priceCents } = Astro.props
+const price = new Intl.NumberFormat('nl-NL', { style: 'currency', currency: 'EUR' }).format(priceCents / 100)
+---
+
+<div class="add-to-cart" data-sku={sku}>
+  <span class="add-to-cart__price">{price}</span>
+  <button type="button" class="add-to-cart__button" data-add-to-cart={sku}>Add to cart{label ? ` — ${label}` : ''}</button>
+</div>

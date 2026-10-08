@@ -1,0 +1,17 @@
+---
+import type { cta } from '../../definitions/cta'
+import type { BlockComponentProps } from '../../render'
+import Button from '../parts/Button.astro'
+
+type Props = BlockComponentProps<typeof cta>
+
+const { variant, props, context } = Astro.props
+---
+
+<section class="cta" data-variant={variant}>
+  <!-- TODO(04-site-publish): banner (primary background), card, inline layouts. -->
+  <h2>{props.headline}</h2>
+  {props.body && <p>{props.body}</p>}
+  <Button label={props.primaryLabel} link={props.primaryLink} context={context} />
+  <Button label={props.secondaryLabel} link={props.secondaryLink} context={context} style="secondary" />
+</section>

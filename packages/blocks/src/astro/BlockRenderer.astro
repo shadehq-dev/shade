@@ -1,0 +1,43 @@
+---
+/**
+ * Renders a list of blocks by mapping each type to its component. Recursive: layout blocks render
+ * their `children` with this component again.
+ * - Preview: every block is wrapped in `<div data-block-id style="display:contents">` for the
+ *   editor bridge; unknown types render a visible placeholder.
+ * - Production: no wrapper, unknown types render nothing.
+ */
+import type { BlockNode } from '@shadecms/schema'
+import type { RenderContext } from '../render'
+import { blockComponents } from './components'
+
+interface Props {
+  blocks: BlockNode[]
+  context: RenderContext
+}
+
+const { blocks, context } = Astro.props
+---
+
+{blocks.map((block) => {
+  const Component = blockComponents[block.type]
+  const props = { id: block.id, variant: block.variant, props: block.props, children: block.children ?? [], context }
+
+  if (!Component) {
+    return context.preview
+      ? <div data-block-id={block.id} class="shade-unknown-block">Unknown block type “{block.type}”</div>
+      : null
+  }
+
+  return context.preview
+    ? <div data-block-id={block.id} data-block-type={block.type} style="display:contents"><Component {...props} /></div>
+    : <Component {...props} />
+})}
+
+<style>
+  .shade-unknown-block {
+    padding: var(--space-4);
+    border: 2px dashed var(--color-border);
+    color: var(--color-muted);
+    font-family: var(--font-mono);
+  }
+</style>

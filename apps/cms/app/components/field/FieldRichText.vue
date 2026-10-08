@@ -1,0 +1,58 @@
+<script setup lang="ts">
+import type { EditorToolbarItem } from '@nuxt/ui'
+import type { FieldOf, RichTextFeature, RichTextValue } from '@shadecms/schema'
+
+/**
+ * Rich text editor (TipTap JSON in/out) on Nuxt UI's `UEditor`, with a toolbar limited to `field.features`
+ * (default: bold, italic, link, lists). Emits the JSON document on change, debounced. The site renders rich text
+ * through a whitelist (phase 04), so pasted formatting outside the features is harmless.
+ */
+const props = defineProps<{ field: FieldOf<'richtext'>, path?: string }>()
+const model = defineModel<RichTextValue | null>()
+
+const DEFAULT_FEATURES: readonly RichTextFeature[] = ['bold', 'italic', 'link', 'bulletList', 'orderedList']
+const features = computed(() => new Set(props.field.features ?? DEFAULT_FEATURES))
+
+const ITEMS: Record<RichTextFeature, EditorToolbarItem> = {
+  bold: { 'kind': 'mark', 'mark': 'bold', 'icon': 'i-lucide-bold', 'aria-label': 'Bold' },
+  italic: { 'kind': 'mark', 'mark': 'italic', 'icon': 'i-lucide-italic', 'aria-label': 'Italic' },
+  underline: { 'kind': 'mark', 'mark': 'underline', 'icon': 'i-lucide-underline', 'aria-label': 'Underline' },
+  code: { 'kind': 'mark', 'mark': 'code', 'icon': 'i-lucide-code', 'aria-label': 'Code' },
+  heading: { 'kind': 'heading', 'level': 2, 'icon': 'i-lucide-heading-2', 'aria-label': 'Heading' },
+  bulletList: { 'kind': 'bulletList', 'icon': 'i-lucide-list', 'aria-label': 'Bullet list' },
+  orderedList: { 'kind': 'orderedList', 'icon': 'i-lucide-list-ordered', 'aria-label': 'Numbered list' },
+  blockquote: { 'kind': 'blockquote', 'icon': 'i-lucide-text-quote', 'aria-label': 'Quote' },
+  link: { 'kind': 'link', 'icon': 'i-lucide-link', 'aria-label': 'Link' }
+}
+const items = computed(() => (Object.keys(ITEMS) as RichTextFeature[]).filter(feature => features.value.has(feature)).map(feature => ITEMS[feature]))
+
+// Local copy for the editor; changes go out debounced so typing does not re-render the whole form per key.
+const local = ref<RichTextValue>(model.value ?? { type: 'doc', content: [] })
+watch(model, (value) => {
+  if (value && JSON.stringify(value) !== JSON.stringify(local.value)) local.value = value
+})
+const emitDebounced = useDebounceFn((value: RichTextValue) => {
+  model.value = value
+}, 300)
+function onUpdate(value: unknown) {
+  local.value = value as RichTextValue
+  void emitDebounced(local.value)
+}
+</script>
+
+<template>
+  <div class="rounded-md ring ring-default">
+    <UEditor
+      v-slot="{ editor }"
+      :model-value="local"
+      content-type="json"
+      :image="false"
+      :mention="false"
+      class="min-h-28"
+      :ui="{ base: 'px-3 py-2' }"
+      @update:model-value="onUpdate"
+    >
+      <UEditorToolbar :editor="editor" :items="items" class="border-b border-default px-1 py-1" />
+    </UEditor>
+  </div>
+</template>

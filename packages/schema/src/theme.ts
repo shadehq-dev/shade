@@ -1,0 +1,65 @@
+import * as z from 'zod'
+
+export const HexColor = z.string().regex(/^#(?:[0-9a-fA-F]{3}){1,2}$/, 'Hex colour, e.g. #1a2b3c')
+
+/** A CSS font-family stack. Quotes allowed, no semicolons or braces (it is emitted into CSS). */
+export const FontStack = z.string().min(1).max(200).regex(/^[\w\s,'"-]+$/, 'Font family names only')
+
+/**
+ * Design tokens for the client site. Turned into CSS custom properties by
+ * `themeToCssVariables` (phase 04); blocks style themselves only with those variables.
+ */
+export const ThemeTokens = z.object({
+  colors: z.object({
+    primary: HexColor,
+    /** Text colour on top of `primary`. */
+    primaryContrast: HexColor,
+    secondary: HexColor,
+    accent: HexColor,
+    background: HexColor,
+    surface: HexColor,
+    text: HexColor,
+    muted: HexColor,
+    border: HexColor
+  }),
+  fonts: z.object({
+    heading: FontStack,
+    body: FontStack,
+    mono: FontStack
+  }),
+  /** Modular type scale: `--text-base` = base px, each step multiplies by `ratio`. */
+  typeScale: z.object({
+    base: z.number().min(12).max(24),
+    ratio: z.number().min(1.05).max(1.618)
+  }),
+  /** Spacing unit in px; `--space-N` = N × unit. */
+  spacingUnit: z.number().int().min(2).max(16),
+  /** Border radius in px for buttons, cards, images. */
+  radius: z.number().min(0).max(48),
+  /** Max content width in px. */
+  containerWidth: z.number().int().min(640).max(1920)
+})
+export type ThemeTokens = z.infer<typeof ThemeTokens>
+
+export const DEFAULT_THEME: ThemeTokens = {
+  colors: {
+    primary: '#2563eb',
+    primaryContrast: '#ffffff',
+    secondary: '#0f172a',
+    accent: '#f59e0b',
+    background: '#ffffff',
+    surface: '#f8fafc',
+    text: '#0f172a',
+    muted: '#64748b',
+    border: '#e2e8f0'
+  },
+  fonts: {
+    heading: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+    body: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+    mono: 'ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace'
+  },
+  typeScale: { base: 16, ratio: 1.25 },
+  spacingUnit: 4,
+  radius: 8,
+  containerWidth: 1200
+}

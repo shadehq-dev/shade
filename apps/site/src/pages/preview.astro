@@ -1,0 +1,48 @@
+---
+/**
+ * Server-rendered draft preview. The CMS links here with a signed, 10-minute token:
+ * `/preview?token=…`. The site forwards the token to the CMS, which verifies it and returns the draft.
+ * Inside the admin's iframe the bridge script (src/scripts/preview-bridge.ts) connects to the visual editor.
+ */
+import { SHADE_API_URL } from 'astro:env/server'
+import { BlockRenderer } from '@shadecms/blocks/astro'
+import { ShadeApiError } from '@shadecms/sdk'
+import Base from '../layouts/Base.astro'
+import { getSiteData, renderContext, shade } from '../lib/shade'
+
+export const prerender = false
+
+Astro.response.headers.set('cache-control', 'no-store')
+Astro.response.headers.set('x-robots-tag', 'noindex, nofollow')
+// Only the CMS may frame drafts (the visual editor's iframe).
+const cmsOrigin = new URL(SHADE_API_URL).origin
+Astro.response.headers.set('content-security-policy', `frame-ancestors 'self' ${cmsOrigin}`)
+
+const token = Astro.url.searchParams.get('token')
+if (!token) return new Response('Missing preview token', { status: 400 })
+
+let page
+try {
+  page = await shade.preview(token)
+} catch (error) {
+  if (error instanceof ShadeApiError && (error.status === 401 || error.status === 404)) {
+    return new Response('This preview link has expired. Open the preview again from the editor.', { status: error.status })
+  }
+  throw error
+}
+const site = await getSiteData()
+---
+
+<Base site={site} seo={page.seo} preview>
+  <meta slot="head" name="shade-preview" data-cms-origin={cmsOrigin} data-page-id={page.id} />
+  <BlockRenderer blocks={page.content} context={renderContext(page, site, true)} />
+</Base>
+
+<script>
+  import { initPreviewBridge } from '../scripts/preview-bridge'
+
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="shade-preview"]')
+  if (meta?.dataset.cmsOrigin && meta.dataset.pageId) {
+    initPreviewBridge({ cmsOrigin: meta.dataset.cmsOrigin, pageId: meta.dataset.pageId })
+  }
+</script>

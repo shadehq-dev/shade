@@ -1,0 +1,17 @@
+<script setup lang="ts">
+import type { BlockTree, FieldOf } from '@shadecms/schema'
+
+/**
+ * Block layout inside any collection entry (pages use the full visual editor instead).
+ * TODO(09-collections): compact outline + BlockForm (reuse VisualOutline/VisualInspector pieces with a local
+ * editor state), restricted to `field.allowed` block types.
+ */
+defineProps<{ field: FieldOf<'blocks'> }>()
+const model = defineModel<BlockTree>({ default: () => [] })
+</script>
+
+<template>
+  <div class="rounded-md border border-dashed border-default p-3 text-sm text-muted">
+    {{ model.length }} blocks
+  </div>
+</template>

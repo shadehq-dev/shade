@@ -1,0 +1,14 @@
+---
+import type { richTextBlock } from '../../definitions/rich-text'
+import type { BlockComponentProps } from '../../render'
+import RichTextContent from '../parts/RichTextContent.astro'
+
+type Props = BlockComponentProps<typeof richTextBlock>
+
+const { variant, props } = Astro.props
+---
+
+<section class="rich-text" data-variant={variant} data-width={props.width}>
+  <!-- TODO(04-site-publish): width via max-width (narrow ≈ 65ch), boxed variant on --color-surface. -->
+  <RichTextContent content={props.content} />
+</section>

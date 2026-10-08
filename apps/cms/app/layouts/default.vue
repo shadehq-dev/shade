@@ -1,0 +1,134 @@
+<script setup lang="ts">
+import type { CommandPaletteGroup, NavigationMenuItem } from '@nuxt/ui'
+import type { Action } from '@shadecms/schema'
+import type { ClientModuleSidebarEntry } from '~~/modules/shade-modules'
+
+const open = ref(false)
+const can = useCan()
+
+useDashboard()
+
+interface SidebarLink extends NavigationMenuItem {
+  /** Hidden unless the signed-in user may perform this action. */
+  requires?: Action
+}
+
+/** Content work: what editors use every day. */
+const content: SidebarLink[] = [
+  { label: 'Dashboard', icon: 'i-lucide-house', to: '/', exact: true },
+  { label: 'Pages', icon: 'i-lucide-file-text', to: '/pages', requires: 'pages.read' },
+  { label: 'Media', icon: 'i-lucide-image', to: '/media', requires: 'media.read' }
+]
+
+/**
+ * Running the site: only shown to roles that may manage it (admins by default).
+ * The theme moves into the visual builder as its own full-page editor (stage 3); until then it lives here.
+ */
+const admin: SidebarLink[] = [
+  { label: 'Theme', icon: 'i-lucide-palette', to: '/theme', requires: 'theme.update' },
+  { label: 'Users', icon: 'i-lucide-users', to: '/users', requires: 'users.read' },
+  { label: 'API tokens', icon: 'i-lucide-key-round', to: '/tokens', requires: 'tokens.read' },
+  { label: 'Settings', icon: 'i-lucide-settings', to: '/settings', requires: 'settings.read' }
+]
+
+const aiChanges: SidebarLink = { label: 'AI changes', icon: 'i-lucide-sparkles', to: '/ai-changes', requires: 'pages.read' }
+
+function visible(items: SidebarLink[]): NavigationMenuItem[] {
+  return items
+    .filter(item => !item.requires || can(item.requires))
+    .map(({ requires: _requires, ...item }) => ({
+      ...item,
+      onSelect: () => {
+        open.value = false
+      }
+    }))
+}
+
+// Module entries (phase 07), declared in each module's manifest.
+const moduleSidebar = useRuntimeConfig().public.moduleSidebar as ClientModuleSidebarEntry[]
+const moduleLinks: SidebarLink[] = moduleSidebar.map(entry => ({
+  label: entry.label,
+  icon: entry.icon,
+  to: entry.to,
+  requires: entry.requires as Action
+  // TODO(07-modules): badge — fetch entry.badge ({ count }) and show it when > 0.
+}))
+
+// Collections from the content model and modules, grouped by `admin.group` (phase 09).
+const collectionLinks: SidebarLink[] = useCollections().groups.map(group => ({
+  label: group.label,
+  icon: 'i-lucide-database',
+  defaultOpen: true,
+  children: group.collections
+    .filter(collection => can(`collections.${collection.slug}.read` as Action))
+    .map(collection => ({
+      label: collection.labels.plural,
+      icon: collection.admin?.icon,
+      to: `/collections/${collection.slug}`
+    }))
+})).filter(group => group.children.length > 0)
+
+const contentLinks = computed(() => visible([...content, ...collectionLinks, aiChanges, ...moduleLinks]))
+const adminLinks = computed(() => visible(admin))
+
+const groups = computed<CommandPaletteGroup[]>(() => [
+  { id: 'content', label: 'Content', items: contentLinks.value.map(({ label, icon, to }) => ({ label, icon, to })) },
+  { id: 'admin', label: 'Admin', items: adminLinks.value.map(({ label, icon, to }) => ({ label, icon, to })) }
+].filter(group => group.items.length > 0))
+</script>
+
+<template>
+  <UDashboardGroup unit="rem">
+    <UDashboardSidebar
+      id="default"
+      v-model:open="open"
+      collapsible
+      resizable
+      class="bg-elevated/25"
+      :ui="{ footer: 'lg:border-t lg:border-default' }"
+    >
+      <template #header="{ collapsed }">
+        <div class="flex items-center gap-2 px-2.5 py-2 font-semibold text-highlighted">
+          <UIcon name="i-lucide-ship" class="size-5 shrink-0" />
+          <span v-if="!collapsed">SHADE</span>
+        </div>
+      </template>
+
+      <template #default="{ collapsed }">
+        <UDashboardSearchButton :collapsed="collapsed" class="bg-transparent ring-default" />
+
+        <UNavigationMenu
+          :collapsed="collapsed"
+          :items="contentLinks"
+          orientation="vertical"
+          tooltip
+          popover
+        />
+
+        <div v-if="adminLinks.length" class="mt-auto flex flex-col gap-1">
+          <p v-if="!collapsed" class="px-2.5 text-xs font-medium text-dimmed">
+            Admin
+          </p>
+          <USeparator v-else />
+          <UNavigationMenu
+            :collapsed="collapsed"
+            :items="adminLinks"
+            orientation="vertical"
+            tooltip
+          />
+        </div>
+      </template>
+
+      <template #footer="{ collapsed }">
+        <div class="flex w-full flex-col gap-1">
+          <DeployStatus :collapsed="collapsed" />
+          <UserMenu :collapsed="collapsed" />
+        </div>
+      </template>
+    </UDashboardSidebar>
+
+    <UDashboardSearch :groups="groups" />
+
+    <slot />
+  </UDashboardGroup>
+</template>

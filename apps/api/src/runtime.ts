@@ -1,0 +1,117 @@
+import {
+  createDeployTrigger,
+  createLocalStorage,
+  createS3Storage,
+  type DeployTrigger,
+  type HookRunner,
+  type StorageDriver
+} from '@shadecms/core'
+import { createDb, type Database } from '@shadecms/db'
+import { loadModules, type LoadedModules } from '@shadecms/modules'
+import shadeModules from '@shadecms/config/modules'
+import type { Config } from './config'
+
+/**
+ * Process-wide services, created once in server.ts and shared by every request.
+ * Expensive or not-yet-implemented pieces are created lazily so the server can start (and serve
+ * health checks) before every stub is implemented.
+ */
+export interface Runtime {
+  config: Config
+  db: Database
+  readonly storage: StorageDriver
+  readonly deploy: DeployTrigger
+  /** Loads the enabled modules on first call (see loadModules). */
+  modules(): Promise<LoadedModules>
+  /** Hook runner that waits for the modules to load. */
+  hooks: HookRunner
+  /** Flushes pending work and closes connections (graceful shutdown). */
+  close(): Promise<void>
+}
+
+export function createRuntime(config: Config): Runtime {
+  const { db, close: closeDb } = createDbWithClose(config)
+  let storage: StorageDriver | undefined
+  let deploy: DeployTrigger | undefined
+  let modules: Promise<LoadedModules> | undefined
+
+  const runtime: Runtime = {
+    config,
+    db,
+    get storage() {
+      storage ??= config.STORAGE_DRIVER === 's3'
+        ? createS3Storage({
+            bucket: config.STORAGE_S3_BUCKET,
+            region: config.STORAGE_S3_REGION,
+            endpoint: config.STORAGE_S3_ENDPOINT || undefined,
+            accessKeyId: config.STORAGE_S3_ACCESS_KEY_ID,
+            secretAccessKey: config.STORAGE_S3_SECRET_ACCESS_KEY,
+            forcePathStyle: config.STORAGE_S3_FORCE_PATH_STYLE,
+            prefix: config.STORAGE_S3_PREFIX || undefined,
+            publicBaseUrl: config.storageBaseUrl
+          })
+        : createLocalStorage({ root: config.STORAGE_LOCAL_ROOT, publicBaseUrl: config.storageBaseUrl })
+      return storage
+    },
+    get deploy() {
+      deploy ??= deployTriggerOrLog(() => createDeployTrigger({ db, debounceMs: config.DEPLOY_DEBOUNCE_MS }))
+      return deploy
+    },
+    modules() {
+      modules ??= loadModules(shadeModules, {
+        db,
+        migrate: config.MIGRATE_ON_START,
+        onHookError: (module, hook, error) => console.error(`[modules] ${module} hook ${hook} failed`, error)
+      })
+      return modules
+    },
+    hooks: {
+      // Hooks run after the change committed: a failure (including modules that cannot load) is logged and never
+      // turns a successful save into an error for the user.
+      run: async (ctx, name, payload) => {
+        try {
+          await (await runtime.modules()).hooks.run(ctx, name, payload)
+        } catch (error) {
+          reportOnce(`hooks:${name}`, `[modules] ${name} hooks did not run`, error)
+        }
+      }
+    },
+    async close() {
+      // TODO(10-commerce): stop module jobs (startModuleJobs' stop function) before flushing.
+      if (deploy) await deploy.flush()
+      await closeDb()
+    }
+  }
+  return runtime
+}
+
+function createDbWithClose(config: Config): { db: Database, close: () => Promise<void> } {
+  const db = createDb(config.DATABASE_URL, { max: config.DATABASE_POOL_MAX })
+  // drizzle's postgres-js client exposes the underlying pool as `$client`.
+  return { db, close: () => db.$client.end({ timeout: 5 }) }
+}
+
+const reported = new Set<string>()
+
+/** Logs a recurring failure once per process instead of on every request. */
+function reportOnce(key: string, message: string, error: unknown): void {
+  if (reported.has(key)) return
+  reported.add(key)
+  console.error(message, error)
+}
+
+/**
+ * The deploy trigger, or — while it cannot be created (deploys are phase 04) — one that only logs what would have
+ * been rebuilt, so publishing keeps working.
+ */
+function deployTriggerOrLog(create: () => DeployTrigger): DeployTrigger {
+  try {
+    return create()
+  } catch (error) {
+    reportOnce('deploy', '[deploy] automatic deploys are unavailable; publishing continues without rebuilding the site', error)
+    return {
+      request: reason => console.info(`[deploy] rebuild requested (not sent): ${reason}`),
+      flush: async () => {}
+    }
+  }
+}

@@ -1,0 +1,157 @@
+import * as z from 'zod'
+import { BlockTree } from './blocks'
+import { Id, ListQuery, Slug, Timestamp } from './common'
+import { ImageValue } from './values'
+
+/**
+ * `draft`: never published, or unpublished. `published`: live on the site.
+ * Whether a published page has newer unpublished edits is `hasUnpublishedChanges`, not a status.
+ */
+export const PageStatus = z.enum(['draft', 'published'])
+export type PageStatus = z.infer<typeof PageStatus>
+
+export const PageSeo = z.object({
+  /** Overrides the page title in `<title>`; the site settings' title template still applies. */
+  title: z.string().max(120).optional(),
+  description: z.string().max(320).optional(),
+  image: ImageValue.nullable().default(null),
+  noindex: z.boolean().default(false),
+  /** Absolute canonical URL when it differs from the page's own URL. */
+  canonical: z.url().optional()
+})
+export type PageSeo = z.infer<typeof PageSeo>
+
+export const Page = z.object({
+  id: Id,
+  slug: Slug,
+  title: z.string(),
+  status: PageStatus,
+  seo: PageSeo,
+  publishedVersionId: Id.nullable(),
+  latestVersionId: Id.nullable(),
+  publishedAt: Timestamp.nullable(),
+  createdAt: Timestamp,
+  updatedAt: Timestamp
+})
+export type Page = z.infer<typeof Page>
+
+/** Row in the pages list. */
+export const PageSummary = Page.extend({
+  hasUnpublishedChanges: z.boolean()
+})
+export type PageSummary = z.infer<typeof PageSummary>
+
+/** Immutable snapshot of a page's content. Every save creates one. */
+export const PageVersion = z.object({
+  id: Id,
+  pageId: Id,
+  content: BlockTree,
+  authorId: Id.nullable(),
+  authorName: z.string().nullable(),
+  note: z.string().nullable(),
+  createdAt: Timestamp
+})
+export type PageVersion = z.infer<typeof PageVersion>
+
+/** Version without content, for history lists. */
+export const PageVersionSummary = PageVersion.omit({ content: true }).extend({
+  isPublished: z.boolean()
+})
+export type PageVersionSummary = z.infer<typeof PageVersionSummary>
+
+/** What the editor loads: the page, its latest version, and whether that differs from the published one. */
+export const PageWithDraft = Page.extend({
+  draft: PageVersion.nullable(),
+  hasUnpublishedChanges: z.boolean()
+})
+export type PageWithDraft = z.infer<typeof PageWithDraft>
+
+export const PageListQuery = ListQuery.extend({
+  status: PageStatus.optional(),
+  /** Only pages whose latest version is not the published one. */
+  hasUnpublishedChanges: z.stringbool().optional()
+})
+export type PageListQuery = z.infer<typeof PageListQuery>
+
+export const CreatePageInput = z.object({
+  title: z.string().trim().min(1).max(200),
+  slug: Slug,
+  seo: PageSeo.partial().optional(),
+  /** Initial content, e.g. from a template. Validated with `validateBlockTree`. */
+  content: BlockTree.default([])
+})
+export type CreatePageInput = z.infer<typeof CreatePageInput>
+
+export const UpdatePageMetaInput = z.object({
+  title: z.string().trim().min(1).max(200).optional(),
+  slug: Slug.optional(),
+  seo: PageSeo.partial().optional()
+})
+export type UpdatePageMetaInput = z.infer<typeof UpdatePageMetaInput>
+
+export const SaveDraftInput = z.object({
+  content: BlockTree,
+  /**
+   * The version the editor started from (`draft.id` when loaded). If the page's latest version
+   * is no longer this one, someone else saved in between and the save is rejected with CONFLICT.
+   * `null` only for a page without any version yet.
+   */
+  baseVersionId: Id.nullable(),
+  note: z.string().trim().max(200).optional()
+})
+export type SaveDraftInput = z.infer<typeof SaveDraftInput>
+
+export const PublishInput = z.object({
+  /** Version to publish. Defaults to the latest version. */
+  versionId: Id.optional(),
+  note: z.string().trim().max(200).optional()
+})
+export type PublishInput = z.infer<typeof PublishInput>
+
+export const RestoreVersionInput = z.object({
+  /** Same conflict guard as `SaveDraftInput.baseVersionId`. */
+  baseVersionId: Id.nullable()
+})
+export type RestoreVersionInput = z.infer<typeof RestoreVersionInput>
+
+/** A published page as the public API needs it (resolved further in phase 04). */
+export const PublishedPage = z.object({
+  id: Id,
+  slug: Slug,
+  title: z.string(),
+  seo: PageSeo,
+  content: BlockTree,
+  publishedAt: Timestamp
+})
+export type PublishedPage = z.infer<typeof PublishedPage>
+
+export const PublishedSlug = z.object({
+  slug: Slug,
+  publishedAt: Timestamp,
+  updatedAt: Timestamp
+})
+export type PublishedSlug = z.infer<typeof PublishedSlug>
+
+/** A page version written through MCP, for the "AI changes" review page. */
+export const AiChange = z.object({
+  versionId: Id,
+  pageId: Id,
+  pageTitle: z.string(),
+  authorId: Id.nullable(),
+  authorName: z.string().nullable(),
+  note: z.string().nullable(),
+  createdAt: Timestamp,
+  /** Still the page's latest version (nothing saved on top of it). */
+  isLatest: z.boolean(),
+  isPublished: z.boolean(),
+  /** Version before this one, for the diff and revert; null for a page the AI created. */
+  previousVersionId: Id.nullable()
+})
+export type AiChange = z.infer<typeof AiChange>
+
+export const AiChangeQuery = ListQuery.extend({
+  pageId: Id.optional(),
+  /** Only versions that are still the latest, i.e. awaiting review. */
+  pendingOnly: z.stringbool().optional()
+})
+export type AiChangeQuery = z.infer<typeof AiChangeQuery>

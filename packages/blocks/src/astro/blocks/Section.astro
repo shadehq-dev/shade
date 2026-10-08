@@ -1,0 +1,24 @@
+---
+import type { section } from '../../definitions/section'
+import type { BlockComponentProps } from '../../render'
+import BlockRenderer from '../BlockRenderer.astro'
+import Image from '../Image.astro'
+
+type Props = BlockComponentProps<typeof section>
+
+const { props, children, context } = Astro.props
+---
+
+<section
+  class="section"
+  id={props.anchor || undefined}
+  data-background={props.background}
+  data-padding={props.padding}
+  data-width={props.width}
+>
+  <!-- TODO(05-visual-editor): background colours/image (cover + focal point), padding scale via --space-*, container width. -->
+  {props.background === 'image' && <Image image={props.backgroundImage} context={context} fit="cover" class="section__background" />}
+  <div class="section__inner">
+    <BlockRenderer blocks={children} context={context} />
+  </div>
+</section>

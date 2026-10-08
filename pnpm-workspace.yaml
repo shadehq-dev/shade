@@ -1,0 +1,14 @@
+packages:
+  - apps/*
+  - packages/*
+  - modules/*
+
+onlyBuiltDependencies:
+  - esbuild
+  - '@parcel/watcher'
+  - '@tailwindcss/oxide'
+  - vue-demi
+
+ignoredBuiltDependencies:
+  - unrs-resolver
+  - sharp

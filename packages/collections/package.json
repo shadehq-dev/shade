@@ -1,0 +1,22 @@
+{
+  "name": "@shadecms/collections",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Collection definitions: defineCollection, type inference, validation schemas and the table generator.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./generate": "./src/generate/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@shadecms/schema": "workspace:*",
+    "zod": "^4.6.5"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.0",
+    "typescript": "^6.0.3"
+  }
+}

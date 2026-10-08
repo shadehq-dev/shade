@@ -1,0 +1,37 @@
+import {
+  getSettings,
+  getTheme,
+  listAiChanges,
+  listBlockTypes,
+  listDeploys,
+  requestDeploy,
+  revertAiChange,
+  updateSettings,
+  updateTheme
+} from '@shadecms/core'
+import {
+  AiChangeQuery,
+  ListQuery,
+  ThemeTokens,
+  UpdateSiteSettingsInput
+} from '@shadecms/schema'
+import { Hono } from 'hono'
+import type { AppEnv } from '../../http/env'
+import { body, param, query } from '../../http/input'
+
+/** /api/theme, /api/settings, /api/blocks, /api/deploys, /api/ai-changes */
+export const contentRoutes = new Hono<AppEnv>()
+  .get('/theme', async c => c.json(await getTheme(c.var.ctx)))
+  .put('/theme', async c => c.json(await updateTheme(c.var.ctx, await body(c, ThemeTokens))))
+  .get('/settings', async c => c.json(await getSettings(c.var.ctx)))
+  .patch('/settings', async c => c.json(await updateSettings(c.var.ctx, await body(c, UpdateSiteSettingsInput))))
+  /** Block definitions without Zod schemas (serializable) for the editor. */
+  .get('/blocks', async c => c.json(await listBlockTypes(c.var.ctx)))
+  .get('/deploys', async c => c.json(await listDeploys(c.var.ctx, query(c, ListQuery))))
+  /** "Deploy now": fires the webhook immediately. */
+  .post('/deploys', async (c) => {
+    await requestDeploy(c.var.ctx)
+    return c.json({ ok: true }, 202)
+  })
+  .get('/ai-changes', async c => c.json(await listAiChanges(c.var.ctx, query(c, AiChangeQuery))))
+  .post('/ai-changes/:versionId/revert', async c => c.json(await revertAiChange(c.var.ctx, param(c, 'versionId'))))

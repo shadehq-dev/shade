@@ -1,0 +1,24 @@
+{
+  "name": "shade",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.33.0",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "docker compose up -d --wait postgres && pnpm --parallel --filter \"./apps/*\" dev",
+    "build": "pnpm --recursive --filter \"./apps/*\" build",
+    "typecheck": "pnpm --recursive --no-bail typecheck",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "db:generate": "pnpm --filter @shadecms/db generate",
+    "db:migrate": "pnpm --filter @shadecms/db migrate",
+    "db:collections": "pnpm --filter @shadecms/api collections:generate"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.0",
+    "typescript": "^6.0.3",
+    "vitest": "^5.0.2"
+  }
+}

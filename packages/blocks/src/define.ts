@@ -1,0 +1,86 @@
+import type { FieldDescriptor } from '@shadecms/schema'
+import type * as z from 'zod'
+
+export type BlockCategory = 'hero' | 'content' | 'marketing' | 'media' | 'layout' | 'form'
+
+export interface BlockVariant<V extends string = string> {
+  value: V
+  label: string
+  description?: string
+}
+
+/**
+ * Where a block may appear and what it may contain. Omitted = a leaf block allowed at the top level.
+ * Enforced by `validateBlockTree` (server) and the editor's block picker (client).
+ */
+export interface NestingRules {
+  /** Block types allowed as children. `[]` (default) means the block takes no children. `'*'` means any. */
+  accepts?: readonly string[] | '*'
+  /**
+   * Parent types this block may be placed in. Default: anywhere its parent accepts it.
+   * `[]` means it can never be nested (top level only, e.g. section).
+   */
+  allowedParents?: readonly string[]
+  /** May appear at the top level of a page. Default true. */
+  allowTopLevel?: boolean
+  /** Maximum number of direct children. */
+  maxChildren?: number
+  /** Minimum number of direct children (e.g. columns always has 2). */
+  minChildren?: number
+  /** This type may not appear anywhere inside another block of the same type (e.g. columns in columns). */
+  noSelfNesting?: boolean
+  /** Exact number of children per variant, e.g. columns `{ '2': 2, '3': 3, '4': 4 }`. */
+  childrenPerVariant?: Readonly<Record<string, number>>
+  /** Child types created with a new block (`createBlockNode`), e.g. `['column', 'column']`. */
+  defaultChildren?: readonly string[]
+}
+
+type PropsSchema = z.ZodObject<z.ZodRawShape>
+
+/** Everything SHADE knows about a block type. One definition per file in `definitions/`. */
+export interface BlockDefinition<
+  P extends PropsSchema = PropsSchema,
+  V extends string = string
+> {
+  /** Unique type name stored in `BlockNode.type`, kebab-case. Module blocks use `<module>.<name>`. */
+  type: string
+  label: string
+  /** Iconify name, e.g. `i-lucide-megaphone`. */
+  icon: string
+  category: BlockCategory
+  description?: string
+  /** Validates `BlockNode.props`. Use strict objects: unknown props are rejected. */
+  props: P
+  /** Editor form, in display order. `name` must be a key of the props schema. */
+  fields: readonly FieldDescriptor<keyof z.input<P> & string>[]
+  variants: readonly BlockVariant<V>[]
+  defaultVariant: NoInfer<V>
+  /** Props of a freshly inserted block. Must pass `props`. */
+  defaultProps: z.input<P>
+  nesting?: NestingRules
+}
+
+/** Props type of a definition: `BlockProps<typeof hero>`. */
+export type BlockProps<D extends BlockDefinition> = z.output<D['props']>
+
+/** Identity helper that infers and checks prop names, variants and default props. */
+export function defineBlock<P extends PropsSchema, const V extends string>(
+  definition: BlockDefinition<P, V>
+): BlockDefinition<P, V> {
+  return definition
+}
+
+/** A definition without its Zod schema: what `GET /api/blocks` returns to the admin. */
+export type SerializedBlockDefinition = Omit<BlockDefinition, 'props' | 'fields' | 'defaultProps'> & {
+  fields: readonly FieldDescriptor[]
+  defaultProps: Record<string, unknown>
+}
+
+export function serializeBlock(definition: BlockDefinition): SerializedBlockDefinition {
+  const { props: _props, ...rest } = definition
+  return {
+    ...rest,
+    fields: definition.fields as readonly FieldDescriptor[],
+    defaultProps: definition.defaultProps as Record<string, unknown>
+  }
+}

@@ -1,0 +1,161 @@
+# Collections
+
+Collections are the content types of an instance — pages, navigation and footer are built in; a client
+adds their own (team members, products, events, vacancies…). One definition in code drives everything:
+
+| From the definition | Where |
+| --- | --- |
+| TypeScript types (`EntryData<typeof collection>`) | `packages/collections/src/infer.ts` |
+| Validation (Zod, per mode: draft / publish / patch) | `buildEntrySchema` |
+| Database tables, versions, child and join tables | generator → `packages/db/src/schema/collections.generated.ts` → migration |
+| Permissions `collections.<slug>.<verb>` | registered at API startup, typed via `ActionRegistry` |
+| Admin API `/api/collections/:slug` and read API `/api/public/collections/:slug` | `apps/api` |
+| Admin list and edit screens, sidebar group | `apps/cms/app/pages/collections` |
+| SDK client `shade.collection('…')` | `packages/sdk` |
+| MCP access (opt-in, drafts only) | `packages/mcp/src/collection-tools.ts` |
+
+Decision record: [0003 — collections compile to real SQL tables](decisions/0003-collections-as-tables.md).
+
+## Defining a collection
+
+Add a file to `packages/config/src/collections/`, list it in `packages/config/src/collections.ts` and export it from there:
+
+```ts
+import { defineCollection } from '@shadecms/collections'
+
+export const teamMembers = defineCollection({
+  slug: 'team-members',
+  labels: { singular: 'Team member', plural: 'Team members' },
+  titleField: 'name',
+  slugField: 'slug',
+  fields: [
+    { kind: 'text', name: 'name', label: 'Name', required: true, index: true },
+    { kind: 'slug', name: 'slug', label: 'Slug', required: true, unique: true, from: 'name' },
+    { kind: 'email', name: 'email', label: 'Email', unique: true },
+    { kind: 'image', name: 'photo', label: 'Photo' },
+    { kind: 'select', name: 'seniority', label: 'Seniority', options: [
+      { label: 'Junior', value: 'junior' }, { label: 'Medior', value: 'medior' }, { label: 'Senior', value: 'senior' }
+    ] },
+    { kind: 'relation', name: 'department', label: 'Department', to: 'departments' },
+    { kind: 'relation', name: 'skills', label: 'Skills', to: 'skills', many: true },
+    { kind: 'repeater', name: 'links', label: 'Links', fields: [
+      { kind: 'text', name: 'label', label: 'Label', required: true },
+      { kind: 'url', name: 'url', label: 'URL', required: true }
+    ] },
+    { kind: 'richtext', name: 'bio', label: 'Bio' }
+  ],
+  admin: { group: 'Company', icon: 'i-lucide-users', listColumns: ['name', 'seniority', 'status', 'updatedAt'] },
+  publicApi: {},
+  access: { editor: ['read', 'create', 'update', 'publish', 'delete'] }
+})
+```
+
+Then:
+
+```sh
+pnpm db:collections   # regenerate packages/db/src/schema/collections.generated.ts
+pnpm db:generate      # drizzle-kit writes the SQL migration — review it in the PR
+pnpm db:migrate
+```
+
+## What it becomes in the database
+
+```sql
+team_members
+  id               uuid primary key
+  name             text                         -- + index
+  slug             text unique
+  email            text unique
+  photo_id         uuid references media(id) on delete restrict
+  seniority        text check (seniority in ('junior', 'medior', 'senior'))
+  department_id    uuid references departments(id) on delete restrict
+  bio              jsonb                        -- rich text is a document
+  status           entry_status not null default 'draft'
+  latest_version_id, published_version_id  uuid references team_members_versions(id)
+  published_at, created_at, updated_at, created_by, updated_by
+
+team_members_skills                             -- many relation → join table
+  parent_id        uuid references team_members(id) on delete cascade
+  skills_id        uuid references skills(id) on delete restrict
+  position         integer
+
+team_members_links                              -- repeater → child table
+  id               uuid primary key
+  parent_id        uuid references team_members(id) on delete cascade   -- named team_members_links_parent_fk
+  position         integer
+  label            text
+  url              text
+
+team_members_versions                           -- immutable snapshots, same typed columns
+  id, parent_id, version_note, version_author_id, version_created_at,
+  name, slug, email, photo_id, seniority, department_id, bio
+team_members_versions_skills, team_members_versions_links   -- mirrored child tables
+```
+
+### Mapping rules
+
+| Field | Storage |
+| --- | --- |
+| text, textarea, email, url, slug | `text` (+ `index` / `unique`) |
+| number | `integer`, or `numeric` with `decimals` (money: integer cents) |
+| toggle | `boolean not null default false` |
+| date | `date`, or `timestamptz` with `time: true` |
+| select | `text` + check constraint |
+| image, file | `<name>_id` → `media` |
+| relation | `<name>_id` → target table |
+| relation (many) | join table `<table>_<name>` with `position` |
+| link | `<name>_kind`, `<name>_page_id` → `pages`, `<name>_url`, `<name>_anchor`, `<name>_new_tab` |
+| group | prefixed columns `<group>_<field>` |
+| repeater | child table `<table>_<name>` with `parent_id`, `position` (nested repeaters nest tables) |
+| richtext | `jsonb` (a document) |
+| blocks | `jsonb` (a validated block tree) |
+
+JSON is used only for documents (rich text) and page layouts (blocks), both validated before they are saved.
+Everything you filter, sort, relate or report on is a real column.
+
+### Drafts and history
+
+- The main table is the **working copy**; every save also writes an immutable snapshot to `<slug>_versions`.
+- `published_version_id` points at the live snapshot; the read API only ever reads published snapshots.
+- `drafts: false` turns this off (saves are live, no versions table) — for data that is not published content.
+
+### Integrity
+
+- References from main and child tables use `on delete restrict`: you cannot delete media, a page or an entry
+  that is still used. The services report a readable CONFLICT first; the database is the backstop.
+- References from versions tables use `on delete set null`: history never blocks a delete.
+- Singletons have `id integer primary key default 1 check (id = 1)`.
+
+## Changing a collection
+
+| Change | Migration |
+| --- | --- |
+| Add a field | `add column` (nullable) — safe |
+| Rename a field | drizzle-kit asks "rename or drop+create?" — answer rename to keep data |
+| Remove a field | `drop column` — visible in review; data is gone |
+| Change a field's kind | usually drop + add; write a manual data migration if values must be kept |
+| Add `unique` | fails if existing rows have duplicates — clean them first |
+
+## Built-in collections
+
+| Collection | Tables | Edited in |
+| --- | --- | --- |
+| `pages` | `pages`, `pages_versions` | the visual editor (`/pages`) |
+| `navigation` (singleton) | `navigation`, `navigation_items`, `navigation_items_children` (+ versions) | the visual builder (ADR 0008) |
+| `footer` (singleton) | `footer`, `footer_columns`, `footer_columns_links`, `footer_social` (+ versions) | the visual builder (ADR 0008) |
+
+The pages service is a typed facade over the generic collection service, so the page editor, MCP tools and
+public API keep their dedicated shapes. Navigation and footer are edited as plain entries; `getPublishedLayout`
+(`services/layout.ts`) reads them in their public shape.
+
+## Using entries on the site
+
+```ts
+import type { EntryData } from '@shadecms/collections'
+import type { teamMembers } from '@shadecms/config/collections'
+
+const members = await shade.collection<EntryData<typeof teamMembers>>('team-members').all({
+  where: { seniority: { eq: 'senior' } },
+  sort: 'name'
+})
+```

@@ -1,0 +1,79 @@
+import { resolve } from 'node:path'
+import * as z from 'zod'
+
+const bool = z.enum(['true', 'false', '1', '0', '']).transform(value => value === 'true' || value === '1')
+
+/**
+ * Every environment variable the API reads, parsed once at start. Nothing else reads `process.env`.
+ * Documented in .env.example.
+ */
+const Env = z.object({
+  /** `admin`: editors, build, MCP. `public`: visitor-facing routes. `all`: both (development, small sites). */
+  SHADE_API_ROLE: z.enum(['admin', 'public', 'all']).default('all'),
+  HOST: z.string().default('0.0.0.0'),
+  PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+  LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
+
+  DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
+  DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
+  /** Signs sessions and preview tokens. Long, random, stable. */
+  APP_SECRET: z.string().min(32, 'APP_SECRET must be at least 32 characters'),
+
+  /** Public URL of the API/admin, without trailing slash. */
+  PUBLIC_URL: z.url().default('http://localhost:4000'),
+  /** Public URL of the site; the only origin allowed to call public routes from a browser. */
+  SITE_URL: z.url().default('http://localhost:4321'),
+
+  /** Built admin SPA (`nuxt generate` output). Served by the admin role. Empty = not served (development). */
+  ADMIN_DIST: z.string().default(''),
+
+  STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
+  STORAGE_LOCAL_ROOT: z.string().default('.data/uploads'),
+  /** Public base URL of stored files. Empty = `${PUBLIC_URL}/uploads`. */
+  STORAGE_PUBLIC_BASE_URL: z.string().default(''),
+  STORAGE_S3_BUCKET: z.string().default(''),
+  STORAGE_S3_REGION: z.string().default('auto'),
+  STORAGE_S3_ENDPOINT: z.string().default(''),
+  STORAGE_S3_ACCESS_KEY_ID: z.string().default(''),
+  STORAGE_S3_SECRET_ACCESS_KEY: z.string().default(''),
+  STORAGE_S3_FORCE_PATH_STYLE: bool.default(false),
+  STORAGE_S3_PREFIX: z.string().default(''),
+
+  MIGRATE_ON_START: bool.default(false),
+  MIGRATIONS_DIR: z.string().default('../../packages/db/migrations'),
+  DEPLOY_DEBOUNCE_MS: z.coerce.number().int().min(0).default(30_000),
+
+  /** JSON body limit for ordinary requests. Uploads have their own limit (MAX_UPLOAD_BYTES). */
+  BODY_LIMIT_BYTES: z.coerce.number().int().min(1024).default(1024 * 1024)
+})
+
+export type Env = z.infer<typeof Env>
+
+export interface Config extends Env {
+  /** Whether this process serves the admin routes. */
+  serveAdmin: boolean
+  /** Whether this process serves the visitor-facing routes. */
+  servePublic: boolean
+  siteOrigin: string
+  storageBaseUrl: string
+}
+
+/** Parses the environment; prints every problem and exits on invalid configuration. */
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  const parsed = Env.safeParse(env)
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) console.error(`[config] ${issue.path.join('.')}: ${issue.message}`)
+    process.exit(1)
+  }
+  const value = parsed.data
+  return {
+    ...value,
+    STORAGE_LOCAL_ROOT: resolve(value.STORAGE_LOCAL_ROOT),
+    MIGRATIONS_DIR: resolve(value.MIGRATIONS_DIR),
+    ADMIN_DIST: value.ADMIN_DIST ? resolve(value.ADMIN_DIST) : '',
+    serveAdmin: value.SHADE_API_ROLE !== 'public',
+    servePublic: value.SHADE_API_ROLE !== 'admin',
+    siteOrigin: new URL(value.SITE_URL).origin,
+    storageBaseUrl: value.STORAGE_PUBLIC_BASE_URL || `${value.PUBLIC_URL.replace(/\/+$/, '')}/uploads`
+  }
+}

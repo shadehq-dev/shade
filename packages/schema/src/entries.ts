@@ -1,0 +1,122 @@
+import * as z from 'zod'
+import { Id, ListQuery, Timestamp } from './common'
+import { PublicMedia } from './public'
+
+/*
+ * API shapes of collection entries. An entry's own fields live in `data` (typed per collection with
+ * `EntryData<typeof collection>` from @shadecms/collections); system state lives in `meta`, so a field
+ * named "status" never collides with the entry's publishing status.
+ */
+
+export const EntryStatus = z.enum(['draft', 'published'])
+export type EntryStatus = z.infer<typeof EntryStatus>
+
+export const EntryMeta = z.object({
+  /** `draft` until first published; `published` while a version is live. Collections without drafts: always `published`. */
+  status: EntryStatus,
+  latestVersionId: Id.nullable(),
+  publishedVersionId: Id.nullable(),
+  publishedAt: Timestamp.nullable(),
+  /** The working copy differs from the published version. */
+  hasUnpublishedChanges: z.boolean(),
+  createdAt: Timestamp,
+  updatedAt: Timestamp,
+  createdBy: Id.nullable(),
+  updatedBy: Id.nullable()
+})
+export type EntryMeta = z.infer<typeof EntryMeta>
+
+/** One entry. Singletons have id `"1"`. */
+export interface Entry<T = Record<string, unknown>> {
+  id: string
+  collection: string
+  data: T
+  meta: EntryMeta
+}
+
+export const EntryVersionSummary = z.object({
+  id: Id,
+  entryId: z.string(),
+  note: z.string().nullable(),
+  authorId: Id.nullable(),
+  authorName: z.string().nullable(),
+  createdAt: Timestamp,
+  isPublished: z.boolean()
+})
+export type EntryVersionSummary = z.infer<typeof EntryVersionSummary>
+
+export interface EntryVersion<T = Record<string, unknown>> extends EntryVersionSummary {
+  data: T
+}
+
+/** Comparison operators for `where`. `contains` is case-insensitive substring on text columns. */
+export const FILTER_OPERATORS = ['eq', 'ne', 'in', 'nin', 'gt', 'gte', 'lt', 'lte', 'contains', 'exists'] as const
+export type FilterOperator = (typeof FILTER_OPERATORS)[number]
+
+/**
+ * `{ "<field path>": { "<operator>": value } }`, e.g. `{ "seniority": { "eq": "senior" }, "seo.noindex": { "eq": false } }`.
+ * Field paths address columns (scalars, groups with dots, `<relation>` for the related id).
+ * The service rejects unknown paths and operators that do not fit the column type (VALIDATION).
+ */
+export const EntryFilter = z.record(
+  z.string().regex(/^[a-zA-Z][\w]*(\.[a-zA-Z][\w]*)*$/).max(100),
+  z.partialRecord(z.enum(FILTER_OPERATORS), z.unknown())
+)
+export type EntryFilter = z.infer<typeof EntryFilter>
+
+/** Query string of list endpoints. `where` is URL-encoded JSON. `sort`: field path, `-` prefix for descending. */
+export const EntryListQuery = ListQuery.omit({ order: true }).extend({
+  where: z.string().max(4000).transform((value, ctx) => {
+    try {
+      return EntryFilter.parse(JSON.parse(value))
+    } catch {
+      ctx.addIssue({ code: 'custom', message: '`where` must be JSON like {"field":{"eq":"value"}}' })
+      return z.NEVER
+    }
+  }).optional(),
+  /** Drafts (working copies), only published entries, or both. Admin default: `any`. */
+  status: z.enum(['draft', 'published', 'any']).default('any'),
+  /** How deep relations are populated with the related entries (0 = ids only). */
+  depth: z.coerce.number().int().min(0).max(2).default(0)
+})
+export type EntryListQuery = z.infer<typeof EntryListQuery>
+
+export const CreateEntryInput = z.object({
+  /** Validated against the collection's fields by the service (`buildEntrySchema`). */
+  data: z.record(z.string(), z.unknown()),
+  note: z.string().trim().max(200).optional()
+})
+export type CreateEntryInput = z.infer<typeof CreateEntryInput>
+
+export const SaveEntryInput = z.object({
+  data: z.record(z.string(), z.unknown()),
+  /** The version the editor started from; CONFLICT when someone else saved in between. */
+  baseVersionId: Id.nullable(),
+  note: z.string().trim().max(200).optional()
+})
+export type SaveEntryInput = z.infer<typeof SaveEntryInput>
+
+export const PublishEntryInput = z.object({
+  /** Version to publish; default the latest. */
+  versionId: Id.optional()
+})
+export type PublishEntryInput = z.infer<typeof PublishEntryInput>
+
+/** A published entry as the read API returns it to the site build. */
+export interface PublicEntry<T = Record<string, unknown>> {
+  id: string
+  collection: string
+  data: T
+  /** Media referenced by `data`, keyed by id (like `PublicPage.media`). */
+  media: Record<string, PublicMedia>
+  /** Paths of pages referenced by links in `data`, keyed by page id. */
+  links: Record<string, string>
+  publishedAt: string
+  updatedAt: string
+}
+
+export const PublicEntryListQuery = ListQuery.omit({ order: true }).extend({
+  where: EntryListQuery.shape.where,
+  depth: EntryListQuery.shape.depth
+})
+export type PublicEntryListQuery = z.infer<typeof PublicEntryListQuery>

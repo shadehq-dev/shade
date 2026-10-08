@@ -1,0 +1,129 @@
+<script setup lang="ts">
+import type { FieldOf } from '@shadecms/schema'
+
+type Item = Record<string, unknown>
+
+/**
+ * List of items, each edited with the nested `field.fields` via FieldRenderer.
+ * - Collapsible items titled by `item[field.itemLabel]` (fallback "Item N"); new items open expanded.
+ * - Add (each field's empty value), remove, move up/down (drag and drop arrives with the visual editor).
+ * - Add is disabled at `field.max`, remove at `field.min`.
+ * - Every change emits a new array; the model is never mutated in place.
+ */
+const props = defineProps<{ field: FieldOf<'repeater'>, path?: string }>()
+const model = defineModel<Item[] | null>({ default: () => [] })
+
+const items = computed<Item[]>(() => model.value ?? [])
+const atMax = computed(() => props.field.max !== undefined && items.value.length >= props.field.max)
+const atMin = computed(() => props.field.min !== undefined && items.value.length <= props.field.min)
+
+// Open/closed per item, kept by index (moves swap them along).
+const open = ref<boolean[]>(items.value.map(() => false))
+
+function titleOf(item: Item, index: number): string {
+  const label = props.field.itemLabel ? item[props.field.itemLabel] : undefined
+  return typeof label === 'string' && label.trim() ? label : `Item ${index + 1}`
+}
+
+function updateItem(index: number, name: string, value: unknown) {
+  model.value = items.value.with(index, { ...items.value[index], [name]: value })
+}
+
+function add() {
+  if (atMax.value) return
+  model.value = [...items.value, emptyItem(props.field.fields)]
+  open.value = [...open.value, true]
+}
+
+function remove(index: number) {
+  if (atMin.value) return
+  model.value = items.value.filter((_, i) => i !== index)
+  open.value = open.value.filter((_, i) => i !== index)
+}
+
+function move(index: number, by: -1 | 1) {
+  const target = index + by
+  if (target < 0 || target >= items.value.length) return
+  const next = [...items.value]
+  ;[next[index], next[target]] = [next[target]!, next[index]!]
+  const nextOpen = [...open.value]
+  ;[nextOpen[index], nextOpen[target]] = [nextOpen[target] ?? false, nextOpen[index] ?? false]
+  model.value = next
+  open.value = nextOpen
+}
+
+const childPath = (index: number, name: string) => `${props.path ?? props.field.name}.${index}.${name}`
+</script>
+
+<template>
+  <div class="flex flex-col gap-2">
+    <div
+      v-for="(item, index) in items"
+      :key="index"
+      class="rounded-md ring ring-default"
+    >
+      <div class="flex items-center gap-1 px-2 py-1.5">
+        <UButton
+          :icon="open[index] ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'"
+          color="neutral"
+          variant="ghost"
+          size="sm"
+          :aria-label="open[index] ? 'Collapse' : 'Expand'"
+          @click="open[index] = !open[index]"
+        />
+        <button type="button" class="min-w-0 flex-1 truncate text-left text-sm font-medium" @click="open[index] = !open[index]">
+          {{ titleOf(item, index) }}
+        </button>
+        <UButton
+          icon="i-lucide-arrow-up"
+          color="neutral"
+          variant="ghost"
+          size="sm"
+          aria-label="Move up"
+          :disabled="index === 0"
+          @click="move(index, -1)"
+        />
+        <UButton
+          icon="i-lucide-arrow-down"
+          color="neutral"
+          variant="ghost"
+          size="sm"
+          aria-label="Move down"
+          :disabled="index === items.length - 1"
+          @click="move(index, 1)"
+        />
+        <UButton
+          icon="i-lucide-trash"
+          color="neutral"
+          variant="ghost"
+          size="sm"
+          aria-label="Remove"
+          :disabled="atMin"
+          @click="remove(index)"
+        />
+      </div>
+      <div v-if="open[index]" class="flex flex-col gap-3 border-t border-default p-3">
+        <FieldRenderer
+          v-for="child in field.fields"
+          :key="child.name"
+          :field="child"
+          :path="childPath(index, child.name)"
+          :model-value="item[child.name]"
+          @update:model-value="updateItem(index, child.name, $event)"
+        />
+      </div>
+    </div>
+    <UButton
+      color="neutral"
+      variant="outline"
+      icon="i-lucide-plus"
+      :label="field.addLabel ?? 'Add item'"
+      :disabled="atMax"
+      class="w-fit"
+      @click="add"
+    />
+    <p v-if="atMax" class="text-xs text-muted">
+      Maximum of {{ field.max }} reached.
+    </p>
+  </div>
+</template>

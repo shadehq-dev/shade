@@ -1,0 +1,24 @@
+---
+import type { hero } from '../../definitions/hero'
+import type { BlockComponentProps } from '../../render'
+import Image from '../Image.astro'
+import Button from '../parts/Button.astro'
+
+type Props = BlockComponentProps<typeof hero>
+
+const { variant, props, context } = Astro.props
+---
+
+<section class="hero" data-variant={variant}>
+  <!-- TODO(04-site-publish): layout per variant (centered, split, background) using theme variables only. -->
+  <div class="hero__text">
+    {props.eyebrow && <p class="hero__eyebrow">{props.eyebrow}</p>}
+    <h1>{props.headline}</h1>
+    {props.subheadline && <p>{props.subheadline}</p>}
+    <div class="hero__actions">
+      <Button label={props.primaryLabel} link={props.primaryLink} context={context} />
+      <Button label={props.secondaryLabel} link={props.secondaryLink} context={context} style="secondary" />
+    </div>
+  </div>
+  <Image image={props.image} context={context} loading="eager" priority sizes="(min-width: 1024px) 50vw, 100vw" />
+</section>

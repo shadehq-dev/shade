@@ -1,0 +1,36 @@
+# 0019 — Built for the Dutch and European market
+
+## Context
+Most clients are Dutch businesses; SHADE aims at the European market. That affects the admin's language,
+privacy, accessibility and the providers behind foundation services (0012).
+
+## Decision
+**Admin interface in Dutch and English from the start.**
+- Every text in the admin goes through translation keys; Dutch and English ship first, more European languages
+  can be added as files.
+- Each editor picks their admin language; the default follows the browser.
+- Dates, numbers and currency are formatted for the chosen language (EUR by default).
+- The admin text is prepared for translation while the screens move into feature folders (0009), so no screen is
+  touched twice. Plugins ship their own admin translations in their `admin/` part.
+- This is separate from content languages (0015).
+
+**Privacy (GDPR) by default.**
+- Each client's data stays on their own server (0005), chosen in an EU region.
+- Analytics (0012) is privacy-friendly by default; anything that needs consent goes through a consent banner
+  provided by core, never by individual plugins.
+- Visitor data can be exported and deleted across core and every plugin, including plugins that are switched off
+  (0011).
+
+**Accessibility.**
+- The European Accessibility Act applies to e-commerce and other consumer services. Blocks, the site's live
+  parts and visitor flows (checkout, booking, login) target WCAG 2.1 AA.
+- The editor helps where it can (required alt text already blocks publishing; heading order and contrast
+  warnings can follow).
+
+**EU-first providers** behind foundation services: Mollie for payments (0006), EU-based email delivery, no
+service that moves visitor data outside the EU without the client choosing it.
+
+## Consequences
+- An admin translation dependency (Nuxt's i18n module) is added when the admin screens move; confirmed then.
+- Commerce has to handle EU VAT rules when it is built.
+- Accessibility checks join the browser tests.

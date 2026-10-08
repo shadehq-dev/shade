@@ -1,0 +1,23 @@
+---
+import { getSiteData } from '../lib/shade'
+import Base from '../layouts/Base.astro'
+
+const site = await getSiteData()
+// TODO(04-site-publish): make the 404 content editable (a page with slug "404" or a setting).
+---
+
+<Base
+  site={site}
+  seo={{
+    title: `Page not found · ${site.settings.siteName}`,
+    description: '',
+    image: null,
+    noindex: true,
+    canonical: `${site.settings.siteUrl}/404`
+  }}
+>
+  <section class="container">
+    <h1>Page not found</h1>
+    <p>The page you are looking for does not exist. <a href="/">Go to the home page</a>.</p>
+  </section>
+</Base>

@@ -1,0 +1,26 @@
+---
+import type { features } from '../../definitions/features'
+import type { BlockComponentProps } from '../../render'
+import { resolveLink } from '../../render'
+
+type Props = BlockComponentProps<typeof features>
+
+const { variant, props, context } = Astro.props
+---
+
+<section class="features" data-variant={variant} data-columns={props.columns}>
+  <!-- TODO(04-site-publish): grid/list/cards layouts; icons as inline SVG (build-time Lucide lookup, no icon font). -->
+  {props.headline && <h2>{props.headline}</h2>}
+  {props.intro && <p>{props.intro}</p>}
+  <ul>
+    {props.items.map((item) => {
+      const link = resolveLink(item.link, context)
+      return (
+        <li>
+          <h3>{link ? <a {...link}>{item.title}</a> : item.title}</h3>
+          {item.description && <p>{item.description}</p>}
+        </li>
+      )
+    })}
+  </ul>
+</section>

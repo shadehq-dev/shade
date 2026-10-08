@@ -1,0 +1,334 @@
+import { randomUUID } from 'node:crypto'
+import { tables, type DbOrTx } from '@shadecms/db'
+import {
+  ALLOWED_IMAGE_MIME,
+  IMAGE_VARIANT_WIDTHS,
+  MAX_UPLOAD_BYTES,
+  MediaListQuery,
+  UpdateMediaInput,
+  type Media,
+  type MediaUsage,
+  type MediaVariant,
+  type Paginated,
+  type VariantFormat
+} from '@shadecms/schema'
+import { and, count, desc, eq, ilike, like, or, type SQL } from 'drizzle-orm'
+import * as z from 'zod'
+import type { ServiceContext } from '../context'
+import { conflict, forbidden, notFound, parseInput, validation } from '../errors'
+import { createVariants, readImageInfo, stripMetadata } from '../images'
+import { assertCan } from '../permissions'
+import type { StorageDriver } from '../storage'
+import { likePattern, normalizeUuid, pageOf, toIso } from './_shared'
+import { recordAudit, SYSTEM_ACTOR_ID } from './audit'
+import { findMediaUsers } from './entries/refs'
+
+/** A file received by the upload route. Everything here is client-supplied and untrusted. */
+export interface UploadedFile {
+  filename: string
+  /** Content-Type the client claimed. Informational only — the real type is sniffed from `data`. */
+  claimedMime?: string
+  data: Uint8Array
+}
+
+type MediaRow = typeof tables.media.$inferSelect
+
+/** Routes pass the query already parsed (`missingAlt` a boolean); MCP and tests may pass the raw string. */
+const ParsedMediaListQuery = MediaListQuery.extend({ missingAlt: z.union([z.boolean(), z.stringbool()]).optional() })
+
+/** File extension per stored format (never taken from the client's filename). */
+const EXTENSION: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'image/avif': 'avif',
+  'image/gif': 'gif'
+}
+const VARIANT_EXTENSION: Record<VariantFormat, string> = { avif: 'avif', webp: 'webp', jpeg: 'jpg', png: 'png' }
+
+function toMedia(storage: StorageDriver, row: MediaRow): Media {
+  return {
+    id: row.id,
+    filename: row.filename,
+    storageKey: row.storageKey,
+    mime: row.mime,
+    size: row.size,
+    width: row.width,
+    height: row.height,
+    alt: row.alt,
+    focal: row.focal ?? null,
+    url: storage.url(row.storageKey),
+    variants: row.variants.map(variant => ({ ...variant, url: storage.url(variant.storageKey) })),
+    createdBy: row.createdBy,
+    createdAt: toIso(row.createdAt)
+  }
+}
+
+async function findRow(db: DbOrTx, id: string, lock = false): Promise<MediaRow> {
+  const key = normalizeUuid(id)
+  if (!key) throw notFound('Media item not found')
+  const query = db.select().from(tables.media).where(eq(tables.media.id, key))
+  const [row] = lock ? await query.for('update') : await query
+  if (!row) throw notFound('Media item not found')
+  return row
+}
+
+/** Display name: no folders, no control characters, at most 200 characters, never empty. */
+function sanitizeFilename(filename: string): string {
+  const base = filename.split(/[\\/]/).pop() ?? ''
+  // eslint-disable-next-line no-control-regex
+  const clean = base.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 200)
+  return clean || 'image'
+}
+
+/** Every place a media item is used: entries (working copy or published) and the default social image. */
+async function usageOf(db: DbOrTx, id: string): Promise<MediaUsage[]> {
+  const usage: MediaUsage[] = (await findMediaUsers(db, id)).map(user => ({
+    kind: 'entry',
+    collection: user.collection,
+    id: user.id,
+    title: user.title,
+    in: user.in,
+    locations: user.locations
+  }))
+  const [settings] = await db.select({ values: tables.settings.values }).from(tables.settings)
+  const seoImage = (settings?.values as { defaultSeo?: { image?: { mediaId?: string } | null } } | undefined)?.defaultSeo?.image
+  if (seoImage?.mediaId === id) {
+    usage.push({ kind: 'settings', collection: null, id: 'settings', title: 'Site settings', in: ['latest', 'published'], locations: ['defaultSeo.image'] })
+  }
+  return usage
+}
+
+/**
+ * Lists media, newest first.
+ * - Permission: `media.read`.
+ * - `search` matches filename and alt (ILIKE). `mime`: exact, or `image/*` → `LIKE 'image/%'`.
+ * - `missingAlt` → `alt = ''`. Paginate.
+ * - Map rows to `Media` adding `url`/variant urls via `ctx.storage.url(key)`.
+ */
+export async function listMedia(ctx: ServiceContext, query: z.input<typeof ParsedMediaListQuery>): Promise<Paginated<Media>> {
+  assertCan(ctx.actor, 'media.read')
+  const parsed = parseInput(ParsedMediaListQuery, query)
+  const conditions: (SQL | undefined)[] = []
+  if (parsed.search) {
+    const pattern = likePattern(parsed.search)
+    conditions.push(or(ilike(tables.media.filename, pattern), ilike(tables.media.alt, pattern)))
+  }
+  if (parsed.mime) {
+    conditions.push(parsed.mime.endsWith('/*')
+      ? like(tables.media.mime, `${parsed.mime.slice(0, -2)}/%`)
+      : eq(tables.media.mime, parsed.mime))
+  }
+  if (parsed.missingAlt) conditions.push(eq(tables.media.alt, ''))
+  const where = and(...conditions)
+  const { limit, offset } = pageOf(parsed)
+  const [rows, [total]] = await Promise.all([
+    ctx.db.select().from(tables.media).where(where).orderBy(desc(tables.media.createdAt), desc(tables.media.id)).limit(limit).offset(offset),
+    ctx.db.select({ value: count() }).from(tables.media).where(where)
+  ])
+  const storage = ctx.storage
+  return { items: rows.map(row => toMedia(storage, row)), total: total?.value ?? 0, page: parsed.page, perPage: parsed.perPage }
+}
+
+/** One media item. Permission: `media.read`. NOT_FOUND. */
+export async function getMedia(ctx: ServiceContext, id: string): Promise<Media> {
+  assertCan(ctx.actor, 'media.read')
+  return toMedia(ctx.storage, await findRow(ctx.db, id))
+}
+
+/**
+ * Stores an uploaded image.
+ * - Permission: `media.upload`.
+ * - Validate: `data.byteLength` ≤ MAX_UPLOAD_BYTES (VALIDATION), `readImageInfo(data)` not null and its
+ *   sniffed mime in ALLOWED_IMAGE_MIME (VALIDATION "Unsupported file type") — never trust `claimedMime`
+ *   or the extension.
+ * - Sanitise `filename` for display (strip paths and control characters, max 200 chars).
+ * - `stripMetadata` (removes EXIF incl. GPS) before storing anything.
+ * - Storage key: `media/<yyyy>/<mm>/<id>.<ext>` where id is a new uuid and ext comes from the sniffed mime
+ *   (never from the client filename). Variants: `media/<yyyy>/<mm>/<id>-<width>.<format>`.
+ * - Store the original, then `createVariants(data, info, IMAGE_VARIANT_WIDTHS)` — no upscaling — and store each.
+ * - Insert the row with `alt: ''`, `focal: null`, variants, createdBy = actor.
+ * - If the insert fails, delete the stored objects (best effort) before rethrowing.
+ * - Audit `media.upload`. After commit run the `onMediaUpload` hook.
+ */
+export async function uploadMedia(ctx: ServiceContext, file: UploadedFile): Promise<Media> {
+  assertCan(ctx.actor, 'media.upload')
+  const createdBy = ctx.actor.id === SYSTEM_ACTOR_ID ? null : ctx.actor.id
+  const filename = sanitizeFilename(file.filename)
+  if (file.data.byteLength > MAX_UPLOAD_BYTES) {
+    throw validation(`"${filename}" is larger than ${MAX_UPLOAD_BYTES / 1024 / 1024} MB`)
+  }
+  const sniffed = await readImageInfo(file.data)
+  if (!sniffed || !(ALLOWED_IMAGE_MIME as readonly string[]).includes(sniffed.mime)) {
+    throw validation(`Unsupported file type for "${filename}": use JPEG, PNG, WebP, AVIF or GIF`)
+  }
+
+  const data = await stripMetadata(file.data, sniffed.mime)
+  // Orientation is baked in now, so the stored file's own dimensions are the displayed ones.
+  const info = (await readImageInfo(data)) ?? sniffed
+  const generated = await createVariants(data, info, IMAGE_VARIANT_WIDTHS)
+
+  const id = randomUUID()
+  const now = new Date()
+  const folder = `media/${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, '0')}`
+  const storageKey = `${folder}/${id}.${EXTENSION[info.mime]}`
+  const variants: MediaVariant[] = generated.map(variant => ({
+    width: variant.width,
+    height: variant.height,
+    format: variant.format,
+    storageKey: `${folder}/${id}-${variant.width}.${VARIANT_EXTENSION[variant.format]}`,
+    size: variant.data.byteLength
+  }))
+
+  const storage = ctx.storage
+  const stored: string[] = []
+  let row: MediaRow
+  try {
+    await storage.put(storageKey, data, { contentType: info.mime })
+    stored.push(storageKey)
+    for (const [index, variant] of variants.entries()) {
+      await storage.put(variant.storageKey, generated[index]!.data, { contentType: `image/${variant.format}` })
+      stored.push(variant.storageKey)
+    }
+    row = await ctx.db.transaction(async (tx) => {
+      const [inserted] = await tx.insert(tables.media).values({
+        id,
+        filename,
+        storageKey,
+        mime: info.mime,
+        size: data.byteLength,
+        width: info.width,
+        height: info.height,
+        alt: '',
+        focal: null,
+        variants,
+        createdBy,
+        createdAt: now
+      }).returning()
+      await recordAudit(tx, ctx, {
+        action: 'media.upload',
+        targetType: 'media',
+        targetId: id,
+        summary: `Uploaded "${filename}"`,
+        meta: { mime: info.mime, size: data.byteLength, width: info.width, height: info.height }
+      })
+      return inserted!
+    })
+  } catch (error) {
+    await Promise.allSettled(stored.map(key => storage.delete(key)))
+    throw error
+  }
+
+  const media = toMedia(storage, row)
+  await ctx.hooks.run(ctx, 'onMediaUpload', { media })
+  return media
+}
+
+/**
+ * Updates alt text, focal point or display filename.
+ * - Permission: `media.update`. NOT_FOUND. Validate with `UpdateMediaInput`.
+ * - **ai role may only change `alt`**: if `ctx.actor.role === 'ai'` and `focal` or `filename` is present,
+ *   throw FORBIDDEN (do not silently drop fields).
+ * - Changing alt or focal affects the live site: request a deploy when the item is used by published
+ *   content (see `getMediaUsage`).
+ * - Audit `media.update` with before/after alt.
+ */
+export async function updateMedia(ctx: ServiceContext, id: string, input: z.input<typeof UpdateMediaInput>): Promise<Media> {
+  assertCan(ctx.actor, 'media.update')
+  const changes = parseInput(UpdateMediaInput, input)
+  if (ctx.actor.role === 'ai' && (changes.focal !== undefined || changes.filename !== undefined)) {
+    throw forbidden('AI users may only change alt text')
+  }
+
+  let changedLive = false
+  const row = await ctx.db.transaction(async (tx) => {
+    const before = await findRow(tx, id, true)
+    const set: Partial<MediaRow> = {}
+    if (changes.alt !== undefined && changes.alt !== before.alt) set.alt = changes.alt
+    if (changes.focal !== undefined && JSON.stringify(changes.focal) !== JSON.stringify(before.focal ?? null)) set.focal = changes.focal
+    if (changes.filename !== undefined && changes.filename !== before.filename) set.filename = changes.filename
+    if (!Object.keys(set).length) return before
+
+    const [after] = await tx.update(tables.media).set(set).where(eq(tables.media.id, before.id)).returning()
+    const fields = Object.keys(set)
+    await recordAudit(tx, ctx, {
+      action: 'media.update',
+      targetType: 'media',
+      targetId: before.id,
+      summary: `Updated ${fields.join(', ')} of "${after!.filename}"`,
+      meta: { fields, ...(set.alt !== undefined ? { altBefore: before.alt, altAfter: set.alt } : {}) }
+    })
+    changedLive = set.alt !== undefined || set.focal !== undefined
+    return after!
+  })
+
+  if (changedLive && (await usageOf(ctx.db, row.id)).some(use => use.in.includes('published'))) {
+    ctx.deploy.request(`Media "${row.filename}" updated`, ctx.actor.id)
+  }
+  return toMedia(ctx.storage, row)
+}
+
+/**
+ * Finds every reference to a media item.
+ * - Permission: `media.read`. NOT_FOUND.
+ * - Image/file fields of every collection (main tables = working copies, versions = published version only),
+ *   `mediaId`s inside block trees, and `settings.defaultSeo.image`. Older history does not count.
+ * - Each hit names the entry (title, or the singleton's name) and the field paths (`seo.image`, `content`).
+ */
+export async function getMediaUsage(ctx: ServiceContext, id: string): Promise<MediaUsage[]> {
+  assertCan(ctx.actor, 'media.read')
+  const row = await findRow(ctx.db, id)
+  return usageOf(ctx.db, row.id)
+}
+
+/**
+ * Deletes a media item and its stored files.
+ * - Permission: `media.delete`. NOT_FOUND.
+ * - CONFLICT when `getMediaUsage` is non-empty (list where it is used). Old, non-latest,
+ *   non-published versions do not count — their reference becomes null (`on delete set null`).
+ * - Delete the row in a transaction, then the original and every variant from storage after commit
+ *   (a failed file delete leaves an orphan, never a broken reference).
+ * - Audit `media.delete` with filename in meta.
+ */
+export async function deleteMedia(ctx: ServiceContext, id: string): Promise<void> {
+  assertCan(ctx.actor, 'media.delete')
+  const row = await ctx.db.transaction(async (tx) => {
+    const current = await findRow(tx, id, true)
+    const usage = await usageOf(tx, current.id)
+    if (usage.length) {
+      throw conflict(`"${current.filename}" is still used in ${usage.map(use => use.title).join(', ')}. Remove it there first.`)
+    }
+    await tx.delete(tables.media).where(eq(tables.media.id, current.id))
+    await recordAudit(tx, ctx, {
+      action: 'media.delete',
+      targetType: 'media',
+      targetId: current.id,
+      summary: `Deleted "${current.filename}"`,
+      meta: { filename: current.filename }
+    })
+    return current
+  })
+  const storage = ctx.storage
+  await Promise.allSettled([row.storageKey, ...row.variants.map(variant => variant.storageKey)].map(key => storage.delete(key)))
+}
+
+/**
+ * Collects every `mediaId` referenced anywhere in a JSON value (block trees, layout, SEO),
+ * with a dotted location for each (`0.props.image`, `2.props.items.1.image`).
+ */
+export function findMediaReferences(value: unknown): { mediaId: string, location: string }[] {
+  const out: { mediaId: string, location: string }[] = []
+  const visit = (node: unknown, location: string) => {
+    if (Array.isArray(node)) {
+      node.forEach((item, index) => visit(item, location ? `${location}.${index}` : String(index)))
+    } else if (node && typeof node === 'object') {
+      const record = node as Record<string, unknown>
+      if (typeof record.mediaId === 'string') out.push({ mediaId: record.mediaId, location })
+      for (const [key, child] of Object.entries(record)) {
+        if (key !== 'mediaId') visit(child, location ? `${location}.${key}` : key)
+      }
+    }
+  }
+  visit(value, '')
+  return out
+}

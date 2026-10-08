@@ -1,0 +1,31 @@
+{
+  "name": "@shadecms/blocks",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./astro": "./src/astro/index.ts",
+    "./astro/*": "./src/astro/*"
+  },
+  "scripts": {
+    "typecheck": "astro check --root ."
+  },
+  "dependencies": {
+    "@shadecms/schema": "workspace:*",
+    "zod": "^4.6.5"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.10",
+    "astro": "^7.3.5",
+    "typescript": "^6.0.3"
+  },
+  "peerDependencies": {
+    "astro": "^7.3.5"
+  },
+  "peerDependenciesMeta": {
+    "astro": {
+      "optional": true
+    }
+  }
+}

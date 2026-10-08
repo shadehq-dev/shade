@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Typecheck and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Integration tests (@shadecms/db/testing) create a throwaway database per test on this server.
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: shade
+          POSTGRES_PASSWORD: shade
+          POSTGRES_DB: shade
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U shade -d shade"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      SHADE_TEST_DATABASE_URL: postgres://shade:shade@localhost:5432/shade
+    steps:
+      - uses: actions/checkout@v4
+
+      # Uses the pnpm version from package.json "packageManager".
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      # Also runs `nuxt prepare` (apps/cms postinstall), which generates the types typecheck needs.
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm typecheck
+
+      - run: pnpm test

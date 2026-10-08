@@ -1,0 +1,22 @@
+node_modules
+.env
+.env.*
+!.env.example
+
+# Nuxt / Nitro
+.nuxt
+.output
+.data
+.nitro
+.cache
+
+# Astro
+dist
+.astro
+
+# Misc
+*.log
+.DS_Store
+coverage
+*.tsbuildinfo
+apps/api/dist

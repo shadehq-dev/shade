@@ -1,0 +1,85 @@
+<script setup lang="ts">
+import type { FormSubmitEvent } from '@nuxt/ui'
+import { Password, type User } from '@shadecms/schema'
+import * as z from 'zod'
+
+/** Sets another user's password (admins). Their sessions are signed out by the API. */
+const props = defineProps<{ user: User | null }>()
+const emit = defineEmits<{ saved: [] }>()
+const open = defineModel<boolean>('open', { default: false })
+
+const schema = z.object({ newPassword: Password })
+const state = reactive<{ newPassword?: string }>({})
+const form = useTemplateRef('form')
+const saving = ref(false)
+const errorMessage = ref<string>()
+
+watch(open, (isOpen) => {
+  if (!isOpen) return
+  state.newPassword = undefined
+  errorMessage.value = undefined
+})
+
+async function onSubmit(event: FormSubmitEvent<z.output<typeof schema>>) {
+  if (!props.user) return
+  saving.value = true
+  errorMessage.value = undefined
+  try {
+    await $fetch('/api/account/password', { method: 'POST', body: { userId: props.user.id, newPassword: event.data.newPassword } })
+    emit('saved')
+    open.value = false
+  } catch (error) {
+    const fieldErrors = apiFormErrors(error)
+    if (fieldErrors.length) form.value?.setErrors(fieldErrors)
+    else errorMessage.value = apiErrorMessage(error)
+  } finally {
+    saving.value = false
+  }
+}
+</script>
+
+<template>
+  <UModal v-model:open="open" :title="`Set password for ${user?.name ?? ''}`">
+    <template #body>
+      <UForm
+        ref="form"
+        :schema="schema"
+        :state="state"
+        class="flex flex-col gap-4"
+        @submit="onSubmit"
+      >
+        <UFormField
+          label="New password"
+          name="newPassword"
+          help="At least 12 characters. Their current sessions end."
+          required
+        >
+          <UInput
+            v-model="state.newPassword"
+            type="password"
+            autocomplete="new-password"
+            class="w-full"
+            autofocus
+          />
+        </UFormField>
+
+        <UAlert
+          v-if="errorMessage"
+          color="error"
+          variant="subtle"
+          :description="errorMessage"
+        />
+
+        <div class="flex justify-end gap-2">
+          <UButton
+            color="neutral"
+            variant="ghost"
+            label="Cancel"
+            @click="open = false"
+          />
+          <UButton type="submit" label="Set password" :loading="saving" />
+        </div>
+      </UForm>
+    </template>
+  </UModal>
+</template>

@@ -1,0 +1,14 @@
+---
+import type { grid } from '../../definitions/grid'
+import type { BlockComponentProps } from '../../render'
+import BlockRenderer from '../BlockRenderer.astro'
+
+type Props = BlockComponentProps<typeof grid>
+
+const { variant, props, children, context } = Astro.props
+---
+
+<div class="grid" data-variant={variant} data-columns={props.columns} data-gap={props.gap}>
+  <!-- TODO(05-visual-editor): responsive grid (1 → 2 → props.columns), cards variant wraps items on --color-surface. -->
+  <BlockRenderer blocks={children} context={context} />
+</div>

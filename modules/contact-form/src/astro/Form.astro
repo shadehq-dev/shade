@@ -1,0 +1,30 @@
+---
+/**
+ * Contact form block for the site.
+ * TODO(07-modules):
+ * - Progressive enhancement: a real <form method="post"> to `${apiUrl}/api/visitor/contact-form/submit`,
+ *   enhanced with a small script that posts JSON with fetch, shows `successMessage` or the error inline,
+ *   and records `elapsedMs` since page load.
+ * - Honeypot input `website` visually hidden (not display:none), `tabindex="-1"`, `autocomplete="off"`.
+ * - Labels, required fields, aria-live region for status; styles from theme variables only.
+ * - Needs the public API URL: pass it via the render context or a data attribute set by the site layout.
+ */
+import type { BlockComponentProps } from '@shadecms/blocks'
+import type { contactFormBlock } from '../block'
+
+type Props = BlockComponentProps<typeof contactFormBlock>
+
+const { id, variant, props } = Astro.props
+---
+
+<section class="contact-form" data-variant={variant}>
+  {props.headline && <h2>{props.headline}</h2>}
+  {props.intro && <p>{props.intro}</p>}
+  <form data-form-block-id={id}>
+    <label>Name <input name="name" required maxlength="120" /></label>
+    <label>Email <input name="email" type="email" required maxlength="254" /></label>
+    <label>Message <textarea name="message" required maxlength="5000"></textarea></label>
+    {props.consentLabel && <label><input type="checkbox" name="consent" required /> {props.consentLabel}</label>}
+    <button type="submit">{props.submitLabel}</button>
+  </form>
+</section>

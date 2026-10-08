@@ -1,0 +1,13 @@
+---
+import type { column } from '../../definitions/columns'
+import type { BlockComponentProps } from '../../render'
+import BlockRenderer from '../BlockRenderer.astro'
+
+type Props = BlockComponentProps<typeof column>
+
+const { children, context } = Astro.props
+---
+
+<div class="column">
+  <BlockRenderer blocks={children} context={context} />
+</div>

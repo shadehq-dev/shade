@@ -1,0 +1,21 @@
+---
+import type { columns } from '../../definitions/columns'
+import type { BlockComponentProps } from '../../render'
+import BlockRenderer from '../BlockRenderer.astro'
+
+type Props = BlockComponentProps<typeof columns>
+
+const { variant, props, children, context } = Astro.props
+---
+
+<div
+  class="columns"
+  data-count={variant}
+  data-gap={props.gap}
+  data-align={props.verticalAlign}
+  data-stack={props.stackBelow}
+  data-reverse={props.reverseWhenStacked ? '' : undefined}
+>
+  <!-- TODO(05-visual-editor): CSS grid with `variant` columns, stack below the breakpoint, reverse order when stacked. -->
+  <BlockRenderer blocks={children} context={context} />
+</div>

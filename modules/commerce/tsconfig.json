@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM"],
+    "types": ["node", "astro/client"]
+  },
+  "include": ["src", "drizzle.config.ts"],
+  "exclude": ["src/astro", "src/admin"]
+}

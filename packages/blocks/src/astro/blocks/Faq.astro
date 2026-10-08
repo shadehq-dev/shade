@@ -1,0 +1,24 @@
+---
+import type { faq } from '../../definitions/faq'
+import type { BlockComponentProps } from '../../render'
+import RichTextContent from '../parts/RichTextContent.astro'
+
+type Props = BlockComponentProps<typeof faq>
+
+const { variant, props } = Astro.props
+
+// TODO(04-site-publish): when props.structuredData, emit FAQPage JSON-LD
+// (<script type="application/ld+json" set:html={JSON.stringify(...)} /> — answers as plain text, JSON-escaped `<`).
+---
+
+<section class="faq" data-variant={variant}>
+  <!-- TODO(04-site-publish): accordion via <details>/<summary> (no JS), list and two-column layouts. -->
+  {props.headline && <h2>{props.headline}</h2>}
+  {props.intro && <p>{props.intro}</p>}
+  {props.items.map(item => (
+    <details>
+      <summary>{item.question}</summary>
+      <RichTextContent content={item.answer} />
+    </details>
+  ))}
+</section>

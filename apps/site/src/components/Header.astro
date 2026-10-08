@@ -1,0 +1,31 @@
+---
+/**
+ * Site header from the navigation global.
+ * TODO(04-site-publish): logo/site name linking home, desktop menu with one level of dropdowns
+ * (keyboard accessible), mobile menu toggle (small inline script or <details>), CTA button,
+ * aria-current="page" on the active item. Items whose page link does not resolve are hidden.
+ */
+import { resolveLink } from '@shadecms/blocks'
+import type { PublicSiteData } from '@shadecms/schema'
+
+interface Props {
+  site: PublicSiteData
+}
+
+const { site } = Astro.props
+const context = { media: {}, links: site.links, preview: false }
+---
+
+<header class="site-header">
+  <div class="container">
+    <a href="/" class="site-header__brand">{site.settings.siteName}</a>
+    <nav aria-label="Main">
+      <ul>
+        {site.navigation.items.map((item) => {
+          const link = resolveLink(item.link, context)
+          return link && <li><a {...link}>{item.label}</a></li>
+        })}
+      </ul>
+    </nav>
+  </div>
+</header>

@@ -1,0 +1,167 @@
+import type { FieldDescriptor } from '@shadecms/schema'
+import type { CollectionConfig } from './define'
+import { planCollection, type TablePlan } from './generate/plan'
+import { columnName, RESERVED_NAMES, snakeCase, tableName } from './naming'
+
+// Same pattern as the block registry: filled once at startup (API) or at import time (admin, site).
+const registry = new Map<string, CollectionConfig>()
+
+/**
+ * Registers collections after `validateCollections` passed. Throws on duplicate slugs.
+ * The API registers the instance's content config plus module collections at startup.
+ */
+export function registerCollections(collections: readonly CollectionConfig[]): void {
+  for (const collection of collections) {
+    if (registry.has(collection.slug)) throw new Error(`Collection "${collection.slug}" is already registered`)
+    registry.set(collection.slug, collection)
+  }
+}
+
+export function getCollection(slug: string): CollectionConfig | undefined {
+  return registry.get(slug)
+}
+
+export function listCollections(): CollectionConfig[] {
+  return [...registry.values()]
+}
+
+/** Test helper. */
+export function clearCollections(): void {
+  registry.clear()
+}
+
+/** Tables owned by core (packages/db): no collection or child table may take these names. */
+const CORE_TABLES = new Set(['users', 'sessions', 'api_tokens', 'audit_log', 'theme', 'settings', 'deploys', 'media'])
+
+const KEBAB = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/
+const CAMEL = /^[a-z][a-zA-Z0-9]*$/
+const SCALAR_KINDS = new Set(['text', 'textarea', 'email', 'url', 'slug', 'number', 'toggle', 'date', 'select'])
+const TEXT_KINDS = new Set(['text', 'textarea', 'email', 'url', 'slug'])
+
+export interface ValidateCollectionsOptions {
+  /**
+   * Registered block types, to check `blocks` fields' `allowed` lists. The collections package does not depend
+   * on @shadecms/blocks, so callers pass `listBlocks().map(b => b.type)`. Omitted: that check is skipped.
+   */
+  blockTypes?: readonly string[]
+}
+
+/**
+ * Checks a whole content model before it is registered or generated. Throws one Error listing every problem:
+ * - slugs: kebab-case, unique, not a core table (`users`, `media`, …); every planned table name unique across
+ *   the model, and ≤ 63 bytes like every other identifier (`planCollection` checks lengths).
+ * - field names: camelCase, unique per table (group members become prefixed columns of the same table, so
+ *   `seo.title` and a top-level `seoTitle` clash), not in RESERVED_NAMES once snake_cased.
+ * - relation `to` names an existing collection; singletons cannot be relation targets.
+ * - `titleField` / `slugField` exist at the top level and are text/slug fields; `slugField` should be `unique`.
+ * - `index`/`unique` only on scalar kinds; `listColumns`, `indexes` and `publicApi.fields` reference real fields.
+ * - `blocks` fields: `allowed` types exist in the block registry; `editor: 'visual'` requires a blocks field.
+ * - `ai.write` requires `drafts` (AI only ever writes drafts).
+ */
+export function validateCollections(collections: readonly CollectionConfig[], options: ValidateCollectionsOptions = {}): void {
+  const problems: string[] = []
+  const bySlug = new Map<string, CollectionConfig>()
+  const tableOwners = new Map<string, string>()
+  const blockTypes = options.blockTypes ? new Set(options.blockTypes) : null
+
+  for (const collection of collections) {
+    const where = `Collection "${collection.slug}"`
+    if (!KEBAB.test(collection.slug)) problems.push(`${where}: slug must be kebab-case`)
+    if (bySlug.has(collection.slug)) problems.push(`${where}: duplicate slug`)
+    bySlug.set(collection.slug, collection)
+    const table = tableName(collection.slug)
+    if (CORE_TABLES.has(table) || RESERVED_NAMES.has(table)) problems.push(`${where}: slug "${collection.slug}" is reserved`)
+  }
+
+  for (const collection of collections) {
+    const where = `Collection "${collection.slug}"`
+    const top = new Map(collection.fields.map(field => [field.name, field]))
+
+    /** `prefix`: enclosing group names within the current table; `columns`: names taken in that table. */
+    const visit = (fields: readonly FieldDescriptor[], path: string[], prefix: string[], columns: Set<string>) => {
+      for (const field of fields) {
+        const label = `${where}, field "${[...path, field.name].join('.')}"`
+        if (!CAMEL.test(field.name)) problems.push(`${label}: name must be camelCase`)
+        if (RESERVED_NAMES.has(snakeCase(field.name))) problems.push(`${label}: "${snakeCase(field.name)}" is a reserved name`)
+        const column = columnName(...prefix, field.name)
+        if (columns.has(column)) problems.push(`${label}: name clashes with another field ("${column}")`)
+        columns.add(column)
+        if ((field.index || field.unique) && !SCALAR_KINDS.has(field.kind)) {
+          problems.push(`${label}: index/unique is only allowed on scalar fields`)
+        }
+
+        switch (field.kind) {
+          case 'relation': {
+            const target = bySlug.get(field.to)
+            if (!target) problems.push(`${label}: relation to unknown collection "${field.to}"`)
+            else if (target.singleton) problems.push(`${label}: singletons cannot be relation targets`)
+            break
+          }
+          case 'blocks':
+            for (const type of blockTypes ? field.allowed ?? [] : []) {
+              if (!blockTypes!.has(type)) problems.push(`${label}: unknown block type "${type}"`)
+            }
+            break
+          case 'group':
+            visit(field.fields, [...path, field.name], [...prefix, field.name], columns)
+            break
+          case 'repeater':
+            visit(field.fields, [...path, field.name], [], new Set())
+            break
+        }
+      }
+    }
+    visit(collection.fields, [], [], new Set())
+
+    const checkTop = (name: string | undefined, what: string, kinds: Set<string>) => {
+      if (name === undefined) return undefined
+      const field = top.get(name)
+      if (!field) problems.push(`${where}: ${what} "${name}" is not a top-level field`)
+      else if (!kinds.has(field.kind)) problems.push(`${where}: ${what} "${name}" must be a text or slug field`)
+      return field
+    }
+    checkTop(collection.titleField, 'titleField', TEXT_KINDS)
+    const slugField = checkTop(collection.slugField, 'slugField', new Set(['slug', 'text']))
+    if (slugField && !slugField.unique) problems.push(`${where}: slugField "${slugField.name}" should be unique`)
+
+    const listable = new Set([...top.keys(), 'status', 'createdAt', 'updatedAt', 'publishedAt'])
+    for (const name of collection.admin?.listColumns ?? []) {
+      if (!listable.has(name)) problems.push(`${where}: listColumns references unknown field "${name}"`)
+    }
+    for (const definition of collection.indexes ?? []) {
+      for (const name of definition.fields) {
+        const field = top.get(name)
+        if (!field || !SCALAR_KINDS.has(field.kind)) problems.push(`${where}: indexes reference "${name}", which is not a top-level scalar field`)
+      }
+    }
+    if (collection.publicApi) {
+      for (const name of collection.publicApi.fields ?? []) {
+        if (!top.has(name)) problems.push(`${where}: publicApi.fields references unknown field "${name}"`)
+      }
+    }
+    if (collection.admin?.editor === 'visual' && !collection.fields.some(field => field.kind === 'blocks')) {
+      problems.push(`${where}: the visual editor needs a blocks field`)
+    }
+    if (collection.ai && collection.ai.write && collection.drafts === false) {
+      problems.push(`${where}: ai.write requires drafts (AI only ever writes drafts)`)
+    }
+
+    // Table names: unique across the whole model (a child table may not shadow another collection's table).
+    try {
+      const plan = planCollection(collection)
+      const claim = (table: TablePlan) => {
+        const owner = tableOwners.get(table.name)
+        if (owner) problems.push(`${where}: table "${table.name}" clashes with collection "${owner}"`)
+        else if (CORE_TABLES.has(table.name)) problems.push(`${where}: table "${table.name}" clashes with a core table`)
+        tableOwners.set(table.name, collection.slug)
+        table.children.forEach(claim)
+      }
+      claim(plan.main)
+      if (plan.versions) claim(plan.versions)
+    } catch (error) {
+      problems.push((error as Error).message)
+    }
+  }
+
+  if (problems.length) throw new Error(`Invalid content model:\n${problems.map(problem => `- ${problem}`).join('\n')}`)
+}

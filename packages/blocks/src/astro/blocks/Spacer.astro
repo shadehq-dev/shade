@@ -1,0 +1,13 @@
+---
+import type { spacer } from '../../definitions/spacer'
+import type { BlockComponentProps } from '../../render'
+
+type Props = BlockComponentProps<typeof spacer>
+
+const { variant, props } = Astro.props
+---
+
+<!-- TODO(05-visual-editor): height from the --space-* scale per size; divider draws a 1px --color-border line. -->
+<div class="spacer" data-size={props.size} aria-hidden="true">
+  {variant === 'divider' && <hr />}
+</div>
