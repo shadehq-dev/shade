@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { DropdownMenuItem, TableColumn } from '@nuxt/ui'
-import type { AiChange, Paginated } from '@shadecms/schema'
+import type { AiChange, Paginated } from '@shadecms/shade/schema'
 
 useSeoMeta({ title: 'AI changes' })
 

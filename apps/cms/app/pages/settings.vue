@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { FormSubmitEvent } from '@nuxt/ui'
-import { DEFAULT_SETTINGS, SiteSettings } from '@shadecms/schema'
+import { DEFAULT_SETTINGS, SiteSettings } from '@shadecms/shade/schema'
 
 useSeoMeta({ title: 'Settings' })
 

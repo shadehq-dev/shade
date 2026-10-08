@@ -1,6 +1,6 @@
-import { parseInput } from '@shadecms/core'
-import type { ModuleRoute } from '@shadecms/modules'
-import { validation } from '@shadecms/core'
+import { parseInput } from '@shadecms/shade/core'
+import type { ModuleRoute } from '@shadecms/shade/modules'
+import { validation } from '@shadecms/shade/core'
 import { commerceConfig } from './config'
 import { CheckoutInput, OrderListQuery, RefundInput, SetStockInput, StockQuery, UpdateOrderStatusInput } from './schema'
 import {

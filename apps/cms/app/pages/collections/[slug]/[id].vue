@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { buildEntrySchema } from '@shadecms/collections'
+import { buildEntrySchema } from '@shadecms/shade/collections'
 import type { DropdownMenuItem } from '@nuxt/ui'
-import type { Entry, ValidationIssue } from '@shadecms/schema'
+import type { Entry, ValidationIssue } from '@shadecms/shade/schema'
 
 /**
  * Generic edit screen for an entry: `new`, an entry id, or `singleton`.

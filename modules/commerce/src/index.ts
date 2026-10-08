@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url'
-import { defineModule } from '@shadecms/modules'
+import { defineModule } from '@shadecms/shade/modules'
 import { COMMERCE_ACTIONS } from './actions'
 import { categories, products } from './collections'
 import {

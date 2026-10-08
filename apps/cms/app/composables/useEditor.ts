@@ -1,5 +1,5 @@
-import type { BlockPosition } from '@shadecms/blocks'
-import type { BlockTree, PageWithDraft } from '@shadecms/schema'
+import type { BlockPosition } from '@shadecms/shade/blocks'
+import type { BlockTree, PageWithDraft } from '@shadecms/shade/schema'
 import type { InjectionKey, Ref } from 'vue'
 
 export type AutosaveStatus = 'idle' | 'pending' | 'saving' | 'saved' | 'conflict' | 'error'

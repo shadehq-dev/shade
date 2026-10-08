@@ -1,4 +1,4 @@
-import type { ApiErrorBody } from '@shadecms/schema'
+import type { ApiErrorBody } from '@shadecms/shade/schema'
 
 type ApiError = ApiErrorBody['error']
 

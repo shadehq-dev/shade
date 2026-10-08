@@ -11,7 +11,7 @@ import {
   saveDraft,
   unpublishPage,
   updatePageMeta
-} from '@shadecms/core'
+} from '@shadecms/shade/core'
 import {
   CreatePageInput,
   Id,
@@ -21,7 +21,7 @@ import {
   RestoreVersionInput,
   SaveDraftInput,
   UpdatePageMetaInput
-} from '@shadecms/schema'
+} from '@shadecms/shade/schema'
 import { Hono } from 'hono'
 import * as z from 'zod'
 import type { AppEnv } from '../../http/env'

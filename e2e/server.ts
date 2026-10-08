@@ -9,8 +9,8 @@ import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { existsSync, rmSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { createUser, noopHooks, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadecms/core'
-import { createDb, runMigrations } from '@shadecms/db'
+import { createUser, noopHooks, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadecms/shade/core'
+import { createDb, runMigrations } from '@shadecms/shade/db'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const adminDist = `${root}apps/cms/.output/public`
@@ -54,7 +54,7 @@ async function seed(databaseUrl: string): Promise<void> {
     hooks: noopHooks
   }
   try {
-    await runMigrations(db, `${root}packages/db/migrations`)
+    await runMigrations(db, `${root}shade/db/migrations`)
     await createUser(ctx, {
       email: required('E2E_ADMIN_EMAIL'),
       name: 'Test Admin',

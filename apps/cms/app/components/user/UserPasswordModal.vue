@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { FormSubmitEvent } from '@nuxt/ui'
-import { Password, type User } from '@shadecms/schema'
+import { Password, type User } from '@shadecms/shade/schema'
 import * as z from 'zod'
 
 /** Sets another user's password (admins). Their sessions are signed out by the API. */

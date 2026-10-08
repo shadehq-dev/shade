@@ -1,5 +1,5 @@
-import { forbidden } from '@shadecms/core'
-import { handleMcpHttpRequest } from '@shadecms/mcp'
+import { forbidden } from '@shadecms/shade/core'
+import { handleMcpHttpRequest } from '@shadecms/shade/mcp'
 import { RESPONSE_ALREADY_SENT } from '@hono/node-server/utils/response'
 import { Hono } from 'hono'
 import type { AppEnv } from '../../http/env'

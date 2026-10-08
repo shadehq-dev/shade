@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { FormSubmitEvent } from '@nuxt/ui'
-import { ChangePasswordInput } from '@shadecms/schema'
+import { ChangePasswordInput } from '@shadecms/shade/schema'
 
 useSeoMeta({ title: 'Account' })
 

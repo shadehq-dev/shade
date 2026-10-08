@@ -1,4 +1,4 @@
-import { tables } from '@shadecms/db'
+import { tables } from '@shadecms/shade/db'
 import { boolean, index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 
 /** Table names are prefixed with the module name (snake_case). */

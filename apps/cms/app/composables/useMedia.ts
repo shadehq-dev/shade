@@ -1,4 +1,4 @@
-import type { Media } from '@shadecms/schema'
+import type { Media } from '@shadecms/shade/schema'
 
 /**
  * Shared media helpers: a per-session cache of media items by id (thumbnails in image fields), and uploads

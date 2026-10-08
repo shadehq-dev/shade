@@ -1,4 +1,4 @@
-import type { CollectionConfig } from '@shadecms/collections'
+import type { CollectionConfig } from '@shadecms/shade/collections'
 import content from '@shadecms/config/collections'
 
 /**

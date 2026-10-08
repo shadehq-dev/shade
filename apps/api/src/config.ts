@@ -40,7 +40,7 @@ const Env = z.object({
   STORAGE_S3_PREFIX: z.string().default(''),
 
   MIGRATE_ON_START: bool.default(false),
-  MIGRATIONS_DIR: z.string().default('../../packages/db/migrations'),
+  MIGRATIONS_DIR: z.string().default('../../shade/db/migrations'),
   DEPLOY_DEBOUNCE_MS: z.coerce.number().int().min(0).default(30_000),
 
   /** JSON body limit for ordinary requests. Uploads have their own limit (MAX_UPLOAD_BYTES). */

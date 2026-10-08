@@ -1,5 +1,5 @@
-import type { ServiceContext } from '@shadecms/core'
-import type { Paginated } from '@shadecms/schema'
+import type { ServiceContext } from '@shadecms/shade/core'
+import type { Paginated } from '@shadecms/shade/schema'
 import type { ContactSubmission, ListSubmissionsQuery, MarkReadInput, SubmitInput } from './schema'
 
 export interface SubmitMeta {

@@ -5,7 +5,7 @@ export const CONTACT_FORM_ACTIONS = [
 ] as const
 
 // Type-level registration: makes `can(actor, 'contact-form.submissions.read')` type-check everywhere.
-declare module '@shadecms/schema' {
+declare module '@shadecms/shade/schema' {
   interface ActionRegistry {
     'contact-form.submissions.read': true
     'contact-form.submissions.manage': true

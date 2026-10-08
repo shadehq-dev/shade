@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { BlockNode, Paginated } from '@shadecms/schema'
+import type { BlockNode, Paginated } from '@shadecms/shade/schema'
 
 /** What both page and entry histories return (pages: `PageVersionSummary`, entries: `EntryVersionSummary`). */
 interface VersionSummary {

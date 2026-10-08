@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Deploy, Paginated } from '@shadecms/schema'
+import type { Deploy, Paginated } from '@shadecms/shade/schema'
 
 /**
  * Last deploy status in the sidebar, with "Deploy now".

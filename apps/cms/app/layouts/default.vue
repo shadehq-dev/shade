@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { CommandPaletteGroup, NavigationMenuItem } from '@nuxt/ui'
-import type { Action } from '@shadecms/schema'
+import type { Action } from '@shadecms/shade/schema'
 import type { ClientModuleSidebarEntry } from '~~/modules/shade-modules'
 
 const open = ref(false)

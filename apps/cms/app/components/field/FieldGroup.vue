@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { FieldOf } from '@shadecms/schema'
+import type { FieldOf } from '@shadecms/shade/schema'
 
 /** A set of related fields stored together (e.g. SEO, address). Emits a new object on every change. */
 const props = defineProps<{ field: FieldOf<'group'>, path?: string }>()

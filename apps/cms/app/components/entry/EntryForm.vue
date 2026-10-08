@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import type { CollectionConfig } from '@shadecms/collections'
-import type { ValidationIssue } from '@shadecms/schema'
+import type { CollectionConfig } from '@shadecms/shade/collections'
+import type { ValidationIssue } from '@shadecms/shade/schema'
 
 /**
  * Form for a collection entry, generated from the collection's fields (FieldRenderer per field).

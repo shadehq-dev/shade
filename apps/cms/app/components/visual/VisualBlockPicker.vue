@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { BlockCategory, SerializedBlockDefinition } from '@shadecms/blocks'
+import type { BlockCategory, SerializedBlockDefinition } from '@shadecms/shade/blocks'
 
 /**
  * Modal listing insertable block types, grouped by category, with search.

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { LinkValue, type FieldOf, type PageSummary, type Paginated } from '@shadecms/schema'
+import { LinkValue, type FieldOf, type PageSummary, type Paginated } from '@shadecms/shade/schema'
 
 /**
  * Link picker in a popover.

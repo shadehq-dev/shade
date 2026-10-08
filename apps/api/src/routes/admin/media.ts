@@ -1,5 +1,5 @@
-import { deleteMedia, getMedia, getMediaUsage, listMedia, updateMedia, uploadMedia, validation } from '@shadecms/core'
-import { MAX_UPLOAD_BYTES, MediaListQuery, UpdateMediaInput } from '@shadecms/schema'
+import { deleteMedia, getMedia, getMediaUsage, listMedia, updateMedia, uploadMedia, validation } from '@shadecms/shade/core'
+import { MAX_UPLOAD_BYTES, MediaListQuery, UpdateMediaInput } from '@shadecms/shade/schema'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import type { AppEnv } from '../../http/env'

@@ -1,0 +1,38 @@
+---
+/** Theme-styled link button. Renders nothing without a label or a resolvable link. */
+import type { LinkValue } from '../../../schema'
+import { resolveLink, type RenderContext } from '../../render'
+
+interface Props {
+  label: string
+  link: LinkValue | null
+  context: RenderContext
+  style?: 'primary' | 'secondary'
+}
+
+const { label, link, context, style = 'primary' } = Astro.props
+const resolved = resolveLink(link, context)
+---
+
+{label && resolved && (
+  <a class:list={['shade-button', `shade-button--${style}`]} {...resolved}>{label}</a>
+)}
+
+<style>
+  /* TODO(04-site-publish): hover/focus states. */
+  .shade-button {
+    display: inline-block;
+    padding: var(--space-3) var(--space-6);
+    border-radius: var(--radius);
+    font-family: var(--font-body);
+    text-decoration: none;
+  }
+  .shade-button--primary {
+    background: var(--color-primary);
+    color: var(--color-primary-contrast);
+  }
+  .shade-button--secondary {
+    border: 1px solid var(--color-border);
+    color: var(--color-text);
+  }
+</style>

@@ -25,11 +25,14 @@ Decisions 0009–0019 describe where the codebase is going. The stack below desc
 - apps/api: the backend. Hono on Node, TypeScript. One image, roles `admin` (editors, build, MCP) and `public` (visitor-facing routes). Serves the admin SPA.
 - apps/cms: Nuxt 4 + Nuxt UI v4 admin, based on the official Nuxt UI dashboard template. Static SPA (`nuxt generate`), no server code.
 - apps/site: Astro, static output; only /preview is server-rendered.
-- packages/schema: Zod schemas and types, depends only on zod. The shared contract.
-- packages/blocks: block definitions (Zod props, editor fields, variants, Astro component) — single source of truth.
-- packages/db: Postgres + Drizzle.
-- packages/core: business logic (services, permissions, errors, storage). Framework-agnostic.
-- packages/sdk: typed read client for the public API. packages/mcp: MCP server. packages/modules + modules/*: extension modules. packages/config: this instance's configuration.
+- shade/ (`@shadecms/shade`): everything shared, imported by subpath (`@shadecms/shade/core`, …):
+  - schema: Zod schemas and types, depends only on zod. The shared contract.
+  - collections: the content model (definitions, validation, table generator).
+  - blocks: block definitions (Zod props, editor fields, variants, Astro component) — single source of truth.
+  - db: Postgres + Drizzle tables and migrations.
+  - core: business logic (services, permissions, errors, storage). Framework-agnostic.
+  - sdk: typed read client for the public API. mcp: MCP server. modules: module contract and loader.
+- modules/*: extension modules. packages/config: this instance's configuration.
 - Decisions and their reasons: docs/decisions/. Read them before proposing a change of direction.
 
 ## Architecture rules

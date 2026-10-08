@@ -1,8 +1,8 @@
 import '../modules'
 import { SHADE_API_TOKEN, SHADE_API_URL } from 'astro:env/server'
-import type { RenderContext } from '@shadecms/blocks'
-import type { PublicPage, PublicSiteData } from '@shadecms/schema'
-import { createShadeClient } from '@shadecms/sdk'
+import type { RenderContext } from '@shadecms/shade/blocks'
+import type { PublicPage, PublicSiteData } from '@shadecms/shade/schema'
+import { createShadeClient } from '@shadecms/shade/sdk'
 
 export const shade = createShadeClient({ baseUrl: SHADE_API_URL, token: SHADE_API_TOKEN })
 

@@ -1,4 +1,4 @@
-import { defineBlock } from '@shadecms/blocks'
+import { defineBlock } from '@shadecms/shade/blocks'
 import * as z from 'zod'
 
 /** Contact form block. Posts to `POST /api/visitor/contact-form/submit` (API public role). */

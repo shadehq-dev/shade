@@ -7,8 +7,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@shadecms/core": "workspace:*",
-    "@shadecms/db": "workspace:*"
+    "@shadecms/shade": "workspace:*"
   },
   "devDependencies": {
     "@playwright/test": "^1.64.0",

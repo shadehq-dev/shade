@@ -1,6 +1,6 @@
 import { dirname, join, relative } from 'node:path'
 import { defineNuxtModule, extendPages } from 'nuxt/kit'
-import type { ShadeConfig } from '@shadecms/modules'
+import type { ShadeConfig } from '@shadecms/shade/modules'
 
 export interface ClientModuleSidebarEntry {
   module: string

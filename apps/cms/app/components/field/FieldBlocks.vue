@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { BlockTree, FieldOf } from '@shadecms/schema'
+import type { BlockTree, FieldOf } from '@shadecms/shade/schema'
 
 /**
  * Block layout inside any collection entry (pages use the full visual editor instead).

@@ -1,5 +1,5 @@
-import { changePassword, getCurrentUser, login, logout } from '@shadecms/core'
-import { ChangePasswordInput, LoginInput } from '@shadecms/schema'
+import { changePassword, getCurrentUser, login, logout } from '@shadecms/shade/core'
+import { ChangePasswordInput, LoginInput } from '@shadecms/shade/schema'
 import { Hono } from 'hono'
 import { getCookie } from 'hono/cookie'
 import { clearSessionCookie, requestMeta, SESSION_COOKIE, setSessionCookie } from '../../http/auth'

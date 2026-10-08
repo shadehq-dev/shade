@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { FocalPoint, Media, MediaUsage } from '@shadecms/schema'
+import type { FocalPoint, Media, MediaUsage } from '@shadecms/shade/schema'
 
 /**
  * Media details: preview with focal point, alt text, display name, usage, delete.

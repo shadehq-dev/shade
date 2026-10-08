@@ -64,7 +64,7 @@ Actions are type-safe through declaration merging. Declare them once, next to th
 ```ts
 export const CONTACT_FORM_ACTIONS = ['contact-form.submissions.read', 'contact-form.submissions.manage'] as const
 
-declare module '@shadecms/schema' {
+declare module '@shadecms/shade/schema' {
   interface ActionRegistry {
     'contact-form.submissions.read': true
     'contact-form.submissions.manage': true

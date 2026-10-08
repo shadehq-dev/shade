@@ -1,0 +1,44 @@
+{
+  "name": "@shadecms/shade",
+  "private": true,
+  "type": "module",
+  "description": "Everything the admin, the API and the site share: types, content model, blocks, database, services, AI tools, module loader and the read client.",
+  "exports": {
+    "./schema": "./schema/index.ts",
+    "./collections": "./collections/index.ts",
+    "./collections/generate": "./collections/generate/index.ts",
+    "./blocks": "./blocks/index.ts",
+    "./blocks/astro": "./blocks/astro/index.ts",
+    "./blocks/astro/*": "./blocks/astro/*",
+    "./db": "./db/index.ts",
+    "./db/testing": "./db/testing.ts",
+    "./core": "./core/index.ts",
+    "./core/permissions": "./core/permissions.ts",
+    "./sdk": "./sdk/index.ts",
+    "./mcp": "./mcp/index.ts",
+    "./modules": "./modules/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json && astro check --root blocks/astro",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "db:studio": "drizzle-kit studio"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.31.0",
+    "drizzle-orm": "^0.45.3",
+    "postgres": "^3.4.9",
+    "sharp": "^0.35.5",
+    "zod": "^4.6.5"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.10",
+    "@types/node": "^22.19.0",
+    "astro": "^7.3.5",
+    "drizzle-kit": "^0.31.11",
+    "typescript": "^6.0.3"
+  },
+  "peerDependencies": {
+    "astro": "^7.3.5"
+  }
+}

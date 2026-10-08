@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { FormSubmitEvent } from '@nuxt/ui'
-import { UpdatePageMetaInput, type Page, type PageWithDraft } from '@shadecms/schema'
+import { UpdatePageMetaInput, type Page, type PageWithDraft } from '@shadecms/shade/schema'
 
 /**
  * Title, slug and SEO for a page. Saved as its own version; when the page is live without other pending changes

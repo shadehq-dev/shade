@@ -10,8 +10,8 @@ import {
   restoreEntryVersion,
   saveEntry,
   unpublishEntry
-} from '@shadecms/core'
-import { CreateEntryInput, EntryListQuery, Id, ListQuery, PublishEntryInput, SaveEntryInput } from '@shadecms/schema'
+} from '@shadecms/shade/core'
+import { CreateEntryInput, EntryListQuery, Id, ListQuery, PublishEntryInput, SaveEntryInput } from '@shadecms/shade/schema'
 import { Hono } from 'hono'
 import * as z from 'zod'
 import type { AppEnv } from '../../http/env'

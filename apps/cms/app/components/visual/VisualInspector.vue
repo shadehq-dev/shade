@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import type { SerializedBlockDefinition } from '@shadecms/blocks'
-import type { BlockNode, PageWithDraft } from '@shadecms/schema'
+import type { SerializedBlockDefinition } from '@shadecms/shade/blocks'
+import type { BlockNode, PageWithDraft } from '@shadecms/shade/schema'
 
 /**
  * Right panel: the selected block's variant and props (BlockForm from phase 02), block actions,

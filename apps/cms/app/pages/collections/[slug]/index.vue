@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { DropdownMenuItem, TableColumn } from '@nuxt/ui'
-import type { Entry, EntryFilter, FieldDescriptor, Paginated } from '@shadecms/schema'
+import type { Entry, EntryFilter, FieldDescriptor, Paginated } from '@shadecms/shade/schema'
 
 /**
  * Generic list screen for a collection. Singletons go straight to their edit screen.

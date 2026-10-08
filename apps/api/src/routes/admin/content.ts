@@ -8,13 +8,13 @@ import {
   revertAiChange,
   updateSettings,
   updateTheme
-} from '@shadecms/core'
+} from '@shadecms/shade/core'
 import {
   AiChangeQuery,
   ListQuery,
   ThemeTokens,
   UpdateSiteSettingsInput
-} from '@shadecms/schema'
+} from '@shadecms/shade/schema'
 import { Hono } from 'hono'
 import type { AppEnv } from '../../http/env'
 import { body, param, query } from '../../http/input'

@@ -1,4 +1,4 @@
-import { parseInput, validation } from '@shadecms/core'
+import { parseInput, validation } from '@shadecms/shade/core'
 import type { Context } from 'hono'
 import type * as z from 'zod'
 

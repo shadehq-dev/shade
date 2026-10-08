@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { FormSubmitEvent } from '@nuxt/ui'
-import { LoginInput } from '@shadecms/schema'
+import { LoginInput } from '@shadecms/shade/schema'
 
 definePageMeta({ layout: false, public: true })
 useSeoMeta({ title: 'Sign in' })

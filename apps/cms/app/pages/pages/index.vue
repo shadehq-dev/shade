@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { DropdownMenuItem, TableColumn } from '@nuxt/ui'
-import type { PageStatus, PageSummary, Paginated } from '@shadecms/schema'
+import type { PageStatus, PageSummary, Paginated } from '@shadecms/shade/schema'
 
 useSeoMeta({ title: 'Pages' })
 

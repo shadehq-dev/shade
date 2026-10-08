@@ -1,5 +1,5 @@
-import { getPreviewPage, getPublicEntry, getPublicMedia, getPublicPage, getPublicSite, listPublicEntries, listPublicPages } from '@shadecms/core'
-import { Id, PublicEntryListQuery, Slug } from '@shadecms/schema'
+import { getPreviewPage, getPublicEntry, getPublicMedia, getPublicPage, getPublicSite, listPublicEntries, listPublicPages } from '@shadecms/shade/core'
+import { Id, PublicEntryListQuery, Slug } from '@shadecms/shade/schema'
 import { Hono } from 'hono'
 import * as z from 'zod'
 import type { AppEnv } from '../../http/env'

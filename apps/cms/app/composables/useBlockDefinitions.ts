@@ -1,4 +1,4 @@
-import type { SerializedBlockDefinition } from '@shadecms/blocks'
+import type { SerializedBlockDefinition } from '@shadecms/shade/blocks'
 
 /**
  * Block definitions from `GET /api/blocks`, loaded once and shared.

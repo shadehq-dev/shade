@@ -1,5 +1,5 @@
 import type { InjectionKey, Ref } from 'vue'
-import type { ValidationIssue } from '@shadecms/schema'
+import type { ValidationIssue } from '@shadecms/shade/schema'
 
 /*
  * Server VALIDATION issues shown next to the fields they belong to. A form (EntryForm, BlockForm) provides the

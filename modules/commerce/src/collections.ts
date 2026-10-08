@@ -1,4 +1,4 @@
-import { defineCollection } from '@shadecms/collections'
+import { defineCollection } from '@shadecms/shade/collections'
 
 /*
  * The catalogue is editable, versioned content: collections (tables generated like any collection).

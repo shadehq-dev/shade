@@ -1,5 +1,5 @@
 import type { HttpBindings } from '@hono/node-server'
-import type { ServiceContext } from '@shadecms/core'
+import type { ServiceContext } from '@shadecms/shade/core'
 import type { Runtime } from '../runtime'
 
 /** Hono environment shared by every route: node bindings + per-request variables. */

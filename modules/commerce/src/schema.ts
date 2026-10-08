@@ -1,4 +1,4 @@
-import { Id, ListQuery, Timestamp } from '@shadecms/schema'
+import { Id, ListQuery, Timestamp } from '@shadecms/shade/schema'
 import * as z from 'zod'
 
 export const Currency = z.enum(['EUR'])

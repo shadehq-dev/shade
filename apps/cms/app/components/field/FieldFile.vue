@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { FieldOf, ImageValue } from '@shadecms/schema'
+import type { FieldOf, ImageValue } from '@shadecms/shade/schema'
 
 /**
  * Non-image file (PDF, document) from the media library.

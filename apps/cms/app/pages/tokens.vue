@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { FormSubmitEvent, TableColumn } from '@nuxt/ui'
-import { CreateApiTokenInput, type ApiToken, type CreatedApiToken, type User } from '@shadecms/schema'
+import { CreateApiTokenInput, type ApiToken, type CreatedApiToken, type User } from '@shadecms/shade/schema'
 
 useSeoMeta({ title: 'API tokens' })
 

@@ -1,0 +1,42 @@
+---
+/**
+ * Responsive image for a media item.
+ * TODO(04-site-publish):
+ * - `<picture>` with one `<source type="image/avif">` and one `image/webp` whose `srcset` lists every
+ *   variant of that format (`url widthw`), and `sizes` from the prop.
+ * - Fallback `<img>` = original URL, with `width`/`height` (prevents layout shift), `alt` from the media item,
+ *   `loading`/`decoding`/`fetchpriority`.
+ * - Focal point: `object-position: {x*100}% {y*100}%` when `fit="cover"`.
+ * - Missing media → render nothing (publishing already guarantees alt text and existence).
+ */
+import type { ImageValue } from '../../schema'
+import { resolveImage, type RenderContext } from '../render'
+
+interface Props {
+  image: ImageValue | null | undefined
+  context: RenderContext
+  /** `sizes` attribute, e.g. `(min-width: 1024px) 50vw, 100vw`. */
+  sizes?: string
+  loading?: 'lazy' | 'eager'
+  /** `cover` crops to the container using the focal point. */
+  fit?: 'cover' | 'contain'
+  /** For the LCP image (hero). */
+  priority?: boolean
+  class?: string
+}
+
+const { image, context, loading = 'lazy', class: className } = Astro.props
+const media = resolveImage(image, context)
+---
+
+{media && (
+  <img
+    src={media.url}
+    alt={media.alt}
+    width={media.width}
+    height={media.height}
+    loading={loading}
+    decoding="async"
+    class={className}
+  />
+)}
