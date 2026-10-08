@@ -13,10 +13,7 @@ are listed below under the step that picks them up.
 - Theme and site settings services and screens.
 - Media library: sharp, local storage, upload with variants, usage, focal point, picker.
 - API (Hono) and the admin SPA; Docker images; CI.
-
-## 1. Browser tests
-Playwright smoke tests for the screens that exist, before any of them moves: login, pages list and create,
-collection entry edit, media upload and detail, users tabs. CI runs them against a fresh database.
+- Browser tests: Playwright in `e2e/` (login, pages, footer entry, media, users), run in CI on a fresh database.
 
 ## 2. One `shade` package (0009)
 Move `schema`, `collections`, `blocks`, `db`, `core`, `sdk`, `mcp`, `modules` and `config` into one package.

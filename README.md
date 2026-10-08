@@ -10,6 +10,7 @@ pnpm dev          # Postgres (Docker) + API on :4000 + admin on :3000 (proxies /
 pnpm db:migrate   # apply migrations
 pnpm typecheck
 pnpm test         # CI runs typecheck + test on every PR (.github/workflows/ci.yml)
+pnpm test:e2e     # builds the admin, then runs the Playwright tests in e2e/ on a fresh `shade_e2e` database
 ```
 
 | App | What it is |
