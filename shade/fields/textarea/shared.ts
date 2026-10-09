@@ -13,6 +13,7 @@ export const textareaField: SharedFieldType<TextareaField> = {
   kind: 'textarea',
   component: 'FieldTextarea',
   ...textLike,
+  translatable: true,
   schema: (field, { required }) => ({ value: textSchema(field, required) }),
   emptyValue: () => ''
 }

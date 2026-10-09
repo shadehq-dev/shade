@@ -59,6 +59,19 @@ describe('validateCollections', () => {
     expect(message).toContain('singletons cannot be relation targets')
   })
 
+  it('only lets fields that can hold text per language be translatable', () => {
+    const message = problems([make('events', [
+      { kind: 'text', name: 'title', label: 'x', translatable: false },
+      { kind: 'url', name: 'website', label: 'x', translatable: true },
+      { kind: 'number', name: 'seats', label: 'x', translatable: true },
+      { kind: 'group', name: 'place', label: 'x', fields: [{ kind: 'date', name: 'day', label: 'x', translatable: true }] }
+    ])])
+    expect(message).toContain('field "seats": number fields cannot be translated')
+    expect(message).toContain('field "place.day": date fields cannot be translated')
+    expect(message).not.toContain('"title"')
+    expect(message).not.toContain('"website"')
+  })
+
   it('checks titleField, slugField, indexes, listColumns and publicApi.fields', () => {
     const message = problems([make('posts', [
       { kind: 'number', name: 'rank', label: 'x' },

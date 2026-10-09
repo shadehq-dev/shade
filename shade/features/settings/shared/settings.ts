@@ -2,12 +2,34 @@ import * as z from 'zod'
 import { Id, Timestamp } from '../../../platform/common'
 import { ImageValue } from '../../entries/shared/values'
 
+/** A language with an optional region (`nl`, `en`, `nl-BE`). Also the URL prefix of that language. */
+export const LanguageCode = z.string().regex(/^[a-z]{2,3}(-[A-Z]{2})?$/, 'A language code such as nl, en or nl-BE')
+export type LanguageCode = z.infer<typeof LanguageCode>
+
+/**
+ * The site's languages (decision 0015): every page exists in all of them. `visible: false` while a language is being
+ * prepared: editors translate, visitors do not see it yet.
+ */
+export const Languages = z.object({
+  default: LanguageCode,
+  others: z.array(z.object({ code: LanguageCode, visible: z.boolean().default(false) })).max(20).default([])
+}).superRefine((value, ctx) => {
+  const seen = new Set([value.default])
+  value.others.forEach((other, index) => {
+    if (seen.has(other.code)) ctx.addIssue({ code: 'custom', path: ['others', index, 'code'], message: 'Each language only once' })
+    seen.add(other.code)
+  })
+})
+export type Languages = z.infer<typeof Languages>
+
+/** Every language code of the site, the default first. */
+export const languageCodes = (languages: Languages): LanguageCode[] => [languages.default, ...languages.others.map(other => other.code)]
+
 export const SiteSettings = z.object({
   siteName: z.string().trim().min(1).max(120),
   /** Public URL of the static site, without trailing slash. Used for canonical URLs and the sitemap. */
   siteUrl: z.url().regex(/[^/]$/, 'No trailing slash'),
-  /** BCP 47 language tag for `<html lang>`, e.g. `en`, `nl-NL`. */
-  locale: z.string().regex(/^[a-z]{2,3}(-[A-Z]{2})?$/),
+  languages: Languages,
   defaultSeo: z.object({
     /** `%s` is replaced with the page title. */
     titleTemplate: z.string().max(120).includes('%s'),
@@ -25,7 +47,7 @@ export type UpdateSiteSettingsInput = z.infer<typeof UpdateSiteSettingsInput>
 export const DEFAULT_SETTINGS: SiteSettings = {
   siteName: 'My site',
   siteUrl: 'http://localhost:4321',
-  locale: 'en',
+  languages: { default: 'nl', others: [] },
   defaultSeo: { titleTemplate: '%s · My site', description: '', image: null },
   deployWebhookUrl: null
 }

@@ -15,6 +15,7 @@ export const urlField: SharedFieldType<UrlField> = {
   kind: 'url',
   component: 'FieldText',
   ...textLike,
+  translatable: false,
   schema: field => ({
     value: field.allowRelative
       ? z.union([z.url({ protocol: /^https?$/ }), z.string().regex(RELATIVE_PATH, 'Must be a URL or a path starting with /')])

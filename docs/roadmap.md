@@ -22,17 +22,17 @@ are listed below under the step that picks them up.
 - Plugin loader: validation, per-plugin migrations, permissions, blocks, routes, MCP tools, hooks and jobs; plugins load at start-up.
 - Plugins in `shade/plugins/<name>/` (shared/server/admin/site + `plugin.ts`), one catalog; `packages/config` removed (0017).
 - Editors sign in with Better Auth (0016): sessions and passwords on SHADE's tables; roles, audit and API tokens stay SHADE's.
+- Languages in site settings (0015): default and others, hidden while prepared; `translatable` on fields.
 - Two-factor (authenticator app, backup codes) and passkeys for editors; admins can reset two-factor.
 - Request protection: Postgres-backed rate limits (sign-in, MCP, plugin routes), idempotency keys, webhook signatures.
 - Field types as folders (`shade/fields/<kind>/`): the engine looks them up instead of switching over kinds.
 
-## 8. Better Auth, the rest (0016)
-- Plugin webhook secrets come with plugin settings (step 10); until then webhook routes refuse every call.
-- Visitor accounts: a second, separate Better Auth instance with its own tables and cookie.
-
 ## 9. Multi-language (0015)
-Languages in site settings, translatable fields in per-collection language tables, block text per language,
-fallback with warnings, the editor's language switch.
+Storage design: 0015, "Implementation design".
+- Per-table `_locales` tables from the generator; entry reads and writes per language, fallback with the paths
+  that fell back; translated slugs unique per language.
+- Block text per language in page versions.
+- The entry editor's language switch with missing-translation warnings; media alt text per language.
 
 ## 10. Plugin switch and settings (0011)
 Client admins turn plugins on and off in the CMS, with the guided turn-off steps and plugin settings.
@@ -55,7 +55,8 @@ The `plugins` table replaces `ENABLED_PLUGINS` in `shade/plugins/catalog.ts`.
   the blocks field editor (`FieldBlocks`, a compact outline and inspector).
 
 ## 13. Foundation services and plugins (0012, 0014)
-Payments, email, scheduling, accounts, search, forms, analytics and redirects in core; server islands for
+Payments, email, scheduling, accounts (with visitor accounts: a second, separate Better Auth instance with its own
+tables and cookie, which needs email for verification and password reset), search, forms, analytics and redirects in core; server islands for
 personal parts; then the plugins on top (contact form, commerce with Mollie).
 - Open from earlier phases: S3 storage (aws4fetch, only when a client needs it); documents (PDF) in the media
   library, which the file field editor (`FieldFile`) needs.

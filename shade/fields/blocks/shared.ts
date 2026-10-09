@@ -11,6 +11,7 @@ export interface BlocksField<N extends string = string> extends BaseField<N> {
 export const blocksField: SharedFieldType<BlocksField> = {
   kind: 'blocks',
   component: 'FieldBlocks',
+  translatable: true,
   // Structure only; the service runs `validateBlockTree`, which needs the block registry.
   schema: (_field, { required }) => ({ value: required ? BlockTree.min(1, REQUIRED) : BlockTree, list: true }),
   plan: (_field, { name, fieldPath, column }) => column({ name, fieldPath, type: { kind: 'jsonb', tsType: 'BlockTree' }, notNull: true, default: `'[]'::jsonb` }),

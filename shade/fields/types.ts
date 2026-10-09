@@ -75,6 +75,11 @@ export interface SharedFieldType<F extends FieldDescriptor = FieldDescriptor> {
   title?: boolean
   /** May be a collection's `slugField`. */
   slugSource?: boolean
+  /**
+   * Whether values are stored per language by default (decision 0015). `undefined`: the type cannot be translated
+   * (numbers, dates, relations, images…; groups and repeaters are structure, their members decide).
+   */
+  translatable?: boolean
   /** Nested fields: stored in this table under the field's prefix (`same`) or one row per item in a child table. */
   nested?: (field: F) => { fields: readonly FieldDescriptor[], table: 'same' | 'child' }
   /** Slug of the collection this field joins to through a join table, or null. */

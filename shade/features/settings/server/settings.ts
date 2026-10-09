@@ -1,9 +1,10 @@
-import { tables } from '../../../platform/db'
-import { DEFAULT_SETTINGS, SiteSettings, UpdateSiteSettingsInput } from '../shared/settings'
+import { tables, type DbOrTx } from '../../../platform/db'
+import { collectionTables } from '../../entries/server/collections.generated.sql'
+import { DEFAULT_SETTINGS, SiteSettings, UpdateSiteSettingsInput, type Languages } from '../shared/settings'
 import { DEFAULT_THEME, ThemeTokens } from '../shared/theme'
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import type { ServiceContext } from '../../../platform/context'
-import { parseInput, validation } from '../../../platform/errors'
+import { conflict, parseInput, validation } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 
@@ -79,10 +80,12 @@ export async function updateTheme(ctx: ServiceContext, input: ThemeTokens): Prom
   return tokens
 }
 
-/** Stored settings merged onto the defaults (older rows may lack newer keys). */
+/** Stored settings merged onto the defaults (older rows may lack newer keys; a single `locale` became `languages`). */
 function readSettings(stored: unknown): SiteSettings {
-  const value = (stored ?? {}) as Partial<SiteSettings>
-  const merged = { ...DEFAULT_SETTINGS, ...value, defaultSeo: { ...DEFAULT_SETTINGS.defaultSeo, ...(value.defaultSeo ?? {}) } }
+  const value = (stored ?? {}) as Partial<SiteSettings> & { locale?: string }
+  const languages = value.languages ?? (value.locale ? { default: value.locale.split('-')[0]!, others: [] } : DEFAULT_SETTINGS.languages)
+  const { locale: _legacy, ...rest } = value
+  const merged = { ...DEFAULT_SETTINGS, ...rest, languages, defaultSeo: { ...DEFAULT_SETTINGS.defaultSeo, ...(value.defaultSeo ?? {}) } }
   const parsed = SiteSettings.safeParse(merged)
   return parsed.success ? parsed.data : DEFAULT_SETTINGS
 }
@@ -133,6 +136,9 @@ export async function updateSettings(ctx: ServiceContext, input: UpdateSiteSetti
     next = parsed.data
     changed = changedPaths(current, next)
     if (!changed.length) return
+    if (next.languages.default !== current.languages.default && await hasContent(tx)) {
+      throw conflict('The default language cannot change once there is content: every stored text is in it')
+    }
     await tx.insert(tables.settings)
       .values({ id: ROW_ID, values: next, updatedBy: userIdOf(ctx) })
       .onConflictDoUpdate({ target: tables.settings.id, set: { values: next, updatedBy: userIdOf(ctx), updatedAt: new Date() } })
@@ -145,4 +151,23 @@ export async function updateSettings(ctx: ServiceContext, input: UpdateSiteSetti
   })
   if (changed.some(path => path !== 'deployWebhookUrl')) ctx.deploy.request('update site settings', ctx.actor?.id)
   return next
+}
+
+/** True when any collection has an entry (the default language is then fixed). */
+async function hasContent(tx: DbOrTx): Promise<boolean> {
+  for (const slug of Object.keys(collectionTables) as (keyof typeof collectionTables)[]) {
+    const [row] = await tx.select({ found: sql<number>`1` }).from(collectionTables[slug].main).limit(1)
+    if (row) return true
+  }
+  return false
+}
+
+/**
+ * The site's languages, for editors (language switch) and the site. Permission `pages.read`, which every role
+ * has: unlike the other settings, languages are not admin-only.
+ */
+export async function getLanguages(ctx: ServiceContext): Promise<Languages> {
+  assertCan(ctx.actor, 'pages.read')
+  const [row] = await ctx.db.select().from(tables.settings).where(eq(tables.settings.id, ROW_ID))
+  return (row ? readSettings(row.values) : DEFAULT_SETTINGS).languages
 }

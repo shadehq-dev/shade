@@ -1,5 +1,5 @@
 import {
-  getSettings,
+  getLanguages, getSettings,
   getTheme,
   listAiChanges,
   listBlockTypes,
@@ -19,11 +19,12 @@ import { Hono } from 'hono'
 import type { AppEnv } from '../../http/env'
 import { body, param, query } from '../../http/input'
 
-/** /api/theme, /api/settings, /api/blocks, /api/deploys, /api/ai-changes */
+/** /api/theme, /api/settings, /api/languages, /api/blocks, /api/deploys, /api/ai-changes */
 export const contentRoutes = new Hono<AppEnv>()
   .get('/theme', async c => c.json(await getTheme(c.var.ctx)))
   .put('/theme', async c => c.json(await updateTheme(c.var.ctx, await body(c, ThemeTokens))))
   .get('/settings', async c => c.json(await getSettings(c.var.ctx)))
+  .get('/languages', async c => c.json(await getLanguages(c.var.ctx)))
   .patch('/settings', async c => c.json(await updateSettings(c.var.ctx, await body(c, UpdateSiteSettingsInput))))
   /** Block definitions without Zod schemas (serializable) for the editor. */
   .get('/blocks', async c => c.json(await listBlockTypes(c.var.ctx)))

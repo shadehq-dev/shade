@@ -12,6 +12,7 @@ export interface LinkField<N extends string = string> extends BaseField<N> {
 export const linkField: SharedFieldType<LinkField> = {
   kind: 'link',
   component: 'FieldLink',
+  translatable: false,
   schema: () => ({ value: LinkValue }),
   plan: (_field, { name, fieldPath, notNull, onMain, onDelete, column, tableName }) => {
     column({ name: `${name}_kind`, fieldPath, type: { kind: 'text' }, notNull, ...(onMain ? { allowedValues: ['page', 'url'], linkKind: true } : {}) })
