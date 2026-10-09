@@ -4,12 +4,14 @@ import {
   createS3Storage,
   type DeployTrigger,
   type HookRunner,
-  type StorageDriver
+  type StorageDriver,
+  SYSTEM_ACTOR_ID
 } from '@shadecms/shade/core'
 import { createDb, type Database } from '@shadecms/shade/db'
-import { loadModules, type LoadedModules } from '@shadecms/shade/modules'
+import { loadModules, startModuleJobs, type LoadedModules } from '@shadecms/shade/modules'
 import shadeModules from '@shadecms/config/modules'
 import type { Config } from './config'
+import { baseContext } from './http/context'
 
 /**
  * Process-wide services, created once in server.ts and shared by every request.
@@ -23,6 +25,8 @@ export interface Runtime {
   readonly deploy: DeployTrigger
   /** Loads the enabled modules on first call (see loadModules). */
   modules(): Promise<LoadedModules>
+  /** Starts the modules' background jobs (admin role only). Stopped by `close()`. */
+  startJobs(): Promise<void>
   /** Hook runner that waits for the modules to load. */
   hooks: HookRunner
   /** Flushes pending work and closes connections (graceful shutdown). */
@@ -34,6 +38,7 @@ export function createRuntime(config: Config): Runtime {
   let storage: StorageDriver | undefined
   let deploy: DeployTrigger | undefined
   let modules: Promise<LoadedModules> | undefined
+  let stopJobs: (() => void) | undefined
 
   const runtime: Runtime = {
     config,
@@ -60,11 +65,20 @@ export function createRuntime(config: Config): Runtime {
     modules() {
       modules ??= loadModules(shadeModules, {
         db,
-        migrate: config.MIGRATE_ON_START,
+        // Only the admin role migrates, like core.
+        migrate: config.MIGRATE_ON_START && config.serveAdmin,
         modulesDir: config.MODULES_DIR,
         onHookError: (module, hook, error) => console.error(`[modules] ${module} hook ${hook} failed`, error)
       })
       return modules
+    },
+    async startJobs() {
+      if (stopJobs || !config.serveAdmin) return
+      const { jobs } = await runtime.modules()
+      stopJobs = startModuleJobs(jobs, name => ({
+        ...baseContext(runtime, 'cli'),
+        actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name }
+      }))
     },
     hooks: {
       // Hooks run after the change committed: a failure (including modules that cannot load) is logged and never
@@ -78,7 +92,7 @@ export function createRuntime(config: Config): Runtime {
       }
     },
     async close() {
-      // TODO(10-commerce): stop module jobs (startModuleJobs' stop function) before flushing.
+      stopJobs?.()
       if (deploy) await deploy.flush()
       await closeDb()
     }

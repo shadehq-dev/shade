@@ -23,18 +23,26 @@ let instance: Shade | undefined
 export function useShade(): Shade {
   if (instance) return instance
   const config = loadConfig()
-  registerContentModel()
   const runtime = createRuntime(config)
-  const ready = config.MIGRATE_ON_START && config.serveAdmin ? migrate(runtime) : Promise.resolve()
+  const ready = start(runtime)
   instance = { config, runtime, app: createApp(runtime), ready }
   return instance
 }
 
-async function migrate(runtime: Runtime): Promise<void> {
-  console.info(`[shade] applying migrations from ${runtime.config.MIGRATIONS_DIR}`)
-  await runMigrations(runtime.db, runtime.config.MIGRATIONS_DIR)
-  // Module migrations run while loading the modules.
+/**
+ * Start-up, before the first request is served: core migrations (admin role, MIGRATE_ON_START), then the modules
+ * (their own migrations, permissions, blocks, routes), then the content model, which may use module blocks.
+ * Module jobs start last, on the admin role.
+ */
+async function start(runtime: Runtime): Promise<void> {
+  const { config } = runtime
+  if (config.MIGRATE_ON_START && config.serveAdmin) {
+    console.info(`[shade] applying migrations from ${config.MIGRATIONS_DIR}`)
+    await runMigrations(runtime.db, config.MIGRATIONS_DIR)
+  }
   await runtime.modules()
+  registerContentModel()
+  await runtime.startJobs()
 }
 
 /** Passes a Nitro request to the Hono app, with the Node request and response as Hono's bindings. */

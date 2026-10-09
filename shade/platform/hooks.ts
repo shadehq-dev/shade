@@ -41,14 +41,30 @@ export const noopHooks: HookRunner = {
 
 /**
  * Builds a runner from each module's `hooks`.
- * - Keep handlers grouped per hook name, in the order modules were loaded.
- * - Run them sequentially; catch and report errors via `onError(moduleName, hookName, error)`.
+ * - Handlers are grouped per hook name, in the order modules were loaded.
+ * - They run one after another; an error is reported via `onError(moduleName, hookName, error)` and the next
+ *   handler still runs.
  * - Each handler receives the caller's ctx unchanged (modules act with the user's permissions).
  */
 export function createHookRunner(
-  _modules: readonly { name: string, hooks?: HookHandlers }[],
-  _onError: (moduleName: string, hook: HookName, error: unknown) => void
+  modules: readonly { name: string, hooks?: HookHandlers }[],
+  onError: (moduleName: string, hook: HookName, error: unknown) => void
 ): HookRunner {
-  // TODO(07-modules)
-  throw new Error('Not implemented')
+  const handlers = new Map<HookName, { module: string, handler: HookHandler<HookName> }[]>()
+  for (const module of modules) {
+    for (const [name, handler] of Object.entries(module.hooks ?? {}) as [HookName, HookHandler<HookName>][]) {
+      handlers.set(name, [...handlers.get(name) ?? [], { module: module.name, handler }])
+    }
+  }
+  return {
+    async run(ctx, name, payload) {
+      for (const { module, handler } of handlers.get(name) ?? []) {
+        try {
+          await (handler as HookHandler<typeof name>)(ctx, payload)
+        } catch (error) {
+          onError(module, name, error)
+        }
+      }
+    }
+  }
 }

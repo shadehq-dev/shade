@@ -15,7 +15,7 @@
     "test:watch": "vitest",
     "test:e2e": "pnpm --filter @shadecms/admin build && pnpm --filter @shadecms/e2e test",
     "db:generate": "pnpm --filter @shadecms/shade db:generate",
-    "db:migrate": "pnpm --filter @shadecms/shade db:migrate",
+    "db:migrate": "pnpm --filter @shadecms/shade db:migrate && pnpm --filter \"./modules/*\" db:migrate",
     "db:collections": "pnpm --filter @shadecms/admin collections:generate"
   },
   "devDependencies": {
