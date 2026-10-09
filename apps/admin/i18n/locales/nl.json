@@ -46,7 +46,8 @@
       "plugins": "Plugins",
       "redirects": "Doorverwijzingen",
       "email": "E-mail",
-      "payments": "Betalingen"
+      "payments": "Betalingen",
+      "visitors": "Bezoekers"
     },
     "dashboard": {
       "title": "Dashboard",

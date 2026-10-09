@@ -39,3 +39,16 @@ for Postgres and configurable table names, and is already familiar to the mainta
 - **API tokens stay SHADE's own** (scoped `read`/`mcp`, hashed, last-used tracking): they are for the site build
   and AI clients, not people, and Better Auth's API keys would add a plugin without adding anything we need.
 
+## Implemented (October 2026, visitors)
+- A second Better Auth instance (`features/visitors/server/auth.ts`), separate from the editors' in every way:
+  - its own tables: `visitors`, `visitor_sessions`, `visitor_accounts`, `visitor_verifications`;
+  - its own cookie (`shade_visitor.*`) and its own signing key (derived from APP_SECRET);
+  - its own path: only the public role mounts it, at `/api/visitor/auth/*`.
+  - A visitor's session never verifies as an editor's; a test checks this, also with the cookie renamed.
+- Off until an admin switches visitor accounts on, on the Visitors screen. Switching on needs email, because visitors confirm their address before they can sign in; the link signs them in. While off, the endpoints answer 404.
+- Password reset by email; visitors can delete their own account. Admins list visitors and delete an account on request (GDPR); the audit entry keeps no name or address.
+- Emails go out in the site's default language, through the email service. A failed send is logged, never shown to the visitor.
+- Better Auth's rate limits are on. CORS sends cookies for the site's origin only, on these endpoints only.
+- On the site: a static `/account` page (sign up, sign in, forgot and reset password, sign out, delete). Its script talks to the endpoints with the visitor's cookie, so nothing personal is ever built into a page. Personal parts of other pages come with server islands (0014).
+- `account`, `preview`, `pagefind`, `_astro` and `_server-islands` are no longer allowed as page slugs.
+

@@ -1,0 +1,31 @@
+{
+  "visitors": {
+    "title": "Bezoekers",
+    "accounts": "Bezoekersaccounts",
+    "intro": "Laat mensen een account op je site maken, bijvoorbeeld om hun afspraken of bestellingen te zien. Ze melden zich aan op de pagina /account en bevestigen hun e-mailadres.",
+    "on": "Bezoekersaccounts aan",
+    "needsEmail": "Bezoekers bevestigen hun adres per e-mail, dus e-mail moet eerst ingesteld zijn.",
+    "setUpEmail": "E-mail instellen",
+    "switchedOn": "Bezoekersaccounts staan aan",
+    "switchedOff": "Bezoekersaccounts staan uit",
+    "switchFailed": "Bezoekersaccounts konden niet worden omgezet",
+    "search": "Zoek op naam of e-mail…",
+    "empty": "Nog geen bezoekers.",
+    "confirmed": "Bevestigd",
+    "unconfirmed": "Niet bevestigd",
+    "columns": {
+      "name": "Naam",
+      "email": "E-mail",
+      "status": "E-mailadres",
+      "since": "Sinds"
+    },
+    "delete": {
+      "label": "Account van {name} verwijderen",
+      "title": "Account van {name} verwijderen?",
+      "description": "Het account en de sessies worden definitief verwijderd, bijvoorbeeld als iemand vraagt om zijn gegevens te wissen.",
+      "confirm": "Account verwijderen",
+      "done": "Account verwijderd",
+      "failed": "Het account kon niet worden verwijderd"
+    }
+  }
+}

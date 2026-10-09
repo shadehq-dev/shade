@@ -50,10 +50,14 @@ export async function contextFromToken(
   return ctx
 }
 
-/** Admin routes: sets `ctx` from the session cookie. Skips paths under `except` (token-authenticated groups). */
+/**
+ * Admin routes: sets `ctx` from the session cookie. Skips paths under `except` (token-authenticated groups), whole
+ * segments only: `/api/visitor` skips `/api/visitor/…`, not `/api/visitors`.
+ */
 export function withSession(options: { except?: string[] } = {}): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
-    if (!options.except?.some(prefix => c.req.path.startsWith(prefix))) c.set('ctx', await contextFromSession(c))
+    const path = c.req.path
+    if (!options.except?.some(prefix => path === prefix || path.startsWith(`${prefix}/`))) c.set('ctx', await contextFromSession(c))
     await next()
   }
 }

@@ -79,6 +79,14 @@ describe.skipIf(!TEST_DATABASE_URL)('pages, layout and site facades', () => {
     return error as { message: string, issues?: { path: string, message: string }[] }
   }
 
+  it('keeps the paths the site uses itself free', async () => {
+    const error = await expectCode(createPage(admin(), { title: 'Account', slug: 'account' }), 'VALIDATION')
+    expect(error.issues).toEqual([{ path: 'slug', message: '"account" is used by the site itself' }])
+    await expectCode(createPage(admin(), { title: 'Preview', slug: 'preview/x' }), 'VALIDATION')
+    const page = await createPage(admin(), { title: 'Accountancy', slug: 'accountancy' })
+    await expectCode(updatePageMeta(admin(), page.id, { slug: 'pagefind' }), 'VALIDATION')
+  })
+
   it('creates, saves, publishes and lists pages', async () => {
     const page = await createPage(admin(), { title: 'About', slug: 'about', seo: { description: 'Who we are' } })
     expect(page).toMatchObject({ status: 'draft', hasUnpublishedChanges: true, seo: { description: 'Who we are', noindex: false, image: null } })

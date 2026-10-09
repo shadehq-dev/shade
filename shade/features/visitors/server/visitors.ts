@@ -1,0 +1,107 @@
+import { count, desc, eq, ilike, or } from 'drizzle-orm'
+import type * as z from 'zod'
+import type { Paginated } from '../../../platform/common'
+import type { ServiceContext } from '../../../platform/context'
+import { tables, type DbOrTx } from '../../../platform/db'
+import { conflict, notFound, parseInput } from '../../../platform/errors'
+import { assertCan } from '../../../platform/permissions'
+import { likePattern, normalizeUuid, pageOf, toIso } from '../../../platform/service-helpers'
+import { recordAudit } from '../../audit/server/audit'
+import { isEmailConfigured, sendEmail } from '../../email/server/email'
+import { readServiceSettings, writeServiceSettings } from '../../services/server/settings'
+import { readSiteSettings } from '../../settings/server/settings'
+import { VisitorAccountSettings, VisitorListQuery, type Visitor, type VisitorAccountSettingsView } from '../shared/visitors'
+import type { VisitorMail } from './auth'
+
+/*
+ * Visitor accounts as the admin manages them (decisions 0012, 0016): switching them on, the list of visitors,
+ * and deleting an account (a visitor's request under the GDPR). Signing up and in is Better Auth's (auth.ts).
+ */
+
+const SERVICE = 'visitor-accounts'
+
+/** True when visitors can sign up and sign in. */
+export async function isVisitorAccountsOn(db: DbOrTx): Promise<boolean> {
+  return VisitorAccountSettings.safeParse((await readServiceSettings(db, SERVICE)).settings).data?.enabled ?? false
+}
+
+/** Whether accounts are on and email is ready. Permission `settings.read`. */
+export async function getVisitorAccountSettings(ctx: ServiceContext): Promise<VisitorAccountSettingsView> {
+  assertCan(ctx.actor, 'settings.read')
+  return { enabled: await isVisitorAccountsOn(ctx.db), emailReady: await isEmailConfigured(ctx.db) }
+}
+
+/**
+ * Switches visitor accounts on or off. Permission `settings.update`. CONFLICT when switching on without email
+ * (visitors confirm their address by email). Switching off keeps the accounts; nobody can sign in meanwhile.
+ */
+export async function updateVisitorAccountSettings(ctx: ServiceContext, input: z.input<typeof VisitorAccountSettings>): Promise<VisitorAccountSettingsView> {
+  assertCan(ctx.actor, 'settings.update')
+  const settings = parseInput(VisitorAccountSettings, input)
+  if (settings.enabled && !await isEmailConfigured(ctx.db)) throw conflict('Set up email first: visitors confirm their address by email')
+  await ctx.db.transaction(async (tx) => {
+    await writeServiceSettings(tx, ctx, SERVICE, settings, {})
+    await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'service', targetId: SERVICE, summary: `Switched visitor accounts ${settings.enabled ? 'on' : 'off'}` })
+  })
+  return getVisitorAccountSettings(ctx)
+}
+
+const toVisitor = (row: typeof tables.visitors.$inferSelect): Visitor => ({
+  id: row.id,
+  name: row.name,
+  email: row.email,
+  emailVerified: row.emailVerified,
+  createdAt: toIso(row.createdAt)
+})
+
+/** Visitors, newest first, by name or email. Permission `settings.read`. */
+export async function listVisitors(ctx: ServiceContext, query: z.input<typeof VisitorListQuery>): Promise<Paginated<Visitor>> {
+  assertCan(ctx.actor, 'settings.read')
+  const parsed = parseInput(VisitorListQuery, query)
+  const where = parsed.search ? or(ilike(tables.visitors.name, likePattern(parsed.search)), ilike(tables.visitors.email, likePattern(parsed.search))) : undefined
+  const { limit, offset } = pageOf(parsed)
+  const [rows, [total]] = await Promise.all([
+    ctx.db.select().from(tables.visitors).where(where).orderBy(desc(tables.visitors.createdAt), desc(tables.visitors.id)).limit(limit).offset(offset),
+    ctx.db.select({ value: count() }).from(tables.visitors).where(where)
+  ])
+  return { items: rows.map(toVisitor), total: total?.value ?? 0, page: parsed.page, perPage: parsed.perPage }
+}
+
+/** Deletes a visitor's account with its sessions (a GDPR request). Permission `settings.update`. NOT_FOUND. */
+export async function deleteVisitor(ctx: ServiceContext, id: string): Promise<void> {
+  assertCan(ctx.actor, 'settings.update')
+  const key = normalizeUuid(id)
+  await ctx.db.transaction(async (tx) => {
+    const [deleted] = key ? await tx.delete(tables.visitors).where(eq(tables.visitors.id, key)).returning({ id: tables.visitors.id }) : []
+    if (!deleted) throw notFound('Visitor not found')
+    // No name or address in the audit log: the account is gone, its personal data should be too.
+    await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'visitor', targetId: deleted.id, summary: 'Deleted a visitor account' })
+  })
+}
+
+const WORDS = {
+  nl: {
+    verify: { subject: (site: string) => `Bevestig je e-mailadres voor ${site}`, body: (name: string, site: string, url: string) => [`Beste ${name},`, '', `Bevestig je e-mailadres om je account bij ${site} te gebruiken:`, '', url, '', 'Heb je geen account aangemaakt? Dan kun je deze e-mail negeren.'] },
+    reset: { subject: (site: string) => `Nieuw wachtwoord voor ${site}`, body: (name: string, site: string, url: string) => [`Beste ${name},`, '', `Kies een nieuw wachtwoord voor je account bij ${site}:`, '', url, '', 'De link werkt een uur. Heb je dit niet gevraagd? Dan kun je deze e-mail negeren.'] }
+  },
+  en: {
+    verify: { subject: (site: string) => `Confirm your email address for ${site}`, body: (name: string, site: string, url: string) => [`Dear ${name},`, '', `Confirm your email address to use your account at ${site}:`, '', url, '', 'Did not create an account? Then you can ignore this email.'] },
+    reset: { subject: (site: string) => `A new password for ${site}`, body: (name: string, site: string, url: string) => [`Dear ${name},`, '', `Choose a new password for your account at ${site}:`, '', url, '', 'The link works for an hour. Did not ask for this? Then you can ignore this email.'] }
+  }
+}
+
+/**
+ * Sends a visitor's confirmation or reset email, in the site's default language, through the email service. A
+ * failure is logged and not passed on: Better Auth would otherwise tell the visitor more than it should.
+ */
+export async function sendVisitorMail(ctx: ServiceContext, mail: VisitorMail): Promise<void> {
+  try {
+    const site = await readSiteSettings(ctx.db)
+    const words = site.languages.default.startsWith('nl') ? WORDS.nl : WORDS.en
+    const text = words[mail.kind]
+    const name = mail.name.replace(/[\r\n]+/g, ' ').trim()
+    await sendEmail(ctx, { to: [mail.to], subject: text.subject(site.siteName).replace(/[\r\n]+/g, ' ').slice(0, 200), text: text.body(name, site.siteName, mail.url).join('\n') }, 'visitor-accounts')
+  } catch (error) {
+    console.error(`[visitors] the ${mail.kind} email could not be sent`, error)
+  }
+}

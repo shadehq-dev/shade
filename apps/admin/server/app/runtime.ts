@@ -2,6 +2,8 @@ import {
   createDeployTrigger,
   createEditorAuth,
   createLocalStorage,
+  createVisitorAuth,
+  sendVisitorMail,
   createS3Storage,
   createVault,
   refreshPluginSwitch,
@@ -10,7 +12,8 @@ import {
   type HookRunner,
   type StorageDriver,
   SYSTEM_ACTOR_ID,
-  type Vault
+  type Vault,
+  type VisitorAuth
 } from '@shadecms/shade/core'
 import { createDb, type Database } from '@shadecms/shade/db'
 import { loadPlugins, startPluginJobs, type LoadedPlugins } from '@shadecms/shade/plugins'
@@ -29,6 +32,8 @@ export interface Runtime {
   readonly storage: StorageDriver
   /** Better Auth for editors (sessions, passwords), created on first use. */
   readonly auth: EditorAuth
+  /** Better Auth for visitors (decision 0016): a separate instance, served on the public role. Created on first use. */
+  readonly visitorAuth: VisitorAuth
   readonly deploy: DeployTrigger
   /** Encrypts stored secrets (plugin settings), keyed from APP_SECRET. */
   readonly vault: Vault
@@ -50,6 +55,7 @@ export function createRuntime(config: Config): Runtime {
   const { db, close: closeDb } = createDbWithClose(config)
   let storage: StorageDriver | undefined
   let auth: EditorAuth | undefined
+  let visitorAuth: VisitorAuth | undefined
   let deploy: DeployTrigger | undefined
   let plugins: Promise<LoadedPlugins> | undefined
   let stopJobs: (() => void) | undefined
@@ -62,6 +68,16 @@ export function createRuntime(config: Config): Runtime {
     get auth() {
       auth ??= createEditorAuth({ db, secret: config.APP_SECRET, baseURL: config.PUBLIC_URL })
       return auth
+    },
+    get visitorAuth() {
+      visitorAuth ??= createVisitorAuth({
+        db,
+        secret: config.APP_SECRET,
+        baseURL: config.PUBLIC_URL,
+        siteOrigin: config.siteOrigin,
+        sendMail: mail => sendVisitorMail(baseContext(runtime, 'api'), mail)
+      })
+      return visitorAuth
     },
     get storage() {
       storage ??= config.STORAGE_DRIVER === 's3'

@@ -1,0 +1,31 @@
+{
+  "visitors": {
+    "title": "Visitors",
+    "accounts": "Visitor accounts",
+    "intro": "Let people create an account on your site, for example to see their bookings or orders. They sign up on the /account page and confirm their email address.",
+    "on": "Visitor accounts on",
+    "needsEmail": "Visitors confirm their address by email, so email has to be set up first.",
+    "setUpEmail": "Set up email",
+    "switchedOn": "Visitor accounts are on",
+    "switchedOff": "Visitor accounts are off",
+    "switchFailed": "Could not switch visitor accounts",
+    "search": "Search name or email…",
+    "empty": "No visitors yet.",
+    "confirmed": "Confirmed",
+    "unconfirmed": "Not confirmed",
+    "columns": {
+      "name": "Name",
+      "email": "Email",
+      "status": "Email address",
+      "since": "Since"
+    },
+    "delete": {
+      "label": "Delete the account of {name}",
+      "title": "Delete the account of {name}?",
+      "description": "The account and its sessions are removed for good, for example when someone asks for their data to be erased.",
+      "confirm": "Delete account",
+      "done": "Account deleted",
+      "failed": "Could not delete the account"
+    }
+  }
+}
