@@ -63,10 +63,8 @@ are listed below under the step that picks them up.
 - Icons for the features block and the footer's social links: needs an icon set at build time (a dependency
   decision).
 
-## 12. Visual editor and data sources (0013)
-- Data source filters, and "what to show" for plugin data blocks (with the first plugin data block, step 13).
-
 ## 13. Foundation services and plugins (0012, 0014)
+Data source filters and "what to show" for plugin data blocks (0013), with the first plugin data block.
 Item templates (0013): a page designed once with bindings, built once per published item of a collection that
 has item pages (products first).
 With redirects: redirects for a plugin's item pages when it is switched off, and uninstalling plugins with
