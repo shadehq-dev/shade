@@ -27,7 +27,9 @@ are listed below under the step that picks them up.
 - Languages in site settings (0015): default and others, hidden while prepared; `translatable` on fields.
 - Public read models in every visible language (`getPublicSite`, `listPublicPages`, `getPublicPage`,
   `getPublicMedia`): `/<code>/<slug>` paths, translated slugs, hreflang alternates, alt text per language; signed
-  preview links (hidden languages too). The site builds every language.
+  preview links (hidden languages too). The site builds every language. Public collection entries in a language.
+- Deploys: the webhook trigger (debounced bursts, capped wait, one call at a time), the deploy log and the status
+  with "Deploy now" in the admin sidebar.
 - The entry editor in every language: a language switch, warnings for text that is not translated yet, fields that
   are the same in every language locked; media alt text per language.
 - Two-factor (authenticator app, backup codes) and passkeys for editors; admins can reset two-factor.
@@ -39,8 +41,6 @@ are listed below under the step that picks them up.
   "Off, data kept"; uninstall with a backup.
 
 ## 11. Publishing and the site
-- Deploy trigger, deploy log and the deploy status in the admin; the admin's preview button per language.
-- Public collection entries (`listPublicEntries`, `getPublicEntry`) in a language.
 - `themeToCssVariables`, block rendering (`Image`, rich text, buttons, the starter and layout blocks),
   header and footer, static media copied into the build.
 - Theme page as a full-page editor with preview (0008, 0018).
@@ -52,7 +52,8 @@ are listed below under the step that picks them up.
 - Data sources, the List block, bindings and item templates.
 - Open from earlier phases: AI changes (list, diff, revert), API token screen, MCP server and tool handlers,
   the blocks field editor (`FieldBlocks`, a compact outline and inspector).
-- The language switch in the page editor: block text per language (the storage and API exist, 0015).
+- The language switch in the page editor: block text per language (the storage and API exist, 0015), and its
+  preview button per language (`POST /api/pages/:id/preview` takes `locale`).
 
 ## 13. Foundation services and plugins (0012, 0014)
 With redirects: redirects for a plugin's item pages when it is switched off, and uninstalling plugins with

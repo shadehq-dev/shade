@@ -5,7 +5,11 @@
       "sent": "Site is bijgewerkt",
       "failed": "Site bijwerken mislukt",
       "none": "Site nog niet bijgewerkt",
-      "deployNow": "Site nu bijwerken"
+      "deployNow": "Site nu bijwerken",
+      "requested": "De site wordt bijgewerkt",
+      "requestFailed": "De site kon niet worden bijgewerkt",
+      "log": "Recente updates van de site",
+      "empty": "De site is nog niet bijgewerkt."
     }
   }
 }

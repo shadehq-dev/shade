@@ -1,12 +1,12 @@
 import { validateBlockTree } from '../../../blocks'
-import { buildEntrySchema, columnName } from '../shared'
+import { buildEntrySchema, columnName, propertyName } from '../shared'
 import { tables, type DbOrTx } from '../../../platform/db'
 import { CreateEntryInput, EntryFilter, EntryListQuery, PublicEntryListQuery, PublishEntryInput, SaveEntryInput, type Entry, type EntryVersion, type EntryVersionSummary, type PublicEntry } from '../shared/entries'
 import type { FieldDescriptor } from '../shared/fields'
 import type { PublicMedia } from '../../publishing/shared/public'
 import type { Action } from '../../../platform/actions'
 import { ListQuery, type Paginated, type ValidationIssue } from '../../../platform/common'
-import { and, asc, count, desc, eq, inArray, isNotNull, type SQL } from 'drizzle-orm'
+import { and, asc, count, desc, eq, getTableColumns, inArray, type SQL } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { ServiceContext } from '../../../platform/context'
 import { conflict, notFound, parseInput, validation } from '../../../platform/errors'
@@ -17,10 +17,10 @@ import { loadData, toColumns, writeLists, type Data, type ItemIds, type Row } fr
 import { hasTranslatable } from '../../../fields/shared'
 import { applyTranslation, cleanTranslation, loadTranslations, translationSchema, writeTranslations, type Translations } from './translations'
 import { readLanguages } from '../../settings/server/settings'
-import { column, resolveModel, type Model } from './model'
+import { column, resolveModel, type Model, type Side } from './model'
 import { orderSql, searchSql, whereSql } from './filters'
 import { altTextIssues, collectReferences, findPageLinks, findReferrers, missingReferenceIssues, titleOf } from './refs'
-import { getPublicMedia } from '../../publishing/server/public'
+import { getPublicMedia, publicLanguage, publicPagePaths } from '../../publishing/server/public'
 
 /*
  * Generic entry service for every collection (docs/collections.md).
@@ -803,6 +803,13 @@ export const uncheckedEntries = {
 
 interface PublishedRow { id: string, data: Data, publishedAt: Date, updatedAt: Date }
 
+/** Published rows in another language than the default: their text translated, falling back where missing. */
+async function translatePublished(db: DbOrTx, model: Model, side: Side, rows: Row[], published: PublishedRow[], locale: string | undefined): Promise<PublishedRow[]> {
+  if (!locale || !hasTranslatable(model.fields)) return published
+  const translations = await loadTranslations(db, side, model.fields, rows)
+  return published.map((row, index) => ({ ...row, data: applyTranslation(model.fields, row.data, translations[index]![locale]).data }))
+}
+
 /**
  * Published content of `model`: the versions table joined on `published_version_id` (never drafts); collections
  * without drafts read the main table (always live). `condition`/`order` use versions columns for fields and main
@@ -813,7 +820,8 @@ async function readPublished(
   model: Model,
   condition: SQL | undefined,
   order: SQL[] = [],
-  page?: { limit: number, offset: number }
+  page?: { limit: number, offset: number },
+  locale?: string
 ): Promise<PublishedRow[]> {
   const main = model.main.table
   if (!model.versions) {
@@ -821,7 +829,8 @@ async function readPublished(
     if (page) query = query.limit(page.limit).offset(page.offset)
     const rows = await query as Row[]
     const data = await loadData(db, model.main, model.fields, rows)
-    return rows.map((row, index) => ({ id: String(row.id), data: data[index]!, publishedAt: row.updatedAt as Date, updatedAt: row.updatedAt as Date }))
+    const published = rows.map((row, index) => ({ id: String(row.id), data: data[index]!, publishedAt: row.updatedAt as Date, updatedAt: row.updatedAt as Date }))
+    return translatePublished(db, model, model.main, rows, published, locale)
   }
   const versions = model.versions.table
   let query = db
@@ -834,12 +843,13 @@ async function readPublished(
   if (page) query = query.limit(page.limit).offset(page.offset)
   const rows = await query as { version: Row, entryId: string | number, publishedAt: Date }[]
   const data = await loadData(db, model.versions, model.fields, rows.map(row => row.version))
-  return rows.map((row, index) => ({
+  const published = rows.map((row, index) => ({
     id: String(row.entryId),
     data: data[index]!,
     publishedAt: row.publishedAt,
     updatedAt: row.version.versionCreatedAt as Date
   }))
+  return translatePublished(db, model, model.versions, rows.map(row => row.version), published, locale)
 }
 
 async function countPublished(db: DbOrTx, model: Model, condition: SQL | undefined): Promise<number> {
@@ -865,7 +875,7 @@ function publicModel(ctx: ServiceContext, slug: string): Model {
 }
 
 /** Media and page links referenced by published data, resolved like `getPublicPage`; `publicApi.fields` applied. */
-async function toPublicEntries(ctx: ServiceContext, model: Model, rows: PublishedRow[]): Promise<PublicEntry[]> {
+async function toPublicEntries(ctx: ServiceContext, model: Model, rows: PublishedRow[], locale?: string): Promise<PublicEntry[]> {
   const allowed = model.config.publicApi && model.config.publicApi.fields ? new Set<string>(model.config.publicApi.fields) : null
   const visible = rows.map(row => (allowed ? Object.fromEntries(Object.entries(row.data).filter(([key]) => allowed.has(key))) : row.data))
 
@@ -876,9 +886,9 @@ async function toPublicEntries(ctx: ServiceContext, model: Model, rows: Publishe
   const mediaIds = [...new Set(refs.flatMap(ref => ref.media))]
   const media = new Map<string, PublicMedia>()
   for (let i = 0; i < mediaIds.length; i += 100) {
-    for (const item of await getPublicMedia(ctx, mediaIds.slice(i, i + 100))) media.set(item.id, item)
+    for (const item of await getPublicMedia(ctx, mediaIds.slice(i, i + 100), locale)) media.set(item.id, item)
   }
-  const paths = await publishedPagePaths(ctx.db, [...new Set(refs.flatMap(ref => ref.pages))])
+  const paths = await publicPagePaths(ctx.db, [...new Set(refs.flatMap(ref => ref.pages))], locale)
 
   return rows.map((row, index) => ({
     id: row.id,
@@ -889,18 +899,6 @@ async function toPublicEntries(ctx: ServiceContext, model: Model, rows: Publishe
     publishedAt: toIso(row.publishedAt),
     updatedAt: toIso(row.updatedAt)
   }))
-}
-
-/** `/` or `/<slug>` of each published page, by id. Unpublished pages are left out (the site hides those links). */
-async function publishedPagePaths(db: DbOrTx, ids: string[]): Promise<Map<string, string>> {
-  if (!ids.length) return new Map()
-  const pages = resolveModel('pages')
-  const rows = await db
-    .select({ id: idColumn(pages), slug: column(pages.versions!.table, 'slug') })
-    .from(pages.main.table)
-    .innerJoin(pages.versions!.table, eq(column(pages.main.table, 'published_version_id'), column(pages.versions!.table, 'id')))
-    .where(and(inArray(idColumn(pages), ids), isNotNull(column(pages.main.table, 'published_version_id')))) as { id: string, slug: string | null }[]
-  return new Map(rows.map(row => [row.id, row.slug ? `/${row.slug}` : '/']))
 }
 
 /**
@@ -916,26 +914,40 @@ export async function listPublicEntries(
 ): Promise<Paginated<PublicEntry>> {
   const model = publicModel(ctx, slug)
   const parsed = parseInput(ParsedPublicEntryListQuery, query)
+  const locale = await publicLanguage(ctx.db, parsed.locale)
   const fieldsTable = model.versions?.table ?? model.main.table
   const condition = and(whereSql(model, fieldsTable, parsed.where), searchSql(model, fieldsTable, parsed.search))
   const order = orderSql(model, fieldsTable, model.main.table, parsed.sort ?? model.config.admin?.defaultSort ?? (model.drafts ? '-publishedAt' : '-updatedAt'), idColumn(model))
-  const rows = await readPublished(ctx.db, model, condition, order, pageOf(parsed))
+  const rows = await readPublished(ctx.db, model, condition, order, pageOf(parsed), locale)
   const total = await countPublished(ctx.db, model, condition)
   await populate(ctx.db, model.fields, rows.map(row => row.data), parsed.depth, true)
-  return { items: await toPublicEntries(ctx, model, rows), total, page: parsed.page, perPage: parsed.perPage }
+  return { items: await toPublicEntries(ctx, model, rows, locale), total, page: parsed.page, perPage: parsed.perPage }
 }
 
-/** One published entry by id, or by the collection's `slugField` value. NOT_FOUND when unpublished. */
-export async function getPublicEntry(ctx: ServiceContext, slug: string, idOrSlug: string): Promise<PublicEntry> {
+/**
+ * One published entry by id, or by the collection's `slugField` value. NOT_FOUND when unpublished. In another
+ * language the slug is looked up among that language's translated slugs first, then the default slugs.
+ */
+export async function getPublicEntry(ctx: ServiceContext, slug: string, idOrSlug: string, options: { locale?: string } = {}): Promise<PublicEntry> {
   const model = publicModel(ctx, slug)
-  const fieldsTable = model.versions?.table ?? model.main.table
+  const locale = await publicLanguage(ctx.db, options.locale)
+  const side = model.versions ?? model.main
+  const fieldsTable = side.table
   const uuid = normalizeUuid(idOrSlug)
   let condition: SQL
   if (model.singleton && idOrSlug === String(SINGLETON_ID)) condition = eq(idColumn(model), SINGLETON_ID)
   else if (uuid && !model.singleton) condition = eq(idColumn(model), uuid)
-  else if (model.config.slugField) condition = eq(column(fieldsTable, columnName(model.config.slugField)), idOrSlug)
-  else throw notFound('Not found')
-  const [row] = await readPublished(ctx.db, model, condition, [asc(idColumn(model))], { limit: 1, offset: 0 })
+  else if (model.config.slugField) {
+    const slugColumn = columnName(model.config.slugField)
+    condition = eq(column(fieldsTable, slugColumn), idOrSlug)
+    const locales = side.locales['']
+    if (locale && locales && getTableColumns(locales)[propertyName(slugColumn)]) {
+      const translated = await ctx.db.select({ parentId: column(locales, 'parent_id') }).from(locales)
+        .where(and(eq(column(locales, 'locale'), locale), eq(column(locales, slugColumn), idOrSlug))) as { parentId: string | number }[]
+      if (translated.length) condition = inArray(column(fieldsTable, 'id'), translated.map(row => row.parentId))
+    }
+  } else throw notFound('Not found')
+  const [row] = await readPublished(ctx.db, model, condition, [asc(idColumn(model))], { limit: 1, offset: 0 }, locale)
   if (!row) throw notFound('Not found')
-  return (await toPublicEntries(ctx, model, [row]))[0]!
+  return (await toPublicEntries(ctx, model, [row], locale))[0]!
 }

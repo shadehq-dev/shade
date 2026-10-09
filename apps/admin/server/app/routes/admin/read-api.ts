@@ -34,5 +34,5 @@ export const readApiRoutes = new Hono<AppEnv>()
   .get('/preview', async c => c.json(await getPreviewPage(c.var.ctx, query(c, PreviewQuery).token, c.var.runtime.config.APP_SECRET)))
   /** Published entries of a collection with `publicApi` (404 otherwise). `where`, `sort`, pagination like the admin API. */
   .get('/collections/:slug', async c => c.json(await listPublicEntries(c.var.ctx, param(c, 'slug'), query(c, PublicEntryListQuery))))
-  /** One published entry by id or by the collection's slug field. */
-  .get('/collections/:slug/:idOrSlug', async c => c.json(await getPublicEntry(c.var.ctx, param(c, 'slug'), param(c, 'idOrSlug'))))
+  /** One published entry by id or by the collection's slug field (`?locale=en`: translated slugs and text). */
+  .get('/collections/:slug/:idOrSlug', async c => c.json(await getPublicEntry(c.var.ctx, param(c, 'slug'), param(c, 'idOrSlug'), query(c, Locale))))

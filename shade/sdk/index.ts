@@ -56,14 +56,16 @@ export interface CollectionListOptions {
   perPage?: number
   /** Populate relations (0–2 levels). */
   depth?: number
+  /** One of the site's visible languages; the default language when missing. */
+  locale?: string
 }
 
 export interface CollectionClient<T> {
   list(options?: CollectionListOptions): Promise<Paginated<PublicEntry<T>>>
   /** Every published entry, following pagination (use for getStaticPaths). */
   all(options?: Omit<CollectionListOptions, 'page'>): Promise<PublicEntry<T>[]>
-  /** One published entry by id or by the collection's slug field. Throws ShadeApiError 404. */
-  get(idOrSlug: string): Promise<PublicEntry<T>>
+  /** One published entry by id or by the collection's slug field, in a language. Throws ShadeApiError 404. */
+  get(idOrSlug: string, locale?: string): Promise<PublicEntry<T>>
 }
 
 /** Thin typed client for the CMS public read API. */
@@ -115,7 +117,7 @@ export function createShadeClient(options: ShadeClientOptions): ShadeClient {
             if (items.length >= result.total || result.items.length === 0) return items
           }
         },
-        get: idOrSlug => get<PublicEntry<T>>(`${base}/${encodeURIComponent(idOrSlug)}`)
+        get: (idOrSlug, locale) => get<PublicEntry<T>>(`${base}/${encodeURIComponent(idOrSlug)}`, locale ? { locale } : {})
       }
     }
   }
@@ -129,5 +131,6 @@ function toQuery(options: CollectionListOptions): Record<string, string> {
   if (options.page) query.page = String(options.page)
   if (options.perPage) query.perPage = String(options.perPage)
   if (options.depth) query.depth = String(options.depth)
+  if (options.locale) query.locale = options.locale
   return query
 }
