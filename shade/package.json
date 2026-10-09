@@ -15,6 +15,7 @@
     "./core": "./exports/core.ts",
     "./core/permissions": "./platform/permissions.ts",
     "./sdk": "./sdk/index.ts",
+    "./site": "./exports/site.ts",
     "./mcp": "./features/ai/server/mcp/index.ts",
     "./plugins": "./platform/plugins/index.ts",
     "./plugins/catalog": "./plugins/catalog.ts",

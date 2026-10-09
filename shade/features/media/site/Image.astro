@@ -7,8 +7,8 @@
  * - `fit="cover"` crops to the container around the focal point (`object-position`).
  * - Missing media renders nothing (publishing already guarantees existence and alt text).
  */
-import type { ImageValue } from '../../features/entries/shared/values'
-import { resolveImage, type RenderContext } from '../render'
+import type { ImageValue } from '../../entries/shared/values'
+import { resolveImage, type RenderContext } from '../../../blocks/render'
 
 interface Props {
   image: ImageValue | null | undefined

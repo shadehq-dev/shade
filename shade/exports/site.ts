@@ -1,0 +1,7 @@
+/*
+ * The features' site parts (decision 0009): Astro components the site app renders around and inside pages.
+ * Blocks have their own entry (`@shadecms/shade/blocks/astro`); plugins' site parts are in `plugins/site`.
+ */
+export { default as Footer } from '../features/layout/site/Footer.astro'
+export { default as Header } from '../features/layout/site/Header.astro'
+export { default as Image } from '../features/media/site/Image.astro'
