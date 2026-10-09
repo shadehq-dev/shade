@@ -1,8 +1,10 @@
 ---
 /**
- * Site footer from the footer global.
- * TODO(04-site-publish): link columns, social icons (inline SVG), copyright with `{year}` replaced.
+ * Site footer from the footer global: link columns (links that do not resolve are hidden), social links and
+ * the copyright with `{year}` replaced. Social links are labelled by platform; brand icons need an icon set,
+ * which the site does not have yet.
  */
+import { resolveLink } from '@shadecms/shade/blocks'
 import type { PublicSiteData } from '@shadecms/shade/schema'
 
 interface Props {
@@ -10,11 +12,89 @@ interface Props {
 }
 
 const { site } = Astro.props
+const context = { media: {}, links: site.links, preview: false }
 const copyright = site.footer.copyright.replaceAll('{year}', String(new Date().getFullYear()))
+const columns = site.footer.columns
+  .map(column => ({
+    title: column.title,
+    links: column.links.flatMap((link) => {
+      const resolved = resolveLink(link.link, context)
+      return resolved ? [{ label: link.label, link: resolved }] : []
+    })
+  }))
+  .filter(column => column.links.length > 0)
+const PLATFORMS: Record<string, string> = {
+  facebook: 'Facebook',
+  instagram: 'Instagram',
+  linkedin: 'LinkedIn',
+  x: 'X',
+  youtube: 'YouTube',
+  tiktok: 'TikTok',
+  github: 'GitHub',
+  mastodon: 'Mastodon'
+}
 ---
 
 <footer class="site-footer">
   <div class="container">
-    {copyright && <p>{copyright}</p>}
+    {columns.length > 0 && (
+      <div class="site-footer__columns">
+        {columns.map(column => (
+          <nav aria-label={column.title || undefined}>
+            {column.title && <h2 class="site-footer__title">{column.title}</h2>}
+            <ul class="site-footer__list">
+              {column.links.map(link => <li><a {...link.link}>{link.label}</a></li>)}
+            </ul>
+          </nav>
+        ))}
+      </div>
+    )}
+    {site.footer.social.length > 0 && (
+      <ul class="site-footer__social">
+        {site.footer.social.map(social => (
+          <li><a href={social.url} rel="noopener noreferrer me" target="_blank">{PLATFORMS[social.platform] ?? social.platform}</a></li>
+        ))}
+      </ul>
+    )}
+    {copyright && <p class="site-footer__copyright">{copyright}</p>}
   </div>
 </footer>
+
+<style>
+  .site-footer {
+    margin-top: var(--space-16);
+    padding-block: var(--space-12);
+    border-top: 1px solid var(--color-border);
+    background: var(--color-surface);
+    color: var(--color-muted);
+    font-size: var(--text-sm);
+  }
+  .site-footer__columns {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+    gap: var(--space-8);
+    margin-bottom: var(--space-8);
+  }
+  .site-footer__title {
+    font-size: var(--text-sm);
+    color: var(--color-text);
+    margin: 0 0 var(--space-3);
+  }
+  .site-footer__list,
+  .site-footer__social {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    gap: var(--space-2);
+  }
+  .site-footer__list { flex-direction: column; }
+  .site-footer__social {
+    flex-wrap: wrap;
+    gap: var(--space-4);
+    margin-bottom: var(--space-4);
+  }
+  .site-footer a { color: inherit; }
+  .site-footer a:hover { color: var(--color-text); }
+  .site-footer__copyright { margin: 0; }
+</style>

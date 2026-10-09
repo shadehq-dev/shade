@@ -1,6 +1,5 @@
 /*
  * Site-wide base styles. Uses only the theme variables from themeToCssVariables().
- * TODO(04-site-publish): typographic rhythm for headings, focus-visible outlines, reduced motion.
  */
 *,
 *::before,
@@ -27,6 +26,18 @@ h3,
 h4 {
   font-family: var(--font-heading);
   line-height: 1.2;
+  margin-block: 0 var(--space-4);
+  text-wrap: balance;
+}
+
+h1 { font-size: var(--text-4xl); }
+h2 { font-size: var(--text-3xl); }
+h3 { font-size: var(--text-xl); }
+h4 { font-size: var(--text-lg); }
+
+p {
+  margin-block: 0 var(--space-4);
+  text-wrap: pretty;
 }
 
 img {
@@ -37,6 +48,12 @@ img {
 
 a {
   color: var(--color-primary);
+  text-underline-offset: 0.2em;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
 }
 
 .container {
@@ -44,4 +61,15 @@ a {
   max-width: var(--container);
   margin-inline: auto;
   padding-inline: var(--space-4);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

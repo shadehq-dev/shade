@@ -1,4 +1,6 @@
 import type { AstroIntegration } from 'astro'
+import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 export interface StaticMediaOptions {
@@ -31,24 +33,86 @@ export function staticMedia(options: StaticMediaOptions): AstroIntegration {
   }
 }
 
+const REWRITTEN = /\.(html|xml|json|css|txt)$/i
+const CONCURRENCY = 6
+
 /**
  * Copies referenced media into the build and rewrites references.
- * TODO(08-standalone-api):
- * - Walk every `.html` (and `sitemap.xml`, `.json`) file under `outDir`; collect every URL that starts with
- *   `mediaBaseUrl` (in `src`, `srcset`, `href`, `content`, inline `style` url(...)).
- * - Download each unique file once (limited concurrency, e.g. 6; retry twice; fail the build on a 404 —
- *   a published page must not reference missing media) to `outDir + publicPath + <key>`, keeping the key
- *   path so names stay content-addressed and cacheable forever.
- * - Rewrite each occurrence to `publicPath + <key>` (relative to the site root, so a CDN or another domain works).
- * - Skip files that already exist with the same size (incremental builds in CI caches).
- * - Log the number of files and total bytes copied.
+ * - Walks every `.html`, `.xml`, `.json`, `.css` and `.txt` file under `outDir` and collects every URL starting
+ *   with `mediaBaseUrl` (attributes, `srcset`, JSON-LD, inline styles: anything in the text).
+ * - Downloads each unique file once (6 at a time, two retries) to `outDir + publicPath + <key>`, keeping the key
+ *   path so names stay content-addressed and cacheable. A missing file fails the build: a published page must
+ *   not reference missing media. Files already there with the same size are skipped (incremental builds).
+ * - Rewrites each occurrence to `publicPath + <key>` (root-relative, so a CDN or another domain works) and logs
+ *   the number of files and bytes copied.
  */
-export async function copyMediaIntoBuild(_options: {
+export async function copyMediaIntoBuild(options: {
   outDir: string
   mediaBaseUrl: string
   publicPath: string
   log: (message: string) => void
-}): Promise<void> {
-  // TODO(08-standalone-api)
-  throw new Error('Not implemented')
+  /** Injected for tests. */
+  fetch?: typeof fetch
+}): Promise<{ files: number, bytes: number }> {
+  const fetchImpl = options.fetch ?? globalThis.fetch
+  const base = options.mediaBaseUrl.replace(/\/+$/, '')
+  const publicPath = `/${options.publicPath.replace(/^\/+|\/+$/g, '')}`
+  const pattern = new RegExp(`${escapeRegExp(base)}/([A-Za-z0-9._~%/-]+)`, 'g')
+
+  const files = (await readdir(options.outDir, { recursive: true }))
+    .map(name => join(options.outDir, String(name)))
+    .filter(name => REWRITTEN.test(name))
+  const keys = new Set<string>()
+  const texts = new Map<string, string>()
+  for (const file of files) {
+    const text = await readFile(file, 'utf8')
+    let found = false
+    for (const match of text.matchAll(pattern)) {
+      keys.add(match[1]!)
+      found = true
+    }
+    if (found) texts.set(file, text)
+  }
+
+  let bytes = 0
+  let copied = 0
+  const queue = [...keys]
+  async function worker() {
+    for (let key = queue.shift(); key !== undefined; key = queue.shift()) {
+      const target = join(options.outDir, publicPath, ...decodeURIComponent(key).split('/'))
+      if (!target.startsWith(join(options.outDir, publicPath))) throw new Error(`Refusing media key outside the media folder: ${key}`)
+      const data = await download(fetchImpl, `${base}/${key}`)
+      const existing = await stat(target).catch(() => null)
+      if (existing?.size === data.byteLength) continue
+      await mkdir(dirname(target), { recursive: true })
+      await writeFile(target, data)
+      bytes += data.byteLength
+      copied++
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(CONCURRENCY, queue.length) }, () => worker()))
+
+  for (const [file, text] of texts) await writeFile(file, text.replace(pattern, (_, key: string) => `${publicPath}/${key}`))
+  options.log(`[media] ${keys.size} files referenced, ${copied} copied (${Math.round(bytes / 1024)} KB)`)
+  return { files: keys.size, bytes }
+}
+
+async function download(fetchImpl: typeof fetch, url: string): Promise<Uint8Array> {
+  let lastError: unknown
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const response = await fetchImpl(url)
+      if (response.status === 404) throw Object.assign(new Error(`Media not found: ${url}`), { final: true })
+      if (!response.ok) throw new Error(`Media download failed (${response.status}): ${url}`)
+      return new Uint8Array(await response.arrayBuffer())
+    } catch (error) {
+      if ((error as { final?: boolean }).final) throw error
+      lastError = error
+    }
+  }
+  throw lastError
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }

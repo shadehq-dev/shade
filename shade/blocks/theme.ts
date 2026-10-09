@@ -24,9 +24,34 @@ export const SPACE_STEPS = [1, 2, 3, 4, 6, 8, 12, 16, 24, 32] as const
  * Values are already validated by the `ThemeTokens` schema (hex and font regexes), which is what
  * keeps this CSS injection-safe; do not relax those schemas.
  */
-export function themeToCssVariables(_theme: ThemeTokens): Record<`--${string}`, string> {
-  // TODO(04-site-publish)
-  throw new Error('Not implemented')
+export function themeToCssVariables(theme: ThemeTokens): Record<`--${string}`, string> {
+  const rem = (px: number) => `${Math.round((px / 16) * 10000) / 10000}rem`
+  const { colors } = theme
+  const out: Record<`--${string}`, string> = {
+    '--color-primary': colors.primary,
+    '--color-primary-contrast': colors.primaryContrast,
+    '--color-secondary': colors.secondary,
+    '--color-accent': colors.accent,
+    '--color-background': colors.background,
+    '--color-surface': colors.surface,
+    '--color-text': colors.text,
+    '--color-muted': colors.muted,
+    '--color-border': colors.border,
+    '--font-heading': theme.fonts.heading,
+    '--font-body': theme.fonts.body,
+    '--font-mono': theme.fonts.mono
+  }
+  for (const [step, exponent] of Object.entries(TEXT_STEPS)) {
+    const size = theme.typeScale.base * theme.typeScale.ratio ** exponent
+    // Large headings shrink on small screens: from 75 % of their size (never below 2xl's) to full size.
+    out[`--text-${step}`] = exponent >= 4
+      ? `clamp(${rem(Math.max(size * 0.75, theme.typeScale.base * theme.typeScale.ratio ** 3))}, ${Math.round((size / 16) * 0.6 * 10000) / 10000}rem + 2vw, ${rem(size)})`
+      : rem(size)
+  }
+  for (const step of SPACE_STEPS) out[`--space-${step}`] = rem(step * theme.spacingUnit)
+  out['--radius'] = `${theme.radius}px`
+  out['--container'] = `${theme.containerWidth}px`
+  return out
 }
 
 /** Serializes the variables as one CSS rule, e.g. `:root{--color-primary:#2563eb;…}`. */

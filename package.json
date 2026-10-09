@@ -16,7 +16,8 @@
     "test:e2e": "pnpm --filter @shadecms/admin build && pnpm --filter @shadecms/e2e test",
     "db:generate": "pnpm --filter @shadecms/shade db:generate",
     "db:migrate": "pnpm --filter @shadecms/shade db:migrate && pnpm --filter \"./modules/*\" db:migrate",
-    "db:collections": "pnpm --filter @shadecms/admin collections:generate"
+    "db:collections": "pnpm --filter @shadecms/admin collections:generate",
+    "test:site": "pnpm --filter @shadecms/admin build && pnpm --filter @shadecms/e2e test:site"
   },
   "devDependencies": {
     "@nuxt/eslint-config": "^1.17.0",

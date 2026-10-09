@@ -9,13 +9,68 @@ const { variant, props, children, context } = Astro.props
 ---
 
 <div
-  class="columns"
+  class="shade-columns"
   data-count={variant}
   data-gap={props.gap}
   data-align={props.verticalAlign}
   data-stack={props.stackBelow}
   data-reverse={props.reverseWhenStacked ? '' : undefined}
 >
-  <!-- TODO(05-visual-editor): CSS grid with `variant` columns, stack below the breakpoint, reverse order when stacked. -->
   <BlockRenderer blocks={children} context={context} />
 </div>
+
+<style>
+  /* Stacked (mobile first): one column, optionally in reverse order. */
+  .shade-columns {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+  }
+  .shade-columns[data-reverse] {
+    flex-direction: column-reverse;
+  }
+  .shade-columns[data-gap='sm'] {
+    gap: var(--space-4);
+  }
+  .shade-columns[data-gap='lg'] {
+    gap: var(--space-12);
+  }
+
+  /* Side by side from the chosen breakpoint: `variant` equal columns. */
+  @media (min-width: 640px) {
+    .shade-columns[data-stack='sm'] {
+      display: grid;
+    }
+  }
+  @media (min-width: 768px) {
+    .shade-columns[data-stack='md'] {
+      display: grid;
+    }
+  }
+  @media (min-width: 1024px) {
+    .shade-columns[data-stack='lg'] {
+      display: grid;
+    }
+  }
+  .shade-columns[data-count='2'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .shade-columns[data-count='3'] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .shade-columns[data-count='4'] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .shade-columns[data-align='start'] {
+    align-items: start;
+  }
+  .shade-columns[data-align='center'] {
+    align-items: center;
+  }
+  .shade-columns[data-align='end'] {
+    align-items: end;
+  }
+  .shade-columns[data-align='stretch'] {
+    align-items: stretch;
+  }
+</style>
