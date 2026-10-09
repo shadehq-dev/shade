@@ -7,6 +7,8 @@ export interface PluginInfo {
   version: string
   description: string
   enabled: boolean
+  /** Its tables or collections hold rows: kept while it is off, deleted by an uninstall. */
+  holdsData: boolean
   /** Required settings are empty: the plugin cannot be switched on yet. */
   needsSetup: boolean
   /** Plugins this one needs. */
@@ -31,3 +33,43 @@ export type SetPluginEnabledInput = z.infer<typeof SetPluginEnabledInput>
  */
 export const UpdatePluginSettingsInput = z.object({ values: z.record(z.string(), z.unknown()) })
 export type UpdatePluginSettingsInput = z.infer<typeof UpdatePluginSettingsInput>
+
+/** What switching a plugin off affects (decision 0011, the impact report). */
+export interface PluginImpact {
+  plugin: string
+  enabled: boolean
+  /** Entries whose blocks use the plugin's block types. */
+  blocks: { collection: string, id: string, title: string, in: ('latest' | 'published')[] }[]
+  /** The plugin's collections and their entry counts (their item pages disappear). */
+  items: { collection: string, label: string, count: number }[]
+  /** Plugins that are on and need this one. */
+  requiredBy: string[]
+  /** Rows per table of the plugin: kept while it is off. */
+  data: { table: string, rows: number }[]
+  /** The plugin's own checks: `block` stops the turn-off, `warn` is shown. */
+  guards: { level: 'block' | 'warn', message: string }[]
+  /** Something would be lost by an uninstall: the turn-off asks for the plugin's name. */
+  holdsData: boolean
+}
+
+export const TurnOffPluginInput = z.object({
+  /** `hide`: blocks stay in pages, hidden while the plugin is off. `remove`: new versions without them. */
+  blocks: z.enum(['hide', 'remove']).default('hide'),
+  /** The plugin's name, typed by the admin; needed when it holds data. */
+  confirm: z.string().max(100).optional(),
+  /** Whether the admin downloaded an export first (recorded in the audit entry). */
+  exported: z.boolean().optional()
+})
+export type TurnOffPluginInput = z.infer<typeof TurnOffPluginInput>
+
+export const UninstallPluginInput = z.object({ confirm: z.string().max(100) })
+export type UninstallPluginInput = z.infer<typeof UninstallPluginInput>
+
+/** A backup made by an uninstall. */
+export interface PluginBackupSummary {
+  id: string
+  plugin: string
+  version: string
+  rows: number
+  createdAt: string
+}

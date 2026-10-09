@@ -1,5 +1,5 @@
-import { boolean, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core'
-import { updatedAt } from '../../../platform/db/columns'
+import { boolean, index, integer, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core'
+import { createdAt, id, updatedAt } from '../../../platform/db/columns'
 import { users } from '../../users/server/users.sql'
 
 /**
@@ -17,3 +17,21 @@ export const plugins = pgTable('plugins', {
   updatedBy: uuid('updated_by').references(() => users.id, { onDelete: 'set null' }),
   updatedAt: updatedAt()
 })
+
+/**
+ * What an uninstall deleted (decision 0011: uninstall takes a backup first): the plugin's settings without
+ * secrets, its tables and its collections' entries, as JSON. Kept until an admin deletes it; it may hold personal
+ * data (form submissions), so it is only readable with `plugins.manage`.
+ */
+export const pluginBackups = pgTable('plugin_backups', {
+  id: id(),
+  plugin: text('plugin').notNull(),
+  version: text('version').notNull(),
+  /** Rows backed up, over all tables and collections. */
+  rows: integer('rows').notNull(),
+  data: jsonb('data').$type<Record<string, unknown>>().notNull(),
+  createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: createdAt()
+}, t => [
+  index('plugin_backups_created_at_idx').on(t.createdAt)
+])

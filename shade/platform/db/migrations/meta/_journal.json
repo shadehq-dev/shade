@@ -57,6 +57,13 @@
       "when": 1791561373146,
       "tag": "0007_plugins",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1791562027082,
+      "tag": "0008_plugin_backups",
+      "breakpoints": true
     }
   ]
 }

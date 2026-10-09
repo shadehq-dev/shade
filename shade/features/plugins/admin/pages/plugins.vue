@@ -1,15 +1,16 @@
 <script setup lang="ts">
-import type { PluginInfo } from '../../shared/plugins'
+import type { PluginBackupSummary, PluginInfo } from '../../shared/plugins'
 
 /**
  * The plugin catalog (decision 0011): every plugin with its state, a switch to turn it on or off, and its
  * settings. Admins only (`plugins.read` to see, `plugins.manage` to change). A plugin that needs setup cannot be
- * switched on; requirements are named. Switching reloads the plugin switch, so the sidebar follows at once.
+ * switched on; requirements are named. Switching off is the guided turn-off (PluginTurnOffModal). A plugin that is
+ * off but holds data shows "Off, data kept" with export and uninstall; uninstall backups are listed below.
+ * Switching reloads the plugin switch, so the sidebar follows at once.
  */
 const { t, te } = useI18n()
 const can = useCan()
 const toast = useToast()
-const confirm = useConfirm()
 const { reload: reloadSwitch } = usePluginSwitch()
 
 useSeoMeta({ title: () => t('plugins.title') })
@@ -18,6 +19,13 @@ const { data: plugins, refresh } = await useFetch<PluginInfo[]>('/api/plugin-cat
 const manage = computed(() => can('plugins.manage'))
 const busy = ref<string | null>(null)
 const settingsOf = ref<PluginInfo | null>(null)
+const turningOff = ref<PluginInfo | null>(null)
+const uninstalling = ref<PluginInfo | null>(null)
+
+const { data: backups, refresh: refreshBackups } = await useFetch<PluginBackupSummary[]>('/api/plugin-catalog/backups', {
+  default: () => [],
+  immediate: can('plugins.manage')
+})
 
 /** Plugin texts are translation keys under the plugin's camelCase name (`contactForm.plugin.title`). */
 const key = (plugin: PluginInfo, path: string) => `${plugin.name.replace(/-(\w)/g, (_, letter: string) => letter.toUpperCase())}.plugin.${path}`
@@ -30,13 +38,8 @@ const titleNamed = (name: string) => {
 
 async function toggle(plugin: PluginInfo, enabled: boolean) {
   if (!enabled) {
-    const ok = await confirm({
-      title: t('plugins.off.title', { name: titleOf(plugin) }),
-      description: t('plugins.off.description'),
-      confirmLabel: t('plugins.off.confirm'),
-      danger: true
-    })
-    if (!ok) return
+    turningOff.value = plugin
+    return
   }
   busy.value = plugin.name
   try {
@@ -53,6 +56,34 @@ async function toggle(plugin: PluginInfo, enabled: boolean) {
 async function onSaved() {
   await refresh()
   settingsOf.value = null
+}
+
+async function onTurnedOff(plugin: PluginInfo) {
+  turningOff.value = null
+  await Promise.all([refresh(), reloadSwitch()])
+  toast.add({ title: t('plugins.switchedOff', { name: titleOf(plugin) }), color: 'success' })
+}
+
+async function onUninstalled() {
+  uninstalling.value = null
+  await Promise.all([refresh(), refreshBackups()])
+}
+
+const confirm = useConfirm()
+async function deleteBackup(backup: PluginBackupSummary) {
+  const ok = await confirm({
+    title: t('plugins.backups.deleteTitle', { name: titleNamed(backup.plugin) }),
+    description: t('plugins.backups.deleteDescription'),
+    confirmLabel: t('common.actions.delete'),
+    danger: true
+  })
+  if (!ok) return
+  try {
+    await $fetch(`/api/plugin-catalog/backups/${backup.id}`, { method: 'DELETE' })
+    await refreshBackups()
+  } catch (error) {
+    toast.add({ title: t('plugins.backups.deleteFailed'), description: apiErrorMessage(error), color: 'error' })
+  }
 }
 </script>
 
@@ -85,6 +116,12 @@ async function onSaved() {
                   :label="t('plugins.status.on')"
                 />
                 <UBadge
+                  v-else-if="plugin.holdsData"
+                  color="neutral"
+                  variant="subtle"
+                  :label="t('plugins.status.offDataKept')"
+                />
+                <UBadge
                   v-else-if="plugin.needsSetup"
                   color="warning"
                   variant="subtle"
@@ -109,6 +146,26 @@ async function onSaved() {
               </p>
             </div>
             <div class="flex items-center gap-2">
+              <template v-if="!plugin.enabled && plugin.holdsData && manage">
+                <UButton
+                  :to="`/api/plugin-catalog/${plugin.name}/export`"
+                  external
+                  download
+                  color="neutral"
+                  variant="ghost"
+                  size="sm"
+                  icon="i-lucide-download"
+                  :label="t('plugins.export')"
+                />
+                <UButton
+                  color="error"
+                  variant="ghost"
+                  size="sm"
+                  icon="i-lucide-trash"
+                  :label="t('plugins.uninstall.open')"
+                  @click="uninstalling = plugin"
+                />
+              </template>
               <UButton
                 v-if="plugin.settings && manage"
                 color="neutral"
@@ -128,6 +185,40 @@ async function onSaved() {
             </div>
           </div>
         </UCard>
+
+        <section v-if="backups.length" class="mt-4 flex flex-col gap-2">
+          <h2 class="font-semibold text-highlighted">
+            {{ t('plugins.backups.title') }}
+          </h2>
+          <p class="text-sm text-muted">
+            {{ t('plugins.backups.help') }}
+          </p>
+          <ul class="divide-y divide-default rounded-md ring ring-default">
+            <li v-for="backup in backups" :key="backup.id" class="flex items-center gap-2 px-3 py-2 text-sm">
+              <span class="flex-1">
+                {{ t('plugins.backups.item', { name: titleNamed(backup.plugin), rows: backup.rows, date: new Date(backup.createdAt).toLocaleString() }) }}
+              </span>
+              <UButton
+                :to="`/api/plugin-catalog/backups/${backup.id}`"
+                external
+                download
+                color="neutral"
+                variant="ghost"
+                size="sm"
+                icon="i-lucide-download"
+                :aria-label="t('plugins.backups.download')"
+              />
+              <UButton
+                color="neutral"
+                variant="ghost"
+                size="sm"
+                icon="i-lucide-trash"
+                :aria-label="t('common.actions.delete')"
+                @click="deleteBackup(backup)"
+              />
+            </li>
+          </ul>
+        </section>
       </div>
       <PluginSettingsSlideover
         v-if="settingsOf"
@@ -135,6 +226,20 @@ async function onSaved() {
         :title="titleOf(settingsOf)"
         @close="settingsOf = null"
         @saved="onSaved"
+      />
+      <PluginTurnOffModal
+        v-if="turningOff"
+        :name="turningOff.name"
+        :title="titleOf(turningOff)"
+        @close="turningOff = null"
+        @done="onTurnedOff(turningOff!)"
+      />
+      <PluginUninstallModal
+        v-if="uninstalling"
+        :name="uninstalling.name"
+        :title="titleOf(uninstalling)"
+        @close="uninstalling = null"
+        @done="onUninstalled"
       />
     </template>
   </UDashboardPanel>

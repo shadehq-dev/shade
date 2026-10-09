@@ -1,0 +1,244 @@
+import { count, desc, eq, getTableName, sql } from 'drizzle-orm'
+import type * as z from 'zod'
+import type { BlockNode } from '../../../blocks/types'
+import type { ServiceContext } from '../../../platform/context'
+import { tables, type DbOrTx } from '../../../platform/db'
+import { conflict, notFound, parseInput, validation } from '../../../platform/errors'
+import { assertCan } from '../../../platform/permissions'
+import { catalogPlugins } from '../../../platform/plugins/loader'
+import type { PluginGuard, ShadePlugin } from '../../../platform/plugins/define'
+import { normalizeUuid, toIso } from '../../../platform/service-helpers'
+import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
+import { getCollection } from '../../entries/shared'
+import { getEntry, listEntries, saveEntry } from '../../entries/server/collections'
+import { findBlockUsers } from '../../entries/server/refs'
+import { resolveModel } from '../../entries/server/model'
+import { UninstallPluginInput, TurnOffPluginInput, type PluginBackupSummary, type PluginImpact } from '../shared/plugins'
+import { switchPlugin } from './plugins'
+
+/*
+ * Turning a plugin off is a guided flow (decision 0011): the impact report, the plugin's guards, what happens to
+ * its blocks, an optional export, a typed confirmation when it holds data. Uninstall is the only destructive step:
+ * it backs the data up (`plugin_backups`), then deletes it with the plugin's settings.
+ */
+
+const userIdOf = (ctx: ServiceContext) => (ctx.actor && ctx.actor.id !== SYSTEM_ACTOR_ID ? ctx.actor.id : null)
+
+function pluginNamed(name: string): ShadePlugin {
+  const plugin = catalogPlugins().find(candidate => candidate.name === name)
+  if (!plugin) throw notFound('Plugin not found')
+  return plugin
+}
+
+async function tableCounts(db: DbOrTx, plugin: ShadePlugin): Promise<PluginImpact['data']> {
+  const out: PluginImpact['data'] = []
+  for (const table of Object.values(plugin.db?.tables ?? {})) {
+    const [row] = await db.select({ value: count() }).from(table)
+    out.push({ table: getTableName(table), rows: row?.value ?? 0 })
+  }
+  return out
+}
+
+async function itemCounts(db: DbOrTx, plugin: ShadePlugin): Promise<PluginImpact['items']> {
+  const out: PluginImpact['items'] = []
+  for (const collection of plugin.collections ?? []) {
+    if (!getCollection(collection.slug)) continue
+    const [row] = await db.select({ value: count() }).from(resolveModel(collection.slug).main.table)
+    out.push({ collection: collection.slug, label: collection.labels.plural, count: row?.value ?? 0 })
+  }
+  return out
+}
+
+async function guardsOf(ctx: ServiceContext, plugin: ShadePlugin): Promise<PluginGuard[]> {
+  try {
+    return await plugin.guards?.(ctx) ?? []
+  } catch (error) {
+    // A guard that fails must not let the plugin be switched off unchecked.
+    console.error(`[plugins] ${plugin.name} guards failed`, error)
+    return [{ level: 'block', message: `The ${plugin.name} plugin could not check its open business. Try again later.` }]
+  }
+}
+
+/**
+ * What switching a plugin off (or uninstalling it) affects. Permission: `plugins.manage`.
+ * - Entries whose blocks use the plugin's block types; its collections' entries (their item pages disappear);
+ *   plugins that are on and require it; rows in its tables; its guards.
+ * - `holdsData`: something would be lost by an uninstall, so the turn-off asks for the plugin's name.
+ */
+export async function getPluginImpact(ctx: ServiceContext, name: string): Promise<PluginImpact> {
+  assertCan(ctx.actor, 'plugins.manage')
+  const plugin = pluginNamed(name)
+  const [rows, data, items, blocks, guards] = await Promise.all([
+    ctx.db.select().from(tables.plugins),
+    tableCounts(ctx.db, plugin),
+    itemCounts(ctx.db, plugin),
+    plugin.blocks?.definitions.length ? findBlockUsers(ctx.db, `${name}.`) : Promise.resolve([]),
+    guardsOf(ctx, plugin)
+  ])
+  const on = new Set(rows.filter(row => row.enabled).map(row => row.name))
+  return {
+    plugin: name,
+    enabled: on.has(name),
+    blocks,
+    items,
+    requiredBy: catalogPlugins().filter(other => other.requires?.includes(name) && on.has(other.name)).map(other => other.name),
+    data,
+    guards,
+    holdsData: data.some(table => table.rows > 0) || items.some(item => item.count > 0)
+  }
+}
+
+/** Removes every block of `prefix` types from a tree (children included). */
+function withoutBlocks(tree: BlockNode[], prefix: string): BlockNode[] {
+  return tree.filter(node => !node.type.startsWith(prefix)).map(node => node.children ? { ...node, children: withoutBlocks(node.children, prefix) } : node)
+}
+
+/**
+ * Switches a plugin off, the guided way.
+ * - Permission: `plugins.manage`. CONFLICT when a guard blocks or a plugin that is on requires it.
+ * - VALIDATION when the plugin holds data and `confirm` is not its name.
+ * - `blocks: 'hide'` keeps its blocks in pages (hidden while it is off, back when it returns); `'remove'` saves a
+ *   new working copy of every entry without them (restorable from history; published versions keep them, hidden,
+ *   until the entry is published again).
+ * - Audit `plugins.disable` with the choices.
+ */
+export async function turnOffPlugin(ctx: ServiceContext, name: string, input: z.input<typeof TurnOffPluginInput>): Promise<PluginImpact> {
+  assertCan(ctx.actor, 'plugins.manage')
+  const choices = parseInput(TurnOffPluginInput, input)
+  const impact = await getPluginImpact(ctx, name)
+  if (!impact.enabled) return impact
+  const blocking = impact.guards.filter(guard => guard.level === 'block')
+  if (blocking.length) throw conflict(blocking.map(guard => guard.message).join(' '))
+  if (impact.holdsData && choices.confirm !== name) {
+    throw validation('Invalid input', [{ path: 'confirm', message: `Type "${name}" to confirm` }])
+  }
+
+  let removedFrom = 0
+  if (choices.blocks === 'remove') {
+    for (const user of impact.blocks.filter(candidate => candidate.in.includes('latest'))) {
+      const config = getCollection(user.collection)!
+      const entry = await getEntry(ctx, user.collection, user.id)
+      const patch: Record<string, unknown> = {}
+      for (const field of config.fields) {
+        if (field.kind === 'blocks') patch[field.name] = withoutBlocks((entry.data[field.name] as BlockNode[] | null) ?? [], `${name}.`)
+      }
+      await saveEntry(ctx, user.collection, user.id, { data: { ...entry.data, ...patch }, baseVersionId: entry.meta.latestVersionId ?? null, note: `Removed the ${name} plugin's blocks` } as never)
+      removedFrom++
+    }
+  }
+  await switchPlugin(ctx, name, false, { blocks: choices.blocks, removedFrom, exported: choices.exported ?? false })
+  return getPluginImpact(ctx, name)
+}
+
+/**
+ * Everything the plugin stores, as JSON: settings without secrets, every row of its tables and its collections'
+ * entries. Permission: `plugins.manage` (the data may be personal). Audit `plugins.export`.
+ */
+export async function exportPluginData(ctx: ServiceContext, name: string): Promise<{ data: Record<string, unknown>, rows: number }> {
+  assertCan(ctx.actor, 'plugins.manage')
+  const result = await collectPluginData(ctx, pluginNamed(name))
+  await recordAudit(ctx.db, ctx, { action: 'plugins.export', targetType: 'plugin', targetId: name, summary: `Exported the data of the ${name} plugin`, meta: { rows: result.rows } })
+  return result
+}
+
+async function collectPluginData(ctx: ServiceContext, plugin: ShadePlugin): Promise<{ data: Record<string, unknown>, rows: number }> {
+  const [row] = await ctx.db.select().from(tables.plugins).where(eq(tables.plugins.name, plugin.name))
+  const secrets = new Set(plugin.settings?.secrets ?? [])
+  const tablesData: Record<string, unknown[]> = {}
+  let rows = 0
+  for (const table of Object.values(plugin.db?.tables ?? {})) {
+    const all = await ctx.db.select().from(table)
+    tablesData[getTableName(table)] = all
+    rows += all.length
+  }
+  const collections: Record<string, unknown[]> = {}
+  for (const collection of plugin.collections ?? []) {
+    if (!getCollection(collection.slug)) continue
+    const entries: unknown[] = []
+    for (let page = 1; ; page++) {
+      const batch = await listEntries(ctx, collection.slug, { page, perPage: 100 } as never)
+      entries.push(...batch.items)
+      if (batch.items.length < 100) break
+    }
+    collections[collection.slug] = entries
+    rows += entries.length
+  }
+  return {
+    rows,
+    data: {
+      plugin: plugin.name,
+      version: plugin.version,
+      exportedAt: new Date().toISOString(),
+      settings: Object.fromEntries(Object.entries(row?.settings ?? {}).filter(([key]) => !secrets.has(key))),
+      tables: tablesData,
+      collections
+    }
+  }
+}
+
+/**
+ * Uninstalls a plugin: backs up its data, then deletes its tables' rows and its settings (secrets included).
+ * - Permission: `plugins.manage`. CONFLICT while it is on; VALIDATION unless `confirm` is its name.
+ * - Its tables stay (empty), so switching it on again starts fresh. Plugins with collections cannot be
+ *   uninstalled yet (their entries need the guided removal of item pages, which comes with redirects).
+ * - Audit `plugins.uninstall` with the backup id.
+ */
+export async function uninstallPlugin(ctx: ServiceContext, name: string, input: z.input<typeof UninstallPluginInput>): Promise<PluginBackupSummary> {
+  assertCan(ctx.actor, 'plugins.manage')
+  const { confirm } = parseInput(UninstallPluginInput, input)
+  const plugin = pluginNamed(name)
+  if (confirm !== name) throw validation('Invalid input', [{ path: 'confirm', message: `Type "${name}" to confirm` }])
+  if (plugin.collections?.length) throw conflict(`The ${name} plugin has collections; uninstalling those is not supported yet`)
+
+  const backup = await collectPluginData(ctx, plugin)
+  return ctx.db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('shade:plugins'))`)
+    const [row] = await tx.select().from(tables.plugins).where(eq(tables.plugins.name, name))
+    if (row?.enabled) throw conflict(`Switch the ${name} plugin off before uninstalling it`)
+    const [saved] = await tx.insert(tables.pluginBackups).values({ plugin: name, version: plugin.version, rows: backup.rows, data: backup.data, createdBy: userIdOf(ctx) }).returning()
+    const pluginTables = Object.values(plugin.db?.tables ?? {})
+    // Together, so references between the plugin's own tables do not get in the way.
+    if (pluginTables.length) await tx.execute(sql`truncate ${sql.join(pluginTables.map(table => sql.identifier(getTableName(table))), sql`, `)}`)
+    await tx.delete(tables.plugins).where(eq(tables.plugins.name, name))
+    await recordAudit(tx, ctx, {
+      action: 'plugins.uninstall',
+      targetType: 'plugin',
+      targetId: name,
+      summary: `Uninstalled the ${name} plugin (${backup.rows} rows backed up)`,
+      meta: { backupId: saved!.id, rows: backup.rows }
+    })
+    return summaryOf(saved!)
+  })
+}
+
+function summaryOf(row: typeof tables.pluginBackups.$inferSelect): PluginBackupSummary {
+  return { id: row.id, plugin: row.plugin, version: row.version, rows: row.rows, createdAt: toIso(row.createdAt) }
+}
+
+/** Backups made by uninstalls, newest first. Permission: `plugins.manage`. */
+export async function listPluginBackups(ctx: ServiceContext): Promise<PluginBackupSummary[]> {
+  assertCan(ctx.actor, 'plugins.manage')
+  const rows = await ctx.db.select().from(tables.pluginBackups).orderBy(desc(tables.pluginBackups.createdAt))
+  return rows.map(summaryOf)
+}
+
+/** One backup's data, to download. Permission: `plugins.manage`. Audit `plugins.backup.download`. */
+export async function getPluginBackup(ctx: ServiceContext, id: string): Promise<Record<string, unknown>> {
+  assertCan(ctx.actor, 'plugins.manage')
+  const key = normalizeUuid(id)
+  const [row] = key ? await ctx.db.select().from(tables.pluginBackups).where(eq(tables.pluginBackups.id, key)) : []
+  if (!row) throw notFound('Backup not found')
+  await recordAudit(ctx.db, ctx, { action: 'plugins.backup.download', targetType: 'plugin', targetId: row.plugin, summary: `Downloaded a backup of the ${row.plugin} plugin` })
+  return row.data
+}
+
+/** Deletes a backup for good. Permission: `plugins.manage`. Audit `plugins.backup.delete`. */
+export async function deletePluginBackup(ctx: ServiceContext, id: string): Promise<void> {
+  assertCan(ctx.actor, 'plugins.manage')
+  const key = normalizeUuid(id)
+  await ctx.db.transaction(async (tx) => {
+    const [row] = key ? await tx.delete(tables.pluginBackups).where(eq(tables.pluginBackups.id, key)).returning() : []
+    if (!row) throw notFound('Backup not found')
+    await recordAudit(tx, ctx, { action: 'plugins.backup.delete', targetType: 'plugin', targetId: row.plugin, summary: `Deleted a backup of the ${row.plugin} plugin` })
+  })
+}

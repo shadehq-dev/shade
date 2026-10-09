@@ -5,7 +5,8 @@
     "status": {
       "on": "On",
       "off": "Off",
-      "needsSetup": "Needs setup"
+      "needsSetup": "Needs setup",
+      "offDataKept": "Off, data kept"
     },
     "requires": "Needs: {names}",
     "requiredBy": "Needed by: {names}",
@@ -25,6 +26,41 @@
       "saveFailed": "Could not save the settings",
       "secretSaved": "Saved. Type a new value to replace it.",
       "secretRemoved": "Will be removed when you save."
+    },
+    "export": "Export data",
+    "turnOff": {
+      "requiredBy": "Switch these off first: {names}",
+      "usedIn": "Not used in any page | Used in 1 page | Used in {count} pages",
+      "live": "live",
+      "blocks": {
+        "legend": "Its blocks in these pages",
+        "hide": "Keep them, hidden",
+        "hideHelp": "They come back when you switch the plugin on again.",
+        "remove": "Remove them",
+        "removeHelp": "Saves new versions without them; you can restore earlier versions from the history."
+      },
+      "items": "Its items disappear from the site",
+      "itemCount": "No {label} | 1 of {label} | {count} {label}",
+      "dataKept": "Its data is kept",
+      "dataKeptHelp": "Nothing is deleted. | 1 record stays in the database. | {count} records stay in the database.",
+      "confirm": "Type {name} to confirm"
+    },
+    "uninstall": {
+      "open": "Uninstall",
+      "title": "Uninstall {name}?",
+      "description": "Its data and settings are deleted. A backup of the data is kept first; you find it below the plugins, and can download or delete it there.",
+      "confirm": "Uninstall",
+      "done": "{name} is uninstalled",
+      "failed": "Could not uninstall the plugin"
+    },
+    "backups": {
+      "title": "Backups",
+      "help": "Kept when a plugin was uninstalled. They may hold personal data: delete them when they are no longer needed.",
+      "item": "{name}: {rows} records, {date}",
+      "download": "Download backup",
+      "deleteTitle": "Delete this backup of {name}?",
+      "deleteDescription": "The backup is deleted for good.",
+      "deleteFailed": "Could not delete the backup"
     }
   }
 }

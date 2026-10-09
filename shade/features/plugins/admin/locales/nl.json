@@ -5,7 +5,8 @@
     "status": {
       "on": "Aan",
       "off": "Uit",
-      "needsSetup": "Instellen nodig"
+      "needsSetup": "Instellen nodig",
+      "offDataKept": "Uit, gegevens bewaard"
     },
     "requires": "Heeft nodig: {names}",
     "requiredBy": "Nodig voor: {names}",
@@ -25,6 +26,41 @@
       "saveFailed": "De instellingen konden niet worden opgeslagen",
       "secretSaved": "Opgeslagen. Typ een nieuwe waarde om die te vervangen.",
       "secretRemoved": "Wordt verwijderd als je opslaat."
+    },
+    "export": "Gegevens exporteren",
+    "turnOff": {
+      "requiredBy": "Zet deze eerst uit: {names}",
+      "usedIn": "Op geen enkele pagina gebruikt | Gebruikt op 1 pagina | Gebruikt op {count} pagina's",
+      "live": "live",
+      "blocks": {
+        "legend": "De blokken op deze pagina's",
+        "hide": "Bewaren, verborgen",
+        "hideHelp": "Ze komen terug als je de plugin weer aanzet.",
+        "remove": "Verwijderen",
+        "removeHelp": "Slaat nieuwe versies zonder de blokken op; eerdere versies kun je terugzetten vanuit de geschiedenis."
+      },
+      "items": "De items verdwijnen van de site",
+      "itemCount": "Geen {label} | 1 van {label} | {count} {label}",
+      "dataKept": "De gegevens blijven bewaard",
+      "dataKeptHelp": "Er wordt niets verwijderd. | 1 record blijft in de database. | {count} records blijven in de database.",
+      "confirm": "Typ {name} om te bevestigen"
+    },
+    "uninstall": {
+      "open": "Verwijderen",
+      "title": "{name} verwijderen?",
+      "description": "De gegevens en instellingen worden verwijderd. Eerst wordt een back-up van de gegevens bewaard; die vind je onder de plugins, waar je hem kunt downloaden of verwijderen.",
+      "confirm": "Verwijderen",
+      "done": "{name} is verwijderd",
+      "failed": "De plugin kon niet worden verwijderd"
+    },
+    "backups": {
+      "title": "Back-ups",
+      "help": "Bewaard toen een plugin werd verwijderd. Ze kunnen persoonsgegevens bevatten: verwijder ze als ze niet meer nodig zijn.",
+      "item": "{name}: {rows} records, {date}",
+      "download": "Back-up downloaden",
+      "deleteTitle": "Deze back-up van {name} verwijderen?",
+      "deleteDescription": "De back-up wordt definitief verwijderd.",
+      "deleteFailed": "De back-up kon niet worden verwijderd"
     }
   }
 }

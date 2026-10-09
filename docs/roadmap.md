@@ -32,10 +32,8 @@ are listed below under the step that picks them up.
 - Field types as folders (`shade/fields/<kind>/`): the engine looks them up instead of switching over kinds.
 - Plugins switched on and off by admins (0011): the whole catalog loads, the `plugins` table and the plugin switch
   decide; settings with encrypted secrets, requirements, sidebar badges and translated labels.
-
-## 10. Plugin switch and settings (0011)
-- The guided turn-off: impact report, plugin guards, choices for blocks and item pages, export, typed confirmation;
-  "Off, data kept" and uninstall.
+- The guided turn-off: impact report, plugin guards, hide or remove its blocks, export, typed confirmation;
+  "Off, data kept"; uninstall with a backup.
 
 ## 11. Publishing and the site
 - Public read models (`getPublicSite`, `listPublicPages`, `getPublicPage`, `getPublicMedia`) with languages.
@@ -54,6 +52,8 @@ are listed below under the step that picks them up.
 - The language switch in the page editor: block text per language (the storage and API exist, 0015).
 
 ## 13. Foundation services and plugins (0012, 0014)
+With redirects: redirects for a plugin's item pages when it is switched off, and uninstalling plugins with
+collections (0011).
 Payments, email, scheduling, accounts (with visitor accounts: a second, separate Better Auth instance with its own
 tables and cookie, which needs email for verification and password reset), search, forms, analytics and redirects in core; server islands for
 personal parts; then the plugins on top (contact form, commerce with Mollie).
