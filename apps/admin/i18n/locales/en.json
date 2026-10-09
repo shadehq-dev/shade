@@ -44,7 +44,8 @@
       "content": "Content",
       "admin": "Admin",
       "plugins": "Plugins",
-      "redirects": "Redirects"
+      "redirects": "Redirects",
+      "email": "Email"
     },
     "dashboard": {
       "title": "Dashboard",

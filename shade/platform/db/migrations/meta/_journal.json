@@ -71,6 +71,13 @@
       "when": 1791569344945,
       "tag": "0009_redirects",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1791580729238,
+      "tag": "0010_email",
+      "breakpoints": true
     }
   ]
 }

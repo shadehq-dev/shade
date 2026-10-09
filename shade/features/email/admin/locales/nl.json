@@ -1,0 +1,50 @@
+{
+  "email": {
+    "title": "E-mail",
+    "intro": "Hoe de site e-mail verstuurt: meldingen van formulieren, berichten aan bezoekers en later ordermails.",
+    "ready": "Klaar",
+    "notSetUp": "Niet ingesteld",
+    "sender": "Afzender",
+    "driver": "Versturen via",
+    "drivers": {
+      "smtp": "SMTP-server",
+      "brevo": "Brevo"
+    },
+    "fromName": "Naam afzender",
+    "fromAddress": "Adres afzender",
+    "smtpHelp": "De SMTP-server van je mailprovider (je hosting, Microsoft 365, Scaleway…). Verbindingen zijn altijd versleuteld.",
+    "smtp": {
+      "host": "Server",
+      "port": "Poort",
+      "secure": "Direct TLS",
+      "secureHelp": "Aan voor poort 465; uit gebruikt STARTTLS (587).",
+      "username": "Gebruikersnaam",
+      "password": "Wachtwoord"
+    },
+    "brevoHelp": "De e-mail-API van Brevo (EU). Maak in Brevo een API-sleutel aan onder SMTP & API.",
+    "brevoApiKey": "API-sleutel",
+    "secretSaved": "Opgeslagen. Typ een nieuwe waarde om die te vervangen.",
+    "saved": "E-mailinstellingen opgeslagen",
+    "saveFailed": "De e-mailinstellingen konden niet worden opgeslagen",
+    "test": {
+      "title": "Testmail",
+      "help": "Sla eerst op en stuur dan een test om de instellingen te controleren.",
+      "placeholder": "jij{'@'}voorbeeld.nl",
+      "to": "Stuur een test naar",
+      "send": "Test versturen",
+      "sent": "Testmail verstuurd naar {to}",
+      "failed": "De testmail kon niet worden verstuurd"
+    },
+    "log": {
+      "title": "Verstuurde e-mail",
+      "empty": "Nog niets verstuurd.",
+      "when": "Wanneer",
+      "subject": "Onderwerp",
+      "to": "Aan",
+      "source": "Van",
+      "status": "Status",
+      "sent": "Verstuurd",
+      "failed": "Mislukt"
+    }
+  }
+}

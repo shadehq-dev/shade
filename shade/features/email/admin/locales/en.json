@@ -1,0 +1,50 @@
+{
+  "email": {
+    "title": "Email",
+    "intro": "How the site sends email: form notifications, messages to visitors and, later, order mails.",
+    "ready": "Ready",
+    "notSetUp": "Not set up",
+    "sender": "Sender",
+    "driver": "Send with",
+    "drivers": {
+      "smtp": "SMTP server",
+      "brevo": "Brevo"
+    },
+    "fromName": "Sender name",
+    "fromAddress": "Sender address",
+    "smtpHelp": "Your mail provider's SMTP server (your host, Microsoft 365, Scaleway…). Connections are always encrypted.",
+    "smtp": {
+      "host": "Server",
+      "port": "Port",
+      "secure": "TLS from the start",
+      "secureHelp": "On for port 465; off uses STARTTLS (587).",
+      "username": "Username",
+      "password": "Password"
+    },
+    "brevoHelp": "Brevo's email API (EU). Create an API key in Brevo under SMTP & API.",
+    "brevoApiKey": "API key",
+    "secretSaved": "Saved. Type a new value to replace it.",
+    "saved": "Email settings saved",
+    "saveFailed": "Could not save the email settings",
+    "test": {
+      "title": "Test email",
+      "help": "Save first, then send a test to check the settings.",
+      "placeholder": "you{'@'}example.org",
+      "to": "Send a test to",
+      "send": "Send test",
+      "sent": "Test email sent to {to}",
+      "failed": "The test email could not be sent"
+    },
+    "log": {
+      "title": "Sent email",
+      "empty": "Nothing sent yet.",
+      "when": "When",
+      "subject": "Subject",
+      "to": "To",
+      "source": "From",
+      "status": "Status",
+      "sent": "Sent",
+      "failed": "Failed"
+    }
+  }
+}

@@ -37,3 +37,10 @@ again, differently.
   - On the site: the build turns redirects into static redirect pages (`Astro.redirect` in the catch-all route); a page at the same path wins.
   - Admin: the Redirects screen, with permissions `redirects.read` and `redirects.manage` (editors too; never AI).
   - Not yet: redirects for translated slugs and for a switched-off plugin's item pages.
+- **Email** (October 2026; `features/email`, decision 0020).
+  - Interface: `sendEmail(ctx, { to, subject, text, replyTo }, source)`, plain text only. It throws CONFLICT when email isn't set up, and a delivery failure is thrown after it is logged.
+  - Drivers: SMTP through nodemailer, always encrypted (TLS, or STARTTLS required), and Brevo over fetch.
+  - Settings: stored in the shared `service_settings` table (`features/services`), with the SMTP password and Brevo key sealed with the vault.
+  - Log: `email_log` records every attempt without its body (it may be personal).
+  - Admin: an Email screen with a test email, for admins (`settings.update`).
+  - Tests and development: `ServiceContext.mail` replaces the driver.

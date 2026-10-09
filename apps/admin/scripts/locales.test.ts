@@ -58,6 +58,12 @@ describe('admin texts', () => {
       for (const messages of [first, ...rest]) {
         const empty = keys(messages).filter(key => key.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown>)[part], messages) === '')
         expect(empty).toEqual([])
+        // vue-i18n reads `@` as a linked message and `|` as plural forms: a literal @ must be written {'@'}.
+        const unescaped = keys(messages).filter((key) => {
+          const text = key.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown>)[part], messages)
+          return typeof text === 'string' && /@/.test(text.replaceAll('{\'@\'}', ''))
+        })
+        expect(unescaped).toEqual([])
       }
     })
   }

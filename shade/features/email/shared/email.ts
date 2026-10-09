@@ -1,0 +1,67 @@
+import * as z from 'zod'
+import { Timestamp, Id, ListQuery } from '../../../platform/common'
+
+/*
+ * The email service (decisions 0012, 0020): plugins and core send plain-text mail through one interface; the
+ * client chooses the driver (SMTP or Brevo) and enters its settings in the CMS.
+ */
+
+export const EmailDriverName = z.enum(['smtp', 'brevo'])
+export type EmailDriverName = z.infer<typeof EmailDriverName>
+
+/** Settings of the email service, without secrets (the SMTP password and the Brevo API key). */
+export const EmailSettings = z.object({
+  driver: EmailDriverName,
+  /** Sender shown to recipients. */
+  fromName: z.string().trim().min(1).max(100),
+  fromAddress: z.email().max(254),
+  smtp: z.object({
+    host: z.string().trim().max(253).regex(/^[a-z0-9.-]+$/i, 'A host name, e.g. smtp.example.org').or(z.literal('')),
+    port: z.number().int().min(1).max(65535),
+    /** TLS from the start (port 465); otherwise STARTTLS is required. */
+    secure: z.boolean(),
+    username: z.string().trim().max(254)
+  })
+})
+export type EmailSettings = z.infer<typeof EmailSettings>
+
+/** What the admin sees: the settings, whether secrets are stored, and whether sending is possible. */
+export interface EmailSettingsView {
+  settings: EmailSettings | null
+  secrets: { smtpPassword: boolean, brevoApiKey: boolean }
+  /** All settings the chosen driver needs are present. */
+  configured: boolean
+}
+
+/** Secrets: a string replaces the stored one, `null` removes it, absent keeps it. */
+export const UpdateEmailSettingsInput = EmailSettings.extend({
+  smtpPassword: z.string().max(500).nullable().optional(),
+  brevoApiKey: z.string().max(500).nullable().optional()
+})
+export type UpdateEmailSettingsInput = z.infer<typeof UpdateEmailSettingsInput>
+
+/** One plain-text email. Plain text only: no HTML from user input ever reaches a mail. */
+export const EmailMessage = z.object({
+  to: z.array(z.email().max(254)).min(1).max(50),
+  subject: z.string().trim().min(1).max(200),
+  text: z.string().max(100_000),
+  replyTo: z.email().max(254).optional()
+})
+export type EmailMessage = z.infer<typeof EmailMessage>
+
+export const SendTestEmailInput = z.object({ to: z.email().max(254) })
+
+/** One sent (or failed) email in the log; no body, it may hold personal data. */
+export const EmailLogEntry = z.object({
+  id: Id,
+  to: z.array(z.string()),
+  subject: z.string(),
+  /** What sent it: `contact-form`, `test`. */
+  source: z.string(),
+  status: z.enum(['sent', 'failed']),
+  error: z.string().nullable(),
+  createdAt: Timestamp
+})
+export type EmailLogEntry = z.infer<typeof EmailLogEntry>
+
+export const EmailLogQuery = ListQuery.pick({ page: true, perPage: true })
