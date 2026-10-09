@@ -7,8 +7,9 @@ import type { Config } from '../../config'
 const ALLOWED_EXTENSIONS = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'gif'])
 
 /**
- * /uploads/* — files of the local storage driver, for the admin (thumbnails, previews). The published
- * site does not use these URLs: the site build copies the images it needs (phase 08).
+ * /uploads/* — files of the local storage driver, for the admin (thumbnails) and the site's /preview, which
+ * runs on the site's origin: they are sent with `Cross-Origin-Resource-Policy: cross-origin` (app.ts; the rest
+ * of the app is same-origin). The published site does not use these URLs: its build copies the images.
  * Absent with the S3 driver (files come from the bucket).
  */
 export function uploadRoutes(config: Config) {

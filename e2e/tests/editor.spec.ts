@@ -1,0 +1,78 @@
+import { expect, test, type Page } from '@playwright/test'
+
+/** A new page with no content, opened in the visual editor. */
+async function newPage(page: Page, title: string): Promise<string> {
+  const response = await page.request.post('/api/pages', { data: { title, slug: `editor-${Date.now()}` } })
+  expect(response.ok()).toBe(true)
+  const { id } = await response.json() as { id: string }
+  await page.goto(`/pages/${id}`)
+  return id
+}
+
+const outline = (page: Page) => page.getByTestId('outline')
+
+test('builds a page: insert, edit, autosave, undo, reorder, nesting rules', async ({ page }) => {
+  const id = await newPage(page, 'Editor test')
+  await expect(page.getByText('No blocks yet', { exact: false })).toBeVisible()
+
+  // The picker only offers what fits at the top level (a column only goes inside columns).
+  await outline(page).getByRole('button', { name: 'Add block' }).click()
+  const picker = page.getByRole('dialog', { name: 'Add block' })
+  await expect(picker.getByRole('button', { name: /^Column\b/ })).toHaveCount(0)
+  await picker.getByPlaceholder(/Search/).fill('hero')
+  await picker.getByPlaceholder(/Search/).press('Enter')
+
+  // The new block is selected; editing it in the inspector autosaves a draft.
+  const headline = page.getByRole('textbox', { name: /^Headline/ })
+  await headline.fill('Welkom aan boord')
+  await expect(page.getByTestId('autosave-status')).toHaveText(/Saved/, { timeout: 10_000 })
+  const draft = await (await page.request.get(`/api/pages/${id}`)).json() as { draft: { content: { type: string, props: { headline: string } }[] } }
+  expect(draft.draft.content).toMatchObject([{ type: 'hero', props: { headline: 'Welkom aan boord' } }])
+
+  // Typing is one undo step: undo removes the whole headline at once.
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(headline).not.toHaveValue('Welkom aan boord')
+  await page.getByRole('button', { name: 'Redo' }).click()
+  await expect(headline).toHaveValue('Welkom aan boord')
+
+  // A second block, moved above the first with the row menu.
+  await outline(page).getByRole('button', { name: 'Add block' }).click()
+  await picker.getByPlaceholder(/Search/).fill('spacer')
+  await picker.getByPlaceholder(/Search/).press('Enter')
+  await outline(page).getByRole('button', { name: 'Actions for Spacer' }).click()
+  await page.getByRole('menuitem', { name: 'Move up' }).click()
+  await expect(outline(page).locator('[data-block-type]').first()).toHaveAttribute('data-block-type', 'spacer')
+
+  // Containers: a section takes blocks; columns get their columns from the style.
+  await outline(page).getByRole('button', { name: 'Add block' }).click()
+  await picker.getByPlaceholder(/Search/).fill('columns')
+  await picker.getByPlaceholder(/Search/).press('Enter')
+  await expect(outline(page).locator('[data-block-type="column"]')).toHaveCount(2)
+  await page.getByRole('combobox', { name: 'Style' }).click()
+  await page.getByRole('option', { name: '3 columns' }).click()
+  await expect(outline(page).locator('[data-block-type="column"]')).toHaveCount(3)
+
+  // Everything saved; the editor shows it again after a reload.
+  await expect(page.getByTestId('autosave-status')).toHaveText(/Saved/, { timeout: 10_000 })
+  await page.reload()
+  await expect(outline(page).locator('[data-block-type]').first()).toHaveAttribute('data-block-type', 'spacer')
+  await expect(outline(page).locator('[data-block-type="column"]')).toHaveCount(3)
+})
+
+test('publishes, and points at the block a problem is in', async ({ page }) => {
+  await newPage(page, 'Publish test')
+  await outline(page).getByRole('button', { name: 'Add block' }).click()
+  const picker = page.getByRole('dialog', { name: 'Add block' })
+  await picker.getByPlaceholder(/Search/).fill('hero')
+  await picker.getByPlaceholder(/Search/).press('Enter')
+  // An empty headline is not publishable.
+  await page.getByRole('textbox', { name: /^Headline/ }).fill('')
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Publish' }).click()
+  await expect(page.getByText('Could not publish').first()).toBeVisible()
+  await expect(page.getByRole('textbox', { name: /^Headline/ })).toBeVisible()
+
+  await page.getByRole('textbox', { name: /^Headline/ }).fill('Klaar')
+  await page.getByRole('button', { name: 'Publish' }).click()
+  await expect(page.getByText('Published', { exact: true }).first()).toBeVisible()
+})

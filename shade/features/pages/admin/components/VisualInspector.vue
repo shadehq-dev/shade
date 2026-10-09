@@ -1,13 +1,11 @@
 <script setup lang="ts">
-import type { SerializedBlockDefinition } from '../../../../blocks'
-import type { BlockNode } from '../../../../blocks/types'
+import { findBlock, type SerializedBlockDefinition } from '../../../../blocks'
 import type { PageWithDraft } from '../../shared/pages'
 
 /**
- * Right panel: the selected block's variant and props (BlockForm from phase 02), block actions,
- * or the page settings when nothing is selected / the Page tab is active.
- * TODO(05-visual-editor): find the selected node with `findBlock(tree, selectedId)`; confirm before
- * removing a container with children; show validation issues for the selected block.
+ * Right panel: the selected block's variant and props (BlockForm), block actions, or the page settings when
+ * the Page tab is active. Removing a block that holds other blocks asks first; the last save's validation issues
+ * show next to the selected block's fields.
  */
 const props = defineProps<{
   definitions: Map<string, SerializedBlockDefinition>
@@ -16,11 +14,33 @@ const props = defineProps<{
 
 const { t } = useI18n()
 const editor = useEditor()
+const confirm = useConfirm()
 const tab = ref<'block' | 'page'>('block')
 
-// TODO(05-visual-editor): replace with findBlock(editor.state.value.tree, selectedId)?.node
-const selected = computed<BlockNode | null>(() => null)
+const found = computed(() => editor.state.value.selectedId ? findBlock(editor.state.value.tree, editor.state.value.selectedId) : null)
+const selected = computed(() => found.value?.node ?? null)
 const definition = computed(() => selected.value ? props.definitions.get(selected.value.type) : undefined)
+/** Where the selected block's props are in the save's issue paths: `content.2.children.0.props`. */
+const issuePrefix = computed(() => found.value ? `content.${found.value.path.join('.children.')}.props` : '')
+// Selecting a block in the outline or the preview shows it.
+watch(() => editor.state.value.selectedId, (id) => {
+  if (id) tab.value = 'block'
+})
+
+async function remove() {
+  const block = selected.value
+  if (!block) return
+  if (block.children?.length) {
+    const ok = await confirm({
+      title: t('pages.editor.removeContainer.title', { name: definition.value?.label ?? block.type }),
+      description: t('pages.editor.removeContainer.description'),
+      confirmLabel: t('common.actions.remove'),
+      danger: true
+    })
+    if (!ok) return
+  }
+  editor.remove(block.id)
+}
 </script>
 
 <template>
@@ -51,7 +71,7 @@ const definition = computed(() => selected.value ? props.definitions.get(selecte
             color="error"
             variant="ghost"
             :aria-label="t('common.actions.remove')"
-            @click="editor.remove(selected.id)"
+            @click="remove"
           />
         </div>
 
@@ -69,6 +89,8 @@ const definition = computed(() => selected.value ? props.definitions.get(selecte
           :definition="definition"
           :model-value="selected.props"
           :variant="selected.variant"
+          :issues="editor.state.value.issues"
+          :issue-prefix="issuePrefix"
           @update:model-value="editor.updateProps(selected.id, $event)"
         />
       </template>

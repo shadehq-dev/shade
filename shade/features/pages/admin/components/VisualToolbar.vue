@@ -29,7 +29,24 @@ const autosaveLabel = computed<Record<AutosaveStatus, { label: string, class: st
 
 const autosave = computed(() => autosaveLabel.value[editor.state.value.autosave])
 
-// TODO(05-visual-editor): clicking the "conflict" status opens a modal (reload / overwrite / copy JSON).
+// Someone else saved this page in between: reload their version, overwrite it, or keep a copy of mine.
+const conflictOpen = ref(false)
+watch(() => editor.state.value.autosave, (status) => {
+  if (status === 'conflict') conflictOpen.value = true
+})
+const toast = useToast()
+
+async function reloadTheirs() {
+  await editor.reload()
+  conflictOpen.value = false
+}
+async function overwrite() {
+  if (await editor.save({ overwrite: true })) conflictOpen.value = false
+}
+async function copyMine() {
+  await navigator.clipboard.writeText(JSON.stringify(editor.state.value.tree, null, 2))
+  toast.add({ title: t('pages.editor.conflict.copied'), color: 'success' })
+}
 </script>
 
 <template>
@@ -66,17 +83,25 @@ const autosave = computed(() => autosaveLabel.value[editor.state.value.autosave]
         />
       </UTooltip>
 
-      <span class="flex items-center gap-1.5 px-2 text-sm" :class="autosave.class">
-        <UIcon :name="autosave.icon" class="size-4" />
-        <span class="hidden md:inline">{{ autosave.label }}</span>
-      </span>
+      <component
+        :is="editor.state.value.autosave === 'conflict' ? 'button' : 'span'"
+        :type="editor.state.value.autosave === 'conflict' ? 'button' : undefined"
+        class="flex items-center gap-1.5 px-2 text-sm"
+        :class="autosave.class"
+        data-testid="autosave-status"
+        :title="autosave.label"
+        @click="editor.state.value.autosave === 'conflict' && (conflictOpen = true)"
+      >
+        <UIcon :name="autosave.icon" class="size-4" :class="{ 'animate-spin': editor.state.value.autosave === 'saving' }" />
+        <span class="sr-only 2xl:not-sr-only">{{ autosave.label }}</span>
+      </component>
 
       <UBadge
         v-if="hasUnpublishedChanges"
         color="neutral"
         variant="subtle"
         :label="t('pages.editor.toolbar.unpublishedChanges')"
-        class="hidden lg:inline-flex"
+        class="hidden 2xl:inline-flex"
       />
       <UButton
         icon="i-lucide-history"
@@ -85,13 +110,15 @@ const autosave = computed(() => autosaveLabel.value[editor.state.value.autosave]
         :aria-label="t('pages.editor.toolbar.history')"
         @click="emit('history')"
       />
-      <UButton
-        icon="i-lucide-external-link"
-        color="neutral"
-        variant="outline"
-        :label="t('pages.editor.toolbar.preview')"
-        @click="emit('preview')"
-      />
+      <UTooltip :text="t('pages.editor.toolbar.preview')">
+        <UButton
+          icon="i-lucide-external-link"
+          color="neutral"
+          variant="ghost"
+          :aria-label="t('pages.editor.toolbar.preview')"
+          @click="emit('preview')"
+        />
+      </UTooltip>
       <UButton
         v-if="can('pages.publish')"
         :label="t('pages.editor.toolbar.publish')"
@@ -100,4 +127,25 @@ const autosave = computed(() => autosaveLabel.value[editor.state.value.autosave]
       />
     </template>
   </UDashboardNavbar>
+
+  <UModal v-model:open="conflictOpen" :title="t('pages.editor.conflict.title')" :description="t('pages.editor.conflict.description')">
+    <template #footer>
+      <div class="flex w-full flex-wrap justify-end gap-2">
+        <UButton
+          color="neutral"
+          variant="ghost"
+          icon="i-lucide-clipboard-copy"
+          :label="t('pages.editor.conflict.copy')"
+          @click="copyMine"
+        />
+        <UButton
+          color="neutral"
+          variant="outline"
+          :label="t('pages.editor.conflict.reload')"
+          @click="reloadTheirs"
+        />
+        <UButton color="error" :label="t('pages.editor.conflict.overwrite')" @click="overwrite" />
+      </div>
+    </template>
+  </UModal>
 </template>

@@ -78,3 +78,11 @@ export type PreviewToAdminMessage = z.infer<typeof PreviewToAdminMessage>
 
 /** Distributive helper: a message without the envelope fields, for senders. */
 export type BridgePayload<M> = M extends unknown ? Omit<M, 'source' | 'v'> : never
+
+/** Body of the site's `POST /preview/fragment` (the bridge sends it on every `update`). */
+export const PreviewFragmentBody = z.object({
+  token: z.string().min(1).max(2000),
+  content: BlockTree,
+  media: z.record(Id, PublicMedia).default({})
+})
+export type PreviewFragmentBody = z.infer<typeof PreviewFragmentBody>

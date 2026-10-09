@@ -127,7 +127,8 @@
           "media": "Media",
           "layout": "Layout",
           "form": "Forms"
-        }
+        },
+        "noMatches": "No blocks match, or none can go here."
       },
       "inspectorTabs": {
         "block": "Block",
@@ -170,6 +171,28 @@
         "title": "Remove columns with content?",
         "description": "The columns that no longer fit hold blocks. They are removed with their blocks; undo brings them back.",
         "confirm": "Remove"
+      },
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "collapse": "Collapse",
+      "expand": "Expand",
+      "blockActions": "Actions for {name}",
+      "publishFailed": "Could not publish",
+      "saveFirst": "Save the page first: check the highlighted fields.",
+      "published": "Published",
+      "siteWillRebuild": "The site will rebuild.",
+      "previewFailed": "Could not open the preview",
+      "removeContainer": {
+        "title": "Remove this {name} with its blocks?",
+        "description": "Everything inside it is removed too. Undo brings it back."
+      },
+      "conflict": {
+        "title": "Someone else saved this page",
+        "description": "Your changes are not saved. Reload their version (your changes are lost), overwrite theirs with yours, or copy yours first.",
+        "reload": "Reload their version",
+        "overwrite": "Overwrite with mine",
+        "copy": "Copy my content",
+        "copied": "Your content is on the clipboard"
       }
     }
   }

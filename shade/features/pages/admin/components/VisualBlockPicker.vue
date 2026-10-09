@@ -1,17 +1,18 @@
 <script setup lang="ts">
-import type { BlockCategory, SerializedBlockDefinition } from '../../../../blocks'
+import { canContain, type BlockCategory, type SerializedBlockDefinition } from '../../../../blocks'
 
 /**
  * Modal listing insertable block types, grouped by category, with search.
- * TODO(05-visual-editor):
- * - Filter out types that `canContain(parentType, type, ancestors)` refuses (import from @shadecms/blocks
- *   is fine: tree helpers are pure), and internal types like `column`.
- * - Search matches label, description and type; arrow keys + Enter select (UCommandPalette works well here).
+ * - Only types the nesting rules allow at the insertion point (`canContain`, the server's rules), so internal
+ *   types like `column` never show at the top level.
+ * - Search matches label, description and type; Enter picks the first match.
  */
 const props = defineProps<{
   definitions: Map<string, SerializedBlockDefinition>
   /** Type of the container being inserted into; `null` for the top level. */
   parentType: string | null
+  /** Types above the insertion point, outermost first (for rules like "no columns in columns"). */
+  ancestors?: readonly string[]
 }>()
 
 const open = defineModel<boolean>('open', { default: false })
@@ -33,10 +34,20 @@ const categoryLabels = computed<Record<BlockCategory, string>>(() => ({
 
 const search = ref('')
 
+watch(open, (value) => {
+  if (value) search.value = ''
+})
+
+const allowed = computed(() => [...props.definitions.values()].filter(definition => canContain(props.parentType, definition.type, props.ancestors ?? [])))
+const matches = computed(() => {
+  const query = search.value.trim().toLowerCase()
+  if (!query) return allowed.value
+  return allowed.value.filter(definition => [definition.label, definition.description ?? '', definition.type].some(text => text.toLowerCase().includes(query)))
+})
+
 const groups = computed(() => {
   const byCategory = new Map<BlockCategory, SerializedBlockDefinition[]>()
-  for (const definition of props.definitions.values()) {
-    // TODO(05-visual-editor): nesting + search filters described above.
+  for (const definition of matches.value) {
     const list = byCategory.get(definition.category) ?? []
     list.push(definition)
     byCategory.set(definition.category, list)
@@ -59,7 +70,11 @@ function pick(type: string) {
         :placeholder="t('pages.editor.picker.searchPlaceholder')"
         class="mb-4 w-full"
         autofocus
+        @keydown.enter.prevent="matches[0] && pick(matches[0].type)"
       />
+      <p v-if="!matches.length" class="text-sm text-muted">
+        {{ t('pages.editor.picker.noMatches') }}
+      </p>
       <div v-for="group in groups" :key="group.category" class="mb-4">
         <p class="mb-2 text-xs font-medium tracking-wide text-muted uppercase">
           {{ group.label }}

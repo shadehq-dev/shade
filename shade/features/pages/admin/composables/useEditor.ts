@@ -34,6 +34,8 @@ export interface Editor {
   insert(type: string, position: BlockPosition): void
   /** Moves a block; a move to the same place adds no history. */
   move(id: string, position: BlockPosition): void
+  /** Moves a block up (-1) or down (1) within its parent (outline menu, Alt+↑/↓). */
+  moveBy(id: string, delta: -1 | 1): void
   /** Copies a block right after itself and selects the copy. */
   duplicate(id: string): void
   /** Removes a block; clears the selection if it was inside the removed subtree. */
@@ -58,6 +60,8 @@ export interface Editor {
   save(options?: { overwrite?: boolean }): Promise<boolean>
   /** Called with every new tree, for the preview (`update` bridge message). */
   onChange(listener: (tree: BlockTree) => void): void
+  /** Loads the page again from the server (after a conflict or a version restore), dropping unsaved changes. */
+  reload(): Promise<void>
 }
 
 /** Autosave fires this long after the last change. */
@@ -192,6 +196,14 @@ export function provideEditor(): Editor {
     move(id, position) {
       apply(tree => moveBlock(tree, id, position))
     },
+    moveBy(id, delta) {
+      const found = findBlock(history.value.tree, id)
+      if (!found) return
+      const siblings = found.parent?.children ?? history.value.tree
+      const index = found.index + delta
+      if (index < 0 || index >= siblings.length) return
+      apply(tree => moveBlock(tree, id, { parentId: found.parent?.id ?? null, index }))
+    },
     duplicate(id) {
       let copyId: string | null = null
       if (apply((tree) => {
@@ -254,7 +266,11 @@ export function provideEditor(): Editor {
       state.value.hoveredId = id
     },
     save,
-    onChange: listener => void listeners.push(listener)
+    onChange: listener => void listeners.push(listener),
+    async reload() {
+      const page = state.value.page
+      if (page) editor.load(await $fetch<PageWithDraft>(`/api/pages/${page.id}`))
+    }
   }
 
   defineShortcuts({
@@ -264,7 +280,9 @@ export function provideEditor(): Editor {
     meta_d: () => state.value.selectedId && editor.duplicate(state.value.selectedId),
     delete: () => state.value.selectedId && editor.remove(state.value.selectedId),
     backspace: () => state.value.selectedId && editor.remove(state.value.selectedId),
-    escape: () => editor.select(null)
+    escape: () => editor.select(null),
+    alt_arrowup: () => state.value.selectedId && editor.moveBy(state.value.selectedId, -1),
+    alt_arrowdown: () => state.value.selectedId && editor.moveBy(state.value.selectedId, 1)
   })
 
   // Never lose a pending autosave: flush it when leaving the editor or the tab.
