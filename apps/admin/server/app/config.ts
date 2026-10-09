@@ -36,8 +36,8 @@ const Env = z.object({
 
   MIGRATE_ON_START: bool.default(false),
   MIGRATIONS_DIR: z.string().default('../../shade/platform/db/migrations'),
-  /** One folder per module (`<MODULES_DIR>/<name>/migrations`). The image copies them to /app/modules. */
-  MODULES_DIR: z.string().default('../../modules'),
+  /** One folder per plugin (`<PLUGINS_DIR>/<name>/migrations`). The image copies their migrations to /app/plugins. */
+  PLUGINS_DIR: z.string().default('../../shade/plugins'),
   DEPLOY_DEBOUNCE_MS: z.coerce.number().int().min(0).default(30_000),
 
   /** JSON body limit for ordinary requests. Uploads have their own limit (MAX_UPLOAD_BYTES). */
@@ -67,7 +67,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     ...value,
     STORAGE_LOCAL_ROOT: resolve(value.STORAGE_LOCAL_ROOT),
     MIGRATIONS_DIR: resolve(value.MIGRATIONS_DIR),
-    MODULES_DIR: resolve(value.MODULES_DIR),
+    PLUGINS_DIR: resolve(value.PLUGINS_DIR),
     serveAdmin: value.SHADE_API_ROLE !== 'public',
     servePublic: value.SHADE_API_ROLE !== 'admin',
     siteOrigin: new URL(value.SITE_URL).origin,

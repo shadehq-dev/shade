@@ -40,7 +40,7 @@ async function start(runtime: Runtime): Promise<void> {
     console.info(`[shade] applying migrations from ${config.MIGRATIONS_DIR}`)
     await runMigrations(runtime.db, config.MIGRATIONS_DIR)
   }
-  await runtime.modules()
+  await runtime.plugins()
   registerContentModel()
   await runtime.startJobs()
 }

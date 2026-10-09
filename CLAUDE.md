@@ -30,7 +30,7 @@ Decisions 0009–0019 describe where the codebase is going. The stack below desc
   - features/<name>/shared: browser-safe types and input schemas. features/<name>/server: tables (`*.sql.ts`), services, tests. features/<name>/admin: the feature's admin screens (pages, components, composables), mounted by apps/admin/modules/shade-features.ts.
   - blocks/: block definitions (Zod props, editor fields, variants, Astro component) — single source of truth.
   - sdk/: typed read client for the public API. exports/: the `schema` and `core` entry points for the apps.
-- modules/*: extension modules. packages/config: this instance's configuration.
+  - plugins/<name>: the plugin catalog (0011): same parts as a feature plus `plugin.ts` and its migrations; `plugins/catalog.ts` lists them and which are on. See docs/plugins.md.
 - Decisions and their reasons: docs/decisions/. Read them before proposing a change of direction.
 
 ## Architecture rules

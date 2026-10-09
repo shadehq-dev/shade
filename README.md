@@ -22,6 +22,6 @@ pnpm test:e2e     # builds the admin, then runs the Playwright tests in e2e/ on 
 - `docs/architecture.md` — runtime picture, packages, dependency rules, request flow.
 - `docs/decisions/` — why it is built this way and where it is going.
 - `docs/collections.md` — defining content types and how they become tables.
-- `docs/deployment.md` — Coolify setup. `docs/mcp.md` — connecting an AI assistant. `docs/modules.md` — writing a module.
+- `docs/deployment.md` — Coolify setup. `docs/mcp.md` — connecting an AI assistant. `docs/plugins.md` — writing a module.
 - `docs/roadmap.md` — the steps left before launch, in order.
 - `docs/archive/` — the original per-phase checklists and scaffold prompts (history only).

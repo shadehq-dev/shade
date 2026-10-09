@@ -61,7 +61,7 @@ export interface ActionRegistry extends Record<CoreAction, true> {}
 export type Action = keyof ActionRegistry & string
 
 /** Module action names are namespaced: `<module-name>.<resource>.<verb>`. */
-export type ModuleActionName<N extends string = string> = `${N}.${string}`
+export type PluginActionName<N extends string = string> = `${N}.${string}`
 
 /** Runtime check for core action names (module actions are checked against the permission registry). */
 export const CoreActionSchema = z.enum(CORE_ACTIONS)

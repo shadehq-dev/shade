@@ -42,13 +42,13 @@ export const noopHooks: HookRunner = {
 /**
  * Builds a runner from each module's `hooks`.
  * - Handlers are grouped per hook name, in the order modules were loaded.
- * - They run one after another; an error is reported via `onError(moduleName, hookName, error)` and the next
+ * - They run one after another; an error is reported via `onError(pluginName, hookName, error)` and the next
  *   handler still runs.
  * - Each handler receives the caller's ctx unchanged (modules act with the user's permissions).
  */
 export function createHookRunner(
   modules: readonly { name: string, hooks?: HookHandlers }[],
-  onError: (moduleName: string, hook: HookName, error: unknown) => void
+  onError: (pluginName: string, hook: HookName, error: unknown) => void
 ): HookRunner {
   const handlers = new Map<HookName, { module: string, handler: HookHandler<HookName> }[]>()
   for (const module of modules) {

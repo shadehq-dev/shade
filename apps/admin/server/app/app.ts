@@ -16,7 +16,7 @@ import { pageRoutes } from './routes/admin/pages'
 import { readApiRoutes } from './routes/admin/read-api'
 import { uploadRoutes } from './routes/admin/uploads'
 import { userRoutes } from './routes/admin/users'
-import { moduleDispatcher } from './routes/modules'
+import { pluginDispatcher } from './routes/plugins'
 import type { Runtime } from './runtime'
 
 /**
@@ -24,7 +24,7 @@ import type { Runtime } from './runtime'
  * admin screens itself.
  *
  * admin role  — /api/* for editors (session cookie), /api/public/* read API (read token, site build and
- *               /preview server), /api/mcp (mcp token), /api/modules/<module>/* (session/token auth) and /uploads.
+ *               /preview server), /api/mcp (mcp token), /api/plugins/<module>/* (session/token auth) and /uploads.
  * public role — /api/visitor/<module>/*: module routes with `auth: 'public'` (visitor traffic),
  *               CORS for the site origin only.
  * all         — both, for development and small sites.
@@ -57,11 +57,11 @@ export function createApp(runtime: Runtime): Hono<AppEnv> {
     // them cross-origin; credentials are never sent. A separate prefix lets the proxy route them to the
     // public role without touching editors' module routes.
     api.use('/visitor/*', cors({ origin: config.siteOrigin, allowMethods: ['GET', 'POST'], maxAge: 600 }))
-    api.all('/visitor/:name/*', moduleDispatcher(['public'], '/api/visitor'))
+    api.all('/visitor/:name/*', pluginDispatcher(['public'], '/api/visitor'))
   }
 
   if (config.serveAdmin) {
-    api.use('*', withSession({ except: ['/api/public', '/api/mcp', '/api/modules', '/api/visitor'] }))
+    api.use('*', withSession({ except: ['/api/public', '/api/mcp', '/api/plugins', '/api/visitor'] }))
     api.use('/public/*', withToken('read'))
     api.use('/mcp', withToken('mcp'))
 
@@ -74,7 +74,7 @@ export function createApp(runtime: Runtime): Hono<AppEnv> {
     api.route('/public', readApiRoutes)
     api.route('/mcp', mcpRoutes)
     // Editors' and token-authenticated module routes (`auth: 'session' | 'token'`).
-    api.all('/modules/:name/*', moduleDispatcher(['session', 'token'], '/api/modules'))
+    api.all('/plugins/:name/*', pluginDispatcher(['session', 'token'], '/api/plugins'))
   }
 
   app.route('/api', api)

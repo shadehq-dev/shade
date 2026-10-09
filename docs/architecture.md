@@ -28,7 +28,7 @@ Shared code lives in one workspace package, `@shadecms/shade` (folder `shade/`),
 ```
 shade/
   platform/        service context, errors, permissions, actions, hooks, common schemas,
-                   db/ (client, migrations, test database, column helpers), modules/ (module contract and loader)
+                   db/ (client, migrations, test database, column helpers), plugins/ (plugin contract and loader)
   features/
     users/         shared/ auth types and inputs      server/ users.sql.ts, users service, crypto
                    admin/  login, account, users and API token screens, useSession
@@ -47,6 +47,8 @@ shade/
                    server/ deploys.sql.ts, public read service, preview tokens, deploy trigger
                    admin/  deploy status
     ai/            server/ MCP server and tools, AI changes      admin/ AI changes screen
+  plugins/         the plugin catalog (0011): contact-form/, commerce/ — same parts plus plugin.ts and migrations/;
+                   catalog.ts (every plugin, which are on), site.ts (their block components)
   blocks/          block definitions, registry, validation, tree helpers and the Astro components
   sdk/             typed read client for the site
   exports/         the package entry points `schema` and `core` (barrels over the features)
@@ -72,14 +74,13 @@ The apps import by subpath:
 | `@shadecms/shade/collections` (`/generate`) | Collection definitions; the table generator. |
 | `@shadecms/shade/blocks` (`/astro`) | Block definitions; the Astro components. |
 | `@shadecms/shade/db` (`/testing`) | Database client and migrations; the throwaway test database. |
-| `@shadecms/shade/mcp`, `/modules`, `/sdk` | MCP server, module contract and loader, read client. |
+| `@shadecms/shade/plugins` (`/catalog`, `/site`) | Plugin contract and loader; the plugin list (server); plugins' site components. |
+| `@shadecms/shade/mcp`, `/sdk` | MCP server, read client. |
 
 | Other packages | Responsibility |
 | --- | --- |
-| `packages/config` (`@shadecms/config`) | This instance's configuration: content model (`/collections`, browser- and site-safe) and enabled modules (`/modules`, server-only). |
 | `apps/admin` | Nuxt 4 + Nuxt UI. `app/`: the admin screens, a single-page app calling `/api` (imports `schema`, `blocks`, `collections`, `core/permissions`). `server/app/`: the Hono API (auth, input parsing, error mapping, routes per role, uploads), mounted by `server/routes/` (decision 0010). |
 | `apps/site` | Astro static site; only `/preview` is server-rendered. Imports `sdk`, `schema`, `blocks`. |
-| `modules/*` | Optional extension modules, enabled in `packages/config/src/modules.ts`. See docs/modules.md. |
 | `e2e` | Playwright browser tests (`pnpm test:e2e`). |
 
 Rules (checked by `pnpm lint`: `no-restricted-imports` in `eslint.config.mjs` and `apps/admin/eslint.config.mjs`):

@@ -1,13 +1,12 @@
-import type { CollectionConfig } from '@shadecms/shade/collections'
-import content from '@shadecms/config/collections'
+import { builtinCollections, type CollectionConfig } from '@shadecms/shade/collections'
 
 /**
- * Every collection on this instance: the content model (imported directly — it is browser-safe) plus
- * collections contributed by modules (serialized at build time by modules/shade-modules.ts).
+ * Every collection on this instance: the built-in ones (imported directly — they are browser-safe) plus
+ * those of the enabled plugins (serialized at build time by modules/shade-plugins.ts).
  */
 export function useCollections() {
-  const moduleCollections = useRuntimeConfig().public.moduleCollections as CollectionConfig[]
-  const all: CollectionConfig[] = [...content.collections, ...moduleCollections]
+  const pluginCollections = useRuntimeConfig().public.pluginCollections as CollectionConfig[]
+  const all: CollectionConfig[] = [...builtinCollections, ...pluginCollections]
   const bySlug = new Map(all.map(collection => [collection.slug, collection]))
 
   /** Collections shown in the generic navigation, grouped by `admin.group` (ungrouped ones under "Collections"). */

@@ -10,7 +10,7 @@ const root = fileURLToPath(new URL('../../../', import.meta.url))
 function localeDirs(): string[] {
   const dirs = [join(root, 'apps/admin/i18n/locales')]
   for (const feature of readdirSync(join(root, 'shade/features'))) dirs.push(join(root, 'shade/features', feature, 'admin/locales'))
-  for (const module of readdirSync(join(root, 'modules'))) dirs.push(join(root, 'modules', module, 'src/admin/locales'))
+  for (const plugin of readdirSync(join(root, 'shade/plugins'))) dirs.push(join(root, 'shade/plugins', plugin, 'admin/locales'))
   return dirs.filter(dir => existsSync(dir))
 }
 
@@ -23,7 +23,7 @@ function keys(value: unknown, prefix = ''): string[] {
 function sourceDirs(): string[] {
   const dirs = [join(root, 'apps/admin/app')]
   for (const feature of readdirSync(join(root, 'shade/features'))) dirs.push(join(root, 'shade/features', feature, 'admin'))
-  for (const module of readdirSync(join(root, 'modules'))) dirs.push(join(root, 'modules', module, 'src/admin'))
+  for (const plugin of readdirSync(join(root, 'shade/plugins'))) dirs.push(join(root, 'shade/plugins', plugin, 'admin'))
   return dirs.filter(dir => existsSync(dir))
 }
 

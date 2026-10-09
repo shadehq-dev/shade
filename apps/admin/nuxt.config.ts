@@ -19,10 +19,10 @@ export default defineNuxtConfig({
 
   runtimeConfig: {
     public: {
-      /** Filled at build time by modules/shade-modules.ts. */
-      moduleSidebar: [],
-      modulePermissions: [],
-      moduleCollections: []
+      /** Filled at build time by modules/shade-plugins.ts. */
+      pluginSidebar: [],
+      pluginPermissions: [],
+      pluginCollections: []
     }
   },
 
@@ -47,7 +47,7 @@ export default defineNuxtConfig({
   },
 
   // Admin text in Dutch and English (decision 0019). The app's own texts are in i18n/locales; every feature and
-  // module adds its own locales folder (modules/shade-features.ts, modules/shade-modules.ts). Each editor's choice
+  // module adds its own locales folder (modules/shade-features.ts, modules/shade-plugins.ts). Each editor's choice
   // is kept in a cookie; the first visit follows the browser.
   i18n: {
     strategy: 'no_prefix',

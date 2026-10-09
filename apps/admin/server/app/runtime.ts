@@ -8,8 +8,8 @@ import {
   SYSTEM_ACTOR_ID
 } from '@shadecms/shade/core'
 import { createDb, type Database } from '@shadecms/shade/db'
-import { loadModules, startModuleJobs, type LoadedModules } from '@shadecms/shade/modules'
-import shadeModules from '@shadecms/config/modules'
+import { loadPlugins, startPluginJobs, type LoadedPlugins } from '@shadecms/shade/plugins'
+import { ENABLED_PLUGINS } from '@shadecms/shade/plugins/catalog'
 import type { Config } from './config'
 import { baseContext } from './http/context'
 
@@ -23,11 +23,11 @@ export interface Runtime {
   db: Database
   readonly storage: StorageDriver
   readonly deploy: DeployTrigger
-  /** Loads the enabled modules on first call (see loadModules). */
-  modules(): Promise<LoadedModules>
-  /** Starts the modules' background jobs (admin role only). Stopped by `close()`. */
+  /** Loads the enabled plugins on first call (see loadPlugins); start-up calls it before serving. */
+  plugins(): Promise<LoadedPlugins>
+  /** Starts the plugins' background jobs (admin role only). Stopped by `close()`. */
   startJobs(): Promise<void>
-  /** Hook runner that waits for the modules to load. */
+  /** Hook runner that waits for the plugins to load. */
   hooks: HookRunner
   /** Flushes pending work and closes connections (graceful shutdown). */
   close(): Promise<void>
@@ -37,7 +37,7 @@ export function createRuntime(config: Config): Runtime {
   const { db, close: closeDb } = createDbWithClose(config)
   let storage: StorageDriver | undefined
   let deploy: DeployTrigger | undefined
-  let modules: Promise<LoadedModules> | undefined
+  let plugins: Promise<LoadedPlugins> | undefined
   let stopJobs: (() => void) | undefined
 
   const runtime: Runtime = {
@@ -62,32 +62,32 @@ export function createRuntime(config: Config): Runtime {
       deploy ??= deployTriggerOrLog(() => createDeployTrigger({ db, debounceMs: config.DEPLOY_DEBOUNCE_MS }))
       return deploy
     },
-    modules() {
-      modules ??= loadModules(shadeModules, {
+    plugins() {
+      plugins ??= loadPlugins(ENABLED_PLUGINS, {
         db,
         // Only the admin role migrates, like core.
         migrate: config.MIGRATE_ON_START && config.serveAdmin,
-        modulesDir: config.MODULES_DIR,
-        onHookError: (module, hook, error) => console.error(`[modules] ${module} hook ${hook} failed`, error)
+        pluginsDir: config.PLUGINS_DIR,
+        onHookError: (plugin, hook, error) => console.error(`[plugins] ${plugin} hook ${hook} failed`, error)
       })
-      return modules
+      return plugins
     },
     async startJobs() {
       if (stopJobs || !config.serveAdmin) return
-      const { jobs } = await runtime.modules()
-      stopJobs = startModuleJobs(jobs, name => ({
+      const { jobs } = await runtime.plugins()
+      stopJobs = startPluginJobs(jobs, name => ({
         ...baseContext(runtime, 'cli'),
         actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name }
       }))
     },
     hooks: {
-      // Hooks run after the change committed: a failure (including modules that cannot load) is logged and never
+      // Hooks run after the change committed: a failure (including plugins that cannot load) is logged and never
       // turns a successful save into an error for the user.
       run: async (ctx, name, payload) => {
         try {
-          await (await runtime.modules()).hooks.run(ctx, name, payload)
+          await (await runtime.plugins()).hooks.run(ctx, name, payload)
         } catch (error) {
-          reportOnce(`hooks:${name}`, `[modules] ${name} hooks did not run`, error)
+          reportOnce(`hooks:${name}`, `[plugins] ${name} hooks did not run`, error)
         }
       }
     },

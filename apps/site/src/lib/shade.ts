@@ -1,4 +1,4 @@
-import '../modules'
+import '../plugins'
 import { SHADE_API_TOKEN, SHADE_API_URL } from 'astro:env/server'
 import type { RenderContext } from '@shadecms/shade/blocks'
 import type { PublicPage, PublicSiteData } from '@shadecms/shade/schema'
