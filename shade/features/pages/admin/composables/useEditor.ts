@@ -2,6 +2,8 @@ import { createBlockNode, duplicateBlock, findBlock, getBlock, insertBlock, move
 import type { BlockNode, BlockTree } from '../../../../blocks/types'
 import type { ValidationIssue } from '../../../../platform/common'
 import type { PageVersion, PageWithDraft } from '../../shared/pages'
+import type { Entry } from '../../../entries/shared/entries'
+import { toTranslation } from '../../../entries/shared/translation'
 import { commit, emptyHistory, redo as redoHistory, undo as undoHistory, type History } from '../utils/history'
 import type { InjectionKey, Ref } from 'vue'
 
@@ -21,6 +23,16 @@ export interface EditorState {
   lastSavedAt: Date | null
   /** Server validation issues of the last save (paths like `content.2.props.headline`). */
   issues: ValidationIssue[]
+  /**
+   * The language being edited when it is not the default (decision 0015), else null. Then the tree is the content
+   * in that language (untranslated text shows the default), only text can change, and saves store that
+   * language's text.
+   */
+  language: string | null
+  /** In another language: paths of text not translated yet (`content.0.props.headline`, `title`). */
+  missing: ReadonlySet<string>
+  /** In another language: the page's other text (title, slug, SEO) in that language. */
+  text: Record<string, unknown> | null
 }
 
 export interface Editor {
@@ -62,6 +74,10 @@ export interface Editor {
   onChange(listener: (tree: BlockTree) => void): void
   /** Loads the page again from the server (after a conflict or a version restore), dropping unsaved changes. */
   reload(): Promise<void>
+  /** Edits another language (`null`: the default). Saves pending changes first. */
+  setLanguage(code: string | null): Promise<void>
+  /** In another language: changes the page's title, slug or SEO text (`{ title }`, `{ seo: { … } }`). */
+  updateText(patch: Record<string, unknown>): void
 }
 
 /** Autosave fires this long after the last change. */
@@ -88,8 +104,14 @@ export function provideEditor(): Editor {
     autosave: 'idle',
     baseVersionId: null,
     lastSavedAt: null,
-    issues: []
+    issues: [],
+    language: null,
+    missing: new Set(),
+    text: null
   })
+  /** In another language: the entry as loaded, to tell untouched fallback text from edits. */
+  let loaded: Record<string, unknown> = {}
+  const { bySlug } = useCollections()
   // Trees are immutable: keep them out of deep reactivity.
   const history = shallowRef<History>(emptyHistory())
   const listeners: ((tree: BlockTree) => void)[] = []
@@ -118,6 +140,33 @@ export function provideEditor(): Editor {
     }
   }
 
+  /** Structure is the same in every language: it changes in the default language only. */
+  function structureLocked(): boolean {
+    if (!state.value.language) return false
+    toast.add({ title: t('pages.editor.languageStructure.title'), description: t('pages.editor.languageStructure.description'), color: 'warning' })
+    return true
+  }
+
+  /** Shows an entry read or saved in another language. */
+  function showLanguage(entry: Entry) {
+    const { content, ...text } = entry.data
+    loaded = structuredClone(entry.data)
+    state.value.text = structuredClone(text)
+    state.value.missing = new Set(entry.meta.missing ?? [])
+    state.value.baseVersionId = entry.meta.latestVersionId
+  }
+
+  /** Saves the text of the language being edited (the entries API's translation save). */
+  async function saveLanguage(pageId: string, tree: BlockTree): Promise<void> {
+    const fields = bySlug.get('pages')?.fields ?? []
+    const data = { ...state.value.text, content: tree }
+    const entry = await $fetch<Entry>(`/api/collections/pages/${pageId}`, {
+      method: 'PUT',
+      body: { data: toTranslation(fields, data, loaded, state.value.missing), baseVersionId: state.value.baseVersionId, locale: state.value.language }
+    })
+    showLanguage(entry)
+  }
+
   function scheduleAutosave() {
     if (state.value.autosave === 'conflict') return
     state.value.autosave = 'pending'
@@ -136,9 +185,13 @@ export function provideEditor(): Editor {
     saving = (async () => {
       state.value.autosave = 'saving'
       try {
-        const baseVersionId = options.overwrite ? (await $fetch<PageWithDraft>(`/api/pages/${page.id}`)).draft?.id ?? null : state.value.baseVersionId
-        const version = await $fetch<PageVersion>(`/api/pages/${page.id}/draft`, { method: 'PUT', body: { content: tree, baseVersionId } })
-        state.value.baseVersionId = version.id
+        if (options.overwrite) state.value.baseVersionId = (await $fetch<PageWithDraft>(`/api/pages/${page.id}`)).draft?.id ?? null
+        if (state.value.language) {
+          await saveLanguage(page.id, tree)
+        } else {
+          const version = await $fetch<PageVersion>(`/api/pages/${page.id}/draft`, { method: 'PUT', body: { content: tree, baseVersionId: state.value.baseVersionId } })
+          state.value.baseVersionId = version.id
+        }
         state.value.lastSavedAt = new Date()
         state.value.issues = []
         // Changes made while saving stay dirty and save next.
@@ -184,19 +237,25 @@ export function provideEditor(): Editor {
         dirty: false,
         autosave: 'idle',
         baseVersionId: page.draft?.id ?? null,
-        issues: []
+        issues: [],
+        language: null,
+        missing: new Set(),
+        text: null
       } satisfies Partial<EditorState>)
       for (const listener of listeners) listener(tree)
     },
 
     insert(type, position) {
+      if (structureLocked()) return
       const node = createBlockNode(type)
       if (apply(tree => insertBlock(tree, node, position))) state.value.selectedId = node.id
     },
     move(id, position) {
+      if (structureLocked()) return
       apply(tree => moveBlock(tree, id, position))
     },
     moveBy(id, delta) {
+      if (structureLocked()) return
       const found = findBlock(history.value.tree, id)
       if (!found) return
       const siblings = found.parent?.children ?? history.value.tree
@@ -205,6 +264,7 @@ export function provideEditor(): Editor {
       apply(tree => moveBlock(tree, id, { parentId: found.parent?.id ?? null, index }))
     },
     duplicate(id) {
+      if (structureLocked()) return
       let copyId: string | null = null
       if (apply((tree) => {
         const result = duplicateBlock(tree, id)
@@ -213,6 +273,7 @@ export function provideEditor(): Editor {
       })) state.value.selectedId = copyId
     },
     remove(id) {
+      if (structureLocked()) return
       const found = findBlock(history.value.tree, id)
       if (found && apply(tree => removeBlock(tree, id)) && contains(found.node, state.value.selectedId)) state.value.selectedId = null
     },
@@ -220,6 +281,7 @@ export function provideEditor(): Editor {
       apply(tree => updateBlock(tree, id, { props }), `props:${id}`)
     },
     async setVariant(id, variant) {
+      if (structureLocked()) return
       const found = findBlock(history.value.tree, id)
       if (!found) return
       const wanted = getBlock(found.node.type)?.nesting?.childrenPerVariant?.[variant]
@@ -269,7 +331,32 @@ export function provideEditor(): Editor {
     onChange: listener => void listeners.push(listener),
     async reload() {
       const page = state.value.page
-      if (page) editor.load(await $fetch<PageWithDraft>(`/api/pages/${page.id}`))
+      if (!page) return
+      const language = state.value.language
+      editor.load(await $fetch<PageWithDraft>(`/api/pages/${page.id}`))
+      if (language) await editor.setLanguage(language)
+    },
+    async setLanguage(code) {
+      const page = state.value.page
+      if (!page || code === state.value.language) return
+      if (state.value.dirty && !(await save())) return
+      if (!code) {
+        await editor.reload()
+        return
+      }
+      const entry = await $fetch<Entry>(`/api/collections/pages/${page.id}`, { query: { locale: code } })
+      if (timer) clearTimeout(timer)
+      const tree = (entry.data.content ?? []) as BlockTree
+      history.value = emptyHistory(tree)
+      Object.assign(state.value, { tree, language: code, dirty: false, autosave: 'idle', issues: [] } satisfies Partial<EditorState>)
+      showLanguage(entry)
+      for (const listener of listeners) listener(tree)
+    },
+    updateText(patch) {
+      if (!state.value.text) return
+      state.value.text = { ...state.value.text, ...patch }
+      state.value.dirty = true
+      scheduleAutosave()
     }
   }
 

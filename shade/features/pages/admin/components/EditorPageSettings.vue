@@ -5,6 +5,7 @@ import { UpdatePageMetaInput, type Page, type PageWithDraft } from '../../shared
 /**
  * Title, slug and SEO for a page. Saved as its own version; when the page is live without other pending changes
  * the change goes live at once, otherwise with the next publish.
+ * In another language (decision 0015) only the text of these fields is edited, and it saves with the content.
  */
 const props = defineProps<{ page: PageWithDraft }>()
 const emit = defineEmits<{ saved: [page: Page] }>()
@@ -15,6 +16,12 @@ const toast = useToast()
 const confirm = useConfirm()
 const form = useTemplateRef('form')
 const saving = ref(false)
+const editor = useEditor()
+const { languages, nameOf } = useLanguages()
+const language = computed(() => editor.state.value.language)
+const text = computed(() => editor.state.value.text ?? {})
+const seoText = computed(() => (text.value.seo ?? {}) as Record<string, unknown>)
+const untranslated = (path: string) => editor.state.value.missing.has(path)
 
 const initial = () => ({
   title: props.page.title,
@@ -58,7 +65,37 @@ async function onSubmit(event: FormSubmitEvent<UpdatePageMetaInput>) {
 </script>
 
 <template>
+  <div v-if="language" class="flex flex-col gap-4" data-testid="page-text-language">
+    <p class="text-sm font-medium">
+      {{ t('pages.editor.languageText.title', { language: nameOf(language) }) }}
+    </p>
+    <p class="text-xs text-muted">
+      {{ t('pages.editor.languageText.help', { language: nameOf(languages?.default ?? '') }) }}
+    </p>
+    <UFormField :label="t('pages.fields.title')" :hint="untranslated('title') ? t('app.fields.notTranslated', { language: nameOf(languages?.default ?? '') }) : undefined">
+      <UInput :model-value="String(text.title ?? '')" class="w-full" @update:model-value="editor.updateText({ title: $event })" />
+    </UFormField>
+    <UFormField :label="t('pages.fields.slug')" :hint="untranslated('slug') ? t('app.fields.notTranslated', { language: nameOf(languages?.default ?? '') }) : undefined">
+      <UInput :model-value="String(text.slug ?? '')" class="w-full" @update:model-value="editor.updateText({ slug: $event })">
+        <template #leading>
+          <span class="text-muted">/{{ language }}/</span>
+        </template>
+      </UInput>
+    </UFormField>
+    <UFormField :label="t('pages.fields.seoTitle')">
+      <UInput :model-value="String(seoText.title ?? '')" class="w-full" @update:model-value="editor.updateText({ seo: { ...seoText, title: $event } })" />
+    </UFormField>
+    <UFormField :label="t('pages.fields.metaDescription')">
+      <UTextarea
+        :model-value="String(seoText.description ?? '')"
+        :rows="3"
+        class="w-full"
+        @update:model-value="editor.updateText({ seo: { ...seoText, description: $event } })"
+      />
+    </UFormField>
+  </div>
   <UForm
+    v-else
     ref="form"
     :schema="UpdatePageMetaInput"
     :state="state"

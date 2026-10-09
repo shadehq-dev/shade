@@ -193,6 +193,14 @@
         "overwrite": "Overschrijven met de mijne",
         "copy": "Mijn inhoud kopiëren",
         "copied": "Je inhoud staat op het klembord"
+      },
+      "languageStructure": {
+        "title": "Hetzelfde in elke taal",
+        "description": "Blokken voeg je toe, verplaats en verwijder je in de standaardtaal; hier vertaal je hun tekst."
+      },
+      "languageText": {
+        "title": "Paginatitel en SEO in het {language}",
+        "help": "Lege velden tonen de tekst in het {language}."
       }
     }
   }

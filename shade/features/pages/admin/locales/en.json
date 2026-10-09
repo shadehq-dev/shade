@@ -193,6 +193,14 @@
         "overwrite": "Overwrite with mine",
         "copy": "Copy my content",
         "copied": "Your content is on the clipboard"
+      },
+      "languageStructure": {
+        "title": "Same in every language",
+        "description": "Blocks are added, moved and removed in the default language; here you translate their text."
+      },
+      "languageText": {
+        "title": "Page title and SEO in {language}",
+        "help": "Empty fields show the {language} text."
       }
     }
   }

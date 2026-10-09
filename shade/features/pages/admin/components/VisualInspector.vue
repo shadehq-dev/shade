@@ -43,6 +43,16 @@ watch(() => editor.state.value.selectedId, (id) => {
   if (id) tab.value = 'block'
 })
 
+const { languages, nameOf } = useLanguages()
+const language = computed(() => editor.state.value.language)
+/** The selected block's untranslated text, as paths inside its props (`headline`). */
+const translating = computed(() => {
+  if (!language.value || !languages.value) return null
+  const prefix = `${issuePrefix.value}.`
+  const missing = new Set([...editor.state.value.missing].filter(path => path.startsWith(prefix)).map(path => path.slice(prefix.length)))
+  return { language: nameOf(language.value), defaultLanguage: nameOf(languages.value.default), missing }
+})
+
 async function remove() {
   const block = selected.value
   if (!block) return
@@ -68,30 +78,41 @@ async function remove() {
       size="sm"
     />
 
+    <UAlert
+      v-if="language && editor.state.value.missing.size"
+      color="warning"
+      variant="subtle"
+      icon="i-lucide-languages"
+      :title="t('entries.edit.missingTitle', { language: nameOf(language) }, editor.state.value.missing.size)"
+      :description="t('entries.edit.missingDescription', { language: nameOf(languages?.default ?? '') })"
+    />
+
     <template v-if="tab === 'block'">
       <template v-if="selected && definition">
         <div class="flex items-center gap-2">
           <UIcon :name="definition.icon" class="size-5 text-primary" />
           <span class="flex-1 font-medium">{{ definition.label }}</span>
-          <UButton
-            icon="i-lucide-copy"
-            size="sm"
-            color="neutral"
-            variant="ghost"
-            :aria-label="t('pages.editor.duplicate')"
-            @click="editor.duplicate(selected.id)"
-          />
-          <UButton
-            icon="i-lucide-trash"
-            size="sm"
-            color="error"
-            variant="ghost"
-            :aria-label="t('common.actions.remove')"
-            @click="remove"
-          />
+          <template v-if="!language">
+            <UButton
+              icon="i-lucide-copy"
+              size="sm"
+              color="neutral"
+              variant="ghost"
+              :aria-label="t('pages.editor.duplicate')"
+              @click="editor.duplicate(selected.id)"
+            />
+            <UButton
+              icon="i-lucide-trash"
+              size="sm"
+              color="error"
+              variant="ghost"
+              :aria-label="t('common.actions.remove')"
+              @click="remove"
+            />
+          </template>
         </div>
 
-        <UFormField v-if="definition.variants.length > 1" :label="t('pages.editor.style')">
+        <UFormField v-if="definition.variants.length > 1 && !language" :label="t('pages.editor.style')">
           <USelect
             :model-value="selected.variant ?? definition.defaultVariant"
             :items="definition.variants.map(v => ({ label: v.label, value: v.value }))"
@@ -102,7 +123,7 @@ async function remove() {
         </UFormField>
 
         <DataBlockSettings
-          v-if="definition.itemTemplate"
+          v-if="definition.itemTemplate && !language"
           :block="selected"
           @update="editor.updateProps(selected.id, $event)"
         />
@@ -114,6 +135,7 @@ async function remove() {
           :issues="editor.state.value.issues"
           :issue-prefix="issuePrefix"
           :bindable="bindable"
+          :translating="translating"
           @update:model-value="editor.updateProps(selected.id, $event)"
         />
       </template>

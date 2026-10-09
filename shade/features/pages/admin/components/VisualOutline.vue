@@ -31,6 +31,8 @@ function onPick(type: string) {
 }
 
 const items = computed<BlockNode[]>(() => editor.state.value.tree)
+/** In another language the structure is fixed: no drag and drop, no new blocks. */
+const fixed = computed(() => !!editor.state.value.language)
 
 function onEnd(event: OutlineDropEvent) {
   const move = dropToMove(event)
@@ -45,6 +47,7 @@ function onEnd(event: OutlineDropEvent) {
       group="blocks"
       handle=".outline-handle"
       :animation="150"
+      :disabled="fixed"
       data-parent-id=""
       class="flex flex-col gap-0.5"
       @end="onEnd"
@@ -62,6 +65,7 @@ function onEnd(event: OutlineDropEvent) {
     <UEmpty v-if="!items.length" icon="i-lucide-blocks" :description="t('pages.editor.noBlocks')" />
 
     <UButton
+      v-if="!fixed"
       icon="i-lucide-plus"
       color="neutral"
       variant="ghost"

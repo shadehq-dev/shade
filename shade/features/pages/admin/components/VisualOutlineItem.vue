@@ -34,6 +34,8 @@ const selected = computed(() => editor.state.value.selectedId === props.block.id
 const hovered = computed(() => editor.state.value.hoveredId === props.block.id)
 /** Columns get their children from the variant; other containers take new blocks. */
 const fixedChildren = computed(() => !!definition.value?.nesting?.childrenPerVariant)
+/** In another language the structure is fixed. */
+const fixed = computed(() => !!editor.state.value.language)
 
 function summary(block: BlockNode): string {
   const text = block.props.headline ?? block.props.title ?? block.props.label
@@ -83,7 +85,7 @@ function onEnd(event: OutlineDropEvent) {
         <span class="font-medium">{{ definition?.label ?? block.type }}</span>
         <span class="truncate text-muted">{{ summary(block) }}</span>
       </button>
-      <UDropdownMenu :items="menu" :content="{ align: 'end' }">
+      <UDropdownMenu v-if="!fixed" :items="menu" :content="{ align: 'end' }">
         <UButton
           icon="i-lucide-ellipsis"
           size="xs"
@@ -102,6 +104,7 @@ function onEnd(event: OutlineDropEvent) {
         group="blocks"
         handle=".outline-handle"
         :animation="150"
+        :disabled="fixed"
         :data-parent-id="block.id"
         class="flex min-h-6 flex-col gap-0.5"
         @end="onEnd"
@@ -116,7 +119,7 @@ function onEnd(event: OutlineDropEvent) {
         />
       </VueDraggable>
       <UButton
-        v-if="!fixedChildren"
+        v-if="!fixedChildren && !fixed"
         icon="i-lucide-plus"
         size="xs"
         color="neutral"
