@@ -1,0 +1,115 @@
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import type { ServiceContext } from '../../../platform/context'
+import { tables } from '../../../platform/db'
+import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../platform/db/testing'
+import { noopHooks } from '../../../platform/hooks'
+import { can, resetPermissions } from '../../../platform/permissions'
+import { definePlugin, isPluginOn, loadPlugins, setPluginSwitch } from '../../../platform/plugins'
+import { createVault } from '../../../platform/vault'
+import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
+import { getPluginSettings, listEnabledPlugins, listPlugins, refreshPluginSwitch, setPluginEnabled, updatePluginSettings } from './plugins'
+
+const payments = definePlugin({
+  name: 'payments',
+  version: '1.0.0',
+  description: 'Takes payments.',
+  settings: {
+    fields: [
+      { kind: 'text', name: 'apiKey', label: 'API key', required: true },
+      { kind: 'select', name: 'mode', label: 'Mode', options: [{ label: 'Test', value: 'test' }, { label: 'Live', value: 'live' }], defaultValue: 'test' }
+    ],
+    secrets: ['apiKey']
+  },
+  permissions: { actions: ['payments.read' as never] }
+})
+const shop = definePlugin({ name: 'shop', version: '1.0.0', description: 'Sells things.', requires: ['payments'] })
+
+describe.skipIf(!TEST_DATABASE_URL)('plugin switch and settings', () => {
+  let test: TestDatabase
+  let deploys: string[]
+  const vault = createVault('a-test-secret-that-is-long-enough-to-use')
+
+  beforeAll(async () => {
+    test = await createTestDatabase()
+    await loadPlugins([payments, shop], { db: test.db, migrate: false, pluginsDir: '.' })
+  })
+  afterAll(async () => {
+    setPluginSwitch([], [])
+    resetPermissions()
+    await test.drop()
+  })
+  beforeEach(async () => {
+    deploys = []
+    await test.db.delete(tables.plugins)
+    await refreshPluginSwitch(test.db)
+  })
+  afterEach(() => setPluginSwitch([], []))
+
+  const admin = (role: 'admin' | 'editor' = 'admin'): ServiceContext => ({
+    db: test.db,
+    actor: { id: SYSTEM_ACTOR_ID, role, name: 'CLI' },
+    via: 'admin',
+    get storage(): never {
+      throw new Error('unused')
+    },
+    deploy: { request: reason => void deploys.push(reason), flush: async () => {} },
+    hooks: noopHooks,
+    vault
+  })
+
+  it('lists the catalog: off, with settings to fill in', async () => {
+    const [first, second] = await listPlugins(admin())
+    expect(first).toMatchObject({ name: 'payments', enabled: false, needsSetup: true, settings: { values: {}, secrets: { apiKey: false } } })
+    expect(second).toMatchObject({ name: 'shop', enabled: false, needsSetup: false, requires: ['payments'] })
+    expect(isPluginOn('payments')).toBe(false)
+    // Off: its actions are refused, even for admins.
+    expect(can({ role: 'admin' }, 'payments.read' as never)).toBe(false)
+  })
+
+  it('keeps secrets encrypted and never sends them back', async () => {
+    await expect(setPluginEnabled(admin(), 'payments', { enabled: true })).rejects.toMatchObject({ code: 'CONFLICT' })
+    const saved = await updatePluginSettings(admin(), 'payments', { values: { apiKey: 'live_abc123', mode: 'live' } })
+    expect(saved).toMatchObject({ needsSetup: false, settings: { values: { mode: 'live' }, secrets: { apiKey: true } } })
+    expect(JSON.stringify(saved)).not.toContain('live_abc123')
+
+    const [row] = await test.db.select().from(tables.plugins)
+    expect(JSON.stringify(row)).not.toContain('live_abc123')
+    expect(await getPluginSettings(admin(), 'payments')).toEqual({ apiKey: 'live_abc123', mode: 'live' })
+
+    // Leaving a secret out keeps it; invalid values are refused.
+    await updatePluginSettings(admin(), 'payments', { values: { mode: 'test' } })
+    expect(await getPluginSettings(admin(), 'payments')).toEqual({ apiKey: 'live_abc123', mode: 'test' })
+    await expect(updatePluginSettings(admin(), 'payments', { values: { mode: 'sometimes' } })).rejects.toMatchObject({ code: 'VALIDATION' })
+  })
+
+  it('switches plugins on and off in the order their requirements allow', async () => {
+    await updatePluginSettings(admin(), 'payments', { values: { apiKey: 'key' } })
+    await expect(setPluginEnabled(admin(), 'shop', { enabled: true })).rejects.toMatchObject({ code: 'CONFLICT' })
+
+    expect(await setPluginEnabled(admin(), 'payments', { enabled: true })).toMatchObject({ enabled: true })
+    expect(isPluginOn('payments')).toBe(true)
+    expect(can({ role: 'admin' }, 'payments.read' as never)).toBe(true)
+    await setPluginEnabled(admin(), 'shop', { enabled: true })
+    expect(await listEnabledPlugins(admin())).toEqual(['payments', 'shop'])
+
+    // A plugin that others need stays on, and so do its required settings.
+    await expect(setPluginEnabled(admin(), 'payments', { enabled: false })).rejects.toMatchObject({ code: 'CONFLICT' })
+    await expect(updatePluginSettings(admin(), 'payments', { values: { apiKey: null } })).rejects.toMatchObject({ code: 'VALIDATION' })
+
+    await setPluginEnabled(admin(), 'shop', { enabled: false })
+    await setPluginEnabled(admin(), 'payments', { enabled: false })
+    expect(isPluginOn('payments')).toBe(false)
+
+    const audit = await test.db.select({ action: tables.auditLog.action, targetId: tables.auditLog.targetId }).from(tables.auditLog)
+    expect(audit.filter(entry => entry.action.startsWith('plugins.enable') || entry.action.startsWith('plugins.disable')).map(entry => `${entry.action} ${entry.targetId}`))
+      .toEqual(['plugins.enable payments', 'plugins.enable shop', 'plugins.disable shop', 'plugins.disable payments'])
+  })
+
+  it('leaves plugin management to admins', async () => {
+    const editor = admin('editor')
+    await expect(listPlugins(editor)).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(setPluginEnabled(editor, 'shop', { enabled: true })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    expect(await listEnabledPlugins(editor)).toEqual([])
+    await expect(setPluginEnabled(admin(), 'nope', { enabled: true })).rejects.toMatchObject({ code: 'NOT_FOUND' })
+  })
+})

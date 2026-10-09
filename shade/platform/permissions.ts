@@ -3,6 +3,7 @@
 import type { Actor, Role } from '../features/users/shared/auth'
 import { CORE_ACTIONS, type Action, type CoreAction, type PluginActionName } from './actions'
 import { forbidden, unauthorized } from './errors'
+import { isAvailable } from './plugins/switch'
 
 const read = ['pages.read', 'media.read', 'theme.read'] as const satisfies readonly CoreAction[]
 
@@ -78,9 +79,12 @@ export function listActions(): string[] {
   return [...registered]
 }
 
-/** True when `actor` may perform `action`. Anonymous (`null`) actors and unregistered actions: false. */
+/**
+ * True when `actor` may perform `action`. Anonymous (`null`) actors, unregistered actions and actions of plugins
+ * that are off (decision 0011): false.
+ */
 export function can(actor: Pick<Actor, 'role'> | null | undefined, action: Action): boolean {
-  if (!actor) return false
+  if (!actor || !isAvailable(action)) return false
   return grants.get(actor.role)?.has(action) ?? false
 }
 

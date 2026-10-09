@@ -137,14 +137,28 @@ one run at a time, with a system context. Commerce uses one to release expired s
 Routes that need the unparsed body (form-encoded webhooks, signature checks) set `rawBody: true` or `webhook`;
 the handler then gets `request.rawBody`. Never trust a webhook body: re-fetch the resource from the provider.
 
-## Configuration
+## Settings
 
-Plugins never read the environment. The API reads plugin settings in `apps/admin/server/app/config.ts` and hands them
-to the plugin at startup (e.g. `configureCommerce({ … })`).
+Plugins never read the environment. A plugin declares `settings: { fields, secrets }` in its manifest; admins fill
+them in on the Plugins page, which renders the fields with the standard field components. Labels and help may be
+translation keys from the plugin's admin texts.
+- Required settings that are empty make the plugin "Needs setup": it cannot be switched on, and a plugin that is on
+  cannot lose a required setting.
+- `secrets` names text settings that hold secrets (API keys, webhook signing secrets). They are encrypted in the
+  database with a key derived from `APP_SECRET` and never sent to the browser. Changing `APP_SECRET` makes them
+  unreadable: enter them again.
+- Server code reads the values with `getPluginSettings(ctx, '<name>')` (secrets decrypted). A `webhook` route's
+  `secret` names one of the secret settings; while it is empty every call is refused.
 
-## Turning a plugin on
+## Turning a plugin on and off
 
-Until admins switch plugins in the CMS (roadmap step 10), `ENABLED_PLUGINS` in `shade/plugins/catalog.ts`
-decides. Only enabled plugins are loaded: their routes, permissions, blocks, collections, admin pages and sidebar
-entries exist; the others ship but stay unreachable. Migrations run on start; the sidebar entry appears for users
-with the required action.
+Every plugin in `shade/plugins/catalog.ts` loads on start: its migrations run, its permissions, blocks, routes,
+admin pages and collections are registered. The `plugins` table says which are on; admins switch them on the
+Plugins page (`plugins.manage`). A plugin that is off is unreachable, enforced on the server:
+- its actions are refused by `can`/`assertCan`, for admins too, so its sidebar entries and collections disappear;
+- its routes answer 404; its hooks, jobs and MCP tools stop; its blocks are left out of the block list.
+
+Each process re-reads the switch every 5 seconds, so a switch made in another process is followed. `requires`
+names plugins that must be on first (and cannot be switched off before this one). `onEnable` and `onDisable` run
+after a switch. Sidebar labels are translation keys (`contactForm.sidebar.inbox`); `badge` names a route returning
+`{ count }`, shown next to the entry.

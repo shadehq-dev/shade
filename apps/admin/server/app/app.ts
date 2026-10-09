@@ -17,6 +17,7 @@ import { readApiRoutes } from './routes/admin/read-api'
 import { uploadRoutes } from './routes/admin/uploads'
 import { userRoutes } from './routes/admin/users'
 import { pluginDispatcher } from './routes/plugins'
+import { pluginCatalogRoutes } from './routes/admin/plugin-catalog'
 import type { Runtime } from './runtime'
 
 /**
@@ -73,6 +74,7 @@ export function createApp(runtime: Runtime): Hono<AppEnv> {
     api.route('/collections', collectionRoutes)
     api.route('/public', readApiRoutes)
     api.route('/mcp', mcpRoutes)
+    api.route('/plugin-catalog', pluginCatalogRoutes)
     // Editors' and token-authenticated module routes (`auth: 'session' | 'token'`).
     api.all('/plugins/:name/*', pluginDispatcher(['session', 'token'], '/api/plugins'))
   }

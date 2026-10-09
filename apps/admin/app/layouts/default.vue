@@ -5,7 +5,9 @@ import type { ClientPluginSidebarEntry } from '~~/modules/shade-plugins'
 
 const open = ref(false)
 const can = useCan()
-const { t } = useI18n()
+const { t, te } = useI18n()
+// Which plugins are on decides which plugin entries, collections and blocks appear.
+await usePluginSwitch().load().catch(() => null)
 
 useDashboard()
 
@@ -29,6 +31,7 @@ const admin = (): SidebarLink[] => [
   { label: t('app.nav.theme'), icon: 'i-lucide-palette', to: '/theme', requires: 'theme.update' },
   { label: t('app.nav.users'), icon: 'i-lucide-users', to: '/users', requires: 'users.read' },
   { label: t('app.nav.tokens'), icon: 'i-lucide-key-round', to: '/tokens', requires: 'tokens.read' },
+  { label: t('app.nav.plugins'), icon: 'i-lucide-puzzle', to: '/plugins', requires: 'plugins.read' },
   { label: t('app.nav.settings'), icon: 'i-lucide-settings', to: '/settings', requires: 'settings.read' }
 ]
 
@@ -45,15 +48,25 @@ function visible(items: SidebarLink[]): NavigationMenuItem[] {
     }))
 }
 
-// Module entries (phase 07), declared in each module's manifest.
+// Plugin entries, declared in each plugin's manifest. Their labels are translation keys (plain text also works);
+// entries of plugins that are off disappear because their `requires` action is refused.
 const pluginSidebar = useRuntimeConfig().public.pluginSidebar as ClientPluginSidebarEntry[]
-const moduleLinks: SidebarLink[] = pluginSidebar.map(entry => ({
-  label: entry.label,
+const badges = ref<Record<string, number>>({})
+async function loadBadges() {
+  const entries = pluginSidebar.filter(entry => entry.badge && can(entry.requires as Action))
+  const counts = await Promise.all(entries.map(entry => $fetch<{ count: number }>(entry.badge!).then(body => body.count, () => 0)))
+  badges.value = Object.fromEntries(entries.map((entry, index) => [entry.to, counts[index]!]))
+}
+onMounted(() => void loadBadges())
+// Counts follow the editor around the admin (reading messages lowers them).
+watch(() => useRoute().fullPath, () => void loadBadges())
+const moduleLinks = computed<SidebarLink[]>(() => pluginSidebar.map(entry => ({
+  label: te(entry.label) ? t(entry.label) : entry.label,
   icon: entry.icon,
   to: entry.to,
-  requires: entry.requires as Action
-  // TODO(07-modules): badge — fetch entry.badge ({ count }) and show it when > 0.
-}))
+  requires: entry.requires as Action,
+  ...(badges.value[entry.to] ? { badge: String(badges.value[entry.to]) } : {})
+})))
 
 // Collections from the content model and modules, grouped by `admin.group` (phase 09).
 // Computed so the label of the ungrouped collections follows the admin language.
@@ -70,7 +83,7 @@ const collectionLinks = computed<SidebarLink[]>(() => useCollections().groups.ma
     }))
 })).filter(group => group.children.length > 0))
 
-const contentLinks = computed(() => visible([...content(), ...collectionLinks.value, aiChanges(), ...moduleLinks]))
+const contentLinks = computed(() => visible([...content(), ...collectionLinks.value, aiChanges(), ...moduleLinks.value]))
 const adminLinks = computed(() => visible(admin()))
 
 const groups = computed<CommandPaletteGroup[]>(() => [

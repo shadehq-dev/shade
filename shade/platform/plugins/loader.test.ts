@@ -115,7 +115,7 @@ describe('validatePlugin', () => {
 describe('loadPlugins', () => {
   it('rejects duplicate plugin names', async () => {
     await expect(loadPlugins([testPlugin('twice'), testPlugin('twice')], { db: unusedDb, migrate: false, pluginsDir }))
-      .rejects.toThrow(/enabled twice/)
+      .rejects.toThrow(/in the catalog twice/)
   })
 
   it('registers actions and grants (can() sees them afterwards)', async () => {
@@ -226,6 +226,7 @@ describe('startPluginJobs', () => {
       const contexts: string[] = []
       const stop = startPluginJobs([{
         name: 'demo.job',
+        plugin: 'demo',
         intervalMs: 100,
         run: async () => {
           running++
@@ -265,7 +266,7 @@ describe('startPluginJobs', () => {
       const onError = vi.fn()
       let locked = false
       const fakeDb = { transaction: async (work: (tx: unknown) => Promise<void>) => work({ execute: async () => [{ locked }] }) }
-      const stop = startPluginJobs([{ name: 'demo.locked', intervalMs: 100, run }], () => ({ db: fakeDb }) as unknown as ServiceContext, onError)
+      const stop = startPluginJobs([{ name: 'demo.locked', plugin: 'demo', intervalMs: 100, run }], () => ({ db: fakeDb }) as unknown as ServiceContext, onError)
       await vi.advanceTimersByTimeAsync(100)
       expect(run).not.toHaveBeenCalled()
       locked = true

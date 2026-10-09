@@ -5,6 +5,13 @@
       "unreadOnly": "Unread only",
       "empty": "No messages yet.",
       "selectMessage": "Select a message."
+    },
+    "sidebar": {
+      "inbox": "Inbox"
+    },
+    "plugin": {
+      "title": "Contact form",
+      "description": "A contact form block for your pages, with an inbox for the messages."
     }
   }
 }

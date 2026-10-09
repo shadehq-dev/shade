@@ -209,6 +209,8 @@ export const MCP_COLLECTION_VERBS = ['read', 'create', 'update'] as const
  * publishing, deleting, uploads, users, roles, tokens, theme, settings, webhooks/deploys, audit log.
  */
 export const MCP_FORBIDDEN_ACTIONS: readonly Action[] = [
+  'plugins.read',
+  'plugins.manage',
   'pages.publish',
   'pages.delete',
   'media.upload',

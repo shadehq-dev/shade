@@ -1,0 +1,30 @@
+{
+  "plugins": {
+    "title": "Plugins",
+    "intro": "Plugins voegen functies toe aan de site en de beheeromgeving. Zet je er een uit, dan stopt die overal; de gegevens blijven bewaard.",
+    "status": {
+      "on": "Aan",
+      "off": "Uit",
+      "needsSetup": "Instellen nodig"
+    },
+    "requires": "Heeft nodig: {names}",
+    "requiredBy": "Nodig voor: {names}",
+    "switchLabel": "{name} aan",
+    "switchedOn": "{name} staat aan",
+    "switchedOff": "{name} staat uit",
+    "switchFailed": "De plugin kon niet worden omgezet",
+    "off": {
+      "title": "{name} uitzetten?",
+      "description": "De pagina's, blokken, routes en AI-tools stoppen meteen en de site wordt opnieuw gebouwd. De gegevens blijven bewaard, dus aanzetten brengt alles terug.",
+      "confirm": "Uitzetten"
+    },
+    "settings": {
+      "open": "Instellingen",
+      "title": "Instellingen van {name}",
+      "saved": "Instellingen opgeslagen",
+      "saveFailed": "De instellingen konden niet worden opgeslagen",
+      "secretSaved": "Opgeslagen. Typ een nieuwe waarde om die te vervangen.",
+      "secretRemoved": "Wordt verwijderd als je opslaat."
+    }
+  }
+}

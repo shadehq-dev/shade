@@ -3,6 +3,7 @@ import type { Actor, Via } from '../features/users/shared/auth'
 import type { DeployTrigger } from '../features/publishing/server/deploy'
 import type { HookRunner } from './hooks'
 import type { StorageDriver } from '../features/media/server/storage/types'
+import type { Vault } from './vault'
 
 /**
  * First argument of every core service. Built per request by the CMS
@@ -18,4 +19,6 @@ export interface ServiceContext {
   deploy: DeployTrigger
   /** Module lifecycle hooks (phase 07). Services call `ctx.hooks.run(ctx, 'onPublish', …)` after commit. */
   hooks: HookRunner
+  /** Encrypts stored secrets (plugin settings). Only services that store secrets need it. */
+  vault?: Vault
 }

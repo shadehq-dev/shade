@@ -3,15 +3,18 @@ import {
   createEditorAuth,
   createLocalStorage,
   createS3Storage,
+  createVault,
+  refreshPluginSwitch,
   type DeployTrigger,
   type EditorAuth,
   type HookRunner,
   type StorageDriver,
-  SYSTEM_ACTOR_ID
+  SYSTEM_ACTOR_ID,
+  type Vault
 } from '@shadecms/shade/core'
 import { createDb, type Database } from '@shadecms/shade/db'
 import { loadPlugins, startPluginJobs, type LoadedPlugins } from '@shadecms/shade/plugins'
-import { ENABLED_PLUGINS } from '@shadecms/shade/plugins/catalog'
+import { PLUGINS } from '@shadecms/shade/plugins/catalog'
 import type { Config } from './config'
 import { baseContext } from './http/context'
 
@@ -27,7 +30,13 @@ export interface Runtime {
   /** Better Auth for editors (sessions, passwords), created on first use. */
   readonly auth: EditorAuth
   readonly deploy: DeployTrigger
-  /** Loads the enabled plugins on first call (see loadPlugins); start-up calls it before serving. */
+  /** Encrypts stored secrets (plugin settings), keyed from APP_SECRET. */
+  readonly vault: Vault
+  /**
+   * Loads every plugin of the catalog on first call (see loadPlugins) and reads which are on; start-up calls it
+   * before serving. Afterwards the plugin switch is re-read every few seconds, so a switch made by another
+   * process (the public role, a second replica) is followed.
+   */
   plugins(): Promise<LoadedPlugins>
   /** Starts the plugins' background jobs (admin role only). Stopped by `close()`. */
   startJobs(): Promise<void>
@@ -44,6 +53,8 @@ export function createRuntime(config: Config): Runtime {
   let deploy: DeployTrigger | undefined
   let plugins: Promise<LoadedPlugins> | undefined
   let stopJobs: (() => void) | undefined
+  let switchTimer: ReturnType<typeof setInterval> | undefined
+  const vault = createVault(config.APP_SECRET, 'shade:plugin-settings')
 
   const runtime: Runtime = {
     config,
@@ -67,17 +78,25 @@ export function createRuntime(config: Config): Runtime {
         : createLocalStorage({ root: config.STORAGE_LOCAL_ROOT, publicBaseUrl: config.storageBaseUrl })
       return storage
     },
+    vault,
     get deploy() {
       deploy ??= deployTriggerOrLog(() => createDeployTrigger({ db, debounceMs: config.DEPLOY_DEBOUNCE_MS }))
       return deploy
     },
     plugins() {
-      plugins ??= loadPlugins(ENABLED_PLUGINS, {
+      plugins ??= loadPlugins(PLUGINS, {
         db,
         // Only the admin role migrates, like core.
         migrate: config.MIGRATE_ON_START && config.serveAdmin,
         pluginsDir: config.PLUGINS_DIR,
         onHookError: (plugin, hook, error) => console.error(`[plugins] ${plugin} hook ${hook} failed`, error)
+      }).then(async (loaded) => {
+        await refreshPluginSwitch(db)
+        switchTimer = setInterval(() => {
+          refreshPluginSwitch(db).catch(error => reportOnce('plugin-switch', '[plugins] could not re-read which plugins are on', error))
+        }, PLUGIN_SWITCH_REFRESH_MS)
+        switchTimer.unref()
+        return loaded
       })
       return plugins
     },
@@ -102,6 +121,7 @@ export function createRuntime(config: Config): Runtime {
     },
     async close() {
       stopJobs?.()
+      if (switchTimer) clearInterval(switchTimer)
       if (deploy) await deploy.flush()
       await closeDb()
     }
@@ -114,6 +134,9 @@ function createDbWithClose(config: Config): { db: Database, close: () => Promise
   // drizzle's postgres-js client exposes the underlying pool as `$client`.
   return { db, close: () => db.$client.end({ timeout: 5 }) }
 }
+
+/** How often each process re-reads which plugins are on (switches made elsewhere take at most this long). */
+const PLUGIN_SWITCH_REFRESH_MS = 5000
 
 const reported = new Set<string>()
 
