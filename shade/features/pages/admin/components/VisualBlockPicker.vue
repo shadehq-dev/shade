@@ -5,7 +5,7 @@ import { canContain, type BlockCategory, type SerializedBlockDefinition } from '
  * Modal listing insertable block types, grouped by category, with search.
  * - Only types the nesting rules allow at the insertion point (`canContain`, the server's rules), so internal
  *   types like `column` never show at the top level.
- * - Search matches label, description and type; Enter picks the first match.
+ * - Search matches label, type and description (label matches first); Enter picks the first match.
  */
 const props = defineProps<{
   definitions: Map<string, SerializedBlockDefinition>
@@ -42,7 +42,18 @@ const allowed = computed(() => [...props.definitions.values()].filter(definition
 const matches = computed(() => {
   const query = search.value.trim().toLowerCase()
   if (!query) return allowed.value
-  return allowed.value.filter(definition => [definition.label, definition.description ?? '', definition.type].some(text => text.toLowerCase().includes(query)))
+  // Label matches first (starting with the query before containing it), then type and description matches.
+  const rank = (definition: SerializedBlockDefinition) => {
+    const label = definition.label.toLowerCase()
+    if (label.startsWith(query)) return 0
+    if (label.includes(query)) return 1
+    if (definition.type.includes(query)) return 2
+    return (definition.description ?? '').toLowerCase().includes(query) ? 3 : 4
+  }
+  return allowed.value.map(definition => ({ definition, rank: rank(definition) }))
+    .filter(entry => entry.rank < 4)
+    .sort((a, b) => a.rank - b.rank)
+    .map(entry => entry.definition)
 })
 
 const groups = computed(() => {

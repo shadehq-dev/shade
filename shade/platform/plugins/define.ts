@@ -1,6 +1,7 @@
 import type { BlockDefinition } from '../../blocks'
 import type { CollectionConfig } from '../../features/entries/shared'
 import type { FieldDescriptor } from '../../features/entries/shared/fields'
+import type { DataSource } from '../../features/data/server/sources'
 import type { ServiceContext } from '../context'
 import type { HookHandlers } from '../hooks'
 import type { McpToolSpec } from '../../features/ai/server/mcp'
@@ -153,6 +154,9 @@ export interface ShadePlugin<N extends string = string> {
    * (orders, submissions) belong in `db.tables` instead.
    */
   collections?: CollectionConfig[]
+
+  /** Data sources for data blocks (decision 0013); names are `<plugin>.<name>`. */
+  dataSources?: DataSource[]
 
   blocks?: {
     /** Block definitions; types must be `<name>.<block>`. */

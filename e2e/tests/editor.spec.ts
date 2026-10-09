@@ -76,3 +76,29 @@ test('publishes, and points at the block a problem is in', async ({ page }) => {
   await page.getByRole('button', { name: 'Publish' }).click()
   await expect(page.getByText('Published', { exact: true }).first()).toBeVisible()
 })
+
+test('builds a list from a collection and binds a block to the item', async ({ page }) => {
+  const id = await newPage(page, 'List test')
+  const picker = page.getByRole('dialog', { name: 'Add block' })
+  await outline(page).getByRole('button', { name: 'Add block' }).click()
+  await picker.getByPlaceholder(/Search/).fill('list')
+  await picker.getByPlaceholder(/Search/).press('Enter')
+
+  // Data: the pages, ordered by title.
+  const settings = page.getByTestId('data-block-settings')
+  await settings.getByRole('combobox').first().click()
+  await page.getByRole('option', { name: 'Pages' }).click()
+  await expect(settings.getByText('Number of items')).toBeVisible()
+
+  // A hero inside the list shows each item's title.
+  await outline(page).locator('[data-block-type="list"]').getByRole('button', { name: 'Add' }).click()
+  await picker.getByPlaceholder(/Search/).fill('hero')
+  await picker.getByPlaceholder(/Search/).press('Enter')
+  await page.getByRole('button', { name: 'Show an item field: Headline' }).click()
+  await page.getByRole('menuitem', { name: 'Title' }).click()
+  await expect(page.getByTestId('bound-field')).toContainText('Title')
+
+  await expect(page.getByTestId('autosave-status')).toHaveText(/Saved/, { timeout: 10_000 })
+  const draft = await (await page.request.get(`/api/pages/${id}`)).json() as { draft: { content: { type: string, props: Record<string, unknown>, children: { props: Record<string, unknown> }[] }[] } }
+  expect(draft.draft.content[0]).toMatchObject({ type: 'list', props: { source: 'collection:pages', parameters: { limit: 12 } }, children: [{ props: { headline: { bind: 'title' } } }] })
+})

@@ -40,3 +40,23 @@ bindings like any validated setting; sources of a switched-off plugin disappear 
 - The visual editor (stage 3) is built with data sources, the List block, bindings and item templates from the
   start, since they change what a block is.
 - Blocks, sources, item templates and the language switch (0015) all take the page's language.
+
+## Implementation design (October 2026)
+- **Registry.** Data sources live in `features/data/server/sources.ts`.
+  - Every public, non-singleton collection is `collection:<slug>`. Its settings are an order (newest/oldest, then each sortable public field A–Z or Z–A) and a number of items (1–100, default 12). Its item shape is the collection's public fields.
+  - Plugins add sources through `dataSources` in their manifest, named `<plugin>.<name>`.
+  - Sources of a switched-off plugin disappear.
+- **Resolution on the site.** `GET /api/public/data/:name?parameters=<json>&locale=`, called through `shade.data(...)`.
+  - The site resolves every List on a page, the same way for the static build, `/preview` and the live fragment. Items go into `RenderContext.data` by block id.
+  - Parameters are validated by the source, and results are capped at 100.
+  - A source that is gone renders no items; other errors fail the build.
+- **The List block** (`itemTemplate: true`).
+  - Its children are the item template, repeated per item. `props.source` and `props.parameters` are edited in the inspector's Data section, and the settings form is generated from the source.
+  - A List cannot sit inside a List or inside a section's top level only.
+- **Bindings.** A whole prop can be `{ bind: '<field>' }`. `validateBlockTree` accepts them only inside a List and checks them against the source's item fields; the prop is validated with the block's default in its place.
+- **Saving.** A List's source and settings are also checked when content is saved, so the build never meets a list it cannot resolve.
+- **Not yet:**
+  - level 2 ("what to show") arrives with the first plugin data block;
+  - filters in collection settings;
+  - live sources (0014);
+  - item templates (one page per item), which come next.

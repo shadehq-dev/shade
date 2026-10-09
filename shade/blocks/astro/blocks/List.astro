@@ -1,0 +1,75 @@
+---
+/**
+ * The List block (decision 0013): its blocks repeated for every item of its data source, with bound props filled
+ * in from the item. Items come from the site (`context.data`, resolved per page). No items: the block's empty
+ * text; in the preview, a hint while no source is chosen.
+ */
+import type { list } from '../../definitions/list'
+import { bindItem, itemContext, type BlockComponentProps } from '../../render'
+import BlockRenderer from '../BlockRenderer.astro'
+
+type Props = BlockComponentProps<typeof list>
+
+const { id, variant, props, children, context } = Astro.props
+const items = context.data?.[id] ?? []
+---
+
+<div class="shade-list container" data-variant={variant} data-columns={props.columns}>
+  {items.length
+    ? (
+        <ul class="shade-list__items" role="list">
+          {items.map(item => (
+            <li class="shade-list__item">
+              <BlockRenderer blocks={bindItem(children, item)} context={itemContext(context, item)} />
+            </li>
+          ))}
+        </ul>
+      )
+    : context.preview && !props.source
+      ? <p class="shade-list__hint">Choose the list's data in the editor.</p>
+      : props.empty && <p class="shade-list__empty">{props.empty}</p>}
+</div>
+
+<style>
+  .shade-list {
+    padding-block: var(--space-8);
+  }
+  .shade-list__items {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-6);
+  }
+  @media (min-width: 640px) {
+    .shade-list[data-columns='2'] .shade-list__items,
+    .shade-list[data-columns='3'] .shade-list__items,
+    .shade-list[data-columns='4'] .shade-list__items {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (min-width: 1024px) {
+    .shade-list[data-columns='3'] .shade-list__items {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .shade-list[data-columns='4'] .shade-list__items {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+  .shade-list[data-variant='cards'] .shade-list__item {
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+    overflow: hidden;
+  }
+  .shade-list__empty,
+  .shade-list__hint {
+    color: var(--color-muted);
+  }
+  .shade-list__hint {
+    border: 2px dashed var(--color-border);
+    padding: var(--space-6);
+    font-family: var(--font-mono);
+  }
+</style>

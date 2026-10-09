@@ -5,6 +5,7 @@ import Faq from './blocks/Faq.astro'
 import Features from './blocks/Features.astro'
 import Grid from './blocks/Grid.astro'
 import Hero from './blocks/Hero.astro'
+import List from './blocks/List.astro'
 import RichText from './blocks/RichText.astro'
 import Section from './blocks/Section.astro'
 import Spacer from './blocks/Spacer.astro'
@@ -26,6 +27,7 @@ export const blockComponents: Record<string, AstroComponent> = {
   'columns': Columns,
   'column': Column,
   'grid': Grid,
+  'list': List,
   'spacer': Spacer
 }
 

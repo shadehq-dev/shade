@@ -1,0 +1,13 @@
+{
+  "data": {
+    "source": "Data",
+    "sourceHelp": "What this list shows. The blocks inside repeat for every item.",
+    "chooseSource": "Choose what to show",
+    "bind": {
+      "label": "Show an item field",
+      "fixed": "Fixed text",
+      "shows": "Shows the item's {field}",
+      "unbind": "Use fixed text instead"
+    }
+  }
+}

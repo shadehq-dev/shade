@@ -32,3 +32,12 @@ export const BlockNode: z.ZodType<BlockNode> = z.object({
 /** A page's content: top-level blocks in order. */
 export const BlockTree = z.array(BlockNode).max(500)
 export type BlockTree = BlockNode[]
+
+/**
+ * A prop value that shows a field of the current item, inside a data block's item template (decision 0013):
+ * `{ bind: 'title' }`. Only whole props are bound; the field must be in the data source's item shape.
+ */
+export const Binding = z.strictObject({ bind: z.string().min(1).max(60).regex(/^[A-Za-z_][\w]*$/) })
+export type Binding = z.infer<typeof Binding>
+
+export const isBinding = (value: unknown): value is Binding => Binding.safeParse(value).success

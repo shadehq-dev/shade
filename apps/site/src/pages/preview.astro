@@ -8,7 +8,7 @@ import { SHADE_API_URL } from 'astro:env/server'
 import { BlockRenderer } from '@shadecms/shade/blocks/astro'
 import { ShadeApiError } from '@shadecms/shade/sdk'
 import Base from '../layouts/Base.astro'
-import { getSiteData, renderContext, shade } from '../lib/shade'
+import { getSiteData, renderContext, resolveData, shade } from '../lib/shade'
 
 export const prerender = false
 
@@ -30,12 +30,12 @@ try {
   }
   throw error
 }
-const site = await getSiteData(page.locale)
+const [site, data] = await Promise.all([getSiteData(page.locale), resolveData(page.content, page.locale)])
 ---
 
 <Base site={site} seo={page.seo} locale={page.locale} alternates={{}} preview>
   <meta slot="head" name="shade-preview" data-cms-origin={cmsOrigin} data-page-id={page.id} />
-  <BlockRenderer blocks={page.content} context={renderContext(page, site, true)} />
+  <BlockRenderer blocks={page.content} context={renderContext(page, site, true, data)} />
 </Base>
 
 <script>

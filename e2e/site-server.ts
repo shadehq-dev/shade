@@ -113,6 +113,10 @@ async function seed(databaseUrl: string): Promise<string> {
       ] },
       { id: 'spacer', type: 'spacer', variant: 'divider', props: { size: 'md' } },
       { id: 'faq', type: 'faq', variant: 'accordion', props: { headline: 'Vragen', intro: '', structuredData: true, items: [{ question: 'Wat kost het?', answer: text('Dat hangt ervan af.') }] } },
+      { id: 'pages-list', type: 'list', variant: 'cards', props: { source: 'collection:pages', parameters: { sort: 'title', limit: 10 }, columns: '3', empty: '' }, children: [
+        { id: 'item-title', type: 'rich-text', variant: 'plain', props: { width: 'normal', content: text('placeholder') } },
+        { id: 'item-cta', type: 'cta', variant: 'inline', props: { headline: { bind: 'title' }, body: '', primaryLabel: 'Lees', primaryLink: null, secondaryLabel: '', secondaryLink: null } }
+      ] },
       { id: 'cta', type: 'cta', variant: 'banner', props: { headline: 'Klaar om te beginnen?', body: '', primaryLabel: 'Neem contact op', primaryLink: toAbout, secondaryLabel: '', secondaryLink: null } }
     ]
     const home = await createEntry(ctx, 'pages', { data: { title: 'Welkom', slug: '', content } })

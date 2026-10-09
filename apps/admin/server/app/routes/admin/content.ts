@@ -1,5 +1,6 @@
 import {
   createThemePreviewLink,
+  listDataSources,
   getLanguages, getSettings,
   getTheme,
   listAiChanges,
@@ -31,6 +32,8 @@ export const contentRoutes = new Hono<AppEnv>()
   .patch('/settings', async c => c.json(await updateSettings(c.var.ctx, await body(c, UpdateSiteSettingsInput))))
   /** Block definitions without Zod schemas (serializable) for the editor. */
   .get('/blocks', async c => c.json(await listBlockTypes(c.var.ctx)))
+  /** Data sources for data blocks: settings forms and item fields (decision 0013). */
+  .get('/data-sources', async c => c.json(await listDataSources(c.var.ctx)))
   .get('/deploys', async c => c.json(await listDeploys(c.var.ctx, query(c, ListQuery))))
   /** "Deploy now": fires the webhook immediately. */
   .post('/deploys', async (c) => {

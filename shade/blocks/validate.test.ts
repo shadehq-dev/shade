@@ -132,3 +132,26 @@ describe('canContain', () => {
     expect(canContain('nope', 'hero')).toBe(false)
   })
 })
+
+describe('bindings in data blocks', () => {
+  const sourceFields = (source: string) => (source === 'collection:team' ? ['name', 'photo'] : undefined)
+  const heroBound = (headline: unknown) => node('hero', { props: { ...createBlockNode('hero').props, headline } })
+  const list = (source: string, children: BlockNode[]) => node('list', { props: { source, parameters: {}, columns: '3', empty: '' }, children })
+
+  it('accepts bindings to item fields inside a list and keeps them', () => {
+    const result = validateBlockTree([list('collection:team', [heroBound({ bind: 'name' })])], { sourceFields })
+    expect(result.ok).toBe(true)
+    if (result.ok) expect(result.tree[0]!.children![0]!.props.headline).toEqual({ bind: 'name' })
+  })
+
+  it('refuses bindings outside a list, to unknown fields, or before a source is chosen', () => {
+    expect(issues([heroBound({ bind: 'name' })], { sourceFields })[0]!.message).toMatch(/only show an item field inside a List/)
+    expect(issues([list('collection:team', [heroBound({ bind: 'salary' })])], { sourceFields })[0]!.message).toMatch(/"salary"/)
+    expect(issues([list('', [heroBound({ bind: 'name' })])], { sourceFields })[0]!.message).toMatch(/choose the list's data first/)
+    expect(issues([list('collection:gone', [heroBound({ bind: 'name' })])], { sourceFields })[0]!.message).toMatch(/does not exist/)
+  })
+
+  it('never nests a list in a list', () => {
+    expect(issues([list('collection:team', [list('collection:team', [])])], { sourceFields })[0]!.message).toMatch(/List/)
+  })
+})

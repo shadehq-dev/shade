@@ -10,7 +10,7 @@
 import { BlockRenderer } from '@shadecms/shade/blocks/astro'
 import { PreviewFragmentBody } from '@shadecms/shade/schema'
 import { ShadeApiError } from '@shadecms/shade/sdk'
-import { getSiteData, renderContext, shade } from '../../lib/shade'
+import { getSiteData, renderContext, resolveData, shade } from '../../lib/shade'
 
 export const prerender = false
 
@@ -32,8 +32,8 @@ try {
   if (error instanceof ShadeApiError && (error.status === 401 || error.status === 404)) return new Response('Preview link expired', { status: 401 })
   throw error
 }
-const site = await getSiteData(page.locale)
-const context = { ...renderContext(page, site, true), media: { ...page.media, ...parsed.data.media } }
+const [site, data] = await Promise.all([getSiteData(page.locale), resolveData(parsed.data.content, page.locale)])
+const context = { ...renderContext(page, site, true, data), media: { ...page.media, ...parsed.data.media } }
 ---
 
 <BlockRenderer blocks={parsed.data.content} context={context} />

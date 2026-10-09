@@ -32,6 +32,8 @@ are listed below under the step that picks them up.
   language switch) and footer; media copied into the build. Browser tests of the built site (`pnpm test:site`).
 - Block tree operations (insert, move, remove, duplicate, update with the nesting rules) and the page editor's
   state: undo/redo with coalesced typing, autosave with conflict detection, shortcuts.
+- Data sources (decision 0013): one per public collection, plugin sources, resolved by the site per page; the
+  List block repeats its blocks per item, with props bound to item fields.
 - The visual editor: outline with drag and drop, block picker filtered by the nesting rules, inspector, toolbar
   with the conflict dialog, publish and preview; the live preview follows unsaved changes (server-rendered
   fragments over the bridge) and clicks in it select blocks.
@@ -57,7 +59,8 @@ are listed below under the step that picks them up.
   decision).
 
 ## 12. Visual editor and data sources (0013)
-- Data sources, the List block, bindings and item templates.
+- Item templates: a page designed once with bindings, built once per published item of a collection.
+- Data source filters, and "what to show" for plugin data blocks (with the first plugin data block, step 13).
 - Open from earlier phases: AI changes (list, diff, revert), API token screen, MCP server and tool handlers,
   the blocks field editor (`FieldBlocks`, a compact outline and inspector).
 - The language switch in the page editor: block text per language (the storage and API exist, 0015), and its
