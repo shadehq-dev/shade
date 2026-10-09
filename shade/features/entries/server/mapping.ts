@@ -93,8 +93,9 @@ export async function loadData(db: DbOrTx, side: Side, fields: readonly FieldDes
     const childRows = keys.length
       ? await db.select().from(table).where(inArray(parent, keys)).orderBy(asc(parent), asc(column(table, 'position'))) as Row[]
       : []
+    // Repeater items carry their row id, so a save can update them in place (their translations stay attached).
     const values: unknown[] = list.items
-      ? await loadData(db, side, list.items, childRows, list.path)
+      ? (await loadData(db, side, list.items, childRows, list.path)).map((item, index) => ({ id: String(childRows[index]!.id), ...item }))
       : childRows.map(child => child[propertyName(joinTargetColumn(list.joins!))])
     const byParent = new Map<string, unknown[]>()
     childRows.forEach((child, index) => {
@@ -107,29 +108,55 @@ export async function loadData(db: DbOrTx, side: Side, fields: readonly FieldDes
   return rows.map(row => fromColumns(fields, row, lookups, String(row.id), basePath))
 }
 
+/** Old item id → stored item id, for every repeater item written (translations follow their items). */
+export type ItemIds = Map<string, string>
+
 /**
- * Replaces the child rows of one parent (repeaters and many relations, recursively) with `data`'s lists:
- * delete (grandchildren cascade), then insert in position order. Run inside the caller's transaction.
+ * Writes the child rows of one parent (repeaters and many relations, recursively) from `data`'s lists, inside the
+ * caller's transaction, and returns where each item went.
+ * - Main side: repeater items with the `id` of one of this parent's rows update that row in place (position and
+ *   values); other items are inserted; rows no item points at are deleted (their children and translations cascade).
+ * - Versions side: snapshots are immutable, so every item is inserted as a new row.
+ * - Many relations: the join rows are replaced.
  */
-export async function writeLists(tx: DbOrTx, side: Side, fields: readonly FieldDescriptor[], parentId: string | number, data: Data, basePath: readonly string[] = []): Promise<void> {
+export async function writeLists(tx: DbOrTx, side: Side, fields: readonly FieldDescriptor[], parentId: string | number, data: Data, basePath: readonly string[] = [], ids: ItemIds = new Map()): Promise<ItemIds> {
   for (const list of listFields(fields, basePath)) {
     const table = childTable(side, list.path)
-    await tx.delete(table).where(eq(column(table, 'parent_id'), parentId))
+    const parent = column(table, 'parent_id')
+    const idColumn = column(table, 'id')
     let holder: Data | undefined = data
     for (const group of list.prefix) holder = holder?.[group] as Data | undefined
     const items = (holder?.[list.field.name] as unknown[] | undefined) ?? []
-    if (!items.length) continue
 
-    if (list.items) {
-      const itemFields = list.items
-      const rows = items.map((item, position) => ({ ...toColumns(itemFields, item as Data), parentId, position }))
-      const inserted = await tx.insert(table).values(rows as never).returning({ id: column(table, 'id') }) as { id: string }[]
-      for (const [index, item] of items.entries()) {
-        await writeLists(tx, side, itemFields, inserted[index]!.id, item as Data, list.path)
-      }
-    } else {
+    if (!list.items) {
+      await tx.delete(table).where(eq(parent, parentId))
       const target = propertyName(joinTargetColumn(list.joins!))
-      await tx.insert(table).values(items.map((id, position) => ({ parentId, position, [target]: id })) as never)
+      if (items.length) await tx.insert(table).values(items.map((id, position) => ({ parentId, position, [target]: id })) as never)
+      continue
+    }
+
+    const itemFields = list.items
+    const existing = side.kind === 'main'
+      ? new Set((await tx.select({ id: idColumn }).from(table).where(eq(parent, parentId)) as { id: string }[]).map(row => row.id))
+      : new Set<string>()
+    const kept = new Set(items.map(item => (item as Data).id).filter((id): id is string => typeof id === 'string' && existing.has(id)))
+    const gone = [...existing].filter(id => !kept.has(id))
+    if (gone.length) await tx.delete(table).where(inArray(idColumn, gone))
+
+    for (const [position, raw] of items.entries()) {
+      const item = raw as Data
+      const values = { ...toColumns(itemFields, item), parentId, position }
+      let stored: string
+      if (typeof item.id === 'string' && kept.has(item.id)) {
+        await tx.update(table).set(values as never).where(eq(idColumn, item.id))
+        stored = item.id
+      } else {
+        const [row] = await tx.insert(table).values(values as never).returning({ id: idColumn }) as { id: string }[]
+        stored = row!.id
+      }
+      if (typeof item.id === 'string') ids.set(item.id, stored)
+      await writeLists(tx, side, itemFields, stored, item, list.path, ids)
     }
   }
+  return ids
 }

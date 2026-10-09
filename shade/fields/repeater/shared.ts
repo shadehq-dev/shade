@@ -19,8 +19,8 @@ export const repeaterField: SharedFieldType<RepeaterField> = {
   kind: 'repeater',
   component: 'FieldRepeater',
   nested: field => ({ fields: field.fields, table: 'child' }),
-  schema: (field, { mode, required, object }) => {
-    let items = z.array(object(field.fields))
+  schema: (field, { mode, required, item }) => {
+    let items = z.array(item(field.fields))
     if (field.max !== undefined) items = items.max(field.max)
     if (mode === 'publish' && field.min !== undefined) items = items.min(field.min)
     if (required) items = items.min(Math.max(1, field.min ?? 1), REQUIRED)

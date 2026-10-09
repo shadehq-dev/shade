@@ -18,7 +18,9 @@ import type { AppEnv } from '../../http/env'
 import { body, param, query } from '../../http/input'
 
 const RestoreBody = z.object({ baseVersionId: Id.nullable() })
-const Depth = z.object({ depth: z.coerce.number().int().min(0).max(2).default(0) })
+/** `locale`: read in one of the site's other languages (decision 0015); default: the default language. */
+const Locale = z.object({ locale: z.string().max(10).optional() })
+const Read = Locale.extend({ depth: z.coerce.number().int().min(0).max(2).default(0) })
 
 /**
  * /api/collections/:slug — generic entry API for every collection (permissions `collections.<slug>.*`).
@@ -27,9 +29,9 @@ const Depth = z.object({ depth: z.coerce.number().int().min(0).max(2).default(0)
 export const collectionRoutes = new Hono<AppEnv>()
   .get('/:slug', async c => c.json(await listEntries(c.var.ctx, param(c, 'slug'), query(c, EntryListQuery))))
   .post('/:slug', async c => c.json(await createEntry(c.var.ctx, param(c, 'slug'), await body(c, CreateEntryInput)), 201))
-  .get('/:slug/singleton', async c => c.json(await getSingleton(c.var.ctx, param(c, 'slug'))))
-  .get('/:slug/:id', async c => c.json(await getEntry(c.var.ctx, param(c, 'slug'), param(c, 'id'), query(c, Depth))))
-  /** Saves the working copy and a snapshot. 409 when `baseVersionId` is stale. */
+  .get('/:slug/singleton', async c => c.json(await getSingleton(c.var.ctx, param(c, 'slug'), query(c, Locale))))
+  .get('/:slug/:id', async c => c.json(await getEntry(c.var.ctx, param(c, 'slug'), param(c, 'id'), query(c, Read))))
+  /** Saves the working copy and a snapshot (with `locale`: that language's text). 409 when `baseVersionId` is stale. */
   .put('/:slug/:id', async c => c.json(await saveEntry(c.var.ctx, param(c, 'slug'), param(c, 'id'), await body(c, SaveEntryInput))))
   .delete('/:slug/:id', async (c) => {
     await deleteEntry(c.var.ctx, param(c, 'slug'), param(c, 'id'))
@@ -42,7 +44,8 @@ export const collectionRoutes = new Hono<AppEnv>()
     c.var.ctx,
     param(c, 'slug'),
     param(c, 'id'),
-    param(c, 'versionId')
+    param(c, 'versionId'),
+    query(c, Locale)
   )))
   .post('/:slug/:id/versions/:versionId/restore', async c => c.json(await restoreEntryVersion(
     c.var.ctx,

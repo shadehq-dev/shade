@@ -22,7 +22,11 @@ export const EntryMeta = z.object({
   createdAt: Timestamp,
   updatedAt: Timestamp,
   createdBy: Id.nullable(),
-  updatedBy: Id.nullable()
+  updatedBy: Id.nullable(),
+  /** Set when the entry was read in a language other than the default (decision 0015). */
+  locale: z.string().optional(),
+  /** With `locale`: paths of text that is not translated yet and shows the default language. */
+  missing: z.array(z.string()).optional()
 })
 export type EntryMeta = z.infer<typeof EntryMeta>
 
@@ -92,7 +96,12 @@ export const SaveEntryInput = z.object({
   data: z.record(z.string(), z.unknown()),
   /** The version the editor started from; CONFLICT when someone else saved in between. */
   baseVersionId: Id.nullable(),
-  note: z.string().trim().max(200).optional()
+  note: z.string().trim().max(200).optional(),
+  /**
+   * Save the text of another language: `data` holds its translatable fields only (repeater items with their `id`,
+   * blocks as `{ [blockId]: props }`); everything else stays as it is (decision 0015).
+   */
+  locale: z.string().max(10).optional()
 })
 export type SaveEntryInput = z.infer<typeof SaveEntryInput>
 

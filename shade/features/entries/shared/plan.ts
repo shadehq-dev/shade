@@ -1,7 +1,7 @@
 import type { FieldDescriptor } from './fields'
 import type { CollectionConfig } from './define'
 import { childTableName, columnName, MAX_IDENTIFIER_LENGTH, tableName, versionsTableName } from './naming'
-import { fieldType } from '../../../fields/shared'
+import { fieldType, isTranslatable } from '../../../fields/shared'
 
 /*
  * The generator works in two steps, both pure functions:
@@ -36,6 +36,8 @@ export interface ColumnPlan {
   /** The `<link>_kind` column of a link field (rendered with `linkKindCheck`). */
   linkKind?: boolean
   references?: { table: string, column: 'id', onDelete: 'cascade' | 'set null' | 'restrict' }
+  /** Stores text in the default language; other languages go to the table's `locales` table (decision 0015). */
+  translatable?: boolean
 }
 
 export interface IndexPlan {
@@ -47,7 +49,7 @@ export interface IndexPlan {
 export interface TablePlan {
   name: string
   /** Why the table exists. */
-  role: 'main' | 'versions' | 'repeater' | 'join'
+  role: 'main' | 'versions' | 'repeater' | 'join' | 'locales'
   /** Field path that produced a child table, e.g. `['items', 'children']`. */
   fieldPath: string[]
   columns: ColumnPlan[]
@@ -55,6 +57,11 @@ export interface TablePlan {
   indexes: IndexPlan[]
   /** Child tables (repeaters, join tables) whose `parent_id` references this table. */
   children: TablePlan[]
+  /**
+   * Text in the other languages (decision 0015): `<table>_locales` with `parent_id` (→ this row, cascade), `locale`
+   * and the translatable columns, nullable. Only when this table has translatable columns.
+   */
+  locales?: TablePlan
 }
 
 export interface CollectionPlan {
@@ -173,6 +180,9 @@ export function planCollection(collection: CollectionConfig): CollectionPlan {
     versions.indexes.push({ name: `${name}_parent_idx`, columns: ['parent_id', 'version_created_at'], unique: false })
   }
 
+  addLocaleTables(main, singleton)
+  if (versions) addLocaleTables(versions, false)
+
   const plan: CollectionPlan = { slug: collection.slug, singleton, main, versions }
   assertIdentifierLengths(plan)
   return plan
@@ -207,7 +217,9 @@ function addFields(table: TablePlan, fields: readonly FieldDescriptor[], groupPa
       table.columns.push(column)
     }
 
-    fieldType(field).plan(field, {
+    const type = fieldType(field)
+    const before = table.columns.length
+    type.plan(field, {
       name,
       fieldPath,
       notNull,
@@ -231,6 +243,50 @@ function addFields(table: TablePlan, fields: readonly FieldDescriptor[], groupPa
       fields: (target, nested, prefix) => addFields(target === 'this' ? table : target, nested, target === 'this' ? [...groupPath, ...prefix] : prefix, context),
       tableName
     })
+    // Columns a field added to this table carry its translatability (groups and many relations add none of
+    // their own: their members and join tables decide).
+    if (!type.nested && !type.joins?.(field) && isTranslatable(field)) {
+      for (const column of table.columns.slice(before)) column.translatable = true
+    }
+  }
+}
+
+/**
+ * Adds a `<table>_locales` table to `table` and every repeater table below it that has translatable columns: id,
+ * `parent_id` (cascade), `locale`, then those columns, all nullable (missing text falls back to the default
+ * language). Unique per (row, language); a column that is unique on the main table is unique per language.
+ * A blocks column holds the other language's block text there, by block id (`{ [blockId]: props }`).
+ */
+function addLocaleTables(table: TablePlan, singletonMain: boolean): void {
+  const translatable = table.columns.filter(column => column.translatable)
+  if (translatable.length) {
+    const name = `${table.name}_locales`
+    const locales: TablePlan = {
+      name,
+      role: 'locales',
+      fieldPath: table.fieldPath,
+      columns: [
+        { name: 'id', fieldPath: [], type: { kind: 'uuid' }, notNull: true, default: 'gen_random_uuid()' },
+        { name: 'parent_id', fieldPath: [], type: singletonMain ? { kind: 'integer' } : { kind: 'uuid' }, notNull: true, references: { table: table.name, column: 'id', onDelete: 'cascade' } },
+        { name: 'locale', fieldPath: [], type: { kind: 'text' }, notNull: true },
+        ...translatable.map((column): ColumnPlan => ({
+          name: column.name,
+          fieldPath: column.fieldPath,
+          type: column.type.kind === 'jsonb' && column.type.tsType === 'BlockTree' ? { kind: 'jsonb', tsType: 'unknown' } : column.type,
+          notNull: false,
+          ...(column.references ? { references: column.references } : {})
+        }))
+      ],
+      indexes: [{ name: `${name}_parent_locale_unique`, columns: ['parent_id', 'locale'], unique: true }],
+      children: []
+    }
+    for (const column of translatable) {
+      if (column.unique) locales.indexes.push({ name: `${name}_locale_${column.name}_unique`, columns: ['locale', column.name], unique: true })
+    }
+    table.locales = locales
+  }
+  for (const child of table.children) {
+    if (child.role === 'repeater') addLocaleTables(child, false)
   }
 }
 
@@ -272,6 +328,10 @@ function assertIdentifierLengths(plan: CollectionPlan): void {
       if (column.allowedValues) check(`${table.name}_${column.name}_check`)
     }
     for (const index of table.indexes) check(index.name)
+    if (table.locales) {
+      check(`${table.locales.name}_parent_fk`)
+      visit(table.locales)
+    }
     table.children.forEach(visit)
   }
   visit(plan.main)

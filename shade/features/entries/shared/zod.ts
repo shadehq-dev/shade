@@ -1,5 +1,6 @@
 import type { FieldDescriptor } from './fields'
 import { fieldType } from '../../../fields/shared'
+import { Id } from '../../../platform/common'
 import * as z from 'zod'
 import type { CollectionConfig } from './define'
 import type { InferFields } from './infer'
@@ -40,9 +41,10 @@ export function buildEntrySchema<F extends readonly FieldDescriptor[]>(
   return objectSchema(collection.fields, mode) as unknown as z.ZodType<InferFields<F>>
 }
 
-function objectSchema(fields: readonly FieldDescriptor[], mode: EntrySchemaMode): z.ZodType {
+function objectSchema(fields: readonly FieldDescriptor[], mode: EntrySchemaMode, withId = false): z.ZodType {
   const shape: Record<string, z.ZodType> = {}
   for (const field of fields) shape[field.name] = fieldSchema(field, mode)
+  if (withId) shape.id = Id.optional()
   return z.strictObject(shape)
 }
 
@@ -52,6 +54,7 @@ function fieldSchema(field: FieldDescriptor, mode: EntrySchemaMode): z.ZodType {
     mode,
     required,
     object: fields => objectSchema(fields, mode),
+    item: fields => objectSchema(fields, mode, true),
     presence: (schema, fallback) => withPresence(schema, mode, fallback)
   })
   if ('complete' in result) return result.complete

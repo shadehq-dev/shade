@@ -162,6 +162,12 @@ async function hasContent(tx: DbOrTx): Promise<boolean> {
   return false
 }
 
+/** The site's languages without a permission check, for other services (entries read and save per language). */
+export async function readLanguages(db: DbOrTx): Promise<Languages> {
+  const [row] = await db.select().from(tables.settings).where(eq(tables.settings.id, ROW_ID))
+  return (row ? readSettings(row.values) : DEFAULT_SETTINGS).languages
+}
+
 /**
  * The site's languages, for editors (language switch) and the site. Permission `pages.read`, which every role
  * has: unlike the other settings, languages are not admin-only.

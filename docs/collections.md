@@ -178,3 +178,19 @@ switching over kinds; it only knows the three structures a type can have: its ow
 same table (group) or a child table (repeater), and a join table (many relation). Adding a field type: a folder
 with those parts, its kind in `FIELD_KINDS`, and one line in `fields/shared.ts` and `fields/server.ts`.
 
+## Languages
+
+Every entry exists in all of the site's languages (decision 0015). The default language is stored in the entry's
+own columns; each table with translatable fields has a `<table>_locales` table for the other languages, generated
+with the rest (`pnpm db:collections`).
+
+- A field is translatable when its type says so (text, textarea, rich text, slugs, block text) or it sets
+  `translatable: true`; `translatable: false` keeps it shared.
+- `GET /api/collections/<slug>/<id>?locale=en` returns the entry in English; `meta.missing` lists the text that is
+  not translated and shows the default language.
+- `PUT …` with `locale: 'en'` saves the English text: `data` holds translatable fields only, repeater items with
+  their `id`, blocks as `{ [blockId]: { prop: value } }`. Structure is edited in the default language.
+- Repeater items carry an `id` in entry data. Send it back when saving: the item is updated in place and keeps its
+  translations; items without an `id` are new.
+- A translated unique field (a slug) is unique per language.
+

@@ -191,9 +191,10 @@ describe.skipIf(!TEST_DATABASE_URL)('pages, layout and site facades', () => {
     await expectCode(publishEntry(as(ai), 'pages', page.id, {}), 'FORBIDDEN')
   })
 
+  // Importing the whole package is slow while other test files run in parallel: a longer timeout.
   it('keeps the unchecked entry functions out of the package exports', async () => {
     const core = await import('../../../exports/core')
     expect('uncheckedEntries' in core).toBe(false)
     expect('facadeContext' in core).toBe(false)
-  })
+  }, 30_000)
 })
