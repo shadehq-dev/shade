@@ -147,13 +147,27 @@ export function whereSql(model: Model, table: PgTable, where: EntryFilter | unde
       }
       const value = converted.value
       switch (op) {
-        case 'eq': conditions.push(eq(target.column, value)); break
-        case 'ne': conditions.push(or(isNull(target.column), ne(target.column, value))!); break
-        case 'gt': conditions.push(gt(target.column, value)); break
-        case 'gte': conditions.push(gte(target.column, value)); break
-        case 'lt': conditions.push(lt(target.column, value)); break
-        case 'lte': conditions.push(lte(target.column, value)); break
-        case 'contains': conditions.push(ilike(target.column, likePattern(value as string))); break
+        case 'eq':
+          conditions.push(eq(target.column, value))
+          break
+        case 'ne':
+          conditions.push(or(isNull(target.column), ne(target.column, value))!)
+          break
+        case 'gt':
+          conditions.push(gt(target.column, value))
+          break
+        case 'gte':
+          conditions.push(gte(target.column, value))
+          break
+        case 'lt':
+          conditions.push(lt(target.column, value))
+          break
+        case 'lte':
+          conditions.push(lte(target.column, value))
+          break
+        case 'contains':
+          conditions.push(ilike(target.column, likePattern(value as string)))
+          break
       }
     }
   }

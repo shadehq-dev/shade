@@ -1,4 +1,4 @@
-import type { Deploy } from '../../site/shared/settings'
+import type { Deploy } from '../../settings/shared/settings'
 import type { ListQuery, Paginated } from '../../../platform/common'
 import type { ServiceContext } from '../../../platform/context'
 

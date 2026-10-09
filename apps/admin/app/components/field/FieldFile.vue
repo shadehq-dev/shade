@@ -11,5 +11,10 @@ const model = defineModel<ImageValue | null>()
 </script>
 
 <template>
-  <UButton color="neutral" variant="outline" icon="i-lucide-paperclip" :label="model ? 'Change file' : 'Choose file'" />
+  <UButton
+    color="neutral"
+    variant="outline"
+    icon="i-lucide-paperclip"
+    :label="model ? 'Change file' : 'Choose file'"
+  />
 </template>

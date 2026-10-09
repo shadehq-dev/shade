@@ -158,24 +158,24 @@ export interface BlocksField<N extends string = string> extends BaseField<N> {
   allowed?: readonly string[]
 }
 
-export type FieldDescriptor<N extends string = string> =
-  | TextField<N>
-  | TextareaField<N>
-  | EmailField<N>
-  | UrlField<N>
-  | SlugField<N>
-  | NumberField<N>
-  | ToggleField<N>
-  | DateField<N>
-  | SelectField<N>
-  | RichTextField<N>
-  | LinkField<N>
-  | ImageField<N>
-  | FileField<N>
-  | RelationField<N>
-  | GroupField<N>
-  | RepeaterField<N>
-  | BlocksField<N>
+export type FieldDescriptor<N extends string = string>
+  = | TextField<N>
+    | TextareaField<N>
+    | EmailField<N>
+    | UrlField<N>
+    | SlugField<N>
+    | NumberField<N>
+    | ToggleField<N>
+    | DateField<N>
+    | SelectField<N>
+    | RichTextField<N>
+    | LinkField<N>
+    | ImageField<N>
+    | FileField<N>
+    | RelationField<N>
+    | GroupField<N>
+    | RepeaterField<N>
+    | BlocksField<N>
 
 /** Narrow a descriptor by kind: `FieldOf<'select'>` is `SelectField`. */
 export type FieldOf<K extends FieldKind> = Extract<FieldDescriptor, { kind: K }>

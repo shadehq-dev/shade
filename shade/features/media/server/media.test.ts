@@ -14,7 +14,7 @@ import { createLocalStorage } from './storage'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { deleteMedia, getMedia, getMediaUsage, listMedia, updateMedia, uploadMedia } from './media'
 import { createPage, getPage, publishPage, saveDraft, updatePageMeta } from '../../pages/server/pages'
-import { updateSettings } from '../../site/server/site'
+import { updateSettings } from '../../settings/server/settings'
 import { createUser } from '../../users/server/users'
 
 // Integration tests against Postgres: skipped unless SHADE_TEST_DATABASE_URL is set (see @shadecms/db/testing).

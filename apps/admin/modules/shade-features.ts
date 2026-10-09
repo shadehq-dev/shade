@@ -1,0 +1,65 @@
+import { existsSync, readdirSync, statSync } from 'node:fs'
+import { join, relative, resolve } from 'node:path'
+import { addComponentsDir, addImportsDir, defineNuxtModule, extendPages } from 'nuxt/kit'
+import type { NuxtPage } from 'nuxt/schema'
+
+/**
+ * Mounts the admin part of every core feature (`shade/features/<name>/admin/`), the way the app's own `app/`
+ * folder is mounted (decision 0009):
+ * - `pages/`       routes, with Nuxt's file naming (`[id].vue` → `:id`, `index.vue` → the folder's path),
+ * - `components/`  auto-imported by file name (no folder prefix),
+ * - `composables/` and `utils/` auto-imported.
+ * Plugins get the same treatment once they move into folders (roadmap step 6).
+ */
+export default defineNuxtModule({
+  meta: { name: 'shade-features' },
+  setup(_options, nuxt) {
+    const featuresDir = resolve(nuxt.options.rootDir, '../../shade/features')
+    const adminDirs = readdirSync(featuresDir)
+      .map(name => join(featuresDir, name, 'admin'))
+      .filter(dir => existsSync(dir))
+
+    const pages: NuxtPage[] = []
+    for (const dir of adminDirs) {
+      if (existsSync(join(dir, 'components'))) addComponentsDir({ path: join(dir, 'components'), pathPrefix: false })
+      for (const sub of ['composables', 'utils']) {
+        if (existsSync(join(dir, sub))) addImportsDir(join(dir, sub))
+      }
+      if (existsSync(join(dir, 'pages'))) pages.push(...scanPages(join(dir, 'pages')))
+    }
+    extendPages((existing) => {
+      for (const page of pages) {
+        if (existing.some(other => other.path === page.path)) throw new Error(`[shade-features] two pages claim ${page.path}`)
+        existing.push(page)
+      }
+    })
+
+    // Typecheck feature admin parts together with the app (`nuxt typecheck`).
+    nuxt.hook('prepare:types', ({ tsConfig }) => {
+      tsConfig.include ??= []
+      for (const dir of adminDirs) tsConfig.include.push(join(relative(nuxt.options.buildDir, dir), '**/*'))
+    })
+  }
+})
+
+/** Nuxt's file-to-route naming for one folder: `collections/[slug]/[id].vue` → `/collections/:slug()/:id()`. */
+export function scanPages(root: string): NuxtPage[] {
+  const files: string[] = []
+  const walk = (dir: string) => {
+    for (const entry of readdirSync(dir)) {
+      const path = join(dir, entry)
+      if (statSync(path).isDirectory()) walk(path)
+      else if (entry.endsWith('.vue')) files.push(path)
+    }
+  }
+  walk(root)
+  return files.sort().map((file) => {
+    const segments = relative(root, file).replace(/\.vue$/, '').split(/[\\/]/)
+    if (segments.at(-1) === 'index') segments.pop()
+    const path = '/' + segments.map(segment => segment
+      .replace(/^\[\.\.\.(\w+)\]$/, ':$1(.*)*')
+      .replace(/^\[(\w+)\]$/, ':$1()')).join('/')
+    const name = segments.map(segment => segment.replace(/^\[(?:\.\.\.)?(\w+)\]$/, '$1')).join('-') || 'index'
+    return { path, name, file }
+  })
+}

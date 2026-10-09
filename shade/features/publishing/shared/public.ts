@@ -3,8 +3,8 @@ import { BlockTree } from '../../../blocks/types'
 import { Id, Slug, Timestamp } from '../../../platform/common'
 import { FooterContent, NavigationContent } from '../../layout/shared/layout'
 import { FocalPoint, VariantFormat } from '../../media/shared/media'
-import { SiteSettings } from '../../site/shared/settings'
-import { ThemeTokens } from '../../site/shared/theme'
+import { SiteSettings } from '../../settings/shared/settings'
+import { ThemeTokens } from '../../settings/shared/theme'
 
 /*
  * Shapes of the public read API (`/api/public/*`), consumed by @shadecms/sdk and the Astro site.

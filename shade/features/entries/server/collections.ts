@@ -847,4 +847,3 @@ export async function getPublicEntry(ctx: ServiceContext, slug: string, idOrSlug
   if (!row) throw notFound('Not found')
   return (await toPublicEntries(ctx, model, [row]))[0]!
 }
-

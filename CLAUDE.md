@@ -8,6 +8,7 @@ Claude implements features end to end: logic, admin UI, tests and docs. Dimitri 
 - docs/roadmap.md lists the remaining steps in order; tick them off there as they land.
 - Ask before adding a dependency.
 - Commit, push and merge only when asked. One PR per step, each leaving typecheck and tests green.
+- `pnpm lint` checks style and the folder rules (no server code in shared/admin/site parts); CI runs it.
 - Test what you build: Postgres integration tests for services, Playwright tests (`e2e/`, `pnpm test:e2e`) for admin screens.
 - Write admin text through translation keys (Dutch and English), once the admin i18n setup exists (0019).
 
@@ -26,7 +27,7 @@ Decisions 0009–0019 describe where the codebase is going. The stack below desc
 - apps/site: Astro, static output; only /preview is server-rendered.
 - shade/ (`@shadecms/shade`): everything shared, organised by feature (see docs/architecture.md):
   - platform/: service context, errors, permissions, hooks, database client and migrations, module loader.
-  - features/<name>/shared: browser-safe types and input schemas. features/<name>/server: tables (`*.sql.ts`), services, tests.
+  - features/<name>/shared: browser-safe types and input schemas. features/<name>/server: tables (`*.sql.ts`), services, tests. features/<name>/admin: the feature's admin screens (pages, components, composables), mounted by apps/admin/modules/shade-features.ts.
   - blocks/: block definitions (Zod props, editor fields, variants, Astro component) — single source of truth.
   - sdk/: typed read client for the public API. exports/: the `schema` and `core` entry points for the apps.
 - modules/*: extension modules. packages/config: this instance's configuration.

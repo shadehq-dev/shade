@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   check:
-    name: Typecheck and test
+    name: Typecheck, lint and test
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # Integration tests (@shadecms/db/testing) create a throwaway database per test on this server.
@@ -49,6 +49,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - run: pnpm typecheck
+
+      - run: pnpm lint
 
       - run: pnpm test
 

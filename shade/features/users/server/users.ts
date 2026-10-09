@@ -345,9 +345,9 @@ export async function updateUser(ctx: ServiceContext, id: string, input: UpdateU
       // Lock the active admins first (stable order), then the target: concurrent demotions serialise.
       const activeAdmins = changes.role !== undefined || changes.active !== undefined
         ? await tx.select({ id: tables.users.id }).from(tables.users)
-          .where(and(eq(tables.users.role, 'admin'), eq(tables.users.active, true)))
-          .orderBy(asc(tables.users.id))
-          .for('update')
+            .where(and(eq(tables.users.role, 'admin'), eq(tables.users.active, true)))
+            .orderBy(asc(tables.users.id))
+            .for('update')
         : []
       const [before] = await tx.select().from(tables.users).where(eq(tables.users.id, userId)).for('update')
       if (!before) throw notFound('User not found')

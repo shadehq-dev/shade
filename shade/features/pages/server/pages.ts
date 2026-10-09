@@ -2,7 +2,7 @@ import { tables } from '../../../platform/db'
 import type { BlockTree } from '../../../blocks/types'
 import type { Entry, EntryVersion } from '../../entries/shared/entries'
 import { CreatePageInput, PageListQuery, PublishInput, RestoreVersionInput, SaveDraftInput, UpdatePageMetaInput, type Page, type PageSeo, type PageSummary, type PageVersion, type PageVersionSummary, type PageWithDraft, type PublishedPage, type PublishedSlug } from '../shared/pages'
-import { ListQuery, type Paginated } from '../../../platform/common'
+import type { ListQuery, Paginated } from '../../../platform/common'
 import { and, asc, count, desc, eq, ilike, isNotNull, or, sql, type SQL } from 'drizzle-orm'
 import * as z from 'zod'
 import type { ServiceContext } from '../../../platform/context'
@@ -391,4 +391,3 @@ export async function getPublishedPage(ctx: ServiceContext, slug: string): Promi
     publishedAt: toIso(page.publishedAt ?? version.versionCreatedAt)
   }
 }
-

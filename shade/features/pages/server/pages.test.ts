@@ -2,8 +2,8 @@ import '../../../blocks'
 import { builtinCollections, clearCollections, registerCollections } from '../../entries/shared'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../platform/db/testing'
 import type { BlockNode } from '../../../blocks/types'
-import { DEFAULT_SETTINGS } from '../../site/shared/settings'
-import { DEFAULT_THEME } from '../../site/shared/theme'
+import { DEFAULT_SETTINGS } from '../../settings/shared/settings'
+import { DEFAULT_THEME } from '../../settings/shared/theme'
 import type { User } from '../../users/shared/auth'
 import type { ErrorCode } from '../../../platform/common'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
@@ -26,7 +26,7 @@ import {
   unpublishPage,
   updatePageMeta
 } from './pages'
-import { getSettings, getTheme, updateSettings, updateTheme } from '../../site/server/site'
+import { getSettings, getTheme, updateSettings, updateTheme } from '../../settings/server/settings'
 import { createUser } from '../../users/server/users'
 
 // Integration tests against Postgres: skipped unless SHADE_TEST_DATABASE_URL is set (see @shadecms/db/testing).

@@ -1,5 +1,5 @@
 import { propertyName } from '../../shared/naming'
-import type { CollectionPlan, ColumnPlan, ColumnType, TablePlan } from './plan'
+import type { CollectionPlan, ColumnPlan, ColumnType, TablePlan } from '../../shared/plan'
 
 /** Core tables generated code may reference, and the module that exports each. */
 /** Import paths as seen from the generated file (features/entries/server/collections.generated.sql.ts). */

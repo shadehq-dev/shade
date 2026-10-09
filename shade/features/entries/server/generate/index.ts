@@ -1,2 +1,2 @@
-export * from './plan'
+export * from '../../shared/plan'
 export * from './render'

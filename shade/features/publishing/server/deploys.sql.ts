@@ -1,4 +1,4 @@
-import { DeployStatus } from '../../site/shared/settings'
+import { DeployStatus } from '../../settings/shared/settings'
 import { index, integer, jsonb, pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 import { createdAt, enumValues, id } from '../../../platform/db/columns'
 import { users } from '../../users/server/users.sql'

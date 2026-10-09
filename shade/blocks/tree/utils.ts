@@ -46,6 +46,8 @@ export interface WalkContext {
  */
 export function walkBlocks(
   tree: BlockTree,
+  // `void` keeps visitors that return nothing valid; `false` skips the node's children.
+  // eslint-disable-next-line @typescript-eslint/no-invalid-void-type
   visitor: (node: BlockNode, context: WalkContext) => void | false
 ): void {
   const visit = (nodes: BlockNode[], parent: BlockNode | null, depth: number, basePath: number[]) => {

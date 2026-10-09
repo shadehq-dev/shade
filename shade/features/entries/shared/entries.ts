@@ -1,6 +1,6 @@
 import * as z from 'zod'
 import { Id, ListQuery, Timestamp } from '../../../platform/common'
-import { PublicMedia } from '../../publishing/shared/public'
+import type { PublicMedia } from '../../publishing/shared/public'
 
 /*
  * API shapes of collection entries. An entry's own fields live in `data` (typed per collection with
