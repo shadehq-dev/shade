@@ -4,15 +4,20 @@ import { Hono } from 'hono'
 import { forwardAuthHeaders } from '../../http/auth'
 import type { AppEnv } from '../../http/env'
 import { body } from '../../http/input'
+import { applyRateLimit } from '../../http/protection'
 
 /**
  * /api/auth and /api/account. Session middleware is applied by the admin app. Sessions and passwords are Better
  * Auth's (runtime.auth); these routes keep the admin's API and add SHADE's rules and audit entries.
  */
 export const authRoutes = new Hono<AppEnv>()
-  // TODO(08-standalone-api): rateLimit({ name: 'auth.login', key: 'ip', limit: 10, windowMs: 15 * 60_000 })
   .post('/auth/login', async (c) => {
-    const result = await signIn(c.var.ctx, c.var.runtime.auth, await body(c, LoginInput), c.req.raw.headers)
+    const input = await body(c, LoginInput)
+    // Ten attempts per IP per quarter hour: enough for typos, too few for guessing. Counted after parsing, so
+    // malformed requests are refused without touching the database.
+    const limited = await applyRateLimit(c, { name: 'auth.login', key: 'ip', limit: 10, windowMs: 15 * 60_000 })
+    if (limited) return limited
+    const result = await signIn(c.var.ctx, c.var.runtime.auth, input, c.req.raw.headers)
     forwardAuthHeaders(c, result.headers)
     return c.json(result.value)
   })

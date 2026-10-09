@@ -51,7 +51,7 @@ export function paginated<T extends z.ZodType>(item: T) {
 }
 
 /** Machine-readable error codes shared by core (`ShadeError`) and API clients. */
-export const ErrorCode = z.enum(['NOT_FOUND', 'FORBIDDEN', 'UNAUTHORIZED', 'VALIDATION', 'CONFLICT'])
+export const ErrorCode = z.enum(['NOT_FOUND', 'FORBIDDEN', 'UNAUTHORIZED', 'VALIDATION', 'CONFLICT', 'RATE_LIMITED'])
 export type ErrorCode = z.infer<typeof ErrorCode>
 
 export const ValidationIssue = z.object({
