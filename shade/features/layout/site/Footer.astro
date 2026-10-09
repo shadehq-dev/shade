@@ -1,9 +1,10 @@
 ---
 /**
  * Site footer from the footer global: link columns (links that do not resolve are hidden), social links and
- * the copyright with `{year}` replaced. Social links are labelled by platform; brand icons need an icon set,
- * which the site does not have yet.
+ * the copyright with `{year}` replaced. Social links show the platform's icon where Lucide has one (named for
+ * screen readers), the platform's name otherwise.
  */
+import Icon from '../../../blocks/astro/parts/Icon.astro'
 import { resolveLink } from '../../../blocks/render'
 import type { PublicSiteData } from '../../publishing/shared/public'
 
@@ -23,6 +24,8 @@ const columns = site.footer.columns
     })
   }))
   .filter(column => column.links.length > 0)
+/** Lucide icons of platforms (Lucide's `x` is a close icon; X is the Twitter bird). */
+const ICONS: Record<string, string> = { facebook: 'facebook', instagram: 'instagram', linkedin: 'linkedin', x: 'twitter', youtube: 'youtube', github: 'github' }
 const PLATFORMS: Record<string, string> = {
   facebook: 'Facebook',
   instagram: 'Instagram',
@@ -52,7 +55,13 @@ const PLATFORMS: Record<string, string> = {
     {site.footer.social.length > 0 && (
       <ul class="site-footer__social">
         {site.footer.social.map(social => (
-          <li><a href={social.url} rel="noopener noreferrer me" target="_blank">{PLATFORMS[social.platform] ?? social.platform}</a></li>
+          <li>
+            <a href={social.url} rel="noopener noreferrer me" target="_blank" class="site-footer__social-link">
+              {ICONS[social.platform]
+                ? <Icon name={ICONS[social.platform]} label={PLATFORMS[social.platform] ?? social.platform} />
+                : PLATFORMS[social.platform] ?? social.platform}
+            </a>
+          </li>
         ))}
       </ul>
     )}
@@ -96,5 +105,6 @@ const PLATFORMS: Record<string, string> = {
   }
   .site-footer a { color: inherit; }
   .site-footer a:hover { color: var(--color-text); }
+  .site-footer__social-link { font-size: var(--text-lg); }
   .site-footer__copyright { margin: 0; }
 </style>

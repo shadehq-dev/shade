@@ -35,6 +35,7 @@ are listed below under the step that picks them up.
 - MCP: the server and every tool handler (pages, blocks, media, layout, collections with their `ai` option;
   drafts only); AI changes to review, compare block by block and revert; the API token screen; the blocks field
   editor (`FieldBlocks`) for collection entries.
+- Icons on the site (0020): Lucide, inlined at build time, in the features block and the footer's social links.
 - Redirects (0012): a Redirects screen, renamed pages redirect their old path, no chains, static redirect pages.
 - The page editor in every language: a language switch, block text and the page's title, slug and SEO per
   language, structure fixed outside the default language, warnings for untranslated text, previews per language.
@@ -61,8 +62,6 @@ are listed below under the step that picks them up.
   "Off, data kept"; uninstall with a backup.
 
 ## 11. Publishing and the site
-- Icons for the features block and the footer's social links: needs an icon set at build time (a dependency
-  decision).
 
 ## 13. Foundation services and plugins (0012, 0014)
 Data source filters and "what to show" for plugin data blocks (0013), with the first plugin data block.
