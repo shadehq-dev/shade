@@ -1,4 +1,4 @@
-import { createApiToken, createUser, listApiTokens, listAudit, listUsers, revokeApiToken, updateUser } from '@shadecms/shade/core'
+import { createApiToken, createUser, listApiTokens, listAudit, listUsers, revokeApiToken, updateUser, resetTwoFactor } from '@shadecms/shade/core'
 import { AuditQuery, CreateApiTokenInput, CreateUserInput, UpdateUserInput, UserListQuery } from '@shadecms/shade/schema'
 import { Hono } from 'hono'
 import type { AppEnv } from '../../http/env'
@@ -9,6 +9,7 @@ export const userRoutes = new Hono<AppEnv>()
   .get('/users', async c => c.json(await listUsers(c.var.ctx, query(c, UserListQuery))))
   .post('/users', async c => c.json(await createUser(c.var.ctx, await body(c, CreateUserInput)), 201))
   .patch('/users/:id', async c => c.json(await updateUser(c.var.ctx, param(c, 'id'), await body(c, UpdateUserInput))))
+  .post('/users/:id/reset-two-factor', async c => c.json(await resetTwoFactor(c.var.ctx, param(c, 'id'))))
   .get('/tokens', async c => c.json(await listApiTokens(c.var.ctx)))
   /** Responds with `{ token, raw }`. The raw token is shown once and never retrievable again. */
   .post('/tokens', async c => c.json(await createApiToken(c.var.ctx, await body(c, CreateApiTokenInput)), 201))

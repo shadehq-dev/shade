@@ -16,7 +16,18 @@
     "login": {
       "pageTitle": "Sign in",
       "title": "Sign in to SHADE",
-      "submit": "Sign in"
+      "submit": "Sign in",
+      "passkeyFailed": "Signing in with a passkey did not work. Try again or use your password.",
+      "or": "or",
+      "withPasskey": "Sign in with a passkey",
+      "codeHelp": "Enter the 6-digit code from your authenticator app.",
+      "backupHelp": "Enter one of your backup codes. Each code works once.",
+      "code": "Code",
+      "backupCode": "Backup code",
+      "trustDevice": "Trust this browser for 30 days",
+      "verify": "Verify",
+      "useApp": "Use the app instead",
+      "useBackup": "Use a backup code"
     },
     "account": {
       "title": "Account",
@@ -55,7 +66,8 @@
       "actions": {
         "setPassword": "Set password",
         "deactivate": "Deactivate",
-        "reactivate": "Reactivate"
+        "reactivate": "Reactivate",
+        "resetTwoFactor": "Reset two-factor"
       },
       "columns": {
         "status": "Status",
@@ -65,7 +77,10 @@
         "active": "Active",
         "inactive": "Inactive"
       },
-      "never": "Never"
+      "never": "Never",
+      "resetTwoFactorTitle": "Reset two-factor for {name}?",
+      "resetTwoFactorDescription": "They sign in with only their password next time and can set it up again.",
+      "twoFactorReset": "Two-factor reset for {name}"
     },
     "form": {
       "createTitle": "New user",
@@ -108,6 +123,38 @@
       "actsAsHelp": "MCP tokens must belong to an AI user.",
       "me": "Me",
       "submit": "Create token"
+    },
+    "security": {
+      "title": "Security",
+      "description": "Extra protection for your account.",
+      "twoFactor": "Two-factor authentication",
+      "twoFactorHelp": "After your password, also ask for a code from an authenticator app.",
+      "twoFactorEnabled": "On: signing in asks for a code from your app.",
+      "turnOn": "Turn on",
+      "turnOff": "Turn off",
+      "confirmPassword": "Your password",
+      "scanHelp": "Scan the QR code with an authenticator app (such as Microsoft Authenticator, Google Authenticator or 1Password), then enter the code it shows.",
+      "qrLabel": "QR code for your authenticator app",
+      "manualKey": "No camera? Enter this key in the app:",
+      "backupCodes": "Backup codes",
+      "backupCodesHelp": "Keep these somewhere safe. Each one signs you in once if you lose your phone.",
+      "copyBackupCodes": "Copy codes",
+      "backupCodesCopied": "Backup codes copied",
+      "firstCode": "Code from the app",
+      "twoFactorOn": "Two-factor is on",
+      "twoFactorOnDescription": "Signing in now asks for a code from your app.",
+      "twoFactorOff": "Two-factor is off",
+      "passkeys": "Passkeys",
+      "passkeysHelp": "Sign in with your fingerprint, face or a security key instead of your password.",
+      "passkeyNamePlaceholder": "Name, for example \"Work laptop\"",
+      "defaultPasskeyName": "Passkey",
+      "addPasskey": "Add passkey",
+      "passkeyAdded": "Passkey added",
+      "passkeyAddFailed": "Could not add the passkey",
+      "removePasskey": "Remove passkey",
+      "removePasskeyTitle": "Remove \"{name}\"?",
+      "removePasskeyDescription": "You can no longer sign in with it.",
+      "passkeyRemoveFailed": "Could not remove the passkey"
     }
   }
 }

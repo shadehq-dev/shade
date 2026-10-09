@@ -42,6 +42,7 @@ const { data, status, refresh } = useFetch<Paginated<User>>('/api/users', {
 
 const { user: me } = useSession()
 const toast = useToast()
+const confirm = useConfirm()
 
 const formOpen = ref(false)
 const passwordOpen = ref(false)
@@ -57,6 +58,23 @@ async function setActive(user: User, active: boolean) {
     // The API refuses to deactivate the last admin or yourself, and ends the user's sessions.
     await $fetch(`/api/users/${user.id}`, { method: 'PATCH', body: { active } })
     toast.add({ title: active ? t('users.list.reactivated', { name: user.name }) : t('users.list.deactivated', { name: user.name }), color: 'success' })
+    await refresh()
+  } catch (error) {
+    toast.add({ title: t('users.list.updateFailed'), description: apiErrorMessage(error), color: 'error' })
+  }
+}
+
+async function resetTwoFactor(user: User) {
+  const ok = await confirm({
+    title: t('users.list.resetTwoFactorTitle', { name: user.name }),
+    description: t('users.list.resetTwoFactorDescription'),
+    confirmLabel: t('users.list.actions.resetTwoFactor'),
+    danger: true
+  })
+  if (!ok) return
+  try {
+    await $fetch(`/api/users/${user.id}/reset-two-factor`, { method: 'POST' })
+    toast.add({ title: t('users.list.twoFactorReset', { name: user.name }), color: 'success' })
     await refresh()
   } catch (error) {
     toast.add({ title: t('users.list.updateFailed'), description: apiErrorMessage(error), color: 'error' })
@@ -84,6 +102,9 @@ function rowActions(user: User): DropdownMenuItem[] {
         passwordOpen.value = true
       }
     },
+    ...(user.twoFactorEnabled && !isMe
+      ? [{ label: t('users.list.actions.resetTwoFactor'), icon: 'i-lucide-shield-off', onSelect: () => resetTwoFactor(user) }]
+      : []),
     { type: 'separator' },
     user.active
       ? { label: t('users.list.actions.deactivate'), icon: 'i-lucide-user-x', color: 'error', disabled: isMe, onSelect: () => setActive(user, false) }

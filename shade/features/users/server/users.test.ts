@@ -67,7 +67,8 @@ describe.skipIf(!TEST_DATABASE_URL)('users service', () => {
   /** Signs in and returns the user and the browser's cookie header. */
   const signIn = async (email: string, password = PASSWORD) => {
     const result = await signInUser(anonymous(), auth, { email, password }, new Headers())
-    return { user: result.value, cookie: cookiesOf(result.headers) }
+    if (result.value.twoFactorRequired) throw new Error('two-factor is on')
+    return { user: result.value.user, cookie: cookiesOf(result.headers) }
   }
   const actorOf = async (cookie: Headers) => (await resolveSession(anonymous(), auth, cookie)).value
   const sessionsOf = (userId: string) => test.db.select().from(tables.authSessions).where(eq(tables.authSessions.userId, userId))

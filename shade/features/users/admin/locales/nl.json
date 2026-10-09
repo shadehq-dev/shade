@@ -16,7 +16,18 @@
     "login": {
       "pageTitle": "Inloggen",
       "title": "Inloggen bij SHADE",
-      "submit": "Inloggen"
+      "submit": "Inloggen",
+      "passkeyFailed": "Inloggen met een passkey lukte niet. Probeer het opnieuw of gebruik je wachtwoord.",
+      "or": "of",
+      "withPasskey": "Inloggen met een passkey",
+      "codeHelp": "Vul de 6-cijferige code uit je authenticator-app in.",
+      "backupHelp": "Vul een van je back-upcodes in. Elke code werkt één keer.",
+      "code": "Code",
+      "backupCode": "Back-upcode",
+      "trustDevice": "Deze browser 30 dagen vertrouwen",
+      "verify": "Controleren",
+      "useApp": "Toch de app gebruiken",
+      "useBackup": "Een back-upcode gebruiken"
     },
     "account": {
       "title": "Account",
@@ -55,7 +66,8 @@
       "actions": {
         "setPassword": "Wachtwoord instellen",
         "deactivate": "Deactiveren",
-        "reactivate": "Weer activeren"
+        "reactivate": "Weer activeren",
+        "resetTwoFactor": "Tweestapsverificatie resetten"
       },
       "columns": {
         "status": "Status",
@@ -65,7 +77,10 @@
         "active": "Actief",
         "inactive": "Inactief"
       },
-      "never": "Nooit"
+      "never": "Nooit",
+      "resetTwoFactorTitle": "Tweestapsverificatie van {name} resetten?",
+      "resetTwoFactorDescription": "De volgende keer logt deze persoon in met alleen het wachtwoord en kan het opnieuw instellen.",
+      "twoFactorReset": "Tweestapsverificatie van {name} gereset"
     },
     "form": {
       "createTitle": "Nieuwe gebruiker",
@@ -108,6 +123,38 @@
       "actsAsHelp": "MCP-tokens moeten bij een AI-gebruiker horen.",
       "me": "Ik",
       "submit": "Token aanmaken"
+    },
+    "security": {
+      "title": "Beveiliging",
+      "description": "Extra bescherming voor je account.",
+      "twoFactor": "Tweestapsverificatie",
+      "twoFactorHelp": "Vraag na je wachtwoord ook om een code uit een authenticator-app.",
+      "twoFactorEnabled": "Aan: bij het inloggen wordt om een code uit je app gevraagd.",
+      "turnOn": "Aanzetten",
+      "turnOff": "Uitzetten",
+      "confirmPassword": "Je wachtwoord",
+      "scanHelp": "Scan de QR-code met een authenticator-app (zoals Microsoft Authenticator, Google Authenticator of 1Password) en vul de code in die de app toont.",
+      "qrLabel": "QR-code voor je authenticator-app",
+      "manualKey": "Geen camera? Vul deze sleutel in de app in:",
+      "backupCodes": "Back-upcodes",
+      "backupCodesHelp": "Bewaar deze op een veilige plek. Met elke code log je één keer in als je je telefoon kwijt bent.",
+      "copyBackupCodes": "Codes kopiëren",
+      "backupCodesCopied": "Back-upcodes gekopieerd",
+      "firstCode": "Code uit de app",
+      "twoFactorOn": "Tweestapsverificatie staat aan",
+      "twoFactorOnDescription": "Bij het inloggen wordt nu om een code uit je app gevraagd.",
+      "twoFactorOff": "Tweestapsverificatie staat uit",
+      "passkeys": "Passkeys",
+      "passkeysHelp": "Log in met je vingerafdruk, gezicht of een beveiligingssleutel in plaats van je wachtwoord.",
+      "passkeyNamePlaceholder": "Naam, bijvoorbeeld \"Werklaptop\"",
+      "defaultPasskeyName": "Passkey",
+      "addPasskey": "Passkey toevoegen",
+      "passkeyAdded": "Passkey toegevoegd",
+      "passkeyAddFailed": "Passkey toevoegen is niet gelukt",
+      "removePasskey": "Passkey verwijderen",
+      "removePasskeyTitle": "\"{name}\" verwijderen?",
+      "removePasskeyDescription": "Je kunt er daarna niet meer mee inloggen.",
+      "passkeyRemoveFailed": "Passkey verwijderen is niet gelukt"
     }
   }
 }

@@ -98,6 +98,8 @@ async function onChangePassword(event: FormSubmitEvent<ChangePasswordInput>) {
             />
           </UForm>
         </UPageCard>
+
+        <AccountSecurity />
       </div>
     </template>
   </UDashboardPanel>

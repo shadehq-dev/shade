@@ -1,5 +1,5 @@
 import { ApiTokenScope, Role, Via } from '../shared/auth'
-import { boolean, index, pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
+import { boolean, index, integer, pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 import { createdAt, enumValues, id, updatedAt } from '../../../platform/db/columns'
 
 export const roleEnum = pgEnum('role', enumValues(Role))
@@ -17,6 +17,8 @@ export const users = pgTable('users', {
   emailVerified: boolean('email_verified').notNull().default(false),
   /** Better Auth: avatar URL (unused by the admin so far). */
   image: text('image'),
+  /** Better Auth two-factor plugin: true once the editor confirmed their authenticator app. */
+  twoFactorEnabled: boolean('two_factor_enabled').notNull().default(false),
   lastLoginAt: timestamp('last_login_at', { withTimezone: true }),
   createdAt: createdAt(),
   updatedAt: updatedAt()
@@ -71,6 +73,38 @@ export const authVerifications = pgTable('auth_verifications', {
   updatedAt: updatedAt()
 }, t => [
   index('auth_verifications_identifier_idx').on(t.identifier)
+])
+
+/** Two-factor secrets (TOTP, encrypted with APP_SECRET) and backup codes, one row per editor who set it up. */
+export const authTwoFactors = pgTable('auth_two_factors', {
+  id: id(),
+  secret: text('secret').notNull(),
+  backupCodes: text('backup_codes').notNull(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  verified: boolean('verified').notNull().default(true),
+  failedVerificationCount: integer('failed_verification_count').notNull().default(0),
+  lockedUntil: timestamp('locked_until', { withTimezone: true })
+}, t => [
+  index('auth_two_factors_user_id_idx').on(t.userId),
+  index('auth_two_factors_secret_idx').on(t.secret)
+])
+
+/** Passkeys (WebAuthn credentials) editors registered to sign in without a password. */
+export const authPasskeys = pgTable('auth_passkeys', {
+  id: id(),
+  name: text('name'),
+  publicKey: text('public_key').notNull(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  credentialID: text('credential_id').notNull(),
+  counter: integer('counter').notNull(),
+  deviceType: text('device_type').notNull(),
+  backedUp: boolean('backed_up').notNull(),
+  transports: text('transports'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
+  aaguid: text('aaguid')
+}, t => [
+  index('auth_passkeys_user_id_idx').on(t.userId),
+  index('auth_passkeys_credential_id_idx').on(t.credentialID)
 ])
 
 export const apiTokens = pgTable('api_tokens', {

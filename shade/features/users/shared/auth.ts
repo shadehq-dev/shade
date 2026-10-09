@@ -19,6 +19,8 @@ export const User = z.object({
   name: z.string(),
   role: Role,
   active: z.boolean(),
+  /** Signs in with a code from an authenticator app after the password. */
+  twoFactorEnabled: z.boolean(),
   lastLoginAt: Timestamp.nullable(),
   createdAt: Timestamp,
   updatedAt: Timestamp
@@ -103,3 +105,31 @@ export interface CreatedApiToken {
   token: ApiToken
   raw: string
 }
+
+/**
+ * Answer of `POST /api/auth/login`: the signed-in user, or — for editors with two-factor — a request for the code
+ * (`POST /api/auth/two-factor`), with a short-lived cookie that remembers the password step.
+ */
+export const LoginResponse = z.union([
+  z.object({ twoFactorRequired: z.literal(false), user: User }),
+  z.object({ twoFactorRequired: z.literal(true) })
+])
+export type LoginResponse = z.infer<typeof LoginResponse>
+
+/** The second sign-in step: a 6-digit code from the app, or one of the backup codes. */
+export const TwoFactorCodeInput = z.object({
+  code: z.string().trim().min(6).max(32),
+  /** The code is a backup code (each works once). */
+  backup: z.boolean().default(false),
+  /** Skip the code on this browser for 30 days. */
+  trustDevice: z.boolean().default(false)
+})
+export type TwoFactorCodeInput = z.input<typeof TwoFactorCodeInput>
+
+/** Confirms a sensitive change (turning two-factor on or off) with the current password. */
+export const PasswordConfirmInput = z.object({ password: z.string().min(1, 'Required').max(256) })
+export type PasswordConfirmInput = z.infer<typeof PasswordConfirmInput>
+
+/** First step of setting up two-factor: the `otpauth://` link for the app (shown as a QR code) and backup codes. */
+export const TwoFactorSetup = z.object({ totpURI: z.string(), backupCodes: z.array(z.string()) })
+export type TwoFactorSetup = z.infer<typeof TwoFactorSetup>

@@ -1,4 +1,4 @@
-import type { LoginInput, User } from '../../shared/auth'
+import type { LoginInput, LoginResponse, TwoFactorCodeInput, User } from '../../shared/auth'
 
 /**
  * Signed-in user state, shared across the app.
@@ -25,17 +25,37 @@ export function useSession() {
     return user.value
   }
 
-  /**
-   * `POST /api/auth/login`; on success stores the returned user and navigates to
-   * `route.query.redirect` (only when it is a same-origin path starting with `/`) or `/`.
-   * On 401 / 422 rethrows so the form can show the message.
-   */
-  async function login(input: LoginInput): Promise<void> {
-    user.value = await $fetch<User>('/api/auth/login', { method: 'POST', body: input })
+  /** Goes to `route.query.redirect` (only a same-origin path starting with `/`) or `/`. */
+  async function enter(): Promise<void> {
     const redirect = useRoute().query.redirect
     // `//evil.example` and `/\evil.example` are protocol-relative: only accept a plain absolute path.
     const safe = typeof redirect === 'string' && /^\/(?![/\\])/.test(redirect) ? redirect : '/'
     await navigateTo(safe)
+  }
+
+  /**
+   * `POST /api/auth/login`. Signed in: stores the user and enters the admin, resolves `'signed-in'`. Editors with
+   * two-factor resolve `'two-factor'`: the form then asks for the code (`verifyTwoFactor`).
+   * On 401 / 422 / 429 rethrows so the form can show the message.
+   */
+  async function login(input: LoginInput): Promise<'signed-in' | 'two-factor'> {
+    const result = await $fetch<LoginResponse>('/api/auth/login', { method: 'POST', body: input })
+    if (result.twoFactorRequired) return 'two-factor'
+    user.value = result.user
+    await enter()
+    return 'signed-in'
+  }
+
+  /** Second step for editors with two-factor: a code from their app or a backup code. */
+  async function verifyTwoFactor(input: TwoFactorCodeInput): Promise<void> {
+    user.value = await $fetch<User>('/api/auth/two-factor', { method: 'POST', body: input })
+    await enter()
+  }
+
+  /** After a passkey sign-in (the session cookie is set): loads the user and enters the admin. */
+  async function enterAfterPasskey(): Promise<void> {
+    await fetch({ force: true })
+    await enter()
   }
 
   /** `POST /api/auth/logout`, clears `user`, navigates to `/login`. */
@@ -48,5 +68,5 @@ export function useSession() {
     }
   }
 
-  return { user, loggedIn, fetch, login, logout }
+  return { user, loggedIn, fetch, login, verifyTwoFactor, enterAfterPasskey, logout }
 }
