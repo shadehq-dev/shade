@@ -122,6 +122,11 @@ async function seed(databaseUrl: string): Promise<string> {
     })
     await publishEntry(ctx, 'pages', home.id, { versionId: homeEn.meta.latestVersionId! } as never)
 
+    const notFound = await createEntry(ctx, 'pages', { data: { title: 'Niet gevonden', slug: '404', content: [
+      { id: 'missing', type: 'rich-text', variant: 'plain', props: { width: 'narrow', content: text('Deze pagina is verhuisd of bestaat niet meer.') } }
+    ] } })
+    await publishEntry(ctx, 'pages', notFound.id, {})
+
     const navigation = await saveEntry(ctx, 'navigation', '1', { data: { items: [{ label: 'Over ons', link: toAbout, children: [] }] }, baseVersionId: null })
     const items = navigation.data.items as { id: string }[]
     const navigationEn = await saveEntry(ctx, 'navigation', '1', { data: { items: [{ id: items[0]!.id, label: 'About us' }] }, baseVersionId: navigation.meta.latestVersionId, locale: 'en' })

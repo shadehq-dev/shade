@@ -30,6 +30,7 @@ are listed below under the step that picks them up.
   preview links (hidden languages too). The site builds every language. Public collection entries in a language.
 - The site renders: theme variables, every block, responsive images, rich text, header (menu, dropdowns,
   language switch) and footer; media copied into the build. Browser tests of the built site (`pnpm test:site`).
+- The not-found page is editable: a published page with the slug `404`.
 - Site components in feature folders: header and footer in `features/layout/site`, the responsive image in
   `features/media/site`, exported as `@shadecms/shade/site`.
 - The theme page as a full-page editor: tokens beside the site's home page in /preview, which follows every
@@ -48,7 +49,7 @@ are listed below under the step that picks them up.
 
 ## 11. Publishing and the site
 - Icons for the features block and the footer's social links: needs an icon set at build time (a dependency
-  decision); the 404 page as editable content.
+  decision).
 
 ## 12. Visual editor and data sources (0013)
 - Tree operations, editor state (history, autosave, conflicts), preview bridge and live fragments, outline,

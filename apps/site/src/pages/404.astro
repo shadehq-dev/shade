@@ -1,23 +1,35 @@
 ---
-import { getSiteData } from '../lib/shade'
+/**
+ * The not-found page. A published page with the slug `404` (default language) is its content, editable like any
+ * page and never indexed; without one, a short message in the site's default language.
+ */
+import { BlockRenderer } from '@shadecms/shade/blocks/astro'
+import { ShadeApiError } from '@shadecms/shade/sdk'
 import Base from '../layouts/Base.astro'
+import { getSiteData, renderContext, shade } from '../lib/shade'
 
 const site = await getSiteData()
-// TODO(04-site-publish): make the 404 content editable (a page with slug "404" or a setting).
+const page = await shade.page('404').catch((error: unknown) => {
+  if (error instanceof ShadeApiError && error.status === 404) return null
+  throw error
+})
+const dutch = site.settings.languages.default === 'nl'
+const title = dutch ? 'Pagina niet gevonden' : 'Page not found'
 ---
 
 <Base
   site={site}
-  seo={{
-    title: `Page not found · ${site.settings.siteName}`,
-    description: '',
-    image: null,
-    noindex: true,
-    canonical: `${site.settings.siteUrl}/404`
-  }}
+  seo={page ? { ...page.seo, noindex: true } : { title: `${title} · ${site.settings.siteName}`, description: '', image: null, noindex: true, canonical: `${site.settings.siteUrl}/404` }}
 >
-  <section class="container">
-    <h1>Page not found</h1>
-    <p>The page you are looking for does not exist. <a href="/">Go to the home page</a>.</p>
-  </section>
+  {page
+    ? <BlockRenderer blocks={page.content} context={renderContext(page, site)} />
+    : (
+        <section class="container">
+          <h1>{title}</h1>
+          <p>
+            {dutch ? 'De pagina die je zoekt bestaat niet.' : 'The page you are looking for does not exist.'}
+            <a href="/">{dutch ? 'Naar de homepage' : 'Go to the home page'}</a>.
+          </p>
+        </section>
+      )}
 </Base>
