@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNotNull } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNotNull } from 'drizzle-orm'
 import type { BlockTree } from '../../../blocks/types'
 import type { ServiceContext } from '../../../platform/context'
 import { tables, type DbOrTx } from '../../../platform/db'
@@ -316,4 +316,17 @@ export async function createPreviewLink(ctx: ServiceContext, pageId: string, ver
   await uncheckedEntries.getVersion(ctx, 'pages', page.id, version)
   const { token, expiresAt } = signPreviewToken(secret, { pageId: page.id, versionId: version, ...(locale && locale !== settings.languages.default ? { locale } : {}) })
   return { token, url: `${settings.siteUrl}/preview?token=${encodeURIComponent(token)}`, expiresAt: expiresAt.toISOString() }
+}
+
+/**
+ * A preview link for the theme editor: the home page (or else the most recently changed page) as it is now, in
+ * the default language. Permissions `theme.read`, `pages.read`. NOT_FOUND when the site has no pages yet.
+ */
+export async function createThemePreviewLink(ctx: ServiceContext, secret: string): Promise<PreviewLink> {
+  assertCan(ctx.actor, 'theme.read')
+  assertCan(ctx.actor, 'pages.read')
+  const [home] = await ctx.db.select({ id: tables.pages.id }).from(tables.pages).where(eq(tables.pages.slug, '')).limit(1)
+  const [latest] = home ? [home] : await ctx.db.select({ id: tables.pages.id }).from(tables.pages).orderBy(desc(tables.pages.updatedAt)).limit(1)
+  if (!latest) throw notFound('Create a page first to preview the theme')
+  return createPreviewLink(ctx, latest.id, undefined, secret)
 }

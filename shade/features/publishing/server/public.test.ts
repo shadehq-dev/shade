@@ -10,7 +10,7 @@ import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { builtinCollections, clearCollections, registerCollections } from '../../entries/shared'
 import { createEntry, getPublicEntry, listPublicEntries, publishEntry, saveEntry } from '../../entries/server/collections'
 import { createLocalStorage } from '../../media/server/storage'
-import { createPreviewLink, getPreviewPage, getPublicMedia, getPublicPage, getPublicSite, listPublicPages } from './public'
+import { createPreviewLink, createThemePreviewLink, getPreviewPage, getPublicMedia, getPublicPage, getPublicSite, listPublicPages } from './public'
 
 const SECRET = 'a-preview-secret-that-is-long-enough'
 
@@ -167,5 +167,13 @@ describe.skipIf(!TEST_DATABASE_URL)('public read models', () => {
 
     await expect(getPreviewPage(admin(), `${link.token}x`, SECRET)).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
     await expect(createPreviewLink(admin(), page.id, undefined, SECRET, 'fr')).rejects.toMatchObject({ code: 'VALIDATION' })
+  })
+
+  it('previews the theme on the home page, or the latest page', async () => {
+    await expect(createThemePreviewLink(admin(), SECRET)).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    const about = await createEntry(admin(), 'pages', { data: { title: 'Over ons', slug: 'over-ons', content: [] } })
+    expect((await getPreviewPage(admin(), (await createThemePreviewLink(admin(), SECRET)).token, SECRET)).id).toBe(about.id)
+    const home = await createEntry(admin(), 'pages', { data: { title: 'Welkom', slug: '', content: [] } })
+    expect((await getPreviewPage(admin(), (await createThemePreviewLink(admin(), SECRET)).token, SECRET)).id).toBe(home.id)
   })
 })

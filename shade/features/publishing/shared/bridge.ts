@@ -2,6 +2,7 @@ import * as z from 'zod'
 import { BlockId, BlockTree } from '../../../blocks/types'
 import { Id } from '../../../platform/common'
 import { PublicMedia } from './public'
+import { ThemeTokens } from '../../settings/shared/theme'
 
 /*
  * postMessage protocol between the admin's visual editor and the site's /preview iframe.
@@ -52,7 +53,12 @@ export const AdminToPreviewMessage = z.discriminatedUnion('type', [
     media: z.record(Id, PublicMedia).default({})
   }),
   /** Scroll-sync: bring a block into view (outline click). */
-  z.object({ ...envelope, type: z.literal('scroll-to'), id: BlockId, behavior: z.enum(['smooth', 'instant']).default('smooth') })
+  z.object({ ...envelope, type: z.literal('scroll-to'), id: BlockId, behavior: z.enum(['smooth', 'instant']).default('smooth') }),
+  /**
+   * The theme editor's unsaved tokens: the preview applies them as CSS variables on top of the saved theme.
+   * Validated with `ThemeTokens`, whose hex and font patterns keep the generated CSS injection-safe.
+   */
+  z.object({ ...envelope, type: z.literal('theme'), theme: ThemeTokens })
 ])
 export type AdminToPreviewMessage = z.infer<typeof AdminToPreviewMessage>
 

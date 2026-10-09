@@ -1,4 +1,5 @@
 import {
+  createThemePreviewLink,
   getLanguages, getSettings,
   getTheme,
   listAiChanges,
@@ -23,6 +24,8 @@ import { body, param, query } from '../../http/input'
 export const contentRoutes = new Hono<AppEnv>()
   .get('/theme', async c => c.json(await getTheme(c.var.ctx)))
   .put('/theme', async c => c.json(await updateTheme(c.var.ctx, await body(c, ThemeTokens))))
+  /** `{ token, url, expiresAt }`: the home page on the site's /preview, for the theme editor's live preview. */
+  .post('/theme/preview', async c => c.json(await createThemePreviewLink(c.var.ctx, c.var.runtime.config.APP_SECRET)))
   .get('/settings', async c => c.json(await getSettings(c.var.ctx)))
   .get('/languages', async c => c.json(await getLanguages(c.var.ctx)))
   .patch('/settings', async c => c.json(await updateSettings(c.var.ctx, await body(c, UpdateSiteSettingsInput))))

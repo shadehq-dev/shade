@@ -9,6 +9,7 @@ import {
   type BridgePayload,
   type PreviewToAdminMessage
 } from '@shadecms/shade/schema'
+import { themeToCss } from '@shadecms/shade/blocks'
 
 export interface PreviewBridgeOptions {
   /** Origin of the CMS (the only origin allowed to talk to this page). */
@@ -56,7 +57,21 @@ function handleMessage(event: MessageEvent, options: PreviewBridgeOptions): void
     case 'scroll-to':
       // TODO(05-visual-editor): scrollIntoView({ block: 'center', behavior: message.behavior }).
       break
+    case 'theme':
+      applyTheme(themeToCss(message.theme))
+      break
   }
+}
+
+/** The theme editor's tokens, as one rule after the page's own theme rule (later rules win). */
+function applyTheme(css: string): void {
+  let style = document.getElementById('shade-theme-preview')
+  if (!style) {
+    style = document.createElement('style')
+    style.id = 'shade-theme-preview'
+    document.head.append(style)
+  }
+  style.textContent = css
 }
 
 function send(message: BridgePayload<PreviewToAdminMessage>, options: PreviewBridgeOptions): void {

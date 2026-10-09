@@ -38,6 +38,9 @@
         "spacingUnit": "Spacing unit (px)",
         "radius": "Corner radius (px)",
         "containerWidth": "Container width (px)"
+      },
+      "preview": {
+        "unavailable": "No preview"
       }
     },
     "settings": {

@@ -44,7 +44,10 @@ function send(message: BridgePayload<AdminToPreviewMessage>) {
   iframe.value?.contentWindow?.postMessage({ ...message, source: 'shade', v: BRIDGE_PROTOCOL_VERSION }, props.siteOrigin)
 }
 
-defineExpose({ send })
+/** The preview's window, to check where messages come from (`event.source`). */
+const frame = () => iframe.value?.contentWindow ?? null
+
+defineExpose({ send, frame })
 </script>
 
 <template>

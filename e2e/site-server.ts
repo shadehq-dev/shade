@@ -7,12 +7,14 @@
  */
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { existsSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import '@shadecms/shade/blocks'
 import {
   createApiToken,
   createLocalStorage,
+  createThemePreviewLink,
   createUser,
   noopHooks,
   publishEntry,
@@ -27,6 +29,7 @@ import {
 } from '@shadecms/shade/core'
 import { builtinCollections, registerCollections } from '@shadecms/shade/collections'
 import { createDb, runMigrations } from '@shadecms/shade/db'
+import { PREVIEW_FILE } from './site-paths'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const serverEntry = `${root}apps/admin/.output/server/index.mjs`
@@ -35,6 +38,7 @@ const apiPort = process.env.SITE_API_PORT ?? '4311'
 const sitePort = process.env.SITE_PORT ?? '4322'
 const apiUrl = `http://localhost:${apiPort}`
 const siteUrl = `http://localhost:${sitePort}`
+const appSecret = randomBytes(48).toString('base64')
 
 const children: ChildProcess[] = []
 const stop = () => children.forEach(child => child.kill('SIGTERM'))
@@ -125,6 +129,9 @@ async function seed(databaseUrl: string): Promise<string> {
     const footer = await saveEntry(ctx, 'footer', '1', { data: { copyright: '© {year} Voorbeeld', columns: [], social: [{ platform: 'github', url: 'https://github.com/shadecms' }] }, baseVersionId: null })
     await publishEntry(ctx, 'footer', '1', { versionId: footer.meta.latestVersionId! } as never)
 
+    mkdirSync(dirname(PREVIEW_FILE), { recursive: true })
+    writeFileSync(PREVIEW_FILE, JSON.stringify({ api: apiUrl, preview: (await createThemePreviewLink(ctx, appSecret)).url }))
+
     const { raw } = await createApiToken({ ...ctx, actor: { id: admin.id, role: 'admin', name: admin.name } }, { name: 'Site build', scope: 'read' })
     return raw
   } finally {
@@ -162,7 +169,7 @@ async function main(): Promise<void> {
       MIGRATIONS_DIR: `${root}shade/platform/db/migrations`,
       PUBLIC_URL: apiUrl,
       DATABASE_URL: databaseUrl,
-      APP_SECRET: randomBytes(48).toString('base64'),
+      APP_SECRET: appSecret,
       STORAGE_DRIVER: 'local',
       STORAGE_LOCAL_ROOT: uploads,
       MIGRATE_ON_START: 'true',
