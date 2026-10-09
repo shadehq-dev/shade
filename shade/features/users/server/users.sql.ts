@@ -12,25 +12,65 @@ export const users = pgTable('users', {
   email: text('email').notNull().unique(),
   name: text('name').notNull(),
   role: roleEnum('role').notNull(),
-  /** `null` for users that only authenticate with API tokens (e.g. ai users). */
-  passwordHash: text('password_hash'),
   active: boolean('active').notNull().default(true),
+  /** Better Auth: verified email address. Editors are created by admins, so this starts false and is informational. */
+  emailVerified: boolean('email_verified').notNull().default(false),
+  /** Better Auth: avatar URL (unused by the admin so far). */
+  image: text('image'),
   lastLoginAt: timestamp('last_login_at', { withTimezone: true }),
   createdAt: createdAt(),
   updatedAt: updatedAt()
 })
 
-export const sessions = pgTable('sessions', {
-  /** SHA-256 of the raw session token; the raw token only lives in the cookie. */
-  id: text('id').primaryKey(),
+/*
+ * Better Auth's tables (decision 0016), under its field names. Better Auth answers "who is this"; roles,
+ * permissions and the audit log stay SHADE's own.
+ */
+
+/** Signed-in editors. The cookie carries the token, signed with APP_SECRET. */
+export const authSessions = pgTable('auth_sessions', {
+  id: id(),
+  token: text('token').notNull().unique(),
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
-  ip: text('ip'),
+  ipAddress: text('ip_address'),
   userAgent: text('user_agent'),
-  createdAt: createdAt()
+  createdAt: createdAt(),
+  updatedAt: updatedAt()
 }, t => [
-  index('sessions_user_id_idx').on(t.userId),
-  index('sessions_expires_at_idx').on(t.expiresAt)
+  index('auth_sessions_user_id_idx').on(t.userId),
+  index('auth_sessions_expires_at_idx').on(t.expiresAt)
+])
+
+/** Ways to sign in: `providerId = 'credential'` holds the password hash (scrypt, see crypto.ts). */
+export const authAccounts = pgTable('auth_accounts', {
+  id: id(),
+  accountId: text('account_id').notNull(),
+  providerId: text('provider_id').notNull(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  accessToken: text('access_token'),
+  refreshToken: text('refresh_token'),
+  idToken: text('id_token'),
+  accessTokenExpiresAt: timestamp('access_token_expires_at', { withTimezone: true }),
+  refreshTokenExpiresAt: timestamp('refresh_token_expires_at', { withTimezone: true }),
+  scope: text('scope'),
+  password: text('password'),
+  createdAt: createdAt(),
+  updatedAt: updatedAt()
+}, t => [
+  index('auth_accounts_user_id_idx').on(t.userId)
+])
+
+/** One-time values (email verification, password reset links). */
+export const authVerifications = pgTable('auth_verifications', {
+  id: id(),
+  identifier: text('identifier').notNull(),
+  value: text('value').notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt()
+}, t => [
+  index('auth_verifications_identifier_idx').on(t.identifier)
 ])
 
 export const apiTokens = pgTable('api_tokens', {

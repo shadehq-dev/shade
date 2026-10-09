@@ -1,4 +1,5 @@
 export * from '../platform/context'
+export * from '../features/users/server/auth'
 export * from '../features/users/server/crypto'
 export * from '../features/publishing/server/deploy'
 export * from '../platform/errors'

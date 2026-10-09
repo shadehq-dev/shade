@@ -2,10 +2,11 @@ import { tables } from '../../../platform/db'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../platform/db/testing'
 import type { Role, User } from '../shared/auth'
 import type { ErrorCode } from '../../../platform/common'
-import { eq, sql } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../platform/context'
-import { hashToken, verifyPassword } from './crypto'
+import { createEditorAuth, SESSION_TTL_SECONDS, type EditorAuth } from './auth'
+import { verifyPassword } from './crypto'
 import { noopHooks } from '../../../platform/hooks'
 import { listAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import {
@@ -15,25 +16,31 @@ import {
   getCurrentUser,
   listApiTokens,
   listUsers,
-  login,
-  logout,
   resolveApiToken,
   resolveSession,
   revokeApiToken,
-  SESSION_TTL_MS,
+  signIn as signInUser,
+  signOut,
   updateUser
 } from './users'
 
-// Integration tests against Postgres: skipped unless SHADE_TEST_DATABASE_URL is set (see @shadecms/db/testing).
+// Integration tests against Postgres: skipped unless SHADE_TEST_DATABASE_URL is set (see platform/db/testing).
 
 const PASSWORD = 'a long enough password'
 const DAY = 24 * 60 * 60 * 1000
 
+/** Request headers carrying the cookies a response set, like a browser sending them back. */
+function cookiesOf(response: Headers): Headers {
+  return new Headers({ cookie: response.getSetCookie().map(cookie => cookie.split(';')[0]).join('; ') })
+}
+
 describe.skipIf(!TEST_DATABASE_URL)('users service', () => {
   let test: TestDatabase
+  let auth: EditorAuth
 
   beforeEach(async () => {
     test = await createTestDatabase()
+    auth = createEditorAuth({ db: test.db, secret: 'test-secret-'.repeat(4), baseURL: 'http://localhost:3000' })
   })
   afterEach(async () => {
     await test.drop()
@@ -57,29 +64,33 @@ describe.skipIf(!TEST_DATABASE_URL)('users service', () => {
 
   const create = (email: string, role: Role, withPassword = true) =>
     createUser(system(), { email, name: email, role, ...(withPassword ? { password: PASSWORD } : {}) })
-  const signIn = (email: string, password = PASSWORD) => login(anonymous(), { email, password }, {})
+  /** Signs in and returns the user and the browser's cookie header. */
+  const signIn = async (email: string, password = PASSWORD) => {
+    const result = await signInUser(anonymous(), auth, { email, password }, new Headers())
+    return { user: result.value, cookie: cookiesOf(result.headers) }
+  }
+  const actorOf = async (cookie: Headers) => (await resolveSession(anonymous(), auth, cookie)).value
+  const sessionsOf = (userId: string) => test.db.select().from(tables.authSessions).where(eq(tables.authSessions.userId, userId))
 
   async function expectCode(promise: Promise<unknown>, code: ErrorCode) {
     await expect(promise).rejects.toMatchObject({ name: 'ShadeError', code })
   }
 
-  it('logs in case-insensitively and opens a session stored by hash', async () => {
+  it('signs in case-insensitively, opens a session and audits it', async () => {
     await create('ann@example.com', 'admin')
-    const result = await signIn('ANN@Example.com')
-    expect(result.user.lastLoginAt).not.toBeNull()
-    expect(result.sessionToken).toMatch(/^vss_/)
+    const { user, cookie } = await signIn('ANN@Example.com')
+    expect(user.lastLoginAt).not.toBeNull()
+    expect(cookie.get('cookie')).toMatch(/shade\.session_token=/)
 
-    const session = await resolveSession(anonymous(), result.sessionToken)
-    expect(session).toMatchObject({ actor: { id: result.user.id, role: 'admin' }, renewed: false })
-    const stored = await test.db.select().from(tables.sessions).where(eq(tables.sessions.id, hashToken(result.sessionToken)))
-    expect(stored).toHaveLength(1)
+    expect(await actorOf(cookie)).toMatchObject({ id: user.id, role: 'admin' })
+    expect(await sessionsOf(user.id)).toHaveLength(1)
 
-    const audit = await listAudit(as(result.user), { action: 'users.login' })
+    const audit = await listAudit(as(user), { action: 'users.login' })
     expect(audit.total).toBe(1)
-    expect(audit.items[0]!.actorId).toBe(result.user.id)
+    expect(audit.items[0]!.actorId).toBe(user.id)
   })
 
-  it('fails every bad login identically, without revealing accounts by timing', async () => {
+  it('fails every bad sign-in identically, without revealing accounts by timing', async () => {
     await create('ann@example.com', 'admin')
     const old = await create('old@example.com', 'editor')
     await updateUser(system(), old.id, { active: false })
@@ -98,38 +109,41 @@ describe.skipIf(!TEST_DATABASE_URL)('users service', () => {
     await timed('invite@example.com', PASSWORD)
     // An unknown email still costs a scrypt run (tens of ms), not just a query.
     expect(unknown).toBeGreaterThan(wrong / 3)
+    // Refused accounts got no session.
+    expect(await sessionsOf(old.id)).toHaveLength(0)
   })
 
   it('expires sessions and extends them when used (sliding expiry)', async () => {
-    await create('ann@example.com', 'admin')
-    const { sessionToken } = await signIn('ann@example.com')
-    const id = hashToken(sessionToken)
+    const ann = await create('ann@example.com', 'admin')
+    const { cookie } = await signIn('ann@example.com')
     const setExpiry = (ms: number) =>
-      test.db.update(tables.sessions).set({ expiresAt: new Date(Date.now() + ms) }).where(eq(tables.sessions.id, id))
+      test.db.update(tables.authSessions).set({ expiresAt: new Date(Date.now() + ms) }).where(eq(tables.authSessions.userId, ann.id))
 
-    await setExpiry(13 * DAY + 60 * 60 * 1000) // used within the last day: no write
-    expect(await resolveSession(anonymous(), sessionToken)).toMatchObject({ renewed: false })
+    const fresh = await resolveSession(anonymous(), auth, cookie) // used within the last day: no new cookie
+    expect(fresh.value).not.toBeNull()
+    expect(fresh.headers.getSetCookie()).toHaveLength(0)
 
-    await setExpiry(2 * DAY) // idle for 12 days: extended to a full TTL
-    const renewed = await resolveSession(anonymous(), sessionToken)
-    expect(renewed?.renewed).toBe(true)
-    expect(renewed!.expiresAt.getTime()).toBeGreaterThan(Date.now() + SESSION_TTL_MS - 60_000)
+    await setExpiry(2 * DAY) // idle for 12 days: extended to a full TTL, with a renewed cookie
+    const renewed = await resolveSession(anonymous(), auth, cookie)
+    expect(renewed.value).not.toBeNull()
+    expect(renewed.headers.getSetCookie().join()).toMatch(/shade\.session_token=/)
+    const [session] = await sessionsOf(ann.id)
+    expect(session!.expiresAt.getTime()).toBeGreaterThan(Date.now() + SESSION_TTL_SECONDS * 1000 - 60_000)
 
     await setExpiry(-1000)
-    expect(await resolveSession(anonymous(), sessionToken)).toBeNull()
-    expect(await test.db.select().from(tables.sessions).where(eq(tables.sessions.id, id))).toHaveLength(0)
+    expect(await actorOf(cookie)).toBeNull()
 
-    for (const token of ['', 'garbage', 'vss_unknown', `vsl_${sessionToken.slice(4)}`]) {
-      expect(await resolveSession(anonymous(), token)).toBeNull()
+    for (const value of ['', 'shade.session_token=garbage', 'shade.session_token=a.b']) {
+      expect(await actorOf(new Headers({ cookie: value }))).toBeNull()
     }
   })
 
-  it('logs out idempotently and audits once', async () => {
+  it('signs out idempotently and audits once', async () => {
     await create('ann@example.com', 'admin')
-    const { sessionToken } = await signIn('ann@example.com')
-    await logout(anonymous(), sessionToken)
-    await logout(anonymous(), sessionToken)
-    expect(await resolveSession(anonymous(), sessionToken)).toBeNull()
+    const { cookie } = await signIn('ann@example.com')
+    await signOut(anonymous(), auth, cookie)
+    await signOut(anonymous(), auth, cookie)
+    expect(await actorOf(cookie)).toBeNull()
     const audit = await listAudit(system(), { action: 'users.logout' })
     expect(audit.total).toBe(1)
     expect(audit.items[0]!.actorName).toBe('ann@example.com')
@@ -138,9 +152,10 @@ describe.skipIf(!TEST_DATABASE_URL)('users service', () => {
   it('ends the sessions of a deactivated user', async () => {
     await create('ann@example.com', 'admin')
     const ed = await create('ed@example.com', 'editor')
-    const { sessionToken } = await signIn('ed@example.com')
+    const { cookie } = await signIn('ed@example.com')
     await updateUser(system(), ed.id, { active: false })
-    expect(await resolveSession(anonymous(), sessionToken)).toBeNull()
+    expect(await actorOf(cookie)).toBeNull()
+    expect(await sessionsOf(ed.id)).toHaveLength(0)
   })
 
   it('never removes the last active admin and blocks self-lockout', async () => {
@@ -165,8 +180,8 @@ describe.skipIf(!TEST_DATABASE_URL)('users service', () => {
     expect(left!.n).toBe(1)
   })
 
-  it('enforces the createUser rules', async () => {
-    await create('ann@example.com', 'admin')
+  it('enforces the createUser rules and stores the password as a credential account', async () => {
+    const ann = await create('ann@example.com', 'admin')
     await expectCode(createUser(system(), { email: 'ANN@example.com', name: 'Again', role: 'editor' }), 'CONFLICT')
     await expectCode(createUser(system(), { email: 'bot@example.com', name: 'Bot', role: 'ai', password: PASSWORD }), 'VALIDATION')
     await expectCode(createUser(system(), { email: 'x@example.com', name: 'X', role: 'editor', password: 'short' }), 'VALIDATION')
@@ -176,56 +191,61 @@ describe.skipIf(!TEST_DATABASE_URL)('users service', () => {
     await expectCode(createUser(as(ed), { email: 'y@example.com', name: 'Y', role: 'admin' }), 'FORBIDDEN')
     await expectCode(createUser(anonymous(), { email: 'y@example.com', name: 'Y', role: 'admin' }), 'UNAUTHORIZED')
 
-    const [row] = await test.db.select().from(tables.users).where(eq(tables.users.email, 'ann@example.com'))
-    expect(await verifyPassword(PASSWORD, row!.passwordHash!)).toBe(true)
+    const [account] = await test.db.select().from(tables.authAccounts)
+      .where(and(eq(tables.authAccounts.userId, ann.id), eq(tables.authAccounts.providerId, 'credential')))
+    expect(await verifyPassword(PASSWORD, account!.password!)).toBe(true)
     const audit = await listAudit(system(), { action: 'users.manage' })
     expect(JSON.stringify(audit.items)).not.toContain(PASSWORD)
   })
 
-  it('clears sessions and password when becoming ai, revokes mcp tokens when leaving it', async () => {
+  it('ends sessions and removes the password when becoming ai, revokes mcp tokens when leaving it', async () => {
     await create('ann@example.com', 'admin')
     const ed = await create('ed@example.com', 'editor')
-    const { sessionToken } = await signIn('ed@example.com')
+    const { cookie } = await signIn('ed@example.com')
 
     await updateUser(system(), ed.id, { role: 'ai' })
-    expect(await resolveSession(anonymous(), sessionToken)).toBeNull()
-    const [row] = await test.db.select().from(tables.users).where(eq(tables.users.id, ed.id))
-    expect(row!.passwordHash).toBeNull()
+    expect(await actorOf(cookie)).toBeNull()
+    expect(await test.db.select().from(tables.authAccounts).where(eq(tables.authAccounts.userId, ed.id))).toHaveLength(0)
 
     const token = await createApiToken(system(), { name: 'claude', scope: 'mcp', userId: ed.id })
     await updateUser(system(), ed.id, { role: 'editor' })
     expect(await resolveApiToken(anonymous(), token.raw, 'mcp')).toBeNull()
   })
 
-  it('changes your own password and re-issues your session', async () => {
+  it('changes your own password, ends your other sessions and keeps you signed in', async () => {
     const ann = await create('ann@example.com', 'admin')
     const first = await signIn('ann@example.com')
     const second = await signIn('ann@example.com')
     const newPassword = 'another long password'
 
-    await expectCode(changePassword(as(ann), { currentPassword: 'wrong', newPassword }), 'VALIDATION')
-    await expectCode(changePassword(as(ann), { newPassword }), 'VALIDATION')
+    await expectCode(changePassword(as(ann), auth, { currentPassword: 'wrong password', newPassword }, second.cookie), 'VALIDATION')
+    await expectCode(changePassword(as(ann), auth, { newPassword }, second.cookie), 'VALIDATION')
 
-    const issued = await changePassword(as(ann), { currentPassword: PASSWORD, newPassword })
-    expect(issued?.token).toMatch(/^vss_/)
-    expect(await resolveSession(anonymous(), first.sessionToken)).toBeNull()
-    expect(await resolveSession(anonymous(), second.sessionToken)).toBeNull()
-    expect(await resolveSession(anonymous(), issued!.token)).not.toBeNull()
+    const issued = await changePassword(as(ann), auth, { currentPassword: PASSWORD, newPassword }, second.cookie)
+    expect(issued?.getSetCookie().join()).toMatch(/shade\.session_token=/)
+    expect(await actorOf(first.cookie)).toBeNull()
+    expect(await actorOf(cookiesOf(issued!))).not.toBeNull()
     await expectCode(signIn('ann@example.com'), 'UNAUTHORIZED')
     await signIn('ann@example.com', newPassword)
 
     // A differently-cased own id is still "self": the current password is still required.
-    await expectCode(changePassword(as(ann), { userId: ann.id.toUpperCase(), newPassword: 'third long password' }), 'VALIDATION')
+    await expectCode(changePassword(as(ann), auth, { userId: ann.id.toUpperCase(), newPassword: 'third long password' }, second.cookie), 'VALIDATION')
   })
 
   it('lets admins set another user\'s password', async () => {
     const ann = await create('ann@example.com', 'admin')
     const ed = await create('ed@example.com', 'editor')
-    const { sessionToken } = await signIn('ed@example.com')
+    const invited = await create('invite@example.com', 'editor', false)
+    const { cookie } = await signIn('ed@example.com')
 
-    await expectCode(changePassword(as(ed), { userId: ann.id, newPassword: 'an editor attempt' }), 'FORBIDDEN')
-    expect(await changePassword(as(ann), { userId: ed.id, newPassword: 'set by the admin' })).toBeNull()
-    expect(await resolveSession(anonymous(), sessionToken)).toBeNull()
+    await expectCode(changePassword(as(ed), auth, { userId: ann.id, newPassword: 'an editor attempt' }, new Headers()), 'FORBIDDEN')
+    expect(await changePassword(as(ann), auth, { userId: ed.id, newPassword: 'set by the admin' }, new Headers())).toBeNull()
+    expect(await actorOf(cookie)).toBeNull()
+    await signIn('ed@example.com', 'set by the admin')
+
+    // A user created without a password gets one.
+    await changePassword(as(ann), auth, { userId: invited.id, newPassword: 'first password set' }, new Headers())
+    await signIn('invite@example.com', 'first password set')
   })
 
   it('creates, scopes, expires and revokes API tokens', async () => {

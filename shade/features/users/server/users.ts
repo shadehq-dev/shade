@@ -1,48 +1,25 @@
-import { tables, type DbOrTx } from '../../../platform/db'
+import { tables } from '../../../platform/db'
 import { ChangePasswordInput, CreateApiTokenInput, CreateUserInput, LoginInput, UpdateUserInput, UserListQuery, type Actor, type ApiToken, type ApiTokenScope, type CreatedApiToken, type User } from '../shared/auth'
 import type { Paginated } from '../../../platform/common'
-import { and, asc, count, desc, eq, ilike, isNull, lt, lte, or } from 'drizzle-orm'
+import { APIError } from 'better-auth/api'
+import { and, asc, count, desc, eq, ilike, isNull, lt, or, sql } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { ServiceContext } from '../../../platform/context'
-import { generateToken, getDummyHash, hashPassword, hashToken, verifyPassword } from './crypto'
+import type { EditorAuth } from './auth'
+import { generateToken, hashPassword, hashToken } from './crypto'
 import { conflict, notFound, parseInput, unauthorized, validation } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
 import { isUniqueViolation, likePattern, normalizeUuid, pageOf, toIso, toIsoOrNull } from '../../../platform/service-helpers'
 import { recordAudit } from '../../audit/server/audit'
 
-/** How long a session lasts without activity. */
-export const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 14
-/** Sessions are extended when less than this remains (sliding expiry, at most one write per day). */
-export const SESSION_RENEW_THRESHOLD_MS = 1000 * 60 * 60 * 24 * 13
 /** API tokens record `last_used_at` at most this often. */
 const TOKEN_TOUCH_INTERVAL_MS = 60_000
-/** The user agent header is client-controlled; store a bounded prefix. */
-const MAX_USER_AGENT = 512
 
-export interface RequestMeta {
-  ip?: string | null
-  userAgent?: string | null
-}
-
-export interface LoginResult {
-  user: User
-  /** Raw session token for the cookie. Only its SHA-256 is stored. */
-  sessionToken: string
-  expiresAt: Date
-}
-
-export interface ResolvedSession {
-  actor: Actor
-  expiresAt: Date
-  /** True when the expiry was extended and the cookie should be re-sent. */
-  renewed: boolean
-}
-
-/** A session opened on the caller's behalf (after `changePassword` revoked their sessions). */
-export interface IssuedSession {
-  /** Raw session token for the cookie. Only its SHA-256 is stored. */
-  token: string
-  expiresAt: Date
+/** The result of a Better Auth call made for a request, with the headers (cookies) the response must carry. */
+export interface AuthResult<T> {
+  value: T
+  /** Response headers from Better Auth, e.g. `set-cookie` with the session cookie. */
+  headers: Headers
 }
 
 const invalidLogin = () => unauthorized('Invalid email or password')
@@ -50,7 +27,7 @@ const duplicateEmail = () => conflict('A user with this email already exists')
 
 type UserRow = typeof tables.users.$inferSelect
 
-/** Every user column except the password hash. */
+/** The columns of a user the API returns. */
 const publicUserColumns = {
   id: tables.users.id,
   email: tables.users.email,
@@ -74,7 +51,7 @@ const publicTokenColumns = {
   createdAt: tables.apiTokens.createdAt
 }
 
-function toUser(row: Omit<UserRow, 'passwordHash'>): User {
+function toUser(row: Pick<UserRow, keyof typeof publicUserColumns>): User {
   return {
     id: row.id,
     email: row.email,
@@ -102,115 +79,79 @@ function toApiToken(row: Omit<typeof tables.apiTokens.$inferSelect, 'tokenHash'>
 
 const actorOf = (user: Pick<UserRow, 'id' | 'role' | 'name'>): Actor => ({ id: user.id, role: user.role, name: user.name })
 
-function newSession(): IssuedSession {
-  return { token: generateToken('vss'), expiresAt: new Date(Date.now() + SESSION_TTL_MS) }
-}
+/** The password sign-in account of a user (Better Auth's `credential` provider). */
+const credential = (userId: string) => and(eq(tables.authAccounts.userId, userId), eq(tables.authAccounts.providerId, 'credential'))
 
-/** Stores a session by its token hash, with the client's IP and (truncated) user agent. */
-async function insertSession(tx: DbOrTx, userId: string, session: IssuedSession, meta: RequestMeta): Promise<void> {
-  await tx.insert(tables.sessions).values({
-    id: hashToken(session.token),
-    userId,
-    expiresAt: session.expiresAt,
-    ip: meta.ip ?? null,
-    userAgent: meta.userAgent?.slice(0, MAX_USER_AGENT) ?? null
-  })
+/** First `x-forwarded-for` entry (set by the proxy in front of the API), for audit entries. */
+function requestIp(headers: Headers): string | null {
+  return headers.get('x-forwarded-for')?.split(',')[0]?.trim() || null
 }
 
 /**
- * Authenticates with email + password and opens a session.
+ * Signs an editor in with email + password (Better Auth) and audits it.
  *
  * - No permission check (anonymous by definition); `ctx.actor` is ignored.
- * - Missing user, inactive, no password hash, ai role or wrong password: UNAUTHORIZED
- *   "Invalid email or password", identical in every case. The password is always verified (against a dummy
- *   hash when the user is missing), so timing does not reveal which emails have accounts.
- * - Stores the session by its token hash, sets `last_login_at`, deletes the user's expired sessions and audits
- *   `users.login` with the user as actor — all in one transaction.
- * - Rate limiting is the API route's concern, not this service's.
+ * - Missing user, wrong password, inactive user, ai user, no password: UNAUTHORIZED "Invalid email or password",
+ *   identical in every case. Better Auth hashes the password even for unknown emails, so timing does not reveal
+ *   which emails have accounts; inactive and ai users are refused only after the password check (auth.ts).
+ * - Sets `last_login_at` and audits `users.login` with the user as actor, in one transaction.
+ * - `headers`: the request's headers (IP and user agent are stored with the session). Returns the session cookie.
  */
-export async function login(ctx: ServiceContext, input: LoginInput, meta: RequestMeta): Promise<LoginResult> {
+export async function signIn(ctx: ServiceContext, auth: EditorAuth, input: LoginInput, headers: Headers): Promise<AuthResult<User>> {
   const { email, password } = parseInput(LoginInput, input)
-  const [user] = await ctx.db.select().from(tables.users).where(eq(tables.users.email, email))
-  const ok = await verifyPassword(password, user?.passwordHash ?? await getDummyHash())
-  if (!user || !ok || !user.passwordHash || !user.active || user.role === 'ai') throw invalidLogin()
-
-  const session = newSession()
-  const actor = actorOf(user)
-  return ctx.db.transaction(async (tx) => {
-    await tx.delete(tables.sessions).where(and(eq(tables.sessions.userId, user.id), lte(tables.sessions.expiresAt, new Date())))
-    await insertSession(tx, user.id, session, meta)
+  let result
+  try {
+    result = await auth.api.signInEmail({ body: { email, password, rememberMe: true }, headers, returnHeaders: true })
+  } catch (error) {
+    if (error instanceof APIError) throw invalidLogin()
+    throw error
+  }
+  const userId = result.response.user.id
+  const user = await ctx.db.transaction(async (tx) => {
     const [updated] = await tx.update(tables.users)
-      .set({ lastLoginAt: new Date(), updatedAt: user.updatedAt }) // signing in is not an edit of the user
-      .where(eq(tables.users.id, user.id))
+      .set({ lastLoginAt: new Date(), updatedAt: sql`${tables.users.updatedAt}` }) // signing in is not an edit of the user
+      .where(eq(tables.users.id, userId))
       .returning(publicUserColumns)
-    await recordAudit(tx, { actor, via: ctx.via }, {
+    await recordAudit(tx, { actor: actorOf(updated!), via: ctx.via }, {
       action: 'users.login',
       targetType: 'user',
-      targetId: user.id,
+      targetId: userId,
       summary: 'Signed in',
-      meta: { ip: meta.ip ?? null }
+      meta: { ip: requestIp(headers) }
     })
-    return { user: toUser(updated!), sessionToken: session.token, expiresAt: session.expiresAt }
+    return toUser(updated!)
   })
+  return { value: user, headers: result.headers }
 }
 
 /**
- * Ends a session. Deletes the row whose id is `hashToken(sessionToken)`.
- * Idempotent: an unknown token is not an error. Audits `users.logout` (actor = the session's user) when a row
- * was deleted.
+ * Ends the session of `headers`' cookie. Idempotent: without a valid session nothing happens. Audits
+ * `users.logout` when a session ended. Returns the headers that clear the cookie.
  */
-export async function logout(ctx: ServiceContext, sessionToken: string): Promise<void> {
-  await ctx.db.transaction(async (tx) => {
-    const [deleted] = await tx.delete(tables.sessions)
-      .where(eq(tables.sessions.id, hashToken(sessionToken)))
-      .returning({ userId: tables.sessions.userId })
-    if (!deleted) return
-    const [user] = await tx.select().from(tables.users).where(eq(tables.users.id, deleted.userId))
-    await recordAudit(tx, { actor: user ? actorOf(user) : ctx.actor, via: ctx.via }, {
-      action: 'users.logout',
-      targetType: 'user',
-      targetId: deleted.userId,
-      summary: 'Signed out'
-    })
+export async function signOut(ctx: ServiceContext, auth: EditorAuth, headers: Headers): Promise<Headers> {
+  const session = await auth.api.getSession({ headers, query: { disableRefresh: true } })
+  if (!session) return new Headers()
+  const result = await auth.api.signOut({ headers, returnHeaders: true })
+  const user = session.user as unknown as Pick<UserRow, 'id' | 'role' | 'name'>
+  await recordAudit(ctx.db, { actor: actorOf(user), via: ctx.via }, {
+    action: 'users.logout',
+    targetType: 'user',
+    targetId: user.id,
+    summary: 'Signed out'
   })
+  return result.headers
 }
 
 /**
- * Turns a session cookie value into an actor.
- *
- * - Returns `null` (never throws for a bad token) when the token is unknown, expired, or its user is inactive
- *   or an ai user. Deletes the session row when it is expired.
- * - Sliding expiry: when less than SESSION_RENEW_THRESHOLD_MS remains, pushes `expires_at` to
- *   now + SESSION_TTL_MS and returns `renewed: true`.
- * - No audit entry (this runs on every request).
+ * The actor of the session cookie in `headers`, or `null` (never throws for a bad cookie): no or unknown session,
+ * expired, or the user is inactive or an ai user. Better Auth extends a used session at most once a day (sliding
+ * expiry); the returned headers then carry the renewed cookie. No audit entry (this runs on every request).
  */
-export async function resolveSession(ctx: ServiceContext, sessionToken: string): Promise<ResolvedSession | null> {
-  if (!sessionToken.startsWith('vss_')) return null
-  const id = hashToken(sessionToken)
-  const [row] = await ctx.db
-    .select({
-      expiresAt: tables.sessions.expiresAt,
-      user: { id: tables.users.id, role: tables.users.role, name: tables.users.name, active: tables.users.active }
-    })
-    .from(tables.sessions)
-    .innerJoin(tables.users, eq(tables.users.id, tables.sessions.userId))
-    .where(eq(tables.sessions.id, id))
-  if (!row) return null
-
-  const now = Date.now()
-  if (row.expiresAt.getTime() <= now) {
-    await ctx.db.delete(tables.sessions).where(eq(tables.sessions.id, id))
-    return null
-  }
-  if (!row.user.active || row.user.role === 'ai') return null
-
-  const resolved: ResolvedSession = { actor: actorOf(row.user), expiresAt: row.expiresAt, renewed: false }
-  if (row.expiresAt.getTime() - now < SESSION_RENEW_THRESHOLD_MS) {
-    resolved.expiresAt = new Date(now + SESSION_TTL_MS)
-    resolved.renewed = true
-    await ctx.db.update(tables.sessions).set({ expiresAt: resolved.expiresAt }).where(eq(tables.sessions.id, id))
-  }
-  return resolved
+export async function resolveSession(ctx: ServiceContext, auth: EditorAuth, headers: Headers): Promise<AuthResult<Actor | null>> {
+  const result = await auth.api.getSession({ headers, returnHeaders: true })
+  const user = result.response?.user as unknown as Pick<UserRow, 'id' | 'role' | 'name' | 'active'> | undefined
+  const actor = user && user.active && user.role !== 'ai' ? actorOf(user) : null
+  return { value: actor, headers: result.headers }
 }
 
 /**
@@ -306,7 +247,10 @@ export async function createUser(ctx: ServiceContext, input: CreateUserInput): P
 
   try {
     return await ctx.db.transaction(async (tx) => {
-      const [created] = await tx.insert(tables.users).values({ email, name, role, passwordHash }).returning(publicUserColumns)
+      const [created] = await tx.insert(tables.users).values({ email, name, role }).returning(publicUserColumns)
+      if (passwordHash) {
+        await tx.insert(tables.authAccounts).values({ accountId: created!.id, providerId: 'credential', userId: created!.id, password: passwordHash })
+      }
       await recordAudit(tx, ctx, {
         action: 'users.manage',
         targetType: 'user',
@@ -329,7 +273,7 @@ export async function createUser(ctx: ServiceContext, input: CreateUserInput): P
  *   admin row is locked (SELECT … FOR UPDATE, in id order so concurrent calls cannot deadlock) and the others are
  *   counted; none left → CONFLICT "At least one active admin is required".
  * - An actor may not deactivate or change the role of their own account (CONFLICT) — prevents lockout.
- * - Deactivating deletes the user's sessions; becoming `ai` also deletes sessions and clears the password hash;
+ * - Deactivating deletes the user's sessions; becoming `ai` also deletes sessions and removes the password;
  *   leaving `ai` revokes their `mcp` tokens.
  * - Audits `users.manage` with before/after of changed fields in meta. No change → no write, no audit.
  */
@@ -375,13 +319,14 @@ export async function updateUser(ctx: ServiceContext, id: string, input: UpdateU
       }
 
       const becameAi = after.role === 'ai' && before.role !== 'ai'
-      if (deactivated || becameAi) await tx.delete(tables.sessions).where(eq(tables.sessions.userId, userId))
+      if (deactivated || becameAi) await tx.delete(tables.authSessions).where(eq(tables.authSessions.userId, userId))
+      if (becameAi) await tx.delete(tables.authAccounts).where(credential(userId))
       if (before.role === 'ai' && after.role !== 'ai') {
         await tx.delete(tables.apiTokens).where(and(eq(tables.apiTokens.userId, userId), eq(tables.apiTokens.scope, 'mcp')))
       }
 
       const [updated] = await tx.update(tables.users)
-        .set({ ...after, ...(becameAi ? { passwordHash: null } : {}) })
+        .set(after)
         .where(eq(tables.users.id, userId))
         .returning(publicUserColumns)
       await recordAudit(tx, ctx, {
@@ -402,18 +347,18 @@ export async function updateUser(ctx: ServiceContext, id: string, input: UpdateU
 /**
  * Changes a password.
  * - Own password (`userId` omitted or equal to the actor): requires a correct `currentPassword`
- *   (VALIDATION on `currentPassword` otherwise). No action permission needed.
- * - Another user's password: permission `users.manage`; `currentPassword` not required.
+ *   (VALIDATION on `currentPassword` otherwise). No action permission needed. Better Auth revokes the caller's
+ *   other sessions and issues a fresh one for this browser; the returned headers carry its cookie.
+ * - Another user's password: permission `users.manage`; `currentPassword` not required. All of their sessions end.
  * - Target must not be an ai user (VALIDATION).
- * - Stores the new hash, deletes all of the target's sessions and audits `users.password` without secrets.
- * - When the caller changed their own password, a fresh session is opened for them in the same transaction and
- *   returned so the route can re-issue the cookie; `null` otherwise.
+ * - Audits `users.password` without secrets.
  */
 export async function changePassword(
   ctx: ServiceContext,
+  auth: EditorAuth,
   input: ChangePasswordInput,
-  meta: RequestMeta = {}
-): Promise<IssuedSession | null> {
+  headers: Headers
+): Promise<Headers | null> {
   if (!ctx.actor) throw unauthorized()
   const actor = ctx.actor
   const { currentPassword, newPassword, userId } = parseInput(ChangePasswordInput, input)
@@ -421,32 +366,37 @@ export async function changePassword(
   const targetId = userId ? userId.toLowerCase() : actor.id
   const self = targetId === actor.id
   if (!self) assertCan(actor, 'users.manage')
-  const passwordHash = await hashPassword(newPassword)
 
-  return ctx.db.transaction(async (tx) => {
-    const [user] = await tx.select().from(tables.users).where(eq(tables.users.id, targetId)).for('update')
-    if (!user) throw notFound('User not found')
-    if (user.role === 'ai') throw validation('AI users cannot have a password')
-    if (self) {
-      const correct = !!currentPassword && !!user.passwordHash && await verifyPassword(currentPassword, user.passwordHash)
-      if (!correct) throw validation('Invalid input', [{ path: 'currentPassword', message: 'Current password is incorrect' }])
-    }
+  const [user] = await ctx.db.select().from(tables.users).where(eq(tables.users.id, targetId))
+  if (!user) throw notFound('User not found')
+  if (user.role === 'ai') throw validation('AI users cannot have a password')
 
-    await tx.update(tables.users).set({ passwordHash }).where(eq(tables.users.id, targetId))
-    await tx.delete(tables.sessions).where(eq(tables.sessions.userId, targetId))
-    let issued: IssuedSession | null = null
-    if (self) {
-      issued = newSession()
-      await insertSession(tx, targetId, issued, meta)
+  const wrongCurrent = () => validation('Invalid input', [{ path: 'currentPassword', message: 'Current password is incorrect' }])
+  let issued: Headers | null = null
+  if (self) {
+    if (!currentPassword) throw wrongCurrent()
+    try {
+      const result = await auth.api.changePassword({ body: { currentPassword, newPassword, revokeOtherSessions: true }, headers, returnHeaders: true })
+      issued = result.headers
+    } catch (error) {
+      if (error instanceof APIError) throw wrongCurrent()
+      throw error
     }
-    await recordAudit(tx, ctx, {
-      action: 'users.password',
-      targetType: 'user',
-      targetId,
-      summary: self ? 'Changed own password' : `Set password of ${user.email}`
+  } else {
+    const passwordHash = await hashPassword(newPassword)
+    await ctx.db.transaction(async (tx) => {
+      const updated = await tx.update(tables.authAccounts).set({ password: passwordHash, updatedAt: new Date() }).where(credential(targetId)).returning({ id: tables.authAccounts.id })
+      if (!updated.length) await tx.insert(tables.authAccounts).values({ accountId: targetId, providerId: 'credential', userId: targetId, password: passwordHash })
+      await tx.delete(tables.authSessions).where(eq(tables.authSessions.userId, targetId))
     })
-    return issued
+  }
+  await recordAudit(ctx.db, ctx, {
+    action: 'users.password',
+    targetType: 'user',
+    targetId,
+    summary: self ? 'Changed own password' : `Set password of ${user.email}`
   })
+  return issued
 }
 
 /**

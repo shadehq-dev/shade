@@ -1,8 +1,10 @@
 import {
   createDeployTrigger,
+  createEditorAuth,
   createLocalStorage,
   createS3Storage,
   type DeployTrigger,
+  type EditorAuth,
   type HookRunner,
   type StorageDriver,
   SYSTEM_ACTOR_ID
@@ -22,6 +24,8 @@ export interface Runtime {
   config: Config
   db: Database
   readonly storage: StorageDriver
+  /** Better Auth for editors (sessions, passwords), created on first use. */
+  readonly auth: EditorAuth
   readonly deploy: DeployTrigger
   /** Loads the enabled plugins on first call (see loadPlugins); start-up calls it before serving. */
   plugins(): Promise<LoadedPlugins>
@@ -36,6 +40,7 @@ export interface Runtime {
 export function createRuntime(config: Config): Runtime {
   const { db, close: closeDb } = createDbWithClose(config)
   let storage: StorageDriver | undefined
+  let auth: EditorAuth | undefined
   let deploy: DeployTrigger | undefined
   let plugins: Promise<LoadedPlugins> | undefined
   let stopJobs: (() => void) | undefined
@@ -43,6 +48,10 @@ export function createRuntime(config: Config): Runtime {
   const runtime: Runtime = {
     config,
     db,
+    get auth() {
+      auth ??= createEditorAuth({ db, secret: config.APP_SECRET, baseURL: config.PUBLIC_URL })
+      return auth
+    },
     get storage() {
       storage ??= config.STORAGE_DRIVER === 's3'
         ? createS3Storage({
