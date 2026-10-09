@@ -38,18 +38,18 @@ export default createConfigForNuxt({
     rules: restrict(INSIDE)
   },
   {
-    files: ['shade/features/**', 'shade/blocks/**'],
+    files: ['shade/features/**', 'shade/blocks/**', 'shade/fields/**'],
     rules: restrict(INSIDE, NO_PLUGINS)
   },
   {
-    files: ['shade/features/*/shared/**', 'shade/plugins/*/shared/**'],
+    files: ['shade/features/*/shared/**', 'shade/plugins/*/shared/**', 'shade/fields/*/shared.ts', 'shade/fields/shared.ts', 'shade/fields/types.ts', 'shade/fields/base.ts'],
     rules: restrict(INSIDE, NO_PLUGINS, {
       group: ['**/server', '**/server/**', '**/admin', '**/admin/**', '**/site', '**/site/**', ...SERVER_ONLY],
       message: 'shared/ is browser-safe: types and input schemas only (decision 0009).'
     })
   },
   {
-    files: ['shade/features/*/admin/**', 'shade/features/*/site/**', 'shade/plugins/*/admin/**', 'shade/plugins/*/site/**'],
+    files: ['shade/features/*/admin/**', 'shade/features/*/site/**', 'shade/plugins/*/admin/**', 'shade/plugins/*/site/**', 'shade/fields/*/admin/**'],
     rules: restrict(INSIDE, NO_PLUGINS, {
       group: [...SERVER_PARTS, ...SERVER_ONLY],
       message: 'admin/ and site/ run in the browser or the site build: no server code (decision 0009). Use shared/ or the API.'

@@ -28,6 +28,7 @@ Decisions 0009–0019 describe where the codebase is going. The stack below desc
 - shade/ (`@shadecms/shade`): everything shared, organised by feature (see docs/architecture.md):
   - platform/: service context, errors, permissions, hooks, database client and migrations, module loader.
   - features/<name>/shared: browser-safe types and input schemas. features/<name>/server: tables (`*.sql.ts`), services, tests. features/<name>/admin: the feature's admin screens (pages, components, composables), mounted by apps/admin/modules/shade-features.ts.
+  - fields/<kind>: one folder per field type (shared.ts, server.ts, admin/); the content engine looks types up instead of switching over kinds.
   - blocks/: block definitions (Zod props, editor fields, variants, Astro component) — single source of truth.
   - sdk/: typed read client for the public API. exports/: the `schema` and `core` entry points for the apps.
   - plugins/<name>: the plugin catalog (0011): same parts as a feature plus `plugin.ts` and its migrations; `plugins/catalog.ts` lists them and which are on. See docs/plugins.md.

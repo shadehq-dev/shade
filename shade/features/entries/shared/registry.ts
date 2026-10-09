@@ -2,6 +2,7 @@ import type { FieldDescriptor } from './fields'
 import type { CollectionConfig } from './define'
 import { planCollection, type TablePlan } from './plan'
 import { columnName, RESERVED_NAMES, snakeCase, tableName } from './naming'
+import { fieldType, type SharedFieldType } from '../../../fields/shared'
 
 // Same pattern as the block registry: filled once at startup (API) or at import time (admin, site).
 const registry = new Map<string, CollectionConfig>()
@@ -35,8 +36,6 @@ const CORE_TABLES = new Set(['users', 'sessions', 'api_tokens', 'audit_log', 'th
 
 const KEBAB = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/
 const CAMEL = /^[a-z][a-zA-Z0-9]*$/
-const SCALAR_KINDS = new Set(['text', 'textarea', 'email', 'url', 'slug', 'number', 'toggle', 'date', 'select'])
-const TEXT_KINDS = new Set(['text', 'textarea', 'email', 'url', 'slug'])
 
 export interface ValidateCollectionsOptions {
   /**
@@ -86,42 +85,28 @@ export function validateCollections(collections: readonly CollectionConfig[], op
         const column = columnName(...prefix, field.name)
         if (columns.has(column)) problems.push(`${label}: name clashes with another field ("${column}")`)
         columns.add(column)
-        if ((field.index || field.unique) && !SCALAR_KINDS.has(field.kind)) {
+        const type = fieldType(field)
+        if ((field.index || field.unique) && !type.scalar) {
           problems.push(`${label}: index/unique is only allowed on scalar fields`)
         }
 
-        switch (field.kind) {
-          case 'relation': {
-            const target = bySlug.get(field.to)
-            if (!target) problems.push(`${label}: relation to unknown collection "${field.to}"`)
-            else if (target.singleton) problems.push(`${label}: singletons cannot be relation targets`)
-            break
-          }
-          case 'blocks':
-            for (const type of blockTypes ? field.allowed ?? [] : []) {
-              if (!blockTypes!.has(type)) problems.push(`${label}: unknown block type "${type}"`)
-            }
-            break
-          case 'group':
-            visit(field.fields, [...path, field.name], [...prefix, field.name], columns)
-            break
-          case 'repeater':
-            visit(field.fields, [...path, field.name], [], new Set())
-            break
-        }
+        type.validate?.(field, { label, problems, collections: bySlug, blockTypes: blockTypes ?? undefined })
+        const nested = type.nested?.(field)
+        if (nested?.table === 'same') visit(nested.fields, [...path, field.name], [...prefix, field.name], columns)
+        else if (nested) visit(nested.fields, [...path, field.name], [], new Set())
       }
     }
     visit(collection.fields, [], [], new Set())
 
-    const checkTop = (name: string | undefined, what: string, kinds: Set<string>) => {
+    const checkTop = (name: string | undefined, what: string, allowed: (type: SharedFieldType) => boolean | undefined) => {
       if (name === undefined) return undefined
       const field = top.get(name)
       if (!field) problems.push(`${where}: ${what} "${name}" is not a top-level field`)
-      else if (!kinds.has(field.kind)) problems.push(`${where}: ${what} "${name}" must be a text or slug field`)
+      else if (!allowed(fieldType(field))) problems.push(`${where}: ${what} "${name}" must be a text or slug field`)
       return field
     }
-    checkTop(collection.titleField, 'titleField', TEXT_KINDS)
-    const slugField = checkTop(collection.slugField, 'slugField', new Set(['slug', 'text']))
+    checkTop(collection.titleField, 'titleField', type => type.title)
+    const slugField = checkTop(collection.slugField, 'slugField', type => type.slugSource)
     if (slugField && !slugField.unique) problems.push(`${where}: slugField "${slugField.name}" should be unique`)
 
     const listable = new Set([...top.keys(), 'status', 'createdAt', 'updatedAt', 'publishedAt'])
@@ -131,7 +116,7 @@ export function validateCollections(collections: readonly CollectionConfig[], op
     for (const definition of collection.indexes ?? []) {
       for (const name of definition.fields) {
         const field = top.get(name)
-        if (!field || !SCALAR_KINDS.has(field.kind)) problems.push(`${where}: indexes reference "${name}", which is not a top-level scalar field`)
+        if (!field || !fieldType(field).scalar) problems.push(`${where}: indexes reference "${name}", which is not a top-level scalar field`)
       }
     }
     if (collection.publicApi) {

@@ -3,6 +3,7 @@ import type { DropdownMenuItem, TableColumn } from '@nuxt/ui'
 import type { Entry, EntryFilter } from '../../../../shared/entries'
 import type { FieldDescriptor } from '../../../../shared/fields'
 import type { Paginated } from '../../../../../../platform/common'
+import { fieldType } from '../../../../../../fields/shared'
 
 /**
  * Generic list screen for a collection. Singletons go straight to their edit screen.
@@ -88,36 +89,10 @@ function toggleSort(key: string) {
 
 function format(field: FieldDescriptor | undefined, value: unknown): string {
   if (value === null || value === undefined || value === '') return '—'
-  switch (field?.kind) {
-    case 'select':
-      return field.options.find(option => option.value === value)?.label ?? String(value)
-    case 'toggle':
-      return value ? t('entries.values.yes') : t('entries.values.no')
-    case 'date':
-      return field.time ? new Date(String(value)).toLocaleString() : new Date(`${value}T00:00:00`).toLocaleDateString()
-    case 'number':
-      return Number(value).toLocaleString()
-    case 'link': {
-      const link = value as { kind: string, url?: string }
-      return link.kind === 'url' ? link.url ?? '—' : t('entries.values.pageLink')
-    }
-    case 'relation':
-      return Array.isArray(value) ? t('entries.values.linkedCount', { count: value.length }) : t('entries.values.linked')
-    case 'image':
-    case 'file':
-      return t('entries.values.attached')
-    case 'repeater':
-      return t('entries.values.items', (value as unknown[]).length)
-    case 'richtext':
-    case 'blocks':
-    case 'group':
-      return '…'
-    default:
-      return String(value)
-  }
+  if (!field) return String(value)
+  const cell = fieldType(field).cell
+  return cell ? cell(field, value, t) : String(value)
 }
-
-const SORTABLE_KINDS = new Set(['text', 'textarea', 'email', 'url', 'slug', 'number', 'date', 'select', 'toggle'])
 
 const sortHeader = (label: string, key: string) => () => h(UButton, {
   color: 'neutral',
@@ -171,7 +146,7 @@ const columns = computed<TableColumn<Entry>[]>(() => [
     const isTitle = name === titleField.value
     return {
       id: name,
-      header: field && SORTABLE_KINDS.has(field.kind) ? sortHeader(field.label, name) : field?.label ?? name,
+      header: field && fieldType(field).scalar ? sortHeader(field.label, name) : field?.label ?? name,
       cell: ({ row }) => {
         const text = format(field, row.original.data[name])
         return isTitle ? h('span', { class: 'font-medium text-highlighted' }, text === '—' ? t('entries.list.untitled') : text) : text

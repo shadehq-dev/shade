@@ -7,6 +7,8 @@ import type { PgColumn, PgTable } from 'drizzle-orm/pg-core'
 import { validation } from '../../../platform/errors'
 import { likePattern, normalizeUuid } from '../../../platform/service-helpers'
 import { column, type Model } from './model'
+import { fieldType } from '../../../fields/shared'
+import { serverFieldType, type FilterValueType } from '../../../fields/server'
 
 /*
  * `where` / `sort` / `search` of entry lists → SQL. Paths address columns of the entry's own table: scalar fields,
@@ -15,7 +17,7 @@ import { column, type Model } from './model'
  * column's type. Values are always bound parameters.
  */
 
-type ValueType = 'text' | 'number' | 'boolean' | 'date' | 'datetime' | 'uuid'
+type ValueType = FilterValueType
 
 interface Target {
   column: PgColumn
@@ -44,32 +46,17 @@ function resolvePath(fields: readonly FieldDescriptor[], table: PgTable, path: s
     const field = level.find(candidate => candidate.name === segment)
     if (!field) return null
     const last = index === segments.length - 1
-    if (field.kind === 'group' && !last) {
+    const nested = fieldType(field).nested?.(field)
+    if (nested?.table === 'same' && !last) {
       prefix.push(field.name)
-      level = field.fields
+      level = nested.fields
       continue
     }
     if (!last) return null
+    const found = serverFieldType(field).filter?.(field)
+    if (!found) return null
     const name = columnName(...prefix, field.name)
-    switch (field.kind) {
-      case 'text':
-      case 'textarea':
-      case 'email':
-      case 'url':
-      case 'slug':
-      case 'select':
-        return { column: column(table, name), type: 'text', numeric: false }
-      case 'number':
-        return { column: column(table, name), type: 'number', numeric: !!field.decimals }
-      case 'toggle':
-        return { column: column(table, name), type: 'boolean', numeric: false }
-      case 'date':
-        return { column: column(table, name), type: field.time ? 'datetime' : 'date', numeric: false }
-      case 'relation':
-        return field.many ? null : { column: column(table, `${name}_id`), type: 'uuid', numeric: false }
-      default:
-        return null
-    }
+    return { column: column(table, found.suffix ? `${name}_${found.suffix}` : name), type: found.type, numeric: !!found.numeric }
   }
   return null
 }

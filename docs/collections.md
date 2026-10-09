@@ -162,3 +162,19 @@ const members = await shade.collection<EntryData<typeof teamMembers>>('team-memb
   sort: 'name'
 })
 ```
+
+## Field types
+
+Each field kind is one folder, `shade/fields/<kind>/` (decision 0009):
+
+| File | What it holds |
+| --- | --- |
+| `shared.ts` | The descriptor type (`TextField`), its Zod schema, its columns (`plan`), model checks, flags (`scalar`, `title`, `slugSource`), structure (`nested`, `joins`), the empty value and the list cell. Browser-safe. |
+| `server.ts` | Row mapping (`toColumns`, `fromColumns`), the filterable column, references and referrers. |
+| `admin/` | The editor component (`FieldText.vue`), named by `component` in `shared.ts`. |
+
+The engine (`features/entries`) looks a field's type up (`fieldType(field)`, `serverFieldType(field)`) instead of
+switching over kinds; it only knows the three structures a type can have: its own columns, nested fields in the
+same table (group) or a child table (repeater), and a join table (many relation). Adding a field type: a folder
+with those parts, its kind in `FIELD_KINDS`, and one line in `fields/shared.ts` and `fields/server.ts`.
+

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { FIELD_TYPES } from '@shadecms/shade/fields'
 import type { FieldDescriptor } from '@shadecms/shade/schema'
 
 /**
@@ -17,27 +18,8 @@ const emit = defineEmits<{
   'update:modelValue': [value: unknown]
 }>()
 
-const components = {
-  text: resolveComponent('FieldText'),
-  email: resolveComponent('FieldText'),
-  url: resolveComponent('FieldText'),
-  slug: resolveComponent('FieldText'),
-  textarea: resolveComponent('FieldTextarea'),
-  richtext: resolveComponent('FieldRichText'),
-  link: resolveComponent('FieldLink'),
-  image: resolveComponent('FieldImage'),
-  file: resolveComponent('FieldFile'),
-  select: resolveComponent('FieldSelect'),
-  toggle: resolveComponent('FieldToggle'),
-  number: resolveComponent('FieldNumber'),
-  date: resolveComponent('FieldDate'),
-  relation: resolveComponent('FieldRelation'),
-  group: resolveComponent('FieldGroup'),
-  repeater: resolveComponent('FieldRepeater'),
-  blocks: resolveComponent('FieldBlocks')
-} satisfies Record<FieldDescriptor['kind'], unknown>
-
-const component = computed(() => components[props.field.kind])
+// Each field type names its editor component (shade/fields/<kind>/admin).
+const component = computed(() => resolveComponent(FIELD_TYPES[props.field.kind].component))
 const fieldPath = computed(() => props.path ?? props.field.name)
 const issue = useFieldIssue(fieldPath)
 </script>

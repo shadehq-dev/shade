@@ -1,0 +1,39 @@
+import type { FieldDescriptor } from '../features/entries/shared/fields'
+
+/** A column value's type for filtering (`where`), which decides the allowed operators and value checks. */
+export type FilterValueType = 'text' | 'number' | 'boolean' | 'date' | 'datetime' | 'uuid'
+
+/** References found in entry data (see features/entries/server/refs.ts). */
+export interface FoundReferences {
+  media: { id: string, path: string, image: boolean }[]
+  entries: { collection: string, id: string, path: string }[]
+  pages: { id: string, path: string }[]
+}
+
+/** Pseudo-target of `referrer` for media-library items (anything else is a collection slug). */
+export const MEDIA_TARGET = '#media'
+
+/** Row access for one field: `prop()` is its column's Drizzle property, `prop('id')` that of `<name>_id`. */
+export interface ColumnAccess {
+  prop: (suffix?: string) => string
+}
+
+/**
+ * The server part of a field type: `fields/<kind>/server.ts`. Everything is optional; the defaults treat the
+ * value as one column (`value ?? null` both ways), not filterable, without references.
+ */
+export interface ServerFieldType<F extends FieldDescriptor = FieldDescriptor> {
+  /** Column values (by Drizzle property) for a value. */
+  toColumns?: (field: F, value: unknown, access: ColumnAccess) => Record<string, unknown>
+  /** The value, read back from a row. */
+  fromColumns?: (field: F, row: Record<string, unknown>, access: ColumnAccess) => unknown
+  /** The column a `where` on this field compares (`suffix` appended to the column name), or null when not filterable. */
+  filter?: (field: F) => { suffix?: string, type: FilterValueType, numeric?: boolean } | null
+  /** Adds the media, entries and pages `value` refers to; `path` is the field's dotted path. */
+  references?: (field: F, value: unknown, path: string, found: FoundReferences) => void
+  /**
+   * Whether this field can refer to `target` (a collection slug or MEDIA_TARGET), and where: the column (`suffix`)
+   * holding the id, or a JSON column searched for it (`json`).
+   */
+  referrer?: (field: F, target: string) => { suffix?: string, json?: boolean } | null
+}

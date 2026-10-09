@@ -5,5 +5,5 @@
     "types": ["node"]
   },
   "include": ["**/*.ts"],
-  "exclude": ["node_modules", "blocks/astro", ".astro", "features/*/admin", "plugins/*/admin", "plugins/*/site", "plugins/site.ts"]
+  "exclude": ["node_modules", "blocks/astro", ".astro", "features/*/admin", "fields/*/admin", "plugins/*/admin", "plugins/*/site", "plugins/site.ts"]
 }

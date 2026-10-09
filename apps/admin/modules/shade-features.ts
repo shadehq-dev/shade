@@ -11,6 +11,7 @@ import type { NuxtPage } from 'nuxt/schema'
  * - `components/`  auto-imported by file name (no folder prefix),
  * - `composables/` and `utils/` auto-imported,
  * - `locales/`     the feature's admin texts (`en.json`, `nl.json`), keys prefixed with the feature name.
+ * Field types' editor components (`shade/fields/<kind>/admin/`) are auto-imported the same way.
  * Plugins get the same treatment once they move into folders (roadmap step 6).
  */
 export default defineNuxtModule({
@@ -20,6 +21,13 @@ export default defineNuxtModule({
     const adminDirs = readdirSync(featuresDir)
       .map(name => join(featuresDir, name, 'admin'))
       .filter(dir => existsSync(dir))
+    // Field types keep their editor component in fields/<kind>/admin (decision 0009).
+    const fieldsDir = resolve(nuxt.options.rootDir, '../../shade/fields')
+    const fieldAdminDirs = readdirSync(fieldsDir)
+      .map(name => join(fieldsDir, name, 'admin'))
+      .filter(dir => existsSync(dir))
+    // Global, because FieldRenderer resolves them by the name each field type gives (`component`).
+    for (const dir of fieldAdminDirs) addComponentsDir({ path: dir, pathPrefix: false, global: true })
 
     const pages: NuxtPage[] = []
     const localeDirs = adminDirs.map(dir => join(dir, 'locales')).filter(dir => existsSync(dir))
@@ -45,7 +53,7 @@ export default defineNuxtModule({
     // Typecheck feature admin parts together with the app (`nuxt typecheck`).
     nuxt.hook('prepare:types', ({ tsConfig }) => {
       tsConfig.include ??= []
-      for (const dir of adminDirs) tsConfig.include.push(join(relative(nuxt.options.buildDir, dir), '**/*'))
+      for (const dir of [...adminDirs, ...fieldAdminDirs]) tsConfig.include.push(join(relative(nuxt.options.buildDir, dir), '**/*'))
     })
   }
 })

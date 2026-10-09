@@ -4,7 +4,8 @@ import type { FieldDescriptor } from '../shared/fields'
 import type { ValidationIssue } from '../../../platform/common'
 import { eq, inArray, sql, type SQL } from 'drizzle-orm'
 import type { PgTable } from 'drizzle-orm/pg-core'
-import { findMediaReferences } from '../../media/server/media'
+import { fieldType } from '../../../fields/shared'
+import { MEDIA_TARGET, serverFieldType, type FoundReferences } from '../../../fields/server'
 import { childTable, column, resolveModel, type Model, type Side } from './model'
 
 /*
@@ -13,27 +14,10 @@ import { childTable, column, resolveModel, type Model, type Side } from './model
  * these checks produce the user-facing errors (VALIDATION / CONFLICT with paths and titles).
  */
 
-export interface References {
-  media: { id: string, path: string, image: boolean }[]
-  entries: { collection: string, id: string, path: string }[]
-  pages: { id: string, path: string }[]
-}
+/** References found in entry data: media, other entries and pages, each with its dotted path. */
+export type References = FoundReferences
 
-/** Every `{ kind: 'page', pageId }` link anywhere in a JSON value (block trees), with its dotted location. */
-export function findPageLinks(value: unknown, location = ''): { pageId: string, location: string }[] {
-  const out: { pageId: string, location: string }[] = []
-  const visit = (node: unknown, at: string) => {
-    if (Array.isArray(node)) {
-      node.forEach((item, index) => visit(item, at ? `${at}.${index}` : String(index)))
-    } else if (node && typeof node === 'object') {
-      const record = node as Record<string, unknown>
-      if (record.kind === 'page' && typeof record.pageId === 'string') out.push({ pageId: record.pageId, location: at })
-      for (const [key, child] of Object.entries(record)) visit(child, at ? `${at}.${key}` : key)
-    }
-  }
-  visit(value, location)
-  return out
-}
+export { findPageLinks } from '../../../fields/blocks/server'
 
 /** References in validated entry data. Paths are relative to `data` (`author`, `items.0.link`, `content.2.props.image`). */
 export function collectReferences(fields: readonly FieldDescriptor[], data: Record<string, unknown>, base = ''): References {
@@ -42,40 +26,26 @@ export function collectReferences(fields: readonly FieldDescriptor[], data: Reco
   for (const field of fields) {
     const value = data[field.name]
     if (value === null || value === undefined) continue
-    switch (field.kind) {
-      case 'image':
-      case 'file':
-        refs.media.push({ id: (value as { mediaId: string }).mediaId, path: at(field.name), image: field.kind === 'image' })
-        break
-      case 'relation':
-        for (const [index, id] of (field.many ? (value as string[]) : [value as string]).entries()) {
-          refs.entries.push({ collection: field.to, id, path: field.many ? `${at(field.name)}.${index}` : at(field.name) })
-        }
-        break
-      case 'link':
-        if ((value as { kind: string }).kind === 'page') refs.pages.push({ id: (value as { pageId: string }).pageId, path: at(field.name) })
-        break
-      case 'blocks':
-        for (const ref of findMediaReferences(value)) refs.media.push({ id: ref.mediaId, path: `${at(field.name)}.${ref.location}`, image: true })
-        for (const link of findPageLinks(value)) refs.pages.push({ id: link.pageId, path: `${at(field.name)}.${link.location}` })
-        break
-      case 'group': {
-        const nested = collectReferences(field.fields, value as Record<string, unknown>, at(field.name))
-        refs.media.push(...nested.media)
-        refs.entries.push(...nested.entries)
-        refs.pages.push(...nested.pages)
-        break
-      }
-      case 'repeater':
-        for (const [index, item] of (value as Record<string, unknown>[]).entries()) {
-          const nested = collectReferences(field.fields, item, `${at(field.name)}.${index}`)
-          refs.media.push(...nested.media)
-          refs.entries.push(...nested.entries)
-          refs.pages.push(...nested.pages)
-        }
-        break
+    const nested = fieldType(field).nested?.(field)
+    const found = !nested
+      ? [serverFieldType(field).references ? collect(field, value, at(field.name)) : null]
+      : nested.table === 'same'
+        ? [collectReferences(nested.fields, value as Record<string, unknown>, at(field.name))]
+        : (value as Record<string, unknown>[]).map((item, index) => collectReferences(nested.fields, item, `${at(field.name)}.${index}`))
+    for (const nestedRefs of found) {
+      if (!nestedRefs) continue
+      refs.media.push(...nestedRefs.media)
+      refs.entries.push(...nestedRefs.entries)
+      refs.pages.push(...nestedRefs.pages)
     }
   }
+  return refs
+}
+
+/** The references one field type reports for its value. */
+function collect(field: FieldDescriptor, value: unknown, path: string): References {
+  const refs: References = { media: [], entries: [], pages: [] }
+  serverFieldType(field).references!(field, value, path, refs)
   return refs
 }
 
@@ -130,7 +100,6 @@ export async function altTextIssues(db: DbOrTx, refs: References): Promise<Valid
 }
 
 /** Pseudo target for `referrers`: columns that can hold a media id (image/file fields, block trees). */
-const MEDIA = '#media'
 
 /** A column that can point at an entry of the target collection, and the chain of tables up to its side's root. */
 interface Referrer {
@@ -151,28 +120,17 @@ function referrers(model: Model, side: Side, target: string): Referrer[] {
       const name = columnName(...prefix, field.name)
       const fieldPath = [...path, ...prefix, field.name]
       const at = fieldPath.join('.')
-      switch (field.kind) {
-        case 'relation':
-          if (field.to !== target) break
-          if (field.many) out.push({ side, chain: [...chain, childTable(side, fieldPath)], column: `${tableName(field.to)}_id`, json: false, path: at })
-          else out.push({ side, chain, column: `${name}_id`, json: false, path: at })
-          break
-        case 'image':
-        case 'file':
-          if (target === MEDIA) out.push({ side, chain, column: `${name}_id`, json: false, path: at })
-          break
-        case 'link':
-          if (target === 'pages') out.push({ side, chain, column: `${name}_page_id`, json: false, path: at })
-          break
-        case 'blocks':
-          if (target === 'pages' || target === MEDIA) out.push({ side, chain, column: name, json: true, path: at })
-          break
-        case 'group':
-          visit(field.fields, chain, path, [...prefix, field.name])
-          break
-        case 'repeater':
-          visit(field.fields, [...chain, childTable(side, fieldPath)], fieldPath, [])
-          break
+      const type = fieldType(field)
+      const nested = type.nested?.(field)
+      if (nested?.table === 'same') {
+        visit(nested.fields, chain, path, [...prefix, field.name])
+      } else if (nested) {
+        visit(nested.fields, [...chain, childTable(side, fieldPath)], fieldPath, [])
+      } else if (type.joins?.(field) === target) {
+        out.push({ side, chain: [...chain, childTable(side, fieldPath)], column: `${tableName(target)}_id`, json: false, path: at })
+      } else {
+        const found = serverFieldType(field).referrer?.(field, target)
+        if (found) out.push({ side, chain, column: found.suffix ? `${name}_${found.suffix}` : name, json: !!found.json, path: at })
       }
     }
   }
@@ -251,7 +209,7 @@ export async function findMediaUsers(db: DbOrTx, id: string): Promise<MediaUser[
     const model = resolveModel(config.slug)
     const hits = new Map<string, { in: Set<'latest' | 'published'>, locations: Set<string> }>()
     for (const side of [model.main, model.versions].filter((s): s is Side => s !== null)) {
-      for (const referrer of referrers(model, side, MEDIA)) {
+      for (const referrer of referrers(model, side, MEDIA_TARGET)) {
         const holder = referrer.chain[referrer.chain.length - 1]!
         const target = column(holder, referrer.column)
         const condition = referrer.json ? sql`${target}::text like ${`%"${id}"%`}` : eq(target, id)
