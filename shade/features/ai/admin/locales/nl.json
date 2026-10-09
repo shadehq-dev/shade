@@ -6,7 +6,8 @@
       "actions": {
         "openInEditor": "Openen in de editor",
         "viewChanges": "Wijzigingen bekijken",
-        "revert": "Terugdraaien"
+        "revert": "Terugdraaien",
+        "label": "Acties voor {title}"
       },
       "columns": {
         "page": "Pagina",
@@ -21,7 +22,23 @@
         "superseded": "Vervangen"
       },
       "diffTitle": "Wijzigingen",
-      "comparing": "{title}: vergeleken met de vorige versie."
+      "comparing": "{title}: vergeleken met de vorige versie.",
+      "empty": "Geen AI-wijzigingen.",
+      "createdByAi": "De AI heeft deze pagina gemaakt.",
+      "revert": {
+        "title": "De AI-wijziging aan {title} terugdraaien?",
+        "description": "De versie ervoor wordt hersteld als nieuwe versie; de AI-wijziging blijft in de geschiedenis.",
+        "done": "Teruggedraaid",
+        "failed": "Terugdraaien mislukt"
+      },
+      "diff": {
+        "added": "Toegevoegd",
+        "removed": "Verwijderd",
+        "moved": "Verplaatst",
+        "changed": "Gewijzigd",
+        "style": "stijl",
+        "none": "Geen blokwijzigingen (de paginatekst of instellingen kunnen wel gewijzigd zijn)."
+      }
     }
   }
 }

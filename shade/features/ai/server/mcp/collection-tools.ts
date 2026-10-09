@@ -1,7 +1,12 @@
-import type { CollectionVerb } from '../../../entries/shared'
+import { getCollection, listCollections, type CollectionConfig, type CollectionVerb } from '../../../entries/shared'
+import type { FieldDescriptor } from '../../../entries/shared/fields'
 import type { Action } from '../../../../platform/actions'
-import { EntryFilter } from '../../../entries/shared/entries'
+import { EntryFilter, type Entry } from '../../../entries/shared/entries'
+import { createEntry, getEntry, getSingleton, listEntries, saveEntry } from '../../../entries/server/collections'
 import { Id } from '../../../../platform/common'
+import type { ServiceContext } from '../../../../platform/context'
+import { forbidden, notFound, validation } from '../../../../platform/errors'
+import { can } from '../../../../platform/permissions'
 import * as z from 'zod'
 import { defineTool } from './spec'
 
@@ -17,15 +22,70 @@ const collectionAction = (verb: CollectionVerb) => (input: { collection: string 
  * Writes are drafts only: there is no publish or delete tool, and `saveEntry` never touches the published version.
  */
 
+/**
+ * The collection, when its `ai` option allows `need`. Writes also require drafts: `validateCollections` already
+ * refuses `ai.write` without them, checked again because a save without drafts would go live at once.
+ */
+function aiCollection(slug: string, need: 'read' | 'write'): CollectionConfig {
+  const config = getCollection(slug)
+  if (!config) throw notFound(`Unknown collection "${slug}". Call list_collections for the available ones.`)
+  if (!config.ai || !config.ai[need]) throw forbidden('This collection is not available to AI')
+  if (need === 'write' && config.drafts === false) throw forbidden('This collection is not available to AI')
+  return config
+}
+
+/** The working copy; singletons have the single id "1". */
+async function readEntry(ctx: ServiceContext, config: CollectionConfig, id: string): Promise<Entry> {
+  if (!config.singleton) return getEntry(ctx, config.slug, id)
+  if (id !== '1') throw validation(`${config.labels.singular} is a single entry: use id "1"`)
+  return getSingleton(ctx, config.slug)
+}
+
+interface FieldSummary {
+  kind: string
+  name: string
+  label: string
+  required: boolean
+  help?: string
+  options?: unknown
+  to?: string
+  fields?: FieldSummary[]
+}
+
+/** A field as the model needs it to write valid data: nested fields (groups, repeaters) included. */
+function describeField(field: FieldDescriptor): FieldSummary {
+  const extra = field as { options?: unknown, to?: string, fields?: readonly FieldDescriptor[] }
+  return {
+    kind: field.kind,
+    name: field.name,
+    label: field.label,
+    required: !!field.required,
+    ...(field.help ? { help: field.help } : {}),
+    ...(extra.options !== undefined ? { options: extra.options } : {}),
+    ...(extra.to !== undefined ? { to: extra.to } : {}),
+    ...(extra.fields ? { fields: extra.fields.map(describeField) } : {})
+  }
+}
+
 export const listCollectionsTool = defineTool({
   name: 'list_collections',
   description: 'List the content types (collections) available to you, with their fields, so you can read and draft entries.',
   action: 'pages.read',
   readOnly: true,
   input: z.object({}),
-  // TODO(09-collections): listCollections() filtered to `ai.read`; fields as kind/name/label/options/required.
-  handler: async () => {
-    throw new Error('Not implemented')
+  handler: async (ctx) => {
+    // Only what this ai user can actually read: the `ai` option and the permission (which also hides collections
+    // of plugins that are off).
+    return listCollections()
+      .filter(config => config.ai && config.ai.read && can(ctx.actor, `collections.${config.slug}.read` as Action))
+      .map(config => ({
+        slug: config.slug,
+        labels: config.labels,
+        ...(config.description ? { description: config.description } : {}),
+        singleton: !!config.singleton,
+        canWrite: !!(config.ai && config.ai.write) && can(ctx.actor, `collections.${config.slug}.update` as Action),
+        fields: config.fields.map(describeField)
+      }))
   }
 })
 
@@ -41,9 +101,10 @@ export const listEntriesTool = defineTool({
     page: z.number().int().min(1).default(1),
     perPage: z.number().int().min(1).max(50).default(20)
   }),
-  // TODO(09-collections): require `ai.read`; listEntries(ctx, collection, …).
-  handler: async () => {
-    throw new Error('Not implemented')
+  handler: async (ctx, input) => {
+    aiCollection(input.collection, 'read')
+    const { collection, ...query } = input
+    return listEntries(ctx, collection, query)
   }
 })
 
@@ -53,10 +114,7 @@ export const getEntryTool = defineTool({
   action: collectionAction('read'),
   readOnly: true,
   input: z.object({ collection: CollectionSlug, id: z.string().min(1).max(64) }),
-  // TODO(09-collections): require `ai.read`; getEntry / getSingleton for id "1".
-  handler: async () => {
-    throw new Error('Not implemented')
-  }
+  handler: async (ctx, input) => readEntry(ctx, aiCollection(input.collection, 'read'), input.id)
 })
 
 export const createDraftEntryTool = defineTool({
@@ -65,9 +123,9 @@ export const createDraftEntryTool = defineTool({
   action: collectionAction('create'),
   readOnly: false,
   input: z.object({ collection: CollectionSlug, data: z.record(z.string(), z.unknown()) }),
-  // TODO(09-collections): require `ai.write`; createEntry(ctx, collection, { data, note: 'Created by AI' }).
-  handler: async () => {
-    throw new Error('Not implemented')
+  handler: async (ctx, input) => {
+    aiCollection(input.collection, 'write')
+    return createEntry(ctx, input.collection, { data: input.data, note: 'Created by AI' })
   }
 })
 
@@ -82,9 +140,14 @@ export const updateDraftEntryTool = defineTool({
     data: z.record(z.string(), z.unknown()),
     baseVersionId: Id.nullable().describe('The latestVersionId from get_entry; the save fails if someone changed the entry since.')
   }),
-  // TODO(09-collections): require `ai.write`; merge `data` over the current working copy, then saveEntry.
-  handler: async () => {
-    throw new Error('Not implemented')
+  handler: async (ctx, input) => {
+    const config = aiCollection(input.collection, 'write')
+    const current = await readEntry(ctx, config, input.id)
+    return saveEntry(ctx, input.collection, current.id, {
+      data: { ...current.data, ...input.data },
+      baseVersionId: input.baseVersionId,
+      note: 'Updated by AI'
+    })
   }
 })
 

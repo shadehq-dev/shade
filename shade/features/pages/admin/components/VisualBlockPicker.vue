@@ -13,6 +13,8 @@ const props = defineProps<{
   parentType: string | null
   /** Types above the insertion point, outermost first (for rules like "no columns in columns"). */
   ancestors?: readonly string[]
+  /** Only these types (a blocks field's `allowed`); default every type the nesting rules allow. */
+  only?: readonly string[]
 }>()
 
 const open = defineModel<boolean>('open', { default: false })
@@ -38,7 +40,8 @@ watch(open, (value) => {
   if (value) search.value = ''
 })
 
-const allowed = computed(() => [...props.definitions.values()].filter(definition => canContain(props.parentType, definition.type, props.ancestors ?? [])))
+const allowed = computed(() => [...props.definitions.values()].filter(definition =>
+  canContain(props.parentType, definition.type, props.ancestors ?? []) && (!props.only || props.only.includes(definition.type))))
 const matches = computed(() => {
   const query = search.value.trim().toLowerCase()
   if (!query) return allowed.value

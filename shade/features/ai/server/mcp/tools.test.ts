@@ -1,6 +1,48 @@
+import '../../../../blocks'
+import { createServer, type Server } from 'node:http'
+import { mkdtemp, rm } from 'node:fs/promises'
+import type { AddressInfo } from 'node:net'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { eq } from 'drizzle-orm'
+import sharp from 'sharp'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import * as z from 'zod'
 import { ACTIONS } from '../../../../platform/actions'
-import { describe, expect, it } from 'vitest'
-import { MCP_ALLOWED_ACTIONS, MCP_COLLECTION_VERBS, MCP_FORBIDDEN_ACTIONS, MCP_TOOLS } from './tools'
+import type { ServiceContext } from '../../../../platform/context'
+import { tables } from '../../../../platform/db'
+import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../platform/db/testing'
+import { registerCollectionActions, resetPermissions } from '../../../../platform/permissions'
+import { SYSTEM_ACTOR_ID } from '../../../audit/server/audit'
+import { builtinCollections, clearCollections, COLLECTION_VERBS, footerCollection, navigationCollection, pagesCollection, registerCollections, type CollectionConfig } from '../../../entries/shared'
+import { getEntry } from '../../../entries/server/collections'
+import { createLocalStorage } from '../../../media/server/storage'
+import { getMedia, uploadMedia } from '../../../media/server/media'
+import { createPage, getPage, listPageVersions, publishPage } from '../../../pages/server/pages'
+import { createUser } from '../../../users/server/users'
+import type { User } from '../../../users/shared/auth'
+import { createDraftEntryTool, getEntryTool, listCollectionsTool, listEntriesTool, updateDraftEntryTool } from './collection-tools'
+import { handleMcpHttpRequest } from './http'
+import { createMcpServer } from './server'
+import { defineTool, type McpToolSpec } from './spec'
+import {
+  addBlockTool,
+  createDraftPageTool,
+  getLayoutTool,
+  getPageTool,
+  listBlockTypesTool,
+  listMediaWithoutAltTextTool,
+  listPagesTool,
+  MCP_ALLOWED_ACTIONS,
+  MCP_COLLECTION_VERBS,
+  MCP_FORBIDDEN_ACTIONS,
+  MCP_TOOLS,
+  moveBlockTool,
+  removeBlockFromDraftTool,
+  searchMediaTool,
+  setAltTextTool,
+  updateBlockPropsTool
+} from './tools'
 
 describe('MCP tool surface (static)', () => {
   it('registers exactly the documented tools', () => {
@@ -57,20 +99,311 @@ describe('MCP tool surface (static)', () => {
   })
 })
 
-describe('MCP server (runtime) — every non-allowlisted action is unreachable', () => {
-  it.todo('lists exactly MCP_TOOLS via tools/list and nothing else (no resources, no prompts)')
-  it.todo('rejects a call to an unknown tool name (e.g. publish_page, delete_page)')
-  it.todo('refuses every tool when the actor is not an ai-role user, even an admin')
-  it.todo('refuses every tool when ctx.via is not "mcp"')
-  it.todo('returns FORBIDDEN when the ai role lacks the tool\'s action (e.g. after a permissions change)')
-  it.todo('cannot publish: after add_block the page\'s publishedVersionId is unchanged')
-  it.todo('cannot delete pages: remove_block_from_draft only creates a new draft version')
-  it.todo('cannot edit the navigation, footer, theme, settings, users, tokens or deploy webhooks through any tool input')
-  it.todo('collection tools refuse collections without the `ai` option, even when the permission exists')
-  it.todo('update_draft_entry never changes the published version of an entry')
-  it.todo('set_alt_text cannot change focal point or filename (FORBIDDEN from updateMedia)')
-  it.todo('re-validates tool input server-side (invalid props → isError result, nothing saved)')
-  it.todo('records every write with via "mcp" in the audit log and as the ai user\'s version')
+describe('MCP server (creation)', () => {
+  const tool = (name: string, action: McpToolSpec['action']) => defineTool({
+    name,
+    description: 'test',
+    action,
+    readOnly: false,
+    input: z.object({}),
+    handler: async () => null
+  }) as McpToolSpec
+  const unused = () => {
+    throw new Error('unused')
+  }
+
+  it('refuses a tool with a forbidden action', () => {
+    expect(() => createMcpServer(unused, { tools: [tool('publish_page', 'pages.publish')] })).toThrow(/never allowed over MCP/)
+  })
+
+  it('refuses duplicate tool names', () => {
+    expect(() => createMcpServer(unused, { tools: [...MCP_TOOLS, tool('list_pages', 'pages.read')] })).toThrow(/registered twice/)
+  })
+})
+
+// Integration tests against Postgres: skipped unless SHADE_TEST_DATABASE_URL is set (see @shadecms/db/testing).
+
+const hero = (id: string, headline: string) => ({
+  id,
+  type: 'hero',
+  variant: 'centered',
+  props: { eyebrow: '', headline, subheadline: '', image: null, primaryLabel: '', primaryLink: null, secondaryLabel: '', secondaryLink: null }
+})
+
+const photo = async () => new Uint8Array(await sharp({ create: { width: 40, height: 30, channels: 3, background: '#3a7' } }).jpeg().toBuffer())
+
+/*
+ * The collection gates under test, on the built-in collections (the only ones with tables in a test database):
+ * - pages: ai read + write, and the ai role has read/create/update.
+ * - navigation: ai read only, although the ai role may update.
+ * - footer: ai off, although the ai role may read (and it may not update).
+ */
+const collections: CollectionConfig[] = [
+  { ...pagesCollection, ai: { read: true, write: true }, access: { editor: COLLECTION_VERBS, ai: ['read', 'create', 'update'] } },
+  { ...navigationCollection, ai: { read: true, write: false }, access: { editor: COLLECTION_VERBS, ai: ['read', 'update'] } },
+  { ...footerCollection, ai: false, access: { editor: COLLECTION_VERBS, ai: ['read'] } }
+]
+
+describe.skipIf(!TEST_DATABASE_URL)('MCP tools (runtime)', () => {
+  let test: TestDatabase
+  let root: string
+  let ai: User
+
+  beforeAll(() => {
+    expect(collections.map(c => c.slug)).toEqual(builtinCollections.map(c => c.slug))
+    registerCollections(collections)
+    registerCollectionActions(collections)
+  })
+  afterAll(() => {
+    clearCollections()
+    resetPermissions()
+  })
+  beforeEach(async () => {
+    test = await createTestDatabase()
+    root = await mkdtemp(path.join(tmpdir(), 'shade-mcp-'))
+    ai = await createUser(admin(), { email: 'ai@example.com', name: 'Assistant', role: 'ai' })
+  })
+  afterEach(async () => {
+    await test.drop()
+    await rm(root, { recursive: true, force: true })
+  })
+
+  const context = (actor: ServiceContext['actor'], via: ServiceContext['via']): ServiceContext => ({
+    db: test.db,
+    actor,
+    via,
+    storage: createLocalStorage({ root, publicBaseUrl: 'https://cms.example.com/uploads' }),
+    deploy: { request: () => {}, flush: async () => {} },
+    hooks: { run: async () => {} }
+  })
+  const admin = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, 'admin')
+  const mcp = () => context({ id: ai.id, role: 'ai', name: ai.name }, 'mcp')
+
+  /** Calls a handler the way the server does: input parsed with the tool's schema first. */
+  const call = <I extends z.ZodObject>(tool: McpToolSpec<I>, input: z.input<I>, ctx = mcp()) =>
+    tool.handler(ctx, tool.input.parse(input)) as Promise<never>
+
+  async function expectError(promise: Promise<unknown>, code: string, message?: RegExp) {
+    const error = await promise.then(() => null, (e: unknown) => e)
+    expect(error).toMatchObject({ name: 'ShadeError', code })
+    if (message) expect((error as Error).message).toMatch(message)
+  }
+
+  async function pageWithBlocks() {
+    const page = await createPage(admin(), { title: 'About', slug: 'about', content: [hero('h1', 'One'), hero('h2', 'Two')] })
+    return publishPage(admin(), page.id, {})
+  }
+
+  describe('reads', () => {
+    it('lists and gets pages with the draft version id and content', async () => {
+      const page = await pageWithBlocks()
+      const list = await call(listPagesTool, { search: 'abo' }) as { items: unknown[], total: number }
+      expect(list.total).toBe(1)
+      expect(list.items).toEqual([{ id: page.id, title: 'About', slug: 'about', status: 'published', hasUnpublishedChanges: false }])
+
+      const got = await call(getPageTool, { pageId: page.id }) as { draftVersionId: string, content: { id: string }[] }
+      expect(got.draftVersionId).toBe(page.latestVersionId)
+      expect(got.content.map(block => block.id)).toEqual(['h1', 'h2'])
+    })
+
+    it('lists block types with fields and a props JSON schema, and the published layout', async () => {
+      const blocks = await call(listBlockTypesTool, {}) as { type: string, fields: unknown[], propsSchema?: { type?: string } }[]
+      const heroType = blocks.find(block => block.type === 'hero')!
+      expect(heroType.fields.length).toBeGreaterThan(0)
+      expect(heroType.propsSchema?.type).toBe('object')
+
+      const layout = await call(getLayoutTool, {}) as { navigation: unknown, footer: unknown }
+      expect(layout).toHaveProperty('navigation.items')
+      expect(layout).toHaveProperty('footer.columns')
+    })
+
+    it('searches images and lists those without alt text', async () => {
+      const media = await uploadMedia(admin(), { filename: 'team.jpg', claimedMime: 'image/jpeg', data: await photo() })
+      const found = await call(searchMediaTool, { search: 'team' }) as { items: unknown[] }
+      expect(found.items).toEqual([{ id: media.id, filename: 'team.jpg', alt: '', width: 40, height: 30, url: media.url }])
+      const missing = await call(listMediaWithoutAltTextTool, {}) as { total: number }
+      expect(missing.total).toBe(1)
+    })
+  })
+
+  describe('page drafts', () => {
+    it('adds, updates, moves and removes blocks as new draft versions, never publishing', async () => {
+      const page = await pageWithBlocks()
+      const versionsBefore = (await listPageVersions(admin(), page.id, {})).total
+
+      const added = await call(addBlockTool, { pageId: page.id, type: 'hero', props: { headline: 'New' }, position: { parentId: null, index: 1 } }) as { blockId: string, draftVersionId: string }
+      let draft = await getPage(admin(), page.id)
+      expect(draft.draft!.id).toBe(added.draftVersionId)
+      expect(draft.draft!.content.map(block => block.id)).toEqual(['h1', added.blockId, 'h2'])
+      expect(draft.draft!.authorId).toBe(ai.id)
+
+      await call(updateBlockPropsTool, { pageId: page.id, blockId: 'h2', props: { headline: 'Changed' } })
+      await call(moveBlockTool, { pageId: page.id, blockId: 'h2', position: { parentId: null, index: 0 } })
+      await call(removeBlockFromDraftTool, { pageId: page.id, blockId: 'h1' })
+
+      draft = await getPage(admin(), page.id)
+      expect(draft.draft!.content.map(block => [block.id, block.props.headline])).toEqual([['h2', 'Changed'], [added.blockId, 'New']])
+      expect((await listPageVersions(admin(), page.id, {})).total).toBe(versionsBefore + 4)
+      // The live page is untouched and the page still exists.
+      expect(draft.publishedVersionId).toBe(page.publishedVersionId)
+      expect(draft.hasUnpublishedChanges).toBe(true)
+
+      const audit = await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.actorId, ai.id))
+      expect(audit).toHaveLength(4)
+      expect(audit.every(row => row.via === 'mcp')).toBe(true)
+    })
+
+    it('creates an unpublished page', async () => {
+      const created = await call(createDraftPageTool, { title: 'Contact', slug: 'contact' }) as { pageId: string, status: string, draftVersionId: string }
+      expect(created.status).toBe('draft')
+      const page = await getPage(admin(), created.pageId)
+      expect(page.publishedVersionId).toBeNull()
+      expect(page.draft!.id).toBe(created.draftVersionId)
+    })
+
+    it('returns readable errors for impossible tree operations and invalid props, saving nothing', async () => {
+      const page = await createPage(admin(), { title: 'Cols', slug: 'cols', content: [] })
+      const added = await call(addBlockTool, { pageId: page.id, type: 'columns', position: { parentId: null, index: 0 } }) as { blockId: string }
+      const { draft } = await getPage(admin(), page.id)
+      const firstColumn = draft!.content[0]!.children![0]!.id
+
+      await expectError(call(removeBlockFromDraftTool, { pageId: page.id, blockId: firstColumn }), 'VALIDATION', /needs at least 2 blocks/)
+      await expectError(call(moveBlockTool, { pageId: page.id, blockId: added.blockId, position: { parentId: firstColumn, index: 0 } }), 'VALIDATION', /cannot be moved into itself/)
+      await expectError(call(updateBlockPropsTool, { pageId: page.id, blockId: 'missing', props: {} }), 'VALIDATION', /does not exist/)
+      await expectError(call(addBlockTool, { pageId: page.id, type: 'no-such-block', position: { parentId: null, index: 0 } }), 'VALIDATION', /Unknown block type/)
+      await expectError(call(addBlockTool, { pageId: page.id, type: 'hero', props: { headline: 42 }, position: { parentId: null, index: 0 } }), 'VALIDATION')
+
+      expect((await getPage(admin(), page.id)).draft!.id).toBe(draft!.id)
+    })
+
+    it('sets alt text only', async () => {
+      const media = await uploadMedia(admin(), { filename: 'team.jpg', claimedMime: 'image/jpeg', data: await photo() })
+      // Extra keys are dropped by the tool's schema, so focal point and filename cannot be reached.
+      const result = await call(setAltTextTool, { mediaId: media.id, alt: 'The team on the beach', ...{ focal: { x: 0.1, y: 0.1 }, filename: 'x.jpg' } })
+      expect(result).toMatchObject({ id: media.id, alt: 'The team on the beach', filename: 'team.jpg' })
+      expect((await getMedia(admin(), media.id)).focal).toBeNull()
+    })
+  })
+
+  describe('collections', () => {
+    it('lists only collections with ai.read that the ai user may read', async () => {
+      const list = await call(listCollectionsTool, {}) as { slug: string, canWrite: boolean, fields: { name: string, fields?: unknown[] }[] }[]
+      expect(list.map(c => [c.slug, c.canWrite])).toEqual([['pages', true], ['navigation', false]])
+      expect(list[0]!.fields.find(field => field.name === 'seo')?.fields).toHaveLength(5)
+    })
+
+    it('reads and drafts entries of a collection with ai.read and ai.write, never touching the published version', async () => {
+      const page = await pageWithBlocks()
+      const list = await call(listEntriesTool, { collection: 'pages' }) as { total: number }
+      expect(list.total).toBe(1)
+      const entry = await call(getEntryTool, { collection: 'pages', id: page.id }) as { meta: { latestVersionId: string } }
+
+      const saved = await call(updateDraftEntryTool, { collection: 'pages', id: page.id, data: { title: 'About us' }, baseVersionId: entry.meta.latestVersionId }) as { data: { title: string, slug: string }, meta: { publishedVersionId: string, hasUnpublishedChanges: boolean } }
+      expect(saved.data).toMatchObject({ title: 'About us', slug: 'about' })
+      expect(saved.meta.publishedVersionId).toBe(page.publishedVersionId)
+      expect(saved.meta.hasUnpublishedChanges).toBe(true)
+      // A save based on the version it replaced: someone (here: the AI itself) changed the entry since.
+      await expectError(call(updateDraftEntryTool, { collection: 'pages', id: page.id, data: { title: 'Again' }, baseVersionId: entry.meta.latestVersionId }), 'CONFLICT')
+
+      const created = await call(createDraftEntryTool, { collection: 'pages', data: { title: 'Jobs', slug: 'jobs', content: [] } }) as { id: string }
+      expect((await getEntry(admin(), 'pages', created.id)).meta).toMatchObject({ status: 'draft', publishedVersionId: null })
+    })
+
+    it('refuses writes without ai.write and every tool without ai, even when the permission exists', async () => {
+      const navigation = await call(getEntryTool, { collection: 'navigation', id: '1' }) as { meta: { latestVersionId: string | null } }
+      await expectError(call(updateDraftEntryTool, { collection: 'navigation', id: '1', data: {}, baseVersionId: navigation.meta.latestVersionId }), 'FORBIDDEN', /not available to AI/)
+      await expectError(call(getEntryTool, { collection: 'footer', id: '1' }), 'FORBIDDEN', /not available to AI/)
+      await expectError(call(listEntriesTool, { collection: 'footer' }), 'FORBIDDEN', /not available to AI/)
+      await expectError(call(getEntryTool, { collection: 'unknown', id: '1' }), 'NOT_FOUND')
+    })
+  })
+
+  describe('over HTTP (handleMcpHttpRequest)', () => {
+    let server: Server
+    let url: string
+    let contextFactory: () => ServiceContext
+    let nextId = 1
+
+    beforeEach(async () => {
+      contextFactory = mcp
+      // What the admin route does: parse the body, then hand the Node request and response to the MCP handler.
+      server = createServer((req, res) => {
+        let raw = ''
+        req.on('data', (chunk: Buffer) => (raw += chunk.toString()))
+        req.on('end', () => {
+          void handleMcpHttpRequest(req, res, raw ? JSON.parse(raw) : undefined, () => contextFactory())
+        })
+      })
+      await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+      url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`
+    })
+    afterEach(async () => {
+      await new Promise(resolve => server.close(resolve))
+    })
+
+    async function rpc(method: string, params: Record<string, unknown> = {}) {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'accept': 'application/json, text/event-stream' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: nextId++, method, params })
+      })
+      expect(response.status).toBe(200)
+      return await response.json() as { result?: Record<string, unknown>, error?: { code: number, message: string } }
+    }
+    const callTool = async (name: string, args: Record<string, unknown> = {}) =>
+      (await rpc('tools/call', { name, arguments: args })).result as { isError?: boolean, content: { text: string }[] }
+
+    it('initializes and lists exactly MCP_TOOLS (no resources, no prompts)', async () => {
+      const init = await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } })
+      expect(init.result).toMatchObject({ serverInfo: { name: 'shade' }, capabilities: { tools: {} } })
+      expect(init.result!.capabilities).not.toHaveProperty('resources')
+      expect(init.result!.capabilities).not.toHaveProperty('prompts')
+
+      const tools = (await rpc('tools/list')).result!.tools as { name: string, annotations: Record<string, boolean> }[]
+      expect(tools.map(tool => tool.name)).toEqual(MCP_TOOLS.map(tool => tool.name))
+      expect(tools.find(tool => tool.name === 'remove_block_from_draft')!.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true })
+      expect(tools.find(tool => tool.name === 'get_page')!.annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false })
+      expect((await rpc('resources/list')).error).toBeDefined()
+      expect((await rpc('prompts/list')).error).toBeDefined()
+    })
+
+    it('calls a tool and rejects unknown tools', async () => {
+      await pageWithBlocks()
+      const result = await callTool('list_pages')
+      expect(result.isError).toBeFalsy()
+      expect(JSON.parse(result.content[0]!.text)).toMatchObject({ total: 1, items: [{ slug: 'about' }] })
+
+      for (const name of ['publish_page', 'delete_page']) {
+        const response = await rpc('tools/call', { name, arguments: {} })
+        // Either a JSON-RPC error or an error result, depending on the SDK version; never a success.
+        expect(response.error ?? (response.result as { isError?: boolean }).isError, name).toBeTruthy()
+      }
+    })
+
+    it('refuses every tool for non-ai actors, even admins, and outside MCP', async () => {
+      contextFactory = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, 'mcp')
+      expect((await callTool('list_pages')).content[0]!.text).toMatch(/^FORBIDDEN: .*only available to AI users/)
+      contextFactory = () => context({ id: ai.id, role: 'ai', name: ai.name }, 'api')
+      expect((await callTool('list_pages')).content[0]!.text).toMatch(/^FORBIDDEN: .*only be called over MCP/)
+    })
+
+    it('returns FORBIDDEN when the ai role lacks the action, and validation issues as text', async () => {
+      // footer: the ai role may read but not update.
+      const denied = await callTool('update_draft_entry', { collection: 'footer', id: '1', data: {}, baseVersionId: null })
+      expect(denied.isError).toBe(true)
+      expect(denied.content[0]!.text).toMatch(/^FORBIDDEN: .*collections\.footer\.update/)
+
+      const page = await pageWithBlocks()
+      const invalid = await callTool('add_block', { pageId: page.id, type: 'hero', props: { headline: 42 }, position: { parentId: null, index: 0 } })
+      expect(invalid.isError).toBe(true)
+      expect(invalid.content[0]!.text).toMatch(/^VALIDATION: /)
+      expect((await getPage(admin(), page.id)).draft!.id).toBe(page.latestVersionId)
+    })
+  })
+})
+
+// Belong to the admin app's route tests: token scopes are resolved there, before this server is reached.
+describe('MCP HTTP route', () => {
   it.todo('an mcp token of a non-ai user is rejected by the HTTP route (401)')
   it.todo('a read-scope token cannot reach the MCP endpoint (401)')
 })

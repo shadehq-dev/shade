@@ -1,7 +1,11 @@
 import type { ServiceContext } from '../../../../platform/context'
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import type { Action } from '../../../../platform/actions'
+import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { forbidden, isShadeError, parseInput, type ShadeError } from '../../../../platform/errors'
+import { assertCan } from '../../../../platform/permissions'
 import type { McpToolSpec } from './spec'
-import { MCP_TOOLS } from './tools'
+import { MCP_COLLECTION_VERBS, MCP_FORBIDDEN_ACTIONS, MCP_TOOLS } from './tools'
 
 /** Builds the ServiceContext for one MCP request (actor = the token's ai user, `via: 'mcp'`). */
 export type McpContextFactory = () => ServiceContext | Promise<ServiceContext>
@@ -16,27 +20,83 @@ export interface McpServerOptions {
   tools?: readonly McpToolSpec[]
 }
 
+const isForbidden = (action: string) => (MCP_FORBIDDEN_ACTIONS as readonly string[]).includes(action)
+
+/** Computed collection actions must be `collections.<slug>.<read|create|update>` — never publish or delete. */
+function isAllowedComputed(action: string): boolean {
+  const parts = action.split('.')
+  return parts.length === 3 && parts[0] === 'collections' && (MCP_COLLECTION_VERBS as readonly string[]).includes(parts[2]!)
+}
+
+/**
+ * Checks the tool list once, at creation: a forbidden static action or a duplicated name is a programming
+ * error in core or a plugin, so the server refuses to start rather than expose it.
+ */
+function checkTools(tools: readonly McpToolSpec[]): void {
+  const names = new Set<string>()
+  for (const tool of tools) {
+    if (names.has(tool.name)) throw new Error(`MCP tool "${tool.name}" is registered twice`)
+    names.add(tool.name)
+    if (typeof tool.action === 'string' && isForbidden(tool.action)) {
+      throw new Error(`MCP tool "${tool.name}" uses "${tool.action}", which is never allowed over MCP`)
+    }
+  }
+}
+
+/** What the model sees for an expected failure: code, message and each validation issue, so it can correct itself. */
+function errorText(error: ShadeError): string {
+  const issues = error.issues?.map(issue => `\n- ${issue.path || '(input)'}: ${issue.message}`).join('') ?? ''
+  return `${error.code}: ${error.message}${issues}`
+}
+
+/** Runs one tool call with every check; never throws, so a failing tool cannot break the transport. */
+async function callTool(spec: McpToolSpec, contextFactory: McpContextFactory, args: unknown): Promise<CallToolResult> {
+  try {
+    const ctx = await contextFactory()
+    // Parsed again here: the SDK's parsing is a convenience, the spec's schema is the contract.
+    const input = parseInput(spec.input, args ?? {})
+    const action: Action = typeof spec.action === 'function' ? spec.action(input) : spec.action
+
+    // Defence in depth: the HTTP route already checks the token and role, but this server must stay safe
+    // whoever calls it.
+    if (ctx.via !== 'mcp') throw forbidden('MCP tools can only be called over MCP')
+    if (ctx.actor?.role !== 'ai') throw forbidden('MCP tools are only available to AI users')
+    if (isForbidden(action) || (typeof spec.action === 'function' && !isAllowedComputed(action))) {
+      // Reaching this means a tool definition is wrong, not that the model misbehaved.
+      console.error(`[mcp] tool "${spec.name}" computed forbidden action "${action}"`)
+      throw forbidden(`"${action}" is never allowed over MCP`)
+    }
+    assertCan(ctx.actor, action)
+
+    const result = await spec.handler(ctx, input)
+    return { content: [{ type: 'text', text: JSON.stringify(result ?? null) }] }
+  } catch (error) {
+    if (isShadeError(error)) return { isError: true, content: [{ type: 'text', text: errorText(error) }] }
+    // No stack traces or internals to the model.
+    console.error(`[mcp] tool "${spec.name}" failed`, error)
+    return { isError: true, content: [{ type: 'text', text: 'Internal error' }] }
+  }
+}
+
 /**
  * Creates an MCP server exposing exactly `options.tools` (default `MCP_TOOLS`) — nothing else
  * (no resources, no prompts).
  *
- * Implementation (official SDK, `new McpServer(MCP_SERVER_INFO, { capabilities: { tools: {} } })`):
- * - For each spec: `server.registerTool(spec.name, { description, inputSchema: spec.input.shape,
- *   annotations: { readOnlyHint: spec.readOnly, destructiveHint: !spec.readOnly && spec.name === 'remove_block_from_draft' } }, cb)`.
- * - In `cb`, per call:
- *   1. `ctx = await contextFactory()`.
- *   2. `input = parseInput(spec.input, args)` again (never trust the SDK's parsing alone).
- *   3. `action = typeof spec.action === 'function' ? spec.action(input) : spec.action`.
- *   4. Defence in depth: refuse unless `ctx.via === 'mcp'`, `ctx.actor?.role === 'ai'`, the action is not in
- *      `MCP_FORBIDDEN_ACTIONS`, and computed collection actions end in one of `MCP_COLLECTION_VERBS`
- *      (log loudly if hit — it means a tool is wrong). Then `assertCan(ctx.actor, action)`.
- *   5. `result = await spec.handler(ctx, input)` (collection tools also check the collection's `ai` option) → `{ content: [{ type: 'text', text: JSON.stringify(result) }] }`.
- *   6. ShadeError → `{ isError: true, content: [{ type: 'text', text: '<code>: <message>' + issues }] }` so the
- *      model can correct itself. Other errors → generic "Internal error" (no stack traces to the model).
- * - Rate limiting / size limits belong to the HTTP route.
+ * Per call: build the context, re-parse the input with the spec's schema, compute the action, refuse unless
+ * `ctx.via === 'mcp'`, the actor is an ai user and the action is allowed over MCP, then `assertCan` and run the
+ * handler. ShadeErrors become `isError` results the model can read and correct; anything else is a generic
+ * "Internal error". Rate limiting and size limits belong to the HTTP route.
  */
-export function createMcpServer(_contextFactory: McpContextFactory, _options: McpServerOptions = {}): McpServer {
-  void MCP_TOOLS
-  // TODO(06-mcp)
-  throw new Error('Not implemented')
+export function createMcpServer(contextFactory: McpContextFactory, options: McpServerOptions = {}): McpServer {
+  const tools = options.tools ?? MCP_TOOLS
+  checkTools(tools)
+  const server = new McpServer(MCP_SERVER_INFO, { capabilities: { tools: {} } })
+  for (const spec of tools) {
+    server.registerTool(spec.name, {
+      description: spec.description,
+      inputSchema: spec.input,
+      annotations: { readOnlyHint: spec.readOnly, destructiveHint: !spec.readOnly && spec.name === 'remove_block_from_draft' }
+    }, async (args: unknown) => callTool(spec, contextFactory, args))
+  }
+  return server
 }
