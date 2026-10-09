@@ -1,3 +1,4 @@
+import { cards } from './cards'
 import { column, columns } from './columns'
 import { cta } from './cta'
 import { faq } from './faq'
@@ -10,7 +11,7 @@ import { search } from './search'
 import { section } from './section'
 import { spacer } from './spacer'
 
-export { column, columns, cta, faq, features, grid, hero, list, richTextBlock, search, section, spacer }
+export { cards, column, columns, cta, faq, features, grid, hero, list, richTextBlock, search, section, spacer }
 
 /** Blocks that ship with SHADE, in picker order. Registered by the package entry. */
-export const builtinBlocks = [hero, richTextBlock, cta, features, faq, search, section, columns, column, grid, list, spacer] as const
+export const builtinBlocks = [hero, richTextBlock, cta, features, faq, search, section, columns, column, grid, list, cards, spacer] as const

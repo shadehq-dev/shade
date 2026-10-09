@@ -1,7 +1,7 @@
 import { isBinding, type BlockNode } from './types'
 import type { ImageValue, LinkValue } from '../features/entries/shared/values'
 import type { PublicMedia } from '../features/publishing/shared/public'
-import type { DataItem } from '../features/data/shared/sources'
+import type { DataItem, DataResult, ItemField } from '../features/data/shared/sources'
 import type { BlockDefinition, BlockProps } from './define'
 
 /** Data every block component needs besides its own props. Built by the site per page. */
@@ -12,8 +12,8 @@ export interface RenderContext {
   links: Record<string, string>
   /** True on the /preview route: adds `data-block-id` wrappers and shows unknown blocks. */
   preview: boolean
-  /** Items of the page's data blocks (List), keyed by block id; resolved by the site (decision 0013). */
-  data?: Record<string, DataItem[]>
+  /** Items of the page's data blocks (List, Cards) and their item shape, keyed by block id; resolved by the site (0013). */
+  data?: Record<string, DataResult>
   /** The page being rendered (forms send it along with their submissions). */
   pageId?: string
   /** The page's language (`nl`, `en`): blocks with built-in text (form labels) use it. */
@@ -69,6 +69,29 @@ export function bindItem(nodes: readonly BlockNode[], item: DataItem): BlockNode
     const props = Object.fromEntries(Object.entries(node.props).map(([name, value]) => [name, isBinding(value) ? item.data[value.bind] ?? null : value]))
     return { ...node, props, ...(node.children ? { children: bindItem(node.children, item) } : {}) }
   })
+}
+
+/**
+ * An item field's value as text, in the page's language: option labels for choices, formatted numbers and dates,
+ * yes/no. Null for empty values and for values that are not text (images and rich text are rendered as such).
+ */
+export function displayValue(value: unknown, field: ItemField | undefined, locale = 'nl'): string | null {
+  if (value === null || value === undefined || value === '') return null
+  switch (field?.kind) {
+    case 'select':
+      return field.options?.find(option => option.value === value)?.label ?? String(value)
+    case 'toggle':
+      return value ? (locale === 'nl' ? 'Ja' : 'Yes') : (locale === 'nl' ? 'Nee' : 'No')
+    case 'number':
+      return typeof value === 'number' ? new Intl.NumberFormat(locale).format(value) : String(value)
+    case 'date': {
+      const date = new Date(field.time ? String(value) : `${String(value)}T00:00:00Z`)
+      if (Number.isNaN(date.getTime())) return String(value)
+      return new Intl.DateTimeFormat(locale, field.time ? { dateStyle: 'long', timeStyle: 'short' } : { dateStyle: 'long', timeZone: 'UTC' }).format(date)
+    }
+    default:
+      return typeof value === 'string' || typeof value === 'number' ? String(value) : null
+  }
 }
 
 /** The render context for one item: the page's media and links plus the item's own. */

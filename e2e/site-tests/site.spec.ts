@@ -142,6 +142,15 @@ test('searches the site in its language', async ({ page }) => {
   await expect(page.locator('.pagefind-ui__message')).toContainText(/0|Geen/)
 })
 
+test('shows items as cards with the chosen fields, filtered', async ({ page }) => {
+  await page.goto('/zoeken')
+  const cards = page.locator('.shade-cards__item')
+  // Sorted by title; the search page itself is hidden from search engines and filtered out.
+  await expect(cards.locator('.shade-cards__heading')).toHaveText(['Niet gevonden', 'Over ons', 'Welkom'])
+  await expect(cards.nth(1).locator('[data-field="slug"]')).toHaveText('Adresover-ons')
+  await expect(cards.nth(1).locator('.shade-cards__label')).toHaveText('Adres')
+})
+
 test('sends old addresses on', async ({ page }) => {
   await page.goto('/team')
   await expect(page).toHaveURL(/\/over-ons$/)

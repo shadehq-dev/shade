@@ -1,7 +1,7 @@
 import '../plugins'
 import { SHADE_API_TOKEN, SHADE_API_URL } from 'astro:env/server'
-import { getBlock, type RenderContext } from '@shadecms/shade/blocks'
-import type { BlockNode, DataItem, PublicPage, PublicSiteData } from '@shadecms/shade/schema'
+import { getBlock, isDataBlock, type RenderContext } from '@shadecms/shade/blocks'
+import type { BlockNode, DataResult, PublicPage, PublicSiteData } from '@shadecms/shade/schema'
 import { createShadeClient, ShadeApiError } from '@shadecms/shade/sdk'
 
 export const shade = createShadeClient({ baseUrl: SHADE_API_URL, token: SHADE_API_TOKEN })
@@ -24,13 +24,14 @@ export function getSiteData(locale?: string): Promise<PublicSiteData> {
 }
 
 /**
- * Items of every data block (List) in a block tree, by block id (decision 0013), in the page's language. A source
- * that is gone (a switched-off plugin) shows no items; other errors fail the build.
+ * Items of every data block (List, Cards) in a block tree, by block id (decision 0013), in the page's language. A
+ * source that is gone (a switched-off plugin) shows no items; other errors fail the build.
  */
-export async function resolveData(blocks: readonly BlockNode[], locale?: string): Promise<Record<string, DataItem[]>> {
+export async function resolveData(blocks: readonly BlockNode[], locale?: string): Promise<Record<string, DataResult>> {
   const lists: BlockNode[] = []
   const visit = (nodes: readonly BlockNode[]) => nodes.forEach((node) => {
-    if (getBlock(node.type)?.itemTemplate && typeof node.props.source === 'string' && node.props.source) lists.push(node)
+    const definition = getBlock(node.type)
+    if (definition && isDataBlock(definition) && typeof node.props.source === 'string' && node.props.source) lists.push(node)
     else if (node.children) visit(node.children)
   })
   visit(blocks)
@@ -38,7 +39,7 @@ export async function resolveData(blocks: readonly BlockNode[], locale?: string)
     try {
       return [node.id, await shade.data(node.props.source as string, (node.props.parameters ?? {}) as Record<string, unknown>, locale)] as const
     } catch (error) {
-      if (error instanceof ShadeApiError && error.status === 404) return [node.id, []] as const
+      if (error instanceof ShadeApiError && error.status === 404) return [node.id, { items: [], fields: [] }] as const
       throw error
     }
   }))
@@ -46,7 +47,7 @@ export async function resolveData(blocks: readonly BlockNode[], locale?: string)
 }
 
 /** Render context for BlockRenderer: page media, page + global links, the items of its data blocks. */
-export function renderContext(page: PublicPage, site: PublicSiteData, preview = false, data: Record<string, DataItem[]> = {}): RenderContext {
+export function renderContext(page: PublicPage, site: PublicSiteData, preview = false, data: Record<string, DataResult> = {}): RenderContext {
   return {
     media: page.media,
     links: { ...site.links, ...page.links },

@@ -23,6 +23,39 @@ export interface DataSourceInfo {
   item: FieldDescriptor[]
 }
 
+/**
+ * One field of an item as the site needs it to show it (the Cards block, "what to show"): its kind, label and,
+ * for select fields, the option labels. The editor gets the full descriptors (`DataSourceInfo.item`).
+ */
+export interface ItemField {
+  name: string
+  kind: string
+  label: string
+  options?: { label: string, value: string }[]
+  /** Date fields: with a time of day. */
+  time?: boolean
+}
+
+/** Field kinds a block can show by themselves ("what to show"); relations, repeaters and links need a template. */
+export const SHOWABLE_KINDS: ReadonlySet<string> = new Set(['text', 'textarea', 'slug', 'email', 'url', 'number', 'select', 'toggle', 'date', 'image', 'richtext'])
+
+/** The item shape of a source, slimmed down for the site. */
+export function itemFieldsOf(fields: readonly FieldDescriptor[]): ItemField[] {
+  return fields.map(field => ({
+    name: field.name,
+    kind: field.kind,
+    label: field.label ?? field.name,
+    ...(field.kind === 'select' ? { options: field.options.map(option => ({ label: option.label, value: option.value })) } : {}),
+    ...(field.kind === 'date' && field.time ? { time: true } : {})
+  }))
+}
+
+/** What the site gets for a data block: the items and how to show their fields. */
+export interface DataResult {
+  items: DataItem[]
+  fields: ItemField[]
+}
+
 /** At most this many items per source request (decision 0013). */
 export const MAX_ITEMS = 100
 

@@ -63,6 +63,16 @@ export interface BlockDefinition<
    * in `props.source` (settings in `props.parameters`). Props inside may be bound to item fields: `{ bind: 'title' }`.
    */
   itemTemplate?: boolean
+  /**
+   * A data block that shows the item fields editors choose (decision 0013, level 2 "what to show"): `props.source`,
+   * `props.parameters` and `props.show` (`[{ field, label }]`). No children.
+   */
+  showsFields?: boolean
+}
+
+/** Blocks that show a data source's items: a List (item template) or a block showing chosen fields. */
+export function isDataBlock(definition: Pick<BlockDefinition, 'itemTemplate' | 'showsFields'>): boolean {
+  return Boolean(definition.itemTemplate || definition.showsFields)
 }
 
 /** Props type of a definition: `BlockProps<typeof hero>`. */

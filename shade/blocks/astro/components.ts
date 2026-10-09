@@ -1,3 +1,4 @@
+import Cards from './blocks/Cards.astro'
 import Column from './blocks/Column.astro'
 import Columns from './blocks/Columns.astro'
 import Cta from './blocks/Cta.astro'
@@ -28,6 +29,7 @@ export const blockComponents: Record<string, AstroComponent> = {
   'columns': Columns,
   'column': Column,
   'grid': Grid,
+  'cards': Cards,
   'list': List,
   'search': Search,
   'spacer': Spacer

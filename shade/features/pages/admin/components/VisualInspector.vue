@@ -123,8 +123,9 @@ async function remove() {
         </UFormField>
 
         <DataBlockSettings
-          v-if="definition.itemTemplate && !language"
+          v-if="(definition.itemTemplate || definition.showsFields) && !language"
           :block="selected"
+          :shows-fields="definition.showsFields"
           @update="editor.updateProps(selected.id, $event)"
         />
 

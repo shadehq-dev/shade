@@ -55,9 +55,22 @@ bindings like any validated setting; sources of a switched-off plugin disappear 
   - Lists never nest inside lists; the blocks inside are the item template.
 - **Bindings.** A whole prop can be `{ bind: '<field>' }`. `validateBlockTree` accepts them only inside a List and checks them against the source's item fields; the prop is validated with the block's default in its place.
 - **Saving.** A List's source and settings are also checked when content is saved, so the build never meets a list it cannot resolve.
+- **Filters** (October 2026). A collection source's settings get a filter for each public choice, yes/no, date
+  and single relation field (top level, or one group deep: `seo.noindex`), named `filter<Field>`.
+  - Choices and yes/no offer "any" (`*`, the default) first. Dates offer upcoming or past, compared with the
+    moment of resolving, so on the static site with the build. A relation filter is an entry picker, empty for all.
+  - The source turns them into `where` conditions on the public listing (`filterWhere`).
+  - The settings' own labels are translation keys (`data.parameters.*`, `data.sort.*`, `data.filter.*`); field
+    labels come from the collection.
+- **Level 2, "what to show"** (October 2026). A block with `showsFields` shows the item fields in `props.show`
+  (`[{ field, label }]`, at most 12) instead of an item template.
+  - The inspector's Data section lists them: add, label, reorder, remove. A new source starts with its first three showable fields (text, numbers, choices, yes/no, dates, images, rich text).
+  - Saving checks them against the source's item fields.
+  - The public data route returns the item shape with the items (`{ items, fields }`), so the site shows option labels, dates and numbers in the page's language.
+  - The core **Cards** block is the first such block. The first text field is a card's heading; labels are optional.
+  - Plugin data blocks (commerce's product grid) set `showsFields` the same way.
 - **Not yet:**
-  - level 2 ("what to show") arrives with the first plugin data block;
-  - filters in collection settings;
+  - labels in "what to show" are not translated per language yet;
   - live sources (0014);
   - item templates (one page per item), which come with the first collection that has item pages
     (commerce's products, step 13).

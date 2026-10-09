@@ -1,4 +1,4 @@
-import { getPreviewPage, getPublicEntry, listPublicRedirects, resolveDataSource, getPublicMedia, getPublicPage, getPublicSite, listPublicEntries, listPublicPages } from '@shadecms/shade/core'
+import { dataSourceShape, getPreviewPage, getPublicEntry, listPublicRedirects, resolveDataSource, getPublicMedia, getPublicPage, getPublicSite, listPublicEntries, listPublicPages } from '@shadecms/shade/core'
 import { Id, PublicEntryListQuery, Slug } from '@shadecms/shade/schema'
 import { Hono } from 'hono'
 import * as z from 'zod'
@@ -45,10 +45,11 @@ export const readApiRoutes = new Hono<AppEnv>()
   })
   /** Draft page for /preview: needs the read token and a signed, short-lived preview token. */
   .get('/preview', async c => c.json(await getPreviewPage(c.var.ctx, query(c, PreviewQuery).token, c.var.runtime.config.APP_SECRET)))
-  /** Items of a data source for a data block: `?parameters=<json>&locale=en` (decision 0013). */
+  /** Items of a data source for a data block, and how to show their fields: `?parameters=<json>&locale=en` (0013). */
   .get('/data/:name', async (c) => {
     const { parameters, locale } = query(c, DataQuery)
-    return c.json({ items: await resolveDataSource(c.var.ctx, param(c, 'name'), parameters, { locale }) })
+    const name = param(c, 'name')
+    return c.json({ items: await resolveDataSource(c.var.ctx, name, parameters, { locale }), fields: await dataSourceShape(c.var.ctx, name) })
   })
   /** Published entries of a collection with `publicApi` (404 otherwise). `where`, `sort`, pagination like the admin API. */
   .get('/collections/:slug', async c => c.json(await listPublicEntries(c.var.ctx, param(c, 'slug'), query(c, PublicEntryListQuery))))

@@ -7,9 +7,11 @@ import { listPublicEntries } from '../../entries/server/collections'
 import { buildEntrySchema, getCollection, listCollections, type CollectionConfig } from '../../entries/shared'
 import type { FieldDescriptor } from '../../entries/shared/fields'
 import { getBlock } from '../../../blocks/registry'
+import { isDataBlock } from '../../../blocks/define'
 import type { BlockNode } from '../../../blocks/types'
 import type { ValidationIssue } from '../../../platform/common'
-import { DataSourceName, MAX_ITEMS, type DataItem, type DataSourceInfo } from '../shared/sources'
+import type { EntryFilter } from '../../entries/shared/entries'
+import { DataSourceName, MAX_ITEMS, itemFieldsOf, type DataItem, type DataSourceInfo, type ItemField } from '../shared/sources'
 
 /*
  * The data source registry (decision 0013). Sources return published content only, with validated and capped
@@ -53,11 +55,80 @@ function itemFields(collection: CollectionConfig): FieldDescriptor[] {
   return collection.fields.filter(field => !allowed || allowed.has(field.name))
 }
 
-/** The automatic source of a public collection: newest first by default, up to 12 items. */
+/** "Any" in a filter: the filter is off. */
+const ANY = '*'
+
+/** A filter of a collection source: a setting for one field (top level, or one group deep: `seo.noindex`). */
+export interface Filter {
+  /** The setting's name: `filterCategory`, `filterSeoNoindex`. */
+  name: string
+  /** The `where` path: `category`, `seo.noindex`. */
+  path: string
+  field: FieldDescriptor
+  label: string
+}
+
+const FILTERABLE = new Set(['select', 'toggle', 'date', 'relation'])
+
+/** Fields a collection source can filter on: choices, yes/no, dates and single relations among its public fields. */
+function filtersOf(item: readonly FieldDescriptor[]): Filter[] {
+  const pascal = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+  const fits = (field: FieldDescriptor) => FILTERABLE.has(field.kind) && !(field.kind === 'relation' && field.many)
+  return item.flatMap((field): Filter[] => {
+    if (field.kind === 'group') {
+      return field.fields.filter(fits).map(member => ({
+        name: `filter${pascal(field.name)}${pascal(member.name)}`,
+        path: `${field.name}.${member.name}`,
+        field: member,
+        label: `${field.label}: ${member.label}`
+      }))
+    }
+    return fits(field) ? [{ name: `filter${pascal(field.name)}`, path: field.name, field, label: field.label ?? field.name }] : []
+  })
+}
+
+/** The setting editors change for a filter. Choices offer "any" first; a relation filter is off while empty. */
+function filterParameter(filter: Filter): FieldDescriptor {
+  const choose = (options: { label: string, value: string }[]): FieldDescriptor =>
+    ({ kind: 'select', name: filter.name, label: filter.label, required: true, options: [{ label: 'data.filter.any', value: ANY }, ...options], defaultValue: ANY })
+  const { field } = filter
+  switch (field.kind) {
+    case 'select':
+      return choose([...field.options])
+    case 'toggle':
+      return choose([{ label: 'data.filter.yes', value: 'yes' }, { label: 'data.filter.no', value: 'no' }])
+    case 'date':
+      return choose([{ label: 'data.filter.upcoming', value: 'upcoming' }, { label: 'data.filter.past', value: 'past' }])
+    default:
+      return { kind: 'relation', name: filter.name, label: filter.label, to: (field as { to: string }).to, help: 'data.filter.relationHelp' }
+  }
+}
+
+/**
+ * The `where` of a collection source's validated settings. Dates compare with the moment of resolving: on the
+ * static site that is the build, so "upcoming" is as fresh as the last build.
+ */
+export function filterWhere(filters: readonly Filter[], parameters: Record<string, unknown>, now = new Date()): EntryFilter {
+  const where: EntryFilter = {}
+  for (const filter of filters) {
+    const value = parameters[filter.name]
+    if (value === undefined || value === null || value === ANY || value === '') continue
+    const { field } = filter
+    if (field.kind === 'toggle') where[filter.path] = { eq: value === 'yes' }
+    else if (field.kind === 'date') {
+      const moment = field.time ? now.toISOString() : now.toISOString().slice(0, 10)
+      where[filter.path] = value === 'upcoming' ? { gte: moment } : { lt: moment }
+    } else where[filter.path] = { eq: value }
+  }
+  return where
+}
+
+/** The automatic source of a public collection: newest first by default, up to 12 items, optionally filtered. */
 function collectionSource(collection: CollectionConfig): DataSource {
   const item = itemFields(collection)
+  const filters = filtersOf(item)
   const sorts = [
-    ...(collection.drafts !== false ? [{ label: 'Newest first', value: '-publishedAt' }, { label: 'Oldest first', value: 'publishedAt' }] : [{ label: 'Recently changed', value: '-updatedAt' }]),
+    ...(collection.drafts !== false ? [{ label: 'data.sort.newest', value: '-publishedAt' }, { label: 'data.sort.oldest', value: 'publishedAt' }] : [{ label: 'data.sort.changed', value: '-updatedAt' }]),
     ...sortableFields(collection, item).flatMap(field => [
       { label: `${field.label} (A–Z)`, value: field.name },
       { label: `${field.label} (Z–A)`, value: `-${field.name}` }
@@ -68,12 +139,20 @@ function collectionSource(collection: CollectionConfig): DataSource {
     label: collection.labels.plural,
     ...(collection.description ? { description: collection.description } : {}),
     parameters: [
-      { kind: 'select', name: 'sort', label: 'Order', required: true, options: sorts, defaultValue: sorts[0]!.value },
-      { kind: 'number', name: 'limit', label: 'Number of items', required: true, min: 1, max: MAX_ITEMS, defaultValue: 12 }
+      { kind: 'select', name: 'sort', label: 'data.parameters.sort', required: true, options: sorts, defaultValue: sorts[0]!.value },
+      { kind: 'number', name: 'limit', label: 'data.parameters.limit', required: true, min: 1, max: MAX_ITEMS, defaultValue: 12 },
+      ...filters.map(filterParameter)
     ],
     item,
     resolve: async (ctx, parameters, { locale }) => {
-      const page = await listPublicEntries(ctx, collection.slug, { sort: parameters.sort as string, perPage: parameters.limit as number, page: 1, ...(locale ? { locale } : {}) })
+      const where = filterWhere(filters, parameters)
+      const page = await listPublicEntries(ctx, collection.slug, {
+        sort: parameters.sort as string,
+        perPage: parameters.limit as number,
+        page: 1,
+        ...(Object.keys(where).length ? { where } : {}),
+        ...(locale ? { locale } : {})
+      })
       return page.items.map(entry => ({ id: entry.id, data: entry.data, media: entry.media, links: entry.links }))
     }
   }
@@ -120,7 +199,13 @@ export async function resolveDataSource(ctx: ServiceContext, name: string, param
   return items.slice(0, MAX_ITEMS)
 }
 
-export type { DataItem, DataSourceInfo } from '../shared/sources'
+/** How the site shows a source's item fields (decision 0013, level 2). NOT_FOUND like `resolveDataSource`. */
+export async function dataSourceShape(ctx: ServiceContext, name: string): Promise<ItemField[]> {
+  assertCan(ctx.actor, 'pages.read')
+  return itemFieldsOf(sourceNamed(name).item)
+}
+
+export type { DataItem, DataSourceInfo, ItemField } from '../shared/sources'
 
 // ─── checks on save ──────────────────────────────────────────────────────────────────────────────
 
@@ -134,7 +219,8 @@ export function dataSourceFields(name: string): string[] | undefined {
 }
 
 /**
- * Problems with the data blocks of a validated tree: an unknown source, or settings the source refuses. Checked
+ * Problems with the data blocks of a validated tree: an unknown source, settings the source refuses, or fields to
+ * show that its items do not have. Checked
  * when content is saved, so a page never reaches the site build with a list it cannot resolve. Issue paths are
  * under `base` (`content.2.props.parameters.limit`).
  */
@@ -144,7 +230,7 @@ export function dataBlockIssues(tree: readonly BlockNode[], base: string): Valid
     const path = `${at}.${index}`
     const definition = getBlock(node.type)
     const source = node.props.source
-    if (definition?.itemTemplate && typeof source === 'string' && source) {
+    if (definition && isDataBlock(definition) && typeof source === 'string' && source) {
       let found: DataSource | undefined
       try {
         found = sourceNamed(source)
@@ -158,6 +244,11 @@ export function dataBlockIssues(tree: readonly BlockNode[], base: string): Valid
             issues.push({ path: [path, 'props', 'parameters', ...issue.path.map(String)].join('.'), message: `${definition.label}: ${issue.message}` })
           }
         }
+        const names = new Set(found.item.map(field => field.name))
+        const show = Array.isArray(node.props.show) ? node.props.show as { field?: unknown }[] : []
+        show.forEach((entry, at) => {
+          if (!names.has(String(entry.field))) issues.push({ path: `${path}.props.show.${at}.field`, message: `${definition.label}: items of "${source}" have no field "${String(entry.field)}"` })
+        })
       }
     }
     if (node.children) visit(node.children, `${path}.children`)

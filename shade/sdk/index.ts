@@ -1,4 +1,4 @@
-import type { DataItem } from '../features/data/shared/sources'
+import type { DataResult } from '../features/data/shared/sources'
 import type { EntryFilter, PublicEntry } from '../features/entries/shared/entries'
 import type { PublicMedia, PublicPage, PublicPageSummary, PublicSiteData } from '../features/publishing/shared/public'
 import type { ApiErrorBody, ErrorCode, Paginated, ValidationIssue } from '../platform/common'
@@ -43,8 +43,8 @@ export interface ShadeClient {
   media(ids: string[], locale?: string): Promise<PublicMedia[]>
   /** Draft page for a signed preview token. Throws 401 when the token is invalid or expired. */
   preview(token: string): Promise<PublicPage>
-  /** Items of a data source with a data block's settings, in a language (decision 0013). */
-  data(source: string, parameters?: Record<string, unknown>, locale?: string): Promise<DataItem[]>
+  /** Items of a data source with a data block's settings, in a language, and how to show their fields (0013). */
+  data(source: string, parameters?: Record<string, unknown>, locale?: string): Promise<DataResult>
   /**
    * Published entries of a collection with `publicApi`. Type the data with the collection definition:
    * `shade.collection<EntryData<typeof teamMembers>>('team-members')`.
@@ -109,7 +109,7 @@ export function createShadeClient(options: ShadeClientOptions): ShadeClient {
     page: (slug, locale) => get<PublicPage>('/pages/by-slug', { slug, ...(locale ? { locale } : {}) }),
     media: (ids, locale) => ids.length ? get<PublicMedia[]>('/media', { ids: ids.join(','), ...(locale ? { locale } : {}) }) : Promise.resolve([]),
     preview: token => get<PublicPage>('/preview', { token }),
-    data: async (source, parameters = {}, locale) => (await get<{ items: DataItem[] }>(`/data/${encodeURIComponent(source)}`, { parameters: JSON.stringify(parameters), ...(locale ? { locale } : {}) })).items,
+    data: (source, parameters = {}, locale) => get<DataResult>(`/data/${encodeURIComponent(source)}`, { parameters: JSON.stringify(parameters), ...(locale ? { locale } : {}) }),
     collection<T>(slug: string): CollectionClient<T> {
       const base = `/collections/${encodeURIComponent(slug)}`
       const list = (options: CollectionListOptions = {}) => get<Paginated<PublicEntry<T>>>(base, toQuery(options))
