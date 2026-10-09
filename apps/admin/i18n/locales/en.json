@@ -1,0 +1,34 @@
+{
+  "common": {
+    "actions": {
+      "save": "Save",
+      "cancel": "Cancel",
+      "delete": "Delete",
+      "create": "Create",
+      "edit": "Edit",
+      "close": "Close",
+      "back": "Back",
+      "confirm": "Confirm",
+      "retry": "Try again",
+      "remove": "Remove",
+      "add": "Add",
+      "moreActions": "More actions"
+    },
+    "errors": {
+      "generic": "Something went wrong. Please try again."
+    },
+    "time": {
+      "justNow": "just now"
+    }
+  },
+  "app": {
+    "userMenu": {
+      "account": "Account",
+      "appearance": "Appearance",
+      "light": "Light",
+      "dark": "Dark",
+      "language": "Language",
+      "logout": "Log out"
+    }
+  }
+}

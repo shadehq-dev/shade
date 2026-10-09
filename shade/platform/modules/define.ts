@@ -103,6 +103,11 @@ export interface ShadeModule<N extends string = string> {
   admin?: {
     /** Admin pages, mounted at `path` (must start with `/modules/<name>/`). `file` = path of a .vue page relative to the module's folder (`modules/<name>/`), e.g. `src/admin/InboxPage.vue`. */
     pages: { path: string, file: string, name?: string }[]
+    /**
+     * Folder with the module's admin texts, one `<language>.json` per admin language (`en.json`, `nl.json`),
+     * relative to the module's folder, e.g. `src/admin/locales`. Keys start with the module name.
+     */
+    locales?: string
     sidebar?: ModuleSidebarEntry<N>[]
   }
 

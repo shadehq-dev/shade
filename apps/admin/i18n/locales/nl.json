@@ -1,0 +1,34 @@
+{
+  "common": {
+    "actions": {
+      "save": "Opslaan",
+      "cancel": "Annuleren",
+      "delete": "Verwijderen",
+      "create": "Aanmaken",
+      "edit": "Bewerken",
+      "close": "Sluiten",
+      "back": "Terug",
+      "confirm": "Bevestigen",
+      "retry": "Opnieuw proberen",
+      "remove": "Weghalen",
+      "add": "Toevoegen",
+      "moreActions": "Meer acties"
+    },
+    "errors": {
+      "generic": "Er ging iets mis. Probeer het opnieuw."
+    },
+    "time": {
+      "justNow": "zojuist"
+    }
+  },
+  "app": {
+    "userMenu": {
+      "account": "Account",
+      "appearance": "Weergave",
+      "light": "Licht",
+      "dark": "Donker",
+      "language": "Taal",
+      "logout": "Uitloggen"
+    }
+  }
+}

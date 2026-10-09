@@ -1,5 +1,10 @@
 <script setup lang="ts">
+import * as uiLocales from '@nuxt/ui/locale'
+
 const colorMode = useColorMode()
+const { locale } = useI18n()
+// Nuxt UI's own texts (close buttons, pagination, empty states) follow the admin language.
+const uiLocale = computed(() => locale.value === 'nl' ? uiLocales.nl : uiLocales.en_gb)
 
 const color = computed(() => colorMode.value === 'dark' ? '#1b1718' : 'white')
 
@@ -13,14 +18,14 @@ useHead({
     { rel: 'icon', href: '/favicon.ico' }
   ],
   htmlAttrs: {
-    lang: 'en'
+    lang: computed(() => locale.value)
   },
   titleTemplate: title => title ? `${title} · SHADE` : 'SHADE'
 })
 </script>
 
 <template>
-  <UApp>
+  <UApp :locale="uiLocale">
     <NuxtLoadingIndicator />
 
     <NuxtLayout>
