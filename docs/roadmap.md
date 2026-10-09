@@ -73,7 +73,7 @@ has item pages (products first).
 Redirects for a plugin's item pages when it is switched off, and uninstalling plugins with collections (0011),
 with the first plugin collection; redirects for translated slugs.
 Payments, scheduling, accounts (with visitor accounts: a second, separate Better Auth instance with its own
-tables and cookie, which needs email for verification and password reset), search, forms and analytics in core; server islands for
+tables and cookie, which needs email for verification and password reset), forms and analytics in core; server islands for
 personal parts; then the plugins on top (commerce with Mollie).
 - Open from earlier phases: S3 storage (aws4fetch, only when a client needs it); documents (PDF) in the media
   library, which the file field editor (`FieldFile`) needs.

@@ -147,6 +147,8 @@ async function seed(databaseUrl: string): Promise<string> {
     await publishEntry(ctx, 'pages', notFound.id, {})
 
     await createRedirect(ctx, { from: '/team', to: '/over-ons' })
+    const searchPage = await createEntry(ctx, 'pages', { data: { title: 'Zoeken', slug: 'zoeken', content: [{ id: 'search', type: 'search', variant: 'default', props: { headline: 'Zoek op de site', placeholder: 'Waar ben je naar op zoek?' } }] } })
+    await publishEntry(ctx, 'pages', searchPage.id, {})
 
     const navigation = await saveEntry(ctx, 'navigation', '1', { data: { items: [{ label: 'Over ons', link: toAbout, children: [] }] }, baseVersionId: null })
     const items = navigation.data.items as { id: string }[]
