@@ -9,10 +9,10 @@ import { createVault } from '../../../platform/vault'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { getPluginSettings, listEnabledPlugins, listPlugins, refreshPluginSwitch, setPluginEnabled, updatePluginSettings } from './plugins'
 
-const payments = definePlugin({
-  name: 'payments',
+const billing = definePlugin({
+  name: 'billing',
   version: '1.0.0',
-  description: 'Takes payments.',
+  description: 'Sends invoices.',
   settings: {
     fields: [
       { kind: 'text', name: 'apiKey', label: 'API key', required: true },
@@ -20,9 +20,9 @@ const payments = definePlugin({
     ],
     secrets: ['apiKey']
   },
-  permissions: { actions: ['payments.read' as never] }
+  permissions: { actions: ['billing.read' as never] }
 })
-const shop = definePlugin({ name: 'shop', version: '1.0.0', description: 'Sells things.', requires: ['payments'] })
+const shop = definePlugin({ name: 'shop', version: '1.0.0', description: 'Sells things.', requires: ['billing'] })
 
 describe.skipIf(!TEST_DATABASE_URL)('plugin switch and settings', () => {
   let test: TestDatabase
@@ -31,7 +31,7 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin switch and settings', () => {
 
   beforeAll(async () => {
     test = await createTestDatabase()
-    await loadPlugins([payments, shop], { db: test.db, migrate: false, pluginsDir: '.' })
+    await loadPlugins([billing, shop], { db: test.db, migrate: false, pluginsDir: '.' })
   })
   afterAll(async () => {
     setPluginSwitch([], [])
@@ -59,50 +59,50 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin switch and settings', () => {
 
   it('lists the catalog: off, with settings to fill in', async () => {
     const [first, second] = await listPlugins(admin())
-    expect(first).toMatchObject({ name: 'payments', enabled: false, needsSetup: true, settings: { values: {}, secrets: { apiKey: false } } })
-    expect(second).toMatchObject({ name: 'shop', enabled: false, needsSetup: false, requires: ['payments'] })
-    expect(isPluginOn('payments')).toBe(false)
+    expect(first).toMatchObject({ name: 'billing', enabled: false, needsSetup: true, settings: { values: {}, secrets: { apiKey: false } } })
+    expect(second).toMatchObject({ name: 'shop', enabled: false, needsSetup: false, requires: ['billing'] })
+    expect(isPluginOn('billing')).toBe(false)
     // Off: its actions are refused, even for admins.
-    expect(can({ role: 'admin' }, 'payments.read' as never)).toBe(false)
+    expect(can({ role: 'admin' }, 'billing.read' as never)).toBe(false)
   })
 
   it('keeps secrets encrypted and never sends them back', async () => {
-    await expect(setPluginEnabled(admin(), 'payments', { enabled: true })).rejects.toMatchObject({ code: 'CONFLICT' })
-    const saved = await updatePluginSettings(admin(), 'payments', { values: { apiKey: 'live_abc123', mode: 'live' } })
+    await expect(setPluginEnabled(admin(), 'billing', { enabled: true })).rejects.toMatchObject({ code: 'CONFLICT' })
+    const saved = await updatePluginSettings(admin(), 'billing', { values: { apiKey: 'live_abc123', mode: 'live' } })
     expect(saved).toMatchObject({ needsSetup: false, settings: { values: { mode: 'live' }, secrets: { apiKey: true } } })
     expect(JSON.stringify(saved)).not.toContain('live_abc123')
 
     const [row] = await test.db.select().from(tables.plugins)
     expect(JSON.stringify(row)).not.toContain('live_abc123')
-    expect(await getPluginSettings(admin(), 'payments')).toEqual({ apiKey: 'live_abc123', mode: 'live' })
+    expect(await getPluginSettings(admin(), 'billing')).toEqual({ apiKey: 'live_abc123', mode: 'live' })
 
     // Leaving a secret out keeps it; invalid values are refused.
-    await updatePluginSettings(admin(), 'payments', { values: { mode: 'test' } })
-    expect(await getPluginSettings(admin(), 'payments')).toEqual({ apiKey: 'live_abc123', mode: 'test' })
-    await expect(updatePluginSettings(admin(), 'payments', { values: { mode: 'sometimes' } })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await updatePluginSettings(admin(), 'billing', { values: { mode: 'test' } })
+    expect(await getPluginSettings(admin(), 'billing')).toEqual({ apiKey: 'live_abc123', mode: 'test' })
+    await expect(updatePluginSettings(admin(), 'billing', { values: { mode: 'sometimes' } })).rejects.toMatchObject({ code: 'VALIDATION' })
   })
 
   it('switches plugins on and off in the order their requirements allow', async () => {
-    await updatePluginSettings(admin(), 'payments', { values: { apiKey: 'key' } })
+    await updatePluginSettings(admin(), 'billing', { values: { apiKey: 'key' } })
     await expect(setPluginEnabled(admin(), 'shop', { enabled: true })).rejects.toMatchObject({ code: 'CONFLICT' })
 
-    expect(await setPluginEnabled(admin(), 'payments', { enabled: true })).toMatchObject({ enabled: true })
-    expect(isPluginOn('payments')).toBe(true)
-    expect(can({ role: 'admin' }, 'payments.read' as never)).toBe(true)
+    expect(await setPluginEnabled(admin(), 'billing', { enabled: true })).toMatchObject({ enabled: true })
+    expect(isPluginOn('billing')).toBe(true)
+    expect(can({ role: 'admin' }, 'billing.read' as never)).toBe(true)
     await setPluginEnabled(admin(), 'shop', { enabled: true })
-    expect(await listEnabledPlugins(admin())).toEqual(['payments', 'shop'])
+    expect(await listEnabledPlugins(admin())).toEqual(['billing', 'shop'])
 
     // A plugin that others need stays on, and so do its required settings.
-    await expect(setPluginEnabled(admin(), 'payments', { enabled: false })).rejects.toMatchObject({ code: 'CONFLICT' })
-    await expect(updatePluginSettings(admin(), 'payments', { values: { apiKey: null } })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(setPluginEnabled(admin(), 'billing', { enabled: false })).rejects.toMatchObject({ code: 'CONFLICT' })
+    await expect(updatePluginSettings(admin(), 'billing', { values: { apiKey: null } })).rejects.toMatchObject({ code: 'VALIDATION' })
 
     await setPluginEnabled(admin(), 'shop', { enabled: false })
-    await setPluginEnabled(admin(), 'payments', { enabled: false })
-    expect(isPluginOn('payments')).toBe(false)
+    await setPluginEnabled(admin(), 'billing', { enabled: false })
+    expect(isPluginOn('billing')).toBe(false)
 
     const audit = await test.db.select({ action: tables.auditLog.action, targetId: tables.auditLog.targetId }).from(tables.auditLog)
     expect(audit.filter(entry => entry.action.startsWith('plugins.enable') || entry.action.startsWith('plugins.disable')).map(entry => `${entry.action} ${entry.targetId}`))
-      .toEqual(['plugins.enable payments', 'plugins.enable shop', 'plugins.disable shop', 'plugins.disable payments'])
+      .toEqual(['plugins.enable billing', 'plugins.enable shop', 'plugins.disable shop', 'plugins.disable billing'])
   })
 
   it('leaves plugin management to admins', async () => {

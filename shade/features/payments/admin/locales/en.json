@@ -1,0 +1,35 @@
+{
+  "payments": {
+    "title": "Payments",
+    "intro": "Plugins that charge money (the shop, bookings, tickets) take payments through Mollie. Visitors pay on Mollie's own checkout page; card details never reach this site.",
+    "mollie": "Mollie",
+    "mollieHelp": "Find your API key in the Mollie dashboard under Developers. A test key (test_…) takes no real money: use it to try everything out first.",
+    "apiKey": "API key",
+    "keyHelp": "Starts with test_ or live_.",
+    "keySaved": "A key is saved. Type a new one to replace it.",
+    "live": "Live: real payments",
+    "testMode": "Test mode",
+    "notSetUp": "Not set up",
+    "test": "Test",
+    "saved": "Payment settings saved",
+    "saveFailed": "Could not save the payment settings",
+    "list": {
+      "title": "Payments",
+      "when": "When",
+      "description": "For",
+      "amount": "Amount",
+      "refunded": "{amount} refunded",
+      "source": "Plugin",
+      "status": "Status",
+      "empty": "No payments yet."
+    },
+    "status": {
+      "open": "Open",
+      "pending": "Pending",
+      "paid": "Paid",
+      "failed": "Failed",
+      "canceled": "Canceled",
+      "expired": "Expired"
+    }
+  }
+}

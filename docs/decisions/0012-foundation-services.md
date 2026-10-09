@@ -45,6 +45,15 @@ again, differently.
   - Log: `email_log` records every attempt without its body (it may be personal).
   - Admin: an Email screen with a test email, for admins (`settings.update`).
   - Tests and development: `ServiceContext.mail` replaces the driver.
+- **Payments** (October 2026; `features/payments`, decision 0006).
+  - Interface: `createCheckout(ctx, { source, reference, amountCents, description, redirectUrl, locale, idempotencyKey })` returns the hosted checkout's URL. The same idempotency key returns the same payment.
+  - Webhook: `POST /api/visitor/payments/webhook`. It only names a payment, which is re-fetched from the provider. A paid amount or currency that differs counts as failed.
+  - Plugins: the plugin's `payments.onStatus` runs for every status it hasn't handled (`handled_status`). Throwing answers 500, so the provider retries.
+  - Refunds: `refundPayment`, at most what is left.
+  - Provider: Mollie over `fetch` (no SDK). The API key is sealed in `service_settings`, and test or live comes from the key.
+  - Admin: a Payments screen with the key and the payments taken (`settings.update`).
+  - Tests and development: `ServiceContext.payments` replaces the provider. The webhook address comes from `ServiceContext.publicUrl` (`PUBLIC_URL`).
+  - Its first plugin is commerce (roadmap step 13, with Mollie).
 - **Search** (October 2026; decision 0020).
   - Index: after the site build, Pagefind indexes the built pages into static files under `/pagefind` (`apps/site/src/integrations/search-index.ts`). There is no server or database at runtime.
   - What is indexed: only `<main>`, so the header and footer don't match. Pages marked `noindex` are left out.

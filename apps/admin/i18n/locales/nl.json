@@ -45,7 +45,8 @@
       "admin": "Beheer",
       "plugins": "Plugins",
       "redirects": "Doorverwijzingen",
-      "email": "E-mail"
+      "email": "E-mail",
+      "payments": "Betalingen"
     },
     "dashboard": {
       "title": "Dashboard",

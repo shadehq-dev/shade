@@ -20,6 +20,9 @@ import { pluginDispatcher } from './routes/plugins'
 import { pluginCatalogRoutes } from './routes/admin/plugin-catalog'
 import { redirectRoutes } from './routes/admin/redirects'
 import { emailRoutes } from './routes/admin/email'
+import { paymentRoutes } from './routes/admin/payments'
+import { handlePaymentWebhook } from '@shadecms/shade/core'
+import { baseContext } from './http/context'
 import type { Runtime } from './runtime'
 
 /**
@@ -63,6 +66,11 @@ export function createApp(runtime: Runtime): Hono<AppEnv> {
     // them cross-origin; credentials are never sent. A separate prefix lets the proxy route them to the
     // public role without touching editors' module routes.
     api.use('/visitor/*', cors({ origin: config.siteOrigin, allowMethods: ['GET', 'POST'], maxAge: 600 }))
+    // The payment provider's webhook (decision 0006): it only names a payment, which is then re-fetched.
+    api.post('/visitor/payments/webhook', async (c) => {
+      await handlePaymentWebhook(baseContext(runtime, 'api'), { rawBody: await c.req.text(), headers: Object.fromEntries(c.req.raw.headers) })
+      return c.text('OK')
+    })
     api.all('/visitor/:name/*', pluginDispatcher(['public'], '/api/visitor'))
   }
 
@@ -82,6 +90,7 @@ export function createApp(runtime: Runtime): Hono<AppEnv> {
     api.route('/plugin-catalog', pluginCatalogRoutes)
     api.route('/redirects', redirectRoutes)
     api.route('/email', emailRoutes)
+    api.route('/payments', paymentRoutes)
     // Editors' and token-authenticated module routes (`auth: 'session' | 'token'`).
     api.all('/plugins/:name/*', pluginDispatcher(['session', 'token'], '/api/plugins'))
   }

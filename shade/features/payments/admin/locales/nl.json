@@ -1,0 +1,35 @@
+{
+  "payments": {
+    "title": "Betalingen",
+    "intro": "Plugins die geld vragen (de webwinkel, reserveringen, tickets) ontvangen betalingen via Mollie. Bezoekers betalen op de betaalpagina van Mollie zelf; kaartgegevens komen nooit op deze site.",
+    "mollie": "Mollie",
+    "mollieHelp": "Je API-sleutel vind je in het Mollie-dashboard onder Developers. Met een testsleutel (test_…) gaat er geen echt geld om: probeer daarmee eerst alles uit.",
+    "apiKey": "API-sleutel",
+    "keyHelp": "Begint met test_ of live_.",
+    "keySaved": "Er is een sleutel opgeslagen. Typ een nieuwe om hem te vervangen.",
+    "live": "Live: echte betalingen",
+    "testMode": "Testmodus",
+    "notSetUp": "Niet ingesteld",
+    "test": "Test",
+    "saved": "Betaalinstellingen opgeslagen",
+    "saveFailed": "De betaalinstellingen konden niet worden opgeslagen",
+    "list": {
+      "title": "Betalingen",
+      "when": "Wanneer",
+      "description": "Voor",
+      "amount": "Bedrag",
+      "refunded": "{amount} terugbetaald",
+      "source": "Plugin",
+      "status": "Status",
+      "empty": "Nog geen betalingen."
+    },
+    "status": {
+      "open": "Open",
+      "pending": "In behandeling",
+      "paid": "Betaald",
+      "failed": "Mislukt",
+      "canceled": "Geannuleerd",
+      "expired": "Verlopen"
+    }
+  }
+}
