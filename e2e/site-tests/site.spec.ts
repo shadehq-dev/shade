@@ -38,7 +38,7 @@ test('renders the home page with every block, in Dutch', async ({ page }) => {
 
   // The List shows every published page, ordered by title, with the item's title bound into each card.
   const titles = await page.locator('.shade-list__item h2').allTextContents()
-  expect(titles.map(text => text.trim())).toEqual(['Niet gevonden', 'Nieuws', 'Over ons', 'Welkom', 'Zoeken'])
+  expect(titles.map(text => text.trim())).toEqual(['Afspraak maken', 'Niet gevonden', 'Nieuws', 'Over ons', 'Welkom', 'Zoeken'])
 
   // Header and footer from the layout.
   await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Over ons' })).toHaveAttribute('href', '/over-ons')
@@ -132,6 +132,32 @@ test('a visitor sends a message with the contact form', async ({ page }) => {
   expect(inbox.items[0]!.pageId).not.toBeNull()
 })
 
+test('a visitor books an appointment at a free time', async ({ page }) => {
+  const { api, admin } = JSON.parse(readFileSync(PREVIEW_FILE, 'utf8')) as { api: string, admin: { email: string, password: string } }
+  await page.goto('/afspraak')
+  const form = page.locator('form[data-booking]')
+  // Free times load from the visitor API, grouped per day.
+  const first = form.getByRole('radio').first()
+  await expect(first).toBeVisible()
+  const start = await first.getAttribute('value')
+  await first.check()
+  await form.getByLabel('Naam').fill('Ann de Vries')
+  await form.getByLabel('E-mail').fill('ann@example.test')
+  await page.waitForTimeout(3100)
+  await form.getByRole('button', { name: 'Boek' }).click()
+  await expect(form.getByRole('status')).toHaveText('Je afspraak staat vast.')
+  // That time is no longer offered.
+  await expect(form.locator(`input[value="${start}"]`)).toHaveCount(0)
+
+  await page.goto(`${api}/login`)
+  await page.getByLabel('Email').fill(admin.email)
+  await page.getByLabel('Password').fill(admin.password)
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await expect(page).not.toHaveURL(/\/login/)
+  const appointments = await (await page.request.get(`${api}/api/plugins/appointments/appointments`)).json() as { name: string, start: string }[]
+  expect(appointments).toMatchObject([{ name: 'Ann de Vries', start }])
+})
+
 test('searches the site in its language', async ({ page }) => {
   await page.goto('/zoeken')
   const box = page.getByPlaceholder('Waar ben je naar op zoek?')
@@ -146,9 +172,9 @@ test('shows items as cards with the chosen fields, filtered', async ({ page }) =
   await page.goto('/zoeken')
   const cards = page.locator('.shade-cards__item')
   // Sorted by title; the search page itself is hidden from search engines and filtered out.
-  await expect(cards.locator('.shade-cards__heading')).toHaveText(['Niet gevonden', 'Nieuws', 'Over ons', 'Welkom'])
-  await expect(cards.nth(2).locator('[data-field="slug"]')).toHaveText('Adresover-ons')
-  await expect(cards.nth(2).locator('.shade-cards__label')).toHaveText('Adres')
+  await expect(cards.locator('.shade-cards__heading')).toHaveText(['Afspraak maken', 'Niet gevonden', 'Nieuws', 'Over ons', 'Welkom'])
+  await expect(cards.nth(3).locator('[data-field="slug"]')).toHaveText('Adresover-ons')
+  await expect(cards.nth(3).locator('.shade-cards__label')).toHaveText('Adres')
 })
 
 test('gives every post its own page from the template', async ({ page }) => {

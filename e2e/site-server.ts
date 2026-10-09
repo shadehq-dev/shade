@@ -18,6 +18,8 @@ import {
   createThemePreviewLink,
   createVault,
   updateEmailSettings,
+  ensureCalendar,
+  updateCalendar,
   createUser,
   noopHooks,
   publishEntry,
@@ -107,6 +109,16 @@ async function seed(databaseUrl: string): Promise<string> {
     const aboutEn = await saveEntry(ctx, 'pages', about.id, { data: { title: 'About us', slug: 'about-us' }, baseVersionId: about.meta.latestVersionId, locale: 'en' })
     await publishEntry(ctx, 'pages', about.id, { versionId: aboutEn.meta.latestVersionId! } as never)
     const toAbout = { kind: 'page', pageId: about.id, newTab: false }
+
+    // Appointments: switched on, open every day 08:00–20:00 in half hours, and a booking block on /afspraak.
+    await db.insert(tables.plugins).values({ name: 'appointments', enabled: true, settings: { recipients: 'kapper@voorbeeld.test' } })
+    const calendar = await ensureCalendar(ctx, 'appointments', 'default', 'Appointments')
+    const day = [{ from: '08:00', to: '20:00' }]
+    await updateCalendar(ctx, calendar.id, { slotMinutes: 30, capacity: 1, week: [day, day, day, day, day, day, day], noticeMinutes: 0, daysAhead: 30 })
+    const booking = await createEntry(ctx, 'pages', { data: { title: 'Afspraak maken', slug: 'afspraak', content: [
+      { id: 'booking', type: 'appointments.booking', variant: 'card', props: { headline: 'Maak een afspraak', intro: '', days: '7', submitLabel: 'Boek', successMessage: 'Je afspraak staat vast.', consentLabel: '' } }
+    ] } })
+    await publishEntry(ctx, 'pages', booking.id, {})
 
     const content = [
       { id: 'hero', type: 'hero', variant: 'split', props: { eyebrow: 'SHADE', headline: 'Welkom bij Voorbeeld', subheadline: 'Alles op één plek.', image: picture, primaryLabel: 'Over ons', primaryLink: toAbout, secondaryLabel: '', secondaryLink: null } },

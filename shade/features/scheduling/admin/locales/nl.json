@@ -1,0 +1,35 @@
+{
+  "scheduling": {
+    "week": "Openingstijden",
+    "weekdays": {
+      "0": "Maandag",
+      "1": "Dinsdag",
+      "2": "Woensdag",
+      "3": "Donderdag",
+      "4": "Vrijdag",
+      "5": "Zaterdag",
+      "6": "Zondag"
+    },
+    "closedDay": "Gesloten",
+    "open": "Open",
+    "opens": "{day} open vanaf",
+    "closes": "{day} open tot",
+    "addPeriod": "Openingstijden toevoegen op {day}",
+    "removePeriod": "Deze tijden op {day} verwijderen",
+    "slotMinutes": "Duur van een afspraak (minuten)",
+    "slotMinutesHelp": "De openingstijden worden verdeeld in blokken van deze lengte.",
+    "capacity": "Boekingen per tijdslot",
+    "capacityHelp": "1 voor één persoon tegelijk; meer voor groepen of meerdere medewerkers.",
+    "notice": "Minstens … minuten vooruit boeken",
+    "noticeHelp": "Tijden die eerder zijn, worden niet aangeboden.",
+    "daysAhead": "Hoogstens … dagen vooruit boeken",
+    "closedDays": "Gesloten dagen",
+    "closedDaysHelp": "Feestdagen en andere dagen zonder afspraken, ook als de week open zegt.",
+    "closedNote": "Waarom (optioneel)",
+    "closedNoteFor": "Waarom gesloten op {date}",
+    "removeClosed": "Weer open op {date}",
+    "closedDate": "Gesloten dag",
+    "addClosed": "Gesloten dag toevoegen",
+    "save": "Openingstijden opslaan"
+  }
+}

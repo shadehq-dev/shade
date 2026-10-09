@@ -1,4 +1,5 @@
 import type { AnyPlugin } from '../platform/plugins/define'
+import appointments from './appointments/plugin'
 import contactForm from './contact-form/plugin'
 
 /**
@@ -8,4 +9,4 @@ import contactForm from './contact-form/plugin'
  *
  * `commerce/` joins the catalog once its services and payment settings exist (roadmap step 13).
  */
-export const PLUGINS: readonly AnyPlugin[] = [contactForm]
+export const PLUGINS: readonly AnyPlugin[] = [contactForm, appointments]

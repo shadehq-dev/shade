@@ -1,0 +1,81 @@
+import * as z from 'zod'
+import { Id, Timestamp } from '../../../platform/common'
+
+/*
+ * Scheduling and availability (decision 0012): plugins that book time (appointments, rentals, classes) keep a
+ * calendar here: when it is open, how long a slot is, how many bookings fit in one, and the days it is closed.
+ * The service answers which slots are free and reserves them without overbooking.
+ */
+
+const Time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'A time like 09:30')
+const LocalDate = z.iso.date()
+
+/** One opening period on a day: `09:00`–`12:30`. */
+export const OpeningPeriod = z.object({ from: Time, to: Time }).refine(period => period.from < period.to, { message: 'Ends before it starts', path: ['to'] })
+export type OpeningPeriod = z.infer<typeof OpeningPeriod>
+
+/** How a calendar is open. */
+export const CalendarSettings = z.object({
+  /** IANA time zone the hours are in. */
+  timeZone: z.string().max(64).refine((zone) => {
+    try {
+      new Intl.DateTimeFormat('en', { timeZone: zone })
+      return true
+    } catch {
+      return false
+    }
+  }, 'Unknown time zone').default('Europe/Amsterdam'),
+  /** Length of one slot, in minutes. */
+  slotMinutes: z.number().int().min(5).max(480).default(30),
+  /** Bookings that fit in one slot. */
+  capacity: z.number().int().min(1).max(100).default(1),
+  /** Opening periods per weekday, Monday first. */
+  week: z.array(z.array(OpeningPeriod).max(4)).length(7).default([[], [], [], [], [], [], []]),
+  /** Days it is closed although the week says open (holidays). */
+  closed: z.array(z.object({ date: LocalDate, note: z.string().trim().max(100).default('') })).max(366).default([]),
+  /** How long ahead a slot must be booked, in minutes. */
+  noticeMinutes: z.number().int().min(0).max(60 * 24 * 30).default(120),
+  /** How many days ahead slots can be booked. */
+  daysAhead: z.number().int().min(1).max(365).default(60)
+})
+export type CalendarSettings = z.infer<typeof CalendarSettings>
+
+export const Calendar = z.object({
+  id: Id,
+  /** The plugin it belongs to. */
+  source: z.string(),
+  /** The plugin's name for it: `default`. */
+  key: z.string(),
+  name: z.string(),
+  settings: CalendarSettings,
+  updatedAt: Timestamp
+})
+export type Calendar = z.infer<typeof Calendar>
+
+/** A free (or partly free) slot. */
+export interface Slot {
+  start: string
+  end: string
+  /** Bookings that still fit. */
+  left: number
+}
+
+export const SlotQuery = z.object({
+  /** First local date (in the calendar's time zone). */
+  from: LocalDate,
+  /** Last local date; at most 62 days after `from`. */
+  to: LocalDate
+}).refine(query => query.from <= query.to, { message: 'Ends before it starts', path: ['to'] })
+export type SlotQuery = z.infer<typeof SlotQuery>
+
+export const CalendarBooking = z.object({
+  id: Id,
+  calendarId: Id,
+  start: Timestamp,
+  end: Timestamp,
+  source: z.string(),
+  reference: z.string(),
+  status: z.enum(['confirmed', 'canceled']),
+  createdAt: Timestamp
+})
+export type CalendarBooking = z.infer<typeof CalendarBooking>
