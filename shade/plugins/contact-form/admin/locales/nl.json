@@ -4,7 +4,13 @@
       "title": "Inbox",
       "unreadOnly": "Alleen ongelezen",
       "empty": "Nog geen berichten.",
-      "selectMessage": "Kies een bericht."
+      "selectMessage": "Kies een bericht.",
+      "search": "Berichten zoeken…",
+      "unread": "Ongelezen",
+      "markUnread": "Markeer als ongelezen",
+      "reply": "Beantwoorden",
+      "replySubject": "Je bericht",
+      "updateFailed": "Het bericht kon niet worden bijgewerkt"
     },
     "sidebar": {
       "inbox": "Inbox"
@@ -12,6 +18,10 @@
     "plugin": {
       "title": "Contactformulier",
       "description": "Een contactformulier-blok voor je pagina's, met een inbox voor de berichten."
+    },
+    "settings": {
+      "recipients": "Berichten sturen naar",
+      "recipientsHelp": "Eén of meer e-mailadressen, gescheiden door komma's. Elk nieuw bericht wordt daarheen gemaild en blijft ook in de inbox staan."
     }
   }
 }

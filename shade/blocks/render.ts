@@ -14,6 +14,10 @@ export interface RenderContext {
   preview: boolean
   /** Items of the page's data blocks (List), keyed by block id; resolved by the site (decision 0013). */
   data?: Record<string, DataItem[]>
+  /** The page being rendered (forms send it along with their submissions). */
+  pageId?: string
+  /** The page's language (`nl`, `en`): blocks with built-in text (form labels) use it. */
+  locale?: string
 }
 
 type VariantOf<D> = D extends BlockDefinition<infer _P, infer V> ? V : string

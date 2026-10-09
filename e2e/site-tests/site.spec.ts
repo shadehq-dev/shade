@@ -109,6 +109,29 @@ test('follows the theme editor in the preview', async ({ page }) => {
   expect(await frame.evaluate(() => getComputedStyle(document.querySelector('h1')!).fontFamily)).toContain('Georgia')
 })
 
+test('a visitor sends a message with the contact form', async ({ page }) => {
+  const { api, admin } = JSON.parse(readFileSync(PREVIEW_FILE, 'utf8')) as { api: string, admin: { email: string, password: string } }
+  await page.goto('/over-ons')
+  const form = page.locator('form[data-contact-form]')
+  await form.getByLabel('Naam').fill('Ann de Vries')
+  await form.getByLabel('E-mail').fill('ann@example.test')
+  await form.getByLabel('Bericht').fill('Zijn jullie zaterdag open?')
+  // People take a moment to fill in a form; faster is treated as a bot.
+  await page.waitForTimeout(3100)
+  await form.getByRole('button', { name: 'Verstuur' }).click()
+  await expect(form.getByRole('status')).toHaveText('Bedankt, we antwoorden snel.')
+
+  // It arrived: sign in to the admin and read the inbox.
+  await page.goto(`${api}/login`)
+  await page.getByLabel('Email').fill(admin.email)
+  await page.getByLabel('Password').fill(admin.password)
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await expect(page).not.toHaveURL(/\/login/)
+  const inbox = await (await page.request.get(`${api}/api/plugins/contact-form/submissions`)).json() as { items: { name: string, pageId: string | null }[] }
+  expect(inbox.items).toMatchObject([{ name: 'Ann de Vries' }])
+  expect(inbox.items[0]!.pageId).not.toBeNull()
+})
+
 test('sends old addresses on', async ({ page }) => {
   await page.goto('/team')
   await expect(page).toHaveURL(/\/over-ons$/)

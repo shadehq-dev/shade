@@ -138,6 +138,13 @@ async function deleteBackup(backup: PluginBackupSummary) {
               <p class="mt-1 text-sm text-muted">
                 {{ descriptionOf(plugin) }}
               </p>
+              <p v-if="plugin.missingServices.length" class="mt-1 text-xs text-warning">
+                {{ t('plugins.missingServices') }}
+                <template v-for="(service, index) in plugin.missingServices" :key="service">
+                  <span v-if="index">, </span>
+                  <ULink :to="`/${service}`" class="underline">{{ t(`plugins.services.${service}`) }}</ULink>
+                </template>
+              </p>
               <p v-if="plugin.requires.length" class="mt-1 text-xs text-muted">
                 {{ t('plugins.requires', { names: plugin.requires.map(titleNamed).join(', ') }) }}
               </p>

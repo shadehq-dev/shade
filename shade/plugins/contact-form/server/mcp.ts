@@ -1,6 +1,7 @@
 import type { PluginMcpTool } from '../../../platform/plugins'
 import { defineTool } from '../../../features/ai/server/mcp'
 import { ListSubmissionsQuery } from '../shared/schema'
+import { listSubmissions } from './service'
 
 /**
  * Read-only tool listing recent submissions.
@@ -16,9 +17,6 @@ export const listSubmissionsTool: PluginMcpTool = {
     action: 'contact-form.submissions.read',
     readOnly: true,
     input: ListSubmissionsQuery.pick({ search: true, page: true, perPage: true, unreadOnly: true }),
-    // TODO(07-plugins): listSubmissions(ctx, input)
-    handler: async () => {
-      throw new Error('Not implemented')
-    }
+    handler: (ctx, input) => listSubmissions(ctx, input)
   })
 }

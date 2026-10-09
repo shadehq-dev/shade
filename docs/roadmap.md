@@ -35,6 +35,8 @@ are listed below under the step that picks them up.
 - MCP: the server and every tool handler (pages, blocks, media, layout, collections with their `ai` option;
   drafts only); AI changes to review, compare block by block and revert; the API token screen; the blocks field
   editor (`FieldBlocks`) for collection entries.
+- The contact form plugin: the form on the site (Dutch and English, honeypot, rate limit), the inbox with unread
+  badge, email notifications to the recipients set in the plugin; plugins can require a service (`services`).
 - Email (0012, 0020): SMTP or Brevo, chosen and set up on the Email screen, with a test email and a log.
 - Icons on the site (0020): Lucide, inlined at build time, in the features block and the footer's social links.
 - Redirects (0012): a Redirects screen, renamed pages redirect their old path, no chains, static redirect pages.
@@ -72,7 +74,7 @@ Redirects for a plugin's item pages when it is switched off, and uninstalling pl
 with the first plugin collection; redirects for translated slugs.
 Payments, scheduling, accounts (with visitor accounts: a second, separate Better Auth instance with its own
 tables and cookie, which needs email for verification and password reset), search, forms and analytics in core; server islands for
-personal parts; then the plugins on top (contact form, commerce with Mollie).
+personal parts; then the plugins on top (commerce with Mollie).
 - Open from earlier phases: S3 storage (aws4fetch, only when a client needs it); documents (PDF) in the media
   library, which the file field editor (`FieldFile`) needs.
 

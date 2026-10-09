@@ -150,6 +150,12 @@ translation keys from the plugin's admin texts.
 - Server code reads the values with `getPluginSettings(ctx, '<name>')` (secrets decrypted). A `webhook` route's
   `secret` names one of the secret settings; while it is empty every call is refused.
 
+## Services
+
+A plugin that needs a foundation service (decision 0012) names it: `services: ['email']`. Until that service is
+set up, the plugin shows "Needs setup" on the Plugins page, with a link to the service's screen, and cannot be
+switched on. The contact form is the example: it sends its notifications with `sendEmail`.
+
 ## Turning a plugin on and off
 
 Every plugin in `shade/plugins/catalog.ts` loads on start: its migrations run, its permissions, blocks, routes,

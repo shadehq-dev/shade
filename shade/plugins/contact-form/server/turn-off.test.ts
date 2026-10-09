@@ -14,7 +14,11 @@ import { SYSTEM_ACTOR_ID } from '../../../features/audit/server/audit'
 import { builtinCollections, clearCollections, registerCollections } from '../../../features/entries/shared'
 import { createEntry, getEntry } from '../../../features/entries/server/collections'
 import { getPluginBackup, getPluginImpact, listPluginBackups, deletePluginBackup, exportPluginData, turnOffPlugin, uninstallPlugin } from '../../../features/plugins/server/turn-off'
-import { listPlugins, refreshPluginSwitch, setPluginEnabled } from '../../../features/plugins/server/plugins'
+import { listPlugins, refreshPluginSwitch, setPluginEnabled, updatePluginSettings } from '../../../features/plugins/server/plugins'
+import { updateEmailSettings } from '../../../features/email/server/email'
+import { createVault } from '../../../platform/vault'
+
+const vault = createVault('a-test-secret-that-is-long-enough-to-use')
 
 const pluginsDir = fileURLToPath(new URL('../..', import.meta.url))
 
@@ -45,6 +49,9 @@ describe.skipIf(!TEST_DATABASE_URL)('turning the contact form plugin off', () =>
     await test.db.delete(tables.plugins)
     await test.db.delete(contactFormSubmissions)
     await refreshPluginSwitch(test.db)
+    // The contact form needs email and somewhere to send messages before it can be switched on.
+    await updateEmailSettings(admin(), { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'info@example.org', smtp: { host: 'smtp.example.org', port: 587, secure: false, username: '' } })
+    await updatePluginSettings(admin(), 'contact-form', { values: { recipients: 'info@example.org' } })
   })
 
   const admin = (): ServiceContext => ({
@@ -55,7 +62,8 @@ describe.skipIf(!TEST_DATABASE_URL)('turning the contact form plugin off', () =>
       throw new Error('unused')
     },
     deploy: { request: () => {}, flush: async () => {} },
-    hooks: noopHooks
+    hooks: noopHooks,
+    vault
   })
 
   const submission = () => test.db.insert(contactFormSubmissions).values({ name: 'Ann', email: 'ann@example.org', message: 'Hallo' })
