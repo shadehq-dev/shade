@@ -11,23 +11,31 @@ import '../styles/base.css'
 interface Props {
   site: PublicSiteData
   seo: PublicSeo
+  /** Language of the page (`<html lang>`). */
+  locale?: string
+  /** The page in every visible language, by code: `hreflang` links. */
+  alternates?: Record<string, string>
   /** Preview pages are never indexed and load the editor bridge (phase 05). */
   preview?: boolean
 }
 
-const { site, seo, preview = false } = Astro.props
+const { site, seo, preview = false, locale = site.locale, alternates = {} } = Astro.props
+const absolute = (path: string) => site.settings.siteUrl + (path === '/' ? '' : path)
+const defaultPath = alternates[site.settings.languages.default]
 const noindex = preview || seo.noindex
 const ogImage = seo.image
 ---
 
 <!doctype html>
-<html lang={site.settings.languages.default}>
+<html lang={locale}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{seo.title}</title>
     {seo.description && <meta name="description" content={seo.description} />}
     <link rel="canonical" href={seo.canonical} />
+    {Object.keys(alternates).length > 1 && Object.entries(alternates).map(([code, path]) => <link rel="alternate" hreflang={code} href={absolute(path)} />)}
+    {Object.keys(alternates).length > 1 && defaultPath && <link rel="alternate" hreflang="x-default" href={absolute(defaultPath)} />}
     {noindex && <meta name="robots" content="noindex, nofollow" />}
 
     <meta property="og:type" content="website" />

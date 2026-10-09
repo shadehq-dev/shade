@@ -30,10 +30,10 @@ try {
   }
   throw error
 }
-const site = await getSiteData()
+const site = await getSiteData(page.locale)
 ---
 
-<Base site={site} seo={page.seo} preview>
+<Base site={site} seo={page.seo} locale={page.locale} alternates={{}} preview>
   <meta slot="head" name="shade-preview" data-cms-origin={cmsOrigin} data-page-id={page.id} />
   <BlockRenderer blocks={page.content} context={renderContext(page, site, true)} />
 </Base>

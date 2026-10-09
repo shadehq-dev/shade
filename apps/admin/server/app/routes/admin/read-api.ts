@@ -5,8 +5,10 @@ import * as z from 'zod'
 import type { AppEnv } from '../../http/env'
 import { param, query } from '../../http/input'
 
-const BySlug = z.object({ slug: Slug.default('') })
-const MediaIds = z.object({
+/** `locale`: one of the site's visible languages; the default language when missing. */
+const Locale = z.object({ locale: z.string().max(10).optional() })
+const BySlug = Locale.extend({ slug: Slug.default('') })
+const MediaIds = Locale.extend({
   ids: z.string().transform(value => value.split(',').filter(Boolean)).pipe(z.array(Id).max(100))
 })
 const PreviewQuery = z.object({ token: z.string().min(1).max(2000) })
@@ -16,12 +18,18 @@ const PreviewQuery = z.object({ token: z.string().min(1).max(2000) })
  * Served by the admin role: it is build traffic, not visitor traffic.
  */
 export const readApiRoutes = new Hono<AppEnv>()
-  .get('/site', async c => c.json(await getPublicSite(c.var.ctx)))
+  .get('/site', async c => c.json(await getPublicSite(c.var.ctx, query(c, Locale).locale)))
   .get('/pages', async c => c.json(await listPublicPages(c.var.ctx)))
-  /** `?slug=services/web-design`. Omit `slug` (or pass `""`) for the home page. */
-  .get('/pages/by-slug', async c => c.json(await getPublicPage(c.var.ctx, query(c, BySlug).slug)))
-  /** `?ids=<uuid>,<uuid>` */
-  .get('/media', async c => c.json(await getPublicMedia(c.var.ctx, query(c, MediaIds).ids)))
+  /** `?slug=services/web-design&locale=en`. Omit `slug` (or pass `""`) for the home page. */
+  .get('/pages/by-slug', async (c) => {
+    const { slug, locale } = query(c, BySlug)
+    return c.json(await getPublicPage(c.var.ctx, slug, locale))
+  })
+  /** `?ids=<uuid>,<uuid>&locale=en` */
+  .get('/media', async (c) => {
+    const { ids, locale } = query(c, MediaIds)
+    return c.json(await getPublicMedia(c.var.ctx, ids, locale))
+  })
   /** Draft page for /preview: needs the read token and a signed, short-lived preview token. */
   .get('/preview', async c => c.json(await getPreviewPage(c.var.ctx, query(c, PreviewQuery).token, c.var.runtime.config.APP_SECRET)))
   /** Published entries of a collection with `publicApi` (404 otherwise). `where`, `sort`, pagination like the admin API. */

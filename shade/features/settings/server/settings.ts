@@ -163,6 +163,12 @@ async function hasContent(tx: DbOrTx): Promise<boolean> {
 }
 
 /** The site's languages without a permission check, for other services (entries read and save per language). */
+/** The site settings without a permission check, for other services (public read models). */
+export async function readSiteSettings(db: DbOrTx): Promise<SiteSettings> {
+  const [row] = await db.select().from(tables.settings).where(eq(tables.settings.id, ROW_ID))
+  return row ? readSettings(row.values) : DEFAULT_SETTINGS
+}
+
 export async function readLanguages(db: DbOrTx): Promise<Languages> {
   const [row] = await db.select().from(tables.settings).where(eq(tables.settings.id, ROW_ID))
   return (row ? readSettings(row.values) : DEFAULT_SETTINGS).languages
