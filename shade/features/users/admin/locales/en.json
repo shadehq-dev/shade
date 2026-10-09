@@ -1,0 +1,113 @@
+{
+  "users": {
+    "roles": {
+      "admin": "Admin",
+      "editor": "Editor",
+      "ai": "AI"
+    },
+    "fields": {
+      "name": "Name",
+      "email": "Email",
+      "role": "Role",
+      "password": "Password",
+      "currentPassword": "Current password",
+      "newPassword": "New password"
+    },
+    "login": {
+      "pageTitle": "Sign in",
+      "title": "Sign in to SHADE",
+      "submit": "Sign in"
+    },
+    "account": {
+      "title": "Account",
+      "profile": "Profile",
+      "passwordHelp": "At least 12 characters.",
+      "changePassword": "Change password",
+      "passwordChanged": "Password changed",
+      "passwordChangedDescription": "Your other sessions have been signed out.",
+      "passwordChangeFailed": "Could not change the password"
+    },
+    "list": {
+      "title": "Users",
+      "tabs": {
+        "admin": "Admins",
+        "editor": "Editors",
+        "ai": "AI accounts"
+      },
+      "descriptions": {
+        "admin": "Manage everything: users, tokens, theme and settings.",
+        "editor": "Write, publish and manage media. No site settings.",
+        "ai": "Connect over MCP with an API token. Drafts only, never publish."
+      },
+      "empty": {
+        "admin": "No admins yet.",
+        "editor": "No editors yet.",
+        "ai": "No AI accounts yet."
+      },
+      "newUser": "New user",
+      "newAiAccount": "New AI account",
+      "searchPlaceholder": "Search name or email…",
+      "noMatches": "No matches.",
+      "reactivated": "{name} reactivated",
+      "deactivated": "{name} deactivated",
+      "updateFailed": "Could not update the user",
+      "passwordSet": "Password set for {name}",
+      "actions": {
+        "setPassword": "Set password",
+        "deactivate": "Deactivate",
+        "reactivate": "Reactivate"
+      },
+      "columns": {
+        "status": "Status",
+        "lastLogin": "Last login"
+      },
+      "status": {
+        "active": "Active",
+        "inactive": "Inactive"
+      },
+      "never": "Never"
+    },
+    "form": {
+      "createTitle": "New user",
+      "editTitle": "Edit user",
+      "passwordHelp": "At least 12 characters. Leave empty to set it later.",
+      "roleDescriptions": {
+        "admin": "Everything, including users and settings",
+        "editor": "Content and media",
+        "ai": "MCP access only, no password"
+      }
+    },
+    "passwordModal": {
+      "title": "Set password for {name}",
+      "help": "At least 12 characters. Their current sessions end.",
+      "submit": "Set password"
+    },
+    "tokens": {
+      "title": "API tokens",
+      "newToken": "New token",
+      "info": "Read tokens let the website build fetch published content. MCP tokens connect an AI assistant as an AI user: it can read and edit drafts, never publish or delete.",
+      "columns": {
+        "scope": "Scope",
+        "token": "Token",
+        "lastUsed": "Last used",
+        "expires": "Expires"
+      },
+      "never": "Never",
+      "revoke": "Revoke",
+      "createTitle": "New API token",
+      "copyNow": "Copy this token now",
+      "notShownAgain": "It will not be shown again.",
+      "copy": "Copy",
+      "done": "Done",
+      "nameHelp": "Where it is used, e.g. “Website build” or “Claude Desktop – Anna”.",
+      "scopes": {
+        "read": "Read (website build)",
+        "mcp": "MCP (AI assistant)"
+      },
+      "actsAs": "Acts as user",
+      "actsAsHelp": "MCP tokens must belong to an AI user.",
+      "me": "Me",
+      "submit": "Create token"
+    }
+  }
+}

@@ -39,6 +39,7 @@ export default defineModule({
   server: { routes },
 
   admin: {
+    locales: 'src/admin/locales',
     pages: [
       { path: '/modules/commerce/orders', name: 'commerce-orders', file: 'src/admin/OrdersPage.vue' }
     ],

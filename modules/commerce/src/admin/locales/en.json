@@ -1,0 +1,25 @@
+{
+  "commerce": {
+    "orders": {
+      "title": "Orders",
+      "orderTitle": "Order {number}",
+      "columns": {
+        "number": "Order",
+        "customer": "Customer",
+        "status": "Status",
+        "total": "Total",
+        "placed": "Placed"
+      }
+    },
+    "status": {
+      "all": "All",
+      "pending": "Pending",
+      "paid": "Paid",
+      "failed": "Failed",
+      "expired": "Expired",
+      "fulfilled": "Fulfilled",
+      "cancelled": "Cancelled",
+      "refunded": "Refunded"
+    }
+  }
+}

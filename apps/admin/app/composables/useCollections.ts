@@ -10,12 +10,13 @@ export function useCollections() {
   const all: CollectionConfig[] = [...content.collections, ...moduleCollections]
   const bySlug = new Map(all.map(collection => [collection.slug, collection]))
 
-  /** Collections shown in the generic navigation, grouped by `admin.group`. */
+  /** Collections shown in the generic navigation, grouped by `admin.group` (ungrouped ones under "Collections"). */
   const groups = (() => {
     const map = new Map<string, CollectionConfig[]>()
+    const ungrouped = useNuxtApp().$i18n.t('app.nav.collections')
     for (const collection of all) {
       if (collection.admin?.hidden) continue
-      const group = collection.admin?.group ?? 'Collections'
+      const group = collection.admin?.group ?? ungrouped
       map.set(group, [...(map.get(group) ?? []), collection])
     }
     return [...map].map(([label, collections]) => ({ label, collections }))

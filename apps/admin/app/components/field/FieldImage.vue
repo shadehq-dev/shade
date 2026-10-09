@@ -7,6 +7,7 @@ import type { FieldOf, ImageValue, Media } from '@shadecms/shade/schema'
  */
 const props = defineProps<{ field: FieldOf<'image'>, path?: string }>()
 const model = defineModel<ImageValue | null>()
+const { t } = useI18n()
 
 const { cache, load } = useMedia()
 const pickerOpen = ref(false)
@@ -33,7 +34,7 @@ const frameStyle = computed(() => (props.field.aspectRatio ? { aspectRatio: prop
       type="button"
       class="h-16 shrink-0 overflow-hidden rounded-md bg-elevated ring ring-default hover:ring-primary"
       :style="frameStyle"
-      :aria-label="preview ? `Change image ${preview.filename}` : 'Change image'"
+      :aria-label="preview ? t('app.fields.image.changeNamed', { filename: preview.filename }) : t('app.fields.image.change')"
       @click="pickerOpen = true"
     >
       <img
@@ -51,7 +52,7 @@ const frameStyle = computed(() => (props.field.aspectRatio ? { aspectRatio: prop
           color="neutral"
           variant="outline"
           icon="i-lucide-image"
-          :label="model ? 'Change' : 'Choose image'"
+          :label="model ? t('app.fields.image.changeShort') : t('app.fields.image.choose')"
           @click="pickerOpen = true"
         />
         <UButton
@@ -59,7 +60,7 @@ const frameStyle = computed(() => (props.field.aspectRatio ? { aspectRatio: prop
           color="neutral"
           variant="ghost"
           icon="i-lucide-x"
-          aria-label="Remove image"
+          :aria-label="t('app.fields.image.remove')"
           @click="model = null"
         />
       </div>
@@ -70,14 +71,14 @@ const frameStyle = computed(() => (props.field.aspectRatio ? { aspectRatio: prop
         v-if="preview && !preview.alt"
         color="warning"
         variant="subtle"
-        label="No alt text"
+        :label="t('app.fields.image.noAlt')"
         class="w-fit"
       />
       <UBadge
         v-else-if="missing"
         color="error"
         variant="subtle"
-        label="Image no longer exists"
+        :label="t('app.fields.image.missing')"
         class="w-fit"
       />
     </div>

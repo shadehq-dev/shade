@@ -1,3 +1,4 @@
+import type {} from '@nuxtjs/i18n'
 import { dirname, join, relative, resolve } from 'node:path'
 import { defineNuxtModule, extendPages } from 'nuxt/kit'
 import { ADMIN_LOCALES } from './shade-features'

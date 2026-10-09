@@ -1,0 +1,11 @@
+{
+  "publishing": {
+    "deployStatus": {
+      "pending": "Deploying…",
+      "sent": "Site up to date",
+      "failed": "Deploy failed",
+      "none": "Not deployed yet",
+      "deployNow": "Deploy now"
+    }
+  }
+}

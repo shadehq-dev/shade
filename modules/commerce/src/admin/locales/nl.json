@@ -1,0 +1,25 @@
+{
+  "commerce": {
+    "orders": {
+      "title": "Bestellingen",
+      "orderTitle": "Bestelling {number}",
+      "columns": {
+        "number": "Bestelling",
+        "customer": "Klant",
+        "status": "Status",
+        "total": "Totaal",
+        "placed": "Geplaatst"
+      }
+    },
+    "status": {
+      "all": "Alle",
+      "pending": "In afwachting",
+      "paid": "Betaald",
+      "failed": "Mislukt",
+      "expired": "Verlopen",
+      "fulfilled": "Verzonden",
+      "cancelled": "Geannuleerd",
+      "refunded": "Terugbetaald"
+    }
+  }
+}

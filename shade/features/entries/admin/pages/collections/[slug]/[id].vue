@@ -11,6 +11,7 @@ import type { ValidationIssue } from '../../../../../../platform/common'
  *   someone else saved in between: the editor can reload their version or keep editing.
  * - Publish / unpublish / delete per can(); version history; unsaved-changes guard; Ctrl+S saves.
  */
+const { t } = useI18n()
 const route = useRoute()
 const { bySlug } = useCollections()
 const can = useCan()
@@ -18,7 +19,7 @@ const toast = useToast()
 const confirm = useConfirm()
 
 const collection = computed(() => bySlug.get(String(route.params.slug)))
-if (!collection.value) throw createError({ statusCode: 404, statusMessage: 'Unknown collection' })
+if (!collection.value) throw createError({ statusCode: 404, statusMessage: t('entries.errors.unknownCollection') })
 const slug = collection.value.slug
 
 const id = computed(() => String(route.params.id))
@@ -33,16 +34,16 @@ const issues = ref<ValidationIssue[]>([])
 const saving = ref(false)
 const historyOpen = ref(false)
 
-useSeoMeta({ title: () => isNew.value ? `New ${collection.value?.labels.singular}` : collection.value?.labels.singular ?? 'Entry' })
+useSeoMeta({ title: () => isNew.value ? t('entries.list.new', { name: collection.value?.labels.singular }) : collection.value?.labels.singular ?? t('entries.edit.fallbackTitle') })
 
 const verb = (v: 'update' | 'publish' | 'delete' | 'create') => can(`collections.${slug}.${v}` as never)
 
 const entryPath = computed(() => `/api/collections/${slug}/${entry.value?.id ?? (isSingleton.value ? '1' : id.value)}`)
 const titleField = computed(() => collection.value?.titleField ?? collection.value?.fields.find(field => field.kind === 'text')?.name)
 const title = computed(() => {
-  if (isNew.value) return `New ${collection.value?.labels.singular.toLowerCase()}`
+  if (isNew.value) return t('entries.list.new', { name: collection.value?.labels.singular.toLowerCase() })
   const value = titleField.value ? data.value[titleField.value] : null
-  return typeof value === 'string' && value.trim() ? value : collection.value?.labels.singular ?? 'Entry'
+  return typeof value === 'string' && value.trim() ? value : collection.value?.labels.singular ?? t('entries.edit.fallbackTitle')
 })
 
 async function load() {
@@ -75,13 +76,14 @@ function onChange(value: Record<string, unknown>) {
 useUnsavedGuard(dirty)
 
 /** Shows issues next to their fields, or a toast for everything else. Returns true when it was a conflict. */
-async function handleSaveError(error: unknown, action: string): Promise<void> {
+async function handleSaveError(error: unknown, action: 'save' | 'publish'): Promise<void> {
+  const failed = action === 'save' ? t('entries.edit.saveFailed') : t('entries.edit.publishFailed')
   const api = apiErrorOf(error)
   if (api?.code === 'CONFLICT' && /changed by someone else/.test(api.message)) {
     const reload = await confirm({
-      title: 'Someone else saved this entry',
-      description: 'Reload their version (your unsaved changes are lost), or keep editing and copy your changes over first.',
-      confirmLabel: 'Reload their version',
+      title: t('entries.edit.conflict.title'),
+      description: t('entries.edit.conflict.description'),
+      confirmLabel: t('entries.edit.conflict.reload'),
       danger: true
     })
     if (reload) {
@@ -92,10 +94,10 @@ async function handleSaveError(error: unknown, action: string): Promise<void> {
   }
   if (api?.issues?.length) {
     issues.value = [...api.issues]
-    toast.add({ title: `Could not ${action}`, description: 'Check the highlighted fields.', color: 'error' })
+    toast.add({ title: failed, description: t('entries.edit.checkFields'), color: 'error' })
     return
   }
-  toast.add({ title: `Could not ${action}`, description: apiErrorMessage(error), color: 'error' })
+  toast.add({ title: failed, description: apiErrorMessage(error), color: 'error' })
 }
 
 async function save(): Promise<boolean> {
@@ -106,7 +108,7 @@ async function save(): Promise<boolean> {
     if (isNew.value) {
       const created = await $fetch<Entry>(`/api/collections/${slug}`, { method: 'POST', body: { data: data.value } })
       dirty.value = false
-      toast.add({ title: drafts.value ? 'Draft saved' : 'Saved', color: 'success' })
+      toast.add({ title: drafts.value ? t('entries.edit.draftSaved') : t('entries.edit.saved'), color: 'success' })
       await navigateTo(`/collections/${slug}/${created.id}`, { replace: true })
       return true
     }
@@ -117,7 +119,7 @@ async function save(): Promise<boolean> {
     data.value = structuredClone(saved.data)
     entry.value = saved
     dirty.value = false
-    toast.add({ title: drafts.value ? 'Draft saved' : 'Saved', color: 'success' })
+    toast.add({ title: drafts.value ? t('entries.edit.draftSaved') : t('entries.edit.saved'), color: 'success' })
     return true
   } catch (error) {
     await handleSaveError(error, 'save')
@@ -132,38 +134,38 @@ async function publish() {
   if (isNew.value) return
   try {
     entry.value = await $fetch<Entry>(`${entryPath.value}/publish`, { method: 'POST', body: {} })
-    toast.add({ title: 'Published', description: collection.value?.publicApi ? 'The site will rebuild.' : undefined, color: 'success' })
+    toast.add({ title: t('entries.edit.published'), description: collection.value?.publicApi ? t('entries.edit.siteWillRebuild') : undefined, color: 'success' })
   } catch (error) {
     await handleSaveError(error, 'publish')
   }
 }
 
 async function unpublish() {
-  const ok = await confirm({ title: `Unpublish this ${collection.value?.labels.singular.toLowerCase()}?`, confirmLabel: 'Unpublish' })
+  const ok = await confirm({ title: t('entries.edit.unpublishConfirm', { name: collection.value?.labels.singular.toLowerCase() }), confirmLabel: t('entries.actions.unpublish') })
   if (!ok) return
   try {
     entry.value = await $fetch<Entry>(`${entryPath.value}/unpublish`, { method: 'POST' })
-    toast.add({ title: 'Unpublished', color: 'success' })
+    toast.add({ title: t('entries.edit.unpublished'), color: 'success' })
   } catch (error) {
-    toast.add({ title: 'Could not unpublish', description: apiErrorMessage(error), color: 'error' })
+    toast.add({ title: t('entries.edit.unpublishFailed'), description: apiErrorMessage(error), color: 'error' })
   }
 }
 
 async function remove() {
   const ok = await confirm({
-    title: `Delete "${title.value}"?`,
-    description: 'The entry and its whole history are deleted. This cannot be undone.',
-    confirmLabel: 'Delete',
+    title: t('entries.edit.deleteConfirm', { title: title.value }),
+    description: t('entries.edit.deleteDescription'),
+    confirmLabel: t('common.actions.delete'),
     danger: true
   })
   if (!ok) return
   try {
     await $fetch(entryPath.value, { method: 'DELETE' })
     dirty.value = false
-    toast.add({ title: 'Deleted', color: 'success' })
+    toast.add({ title: t('entries.edit.deleted'), color: 'success' })
     await navigateTo(`/collections/${slug}`)
   } catch (error) {
-    toast.add({ title: 'Could not delete', description: apiErrorMessage(error), color: 'error' })
+    toast.add({ title: t('entries.edit.deleteFailed'), description: apiErrorMessage(error), color: 'error' })
   }
 }
 
@@ -183,13 +185,13 @@ defineShortcuts({
 
 const moreActions = computed<DropdownMenuItem[]>(() => [
   ...(drafts.value && !isNew.value && entry.value?.meta.latestVersionId
-    ? [{ label: 'History', icon: 'i-lucide-history', onSelect: () => { historyOpen.value = true } }]
+    ? [{ label: t('entries.edit.history'), icon: 'i-lucide-history', onSelect: () => { historyOpen.value = true } }]
     : []),
   ...(drafts.value && entry.value?.meta.status === 'published' && verb('publish')
-    ? [{ label: 'Unpublish', icon: 'i-lucide-eye-off', onSelect: unpublish }]
+    ? [{ label: t('entries.actions.unpublish'), icon: 'i-lucide-eye-off', onSelect: unpublish }]
     : []),
   ...(!isNew.value && !isSingleton.value && verb('delete')
-    ? [{ type: 'separator' as const }, { label: 'Delete', icon: 'i-lucide-trash', color: 'error' as const, onSelect: remove }]
+    ? [{ type: 'separator' as const }, { label: t('common.actions.delete'), icon: 'i-lucide-trash', color: 'error' as const, onSelect: remove }]
     : [])
 ])
 </script>
@@ -205,7 +207,7 @@ const moreActions = computed<DropdownMenuItem[]>(() => [
             color="neutral"
             variant="ghost"
             :to="`/collections/${collection?.slug}`"
-            aria-label="Back"
+            :aria-label="t('common.actions.back')"
           />
           <UDashboardSidebarCollapse v-else />
         </template>
@@ -214,32 +216,32 @@ const moreActions = computed<DropdownMenuItem[]>(() => [
             v-if="dirty"
             color="warning"
             variant="subtle"
-            label="Unsaved"
+            :label="t('entries.edit.unsaved')"
           />
           <UBadge
             v-else-if="drafts && entry?.meta.status === 'published' && entry.meta.hasUnpublishedChanges"
             color="neutral"
             variant="subtle"
-            label="Unpublished changes"
+            :label="t('entries.edit.unpublishedChanges')"
           />
           <UBadge
             v-else-if="drafts && entry"
             :color="entry.meta.status === 'published' ? 'success' : 'neutral'"
             variant="subtle"
             class="capitalize"
-            :label="entry.meta.status"
+            :label="entry.meta.status === 'published' ? t('entries.status.published') : t('entries.status.draft')"
           />
           <UButton
             color="neutral"
             variant="outline"
-            :label="drafts ? 'Save draft' : 'Save'"
+            :label="drafts ? t('entries.edit.saveDraft') : t('common.actions.save')"
             :loading="saving"
             :disabled="!dirty || !verb(isNew ? 'create' : 'update')"
             @click="save"
           />
           <UButton
             v-if="drafts && verb('publish')"
-            label="Publish"
+            :label="t('entries.actions.publish')"
             icon="i-lucide-upload"
             :disabled="isNew && !dirty"
             @click="publish"
@@ -249,7 +251,7 @@ const moreActions = computed<DropdownMenuItem[]>(() => [
               icon="i-lucide-ellipsis-vertical"
               color="neutral"
               variant="ghost"
-              aria-label="More actions"
+              :aria-label="t('common.actions.moreActions')"
             />
           </UDropdownMenu>
         </template>

@@ -11,6 +11,8 @@ const props = defineProps<{
   disabled?: boolean
 }>()
 
+const { t } = useI18n()
+
 const model = defineModel<FocalPoint | null>({ default: null })
 
 const frame = useTemplateRef('frame')
@@ -51,7 +53,7 @@ function onKeydown(event: KeyboardEvent) {
 }
 
 const position = computed(() => (model.value ? `${model.value.x * 100}% ${model.value.y * 100}%` : '50% 50%'))
-const label = computed(() => (model.value ? `${Math.round(model.value.x * 100)}% from left, ${Math.round(model.value.y * 100)}% from top` : 'centre'))
+const label = computed(() => (model.value ? t('media.focal.position', { x: Math.round(model.value.x * 100), y: Math.round(model.value.y * 100) }) : t('media.focal.centre')))
 </script>
 
 <template>
@@ -62,7 +64,7 @@ const label = computed(() => (model.value ? `${Math.round(model.value.x * 100)}%
       :class="disabled ? '' : 'cursor-crosshair'"
       :tabindex="disabled ? -1 : 0"
       role="slider"
-      aria-label="Focal point"
+      :aria-label="t('media.focal.label')"
       :aria-valuetext="label"
       :aria-disabled="disabled"
       @pointerdown="onPointerDown"
@@ -102,7 +104,7 @@ const label = computed(() => (model.value ? `${Math.round(model.value.x * 100)}%
         color="neutral"
         variant="ghost"
         size="xs"
-        label="Reset to centre"
+        :label="t('media.focal.reset')"
         class="ms-auto"
         @click="model = null"
       />

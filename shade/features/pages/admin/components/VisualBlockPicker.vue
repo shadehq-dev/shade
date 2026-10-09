@@ -20,14 +20,16 @@ const emit = defineEmits<{
   pick: [type: string]
 }>()
 
-const categoryLabels: Record<BlockCategory, string> = {
-  hero: 'Heroes',
-  content: 'Content',
-  marketing: 'Marketing',
-  media: 'Media',
-  layout: 'Layout',
-  form: 'Forms'
-}
+const { t } = useI18n()
+
+const categoryLabels = computed<Record<BlockCategory, string>>(() => ({
+  hero: t('pages.editor.picker.categories.hero'),
+  content: t('pages.editor.picker.categories.content'),
+  marketing: t('pages.editor.picker.categories.marketing'),
+  media: t('pages.editor.picker.categories.media'),
+  layout: t('pages.editor.picker.categories.layout'),
+  form: t('pages.editor.picker.categories.form')
+}))
 
 const search = ref('')
 
@@ -39,7 +41,7 @@ const groups = computed(() => {
     list.push(definition)
     byCategory.set(definition.category, list)
   }
-  return [...byCategory].map(([category, items]) => ({ category, label: categoryLabels[category], items }))
+  return [...byCategory].map(([category, items]) => ({ category, label: categoryLabels.value[category], items }))
 })
 
 function pick(type: string) {
@@ -49,12 +51,12 @@ function pick(type: string) {
 </script>
 
 <template>
-  <UModal v-model:open="open" title="Add block" :ui="{ content: 'max-w-3xl' }">
+  <UModal v-model:open="open" :title="t('pages.editor.picker.title')" :ui="{ content: 'max-w-3xl' }">
     <template #body>
       <UInput
         v-model="search"
         icon="i-lucide-search"
-        placeholder="Search blocks…"
+        :placeholder="t('pages.editor.picker.searchPlaceholder')"
         class="mb-4 w-full"
         autofocus
       />

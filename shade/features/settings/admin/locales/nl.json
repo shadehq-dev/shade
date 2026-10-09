@@ -1,0 +1,71 @@
+{
+  "settings": {
+    "siteWillRebuild": "De site wordt opnieuw opgebouwd.",
+    "theme": {
+      "title": "Thema",
+      "saved": "Thema opgeslagen",
+      "saveFailed": "Het thema kon niet worden opgeslagen",
+      "reset": {
+        "button": "Standaardwaarden herstellen",
+        "title": "Het thema terugzetten naar de standaardwaarden?",
+        "description": "Alle kleuren, lettertypen en maten gaan terug naar de standaardwaarden. Er wordt pas iets opgeslagen als je op Opslaan klikt.",
+        "confirm": "Terugzetten"
+      },
+      "colors": {
+        "title": "Kleuren",
+        "pick": "Kleur kiezen: {name}",
+        "primary": "Primair",
+        "primaryContrast": "Tekst op primair",
+        "secondary": "Secundair",
+        "accent": "Accent",
+        "background": "Achtergrond",
+        "surface": "Oppervlak",
+        "text": "Tekst",
+        "muted": "Gedempte tekst",
+        "border": "Rand"
+      },
+      "fonts": {
+        "title": "Lettertypen",
+        "description": "CSS-lettertypestacks. Zelf gehoste webfonts komen later.",
+        "heading": "Koppen",
+        "body": "Hoofdtekst",
+        "mono": "Monospace"
+      },
+      "sizing": {
+        "title": "Maten",
+        "baseFontSize": "Basislettergrootte (px)",
+        "typeScaleRatio": "Verhouding typeschaal",
+        "spacingUnit": "Ruimte-eenheid (px)",
+        "radius": "Hoekradius (px)",
+        "containerWidth": "Containerbreedte (px)"
+      }
+    },
+    "settings": {
+      "title": "Instellingen",
+      "nothingChanged": "Er is niets gewijzigd",
+      "saved": "Instellingen opgeslagen",
+      "saveFailed": "De instellingen konden niet worden opgeslagen",
+      "site": {
+        "title": "Site",
+        "siteName": "Sitenaam",
+        "siteUrl": "Site-URL",
+        "siteUrlHelp": "Openbare URL van de website, zonder slash aan het eind.",
+        "language": "Taal",
+        "languageHelp": "bijv. en, nl-NL"
+      },
+      "seo": {
+        "title": "Standaard-SEO",
+        "titleTemplate": "Titelsjabloon",
+        "titleTemplateHelp": "%s wordt vervangen door de paginatitel.",
+        "description": "Standaardbeschrijving",
+        "image": "Standaard social-afbeelding"
+      },
+      "deployment": {
+        "title": "Publicatie",
+        "description": "Wordt na het publiceren aangeroepen om de site opnieuw op te bouwen.",
+        "webhookUrl": "Deploy-webhook-URL",
+        "replace": "Vervangen"
+      }
+    }
+  }
+}

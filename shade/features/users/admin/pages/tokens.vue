@@ -2,7 +2,8 @@
 import type { FormSubmitEvent, TableColumn } from '@nuxt/ui'
 import { CreateApiTokenInput, type ApiToken, type CreatedApiToken, type User } from '../../shared/auth'
 
-useSeoMeta({ title: 'API tokens' })
+const { t } = useI18n()
+useSeoMeta({ title: () => t('users.tokens.title') })
 
 const UBadge = resolveComponent('UBadge')
 const UButton = resolveComponent('UButton')
@@ -35,37 +36,42 @@ watch(createOpen, (open) => {
   if (!open) created.value = null
 })
 
-const columns: TableColumn<ApiToken>[] = [
-  { accessorKey: 'name', header: 'Name' },
+const scopes = computed(() => [
+  { label: t('users.tokens.scopes.read'), value: 'read' },
+  { label: t('users.tokens.scopes.mcp'), value: 'mcp' }
+])
+
+const columns = computed<TableColumn<ApiToken>[]>(() => [
+  { accessorKey: 'name', header: t('users.fields.name') },
   {
     accessorKey: 'scope',
-    header: 'Scope',
+    header: t('users.tokens.columns.scope'),
     cell: ({ row }) => h(UBadge, { variant: 'subtle', color: row.original.scope === 'mcp' ? 'info' : 'neutral' }, () => row.original.scope)
   },
-  { accessorKey: 'prefix', header: 'Token', cell: ({ row }) => h('code', { class: 'text-muted' }, `${row.original.prefix}…`) },
+  { accessorKey: 'prefix', header: t('users.tokens.columns.token'), cell: ({ row }) => h('code', { class: 'text-muted' }, `${row.original.prefix}…`) },
   // TODO(06-mcp): owner name (join with users), relative times
-  { accessorKey: 'lastUsedAt', header: 'Last used', cell: ({ row }) => row.original.lastUsedAt ?? 'Never' },
-  { accessorKey: 'expiresAt', header: 'Expires', cell: ({ row }) => row.original.expiresAt ?? 'Never' },
+  { accessorKey: 'lastUsedAt', header: t('users.tokens.columns.lastUsed'), cell: ({ row }) => row.original.lastUsedAt ?? t('users.tokens.never') },
+  { accessorKey: 'expiresAt', header: t('users.tokens.columns.expires'), cell: ({ row }) => row.original.expiresAt ?? t('users.tokens.never') },
   {
     id: 'actions',
     cell: ({ row }) => can('tokens.manage')
-      ? h('div', { class: 'text-right' }, h(UButton, { label: 'Revoke', color: 'error', variant: 'ghost', size: 'sm', onClick: () => revoke(row.original) }))
+      ? h('div', { class: 'text-right' }, h(UButton, { label: t('users.tokens.revoke'), color: 'error', variant: 'ghost', size: 'sm', onClick: () => revoke(row.original) }))
       : null
   }
-]
+])
 </script>
 
 <template>
   <UDashboardPanel id="tokens">
     <template #header>
-      <UDashboardNavbar title="API tokens">
+      <UDashboardNavbar :title="t('users.tokens.title')">
         <template #leading>
           <UDashboardSidebarCollapse />
         </template>
         <template #right>
           <UButton
             v-if="can('tokens.manage')"
-            label="New token"
+            :label="t('users.tokens.newToken')"
             icon="i-lucide-plus"
             @click="createOpen = true"
           />
@@ -78,19 +84,19 @@ const columns: TableColumn<ApiToken>[] = [
         icon="i-lucide-info"
         color="neutral"
         variant="subtle"
-        description="Read tokens let the website build fetch published content. MCP tokens connect an AI assistant as an AI user: it can read and edit drafts, never publish or delete."
+        :description="t('users.tokens.info')"
       />
       <UTable :data="tokens" :columns="columns" />
 
-      <UModal v-model:open="createOpen" title="New API token">
+      <UModal v-model:open="createOpen" :title="t('users.tokens.createTitle')">
         <template #body>
           <div v-if="created" class="flex flex-col gap-4">
             <UAlert
               color="warning"
               variant="subtle"
               icon="i-lucide-triangle-alert"
-              title="Copy this token now"
-              description="It will not be shown again."
+              :title="t('users.tokens.copyNow')"
+              :description="t('users.tokens.notShownAgain')"
             />
             <UInput :model-value="created.raw" readonly class="w-full font-mono">
               <template #trailing>
@@ -99,12 +105,12 @@ const columns: TableColumn<ApiToken>[] = [
                   size="xs"
                   color="neutral"
                   variant="ghost"
-                  aria-label="Copy"
+                  :aria-label="t('users.tokens.copy')"
                   @click="copyToken"
                 />
               </template>
             </UInput>
-            <UButton label="Done" class="w-fit self-end" @click="createOpen = false" />
+            <UButton :label="t('users.tokens.done')" class="w-fit self-end" @click="createOpen = false" />
           </div>
 
           <UForm
@@ -115,32 +121,32 @@ const columns: TableColumn<ApiToken>[] = [
             @submit="onCreate"
           >
             <UFormField
-              label="Name"
+              :label="t('users.fields.name')"
               name="name"
               required
-              help="Where it is used, e.g. “Website build” or “Claude Desktop – Anna”."
+              :help="t('users.tokens.nameHelp')"
             >
               <UInput v-model="state.name" class="w-full" />
             </UFormField>
-            <UFormField label="Scope" name="scope" required>
+            <UFormField :label="t('users.tokens.columns.scope')" name="scope" required>
               <USelect
                 v-model="state.scope"
-                :items="[{ label: 'Read (website build)', value: 'read' }, { label: 'MCP (AI assistant)', value: 'mcp' }]"
+                :items="scopes"
                 value-key="value"
                 class="w-full"
               />
             </UFormField>
-            <UFormField label="Acts as user" name="userId" help="MCP tokens must belong to an AI user.">
+            <UFormField :label="t('users.tokens.actsAs')" name="userId" :help="t('users.tokens.actsAsHelp')">
               <USelect
                 v-model="state.userId"
                 :items="users.map(u => ({ label: `${u.name} (${u.role})`, value: u.id }))"
                 value-key="value"
-                placeholder="Me"
+                :placeholder="t('users.tokens.me')"
                 class="w-full"
               />
             </UFormField>
             <!-- TODO(06-mcp): expiry select (never, 30 days, 90 days, 1 year) → expiresAt -->
-            <UButton type="submit" label="Create token" class="w-fit self-end" />
+            <UButton type="submit" :label="t('users.tokens.submit')" class="w-fit self-end" />
           </UForm>
         </template>
       </UModal>

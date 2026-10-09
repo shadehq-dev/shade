@@ -31,11 +31,13 @@ const widths: Record<Device, string> = {
   mobile: '390px'
 }
 
-const devices = [
-  { value: 'desktop', icon: 'i-lucide-monitor', label: 'Desktop' },
-  { value: 'tablet', icon: 'i-lucide-tablet', label: 'Tablet' },
-  { value: 'mobile', icon: 'i-lucide-smartphone', label: 'Mobile' }
-] as const
+const { t } = useI18n()
+
+const devices = computed(() => [
+  { value: 'desktop', icon: 'i-lucide-monitor', label: t('pages.editor.preview.devices.desktop') },
+  { value: 'tablet', icon: 'i-lucide-tablet', label: t('pages.editor.preview.devices.tablet') },
+  { value: 'mobile', icon: 'i-lucide-smartphone', label: t('pages.editor.preview.devices.mobile') }
+] as const)
 
 /** Posts a message to the preview with an explicit target origin (never '*'). */
 function send(message: BridgePayload<AdminToPreviewMessage>) {
@@ -64,11 +66,11 @@ defineExpose({ send })
         v-if="src"
         ref="iframe"
         :src="src"
-        title="Page preview"
+        :title="t('pages.editor.preview.frameTitle')"
         class="h-full rounded-md bg-white shadow-sm ring ring-default transition-[width]"
         :style="{ width: widths[device] }"
       />
-      <UEmpty v-else icon="i-lucide-loader-circle" description="Loading preview…" />
+      <UEmpty v-else icon="i-lucide-loader-circle" :description="t('pages.editor.preview.loading')" />
     </div>
   </div>
 </template>

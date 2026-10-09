@@ -1,0 +1,113 @@
+{
+  "users": {
+    "roles": {
+      "admin": "Beheerder",
+      "editor": "Redacteur",
+      "ai": "AI"
+    },
+    "fields": {
+      "name": "Naam",
+      "email": "E-mailadres",
+      "role": "Rol",
+      "password": "Wachtwoord",
+      "currentPassword": "Huidig wachtwoord",
+      "newPassword": "Nieuw wachtwoord"
+    },
+    "login": {
+      "pageTitle": "Inloggen",
+      "title": "Inloggen bij SHADE",
+      "submit": "Inloggen"
+    },
+    "account": {
+      "title": "Account",
+      "profile": "Profiel",
+      "passwordHelp": "Minimaal 12 tekens.",
+      "changePassword": "Wachtwoord wijzigen",
+      "passwordChanged": "Wachtwoord gewijzigd",
+      "passwordChangedDescription": "Je bent uitgelogd in je andere sessies.",
+      "passwordChangeFailed": "Kan het wachtwoord niet wijzigen"
+    },
+    "list": {
+      "title": "Gebruikers",
+      "tabs": {
+        "admin": "Beheerders",
+        "editor": "Redacteuren",
+        "ai": "AI-accounts"
+      },
+      "descriptions": {
+        "admin": "Alles beheren: gebruikers, tokens, thema en instellingen.",
+        "editor": "Schrijven, publiceren en media beheren. Geen site-instellingen.",
+        "ai": "Verbinden via MCP met een API-token. Alleen concepten, nooit publiceren."
+      },
+      "empty": {
+        "admin": "Nog geen beheerders.",
+        "editor": "Nog geen redacteuren.",
+        "ai": "Nog geen AI-accounts."
+      },
+      "newUser": "Nieuwe gebruiker",
+      "newAiAccount": "Nieuw AI-account",
+      "searchPlaceholder": "Zoek op naam of e-mailadres…",
+      "noMatches": "Geen resultaten.",
+      "reactivated": "{name} is weer actief",
+      "deactivated": "{name} is gedeactiveerd",
+      "updateFailed": "Kan de gebruiker niet bijwerken",
+      "passwordSet": "Wachtwoord ingesteld voor {name}",
+      "actions": {
+        "setPassword": "Wachtwoord instellen",
+        "deactivate": "Deactiveren",
+        "reactivate": "Weer activeren"
+      },
+      "columns": {
+        "status": "Status",
+        "lastLogin": "Laatst ingelogd"
+      },
+      "status": {
+        "active": "Actief",
+        "inactive": "Inactief"
+      },
+      "never": "Nooit"
+    },
+    "form": {
+      "createTitle": "Nieuwe gebruiker",
+      "editTitle": "Gebruiker bewerken",
+      "passwordHelp": "Minimaal 12 tekens. Laat leeg om het later in te stellen.",
+      "roleDescriptions": {
+        "admin": "Alles, ook gebruikers en instellingen",
+        "editor": "Content en media",
+        "ai": "Alleen MCP-toegang, geen wachtwoord"
+      }
+    },
+    "passwordModal": {
+      "title": "Wachtwoord instellen voor {name}",
+      "help": "Minimaal 12 tekens. Hun huidige sessies worden beëindigd.",
+      "submit": "Wachtwoord instellen"
+    },
+    "tokens": {
+      "title": "API-tokens",
+      "newToken": "Nieuw token",
+      "info": "Met leestokens haalt de websitebuild gepubliceerde content op. MCP-tokens koppelen een AI-assistent als AI-gebruiker: die kan concepten lezen en bewerken, maar nooit publiceren of verwijderen.",
+      "columns": {
+        "scope": "Bereik",
+        "token": "Token",
+        "lastUsed": "Laatst gebruikt",
+        "expires": "Verloopt"
+      },
+      "never": "Nooit",
+      "revoke": "Intrekken",
+      "createTitle": "Nieuw API-token",
+      "copyNow": "Kopieer dit token nu",
+      "notShownAgain": "Het wordt niet nog een keer getoond.",
+      "copy": "Kopiëren",
+      "done": "Klaar",
+      "nameHelp": "Waar het wordt gebruikt, bijv. “Websitebuild” of “Claude Desktop – Anna”.",
+      "scopes": {
+        "read": "Lezen (websitebuild)",
+        "mcp": "MCP (AI-assistent)"
+      },
+      "actsAs": "Werkt als gebruiker",
+      "actsAsHelp": "MCP-tokens moeten bij een AI-gebruiker horen.",
+      "me": "Ik",
+      "submit": "Token aanmaken"
+    }
+  }
+}

@@ -8,10 +8,11 @@ import type { BlockTree, FieldOf } from '@shadecms/shade/schema'
  */
 defineProps<{ field: FieldOf<'blocks'> }>()
 const model = defineModel<BlockTree>({ default: () => [] })
+const { t } = useI18n()
 </script>
 
 <template>
   <div class="rounded-md border border-dashed border-default p-3 text-sm text-muted">
-    {{ model.length }} blocks
+    {{ t('app.fields.blocks.count', model.length) }}
   </div>
 </template>

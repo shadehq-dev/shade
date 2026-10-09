@@ -3,7 +3,8 @@ import type { DropdownMenuItem, TableColumn } from '@nuxt/ui'
 import type { Role, User } from '../../shared/auth'
 import type { Paginated } from '../../../../platform/common'
 
-useSeoMeta({ title: 'Users' })
+const { t } = useI18n()
+useSeoMeta({ title: () => t('users.list.title') })
 
 const UBadge = resolveComponent('UBadge')
 const UButton = resolveComponent('UButton')
@@ -13,19 +14,19 @@ const UDropdownMenu = resolveComponent('UDropdownMenu')
  * People who run the site (admins), people who edit content (editors) and AI accounts (MCP, no password) are
  * listed apart. The tab is kept in the URL (`?role=`).
  */
-const tabs: { label: string, value: Role, icon: string, description: string, empty: string }[] = [
-  { label: 'Admins', value: 'admin', icon: 'i-lucide-shield', description: 'Manage everything: users, tokens, theme and settings.', empty: 'No admins yet.' },
-  { label: 'Editors', value: 'editor', icon: 'i-lucide-pen-line', description: 'Write, publish and manage media. No site settings.', empty: 'No editors yet.' },
-  { label: 'AI accounts', value: 'ai', icon: 'i-lucide-bot', description: 'Connect over MCP with an API token. Drafts only, never publish.', empty: 'No AI accounts yet.' }
-]
+const tabs = computed<{ label: string, value: Role, icon: string, description: string, empty: string }[]>(() => [
+  { label: t('users.list.tabs.admin'), value: 'admin', icon: 'i-lucide-shield', description: t('users.list.descriptions.admin'), empty: t('users.list.empty.admin') },
+  { label: t('users.list.tabs.editor'), value: 'editor', icon: 'i-lucide-pen-line', description: t('users.list.descriptions.editor'), empty: t('users.list.empty.editor') },
+  { label: t('users.list.tabs.ai'), value: 'ai', icon: 'i-lucide-bot', description: t('users.list.descriptions.ai'), empty: t('users.list.empty.ai') }
+])
 
 const route = useRoute()
 const router = useRouter()
 const role = computed<Role>({
-  get: () => tabs.find(tab => tab.value === route.query.role)?.value ?? 'admin',
+  get: () => tabs.value.find(tab => tab.value === route.query.role)?.value ?? 'admin',
   set: value => void router.replace({ query: { ...route.query, role: value } })
 })
-const activeTab = computed(() => tabs.find(tab => tab.value === role.value)!)
+const activeTab = computed(() => tabs.value.find(tab => tab.value === role.value)!)
 
 const search = ref('')
 const page = ref(1)
@@ -55,10 +56,10 @@ async function setActive(user: User, active: boolean) {
   try {
     // The API refuses to deactivate the last admin or yourself, and ends the user's sessions.
     await $fetch(`/api/users/${user.id}`, { method: 'PATCH', body: { active } })
-    toast.add({ title: active ? `${user.name} reactivated` : `${user.name} deactivated`, color: 'success' })
+    toast.add({ title: active ? t('users.list.reactivated', { name: user.name }) : t('users.list.deactivated', { name: user.name }), color: 'success' })
     await refresh()
   } catch (error) {
-    toast.add({ title: 'Could not update the user', description: apiErrorMessage(error), color: 'error' })
+    toast.add({ title: t('users.list.updateFailed'), description: apiErrorMessage(error), color: 'error' })
   }
 }
 
@@ -66,7 +67,7 @@ function rowActions(user: User): DropdownMenuItem[] {
   const isMe = user.id === me.value?.id
   return [
     {
-      label: 'Edit',
+      label: t('common.actions.edit'),
       icon: 'i-lucide-pencil',
       onSelect: () => {
         selected.value = user
@@ -74,7 +75,7 @@ function rowActions(user: User): DropdownMenuItem[] {
       }
     },
     {
-      label: 'Set password',
+      label: t('users.list.actions.setPassword'),
       icon: 'i-lucide-key-round',
       // AI users have no password; your own is changed on the account page (it needs the current one).
       disabled: user.role === 'ai' || isMe,
@@ -85,15 +86,15 @@ function rowActions(user: User): DropdownMenuItem[] {
     },
     { type: 'separator' },
     user.active
-      ? { label: 'Deactivate', icon: 'i-lucide-user-x', color: 'error', disabled: isMe, onSelect: () => setActive(user, false) }
-      : { label: 'Reactivate', icon: 'i-lucide-user-check', onSelect: () => setActive(user, true) }
+      ? { label: t('users.list.actions.deactivate'), icon: 'i-lucide-user-x', color: 'error', disabled: isMe, onSelect: () => setActive(user, false) }
+      : { label: t('users.list.actions.reactivate'), icon: 'i-lucide-user-check', onSelect: () => setActive(user, true) }
   ]
 }
 
-const columns: TableColumn<User>[] = [
+const columns = computed<TableColumn<User>[]>(() => [
   {
     accessorKey: 'name',
-    header: 'Name',
+    header: t('users.fields.name'),
     cell: ({ row }) => h('div', undefined, [
       h('p', { class: 'font-medium text-highlighted' }, row.original.name),
       h('p', { class: 'text-muted' }, row.original.email)
@@ -101,13 +102,13 @@ const columns: TableColumn<User>[] = [
   },
   {
     accessorKey: 'active',
-    header: 'Status',
-    cell: ({ row }) => h(UBadge, { variant: 'outline', color: row.original.active ? 'success' : 'neutral' }, () => row.original.active ? 'Active' : 'Inactive')
+    header: t('users.list.columns.status'),
+    cell: ({ row }) => h(UBadge, { variant: 'outline', color: row.original.active ? 'success' : 'neutral' }, () => row.original.active ? t('users.list.status.active') : t('users.list.status.inactive'))
   },
   {
     accessorKey: 'lastLoginAt',
-    header: 'Last login',
-    cell: ({ row }) => (row.original.lastLoginAt ? timeAgo(row.original.lastLoginAt) : 'Never')
+    header: t('users.list.columns.lastLogin'),
+    cell: ({ row }) => (row.original.lastLoginAt ? timeAgo(row.original.lastLoginAt) : t('users.list.never'))
   },
   {
     id: 'actions',
@@ -115,18 +116,18 @@ const columns: TableColumn<User>[] = [
       h(UButton, { icon: 'i-lucide-ellipsis-vertical', color: 'neutral', variant: 'ghost', class: 'ml-auto' })
     ))
   }
-]
+])
 </script>
 
 <template>
   <UDashboardPanel id="users">
     <template #header>
-      <UDashboardNavbar title="Users">
+      <UDashboardNavbar :title="t('users.list.title')">
         <template #leading>
           <UDashboardSidebarCollapse />
         </template>
         <template #right>
-          <UButton :label="role === 'ai' ? 'New AI account' : 'New user'" icon="i-lucide-plus" @click="openCreate" />
+          <UButton :label="role === 'ai' ? t('users.list.newAiAccount') : t('users.list.newUser')" icon="i-lucide-plus" @click="openCreate" />
         </template>
       </UDashboardNavbar>
     </template>
@@ -146,7 +147,7 @@ const columns: TableColumn<User>[] = [
         <UInput
           v-model="search"
           icon="i-lucide-search"
-          placeholder="Search name or email…"
+          :placeholder="t('users.list.searchPlaceholder')"
           class="max-w-sm"
         />
       </div>
@@ -155,7 +156,7 @@ const columns: TableColumn<User>[] = [
         :data="data.items"
         :columns="columns"
         :loading="status === 'pending'"
-        :empty="search ? 'No matches.' : activeTab.empty"
+        :empty="search ? t('users.list.noMatches') : activeTab.empty"
         class="shrink-0"
       />
 
@@ -168,7 +169,7 @@ const columns: TableColumn<User>[] = [
       <UserPasswordModal
         v-model:open="passwordOpen"
         :user="selected"
-        @saved="toast.add({ title: `Password set for ${selected?.name}`, color: 'success' })"
+        @saved="toast.add({ title: t('users.list.passwordSet', { name: selected?.name }), color: 'success' })"
       />
 
       <div v-if="data.total > data.perPage" class="flex justify-end">

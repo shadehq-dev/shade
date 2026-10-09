@@ -2,7 +2,9 @@
 import type { FormSubmitEvent } from '@nuxt/ui'
 import { DEFAULT_SETTINGS, SiteSettings } from '../../shared/settings'
 
-useSeoMeta({ title: 'Settings' })
+const { t } = useI18n()
+
+useSeoMeta({ title: () => t('settings.settings.title') })
 
 const can = useCan()
 const readonly = computed(() => !can('settings.update'))
@@ -39,7 +41,7 @@ function changes(next: SiteSettings): Partial<SiteSettings> {
 async function onSubmit(event: FormSubmitEvent<SiteSettings>) {
   const patch = changes(event.data)
   if (!Object.keys(patch).length) {
-    toast.add({ title: 'Nothing changed' })
+    toast.add({ title: t('settings.settings.nothingChanged') })
     return
   }
   saving.value = true
@@ -48,14 +50,14 @@ async function onSubmit(event: FormSubmitEvent<SiteSettings>) {
     await refresh()
     editingWebhook.value = false
     toast.add({
-      title: 'Settings saved',
-      description: Object.keys(patch).some(key => key !== 'deployWebhookUrl') ? 'The site will rebuild.' : undefined,
+      title: t('settings.settings.saved'),
+      description: Object.keys(patch).some(key => key !== 'deployWebhookUrl') ? t('settings.siteWillRebuild') : undefined,
       color: 'success'
     })
   } catch (error) {
     const fieldErrors = apiFormErrors(error)
     if (fieldErrors.length) form.value?.setErrors(fieldErrors)
-    else toast.add({ title: 'Could not save the settings', description: apiErrorMessage(error), color: 'error' })
+    else toast.add({ title: t('settings.settings.saveFailed'), description: apiErrorMessage(error), color: 'error' })
   } finally {
     saving.value = false
   }
@@ -65,7 +67,7 @@ async function onSubmit(event: FormSubmitEvent<SiteSettings>) {
 <template>
   <UDashboardPanel id="settings" :ui="{ body: 'lg:py-12' }">
     <template #header>
-      <UDashboardNavbar title="Settings">
+      <UDashboardNavbar :title="t('settings.settings.title')">
         <template #leading>
           <UDashboardSidebarCollapse />
         </template>
@@ -74,7 +76,7 @@ async function onSubmit(event: FormSubmitEvent<SiteSettings>) {
             v-if="!readonly"
             form="settings"
             type="submit"
-            label="Save"
+            :label="t('common.actions.save')"
             :loading="saving"
           />
         </template>
@@ -91,47 +93,47 @@ async function onSubmit(event: FormSubmitEvent<SiteSettings>) {
         class="mx-auto flex w-full flex-col gap-6 lg:max-w-2xl"
         @submit="onSubmit"
       >
-        <UPageCard title="Site" variant="subtle">
-          <UFormField label="Site name" name="siteName" required>
+        <UPageCard :title="t('settings.settings.site.title')" variant="subtle">
+          <UFormField :label="t('settings.settings.site.siteName')" name="siteName" required>
             <UInput v-model="state.siteName" class="w-full" />
           </UFormField>
           <UFormField
-            label="Site URL"
+            :label="t('settings.settings.site.siteUrl')"
             name="siteUrl"
-            help="Public URL of the website, without trailing slash."
+            :help="t('settings.settings.site.siteUrlHelp')"
             required
           >
             <UInput v-model="state.siteUrl" type="url" class="w-full" />
           </UFormField>
-          <UFormField label="Language" name="locale" help="e.g. en, nl-NL">
+          <UFormField :label="t('settings.settings.site.language')" name="locale" :help="t('settings.settings.site.languageHelp')">
             <UInput v-model="state.locale" class="w-full" />
           </UFormField>
         </UPageCard>
 
-        <UPageCard title="Default SEO" variant="subtle">
-          <UFormField label="Title template" name="defaultSeo.titleTemplate" help="%s is replaced by the page title.">
+        <UPageCard :title="t('settings.settings.seo.title')" variant="subtle">
+          <UFormField :label="t('settings.settings.seo.titleTemplate')" name="defaultSeo.titleTemplate" :help="t('settings.settings.seo.titleTemplateHelp')">
             <UInput v-model="state.defaultSeo.titleTemplate" class="w-full" />
           </UFormField>
-          <UFormField label="Default description" name="defaultSeo.description">
+          <UFormField :label="t('settings.settings.seo.description')" name="defaultSeo.description">
             <UTextarea v-model="state.defaultSeo.description" :rows="3" class="w-full" />
           </UFormField>
-          <UFormField label="Default social image" name="defaultSeo.image">
+          <UFormField :label="t('settings.settings.seo.image')" name="defaultSeo.image">
             <FieldImage
               v-model="state.defaultSeo.image"
-              :field="{ kind: 'image', name: 'image', label: 'Default social image', aspectRatio: '1200/630' }"
+              :field="{ kind: 'image', name: 'image', label: t('settings.settings.seo.image'), aspectRatio: '1200/630' }"
             />
           </UFormField>
         </UPageCard>
 
-        <UPageCard title="Deployment" description="Called after publishing to rebuild the site." variant="subtle">
-          <UFormField label="Deploy webhook URL" name="deployWebhookUrl">
+        <UPageCard :title="t('settings.settings.deployment.title')" :description="t('settings.settings.deployment.description')" variant="subtle">
+          <UFormField :label="t('settings.settings.deployment.webhookUrl')" name="deployWebhookUrl">
             <div v-if="saved.deployWebhookUrl && !editingWebhook" class="flex items-center gap-2">
               <UInput :model-value="maskedWebhook" readonly class="w-full font-mono" />
               <UButton
                 v-if="!readonly"
                 color="neutral"
                 variant="outline"
-                label="Replace"
+                :label="t('settings.settings.deployment.replace')"
                 @click="editingWebhook = true; state.deployWebhookUrl = null"
               />
             </div>

@@ -1,0 +1,169 @@
+{
+  "pages": {
+    "title": "Pagina's",
+    "untitled": "Zonder titel",
+    "backToPages": "Terug naar pagina's",
+    "fields": {
+      "title": "Titel",
+      "slug": "Slug",
+      "seoTitle": "SEO-titel",
+      "metaDescription": "Metabeschrijving",
+      "socialImage": "Afbeelding voor social media",
+      "noindex": "Verbergen voor zoekmachines"
+    },
+    "list": {
+      "newPage": "Nieuwe pagina",
+      "searchPlaceholder": "Zoek op titel of slug…",
+      "selected": "{count} geselecteerd",
+      "filter": {
+        "all": "Alle",
+        "published": "Gepubliceerd",
+        "draft": "Concept"
+      },
+      "status": {
+        "published": "gepubliceerd",
+        "draft": "concept",
+        "changes": "Wijzigingen"
+      },
+      "columns": {
+        "selectAll": "Alles selecteren",
+        "selectRow": "Rij selecteren",
+        "title": "Titel",
+        "status": "Status",
+        "updated": "Bijgewerkt",
+        "actions": "Acties"
+      },
+      "actions": {
+        "viewOnSite": "Bekijken op de site",
+        "publish": "Publiceren",
+        "unpublish": "Offline halen"
+      },
+      "unpublish": {
+        "confirmTitle": "\"{title}\" offline halen?",
+        "confirmDescription": "De pagina verdwijnt bij de volgende keer dat de site wordt bijgewerkt. De versies blijven bewaard.",
+        "done": "\"{title}\" is offline gehaald",
+        "failed": "Kan \"{title}\" niet offline halen"
+      },
+      "delete": {
+        "confirmTitle": "\"{title}\" verwijderen?",
+        "confirmDescription": "De pagina en de hele geschiedenis worden verwijderd. Dit kan niet ongedaan worden gemaakt.",
+        "done": "\"{title}\" is verwijderd",
+        "failed": "Kan \"{title}\" niet verwijderen"
+      },
+      "publishFailed": "Kan \"{title}\" niet publiceren",
+      "bulk": {
+        "published": "{done} van {total} pagina gepubliceerd | {done} van {total} pagina's gepubliceerd",
+        "unpublished": "{done} van {total} pagina offline gehaald | {done} van {total} pagina's offline gehaald",
+        "deleted": "{done} van {total} pagina verwijderd | {done} van {total} pagina's verwijderd",
+        "noneSelectedPublished": "Geen van de geselecteerde pagina's is gepubliceerd",
+        "unpublishTitle": "{count} pagina offline halen? | {count} pagina's offline halen?",
+        "deleteTitle": "{count} pagina verwijderen? | {count} pagina's verwijderen?",
+        "deleteDescription": "Pagina's waarnaar nog gelinkt wordt vanuit andere pagina's, de navigatie of de footer worden overgeslagen. Dit kan niet ongedaan worden gemaakt."
+      },
+      "empty": {
+        "filteredTitle": "Geen pagina's gevonden",
+        "filteredDescription": "Probeer een andere zoekterm of filter.",
+        "title": "Nog geen pagina's",
+        "description": "Maak de eerste pagina van de site."
+      }
+    },
+    "create": {
+      "title": "Nieuwe pagina",
+      "slugHelp": "Laat leeg voor de homepagina."
+    },
+    "settings": {
+      "slugHelp": "Leeg voor de homepagina.",
+      "seo": "SEO",
+      "seoTitleHelp": "Standaard de titel van de pagina.",
+      "socialImageHelp": "Getoond als de pagina wordt gedeeld. Valt terug op de standaardafbeelding van de site.",
+      "save": "Instellingen opslaan",
+      "slugChange": {
+        "confirmTitle": "Het adres van een live pagina wijzigen?",
+        "confirmDescription": "Links naar /{slug} vanaf andere websites en zoekmachines werken dan niet meer.",
+        "confirmLabel": "Slug wijzigen"
+      },
+      "saved": "Pagina-instellingen opgeslagen",
+      "savedRebuild": "De site wordt bijgewerkt.",
+      "savedNextPublish": "Ze gaan live bij de volgende keer publiceren.",
+      "saveFailed": "Kan de pagina-instellingen niet opslaan"
+    },
+    "history": {
+      "title": "Versiegeschiedenis",
+      "latest": "· nieuwste",
+      "unknownAuthor": "Onbekend",
+      "published": "Gepubliceerd",
+      "restore": "Terugzetten",
+      "loading": "Laden…",
+      "savedVersion": "Opgeslagen versie",
+      "noBlocks": "Geen blokken",
+      "loadOlder": "Oudere versies laden",
+      "empty": "Nog geen versies.",
+      "loadFailed": "Kan de geschiedenis niet laden",
+      "versionLoadFailed": "Kan deze versie niet laden",
+      "restoreConfirm": {
+        "title": "Deze versie terugzetten?",
+        "description": "Een kopie van de versie van {date} wordt het nieuwste concept. Er wordt niets gepubliceerd en er gaat geen geschiedenis verloren."
+      },
+      "restored": "Versie teruggezet",
+      "restoredDescription": "Dit is nu het nieuwste concept.",
+      "conflict": "Iemand anders heeft intussen opgeslagen",
+      "conflictDescription": "Laad de pagina opnieuw om de wijzigingen te zien en probeer het daarna nog eens.",
+      "restoreFailed": "Kan deze versie niet terugzetten"
+    },
+    "editor": {
+      "seoTitle": "Pagina bewerken",
+      "pageFallback": "Pagina",
+      "outline": "Structuur",
+      "inspector": "Eigenschappen",
+      "addBlock": "Blok toevoegen",
+      "noBlocks": "Deze pagina heeft nog geen blokken.",
+      "picker": {
+        "title": "Blok toevoegen",
+        "searchPlaceholder": "Zoek blokken…",
+        "categories": {
+          "hero": "Hero's",
+          "content": "Inhoud",
+          "marketing": "Marketing",
+          "media": "Media",
+          "layout": "Opmaak",
+          "form": "Formulieren"
+        }
+      },
+      "inspectorTabs": {
+        "block": "Blok",
+        "page": "Pagina"
+      },
+      "duplicate": "Dupliceren",
+      "style": "Stijl",
+      "noSelection": {
+        "title": "Geen blok geselecteerd",
+        "description": "Klik op een blok in het voorbeeld of in de structuur."
+      },
+      "preview": {
+        "frameTitle": "Voorbeeld van de pagina",
+        "loading": "Voorbeeld laden…",
+        "devices": {
+          "desktop": "Desktop",
+          "tablet": "Tablet",
+          "mobile": "Mobiel"
+        }
+      },
+      "toolbar": {
+        "undo": "Ongedaan maken",
+        "redo": "Opnieuw",
+        "unpublishedChanges": "Niet-gepubliceerde wijzigingen",
+        "history": "Geschiedenis",
+        "preview": "Voorbeeld",
+        "publish": "Publiceren"
+      },
+      "autosave": {
+        "idle": "Geen wijzigingen",
+        "pending": "Niet-opgeslagen wijzigingen",
+        "saving": "Opslaan…",
+        "saved": "Opgeslagen",
+        "conflict": "Elders gewijzigd",
+        "error": "Opslaan mislukt"
+      }
+    }
+  }
+}

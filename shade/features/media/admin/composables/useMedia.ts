@@ -7,6 +7,7 @@ import type { Media } from '../../shared/media'
 export function useMedia() {
   const cache = useState<Record<string, Media>>('media-items', () => ({}))
   const toast = useToast()
+  const { t } = useNuxtApp().$i18n
 
   function remember(items: readonly Media[]) {
     cache.value = { ...cache.value, ...Object.fromEntries(items.map(item => [item.id, item])) }
@@ -39,14 +40,14 @@ export function useMedia() {
         const [item] = await $fetch<Media[]>('/api/media', { method: 'POST', body })
         if (item) created.push(item)
       } catch (error) {
-        toast.add({ title: `Could not upload ${file.name}`, description: apiErrorMessage(error), color: 'error' })
+        toast.add({ title: t('media.upload.failed', { name: file.name }), description: apiErrorMessage(error), color: 'error' })
       }
     }
     remember(created)
     if (created.length) {
       toast.add({
-        title: created.length === 1 ? `Uploaded ${created[0]!.filename}` : `Uploaded ${created.length} images`,
-        description: 'Add alt text before publishing pages that use them.',
+        title: created.length === 1 ? t('media.upload.uploadedOne', { name: created[0]!.filename }) : t('media.upload.uploadedMany', { count: created.length }),
+        description: t('media.upload.altReminder'),
         color: 'success'
       })
     }

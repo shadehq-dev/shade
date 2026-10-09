@@ -1,0 +1,83 @@
+{
+  "media": {
+    "title": "Media",
+    "noAlt": "Geen alt",
+    "altText": "Alt-tekst",
+    "searchPlaceholder": "Zoek op bestandsnaam of alt-tekst…",
+    "library": {
+      "count": "{count} item | {count} items",
+      "types": {
+        "all": "Alle typen",
+        "images": "Afbeeldingen",
+        "gifs": "GIF's"
+      },
+      "missingAlt": "Zonder alt-tekst",
+      "uploading": "Bezig met uploaden…",
+      "dropzone": "Sleep afbeeldingen hierheen of klik om te kiezen",
+      "dropzoneDescription": "JPEG, PNG, WebP, AVIF of GIF · max. 20 MB per bestand · locatiegegevens worden verwijderd",
+      "itemLabelNoAlt": "{name}, geen alt-tekst",
+      "empty": {
+        "filteredTitle": "Niets gevonden",
+        "filteredDescription": "Probeer een andere zoekterm of wis de filters.",
+        "title": "Nog geen media",
+        "description": "Upload afbeeldingen om ze in pagina's te gebruiken."
+      }
+    },
+    "detail": {
+      "focalHelp": "Klik op de afbeelding om het focuspunt te kiezen: het deel dat zichtbaar blijft als de afbeelding wordt bijgesneden.",
+      "altText": {
+        "help": "Beschrijf de afbeelding voor mensen die hem niet kunnen zien. Verplicht voordat je een pagina publiceert die hem gebruikt."
+      },
+      "name": {
+        "label": "Naam",
+        "help": "Alleen zichtbaar in de mediabibliotheek."
+      },
+      "size": "Formaat",
+      "sizeValue": "{width} × {height} · {kb} KB",
+      "type": "Type",
+      "typeValue": "{mime} · {count} gegenereerde formaten",
+      "uploaded": "Geüpload",
+      "original": "Origineel",
+      "openInNewTab": "Openen in nieuw tabblad",
+      "usedIn": "Gebruikt in",
+      "notUsed": "Nergens gebruikt.",
+      "usage": {
+        "liveAndDraft": "live en concept",
+        "draft": "concept",
+        "liveOnly": "alleen live"
+      },
+      "saved": "Opgeslagen",
+      "saveFailed": "Opslaan mislukt",
+      "deleted": "Verwijderd",
+      "deleteFailed": "Verwijderen mislukt",
+      "deleteConfirm": {
+        "title": "\"{name}\" verwijderen?",
+        "description": "Het bestand en alle formaten worden verwijderd. Dit kan niet ongedaan worden gemaakt."
+      }
+    },
+    "focal": {
+      "label": "Focuspunt",
+      "position": "{x}% vanaf links, {y}% vanaf boven",
+      "centre": "midden",
+      "reset": "Terug naar midden"
+    },
+    "picker": {
+      "title": "Afbeelding kiezen",
+      "upload": "Uploaden",
+      "loadFailed": "Media laden mislukt",
+      "saveAltFailed": "Alt-tekst opslaan mislukt",
+      "noMatches": "Geen afbeeldingen gevonden.",
+      "empty": "Nog geen afbeeldingen. Upload er een om te beginnen.",
+      "altHelp": "\"{name}\" heeft nog geen alt-tekst. Pagina's die hem gebruiken kunnen zonder alt-tekst niet gepubliceerd worden.",
+      "altPlaceholder": "Beschrijf de afbeelding",
+      "nothingSelected": "Niets geselecteerd",
+      "useImage": "Afbeelding gebruiken"
+    },
+    "upload": {
+      "failed": "{name} uploaden mislukt",
+      "uploadedOne": "{name} geüpload",
+      "uploadedMany": "{count} afbeeldingen geüpload",
+      "altReminder": "Voeg alt-tekst toe voordat je pagina's publiceert die ze gebruiken."
+    }
+  }
+}

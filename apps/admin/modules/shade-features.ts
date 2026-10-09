@@ -1,3 +1,4 @@
+import type {} from '@nuxtjs/i18n'
 import { existsSync, readdirSync, statSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import { addComponentsDir, addImportsDir, defineNuxtModule, extendPages } from 'nuxt/kit'

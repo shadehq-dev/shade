@@ -3,7 +3,8 @@ import type { DropdownMenuItem, TableColumn } from '@nuxt/ui'
 import type { AiChange } from '../../../pages/shared/pages'
 import type { Paginated } from '../../../../platform/common'
 
-useSeoMeta({ title: 'AI changes' })
+const { t } = useI18n()
+useSeoMeta({ title: () => t('ai.changes.title') })
 
 const UBadge = resolveComponent('UBadge')
 const UButton = resolveComponent('UButton')
@@ -20,9 +21,9 @@ const diffChange = ref<AiChange | null>(null)
 
 function rowActions(change: AiChange): DropdownMenuItem[] {
   return [
-    { label: 'Open in editor', icon: 'i-lucide-pencil', to: `/pages/${change.pageId}` },
+    { label: t('ai.changes.actions.openInEditor'), icon: 'i-lucide-pencil', to: `/pages/${change.pageId}` },
     {
-      label: 'View changes',
+      label: t('ai.changes.actions.viewChanges'),
       icon: 'i-lucide-git-compare',
       onSelect: () => {
         diffChange.value = change
@@ -31,28 +32,28 @@ function rowActions(change: AiChange): DropdownMenuItem[] {
     },
     { type: 'separator' },
     // TODO(06-mcp): confirm → POST /api/ai-changes/:versionId/revert; refresh. Disabled without previousVersionId.
-    { label: 'Revert', icon: 'i-lucide-undo-2', color: 'error', disabled: !change.previousVersionId }
+    { label: t('ai.changes.actions.revert'), icon: 'i-lucide-undo-2', color: 'error', disabled: !change.previousVersionId }
   ]
 }
 
-const columns: TableColumn<AiChange>[] = [
+const columns = computed<TableColumn<AiChange>[]>(() => [
   {
     accessorKey: 'pageTitle',
-    header: 'Page',
+    header: t('ai.changes.columns.page'),
     cell: ({ row }) => h(resolveComponent('NuxtLink'), { to: `/pages/${row.original.pageId}`, class: 'font-medium text-highlighted hover:underline' }, () => row.original.pageTitle)
   },
-  { accessorKey: 'authorName', header: 'AI user' },
-  { accessorKey: 'note', header: 'Note', cell: ({ row }) => row.original.note ?? '—' },
+  { accessorKey: 'authorName', header: t('ai.changes.columns.aiUser') },
+  { accessorKey: 'note', header: t('ai.changes.columns.note'), cell: ({ row }) => row.original.note ?? '—' },
   // TODO(06-mcp): relative time
-  { accessorKey: 'createdAt', header: 'When' },
+  { accessorKey: 'createdAt', header: t('ai.changes.columns.when') },
   {
     id: 'state',
-    header: 'State',
+    header: t('ai.changes.columns.state'),
     cell: ({ row }) => row.original.isPublished
-      ? h(UBadge, { color: 'success', variant: 'subtle' }, () => 'Published')
+      ? h(UBadge, { color: 'success', variant: 'subtle' }, () => t('ai.changes.states.published'))
       : row.original.isLatest
-        ? h(UBadge, { color: 'warning', variant: 'subtle' }, () => 'Awaiting review')
-        : h(UBadge, { color: 'neutral', variant: 'subtle' }, () => 'Superseded')
+        ? h(UBadge, { color: 'warning', variant: 'subtle' }, () => t('ai.changes.states.awaitingReview'))
+        : h(UBadge, { color: 'neutral', variant: 'subtle' }, () => t('ai.changes.states.superseded'))
   },
   {
     id: 'actions',
@@ -60,20 +61,20 @@ const columns: TableColumn<AiChange>[] = [
       h(UButton, { icon: 'i-lucide-ellipsis-vertical', color: 'neutral', variant: 'ghost' })
     ))
   }
-]
+])
 </script>
 
 <template>
   <UDashboardPanel id="ai-changes">
     <template #header>
-      <UDashboardNavbar title="AI changes">
+      <UDashboardNavbar :title="t('ai.changes.title')">
         <template #leading>
           <UDashboardSidebarCollapse />
         </template>
       </UDashboardNavbar>
       <UDashboardToolbar>
         <template #left>
-          <USwitch v-model="pendingOnly" label="Awaiting review only" />
+          <USwitch v-model="pendingOnly" :label="t('ai.changes.awaitingReviewOnly')" />
         </template>
       </UDashboardToolbar>
     </template>
@@ -84,12 +85,12 @@ const columns: TableColumn<AiChange>[] = [
         <UPagination v-model:page="page" :items-per-page="data.perPage" :total="data.total" />
       </div>
 
-      <USlideover v-model:open="diffOpen" title="Changes" :ui="{ content: 'max-w-2xl' }">
+      <USlideover v-model:open="diffOpen" :title="t('ai.changes.diffTitle')" :ui="{ content: 'max-w-2xl' }">
         <template #body>
           <!-- TODO(06-mcp): load both versions (GET /api/pages/:id/versions/:versionId) and show a block-level diff:
                added / removed / moved blocks and changed props (walkBlocks by id on both trees). -->
           <p class="text-sm text-muted">
-            {{ diffChange?.pageTitle }}: comparing with the previous version.
+            {{ t('ai.changes.comparing', { title: diffChange?.pageTitle ?? '' }) }}
           </p>
         </template>
       </USlideover>

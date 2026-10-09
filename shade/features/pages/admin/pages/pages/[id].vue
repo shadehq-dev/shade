@@ -13,7 +13,9 @@ const historyOpen = ref(false)
 const previewSrc = ref<string | null>(null)
 const siteOrigin = ref('')
 
-useSeoMeta({ title: () => editor.state.value.page?.title ?? 'Edit page' })
+const { t } = useI18n()
+
+useSeoMeta({ title: () => editor.state.value.page?.title ?? t('pages.editor.seoTitle') })
 
 // TODO(05-visual-editor):
 // - Load in parallel: GET /api/pages/:id → editor.load(page); useBlockDefinitions().load();
@@ -39,14 +41,14 @@ async function openPreview() {
     resizable
   >
     <template #header>
-      <UDashboardNavbar title="Outline">
+      <UDashboardNavbar :title="t('pages.editor.outline')">
         <template #leading>
           <UButton
             icon="i-lucide-arrow-left"
             color="neutral"
             variant="ghost"
             to="/pages"
-            aria-label="Back to pages"
+            :aria-label="t('pages.backToPages')"
           />
         </template>
       </UDashboardNavbar>
@@ -59,7 +61,7 @@ async function openPreview() {
   <UDashboardPanel :id="`editor-preview-${pageId}`" :ui="{ body: 'p-0 sm:p-0' }">
     <template #header>
       <VisualToolbar
-        :title="editor.state.value.page?.title ?? 'Page'"
+        :title="editor.state.value.page?.title ?? t('pages.editor.pageFallback')"
         :has-unpublished-changes="editor.state.value.page?.hasUnpublishedChanges ?? false"
         @preview="openPreview"
         @publish="publish"
@@ -84,7 +86,7 @@ async function openPreview() {
     resizable
   >
     <template #header>
-      <UDashboardNavbar title="Inspector" />
+      <UDashboardNavbar :title="t('pages.editor.inspector')" />
     </template>
     <template #body>
       <VisualInspector :definitions="byType" :page="editor.state.value.page" />

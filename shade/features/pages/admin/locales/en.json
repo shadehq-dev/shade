@@ -1,0 +1,169 @@
+{
+  "pages": {
+    "title": "Pages",
+    "untitled": "Untitled",
+    "backToPages": "Back to pages",
+    "fields": {
+      "title": "Title",
+      "slug": "Slug",
+      "seoTitle": "SEO title",
+      "metaDescription": "Meta description",
+      "socialImage": "Social image",
+      "noindex": "Hide from search engines"
+    },
+    "list": {
+      "newPage": "New page",
+      "searchPlaceholder": "Search title or slug…",
+      "selected": "{count} selected",
+      "filter": {
+        "all": "All",
+        "published": "Published",
+        "draft": "Draft"
+      },
+      "status": {
+        "published": "published",
+        "draft": "draft",
+        "changes": "Changes"
+      },
+      "columns": {
+        "selectAll": "Select all",
+        "selectRow": "Select row",
+        "title": "Title",
+        "status": "Status",
+        "updated": "Updated",
+        "actions": "Actions"
+      },
+      "actions": {
+        "viewOnSite": "View on site",
+        "publish": "Publish",
+        "unpublish": "Unpublish"
+      },
+      "unpublish": {
+        "confirmTitle": "Unpublish \"{title}\"?",
+        "confirmDescription": "The page is taken off the site at the next rebuild. Its versions are kept.",
+        "done": "\"{title}\" unpublished",
+        "failed": "Could not unpublish \"{title}\""
+      },
+      "delete": {
+        "confirmTitle": "Delete \"{title}\"?",
+        "confirmDescription": "The page and its whole history are deleted. This cannot be undone.",
+        "done": "\"{title}\" deleted",
+        "failed": "Could not delete \"{title}\""
+      },
+      "publishFailed": "Could not publish \"{title}\"",
+      "bulk": {
+        "published": "Published {done} of {total} page | Published {done} of {total} pages",
+        "unpublished": "Unpublished {done} of {total} page | Unpublished {done} of {total} pages",
+        "deleted": "Deleted {done} of {total} page | Deleted {done} of {total} pages",
+        "noneSelectedPublished": "None of the selected pages are published",
+        "unpublishTitle": "Unpublish {count} page? | Unpublish {count} pages?",
+        "deleteTitle": "Delete {count} page? | Delete {count} pages?",
+        "deleteDescription": "Pages that are still linked from other pages, the navigation or the footer are skipped. This cannot be undone."
+      },
+      "empty": {
+        "filteredTitle": "No pages match",
+        "filteredDescription": "Try another search or filter.",
+        "title": "No pages yet",
+        "description": "Create the first page of the site."
+      }
+    },
+    "create": {
+      "title": "New page",
+      "slugHelp": "Leave empty for the home page."
+    },
+    "settings": {
+      "slugHelp": "Empty for the home page.",
+      "seo": "SEO",
+      "seoTitleHelp": "Defaults to the page title.",
+      "socialImageHelp": "Shown when the page is shared. Falls back to the site default.",
+      "save": "Save settings",
+      "slugChange": {
+        "confirmTitle": "Change the address of a live page?",
+        "confirmDescription": "Links to /{slug} from other websites and search engines will stop working.",
+        "confirmLabel": "Change slug"
+      },
+      "saved": "Page settings saved",
+      "savedRebuild": "The site will rebuild.",
+      "savedNextPublish": "They go live with the next publish.",
+      "saveFailed": "Could not save the page settings"
+    },
+    "history": {
+      "title": "Version history",
+      "latest": "· latest",
+      "unknownAuthor": "Unknown",
+      "published": "Published",
+      "restore": "Restore",
+      "loading": "Loading…",
+      "savedVersion": "Saved version",
+      "noBlocks": "No blocks",
+      "loadOlder": "Load older versions",
+      "empty": "No versions yet.",
+      "loadFailed": "Could not load the history",
+      "versionLoadFailed": "Could not load this version",
+      "restoreConfirm": {
+        "title": "Restore this version?",
+        "description": "A copy of the version from {date} becomes the newest draft. Nothing is published, and no history is lost."
+      },
+      "restored": "Version restored",
+      "restoredDescription": "It is now the latest draft.",
+      "conflict": "Someone else saved in the meantime",
+      "conflictDescription": "Reload the page to see their changes, then try again.",
+      "restoreFailed": "Could not restore this version"
+    },
+    "editor": {
+      "seoTitle": "Edit page",
+      "pageFallback": "Page",
+      "outline": "Outline",
+      "inspector": "Inspector",
+      "addBlock": "Add block",
+      "noBlocks": "This page has no blocks yet.",
+      "picker": {
+        "title": "Add block",
+        "searchPlaceholder": "Search blocks…",
+        "categories": {
+          "hero": "Heroes",
+          "content": "Content",
+          "marketing": "Marketing",
+          "media": "Media",
+          "layout": "Layout",
+          "form": "Forms"
+        }
+      },
+      "inspectorTabs": {
+        "block": "Block",
+        "page": "Page"
+      },
+      "duplicate": "Duplicate",
+      "style": "Style",
+      "noSelection": {
+        "title": "No block selected",
+        "description": "Click a block in the preview or the outline."
+      },
+      "preview": {
+        "frameTitle": "Page preview",
+        "loading": "Loading preview…",
+        "devices": {
+          "desktop": "Desktop",
+          "tablet": "Tablet",
+          "mobile": "Mobile"
+        }
+      },
+      "toolbar": {
+        "undo": "Undo",
+        "redo": "Redo",
+        "unpublishedChanges": "Unpublished changes",
+        "history": "History",
+        "preview": "Preview",
+        "publish": "Publish"
+      },
+      "autosave": {
+        "idle": "No changes",
+        "pending": "Unsaved changes",
+        "saving": "Saving…",
+        "saved": "Saved",
+        "conflict": "Changed elsewhere",
+        "error": "Save failed"
+      }
+    }
+  }
+}

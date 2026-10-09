@@ -1,0 +1,83 @@
+{
+  "media": {
+    "title": "Media",
+    "noAlt": "No alt",
+    "altText": "Alt text",
+    "searchPlaceholder": "Search filename or alt text…",
+    "library": {
+      "count": "{count} item | {count} items",
+      "types": {
+        "all": "All types",
+        "images": "Images",
+        "gifs": "GIFs"
+      },
+      "missingAlt": "Missing alt text",
+      "uploading": "Uploading…",
+      "dropzone": "Drop images here or click to choose",
+      "dropzoneDescription": "JPEG, PNG, WebP, AVIF or GIF · up to 20 MB each · location data is removed",
+      "itemLabelNoAlt": "{name}, no alt text",
+      "empty": {
+        "filteredTitle": "Nothing matches",
+        "filteredDescription": "Try another search or clear the filters.",
+        "title": "No media yet",
+        "description": "Upload images to use them in pages."
+      }
+    },
+    "detail": {
+      "focalHelp": "Click the image to set the focal point: the part that stays visible when the image is cropped.",
+      "altText": {
+        "help": "Describe the image for people who can't see it. Required before publishing a page that uses it."
+      },
+      "name": {
+        "label": "Name",
+        "help": "Only shown in the media library."
+      },
+      "size": "Size",
+      "sizeValue": "{width} × {height} · {kb} KB",
+      "type": "Type",
+      "typeValue": "{mime} · {count} generated sizes",
+      "uploaded": "Uploaded",
+      "original": "Original",
+      "openInNewTab": "Open in new tab",
+      "usedIn": "Used in",
+      "notUsed": "Not used anywhere.",
+      "usage": {
+        "liveAndDraft": "live and draft",
+        "draft": "draft",
+        "liveOnly": "live only"
+      },
+      "saved": "Saved",
+      "saveFailed": "Could not save",
+      "deleted": "Deleted",
+      "deleteFailed": "Could not delete",
+      "deleteConfirm": {
+        "title": "Delete \"{name}\"?",
+        "description": "The file and all its sizes are removed. This cannot be undone."
+      }
+    },
+    "focal": {
+      "label": "Focal point",
+      "position": "{x}% from left, {y}% from top",
+      "centre": "centre",
+      "reset": "Reset to centre"
+    },
+    "picker": {
+      "title": "Choose image",
+      "upload": "Upload",
+      "loadFailed": "Could not load media",
+      "saveAltFailed": "Could not save the alt text",
+      "noMatches": "No images match.",
+      "empty": "No images yet. Upload one to get started.",
+      "altHelp": "\"{name}\" has no alt text yet. Pages using it can't be published without it.",
+      "altPlaceholder": "Describe the image",
+      "nothingSelected": "Nothing selected",
+      "useImage": "Use image"
+    },
+    "upload": {
+      "failed": "Could not upload {name}",
+      "uploadedOne": "Uploaded {name}",
+      "uploadedMany": "Uploaded {count} images",
+      "altReminder": "Add alt text before publishing pages that use them."
+    }
+  }
+}

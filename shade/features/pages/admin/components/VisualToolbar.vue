@@ -16,16 +16,18 @@ const emit = defineEmits<{
 const editor = useEditor()
 const can = useCan()
 
-const autosaveLabel: Record<AutosaveStatus, { label: string, class: string, icon: string }> = {
-  idle: { label: 'No changes', class: 'text-muted', icon: 'i-lucide-circle' },
-  pending: { label: 'Unsaved changes', class: 'text-warning', icon: 'i-lucide-circle-dot' },
-  saving: { label: 'Saving…', class: 'text-muted', icon: 'i-lucide-loader-circle' },
-  saved: { label: 'Saved', class: 'text-success', icon: 'i-lucide-check' },
-  conflict: { label: 'Changed elsewhere', class: 'text-error', icon: 'i-lucide-triangle-alert' },
-  error: { label: 'Save failed', class: 'text-error', icon: 'i-lucide-circle-alert' }
-}
+const { t } = useI18n()
 
-const autosave = computed(() => autosaveLabel[editor.state.value.autosave])
+const autosaveLabel = computed<Record<AutosaveStatus, { label: string, class: string, icon: string }>>(() => ({
+  idle: { label: t('pages.editor.autosave.idle'), class: 'text-muted', icon: 'i-lucide-circle' },
+  pending: { label: t('pages.editor.autosave.pending'), class: 'text-warning', icon: 'i-lucide-circle-dot' },
+  saving: { label: t('pages.editor.autosave.saving'), class: 'text-muted', icon: 'i-lucide-loader-circle' },
+  saved: { label: t('pages.editor.autosave.saved'), class: 'text-success', icon: 'i-lucide-check' },
+  conflict: { label: t('pages.editor.autosave.conflict'), class: 'text-error', icon: 'i-lucide-triangle-alert' },
+  error: { label: t('pages.editor.autosave.error'), class: 'text-error', icon: 'i-lucide-circle-alert' }
+}))
+
+const autosave = computed(() => autosaveLabel.value[editor.state.value.autosave])
 
 // TODO(05-visual-editor): clicking the "conflict" status opens a modal (reload / overwrite / copy JSON).
 </script>
@@ -38,27 +40,27 @@ const autosave = computed(() => autosaveLabel[editor.state.value.autosave])
         color="neutral"
         variant="ghost"
         to="/pages"
-        aria-label="Back to pages"
+        :aria-label="t('pages.backToPages')"
       />
     </template>
 
     <template #right>
-      <UTooltip text="Undo" :kbds="['meta', 'z']">
+      <UTooltip :text="t('pages.editor.toolbar.undo')" :kbds="['meta', 'z']">
         <UButton
           icon="i-lucide-undo-2"
           color="neutral"
           variant="ghost"
-          aria-label="Undo"
+          :aria-label="t('pages.editor.toolbar.undo')"
           :disabled="!editor.canUndo.value"
           @click="editor.undo()"
         />
       </UTooltip>
-      <UTooltip text="Redo" :kbds="['meta', 'shift', 'z']">
+      <UTooltip :text="t('pages.editor.toolbar.redo')" :kbds="['meta', 'shift', 'z']">
         <UButton
           icon="i-lucide-redo-2"
           color="neutral"
           variant="ghost"
-          aria-label="Redo"
+          :aria-label="t('pages.editor.toolbar.redo')"
           :disabled="!editor.canRedo.value"
           @click="editor.redo()"
         />
@@ -73,26 +75,26 @@ const autosave = computed(() => autosaveLabel[editor.state.value.autosave])
         v-if="hasUnpublishedChanges"
         color="neutral"
         variant="subtle"
-        label="Unpublished changes"
+        :label="t('pages.editor.toolbar.unpublishedChanges')"
         class="hidden lg:inline-flex"
       />
       <UButton
         icon="i-lucide-history"
         color="neutral"
         variant="ghost"
-        aria-label="History"
+        :aria-label="t('pages.editor.toolbar.history')"
         @click="emit('history')"
       />
       <UButton
         icon="i-lucide-external-link"
         color="neutral"
         variant="outline"
-        label="Preview"
+        :label="t('pages.editor.toolbar.preview')"
         @click="emit('preview')"
       />
       <UButton
         v-if="can('pages.publish')"
-        label="Publish"
+        :label="t('pages.editor.toolbar.publish')"
         icon="i-lucide-upload"
         @click="emit('publish')"
       />

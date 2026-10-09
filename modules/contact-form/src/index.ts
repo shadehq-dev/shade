@@ -23,6 +23,7 @@ export default defineModule({
   server: { routes },
 
   admin: {
+    locales: 'src/admin/locales',
     pages: [
       {
         path: '/modules/contact-form/inbox',

@@ -18,6 +18,7 @@ defineProps<{
   definitions: Map<string, SerializedBlockDefinition>
 }>()
 
+const { t } = useI18n()
 const editor = useEditor()
 
 const pickerOpen = ref(false)
@@ -60,13 +61,13 @@ function onEnd() {
       />
     </VueDraggable>
 
-    <UEmpty v-if="!items.length" icon="i-lucide-blocks" description="This page has no blocks yet." />
+    <UEmpty v-if="!items.length" icon="i-lucide-blocks" :description="t('pages.editor.noBlocks')" />
 
     <UButton
       icon="i-lucide-plus"
       color="neutral"
       variant="ghost"
-      label="Add block"
+      :label="t('pages.editor.addBlock')"
       class="mt-2 w-fit"
       @click="openPicker(null, null, items.length)"
     />

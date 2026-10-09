@@ -18,14 +18,11 @@ are listed below under the step that picks them up.
 - Server code grouped by feature (`shade/platform`, `shade/features/<name>/shared|server`), one Drizzle config over every `*.sql.ts`.
 - Admin screens and API in one Nuxt app, `apps/admin` (0010); memory measured (+7 MB idle, +12 MB under load).
 - Admin screens in feature folders (`features/<name>/admin`), mounted by the feature loader; lint for every package with the folder rules, in CI.
-
-## 5. Admin translations (0019)
-- `@nuxtjs/i18n` (confirmed): every admin text through translation keys, Dutch and English, per feature.
-- Each editor picks their admin language; the default follows the browser. Dates and numbers per language.
-- Open from earlier phases: module sidebar badges.
+- Admin in Dutch and English (`@nuxtjs/i18n`, 0019): texts per feature and module, language switch in the user menu, browser language on the first visit.
 
 ## 6. Plugins as folders (0011)
 Contact form and commerce become `plugins/<name>` with the same four parts.
+- Open from earlier phases: module sidebar badges. Module sidebar labels become translation keys.
 - Open from earlier phases: the module loader (`validateModule`, `matchModuleRoute`, `loadModules`), the hook
   runner and the hook calls in the services, and module jobs. Until the loader exists, `MIGRATE_ON_START` and
   the visitor routes fail (the loader throws).

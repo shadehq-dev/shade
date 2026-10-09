@@ -3,7 +3,8 @@ import type { FormSubmitEvent } from '@nuxt/ui'
 import { LoginInput } from '../../shared/auth'
 
 definePageMeta({ layout: false, public: true })
-useSeoMeta({ title: 'Sign in' })
+const { t } = useI18n()
+useSeoMeta({ title: () => t('users.login.pageTitle') })
 
 const state = reactive<Partial<LoginInput>>({
   email: undefined,
@@ -33,7 +34,7 @@ async function onSubmit(event: FormSubmitEvent<LoginInput>) {
       <div class="mb-6 flex flex-col items-center gap-2 text-center">
         <UIcon name="i-lucide-ship" class="size-8 text-primary" />
         <h1 class="text-xl font-semibold text-highlighted">
-          Sign in to SHADE
+          {{ t('users.login.title') }}
         </h1>
       </div>
 
@@ -43,7 +44,7 @@ async function onSubmit(event: FormSubmitEvent<LoginInput>) {
         class="flex flex-col gap-4"
         @submit="onSubmit"
       >
-        <UFormField label="Email" name="email" required>
+        <UFormField :label="t('users.fields.email')" name="email" required>
           <UInput
             v-model="state.email"
             type="email"
@@ -52,7 +53,7 @@ async function onSubmit(event: FormSubmitEvent<LoginInput>) {
           />
         </UFormField>
 
-        <UFormField label="Password" name="password" required>
+        <UFormField :label="t('users.fields.password')" name="password" required>
           <UInput
             v-model="state.password"
             type="password"
@@ -70,7 +71,7 @@ async function onSubmit(event: FormSubmitEvent<LoginInput>) {
 
         <UButton
           type="submit"
-          label="Sign in"
+          :label="t('users.login.submit')"
           block
           :loading="loading"
         />

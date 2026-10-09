@@ -8,6 +8,7 @@ defineProps<{
   danger?: boolean
 }>()
 const emit = defineEmits<{ close: [confirmed: boolean] }>()
+const { t } = useI18n()
 </script>
 
 <template>
@@ -23,10 +24,10 @@ const emit = defineEmits<{ close: [confirmed: boolean] }>()
         <UButton
           color="neutral"
           variant="ghost"
-          label="Cancel"
+          :label="t('common.actions.cancel')"
           @click="emit('close', false)"
         />
-        <UButton :color="danger ? 'error' : 'primary'" :label="confirmLabel ?? 'Confirm'" @click="emit('close', true)" />
+        <UButton :color="danger ? 'error' : 'primary'" :label="confirmLabel ?? t('common.actions.confirm')" @click="emit('close', true)" />
       </div>
     </template>
   </UModal>

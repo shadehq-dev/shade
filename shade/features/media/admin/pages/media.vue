@@ -3,7 +3,9 @@ import type { Media } from '../../shared/media'
 import type { Paginated } from '../../../../platform/common'
 import { ALLOWED_IMAGE_MIME } from '../../shared/media'
 
-useSeoMeta({ title: 'Media' })
+const { t } = useI18n()
+
+useSeoMeta({ title: () => t('media.title') })
 
 const can = useCan()
 const { upload: uploadFiles, remember, forget } = useMedia()
@@ -29,11 +31,11 @@ const { data, status, refresh } = await useFetch<Paginated<Media>>('/api/media',
 })
 watch(data, value => remember(value.items))
 
-const typeFilter = [
-  { label: 'All types', value: 'all' },
-  { label: 'Images', value: 'image/*' },
-  { label: 'GIFs', value: 'image/gif' }
-]
+const typeFilter = computed(() => [
+  { label: t('media.library.types.all'), value: 'all' },
+  { label: t('media.library.types.images'), value: 'image/*' },
+  { label: t('media.library.types.gifs'), value: 'image/gif' }
+])
 
 const filtered = computed(() => !!debouncedSearch.value || type.value !== 'all' || missingAlt.value)
 
@@ -82,12 +84,12 @@ async function onDeleted(id: string) {
 <template>
   <UDashboardPanel id="media">
     <template #header>
-      <UDashboardNavbar title="Media">
+      <UDashboardNavbar :title="t('media.title')">
         <template #leading>
           <UDashboardSidebarCollapse />
         </template>
         <template #right>
-          <span class="text-sm text-muted">{{ data.total }} {{ data.total === 1 ? 'item' : 'items' }}</span>
+          <span class="text-sm text-muted">{{ t('media.library.count', data.total) }}</span>
         </template>
       </UDashboardNavbar>
 
@@ -96,7 +98,7 @@ async function onDeleted(id: string) {
           <UInput
             v-model="search"
             icon="i-lucide-search"
-            placeholder="Search filename or alt text…"
+            :placeholder="t('media.searchPlaceholder')"
             class="-ms-1 max-w-sm"
           />
           <USelect
@@ -105,7 +107,7 @@ async function onDeleted(id: string) {
             value-key="value"
             class="min-w-32"
           />
-          <UCheckbox v-model="missingAlt" label="Missing alt text" />
+          <UCheckbox v-model="missingAlt" :label="t('media.library.missingAlt')" />
         </template>
       </UDashboardToolbar>
     </template>
@@ -118,8 +120,8 @@ async function onDeleted(id: string) {
         :accept="ALLOWED_IMAGE_MIME.join(',')"
         :disabled="uploading"
         :icon="uploading ? 'i-lucide-loader-circle' : 'i-lucide-upload'"
-        :label="uploading ? 'Uploading…' : 'Drop images here or click to choose'"
-        description="JPEG, PNG, WebP, AVIF or GIF · up to 20 MB each · location data is removed"
+        :label="uploading ? t('media.library.uploading') : t('media.library.dropzone')"
+        :description="t('media.library.dropzoneDescription')"
         layout="list"
         class="min-h-28 w-full"
       />
@@ -130,7 +132,7 @@ async function onDeleted(id: string) {
           :key="item.id"
           type="button"
           class="group relative aspect-square overflow-hidden rounded-md bg-elevated ring ring-default hover:ring-primary focus-visible:ring-2 focus-visible:ring-primary"
-          :aria-label="`${item.filename}${item.alt ? '' : ', no alt text'}`"
+          :aria-label="item.alt ? item.filename : t('media.library.itemLabelNoAlt', { name: item.filename })"
           @click="selected = item"
         >
           <img
@@ -145,7 +147,7 @@ async function onDeleted(id: string) {
             color="warning"
             variant="solid"
             size="sm"
-            label="No alt"
+            :label="t('media.noAlt')"
             class="absolute top-2 left-2"
           />
           <span class="absolute inset-x-0 bottom-0 truncate bg-black/60 px-2 py-1 text-left text-xs text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
@@ -157,8 +159,8 @@ async function onDeleted(id: string) {
       <UEmpty
         v-if="status !== 'pending' && !data.items.length"
         icon="i-lucide-images"
-        :title="filtered ? 'Nothing matches' : 'No media yet'"
-        :description="filtered ? 'Try another search or clear the filters.' : 'Upload images to use them in pages.'"
+        :title="filtered ? t('media.library.empty.filteredTitle') : t('media.library.empty.title')"
+        :description="filtered ? t('media.library.empty.filteredDescription') : t('media.library.empty.description')"
       />
 
       <div v-if="data.total > data.perPage" class="flex justify-end">

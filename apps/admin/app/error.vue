@@ -5,14 +5,16 @@ defineProps<{
   error: NuxtError
 }>()
 
+const { t, locale } = useI18n()
+
 useSeoMeta({
-  title: 'Page not found',
-  description: 'We are sorry but this page could not be found.'
+  title: () => t('app.error.title'),
+  description: () => t('app.error.description')
 })
 
 useHead({
   htmlAttrs: {
-    lang: 'en'
+    lang: computed(() => locale.value)
   }
 })
 </script>
