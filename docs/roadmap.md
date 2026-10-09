@@ -25,13 +25,11 @@ are listed below under the step that picks them up.
 - Content in every language: `_locales` tables, entries read and saved per language with fallbacks, block text per
   language, snapshots and restores with every language; repeater items keep their ids.
 - Languages in site settings (0015): default and others, hidden while prepared; `translatable` on fields.
+- The entry editor in every language: a language switch, warnings for text that is not translated yet, fields that
+  are the same in every language locked; media alt text per language.
 - Two-factor (authenticator app, backup codes) and passkeys for editors; admins can reset two-factor.
 - Request protection: Postgres-backed rate limits (sign-in, MCP, plugin routes), idempotency keys, webhook signatures.
 - Field types as folders (`shade/fields/<kind>/`): the engine looks them up instead of switching over kinds.
-
-## 9. Multi-language (0015)
-Storage design: 0015, "Implementation design".
-- The entry editor's language switch with missing-translation warnings; media alt text per language.
 
 ## 10. Plugin switch and settings (0011)
 Client admins turn plugins on and off in the CMS, with the guided turn-off steps and plugin settings.
@@ -52,6 +50,7 @@ The `plugins` table replaces `ENABLED_PLUGINS` in `shade/plugins/catalog.ts`.
 - Data sources, the List block, bindings and item templates.
 - Open from earlier phases: AI changes (list, diff, revert), API token screen, MCP server and tool handlers,
   the blocks field editor (`FieldBlocks`, a compact outline and inspector).
+- The language switch in the page editor: block text per language (the storage and API exist, 0015).
 
 ## 13. Foundation services and plugins (0012, 0014)
 Payments, email, scheduling, accounts (with visitor accounts: a second, separate Better Auth instance with its own

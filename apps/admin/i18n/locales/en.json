@@ -137,7 +137,9 @@
         "orderedList": "Numbered list",
         "blockquote": "Quote",
         "link": "Link"
-      }
+      },
+      "sameInEveryLanguage": "The same in every language. Change it in {language}.",
+      "notTranslated": "Not translated yet: shows the {language} text"
     }
   }
 }

@@ -43,6 +43,13 @@
       "when": 1791559411514,
       "tag": "0005_content_languages",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1791560584378,
+      "tag": "0006_media_locales",
+      "breakpoints": true
     }
   ]
 }

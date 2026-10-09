@@ -90,7 +90,11 @@
         "title": "Someone else saved this entry",
         "description": "Reload their version (your unsaved changes are lost), or keep editing and copy your changes over first.",
         "reload": "Reload their version"
-      }
+      },
+      "language": "Language",
+      "hiddenLanguage": "{language} (hidden)",
+      "missingTitle": "All text is translated into {language} | 1 text is not translated into {language} yet | {count} texts are not translated into {language} yet",
+      "missingDescription": "They show the {language} text on the site until you translate them."
     }
   }
 }

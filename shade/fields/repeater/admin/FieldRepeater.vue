@@ -9,10 +9,12 @@ type Item = Record<string, unknown>
  * - Add (each field's empty value), remove, move up/down (drag and drop arrives with the visual editor).
  * - Add is disabled at `field.max`, remove at `field.min`.
  * - Every change emits a new array; the model is never mutated in place.
+ * - In another language than the default the items are fixed: only their text changes (decision 0015).
  */
 const props = defineProps<{ field: FieldOf<'repeater'>, path?: string }>()
 const model = defineModel<Item[] | null>({ default: () => [] })
 const { t } = useI18n()
+const fixed = computed(() => !!useFieldTranslating().value)
 
 const items = computed<Item[]>(() => model.value ?? [])
 const atMax = computed(() => props.field.max !== undefined && items.value.length >= props.field.max)
@@ -75,33 +77,35 @@ const childPath = (index: number, name: string) => `${props.path ?? props.field.
         <button type="button" class="min-w-0 flex-1 truncate text-left text-sm font-medium" @click="open[index] = !open[index]">
           {{ titleOf(item, index) }}
         </button>
-        <UButton
-          icon="i-lucide-arrow-up"
-          color="neutral"
-          variant="ghost"
-          size="sm"
-          :aria-label="t('app.fields.repeater.moveUp')"
-          :disabled="index === 0"
-          @click="move(index, -1)"
-        />
-        <UButton
-          icon="i-lucide-arrow-down"
-          color="neutral"
-          variant="ghost"
-          size="sm"
-          :aria-label="t('app.fields.repeater.moveDown')"
-          :disabled="index === items.length - 1"
-          @click="move(index, 1)"
-        />
-        <UButton
-          icon="i-lucide-trash"
-          color="neutral"
-          variant="ghost"
-          size="sm"
-          :aria-label="t('common.actions.remove')"
-          :disabled="atMin"
-          @click="remove(index)"
-        />
+        <template v-if="!fixed">
+          <UButton
+            icon="i-lucide-arrow-up"
+            color="neutral"
+            variant="ghost"
+            size="sm"
+            :aria-label="t('app.fields.repeater.moveUp')"
+            :disabled="index === 0"
+            @click="move(index, -1)"
+          />
+          <UButton
+            icon="i-lucide-arrow-down"
+            color="neutral"
+            variant="ghost"
+            size="sm"
+            :aria-label="t('app.fields.repeater.moveDown')"
+            :disabled="index === items.length - 1"
+            @click="move(index, 1)"
+          />
+          <UButton
+            icon="i-lucide-trash"
+            color="neutral"
+            variant="ghost"
+            size="sm"
+            :aria-label="t('common.actions.remove')"
+            :disabled="atMin"
+            @click="remove(index)"
+          />
+        </template>
       </div>
       <div v-if="open[index]" class="flex flex-col gap-3 border-t border-default p-3">
         <FieldRenderer
@@ -115,6 +119,7 @@ const childPath = (index: number, name: string) => `${props.path ?? props.field.
       </div>
     </div>
     <UButton
+      v-if="!fixed"
       color="neutral"
       variant="outline"
       icon="i-lucide-plus"
@@ -123,7 +128,7 @@ const childPath = (index: number, name: string) => `${props.path ?? props.field.
       class="w-fit"
       @click="add"
     />
-    <p v-if="atMax" class="text-xs text-muted">
+    <p v-if="atMax && !fixed" class="text-xs text-muted">
       {{ t('app.fields.repeater.max', { max: field.max }) }}
     </p>
   </div>

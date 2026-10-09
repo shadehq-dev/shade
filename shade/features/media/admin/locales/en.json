@@ -26,7 +26,9 @@
     "detail": {
       "focalHelp": "Click the image to set the focal point: the part that stays visible when the image is cropped.",
       "altText": {
-        "help": "Describe the image for people who can't see it. Required before publishing a page that uses it."
+        "help": "Describe the image for people who can't see it. Required before publishing a page that uses it.",
+        "inLanguage": "Alt text ({language})",
+        "fallback": "Empty: the {language} alt text is used."
       },
       "name": {
         "label": "Name",

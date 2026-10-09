@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { tables, type DbOrTx } from '../../../platform/db'
 import { ALLOWED_IMAGE_MIME, IMAGE_VARIANT_WIDTHS, MAX_UPLOAD_BYTES, MediaListQuery, UpdateMediaInput, type Media, type MediaUsage, type MediaVariant, type VariantFormat } from '../shared/media'
 import type { Paginated } from '../../../platform/common'
-import { and, count, desc, eq, ilike, like, or, type SQL } from 'drizzle-orm'
+import { and, count, desc, eq, ilike, inArray, like, or, type SQL } from 'drizzle-orm'
 import * as z from 'zod'
 import type { ServiceContext } from '../../../platform/context'
 import { conflict, forbidden, notFound, parseInput, validation } from '../../../platform/errors'
@@ -12,6 +12,7 @@ import type { StorageDriver } from './storage'
 import { likePattern, normalizeUuid, pageOf, toIso } from '../../../platform/service-helpers'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { findMediaUsers } from '../../entries/server/refs'
+import { readLanguages } from '../../settings/server/settings'
 
 /** A file received by the upload route. Everything here is client-supplied and untrusted. */
 export interface UploadedFile {
@@ -36,7 +37,9 @@ const EXTENSION: Record<string, string> = {
 }
 const VARIANT_EXTENSION: Record<VariantFormat, string> = { avif: 'avif', webp: 'webp', jpeg: 'jpg', png: 'png' }
 
-function toMedia(storage: StorageDriver, row: MediaRow): Media {
+type Translations = Media['translations']
+
+function toMedia(storage: StorageDriver, row: MediaRow, translations: Translations = {}): Media {
   return {
     id: row.id,
     filename: row.filename,
@@ -46,12 +49,27 @@ function toMedia(storage: StorageDriver, row: MediaRow): Media {
     width: row.width,
     height: row.height,
     alt: row.alt,
+    translations,
     focal: row.focal ?? null,
     url: storage.url(row.storageKey),
     variants: row.variants.map(variant => ({ ...variant, url: storage.url(variant.storageKey) })),
     createdBy: row.createdBy,
     createdAt: toIso(row.createdAt)
   }
+}
+
+/** Alt text in other languages of `ids`, by media id. */
+async function loadTranslations(db: DbOrTx, ids: string[]): Promise<Map<string, Translations>> {
+  const out = new Map<string, Translations>()
+  if (!ids.length) return out
+  const rows = await db.select().from(tables.mediaLocales).where(inArray(tables.mediaLocales.parentId, ids))
+  for (const row of rows) out.set(row.parentId, { ...out.get(row.parentId), [row.locale]: { alt: row.alt } })
+  return out
+}
+
+async function withTranslations(db: DbOrTx, storage: StorageDriver, rows: MediaRow[]): Promise<Media[]> {
+  const translations = await loadTranslations(db, rows.map(row => row.id))
+  return rows.map(row => toMedia(storage, row, translations.get(row.id)))
 }
 
 async function findRow(db: DbOrTx, id: string, lock = false): Promise<MediaRow> {
@@ -117,13 +135,14 @@ export async function listMedia(ctx: ServiceContext, query: z.input<typeof Parse
     ctx.db.select({ value: count() }).from(tables.media).where(where)
   ])
   const storage = ctx.storage
-  return { items: rows.map(row => toMedia(storage, row)), total: total?.value ?? 0, page: parsed.page, perPage: parsed.perPage }
+  return { items: await withTranslations(ctx.db, storage, rows), total: total?.value ?? 0, page: parsed.page, perPage: parsed.perPage }
 }
 
 /** One media item. Permission: `media.read`. NOT_FOUND. */
 export async function getMedia(ctx: ServiceContext, id: string): Promise<Media> {
   assertCan(ctx.actor, 'media.read')
-  return toMedia(ctx.storage, await findRow(ctx.db, id))
+  const [media] = await withTranslations(ctx.db, ctx.storage, [await findRow(ctx.db, id)])
+  return media!
 }
 
 /**
@@ -215,12 +234,14 @@ export async function uploadMedia(ctx: ServiceContext, file: UploadedFile): Prom
 }
 
 /**
- * Updates alt text, focal point or display filename.
+ * Updates alt text (also in other languages), focal point or display filename.
  * - Permission: `media.update`. NOT_FOUND. Validate with `UpdateMediaInput`.
  * - **ai role may only change `alt`**: if `ctx.actor.role === 'ai'` and `focal` or `filename` is present,
  *   throw FORBIDDEN (do not silently drop fields).
  * - Changing alt or focal affects the live site: request a deploy when the item is used by published
  *   content (see `getMediaUsage`).
+ * - `translations`: codes must be the site's other languages (VALIDATION); given languages are replaced, an empty
+ *   alt removes one.
  * - Audit `media.update` with before/after alt.
  */
 export async function updateMedia(ctx: ServiceContext, id: string, input: z.input<typeof UpdateMediaInput>): Promise<Media> {
@@ -230,6 +251,14 @@ export async function updateMedia(ctx: ServiceContext, id: string, input: z.inpu
     throw forbidden('AI users may only change alt text')
   }
 
+  if (changes.translations) {
+    const others = new Set((await readLanguages(ctx.db)).others.map(other => other.code))
+    const unknown = Object.keys(changes.translations).filter(code => !others.has(code))
+    if (unknown.length) {
+      throw validation('Invalid input', unknown.map(code => ({ path: `translations.${code}`, message: `The site has no language "${code}"` })))
+    }
+  }
+
   let changedLive = false
   const row = await ctx.db.transaction(async (tx) => {
     const before = await findRow(tx, id, true)
@@ -237,25 +266,45 @@ export async function updateMedia(ctx: ServiceContext, id: string, input: z.inpu
     if (changes.alt !== undefined && changes.alt !== before.alt) set.alt = changes.alt
     if (changes.focal !== undefined && JSON.stringify(changes.focal) !== JSON.stringify(before.focal ?? null)) set.focal = changes.focal
     if (changes.filename !== undefined && changes.filename !== before.filename) set.filename = changes.filename
-    if (!Object.keys(set).length) return before
 
-    const [after] = await tx.update(tables.media).set(set).where(eq(tables.media.id, before.id)).returning()
-    const fields = Object.keys(set)
+    // Languages whose alt text changes: code → new text ('' removes it).
+    const current = (await loadTranslations(tx, [before.id])).get(before.id) ?? {}
+    const translated = Object.entries(changes.translations ?? {})
+      .filter(([code, { alt }]) => alt !== (current[code]?.alt ?? ''))
+    if (!Object.keys(set).length && !translated.length) return before
+
+    const [after] = Object.keys(set).length
+      ? await tx.update(tables.media).set(set).where(eq(tables.media.id, before.id)).returning()
+      : [before]
+    for (const [locale, { alt }] of translated) {
+      if (alt) {
+        await tx.insert(tables.mediaLocales).values({ parentId: before.id, locale, alt })
+          .onConflictDoUpdate({ target: [tables.mediaLocales.parentId, tables.mediaLocales.locale], set: { alt } })
+      } else {
+        await tx.delete(tables.mediaLocales).where(and(eq(tables.mediaLocales.parentId, before.id), eq(tables.mediaLocales.locale, locale)))
+      }
+    }
+    const fields = [...Object.keys(set), ...translated.map(([code]) => `alt (${code})`)]
     await recordAudit(tx, ctx, {
       action: 'media.update',
       targetType: 'media',
       targetId: before.id,
       summary: `Updated ${fields.join(', ')} of "${after!.filename}"`,
-      meta: { fields, ...(set.alt !== undefined ? { altBefore: before.alt, altAfter: set.alt } : {}) }
+      meta: {
+        fields,
+        ...(set.alt !== undefined ? { altBefore: before.alt, altAfter: set.alt } : {}),
+        ...(translated.length ? { translations: Object.fromEntries(translated.map(([code, { alt }]) => [code, { altBefore: current[code]?.alt ?? '', altAfter: alt }])) } : {})
+      }
     })
-    changedLive = set.alt !== undefined || set.focal !== undefined
+    changedLive = set.alt !== undefined || set.focal !== undefined || translated.length > 0
     return after!
   })
 
   if (changedLive && (await usageOf(ctx.db, row.id)).some(use => use.in.includes('published'))) {
     ctx.deploy.request(`Media "${row.filename}" updated`, ctx.actor.id)
   }
-  return toMedia(ctx.storage, row)
+  const [media] = await withTranslations(ctx.db, ctx.storage, [row])
+  return media!
 }
 
 /**

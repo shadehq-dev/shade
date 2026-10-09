@@ -26,7 +26,9 @@
     "detail": {
       "focalHelp": "Klik op de afbeelding om het focuspunt te kiezen: het deel dat zichtbaar blijft als de afbeelding wordt bijgesneden.",
       "altText": {
-        "help": "Beschrijf de afbeelding voor mensen die hem niet kunnen zien. Verplicht voordat je een pagina publiceert die hem gebruikt."
+        "help": "Beschrijf de afbeelding voor mensen die hem niet kunnen zien. Verplicht voordat je een pagina publiceert die hem gebruikt.",
+        "inLanguage": "Alt-tekst ({language})",
+        "fallback": "Leeg: de alt-tekst in het {language} wordt gebruikt."
       },
       "name": {
         "label": "Naam",

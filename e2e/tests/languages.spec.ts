@@ -14,3 +14,29 @@ test('adds a language that is being prepared', async ({ page }) => {
   const languages = await (await page.request.get('/api/languages')).json()
   expect(languages).toEqual({ default: 'nl', others: [{ code: 'en', visible: false }] })
 })
+
+test('translates the footer into another language', async ({ page }) => {
+  await page.goto('/collections/footer')
+  const copyright = page.getByRole('textbox', { name: 'Copyright' })
+  const dutch = await copyright.inputValue()
+
+  await page.getByRole('combobox', { name: 'Language' }).click()
+  await page.getByRole('option', { name: 'English (hidden)' }).click()
+  await expect(page).toHaveURL(/language=en/)
+  // Nothing is translated yet: the Dutch text shows, with a warning.
+  await expect(page.getByText('not translated into English yet')).toBeVisible()
+  await expect(copyright).toHaveValue(dutch)
+
+  await copyright.fill('© {year} Sky, in English')
+  await page.getByRole('button', { name: 'Save draft' }).click()
+  await expect(page.getByRole('button', { name: 'Save draft' })).toBeDisabled()
+
+  await page.reload()
+  await expect(copyright).toHaveValue('© {year} Sky, in English')
+
+  // The Dutch text is untouched.
+  await page.getByRole('combobox', { name: 'Language' }).click()
+  await page.getByRole('option', { name: 'Dutch' }).click()
+  await expect(page).not.toHaveURL(/language=/)
+  await expect(copyright).toHaveValue(dutch)
+})

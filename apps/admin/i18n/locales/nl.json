@@ -137,7 +137,9 @@
         "orderedList": "Genummerde lijst",
         "blockquote": "Citaat",
         "link": "Link"
-      }
+      },
+      "sameInEveryLanguage": "Hetzelfde in elke taal. Wijzig dit in het {language}.",
+      "notTranslated": "Nog niet vertaald: toont de tekst in het {language}"
     }
   }
 }

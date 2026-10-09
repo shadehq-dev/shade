@@ -45,6 +45,8 @@ export const Media = z.object({
   height: z.number().int(),
   /** Empty string = missing. Pages that use the image cannot be published without it. */
   alt: z.string(),
+  /** Alt text in the site's other languages, by language code (decision 0015). Missing: the default `alt` is used. */
+  translations: z.record(z.string(), z.object({ alt: z.string() })),
   focal: FocalPoint.nullable(),
   url: z.url(),
   variants: z.array(MediaVariant.extend({ url: z.url() })),
@@ -63,6 +65,11 @@ export type MediaListQuery = z.infer<typeof MediaListQuery>
 
 export const UpdateMediaInput = z.object({
   alt: z.string().trim().max(300).optional(),
+  /**
+   * Alt text in other languages: the languages given are replaced, an empty alt removes that language's text.
+   * Codes must be among the site's other languages.
+   */
+  translations: z.record(z.string().max(10), z.object({ alt: z.string().trim().max(300) })).optional(),
   focal: FocalPoint.nullable().optional(),
   /** Display name only; the storage key never changes. */
   filename: z.string().trim().min(1).max(200).optional()

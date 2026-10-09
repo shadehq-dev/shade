@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { buildEntrySchema } from '../../../../shared'
+import { buildEntrySchema, toTranslation } from '../../../../shared'
+import { hasTranslatable } from '../../../../../../fields/shared'
 import type { DropdownMenuItem } from '@nuxt/ui'
 import type { Entry } from '../../../../shared/entries'
 import type { ValidationIssue } from '../../../../../../platform/common'
@@ -10,6 +11,9 @@ import type { ValidationIssue } from '../../../../../../platform/common'
  * - Save: `new` → POST, then the URL becomes the new id; otherwise PUT …/:id { data, baseVersionId }. A 409 means
  *   someone else saved in between: the editor can reload their version or keep editing.
  * - Publish / unpublish / delete per can(); version history; unsaved-changes guard; Ctrl+S saves.
+ * - Languages (decision 0015): with other site languages and translatable fields, a switch edits another language
+ *   (`?language=en`). The entry loads with `?locale=en`; text that is not translated yet shows the default
+ *   language with a warning; a save sends only that language's text (`locale`), the rest is locked.
  */
 const { t } = useI18n()
 const route = useRoute()
@@ -17,6 +21,8 @@ const { bySlug } = useCollections()
 const can = useCan()
 const toast = useToast()
 const confirm = useConfirm()
+const router = useRouter()
+const { languages, load: loadLanguages, nameOf } = useLanguages()
 
 const collection = computed(() => bySlug.get(String(route.params.slug)))
 if (!collection.value) throw createError({ statusCode: 404, statusMessage: t('entries.errors.unknownCollection') })
@@ -33,6 +39,37 @@ const dirty = ref(false)
 const issues = ref<ValidationIssue[]>([])
 const saving = ref(false)
 const historyOpen = ref(false)
+/** The entry as loaded (in the current language), and the text in it that is not translated yet. */
+const loaded = ref<Record<string, unknown>>({})
+const missing = ref<ReadonlySet<string>>(new Set())
+
+// Languages are optional here: without them (or without translatable fields) the editor works in the default language.
+await loadLanguages().catch(() => null)
+const translatable = computed(() => !!collection.value && hasTranslatable(collection.value.fields))
+const languageItems = computed(() => {
+  const site = languages.value
+  if (!site || !site.others.length || !translatable.value || isNew.value) return []
+  return [
+    { label: nameOf(site.default), value: site.default },
+    ...site.others.map(other => ({ label: other.visible ? nameOf(other.code) : t('entries.edit.hiddenLanguage', { language: nameOf(other.code) }), value: other.code }))
+  ]
+})
+/** The other language being edited, or null for the default language. */
+const language = computed(() => {
+  const code = route.query.language
+  return typeof code === 'string' && code !== languages.value?.default && languageItems.value.some(item => item.value === code) ? code : null
+})
+const translating = computed(() => language.value && languages.value
+  ? { language: nameOf(language.value), defaultLanguage: nameOf(languages.value.default), missing: missing.value }
+  : null)
+
+async function switchLanguage(code: string) {
+  const next = code === languages.value?.default ? undefined : code
+  if (next === (language.value ?? undefined)) return
+  if (dirty.value && !(await confirm({ title: t('app.unsaved.title'), description: t('app.unsaved.description'), confirmLabel: t('app.unsaved.leave'), danger: true }))) return
+  dirty.value = false
+  await router.replace({ query: { ...route.query, language: next } })
+}
 
 useSeoMeta({ title: () => isNew.value ? t('entries.list.new', { name: collection.value?.labels.singular }) : collection.value?.labels.singular ?? t('entries.edit.fallbackTitle') })
 
@@ -53,20 +90,27 @@ async function load() {
     data.value = buildEntrySchema(collection.value!, 'draft').parse({}) as Record<string, unknown>
   } else {
     const path = isSingleton.value ? `/api/collections/${slug}/singleton` : `/api/collections/${slug}/${id.value}`
-    let loaded: Entry
+    let fetched: Entry
     try {
-      loaded = await $fetch<Entry>(path)
+      fetched = await $fetch<Entry>(path, { query: language.value ? { locale: language.value } : {} })
     } catch (error) {
       throw createError({ statusCode: apiErrorOf(error)?.code === 'NOT_FOUND' ? 404 : 500, statusMessage: apiErrorMessage(error) })
     }
-    // Clone the plain response: `entry` is reactive, and structuredClone cannot copy proxies.
-    data.value = structuredClone(loaded.data)
-    entry.value = loaded
+    show(fetched)
   }
   dirty.value = false
 }
+
+/** Shows an entry read or saved in the current language. */
+function show(fetched: Entry) {
+  // Clone the plain response: `entry` is reactive, and structuredClone cannot copy proxies.
+  data.value = structuredClone(fetched.data)
+  loaded.value = structuredClone(fetched.data)
+  missing.value = new Set(fetched.meta.missing ?? [])
+  entry.value = fetched
+}
 await load()
-watch(id, () => load())
+watch([id, language], () => load())
 
 function onChange(value: Record<string, unknown>) {
   data.value = value
@@ -112,12 +156,14 @@ async function save(): Promise<boolean> {
       await navigateTo(`/collections/${slug}/${created.id}`, { replace: true })
       return true
     }
+    const baseVersionId = entry.value?.meta.latestVersionId ?? null
     const saved = await $fetch<Entry>(entryPath.value, {
       method: 'PUT',
-      body: { data: data.value, baseVersionId: entry.value?.meta.latestVersionId ?? null }
+      body: language.value
+        ? { data: toTranslation(collection.value!.fields, data.value, loaded.value, missing.value), baseVersionId, locale: language.value }
+        : { data: data.value, baseVersionId }
     })
-    data.value = structuredClone(saved.data)
-    entry.value = saved
+    show(saved)
     dirty.value = false
     toast.add({ title: drafts.value ? t('entries.edit.draftSaved') : t('entries.edit.saved'), color: 'success' })
     return true
@@ -212,6 +258,16 @@ const moreActions = computed<DropdownMenuItem[]>(() => [
           <UDashboardSidebarCollapse v-else />
         </template>
         <template #right>
+          <USelect
+            v-if="languageItems.length"
+            :model-value="language ?? languages?.default"
+            :items="languageItems"
+            icon="i-lucide-languages"
+            :aria-label="t('entries.edit.language')"
+            class="w-44"
+            data-testid="entry-language"
+            @update:model-value="switchLanguage(String($event))"
+          />
           <UBadge
             v-if="dirty"
             color="warning"
@@ -259,12 +315,21 @@ const moreActions = computed<DropdownMenuItem[]>(() => [
     </template>
 
     <template #body>
-      <div class="mx-auto w-full max-w-2xl">
+      <div class="mx-auto flex w-full max-w-2xl flex-col gap-4">
+        <UAlert
+          v-if="translating && missing.size"
+          color="warning"
+          variant="subtle"
+          icon="i-lucide-languages"
+          :title="t('entries.edit.missingTitle', { language: translating.language }, missing.size)"
+          :description="t('entries.edit.missingDescription', { language: translating.defaultLanguage })"
+        />
         <EntryForm
           v-if="collection"
           :collection="collection"
           :model-value="data"
           :issues="issues"
+          :translating="translating"
           :disabled="!verb(isNew ? 'create' : 'update')"
           @update:model-value="onChange"
         />

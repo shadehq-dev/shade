@@ -1,5 +1,5 @@
 import type { FocalPoint, MediaVariant } from '../shared/media'
-import { index, integer, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core'
+import { index, integer, jsonb, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { createdAt, id } from '../../../platform/db/columns'
 import { users } from '../../users/server/users.sql'
 
@@ -21,4 +21,14 @@ export const media = pgTable('media', {
 }, t => [
   index('media_created_at_idx').on(t.createdAt),
   index('media_mime_idx').on(t.mime)
+])
+
+/** Alt text in the site's other languages (decision 0015); the default language is `media.alt`. */
+export const mediaLocales = pgTable('media_locales', {
+  id: id(),
+  parentId: uuid('parent_id').notNull().references(() => media.id, { onDelete: 'cascade' }),
+  locale: text('locale').notNull(),
+  alt: text('alt').notNull()
+}, t => [
+  uniqueIndex('media_locales_parent_locale_unique').on(t.parentId, t.locale)
 ])

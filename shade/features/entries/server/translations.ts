@@ -3,7 +3,7 @@ import type { PgTable } from 'drizzle-orm/pg-core'
 import * as z from 'zod'
 import { getBlock } from '../../../blocks/registry'
 import type { BlockNode } from '../../../blocks/types'
-import { fieldType, isTranslatable } from '../../../fields/shared'
+import { fieldType, hasTranslatable, isTranslatable } from '../../../fields/shared'
 import { serverFieldType } from '../../../fields/server'
 import { Id } from '../../../platform/common'
 import type { DbOrTx } from '../../../platform/db'
@@ -43,12 +43,6 @@ function levelOf(fields: readonly FieldDescriptor[], path: string, prefix: strin
     else if (isTranslatable(field)) level.fields.push({ field, prefix })
   }
   return level
-}
-
-/** True when `fields` (or anything below them) holds translatable text. */
-export function hasTranslatable(fields: readonly FieldDescriptor[]): boolean {
-  const level = levelOf(fields, '')
-  return level.fields.length > 0 || level.repeaters.some(repeater => hasTranslatable(repeater.items))
 }
 
 const getIn = (data: Data | undefined, path: readonly string[]): unknown => path.reduce<unknown>((node, key) => (node as Data | undefined)?.[key], data)
