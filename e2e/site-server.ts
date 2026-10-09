@@ -14,6 +14,7 @@ import '@shadecms/shade/blocks'
 import {
   createApiToken,
   createLocalStorage,
+  createRedirect,
   createThemePreviewLink,
   createUser,
   noopHooks,
@@ -131,6 +132,8 @@ async function seed(databaseUrl: string): Promise<string> {
       { id: 'missing', type: 'rich-text', variant: 'plain', props: { width: 'narrow', content: text('Deze pagina is verhuisd of bestaat niet meer.') } }
     ] } })
     await publishEntry(ctx, 'pages', notFound.id, {})
+
+    await createRedirect(ctx, { from: '/team', to: '/over-ons' })
 
     const navigation = await saveEntry(ctx, 'navigation', '1', { data: { items: [{ label: 'Over ons', link: toAbout, children: [] }] }, baseVersionId: null })
     const items = navigation.data.items as { id: string }[]

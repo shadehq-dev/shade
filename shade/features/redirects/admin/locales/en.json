@@ -1,0 +1,33 @@
+{
+  "redirects": {
+    "title": "Redirects",
+    "new": "New redirect",
+    "search": "Search paths…",
+    "intro": "Old addresses that send visitors on. Renamed pages add theirs when published.",
+    "empty": "No redirects.",
+    "saved": "Redirect saved",
+    "saveFailed": "Could not save the redirect",
+    "siteWillRebuild": "The site will rebuild.",
+    "removeTitle": "Remove the redirect of {from}?",
+    "removeLabel": "Remove the redirect of {from}",
+    "removeFailed": "Could not remove the redirect",
+    "fromHelp": "The old address, a path on this site.",
+    "toHelp": "A path on this site or a full web address.",
+    "columns": {
+      "from": "From",
+      "to": "To",
+      "status": "Type",
+      "source": "Made by",
+      "created": "Created"
+    },
+    "status": {
+      "301": "Moved for good (301)",
+      "302": "For now (302)"
+    },
+    "source": {
+      "manual": "An editor",
+      "page": "Renamed page",
+      "plugin": "Plugin switched off"
+    }
+  }
+}

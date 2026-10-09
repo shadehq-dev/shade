@@ -1,4 +1,4 @@
-import { getPreviewPage, getPublicEntry, resolveDataSource, getPublicMedia, getPublicPage, getPublicSite, listPublicEntries, listPublicPages } from '@shadecms/shade/core'
+import { getPreviewPage, getPublicEntry, listPublicRedirects, resolveDataSource, getPublicMedia, getPublicPage, getPublicSite, listPublicEntries, listPublicPages } from '@shadecms/shade/core'
 import { Id, PublicEntryListQuery, Slug } from '@shadecms/shade/schema'
 import { Hono } from 'hono'
 import * as z from 'zod'
@@ -31,6 +31,8 @@ const DataQuery = Locale.extend({
 export const readApiRoutes = new Hono<AppEnv>()
   .get('/site', async c => c.json(await getPublicSite(c.var.ctx, query(c, Locale).locale)))
   .get('/pages', async c => c.json(await listPublicPages(c.var.ctx)))
+  /** Every redirect, for the build's redirect pages. */
+  .get('/redirects', async c => c.json(await listPublicRedirects(c.var.ctx)))
   /** `?slug=services/web-design&locale=en`. Omit `slug` (or pass `""`) for the home page. */
   .get('/pages/by-slug', async (c) => {
     const { slug, locale } = query(c, BySlug)

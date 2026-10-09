@@ -35,6 +35,8 @@ export interface ShadeClient {
   site(locale?: string): Promise<PublicSiteData>
   /** Every published page in every visible language (for getStaticPaths and the sitemap). */
   pages(): Promise<PublicPageSummary[]>
+  /** Every redirect of the site (the build makes a redirect page for each). */
+  redirects(): Promise<{ from: string, to: string, status: 301 | 302 }[]>
   /** One published page by its slug in a language (`""` = home). Throws ShadeApiError 404 when missing. */
   page(slug: string, locale?: string): Promise<PublicPage>
   /** Media items by id (unknown ids are omitted), alt text in a language. */
@@ -103,6 +105,7 @@ export function createShadeClient(options: ShadeClientOptions): ShadeClient {
   return {
     site: locale => get<PublicSiteData>('/site', locale ? { locale } : {}),
     pages: () => get<PublicPageSummary[]>('/pages'),
+    redirects: () => get<{ from: string, to: string, status: 301 | 302 }[]>('/redirects'),
     page: (slug, locale) => get<PublicPage>('/pages/by-slug', { slug, ...(locale ? { locale } : {}) }),
     media: (ids, locale) => ids.length ? get<PublicMedia[]>('/media', { ids: ids.join(','), ...(locale ? { locale } : {}) }) : Promise.resolve([]),
     preview: token => get<PublicPage>('/preview', { token }),

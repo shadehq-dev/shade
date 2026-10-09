@@ -35,6 +35,7 @@ are listed below under the step that picks them up.
 - MCP: the server and every tool handler (pages, blocks, media, layout, collections with their `ai` option;
   drafts only); AI changes to review, compare block by block and revert; the API token screen; the blocks field
   editor (`FieldBlocks`) for collection entries.
+- Redirects (0012): a Redirects screen, renamed pages redirect their old path, no chains, static redirect pages.
 - The page editor in every language: a language switch, block text and the page's title, slug and SEO per
   language, structure fixed outside the default language, warnings for untranslated text, previews per language.
 - Data sources (decision 0013): one per public collection, plugin sources, resolved by the site per page; the
@@ -67,10 +68,10 @@ are listed below under the step that picks them up.
 Data source filters and "what to show" for plugin data blocks (0013), with the first plugin data block.
 Item templates (0013): a page designed once with bindings, built once per published item of a collection that
 has item pages (products first).
-With redirects: redirects for a plugin's item pages when it is switched off, and uninstalling plugins with
-collections (0011).
+Redirects for a plugin's item pages when it is switched off, and uninstalling plugins with collections (0011),
+with the first plugin collection; redirects for translated slugs.
 Payments, email, scheduling, accounts (with visitor accounts: a second, separate Better Auth instance with its own
-tables and cookie, which needs email for verification and password reset), search, forms, analytics and redirects in core; server islands for
+tables and cookie, which needs email for verification and password reset), search, forms and analytics in core; server islands for
 personal parts; then the plugins on top (contact form, commerce with Mollie).
 - Open from earlier phases: S3 storage (aws4fetch, only when a client needs it); documents (PDF) in the media
   library, which the file field editor (`FieldFile`) needs.

@@ -43,7 +43,8 @@
       "collections": "Collecties",
       "content": "Inhoud",
       "admin": "Beheer",
-      "plugins": "Plugins"
+      "plugins": "Plugins",
+      "redirects": "Doorverwijzingen"
     },
     "dashboard": {
       "title": "Dashboard",

@@ -1,0 +1,111 @@
+import { and, count, desc, eq, ilike, ne, or } from 'drizzle-orm'
+import type * as z from 'zod'
+import type { Paginated } from '../../../platform/common'
+import type { ServiceContext } from '../../../platform/context'
+import { tables, type DbOrTx } from '../../../platform/db'
+import { conflict, notFound, parseInput, validation } from '../../../platform/errors'
+import { assertCan } from '../../../platform/permissions'
+import { likePattern, normalizeUuid, pageOf, toIso } from '../../../platform/service-helpers'
+import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
+import { CreateRedirectInput, RedirectListQuery, RedirectPath, type Redirect } from '../shared/redirects'
+
+/*
+ * Redirects (decision 0012). Paths are normalised (no trailing slash). There are no chains: whenever a path gets
+ * a redirect, redirects pointing at it are pointed further, and a path that becomes a page again loses its
+ * redirect.
+ */
+
+type Row = typeof tables.redirects.$inferSelect
+
+const toRedirect = (row: Row): Redirect => ({
+  id: row.id,
+  from: row.fromPath,
+  to: row.toPath,
+  status: row.status as 301 | 302,
+  source: row.source as Redirect['source'],
+  note: row.note,
+  createdAt: toIso(row.createdAt)
+})
+
+const userIdOf = (ctx: ServiceContext) => (ctx.actor && ctx.actor.id !== SYSTEM_ACTOR_ID ? ctx.actor.id : null)
+
+/** Redirects, newest first; `search` matches either path. Permission: `redirects.read`. */
+export async function listRedirects(ctx: ServiceContext, query: z.input<typeof RedirectListQuery>): Promise<Paginated<Redirect>> {
+  assertCan(ctx.actor, 'redirects.read')
+  const parsed = parseInput(RedirectListQuery, query)
+  const where = parsed.search
+    ? or(ilike(tables.redirects.fromPath, likePattern(parsed.search)), ilike(tables.redirects.toPath, likePattern(parsed.search)))
+    : undefined
+  const { limit, offset } = pageOf(parsed)
+  const [rows, [total]] = await Promise.all([
+    ctx.db.select().from(tables.redirects).where(where).orderBy(desc(tables.redirects.createdAt)).limit(limit).offset(offset),
+    ctx.db.select({ value: count() }).from(tables.redirects).where(where)
+  ])
+  return { items: rows.map(toRedirect), total: total?.value ?? 0, page: parsed.page, perPage: parsed.perPage }
+}
+
+/** Every redirect, for the site build (read token, `pages.read`). */
+export async function listPublicRedirects(ctx: ServiceContext): Promise<{ from: string, to: string, status: 301 | 302 }[]> {
+  assertCan(ctx.actor, 'pages.read')
+  const rows = await ctx.db.select().from(tables.redirects).orderBy(tables.redirects.fromPath)
+  return rows.map(row => ({ from: row.fromPath, to: row.toPath, status: row.status as 301 | 302 }))
+}
+
+/**
+ * Adds or replaces the redirect of `from`, inside the caller's transaction, keeping the set chain-free:
+ * redirects to `from` now go to `to` directly. Refuses loops (`to` redirecting back to `from`).
+ */
+export async function putRedirect(
+  tx: DbOrTx,
+  ctx: ServiceContext,
+  input: { from: string, to: string, status: 301 | 302, source: Redirect['source'], note?: string | null }
+): Promise<Row> {
+  if (input.from === input.to) throw validation('Invalid input', [{ path: 'to', message: 'A path cannot redirect to itself' }])
+  const [onward] = await tx.select().from(tables.redirects).where(eq(tables.redirects.fromPath, input.to))
+  if (onward?.toPath === input.from) throw conflict(`${input.to} already redirects to ${input.from}`)
+  const to = onward ? onward.toPath : input.to
+  const [row] = await tx.insert(tables.redirects)
+    .values({ fromPath: input.from, toPath: to, status: input.status, source: input.source, note: input.note ?? null, createdBy: userIdOf(ctx) })
+    .onConflictDoUpdate({ target: tables.redirects.fromPath, set: { toPath: to, status: input.status, source: input.source, note: input.note ?? null, createdBy: userIdOf(ctx), createdAt: new Date() } })
+    .returning()
+  // No chains: what pointed at `from` now points where `from` goes.
+  await tx.update(tables.redirects).set({ toPath: to }).where(and(eq(tables.redirects.toPath, input.from), ne(tables.redirects.id, row!.id)))
+  return row!
+}
+
+/** A path that is a page again keeps no redirect (inside the caller's transaction). */
+export async function clearRedirect(tx: DbOrTx, path: string): Promise<void> {
+  await tx.delete(tables.redirects).where(eq(tables.redirects.fromPath, path))
+}
+
+/**
+ * Adds a redirect by hand. Permission: `redirects.manage`. Replaces an existing one for the same path.
+ * Audit `redirects.manage`; the site rebuilds.
+ */
+export async function createRedirect(ctx: ServiceContext, input: z.input<typeof CreateRedirectInput>): Promise<Redirect> {
+  assertCan(ctx.actor, 'redirects.manage')
+  const parsed = parseInput(CreateRedirectInput, input)
+  const row = await ctx.db.transaction(async (tx) => {
+    const saved = await putRedirect(tx, ctx, { ...parsed, source: 'manual' })
+    await recordAudit(tx, ctx, { action: 'redirects.manage', targetType: 'redirect', targetId: saved.id, summary: `Redirected ${saved.fromPath} to ${saved.toPath}` })
+    return saved
+  })
+  ctx.deploy.request(`Redirect ${row.fromPath}`, ctx.actor.id)
+  return toRedirect(row)
+}
+
+/** Removes a redirect. Permission: `redirects.manage`. NOT_FOUND. Audited; the site rebuilds. */
+export async function deleteRedirect(ctx: ServiceContext, id: string): Promise<void> {
+  assertCan(ctx.actor, 'redirects.manage')
+  const key = normalizeUuid(id)
+  const row = await ctx.db.transaction(async (tx) => {
+    const [deleted] = key ? await tx.delete(tables.redirects).where(eq(tables.redirects.id, key)).returning() : []
+    if (!deleted) throw notFound('Redirect not found')
+    await recordAudit(tx, ctx, { action: 'redirects.manage', targetType: 'redirect', targetId: deleted.id, summary: `Removed the redirect of ${deleted.fromPath}` })
+    return deleted
+  })
+  ctx.deploy.request(`Redirect ${row.fromPath} removed`, ctx.actor.id)
+}
+
+/** `/` + slug, normalised like a redirect path. */
+export const pagePath = (slug: string) => RedirectPath.parse(slug ? `/${slug}` : '/')

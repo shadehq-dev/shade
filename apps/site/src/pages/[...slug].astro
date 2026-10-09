@@ -1,7 +1,8 @@
 ---
 /**
  * Every published page in every visible language, prerendered at build time: `/about` in the default language,
- * `/en/about` in others (decision 0015).
+ * `/en/about` in others (decision 0015). Redirects (decision 0012) become redirect pages at their old paths,
+ * unless a page lives there.
  */
 import { BlockRenderer } from '@shadecms/shade/blocks/astro'
 import type { GetStaticPaths } from 'astro'
@@ -9,13 +10,22 @@ import Base from '../layouts/Base.astro'
 import { getSiteData, renderContext, resolveData, shade } from '../lib/shade'
 
 export const getStaticPaths = (async () => {
-  const pages = await shade.pages()
+  const [pages, redirects] = await Promise.all([shade.pages(), shade.redirects()])
   // `[...slug]` with `undefined` renders the home page at `/`.
   // The `404` page is the not-found page (pages/404.astro), not a page of its own, in any language.
-  return pages.filter(page => page.slug !== '404').map(page => ({ params: { slug: page.path.slice(1) || undefined }, props: { slug: page.slug, locale: page.locale } }))
+  const pagePaths = pages
+    .filter(page => page.slug !== '404')
+    .map(page => ({ params: { slug: page.path.slice(1) || undefined }, props: { slug: page.slug, locale: page.locale, redirect: null } }))
+  const taken = new Set(pagePaths.map(path => path.params.slug ?? ''))
+  const redirectPaths = redirects
+    .filter(redirect => !taken.has(redirect.from.slice(1)))
+    .map(redirect => ({ params: { slug: redirect.from.slice(1) || undefined }, props: { slug: '', locale: undefined, redirect } }))
+  return [...pagePaths, ...redirectPaths]
 }) satisfies GetStaticPaths
 
-const { slug, locale } = Astro.props
+const { slug, locale, redirect } = Astro.props
+if (redirect) return Astro.redirect(redirect.to, redirect.status)
+
 const [page, site] = await Promise.all([shade.page(slug, locale), getSiteData(locale)])
 const data = await resolveData(page.content, page.locale)
 ---

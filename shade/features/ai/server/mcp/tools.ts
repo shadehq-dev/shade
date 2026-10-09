@@ -286,6 +286,8 @@ export const MCP_COLLECTION_VERBS = ['read', 'create', 'update'] as const
 export const MCP_FORBIDDEN_ACTIONS: readonly Action[] = [
   'plugins.read',
   'plugins.manage',
+  'redirects.read',
+  'redirects.manage',
   'pages.publish',
   'pages.delete',
   'media.upload',
