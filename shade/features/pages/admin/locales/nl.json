@@ -163,6 +163,13 @@
         "saved": "Opgeslagen",
         "conflict": "Elders gewijzigd",
         "error": "Opslaan mislukt"
+      },
+      "cannotDoThat": "Dat kan hier niet",
+      "saveFailed": "De pagina kon niet worden opgeslagen",
+      "removeColumns": {
+        "title": "Kolommen met inhoud verwijderen?",
+        "description": "De kolommen die niet meer passen bevatten blokken. Ze worden met hun blokken verwijderd; ongedaan maken brengt ze terug.",
+        "confirm": "Verwijderen"
       }
     }
   }

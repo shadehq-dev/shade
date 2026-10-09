@@ -30,6 +30,8 @@ are listed below under the step that picks them up.
   preview links (hidden languages too). The site builds every language. Public collection entries in a language.
 - The site renders: theme variables, every block, responsive images, rich text, header (menu, dropdowns,
   language switch) and footer; media copied into the build. Browser tests of the built site (`pnpm test:site`).
+- Block tree operations (insert, move, remove, duplicate, update with the nesting rules) and the page editor's
+  state: undo/redo with coalesced typing, autosave with conflict detection, shortcuts.
 - The not-found page is editable: a published page with the slug `404`.
 - Site components in feature folders: header and footer in `features/layout/site`, the responsive image in
   `features/media/site`, exported as `@shadecms/shade/site`.
@@ -52,8 +54,7 @@ are listed below under the step that picks them up.
   decision).
 
 ## 12. Visual editor and data sources (0013)
-- Tree operations, editor state (history, autosave, conflicts), preview bridge and live fragments, outline,
-  block picker, inspector, toolbar.
+- Preview bridge and live fragments, outline, block picker, inspector, toolbar; the editor page wired to them.
 - Data sources, the List block, bindings and item templates.
 - Open from earlier phases: AI changes (list, diff, revert), API token screen, MCP server and tool handlers,
   the blocks field editor (`FieldBlocks`, a compact outline and inspector).
