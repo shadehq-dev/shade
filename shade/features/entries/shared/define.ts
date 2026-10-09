@@ -33,6 +33,11 @@ export interface CollectionConfig<
   titleField?: F[number]['name']
   /** Slug field used for URLs and `get by slug` in the public API. */
   slugField?: F[number]['name']
+  /**
+   * Every published entry gets its own page on the site, built from the page marked as this collection's item
+   * template (decision 0013): `/<item path>/<slug>`. Needs `slugField` and `publicApi`.
+   */
+  itemPages?: boolean
 
   admin?: {
     /** Sidebar group, e.g. "Content", "Shop". Collections without a group go under "Collections". */

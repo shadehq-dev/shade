@@ -71,6 +71,11 @@ bindings like any validated setting; sources of a switched-off plugin disappear 
   - Plugin data blocks (commerce's product grid) set `showsFields` the same way.
 - **Not yet:**
   - labels in "what to show" are not translated per language yet;
-  - live sources (0014);
-  - item templates (one page per item), which come with the first collection that has item pages
-    (commerce's products, step 13).
+  - live sources (0014).
+- **Item templates** (October 2026, decision 0021).
+  - Collections with `itemPages: true` (the built-in `posts`) get one page per published item.
+  - A page's settings make it a collection's template (`templateFor`) with an address for the items (`itemPath`, translatable). The pages service allows one template per collection.
+  - Content validation allows bindings anywhere on a template page (`rootSource`).
+  - `getPublicPage` resolves `/<item path>/<slug>` to the template with the item bound (`bindTemplate`, which leaves Lists' bindings alone), and `listPublicPages` lists item pages.
+  - Template pages are left out of the site and of the pages data source.
+  - Previews show the newest item, and the live fragment binds unsaved content to it (`PublicPage.item`).

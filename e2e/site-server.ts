@@ -160,6 +160,21 @@ async function seed(databaseUrl: string): Promise<string> {
     ] } })
     await publishEntry(ctx, 'pages', searchPage.id, {})
 
+    // Posts with their own pages (decision 0013): a template at /nieuws/<slug>, /en/news/<slug> in English.
+    const postTemplate = await createEntry(ctx, 'pages', { data: { title: 'Bericht', slug: 'sjabloon-bericht', templateFor: 'posts', itemPath: 'nieuws', content: [
+      { id: 'post-hero', type: 'hero', variant: 'centered', props: { eyebrow: 'Nieuws', headline: { bind: 'title' }, subheadline: { bind: 'excerpt' }, image: null, primaryLabel: '', primaryLink: null, secondaryLabel: '', secondaryLink: null } },
+      { id: 'post-body', type: 'rich-text', variant: 'plain', props: { width: 'narrow', content: { bind: 'body' } } }
+    ] } })
+    await saveEntry(ctx, 'pages', postTemplate.id, { data: { itemPath: 'news' }, baseVersionId: postTemplate.meta.latestVersionId, locale: 'en' })
+    await publishEntry(ctx, 'pages', postTemplate.id, {})
+    const post = await createEntry(ctx, 'posts', { data: { title: 'Nieuw fietsenrek', slug: 'nieuw-fietsenrek', date: '2026-10-01', excerpt: 'De voorbeeld heeft een nieuw fietsenrek.', body: text('Vanaf maandag liggen er tien extra plekken.') } })
+    await saveEntry(ctx, 'posts', post.id, { data: { title: 'New bike rack', slug: 'new-bike-rack', excerpt: 'The sky has a new rack.' }, baseVersionId: post.meta.latestVersionId, locale: 'en' })
+    await publishEntry(ctx, 'posts', post.id, {})
+    const news = await createEntry(ctx, 'pages', { data: { title: 'Nieuws', slug: 'nieuws', content: [
+      { id: 'post-cards', type: 'cards', variant: 'cards', props: { source: 'collection:posts', parameters: { sort: '-date', limit: 10 }, show: [{ field: 'title', label: '' }, { field: 'date', label: '' }], columns: '3', empty: '' } }
+    ] } })
+    await publishEntry(ctx, 'pages', news.id, {})
+
     const navigation = await saveEntry(ctx, 'navigation', '1', { data: { items: [{ label: 'Over ons', link: toAbout, children: [] }] }, baseVersionId: null })
     const items = navigation.data.items as { id: string }[]
     const navigationEn = await saveEntry(ctx, 'navigation', '1', { data: { items: [{ id: items[0]!.id, label: 'About us' }] }, baseVersionId: navigation.meta.latestVersionId, locale: 'en' })

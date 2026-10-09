@@ -157,18 +157,20 @@ function validateData(model: Model, data: unknown, mode: 'draft' | 'publish'): D
   const parsed = buildEntrySchema(model.config, mode).safeParse(data)
   if (!parsed.success) throw validation('Invalid input', underData(parsed.error.issues))
   const value = parsed.data as Data
-  const issues = validateBlocks(model.fields, value, 'data')
+  // A page that is an item template (decision 0013) binds its content to the items of its collection.
+  const rootSource = model.slug === 'pages' && typeof value.templateFor === 'string' && value.templateFor ? `collection:${value.templateFor}` : undefined
+  const issues = validateBlocks(model.fields, value, 'data', rootSource)
   if (issues.length) throw validation('Invalid content', issues)
   return value
 }
 
-function validateBlocks(fields: readonly FieldDescriptor[], data: Data, base: string): ValidationIssue[] {
+function validateBlocks(fields: readonly FieldDescriptor[], data: Data, base: string, rootSource?: string): ValidationIssue[] {
   const issues: ValidationIssue[] = []
   for (const field of fields) {
     const value = data[field.name]
     const at = `${base}.${field.name}`
     if (field.kind === 'blocks') {
-      const result = validateBlockTree(value, { sourceFields: dataSourceFields })
+      const result = validateBlockTree(value, { sourceFields: dataSourceFields, ...(rootSource ? { rootSource } : {}) })
       if (!result.ok) {
         issues.push(...result.issues.map(issue => ({ path: issue.path ? `${at}.${issue.path}` : at, message: issue.message })))
         continue

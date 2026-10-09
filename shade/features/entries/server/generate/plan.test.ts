@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import type { FieldDescriptor } from '../../shared/fields'
 import { describe, expect, it } from 'vitest'
-import { footerCollection, navigationCollection, pagesCollection } from '../../shared/builtin'
+import { footerCollection, navigationCollection, pagesCollection, postsCollection } from '../../shared/builtin'
 import { defineCollection, type CollectionConfig } from '../../shared/define'
 import { planCollection, type ColumnPlan, type TablePlan } from '../../shared/plan'
 import { renderDrizzleSchema } from './render'
@@ -160,7 +160,7 @@ describe('planCollection — system columns and versions', () => {
 })
 
 describe('renderDrizzleSchema', () => {
-  const builtins = () => renderDrizzleSchema([pagesCollection, navigationCollection, footerCollection].map(planCollection))
+  const builtins = () => renderDrizzleSchema([pagesCollection, navigationCollection, footerCollection, postsCollection].map(planCollection))
 
   it('reproduces shade/features/entries/server/collections.generated.sql.ts for the built-in collections (golden test)', () => {
     const golden = readFileSync(new URL('../collections.generated.sql.ts', import.meta.url), 'utf8').replace(/\r\n/g, '\n')

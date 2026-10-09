@@ -71,6 +71,11 @@ export const PublicPage = z.object({
   media: z.record(Id, PublicMedia),
   /** Path (`/about`) of every page referenced by a `LinkValue` in `content`, keyed by page id. */
   links: z.record(Id, z.string()),
+  /**
+   * An item page (decision 0013): the item its template was built for. `content` already shows it; the
+   * editor's live preview binds unsaved template content to it.
+   */
+  item: z.object({ id: z.string(), collection: z.string(), data: z.record(z.string(), z.unknown()), media: z.record(Id, PublicMedia), links: z.record(Id, z.string()) }).optional(),
   publishedAt: Timestamp,
   updatedAt: Timestamp
 })

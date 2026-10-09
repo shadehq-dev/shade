@@ -125,6 +125,9 @@ export function validateCollections(collections: readonly CollectionConfig[], op
         if (!top.has(name)) problems.push(`${where}: publicApi.fields references unknown field "${name}"`)
       }
     }
+    if (collection.itemPages && (!collection.slugField || !collection.publicApi || collection.singleton)) {
+      problems.push(`${where}: itemPages needs a slugField and publicApi, and no singleton`)
+    }
     if (collection.admin?.editor === 'visual' && !collection.fields.some(field => field.kind === 'blocks')) {
       problems.push(`${where}: the visual editor needs a blocks field`)
     }

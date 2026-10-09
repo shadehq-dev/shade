@@ -14,7 +14,7 @@ import { tables } from '../../../../platform/db'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../platform/db/testing'
 import { registerCollectionActions, resetPermissions } from '../../../../platform/permissions'
 import { SYSTEM_ACTOR_ID } from '../../../audit/server/audit'
-import { builtinCollections, clearCollections, COLLECTION_VERBS, footerCollection, navigationCollection, pagesCollection, registerCollections, type CollectionConfig } from '../../../entries/shared'
+import { builtinCollections, clearCollections, COLLECTION_VERBS, footerCollection, navigationCollection, pagesCollection, postsCollection, registerCollections, type CollectionConfig } from '../../../entries/shared'
 import { getEntry } from '../../../entries/server/collections'
 import { createLocalStorage } from '../../../media/server/storage'
 import { getMedia, uploadMedia } from '../../../media/server/media'
@@ -141,7 +141,8 @@ const photo = async () => new Uint8Array(await sharp({ create: { width: 40, heig
 const collections: CollectionConfig[] = [
   { ...pagesCollection, ai: { read: true, write: true }, access: { editor: COLLECTION_VERBS, ai: ['read', 'create', 'update'] } },
   { ...navigationCollection, ai: { read: true, write: false }, access: { editor: COLLECTION_VERBS, ai: ['read', 'update'] } },
-  { ...footerCollection, ai: false, access: { editor: COLLECTION_VERBS, ai: ['read'] } }
+  { ...footerCollection, ai: false, access: { editor: COLLECTION_VERBS, ai: ['read'] } },
+  { ...postsCollection, ai: false }
 ]
 
 describe.skipIf(!TEST_DATABASE_URL)('MCP tools (runtime)', () => {

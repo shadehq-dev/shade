@@ -21,6 +21,8 @@ export interface DataSourceInfo {
   parameters: FieldDescriptor[]
   /** The fields of one item, for "what to show" and bindings (`{ "bind": "title" }`). */
   item: FieldDescriptor[]
+  /** A collection whose items get their own page from an item template (decision 0013). */
+  itemPages?: boolean
 }
 
 /**
@@ -64,6 +66,8 @@ export const DataItem = z.object({
   id: z.string(),
   data: z.record(z.string(), z.unknown()),
   media: z.record(Id, PublicMedia).default({}),
-  links: z.record(Id, z.string()).default({})
+  links: z.record(Id, z.string()).default({}),
+  /** The item's own page (decision 0013), when its collection has a published item template. */
+  path: z.string().optional()
 })
 export type DataItem = z.infer<typeof DataItem>

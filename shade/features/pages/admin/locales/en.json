@@ -85,7 +85,15 @@
       "saved": "Page settings saved",
       "savedRebuild": "The site will rebuild.",
       "savedNextPublish": "They go live with the next publish.",
-      "saveFailed": "Could not save the page settings"
+      "saveFailed": "Could not save the page settings",
+      "template": {
+        "title": "Item template",
+        "none": "None: a normal page",
+        "collection": "Template for",
+        "help": "The page is built once for every published item, showing that item's fields. The page itself is not on the site.",
+        "path": "Address of the items",
+        "pathHelp": "Items live at {example}."
+      }
     },
     "history": {
       "title": "Version history",

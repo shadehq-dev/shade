@@ -4,6 +4,7 @@ import { assertCan } from '../../../platform/permissions'
 import { isAvailable } from '../../../platform/plugins/switch'
 import { fieldType } from '../../../fields/shared'
 import { listPublicEntries } from '../../entries/server/collections'
+import { itemPathsOf } from '../../publishing/server/items'
 import { buildEntrySchema, getCollection, listCollections, type CollectionConfig } from '../../entries/shared'
 import type { FieldDescriptor } from '../../entries/shared/fields'
 import { getBlock } from '../../../blocks/registry'
@@ -137,6 +138,7 @@ function collectionSource(collection: CollectionConfig): DataSource {
   return {
     name: `collection:${collection.slug}`,
     label: collection.labels.plural,
+    ...(collection.itemPages ? { itemPages: true } : {}),
     ...(collection.description ? { description: collection.description } : {}),
     parameters: [
       { kind: 'select', name: 'sort', label: 'data.parameters.sort', required: true, options: sorts, defaultValue: sorts[0]!.value },
@@ -146,6 +148,8 @@ function collectionSource(collection: CollectionConfig): DataSource {
     item,
     resolve: async (ctx, parameters, { locale }) => {
       const where = filterWhere(filters, parameters)
+      // Item templates are pages of the CMS, not of the site (decision 0013).
+      if (collection.slug === 'pages') where.templateFor = { exists: false }
       const page = await listPublicEntries(ctx, collection.slug, {
         sort: parameters.sort as string,
         perPage: parameters.limit as number,
@@ -153,7 +157,12 @@ function collectionSource(collection: CollectionConfig): DataSource {
         ...(Object.keys(where).length ? { where } : {}),
         ...(locale ? { locale } : {})
       })
-      return page.items.map(entry => ({ id: entry.id, data: entry.data, media: entry.media, links: entry.links }))
+      const pathOf = collection.itemPages ? await itemPathsOf(ctx.db, collection.slug, locale) : null
+      const slugOf = (data: Record<string, unknown>) => (collection.slugField ? data[collection.slugField] : null)
+      return page.items.map((entry) => {
+        const slug = slugOf(entry.data)
+        return { id: entry.id, data: entry.data, media: entry.media, links: entry.links, ...(pathOf && typeof slug === 'string' && slug ? { path: pathOf(slug) } : {}) }
+      })
     }
   }
 }

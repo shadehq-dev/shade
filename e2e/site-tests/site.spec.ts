@@ -38,7 +38,7 @@ test('renders the home page with every block, in Dutch', async ({ page }) => {
 
   // The List shows every published page, ordered by title, with the item's title bound into each card.
   const titles = await page.locator('.shade-list__item h2').allTextContents()
-  expect(titles.map(text => text.trim())).toEqual(['Niet gevonden', 'Over ons', 'Welkom', 'Zoeken'])
+  expect(titles.map(text => text.trim())).toEqual(['Niet gevonden', 'Nieuws', 'Over ons', 'Welkom', 'Zoeken'])
 
   // Header and footer from the layout.
   await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Over ons' })).toHaveAttribute('href', '/over-ons')
@@ -146,9 +146,29 @@ test('shows items as cards with the chosen fields, filtered', async ({ page }) =
   await page.goto('/zoeken')
   const cards = page.locator('.shade-cards__item')
   // Sorted by title; the search page itself is hidden from search engines and filtered out.
-  await expect(cards.locator('.shade-cards__heading')).toHaveText(['Niet gevonden', 'Over ons', 'Welkom'])
-  await expect(cards.nth(1).locator('[data-field="slug"]')).toHaveText('Adresover-ons')
-  await expect(cards.nth(1).locator('.shade-cards__label')).toHaveText('Adres')
+  await expect(cards.locator('.shade-cards__heading')).toHaveText(['Niet gevonden', 'Nieuws', 'Over ons', 'Welkom'])
+  await expect(cards.nth(2).locator('[data-field="slug"]')).toHaveText('Adresover-ons')
+  await expect(cards.nth(2).locator('.shade-cards__label')).toHaveText('Adres')
+})
+
+test('gives every post its own page from the template', async ({ page }) => {
+  // The news page's cards link to the post's page; dates in the page's language.
+  await page.goto('/nieuws')
+  await expect(page.locator('.shade-cards__item [data-field="date"]')).toHaveText('1 oktober 2026')
+  await page.getByRole('link', { name: 'Nieuw fietsenrek' }).click()
+  await expect(page).toHaveURL(/\/nieuws\/nieuw-fietsenrek$/)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Nieuw fietsenrek')
+  await expect(page.getByText('Vanaf maandag liggen er tien extra plekken.')).toBeVisible()
+  await expect(page).toHaveTitle(/Nieuw fietsenrek/)
+  expect(await page.locator('meta[name="description"]').getAttribute('content')).toBe('De voorbeeld heeft een nieuw fietsenrek.')
+
+  // In English at its translated address; the template itself is not a page.
+  await page.goto('/en/news/new-bike-rack')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('New bike rack')
+  expect((await page.request.get('/sjabloon-bericht')).status()).toBe(404)
+  const sitemap = await (await page.request.get('/sitemap.xml')).text()
+  expect(sitemap).toContain('/nieuws/nieuw-fietsenrek</loc>')
+  expect(sitemap).not.toContain('sjabloon')
 })
 
 test('sends old addresses on', async ({ page }) => {

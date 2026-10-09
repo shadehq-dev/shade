@@ -7,6 +7,7 @@
  * - `content` is validated as a block tree; media the editor added since the page loaded come in `media`.
  * - Same-origin only (the bridge runs on the preview page), never cached, never indexed.
  */
+import { bindTemplate } from '@shadecms/shade/blocks'
 import { BlockRenderer } from '@shadecms/shade/blocks/astro'
 import { PreviewFragmentBody } from '@shadecms/shade/schema'
 import { ShadeApiError } from '@shadecms/shade/sdk'
@@ -32,8 +33,10 @@ try {
   if (error instanceof ShadeApiError && (error.status === 401 || error.status === 404)) return new Response('Preview link expired', { status: 401 })
   throw error
 }
-const [site, data] = await Promise.all([getSiteData(page.locale), resolveData(parsed.data.content, page.locale)])
+// An item template shows its sample item (decision 0013), like /preview does.
+const blocks = page.item ? bindTemplate(parsed.data.content, page.item) : parsed.data.content
+const [site, data] = await Promise.all([getSiteData(page.locale), resolveData(blocks, page.locale)])
 const context = { ...renderContext(page, site, true, data), media: { ...page.media, ...parsed.data.media } }
 ---
 
-<BlockRenderer blocks={parsed.data.content} context={context} />
+<BlockRenderer blocks={blocks} context={context} />

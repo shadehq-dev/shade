@@ -6,7 +6,8 @@ import type { ListQuery, Paginated } from '../../../platform/common'
 import { and, asc, count, desc, eq, ilike, isNotNull, or, sql, type SQL } from 'drizzle-orm'
 import * as z from 'zod'
 import type { ServiceContext } from '../../../platform/context'
-import { notFound, parseInput } from '../../../platform/errors'
+import { conflict, notFound, parseInput, validation } from '../../../platform/errors'
+import { getCollection } from '../../entries/shared'
 import { assertCan } from '../../../platform/permissions'
 import { likePattern, pageOf, toIso, toIsoOrNull } from '../../../platform/service-helpers'
 import { uncheckedEntries } from '../../entries/server/collections'
@@ -38,6 +39,8 @@ interface PageData {
   slug: string | null
   seo: { title: string | null, description: string | null, image: { mediaId: string } | null, noindex: boolean, canonical: string | null }
   content: BlockTree
+  templateFor: string | null
+  itemPath: string | null
 }
 
 function toSeo(seo: PageData['seo']): PageSeo {
@@ -70,6 +73,7 @@ function toPage(entry: Entry): Page {
     title: data.title ?? '',
     status: entry.meta.status,
     seo: toSeo(data.seo),
+    template: data.templateFor ? { collection: data.templateFor, path: data.itemPath ?? '' } : null,
     publishedVersionId: entry.meta.publishedVersionId,
     latestVersionId: entry.meta.latestVersionId,
     publishedAt: entry.meta.publishedAt,
@@ -136,6 +140,7 @@ export async function listPages(ctx: ServiceContext, query: PageListOptions): Pr
       title: page.title ?? '',
       status: page.status,
       seo: toSeo({ title: page.seoTitle, description: page.seoDescription, image: page.seoImageId ? { mediaId: page.seoImageId } : null, noindex: page.seoNoindex, canonical: page.seoCanonical }),
+      template: page.templateFor ? { collection: page.templateFor, path: page.itemPath ?? '' } : null,
       publishedVersionId: page.publishedVersionId,
       latestVersionId: page.latestVersionId,
       publishedAt: toIsoOrNull(page.publishedAt),
@@ -190,11 +195,13 @@ export async function updatePageMeta(ctx: ServiceContext, id: string, input: z.i
   const changes = parseInput(UpdatePageMetaInput, input)
   const current = await uncheckedEntries.get(ctx, PAGES, id)
   const data = current.data as unknown as PageData
+  if (changes.template) await assertTemplateFree(ctx, current.id, changes.template.collection)
   const next: PageData = {
     ...data,
     title: changes.title ?? data.title,
     slug: changes.slug ?? data.slug,
-    seo: fromSeo(changes.seo, data.seo)
+    seo: fromSeo(changes.seo, data.seo),
+    ...(changes.template !== undefined ? { templateFor: changes.template?.collection ?? null, itemPath: changes.template?.path ?? null } : {})
   }
   const liveAndClean = current.meta.status === 'published' && !current.meta.hasUnpublishedChanges
   let saved = await uncheckedEntries.save(ctx, PAGES, current.id, {
@@ -211,6 +218,19 @@ export async function updatePageMeta(ctx: ServiceContext, id: string, input: z.i
   }
   await ctx.hooks.run(ctx, 'onEntrySave', { collection: PAGES, entry: saved })
   return toPage(saved)
+}
+
+/**
+ * An item template is for a collection with item pages (VALIDATION otherwise), and each collection has one
+ * template (CONFLICT when another page already is).
+ */
+async function assertTemplateFree(ctx: ServiceContext, pageId: string, collection: string): Promise<void> {
+  if (!getCollection(collection)?.itemPages) {
+    throw validation('Invalid input', [{ path: 'template.collection', message: `"${collection}" has no item pages` }])
+  }
+  const [other] = await ctx.db.select({ id: tables.pages.id, title: tables.pages.title }).from(tables.pages)
+    .where(and(eq(tables.pages.templateFor, collection), sql`${tables.pages.id} <> ${pageId}`)).limit(1)
+  if (other) throw conflict(`"${other.title}" is already the template for these items`)
 }
 
 /** The slug a page has on the live site, or null when it is not published. */

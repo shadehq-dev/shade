@@ -21,11 +21,15 @@ const found = computed(() => editor.state.value.selectedId ? findBlock(editor.st
 const { byName: sourcesByName, load: loadSources } = useDataSources()
 void loadSources().catch(() => null)
 
-/** The nearest data block (List) above the selected block: its items' fields can be shown (decision 0013). */
+/**
+ * The nearest data block (List) above the selected block: its items' fields can be shown (decision 0013). On an
+ * item template page, blocks outside Lists show the fields of the page's item.
+ */
 const bindable = computed(() => {
   if (!found.value) return undefined
   let nodes = editor.state.value.tree
-  let source: string | undefined
+  const template = props.page?.template?.collection
+  let source: string | undefined = template ? `collection:${template}` : undefined
   for (const index of found.value.path.slice(0, -1)) {
     const node = nodes[index]!
     if (props.definitions.get(node.type)?.itemTemplate) source = String(node.props.source ?? '')

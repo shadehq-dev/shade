@@ -3,8 +3,10 @@ import type { FormSubmitEvent } from '@nuxt/ui'
 import { UpdatePageMetaInput, type Page, type PageWithDraft } from '../../shared/pages'
 
 /**
- * Title, slug and SEO for a page. Saved as its own version; when the page is live without other pending changes
- * the change goes live at once, otherwise with the next publish.
+ * Title, slug and SEO for a page, and whether it is an item template (decision 0013): built once per item of a
+ * collection with item pages, at `/<address>/<item slug>`. Saved as its own version (pending content is saved
+ * first and the editor reloads after); when the page is live without other pending changes the change goes live
+ * at once, otherwise with the next publish.
  * In another language (decision 0015) only the text of these fields is edited, and it saves with the content.
  */
 const props = defineProps<{ page: PageWithDraft }>()
@@ -23,12 +25,26 @@ const text = computed(() => editor.state.value.text ?? {})
 const seoText = computed(() => (text.value.seo ?? {}) as Record<string, unknown>)
 const untranslated = (path: string) => editor.state.value.missing.has(path)
 
+const { sources, load: loadSources } = useDataSources()
+void loadSources().catch(() => null)
+const templateOptions = computed(() => [
+  { label: t('pages.settings.template.none'), value: '' },
+  ...(sources.value ?? []).filter(source => source.itemPages).map(source => ({ label: source.label, value: source.name.slice('collection:'.length) }))
+])
+
 const initial = () => ({
   title: props.page.title,
   slug: props.page.slug,
-  seo: { ...props.page.seo }
+  seo: { ...props.page.seo },
+  template: props.page.template ? { ...props.page.template } : null
 })
 const state = reactive(initial())
+const templateCollection = computed({
+  get: () => state.template?.collection ?? '',
+  set: (collection: string) => {
+    state.template = collection ? { collection, path: state.template?.path ?? '' } : null
+  }
+})
 watch(() => props.page, () => Object.assign(state, initial()))
 
 async function onSubmit(event: FormSubmitEvent<UpdatePageMetaInput>) {
@@ -43,8 +59,11 @@ async function onSubmit(event: FormSubmitEvent<UpdatePageMetaInput>) {
   }
   saving.value = true
   try {
-    const page = await $fetch<Page>(`/api/pages/${props.page.id}`, { method: 'PATCH', body: event.data })
+    if (editor.state.value.dirty) await editor.save()
+    const page = await $fetch<Page>(`/api/pages/${props.page.id}`, { method: 'PATCH', body: { ...event.data, template: state.template } })
     emit('saved', page)
+    // The settings are a new version: continue from it (and from the template's bindings).
+    await editor.reload()
     toast.add({
       title: t('pages.settings.saved'),
       description: props.page.status === 'published' && !props.page.hasUnpublishedChanges
@@ -55,7 +74,7 @@ async function onSubmit(event: FormSubmitEvent<UpdatePageMetaInput>) {
   } catch (error) {
     const api = apiErrorOf(error)
     const fieldErrors = apiFormErrors(error)
-    if (api?.code === 'CONFLICT') form.value?.setErrors([{ name: 'slug', message: api.message }])
+    if (api?.code === 'CONFLICT') form.value?.setErrors([{ name: state.template && api.message.includes('template') ? 'template.collection' : 'slug', message: api.message }])
     else if (fieldErrors.length) form.value?.setErrors(fieldErrors)
     else toast.add({ title: t('pages.settings.saveFailed'), description: apiErrorMessage(error), color: 'error' })
   } finally {
@@ -127,6 +146,30 @@ async function onSubmit(event: FormSubmitEvent<UpdatePageMetaInput>) {
     </UFormField>
     <UFormField :label="t('pages.fields.noindex')" name="seo.noindex">
       <USwitch v-model="state.seo.noindex" />
+    </UFormField>
+
+    <USeparator :label="t('pages.settings.template.title')" />
+
+    <UFormField :label="t('pages.settings.template.collection')" name="template.collection" :help="t('pages.settings.template.help')">
+      <USelect
+        v-model="templateCollection"
+        :items="templateOptions"
+        value-key="value"
+        class="w-full"
+      />
+    </UFormField>
+    <UFormField
+      v-if="state.template"
+      :label="t('pages.settings.template.path')"
+      name="template.path"
+      :help="t('pages.settings.template.pathHelp', { example: `/${state.template.path || '…'}/…` })"
+      required
+    >
+      <UInput v-model="state.template.path" class="w-full">
+        <template #leading>
+          <span class="text-muted">/</span>
+        </template>
+      </UInput>
     </UFormField>
 
     <UButton

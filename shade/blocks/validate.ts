@@ -19,6 +19,11 @@ export interface ValidateBlockTreeOptions {
    * undefined for an unknown source (reported as an issue). Without it, bindings are only checked for placement.
    */
   sourceFields?: (source: string) => readonly string[] | undefined
+  /**
+   * The data source of the whole tree: an item template page (decision 0013) binds its blocks to the item it is
+   * built for, so bindings are allowed outside Lists too.
+   */
+  rootSource?: string
 }
 
 const DEFAULT_MAX_DEPTH = 3
@@ -38,8 +43,9 @@ const DEFAULT_MAX_BLOCKS = 500
  * 5. **Props schema** — `definition.props.safeParse(node.props)`; each Zod issue maps to a path
  *    under the block, e.g. `2.children.0.props.headline`. The parsed output (defaults applied,
  *    strings trimmed) is used in the returned tree.
- * 5b. **Bindings** (`{ bind: 'title' }`) only inside a data block (`itemTemplate`), to a field its source's items
- *    have (`sourceFields`); the prop is validated with the block's default value in its place.
+ * 5b. **Bindings** (`{ bind: 'title' }`) only inside a data block (`itemTemplate`) or anywhere in an item template
+ *    page (`rootSource`), to a field its source's items have (`sourceFields`); the prop is validated with the
+ *    block's default value in its place.
  * 6. **Nesting rules** (`definition.nesting`, shared with `canContain` through `nestingProblem`):
  *    accepts, allowedParents, allowTopLevel, noSelfNesting, min/maxChildren and `childrenPerVariant`,
  *    depth ≤ `maxDepth`, total count ≤ `maxBlocks`.
@@ -167,7 +173,7 @@ export function validateBlockTree(input: unknown, options: ValidateBlockTreeOpti
       return out
     })
 
-  const tree = visit(parsed.data, null, [], 0, '')
+  const tree = visit(parsed.data, null, [], 0, '', options.rootSource ? { source: options.rootSource } : null)
 
   if (count > maxBlocks) {
     issues.unshift({ path: '', message: `A page may contain at most ${maxBlocks} blocks, this one has ${count}` })

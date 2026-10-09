@@ -21,7 +21,10 @@ export const pagesCollection = defineCollection({
         { kind: 'url', name: 'canonical', label: 'Canonical URL' }
       ]
     },
-    { kind: 'blocks', name: 'content', label: 'Content' }
+    { kind: 'blocks', name: 'content', label: 'Content' },
+    // Item templates (decision 0013): set in the page settings, checked by the pages service.
+    { kind: 'text', name: 'templateFor', label: 'Template for', maxLength: 64, translatable: false, help: 'A collection with item pages; empty for a normal page.' },
+    { kind: 'slug', name: 'itemPath', label: 'Address of the items', help: 'Items live at /<address>/<slug>.' }
   ],
   admin: {
     icon: 'i-lucide-file-text',
@@ -31,6 +34,7 @@ export const pagesCollection = defineCollection({
     // Has its own screens (/pages).
     hidden: true
   },
-  publicApi: {},
+  // Whether a page is an item template is the CMS's business, not the site's.
+  publicApi: { fields: ['title', 'slug', 'seo', 'content'] },
   ai: { read: true, write: true }
 })

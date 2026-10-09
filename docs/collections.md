@@ -146,6 +146,10 @@ Everything you filter, sort, relate or report on is a real column.
 | `pages` | `pages`, `pages_versions` | the visual editor (`/pages`) |
 | `navigation` (singleton) | `navigation`, `navigation_items`, `navigation_items_children` (+ versions) | the visual builder (ADR 0008) |
 | `footer` (singleton) | `footer`, `footer_columns`, `footer_columns_links`, `footer_social` (+ versions) | the visual builder (ADR 0008) |
+| `posts` | `posts`, `posts_versions` (+ locales) | the collection screens; each post gets a page from its item template (ADR 0021) |
+
+A collection with `itemPages: true` (and a slug field and `publicApi`) gets a page per published item, built from
+the page marked as its template in the page settings: `/<item path>/<slug>` (ADR 0021).
 
 The pages service is a typed facade over the generic collection service, so the page editor, MCP tools and
 public API keep their dedicated shapes. Navigation and footer are edited as plain entries; `getPublishedLayout`

@@ -1,11 +1,12 @@
 import type { CollectionAction } from '../define'
 import { footerCollection, navigationCollection } from './layout'
 import { pagesCollection } from './pages'
+import { postsCollection } from './posts'
 
-export { footerCollection, navigationCollection, pagesCollection }
+export { footerCollection, navigationCollection, pagesCollection, postsCollection }
 
 /** Collections every instance has. Their tables are part of the generated schema like any other. */
-export const builtinCollections = [pagesCollection, navigationCollection, footerCollection] as const
+export const builtinCollections = [pagesCollection, navigationCollection, footerCollection, postsCollection] as const
 
 // Type-level registration of `collections.<slug>.<verb>` for the built-in collections, so
 // `can(actor, 'collections.pages.publish')` type-checks and typos do not. Plugins register theirs next to their
