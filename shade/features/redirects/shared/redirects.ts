@@ -17,7 +17,7 @@ export const RedirectTarget = z.union([RedirectPath, z.url({ protocol: /^https?$
 
 export const RedirectStatus = z.union([z.literal(301), z.literal(302)])
 
-export const RedirectSource = z.enum(['manual', 'page', 'plugin'])
+export const RedirectSource = z.enum(['manual', 'page', 'item', 'plugin'])
 
 export const Redirect = z.object({
   id: Id,

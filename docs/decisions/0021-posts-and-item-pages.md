@@ -25,5 +25,5 @@ Dimitri chose a built-in posts collection to build item pages on (October 2026).
 
 ## Consequences
 - Products (commerce) get pages the same way once the plugin joins the catalog.
-- When an item's slug changes, nothing redirects its old address yet. That comes with redirects for translated slugs (roadmap step 13).
+- When an item's slug or its template's address changes, the old address redirects (0012, moved addresses).
 - The template's preview shows the newest published item.

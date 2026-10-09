@@ -27,6 +27,7 @@
     "source": {
       "manual": "An editor",
       "page": "Renamed page",
+      "item": "Moved item page",
       "plugin": "Plugin switched off"
     }
   }

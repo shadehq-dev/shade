@@ -85,6 +85,13 @@
       "when": 1791583937335,
       "tag": "0011_posts_item_templates",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1791585370898,
+      "tag": "0012_public_paths",
+      "breakpoints": true
     }
   ]
 }

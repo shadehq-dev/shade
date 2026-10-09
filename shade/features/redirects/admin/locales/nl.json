@@ -27,6 +27,7 @@
     "source": {
       "manual": "Een redacteur",
       "page": "Hernoemde pagina",
+      "item": "Verplaatste itempagina",
       "plugin": "Plugin uitgezet"
     }
   }
