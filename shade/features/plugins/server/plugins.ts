@@ -1,4 +1,4 @@
-import { eq, sql } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { ServiceContext } from '../../../platform/context'
 import { tables, type DbOrTx } from '../../../platform/db'
@@ -126,6 +126,9 @@ export async function setPluginEnabled(ctx: ServiceContext, name: string, input:
  * - Audit `plugins.enable` / `plugins.disable` (with `meta`); then the switch is refreshed, `onEnable`/`onDisable`
  *   run, and the site rebuilds when the plugin shows anything there (blocks, collections, visitor routes).
  */
+/** The note on redirects a plugin's switch-off made (its item pages), so switching it on removes exactly those. */
+export const pluginRedirectNote = (name: string) => `Plugin ${name} is off`
+
 export async function switchPlugin(ctx: ServiceContext, name: string, enabled: boolean, meta?: Record<string, unknown>): Promise<void> {
   assertCan(ctx.actor, 'plugins.manage')
   const plugin = pluginNamed(name)
@@ -160,6 +163,8 @@ export async function switchPlugin(ctx: ServiceContext, name: string, enabled: b
 
   if (changed) {
     await refreshPluginSwitch(ctx.db)
+    // Its item pages are back: the redirects made when it was switched off go (decision 0011).
+    if (enabled) await ctx.db.delete(tables.redirects).where(and(eq(tables.redirects.source, 'plugin'), eq(tables.redirects.note, pluginRedirectNote(name))))
     try {
       await (enabled ? plugin.onEnable : plugin.onDisable)?.(ctx)
     } catch (error) {

@@ -43,7 +43,9 @@
       "itemCount": "No {label} | 1 of {label} | {count} {label}",
       "dataKept": "Its data is kept",
       "dataKeptHelp": "Nothing is deleted. | 1 record stays in the database. | {count} records stay in the database.",
-      "confirm": "Type {name} to confirm"
+      "confirm": "Type {name} to confirm",
+      "redirect": "Send visitors of its page there instead | Send visitors of its {count} pages there instead",
+      "redirectHelp": "A page of the site, e.g. / or /shop. Temporary: switching the plugin on again removes these redirects. Empty: no redirects."
     },
     "uninstall": {
       "open": "Uninstall",

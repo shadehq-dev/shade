@@ -67,8 +67,6 @@ are listed below under the step that picks them up.
 ## 11. Publishing and the site
 
 ## 13. Foundation services and plugins (0012, 0014)
-Redirects for a plugin's item pages when it is switched off, and uninstalling plugins with collections (0011),
-with the first plugin collection (commerce).
 - Open from earlier phases: S3 storage (aws4fetch, only when a client needs it); documents (PDF) in the media
   library, which the file field editor (`FieldFile`) needs.
 

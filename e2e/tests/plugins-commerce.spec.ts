@@ -27,3 +27,37 @@ test('switches the shop on and keeps stock', async ({ page }) => {
   const levels = await (await page.request.get('/api/plugins/commerce/stock-levels')).json() as { sku: string, onHand: number }[]
   expect(levels.find(level => level.sku === sku)?.onHand).toBe(5)
 })
+
+test('switching the shop off can send its product pages elsewhere', async ({ page }) => {
+  await setUpContactForm(page.request)
+  expect((await page.request.put('/api/payments/settings', { data: { provider: 'mollie', mollieApiKey: `test_${'x'.repeat(30)}` } })).ok()).toBe(true)
+  expect((await page.request.put('/api/plugin-catalog/commerce/enabled', { data: { enabled: true } })).ok()).toBe(true)
+
+  // A published product and the products' template, so the product has a page.
+  const slug = `poster-${Date.now()}`
+  const product = await (await page.request.post('/api/collections/commerce-products', { data: { data: { title: 'Poster', slug, variants: [{ sku: slug.toUpperCase(), priceCents: 1500 }] } } })).json() as { id: string }
+  await page.request.post(`/api/collections/commerce-products/${product.id}/publish`, { data: {} })
+  const pages = await (await page.request.get('/api/pages?perPage=100')).json() as { items: { id: string, template: { collection: string } | null }[] }
+  let template = pages.items.find(item => item.template?.collection === 'commerce-products')?.id
+  if (!template) {
+    template = (await (await page.request.post('/api/pages', { data: { title: 'Product', slug: `product-${Date.now()}` } })).json() as { id: string }).id
+    await page.request.patch(`/api/pages/${template}`, { data: { template: { collection: 'commerce-products', path: 'shop' } } })
+    await page.request.post(`/api/pages/${template}/publish`, { data: {} })
+  }
+
+  await page.goto('/plugins')
+  await page.getByTestId('plugin-commerce').getByRole('switch').click()
+  const dialog = page.getByRole('dialog')
+  const redirect = dialog.getByLabel(/Send visitors of its/)
+  await expect(redirect).toHaveValue('/')
+  await dialog.getByLabel('Type commerce to confirm').fill('commerce')
+  await dialog.getByRole('button', { name: 'Switch off' }).click()
+  await expect(page.getByTestId('plugin-commerce').getByText('Off, data kept', { exact: true })).toBeVisible()
+  const redirects = await (await page.request.get('/api/redirects?perPage=100')).json() as { items: { from: string, to: string, status: number, source: string }[] }
+  expect(redirects.items.find(item => item.from.endsWith(`/${slug}`))).toMatchObject({ to: '/', status: 302, source: 'plugin' })
+
+  // On again: the product page is back, the redirects are gone.
+  expect((await page.request.put('/api/plugin-catalog/commerce/enabled', { data: { enabled: true } })).ok()).toBe(true)
+  const after = await (await page.request.get('/api/redirects?perPage=100')).json() as { items: { from: string }[] }
+  expect(after.items.some(item => item.from.endsWith(`/${slug}`))).toBe(false)
+})

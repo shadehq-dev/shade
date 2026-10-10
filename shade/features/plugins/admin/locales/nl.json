@@ -43,7 +43,9 @@
       "itemCount": "Geen {label} | 1 van {label} | {count} {label}",
       "dataKept": "De gegevens blijven bewaard",
       "dataKeptHelp": "Er wordt niets verwijderd. | 1 record blijft in de database. | {count} records blijven in de database.",
-      "confirm": "Typ {name} om te bevestigen"
+      "confirm": "Typ {name} om te bevestigen",
+      "redirect": "Stuur bezoekers van de pagina hierheen | Stuur bezoekers van de {count} pagina's hierheen",
+      "redirectHelp": "Een pagina van de site, bijvoorbeeld / of /winkel. Tijdelijk: als je de plugin weer aanzet, verdwijnen deze doorverwijzingen. Leeg: geen doorverwijzingen."
     },
     "uninstall": {
       "open": "Verwijderen",

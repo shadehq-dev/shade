@@ -10,11 +10,13 @@ import type { PluginGuard, ShadePlugin } from '../../../platform/plugins/define'
 import { normalizeUuid, toIso } from '../../../platform/service-helpers'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { getCollection } from '../../entries/shared'
-import { getEntry, listEntries, saveEntry } from '../../entries/server/collections'
+import { getEntry, saveEntry, uncheckedEntries } from '../../entries/server/collections'
 import { findBlockUsers } from '../../entries/server/refs'
 import { resolveModel } from '../../entries/server/model'
 import { UninstallPluginInput, TurnOffPluginInput, type PluginBackupSummary, type PluginImpact } from '../shared/plugins'
-import { switchPlugin } from './plugins'
+import { pluginRedirectNote, switchPlugin } from './plugins'
+import { listPublicPages } from '../../publishing/server/public'
+import { putRedirect } from '../../redirects/server/redirects'
 
 /*
  * Turning a plugin off is a guided flow (decision 0011): the impact report, the plugin's guards, what happens to
@@ -49,6 +51,20 @@ async function itemCounts(db: DbOrTx, plugin: ShadePlugin): Promise<PluginImpact
   return out
 }
 
+/** The public item pages (every language) of the plugin's collections: their paths. */
+async function itemPagePaths(ctx: ServiceContext, plugin: ShadePlugin): Promise<string[]> {
+  const ids = new Set<string>()
+  for (const collection of plugin.collections ?? []) {
+    if (!getCollection(collection.slug)?.itemPages) continue
+    const main = resolveModel(collection.slug).main.table
+    for (const row of await ctx.db.select({ id: sql<string>`id` }).from(main)) ids.add(String(row.id))
+  }
+  if (!ids.size) return []
+  // Read as the system: the site's pages are public, whoever asks.
+  const system = Object.create(ctx, { actor: { value: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'System' } } }) as ServiceContext
+  return (await listPublicPages(system)).filter(page => ids.has(page.id)).map(page => page.path)
+}
+
 async function guardsOf(ctx: ServiceContext, plugin: ShadePlugin): Promise<PluginGuard[]> {
   try {
     return await plugin.guards?.(ctx) ?? []
@@ -68,12 +84,13 @@ async function guardsOf(ctx: ServiceContext, plugin: ShadePlugin): Promise<Plugi
 export async function getPluginImpact(ctx: ServiceContext, name: string): Promise<PluginImpact> {
   assertCan(ctx.actor, 'plugins.manage')
   const plugin = pluginNamed(name)
-  const [rows, data, items, blocks, guards] = await Promise.all([
+  const [rows, data, items, blocks, guards, itemPages] = await Promise.all([
     ctx.db.select().from(tables.plugins),
     tableCounts(ctx.db, plugin),
     itemCounts(ctx.db, plugin),
     plugin.blocks?.definitions.length ? findBlockUsers(ctx.db, `${name}.`) : Promise.resolve([]),
-    guardsOf(ctx, plugin)
+    guardsOf(ctx, plugin),
+    itemPagePaths(ctx, plugin)
   ])
   const on = new Set(rows.filter(row => row.enabled).map(row => row.name))
   return {
@@ -81,6 +98,7 @@ export async function getPluginImpact(ctx: ServiceContext, name: string): Promis
     enabled: on.has(name),
     blocks,
     items,
+    itemPages: itemPages.length,
     requiredBy: catalogPlugins().filter(other => other.requires?.includes(name) && on.has(other.name)).map(other => other.name),
     data,
     guards,
@@ -100,6 +118,8 @@ function withoutBlocks(tree: BlockNode[], prefix: string): BlockNode[] {
  * - `blocks: 'hide'` keeps its blocks in pages (hidden while it is off, back when it returns); `'remove'` saves a
  *   new working copy of every entry without them (restorable from history; published versions keep them, hidden,
  *   until the entry is published again).
+ * - `redirectItemsTo`: every public item page of its collections redirects there (302) while it is off; switching it
+ *   on again removes those redirects. A path that redirects to itself is left alone.
  * - Audit `plugins.disable` with the choices.
  */
 export async function turnOffPlugin(ctx: ServiceContext, name: string, input: z.input<typeof TurnOffPluginInput>): Promise<PluginImpact> {
@@ -126,7 +146,18 @@ export async function turnOffPlugin(ctx: ServiceContext, name: string, input: z.
       removedFrom++
     }
   }
-  await switchPlugin(ctx, name, false, { blocks: choices.blocks, removedFrom, exported: choices.exported ?? false })
+  // The item pages' paths, while they still exist.
+  const paths = choices.redirectItemsTo ? await itemPagePaths(ctx, pluginNamed(name)) : []
+  await switchPlugin(ctx, name, false, { blocks: choices.blocks, removedFrom, exported: choices.exported ?? false, redirectItemsTo: choices.redirectItemsTo ?? null, redirected: paths.length })
+  if (paths.length) {
+    await ctx.db.transaction(async (tx) => {
+      for (const path of paths) {
+        if (path === choices.redirectItemsTo) continue
+        await putRedirect(tx, ctx, { from: path, to: choices.redirectItemsTo!, status: 302, source: 'plugin', note: pluginRedirectNote(name) })
+      }
+      await recordAudit(tx, ctx, { action: 'redirects.manage', targetType: 'plugin', targetId: name, summary: `Redirected ${paths.length} item page(s) of the ${name} plugin to ${choices.redirectItemsTo}` })
+    })
+  }
   return getPluginImpact(ctx, name)
 }
 
@@ -156,7 +187,8 @@ async function collectPluginData(ctx: ServiceContext, plugin: ShadePlugin): Prom
     if (!getCollection(collection.slug)) continue
     const entries: unknown[] = []
     for (let page = 1; ; page++) {
-      const batch = await listEntries(ctx, collection.slug, { page, perPage: 100 } as never)
+      // Unchecked: a plugin that is off refuses its own permissions; the caller checked `plugins.manage`.
+      const batch = await uncheckedEntries.list(ctx, collection.slug, { page, perPage: 100 } as never)
       entries.push(...batch.items)
       if (batch.items.length < 100) break
     }
@@ -179,8 +211,9 @@ async function collectPluginData(ctx: ServiceContext, plugin: ShadePlugin): Prom
 /**
  * Uninstalls a plugin: backs up its data, then deletes its tables' rows and its settings (secrets included).
  * - Permission: `plugins.manage`. CONFLICT while it is on; VALIDATION unless `confirm` is its name.
- * - Its tables stay (empty), so switching it on again starts fresh. Plugins with collections cannot be
- *   uninstalled yet (their entries need the guided removal of item pages, which comes with redirects).
+ * - Its tables stay (empty), so switching it on again starts fresh. Its collections' entries are deleted too (with
+ *   their versions and translations); their item pages were already gone when it was switched off, redirected
+ *   if the admin chose so.
  * - Audit `plugins.uninstall` with the backup id.
  */
 export async function uninstallPlugin(ctx: ServiceContext, name: string, input: z.input<typeof UninstallPluginInput>): Promise<PluginBackupSummary> {
@@ -188,7 +221,6 @@ export async function uninstallPlugin(ctx: ServiceContext, name: string, input: 
   const { confirm } = parseInput(UninstallPluginInput, input)
   const plugin = pluginNamed(name)
   if (confirm !== name) throw validation('Invalid input', [{ path: 'confirm', message: `Type "${name}" to confirm` }])
-  if (plugin.collections?.length) throw conflict(`The ${name} plugin has collections; uninstalling those is not supported yet`)
 
   const backup = await collectPluginData(ctx, plugin)
   return ctx.db.transaction(async (tx) => {
@@ -199,6 +231,10 @@ export async function uninstallPlugin(ctx: ServiceContext, name: string, input: 
     const pluginTables = Object.values(plugin.db?.tables ?? {})
     // Together, so references between the plugin's own tables do not get in the way.
     if (pluginTables.length) await tx.execute(sql`truncate ${sql.join(pluginTables.map(table => sql.identifier(getTableName(table))), sql`, `)}`)
+    // Collections: deleting the main rows deletes their versions, items and translations (cascade).
+    for (const collection of plugin.collections ?? []) {
+      if (getCollection(collection.slug)) await tx.delete(resolveModel(collection.slug).main.table)
+    }
     await tx.delete(tables.plugins).where(eq(tables.plugins.name, name))
     await recordAudit(tx, ctx, {
       action: 'plugins.uninstall',
