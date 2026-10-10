@@ -69,8 +69,9 @@ are listed below under the step that picks them up.
 ## 13. Foundation services and plugins (0012, 0014)
 Redirects for a plugin's item pages when it is switched off, and uninstalling plugins with collections (0011),
 with the first plugin collection (commerce).
-Commerce's product grid, the first plugin data block, uses "what to show" (`showsFields`) when the plugin joins
-the catalog. Then the plugins on top (commerce with Mollie).
+Commerce on the site: the product grid (the first plugin data block, with "what to show"), product pages from
+an item template, add to cart, the cart and checkout, and the order status page. (Commerce's server side,
+orders, stock and payments through the payments service are in.)
 - Open from earlier phases: S3 storage (aws4fetch, only when a client needs it); documents (PDF) in the media
   library, which the file field editor (`FieldFile`) needs.
 

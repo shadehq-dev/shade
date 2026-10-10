@@ -1,6 +1,6 @@
 import { tables } from '../../../platform/db'
 import { sql } from 'drizzle-orm'
-import { check, index, integer, jsonb, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import { boolean, check, index, integer, jsonb, pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 import type { Address } from '../shared/schema'
 
 /*
@@ -24,8 +24,10 @@ export const commerceOrders = pgTable('commerce_orders', {
   shippingCents: integer('shipping_cents').notNull().default(0),
   totalCents: integer('total_cents').notNull(),
   refundedCents: integer('refunded_cents').notNull().default(0),
-  paymentProvider: text('payment_provider').notNull(),
-  providerPaymentId: text('provider_payment_id').unique(),
+  /** The payment in the payments service (decision 0012); null until the checkout reached the provider. */
+  paymentId: uuid('payment_id').unique(),
+  /** Paid after the reservation had lapsed and stock ran out: someone must decide (never refunded silently). */
+  oversold: boolean('oversold').notNull().default(false),
   /** The checkout's Idempotency-Key, so a retried checkout finds its order. */
   idempotencyKey: text('idempotency_key').unique(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -86,14 +88,3 @@ export const commerceOrderNumbers = pgTable('commerce_order_numbers', {
   year: integer('year').primaryKey(),
   last: integer('last').notNull().default(0)
 })
-
-/** Webhook deliveries already processed (providers retry; processing must be idempotent). */
-export const commerceWebhookEvents = pgTable('commerce_webhook_events', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  provider: text('provider').notNull(),
-  /** Provider's event or payment id + status, whatever identifies one state change. */
-  eventKey: text('event_key').notNull(),
-  receivedAt: timestamp('received_at', { withTimezone: true }).notNull().defaultNow()
-}, t => [
-  uniqueIndex('commerce_webhook_events_key_idx').on(t.provider, t.eventKey)
-])

@@ -536,6 +536,175 @@ export const formsVersionsFieldsLocales = pgTable('forms_versions_fields_locales
   uniqueIndex('forms_versions_fields_locales_parent_locale_unique').on(t.parentId, t.locale)
 ])
 
+// ─── commerce-categories ──────────────────────────────────────────────────────────────────────────
+
+export const commerceCategories = pgTable('commerce_categories', {
+  id: entryId(),
+  title: text('title'),
+  slug: text('slug').unique(),
+  description: text('description'),
+  imageId: uuid('image_id').references(() => media.id, { onDelete: 'restrict' }),
+  ...publishingColumns((): AnyPgColumn => commerceCategoriesVersions.id),
+  ...auditColumns()
+}, t => [
+  index('commerce_categories_status_idx').on(t.status),
+  index('commerce_categories_updated_at_idx').on(t.updatedAt)
+])
+
+export const commerceCategoriesLocales = pgTable('commerce_categories_locales', {
+  ...localeColumns(),
+  parentId: uuid('parent_id').notNull(),
+  title: text('title'),
+  slug: text('slug'),
+  description: text('description')
+}, t => [
+  foreignKey({ name: 'commerce_categories_locales_parent_fk', columns: [t.parentId], foreignColumns: [commerceCategories.id] }).onDelete('cascade'),
+  uniqueIndex('commerce_categories_locales_parent_locale_unique').on(t.parentId, t.locale),
+  uniqueIndex('commerce_categories_locales_locale_slug_unique').on(t.locale, t.slug)
+])
+
+export const commerceCategoriesVersions = pgTable('commerce_categories_versions', {
+  ...versionColumns(),
+  parentId: versionUuidParent((): AnyPgColumn => commerceCategories.id),
+  title: text('title'),
+  slug: text('slug'),
+  description: text('description'),
+  imageId: uuid('image_id').references(() => media.id, { onDelete: 'set null' })
+}, t => [
+  index('commerce_categories_versions_parent_idx').on(t.parentId, t.versionCreatedAt)
+])
+
+export const commerceCategoriesVersionsLocales = pgTable('commerce_categories_versions_locales', {
+  ...localeColumns(),
+  parentId: uuid('parent_id').notNull(),
+  title: text('title'),
+  slug: text('slug'),
+  description: text('description')
+}, t => [
+  foreignKey({ name: 'commerce_categories_versions_locales_parent_fk', columns: [t.parentId], foreignColumns: [commerceCategoriesVersions.id] }).onDelete('cascade'),
+  uniqueIndex('commerce_categories_versions_locales_parent_locale_unique').on(t.parentId, t.locale)
+])
+
+// ─── commerce-products ────────────────────────────────────────────────────────────────────────────
+
+export const commerceProducts = pgTable('commerce_products', {
+  id: entryId(),
+  title: text('title'),
+  slug: text('slug').unique(),
+  description: jsonb('description').$type<RichTextValue>(),
+  categoryId: uuid('category_id').references((): AnyPgColumn => commerceCategories.id, { onDelete: 'restrict' }),
+  seoTitle: text('seo_title'),
+  seoDescription: text('seo_description'),
+  ...publishingColumns((): AnyPgColumn => commerceProductsVersions.id),
+  ...auditColumns()
+}, t => [
+  index('commerce_products_title_idx').on(t.title),
+  index('commerce_products_status_idx').on(t.status),
+  index('commerce_products_updated_at_idx').on(t.updatedAt)
+])
+
+export const commerceProductsLocales = pgTable('commerce_products_locales', {
+  ...localeColumns(),
+  parentId: uuid('parent_id').notNull(),
+  title: text('title'),
+  slug: text('slug'),
+  description: jsonb('description').$type<RichTextValue>(),
+  seoTitle: text('seo_title'),
+  seoDescription: text('seo_description')
+}, t => [
+  foreignKey({ name: 'commerce_products_locales_parent_fk', columns: [t.parentId], foreignColumns: [commerceProducts.id] }).onDelete('cascade'),
+  uniqueIndex('commerce_products_locales_parent_locale_unique').on(t.parentId, t.locale),
+  uniqueIndex('commerce_products_locales_locale_slug_unique').on(t.locale, t.slug)
+])
+
+export const commerceProductsImages = pgTable('commerce_products_images', {
+  ...childColumns(),
+  parentId: uuid('parent_id').notNull(),
+  imageId: uuid('image_id').references(() => media.id, { onDelete: 'restrict' })
+}, t => [
+  foreignKey({ name: 'commerce_products_images_parent_fk', columns: [t.parentId], foreignColumns: [commerceProducts.id] }).onDelete('cascade'),
+  index('commerce_products_images_parent_idx').on(t.parentId, t.position)
+])
+
+export const commerceProductsVariants = pgTable('commerce_products_variants', {
+  ...childColumns(),
+  parentId: uuid('parent_id').notNull(),
+  sku: text('sku'),
+  label: text('label'),
+  priceCents: integer('price_cents'),
+  compareAtCents: integer('compare_at_cents'),
+  trackStock: boolean('track_stock').notNull().default(false)
+}, t => [
+  foreignKey({ name: 'commerce_products_variants_parent_fk', columns: [t.parentId], foreignColumns: [commerceProducts.id] }).onDelete('cascade'),
+  index('commerce_products_variants_parent_idx').on(t.parentId, t.position)
+])
+
+export const commerceProductsVariantsLocales = pgTable('commerce_products_variants_locales', {
+  ...localeColumns(),
+  parentId: uuid('parent_id').notNull(),
+  label: text('label')
+}, t => [
+  foreignKey({ name: 'commerce_products_variants_locales_parent_fk', columns: [t.parentId], foreignColumns: [commerceProductsVariants.id] }).onDelete('cascade'),
+  uniqueIndex('commerce_products_variants_locales_parent_locale_unique').on(t.parentId, t.locale)
+])
+
+export const commerceProductsVersions = pgTable('commerce_products_versions', {
+  ...versionColumns(),
+  parentId: versionUuidParent((): AnyPgColumn => commerceProducts.id),
+  title: text('title'),
+  slug: text('slug'),
+  description: jsonb('description').$type<RichTextValue>(),
+  categoryId: uuid('category_id').references((): AnyPgColumn => commerceCategories.id, { onDelete: 'set null' }),
+  seoTitle: text('seo_title'),
+  seoDescription: text('seo_description')
+}, t => [
+  index('commerce_products_versions_parent_idx').on(t.parentId, t.versionCreatedAt)
+])
+
+export const commerceProductsVersionsLocales = pgTable('commerce_products_versions_locales', {
+  ...localeColumns(),
+  parentId: uuid('parent_id').notNull(),
+  title: text('title'),
+  slug: text('slug'),
+  description: jsonb('description').$type<RichTextValue>(),
+  seoTitle: text('seo_title'),
+  seoDescription: text('seo_description')
+}, t => [
+  foreignKey({ name: 'commerce_products_versions_locales_parent_fk', columns: [t.parentId], foreignColumns: [commerceProductsVersions.id] }).onDelete('cascade'),
+  uniqueIndex('commerce_products_versions_locales_parent_locale_unique').on(t.parentId, t.locale)
+])
+
+export const commerceProductsVersionsImages = pgTable('commerce_products_versions_images', {
+  ...childColumns(),
+  parentId: uuid('parent_id').notNull(),
+  imageId: uuid('image_id').references(() => media.id, { onDelete: 'set null' })
+}, t => [
+  foreignKey({ name: 'commerce_products_versions_images_parent_fk', columns: [t.parentId], foreignColumns: [commerceProductsVersions.id] }).onDelete('cascade'),
+  index('commerce_products_versions_images_parent_idx').on(t.parentId, t.position)
+])
+
+export const commerceProductsVersionsVariants = pgTable('commerce_products_versions_variants', {
+  ...childColumns(),
+  parentId: uuid('parent_id').notNull(),
+  sku: text('sku'),
+  label: text('label'),
+  priceCents: integer('price_cents'),
+  compareAtCents: integer('compare_at_cents'),
+  trackStock: boolean('track_stock').notNull().default(false)
+}, t => [
+  foreignKey({ name: 'commerce_products_versions_variants_parent_fk', columns: [t.parentId], foreignColumns: [commerceProductsVersions.id] }).onDelete('cascade'),
+  index('commerce_products_versions_variants_parent_idx').on(t.parentId, t.position)
+])
+
+export const commerceProductsVersionsVariantsLocales = pgTable('commerce_products_versions_variants_locales', {
+  ...localeColumns(),
+  parentId: uuid('parent_id').notNull(),
+  label: text('label')
+}, t => [
+  foreignKey({ name: 'commerce_products_versions_variants_locales_parent_fk', columns: [t.parentId], foreignColumns: [commerceProductsVersionsVariants.id] }).onDelete('cascade'),
+  uniqueIndex('commerce_products_versions_variants_locales_parent_loc_d6a94896').on(t.parentId, t.locale)
+])
+
 // ─── lookup for the generic collection service ────────────────────────────────────────────────────
 
 /**
@@ -543,7 +712,7 @@ export const formsVersionsFieldsLocales = pgTable('forms_versions_fields_locales
  * side mirrors it. Used by shade/features/entries/server/collections.ts to build queries generically.
  */
 export const collectionTables = {
-  pages: {
+  'pages': {
     main: pages,
     versions: pagesVersions,
     children: {},
@@ -551,7 +720,7 @@ export const collectionTables = {
     locales: { '': pagesLocales },
     versionLocales: { '': pagesVersionsLocales }
   },
-  navigation: {
+  'navigation': {
     main: navigation,
     versions: navigationVersions,
     children: { 'items': navigationItems, 'items.children': navigationItemsChildren },
@@ -559,7 +728,7 @@ export const collectionTables = {
     locales: { '': navigationLocales, 'items': navigationItemsLocales, 'items.children': navigationItemsChildrenLocales },
     versionLocales: { '': navigationVersionsLocales, 'items': navigationVersionsItemsLocales, 'items.children': navigationVersionsItemsChildrenLocales }
   },
-  footer: {
+  'footer': {
     main: footer,
     versions: footerVersions,
     children: { 'columns': footerColumns, 'columns.links': footerColumnsLinks, 'social': footerSocial },
@@ -567,7 +736,7 @@ export const collectionTables = {
     locales: { '': footerLocales, 'columns': footerColumnsLocales, 'columns.links': footerColumnsLinksLocales },
     versionLocales: { '': footerVersionsLocales, 'columns': footerVersionsColumnsLocales, 'columns.links': footerVersionsColumnsLinksLocales }
   },
-  posts: {
+  'posts': {
     main: posts,
     versions: postsVersions,
     children: {},
@@ -575,13 +744,29 @@ export const collectionTables = {
     locales: { '': postsLocales },
     versionLocales: { '': postsVersionsLocales }
   },
-  forms: {
+  'forms': {
     main: forms,
     versions: formsVersions,
     children: { fields: formsFields },
     versionChildren: { fields: formsVersionsFields },
     locales: { '': formsLocales, 'fields': formsFieldsLocales },
     versionLocales: { '': formsVersionsLocales, 'fields': formsVersionsFieldsLocales }
+  },
+  'commerce-categories': {
+    main: commerceCategories,
+    versions: commerceCategoriesVersions,
+    children: {},
+    versionChildren: {},
+    locales: { '': commerceCategoriesLocales },
+    versionLocales: { '': commerceCategoriesVersionsLocales }
+  },
+  'commerce-products': {
+    main: commerceProducts,
+    versions: commerceProductsVersions,
+    children: { images: commerceProductsImages, variants: commerceProductsVariants },
+    versionChildren: { images: commerceProductsVersionsImages, variants: commerceProductsVersionsVariants },
+    locales: { '': commerceProductsLocales, 'variants': commerceProductsVariantsLocales },
+    versionLocales: { '': commerceProductsVersionsLocales, 'variants': commerceProductsVersionsVariantsLocales }
   }
 } as const
 

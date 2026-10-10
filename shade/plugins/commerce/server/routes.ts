@@ -1,21 +1,11 @@
 import { parseInput, validation } from '../../../platform/errors'
 import type { PluginRoute } from '../../../platform/plugins'
-import { commerceConfig } from './config'
 import { CheckoutInput, OrderListQuery, RefundInput, SetStockInput, StockQuery, UpdateOrderStatusInput } from '../shared/schema'
-import {
-  checkout,
-  getOrder,
-  getStockLevels,
-  handlePaymentWebhook,
-  listOrders,
-  refundOrder,
-  setStock,
-  updateOrderStatus
-} from './service'
+import { checkout, getOrder, getStockLevels, listOrders, listStock, orderStatus, refundOrder, setStock, updateOrderStatus } from './service'
 
 /**
- * Visitor routes (`auth: 'public'`) are served by the public role at /api/visitor/commerce/*,
- * admin routes at /api/plugins/commerce/*.
+ * Thin: parse, call the service, return. Visitor routes (`auth: 'public'`) are served at
+ * /api/visitor/commerce/*, the rest at /api/plugins/commerce/*. Payments come in through the payments service.
  */
 export const routes: PluginRoute[] = [
   // ─── visitors ───
@@ -28,27 +18,26 @@ export const routes: PluginRoute[] = [
     handler: (ctx, request) => {
       const key = request.headers['idempotency-key']
       if (!key) throw validation('Idempotency-Key header is required')
-      return checkout(ctx, commerceConfig(), parseInput(CheckoutInput, request.body), { idempotencyKey: key, ip: request.ip })
+      return checkout(ctx, parseInput(CheckoutInput, request.body), { idempotencyKey: key })
     }
-  },
-  {
-    // Mollie posts form-encoded `id=tr_…`, unsigned: the service re-fetches the payment (decision 0006).
-    method: 'POST',
-    path: '/webhooks/mollie',
-    auth: 'public',
-    rawBody: true,
-    rateLimit: { limit: 120, windowMs: 60_000, key: 'ip' },
-    handler: (ctx, request) => handlePaymentWebhook(ctx, commerceConfig(), { rawBody: request.rawBody ?? '', headers: request.headers })
   },
   {
     method: 'GET',
     path: '/stock',
     auth: 'public',
     rateLimit: { limit: 120, windowMs: 60_000, key: 'ip' },
-    handler: (ctx, request) => getStockLevels(ctx, commerceConfig(), parseInput(StockQuery, request.query).skus)
+    handler: (ctx, request) => getStockLevels(ctx, parseInput(StockQuery, request.query).skus)
+  },
+  {
+    // The confirmation page polls this until the payment is through.
+    method: 'GET',
+    path: '/orders/:id/status',
+    auth: 'public',
+    rateLimit: { limit: 60, windowMs: 60_000, key: 'ip' },
+    handler: (ctx, request) => orderStatus(ctx, request.params.id ?? '')
   },
 
-  // ─── admin ───
+  // ─── the business ───
   { method: 'GET', path: '/orders', handler: (ctx, request) => listOrders(ctx, parseInput(OrderListQuery, request.query)) },
   { method: 'GET', path: '/orders/:id', handler: (ctx, request) => getOrder(ctx, request.params.id ?? '') },
   {
@@ -59,8 +48,9 @@ export const routes: PluginRoute[] = [
   {
     method: 'POST',
     path: '/orders/:id/refund',
-    handler: (ctx, request) => refundOrder(ctx, commerceConfig(), request.params.id ?? '', parseInput(RefundInput, request.body))
+    handler: (ctx, request) => refundOrder(ctx, request.params.id ?? '', parseInput(RefundInput, request.body))
   },
+  { method: 'GET', path: '/stock-levels', handler: ctx => listStock(ctx) },
   {
     method: 'PUT',
     path: '/stock/:sku',

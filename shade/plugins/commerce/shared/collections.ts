@@ -30,7 +30,7 @@ export const products = defineCollection({
     { kind: 'text', name: 'title', label: 'Title', required: true, index: true },
     { kind: 'slug', name: 'slug', label: 'Slug', required: true, unique: true, from: 'title' },
     { kind: 'richtext', name: 'description', label: 'Description' },
-    { kind: 'relation', name: 'category', label: 'Category', to: 'commerce-categories', index: true },
+    { kind: 'relation', name: 'category', label: 'Category', to: 'commerce-categories' },
     {
       kind: 'repeater',
       name: 'images',
@@ -47,7 +47,7 @@ export const products = defineCollection({
       itemLabel: 'label',
       addLabel: 'Add variant',
       fields: [
-        { kind: 'text', name: 'sku', label: 'SKU', required: true, help: 'Unique stock-keeping code; stock is tracked per SKU.' },
+        { kind: 'text', name: 'sku', label: 'SKU', required: true, translatable: false, help: 'Unique stock-keeping code; stock is tracked per SKU.' },
         { kind: 'text', name: 'label', label: 'Label', help: 'e.g. "Large / Blue". Empty for single-variant products.' },
         { kind: 'number', name: 'priceCents', label: 'Price (cents)', required: true, min: 0 },
         { kind: 'number', name: 'compareAtCents', label: 'Compare-at price (cents)', min: 0 },
@@ -66,6 +66,8 @@ export const products = defineCollection({
   ],
   admin: { group: 'Shop', icon: 'i-lucide-package', listColumns: ['title', 'category', 'status', 'updatedAt'] },
   publicApi: {},
+  // Every product gets its own page, built from the page marked as the products' template (decision 0021).
+  itemPages: true,
   // Product copy is a good AI task; prices are reviewed by a human before publishing anyway.
   ai: { read: true, write: true },
   access: {

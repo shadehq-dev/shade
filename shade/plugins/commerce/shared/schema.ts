@@ -41,8 +41,8 @@ export const CheckoutInput = z.object({
   email: z.email().max(254),
   name: z.string().trim().min(1).max(120),
   shippingAddress: Address,
-  /** Visitor's language for the payment page and emails, e.g. `nl_NL`. */
-  locale: z.string().regex(/^[a-z]{2}_[A-Z]{2}$/).optional()
+  /** The page's language (`nl`, `en`), for the payment page and the emails. */
+  locale: z.string().regex(/^[a-z]{2}$/).optional()
 })
 export type CheckoutInput = z.infer<typeof CheckoutInput>
 
@@ -76,9 +76,12 @@ export const Order = z.object({
   subtotalCents: z.number().int(),
   shippingCents: z.number().int(),
   totalCents: z.number().int(),
+  refundedCents: z.number().int(),
+  /** Paid after its reservation lapsed while stock ran out: check before shipping. */
+  oversold: z.boolean(),
   lines: z.array(OrderLine),
-  paymentProvider: z.string(),
-  providerPaymentId: z.string().nullable(),
+  /** The payment in the payments service. */
+  paymentId: Id.nullable(),
   createdAt: Timestamp,
   paidAt: Timestamp.nullable()
 })

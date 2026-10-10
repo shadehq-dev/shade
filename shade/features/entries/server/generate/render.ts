@@ -250,8 +250,10 @@ function renderLookup(plans: readonly CollectionPlan[]): string {
     visit(root)
     return object(entries)
   }
+  // Top-level keys: quoted all or none too (one slug with a dash quotes them all).
+  const quoteAll = plans.some(plan => !identifier(plan.slug))
   const blocks = plans.map(plan => [
-    `  ${key(plan.slug)}: {`,
+    `  ${quoteAll ? quote(plan.slug) : key(plan.slug)}: {`,
     `    main: ${camel(plan.main.name)},`,
     `    versions: ${plan.versions ? camel(plan.versions.name) : 'null'},`,
     `    children: ${childMap(plan.main)},`,

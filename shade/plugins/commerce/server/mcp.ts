@@ -1,6 +1,7 @@
 import { defineTool } from '../../../features/ai/server/mcp'
 import type { PluginMcpTool } from '../../../platform/plugins'
 import { OrderListQuery } from '../shared/schema'
+import { listOrders } from './service'
 
 /**
  * Orders contain customers' personal data and payment state: admin-only, never exposed to AI by default.
@@ -14,9 +15,10 @@ export const listOrdersTool: PluginMcpTool = {
     action: 'commerce.orders.read',
     readOnly: true,
     input: OrderListQuery.pick({ search: true, page: true, perPage: true, status: true }),
-    // TODO(10-commerce): listOrders(ctx, input) without addresses.
-    handler: async () => {
-      throw new Error('Not implemented')
+    // Without addresses: the assistant needs totals and status, not where people live.
+    handler: async (ctx, input) => {
+      const page = await listOrders(ctx, input)
+      return { ...page, items: page.items.map(({ shippingAddress: _address, ...order }) => order) }
     }
   })
 }

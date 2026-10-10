@@ -1,5 +1,5 @@
 {
-  "id": "2a4d3706-c499-4d0c-a16a-fe506fda65d3",
+  "id": "97ce4bac-da5a-4b4c-8bc5-e69991fb569f",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -221,17 +221,18 @@
           "notNull": true,
           "default": 0
         },
-        "payment_provider": {
-          "name": "payment_provider",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "provider_payment_id": {
-          "name": "provider_payment_id",
-          "type": "text",
+        "payment_id": {
+          "name": "payment_id",
+          "type": "uuid",
           "primaryKey": false,
           "notNull": false
+        },
+        "oversold": {
+          "name": "oversold",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "idempotency_key": {
           "name": "idempotency_key",
@@ -343,11 +344,11 @@
             "number"
           ]
         },
-        "commerce_orders_provider_payment_id_unique": {
-          "name": "commerce_orders_provider_payment_id_unique",
+        "commerce_orders_payment_id_unique": {
+          "name": "commerce_orders_payment_id_unique",
           "nullsNotDistinct": false,
           "columns": [
-            "provider_payment_id"
+            "payment_id"
           ]
         },
         "commerce_orders_idempotency_key_unique": {
@@ -497,67 +498,6 @@
           "value": "\"commerce_stock\".\"on_hand\" >= 0 and \"commerce_stock\".\"reserved\" >= 0 and \"commerce_stock\".\"reserved\" <= \"commerce_stock\".\"on_hand\""
         }
       },
-      "isRLSEnabled": false
-    },
-    "public.commerce_webhook_events": {
-      "name": "commerce_webhook_events",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "provider": {
-          "name": "provider",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "event_key": {
-          "name": "event_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "received_at": {
-          "name": "received_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "commerce_webhook_events_key_idx": {
-          "name": "commerce_webhook_events_key_idx",
-          "columns": [
-            {
-              "expression": "provider",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "event_key",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
       "isRLSEnabled": false
     }
   },

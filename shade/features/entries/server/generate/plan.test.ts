@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs'
 import type { FieldDescriptor } from '../../shared/fields'
 import { describe, expect, it } from 'vitest'
 import { footerCollection, formsCollection, navigationCollection, pagesCollection, postsCollection } from '../../shared/builtin'
@@ -159,13 +158,10 @@ describe('planCollection — system columns and versions', () => {
   })
 })
 
+// The golden test (the generated schema matches the whole content model, plugins' collections included) lives in
+// apps/admin/scripts/collections.test.ts: core never imports plugins (decision 0009).
 describe('renderDrizzleSchema', () => {
   const builtins = () => renderDrizzleSchema([pagesCollection, navigationCollection, footerCollection, postsCollection, formsCollection].map(planCollection))
-
-  it('reproduces shade/features/entries/server/collections.generated.sql.ts for the built-in collections (golden test)', () => {
-    const golden = readFileSync(new URL('../collections.generated.sql.ts', import.meta.url), 'utf8').replace(/\r\n/g, '\n')
-    expect(builtins()).toBe(golden)
-  })
 
   it('is deterministic (same input, byte-identical output)', () => {
     expect(builtins()).toBe(builtins())
