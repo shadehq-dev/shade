@@ -294,6 +294,18 @@ test('a customer buys from the shop and pays', async ({ page }) => {
   expect(stock.find(row => row.sku === 'MOK')?.onHand).toBe(4)
 })
 
+test('offers a PDF from the site itself', async ({ page }) => {
+  await page.goto('/nieuws')
+  const link = page.locator('.shade-download__link')
+  await expect(link).toContainText('Prijslijst')
+  await expect(link).toContainText(/PDF, \d+ kB/)
+  const href = await link.getAttribute('href')
+  expect(href).toMatch(/^\/media\/.+\.pdf$/)
+  const file = await page.request.get(href!)
+  expect(file.ok()).toBe(true)
+  expect((await file.body()).subarray(0, 5).toString()).toBe('%PDF-')
+})
+
 test('searches the site in its language', async ({ page }) => {
   await page.goto('/zoeken')
   const box = page.getByPlaceholder('Waar ben je naar op zoek?')

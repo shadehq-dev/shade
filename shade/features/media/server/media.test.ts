@@ -1,5 +1,5 @@
 import '../../../blocks'
-import { mkdtemp, readdir, rm } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { builtinCollections, clearCollections, registerCollections } from '../../entries/shared'
@@ -88,6 +88,28 @@ describe.skipIf(!TEST_DATABASE_URL)('media service', () => {
     const tiff = new Uint8Array(await sharp({ create: { width: 4, height: 4, channels: 3, background: '#000' } }).tiff().toBuffer())
     await expectCode(uploadMedia(admin(), { filename: 'scan.jpg', claimedMime: 'image/jpeg', data: tiff }), 'VALIDATION')
     expect(await files()).toBe(0)
+  })
+
+  it('keeps PDFs as documents: recognised by content, no variants, no alt text needed', async () => {
+    const pdf = new Uint8Array(await readFile(new URL('../../../../e2e/fixtures/prijslijst.pdf', import.meta.url)))
+    // Whatever name or type it claims, its content decides.
+    const document = await uploadMedia(admin(), { filename: 'prijslijst.png', claimedMime: 'image/png', data: pdf })
+    expect(document).toMatchObject({ mime: 'application/pdf', width: 0, height: 0, variants: [], size: pdf.byteLength })
+    expect(document.url).toMatch(/\.pdf$/)
+    expect(await files()).toBe(1)
+    // Text that merely calls itself a PDF is refused.
+    await expectCode(uploadMedia(admin(), { filename: 'fake.pdf', claimedMime: 'application/pdf', data: new TextEncoder().encode('hello') }), 'VALIDATION')
+
+    await uploadMedia(admin(), { filename: 'logo.png', data: await photo(40, 40, 'png') })
+    expect((await listMedia(admin(), { mime: 'application/pdf' })).items.map(m => m.filename)).toEqual(['prijslijst.png'])
+    // Only images need alt text.
+    expect((await listMedia(admin(), { missingAlt: 'true' })).items.map(m => m.filename)).toEqual(['logo.png'])
+
+    // A page linking the document publishes without alt text for it.
+    const page = await createPage(admin(), { title: 'Prijzen', slug: 'prijzen' })
+    const block = { id: 'download', type: 'download', variant: 'card', props: { file: { mediaId: document.id }, title: 'Prijslijst', description: '', label: 'Download' } }
+    await saveDraft(admin(), page.id, { content: [block], baseVersionId: page.draft!.id })
+    expect((await publishPage(admin(), page.id, {})).status).toBe('published')
   })
 
   it('lists with search, type and missing-alt filters', async () => {

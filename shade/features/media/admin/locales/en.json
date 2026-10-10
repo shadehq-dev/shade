@@ -9,7 +9,8 @@
       "types": {
         "all": "All types",
         "images": "Images",
-        "gifs": "GIFs"
+        "gifs": "GIFs",
+        "documents": "Documents (PDF)"
       },
       "missingAlt": "Missing alt text",
       "uploading": "Uploading…",
@@ -55,7 +56,8 @@
       "deleteConfirm": {
         "title": "Delete \"{name}\"?",
         "description": "The file and all its sizes are removed. This cannot be undone."
-      }
+      },
+      "openDocument": "Open the document"
     },
     "focal": {
       "label": "Focal point",
@@ -73,7 +75,8 @@
       "altHelp": "\"{name}\" has no alt text yet. Pages using it can't be published without it.",
       "altPlaceholder": "Describe the image",
       "nothingSelected": "Nothing selected",
-      "useImage": "Use image"
+      "useImage": "Use image",
+      "useFile": "Use file"
     },
     "upload": {
       "failed": "Could not upload {name}",

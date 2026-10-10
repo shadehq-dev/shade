@@ -95,7 +95,9 @@
       },
       "file": {
         "choose": "Bestand kiezen",
-        "change": "Bestand wijzigen"
+        "change": "Bestand wijzigen",
+        "attached": "Er is een bestand gekoppeld",
+        "remove": "Bestand verwijderen"
       },
       "image": {
         "choose": "Afbeelding kiezen",

@@ -132,6 +132,7 @@ async function mediaById(ctx: ServiceContext, ids: string[], locale: string, lan
     id: row.id,
     url: ctx.storage.url(row.storageKey),
     mime: row.mime,
+    size: row.size,
     width: row.width,
     height: row.height,
     // Alt text in the language, falling back to the default language's.

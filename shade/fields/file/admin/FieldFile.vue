@@ -1,22 +1,62 @@
 <script setup lang="ts">
 import type { FieldOf } from '../../../features/entries/shared/fields'
 import type { ImageValue } from '../../../features/entries/shared/values'
+import type { Media } from '../../../features/media/shared/media'
 
 /**
- * Non-image file (PDF, document) from the media library.
- * TODO(09-collections): MediaPicker filtered to `field.accept`; needs the media service to accept those mime
- * types (phase 03 only allows images) — extend ALLOWED mime handling for files deliberately.
+ * A document (PDF) from the media library: choose or upload one in the picker, see which is chosen, remove it.
+ * The value is stored like an image's (`{ mediaId }`); the media library only takes the kinds it accepts.
  */
-defineProps<{ field: FieldOf<'file'> }>()
+const props = defineProps<{ field: FieldOf<'file'> }>()
 const model = defineModel<ImageValue | null>()
 const { t } = useI18n()
+const { cache, load } = useMedia()
+
+const open = ref(false)
+const chosen = computed<Media | null>(() => (model.value ? cache.value[model.value.mediaId] ?? null : null))
+watch(() => model.value?.mediaId, (id) => {
+  if (id) void load(id).catch(() => null)
+}, { immediate: true })
+
+const choose = (media: Media) => {
+  model.value = { mediaId: media.id }
+}
 </script>
 
 <template>
-  <UButton
-    color="neutral"
-    variant="outline"
-    icon="i-lucide-paperclip"
-    :label="model ? t('app.fields.file.change') : t('app.fields.file.choose')"
-  />
+  <div class="flex flex-wrap items-center gap-2">
+    <span v-if="model" class="flex min-w-0 items-center gap-2 text-sm" data-testid="file-chosen">
+      <UIcon name="i-lucide-file-text" class="size-5 shrink-0 text-muted" />
+      <a
+        v-if="chosen"
+        :href="chosen.url"
+        target="_blank"
+        rel="noopener"
+        class="truncate text-primary"
+      >{{ chosen.filename }}</a>
+      <span v-else class="text-muted">{{ t('app.fields.file.attached') }}</span>
+    </span>
+    <UButton
+      color="neutral"
+      variant="outline"
+      icon="i-lucide-paperclip"
+      :label="model ? t('app.fields.file.change') : t('app.fields.file.choose')"
+      :aria-label="`${model ? t('app.fields.file.change') : t('app.fields.file.choose')}: ${props.field.label}`"
+      @click="open = true"
+    />
+    <UButton
+      v-if="model && !props.field.required"
+      color="neutral"
+      variant="ghost"
+      icon="i-lucide-x"
+      :aria-label="t('app.fields.file.remove')"
+      @click="model = null"
+    />
+    <MediaPicker
+      v-model:open="open"
+      documents
+      :selected-id="model?.mediaId ?? null"
+      @select="choose"
+    />
+  </div>
 </template>

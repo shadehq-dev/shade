@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import type { Media } from '../../shared/media'
 import type { Paginated } from '../../../../platform/common'
-import { ALLOWED_IMAGE_MIME } from '../../shared/media'
+import { ALLOWED_DOCUMENT_MIME, ALLOWED_IMAGE_MIME, isImageMime } from '../../shared/media'
 
 /**
- * Modal to choose (or upload) one image. Clicking an item selects it; "Use image" emits it and closes.
- * A selected image without alt text gets an inline alt field (a warning, not a block: publishing enforces it).
+ * Modal to choose (or upload) one image, or a document for a file field (`documents`). Clicking an item selects
+ * it; "Use" emits it and closes. A selected image without alt text gets an inline alt field (a warning, not a
+ * block: publishing enforces it).
  */
-const props = defineProps<{ selectedId?: string | null }>()
+const props = defineProps<{ selectedId?: string | null, documents?: boolean }>()
+const accept = computed(() => (props.documents ? ALLOWED_DOCUMENT_MIME : ALLOWED_IMAGE_MIME).join(','))
 
 const open = defineModel<boolean>('open', { default: false })
 
@@ -34,7 +36,7 @@ async function load() {
   loading.value = true
   try {
     data.value = await $fetch<Paginated<Media>>('/api/media', {
-      query: { page: page.value, perPage: 24, mime: 'image/*', ...(debouncedSearch.value ? { search: debouncedSearch.value } : {}) }
+      query: { page: page.value, perPage: 24, mime: props.documents ? 'application/pdf' : 'image/*', ...(debouncedSearch.value ? { search: debouncedSearch.value } : {}) }
     })
     remember(data.value.items)
   } catch (error) {
@@ -119,7 +121,7 @@ async function choose() {
             v-if="can('media.upload')"
             v-model="pending"
             multiple
-            :accept="ALLOWED_IMAGE_MIME.join(',')"
+            :accept="accept"
             :disabled="uploading"
             :dropzone="false"
             :interactive="false"
@@ -149,14 +151,19 @@ async function choose() {
             @click="current = item"
             @dblclick="current = item; choose()"
           >
+            <span v-if="!isImageMime(item.mime)" class="flex size-full flex-col items-center justify-center gap-1 p-2 text-center">
+              <UIcon name="i-lucide-file-text" class="size-8 text-muted" />
+              <span class="line-clamp-2 text-xs break-all">{{ item.filename }}</span>
+            </span>
             <img
+              v-else
               :src="thumbnailUrl(item)"
               :alt="item.alt"
               loading="lazy"
               class="size-full object-cover"
             >
             <UBadge
-              v-if="!item.alt"
+              v-if="!item.alt && isImageMime(item.mime)"
               color="warning"
               variant="solid"
               size="sm"
@@ -175,7 +182,7 @@ async function choose() {
         </div>
 
         <UFormField
-          v-if="current && !current.alt"
+          v-if="current && !current.alt && isImageMime(current.mime)"
           :label="t('media.altText')"
           :help="t('media.picker.altHelp', { name: current.filename })"
         >
@@ -193,7 +200,7 @@ async function choose() {
       <div class="flex w-full items-center justify-between gap-2">
         <span class="truncate text-sm text-muted">{{ current?.filename ?? t('media.picker.nothingSelected') }}</span>
         <UButton
-          :label="t('media.picker.useImage')"
+          :label="documents ? t('media.picker.useFile') : t('media.picker.useImage')"
           :disabled="!current"
           :loading="savingAlt"
           @click="choose"

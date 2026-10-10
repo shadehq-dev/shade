@@ -19,3 +19,31 @@ test('uploads an image and sets its alt text', async ({ page }) => {
   await detail.getByRole('button', { name: 'Close' }).click()
   await expect(page.getByRole('button', { name: 'sky.png', exact: true })).toBeVisible()
 })
+
+test('keeps a PDF as a document and links it from a Download block', async ({ page }) => {
+  await page.goto('/media')
+  await page.locator('input[type="file"]').setInputFiles('fixtures/prijslijst.pdf')
+  // A document tile: no alt text asked for.
+  const tile = page.getByRole('button', { name: 'prijslijst.pdf', exact: true }).first()
+  await expect(tile).toBeVisible()
+  await page.getByRole('combobox').filter({ hasText: /All/ }).first().click()
+  await page.getByRole('option', { name: 'Documents (PDF)' }).click()
+  await expect(tile).toBeVisible()
+
+  // A page with a Download block: the file field opens the library with documents only.
+  const created = await page.request.post('/api/pages', { data: { title: 'Prijzen', slug: `prijzen-${Date.now()}` } })
+  const { id } = await created.json() as { id: string }
+  await page.goto(`/pages/${id}`)
+  await page.getByTestId('outline').getByRole('button', { name: 'Add block' }).click()
+  const picker = page.getByRole('dialog', { name: 'Add block' })
+  await picker.getByPlaceholder(/Search/).fill('download')
+  await picker.getByPlaceholder(/Search/).press('Enter')
+  await page.getByRole('button', { name: 'Choose file: File' }).click()
+  const library = page.getByRole('dialog', { name: /Choose/ })
+  await library.getByRole('button', { name: 'prijslijst.pdf' }).first().click()
+  await library.getByRole('button', { name: 'Use file' }).click()
+  await expect(page.getByTestId('file-chosen')).toContainText('prijslijst.pdf')
+  await expect(page.getByTestId('autosave-status')).toHaveText(/Saved/, { timeout: 10_000 })
+  const draft = await (await page.request.get(`/api/pages/${id}`)).json() as { draft: { content: { type: string, props: { file: { mediaId: string } | null } }[] } }
+  expect(draft.draft.content[0]).toMatchObject({ type: 'download', props: { file: { mediaId: expect.any(String) } } })
+})

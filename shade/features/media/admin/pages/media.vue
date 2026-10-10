@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Media } from '../../shared/media'
 import type { Paginated } from '../../../../platform/common'
-import { ALLOWED_IMAGE_MIME } from '../../shared/media'
+import { ALLOWED_UPLOAD_MIME, isImageMime } from '../../shared/media'
 
 const { t } = useI18n()
 
@@ -12,7 +12,7 @@ const { upload: uploadFiles, remember, forget } = useMedia()
 
 const search = ref('')
 const debouncedSearch = refDebounced(search, 300)
-const type = ref<'all' | 'image/*' | 'image/gif'>('all')
+const type = ref<'all' | 'image/*' | 'image/gif' | 'application/pdf'>('all')
 const missingAlt = ref(false)
 const page = ref(1)
 watch([debouncedSearch, type, missingAlt], () => {
@@ -34,7 +34,8 @@ watch(data, value => remember(value.items))
 const typeFilter = computed(() => [
   { label: t('media.library.types.all'), value: 'all' },
   { label: t('media.library.types.images'), value: 'image/*' },
-  { label: t('media.library.types.gifs'), value: 'image/gif' }
+  { label: t('media.library.types.gifs'), value: 'image/gif' },
+  { label: t('media.library.types.documents'), value: 'application/pdf' }
 ])
 
 const filtered = computed(() => !!debouncedSearch.value || type.value !== 'all' || missingAlt.value)
@@ -117,7 +118,7 @@ async function onDeleted(id: string) {
         v-if="can('media.upload')"
         v-model="pending"
         multiple
-        :accept="ALLOWED_IMAGE_MIME.join(',')"
+        :accept="ALLOWED_UPLOAD_MIME.join(',')"
         :disabled="uploading"
         :icon="uploading ? 'i-lucide-loader-circle' : 'i-lucide-upload'"
         :label="uploading ? t('media.library.uploading') : t('media.library.dropzone')"
@@ -132,10 +133,15 @@ async function onDeleted(id: string) {
           :key="item.id"
           type="button"
           class="group relative aspect-square overflow-hidden rounded-md bg-elevated ring ring-default hover:ring-primary focus-visible:ring-2 focus-visible:ring-primary"
-          :aria-label="item.alt ? item.filename : t('media.library.itemLabelNoAlt', { name: item.filename })"
+          :aria-label="item.alt || !isImageMime(item.mime) ? item.filename : t('media.library.itemLabelNoAlt', { name: item.filename })"
           @click="selected = item"
         >
+          <span v-if="!isImageMime(item.mime)" class="flex size-full flex-col items-center justify-center gap-2 p-3 text-center">
+            <UIcon name="i-lucide-file-text" class="size-10 text-muted" />
+            <span class="line-clamp-2 text-xs break-all">{{ item.filename }}</span>
+          </span>
           <img
+            v-else
             :src="thumbnailUrl(item)"
             :alt="item.alt"
             loading="lazy"
@@ -143,7 +149,7 @@ async function onDeleted(id: string) {
             :style="item.focal ? { objectPosition: `${item.focal.x * 100}% ${item.focal.y * 100}%` } : undefined"
           >
           <UBadge
-            v-if="!item.alt"
+            v-if="!item.alt && isImageMime(item.mime)"
             color="warning"
             variant="solid"
             size="sm"

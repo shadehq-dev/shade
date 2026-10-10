@@ -16,6 +16,8 @@ export const PublicMedia = z.object({
   /** Absolute URL of the original. */
   url: z.url(),
   mime: z.string(),
+  /** Bytes (documents show it next to their link). */
+  size: z.number().int().optional(),
   width: z.number().int(),
   height: z.number().int(),
   alt: z.string(),

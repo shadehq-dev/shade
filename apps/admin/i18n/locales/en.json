@@ -95,7 +95,9 @@
       },
       "file": {
         "choose": "Choose file",
-        "change": "Change file"
+        "change": "Change file",
+        "attached": "A file is attached",
+        "remove": "Remove the file"
       },
       "image": {
         "choose": "Choose image",
