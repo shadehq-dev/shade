@@ -157,12 +157,12 @@ const columns = computed<TableColumn<PageSummary>[]>(() => [
     header: ({ table }) => h(UCheckbox, {
       'modelValue': table.getIsSomePageRowsSelected() ? 'indeterminate' : table.getIsAllPageRowsSelected(),
       'onUpdate:modelValue': (value: boolean | 'indeterminate') => table.toggleAllPageRowsSelected(!!value),
-      'ariaLabel': t('pages.list.columns.selectAll')
+      'aria-label': t('pages.list.columns.selectAll')
     }),
     cell: ({ row }) => h(UCheckbox, {
       'modelValue': row.getIsSelected(),
       'onUpdate:modelValue': (value: boolean | 'indeterminate') => row.toggleSelected(!!value),
-      'ariaLabel': t('pages.list.columns.selectRow')
+      'aria-label': t('pages.list.columns.selectRow')
     })
   },
   {
@@ -191,7 +191,7 @@ const columns = computed<TableColumn<PageSummary>[]>(() => [
   {
     id: 'actions',
     cell: ({ row }) => h('div', { class: 'text-right' }, h(UDropdownMenu, { items: rowActions(row.original), content: { align: 'end' } }, () =>
-      h(UButton, { icon: 'i-lucide-ellipsis-vertical', color: 'neutral', variant: 'ghost', ariaLabel: t('pages.list.columns.actions') })
+      h(UButton, { 'icon': 'i-lucide-ellipsis-vertical', 'color': 'neutral', 'variant': 'ghost', 'aria-label': t('common.actions.more') })
     ))
   }
 ])
@@ -285,6 +285,7 @@ const createOpen = ref(false)
             v-model="status"
             :items="statusFilter"
             value-key="value"
+            :aria-label="t('pages.list.columns.status')"
             class="min-w-32"
           />
         </template>

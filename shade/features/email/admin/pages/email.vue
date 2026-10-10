@@ -211,7 +211,14 @@ const columns = computed<TableColumn<EmailLogEntry>[]>(() => [
           <h2 class="font-semibold text-highlighted">
             {{ t('email.log.title') }}
           </h2>
-          <UTable :data="log.items" :columns="columns" :empty="t('email.log.empty')" />
+          <!-- Focusable, so the log scrolls by keyboard too. -->
+          <UTable
+            :data="log.items"
+            :columns="columns"
+            :empty="t('email.log.empty')"
+            tabindex="0"
+            :aria-label="t('email.log.title')"
+          />
         </section>
       </div>
     </template>

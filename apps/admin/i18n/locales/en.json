@@ -12,7 +12,8 @@
       "retry": "Try again",
       "remove": "Remove",
       "add": "Add",
-      "moreActions": "More actions"
+      "moreActions": "More actions",
+      "more": "Actions"
     },
     "errors": {
       "generic": "Something went wrong. Please try again."
