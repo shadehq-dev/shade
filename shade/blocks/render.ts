@@ -2,6 +2,7 @@ import { isBinding, type BlockNode } from './types'
 import type { ImageValue, LinkValue } from '../features/entries/shared/values'
 import type { PublicMedia } from '../features/publishing/shared/public'
 import type { DataItem, DataResult, ItemField } from '../features/data/shared/sources'
+import type { PublicForm } from '../features/forms/shared/forms'
 import type { BlockDefinition, BlockProps } from './define'
 import { getBlock } from './registry'
 
@@ -15,6 +16,8 @@ export interface RenderContext {
   preview: boolean
   /** Items of the page's data blocks (List, Cards) and their item shape, keyed by block id; resolved by the site (0013). */
   data?: Record<string, DataResult>
+  /** Forms of the page's Form blocks, by form id; resolved by the site (decision 0012). */
+  forms?: Record<string, PublicForm>
   /** The page being rendered (forms send it along with their submissions). */
   pageId?: string
   /** The page's language (`nl`, `en`): blocks with built-in text (form labels) use it. */

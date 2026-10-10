@@ -1,0 +1,22 @@
+{
+  "forms": {
+    "submissions": {
+      "title": "Form submissions",
+      "form": "Form",
+      "chooseForm": "Choose a form",
+      "untitled": "Untitled form",
+      "sent": "Sent",
+      "download": "Download CSV",
+      "empty": "Nothing sent through this form yet.",
+      "noForms": "No forms yet. Build one under Forms, then put it on a page with the Form block.",
+      "delete": {
+        "label": "Delete this submission",
+        "title": "Delete this submission?",
+        "description": "It is removed for good, for example when someone asks for their data to be erased.",
+        "confirm": "Delete",
+        "done": "Submission deleted",
+        "failed": "Could not delete the submission"
+      }
+    }
+  }
+}

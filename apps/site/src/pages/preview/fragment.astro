@@ -11,7 +11,7 @@ import { bindTemplate } from '@shadecms/shade/blocks'
 import { BlockRenderer } from '@shadecms/shade/blocks/astro'
 import { PreviewFragmentBody } from '@shadecms/shade/schema'
 import { ShadeApiError } from '@shadecms/shade/sdk'
-import { getSiteData, renderContext, resolveData, shade } from '../../lib/shade'
+import { getSiteData, renderContext, resolveData, resolveForms, shade } from '../../lib/shade'
 
 export const prerender = false
 
@@ -35,8 +35,8 @@ try {
 }
 // An item template shows its sample item (decision 0013), like /preview does.
 const blocks = page.item ? bindTemplate(parsed.data.content, page.item) : parsed.data.content
-const [site, data] = await Promise.all([getSiteData(page.locale), resolveData(blocks, page.locale)])
-const context = { ...renderContext(page, site, true, data), media: { ...page.media, ...parsed.data.media } }
+const [site, data, forms] = await Promise.all([getSiteData(page.locale), resolveData(blocks, page.locale), resolveForms(blocks, page.locale)])
+const context = { ...renderContext(page, site, true, data, forms), media: { ...page.media, ...parsed.data.media } }
 ---
 
 <BlockRenderer blocks={blocks} context={context} />

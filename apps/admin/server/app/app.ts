@@ -4,7 +4,7 @@ import { cors } from 'hono/cors'
 import { logger } from 'hono/logger'
 import { requestId } from 'hono/request-id'
 import { secureHeaders } from 'hono/secure-headers'
-import { withSession, withToken } from './http/auth'
+import { requestMeta, withSession, withToken } from './http/auth'
 import type { AppEnv } from './http/env'
 import { onError } from './http/errors'
 import { authRoutes } from './routes/admin/auth'
@@ -21,7 +21,11 @@ import { pluginCatalogRoutes } from './routes/admin/plugin-catalog'
 import { redirectRoutes } from './routes/admin/redirects'
 import { emailRoutes } from './routes/admin/email'
 import { paymentRoutes } from './routes/admin/payments'
-import { handlePaymentWebhook, isVisitorAccountsOn, VISITOR_AUTH_PATH } from '@shadecms/shade/core'
+import { handlePaymentWebhook, isVisitorAccountsOn, submitForm, VISITOR_AUTH_PATH } from '@shadecms/shade/core'
+import { FormSubmitInput } from '@shadecms/shade/schema'
+import { formRoutes } from './routes/admin/forms'
+import { rateLimit } from './http/protection'
+import { body } from './http/input'
 import { visitorRoutes } from './routes/admin/visitors'
 import { baseContext } from './http/context'
 import type { Runtime } from './runtime'
@@ -70,6 +74,9 @@ export function createApp(runtime: Runtime): Hono<AppEnv> {
     const visitorCors = cors({ origin: config.siteOrigin, allowMethods: ['GET', 'POST'], maxAge: 600 })
     const accountCors = cors({ origin: config.siteOrigin, allowMethods: ['GET', 'POST'], allowHeaders: ['content-type'], credentials: true, maxAge: 600 })
     api.use('/visitor/*', (c, next) => (c.req.path.startsWith(`${VISITOR_AUTH_PATH}/`) ? accountCors : visitorCors)(c, next))
+    // The form builder's forms (decision 0012): five submissions per visitor per ten minutes.
+    api.post('/visitor/forms/:id/submit', rateLimit({ limit: 5, windowMs: 10 * 60_000, key: 'ip', name: 'forms.submit' }), async c =>
+      c.json(await submitForm(baseContext(runtime, 'api'), c.req.param('id'), await body(c, FormSubmitInput), { ip: requestMeta(c).ip })))
     // Visitor accounts (decision 0016): Better Auth's own endpoints, while an admin has switched them on.
     api.on(['GET', 'POST'], '/visitor/auth/*', async (c) => {
       if (!await isVisitorAccountsOn(runtime.db)) return c.json({ error: { code: 'NOT_FOUND', message: 'Not found' } }, 404)
@@ -101,6 +108,7 @@ export function createApp(runtime: Runtime): Hono<AppEnv> {
     api.route('/email', emailRoutes)
     api.route('/payments', paymentRoutes)
     api.route('/visitors', visitorRoutes)
+    api.route('/forms', formRoutes)
     // Editors' and token-authenticated module routes (`auth: 'session' | 'token'`).
     api.all('/plugins/:name/*', pluginDispatcher(['session', 'token'], '/api/plugins'))
   }

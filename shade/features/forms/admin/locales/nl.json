@@ -1,0 +1,22 @@
+{
+  "forms": {
+    "submissions": {
+      "title": "Formulierinzendingen",
+      "form": "Formulier",
+      "chooseForm": "Kies een formulier",
+      "untitled": "Formulier zonder naam",
+      "sent": "Verstuurd",
+      "download": "CSV downloaden",
+      "empty": "Nog niets verstuurd via dit formulier.",
+      "noForms": "Nog geen formulieren. Maak er een onder Formulieren en zet het met het blok Formulier op een pagina.",
+      "delete": {
+        "label": "Deze inzending verwijderen",
+        "title": "Deze inzending verwijderen?",
+        "description": "Ze wordt definitief verwijderd, bijvoorbeeld als iemand vraagt om zijn gegevens te wissen.",
+        "confirm": "Verwijderen",
+        "done": "Inzending verwijderd",
+        "failed": "De inzending kon niet worden verwijderd"
+      }
+    }
+  }
+}

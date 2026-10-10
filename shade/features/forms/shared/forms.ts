@@ -1,0 +1,77 @@
+import * as z from 'zod'
+import { Id, ListQuery, Timestamp } from '../../../platform/common'
+
+/*
+ * The form builder (decision 0012): editors build forms in the `forms` collection; the Form block shows one; what
+ * visitors send is kept as submissions.
+ */
+
+export const FormFieldType = z.enum(['text', 'textarea', 'email', 'phone', 'number', 'date', 'select', 'checkbox'])
+export type FormFieldType = z.infer<typeof FormFieldType>
+
+/** One field of a published form, as the site renders it. */
+export interface PublicFormField {
+  id: string
+  label: string
+  type: FormFieldType
+  required: boolean
+  /** Choices of a `select`, one per line in the editor. */
+  options: string[]
+  help: string
+}
+
+/** A published form, as the site renders it (without where submissions are emailed). */
+export interface PublicForm {
+  id: string
+  title: string
+  fields: PublicFormField[]
+  submitLabel: string
+  successMessage: string
+}
+
+/** What the Form block posts. Untrusted: from anonymous visitors. */
+export const FormSubmitInput = z.object({
+  /** Values by field id. Checked against the form's fields by the service. */
+  values: z.record(z.string().max(64), z.union([z.string().max(10_000), z.boolean()])),
+  pageId: Id.optional(),
+  /** Honeypot: people leave it empty; filled-in submissions are dropped quietly. */
+  website: z.string().max(500).optional(),
+  /** Milliseconds the form was open; very fast submissions are bots. */
+  elapsedMs: z.number().int().min(0).optional()
+})
+export type FormSubmitInput = z.infer<typeof FormSubmitInput>
+
+export const FormSubmission = z.object({
+  id: Id,
+  formId: Id,
+  answers: z.array(z.object({ id: z.string(), label: z.string(), value: z.string() })),
+  pageId: Id.nullable(),
+  createdAt: Timestamp
+})
+export type FormSubmission = z.infer<typeof FormSubmission>
+
+export const FormSubmissionQuery = ListQuery.pick({ page: true, perPage: true })
+
+/** A form entry's data, as stored. */
+export type FormData = { title?: string, fields?: { label?: string, type?: string, required?: boolean, options?: string | null, help?: string | null }[], submitLabel?: string, successMessage?: string, notify?: string | null }
+
+/**
+ * A form's data as the site shows it. Fields are keyed by position (`f0`, `f1`…): the site and the service both read
+ * the published version, and repeater rows get new ids with every version. Answers keep their label as well.
+ */
+export function toPublicForm(id: string, data: FormData): PublicForm {
+  return {
+    id,
+    title: data.title ?? '',
+    fields: (data.fields ?? []).map((field, index): PublicFormField => ({
+      id: `f${index}`,
+      label: field.label ?? '',
+      type: FormFieldType.safeParse(field.type).data ?? 'text',
+      required: !!field.required,
+      options: (field.options ?? '').split('\n').map(option => option.trim()).filter(Boolean),
+      help: field.help ?? ''
+    })),
+    submitLabel: data.submitLabel ?? '',
+    successMessage: data.successMessage ?? ''
+  }
+}

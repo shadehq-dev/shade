@@ -196,6 +196,20 @@ async function seed(databaseUrl: string): Promise<string> {
     const footer = await saveEntry(ctx, 'footer', '1', { data: { copyright: '© {year} Voorbeeld', columns: [], social: [{ platform: 'github', url: 'https://github.com/shadecms' }] }, baseVersionId: null })
     await publishEntry(ctx, 'footer', '1', { versionId: footer.meta.latestVersionId! } as never)
 
+    // A form from the form builder on /aanmelden.
+    const signUpForm = await createEntry(ctx, 'forms', { data: {
+      title: 'Aanmelden open dag',
+      fields: [{ label: 'Naam', type: 'text', required: true }, { label: 'Aantal personen', type: 'number', required: true }, { label: 'Dag', type: 'select', required: false, options: 'Zaterdag\nZondag' }],
+      submitLabel: 'Aanmelden',
+      successMessage: 'Je bent aangemeld.',
+      notify: ''
+    } })
+    await publishEntry(ctx, 'forms', signUpForm.id, {})
+    const signUpPage = await createEntry(ctx, 'pages', { data: { title: 'Aanmelden', slug: 'aanmelden', content: [
+      { id: 'signup', type: 'form', variant: 'card', props: { form: signUpForm.id, headline: 'Meld je aan', intro: '', consentLabel: '' } }
+    ] } })
+    await publishEntry(ctx, 'pages', signUpPage.id, {})
+
     // Visitor accounts on, with one confirmed visitor (a generated password, like the admin's).
     await updateVisitorAccountSettings(ctx, { enabled: true })
     const visitorPassword = randomBytes(12).toString('base64url')

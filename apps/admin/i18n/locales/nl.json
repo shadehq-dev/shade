@@ -47,7 +47,8 @@
       "redirects": "Doorverwijzingen",
       "email": "E-mail",
       "payments": "Betalingen",
-      "visitors": "Bezoekers"
+      "visitors": "Bezoekers",
+      "formSubmissions": "Formulierinzendingen"
     },
     "dashboard": {
       "title": "Dashboard",

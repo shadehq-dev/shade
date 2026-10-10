@@ -219,29 +219,36 @@ function renderDefault(value: string): string {
 }
 
 function renderLookup(plans: readonly CollectionPlan[]): string {
-  const key = (value: string) => (/^[A-Za-z_$][\w$]*$/.test(value) ? value : quote(value))
+  const identifier = (value: string) => /^[A-Za-z_$][\w$]*$/.test(value)
+  const key = (value: string) => (identifier(value) ? value : quote(value))
+  /** An object literal; its keys are quoted all or none, as the lint rule (`consistent-as-needed`) wants. */
+  const object = (entries: readonly [string, string][]) => {
+    if (!entries.length) return '{}'
+    const quoted = entries.some(([name]) => !identifier(name))
+    return `{ ${entries.map(([name, value]) => `${quoted ? quote(name) : name}: ${value}`).join(', ')} }`
+  }
   const childMap = (root: TablePlan | null) => {
     if (!root) return '{}'
-    const entries: string[] = []
+    const entries: [string, string][] = []
     const visit = (table: TablePlan) => {
       for (const child of table.children) {
-        entries.push(`${quote(child.fieldPath.join('.'))}: ${camel(child.name)}`)
+        entries.push([child.fieldPath.join('.'), camel(child.name)])
         visit(child)
       }
     }
     visit(root)
-    return entries.length ? `{ ${entries.join(', ')} }` : '{}'
+    return object(entries)
   }
   /** Locale tables by field path of the table they belong to (`''` for the main or versions table itself). */
   const localeMap = (root: TablePlan | null) => {
     if (!root) return '{}'
-    const entries: string[] = []
+    const entries: [string, string][] = []
     const visit = (table: TablePlan) => {
-      if (table.locales) entries.push(`${quote(table.fieldPath.join('.'))}: ${camel(table.locales.name)}`)
+      if (table.locales) entries.push([table.fieldPath.join('.'), camel(table.locales.name)])
       table.children.forEach(visit)
     }
     visit(root)
-    return entries.length ? `{ ${entries.join(', ')} }` : '{}'
+    return object(entries)
   }
   const blocks = plans.map(plan => [
     `  ${key(plan.slug)}: {`,

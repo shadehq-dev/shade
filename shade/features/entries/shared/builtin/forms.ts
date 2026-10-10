@@ -1,0 +1,52 @@
+import { defineCollection } from '../define'
+
+/**
+ * Built-in: forms editors build themselves (decision 0012, the form builder). The Form block shows one on a page;
+ * what visitors send arrives under Form submissions, and by email when addresses are set.
+ */
+export const formsCollection = defineCollection({
+  slug: 'forms',
+  labels: { singular: 'Form', plural: 'Forms' },
+  titleField: 'title',
+  fields: [
+    { kind: 'text', name: 'title', label: 'Name', required: true, maxLength: 120, help: 'For you; visitors do not see it.' },
+    {
+      kind: 'repeater',
+      name: 'fields',
+      label: 'Fields',
+      min: 1,
+      max: 30,
+      itemLabel: 'label',
+      addLabel: 'Add field',
+      fields: [
+        { kind: 'text', name: 'label', label: 'Label', required: true, maxLength: 120 },
+        {
+          kind: 'select',
+          name: 'type',
+          label: 'Type',
+          required: true,
+          defaultValue: 'text',
+          options: [
+            { label: 'Short text', value: 'text' },
+            { label: 'Long text', value: 'textarea' },
+            { label: 'Email address', value: 'email' },
+            { label: 'Phone number', value: 'phone' },
+            { label: 'Number', value: 'number' },
+            { label: 'Date', value: 'date' },
+            { label: 'Choice', value: 'select' },
+            { label: 'Checkbox', value: 'checkbox' }
+          ]
+        },
+        { kind: 'toggle', name: 'required', label: 'Required' },
+        { kind: 'textarea', name: 'options', label: 'Choices', maxLength: 2000, help: 'For a choice: one per line.' },
+        { kind: 'text', name: 'help', label: 'Help text', maxLength: 200 }
+      ]
+    },
+    { kind: 'text', name: 'submitLabel', label: 'Button label', required: true, maxLength: 40, defaultValue: 'Send' },
+    { kind: 'textarea', name: 'successMessage', label: 'Message after sending', required: true, maxLength: 300, defaultValue: 'Thank you! We received your message.' },
+    { kind: 'textarea', name: 'notify', label: 'Email submissions to', maxLength: 1000, translatable: false, help: 'Email addresses, separated by commas. Empty: submissions are only kept in the admin.' }
+  ],
+  admin: { group: 'Content', icon: 'i-lucide-clipboard-list', listColumns: ['title', 'status', 'updatedAt'], defaultSort: '-updatedAt' },
+  // Where submissions go is not the site's business.
+  publicApi: { fields: ['title', 'fields', 'submitLabel', 'successMessage'] }
+})

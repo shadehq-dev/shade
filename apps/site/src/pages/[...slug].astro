@@ -7,7 +7,7 @@
 import { BlockRenderer } from '@shadecms/shade/blocks/astro'
 import type { GetStaticPaths } from 'astro'
 import Base from '../layouts/Base.astro'
-import { getSiteData, renderContext, resolveData, shade } from '../lib/shade'
+import { getSiteData, renderContext, resolveData, resolveForms, shade } from '../lib/shade'
 
 export const getStaticPaths = (async () => {
   const [pages, redirects] = await Promise.all([shade.pages(), shade.redirects()])
@@ -27,9 +27,9 @@ const { slug, locale, redirect } = Astro.props
 if (redirect) return Astro.redirect(redirect.to, redirect.status)
 
 const [page, site] = await Promise.all([shade.page(slug, locale), getSiteData(locale)])
-const data = await resolveData(page.content, page.locale)
+const [data, forms] = await Promise.all([resolveData(page.content, page.locale), resolveForms(page.content, page.locale)])
 ---
 
 <Base site={site} seo={page.seo} locale={page.locale} alternates={page.alternates}>
-  <BlockRenderer blocks={page.content} context={renderContext(page, site, false, data)} />
+  <BlockRenderer blocks={page.content} context={renderContext(page, site, false, data, forms)} />
 </Base>
