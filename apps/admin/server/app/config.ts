@@ -41,7 +41,9 @@ const Env = z.object({
   DEPLOY_DEBOUNCE_MS: z.coerce.number().int().min(0).default(30_000),
 
   /** JSON body limit for ordinary requests. Uploads have their own limit (MAX_UPLOAD_BYTES). */
-  BODY_LIMIT_BYTES: z.coerce.number().int().min(1024).default(1024 * 1024)
+  BODY_LIMIT_BYTES: z.coerce.number().int().min(1024).default(1024 * 1024),
+  /** Mollie's API. Only changed for tests (a local stand-in) or a proxy. */
+  MOLLIE_API_URL: z.url().default('https://api.mollie.com/v2')
 })
 
 export type Env = z.infer<typeof Env>

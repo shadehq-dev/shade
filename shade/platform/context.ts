@@ -29,4 +29,6 @@ export interface ServiceContext {
   payments?: PaymentProvider
   /** The CMS's public address (`PUBLIC_URL`), for links providers call back (payment webhooks). */
   publicUrl?: string
+  /** Mollie's API address (`MOLLIE_API_URL`); its default otherwise. Changed for tests (a local stand-in). */
+  mollieApiUrl?: string
 }

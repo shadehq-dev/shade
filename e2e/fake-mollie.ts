@@ -1,0 +1,49 @@
+import { createServer, type Server } from 'node:http'
+
+/**
+ * A stand-in for Mollie's API and hosted checkout, for the site tests (the API is pointed at it with
+ * MOLLIE_API_URL). It keeps payments in memory; its checkout page has one button that pays, calls the webhook
+ * like Mollie does (`id=tr_…`, form-encoded) and sends the customer back.
+ */
+export function startFakeMollie(port: number): Promise<Server> {
+  const payments = new Map<string, { status: string, value: string, currency: string, redirectUrl: string, webhookUrl: string }>()
+  const base = `http://localhost:${port}`
+  const server = createServer(async (request, response) => {
+    const chunks: Buffer[] = []
+    for await (const chunk of request) chunks.push(chunk as Buffer)
+    const body = Buffer.concat(chunks).toString('utf8')
+    const url = new URL(request.url ?? '/', base)
+    const json = (status: number, value: unknown) => {
+      response.writeHead(status, { 'content-type': 'application/json' })
+      response.end(JSON.stringify(value))
+    }
+
+    if (request.method === 'POST' && url.pathname === '/v2/payments') {
+      const input = JSON.parse(body) as { amount: { value: string, currency: string }, redirectUrl: string, webhookUrl: string }
+      const id = `tr_fake${payments.size + 1}`
+      payments.set(id, { status: 'open', value: input.amount.value, currency: input.amount.currency, redirectUrl: input.redirectUrl, webhookUrl: input.webhookUrl })
+      return json(201, { id, status: 'open', _links: { checkout: { href: `${base}/checkout/${id}` } } })
+    }
+    const payment = /^\/v2\/payments\/(tr_\w+)$/.exec(url.pathname)
+    if (request.method === 'GET' && payment && payments.has(payment[1]!)) {
+      const found = payments.get(payment[1]!)!
+      return json(200, { id: payment[1], status: found.status, amount: { value: found.value, currency: found.currency } })
+    }
+    if (request.method === 'POST' && /^\/v2\/payments\/tr_\w+\/refunds$/.test(url.pathname)) return json(201, { id: 're_fake1' })
+
+    const checkout = /^\/checkout\/(tr_\w+)(\/pay)?$/.exec(url.pathname)
+    if (checkout && payments.has(checkout[1]!)) {
+      const found = payments.get(checkout[1]!)!
+      if (request.method === 'GET') {
+        response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+        return response.end(`<!doctype html><title>Mollie (test)</title><p>Te betalen: € ${found.value}</p><form method="post" action="/checkout/${checkout[1]}/pay"><button>Betalen</button></form>`)
+      }
+      found.status = 'paid'
+      await fetch(found.webhookUrl, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: `id=${checkout[1]}` })
+      response.writeHead(303, { location: found.redirectUrl })
+      return response.end()
+    }
+    json(404, { detail: 'Not found' })
+  })
+  return new Promise(resolve => server.listen(port, '127.0.0.1', () => resolve(server)))
+}

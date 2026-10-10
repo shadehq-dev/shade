@@ -207,6 +207,20 @@ export async function checkout(ctx: ServiceContext, input: z.input<typeof Checko
   }
 }
 
+/**
+ * What is in a cart, as the shop sells it now: title and price per SKU (published variants only; others are
+ * left out, so the cart can drop them). **Public.**
+ */
+export async function cartLines(ctx: ServiceContext, skus: readonly string[]): Promise<{ sku: string, title: string, priceCents: number }[]> {
+  const variants = await publishedVariants(ctx.db, skus)
+  return skus.flatMap(sku => variants.has(sku) ? [{ sku, title: variants.get(sku)!.title, priceCents: variants.get(sku)!.priceCents }] : [])
+}
+
+/** The shop's shipping, for the cart's total. **Public.** */
+export async function shippingCents(ctx: ServiceContext): Promise<{ shippingCents: number }> {
+  return { shippingCents: (await shopSettings(ctx)).shippingCents }
+}
+
 /** Number and status of an order, for the confirmation page. **Public**: the order id is an unguessable uuid. */
 export async function orderStatus(ctx: ServiceContext, id: string): Promise<{ number: string, status: OrderStatus }> {
   const key = normalizeUuid(id)

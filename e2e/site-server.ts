@@ -23,6 +23,8 @@ import {
   createVisitorAuth,
   updateVisitorAccountSettings,
   updateAnalyticsSettings,
+  updatePaymentSettings,
+  registerDataSource,
   createUser,
   noopHooks,
   publishEntry,
@@ -40,12 +42,14 @@ import { createDb, runMigrations, tables } from '@shadecms/shade/db'
 
 import { PLUGINS } from '@shadecms/shade/plugins/catalog'
 import { PREVIEW_FILE } from './site-paths'
+import { startFakeMollie } from './fake-mollie'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const serverEntry = `${root}apps/admin/.output/server/index.mjs`
 const uploads = `${root}e2e/.data/site-uploads`
 const apiPort = process.env.SITE_API_PORT ?? '4311'
 const sitePort = process.env.SITE_PORT ?? '4322'
+const molliePort = Number(process.env.SITE_MOLLIE_PORT ?? '4313')
 const apiUrl = `http://localhost:${apiPort}`
 const siteUrl = `http://localhost:${sitePort}`
 const appSecret = randomBytes(48).toString('base64')
@@ -74,10 +78,13 @@ const text = (value: string) => ({ type: 'doc', content: [{ type: 'paragraph', c
 
 /** Seeds the content and returns a read token for the build. */
 async function seed(databaseUrl: string): Promise<string> {
-  registerCollections(builtinCollections)
-  registerCollectionActions(builtinCollections)
+  // The content model as the API has it: built-ins and the catalog's collections (the shop's products).
+  const collections = [...builtinCollections, ...PLUGINS.flatMap(plugin => plugin.collections ?? [])]
+  registerCollections(collections)
+  registerCollectionActions(collections)
   // Plugin blocks (the contact form) can be placed on pages.
   for (const plugin of PLUGINS) for (const block of plugin.blocks?.definitions ?? []) if (!getBlock(block.type)) registerBlock(block)
+  for (const plugin of PLUGINS) for (const source of plugin.dataSources ?? []) registerDataSource(source)
   const db = createDb(databaseUrl, { max: 1 })
   const ctx: ServiceContext = {
     db,
@@ -212,6 +219,29 @@ async function seed(databaseUrl: string): Promise<string> {
     ] } })
     await publishEntry(ctx, 'pages', signUpPage.id, {})
 
+    // The shop: payments with a test key (Mollie is the local stand-in), two products, product pages at /winkel/<slug>,
+    // the shop page, the cart and the order page.
+    await updatePaymentSettings(ctx, { provider: 'mollie', mollieApiKey: `test_${'e2e'.repeat(10)}` })
+    await db.insert(tables.plugins).values({ name: 'commerce', enabled: true, settings: { shippingCents: 495, reservationMinutes: 30, confirmationPath: 'bestelling', notify: '' } })
+    const mug = await createEntry(ctx, 'commerce-products', { data: { title: 'Mok', slug: 'mok', description: text('Een stevige mok.'), variants: [{ sku: 'MOK', label: '', priceCents: 1250, trackStock: true }] } })
+    await publishEntry(ctx, 'commerce-products', mug.id, {})
+    const poster = await createEntry(ctx, 'commerce-products', { data: { title: 'Poster', slug: 'poster', variants: [{ sku: 'POS-S', label: 'Klein', priceCents: 1500 }, { sku: 'POS-L', label: 'Groot', priceCents: 2500 }] } })
+    await publishEntry(ctx, 'commerce-products', poster.id, {})
+    const productTemplate = await createEntry(ctx, 'pages', { data: { title: 'Product', slug: 'sjabloon-product', templateFor: 'commerce-products', itemPath: 'winkel', content: [
+      { id: 'product-title', type: 'hero', variant: 'centered', props: { eyebrow: '', headline: { bind: 'title' }, subheadline: '', image: null, primaryLabel: '', primaryLink: null, secondaryLabel: '', secondaryLink: null } },
+      { id: 'product-buy', type: 'commerce.add-to-cart', variant: 'default', props: { variants: { bind: 'variants' }, buttonLabel: 'In winkelwagen', addedText: 'Toegevoegd.' } }
+    ] } })
+    await publishEntry(ctx, 'pages', productTemplate.id, {})
+    const shopPages = [
+      { title: 'Winkel', slug: 'winkel', noindex: false, block: { id: 'products', type: 'commerce.product-grid', variant: 'cards', props: { source: 'commerce.products', parameters: { sort: 'price', limit: 12, category: null }, show: [{ field: 'title', label: '' }, { field: 'price', label: '' }], columns: '3', buttonLabel: 'In winkelwagen', viewLabel: 'Bekijken', empty: '' } } },
+      { title: 'Winkelwagen', slug: 'winkelwagen', noindex: true, block: { id: 'cart', type: 'commerce.cart', variant: 'default', props: { headline: 'Je winkelwagen', emptyText: 'Je winkelwagen is leeg.', checkoutLabel: 'Afrekenen', termsLabel: '' } } },
+      { title: 'Bestelling', slug: 'bestelling', noindex: true, block: { id: 'status', type: 'commerce.order-status', variant: 'default', props: { paidText: 'Bedankt, je bestelling is betaald.', pendingText: 'We wachten op je betaling…', failedText: 'De betaling is niet gelukt.' } } }
+    ]
+    for (const shopPage of shopPages) {
+      const created = await createEntry(ctx, 'pages', { data: { title: shopPage.title, slug: shopPage.slug, seo: { noindex: shopPage.noindex }, content: [shopPage.block] } })
+      await publishEntry(ctx, 'pages', created.id, {})
+    }
+
     // Analytics on: the layout includes the counting script.
     await updateAnalyticsSettings(ctx, { enabled: true })
 
@@ -257,6 +287,7 @@ async function main(): Promise<void> {
   const databaseUrl = await prepareDatabase(process.env.E2E_DATABASE_URL ?? process.env.SHADE_TEST_DATABASE_URL ?? 'postgres://shade:shade@localhost:5432/shade')
   rmSync(uploads, { recursive: true, force: true })
   const token = await seed(databaseUrl)
+  await startFakeMollie(molliePort)
 
   const api = spawn(process.execPath, [serverEntry], {
     cwd: `${root}apps/admin`,
@@ -276,11 +307,16 @@ async function main(): Promise<void> {
       PLUGINS_DIR: `${root}shade/plugins`,
       // The site may post forms to the visitor routes (CORS).
       SITE_URL: siteUrl,
+      MOLLIE_API_URL: `http://localhost:${molliePort}/v2`,
       LOG_LEVEL: 'warn'
     }
   })
   children.push(api)
   await waitFor(`${apiUrl}/health`)
+  // Plugin tables exist once the API has migrated them: the mug's stock goes in now.
+  const db = createDb(databaseUrl, { max: 1 })
+  await db.$client.unsafe(`insert into commerce_stock (sku, on_hand, reserved) values ('MOK', 5, 0)`)
+  await db.$client.end()
 
   const siteEnv = { ...process.env, SHADE_API_URL: apiUrl, SHADE_API_TOKEN: token, SITE_URL: siteUrl, SHADE_MEDIA_BASE_URL: `${apiUrl}/uploads` }
   const build = spawnSync('pnpm', ['--filter', '@shadecms/site', 'build'], { cwd: root, stdio: 'inherit', env: siteEnv, shell: true })
