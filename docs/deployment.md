@@ -41,7 +41,7 @@ Small sites can skip the separate public container: run one API container with `
    | `STORAGE_DRIVER` | `local` (or `s3` + `STORAGE_S3_*` and `STORAGE_PUBLIC_BASE_URL`; examples per provider in `.env.example`) |
 
 5. Deploy, then check `https://cms.example.com/health`.
-6. Create the first admin from the container terminal: `node dist/create-admin.mjs --email … --name …` (prompts for the password; or pipe it in with `--password-stdin`).
+6. Create the first admin from the container terminal: `node .output/server/cli/create-admin.mjs --email … --name …` (prompts for the password; or pipe it in with `--password-stdin`).
 
 ## 3. Public role (visitor-facing routes)
 
@@ -67,7 +67,8 @@ isolated from editors ([decision 0002](decisions/0002-standalone-api.md)).
    (`https://cms.example.com`), `SITE_URL`, `SHADE_API_TOKEN` (the read token; prefer a build secret).
 2. **Preview**: same Dockerfile, **build target `preview`**, port `4321`, domain `https://preview.example.com`.
    Runtime variables `SHADE_API_URL` and `SHADE_API_TOKEN`. Only editors use it (inside the admin).
-3. Publish at least the home page, then deploy the static site once.
+3. Publish at least the home page (the page with an empty address; a new instance has no pages), then deploy the static
+   site once.
 
 **Or: one site container that builds itself** (Dockerfile target `runner`, decision 0017). The same image for
 every client: the code without content. On start, and on every publish, it builds the site from the client's CMS
@@ -81,7 +82,8 @@ into a fresh folder and switches to it in one step. Caddy serves it on `:8080`, 
 - CMS **Settings → Deployment → Deploy webhook URL**: `http://<site container>:8081/rebuild?token=<SITE_REBUILD_TOKEN>`.
   Port 8081 stays internal; `GET :8081/health` reports the last build.
 - A volume on `/app/apps/site/builds` keeps the current build (and one before it) across restarts, so the site is
-  served at once while the next build runs.
+  served at once while the next build runs. Use a named volume (Coolify's default): it takes over the folder's
+  owner from the image. A bind mount to a host folder must be writable by uid 1000.
 - Builds run one at a time; publishes during a build give one more build after it. A failed build keeps the
   previous site online.
 
