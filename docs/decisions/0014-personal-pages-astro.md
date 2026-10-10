@@ -36,3 +36,11 @@ A client needs something that is really an application rather than a website.
 
 Sources: https://docs.astro.build/en/guides/on-demand-rendering/,
 https://docs.astro.build/en/guides/server-islands/
+
+## Implemented (October 2026)
+- A block definition with `personal: true` renders through `PersonalBlock.astro` with `server:defer` on the site. Static pages keep a placeholder, and the site's Node server renders the block per request. In the editor's preview it renders at once, as for a visitor who is not signed in.
+- The island asks the API who the visitor is (`/api/visitor/auth/get-session`, decision 0016), forwarding their cookie, and passes them as `context.visitor`. Its answer is never cached.
+- The first personal block is core's **Account** block: a greeting and a link to /account, or an invitation to sign in.
+- Deployment: Caddy proxies `/_server-islands/*` to the Node server and `/api/visitor/*` to the API, so the visitor cookie belongs to the site's domain. `ASTRO_KEY` is fixed. See docs/deployment.md.
+- On-demand routes (whole pages per request) wait for a plugin that needs one (checkout, member pages).
+

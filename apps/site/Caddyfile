@@ -1,4 +1,7 @@
-# Static site (Docker target `static`). Pages, assets and media are plain files; nothing here calls the CMS.
+# Static site (Docker target `static`). Pages, assets and media are plain files. Two paths go elsewhere
+# (decision 0014), so visitors only ever talk to the site's own domain and its cookies:
+# - /_server-islands/* — personal blocks, rendered by the site's Node server (`SITE_SERVER_URL`);
+# - /api/visitor/*     — forms, bookings, accounts: the API's public role (`VISITOR_API_URL`).
 {
 	admin off
 	auto_https off
@@ -26,8 +29,23 @@
 	# Drafts only exist on the preview server.
 	respond /preview* 404
 
-	try_files {path} {path}/index.html {path}.html
-	file_server
+	# Personal blocks: rendered per visitor, never cached. Without a Node server they keep their placeholder.
+	handle /_server-islands/* {
+		header Cache-Control "private, no-store"
+		reverse_proxy {$SITE_SERVER_URL:http://shade-preview:4321}
+	}
+
+	# Visitor routes under the site's own domain, so the visitor's account cookie belongs to the site.
+	handle /api/visitor/* {
+		reverse_proxy {$VISITOR_API_URL:http://shade-api:4000} {
+			header_up Host {upstream_hostport}
+		}
+	}
+
+	handle {
+		try_files {path} {path}/index.html {path}.html
+		file_server
+	}
 
 	handle_errors {
 		rewrite * /404.html

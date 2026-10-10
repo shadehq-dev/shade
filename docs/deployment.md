@@ -69,6 +69,16 @@ isolated from editors ([decision 0002](decisions/0002-standalone-api.md)).
    Runtime variables `SHADE_API_URL` and `SHADE_API_TOKEN`. Only editors use it (inside the admin).
 3. Publish at least the home page, then deploy the static site once.
 
+**Visitors' personal parts and routes** (decision 0014). The static site's Caddy sends two paths on, so visitors
+only ever talk to `www.example.com`. That matters for visitor accounts: their cookie must belong to the site.
+- `/_server-islands/*` → the site's Node server (`SITE_SERVER_URL`, default `http://shade-preview:4321`). It
+  renders personal blocks, such as the Account block, per visitor. Without it they keep their empty placeholder.
+- `/api/visitor/*` → the API's public role (`VISITOR_API_URL`, default `http://shade-api:4000`). Build the site
+  with `SHADE_VISITOR_URL=https://www.example.com`, so forms and the account page post to the site's own domain.
+- Set the same `ASTRO_KEY` (`npx astro create-key`) as a build variable of both the static site and the Node
+  server. It encrypts what personal blocks receive. The static site is rebuilt on every publish while the
+  server keeps running, so a key that changed per build would break them.
+
 The static site contains every image its pages use (copied during the build), so it never calls the CMS.
 
 ## 6. Publishing → deploy

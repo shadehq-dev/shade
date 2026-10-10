@@ -207,6 +207,7 @@ async function seed(databaseUrl: string): Promise<string> {
     } })
     await publishEntry(ctx, 'forms', signUpForm.id, {})
     const signUpPage = await createEntry(ctx, 'pages', { data: { title: 'Aanmelden', slug: 'aanmelden', content: [
+      { id: 'who', type: 'account', variant: 'bar', props: { signedIn: 'Hallo {name}.', signedOut: 'Heb je een account?', accountLabel: 'Mijn account', signInLabel: 'Inloggen' } },
       { id: 'signup', type: 'form', variant: 'card', props: { form: signUpForm.id, headline: 'Meld je aan', intro: '', consentLabel: '' } }
     ] } })
     await publishEntry(ctx, 'pages', signUpPage.id, {})

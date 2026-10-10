@@ -68,6 +68,11 @@ export interface BlockDefinition<
    * `props.parameters` and `props.show` (`[{ field, label }]`). No children.
    */
   showsFields?: boolean
+  /**
+   * Differs per visitor (decision 0014): on the site it renders as a server island, on the site's server for each
+   * request, with the signed-in visitor in `context.visitor`. Static pages stay static around it.
+   */
+  personal?: boolean
 }
 
 /** Blocks that show a data source's items: a List (item template) or a block showing chosen fields. */
