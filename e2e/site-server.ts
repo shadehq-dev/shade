@@ -22,6 +22,7 @@ import {
   updateCalendar,
   createVisitorAuth,
   updateVisitorAccountSettings,
+  updateAnalyticsSettings,
   createUser,
   noopHooks,
   publishEntry,
@@ -209,6 +210,9 @@ async function seed(databaseUrl: string): Promise<string> {
       { id: 'signup', type: 'form', variant: 'card', props: { form: signUpForm.id, headline: 'Meld je aan', intro: '', consentLabel: '' } }
     ] } })
     await publishEntry(ctx, 'pages', signUpPage.id, {})
+
+    // Analytics on: the layout includes the counting script.
+    await updateAnalyticsSettings(ctx, { enabled: true })
 
     // Visitor accounts on, with one confirmed visitor (a generated password, like the admin's).
     await updateVisitorAccountSettings(ctx, { enabled: true })

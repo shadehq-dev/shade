@@ -1,0 +1,25 @@
+{
+  "analytics": {
+    "title": "Analytics",
+    "period": "Period",
+    "days": "Last {count} days",
+    "counting": "Counting visits",
+    "intro": "SHADE counts page views itself: no cookies, no IP addresses stored, nothing shared with other companies, so no cookie banner is needed for it. Visitors are recognised within one day only. Browsers that ask not to be tracked are not counted.",
+    "on": "Count page views",
+    "switchedOn": "Analytics are on",
+    "switchedOff": "Analytics are off",
+    "rebuilds": "The site is rebuilt to include or leave out the counting.",
+    "switchFailed": "Could not switch analytics",
+    "views": "Page views",
+    "visitors": "Visitors",
+    "viewsShort": "views",
+    "visitorsShort": "visitors",
+    "perDay": "Per day",
+    "chart": "Page views per day over the last {days} days",
+    "pages": "Most visited pages",
+    "page": "Page",
+    "empty": "No page views counted in this period.",
+    "referrers": "Came from",
+    "noReferrers": "No other sites linked here in this period."
+  }
+}

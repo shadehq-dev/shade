@@ -48,7 +48,8 @@
       "email": "E-mail",
       "payments": "Betalingen",
       "visitors": "Bezoekers",
-      "formSubmissions": "Formulierinzendingen"
+      "formSubmissions": "Formulierinzendingen",
+      "analytics": "Statistieken"
     },
     "dashboard": {
       "title": "Dashboard",

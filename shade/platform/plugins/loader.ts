@@ -97,7 +97,7 @@ export interface LoadPluginsOptions {
 /** Names a plugin may not take: core action namespaces and the URL prefixes the API uses. */
 const RESERVED_NAMES = new Set([
   ...CORE_ACTIONS.map(action => action.split('.')[0]!),
-  'collections', 'plugins', 'visitor', 'public', 'api', 'auth', 'mcp', 'core', 'shade', 'admin', 'uploads', 'payments', 'email', 'forms'
+  'collections', 'plugins', 'visitor', 'public', 'api', 'auth', 'mcp', 'core', 'shade', 'admin', 'uploads', 'payments', 'email', 'forms', 'analytics'
 ])
 
 const snake = (name: string) => name.replaceAll('-', '_')

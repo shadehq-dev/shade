@@ -78,4 +78,12 @@ again, differently.
   - Visitors post to `POST /api/visitor/forms/:id/submit`, rate-limited per IP. Only published forms and only their fields are accepted, each checked against its type. A honeypot and a fill-time check drop bots quietly. Only a keyed hash of the IP is kept.
   - Submissions keep labels with values (`form_submissions`), so they read right after a form changes. They are emailed to the form's addresses (reply-to: the first email field).
   - Admin: **Form submissions** (`collections.forms.read`). Read per form, download CSV (UTF-8 with BOM; values that would be spreadsheet formulas are defused), and delete one on request (`collections.forms.delete`).
+- **Analytics** (October 2026; `features/analytics`). SHADE counts page views itself, with no external service.
+  - No cookies are set, and no IP address or browser string is stored.
+  - A visitor is recognised within one day only, by a keyed hash of IP, browser and date (`analytics_seen`), deleted the next day. Visitors therefore add up per day.
+  - Bots, Do Not Track and Global Privacy Control are respected (not counted), as are the site's own paths.
+  - Stored: views and visitors per day and path (`analytics_daily`; path `''` is the whole site) and referring hosts per day (`analytics_referrers`). Days are days in Amsterdam.
+  - Switched on by admins. The site rebuilds; while on, `PublicSiteData.analytics` makes the layout include a small `sendBeacon` script (not in previews).
+  - The hit route (`POST /api/visitor/analytics/hit`) is rate-limited and always answers 204.
+  - Admin: an Analytics screen (`pages.read`) with totals, a daily chart, top pages and referrers over 7, 30 or 90 days.
 

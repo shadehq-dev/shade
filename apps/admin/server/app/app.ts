@@ -21,8 +21,9 @@ import { pluginCatalogRoutes } from './routes/admin/plugin-catalog'
 import { redirectRoutes } from './routes/admin/redirects'
 import { emailRoutes } from './routes/admin/email'
 import { paymentRoutes } from './routes/admin/payments'
-import { handlePaymentWebhook, isVisitorAccountsOn, submitForm, VISITOR_AUTH_PATH } from '@shadecms/shade/core'
-import { FormSubmitInput } from '@shadecms/shade/schema'
+import { handlePaymentWebhook, isVisitorAccountsOn, recordHit, submitForm, VISITOR_AUTH_PATH } from '@shadecms/shade/core'
+import { AnalyticsHit, FormSubmitInput } from '@shadecms/shade/schema'
+import { analyticsRoutes } from './routes/admin/analytics'
 import { formRoutes } from './routes/admin/forms'
 import { rateLimit } from './http/protection'
 import { body } from './http/input'
@@ -77,6 +78,12 @@ export function createApp(runtime: Runtime): Hono<AppEnv> {
     // The form builder's forms (decision 0012): five submissions per visitor per ten minutes.
     api.post('/visitor/forms/:id/submit', rateLimit({ limit: 5, windowMs: 10 * 60_000, key: 'ip', name: 'forms.submit' }), async c =>
       c.json(await submitForm(baseContext(runtime, 'api'), c.req.param('id'), await body(c, FormSubmitInput), { ip: requestMeta(c).ip })))
+    // Page views (decision 0012). Sent with sendBeacon as text, so no CORS preflight; always answers 204.
+    api.post('/visitor/analytics/hit', rateLimit({ limit: 120, windowMs: 60_000, key: 'ip', name: 'analytics.hit' }), async (c) => {
+      const parsed = AnalyticsHit.safeParse(JSON.parse(await c.req.text().catch(() => '') || 'null'))
+      if (parsed.success) await recordHit(baseContext(runtime, 'api'), parsed.data, { ip: requestMeta(c).ip, userAgent: requestMeta(c).userAgent })
+      return c.body(null, 204)
+    })
     // Visitor accounts (decision 0016): Better Auth's own endpoints, while an admin has switched them on.
     api.on(['GET', 'POST'], '/visitor/auth/*', async (c) => {
       if (!await isVisitorAccountsOn(runtime.db)) return c.json({ error: { code: 'NOT_FOUND', message: 'Not found' } }, 404)
@@ -109,6 +116,7 @@ export function createApp(runtime: Runtime): Hono<AppEnv> {
     api.route('/payments', paymentRoutes)
     api.route('/visitors', visitorRoutes)
     api.route('/forms', formRoutes)
+    api.route('/analytics', analyticsRoutes)
     // Editors' and token-authenticated module routes (`auth: 'session' | 'token'`).
     api.all('/plugins/:name/*', pluginDispatcher(['session', 'token'], '/api/plugins'))
   }
