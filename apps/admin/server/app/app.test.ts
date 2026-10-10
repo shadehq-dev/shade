@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createApp } from './app'
 import { loadConfig } from './config'
 import { createRuntime } from './runtime'
@@ -15,6 +15,25 @@ function app(env: Record<string, string> = {}) {
 }
 
 describe('api app', () => {
+  it('refuses to start with S3 storage but no bucket, keys or public URL', () => {
+    const errors: string[] = []
+    const error = vi.spyOn(console, 'error').mockImplementation((message: string) => void errors.push(message))
+    const exit = vi.spyOn(process, 'exit').mockImplementation(() => {
+      throw new Error('exit')
+    })
+    try {
+      expect(() => loadConfig({ DATABASE_URL: 'postgres://x', APP_SECRET: 'x'.repeat(32), STORAGE_DRIVER: 's3', STORAGE_S3_BUCKET: 'media' })).toThrow('exit')
+      expect(errors).toEqual([
+        '[config] STORAGE_S3_ACCESS_KEY_ID: STORAGE_S3_ACCESS_KEY_ID is required when STORAGE_DRIVER is s3',
+        '[config] STORAGE_S3_SECRET_ACCESS_KEY: STORAGE_S3_SECRET_ACCESS_KEY is required when STORAGE_DRIVER is s3',
+        '[config] STORAGE_PUBLIC_BASE_URL: STORAGE_PUBLIC_BASE_URL is required when STORAGE_DRIVER is s3'
+      ])
+    } finally {
+      error.mockRestore()
+      exit.mockRestore()
+    }
+  })
+
   it('answers the health check with its role', async () => {
     const res = await app({ SHADE_API_ROLE: 'public' }).request('/health')
     expect(res.status).toBe(200)

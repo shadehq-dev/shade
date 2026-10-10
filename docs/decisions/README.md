@@ -26,3 +26,4 @@ Read these before proposing a change of direction; add a new record instead of e
 | [0019](0019-dutch-and-european-market.md) | Built for the Dutch and European market | Accepted |
 | [0020](0020-email-icons-search.md) | Email (SMTP and Brevo), Lucide icons, Pagefind search | Accepted |
 | [0021](0021-posts-and-item-pages.md) | A built-in posts collection; how item pages work | Accepted |
+| [0022](0022-s3-with-the-aws-sdk.md) | S3 storage with the official AWS SDK | Accepted |
