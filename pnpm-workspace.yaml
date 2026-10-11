@@ -10,5 +10,6 @@ onlyBuiltDependencies:
   - vue-demi
 
 ignoredBuiltDependencies:
+  - better-sqlite3
   - unrs-resolver
   - sharp

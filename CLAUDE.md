@@ -6,6 +6,7 @@ SHADE (Self-Hosted Adaptive Data Engine) is a self-hosted, block-based CMS. Cont
 Claude implements features end to end: logic, admin UI, tests and docs. Dimitri reviews the PRs and makes the product decisions.
 - Read docs/decisions before proposing a change of direction; record new decisions there.
 - docs/roadmap.md lists the remaining steps in order; tick them off there as they land.
+- `docs/` is published as the docs site (shade-docs.rg-digital.dev, `apps/docs`, docs/docs-site.md). A change to what users can do updates its page there in the same PR.
 - Ask before adding a dependency.
 - Commit, push and merge only when asked. One PR per step, each leaving typecheck and tests green.
 - `pnpm lint` checks style and the folder rules (no server code in shared/admin/site parts); CI runs it.
@@ -25,6 +26,7 @@ Decisions 0009–0019 describe where the codebase is going. The stack below desc
 - pnpm workspaces monorepo, TypeScript strict. Packages use the @shadecms scope.
 - apps/admin: Nuxt 4 + Nuxt UI v4, based on the official Nuxt UI dashboard template. The admin screens are a single-page app (`app/`); the API is a Hono app in `server/app`, mounted by Nitro routes for `/api`, `/uploads` and `/health`. One image, roles `admin` (editors, build, MCP) and `public` (visitor-facing routes).
 - apps/site: Astro, static output; only /preview is server-rendered.
+- apps/docs: the docs site, Docus over the Markdown in `docs/`; a static build on Cloudflare Pages behind Cloudflare Access.
 - shade/ (`@shadecms/shade`): everything shared, organised by feature (see docs/architecture.md):
   - platform/: service context, errors, permissions, hooks, database client and migrations, module loader.
   - features/<name>/shared: browser-safe types and input schemas. features/<name>/server: tables (`*.sql.ts`), services, tests. features/<name>/admin: the feature's admin screens (pages, components, composables), mounted by apps/admin/modules/shade-features.ts.
