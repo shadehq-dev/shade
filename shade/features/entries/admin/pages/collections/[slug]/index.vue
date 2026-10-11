@@ -109,12 +109,12 @@ const columns = computed<TableColumn<Entry>[]>(() => [
     header: ({ table }) => h(UCheckbox, {
       'modelValue': table.getIsSomePageRowsSelected() ? 'indeterminate' : table.getIsAllPageRowsSelected(),
       'onUpdate:modelValue': (value: boolean | 'indeterminate') => table.toggleAllPageRowsSelected(!!value),
-      'ariaLabel': t('entries.list.selectAll')
+      'aria-label': t('entries.list.selectAll')
     }),
     cell: ({ row }) => h(UCheckbox, {
       'modelValue': row.getIsSelected(),
       'onUpdate:modelValue': (value: boolean | 'indeterminate') => row.toggleSelected(!!value),
-      'ariaLabel': t('entries.list.selectRow'),
+      'aria-label': t('entries.list.selectRow'),
       'onClick': (event: Event) => event.stopPropagation()
     })
   },
@@ -275,6 +275,7 @@ const hasQuery = computed(() => !!debouncedSearch.value || status.value !== 'any
             v-model="status"
             :items="statusItems"
             value-key="value"
+            :aria-label="t('entries.list.columns.status')"
             class="min-w-32"
           />
           <USelect
@@ -283,6 +284,7 @@ const hasQuery = computed(() => !!debouncedSearch.value || status.value !== 'any
             :model-value="filters[field.name] ?? 'any'"
             :items="filterItems(field)"
             value-key="value"
+            :aria-label="field.label"
             class="min-w-32"
             @update:model-value="filters = { ...filters, [field.name]: $event as string }"
           />

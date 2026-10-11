@@ -12,7 +12,8 @@
       "retry": "Opnieuw proberen",
       "remove": "Weghalen",
       "add": "Toevoegen",
-      "moreActions": "Meer acties"
+      "moreActions": "Meer acties",
+      "more": "Acties"
     },
     "errors": {
       "generic": "Er ging iets mis. Probeer het opnieuw."

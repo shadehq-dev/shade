@@ -34,3 +34,12 @@ service that moves visitor data outside the EU without the client choosing it.
 - An admin translation dependency (Nuxt's i18n module) is added when the admin screens move; confirmed then.
 - Commerce has to handle EU VAT rules when it is built.
 - Accessibility checks join the browser tests.
+
+## Implemented (October 2026, accessibility checks)
+- The browser tests check every kind of site page and the admin's main screens (the editor included) against WCAG 2.1 A and AA with axe (`@axe-core/playwright`, `e2e/a11y.ts`). A violation fails the test with the rule, the elements and the contrast found.
+- The site passed as built. In the admin, the checks found and fixed:
+  - Nuxt UI's 500 shades are too light for text and behind white text; light mode now uses darker shades for primary and the status colours, and for muted and dimmed text (`main.css`).
+  - Table row checkboxes and row-action buttons were unnamed: `ariaLabel` passed through `h()` never became `aria-label`.
+  - Filter selects had no name.
+  - The email log's scroll area couldn't be reached by keyboard.
+

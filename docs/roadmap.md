@@ -74,5 +74,4 @@ are listed below under the step that picks them up.
 ## Before launch
 - One image for every client from a registry (0017): release pipeline, waves, backups before migrations.
 - Follow `docs/deployment.md` on a test Coolify server.
-- Accessibility checks in the browser tests (0019).
 - Decide the license and ownership of SHADE's code.

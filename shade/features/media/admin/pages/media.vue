@@ -106,6 +106,7 @@ async function onDeleted(id: string) {
             v-model="type"
             :items="typeFilter"
             value-key="value"
+            :aria-label="t('media.detail.type')"
             class="min-w-32"
           />
           <UCheckbox v-model="missingAlt" :label="t('media.library.missingAlt')" />
