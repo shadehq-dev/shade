@@ -1,0 +1,231 @@
+# Media
+
+The media library holds every image and document (PDF) the website uses. Editors upload files once and pick
+them in pages, collections and settings. The CMS makes resized copies of images and removes hidden location data.
+When the site is built, the files are copied into the static website. Files are stored on the server's disk or
+in an S3-compatible bucket, whichever the instance is set up for.
+
+## What users can do
+
+**Editors and admins**
+- Upload one or more files by dropping them on the library or choosing them: JPEG, PNG, WebP, AVIF, GIF and PDF,
+  up to 20 MB each.
+- Browse the library as a grid of tiles, newest first, 48 per page. Search by name or alt text. Filter by type
+  (*All types*, *Images*, *GIFs*, *Documents (PDF)*) and by *Missing alt text*.
+- Open an item in a side panel to:
+  - write its **alt text** (the description for people who can't see the image), and alt text for each of the
+    site's other languages;
+  - set the **focal point**: the part of the image that stays visible when the site crops it;
+  - rename it (the name is only shown in the library);
+  - see its size, type, number of generated sizes and upload time, and open the original;
+  - see **where it is used**, with links to that content;
+  - delete it, if it is not used anywhere.
+- Choose an image or a document in an image field, a file field or a block, and upload new files from that
+  picker. When the chosen image has no alt text, the picker asks for it before using it.
+
+**AI users** (through MCP)
+- Search the library, list images without alt text, and set alt text. Nothing else.
+
+**Visitors**
+- See images in the size and format their browser handles best, cropped around the focal point.
+- Download documents placed with the Download block.
+
+## Who may do it
+
+| Action | Permission | Roles |
+| --- | --- | --- |
+| See the library, usage, pick media | `media.read` | admin, editor, ai |
+| Upload | `media.upload` | admin, editor |
+| Change alt text | `media.update` | admin, editor, ai |
+| Change focal point or name | `media.update` | admin, editor (ai: refused, alt text only) |
+| Delete | `media.delete` | admin, editor |
+
+Permissions are in `shade/platform/permissions.ts`. The limit for `ai` is enforced in `updateMedia`, which
+refuses (FORBIDDEN) rather than silently ignoring a focal point or name. `media.upload` and `media.delete` are also
+on the MCP block list (`MCP_FORBIDDEN_ACTIONS` in `shade/features/ai/server/mcp/tools.ts`). The read-scope API
+token used by site builds also reads media (`getPublicMedia` needs `media.read`).
+
+## In the admin
+
+**Media** (sidebar entry *Media*, route `/media`, shortcut `g` `m`; also *Media library* on the dashboard).
+Shown to users with `media.read`.
+
+- Top bar: the item count, a search box (*Search filename or alt text…*), a type select and a *Missing alt text*
+  checkbox.
+- Upload area (only with `media.upload`): *Drop images here or click to choose*, with the hint *JPEG, PNG, WebP,
+  AVIF or GIF · up to 20 MB each · location data is removed*. Each file is sent separately, so one bad file gets
+  its own error toast and the others still upload. Afterwards a toast reminds: *Add alt text before publishing
+  pages that use them.*
+- Grid of tiles. Images show a thumbnail positioned on the focal point and a *No alt* badge when alt text is
+  missing. Documents show a file icon and their name. Empty states: *No media yet* or *Nothing matches*.
+
+**Detail panel** (click a tile). The title is the file name.
+- Images: the focal point picker. Click or drag on the image; arrow keys move the point by 1% (Shift: 10%);
+  Escape or *Reset to centre* clears it. Three small previews show 1:1, 16:9 and 4:5 crops. Disabled for AI users.
+- Documents: an *Open the document* button instead of the image; no alt text fields.
+- *Alt text* (max 300 characters), and *Alt text (&lt;language&gt;)* for every other site language. An empty
+  translation means the default language's alt text is used.
+- *Name*: display name only; the stored file keeps its key.
+- Facts: *Size*, *Type* (with the number of generated sizes), *Uploaded*, *Original* (*Open in new tab*).
+- *Used in*: each entry or the site settings, the field path (`seo.image`, `content`), and whether it is used
+  in the *draft*, *live only*, or *live and draft*. Each title links to where it can be edited.
+- Footer: *Delete* (with a confirm dialog: *The file and all its sizes are removed. This cannot be undone.*) and
+  *Save* (only enabled when something changed; Ctrl/Cmd+S also saves). Only changed fields are sent.
+
+**Media picker** (`MediaPicker.vue`), opened from fields:
+- Image fields (`FieldImage`): title *Choose image*, shows only images; button *Use image*. The field shows a
+  thumbnail and warnings *No alt text* or *Image no longer exists*.
+- File fields (`FieldFile`) and the Download block: shows only PDFs; button *Use file*. The field shows the
+  file name (a link to the file) and *Choose file* / *Change file*.
+- Search, pagination (24 per page), an *Upload* button, double-click to choose. A selected image without alt
+  text gets an alt text input; it is saved when the image is used (a warning, not a block: publishing enforces it).
+
+All texts are in `shade/features/media/admin/locales/{en,nl}.json`; the admin is also available in Dutch.
+
+## On the website
+
+- **Images**: block components render images with `shade/features/media/site/Image.astro` (used by Hero, Cards,
+  Section and the shop's product grid). It outputs a `<picture>` with AVIF and WebP sources listing every
+  generated width, a `sizes` attribute, and the original as fallback `<img>` with width and height (no layout
+  shift). With `fit="cover"` the image is cropped around the focal point. Alt text is in the page's language,
+  falling back to the default language. The Hero block loads its image with `priority` (eager, high fetch priority).
+- **Download block**: a PDF with a title, short description and link label, in a *Card* or *Link* variant. It
+  shows "PDF" and the file size (kB or MB) and links with the `download` attribute.
+- **Files are part of the site**: after the Astro build, the `staticMedia` integration
+  (`apps/site/src/integrations/static-media.ts`) finds every URL starting with the media base URL in the built
+  HTML, XML, JSON, CSS and text files, downloads each file once (6 at a time, 2 retries) into `/media/<key>`, and
+  rewrites the references. Visitors never request the CMS. A missing file fails the build. See decision
+  [0004](../decisions/0004-static-site-and-media.md).
+- The `/preview` server is not rebuilt; drafts load media straight from the CMS URLs (editors only).
+
+## Rules and limits
+
+**Uploads**
+- Maximum 20 MB per file (`MAX_UPLOAD_BYTES`). A request may hold several files, up to 200 MB in total.
+- The type is recognised from the file's content, never from its name or the type the browser claims. Accepted:
+  JPEG, PNG, WebP, AVIF, GIF, and PDF (a file whose first 1024 bytes contain `%PDF-`). Anything else is refused
+  with *Unsupported file type … use JPEG, PNG, WebP, AVIF, GIF or PDF*.
+- SVG is deliberately not accepted: it can carry scripts and would be served from the CMS origin. HEIC is
+  recognised but refused.
+- Images above about 100 megapixels are refused (protection against "decompression bombs").
+- File names are cleaned for display: folders and control characters removed, max 200 characters.
+- The stored key is `media/<yyyy>/<mm>/<uuid>.<ext>`, with the extension from the detected type.
+
+**Images**
+- EXIF, XMP and IPTC metadata (GPS location, camera serial numbers) is removed before storing; colour profiles
+  are kept. The EXIF orientation is applied, so portrait photos stay portrait.
+- Variants: widths 320, 640, 960, 1280, 1920 and 2560 that are smaller than the original, plus the original
+  width, each in AVIF and WebP. Images are never upscaled. Keys: `media/<yyyy>/<mm>/<uuid>-<width>.<format>`.
+- Animated GIFs (and other multi-frame images) get no variants; the original is served, animation kept.
+- Alt text: max 300 characters per language. Translations may only use the site's other languages (VALIDATION
+  otherwise). An empty translation removes it.
+- **Publishing**: a page or entry that uses an image without alt text (in the default language) cannot be
+  published: *Image "…" needs alt text before publishing*. Referencing a media item that no longer exists is
+  also refused.
+- Changing alt text (any language) or the focal point of an item used in published content requests a site
+  rebuild. Renaming does not.
+
+**Documents (PDF)**
+- Stored as uploaded: no variants, no dimensions (stored as 0 × 0), no alt text, no focal point.
+- The *Missing alt text* filter and the publishing alt text check skip documents.
+
+**Deleting**
+- An item that is used cannot be deleted (CONFLICT): *"…" is still used in About, … Remove it there first.*
+  "Used" means: in an image or file field or inside a block tree of any collection's working copy or published
+  version, or as the default social image in the site settings.
+- Older versions in the history do not count; their reference becomes empty when the item is deleted.
+- The database row goes first; then the original and all variants are removed from storage. A failed file
+  delete leaves an orphan file, never a broken reference.
+
+**Storage**
+- `STORAGE_DRIVER=local` (default): files on disk under `STORAGE_LOCAL_ROOT` (a Docker volume in production),
+  written atomically (temp file, then rename). Empty month folders are tidied on delete. Keys with `..`,
+  backslashes, absolute paths or empty segments are refused.
+- `STORAGE_DRIVER=s3`: any S3-compatible bucket via the official AWS SDK (decision
+  [0022](../decisions/0022-s3-with-the-aws-sdk.md)). Settings `STORAGE_S3_BUCKET`, `_REGION`, `_ENDPOINT`,
+  `_ACCESS_KEY_ID`, `_SECRET_ACCESS_KEY`, `_FORCE_PATH_STYLE`, `_PREFIX`. `.env.example` gives examples for
+  Scaleway (`nl-ams`), Hetzner (`fsn1`), Cloudflare R2 and AWS. The app refuses to start when bucket, keys or
+  `STORAGE_PUBLIC_BASE_URL` are missing. Objects get `Cache-Control: public, max-age=31536000, immutable`. Each
+  call times out after 30 seconds; errors never contain credentials.
+- **Public URLs**: `STORAGE_PUBLIC_BASE_URL`, or `${PUBLIC_URL}/uploads` when empty (local only). With the local
+  driver the admin serves `/uploads/*` itself: only `jpg`, `jpeg`, `png`, `webp`, `avif`, `gif` and `pdf`, cached
+  for a year, `nosniff`, a `default-src 'none'` CSP for images, and `Cross-Origin-Resource-Policy: cross-origin`
+  so `/preview` can load them. With S3, `/uploads` serves nothing. The `public` API role answers 404 on `/uploads`.
+- The site build downloads from `SHADE_MEDIA_BASE_URL`, or `${SHADE_API_URL}/uploads` when empty. With S3 this
+  must be set to the bucket's public URL.
+
+## For developers
+
+- **Feature folder** `shade/features/media/`:
+  - `shared/media.ts`: accepted types, size limit, variant widths, `Media`, `MediaListQuery`,
+    `UpdateMediaInput`, `MediaUsage`.
+  - `server/media.ts`: `listMedia`, `getMedia`, `uploadMedia` (images and, via `uploadDocument`, PDFs),
+    `updateMedia`, `getMediaUsage`, `deleteMedia`.
+  - `server/images.ts`: sharp (`readImageInfo`, `stripMetadata`, `createVariants`).
+  - `server/storage/`: the `StorageDriver` interface (`put`, `get`, `delete`, `exists`, `url`), `local.ts`,
+    `s3.ts`. The driver is chosen in `apps/admin/server/app/runtime.ts`; config in
+    `apps/admin/server/app/config.ts`.
+  - `server/media.sql.ts`: tables `media` (file name, storage key, mime, size, width, height, alt, focal,
+    variants as jsonb, created by/at) and `media_locales` (alt text per language, deleted with the item).
+  - `admin/`: `pages/media.vue`, `components/MediaDetailSlideover.vue`, `MediaFocalPointPicker.vue`,
+    `MediaPicker.vue`, `composables/useMedia.ts` (cache, per-file upload, `thumbnailUrl`).
+  - `site/Image.astro`: the responsive image, exported through `@shadecms/shade/site`.
+- **Usage lookup**: `findMediaUsers` in `shade/features/entries/server/refs.ts` (also `altTextIssues` and
+  `missingReferenceIssues` for publishing); block trees are scanned by `findMediaReferences`
+  (`shade/fields/blocks/server.ts`).
+- **Fields and blocks**: `shade/fields/image` and `shade/fields/file` store `{ mediaId }` in a `<name>_id`
+  column referencing `media`. Download block: `shade/blocks/definitions/download.ts`,
+  `shade/blocks/astro/blocks/Download.astro`.
+- **API** (`apps/admin/server/app/routes/admin/media.ts`, mounted at `/api/media`):
+  - `GET /api/media` (`page`, `perPage`, `search`, `mime` exact or `image/*`, `missingAlt`)
+  - `POST /api/media` multipart, one or more parts named `file`; returns the created items (201)
+  - `GET /api/media/:id`, `PATCH /api/media/:id`, `DELETE /api/media/:id` (204, 409 when used)
+  - `GET /api/media/:id/usage`
+  - `GET /api/public/media?ids=…&locale=…` (read token, max 100 ids; `getPublicMedia` in
+    `shade/features/publishing/server/public.ts`)
+  - `GET /uploads/*` (local driver only; `apps/admin/server/app/routes/admin/uploads.ts`)
+- **Audit** actions `media.upload`, `media.update` (with alt before/after), `media.delete`. **Hook**
+  `onMediaUpload` runs after an upload is committed. Updates may call `ctx.deploy.request`.
+- **MCP tools**: `search_media`, `list_media_without_alt_text`, `set_alt_text`.
+- **Site build**: `apps/site/src/integrations/static-media.ts`, registered in `apps/site/astro.config.mjs`.
+
+## Tests
+
+- `shade/features/media/server/media.test.ts` (Postgres integration): upload with sniffed type, stripped metadata
+  and variants; refusal of disallowed files whatever they claim; PDFs as documents; list filters; AI may only
+  change alt text; alt text per language; usage (fields, block trees, settings, published-only), delete guard and
+  rebuild on live changes; delete removes every stored file.
+- `shade/features/media/server/images.test.ts`: type sniffing and EXIF orientation, non-images, metadata
+  stripping, GIF animation kept, variants without upscaling.
+- `shade/features/media/server/storage/local.test.ts`: key safety (path traversal), write/read/delete, tidy
+  folders, URLs.
+- `shade/features/media/server/storage/s3.test.ts`: against an in-memory S3 (signing, path-style and
+  virtual-host addressing, prefix, cache header, errors without credentials); against a real server when
+  `SHADE_TEST_S3_ENDPOINT` is set (not in CI).
+- `apps/site/src/integrations/static-media.test.ts`: copies each referenced file once and rewrites references;
+  a missing file fails the build.
+- `shade/features/publishing/server/public.test.ts`: `getPublicMedia` returns alt text per language.
+- `e2e/tests/media.spec.ts` (Playwright): upload an image and set alt text in two languages; upload a PDF,
+  filter on *Documents (PDF)*, and choose it in a Download block's file field.
+
+## Open points
+
+- **No list view**: the library is a grid only; there is no grid/list toggle or sorting other than newest first.
+- **Upload texts mention images only**: the dropzone says *Drop images here* and its hint lists JPEG–GIF, but PDFs
+  are accepted too. The toast for several uploads says *Uploaded {count} images*, also for PDFs.
+- **Document details show image facts**: for a PDF the panel shows *Size* as "0 × 0 · … KB" and *Type* with
+  "0 generated sizes".
+- **The file field's `accept` option is not used**: `FileField.accept` exists (the Download block sets
+  `['application/pdf']`), but `FieldFile` always opens the picker with PDFs only, and the server does not check
+  it. Likewise the server does not check that an image field holds an image or a file field a document; only the
+  picker's filter does.
+- **Comment drift**: the delete route says it refuses when used by "a page, global or the settings" (globals are
+  now collections); the S3 driver calls keys "content-addressed", but keys are random UUIDs (never rewritten, so
+  the long cache is still safe).
+- **Build re-downloads every file**: `copyMediaIntoBuild` skips writing a file that exists with the same size,
+  but only after downloading it, so incremental builds still download everything.
+- **Orphans**: a failed storage delete leaves a file behind; there is no cleanup job for orphaned files.
+- **No replace or crop**: a file cannot be replaced in place, and there is no manual crop; only the focal point.
+- **SVG** stays excluded until there is sanitisation (`shared/media.ts`).
+- Alt text for the media library is required only in the default language; missing translations fall back
+  silently (see [Languages](languages.md)).
