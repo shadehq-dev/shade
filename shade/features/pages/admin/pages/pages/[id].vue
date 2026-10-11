@@ -144,6 +144,7 @@ async function onRestored() {
         :page-id="pageId"
         :published-version-id="editor.state.value.page?.publishedVersionId ?? null"
         :base-version-id="editor.state.value.baseVersionId"
+        :language="editor.state.value.language"
         @restored="onRestored"
       />
     </template>

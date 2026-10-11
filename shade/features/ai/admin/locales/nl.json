@@ -32,11 +32,6 @@
         "failed": "Terugdraaien mislukt"
       },
       "diff": {
-        "added": "Toegevoegd",
-        "removed": "Verwijderd",
-        "moved": "Verplaatst",
-        "changed": "Gewijzigd",
-        "style": "stijl",
         "none": "Geen blokwijzigingen (de paginatekst of instellingen kunnen wel gewijzigd zijn)."
       }
     }

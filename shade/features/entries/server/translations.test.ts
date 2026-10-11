@@ -7,6 +7,7 @@ import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../
 import { noopHooks } from '../../../platform/hooks'
 import { registerCollectionActions, resetPermissions } from '../../../platform/permissions'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
+import { getPageVersion } from '../../pages/server/pages'
 import { builtinCollections, clearCollections, registerCollections } from '../shared'
 import { createEntry, getEntry, getEntryVersion, getSingleton, restoreEntryVersion, saveEntry } from './collections'
 
@@ -97,6 +98,12 @@ describe.skipIf(!TEST_DATABASE_URL)('entries in other languages', () => {
     expect(content.map(node => node.props.headline)).toEqual(['Welcome home', 'Onze diensten'])
     expect(content[0]!.props.image).toBeNull()
     expect(en.meta.missing).toEqual(['content.0.props.subheadline', 'content.1.props.headline', 'content.1.props.subheadline'])
+
+    // A page version reads in a language too (history comparison); the default language without one.
+    const headlines = async (locale?: string) =>
+      (await getPageVersion(admin(), page.id, en.meta.latestVersionId!, locale ? { locale } : {})).content.map(node => node.props.headline)
+    expect(await headlines('en')).toEqual(['Welcome home', 'Onze diensten'])
+    expect(await headlines()).toEqual(['Welkom thuis', 'Onze diensten'])
   })
 
   it('keeps repeater translations with their items when the default language reorders them', async () => {

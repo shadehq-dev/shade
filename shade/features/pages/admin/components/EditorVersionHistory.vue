@@ -1,6 +1,9 @@
 <script setup lang="ts">
+import { diffBlocks } from '../../../../blocks/tree/diff'
 import type { BlockNode } from '../../../../blocks/types'
 import type { Paginated } from '../../../../platform/common'
+import { diffEntryData, type FieldChange } from '../../../entries/shared/diff'
+import type { FieldDescriptor } from '../../../entries/shared/fields'
 
 /** What both page and entry histories return (pages: `PageVersionSummary`, entries: `EntryVersionSummary`). */
 interface VersionSummary {
@@ -21,6 +24,10 @@ interface LoadedVersion {
  * Version history slide-over for pages and collection entries: newest first, a preview of each version's blocks
  * (when it has any) and "Restore", which copies that version into a new one (history is never rewritten). Uses the
  * editor's `baseVersionId` for the conflict guard; without it, the newest version in the list.
+ *
+ * Opening an older version also compares it with the newest one ("changes since this version"): field by field
+ * with `fields` (entries), block by block otherwise (pages). Versions load in `language`, the language being edited,
+ * so translated text is compared too.
  */
 const props = defineProps<{
   /** Page id; or use `basePath` for other entries. */
@@ -31,6 +38,10 @@ const props = defineProps<{
   baseVersionId?: string | null
   /** Permission needed to restore (default `pages.update`). */
   canRestore?: boolean
+  /** The collection's fields, to compare versions field by field. Without them only blocks are compared. */
+  fields?: readonly FieldDescriptor[]
+  /** The language being edited; null or missing for the default language. */
+  language?: string | null
 }>()
 
 const base = computed(() => props.basePath ?? `/api/pages/${props.pageId}`)
@@ -65,28 +76,65 @@ async function load(page = 1) {
 
 watch(open, (isOpen) => {
   if (!isOpen) return
-  expanded.value = null
+  reset()
   void load()
   void loadBlocks().catch(() => {})
 })
 
 const hasMore = computed(() => versions.value.items.length < versions.value.total)
 
-// Preview: the version's blocks as an outline (type and headline-like text).
+// An opened version: its blocks as an outline (type and headline-like text) and, for older versions, what changed
+// since. Versions never change, so loaded ones are kept while the panel is open.
 const expanded = ref<string | null>(null)
 const previews = ref<Record<string, BlockNode[] | null>>({})
+const comparisons = ref<Record<string, FieldChange[]>>({})
+let loadedVersions = new Map<string, Promise<LoadedVersion>>()
+
+function reset() {
+  expanded.value = null
+  previews.value = {}
+  comparisons.value = {}
+  loadedVersions = new Map()
+}
+
+function fetchVersion(id: string): Promise<LoadedVersion> {
+  let loaded = loadedVersions.get(id)
+  if (!loaded) {
+    loaded = $fetch<LoadedVersion>(`${base.value}/versions/${id}`, { query: props.language ? { locale: props.language } : {} })
+    loaded.catch(() => loadedVersions.delete(id))
+    loadedVersions.set(id, loaded)
+  }
+  return loaded
+}
+
+function blocksOf(version: LoadedVersion): BlockNode[] | null {
+  const blocks = version.content ?? version.data?.content
+  return Array.isArray(blocks) ? blocks as BlockNode[] : null
+}
+
+function compare(before: LoadedVersion, after: LoadedVersion): FieldChange[] {
+  if (props.fields) return diffEntryData(props.fields, before.data ?? {}, after.data ?? {})
+  const changes = diffBlocks(blocksOf(before) ?? [], blocksOf(after) ?? [])
+  return changes.length ? [{ kind: 'blocks', path: ['content'], labels: [], changes }] : []
+}
+
 async function toggle(version: VersionSummary) {
   expanded.value = expanded.value === version.id ? null : version.id
-  if (expanded.value && previews.value[version.id] === undefined) {
-    try {
-      const loaded = await $fetch<LoadedVersion>(`${base.value}/versions/${version.id}`)
-      const blocks = loaded.content ?? loaded.data?.content
-      previews.value[version.id] = Array.isArray(blocks) ? blocks as BlockNode[] : null
-    } catch (error) {
-      toast.add({ title: t('pages.history.versionLoadFailed'), description: apiErrorMessage(error), color: 'error' })
-    }
+  if (!expanded.value || previews.value[version.id] !== undefined) return
+  const latest = versions.value.items[0]
+  try {
+    const [loaded, newest] = await Promise.all([
+      fetchVersion(version.id),
+      latest && latest.id !== version.id ? fetchVersion(latest.id) : null
+    ])
+    if (newest) comparisons.value[version.id] = compare(loaded, newest)
+    previews.value[version.id] = blocksOf(loaded)
+  } catch (error) {
+    toast.add({ title: t('pages.history.versionLoadFailed'), description: apiErrorMessage(error), color: 'error' })
   }
 }
+
+const changeLabel = (change: FieldChange) => change.labels.join(' › ')
 
 function summaryOf(props: Record<string, unknown>): string {
   for (const key of ['headline', 'title', 'heading', 'label']) {
@@ -111,6 +159,8 @@ async function restore(version: VersionSummary) {
     toast.add({ title: t('pages.history.restored'), description: t('pages.history.restoredDescription'), color: 'success' })
     // Pages answer with the new version, entries with the entry.
     emit('restored', restored.meta?.latestVersionId ?? restored.id)
+    // The newest version changed, so every comparison is out of date.
+    reset()
     await load()
   } catch (error) {
     const api = apiErrorOf(error)
@@ -127,7 +177,12 @@ async function restore(version: VersionSummary) {
   <USlideover v-model:open="open" :title="t('pages.history.title')">
     <template #body>
       <ul class="flex flex-col divide-y divide-default">
-        <li v-for="(version, index) in versions.items" :key="version.id" class="py-3">
+        <li
+          v-for="(version, index) in versions.items"
+          :key="version.id"
+          class="py-3"
+          data-testid="version"
+        >
           <div class="flex items-center gap-3">
             <button type="button" class="min-w-0 flex-1 text-left" @click="toggle(version)">
               <p class="text-sm font-medium text-highlighted" :title="new Date(version.createdAt).toLocaleString(locale)">
@@ -155,22 +210,58 @@ async function restore(version: VersionSummary) {
               @click="restore(version)"
             />
           </div>
-          <ol v-if="expanded === version.id" class="mt-2 flex flex-col gap-1 rounded-md bg-elevated/50 p-2 text-sm">
-            <li v-if="previews[version.id] === undefined" class="text-muted">
+          <div v-if="expanded === version.id" class="mt-2 flex flex-col gap-3 rounded-md bg-elevated/50 p-2 text-sm">
+            <p v-if="previews[version.id] === undefined" class="text-muted">
               {{ t('pages.history.loading') }}
-            </li>
-            <li v-else-if="previews[version.id] === null" class="text-muted">
-              {{ version.note ?? t('pages.history.savedVersion') }}
-            </li>
-            <li v-else-if="!previews[version.id]!.length" class="text-muted">
-              {{ t('pages.history.noBlocks') }}
-            </li>
-            <li v-for="block in previews[version.id] ?? []" :key="block.id" class="flex items-center gap-2">
-              <UIcon :name="byType.get(block.type)?.icon ?? 'i-lucide-square'" class="size-4 shrink-0 text-muted" />
-              <span class="font-medium">{{ byType.get(block.type)?.label ?? block.type }}</span>
-              <span class="truncate text-muted">{{ summaryOf(block.props) }}</span>
-            </li>
-          </ol>
+            </p>
+            <template v-else>
+              <section v-if="comparisons[version.id]" data-testid="version-changes">
+                <p class="mb-1 font-medium text-highlighted">
+                  {{ t('pages.history.compare') }}
+                </p>
+                <p v-if="!comparisons[version.id]!.length" class="text-muted">
+                  {{ t('pages.history.compareNone') }}
+                </p>
+                <ul v-else class="flex flex-col gap-2">
+                  <li v-for="change in comparisons[version.id]" :key="change.path.join('.')">
+                    <span v-if="change.kind === 'field'" class="flex items-start gap-2">
+                      <UBadge
+                        color="warning"
+                        variant="subtle"
+                        :label="t('pages.changes.changed')"
+                        class="shrink-0"
+                      />
+                      <span class="font-medium">{{ changeLabel(change) }}</span>
+                    </span>
+                    <template v-else>
+                      <p v-if="change.labels.length" class="mb-1 font-medium">
+                        {{ changeLabel(change) }}
+                      </p>
+                      <BlockChangeList :changes="change.changes" />
+                    </template>
+                  </li>
+                </ul>
+              </section>
+              <section>
+                <p v-if="comparisons[version.id] && previews[version.id]" class="mb-1 font-medium text-highlighted">
+                  {{ t('pages.history.blocksInVersion') }}
+                </p>
+                <ol class="flex flex-col gap-1">
+                  <li v-if="previews[version.id] === null" class="text-muted">
+                    {{ version.note ?? t('pages.history.savedVersion') }}
+                  </li>
+                  <li v-else-if="!previews[version.id]!.length" class="text-muted">
+                    {{ t('pages.history.noBlocks') }}
+                  </li>
+                  <li v-for="block in previews[version.id] ?? []" :key="block.id" class="flex items-center gap-2">
+                    <UIcon :name="byType.get(block.type)?.icon ?? 'i-lucide-square'" class="size-4 shrink-0 text-muted" />
+                    <span class="font-medium">{{ byType.get(block.type)?.label ?? block.type }}</span>
+                    <span class="truncate text-muted">{{ summaryOf(block.props) }}</span>
+                  </li>
+                </ol>
+              </section>
+            </template>
+          </div>
         </li>
       </ul>
       <div v-if="hasMore" class="flex justify-center pt-3">

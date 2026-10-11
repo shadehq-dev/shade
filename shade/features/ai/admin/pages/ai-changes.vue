@@ -2,7 +2,7 @@
 import type { DropdownMenuItem, TableColumn } from '@nuxt/ui'
 import type { AiChange, PageVersion } from '../../../pages/shared/pages'
 import type { Paginated } from '../../../../platform/common'
-import { diffBlocks, type BlockChange } from '../utils/diff'
+import { diffBlocks, type BlockChange } from '../../../../blocks/tree/diff'
 
 /**
  * Page changes the AI made through MCP, for review: awaiting review (still the page's latest version) or all.
@@ -13,7 +13,7 @@ const { t } = useI18n()
 const toast = useToast()
 const confirm = useConfirm()
 const can = useCan()
-const { byType, load: loadDefinitions } = useBlockDefinitions()
+const { load: loadDefinitions } = useBlockDefinitions()
 useSeoMeta({ title: () => t('ai.changes.title') })
 
 const UBadge = resolveComponent('UBadge')
@@ -102,16 +102,6 @@ const columns = computed<TableColumn<AiChange>[]>(() => [
     ))
   }
 ])
-
-const kindLabel = (change: BlockChange) => t(`ai.changes.diff.${change.kind}`)
-const kindColor = (change: BlockChange) => ({ added: 'success', removed: 'error', moved: 'neutral', changed: 'warning' } as const)[change.kind]
-const blockLabel = (change: BlockChange) => byType.value.get(change.block.type)?.label ?? change.block.type
-function propLabels(change: BlockChange): string {
-  if (change.kind !== 'changed') return ''
-  const fields = byType.value.get(change.block.type)?.fields ?? []
-  const names = change.props.map(name => fields.find(field => field.name === name)?.label ?? name)
-  return [...names, ...(change.variant ? [t('ai.changes.diff.style')] : [])].join(', ')
-}
 </script>
 
 <template>
@@ -144,20 +134,7 @@ function propLabels(change: BlockChange): string {
           <p v-else-if="!diff.length" class="text-sm">
             {{ t('ai.changes.diff.none') }}
           </p>
-          <ul v-else class="flex flex-col gap-2" data-testid="ai-diff">
-            <li v-for="(change, index) in diff" :key="`${change.kind}-${change.block.id}-${index}`" class="flex items-start gap-2 text-sm">
-              <UBadge
-                :color="kindColor(change)"
-                variant="subtle"
-                :label="kindLabel(change)"
-                class="shrink-0"
-              />
-              <span>
-                <span class="font-medium">{{ blockLabel(change) }}</span>
-                <span v-if="change.kind === 'changed'" class="text-muted"> · {{ propLabels(change) }}</span>
-              </span>
-            </li>
-          </ul>
+          <BlockChangeList v-else :changes="diff" data-testid="ai-diff" />
         </template>
       </USlideover>
     </template>

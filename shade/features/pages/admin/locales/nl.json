@@ -116,7 +116,10 @@
       "restoredDescription": "Dit is nu het nieuwste concept.",
       "conflict": "Iemand anders heeft intussen opgeslagen",
       "conflictDescription": "Laad de pagina opnieuw om de wijzigingen te zien en probeer het daarna nog eens.",
-      "restoreFailed": "Kan deze versie niet terugzetten"
+      "restoreFailed": "Kan deze versie niet terugzetten",
+      "compare": "Wijzigingen sinds deze versie",
+      "compareNone": "Gelijk aan de nieuwste versie.",
+      "blocksInVersion": "Blokken in deze versie"
     },
     "editor": {
       "seoTitle": "Pagina bewerken",
@@ -210,6 +213,13 @@
         "title": "Paginatitel en SEO in het {language}",
         "help": "Lege velden tonen de tekst in het {language}."
       }
+    },
+    "changes": {
+      "added": "Toegevoegd",
+      "removed": "Verwijderd",
+      "moved": "Verplaatst",
+      "changed": "Gewijzigd",
+      "style": "stijl"
     }
   }
 }

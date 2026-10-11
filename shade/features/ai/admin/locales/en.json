@@ -32,11 +32,6 @@
         "failed": "Could not revert"
       },
       "diff": {
-        "added": "Added",
-        "removed": "Removed",
-        "moved": "Moved",
-        "changed": "Changed",
-        "style": "style",
         "none": "No block changes (the page text or settings may have changed)."
       }
     }
