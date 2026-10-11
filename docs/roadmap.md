@@ -67,12 +67,12 @@ are listed below under the step that picks them up.
 ## 11. Publishing and the site
 
 ## 13. Foundation services and plugins (0012, 0014)
-Data source filters and "what to show" for plugin data blocks (0013), with the first plugin data block.
 Item templates (0013): a page designed once with bindings, built once per published item of a collection that
 has item pages (products first).
 Redirects for a plugin's item pages when it is switched off, and uninstalling plugins with collections (0011),
 with the first plugin collection; redirects for translated slugs.
-Payments, scheduling, accounts (with visitor accounts: a second, separate Better Auth instance with its own
+Commerce's product grid, the first plugin data block, uses "what to show" (`showsFields`) when the plugin joins
+the catalog. Payments, scheduling, accounts (with visitor accounts: a second, separate Better Auth instance with its own
 tables and cookie, which needs email for verification and password reset), forms and analytics in core; server islands for
 personal parts; then the plugins on top (commerce with Mollie).
 - Open from earlier phases: S3 storage (aws4fetch, only when a client needs it); documents (PDF) in the media

@@ -11,7 +11,7 @@ import BlockRenderer from '../BlockRenderer.astro'
 type Props = BlockComponentProps<typeof list>
 
 const { id, variant, props, children, context } = Astro.props
-const items = context.data?.[id] ?? []
+const items = context.data?.[id]?.items ?? []
 ---
 
 <div class="shade-list container" data-variant={variant} data-columns={props.columns}>

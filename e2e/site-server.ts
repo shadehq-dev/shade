@@ -147,7 +147,17 @@ async function seed(databaseUrl: string): Promise<string> {
     await publishEntry(ctx, 'pages', notFound.id, {})
 
     await createRedirect(ctx, { from: '/team', to: '/over-ons' })
-    const searchPage = await createEntry(ctx, 'pages', { data: { title: 'Zoeken', slug: 'zoeken', content: [{ id: 'search', type: 'search', variant: 'default', props: { headline: 'Zoek op de site', placeholder: 'Waar ben je naar op zoek?' } }] } })
+    // Hidden from search engines, so the cards (only indexable pages) leave it out.
+    const searchPage = await createEntry(ctx, 'pages', { data: { title: 'Zoeken', slug: 'zoeken', seo: { noindex: true }, content: [
+      { id: 'search', type: 'search', variant: 'default', props: { headline: 'Zoek op de site', placeholder: 'Waar ben je naar op zoek?' } },
+      { id: 'page-cards', type: 'cards', variant: 'cards', props: {
+        source: 'collection:pages',
+        parameters: { sort: 'title', limit: 10, filterSeoNoindex: 'no' },
+        show: [{ field: 'title', label: '' }, { field: 'slug', label: 'Adres' }],
+        columns: '3',
+        empty: ''
+      } }
+    ] } })
     await publishEntry(ctx, 'pages', searchPage.id, {})
 
     const navigation = await saveEntry(ctx, 'navigation', '1', { data: { items: [{ label: 'Over ons', link: toAbout, children: [] }] }, baseVersionId: null })

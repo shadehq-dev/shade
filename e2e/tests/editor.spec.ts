@@ -77,6 +77,38 @@ test('publishes, and points at the block a problem is in', async ({ page }) => {
   await expect(page.getByText('Published', { exact: true }).first()).toBeVisible()
 })
 
+test('shows chosen fields of filtered items as cards', async ({ page }) => {
+  const id = await newPage(page, 'Cards test')
+  const picker = page.getByRole('dialog', { name: 'Add block' })
+  await outline(page).getByRole('button', { name: 'Add block' }).click()
+  await picker.getByPlaceholder(/Search/).fill('cards')
+  await picker.getByPlaceholder(/Search/).press('Enter')
+
+  const settings = page.getByTestId('data-block-settings')
+  await settings.getByRole('combobox').first().click()
+  await page.getByRole('option', { name: 'Pages' }).click()
+
+  // A filter per yes/no field: only pages that search engines may show.
+  await settings.getByRole('combobox', { name: 'SEO: Hide from search engines' }).click()
+  await page.getByRole('option', { name: 'No', exact: true }).click()
+
+  // What to show: the source's first fields to start with; label one, drop one, add one, reorder.
+  const show = page.getByTestId('data-show')
+  await expect(show.getByTestId('data-show-title')).toBeVisible()
+  await show.getByRole('textbox', { name: 'Label for Slug' }).fill('Adres')
+  await show.getByRole('button', { name: 'Stop showing Slug' }).click()
+  await show.getByRole('combobox', { name: 'Show another field' }).click()
+  await page.getByRole('option', { name: 'Slug' }).click()
+  await show.getByRole('button', { name: 'Move Slug up' }).click()
+
+  await expect(page.getByTestId('autosave-status')).toHaveText(/Saved/, { timeout: 10_000 })
+  const draft = await (await page.request.get(`/api/pages/${id}`)).json() as { draft: { content: { type: string, props: Record<string, unknown> }[] } }
+  expect(draft.draft.content[0]).toMatchObject({
+    type: 'cards',
+    props: { source: 'collection:pages', parameters: { filterSeoNoindex: 'no' }, show: [{ field: 'slug', label: '' }, { field: 'title', label: '' }] }
+  })
+})
+
 test('builds a list from a collection and binds a block to the item', async ({ page }) => {
   const id = await newPage(page, 'List test')
   const picker = page.getByRole('dialog', { name: 'Add block' })

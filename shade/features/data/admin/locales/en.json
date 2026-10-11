@@ -2,7 +2,35 @@
   "data": {
     "source": "Data",
     "sourceHelp": "What this list shows. The blocks inside repeat for every item.",
+    "sourceHelpFields": "What these cards show. Choose the fields below.",
     "chooseSource": "Choose what to show",
+    "parameters": {
+      "sort": "Order",
+      "limit": "Number of items"
+    },
+    "sort": {
+      "newest": "Newest first",
+      "oldest": "Oldest first",
+      "changed": "Recently changed"
+    },
+    "filter": {
+      "any": "Any",
+      "yes": "Yes",
+      "no": "No",
+      "upcoming": "Upcoming",
+      "past": "Past",
+      "relationHelp": "Only items linked to this one. Empty: all items."
+    },
+    "show": {
+      "title": "What to show",
+      "none": "No fields chosen yet.",
+      "label": "Label for {field}",
+      "up": "Move {field} up",
+      "down": "Move {field} down",
+      "remove": "Stop showing {field}",
+      "add": "Show another field",
+      "help": "Labels are optional: an empty label shows the value alone. The first text field is the card's heading."
+    },
     "bind": {
       "label": "Show an item field",
       "fixed": "Fixed text",

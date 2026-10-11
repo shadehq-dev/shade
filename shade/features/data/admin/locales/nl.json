@@ -2,7 +2,35 @@
   "data": {
     "source": "Gegevens",
     "sourceHelp": "Wat deze lijst toont. De blokken erin herhalen zich voor elk item.",
+    "sourceHelpFields": "Wat deze kaarten tonen. Kies hieronder de velden.",
     "chooseSource": "Kies wat je wilt tonen",
+    "parameters": {
+      "sort": "Volgorde",
+      "limit": "Aantal items"
+    },
+    "sort": {
+      "newest": "Nieuwste eerst",
+      "oldest": "Oudste eerst",
+      "changed": "Laatst gewijzigd"
+    },
+    "filter": {
+      "any": "Alle",
+      "yes": "Ja",
+      "no": "Nee",
+      "upcoming": "Komend",
+      "past": "Voorbij",
+      "relationHelp": "Alleen items die hieraan gekoppeld zijn. Leeg: alle items."
+    },
+    "show": {
+      "title": "Wat te tonen",
+      "none": "Nog geen velden gekozen.",
+      "label": "Label voor {field}",
+      "up": "{field} omhoog",
+      "down": "{field} omlaag",
+      "remove": "{field} niet meer tonen",
+      "add": "Nog een veld tonen",
+      "help": "Labels zijn optioneel: zonder label staat alleen de waarde er. Het eerste tekstveld is de kop van de kaart."
+    },
     "bind": {
       "label": "Een veld van het item tonen",
       "fixed": "Vaste tekst",
