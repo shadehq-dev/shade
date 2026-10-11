@@ -12,6 +12,7 @@ import { createHookRunner, type HookRunner } from '../hooks'
 import { listActions, registerActions } from '../permissions'
 import type { AnyPlugin, PluginRoute, ShadePlugin } from './define'
 import { isPluginOn } from './switch'
+import { registerDataSource } from '../../features/data/server/sources'
 
 export interface LoadedPlugins {
   plugins: readonly ShadePlugin[]
@@ -168,6 +169,9 @@ export function validatePlugin(plugin: ShadePlugin): void {
   for (const collection of plugin.collections ?? []) {
     if (!collection.slug.startsWith(`${name}-`)) problems.push(`collection "${collection.slug}" must start with "${name}-"`)
   }
+  for (const source of plugin.dataSources ?? []) {
+    if (!source.name.startsWith(`${name}.`)) problems.push(`data source "${source.name}" must start with "${name}."`)
+  }
 
   const settingNames = new Set<string>()
   for (const field of plugin.settings?.fields ?? []) {
@@ -256,6 +260,7 @@ export async function loadPlugins(all: readonly AnyPlugin[], options: LoadPlugin
   for (const plugin of plugins) {
     if (plugin.permissions) registerActions(plugin.name, plugin.permissions.actions as never[], plugin.permissions.grants as never)
     for (const block of plugin.blocks?.definitions ?? []) registerBlock(block)
+    for (const source of plugin.dataSources ?? []) registerDataSource(source)
     for (const route of plugin.server?.routes ?? []) routes.set(`${route.method} /${plugin.name}${route.path}`, { plugin: plugin.name, route })
     for (const tool of plugin.mcp?.tools ?? []) {
       if (tool.exposure !== 'safe-for-ai') continue

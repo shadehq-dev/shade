@@ -21,6 +21,7 @@ import { column, resolveModel, type Model, type Side } from './model'
 import { orderSql, searchSql, whereSql } from './filters'
 import { altTextIssues, collectReferences, findPageLinks, findReferrers, missingReferenceIssues, titleOf } from './refs'
 import { getPublicMedia, publicLanguage, publicPagePaths } from '../../publishing/server/public'
+import { dataBlockIssues, dataSourceFields } from '../../data/server/sources'
 
 /*
  * Generic entry service for every collection (docs/collections.md).
@@ -167,7 +168,7 @@ function validateBlocks(fields: readonly FieldDescriptor[], data: Data, base: st
     const value = data[field.name]
     const at = `${base}.${field.name}`
     if (field.kind === 'blocks') {
-      const result = validateBlockTree(value)
+      const result = validateBlockTree(value, { sourceFields: dataSourceFields })
       if (!result.ok) {
         issues.push(...result.issues.map(issue => ({ path: issue.path ? `${at}.${issue.path}` : at, message: issue.message })))
         continue
@@ -175,6 +176,7 @@ function validateBlocks(fields: readonly FieldDescriptor[], data: Data, base: st
       for (const [index, node] of result.tree.entries()) {
         if (field.allowed && !field.allowed.includes(node.type)) issues.push({ path: `${at}.${index}.type`, message: `"${node.type}" blocks are not allowed here` })
       }
+      issues.push(...dataBlockIssues(result.tree, at))
       data[field.name] = result.tree
     } else if (field.kind === 'group' && value) {
       issues.push(...validateBlocks(field.fields, value as Data, at))

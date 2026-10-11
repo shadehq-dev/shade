@@ -6,13 +6,14 @@
 import { BlockRenderer } from '@shadecms/shade/blocks/astro'
 import { ShadeApiError } from '@shadecms/shade/sdk'
 import Base from '../layouts/Base.astro'
-import { getSiteData, renderContext, shade } from '../lib/shade'
+import { getSiteData, renderContext, resolveData, shade } from '../lib/shade'
 
 const site = await getSiteData()
 const page = await shade.page('404').catch((error: unknown) => {
   if (error instanceof ShadeApiError && error.status === 404) return null
   throw error
 })
+const data = page ? await resolveData(page.content, page.locale) : {}
 const dutch = site.settings.languages.default === 'nl'
 const title = dutch ? 'Pagina niet gevonden' : 'Page not found'
 ---
@@ -22,7 +23,7 @@ const title = dutch ? 'Pagina niet gevonden' : 'Page not found'
   seo={page ? { ...page.seo, noindex: true } : { title: `${title} · ${site.settings.siteName}`, description: '', image: null, noindex: true, canonical: `${site.settings.siteUrl}/404` }}
 >
   {page
-    ? <BlockRenderer blocks={page.content} context={renderContext(page, site)} />
+    ? <BlockRenderer blocks={page.content} context={renderContext(page, site, false, data)} />
     : (
         <section class="container">
           <h1>{title}</h1>

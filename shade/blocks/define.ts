@@ -58,6 +58,11 @@ export interface BlockDefinition<
   /** Props of a freshly inserted block. Must pass `props`. */
   defaultProps: z.input<P>
   nesting?: NestingRules
+  /**
+   * A data block (decision 0013): its children are an item template, repeated for every item of the data source
+   * in `props.source` (settings in `props.parameters`). Props inside may be bound to item fields: `{ bind: 'title' }`.
+   */
+  itemTemplate?: boolean
 }
 
 /** Props type of a definition: `BlockProps<typeof hero>`. */

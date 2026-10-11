@@ -1,4 +1,4 @@
-import { BlockTree, type BlockNode } from './types'
+import { BlockTree, isBinding, type BlockNode } from './types'
 import type { FieldDescriptor } from '../features/entries/shared/fields'
 import type { ValidationIssue } from '../platform/common'
 import type { BlockDefinition } from './define'
@@ -14,6 +14,11 @@ export interface ValidateBlockTreeOptions {
   maxDepth?: number
   /** Maximum total number of blocks in the tree. Default 500. */
   maxBlocks?: number
+  /**
+   * Field names of a data source's items, for checking bindings inside data blocks (decision 0013). Returns
+   * undefined for an unknown source (reported as an issue). Without it, bindings are only checked for placement.
+   */
+  sourceFields?: (source: string) => readonly string[] | undefined
 }
 
 const DEFAULT_MAX_DEPTH = 3
@@ -33,6 +38,8 @@ const DEFAULT_MAX_BLOCKS = 500
  * 5. **Props schema** — `definition.props.safeParse(node.props)`; each Zod issue maps to a path
  *    under the block, e.g. `2.children.0.props.headline`. The parsed output (defaults applied,
  *    strings trimmed) is used in the returned tree.
+ * 5b. **Bindings** (`{ bind: 'title' }`) only inside a data block (`itemTemplate`), to a field its source's items
+ *    have (`sourceFields`); the prop is validated with the block's default value in its place.
  * 6. **Nesting rules** (`definition.nesting`, shared with `canContain` through `nestingProblem`):
  *    accepts, allowedParents, allowTopLevel, noSelfNesting, min/maxChildren and `childrenPerVariant`,
  *    depth ≤ `maxDepth`, total count ≤ `maxBlocks`.
@@ -59,7 +66,10 @@ export function validateBlockTree(input: unknown, options: ValidateBlockTreeOpti
   const seenIds = new Map<string, string>()
   let count = 0
 
-  const visit = (nodes: BlockNode[], parentType: string | null, ancestors: string[], depth: number, basePath: string): BlockNode[] =>
+  /** The nearest data block's source above the nodes being visited, or null outside data blocks. */
+  type Template = { source: string } | null
+
+  const visit = (nodes: BlockNode[], parentType: string | null, ancestors: string[], depth: number, basePath: string, template: Template = null): BlockNode[] =>
     nodes.map((node, index) => {
       const path = basePath ? `${basePath}.${index}` : String(index)
       count++
@@ -76,7 +86,7 @@ export function validateBlockTree(input: unknown, options: ValidateBlockTreeOpti
       const definition = getBlock(node.type)
       if (!definition) {
         issues.push({ path: `${path}.type`, message: `Unknown block type "${node.type}"` })
-        const children = node.children ? visit(node.children, node.type, [...ancestors, node.type], depth + 1, `${path}.children`) : undefined
+        const children = node.children ? visit(node.children, node.type, [...ancestors, node.type], depth + 1, `${path}.children`, template) : undefined
         return { ...node, ...(children ? { children } : {}) }
       }
       const label = definition.label
@@ -97,8 +107,29 @@ export function validateBlockTree(input: unknown, options: ValidateBlockTreeOpti
         issues.push({ path: `${path}.variant`, message: `${label}: unknown variant "${variant}" (allowed: ${allowed})` })
       }
 
+      // 5b. Bindings: checked here, then validated as the block's default value.
+      const bound: Record<string, unknown> = {}
+      const propsToCheck = { ...node.props }
+      for (const [name, value] of Object.entries(node.props)) {
+        if (!isBinding(value)) continue
+        bound[name] = value
+        propsToCheck[name] = (definition.defaultProps as Record<string, unknown>)[name]
+        const field = fieldLabels(definition.fields, [name]) || name
+        if (!template) {
+          issues.push({ path: `${path}.props.${name}`, message: `${label}: ${field} can only show an item field inside a List` })
+          continue
+        }
+        if (!template.source) {
+          issues.push({ path: `${path}.props.${name}`, message: `${label}: choose the list's data first, then what ${field} shows` })
+          continue
+        }
+        const fields = options.sourceFields?.(template.source)
+        if (options.sourceFields && fields === undefined) issues.push({ path: `${path}.props.${name}`, message: `${label}: the list's data source "${template.source}" does not exist` })
+        else if (fields && !fields.includes(value.bind)) issues.push({ path: `${path}.props.${name}`, message: `${label}: ${field} shows "${value.bind}", which the list's items do not have` })
+      }
+
       // 5. Props.
-      const props = definition.props.safeParse(node.props)
+      const props = definition.props.safeParse(propsToCheck)
       if (!props.success) {
         for (const issue of props.error.issues) {
           issues.push({
@@ -126,11 +157,12 @@ export function validateBlockTree(input: unknown, options: ValidateBlockTreeOpti
           issues.push({ path: `${path}.children`, message: `${label} may contain at most ${rules.maxChildren} child blocks` })
         }
       }
+      const childTemplate: Template = definition.itemTemplate ? { source: typeof node.props.source === 'string' ? node.props.source : '' } : template
       const normalizedChildren = children.length
-        ? visit(children, node.type, parentType === null ? [] : [...ancestors, parentType], depth + 1, `${path}.children`)
+        ? visit(children, node.type, parentType === null ? [] : [...ancestors, parentType], depth + 1, `${path}.children`, childTemplate)
         : undefined
 
-      const out: BlockNode = { id: node.id, type: node.type, variant, props: props.success ? props.data : node.props }
+      const out: BlockNode = { id: node.id, type: node.type, variant, props: props.success ? { ...props.data, ...bound } : node.props }
       if (acceptsChildren) out.children = normalizedChildren ?? []
       return out
     })

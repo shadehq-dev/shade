@@ -36,6 +36,10 @@ test('renders the home page with every block, in Dutch', async ({ page }) => {
   expect(jsonLd).toMatchObject({ '@type': 'FAQPage', 'mainEntity': [{ name: 'Wat kost het?' }] })
   await expect(page.getByRole('link', { name: 'Neem contact op' })).toHaveAttribute('href', '/over-ons')
 
+  // The List shows every published page, ordered by title, with the item's title bound into each card.
+  const titles = await page.locator('.shade-list__item h2').allTextContents()
+  expect(titles.map(text => text.trim())).toEqual(['Niet gevonden', 'Over ons', 'Welkom'])
+
   // Header and footer from the layout.
   await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Over ons' })).toHaveAttribute('href', '/over-ons')
   await expect(page.getByText(`© ${new Date().getFullYear()} Voorbeeld`)).toBeVisible()

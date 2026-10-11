@@ -18,6 +18,22 @@ const confirm = useConfirm()
 const tab = ref<'block' | 'page'>('block')
 
 const found = computed(() => editor.state.value.selectedId ? findBlock(editor.state.value.tree, editor.state.value.selectedId) : null)
+const { byName: sourcesByName, load: loadSources } = useDataSources()
+void loadSources().catch(() => null)
+
+/** The nearest data block (List) above the selected block: its items' fields can be shown (decision 0013). */
+const bindable = computed(() => {
+  if (!found.value) return undefined
+  let nodes = editor.state.value.tree
+  let source: string | undefined
+  for (const index of found.value.path.slice(0, -1)) {
+    const node = nodes[index]!
+    if (props.definitions.get(node.type)?.itemTemplate) source = String(node.props.source ?? '')
+    nodes = node.children ?? []
+  }
+  if (source === undefined) return undefined
+  return (sourcesByName.value.get(source)?.item ?? []).map(field => ({ name: field.name, label: field.label }))
+})
 const selected = computed(() => found.value?.node ?? null)
 const definition = computed(() => selected.value ? props.definitions.get(selected.value.type) : undefined)
 /** Where the selected block's props are in the save's issue paths: `content.2.children.0.props`. */
@@ -85,12 +101,19 @@ async function remove() {
           />
         </UFormField>
 
+        <DataBlockSettings
+          v-if="definition.itemTemplate"
+          :block="selected"
+          @update="editor.updateProps(selected.id, $event)"
+        />
+
         <BlockForm
           :definition="definition"
           :model-value="selected.props"
           :variant="selected.variant"
           :issues="editor.state.value.issues"
           :issue-prefix="issuePrefix"
+          :bindable="bindable"
           @update:model-value="editor.updateProps(selected.id, $event)"
         />
       </template>

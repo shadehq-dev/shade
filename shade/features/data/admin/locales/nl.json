@@ -1,0 +1,13 @@
+{
+  "data": {
+    "source": "Gegevens",
+    "sourceHelp": "Wat deze lijst toont. De blokken erin herhalen zich voor elk item.",
+    "chooseSource": "Kies wat je wilt tonen",
+    "bind": {
+      "label": "Een veld van het item tonen",
+      "fixed": "Vaste tekst",
+      "shows": "Toont het veld {field} van het item",
+      "unbind": "Vaste tekst gebruiken"
+    }
+  }
+}
