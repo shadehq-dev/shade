@@ -168,7 +168,9 @@ blocks update on the `shade:cart` window event. There is no cart on the server u
 - Manual changes: Paid → Shipped; Pending → Cancelled (stock released). A paid order is cancelled by refunding it.
   Anything else is refused (CONFLICT).
 - Refunds: paid or shipped orders only, any amount up to what is left. A full refund (of what is left) makes the
-  order Refunded; a partial refund keeps its status and adds to the refunded amount.
+  order Refunded; a partial refund keeps its status and adds to the refunded amount. The order (and its payment)
+  stays locked from the check until the refund is recorded, so refunds made at the same moment wait for each other
+  and each sees what the previous one refunded.
 
 **Emails** (sent through [email](email.md) when an order becomes paid; failures are logged, the order stays paid)
 
@@ -274,6 +276,4 @@ API routes (`server/routes.ts`):
   emails for shipping, cancellation or refund.
 - **Order detail** does not show the order's status, date, paid date or payment id, and refunds from the admin send
   no reason.
-- **Refunds** call Mollie before the order row is updated, outside a lock; two refunds at the same moment could
-  both pass the "what is left" check (whether Mollie then refuses the second is unverified).
 - **The MCP tool** `commerce_list_orders` is `admin-only` and therefore not available to any client yet.

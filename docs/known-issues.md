@@ -6,7 +6,8 @@ links to the page with the details, the code locations and how it was found.
 
 - **Verified** means the claim was checked against the code by a second reading, not only by the page's author.
   Nothing here has been fixed yet, unless it says so.
-- When an issue is fixed, remove it here **and** from its feature page's Open points, in the same pull request.
+- When an issue is fixed, move it to *Fixed* below and remove it from its feature page's Open points, in the same
+  pull request.
 - Plans that are already on the [roadmap](roadmap.md) (scheduled publishing, custom roles, review workflows,
   releases, the release pipeline) are not repeated here.
 
@@ -16,7 +17,6 @@ Wrong behaviour that users or visitors can run into.
 
 | # | Issue | Effect | Details |
 | --- | --- | --- | --- |
-| 1.1 | Two refunds of the same payment at the same moment are under-recorded | SHADE shows less refunded than Mollie paid back | [Payments](features/payments.md#open-points) · verified |
 | 1.2 | An order paid after it was cancelled is ignored | Money is taken, the order stays Cancelled, no email | [Shop](features/shop.md#open-points) · verified |
 | 1.3 | Text inside a block's repeater (FAQ items, Features items) cannot be translated | Editors' translations of that text are lost on save, without a warning | [Languages](features/languages.md#open-points), [Field types](features/fields.md#open-points) · verified |
 | 1.4 | A form with translated choices refuses the translated choices | Visitors on the translated page cannot send it ("Not a valid select") | [Forms](features/forms.md#open-points) · verified |
@@ -96,4 +96,10 @@ UI wording, missing filters, test gaps, stale comments and edge cases. They are 
 | [Header and footer](features/layout.md#open-points) | 9 | [Visitor accounts](features/visitors.md#open-points) | 9 |
 | [Languages](features/languages.md#open-points) | 9 | [The website](features/website.md#open-points) | 11 |
 
-Fixed since the reference was written: the API token prefix `vsl_` (now `shd_`, #74).
+## Fixed
+
+Items keep their numbers when they are fixed, so references to them stay valid.
+
+- API token prefix `vsl_`, now `shd_` (#74).
+- 1.1 Refunds of one payment made at the same moment were under-recorded: payments and orders are now locked
+  during a refund.
