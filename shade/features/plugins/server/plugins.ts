@@ -8,9 +8,11 @@ import { catalogPlugins } from '../../../platform/plugins/loader'
 import type { ShadePlugin } from '../../../platform/plugins/define'
 import { setPluginSwitch } from '../../../platform/plugins/switch'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
-import { buildEntrySchema, type CollectionConfig } from '../../entries/shared'
+import { buildEntrySchema, getCollection, type CollectionConfig } from '../../entries/shared'
+import { resolveModel } from '../../entries/server/model'
 import type { FieldDescriptor } from '../../entries/shared/fields'
 import { SetPluginEnabledInput, UpdatePluginSettingsInput, type PluginInfo } from '../shared/plugins'
+import { turnOffPlugin } from './turn-off'
 
 /*
  * Switching plugins on and off, and their settings (decision 0011). Every plugin of the catalog is loaded at
@@ -54,7 +56,7 @@ function needsSetup(plugin: ShadePlugin, row: PluginRow | undefined): boolean {
   return !!plugin.settings && !completeness(plugin, row).success
 }
 
-function infoOf(plugin: ShadePlugin, all: Map<string, PluginRow>): PluginInfo {
+function infoOf(plugin: ShadePlugin, all: Map<string, PluginRow>, data: boolean): PluginInfo {
   const row = all.get(plugin.name)
   const secrets = secretNames(plugin)
   return {
@@ -62,6 +64,7 @@ function infoOf(plugin: ShadePlugin, all: Map<string, PluginRow>): PluginInfo {
     version: plugin.version,
     description: plugin.description,
     enabled: row?.enabled ?? false,
+    holdsData: data,
     needsSetup: needsSetup(plugin, row),
     requires: [...plugin.requires ?? []],
     requiredBy: catalogPlugins().filter(other => other.requires?.includes(plugin.name) && all.get(other.name)?.enabled).map(other => other.name),
@@ -79,7 +82,7 @@ function infoOf(plugin: ShadePlugin, all: Map<string, PluginRow>): PluginInfo {
 export async function listPlugins(ctx: ServiceContext): Promise<PluginInfo[]> {
   assertCan(ctx.actor, 'plugins.read')
   const all = await rows(ctx.db)
-  return catalogPlugins().map(plugin => infoOf(plugin, all))
+  return Promise.all(catalogPlugins().map(async plugin => infoOf(plugin, all, await holdsData(ctx.db, plugin))))
 }
 
 /** Names of the plugins that are on, for the admin's plugin switch. Any signed-in user. */
@@ -92,15 +95,28 @@ export async function listEnabledPlugins(ctx: ServiceContext): Promise<string[]>
  * Switches a plugin on or off.
  * - Permission: `plugins.manage`. NOT_FOUND for names outside the catalog.
  * - On: CONFLICT while it needs setup, or while a plugin it requires is off.
- * - Off: CONFLICT while a plugin that is on requires it.
- * - Audit `plugins.enable` / `plugins.disable`; then the switch is refreshed, `onEnable`/`onDisable` run, and the
- *   site rebuilds when the plugin shows anything there (blocks, collections, visitor routes).
+ * - Off goes through the guided turn-off (`turnOffPlugin`, blocks kept and hidden): it refuses when the plugin
+ *   holds data, which needs the typed confirmation.
  */
 export async function setPluginEnabled(ctx: ServiceContext, name: string, input: z.input<typeof SetPluginEnabledInput>): Promise<PluginInfo> {
   assertCan(ctx.actor, 'plugins.manage')
   const { enabled } = parseInput(SetPluginEnabledInput, input)
   const plugin = pluginNamed(name)
+  if (enabled) await switchPlugin(ctx, name, true)
+  else await turnOffPlugin(ctx, name, { blocks: 'hide' })
+  return infoOf(plugin, await rows(ctx.db), await holdsData(ctx.db, plugin))
+}
 
+/**
+ * Switches a plugin, after the caller checked permissions (and, for off, the turn-off steps).
+ * - On: CONFLICT while it needs setup, or while a plugin it requires is off.
+ * - Off: CONFLICT while a plugin that is on requires it.
+ * - Audit `plugins.enable` / `plugins.disable` (with `meta`); then the switch is refreshed, `onEnable`/`onDisable`
+ *   run, and the site rebuilds when the plugin shows anything there (blocks, collections, visitor routes).
+ */
+export async function switchPlugin(ctx: ServiceContext, name: string, enabled: boolean, meta?: Record<string, unknown>): Promise<void> {
+  assertCan(ctx.actor, 'plugins.manage')
+  const plugin = pluginNamed(name)
   const changed = await ctx.db.transaction(async (tx) => {
     // One switch at a time, so two admins cannot switch a plugin and its requirement off together.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('shade:plugins'))`)
@@ -121,7 +137,8 @@ export async function setPluginEnabled(ctx: ServiceContext, name: string, input:
       action: enabled ? 'plugins.enable' : 'plugins.disable',
       targetType: 'plugin',
       targetId: name,
-      summary: `Switched the ${name} plugin ${enabled ? 'on' : 'off'}`
+      summary: `Switched the ${name} plugin ${enabled ? 'on' : 'off'}`,
+      ...(meta ? { meta } : {})
     })
     return true
   })
@@ -136,7 +153,19 @@ export async function setPluginEnabled(ctx: ServiceContext, name: string, input:
     const onSite = !!plugin.blocks?.definitions.length || !!plugin.collections?.length || (plugin.server?.routes ?? []).some(route => route.auth === 'public')
     if (onSite) ctx.deploy.request(`Plugin ${name} switched ${enabled ? 'on' : 'off'}`, ctx.actor.id)
   }
-  return infoOf(plugin, await rows(ctx.db))
+}
+
+/** True when the plugin's tables or collections hold rows ("Off, data kept"; uninstall would delete them). */
+async function holdsData(db: DbOrTx, plugin: ShadePlugin): Promise<boolean> {
+  for (const table of Object.values(plugin.db?.tables ?? {})) {
+    if ((await db.select({ one: sql`1` }).from(table).limit(1)).length) return true
+  }
+  for (const collection of plugin.collections ?? []) {
+    if (!getCollection(collection.slug)) continue
+    const table = resolveModel(collection.slug).main.table
+    if ((await db.select({ one: sql`1` }).from(table).limit(1)).length) return true
+  }
+  return false
 }
 
 /**
@@ -202,7 +231,7 @@ export async function updatePluginSettings(ctx: ServiceContext, name: string, in
       meta: { settings: changed }
     })
   })
-  return infoOf(plugin, await rows(ctx.db))
+  return infoOf(plugin, await rows(ctx.db), await holdsData(ctx.db, plugin))
 }
 
 /**

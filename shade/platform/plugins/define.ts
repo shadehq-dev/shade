@@ -107,6 +107,11 @@ export interface ShadePlugin<N extends string = string> {
   onEnable?: (ctx: ServiceContext) => Promise<void>
   /** Runs after the plugin was switched off. */
   onDisable?: (ctx: ServiceContext) => Promise<void>
+  /**
+   * Checks before the plugin is switched off (decision 0011): open business it knows about. `block` stops the
+   * switch (bookings in the next 24 hours), `warn` is shown in the impact report (unpaid orders).
+   */
+  guards?: (ctx: ServiceContext) => Promise<PluginGuard[]>
 
   db?: {
     /** Drizzle tables. Every table name must start with `<name in snake_case>_`. */
@@ -167,6 +172,12 @@ export interface ShadePlugin<N extends string = string> {
    * system actor.
    */
   jobs?: { name: string, intervalMs: number, run: (ctx: ServiceContext) => Promise<void> }[]
+}
+
+/** One finding of a plugin's `guards`. `message` is shown to the admin as is (a translation key also works). */
+export interface PluginGuard {
+  level: 'block' | 'warn'
+  message: string
 }
 
 /** Identity helper that type-checks a manifest against its own name. */

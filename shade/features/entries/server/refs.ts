@@ -253,3 +253,66 @@ export function titleOf(model: Model, data: Record<string, unknown>): string {
   const value = model.titleField ? data[model.titleField] : null
   return typeof value === 'string' && value.trim() ? value : model.singleton ? model.config.labels.singular : 'Untitled'
 }
+
+/** An entry whose blocks include a block type of a plugin (decision 0011, turning a plugin off). */
+export interface BlockUser {
+  collection: string
+  id: string
+  title: string
+  /** Where: the working copy, the published version, or both. */
+  in: ('latest' | 'published')[]
+}
+
+/**
+ * Entries whose block fields (top level or in groups) hold a block whose type starts with `typePrefix`
+ * (`contact-form.`), anywhere in the tree, in the working copy or the published version.
+ */
+export async function findBlockUsers(db: DbOrTx, typePrefix: string): Promise<BlockUser[]> {
+  const path = `$.** ? (@.type starts with ${JSON.stringify(typePrefix)})`
+  const users: BlockUser[] = []
+  for (const config of listCollections()) {
+    const columns = blockColumns(config.fields)
+    if (!columns.length) continue
+    const model = resolveModel(config.slug)
+    const hits = new Map<string, Set<'latest' | 'published'>>()
+    const add = (id: string, state: 'latest' | 'published') => hits.set(id, (hits.get(id) ?? new Set()).add(state))
+    const matches = (table: PgTable) => sql.join(columns.map(name => sql`jsonb_path_exists(${column(table, name)}, ${path}::jsonpath)`), sql` or `)
+
+    const latest = await db.select({ id: column(model.main.table, 'id') }).from(model.main.table).where(matches(model.main.table)) as { id: string | number }[]
+    for (const row of latest) add(String(row.id), 'latest')
+    if (model.versions) {
+      const versions = await db.select({ id: column(model.versions.table, 'id') }).from(model.versions.table).where(matches(model.versions.table)) as { id: string }[]
+      if (versions.length) {
+        const published = await db.select({ id: column(model.main.table, 'id') }).from(model.main.table)
+          .where(inArray(column(model.main.table, 'published_version_id'), versions.map(row => row.id))) as { id: string | number }[]
+        for (const row of published) add(String(row.id), 'published')
+      }
+    }
+    if (!hits.size) continue
+    const titles = new Map<string, string>()
+    if (!model.singleton && model.titleField) {
+      const idColumn = column(model.main.table, 'id')
+      const rows = await db.select({ id: idColumn, title: column(model.main.table, columnName(model.titleField)) }).from(model.main.table)
+        .where(inArray(idColumn, [...hits.keys()])) as { id: string, title: string | null }[]
+      for (const row of rows) titles.set(String(row.id), row.title || 'Untitled')
+    }
+    for (const [id, states] of hits) {
+      users.push({
+        collection: config.slug,
+        id,
+        title: model.singleton ? config.labels.singular : titles.get(id) ?? 'Untitled',
+        in: (['latest', 'published'] as const).filter(state => states.has(state))
+      })
+    }
+  }
+  return users
+}
+
+/** Column names of the blocks fields stored on an entry's own table (top level and inside groups). */
+function blockColumns(fields: readonly FieldDescriptor[], prefix: string[] = []): string[] {
+  return fields.flatMap((field) => {
+    const nested = fieldType(field).nested?.(field)
+    if (nested?.table === 'same') return blockColumns(nested.fields, [...prefix, field.name])
+    return field.kind === 'blocks' ? [columnName(...prefix, field.name)] : []
+  })
+}

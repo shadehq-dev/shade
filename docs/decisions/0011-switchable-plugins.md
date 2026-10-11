@@ -61,5 +61,17 @@ off.
   Leaving it out keeps it, and `null` clears it.
 - **Requirements.** Switching is serialised with an advisory lock, so a plugin and its requirement cannot be switched
   off together.
-- **Next part of step 10:** the guided turn-off (impact report, plugin guards, choices for blocks and item pages,
-  export, typed confirmation), "Off, data kept" and uninstall.
+- **Turning off** (`features/plugins/server/turn-off.ts`):
+  - The impact report finds entries using the plugin's blocks (a jsonpath search over block columns, working copy
+    and published version), its collections' entries, the plugins that need it, row counts per table, and its
+    `guards`. A guard that fails counts as blocking.
+  - "Remove blocks" saves new working copies without them. Published versions keep them, hidden, until the next
+    publish.
+  - Typing the name is needed when the plugin holds data. The plain `PUT …/enabled {enabled: false}` takes the same
+    path, with blocks kept.
+  - Redirects for item pages wait for the core redirects feature (step 13).
+- **Uninstall.** The backup is a JSON copy of the plugin's settings (without secrets), tables and collection entries,
+  in `plugin_backups` in the same database, not a full database backup. Admins can download or delete it. It may hold
+  personal data, so the Plugins page asks to delete it when it is no longer needed. Uninstall then truncates the
+  plugin's tables and deletes its row; the tables stay, empty. Plugins with collections cannot be uninstalled until
+  their item pages can be redirected.

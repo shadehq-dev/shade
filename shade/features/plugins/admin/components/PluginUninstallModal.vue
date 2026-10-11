@@ -1,0 +1,63 @@
+<script setup lang="ts">
+/**
+ * Uninstall (decision 0011): the only destructive step. A backup of the plugin's data is kept first (listed on
+ * the Plugins page); then its data and settings are deleted. Confirmed by typing the plugin's name.
+ */
+const props = defineProps<{ name: string, title: string }>()
+const emit = defineEmits<{ close: [], done: [] }>()
+
+const { t } = useI18n()
+const toast = useToast()
+const open = ref(true)
+watch(open, (value) => {
+  if (!value) emit('close')
+})
+
+const confirmText = ref('')
+const busy = ref(false)
+
+async function uninstall() {
+  busy.value = true
+  try {
+    await $fetch(`/api/plugin-catalog/${props.name}/uninstall`, { method: 'POST', body: { confirm: confirmText.value.trim() } })
+    toast.add({ title: t('plugins.uninstall.done', { name: props.title }), color: 'success' })
+    emit('done')
+  } catch (cause) {
+    toast.add({ title: t('plugins.uninstall.failed'), description: apiErrorMessage(cause), color: 'error' })
+  } finally {
+    busy.value = false
+  }
+}
+</script>
+
+<template>
+  <UModal v-model:open="open" :title="t('plugins.uninstall.title', { name: title })">
+    <template #body>
+      <div class="flex flex-col gap-4 text-sm">
+        <p class="text-muted">
+          {{ t('plugins.uninstall.description') }}
+        </p>
+        <UFormField :label="t('plugins.turnOff.confirm', { name })" name="confirm">
+          <UInput v-model="confirmText" autocomplete="off" class="w-full" />
+        </UFormField>
+      </div>
+    </template>
+    <template #footer>
+      <div class="flex w-full justify-end gap-2">
+        <UButton
+          color="neutral"
+          variant="ghost"
+          :label="t('common.actions.cancel')"
+          @click="open = false"
+        />
+        <UButton
+          color="error"
+          :label="t('plugins.uninstall.confirm')"
+          :loading="busy"
+          :disabled="confirmText.trim() !== name"
+          @click="uninstall"
+        />
+      </div>
+    </template>
+  </UModal>
+</template>
