@@ -30,10 +30,10 @@ and limits*, *For developers*, *Tests* and *Open points*. Open points collect kn
 
 | Feature | What | Layer |
 | --- | --- | --- |
-| Pages and the visual editor | Building pages from blocks with a live preview | Core |
-| Header and footer | Navigation and footer, edited with the pages | Core |
-| Media | Images and documents, variants, focal point, storage | Core |
-| Theme and site settings | Colours, fonts, site name, SEO defaults, languages | Core |
+| [Pages and the visual editor](pages.md) | Building pages from blocks with a live preview | Core |
+| [Header and footer](layout.md) | Navigation and footer, edited with the pages | Core |
+| [Media](media.md) | Images and documents, variants, focal point, storage | Core |
+| [Theme and site settings](theme.md) | Colours, fonts, site name, SEO defaults, languages | Core |
 
 ## Website and publishing
 
