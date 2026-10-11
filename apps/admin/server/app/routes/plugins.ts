@@ -2,6 +2,7 @@ import { notFound, unauthorized, type ServiceContext } from '@shadecms/shade/cor
 import { matchPluginRoute, type PluginRequest, type PluginRoute } from '@shadecms/shade/plugins'
 import type { Context } from 'hono'
 import { contextFromSession, contextFromToken, requestMeta } from '../http/auth'
+import { applyRateLimit, applyWebhookSignature, withIdempotency } from '../http/protection'
 import { baseContext } from '../http/context'
 import type { AppEnv } from '../http/env'
 
@@ -21,6 +22,13 @@ export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/
     const match = matchPluginRoute(loaded.routes, c.req.method, c.req.param('name') ?? '', c.req.path.slice(prefix.length) || '/')
     const auth = match?.route.auth ?? 'session'
     if (!match || !allowed.includes(auth)) throw notFound('Unknown plugin route')
+    const { route } = match
+
+    // Rate limits run before authentication, so floods are cheap to refuse.
+    if (route.rateLimit) {
+      const limited = await applyRateLimit(c, { ...route.rateLimit, name: `${match.plugin}:${route.method} ${route.path}` })
+      if (limited) return limited
+    }
 
     let ctx: ServiceContext
     if (auth === 'session') {
@@ -34,6 +42,11 @@ export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/
 
     const hasBody = ['POST', 'PUT', 'PATCH'].includes(c.req.method)
     const rawBody = hasBody ? await c.req.text() : undefined
+    if (route.webhook) {
+      // Signing secrets come from plugin settings (roadmap step 10); until then webhook routes refuse every call.
+      const refused = applyWebhookSignature(c, rawBody ?? '', route.webhook.header, undefined)
+      if (refused) return refused
+    }
     const request: PluginRequest = {
       params: match.params,
       query: c.req.queries() as PluginRequest['query'],
@@ -41,10 +54,9 @@ export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/
       headers: c.req.header(),
       ip: requestMeta(c).ip
     }
-    if (match.route.rawBody || match.route.webhook) request.rawBody = rawBody ?? ''
-    // TODO(08-standalone-api): apply the route's `rateLimit` and `idempotency` options (http/protection.ts)
-    // before calling the handler.
-    return c.json(await match.route.handler(ctx, request) ?? null)
+    if (route.rawBody || route.webhook) request.rawBody = rawBody ?? ''
+    const run = async () => c.json(await route.handler(ctx, request) ?? null)
+    return route.idempotent ? withIdempotency(c, rawBody ?? '', run) : run()
   }
 }
 

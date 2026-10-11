@@ -11,7 +11,8 @@ export const ERROR_STATUS: Record<ErrorCode, ContentfulStatusCode> = {
   UNAUTHORIZED: 401,
   FORBIDDEN: 403,
   NOT_FOUND: 404,
-  CONFLICT: 409
+  CONFLICT: 409,
+  RATE_LIMITED: 429
 }
 
 /**

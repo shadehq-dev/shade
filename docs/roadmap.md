@@ -22,10 +22,11 @@ are listed below under the step that picks them up.
 - Plugin loader: validation, per-plugin migrations, permissions, blocks, routes, MCP tools, hooks and jobs; plugins load at start-up.
 - Plugins in `shade/plugins/<name>/` (shared/server/admin/site + `plugin.ts`), one catalog; `packages/config` removed (0017).
 - Editors sign in with Better Auth (0016): sessions and passwords on SHADE's tables; roles, audit and API tokens stay SHADE's.
+- Request protection: Postgres-backed rate limits (sign-in, MCP, plugin routes), idempotency keys, webhook signatures.
 - Field types as folders (`shade/fields/<kind>/`): the engine looks them up instead of switching over kinds.
 
 ## 8. Better Auth, the rest (0016)
-- Rate limiting for sign-in and plugin routes, idempotency and webhook signatures (`http/protection.ts`).
+- Plugin webhook secrets come with plugin settings (step 10); until then webhook routes refuse every call.
 - Two-factor and passkeys for editors (Better Auth plugins; its HTTP endpoints mounted for those flows).
 - Visitor accounts: a second, separate Better Auth instance with its own tables and cookie.
 
