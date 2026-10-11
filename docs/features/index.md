@@ -39,9 +39,9 @@ and limits*, *For developers*, *Tests* and *Open points*. Open points collect kn
 
 | Feature | What | Layer |
 | --- | --- | --- |
-| The website | The static site, its blocks, search, sitemap and SEO | Core |
-| Publishing and preview | Deploys after publishing, previews of drafts | Core |
-| Visitor accounts | Visitors signing in, personal pages | Foundation service |
+| [The website](website.md) | The static site, its blocks, search, sitemap and SEO | Core |
+| [Publishing and preview](publishing.md) | Deploys after publishing, previews of drafts | Core |
+| [Visitor accounts](visitors.md) | Visitors signing in, personal pages | Foundation service |
 
 ## Users and security
 
