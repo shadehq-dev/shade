@@ -109,6 +109,8 @@ async function seed(databaseUrl: string): Promise<string> {
     const image = await uploadMedia(ctx, { filename: 'sky.png', data: new Uint8Array(readFileSync(`${root}e2e/fixtures/sky.png`)) })
     await updateMedia(ctx, image.id, { alt: 'Een blauwe lucht', translations: { en: { alt: 'A blue sky' } } })
     const picture = { mediaId: image.id }
+    // The default social image: shared links show it (absolute URL in og:image).
+    await updateSettings(ctx, { defaultSeo: { titleTemplate: '%s · Voorbeeld', description: 'Het voorbeeld van SHADE', image: picture } })
     const priceList = await uploadMedia(ctx, { filename: 'prijslijst.pdf', data: new Uint8Array(readFileSync(`${root}e2e/fixtures/prijslijst.pdf`)) })
 
     // The contact form: email set up (to a host that does not exist: messages are kept, the notification fails),

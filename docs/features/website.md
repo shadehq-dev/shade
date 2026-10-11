@@ -282,9 +282,6 @@ See [publishing.md](publishing.md) and [pages.md](pages.md).
 
 ## Open points
 
-- **Bug:** `og:image` ends up root-relative. The social image is a CMS media URL, and `staticMedia` rewrites every
-  such URL to `/media/<key>`, so shared links get no image (Open Graph needs an absolute URL). The test in
-  `apps/site/src/integrations/static-media.test.ts` even expects the relative URL.
 - Redirect pages are served with status 200, not 301/302 (see [redirects.md](redirects.md)).
 - The 404 page is only built from the default-language page; a page whose slug is `404` only in another
   language, or a translated slug of the `404` page, is built as an ordinary page and may appear in the sitemap.
