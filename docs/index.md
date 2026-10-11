@@ -41,6 +41,15 @@ These pages are written in the repository's `docs/` folder, next to the code, an
   :::u-page-grid
     ::::u-page-card
     ---
+    to: /features
+    icon: i-lucide-list-checks
+    title: Features
+    description: What SHADE can do, feature by feature: who may do what, where, the rules and the open points.
+    ---
+    ::::
+
+    ::::u-page-card
+    ---
     to: /architecture
     icon: i-lucide-layers
     title: Architecture
