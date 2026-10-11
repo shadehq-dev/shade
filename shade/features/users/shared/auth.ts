@@ -31,7 +31,9 @@ export type User = z.infer<typeof User>
 export const Actor = z.object({
   id: Id,
   role: Role,
-  name: z.string()
+  name: z.string(),
+  /** Set for a read API token: only `….read` actions are allowed, whatever the owner's role (`can`). */
+  readOnly: z.literal(true).optional()
 })
 export type Actor = z.infer<typeof Actor>
 

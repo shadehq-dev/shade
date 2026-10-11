@@ -105,6 +105,9 @@ with a read token. See [publishing.md](publishing.md) and [website.md](website.m
 - A token carries its owner's role. The read API services still check permissions (`pages.read`, `media.read`,
   and `collections.<slug>.read` for public collections), so a read token whose owner lacks read access to a
   collection gets FORBIDDEN for it.
+- A read token only reads: it gets the `….read` actions of its owner's role and nothing else (`readOnly` on the
+  actor, checked in `can`), so an admin's read token is not an admin on plugin routes with `auth: 'token'`. The
+  builder's report (`POST /api/public/deploys/report`) needs only `deploy.read`.
 - Requests made with a read token are recorded as coming `via: 'api'`, with an MCP token `via: 'mcp'`. Anything
   they change shows up in the audit log under the owning user (see [audit.md](audit.md)).
 - **Last used** is updated at most once a minute per token, to avoid a database write on every request.
@@ -182,10 +185,6 @@ with a read token. See [publishing.md](publishing.md) and [website.md](website.m
 
 ## Open points
 
-- **Read tokens owned by admins act as admins.** Nothing limits the owner of a read token. The read API only
-  exposes reads, but plugin routes with `auth: 'token'` run with the owner's full permissions, so a read token
-  owned by an admin is as powerful as that admin on those routes. `docs/deployment.md` advises a dedicated editor
-  user; the admin screen does not.
 - The **Acts as user** list loads at most 100 users and also lists inactive users (the server then refuses them).
 - Expired tokens are not cleaned up; they stay in the list (with their date under **Expires**) until revoked. The
   list does not mark them as expired.

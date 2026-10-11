@@ -272,7 +272,8 @@ export async function resolveApiToken(
       eq(tables.apiTokens.id, row.id),
       or(isNull(tables.apiTokens.lastUsedAt), lt(tables.apiTokens.lastUsedAt, new Date(Date.now() - TOKEN_TOUCH_INTERVAL_MS)))
     ))
-  return actorOf(row.user)
+  // A read token only reads, whatever its owner may do (see `can`).
+  return row.scope === 'read' ? { ...actorOf(row.user), readOnly: true } : actorOf(row.user)
 }
 
 /**

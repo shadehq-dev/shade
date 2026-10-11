@@ -42,11 +42,12 @@ export async function listDeploys(ctx: ServiceContext, query: ListQuery): Promis
 /**
  * The builder reports how a build went (the site runner, with the site's read token): every sent deploy from before
  * the build started, not yet reported, gets the outcome. That is what "Site up to date" in the admin waits for.
- * - Permission: `deploy.trigger` (the read token's user; the site build user is an editor).
+ * - Permission: `deploy.read`, which a read token keeps (a read token only gets `….read` actions). The report
+ *   changes nothing but the build status of deploys that were already sent, and only the read API exposes it.
  * - No audit entry: builds are frequent, and the deploy log itself is the record.
  */
 export async function reportBuild(ctx: ServiceContext, input: z.input<typeof ReportBuildInput>): Promise<{ deploys: number }> {
-  assertCan(ctx.actor, 'deploy.trigger')
+  assertCan(ctx.actor, 'deploy.read')
   const { ok, error, startedAt } = parseInput(ReportBuildInput, input)
   const rows = await ctx.db.update(tables.deploys)
     .set({ buildStatus: ok ? 'succeeded' : 'failed', buildError: ok ? null : (error ?? 'The build failed'), builtAt: new Date() })

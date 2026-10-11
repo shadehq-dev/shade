@@ -53,7 +53,7 @@ example `pages.publish` (admin, editor; never ai).
 | `failed` (error or non-2xx answer) | Deploy failed |
 | no deploys yet | Not deployed yet |
 
-The builder's report comes in at `POST /api/public/deploys/report` (`reportBuild`, permission `deploy.trigger`, the
+The builder's report comes in at `POST /api/public/deploys/report` (`reportBuild`, permission `deploy.read`, the
 site's read token): `{ ok, error?, startedAt }` marks every sent, unreported deploy from before the build started.
 The sidebar keeps checking every 10 seconds while the latest deploy waits for a report.
 
