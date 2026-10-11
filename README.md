@@ -20,8 +20,8 @@ pnpm test         # CI runs typecheck + test on every PR (.github/workflows/ci.y
 
 - `CLAUDE.md` — working rules and stack.
 - `docs/architecture.md` — runtime picture, packages, dependency rules, request flow.
-- `docs/decisions/` — why it is built this way (language, API split, tables, static delivery, hosting, payments).
+- `docs/decisions/` — why it is built this way and where it is going.
 - `docs/collections.md` — defining content types and how they become tables.
 - `docs/deployment.md` — Coolify setup. `docs/mcp.md` — connecting an AI assistant. `docs/modules.md` — writing a module.
-- `docs/todo/` — per-phase checklist of stubs to implement.
-- `docs/prompts/` — the scaffolding prompts each phase was generated from.
+- `docs/roadmap.md` — the steps left before launch, in order.
+- `docs/archive/` — the original per-phase checklists and scaffold prompts (history only).

@@ -23,7 +23,7 @@ export * from './schema'
 
 /**
  * Shop module. Not enabled by default: add it to packages/config/src/modules.ts, call `configureCommerce`
- * in the API, then regenerate collections and migrations (docs/todo/10-commerce.md).
+ * in the API, then regenerate collections and migrations (docs/archive/todo/10-commerce.md).
  */
 export default defineModule({
   name: 'commerce',
