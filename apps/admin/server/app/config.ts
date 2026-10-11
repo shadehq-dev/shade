@@ -21,6 +21,12 @@ const Env = z.object({
   PUBLIC_URL: z.url().default('http://localhost:3000'),
   /** Public URL of the site; the only origin allowed to call public routes from a browser. */
   SITE_URL: z.url().default('http://localhost:4321'),
+  /**
+   * Where visitors' browsers reach `/api/visitor` (forms, accounts), the same value the site is built with. In the
+   * documented deployment that is the site's own domain (its Caddy passes `/api/visitor` on), so visitor email
+   * links, and the sign-in cookie they set, land on the site. Empty = PUBLIC_URL.
+   */
+  SHADE_VISITOR_URL: z.union([z.url(), z.literal('')]).default(''),
 
   STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
   STORAGE_LOCAL_ROOT: z.string().default('.data/uploads'),
@@ -60,6 +66,8 @@ export interface Config extends Env {
   /** Whether this process serves the visitor-facing routes. */
   servePublic: boolean
   siteOrigin: string
+  /** Where visitors reach `/api/visitor`, without trailing slash: SHADE_VISITOR_URL, else PUBLIC_URL. */
+  visitorUrl: string
   storageBaseUrl: string
 }
 
@@ -79,6 +87,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     serveAdmin: value.SHADE_API_ROLE !== 'public',
     servePublic: value.SHADE_API_ROLE !== 'admin',
     siteOrigin: new URL(value.SITE_URL).origin,
+    visitorUrl: (value.SHADE_VISITOR_URL || value.PUBLIC_URL).replace(/\/+$/, ''),
     storageBaseUrl: value.STORAGE_PUBLIC_BASE_URL || `${value.PUBLIC_URL.replace(/\/+$/, '')}/uploads`
   }
 }

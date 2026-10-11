@@ -34,6 +34,13 @@ describe('api app', () => {
     }
   })
 
+  it('sends visitors email links on the address they use, the site in a real deployment', () => {
+    const runtime = (env: Record<string, string>) => createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), PUBLIC_URL: 'https://cms.example.test', SITE_URL: 'https://www.example.test', ...env }))
+    expect(runtime({ SHADE_VISITOR_URL: 'https://www.example.test/' }).visitorAuth.options.baseURL).toBe('https://www.example.test')
+    // Without it, visitors call the API directly (local development), as the site's build does.
+    expect(runtime({}).visitorAuth.options.baseURL).toBe('https://cms.example.test')
+  })
+
   it('answers the health check with its role', async () => {
     const res = await app({ SHADE_API_ROLE: 'public' }).request('/health')
     expect(res.status).toBe(200)
