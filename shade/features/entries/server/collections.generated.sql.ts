@@ -3,8 +3,9 @@
  * Do not edit by hand: change the collection definitions and regenerate, then `pnpm db:generate`.
  */
 import type { BlockTree } from '../../../blocks/types'
+import type { RichTextValue } from '../shared/values'
 import { sql } from 'drizzle-orm'
-import { boolean, check, foreignKey, index, integer, jsonb, pgTable, text, uniqueIndex, uuid, type AnyPgColumn } from 'drizzle-orm/pg-core'
+import { boolean, check, date, foreignKey, index, integer, jsonb, pgTable, text, uniqueIndex, uuid, type AnyPgColumn } from 'drizzle-orm/pg-core'
 import {
   auditColumns,
   childColumns,
@@ -32,6 +33,8 @@ export const pages = pgTable('pages', {
   seoNoindex: boolean('seo_noindex').notNull().default(false),
   seoCanonical: text('seo_canonical'),
   content: jsonb('content').$type<BlockTree>().notNull().default([]),
+  templateFor: text('template_for'),
+  itemPath: text('item_path'),
   ...publishingColumns((): AnyPgColumn => pagesVersions.id),
   ...auditColumns()
 }, t => [
@@ -47,7 +50,8 @@ export const pagesLocales = pgTable('pages_locales', {
   slug: text('slug'),
   seoTitle: text('seo_title'),
   seoDescription: text('seo_description'),
-  content: jsonb('content')
+  content: jsonb('content'),
+  itemPath: text('item_path')
 }, t => [
   foreignKey({ name: 'pages_locales_parent_fk', columns: [t.parentId], foreignColumns: [pages.id] }).onDelete('cascade'),
   uniqueIndex('pages_locales_parent_locale_unique').on(t.parentId, t.locale),
@@ -64,7 +68,9 @@ export const pagesVersions = pgTable('pages_versions', {
   seoImageId: uuid('seo_image_id').references(() => media.id, { onDelete: 'set null' }),
   seoNoindex: boolean('seo_noindex').notNull().default(false),
   seoCanonical: text('seo_canonical'),
-  content: jsonb('content').$type<BlockTree>().notNull().default([])
+  content: jsonb('content').$type<BlockTree>().notNull().default([]),
+  templateFor: text('template_for'),
+  itemPath: text('item_path')
 }, t => [
   index('pages_versions_parent_idx').on(t.parentId, t.versionCreatedAt)
 ])
@@ -76,7 +82,8 @@ export const pagesVersionsLocales = pgTable('pages_versions_locales', {
   slug: text('slug'),
   seoTitle: text('seo_title'),
   seoDescription: text('seo_description'),
-  content: jsonb('content')
+  content: jsonb('content'),
+  itemPath: text('item_path')
 }, t => [
   foreignKey({ name: 'pages_versions_locales_parent_fk', columns: [t.parentId], foreignColumns: [pagesVersions.id] }).onDelete('cascade'),
   uniqueIndex('pages_versions_locales_parent_locale_unique').on(t.parentId, t.locale)
@@ -365,6 +372,73 @@ export const footerVersionsSocial = pgTable('footer_versions_social', {
   index('footer_versions_social_parent_idx').on(t.parentId, t.position)
 ])
 
+// ─── posts ────────────────────────────────────────────────────────────────────────────────────────
+
+export const posts = pgTable('posts', {
+  id: entryId(),
+  title: text('title'),
+  slug: text('slug').unique(),
+  date: date('date'),
+  excerpt: text('excerpt'),
+  imageId: uuid('image_id').references(() => media.id, { onDelete: 'restrict' }),
+  body: jsonb('body').$type<RichTextValue>(),
+  seoTitle: text('seo_title'),
+  seoDescription: text('seo_description'),
+  seoNoindex: boolean('seo_noindex').notNull().default(false),
+  ...publishingColumns((): AnyPgColumn => postsVersions.id),
+  ...auditColumns()
+}, t => [
+  index('posts_title_idx').on(t.title),
+  index('posts_date_idx').on(t.date),
+  index('posts_status_idx').on(t.status),
+  index('posts_updated_at_idx').on(t.updatedAt)
+])
+
+export const postsLocales = pgTable('posts_locales', {
+  ...localeColumns(),
+  parentId: uuid('parent_id').notNull(),
+  title: text('title'),
+  slug: text('slug'),
+  excerpt: text('excerpt'),
+  body: jsonb('body').$type<RichTextValue>(),
+  seoTitle: text('seo_title'),
+  seoDescription: text('seo_description')
+}, t => [
+  foreignKey({ name: 'posts_locales_parent_fk', columns: [t.parentId], foreignColumns: [posts.id] }).onDelete('cascade'),
+  uniqueIndex('posts_locales_parent_locale_unique').on(t.parentId, t.locale),
+  uniqueIndex('posts_locales_locale_slug_unique').on(t.locale, t.slug)
+])
+
+export const postsVersions = pgTable('posts_versions', {
+  ...versionColumns(),
+  parentId: versionUuidParent((): AnyPgColumn => posts.id),
+  title: text('title'),
+  slug: text('slug'),
+  date: date('date'),
+  excerpt: text('excerpt'),
+  imageId: uuid('image_id').references(() => media.id, { onDelete: 'set null' }),
+  body: jsonb('body').$type<RichTextValue>(),
+  seoTitle: text('seo_title'),
+  seoDescription: text('seo_description'),
+  seoNoindex: boolean('seo_noindex').notNull().default(false)
+}, t => [
+  index('posts_versions_parent_idx').on(t.parentId, t.versionCreatedAt)
+])
+
+export const postsVersionsLocales = pgTable('posts_versions_locales', {
+  ...localeColumns(),
+  parentId: uuid('parent_id').notNull(),
+  title: text('title'),
+  slug: text('slug'),
+  excerpt: text('excerpt'),
+  body: jsonb('body').$type<RichTextValue>(),
+  seoTitle: text('seo_title'),
+  seoDescription: text('seo_description')
+}, t => [
+  foreignKey({ name: 'posts_versions_locales_parent_fk', columns: [t.parentId], foreignColumns: [postsVersions.id] }).onDelete('cascade'),
+  uniqueIndex('posts_versions_locales_parent_locale_unique').on(t.parentId, t.locale)
+])
+
 // ─── lookup for the generic collection service ────────────────────────────────────────────────────
 
 /**
@@ -395,6 +469,14 @@ export const collectionTables = {
     versionChildren: { 'columns': footerVersionsColumns, 'columns.links': footerVersionsColumnsLinks, 'social': footerVersionsSocial },
     locales: { '': footerLocales, 'columns': footerColumnsLocales, 'columns.links': footerColumnsLinksLocales },
     versionLocales: { '': footerVersionsLocales, 'columns': footerVersionsColumnsLocales, 'columns.links': footerVersionsColumnsLinksLocales }
+  },
+  posts: {
+    main: posts,
+    versions: postsVersions,
+    children: {},
+    versionChildren: {},
+    locales: { '': postsLocales },
+    versionLocales: { '': postsVersionsLocales }
   }
 } as const
 

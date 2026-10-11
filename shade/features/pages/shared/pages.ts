@@ -21,12 +21,25 @@ export const PageSeo = z.object({
 })
 export type PageSeo = z.infer<typeof PageSeo>
 
+/**
+ * An item template (decision 0013): the page is built once per published item of `collection`, at
+ * `/<path>/<item slug>`, with its blocks showing that item's fields. The page itself is not on the site.
+ */
+export const PageTemplate = z.object({
+  /** A collection with item pages, e.g. `posts`. */
+  collection: z.string().regex(/^[a-z][a-z0-9-]*$/).max(64),
+  /** Where the items live: `nieuws` → `/nieuws/<slug>`. */
+  path: Slug.min(1, 'Required')
+})
+export type PageTemplate = z.infer<typeof PageTemplate>
+
 export const Page = z.object({
   id: Id,
   slug: Slug,
   title: z.string(),
   status: PageStatus,
   seo: PageSeo,
+  template: PageTemplate.nullable(),
   publishedVersionId: Id.nullable(),
   latestVersionId: Id.nullable(),
   publishedAt: Timestamp.nullable(),
@@ -85,7 +98,9 @@ export type CreatePageInput = z.infer<typeof CreatePageInput>
 export const UpdatePageMetaInput = z.object({
   title: z.string().trim().min(1).max(200).optional(),
   slug: Slug.optional(),
-  seo: PageSeo.partial().optional()
+  seo: PageSeo.partial().optional(),
+  /** Make the page an item template, or a normal page again (`null`). */
+  template: PageTemplate.nullable().optional()
 })
 export type UpdatePageMetaInput = z.infer<typeof UpdatePageMetaInput>
 

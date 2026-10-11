@@ -109,6 +109,39 @@ test('shows chosen fields of filtered items as cards', async ({ page }) => {
   })
 })
 
+test('makes a page the template of the posts, showing their fields', async ({ page }) => {
+  // One template per collection: free the posts' template an earlier run may have left.
+  const pages = await (await page.request.get('/api/pages?perPage=100')).json() as { items: { id: string, template: { collection: string } | null }[] }
+  for (const other of pages.items.filter(item => item.template?.collection === 'posts')) {
+    await page.request.patch(`/api/pages/${other.id}`, { data: { template: null } })
+  }
+  const id = await newPage(page, 'Post template')
+  const picker = page.getByRole('dialog', { name: 'Add block' })
+  await outline(page).getByRole('button', { name: 'Add block' }).click()
+  await picker.getByPlaceholder(/Search/).fill('hero')
+  await picker.getByPlaceholder(/Search/).press('Enter')
+  await expect(page.getByTestId('autosave-status')).toHaveText(/Saved/, { timeout: 10_000 })
+
+  // Page settings: a template for posts, at /blog-<id>/….
+  await page.getByRole('tab', { name: 'Page' }).click()
+  await page.getByRole('combobox', { name: 'Template for' }).click()
+  await page.getByRole('option', { name: 'Posts' }).click()
+  const path = `blog-${id.slice(0, 8)}`
+  await page.getByRole('textbox', { name: 'Address of the items' }).fill(path)
+  await page.getByRole('button', { name: 'Save settings' }).click()
+  await expect(page.getByText('Page settings saved').first()).toBeVisible()
+
+  // Blocks outside Lists can now show the post's fields.
+  await outline(page).locator('[data-block-type="hero"]').first().click()
+  await page.getByRole('button', { name: 'Show an item field: Headline' }).click()
+  await page.getByRole('menuitem', { name: 'Title' }).click()
+  await expect(page.getByTestId('bound-field')).toContainText('Title')
+  await expect(page.getByTestId('autosave-status')).toHaveText(/Saved/, { timeout: 10_000 })
+  const saved = await (await page.request.get(`/api/pages/${id}`)).json() as { template: unknown, draft: { content: { props: Record<string, unknown> }[] } }
+  expect(saved.template).toEqual({ collection: 'posts', path })
+  expect(saved.draft.content[0]!.props.headline).toEqual({ bind: 'title' })
+})
+
 test('builds a list from a collection and binds a block to the item', async ({ page }) => {
   const id = await newPage(page, 'List test')
   const picker = page.getByRole('dialog', { name: 'Add block' })

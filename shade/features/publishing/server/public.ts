@@ -6,14 +6,19 @@ import { notFound, unauthorized, validation } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
 import { normalizeUuid, toIso } from '../../../platform/service-helpers'
 import { findMediaReferences, findPageLinks } from '../../../fields/blocks/server'
-import { uncheckedEntries } from '../../entries/server/collections'
+import { bindTemplate } from '../../../blocks/render'
+import type { PublicEntry } from '../../entries/shared/entries'
+import { getPublicEntry, listPublicEntries, uncheckedEntries } from '../../entries/server/collections'
 import { applyTranslation } from '../../entries/server/translations'
 import { getCollection } from '../../entries/shared'
 import { getPublishedLayout } from '../../layout/server/layout'
 import type { SiteSettings } from '../../settings/shared/settings'
 import { getTheme, readSiteSettings } from '../../settings/server/settings'
 import type { PreviewLink, PublicMedia, PublicPage, PublicPageSummary, PublicSiteData } from '../shared/public'
+import { itemTemplates, languagesOf, pathOf, type ItemTemplate, type Languages } from './items'
 import { signPreviewToken, verifyPreviewToken } from './preview'
+
+export { pathOf } from './items'
 
 /*
  * Read models for the public API (the site build and /preview). Callers are API tokens with the `read` scope,
@@ -28,22 +33,11 @@ import { signPreviewToken, verifyPreviewToken } from './preview'
 type Data = Record<string, unknown>
 type Seo = { title?: string | null, description?: string | null, image?: { mediaId: string } | null, noindex?: boolean, canonical?: string | null }
 
-/** The public languages: the default and the visible others. */
-interface Languages { default: string, visible: string[] }
-
-const languagesOf = (settings: SiteSettings): Languages => ({
-  default: settings.languages.default,
-  visible: settings.languages.others.filter(other => other.visible).map(other => other.code)
-})
-
-export function pathOf(languages: Languages, locale: string, slug: string): string {
-  if (locale === languages.default) return slug ? `/${slug}` : '/'
-  return slug ? `/${locale}/${slug}` : `/${locale}`
-}
-
-/** Published pages and their slug and path in every public language: two queries. */
+/** Published pages and their slug and path in every public language. Item templates are not pages there. */
 interface PathIndex {
   languages: Languages
+  /** Item templates by collection (decision 0013). */
+  templates: Map<string, ItemTemplate>
   pages: Map<string, { versionId: string, noindex: boolean, publishedAt: Date, updatedAt: Date, titles: Record<string, string>, slugs: Record<string, string> }>
   /** locale → slug → page id. */
   bySlug: Map<string, Map<string, string>>
@@ -51,10 +45,11 @@ interface PathIndex {
 
 async function pathIndex(db: DbOrTx, languages: Languages): Promise<PathIndex> {
   const published = await db
-    .select({ id: tables.pages.id, publishedAt: tables.pages.publishedAt, versionId: tables.pagesVersions.id, slug: tables.pagesVersions.slug, title: tables.pagesVersions.title, noindex: tables.pagesVersions.seoNoindex, versionCreatedAt: tables.pagesVersions.versionCreatedAt })
+    .select({ id: tables.pages.id, publishedAt: tables.pages.publishedAt, versionId: tables.pagesVersions.id, slug: tables.pagesVersions.slug, title: tables.pagesVersions.title, noindex: tables.pagesVersions.seoNoindex, versionCreatedAt: tables.pagesVersions.versionCreatedAt, templateFor: tables.pagesVersions.templateFor })
     .from(tables.pages)
     .innerJoin(tables.pagesVersions, eq(tables.pages.publishedVersionId, tables.pagesVersions.id))
     .where(and(isNotNull(tables.pages.publishedVersionId), isNotNull(tables.pagesVersions.slug)))
+    .then(rows => rows.filter(row => !row.templateFor))
   const translated = published.length && languages.visible.length
     ? await db.select({ parentId: tables.pagesVersionsLocales.parentId, locale: tables.pagesVersionsLocales.locale, slug: tables.pagesVersionsLocales.slug, title: tables.pagesVersionsLocales.title })
         .from(tables.pagesVersionsLocales)
@@ -63,7 +58,7 @@ async function pathIndex(db: DbOrTx, languages: Languages): Promise<PathIndex> {
   const byVersion = new Map<string, Record<string, { slug: string | null, title: string | null }>>()
   for (const row of translated) byVersion.set(row.parentId, { ...byVersion.get(row.parentId), [row.locale]: { slug: row.slug, title: row.title } })
 
-  const index: PathIndex = { languages, pages: new Map(), bySlug: new Map() }
+  const index: PathIndex = { languages, templates: await itemTemplates(db, languages), pages: new Map(), bySlug: new Map() }
   for (const row of published) {
     const own = byVersion.get(row.versionId) ?? {}
     const slugs: Record<string, string> = { [languages.default]: row.slug ?? '' }
@@ -210,8 +205,57 @@ export async function listPublicPages(ctx: ServiceContext): Promise<PublicPageSu
       if (!path) continue
       out.push({ id, locale, slug: page.slugs[locale]!, path, title: page.titles[locale]!, noindex: page.noindex, publishedAt: toIso(page.publishedAt), updatedAt: toIso(page.updatedAt) })
     }
+    for (const template of index.templates.values()) {
+      for (const entry of await allItems(ctx, template.collection, locale, index.languages)) {
+        const slug = itemSlug(template, entry, locale)
+        // A page at the same path wins.
+        if (!slug || index.bySlug.get(locale)?.has(slug)) continue
+        const seo = (entry.data.seo ?? {}) as Seo
+        out.push({ id: entry.id, locale, slug, path: pathOf(index.languages, locale, slug), title: itemTitle(entry), noindex: !!seo.noindex, publishedAt: entry.publishedAt, updatedAt: entry.updatedAt })
+      }
+    }
   }
   return out.sort((a, b) => a.path.localeCompare(b.path))
+}
+
+// ─── item pages (decision 0013) ──────────────────────────────────────────────────────────────────
+
+/** Every published item of a collection in a language (the read API's own listing, 100 at a time). */
+async function allItems(ctx: ServiceContext, collection: string, locale: string, languages: Languages): Promise<PublicEntry[]> {
+  const items: PublicEntry[] = []
+  const other = locale === languages.default ? undefined : locale
+  for (let page = 1; ; page++) {
+    const batch = await listPublicEntries(ctx, collection, { perPage: 100, page, ...(other ? { locale: other } : {}) })
+    items.push(...batch.items)
+    if (items.length >= batch.total || !batch.items.length) return items
+  }
+}
+
+/** An item's page slug in a language: `nieuws/<slug>`; null without a slug. */
+function itemSlug(template: ItemTemplate, entry: PublicEntry, locale: string): string | null {
+  const slugField = getCollection(template.collection)?.slugField
+  const own = slugField ? entry.data[slugField] : null
+  if (typeof own !== 'string' || !own) return null
+  return `${template.bases[locale]}/${own}`
+}
+
+function itemTitle(entry: PublicEntry): string {
+  const titleField = getCollection(entry.collection)?.titleField
+  return String((titleField ? entry.data[titleField] : null) ?? '')
+}
+
+/** The item template whose path the slug is under, and the item's own slug. */
+function templateFor(index: PathIndex, locale: string, slug: string): { template: ItemTemplate, own: string } | null {
+  for (const template of index.templates.values()) {
+    const base = `${template.bases[locale]}/`
+    if (slug.startsWith(base) && slug.length > base.length) return { template, own: slug.slice(base.length) }
+  }
+  return null
+}
+
+/** The item a page is built for, as the site binds it (`PublicPage.item`). */
+function asItem(entry: PublicEntry) {
+  return { id: entry.id, collection: entry.collection, data: entry.data, media: entry.media, links: entry.links }
 }
 
 /**
@@ -227,30 +271,40 @@ export async function getPublicPage(ctx: ServiceContext, slug: string, locale?: 
   const index = await pathIndex(ctx.db, languages)
   const id = index.bySlug.get(code)?.get(slug)
   const page = id ? index.pages.get(id) : undefined
-  if (!id || !page) throw notFound('Page not found')
-  return resolvePage(ctx, settings, index, id, page.versionId, code, false)
+  if (id && page) return resolvePage(ctx, settings, index, id, page.versionId, code, false)
+  // An item page: `/<item path>/<item slug>` built from its collection's template.
+  const found = templateFor(index, code, slug)
+  if (!found) throw notFound('Page not found')
+  const entry = await getPublicEntry(ctx, found.template.collection, found.own, code === languages.default ? {} : { locale: code })
+  if (itemSlug(found.template, entry, code) !== slug) throw notFound('Page not found')
+  return resolvePage(ctx, settings, index, found.template.pageId, found.template.versionId, code, false, entry)
 }
 
 /**
  * The shared resolution of `getPublicPage` and `getPreviewPage`: a page version in a language, with SEO defaults
  * applied, its media inlined and its page links as paths.
  */
-async function resolvePage(ctx: ServiceContext, settings: SiteSettings, index: PathIndex, pageId: string, versionId: string, locale: string, preview: boolean): Promise<PublicPage> {
+async function resolvePage(ctx: ServiceContext, settings: SiteSettings, index: PathIndex, pageId: string, versionId: string, locale: string, preview: boolean, entry?: PublicEntry): Promise<PublicPage> {
   const version = await uncheckedEntries.getVersion(ctx, 'pages', pageId, versionId)
   const fields = getCollection('pages')!.fields
   const data: Data = locale === index.languages.default ? version.data : applyTranslation(fields, version.data, version.translations[locale]).data
-  const content = (data.content ?? []) as BlockTree
-  const seo = (data.seo ?? {}) as Seo
-  const slug = (data.slug as string | null) ?? ''
-  const path = pathIn(index, pageId, locale) ?? pathOf(index.languages, locale, slug)
+  // An item page: the template's blocks show the item's fields; its SEO comes from the item.
+  const item = entry ? asItem(entry) : undefined
+  const content = (item ? bindTemplate((data.content ?? []) as BlockTree, item) : data.content ?? []) as BlockTree
+  const seo = (item ? itemSeo(entry!) : data.seo ?? {}) as Seo
+  const slug = item ? `${(index.templates.get(entry!.collection)?.bases[locale]) ?? ''}/${String(entry!.data[getCollection(entry!.collection)?.slugField ?? ''] ?? '')}` : (data.slug as string | null) ?? ''
+  const path = item ? pathOf(index.languages, locale, slug) : pathIn(index, pageId, locale) ?? pathOf(index.languages, locale, slug)
   const imageId = seo.image?.mediaId ?? settings.defaultSeo.image?.mediaId ?? null
-  const media = await mediaById(ctx, [...findMediaReferences(content).map(ref => ref.mediaId), ...(imageId ? [imageId] : [])], locale, index.languages)
+  const media = {
+    ...item?.media,
+    ...await mediaById(ctx, [...findMediaReferences(content).map(ref => ref.mediaId), ...(imageId ? [imageId] : [])], locale, index.languages)
+  }
   const alternates: Record<string, string> = {}
   for (const code of [index.languages.default, ...index.languages.visible]) {
-    const other = pathIn(index, pageId, code)
+    const other = item ? await itemPathIn(ctx, index, entry!, code) : pathIn(index, pageId, code)
     if (other) alternates[code] = other
   }
-  const title = (data.title as string | null) ?? ''
+  const title = item ? itemTitle(entry!) : (data.title as string | null) ?? ''
   const published = index.pages.get(pageId)
   return {
     id: pageId,
@@ -268,10 +322,45 @@ async function resolvePage(ctx: ServiceContext, settings: SiteSettings, index: P
     },
     content,
     media,
-    links: linksIn(index, [content], locale),
-    // A draft in preview has no publication yet: its version's time stands in.
-    publishedAt: published ? toIso(published.publishedAt) : version.createdAt,
-    updatedAt: published ? toIso(published.updatedAt) : version.createdAt
+    links: { ...item?.links, ...linksIn(index, [content], locale) },
+    ...(item ? { item } : {}),
+    // A draft in preview has no publication yet: its version's time stands in. Item pages: the item's.
+    publishedAt: entry && !preview ? entry.publishedAt : published ? toIso(published.publishedAt) : version.createdAt,
+    updatedAt: entry && !preview ? entry.updatedAt : published ? toIso(published.updatedAt) : version.createdAt
+  }
+}
+
+/**
+ * An item's SEO: its own `seo` group when it has one (title, description, image, noindex), else its title; the
+ * description falls back to its first long text field (a post's summary), the image to its first image field.
+ */
+function itemSeo(entry: PublicEntry): Seo {
+  const fields = getCollection(entry.collection)?.fields ?? []
+  const own = (entry.data.seo ?? {}) as Seo
+  const firstOf = (kind: string) => {
+    const field = fields.find(candidate => candidate.kind === kind)
+    return field ? entry.data[field.name] : undefined
+  }
+  const summary = firstOf('textarea')
+  const image = firstOf('image') as { mediaId: string } | null | undefined
+  return {
+    title: own.title || itemTitle(entry),
+    description: own.description || (typeof summary === 'string' ? summary : null),
+    image: own.image ?? image ?? null,
+    noindex: !!own.noindex
+  }
+}
+
+/** An item's page path in another language, if it is public there. */
+async function itemPathIn(ctx: ServiceContext, index: PathIndex, entry: PublicEntry, locale: string): Promise<string | undefined> {
+  const template = index.templates.get(entry.collection)
+  if (!template) return undefined
+  try {
+    const there = await getPublicEntry(ctx, entry.collection, entry.id, locale === index.languages.default ? {} : { locale })
+    const slug = itemSlug(template, there, locale)
+    return slug && !index.bySlug.get(locale)?.has(slug) ? pathOf(index.languages, locale, slug) : undefined
+  } catch {
+    return undefined
   }
 }
 
@@ -293,6 +382,14 @@ export async function getPreviewPage(ctx: ServiceContext, token: string, secret:
   const locale = payload.locale ?? languages.default
   const withPreviewed = locale === languages.default || languages.visible.includes(locale) ? languages : { ...languages, visible: [...languages.visible, locale] }
   const index = await pathIndex(ctx.db, withPreviewed)
+  // An item template shows its newest published item (or none: bindings stay empty).
+  const version = await uncheckedEntries.getVersion(ctx, 'pages', payload.pageId, payload.versionId)
+  const collection = typeof version.data.templateFor === 'string' ? version.data.templateFor : null
+  if (collection) {
+    const sample = await listPublicEntries(ctx, collection, { perPage: 1, page: 1, ...(locale === languages.default ? {} : { locale }) }).catch(() => null)
+    const entry: PublicEntry = sample?.items[0] ?? { id: payload.pageId, collection, data: {}, media: {}, links: {}, publishedAt: version.createdAt, updatedAt: version.createdAt }
+    return resolvePage(ctx, settings, index, payload.pageId, payload.versionId, locale, true, entry)
+  }
   return resolvePage(ctx, settings, index, payload.pageId, payload.versionId, locale, true)
 }
 

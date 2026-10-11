@@ -3,6 +3,7 @@ import type { ImageValue, LinkValue } from '../features/entries/shared/values'
 import type { PublicMedia } from '../features/publishing/shared/public'
 import type { DataItem, DataResult, ItemField } from '../features/data/shared/sources'
 import type { BlockDefinition, BlockProps } from './define'
+import { getBlock } from './registry'
 
 /** Data every block component needs besides its own props. Built by the site per page. */
 export interface RenderContext {
@@ -92,6 +93,18 @@ export function displayValue(value: unknown, field: ItemField | undefined, local
     default:
       return typeof value === 'string' || typeof value === 'number' ? String(value) : null
   }
+}
+
+/**
+ * An item template page's blocks filled in for its item (decision 0013): like `bindItem`, but the blocks inside a
+ * List keep their bindings, which belong to the List's own items.
+ */
+export function bindTemplate(nodes: readonly BlockNode[], item: Pick<DataItem, 'data'>): BlockNode[] {
+  return nodes.map((node) => {
+    const props = Object.fromEntries(Object.entries(node.props).map(([name, value]) => [name, isBinding(value) ? item.data[value.bind] ?? null : value]))
+    const children = node.children && !getBlock(node.type)?.itemTemplate ? bindTemplate(node.children, item) : node.children
+    return { ...node, props, ...(children ? { children } : {}) }
+  })
 }
 
 /** The render context for one item: the page's media and links plus the item's own. */

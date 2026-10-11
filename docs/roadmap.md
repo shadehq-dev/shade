@@ -67,8 +67,6 @@ are listed below under the step that picks them up.
 ## 11. Publishing and the site
 
 ## 13. Foundation services and plugins (0012, 0014)
-Item templates (0013): a page designed once with bindings, built once per published item of a collection that
-has item pages (products first).
 Redirects for a plugin's item pages when it is switched off, and uninstalling plugins with collections (0011),
 with the first plugin collection; redirects for translated slugs.
 Commerce's product grid, the first plugin data block, uses "what to show" (`showsFields`) when the plugin joins

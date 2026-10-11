@@ -85,7 +85,15 @@
       "saved": "Pagina-instellingen opgeslagen",
       "savedRebuild": "De site wordt bijgewerkt.",
       "savedNextPublish": "Ze gaan live bij de volgende keer publiceren.",
-      "saveFailed": "Kan de pagina-instellingen niet opslaan"
+      "saveFailed": "Kan de pagina-instellingen niet opslaan",
+      "template": {
+        "title": "Sjabloon voor items",
+        "none": "Geen: een gewone pagina",
+        "collection": "Sjabloon voor",
+        "help": "De pagina wordt voor elk gepubliceerd item gebouwd en toont de velden van dat item. De pagina zelf staat niet op de site.",
+        "path": "Adres van de items",
+        "pathHelp": "Items staan op {example}."
+      }
     },
     "history": {
       "title": "Versiegeschiedenis",

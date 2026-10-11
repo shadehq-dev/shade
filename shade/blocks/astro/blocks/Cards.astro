@@ -1,7 +1,8 @@
 ---
 /**
  * The Cards block (decision 0013, level 2): every item of its data source as a card with the fields the editor
- * chose, in their order. The first text field is the card's heading; images and rich text render as such, other
+ * chose, in their order. The first text field is the card's heading, linked to the item's page when it has one
+ * (item templates); images and rich text render as such, other
  * values as text in the page's language (option labels, dates, numbers). Items and their field shape come from
  * the site (`context.data`, resolved per page).
  */
@@ -41,7 +42,7 @@ const sizes = props.columns === '1' ? '100vw' : `(min-width: 1024px) ${Math.roun
                   }
                   const text = displayValue(value, field, context.locale)
                   if (text === null) return null
-                  if (name === heading) return <h3 class="shade-cards__heading">{label && <span class="shade-cards__label">{label}</span>}{text}</h3>
+                  if (name === heading) return <h3 class="shade-cards__heading">{label && <span class="shade-cards__label">{label}</span>}{item.path ? <a class="shade-cards__link" href={item.path}>{text}</a> : text}</h3>
                   return <p class="shade-cards__field" data-field={name}>{label && <span class="shade-cards__label">{label}</span>}{text}</p>
                 })}
               </li>
@@ -109,6 +110,13 @@ const sizes = props.columns === '1' ? '100vw' : `(min-width: 1024px) ${Math.roun
     font-family: var(--font-heading);
     font-size: var(--text-xl);
     margin: 0;
+  }
+  .shade-cards__link {
+    color: inherit;
+    text-decoration: none;
+  }
+  .shade-cards__link:hover {
+    text-decoration: underline;
   }
   .shade-cards__field,
   .shade-cards__text {
