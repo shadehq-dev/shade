@@ -42,7 +42,8 @@
       "aiChanges": "AI-wijzigingen",
       "collections": "Collecties",
       "content": "Inhoud",
-      "admin": "Beheer"
+      "admin": "Beheer",
+      "plugins": "Plugins"
     },
     "dashboard": {
       "title": "Dashboard",

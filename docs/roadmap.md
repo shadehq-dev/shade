@@ -30,11 +30,12 @@ are listed below under the step that picks them up.
 - Two-factor (authenticator app, backup codes) and passkeys for editors; admins can reset two-factor.
 - Request protection: Postgres-backed rate limits (sign-in, MCP, plugin routes), idempotency keys, webhook signatures.
 - Field types as folders (`shade/fields/<kind>/`): the engine looks them up instead of switching over kinds.
+- Plugins switched on and off by admins (0011): the whole catalog loads, the `plugins` table and the plugin switch
+  decide; settings with encrypted secrets, requirements, sidebar badges and translated labels.
 
 ## 10. Plugin switch and settings (0011)
-Client admins turn plugins on and off in the CMS, with the guided turn-off steps and plugin settings.
-The `plugins` table replaces `ENABLED_PLUGINS` in `shade/plugins/catalog.ts`.
-- Open from earlier phases: plugin sidebar badges; plugin sidebar labels as translation keys.
+- The guided turn-off: impact report, plugin guards, choices for blocks and item pages, export, typed confirmation;
+  "Off, data kept" and uninstall.
 
 ## 11. Publishing and the site
 - Public read models (`getPublicSite`, `listPublicPages`, `getPublicPage`, `getPublicMedia`) with languages.

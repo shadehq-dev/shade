@@ -1,0 +1,221 @@
+import { eq, sql } from 'drizzle-orm'
+import type * as z from 'zod'
+import type { ServiceContext } from '../../../platform/context'
+import { tables, type DbOrTx } from '../../../platform/db'
+import { conflict, fromZodError, notFound, parseInput, unauthorized } from '../../../platform/errors'
+import { assertCan } from '../../../platform/permissions'
+import { catalogPlugins } from '../../../platform/plugins/loader'
+import type { ShadePlugin } from '../../../platform/plugins/define'
+import { setPluginSwitch } from '../../../platform/plugins/switch'
+import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
+import { buildEntrySchema, type CollectionConfig } from '../../entries/shared'
+import type { FieldDescriptor } from '../../entries/shared/fields'
+import { SetPluginEnabledInput, UpdatePluginSettingsInput, type PluginInfo } from '../shared/plugins'
+
+/*
+ * Switching plugins on and off, and their settings (decision 0011). Every plugin of the catalog is loaded at
+ * start; the `plugins` table says which are on, and the plugin switch (platform/plugins/switch.ts) enforces it.
+ */
+
+type PluginRow = typeof tables.plugins.$inferSelect
+
+const userIdOf = (ctx: ServiceContext) => (ctx.actor && ctx.actor.id !== SYSTEM_ACTOR_ID ? ctx.actor.id : null)
+
+function pluginNamed(name: string): ShadePlugin {
+  const plugin = catalogPlugins().find(candidate => candidate.name === name)
+  if (!plugin) throw notFound('Plugin not found')
+  return plugin
+}
+
+async function rows(db: DbOrTx): Promise<Map<string, PluginRow>> {
+  return new Map((await db.select().from(tables.plugins)).map(row => [row.name, row]))
+}
+
+/** Reads which plugins are on and sets the plugin switch. At start, after each change, and periodically. */
+export async function refreshPluginSwitch(db: DbOrTx): Promise<void> {
+  const enabled = [...(await rows(db)).values()].filter(row => row.enabled).map(row => row.name)
+  setPluginSwitch(catalogPlugins().map(plugin => plugin.name), enabled)
+}
+
+const secretNames = (plugin: ShadePlugin) => new Set(plugin.settings?.secrets ?? [])
+
+const settingsSchema = (fields: readonly FieldDescriptor[], mode: 'draft' | 'publish' | 'patch') =>
+  buildEntrySchema({ slug: 'plugin-settings', labels: { singular: 'Settings', plural: 'Settings' }, fields } as unknown as CollectionConfig, mode)
+
+/** The settings as the plugin's fields see them, with set secrets as a placeholder (to check completeness). */
+function completeness(plugin: ShadePlugin, row: PluginRow | undefined) {
+  const fields = plugin.settings?.fields ?? []
+  const values: Record<string, unknown> = { ...row?.settings }
+  for (const name of secretNames(plugin)) values[name] = row?.secrets[name] ? 'secret' : null
+  return settingsSchema(fields, 'publish').safeParse(values)
+}
+
+function needsSetup(plugin: ShadePlugin, row: PluginRow | undefined): boolean {
+  return !!plugin.settings && !completeness(plugin, row).success
+}
+
+function infoOf(plugin: ShadePlugin, all: Map<string, PluginRow>): PluginInfo {
+  const row = all.get(plugin.name)
+  const secrets = secretNames(plugin)
+  return {
+    name: plugin.name,
+    version: plugin.version,
+    description: plugin.description,
+    enabled: row?.enabled ?? false,
+    needsSetup: needsSetup(plugin, row),
+    requires: [...plugin.requires ?? []],
+    requiredBy: catalogPlugins().filter(other => other.requires?.includes(plugin.name) && all.get(other.name)?.enabled).map(other => other.name),
+    settings: plugin.settings
+      ? {
+          fields: plugin.settings.fields,
+          values: Object.fromEntries(Object.entries(row?.settings ?? {}).filter(([name]) => !secrets.has(name))),
+          secrets: Object.fromEntries([...secrets].map(name => [name, !!row?.secrets[name]]))
+        }
+      : null
+  }
+}
+
+/** Every plugin of the catalog with its state. Permission: `plugins.read`. */
+export async function listPlugins(ctx: ServiceContext): Promise<PluginInfo[]> {
+  assertCan(ctx.actor, 'plugins.read')
+  const all = await rows(ctx.db)
+  return catalogPlugins().map(plugin => infoOf(plugin, all))
+}
+
+/** Names of the plugins that are on, for the admin's plugin switch. Any signed-in user. */
+export async function listEnabledPlugins(ctx: ServiceContext): Promise<string[]> {
+  if (!ctx.actor) throw unauthorized()
+  return [...(await rows(ctx.db)).values()].filter(row => row.enabled && catalogPlugins().some(plugin => plugin.name === row.name)).map(row => row.name)
+}
+
+/**
+ * Switches a plugin on or off.
+ * - Permission: `plugins.manage`. NOT_FOUND for names outside the catalog.
+ * - On: CONFLICT while it needs setup, or while a plugin it requires is off.
+ * - Off: CONFLICT while a plugin that is on requires it.
+ * - Audit `plugins.enable` / `plugins.disable`; then the switch is refreshed, `onEnable`/`onDisable` run, and the
+ *   site rebuilds when the plugin shows anything there (blocks, collections, visitor routes).
+ */
+export async function setPluginEnabled(ctx: ServiceContext, name: string, input: z.input<typeof SetPluginEnabledInput>): Promise<PluginInfo> {
+  assertCan(ctx.actor, 'plugins.manage')
+  const { enabled } = parseInput(SetPluginEnabledInput, input)
+  const plugin = pluginNamed(name)
+
+  const changed = await ctx.db.transaction(async (tx) => {
+    // One switch at a time, so two admins cannot switch a plugin and its requirement off together.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('shade:plugins'))`)
+    const all = await rows(tx)
+    const row = all.get(name)
+    if ((row?.enabled ?? false) === enabled) return false
+    if (enabled) {
+      if (needsSetup(plugin, row)) throw conflict(`"${name}" needs setup first: fill in its required settings`)
+      const missing = (plugin.requires ?? []).filter(required => !all.get(required)?.enabled)
+      if (missing.length) throw conflict(`"${name}" needs ${missing.map(required => `"${required}"`).join(', ')} to be on first`)
+    } else {
+      const dependents = catalogPlugins().filter(other => other.requires?.includes(name) && all.get(other.name)?.enabled)
+      if (dependents.length) throw conflict(`${dependents.map(other => `"${other.name}"`).join(', ')} need "${name}": switch them off first`)
+    }
+    await tx.insert(tables.plugins).values({ name, enabled, updatedBy: userIdOf(ctx) })
+      .onConflictDoUpdate({ target: tables.plugins.name, set: { enabled, updatedBy: userIdOf(ctx), updatedAt: new Date() } })
+    await recordAudit(tx, ctx, {
+      action: enabled ? 'plugins.enable' : 'plugins.disable',
+      targetType: 'plugin',
+      targetId: name,
+      summary: `Switched the ${name} plugin ${enabled ? 'on' : 'off'}`
+    })
+    return true
+  })
+
+  if (changed) {
+    await refreshPluginSwitch(ctx.db)
+    try {
+      await (enabled ? plugin.onEnable : plugin.onDisable)?.(ctx)
+    } catch (error) {
+      console.error(`[plugins] ${name} ${enabled ? 'onEnable' : 'onDisable'} failed`, error)
+    }
+    const onSite = !!plugin.blocks?.definitions.length || !!plugin.collections?.length || (plugin.server?.routes ?? []).some(route => route.auth === 'public')
+    if (onSite) ctx.deploy.request(`Plugin ${name} switched ${enabled ? 'on' : 'off'}`, ctx.actor.id)
+  }
+  return infoOf(plugin, await rows(ctx.db))
+}
+
+/**
+ * Saves a plugin's settings.
+ * - Permission: `plugins.manage`. NOT_FOUND; CONFLICT for a plugin without settings.
+ * - Values are checked against the plugin's fields (drafts may be incomplete). A plugin that is on must stay
+ *   complete: VALIDATION when a required setting would become empty.
+ * - Secrets (`settings.secrets`): a string replaces the stored value (sealed with `ctx.vault`), `null` clears it,
+ *   leaving it out keeps it. Audit `plugins.settings` names the changed settings, never their values.
+ */
+export async function updatePluginSettings(ctx: ServiceContext, name: string, input: z.input<typeof UpdatePluginSettingsInput>): Promise<PluginInfo> {
+  assertCan(ctx.actor, 'plugins.manage')
+  const { values } = parseInput(UpdatePluginSettingsInput, input)
+  const plugin = pluginNamed(name)
+  if (!plugin.settings) throw conflict(`"${name}" has no settings`)
+  const secrets = secretNames(plugin)
+  const fields = plugin.settings.fields
+
+  const plain = Object.fromEntries(Object.entries(values).filter(([key]) => !secrets.has(key)))
+  const parsed = settingsSchema(fields.filter(field => !secrets.has(field.name)), 'draft').safeParse(plain)
+  if (!parsed.success) throw fromZodError(parsed.error)
+  const secretFields = fields.filter(field => secrets.has(field.name))
+  // `patch`: secrets left out stay as they are.
+  const secretSchema = settingsSchema(secretFields, 'patch')
+  const secretInput = Object.fromEntries(Object.entries(values).filter(([key, value]) => secrets.has(key) && value !== undefined))
+  const checkedSecrets = (secretSchema as z.ZodType<Record<string, string | null>>).safeParse(secretInput)
+  if (!checkedSecrets.success) throw fromZodError(checkedSecrets.error)
+
+  await ctx.db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('shade:plugins'))`)
+    const [row] = await tx.select().from(tables.plugins).where(eq(tables.plugins.name, name))
+    const sealed = new Map(Object.entries(row?.secrets ?? {}))
+    const changedSecrets: string[] = []
+    for (const [key, value] of Object.entries(checkedSecrets.data)) {
+      if (typeof value === 'string' && value.trim()) {
+        if (!ctx.vault) throw new Error('Saving secret settings needs a vault in the ServiceContext')
+        sealed.set(key, ctx.vault.seal(value.trim()))
+        changedSecrets.push(key)
+      } else if ((value === null || value === '') && sealed.delete(key)) {
+        changedSecrets.push(key)
+      }
+    }
+    const nextSecrets = Object.fromEntries(sealed)
+    const nextSettings = parsed.data as Record<string, unknown>
+    const changed = [
+      ...fields.filter(field => !secrets.has(field.name) && JSON.stringify(nextSettings[field.name] ?? null) !== JSON.stringify(row?.settings[field.name] ?? null)).map(field => field.name),
+      ...changedSecrets
+    ]
+    if (!changed.length) return
+
+    const next = { name, enabled: row?.enabled ?? false, settings: nextSettings, secrets: nextSecrets } as PluginRow
+    if (next.enabled) {
+      const check = completeness(plugin, next)
+      if (!check.success) throw fromZodError(check.error, `"${name}" is on, so its required settings cannot be empty`)
+    }
+    await tx.insert(tables.plugins).values({ name, settings: nextSettings, secrets: nextSecrets, updatedBy: userIdOf(ctx) })
+      .onConflictDoUpdate({ target: tables.plugins.name, set: { settings: nextSettings, secrets: nextSecrets, updatedBy: userIdOf(ctx), updatedAt: new Date() } })
+    await recordAudit(tx, ctx, {
+      action: 'plugins.settings',
+      targetType: 'plugin',
+      targetId: name,
+      summary: `Changed the settings of the ${name} plugin`,
+      meta: { settings: changed }
+    })
+  })
+  return infoOf(plugin, await rows(ctx.db))
+}
+
+/**
+ * A plugin's settings with secrets decrypted, for the plugin's own server code and the route dispatcher
+ * (webhook signing secrets). No permission check: never return this to a client.
+ */
+export async function getPluginSettings(ctx: Pick<ServiceContext, 'db' | 'vault'>, name: string): Promise<Record<string, unknown>> {
+  const plugin = pluginNamed(name)
+  const [row] = await ctx.db.select().from(tables.plugins).where(eq(tables.plugins.name, name))
+  const values: Record<string, unknown> = { ...row?.settings }
+  for (const key of secretNames(plugin)) {
+    const sealed = row?.secrets[key]
+    values[key] = sealed && ctx.vault ? ctx.vault.open(sealed) : null
+  }
+  return values
+}

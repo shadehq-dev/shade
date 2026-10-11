@@ -29,7 +29,7 @@ export default defineNuxtModule({
   meta: { name: 'shade-plugins' },
   async setup(_options, nuxt) {
     // The catalog imports server code (tables, services); only plain data from it reaches the browser.
-    const { ENABLED_PLUGINS: plugins } = await import('@shadecms/shade/plugins/catalog')
+    const { PLUGINS: plugins } = await import('@shadecms/shade/plugins/catalog')
     // Manifest paths are relative to the plugin's folder, `shade/plugins/<name>/`.
     const pluginsDir = resolve(nuxt.options.rootDir, '../../shade/plugins')
     const pageFile = (pluginName: string, file: string) => resolve(pluginsDir, pluginName, file)
@@ -76,6 +76,8 @@ export default defineNuxtModule({
     })
 
     nuxt.options.runtimeConfig.public.pluginSidebar = sidebar
+    // Every plugin of the catalog; which are on comes from the API at run time (usePluginSwitch).
+    nuxt.options.runtimeConfig.public.pluginNames = plugins.map(plugin => plugin.name)
     // Collection definitions are plain data, so plugin collections can reach the SPA like the content model.
     nuxt.options.runtimeConfig.public.pluginCollections = JSON.parse(JSON.stringify(plugins.flatMap(plugin => plugin.collections ?? [])))
     nuxt.options.runtimeConfig.public.pluginPermissions = permissions

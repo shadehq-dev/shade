@@ -1,5 +1,5 @@
-import { notFound, unauthorized, type ServiceContext } from '@shadecms/shade/core'
-import { matchPluginRoute, type PluginRequest, type PluginRoute } from '@shadecms/shade/plugins'
+import { getPluginSettings, notFound, unauthorized, type ServiceContext } from '@shadecms/shade/core'
+import { isPluginOn, matchPluginRoute, type PluginRequest, type PluginRoute } from '@shadecms/shade/plugins'
 import type { Context } from 'hono'
 import { contextFromSession, contextFromToken, requestMeta } from '../http/auth'
 import { applyRateLimit, applyWebhookSignature, withIdempotency } from '../http/protection'
@@ -14,6 +14,7 @@ export type PluginAuth = NonNullable<PluginRoute['auth']>
  * - `/api/plugins/<plugin>/*` (admin role): routes with `auth: 'session'` or `'token'`.
  * - `/api/visitor/<plugin>/*` (public role): routes with `auth: 'public'`.
  * Authentication happens after matching because the route decides its own auth mode.
+ * Routes of plugins that are switched off answer 404, like unknown ones (decision 0011).
  */
 export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/api/plugins' | '/api/visitor') {
   return async (c: Context<AppEnv>): Promise<Response> => {
@@ -21,7 +22,7 @@ export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/
     const prefix = `${mountPrefix}/${c.req.param('name') ?? ''}`
     const match = matchPluginRoute(loaded.routes, c.req.method, c.req.param('name') ?? '', c.req.path.slice(prefix.length) || '/')
     const auth = match?.route.auth ?? 'session'
-    if (!match || !allowed.includes(auth)) throw notFound('Unknown plugin route')
+    if (!match || !allowed.includes(auth) || !isPluginOn(match.plugin)) throw notFound('Unknown plugin route')
     const { route } = match
 
     // Rate limits run before authentication, so floods are cheap to refuse.
@@ -43,8 +44,9 @@ export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/
     const hasBody = ['POST', 'PUT', 'PATCH'].includes(c.req.method)
     const rawBody = hasBody ? await c.req.text() : undefined
     if (route.webhook) {
-      // Signing secrets come from plugin settings (roadmap step 10); until then webhook routes refuse every call.
-      const refused = applyWebhookSignature(c, rawBody ?? '', route.webhook.header, undefined)
+      // The signing secret is one of the plugin's secret settings; while it is empty every call is refused.
+      const secret = (await getPluginSettings(ctx, match.plugin))[route.webhook.secret]
+      const refused = applyWebhookSignature(c, rawBody ?? '', route.webhook.header, typeof secret === 'string' ? secret : undefined)
       if (refused) return refused
     }
     const request: PluginRequest = {

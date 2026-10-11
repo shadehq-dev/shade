@@ -33,7 +33,7 @@ export default definePlugin({
     ],
     sidebar: [
       {
-        label: 'Inbox',
+        label: 'contactForm.sidebar.inbox',
         icon: 'i-lucide-inbox',
         to: '/plugins/contact-form/inbox',
         requires: 'contact-form.submissions.read',

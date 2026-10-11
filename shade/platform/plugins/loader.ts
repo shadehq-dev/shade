@@ -11,16 +11,33 @@ import { runMigrations } from '../db/migrate'
 import { createHookRunner, type HookRunner } from '../hooks'
 import { listActions, registerActions } from '../permissions'
 import type { AnyPlugin, PluginRoute, ShadePlugin } from './define'
+import { isPluginOn } from './switch'
 
 export interface LoadedPlugins {
   plugins: readonly ShadePlugin[]
   /** Route table keyed by `<METHOD> /<plugin-name><path>`, matched by the CMS dispatcher. */
   routes: ReadonlyMap<string, { plugin: string, route: PluginRoute }>
   hooks: HookRunner
-  /** Core MCP_TOOLS followed by every `safe-for-ai` plugin tool. */
+  /** Core MCP_TOOLS followed by every `safe-for-ai` plugin tool (see `activeMcpTools` for the ones that are on). */
   mcpTools: readonly McpToolSpec[]
+  /** Plugin tool name → plugin name. */
+  toolPlugins: ReadonlyMap<string, string>
   /** Background jobs of every plugin, prefixed with the plugin name (`commerce.release-reservations`). */
-  jobs: readonly { name: string, intervalMs: number, run: NonNullable<ShadePlugin['jobs']>[number]['run'] }[]
+  jobs: readonly { name: string, plugin: string, intervalMs: number, run: NonNullable<ShadePlugin['jobs']>[number]['run'] }[]
+}
+
+/** The catalog as loaded (every plugin, on or off), for the plugins service. Empty until `loadPlugins` ran. */
+let catalog: readonly ShadePlugin[] = []
+export function catalogPlugins(): readonly ShadePlugin[] {
+  return catalog
+}
+
+/** MCP tools right now: core tools and the tools of plugins that are on. */
+export function activeMcpTools(loaded: LoadedPlugins): McpToolSpec[] {
+  return loaded.mcpTools.filter((spec) => {
+    const plugin = loaded.toolPlugins.get(spec.name)
+    return !plugin || isPluginOn(plugin)
+  })
 }
 
 /**
@@ -31,6 +48,7 @@ export interface LoadedPlugins {
  * - With several admin replicas only one runs a job at a time: each run holds `pg_try_advisory_lock` on the job
  *   name and skips when another process has it.
  * - Errors are reported with the job name and never crash the process.
+ * - Jobs of plugins that are switched off skip their ticks.
  * @returns a stop function for graceful shutdown.
  */
 export function startPluginJobs(
@@ -41,7 +59,7 @@ export function startPluginJobs(
   const timers = jobs.map((job) => {
     let running = false
     const tick = async () => {
-      if (running) return
+      if (running || !isPluginOn(job.plugin)) return
       running = true
       const ctx = contextFactory(job.name)
       // A transaction pins one connection, so the session lock and its release happen on the same one.
@@ -91,6 +109,7 @@ const snake = (name: string) => name.replaceAll('-', '_')
  *   `<snake_name>_` (no collisions with core tools); read-only tools use a `.read` action.
  * - Route paths start with `/`, method + path unique.
  * - Collection slugs start with `<name>-`.
+ * - Settings: field names unique; `secrets` name top-level text fields; webhook secrets name one of them.
  */
 export function validatePlugin(plugin: ShadePlugin): void {
   const { name } = plugin
@@ -150,14 +169,30 @@ export function validatePlugin(plugin: ShadePlugin): void {
     if (!collection.slug.startsWith(`${name}-`)) problems.push(`collection "${collection.slug}" must start with "${name}-"`)
   }
 
+  const settingNames = new Set<string>()
+  for (const field of plugin.settings?.fields ?? []) {
+    if (settingNames.has(field.name)) problems.push(`setting "${field.name}" is declared twice`)
+    settingNames.add(field.name)
+  }
+  const secrets = new Set<string>(plugin.settings?.secrets ?? [])
+  for (const secret of secrets) {
+    const field = plugin.settings?.fields.find(candidate => candidate.name === secret)
+    if (field?.kind !== 'text') problems.push(`secret "${secret}" must be a text setting`)
+  }
+  for (const route of plugin.server?.routes ?? []) {
+    if (route.webhook && !secrets.has(route.webhook.secret)) problems.push(`webhook route ${route.path}: "${route.webhook.secret}" is not a secret setting`)
+  }
+  if (plugin.requires?.includes(name)) problems.push('a plugin cannot require itself')
+
   if (problems.length) throw new Error(`Plugin "${name}" is invalid:\n- ${problems.join('\n- ')}`)
 }
 
 /**
- * Loads the enabled plugins once at API start.
+ * Loads every plugin of the catalog once at API start (decision 0011: all are loaded, their tables exist; the
+ * plugin switch decides which are on).
  *
  * Steps, in order, all before the API serves requests:
- * 1. The given plugins (the enabled ones from the catalog), rejecting duplicate names.
+ * 1. The given plugins (the catalog), rejecting duplicate names and requirements outside the catalog.
  * 2. `validatePlugin` each, and check that no action or block type is already taken.
  * 3. Migrations (`options.migrate`): each plugin with `db` runs drizzle's migrator on
  *    `<pluginsDir>/<name>/<db.migrationsFolder>` with its own history table `__drizzle_migrations_<snake_name>`.
@@ -175,12 +210,17 @@ export function validatePlugin(plugin: ShadePlugin): void {
  * Loading is all-or-nothing: every check runs before anything is registered, so a failing plugin leaves the
  * registries untouched.
  */
-export async function loadPlugins(enabled: readonly AnyPlugin[], options: LoadPluginsOptions): Promise<LoadedPlugins> {
-  const plugins = enabled as readonly ShadePlugin[]
+export async function loadPlugins(all: readonly AnyPlugin[], options: LoadPluginsOptions): Promise<LoadedPlugins> {
+  const plugins = all as readonly ShadePlugin[]
   const names = new Set<string>()
   for (const plugin of plugins) {
-    if (names.has(plugin.name)) throw new Error(`Plugin "${plugin.name}" is enabled twice`)
+    if (names.has(plugin.name)) throw new Error(`Plugin "${plugin.name}" is in the catalog twice`)
     names.add(plugin.name)
+  }
+  for (const plugin of plugins) {
+    for (const required of plugin.requires ?? []) {
+      if (!names.has(required)) throw new Error(`Plugin "${plugin.name}" requires "${required}", which is not in the catalog`)
+    }
   }
 
   const taken = new Set(listActions())
@@ -211,19 +251,23 @@ export async function loadPlugins(enabled: readonly AnyPlugin[], options: LoadPl
 
   const routes = new Map<string, { plugin: string, route: PluginRoute }>()
   const mcpTools: McpToolSpec[] = [...MCP_TOOLS]
+  const toolPlugins = new Map<string, string>()
   const jobs: LoadedPlugins['jobs'][number][] = []
   for (const plugin of plugins) {
     if (plugin.permissions) registerActions(plugin.name, plugin.permissions.actions as never[], plugin.permissions.grants as never)
     for (const block of plugin.blocks?.definitions ?? []) registerBlock(block)
     for (const route of plugin.server?.routes ?? []) routes.set(`${route.method} /${plugin.name}${route.path}`, { plugin: plugin.name, route })
     for (const tool of plugin.mcp?.tools ?? []) {
-      if (tool.exposure === 'safe-for-ai') mcpTools.push(tool.spec)
+      if (tool.exposure !== 'safe-for-ai') continue
+      mcpTools.push(tool.spec)
+      toolPlugins.set(tool.spec.name, plugin.name)
     }
-    for (const job of plugin.jobs ?? []) jobs.push({ ...job, name: `${plugin.name}.${job.name}` })
+    for (const job of plugin.jobs ?? []) jobs.push({ ...job, name: `${plugin.name}.${job.name}`, plugin: plugin.name })
   }
+  catalog = plugins
 
   const onHookError = options.onHookError ?? ((pluginName, hook, error) => console.error(`[plugins] ${pluginName} hook ${hook} failed`, error))
-  return { plugins, routes, hooks: createHookRunner(plugins, onHookError), mcpTools, jobs }
+  return { plugins, routes, hooks: createHookRunner(plugins, onHookError), mcpTools, toolPlugins, jobs }
 }
 
 /**

@@ -1,0 +1,30 @@
+{
+  "plugins": {
+    "title": "Plugins",
+    "intro": "Plugins add features to the site and the admin. Switching one off stops it everywhere; its data is kept.",
+    "status": {
+      "on": "On",
+      "off": "Off",
+      "needsSetup": "Needs setup"
+    },
+    "requires": "Needs: {names}",
+    "requiredBy": "Needed by: {names}",
+    "switchLabel": "{name} on",
+    "switchedOn": "{name} is on",
+    "switchedOff": "{name} is off",
+    "switchFailed": "Could not switch the plugin",
+    "off": {
+      "title": "Switch {name} off?",
+      "description": "Its pages, blocks, routes and AI tools stop right away and the site rebuilds. Its data is kept, so switching it on again brings everything back.",
+      "confirm": "Switch off"
+    },
+    "settings": {
+      "open": "Settings",
+      "title": "{name} settings",
+      "saved": "Settings saved",
+      "saveFailed": "Could not save the settings",
+      "secretSaved": "Saved. Type a new value to replace it.",
+      "secretRemoved": "Will be removed when you save."
+    }
+  }
+}

@@ -44,3 +44,22 @@ off.
 - Core gains a redirects feature (also useful for renamed pages and site migrations).
 - What plugins import from `shade` is internal and can change freely, because only we write plugins. If outside
   developers ever write plugins, that surface becomes a versioned public contract.
+
+## Implementation design (October 2026)
+- **Loading.** `loadPlugins(PLUGINS)` loads the whole catalog on start: migrations, permissions, blocks, routes,
+  collections. A plugin joins the catalog only when it works; commerce waits for step 13.
+- **The switch.** `platform/plugins/switch.ts` holds which plugins are on. It is browser-safe; the server sets it from
+  the `plugins` table, and the admin sets it from `GET /api/plugin-catalog/enabled`. `can` refuses actions of plugins
+  that are off, for admins too. Because of that, sidebar entries and plugin collections disappear without extra
+  checks. The route dispatcher answers 404. The hook runner, job runner, MCP tool list and block list skip plugins
+  that are off.
+- **Several processes.** Each process re-reads the table every 5 seconds (the admin and public roles, replicas). The
+  process that made a switch re-reads it at once.
+- **No row means off.** Contact form, which was on by default before, is now off until an admin switches it on.
+- **Settings.** Values are stored in `plugins.settings`. Secrets go in `plugins.secrets`, sealed with AES-256-GCM. The
+  key comes from `APP_SECRET` via HKDF (`platform/vault.ts`, `ctx.vault`). A secret is sent once and never returned.
+  Leaving it out keeps it, and `null` clears it.
+- **Requirements.** Switching is serialised with an advisory lock, so a plugin and its requirement cannot be switched
+  off together.
+- **Next part of step 10:** the guided turn-off (impact report, plugin guards, choices for blocks and item pages,
+  export, typed confirmation), "Off, data kept" and uninstall.

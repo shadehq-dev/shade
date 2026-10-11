@@ -42,7 +42,8 @@
       "aiChanges": "AI changes",
       "collections": "Collections",
       "content": "Content",
-      "admin": "Admin"
+      "admin": "Admin",
+      "plugins": "Plugins"
     },
     "dashboard": {
       "title": "Dashboard",

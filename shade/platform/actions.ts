@@ -32,7 +32,12 @@ export const CORE_ACTIONS = [
   'audit.read',
 
   'deploy.read',
-  'deploy.trigger'
+  'deploy.trigger',
+
+  /** See the plugin catalog. */
+  'plugins.read',
+  /** Switch plugins on and off, change their settings (decision 0011). */
+  'plugins.manage'
 ] as const
 
 export type CoreAction = (typeof CORE_ACTIONS)[number]

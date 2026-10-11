@@ -5,6 +5,13 @@
       "unreadOnly": "Alleen ongelezen",
       "empty": "Nog geen berichten.",
       "selectMessage": "Kies een bericht."
+    },
+    "sidebar": {
+      "inbox": "Inbox"
+    },
+    "plugin": {
+      "title": "Contactformulier",
+      "description": "Een contactformulier-blok voor je pagina's, met een inbox voor de berichten."
     }
   }
 }

@@ -1,5 +1,6 @@
 import type { BlockDefinition } from '../../blocks'
 import type { CollectionConfig } from '../../features/entries/shared'
+import type { FieldDescriptor } from '../../features/entries/shared/fields'
 import type { ServiceContext } from '../context'
 import type { HookHandlers } from '../hooks'
 import type { McpToolSpec } from '../../features/ai/server/mcp'
@@ -42,8 +43,8 @@ export interface PluginRoute {
   /** Require an `Idempotency-Key` header and replay stored responses for retries (checkout, payments). */
   idempotent?: boolean
   /**
-   * Webhook signature check over the raw body before the handler runs. `secret` names the plugin
-   * setting/env value holding the signing secret.
+   * Webhook signature check over the raw body before the handler runs. `secret` names the plugin's secret
+   * setting holding the signing secret (`settings.secrets`); while it is empty every call is refused.
    */
   webhook?: { header: string, secret: string }
   /** Keep the raw request body in `request.rawBody` (form-encoded webhooks, signature checks). */
@@ -62,6 +63,7 @@ export interface PluginMcpTool {
 }
 
 export interface PluginSidebarEntry<N extends string = string> {
+  /** Translation key from the plugin's admin texts (`contactForm.sidebar.inbox`); plain text also works. */
   label: string
   /** Iconify name, e.g. `i-lucide-inbox`. */
   icon: string
@@ -83,6 +85,28 @@ export interface ShadePlugin<N extends string = string> {
   /** Semver of the plugin. */
   version: string
   description: string
+
+  /** Plugins that must be on (and set up) before this one can be switched on; they cannot be switched off first. */
+  requires?: readonly string[]
+
+  /**
+   * Settings edited on the Plugins page with the standard field components (decision 0011). A plugin whose
+   * required settings are empty "needs setup" and cannot be switched on. Its server code reads them with
+   * `getPluginSettings`.
+   */
+  settings?: {
+    fields: FieldDescriptor[]
+    /**
+     * Names of top-level text fields that hold secrets (API keys, webhook signing secrets): encrypted in the
+     * database and never sent back to the browser.
+     */
+    secrets?: readonly string[]
+  }
+
+  /** Runs after the plugin was switched on, with the admin's context. Errors are logged, not returned. */
+  onEnable?: (ctx: ServiceContext) => Promise<void>
+  /** Runs after the plugin was switched off. */
+  onDisable?: (ctx: ServiceContext) => Promise<void>
 
   db?: {
     /** Drizzle tables. Every table name must start with `<name in snake_case>_`. */

@@ -2,6 +2,7 @@ import type { Entry } from '../features/entries/shared/entries'
 import type { Media } from '../features/media/shared/media'
 import type { Page, PageVersion } from '../features/pages/shared/pages'
 import type { ServiceContext } from './context'
+import { isPluginOn } from './plugins/switch'
 
 /** Payload per lifecycle hook. Hooks run after the transaction commits. */
 export interface HookPayloads {
@@ -45,6 +46,7 @@ export const noopHooks: HookRunner = {
  * - They run one after another; an error is reported via `onError(pluginName, hookName, error)` and the next
  *   handler still runs.
  * - Each handler receives the caller's ctx unchanged (modules act with the user's permissions).
+ * - Handlers of plugins that are switched off are skipped (decision 0011).
  */
 export function createHookRunner(
   modules: readonly { name: string, hooks?: HookHandlers }[],
@@ -59,6 +61,7 @@ export function createHookRunner(
   return {
     async run(ctx, name, payload) {
       for (const { module, handler } of handlers.get(name) ?? []) {
+        if (!isPluginOn(module)) continue
         try {
           await (handler as HookHandler<typeof name>)(ctx, payload)
         } catch (error) {

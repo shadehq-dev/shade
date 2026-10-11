@@ -1,11 +1,11 @@
 import { listBlocks } from '@shadecms/shade/blocks'
 import { builtinCollections, registerCollections, validateCollections, type CollectionConfig } from '@shadecms/shade/collections'
-import { ENABLED_PLUGINS } from '@shadecms/shade/plugins/catalog'
+import { PLUGINS } from '@shadecms/shade/plugins/catalog'
 import { registerCollectionActions } from '@shadecms/shade/core'
 
-/** Every collection on this instance: the built-in ones plus those of the enabled plugins (decision 0017: no per-client code). */
+/** Every collection on this instance: the built-in ones plus those of every plugin in the catalog (decision 0017: no per-client code). */
 export function allCollections(): CollectionConfig[] {
-  return [...builtinCollections, ...ENABLED_PLUGINS.flatMap(plugin => plugin.collections ?? [])]
+  return [...builtinCollections, ...PLUGINS.flatMap(plugin => plugin.collections ?? [])]
 }
 
 /**
