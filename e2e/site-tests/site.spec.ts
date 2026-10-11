@@ -77,6 +77,38 @@ test('works on a phone: the menu opens', async ({ page }) => {
   await expect(link).toBeVisible()
 })
 
+test('renders live updates with the token the editor renews', async ({ page }) => {
+  const { api, preview } = JSON.parse(readFileSync(PREVIEW_FILE, 'utf8')) as { api: string, preview: string }
+  await page.goto(`${api}/health`)
+  const send = (message: Record<string, unknown>) => page.evaluate(({ message, origin }) => {
+    document.querySelector('iframe')!.contentWindow!.postMessage({ source: 'shade', v: 1, ...message }, origin)
+  }, { message, origin: new URL(preview).origin })
+  await page.evaluate(async (src) => {
+    const ready = new Promise<void>(resolve => window.addEventListener('message', (event) => {
+      if (event.data?.type === 'ready') resolve()
+    }))
+    const frame = document.createElement('iframe')
+    frame.src = src
+    frame.style.width = '1000px'
+    frame.style.height = '600px'
+    document.body.append(frame)
+    await ready
+  }, preview)
+  const frame = page.frames().find(candidate => candidate.url().includes('/preview'))!
+  const paragraph = (text: string) => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] })
+  const update = (text: string) => send({ type: 'update', content: [{ id: 'live', type: 'rich-text', variant: 'plain', props: { width: 'normal', content: paragraph(text) } }], media: {} })
+
+  // A token the server refuses: the update is not shown.
+  await send({ type: 'token', token: 'not-a-valid-token' })
+  await update('Met een verlopen token')
+  await page.waitForTimeout(500)
+  expect(await frame.locator('main').textContent()).not.toContain('Met een verlopen token')
+  // A renewed token (here the original, still valid): live updates work again, without reloading.
+  await send({ type: 'token', token: new URL(preview).searchParams.get('token')! })
+  await update('Met een vernieuwd token')
+  await expect(frame.locator('main')).toContainText('Met een vernieuwd token')
+})
+
 test('follows the theme editor in the preview', async ({ page }) => {
   const { api, preview } = JSON.parse(readFileSync(PREVIEW_FILE, 'utf8')) as { api: string, preview: string }
   // Host the preview like the admin does: an iframe on the CMS origin, talking through the bridge.

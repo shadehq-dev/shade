@@ -32,8 +32,25 @@ function refreshPreview() {
   previewLink().then((link) => {
     siteOrigin.value = new URL(link.url).origin
     previewSrc.value = link.url
+    renewBefore(link)
   }, () => {})
 }
+
+// The link's token lasts 10 minutes. A minute before it expires the preview gets a new one over the bridge, so live
+// updates keep working without reloading the preview (known issue 1.12).
+let renewal: ReturnType<typeof setTimeout> | undefined
+function renewBefore(link: PreviewLink) {
+  clearTimeout(renewal)
+  const delay = Math.max(new Date(link.expiresAt).getTime() - Date.now() - 60_000, 30_000)
+  renewal = setTimeout(() => {
+    previewLink().then((next) => {
+      const token = new URL(next.url).searchParams.get('token')
+      if (token) preview.value?.send({ type: 'token', token })
+      renewBefore(next)
+    }, () => renewBefore({ ...link, expiresAt: new Date(Date.now() + 90_000).toISOString() }))
+  }, delay)
+}
+onBeforeUnmount(() => clearTimeout(renewal))
 
 async function load() {
   let page: PageWithDraft
