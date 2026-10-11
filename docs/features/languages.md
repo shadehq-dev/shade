@@ -125,8 +125,11 @@ only that language's text. The list screens always show the default language.
   override this with `translatable: true/false`. Groups and repeaters are structure: their members decide. Pages
   mark `templateFor` as not translatable. Buttons keep their label in a text field (translatable) and their target
   in a link field (shared).
-- **Block text.** A block's translatable props are its top-level text fields. Text inside a block's own repeater
-  (FAQ items, feature items) is not stored per language (see Open points).
+- **Block text.** A block's translatable props are its top-level text fields and the text members of its repeater
+  props (FAQ questions and answers, Features items). Every repeater item has an id (`withItemIds` in
+  `shade/blocks/tree/utils.ts`, given when an item is added, and on save to older content), and its translation is
+  matched by that id: reordering the items in the default language keeps their translations, removing one removes
+  its translation.
 - **Structure is the default language's.** Saving another language changes only translatable text. Repeater
   items are matched by id: reordering in the default language keeps their translations, removing an item removes
   them. Translations of blocks or items that no longer exist are dropped.
@@ -160,7 +163,8 @@ only that language's text. The list screens always show the default language.
   `<table>_locales` table (`parent_id`, `locale`, one nullable column per translatable field), generated in
   `shade/features/entries/server/collections.generated.sql.ts` (for example `pages_locales`,
   `pages_versions_locales`, `navigation_items_locales`). Block text of other languages is stored in the blocks
-  column of the `_locales` row as `{ [blockId]: { prop: value } }`. Media: `media_locales` in
+  column of the `_locales` row as `{ [blockId]: { prop: value } }`, a repeater prop as a list of
+  `{ id, …members }`. Media: `media_locales` in
   `shade/features/media/server/media.sql.ts`.
 - **Reading and writing**: `shade/features/entries/server/translations.ts` (`loadTranslations`,
   `writeTranslations`, `applyTranslation` with the `missing` paths, `translationSchema`, `cleanTranslation`).
@@ -232,10 +236,9 @@ languages.
 
 ## Open points
 
-- **Text inside a block's repeater is not translated.** The server only translates a block's top-level text props
-  (`translatableProps` in `translations.ts`). The admin still lets editors edit the text of FAQ and feature items in
-  another language, because `holdsTranslatable` sees text members, but the server drops it on save. This was read
-  from the code, not covered by a test.
+- **Older content gets item ids on its next save.** FAQ and Features items saved before item ids existed have none
+  until the page is saved in the default language (opening it in the editor and changing anything is enough);
+  until then their text cannot be translated.
 - **Translated item address has no screen.** `itemPath` (the address of an item template's items) is translatable
   and the site uses the translated value, but the page settings in another language only offer title, slug, SEO
   title and meta description.

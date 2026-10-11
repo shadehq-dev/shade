@@ -38,6 +38,14 @@ describe('toTranslation', () => {
     expect(translation.faq).toEqual([{ id: 'a', question: 'What?' }, { id: 'b', question: 'How?' }])
   })
 
+  it('sends the items of a block repeater by id, leaving untouched fallbacks out', () => {
+    const page = { content: [{ id: 'f1', type: 'faq', props: { items: [{ id: 'x', question: 'Wat?', answer: 'Dit.' }, { id: 'y', question: 'Who?', answer: 'Us.' }] } }] }
+    const fallback = new Set(['content.0.props.items.0.question', 'content.0.props.items.0.answer'])
+    expect(toTranslation([{ kind: 'blocks', name: 'content', label: 'Content' }], page, page, fallback)).toEqual({
+      content: { f1: { items: [{ id: 'x' }, { id: 'y', question: 'Who?', answer: 'Us.' }] } }
+    })
+  })
+
   it('skips repeater items that were never saved', () => {
     const added = { ...loaded, faq: [...loaded.faq, { question: 'New' }] }
     expect(toTranslation(fields, added, loaded, missing).faq).toHaveLength(2)

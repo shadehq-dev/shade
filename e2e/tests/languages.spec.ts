@@ -71,3 +71,26 @@ test('translates a page in the visual editor', async ({ page }) => {
   const dutch = await (await page.request.get(`/api/pages/${id}`)).json() as { draft: { content: { props: { headline: string } }[] } }
   expect(dutch.draft.content[0]!.props.headline).toBe('Welkom aan boord')
 })
+
+test('translates the questions of an FAQ block, and keeps them with their question', async ({ page }) => {
+  const answer = (text: string) => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] })
+  const faq = { id: 'faq1', type: 'faq', variant: 'accordion', props: { headline: 'Vragen', intro: '', structuredData: false, items: [{ question: 'Wat kost het?', answer: answer('Niets.') }, { question: 'Waar zijn jullie?', answer: answer('In Delft.') }] } }
+  const created = await page.request.post('/api/pages', { data: { title: 'FAQ-taaltest', slug: `faq-taaltest-${Date.now()}`, content: [faq] } })
+  const { id } = await created.json() as { id: string }
+  await page.goto(`/pages/${id}`)
+  await page.getByRole('combobox', { name: 'Language' }).click()
+  await page.getByRole('option', { name: 'English (hidden)' }).click()
+  await page.getByTestId('outline').getByRole('button', { name: /^FAQ/ }).click()
+
+  const question = page.getByRole('textbox', { name: /^Question/ }).first()
+  if (!(await question.isVisible())) await page.getByRole('button', { name: /Wat kost het\?/ }).first().click()
+  await expect(question).toHaveValue('Wat kost het?')
+  await question.fill('What does it cost?')
+  await expect(page.getByTestId('autosave-status')).toHaveText(/Saved/, { timeout: 10_000 })
+
+  type Faq = { content: { props: { items: { id: string, question: string }[] } }[] }
+  const english = await (await page.request.get(`/api/collections/pages/${id}?locale=en`)).json() as { data: Faq }
+  expect(english.data.content[0]!.props.items.map(item => item.question)).toEqual(['What does it cost?', 'Waar zijn jullie?'])
+  const dutch = await (await page.request.get(`/api/pages/${id}`)).json() as { draft: Faq }
+  expect(dutch.draft.content[0]!.props.items.map(item => item.question)).toEqual(['Wat kost het?', 'Waar zijn jullie?'])
+})

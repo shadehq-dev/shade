@@ -9,7 +9,8 @@ interface Node { id: string, props: Data, children?: Node[] }
  * language (`data`: the server's translation laid over the default language).
  *
  * Translatable fields only: group members as objects, repeater items as `{ id, …members }`, a blocks field as
- * `{ [blockId]: props }` (the server keeps the translatable props). Text that was `missing` when loaded (it shows
+ * `{ [blockId]: props }` (the server keeps the translatable props), with a block's repeater items (those with an
+ * `id`) as `{ id, …members }` too. Text that was `missing` when loaded (it shows
  * the default language) and was not changed is left out, so it keeps falling back instead of being saved as a
  * copy; a save replaces the language's text, so everything else is sent.
  */
@@ -38,7 +39,19 @@ function collect(fields: readonly FieldDescriptor[], data: Data, base: string, s
     } else if (field.kind === 'blocks' && isTranslatable(field)) {
       const byId: Record<string, Data> = {}
       const walk = (tree: Node[], at: string) => tree.forEach((node, index) => {
-        const props = Object.fromEntries(Object.entries(node.props).filter(([name, prop]) => !skip(`${at}.${index}.props.${name}`, prop)))
+        const props: Data = {}
+        for (const [name, prop] of Object.entries(node.props)) {
+          const propPath = `${at}.${index}.props.${name}`
+          if (isItemList(prop)) {
+            // A repeater prop: each item's text, by item id, leaving out members that only show the fallback.
+            props[name] = prop.map((item, position) => ({
+              id: item.id,
+              ...Object.fromEntries(Object.entries(item).filter(([member, text]) => member !== 'id' && !skip(`${propPath}.${position}.${member}`, text)))
+            }))
+          } else if (!skip(propPath, prop)) {
+            props[name] = prop
+          }
+        }
         if (Object.keys(props).length) byId[node.id] = props
         if (node.children) walk(node.children, `${at}.${index}.children`)
       })
@@ -49,6 +62,11 @@ function collect(fields: readonly FieldDescriptor[], data: Data, base: string, s
     }
   }
   return out
+}
+
+/** A block's repeater prop whose items all have an id (`withItemIds`). */
+function isItemList(value: unknown): value is (Data & { id: string })[] {
+  return Array.isArray(value) && value.length > 0 && value.every(item => !!item && typeof item === 'object' && typeof (item as Data).id === 'string')
 }
 
 /** The value at a dotted path (`items.2.label`). */

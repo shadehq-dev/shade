@@ -106,6 +106,48 @@ describe.skipIf(!TEST_DATABASE_URL)('entries in other languages', () => {
     expect(await headlines()).toEqual(['Welkom thuis', 'Onze diensten'])
   })
 
+  it('translates the items in a block repeater by item id, also after they move', async () => {
+    const answer = (text: string) => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] })
+    const faq: BlockNode = {
+      id: 'q1',
+      type: 'faq',
+      variant: 'accordion',
+      props: { headline: 'Vragen', intro: '', structuredData: false, items: [{ question: 'Wat?', answer: answer('Dit.') }, { question: 'Wie?', answer: answer('Wij.') }] }
+    }
+    const page = await createPage('FAQ', 'faq', [faq])
+    // Saving gave every item an id; translations attach to those.
+    const items = () => ((page.data.content as BlockNode[])[0]!.props.items as { id: string, question: string }[])
+    const [what, who] = items()
+    expect(what!.id).toMatch(/^[\w-]+$/)
+    expect(who!.id).not.toBe(what!.id)
+
+    const en = await saveEntry(admin(), 'pages', page.id, {
+      data: { content: { q1: { items: [{ id: what!.id, question: 'What?' }, { id: who!.id, question: 'Who?', answer: answer('Us.') }, { id: 'gone', question: 'Dropped' }] } } },
+      baseVersionId: page.meta.latestVersionId,
+      locale: 'en'
+    })
+    const translated = () => ((en.data.content as BlockNode[])[0]!.props.items as { question: string, answer: unknown }[])
+    expect(translated().map(item => item.question)).toEqual(['What?', 'Who?'])
+    expect(translated()[1]!.answer).toEqual(answer('Us.'))
+    // The first answer is not translated yet: it shows the default text and is reported missing.
+    expect(translated()[0]!.answer).toEqual(answer('Dit.'))
+    expect(en.meta.missing).toContain('content.0.props.items.0.answer')
+    expect(en.meta.missing).not.toContain('content.0.props.items.0.question')
+    expect(en.meta.missing).not.toContain('content.0.props.items.1.answer')
+
+    // The default language swaps the questions: each translation stays with its own question.
+    const swapped = { ...faq, props: { ...faq.props, items: [items()[1], items()[0]] } }
+    const reordered = await saveEntry(admin(), 'pages', page.id, { data: { content: [swapped] }, baseVersionId: en.meta.latestVersionId })
+    const english = await getEntry(admin(), 'pages', page.id, { locale: 'en' })
+    expect(((english.data.content as BlockNode[])[0]!.props.items as { question: string }[]).map(item => item.question)).toEqual(['Who?', 'What?'])
+
+    // Removing a question removes its translation.
+    const fewer = { ...faq, props: { ...faq.props, items: [items()[0]] } }
+    await saveEntry(admin(), 'pages', page.id, { data: { content: [fewer] }, baseVersionId: reordered.meta.latestVersionId })
+    const left = await getEntry(admin(), 'pages', page.id, { locale: 'en' })
+    expect(((left.data.content as BlockNode[])[0]!.props.items as { question: string }[]).map(item => item.question)).toEqual(['What?'])
+  })
+
   it('keeps repeater translations with their items when the default language reorders them', async () => {
     const nav = await saveEntry(admin(), 'navigation', '1', {
       data: { items: [{ label: 'Over ons', link: { kind: 'url', url: '/over-ons', newTab: false }, children: [] }, { label: 'Contact', link: { kind: 'url', url: '/contact', newTab: false }, children: [] }] },

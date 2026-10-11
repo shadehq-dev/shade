@@ -1,7 +1,7 @@
 import type { BlockNode, BlockTree } from '../types'
 import { nestingProblem } from '../nesting'
 import { getBlock } from '../registry'
-import { createBlockId } from './utils'
+import { createBlockId, withItemIds, withTreeItemIds } from './utils'
 
 /*
  * Immutable tree operations used by the visual editor (undo/redo relies on old trees staying intact)
@@ -140,7 +140,9 @@ function removeAt(tree: BlockTree, found: FoundBlock): BlockTree {
  *   would exceed `maxChildren`, or when any id inside `node` already exists in the tree.
  * - `index` is clamped to `[0, children.length]`.
  */
-export function insertBlock(tree: BlockTree, node: BlockNode, position: BlockPosition): BlockTree {
+export function insertBlock(tree: BlockTree, inserted: BlockNode, position: BlockPosition): BlockTree {
+  // Items of repeater props get their ids (translations attach to them).
+  const node = withTreeItemIds([inserted])[0]!
   const existing = idsOf(tree)
   for (const id of idsOf([node])) {
     if (existing.has(id)) throw new TreeOperationError(`Block id "${id}" already exists`)
@@ -227,6 +229,6 @@ export function updateBlock(
   return withNode(tree, id, node => ({
     ...node,
     ...(patch.variant !== undefined ? { variant: patch.variant } : {}),
-    ...(patch.props ? { props: { ...node.props, ...patch.props } } : {})
+    ...(patch.props ? { props: withItemIds(node.type, { ...node.props, ...patch.props }) } : {})
   }))
 }

@@ -4,6 +4,7 @@ import type { ValidationIssue } from '../platform/common'
 import type { BlockDefinition } from './define'
 import { nestingProblem } from './nesting'
 import { getBlock } from './registry'
+import { withItemIds } from './tree/utils'
 
 export type ValidateBlockTreeResult
   = | { ok: true, tree: BlockTree }
@@ -168,7 +169,8 @@ export function validateBlockTree(input: unknown, options: ValidateBlockTreeOpti
         ? visit(children, node.type, parentType === null ? [] : [...ancestors, parentType], depth + 1, `${path}.children`, childTemplate)
         : undefined
 
-      const out: BlockNode = { id: node.id, type: node.type, variant, props: props.success ? { ...props.data, ...bound } : node.props }
+      // Items of repeater props get an id where they have none (older content, AI tools); translations attach to it.
+      const out: BlockNode = { id: node.id, type: node.type, variant, props: props.success ? withItemIds(node.type, { ...props.data, ...bound }) : node.props }
       if (acceptsChildren) out.children = normalizedChildren ?? []
       return out
     })
