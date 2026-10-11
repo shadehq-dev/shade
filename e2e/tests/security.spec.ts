@@ -86,3 +86,9 @@ test('passkeys: add one on the account page, then sign in with it', async ({ pag
   await expect(editor.page).not.toHaveURL(/\/login/)
   await editor.context.close()
 })
+
+test('refuses a sign-in sent from another site', async ({ request }) => {
+  const response = await request.post('/api/auth/login', { headers: { origin: 'https://evil.example' }, data: { email: 'admin@shade.test', password: 'whatever' } })
+  expect(response.status()).toBe(403)
+  expect(await response.json()).toMatchObject({ error: { code: 'FORBIDDEN' } })
+})

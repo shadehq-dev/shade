@@ -154,6 +154,11 @@ it again.
 - Admin routes have no CORS headers at all, so other websites' scripts cannot call them. The editors' session
   cookie is httpOnly and `SameSite=Lax`, which blocks cross-site POSTs (CSRF). Editor auth (passkeys) is bound to
   `PUBLIC_URL`'s host and origin.
+- **Same origin for changes** (`sameOrigin`, `apps/admin/server/app/http/origin.ts`): every POST, PUT, PATCH or
+  DELETE to the admin's session routes (sign-in included, and plugin routes) is refused with 403 FORBIDDEN "Requests
+  from other sites are refused" when its `Origin` is not `PUBLIC_URL`'s origin or the browser says
+  `Sec-Fetch-Site: cross-site`. Requests without those headers (scripts, CLI tools) pass; token routes
+  (`/api/public`, `/api/mcp`) and visitor routes have their own rules.
 - Page-view hits are sent with `sendBeacon` as text, so the browser sends no preflight.
 
 ### The admin/public role split
