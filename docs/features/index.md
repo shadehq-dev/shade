@@ -6,6 +6,7 @@ pull request as the feature (CLAUDE.md).
 
 Every page has the same sections: *What users can do*, *Who may do it*, *In the admin*, *On the website*, *Rules
 and limits*, *For developers*, *Tests* and *Open points*. Open points collect known gaps and inconsistencies.
+[Known issues](../known-issues.md) ranks all of them in one list.
 
 ## Layers
 

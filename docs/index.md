@@ -50,6 +50,15 @@ These pages are written in the repository's `docs/` folder, next to the code, an
 
     ::::u-page-card
     ---
+    to: /known-issues
+    icon: i-lucide-bug
+    title: Known issues
+    description: Every bug and gap the feature reference found, ranked, with links to the details.
+    ---
+    ::::
+
+    ::::u-page-card
+    ---
     to: /architecture
     icon: i-lucide-layers
     title: Architecture
