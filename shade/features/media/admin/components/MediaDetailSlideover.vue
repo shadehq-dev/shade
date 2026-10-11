@@ -2,7 +2,7 @@
 import type { FocalPoint, Media, MediaUsage } from '../../shared/media'
 
 /**
- * Media details: preview with focal point, alt text, display name, usage, delete.
+ * Media details: preview with focal point, alt text (also in the site's other languages), display name, usage, delete.
  * Saves only changed fields (AI users can only change alt text; the server enforces it). Deleting an item
  * that is still used shows where, from the server's 409.
  */
@@ -22,8 +22,12 @@ const { bySlug } = useCollections()
 const { user } = useSession()
 /** AI users may only change alt text. */
 const altOnly = computed(() => user.value?.role === 'ai')
+const { languages, load: loadLanguages, nameOf } = useLanguages()
+void loadLanguages().catch(() => null)
 
 const alt = ref('')
+/** Alt text per other language, by code. */
+const altIn = ref<Record<string, string>>({})
 const filename = ref('')
 const focal = ref<FocalPoint | null>(null)
 const usage = ref<MediaUsage[]>([])
@@ -32,6 +36,7 @@ const saving = ref(false)
 
 watch(() => props.media, async (media) => {
   alt.value = media?.alt ?? ''
+  altIn.value = Object.fromEntries(Object.entries(media?.translations ?? {}).map(([code, text]) => [code, text.alt]))
   filename.value = media?.filename ?? ''
   focal.value = media?.focal ?? null
   usage.value = []
@@ -49,8 +54,12 @@ watch(() => props.media, async (media) => {
 const changes = computed(() => {
   const media = props.media
   if (!media) return {}
-  const out: { alt?: string, filename?: string, focal?: FocalPoint | null } = {}
+  const out: { alt?: string, translations?: Record<string, { alt: string }>, filename?: string, focal?: FocalPoint | null } = {}
   if (alt.value.trim() !== media.alt) out.alt = alt.value.trim()
+  const translations = Object.fromEntries((languages.value?.others ?? [])
+    .map(other => [other.code, { alt: (altIn.value[other.code] ?? '').trim() }] as const)
+    .filter(([code, text]) => text.alt !== (media.translations[code]?.alt ?? '')))
+  if (Object.keys(translations).length) out.translations = translations
   if (filename.value.trim() && filename.value.trim() !== media.filename) out.filename = filename.value.trim()
   if (JSON.stringify(focal.value) !== JSON.stringify(media.focal)) out.focal = focal.value
   return out
@@ -134,6 +143,22 @@ defineShortcuts({
           <UTextarea
             v-model="alt"
             :rows="3"
+            :maxlength="300"
+            class="w-full"
+            :disabled="!can('media.update')"
+          />
+        </UFormField>
+
+        <UFormField
+          v-for="other in languages?.others ?? []"
+          :key="other.code"
+          :label="t('media.detail.altText.inLanguage', { language: nameOf(other.code) })"
+          :name="`translations.${other.code}`"
+          :help="t('media.detail.altText.fallback', { language: nameOf(languages!.default) })"
+        >
+          <UTextarea
+            v-model="altIn[other.code]"
+            :rows="2"
             :maxlength="300"
             class="w-full"
             :disabled="!can('media.update')"

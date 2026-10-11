@@ -112,6 +112,25 @@ describe.skipIf(!TEST_DATABASE_URL)('media service', () => {
     await expectCode(deleteMedia(as(ai), media.id), 'FORBIDDEN')
   })
 
+  it('keeps alt text per language', async () => {
+    await updateSettings(admin(), { languages: { default: 'nl', others: [{ code: 'en', visible: true }, { code: 'de', visible: false }] } })
+    const media = await uploadMedia(admin(), { filename: 'team.jpg', data: await photo(20, 20) })
+    expect(media.translations).toEqual({})
+
+    const updated = await updateMedia(admin(), media.id, { alt: 'Ons team', translations: { en: { alt: 'Our team' }, de: { alt: '' } } })
+    expect(updated).toMatchObject({ alt: 'Ons team', translations: { en: { alt: 'Our team' } } })
+    expect((await updateMedia(admin(), media.id, { translations: { de: { alt: 'Unser Team' } } })).translations)
+      .toEqual({ en: { alt: 'Our team' }, de: { alt: 'Unser Team' } })
+    expect((await listMedia(admin(), {})).items[0]!.translations).toEqual({ en: { alt: 'Our team' }, de: { alt: 'Unser Team' } })
+
+    // An empty alt removes that language; AI users may translate too; unknown languages are refused.
+    const ai = await createUser(admin(), { email: 'bot@example.com', name: 'Bot', role: 'ai' })
+    expect((await updateMedia(as(ai), media.id, { translations: { en: { alt: '' }, de: { alt: 'Unser Team!' } } })).translations)
+      .toEqual({ de: { alt: 'Unser Team!' } })
+    await expectCode(updateMedia(admin(), media.id, { translations: { fr: { alt: 'Notre équipe' } } }), 'VALIDATION')
+    expect((await getMedia(admin(), media.id)).translations).toEqual({ de: { alt: 'Unser Team!' } })
+  })
+
   it('reports usage, guards deletes and rebuilds the site when live images change', async () => {
     const media = await uploadMedia(admin(), { filename: 'hero.jpg', data: await photo(40, 40) })
     const page = await createPage(admin(), { title: 'About', slug: 'about', seo: { image: { mediaId: media.id } } })

@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { FIELD_TYPES } from '@shadecms/shade/fields'
+import { FIELD_TYPES, holdsTranslatable } from '@shadecms/shade/fields'
 import type { FieldDescriptor } from '@shadecms/shade/schema'
 
 /**
  * Renders the input component for one field descriptor. Used by BlockForm, EntryForm, FieldGroup and
  * FieldRepeater (nested fields), so every form in the admin goes through here. Shows the server's validation
  * message for this field's `path` (provided by the enclosing form, see useFieldIssues).
+ * In another language than the default, fields that are the same in every language are locked, and text that is
+ * not translated yet says so (decision 0015).
  */
 const props = defineProps<{
   field: FieldDescriptor
@@ -22,22 +24,38 @@ const emit = defineEmits<{
 const component = computed(() => resolveComponent(FIELD_TYPES[props.field.kind].component))
 const fieldPath = computed(() => props.path ?? props.field.name)
 const issue = useFieldIssue(fieldPath)
+const { t } = useI18n()
+
+const translating = useFieldTranslating()
+const locked = computed(() => !!translating.value && !holdsTranslatable(props.field))
+const untranslated = computed(() => !!translating.value?.missing.has(fieldPath.value))
+const help = computed(() => locked.value
+  ? t('app.fields.sameInEveryLanguage', { language: translating.value!.defaultLanguage })
+  : props.field.help)
 </script>
 
 <template>
   <UFormField
     :name="fieldPath"
     :label="field.label"
-    :help="field.help"
+    :help="help"
     :required="field.required"
     :error="issue"
   >
-    <component
-      :is="component"
-      :field="field"
-      :path="fieldPath"
-      :model-value="modelValue"
-      @update:model-value="emit('update:modelValue', $event)"
-    />
+    <template v-if="untranslated" #hint>
+      <span class="inline-flex items-center gap-1 text-warning">
+        <UIcon name="i-lucide-languages" class="size-3.5" />
+        {{ t('app.fields.notTranslated', { language: translating!.defaultLanguage }) }}
+      </span>
+    </template>
+    <fieldset :disabled="locked" class="contents">
+      <component
+        :is="component"
+        :field="field"
+        :path="fieldPath"
+        :model-value="modelValue"
+        @update:model-value="emit('update:modelValue', $event)"
+      />
+    </fieldset>
   </UFormField>
 </template>

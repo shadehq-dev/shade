@@ -90,7 +90,11 @@
         "title": "Iemand anders heeft dit item opgeslagen",
         "description": "Laad hun versie opnieuw (je niet-opgeslagen wijzigingen gaan verloren), of bewerk verder en neem je wijzigingen eerst over.",
         "reload": "Hun versie laden"
-      }
+      },
+      "language": "Taal",
+      "hiddenLanguage": "{language} (verborgen)",
+      "missingTitle": "Alle tekst is vertaald naar het {language} | 1 tekst is nog niet vertaald naar het {language} | {count} teksten zijn nog niet vertaald naar het {language}",
+      "missingDescription": "Op de site staat daar de tekst in het {language} tot je ze vertaalt."
     }
   }
 }

@@ -49,6 +49,17 @@ export function isTranslatable(field: FieldDescriptor): boolean {
   return field.translatable ?? fieldType(field).translatable ?? false
 }
 
+/** True when `fields` (or the members of their groups and repeaters) hold translatable text. */
+export function hasTranslatable(fields: readonly FieldDescriptor[]): boolean {
+  return fields.some(field => holdsTranslatable(field))
+}
+
+/** True when `field` is translatable, or is a group or repeater with translatable members. */
+export function holdsTranslatable(field: FieldDescriptor): boolean {
+  const nested = fieldType(field).nested?.(field)
+  return nested ? hasTranslatable(nested.fields) : isTranslatable(field)
+}
+
 /** The value a new item starts with: the field's `defaultValue` (copied), else its type's empty value. */
 export function emptyValue(field: FieldDescriptor): unknown {
   if (field.defaultValue !== undefined) return structuredClone(field.defaultValue)
