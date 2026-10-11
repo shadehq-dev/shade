@@ -1,8 +1,9 @@
 import '../plugins'
 import { SHADE_API_TOKEN, SHADE_API_URL } from 'astro:env/server'
-import { getBlock, isDataBlock, type RenderContext } from '@shadecms/shade/blocks'
+import type { RenderContext } from '@shadecms/shade/blocks'
 import { toPublicForm, type BlockNode, type DataResult, type FormData, type PublicForm, type PublicPage, type PublicSiteData } from '@shadecms/shade/schema'
 import { createShadeClient, ShadeApiError } from '@shadecms/shade/sdk'
+import { dataBlocksIn } from './data-blocks'
 
 export const shade = createShadeClient({ baseUrl: SHADE_API_URL, token: SHADE_API_TOKEN })
 
@@ -28,14 +29,7 @@ export function getSiteData(locale?: string): Promise<PublicSiteData> {
  * source that is gone (a switched-off plugin) shows no items; other errors fail the build.
  */
 export async function resolveData(blocks: readonly BlockNode[], locale?: string): Promise<Record<string, DataResult>> {
-  const lists: BlockNode[] = []
-  const visit = (nodes: readonly BlockNode[]) => nodes.forEach((node) => {
-    const definition = getBlock(node.type)
-    if (definition && isDataBlock(definition) && typeof node.props.source === 'string' && node.props.source) lists.push(node)
-    else if (node.children) visit(node.children)
-  })
-  visit(blocks)
-  const entries = await Promise.all(lists.map(async (node) => {
+  const entries = await Promise.all(dataBlocksIn(blocks).map(async (node) => {
     try {
       return [node.id, await shade.data(node.props.source as string, (node.props.parameters ?? {}) as Record<string, unknown>, locale)] as const
     } catch (error) {

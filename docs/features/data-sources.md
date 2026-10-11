@@ -90,7 +90,8 @@ The admin is also in Dutch; the settings' own labels are translation keys (`data
   (its SKU comes with the item), otherwise a *View* link to the product's page.
 
 **How the site gets the data.** For every page (static build, `/preview`, the preview's live fragment and the
-404 page) `resolveData` in `apps/site/src/lib/shade.ts` finds the data blocks in the block tree and calls
+404 page) `resolveData` in `apps/site/src/lib/shade.ts` finds the data blocks in the block tree, at any depth
+(`dataBlocksIn`: a Cards inside a List's item template gets its own items, the same for every repetition), and calls
 `shade.data(source, parameters, locale)`, which is `GET /api/public/data/:name?parameters=<json>&locale=`. The
 answer `{ items, fields }` goes into the render context by block id. A source that no longer exists (404, such as
 a switched-off plugin) renders no items; any other error fails the build.
@@ -181,8 +182,6 @@ one). A date filter's *Upcoming* / *Past* is compared with the moment of the bui
 - **Bindings are not type-checked**: the bind menu offers every item field for every block field, and validation
   only checks that the field exists. Binding an image or number field to a text prop passes save and reaches the
   block as is.
-- **Data blocks inside a List** are not resolved: `resolveData` stops at the first data block, and nesting only
-  forbids List in List. A Cards block inside a List would show no items (not verified in a test).
 - **Product grid and rich text**: "What to show" offers the products' *Description* (rich text), but
   `ProductGrid.astro` renders only text values and images, so it never shows. Cards does render rich text.
 - **Product grid source is changeable**: the Data section lists every source for the Product grid too; with
