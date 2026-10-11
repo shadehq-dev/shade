@@ -40,6 +40,11 @@ describe('api app', () => {
     expect(await res.json()).toEqual({ ok: true, role: 'public' })
   })
 
+  it('sends a policy that loads nothing with API answers', async () => {
+    const res = await app().request('/api/nope')
+    expect(res.headers.get('content-security-policy')).toBe('default-src \'none\'; frame-ancestors \'none\'')
+  })
+
   it('returns a JSON 404 for unknown API paths', async () => {
     const res = await app().request('/api/nope')
     expect(res.status).toBe(404)

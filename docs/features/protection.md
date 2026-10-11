@@ -187,8 +187,24 @@ Every response from the API app (`/api`, `/uploads`, `/health`) gets Hono's `sec
 `Referrer-Policy: no-referrer`, `Strict-Transport-Security` (180 days, subdomains), `X-Content-Type-Options:
 nosniff`, `X-DNS-Prefetch-Control: off`, `X-Download-Options: noopen`, `X-Frame-Options: SAMEORIGIN`,
 `X-Permitted-Cross-Domain-Policies: none`, `X-XSS-Protection: 0`. Files under `/uploads/` use
-`Cross-Origin-Resource-Policy: cross-origin` so the site's `/preview` can load them. No Content-Security-Policy is
-set.
+`Cross-Origin-Resource-Policy: cross-origin` so the site's `/preview` can load them. API answers also get
+`Content-Security-Policy: default-src 'none'; frame-ancestors 'none'` (they are data; uploads set their own).
+
+**Content-Security-Policy** (what a page may load and run, so injected script does not run):
+- **Admin screens** (served by Nuxt, `apps/admin/server/plugins/security-headers.ts`, policy in
+  `apps/admin/server/app/http/csp.ts`): scripts only from the admin itself plus the page's own three inline
+  scripts by hash (import map, color mode, runtime config), computed as the page is sent; inline styles allowed
+  (Nuxt UI writes its theme colors at runtime); images and media from the admin and the media storage; frames
+  from the site (the page editor's preview) and `https:` (the Site URL setting can change without a restart); the
+  admin can't be framed (`frame-ancestors 'none'`, `X-Frame-Options: DENY`). Also `X-Content-Type-Options:
+  nosniff` and `Referrer-Policy: no-referrer`. Icons are served by the admin (`/_nuxt_icon`), never from the
+  Iconify API.
+- **Site** (`apps/site/src/integrations/content-security.ts`): after the build, every page gets a
+  `<meta http-equiv="content-security-policy">` with the hashes of its own inline scripts (analytics, small
+  module scripts; structured data is not run), `wasm-unsafe-eval` for the Search block's Pagefind, inline styles
+  (the theme), calls to the site and the CMS's visitor API (`SHADE_VISITOR_URL`, else `SHADE_API_URL`), and
+  everything else from the site only. A meta policy can't limit framing; Caddy's `X-Frame-Options: SAMEORIGIN`
+  does that. The server-rendered `/preview` keeps its own header (`frame-ancestors` the CMS).
 
 ### Form spam
 
@@ -241,10 +257,16 @@ There is no scheduled cleanup job. Old rows go away as a side effect:
 - `apps/admin/server/app/http/protection.test.ts` (Postgres): 429 with `RateLimit-*` and `Retry-After` headers and
   a separate budget per IP; replay with `Idempotent-Replayed`, 422 for another body, a missing or short key; retry
   after a 5xx; only correctly signed webhooks pass.
-- `apps/admin/server/app/app.test.ts`: 413 over `BODY_LIMIT_BYTES`; the `public` role does not serve admin routes
+- `apps/admin/server/app/http/csp.test.ts`, `apps/site/src/integrations/content-security.test.ts`: inline
+  scripts allowed by hash (JSON data left out), no `unsafe-inline` scripts, the media, preview and visitor API
+  origins; the site's policy goes right after `<meta charset>`, once.
+- `apps/admin/server/app/app.test.ts`: the policy on API answers; 413 over `BODY_LIMIT_BYTES`; the `public` role does not serve admin routes
   and the `admin` role does not serve visitor routes; CORS preflight allowed only for the site origin.
 - `shade/features/payments/server/providers/mollie.test.ts`: the webhook body parser accepts only `tr_…` ids.
-- `e2e/tests/security.spec.ts` covers two-factor and passkey sign-in, not request protection. No Playwright test
+- `e2e/tests/security.spec.ts` covers two-factor and passkey sign-in, and opens the main admin screens (page
+  editor, media, theme, settings, users, tokens, account, plugins, analytics, sign-in) without a single
+  Content-Security-Policy violation, icons included. `e2e/site-tests/site.spec.ts` fails any site test that
+  causes a violation (forms, shop, search, visitor accounts, analytics, preview). No Playwright test
   covers rate limits or the 429 messages on the site.
 
 ## Open points
@@ -263,7 +285,10 @@ There is no scheduled cleanup job. Old rows go away as a side effect:
 - **The `webhook` route option is unused** by any plugin in the catalog; it is tested only through a test route.
 - **The admin shows the English API message** "Too many requests. Try again later." on the sign-in page, also when
   the admin is in Dutch (the message comes from the server, not from a translation key).
-- **No Content-Security-Policy**, and the security headers cover only the API app; whether the Nuxt-served admin
-  screens get any security headers was not checked.
+- **Inline styles are allowed** on the admin and the site (`style-src 'unsafe-inline'`). CSS cannot run script,
+  but injected CSS could still change how a page looks.
+- **The site's `/preview` has no full policy**, only `frame-ancestors`; it shows drafts to editors only.
+- **Plugin screens and blocks that load from other hosts** (a map, a video) would be blocked by these policies;
+  there is no way yet for a plugin to add a source.
 - The rate limit, idempotency and signature checks are infrastructure, so they have no audit entries; a refused
   sign-in burst is not visible in the audit log ([audit.md](audit.md)).
