@@ -115,7 +115,9 @@ The admin texts are in English and Dutch.
   automatic retention period, no bulk delete, and deleting a form does not delete its submissions.
 - **Languages.** Form texts (name, labels, choices, help, button, message) are translatable; the notify field is
   not. The site renders the form in the page's language; the block's own messages are Dutch or English, English
-  for other languages.
+  for other languages. A choice is accepted from the default language or any translation of the form, and stored
+  as the default language's choice at the same position (as sent when a translation has more choices), so the
+  submissions screen and the email show one language.
 
 ## For developers
 
@@ -166,11 +168,8 @@ The admin texts are in English and Dutch.
   | MCP | None | `contact_form_list_submissions` (admin-only) |
   | Table | `form_submissions` | `contact_form_submissions` |
 
-- **Bug: translated choices are refused.** The site renders a form in the page's language, but `submitForm` reads the
-  published version in the default language and checks a choice against the default-language choices. If an
-  editor translates the Choices of a field, a visitor on the translated page picking one gets "Not a valid
-  select". Stored labels and the email are always in the default language. Not covered by tests. Verified: Choices
-  is a textarea, translatable by default, and `checkValue` in `forms.ts` compares against the default-language list.
+- **Translated choices are matched by position.** A translation with its choices in another order than the default
+  language stores the wrong default choice; the choices of one field should be translated line by line.
 - **No retention.** No automatic deletion after a period and no bulk delete; personal data stays until removed by
   hand. Submissions of a deleted form stay in the table but can no longer be reached in the admin (the selector
   lists existing forms only).

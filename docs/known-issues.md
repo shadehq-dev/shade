@@ -17,7 +17,6 @@ Wrong behaviour that users or visitors can run into.
 
 | # | Issue | Effect | Details |
 | --- | --- | --- | --- |
-| 1.4 | A form with translated choices refuses the translated choices | Visitors on the translated page cannot send it ("Not a valid select") | [Forms](features/forms.md#open-points) · verified |
 | 1.5 | `og:image` becomes a relative URL in the static build | Links shared on social media show no image | [The website](features/website.md#open-points) · verified |
 | 1.6 | Blocks of a switched-off plugin, kept "hidden", still render on the site | Visitors see a form that posts to a route answering 404 | [Plugins](features/plugins.md#open-points) · verified in code |
 | 1.7 | Navigation and footer have no way in from the admin | Editors must know `/collections/navigation` and `/collections/footer` | [Header and footer](features/layout.md#open-points) · verified |
@@ -105,3 +104,5 @@ Items keep their numbers when they are fixed, so references to them stay valid.
   after it was cancelled.
 - 1.3 Text inside a block's repeater (FAQ, Features) could not be translated: repeater items now have ids, and
   their text is translated per item.
+- 1.4 A form with translated choices refused them: choices from any language are accepted and stored in the
+  default language.
