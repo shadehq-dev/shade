@@ -123,7 +123,7 @@ every language"). Only text changes. The Page tab then shows "Page title and SEO
 ### Core blocks
 
 Built-in block types, in picker order (`shade/blocks/definitions`). Plugins add their own; blocks of a plugin that is
-switched off are hidden from the picker but stay on pages. How they look on the site: the website page (to come).
+switched off are hidden from the picker but stay on pages. How they look on the site: [The website](website.md).
 
 | Block | Category | What it is | Styles |
 | --- | --- | --- | --- |
@@ -150,7 +150,7 @@ The header and footer are not blocks on a page; they are edited separately ([lay
 
 - Every published page is a static page at `/<slug>` in the default language and `/<language>/<slug>` in the
   others; the home page at `/`. Slug, title, SEO and content always come from the **published** version, never from a
-  draft. See the website page (to come).
+  draft. See [The website](website.md).
 - The `404` page is not served at `/404`; its blocks are the not-found page for every unknown path (status 404,
   always `noindex`, left out of the sitemap). Without such a page the site shows a short "Page not found" message in
   its default language.
