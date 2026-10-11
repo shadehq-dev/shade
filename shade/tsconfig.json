@@ -1,9 +1,27 @@
 {
   "extends": "../tsconfig.base.json",
   "compilerOptions": {
-    "lib": ["ES2023", "DOM"],
-    "types": ["node"]
+    "lib": [
+      "ES2023",
+      "DOM"
+    ],
+    "types": [
+      "node"
+    ]
   },
-  "include": ["**/*.ts"],
-  "exclude": ["node_modules", "blocks/astro", ".astro", "features/*/admin", "fields/*/admin", "plugins/*/admin", "plugins/*/site", "plugins/site.ts"]
+  "include": [
+    "**/*.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    "blocks/astro",
+    ".astro",
+    "features/*/admin",
+    "fields/*/admin",
+    "plugins/*/admin",
+    "plugins/*/site",
+    "plugins/site.ts",
+    "features/*/site",
+    "exports/site.ts"
+  ]
 }

@@ -1,9 +1,20 @@
 {
   "extends": "../tsconfig.base.json",
   "compilerOptions": {
-    "lib": ["ES2023", "DOM"],
-    "types": ["astro/client"],
+    "lib": [
+      "ES2023",
+      "DOM"
+    ],
+    "types": [
+      "astro/client"
+    ],
     "jsx": "preserve"
   },
-  "include": ["blocks/astro", "plugins/*/site", "plugins/site.ts"]
+  "include": [
+    "blocks/astro",
+    "plugins/*/site",
+    "plugins/site.ts",
+    "features/*/site",
+    "exports/site.ts"
+  ]
 }

@@ -8,8 +8,8 @@
  * - `aria-current="page"` on the item of the current page; the CTA button at the end.
  * - Language switch when the site has more than one language: the current page in each of them.
  */
-import { resolveLink } from '@shadecms/shade/blocks'
-import type { PublicSiteData } from '@shadecms/shade/schema'
+import { resolveLink } from '../../../blocks/render'
+import type { PublicSiteData } from '../../publishing/shared/public'
 
 interface Props {
   site: PublicSiteData
