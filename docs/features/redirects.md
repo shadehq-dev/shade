@@ -76,11 +76,15 @@ switching the plugin on again removes these redirects. Empty: no redirects."
 - The site build (`apps/site/src/pages/[...slug].astro`) fetches every redirect through the SDK
   (`shade.redirects()`) and makes a static page at each old path with `Astro.redirect`, unless a published page
   lives at that path: **a page always wins over a redirect**.
-- The generated page is plain HTML: a `<meta http-equiv="refresh" content="0;url=…">`, `noindex`, a canonical link
-  to the target and a "Redirecting from … to …" link. It is served with HTTP status 200; the 301/302 choice is not
-  sent as an HTTP status (see Open points).
-- Caddy (`apps/site/Caddyfile`, `apps/site/Caddyfile.runner`) has no redirect rules. It serves the redirect page
-  like any other page (`try_files {path} {path}/index.html {path}.html`), so `/team` and `/team/` both work.
+- The build also writes `redirects.caddy` (`apps/site/src/pages/redirects.caddy.ts`, rules from
+  `apps/site/src/lib/redirects.ts`): one `redir` per redirect, for the path with and without a trailing slash, with
+  its 301 or 302. Both Caddyfiles import it (`apps/site/Caddyfile`, `apps/site/Caddyfile.runner`), so Caddy answers
+  old addresses with a **real HTTP 301/302** before it looks for a file; the file itself answers 404. The runner
+  reloads Caddy after switching to a new build, through Caddy's admin endpoint on `127.0.0.1:2019` (inside the
+  container only). Paths or targets with spaces, quotes or `{` are left out of the rules (they still get the page).
+- The page at the old path stays as a fallback (hosting without these Caddyfiles, the preview server): plain HTML
+  with a `<meta http-equiv="refresh" content="0;url=…">`, `noindex`, a canonical link to the target and a
+  "Redirecting from … to …" link.
 - Changes to redirects reach the site with the next build: adding or removing one requests a deploy, and so does an
   automatic redirect made after a publish.
 
@@ -177,9 +181,6 @@ The turn-off field accepts a site path starting with `/`, at most 500 characters
 
 ## Open points
 
-- **301 and 302 are not real HTTP statuses on the site.** The static build writes meta-refresh pages served with
-  status 200; Caddy has no redirect rules. Search engines and tools see a 200 page with `noindex`, not a 301/302.
-  Serving true status codes would need rules generated for Caddy (or another mechanism).
 - **No edit button.** Changing a redirect means adding it again for the same From path (which replaces it) or
   removing it. The **Type** column shows the bare number, not the translated label, and the note is not shown.
 - **Hand-made redirects from a page's path** are accepted without a warning but ignored by the build while the

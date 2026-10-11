@@ -17,7 +17,6 @@ Wrong behaviour that users or visitors can run into.
 
 | # | Issue | Effect | Details |
 | --- | --- | --- | --- |
-| 1.10 | Redirects are meta-refresh pages with status 200 | Search engines never see a 301 or 302 | [Redirects](features/redirects.md#open-points) · verified |
 | 1.11 | A data block (Cards) inside a List gets no items | `resolveData` stops at the first data block | [Data sources](features/data-sources.md#open-points) |
 | 1.12 | The editor's live preview stops following edits after 10 minutes | The preview token is not renewed; failures are silent | [Pages](features/pages.md#open-points), [Publishing](features/publishing.md#open-points) |
 | 1.13 | "Site up to date" and the runner's health check pass when a build failed | A broken site build goes unnoticed | [Publishing](features/publishing.md#open-points) |
@@ -109,3 +108,5 @@ Items keep their numbers when they are fixed, so references to them stay valid.
   the page tools (`ai: false`); `validateCollections` refuses an `ai` option without the matching grants.
 - 1.9 Uninstalling Appointments left its calendar bookings: uninstalling a plugin now also removes the calendars
   it owns in the scheduling service (in the backup, like its own tables).
+- 1.10 Redirects were meta-refresh pages with status 200: the build writes Caddy rules (`redirects.caddy`) and both
+  Caddyfiles answer old addresses with a real 301/302.

@@ -26,6 +26,11 @@
 	@html path / *.html */
 	header @html Cache-Control "public, max-age=0, must-revalidate"
 
+	# Redirects as real 301/302 answers, written by the site build (src/pages/redirects.caddy.ts). A glob, so a build
+	# without the file still starts. The meta-refresh pages at the old paths stay as a fallback.
+	import /srv/redirects*.caddy
+	respond /redirects.caddy 404
+
 	# Drafts only exist on the preview server.
 	respond /preview* 404
 
