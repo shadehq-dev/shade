@@ -1,77 +1,296 @@
-import type { PreviewLink, PublicMedia, PublicPage, PublicPageSummary, PublicSiteData } from '../shared/public'
+import { and, eq, inArray, isNotNull } from 'drizzle-orm'
+import type { BlockTree } from '../../../blocks/types'
 import type { ServiceContext } from '../../../platform/context'
+import { tables, type DbOrTx } from '../../../platform/db'
+import { notFound, unauthorized, validation } from '../../../platform/errors'
+import { assertCan } from '../../../platform/permissions'
+import { normalizeUuid, toIso } from '../../../platform/service-helpers'
+import { findMediaReferences, findPageLinks } from '../../../fields/blocks/server'
+import { uncheckedEntries } from '../../entries/server/collections'
+import { applyTranslation } from '../../entries/server/translations'
+import { getCollection } from '../../entries/shared'
+import { getPublishedLayout } from '../../layout/server/layout'
+import type { SiteSettings } from '../../settings/shared/settings'
+import { getTheme, readSiteSettings } from '../../settings/server/settings'
+import type { PreviewLink, PublicMedia, PublicPage, PublicPageSummary, PublicSiteData } from '../shared/public'
+import { signPreviewToken, verifyPreviewToken } from './preview'
 
 /*
- * Read models for the public API. Callers are API tokens with the `read` scope, whose user needs
- * `pages.read`, `media.read` and `theme.read`. Never expose drafts here, except via a
- * valid signed preview token.
+ * Read models for the public API (the site build and /preview). Callers are API tokens with the `read` scope,
+ * whose user needs `pages.read`, `media.read` and `theme.read`. Never expose drafts here, except via a valid
+ * signed preview token.
+ *
+ * Languages (decision 0015): the default language lives at `/<slug>`, every visible other language at
+ * `/<code>/<slug>`. A page's slug in a language is its translated slug, or the default slug when it was not
+ * translated. Hidden languages ("being prepared") are not public; preview links can show them.
  */
 
+type Data = Record<string, unknown>
+type Seo = { title?: string | null, description?: string | null, image?: { mediaId: string } | null, noindex?: boolean, canonical?: string | null }
+
+/** The public languages: the default and the visible others. */
+interface Languages { default: string, visible: string[] }
+
+const languagesOf = (settings: SiteSettings): Languages => ({
+  default: settings.languages.default,
+  visible: settings.languages.others.filter(other => other.visible).map(other => other.code)
+})
+
+export function pathOf(languages: Languages, locale: string, slug: string): string {
+  if (locale === languages.default) return slug ? `/${slug}` : '/'
+  return slug ? `/${locale}/${slug}` : `/${locale}`
+}
+
+/** Published pages and their slug and path in every public language: two queries. */
+interface PathIndex {
+  languages: Languages
+  pages: Map<string, { versionId: string, noindex: boolean, publishedAt: Date, updatedAt: Date, titles: Record<string, string>, slugs: Record<string, string> }>
+  /** locale → slug → page id. */
+  bySlug: Map<string, Map<string, string>>
+}
+
+async function pathIndex(db: DbOrTx, languages: Languages): Promise<PathIndex> {
+  const published = await db
+    .select({ id: tables.pages.id, publishedAt: tables.pages.publishedAt, versionId: tables.pagesVersions.id, slug: tables.pagesVersions.slug, title: tables.pagesVersions.title, noindex: tables.pagesVersions.seoNoindex, versionCreatedAt: tables.pagesVersions.versionCreatedAt })
+    .from(tables.pages)
+    .innerJoin(tables.pagesVersions, eq(tables.pages.publishedVersionId, tables.pagesVersions.id))
+    .where(and(isNotNull(tables.pages.publishedVersionId), isNotNull(tables.pagesVersions.slug)))
+  const translated = published.length && languages.visible.length
+    ? await db.select({ parentId: tables.pagesVersionsLocales.parentId, locale: tables.pagesVersionsLocales.locale, slug: tables.pagesVersionsLocales.slug, title: tables.pagesVersionsLocales.title })
+        .from(tables.pagesVersionsLocales)
+        .where(and(inArray(tables.pagesVersionsLocales.parentId, published.map(row => row.versionId)), inArray(tables.pagesVersionsLocales.locale, languages.visible)))
+    : []
+  const byVersion = new Map<string, Record<string, { slug: string | null, title: string | null }>>()
+  for (const row of translated) byVersion.set(row.parentId, { ...byVersion.get(row.parentId), [row.locale]: { slug: row.slug, title: row.title } })
+
+  const index: PathIndex = { languages, pages: new Map(), bySlug: new Map() }
+  for (const row of published) {
+    const own = byVersion.get(row.versionId) ?? {}
+    const slugs: Record<string, string> = { [languages.default]: row.slug ?? '' }
+    const titles: Record<string, string> = { [languages.default]: row.title ?? '' }
+    for (const code of languages.visible) {
+      slugs[code] = own[code]?.slug || (row.slug ?? '')
+      titles[code] = own[code]?.title || (row.title ?? '')
+    }
+    index.pages.set(row.id, { versionId: row.versionId, noindex: row.noindex ?? false, publishedAt: row.publishedAt ?? row.versionCreatedAt, updatedAt: row.versionCreatedAt, titles, slugs })
+  }
+  // Translated slugs claim their path first; a fallback slug that collides with one is left out in that language.
+  for (const code of [languages.default, ...languages.visible]) {
+    const map = new Map<string, string>()
+    for (const [id, page] of index.pages) if (code === languages.default || byVersion.get(page.versionId)?.[code]?.slug) map.set(page.slugs[code]!, id)
+    for (const [id, page] of index.pages) if (!map.has(page.slugs[code]!)) map.set(page.slugs[code]!, id)
+    index.bySlug.set(code, map)
+  }
+  return index
+}
+
+/** The path of a page in a language, if it is public there. */
+function pathIn(index: PathIndex, pageId: string, locale: string): string | undefined {
+  const page = index.pages.get(pageId)
+  if (!page) return undefined
+  const slug = page.slugs[locale] ?? page.slugs[index.languages.default]!
+  return index.bySlug.get(locale)?.get(slug) === pageId ? pathOf(index.languages, locale, slug) : undefined
+}
+
+/** A public language: the default when missing; NOT_FOUND for hidden or unknown codes. */
+function publicLocale(languages: Languages, locale: string | undefined): string {
+  if (!locale || locale === languages.default) return languages.default
+  if (!languages.visible.includes(locale)) throw notFound(`The site has no language "${locale}"`)
+  return locale
+}
+
+// ─── media ───────────────────────────────────────────────────────────────────────────────────────
+
+async function mediaById(ctx: ServiceContext, ids: string[], locale: string, languages: Languages): Promise<Record<string, PublicMedia>> {
+  const keys = [...new Set(ids.map(id => normalizeUuid(id)).filter((id): id is string => !!id))].slice(0, 500)
+  if (!keys.length) return {}
+  const rows = await ctx.db.select().from(tables.media).where(inArray(tables.media.id, keys))
+  const alts = locale === languages.default
+    ? []
+    : await ctx.db.select().from(tables.mediaLocales).where(and(inArray(tables.mediaLocales.parentId, keys), eq(tables.mediaLocales.locale, locale)))
+  const altOf = new Map(alts.map(row => [row.parentId, row.alt]))
+  return Object.fromEntries(rows.map(row => [row.id, {
+    id: row.id,
+    url: ctx.storage.url(row.storageKey),
+    mime: row.mime,
+    width: row.width,
+    height: row.height,
+    // Alt text in the language, falling back to the default language's.
+    alt: altOf.get(row.id) || row.alt,
+    focal: row.focal ?? null,
+    variants: row.variants.map(variant => ({ width: variant.width, height: variant.height, format: variant.format, url: ctx.storage.url(variant.storageKey) }))
+  } satisfies PublicMedia]))
+}
+
+/** Media by ids (max 100; unknown ids omitted), alt text in `locale`. Permission: `media.read`. */
+export async function getPublicMedia(ctx: ServiceContext, ids: string[], locale?: string): Promise<PublicMedia[]> {
+  assertCan(ctx.actor, 'media.read')
+  if (ids.length > 100) throw validation('Invalid input', [{ path: 'ids', message: 'At most 100 ids' }])
+  const languages = languagesOf(await readSiteSettings(ctx.db))
+  const byId = await mediaById(ctx, ids, publicLocale(languages, locale), languages)
+  return ids.flatMap(id => byId[id] ? [byId[id]] : [])
+}
+
+// ─── site ────────────────────────────────────────────────────────────────────────────────────────
+
 /**
- * Settings, theme and the published layout (navigation, footer).
- * - Settings without `deployWebhookUrl`/`defaultSeo` (`PublicSettings`), theme (`getTheme`),
- *   published navigation and footer (`getPublishedLayout`).
- * - `links`: resolve every page `LinkValue` in navigation/footer to its path (`/` for slug `""`,
- *   `/<slug>` otherwise). Links to unpublished pages are omitted (the site then hides that link).
+ * Settings, theme and the published layout (navigation, footer) in a language.
+ * - Settings without `deployWebhookUrl`/`defaultSeo`, hidden languages left out. Permissions `pages.read`,
+ *   `theme.read`.
+ * - `links`: every page link in navigation and footer → its path in that language; links to pages that are not
+ *   public there are omitted (the site then hides the link).
  */
-export async function getPublicSite(_ctx: ServiceContext): Promise<PublicSiteData> {
-  // TODO(04-site-publish)
-  throw new Error('Not implemented')
+export async function getPublicSite(ctx: ServiceContext, locale?: string): Promise<PublicSiteData> {
+  assertCan(ctx.actor, 'pages.read')
+  const settings = await readSiteSettings(ctx.db)
+  const languages = languagesOf(settings)
+  const code = publicLocale(languages, locale)
+  const other = code === languages.default ? undefined : code
+  const [theme, navigation, footer, index] = await Promise.all([
+    getTheme(ctx),
+    getPublishedLayout(ctx, 'navigation', other),
+    getPublishedLayout(ctx, 'footer', other),
+    pathIndex(ctx.db, languages)
+  ])
+  const { deployWebhookUrl: _webhook, defaultSeo: _seo, ...rest } = settings
+  return {
+    locale: code,
+    settings: { ...rest, languages: { default: languages.default, others: settings.languages.others.filter(entry => entry.visible) } },
+    theme,
+    navigation,
+    footer,
+    links: linksIn(index, [navigation, footer], code)
+  }
 }
 
-/** Published pages as summaries (from `listPublishedSlugs` + titles/SEO noindex). */
-export async function listPublicPages(_ctx: ServiceContext): Promise<PublicPageSummary[]> {
-  // TODO(04-site-publish)
-  throw new Error('Not implemented')
+function linksIn(index: PathIndex, values: unknown[], locale: string): Record<string, string> {
+  const links: Record<string, string> = {}
+  for (const value of values) {
+    for (const { pageId } of findPageLinks(value)) {
+      const path = pathIn(index, pageId, locale)
+      if (path) links[pageId] = path
+    }
+  }
+  return links
+}
+
+// ─── pages ───────────────────────────────────────────────────────────────────────────────────────
+
+/** Every published page in every public language, for the site's paths and the sitemap. Permission `pages.read`. */
+export async function listPublicPages(ctx: ServiceContext): Promise<PublicPageSummary[]> {
+  assertCan(ctx.actor, 'pages.read')
+  const index = await pathIndex(ctx.db, languagesOf(await readSiteSettings(ctx.db)))
+  const out: PublicPageSummary[] = []
+  for (const locale of [index.languages.default, ...index.languages.visible]) {
+    for (const [id, page] of index.pages) {
+      const path = pathIn(index, id, locale)
+      if (!path) continue
+      out.push({ id, locale, slug: page.slugs[locale]!, path, title: page.titles[locale]!, noindex: page.noindex, publishedAt: toIso(page.publishedAt), updatedAt: toIso(page.updatedAt) })
+    }
+  }
+  return out.sort((a, b) => a.path.localeCompare(b.path))
 }
 
 /**
- * A published page, fully resolved for rendering.
- * - `getPublishedPage(slug)` (NOT_FOUND when missing/unpublished).
- * - Build `PublicSeo`: title = settings title template with `seo.title ?? page.title`; description =
- *   `seo.description ?? settings.defaultSeo.description`; image = `seo.image ?? settings.defaultSeo.image`;
- *   canonical = `seo.canonical ?? siteUrl + path`.
- * - `media`: every media id found in content + SEO (`findMediaReferences`), as `PublicMedia`.
- * - `links`: every page id referenced by a LinkValue in content → path; unpublished targets omitted.
- * Shared with `getPreviewPage` — factor the resolution into one private helper taking a content tree.
+ * A published page by its slug in a language (`""` = home), fully resolved for rendering. Permissions
+ * `pages.read`, `media.read`. NOT_FOUND when no published page has that slug there.
  */
-export async function getPublicPage(_ctx: ServiceContext, _slug: string): Promise<PublicPage> {
-  // TODO(04-site-publish)
-  throw new Error('Not implemented')
-}
-
-/** Media by ids (max 100; unknown ids omitted). Absolute URLs via `ctx.storage.url`. */
-export async function getPublicMedia(_ctx: ServiceContext, _ids: string[]): Promise<PublicMedia[]> {
-  // TODO(04-site-publish)
-  throw new Error('Not implemented')
+export async function getPublicPage(ctx: ServiceContext, slug: string, locale?: string): Promise<PublicPage> {
+  assertCan(ctx.actor, 'pages.read')
+  assertCan(ctx.actor, 'media.read')
+  const settings = await readSiteSettings(ctx.db)
+  const languages = languagesOf(settings)
+  const code = publicLocale(languages, locale)
+  const index = await pathIndex(ctx.db, languages)
+  const id = index.bySlug.get(code)?.get(slug)
+  const page = id ? index.pages.get(id) : undefined
+  if (!id || !page) throw notFound('Page not found')
+  return resolvePage(ctx, settings, index, id, page.versionId, code, false)
 }
 
 /**
- * Draft rendering for the site's /preview route.
+ * The shared resolution of `getPublicPage` and `getPreviewPage`: a page version in a language, with SEO defaults
+ * applied, its media inlined and its page links as paths.
+ */
+async function resolvePage(ctx: ServiceContext, settings: SiteSettings, index: PathIndex, pageId: string, versionId: string, locale: string, preview: boolean): Promise<PublicPage> {
+  const version = await uncheckedEntries.getVersion(ctx, 'pages', pageId, versionId)
+  const fields = getCollection('pages')!.fields
+  const data: Data = locale === index.languages.default ? version.data : applyTranslation(fields, version.data, version.translations[locale]).data
+  const content = (data.content ?? []) as BlockTree
+  const seo = (data.seo ?? {}) as Seo
+  const slug = (data.slug as string | null) ?? ''
+  const path = pathIn(index, pageId, locale) ?? pathOf(index.languages, locale, slug)
+  const imageId = seo.image?.mediaId ?? settings.defaultSeo.image?.mediaId ?? null
+  const media = await mediaById(ctx, [...findMediaReferences(content).map(ref => ref.mediaId), ...(imageId ? [imageId] : [])], locale, index.languages)
+  const alternates: Record<string, string> = {}
+  for (const code of [index.languages.default, ...index.languages.visible]) {
+    const other = pathIn(index, pageId, code)
+    if (other) alternates[code] = other
+  }
+  const title = (data.title as string | null) ?? ''
+  const published = index.pages.get(pageId)
+  return {
+    id: pageId,
+    locale,
+    slug,
+    path,
+    alternates,
+    title,
+    seo: {
+      title: settings.defaultSeo.titleTemplate.replace('%s', seo.title || title),
+      description: seo.description || settings.defaultSeo.description,
+      image: imageId ? media[imageId] ?? null : null,
+      noindex: preview || !!seo.noindex,
+      canonical: seo.canonical || `${settings.siteUrl}${path === '/' ? '' : path}`
+    },
+    content,
+    media,
+    links: linksIn(index, [content], locale),
+    // A draft in preview has no publication yet: its version's time stands in.
+    publishedAt: published ? toIso(published.publishedAt) : version.createdAt,
+    updatedAt: published ? toIso(published.updatedAt) : version.createdAt
+  }
+}
+
+// ─── preview ─────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * A draft for the site's /preview route.
  * - `verifyPreviewToken(secret, token)`; `null` → UNAUTHORIZED "Preview link expired".
- * - Load the page and the version named in the token (NOT_FOUND if either is gone, or the version
- *   belongs to another page). Resolve it exactly like `getPublicPage`, but from that version's content,
- *   and force `seo.noindex = true`.
- * @param secret The app secret used to sign the token.
+ * - The page version named in the token (NOT_FOUND when the page or version is gone), resolved like
+ *   `getPublicPage` in the token's language (hidden languages too), with `seo.noindex` forced on.
  */
-export async function getPreviewPage(_ctx: ServiceContext, _token: string, _secret: string): Promise<PublicPage> {
-  // TODO(04-site-publish)
-  throw new Error('Not implemented')
+export async function getPreviewPage(ctx: ServiceContext, token: string, secret: string): Promise<PublicPage> {
+  assertCan(ctx.actor, 'pages.read')
+  const payload = verifyPreviewToken(secret, token)
+  if (!payload) throw unauthorized('Preview link expired')
+  const settings = await readSiteSettings(ctx.db)
+  const languages = languagesOf(settings)
+  // Preview may show a hidden language: add it to this index only.
+  const locale = payload.locale ?? languages.default
+  const withPreviewed = locale === languages.default || languages.visible.includes(locale) ? languages : { ...languages, visible: [...languages.visible, locale] }
+  const index = await pathIndex(ctx.db, withPreviewed)
+  return resolvePage(ctx, settings, index, payload.pageId, payload.versionId, locale, true)
 }
 
 /**
- * Creates a preview link for the admin's "Preview" button.
- * - Permission: `pages.read`. NOT_FOUND for unknown page / version of another page.
- * - Version: `versionId` or the page's latest version (VALIDATION "Save a draft first" when none).
- * - `signPreviewToken(secret, { pageId, versionId })`; url = `${settings.siteUrl}/preview?token=…`.
- * - No audit entry (read-only).
+ * A preview link for the admin's "Preview" button.
+ * - Permission: `pages.read`. NOT_FOUND for an unknown page or a version of another page.
+ * - Version: `versionId`, or the page's latest version (VALIDATION "Save a draft first" when none).
+ * - `locale`: one of the site's languages (VALIDATION otherwise); the default when missing.
+ * - url = `${siteUrl}/preview?token=…`. No audit entry (read-only).
  */
-export async function createPreviewLink(
-  _ctx: ServiceContext,
-  _pageId: string,
-  _versionId: string | undefined,
-  _secret: string
-): Promise<PreviewLink> {
-  // TODO(04-site-publish)
-  throw new Error('Not implemented')
+export async function createPreviewLink(ctx: ServiceContext, pageId: string, versionId: string | undefined, secret: string, locale?: string): Promise<PreviewLink> {
+  assertCan(ctx.actor, 'pages.read')
+  const settings = await readSiteSettings(ctx.db)
+  if (locale && locale !== settings.languages.default && !settings.languages.others.some(other => other.code === locale)) {
+    throw validation('Invalid input', [{ path: 'locale', message: `"${locale}" is not one of the site's languages` }])
+  }
+  const page = await uncheckedEntries.get(ctx, 'pages', pageId)
+  const version = versionId ?? page.meta.latestVersionId
+  if (!version) throw validation('Save a draft first', [])
+  // Throws NOT_FOUND for a version of another page.
+  await uncheckedEntries.getVersion(ctx, 'pages', page.id, version)
+  const { token, expiresAt } = signPreviewToken(secret, { pageId: page.id, versionId: version, ...(locale && locale !== settings.languages.default ? { locale } : {}) })
+  return { token, url: `${settings.siteUrl}/preview?token=${encodeURIComponent(token)}`, expiresAt: expiresAt.toISOString() }
 }

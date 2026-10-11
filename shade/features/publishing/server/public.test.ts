@@ -1,0 +1,161 @@
+import '../../../blocks'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import type { BlockNode } from '../../../blocks/types'
+import type { ServiceContext } from '../../../platform/context'
+import { tables } from '../../../platform/db'
+import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../platform/db/testing'
+import { noopHooks } from '../../../platform/hooks'
+import { registerCollectionActions, resetPermissions } from '../../../platform/permissions'
+import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
+import { builtinCollections, clearCollections, registerCollections } from '../../entries/shared'
+import { createEntry, publishEntry, saveEntry } from '../../entries/server/collections'
+import { createLocalStorage } from '../../media/server/storage'
+import { createPreviewLink, getPreviewPage, getPublicMedia, getPublicPage, getPublicSite, listPublicPages } from './public'
+
+const SECRET = 'a-preview-secret-that-is-long-enough'
+
+describe.skipIf(!TEST_DATABASE_URL)('public read models', () => {
+  let test: TestDatabase
+  let imageId: string
+
+  beforeAll(() => {
+    registerCollections(builtinCollections)
+    registerCollectionActions(builtinCollections)
+  })
+  afterAll(() => {
+    clearCollections()
+    resetPermissions()
+  })
+  beforeEach(async () => {
+    test = await createTestDatabase()
+    await test.db.insert(tables.settings).values({
+      id: 1,
+      values: {
+        siteName: 'Voorbeeld',
+        siteUrl: 'https://example.org',
+        languages: { default: 'nl', others: [{ code: 'en', visible: true }, { code: 'de', visible: false }] },
+        defaultSeo: { titleTemplate: '%s · Voorbeeld', description: 'Het voorbeeld', image: null },
+        deployWebhookUrl: 'https://deploy.example/secret'
+      } as never
+    })
+    const [image] = await test.db.insert(tables.media).values({ filename: 'voorbeeld.jpg', storageKey: 'voorbeeld.jpg', mime: 'image/jpeg', size: 1, width: 10, height: 10, alt: 'De voorbeeld' }).returning()
+    imageId = image!.id
+    await test.db.insert(tables.mediaLocales).values({ parentId: imageId, locale: 'en', alt: 'The sky' })
+  })
+  afterEach(async () => {
+    await test.drop()
+  })
+
+  const admin = (): ServiceContext => ({
+    db: test.db,
+    actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' },
+    via: 'admin',
+    storage: createLocalStorage({ root: '.', publicBaseUrl: 'https://cms.example.org/uploads' }),
+    deploy: { request: () => {}, flush: async () => {} },
+    hooks: noopHooks
+  })
+
+  const hero = (id: string, headline: string, pageId: string | null = null): BlockNode => ({
+    id,
+    type: 'hero',
+    variant: 'centered',
+    props: {
+      eyebrow: '',
+      headline,
+      subheadline: '',
+      image: { mediaId: imageId },
+      primaryLabel: pageId ? 'Meer' : '',
+      primaryLink: pageId ? { kind: 'page', pageId, newTab: false } : null,
+      secondaryLabel: '',
+      secondaryLink: null
+    }
+  })
+
+  async function publishedPage(title: string, slug: string, content: BlockNode[] = [], english?: Record<string, unknown>) {
+    const page = await createEntry(admin(), 'pages', { data: { title, slug, content } })
+    let latest = page.meta.latestVersionId
+    if (english) latest = (await saveEntry(admin(), 'pages', page.id, { data: english, baseVersionId: latest, locale: 'en' })).meta.latestVersionId
+    await publishEntry(admin(), 'pages', page.id, {})
+    return { ...page, latest }
+  }
+
+  it('lists every page in every visible language, with translated slugs', async () => {
+    const about = await publishedPage('Over ons', 'over-ons', [], { title: 'About us', slug: 'about-us' })
+    const home = await publishedPage('Welkom', '')
+    await createEntry(admin(), 'pages', { data: { title: 'Concept', slug: 'concept', content: [] } })
+
+    const pages = await listPublicPages(admin())
+    expect(pages.map(page => `${page.locale} ${page.path} ${page.title}`)).toEqual([
+      'nl / Welkom',
+      'en /en Welkom',
+      'en /en/about-us About us',
+      'nl /over-ons Over ons'
+    ])
+    expect(pages.find(page => page.path === '/en/about-us')).toMatchObject({ id: about.id, slug: 'about-us' })
+    expect(pages.find(page => page.path === '/')!.id).toBe(home.id)
+  })
+
+  it('resolves a page in a language: text, SEO, media alt, links and alternates', async () => {
+    const about = await publishedPage('Over ons', 'over-ons', [], { title: 'About us', slug: 'about-us' })
+    const home = await publishedPage('Welkom', '', [hero('h1', 'Welkom bij Voorbeeld', about.id)], { title: 'Welcome', content: { h1: { headline: 'Welcome to Example' } } })
+
+    const dutch = await getPublicPage(admin(), '')
+    expect(dutch).toMatchObject({
+      id: home.id,
+      locale: 'nl',
+      path: '/',
+      alternates: { nl: '/', en: '/en' },
+      seo: { title: 'Welkom · Voorbeeld', description: 'Het voorbeeld', canonical: 'https://example.org', noindex: false },
+      links: { [about.id]: '/over-ons' }
+    })
+    expect(dutch.media[imageId]).toMatchObject({ alt: 'De voorbeeld', url: 'https://cms.example.org/uploads/voorbeeld.jpg' })
+
+    const english = await getPublicPage(admin(), '', 'en')
+    expect(english).toMatchObject({ locale: 'en', path: '/en', title: 'Welcome', seo: { title: 'Welcome · Voorbeeld', canonical: 'https://example.org/en' }, links: { [about.id]: '/en/about-us' } })
+    expect((english.content[0]!.props as { headline: string }).headline).toBe('Welcome to Example')
+    expect(english.media[imageId]!.alt).toBe('The sky')
+
+    // Slugs are per language; hidden and unknown languages are not public.
+    await expect(getPublicPage(admin(), 'about-us')).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    expect((await getPublicPage(admin(), 'about-us', 'en')).id).toBe(about.id)
+    await expect(getPublicPage(admin(), '', 'de')).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    await expect(getPublicPage(admin(), 'concept')).rejects.toMatchObject({ code: 'NOT_FOUND' })
+  })
+
+  it('serves the site data and media per language, without secrets or hidden languages', async () => {
+    const about = await publishedPage('Over ons', 'over-ons', [], { slug: 'about-us' })
+    const navigation = await saveEntry(admin(), 'navigation', '1', {
+      data: { items: [{ label: 'Over ons', link: { kind: 'page', pageId: about.id, newTab: false }, children: [] }] },
+      baseVersionId: null
+    })
+    const items = navigation.data.items as { id: string }[]
+    const translated = await saveEntry(admin(), 'navigation', '1', { data: { items: [{ id: items[0]!.id, label: 'About us' }] }, baseVersionId: navigation.meta.latestVersionId, locale: 'en' })
+    await publishEntry(admin(), 'navigation', '1', { versionId: translated.meta.latestVersionId! } as never)
+
+    const site = await getPublicSite(admin(), 'en')
+    expect(site.locale).toBe('en')
+    expect(site.settings).not.toHaveProperty('deployWebhookUrl')
+    expect(site.settings.languages).toEqual({ default: 'nl', others: [{ code: 'en', visible: true }] })
+    expect(site.navigation.items[0]!.label).toBe('About us')
+    expect(site.links).toEqual({ [about.id]: '/en/about-us' })
+    expect((await getPublicSite(admin())).navigation.items[0]!.label).toBe('Over ons')
+
+    expect((await getPublicMedia(admin(), [imageId, '00000000-0000-4000-8000-000000000000'], 'en')).map(media => media.alt)).toEqual(['The sky'])
+  })
+
+  it('previews drafts with a short-lived signed link, hidden languages too', async () => {
+    const page = await createEntry(admin(), 'pages', { data: { title: 'Concept', slug: 'concept', content: [] } })
+    await saveEntry(admin(), 'pages', page.id, { data: { title: 'Entwurf' }, baseVersionId: page.meta.latestVersionId, locale: 'de' })
+
+    const link = await createPreviewLink(admin(), page.id, undefined, SECRET)
+    expect(link.url).toMatch(/^https:\/\/example\.org\/preview\?token=/)
+    const preview = await getPreviewPage(admin(), link.token, SECRET)
+    expect(preview).toMatchObject({ id: page.id, title: 'Concept', seo: { noindex: true } })
+
+    const german = await createPreviewLink(admin(), page.id, undefined, SECRET, 'de')
+    expect((await getPreviewPage(admin(), german.token, SECRET)).title).toBe('Entwurf')
+
+    await expect(getPreviewPage(admin(), `${link.token}x`, SECRET)).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+    await expect(createPreviewLink(admin(), page.id, undefined, SECRET, 'fr')).rejects.toMatchObject({ code: 'VALIDATION' })
+  })
+})

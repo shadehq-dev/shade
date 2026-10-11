@@ -1,5 +1,8 @@
 ---
-/** Every published page, prerendered at build time. */
+/**
+ * Every published page in every visible language, prerendered at build time: `/about` in the default language,
+ * `/en/about` in others (decision 0015).
+ */
 import { BlockRenderer } from '@shadecms/shade/blocks/astro'
 import type { GetStaticPaths } from 'astro'
 import Base from '../layouts/Base.astro'
@@ -8,13 +11,13 @@ import { getSiteData, renderContext, shade } from '../lib/shade'
 export const getStaticPaths = (async () => {
   const pages = await shade.pages()
   // `[...slug]` with `undefined` renders the home page at `/`.
-  return pages.map(page => ({ params: { slug: page.slug || undefined } }))
+  return pages.map(page => ({ params: { slug: page.path.slice(1) || undefined }, props: { slug: page.slug, locale: page.locale } }))
 }) satisfies GetStaticPaths
 
-const slug = Astro.params.slug ?? ''
-const [page, site] = await Promise.all([shade.page(slug), getSiteData()])
+const { slug, locale } = Astro.props
+const [page, site] = await Promise.all([shade.page(slug, locale), getSiteData(locale)])
 ---
 
-<Base site={site} seo={page.seo}>
+<Base site={site} seo={page.seo} locale={page.locale} alternates={page.alternates}>
   <BlockRenderer blocks={page.content} context={renderContext(page, site)} />
 </Base>

@@ -60,3 +60,14 @@ block's field descriptors.
 - Required fields are enforced for the default language only; other languages fall back.
 - Publishing snapshots every language together (the `_locales` rows of the version).
 
+
+### On the site (October 2026)
+- **Paths.** The default language lives at `/<slug>`, and every visible other language at `/<code>/<slug>`. The
+  home page is `/` and `/<code>`.
+- **Slugs.** A page's slug in a language is its translated slug, or the default slug when it has none. When a
+  fallback slug collides with another page's translated slug, the translated one wins, and the other page is left
+  out of that language.
+- **Hidden languages.** Pages in a hidden language are not public, but preview links can show them.
+- **Search engines.** Every page carries `hreflang` alternates (with `x-default`) and `<html lang>`. The sitemap lists
+  every language.
+- **Alt text.** Media alt text comes in the page's language, falling back to the default.

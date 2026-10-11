@@ -30,14 +30,14 @@ export class ShadeApiError extends Error {
 }
 
 export interface ShadeClient {
-  /** Settings, theme, navigation and footer. */
-  site(): Promise<PublicSiteData>
-  /** Every published page (for getStaticPaths and the sitemap). */
+  /** Settings, theme, navigation and footer, in a language (the default when `locale` is missing). */
+  site(locale?: string): Promise<PublicSiteData>
+  /** Every published page in every visible language (for getStaticPaths and the sitemap). */
   pages(): Promise<PublicPageSummary[]>
-  /** One published page by slug (`""` = home). Throws ShadeApiError 404 when missing. */
-  page(slug: string): Promise<PublicPage>
-  /** Media items by id (unknown ids are omitted). */
-  media(ids: string[]): Promise<PublicMedia[]>
+  /** One published page by its slug in a language (`""` = home). Throws ShadeApiError 404 when missing. */
+  page(slug: string, locale?: string): Promise<PublicPage>
+  /** Media items by id (unknown ids are omitted), alt text in a language. */
+  media(ids: string[], locale?: string): Promise<PublicMedia[]>
   /** Draft page for a signed preview token. Throws 401 when the token is invalid or expired. */
   preview(token: string): Promise<PublicPage>
   /**
@@ -96,10 +96,10 @@ export function createShadeClient(options: ShadeClientOptions): ShadeClient {
   }
 
   return {
-    site: () => get<PublicSiteData>('/site'),
+    site: locale => get<PublicSiteData>('/site', locale ? { locale } : {}),
     pages: () => get<PublicPageSummary[]>('/pages'),
-    page: slug => get<PublicPage>('/pages/by-slug', { slug }),
-    media: ids => ids.length ? get<PublicMedia[]>('/media', { ids: ids.join(',') }) : Promise.resolve([]),
+    page: (slug, locale) => get<PublicPage>('/pages/by-slug', { slug, ...(locale ? { locale } : {}) }),
+    media: (ids, locale) => ids.length ? get<PublicMedia[]>('/media', { ids: ids.join(','), ...(locale ? { locale } : {}) }) : Promise.resolve([]),
     preview: token => get<PublicPage>('/preview', { token }),
     collection<T>(slug: string): CollectionClient<T> {
       const base = `/collections/${encodeURIComponent(slug)}`

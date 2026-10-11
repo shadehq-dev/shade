@@ -41,9 +41,15 @@ export const PublicSeo = z.object({
 })
 export type PublicSeo = z.infer<typeof PublicSeo>
 
+/** One published page in one of the site's visible languages (a page in three languages is three summaries). */
 export const PublicPageSummary = z.object({
   id: Id,
+  /** Language code. */
+  locale: z.string(),
+  /** The slug in that language (the default language's slug when it was not translated). */
   slug: Slug,
+  /** Site path: `/about` in the default language, `/en/about` in others; `/` and `/en` for the home page. */
+  path: z.string(),
   title: z.string(),
   noindex: z.boolean(),
   publishedAt: Timestamp,
@@ -53,7 +59,11 @@ export type PublicPageSummary = z.infer<typeof PublicPageSummary>
 
 export const PublicPage = z.object({
   id: Id,
+  locale: z.string(),
   slug: Slug,
+  path: z.string(),
+  /** The page's path in every visible language, by code (`hreflang` links, the language switch). */
+  alternates: z.record(z.string(), z.string()),
   title: z.string(),
   seo: PublicSeo,
   content: BlockTree,
@@ -72,6 +82,9 @@ export type PublicSettings = z.infer<typeof PublicSettings>
 
 /** Everything the site layout needs, fetched once per build. */
 export const PublicSiteData = z.object({
+  /** The language navigation and footer are in. */
+  locale: z.string(),
+  /** Settings; `languages.others` lists only the visible languages. */
   settings: PublicSettings,
   theme: ThemeTokens,
   navigation: NavigationContent,
@@ -85,6 +98,8 @@ export type PublicSiteData = z.infer<typeof PublicSiteData>
 export const PreviewTokenPayload = z.object({
   pageId: Id,
   versionId: Id,
+  /** Language to preview; missing for the default language. Hidden languages can be previewed. */
+  locale: z.string().max(10).optional(),
   /** Expiry, seconds since epoch. */
   exp: z.number().int()
 })

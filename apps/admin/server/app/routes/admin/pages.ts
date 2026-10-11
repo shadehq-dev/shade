@@ -27,7 +27,7 @@ import * as z from 'zod'
 import type { AppEnv } from '../../http/env'
 import { body, param, query } from '../../http/input'
 
-const PreviewBody = z.object({ versionId: Id.optional() })
+const PreviewBody = z.object({ versionId: Id.optional(), locale: z.string().max(10).optional() })
 
 /** /api/pages */
 export const pageRoutes = new Hono<AppEnv>()
@@ -44,12 +44,10 @@ export const pageRoutes = new Hono<AppEnv>()
   .post('/:id/publish', async c => c.json(await publishPage(c.var.ctx, param(c, 'id'), await body(c, PublishInput))))
   .post('/:id/unpublish', async c => c.json(await unpublishPage(c.var.ctx, param(c, 'id'))))
   /** `{ token, url, expiresAt }` — a 10-minute link to the draft on the site's /preview route. */
-  .post('/:id/preview', async c => c.json(await createPreviewLink(
-    c.var.ctx,
-    param(c, 'id'),
-    (await body(c, PreviewBody)).versionId,
-    c.var.runtime.config.APP_SECRET
-  )))
+  .post('/:id/preview', async (c) => {
+    const { versionId, locale } = await body(c, PreviewBody)
+    return c.json(await createPreviewLink(c.var.ctx, param(c, 'id'), versionId, c.var.runtime.config.APP_SECRET, locale))
+  })
   .get('/:id/versions', async c => c.json(await listPageVersions(c.var.ctx, param(c, 'id'), query(c, ListQuery))))
   .get('/:id/versions/:versionId', async c => c.json(await getPageVersion(c.var.ctx, param(c, 'id'), param(c, 'versionId'))))
   /** Copies the version into a new latest version. 409 when `baseVersionId` is stale. */

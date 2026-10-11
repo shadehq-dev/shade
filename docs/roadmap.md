@@ -25,6 +25,9 @@ are listed below under the step that picks them up.
 - Content in every language: `_locales` tables, entries read and saved per language with fallbacks, block text per
   language, snapshots and restores with every language; repeater items keep their ids.
 - Languages in site settings (0015): default and others, hidden while prepared; `translatable` on fields.
+- Public read models in every visible language (`getPublicSite`, `listPublicPages`, `getPublicPage`,
+  `getPublicMedia`): `/<code>/<slug>` paths, translated slugs, hreflang alternates, alt text per language; signed
+  preview links (hidden languages too). The site builds every language.
 - The entry editor in every language: a language switch, warnings for text that is not translated yet, fields that
   are the same in every language locked; media alt text per language.
 - Two-factor (authenticator app, backup codes) and passkeys for editors; admins can reset two-factor.
@@ -36,8 +39,8 @@ are listed below under the step that picks them up.
   "Off, data kept"; uninstall with a backup.
 
 ## 11. Publishing and the site
-- Public read models (`getPublicSite`, `listPublicPages`, `getPublicPage`, `getPublicMedia`) with languages.
-- Preview tokens and links; deploy trigger, deploy log and the deploy status in the admin.
+- Deploy trigger, deploy log and the deploy status in the admin; the admin's preview button per language.
+- Public collection entries (`listPublicEntries`, `getPublicEntry`) in a language.
 - `themeToCssVariables`, block rendering (`Image`, rich text, buttons, the starter and layout blocks),
   header and footer, static media copied into the build.
 - Theme page as a full-page editor with preview (0008, 0018).

@@ -3,6 +3,8 @@ import type { ServiceContext } from '../../../platform/context'
 import { parseInput } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
 import { uncheckedEntries } from '../../entries/server/collections'
+import { applyTranslation } from '../../entries/server/translations'
+import { getCollection } from '../../entries/shared'
 
 /*
  * The site layout: header navigation and footer, stored as the built-in singleton collections `navigation` and
@@ -39,11 +41,14 @@ function toContent<K extends LayoutPart>(part: K, data: Data): LayoutContent<K> 
  * Published navigation or footer, for the site and MCP.
  * - Permission: `pages.read` (the layout is part of every published page).
  * - Never published → the schema defaults (`LayoutSchemas[part].parse({})`), so the site always renders.
+ * - `locale`: another language than the default (the caller checked it); untranslated text falls back.
  */
-export async function getPublishedLayout<K extends LayoutPart>(ctx: ServiceContext, part: K): Promise<LayoutContent<K>> {
+export async function getPublishedLayout<K extends LayoutPart>(ctx: ServiceContext, part: K, locale?: string): Promise<LayoutContent<K>> {
   assertCan(ctx.actor, 'pages.read')
   const layoutPart = parseInput(LayoutPart, part) as K
   const entry = await uncheckedEntries.getSingleton(ctx, layoutPart)
   if (!entry.meta.publishedVersionId) return LayoutSchemas[layoutPart].parse({}) as LayoutContent<K>
-  return toContent(layoutPart, (await uncheckedEntries.getVersion(ctx, layoutPart, SINGLETON_ID, entry.meta.publishedVersionId)).data)
+  const version = await uncheckedEntries.getVersion(ctx, layoutPart, SINGLETON_ID, entry.meta.publishedVersionId)
+  const data = locale ? applyTranslation(getCollection(layoutPart)!.fields, version.data, version.translations[locale]).data : version.data
+  return toContent(layoutPart, data)
 }
