@@ -81,7 +81,7 @@ export const ApiToken = z.object({
   id: Id,
   userId: Id,
   name: z.string(),
-  /** First characters of the raw token, shown in the UI to recognise it (e.g. `vsl_3fa9c1`). */
+  /** First characters of the raw token, shown in the UI to recognise it (e.g. `shd_3fa9c1`). */
   prefix: z.string(),
   scope: ApiTokenScope,
   lastUsedAt: Timestamp.nullable(),
