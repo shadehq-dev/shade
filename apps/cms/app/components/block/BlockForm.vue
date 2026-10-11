@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import type { SerializedBlockDefinition } from '@shadecms/blocks'
-import type { FieldDescriptor, ValidationIssue } from '@shadecms/schema'
+import type { SerializedBlockDefinition } from '@shadecms/shade/blocks'
+import type { FieldDescriptor, ValidationIssue } from '@shadecms/shade/schema'
 
 /**
  * Generates the props form for one block from its definition's `fields`.

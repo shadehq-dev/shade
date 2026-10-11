@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { DropdownMenuItem, TableColumn } from '@nuxt/ui'
-import type { Paginated, Role, User } from '@shadecms/schema'
+import type { Paginated, Role, User } from '@shadecms/shade/schema'
 
 useSeoMeta({ title: 'Users' })
 

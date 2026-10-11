@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { FieldDescriptor } from '@shadecms/schema'
+import type { FieldDescriptor } from '@shadecms/shade/schema'
 
 /**
  * Renders the input component for one field descriptor. Used by BlockForm, EntryForm, FieldGroup and

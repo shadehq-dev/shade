@@ -1,5 +1,5 @@
-import type { ModuleMcpTool } from '@shadecms/modules'
-import { defineTool } from '@shadecms/mcp'
+import type { ModuleMcpTool } from '@shadecms/shade/modules'
+import { defineTool } from '@shadecms/shade/mcp'
 import { ListSubmissionsQuery } from './schema'
 
 /**

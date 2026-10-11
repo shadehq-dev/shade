@@ -12,10 +12,8 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@shadecms/collections": "workspace:*",
     "@shadecms/contact-form": "workspace:*",
-    "@shadecms/modules": "workspace:*",
-    "@shadecms/schema": "workspace:*"
+    "@shadecms/shade": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.19.0",

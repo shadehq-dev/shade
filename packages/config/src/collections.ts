@@ -1,4 +1,4 @@
-import { builtinCollections, defineContentConfig, type CollectionAction } from '@shadecms/collections'
+import { builtinCollections, defineContentConfig, type CollectionAction } from '@shadecms/shade/collections'
 
 /**
  * This instance's content model. Browser- and site-safe (no server code): the API, the admin and the site
@@ -20,7 +20,7 @@ export type CollectionSlug = (typeof content)['collections'][number]['slug']
 
 // Type-level registration of `collections.<slug>.<verb>`, so `can(actor, 'collections.pages.publish')`
 // type-checks and typos do not. Registered at runtime with `registerCollectionActions`.
-declare module '@shadecms/schema' {
+declare module '@shadecms/shade/schema' {
   // eslint-disable-next-line @typescript-eslint/no-empty-object-type
   interface ActionRegistry extends Record<CollectionAction<CollectionSlug>, true> {}
 }

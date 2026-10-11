@@ -1,5 +1,5 @@
 import { serve } from '@hono/node-server'
-import { runMigrations } from '@shadecms/db'
+import { runMigrations } from '@shadecms/shade/db'
 import { createApp } from './app'
 import { loadConfig } from './config'
 import { registerContentModel } from './content'

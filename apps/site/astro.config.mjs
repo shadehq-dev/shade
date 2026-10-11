@@ -27,6 +27,6 @@ export default defineConfig({
   },
   vite: {
     // Packages that ship .astro source (blocks, modules): let Vite compile them instead of treating them as externals.
-    ssr: { noExternal: ['@shadecms/blocks', '@shadecms/contact-form'] }
+    ssr: { noExternal: ['@shadecms/shade', '@shadecms/contact-form'] }
   }
 })

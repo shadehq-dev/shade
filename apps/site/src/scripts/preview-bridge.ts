@@ -8,7 +8,7 @@ import {
   BRIDGE_PROTOCOL_VERSION,
   type BridgePayload,
   type PreviewToAdminMessage
-} from '@shadecms/schema'
+} from '@shadecms/shade/schema'
 
 export interface PreviewBridgeOptions {
   /** Origin of the CMS (the only origin allowed to talk to this page). */

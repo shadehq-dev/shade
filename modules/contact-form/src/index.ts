@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url'
-import { defineModule } from '@shadecms/modules'
+import { defineModule } from '@shadecms/shade/modules'
 import { CONTACT_FORM_ACTIONS } from './actions'
 import { contactFormBlock } from './block'
 import { contactFormSubmissions } from './db'

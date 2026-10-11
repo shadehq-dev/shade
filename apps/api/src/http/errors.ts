@@ -1,5 +1,5 @@
-import { isShadeError } from '@shadecms/core'
-import type { ApiErrorBody, ErrorCode } from '@shadecms/schema'
+import { isShadeError } from '@shadecms/shade/core'
+import type { ApiErrorBody, ErrorCode } from '@shadecms/shade/schema'
 import type { ErrorHandler } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import type { ContentfulStatusCode } from 'hono/utils/http-status'

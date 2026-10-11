@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { BRIDGE_PROTOCOL_VERSION, type AdminToPreviewMessage, type BridgePayload } from '@shadecms/schema'
+import { BRIDGE_PROTOCOL_VERSION, type AdminToPreviewMessage, type BridgePayload } from '@shadecms/shade/schema'
 
 type Device = 'desktop' | 'tablet' | 'mobile'
 

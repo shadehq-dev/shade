@@ -13,12 +13,8 @@
   "dependencies": {
     "@iconify-json/lucide": "^1.2.137",
     "@nuxt/ui": "^4.11.2",
-    "@shadecms/blocks": "workspace:*",
-    "@shadecms/collections": "workspace:*",
     "@shadecms/config": "workspace:*",
-    "@shadecms/core": "workspace:*",
-    "@shadecms/modules": "workspace:*",
-    "@shadecms/schema": "workspace:*",
+    "@shadecms/shade": "workspace:*",
     "@vueuse/core": "^14.4.0",
     "@vueuse/nuxt": "^14.4.0",
     "nuxt": "^4.5.2",

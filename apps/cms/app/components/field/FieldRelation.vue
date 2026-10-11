@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Entry, FieldOf, Paginated } from '@shadecms/schema'
+import type { Entry, FieldOf, Paginated } from '@shadecms/shade/schema'
 
 /**
  * Picks one (or many) entries of `field.to`. Options come from `GET /api/collections/<to>?search=` (the target's

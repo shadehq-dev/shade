@@ -1,8 +1,8 @@
-import { listBlocks } from '@shadecms/blocks'
-import { registerCollections, validateCollections, type CollectionConfig } from '@shadecms/collections'
+import { listBlocks } from '@shadecms/shade/blocks'
+import { registerCollections, validateCollections, type CollectionConfig } from '@shadecms/shade/collections'
 import content from '@shadecms/config/collections'
 import shadeModules from '@shadecms/config/modules'
-import { registerCollectionActions } from '@shadecms/core'
+import { registerCollectionActions } from '@shadecms/shade/core'
 
 /** Every collection on this instance: the content model plus collections contributed by enabled modules. */
 export function allCollections(): CollectionConfig[] {

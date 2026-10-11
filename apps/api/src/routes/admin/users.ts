@@ -1,5 +1,5 @@
-import { createApiToken, createUser, listApiTokens, listAudit, listUsers, revokeApiToken, updateUser } from '@shadecms/core'
-import { AuditQuery, CreateApiTokenInput, CreateUserInput, UpdateUserInput, UserListQuery } from '@shadecms/schema'
+import { createApiToken, createUser, listApiTokens, listAudit, listUsers, revokeApiToken, updateUser } from '@shadecms/shade/core'
+import { AuditQuery, CreateApiTokenInput, CreateUserInput, UpdateUserInput, UserListQuery } from '@shadecms/shade/schema'
 import { Hono } from 'hono'
 import type { AppEnv } from '../../http/env'
 import { body, param, query } from '../../http/input'

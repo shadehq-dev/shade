@@ -1,4 +1,4 @@
-import type { FieldDescriptor } from '@shadecms/schema'
+import type { FieldDescriptor } from '@shadecms/shade/schema'
 
 /**
  * The value a newly added item starts with for one field. Text-like fields start as `''` (block props use plain

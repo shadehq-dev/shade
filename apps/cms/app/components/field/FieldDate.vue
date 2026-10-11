@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { FieldOf } from '@shadecms/schema'
+import type { FieldOf } from '@shadecms/shade/schema'
 
 /**
  * Date (`YYYY-MM-DD`) or date-time input. Date-times are edited in the browser's local time and stored as an

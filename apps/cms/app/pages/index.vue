@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { PageSummary, Paginated } from '@shadecms/schema'
+import type { PageSummary, Paginated } from '@shadecms/shade/schema'
 
 useSeoMeta({ title: 'Dashboard' })
 

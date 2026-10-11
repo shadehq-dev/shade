@@ -5,9 +5,9 @@ import {
   type DeployTrigger,
   type HookRunner,
   type StorageDriver
-} from '@shadecms/core'
-import { createDb, type Database } from '@shadecms/db'
-import { loadModules, type LoadedModules } from '@shadecms/modules'
+} from '@shadecms/shade/core'
+import { createDb, type Database } from '@shadecms/shade/db'
+import { loadModules, type LoadedModules } from '@shadecms/shade/modules'
 import shadeModules from '@shadecms/config/modules'
 import type { Config } from './config'
 

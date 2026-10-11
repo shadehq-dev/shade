@@ -13,12 +13,7 @@
     "db:generate": "drizzle-kit generate"
   },
   "dependencies": {
-    "@shadecms/blocks": "workspace:*",
-    "@shadecms/core": "workspace:*",
-    "@shadecms/db": "workspace:*",
-    "@shadecms/mcp": "workspace:*",
-    "@shadecms/modules": "workspace:*",
-    "@shadecms/schema": "workspace:*",
+    "@shadecms/shade": "workspace:*",
     "drizzle-orm": "^0.45.3",
     "zod": "^4.6.5"
   },

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { FieldOf, ImageValue, Media } from '@shadecms/schema'
+import type { FieldOf, ImageValue, Media } from '@shadecms/shade/schema'
 
 /**
  * Image field: thumbnail of the chosen media item, "Choose" opens MediaPicker, clear sets null.

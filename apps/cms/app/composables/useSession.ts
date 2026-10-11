@@ -1,4 +1,4 @@
-import type { LoginInput, User } from '@shadecms/schema'
+import type { LoginInput, User } from '@shadecms/shade/schema'
 
 /**
  * Signed-in user state, shared across the app.

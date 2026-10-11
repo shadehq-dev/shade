@@ -1,5 +1,5 @@
 import contactForm from '@shadecms/contact-form'
-import { defineShadeConfig } from '@shadecms/modules'
+import { defineShadeConfig } from '@shadecms/shade/modules'
 
 /**
  * Modules enabled on this instance. Server-only: manifests import database and service code.

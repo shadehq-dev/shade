@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import type { SerializedBlockDefinition } from '@shadecms/blocks'
-import type { BlockNode } from '@shadecms/schema'
+import type { SerializedBlockDefinition } from '@shadecms/shade/blocks'
+import type { BlockNode } from '@shadecms/shade/schema'
 import { VueDraggable } from 'vue-draggable-plus'
 
 /**

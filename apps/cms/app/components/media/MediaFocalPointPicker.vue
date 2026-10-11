@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { FocalPoint } from '@shadecms/schema'
+import type { FocalPoint } from '@shadecms/shade/schema'
 
 /**
  * Click or drag on the image to set the focal point; arrow keys move it by 1% (Shift: 10%), Escape resets it

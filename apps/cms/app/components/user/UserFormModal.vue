@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { FormSubmitEvent } from '@nuxt/ui'
-import { CreateUserInput, UpdateUserInput, type Role, type User } from '@shadecms/schema'
+import { CreateUserInput, UpdateUserInput, type Role, type User } from '@shadecms/shade/schema'
 
 /** Creates a user (starting with `defaultRole`), or edits name, email and role of `user` when given. */
 const props = defineProps<{ user?: User | null, defaultRole?: Role }>()

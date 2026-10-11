@@ -1,5 +1,5 @@
-import { parseInput } from '@shadecms/core'
-import type { ModuleRoute } from '@shadecms/modules'
+import { parseInput } from '@shadecms/shade/core'
+import type { ModuleRoute } from '@shadecms/shade/modules'
 import { ListSubmissionsQuery, MarkReadInput, SubmitInput } from './schema'
 import { countUnread, listSubmissions, markRead, submit } from './service'
 

@@ -15,8 +15,8 @@
 import { createInterface } from 'node:readline'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
-import { createUser, isShadeError, noopHooks, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadecms/core'
-import { createDb } from '@shadecms/db'
+import { createUser, isShadeError, noopHooks, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadecms/shade/core'
+import { createDb } from '@shadecms/shade/db'
 
 const USAGE = 'usage: create-admin --email you@example.com --name "Your Name" [--password-stdin]'
 

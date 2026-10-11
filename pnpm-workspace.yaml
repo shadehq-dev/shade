@@ -1,5 +1,6 @@
 packages:
   - apps/*
+  - shade
   - packages/*
   - modules/*
   - e2e

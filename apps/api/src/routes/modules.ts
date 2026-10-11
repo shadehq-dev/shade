@@ -1,5 +1,5 @@
-import { notFound, unauthorized, type ServiceContext } from '@shadecms/core'
-import { matchModuleRoute, type ModuleRequest, type ModuleRoute } from '@shadecms/modules'
+import { notFound, unauthorized, type ServiceContext } from '@shadecms/shade/core'
+import { matchModuleRoute, type ModuleRequest, type ModuleRoute } from '@shadecms/shade/modules'
 import type { Context } from 'hono'
 import { contextFromSession, contextFromToken, requestMeta } from '../http/auth'
 import { baseContext } from '../http/context'

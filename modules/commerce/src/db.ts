@@ -1,4 +1,4 @@
-import { tables } from '@shadecms/db'
+import { tables } from '@shadecms/shade/db'
 import { sql } from 'drizzle-orm'
 import { check, index, integer, jsonb, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import type { Address } from './schema'

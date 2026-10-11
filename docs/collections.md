@@ -5,14 +5,14 @@ adds their own (team members, products, events, vacancies…). One definition in
 
 | From the definition | Where |
 | --- | --- |
-| TypeScript types (`EntryData<typeof collection>`) | `packages/collections/src/infer.ts` |
+| TypeScript types (`EntryData<typeof collection>`) | `shade/collections/infer.ts` |
 | Validation (Zod, per mode: draft / publish / patch) | `buildEntrySchema` |
-| Database tables, versions, child and join tables | generator → `packages/db/src/schema/collections.generated.ts` → migration |
+| Database tables, versions, child and join tables | generator → `shade/db/schema/collections.generated.ts` → migration |
 | Permissions `collections.<slug>.<verb>` | registered at API startup, typed via `ActionRegistry` |
 | Admin API `/api/collections/:slug` and read API `/api/public/collections/:slug` | `apps/api` |
 | Admin list and edit screens, sidebar group | `apps/cms/app/pages/collections` |
-| SDK client `shade.collection('…')` | `packages/sdk` |
-| MCP access (opt-in, drafts only) | `packages/mcp/src/collection-tools.ts` |
+| SDK client `shade.collection('…')` | `shade/sdk` |
+| MCP access (opt-in, drafts only) | `shade/mcp/collection-tools.ts` |
 
 Decision record: [0003 — collections compile to real SQL tables](decisions/0003-collections-as-tables.md).
 
@@ -21,7 +21,7 @@ Decision record: [0003 — collections compile to real SQL tables](decisions/000
 Add a file to `packages/config/src/collections/`, list it in `packages/config/src/collections.ts` and export it from there:
 
 ```ts
-import { defineCollection } from '@shadecms/collections'
+import { defineCollection } from '@shadecms/shade/collections'
 
 export const teamMembers = defineCollection({
   slug: 'team-members',
@@ -53,7 +53,7 @@ export const teamMembers = defineCollection({
 Then:
 
 ```sh
-pnpm db:collections   # regenerate packages/db/src/schema/collections.generated.ts
+pnpm db:collections   # regenerate shade/db/schema/collections.generated.ts
 pnpm db:generate      # drizzle-kit writes the SQL migration — review it in the PR
 pnpm db:migrate
 ```
@@ -151,7 +151,7 @@ public API keep their dedicated shapes. Navigation and footer are edited as plai
 ## Using entries on the site
 
 ```ts
-import type { EntryData } from '@shadecms/collections'
+import type { EntryData } from '@shadecms/shade/collections'
 import type { teamMembers } from '@shadecms/config/collections'
 
 const members = await shade.collection<EntryData<typeof teamMembers>>('team-members').all({

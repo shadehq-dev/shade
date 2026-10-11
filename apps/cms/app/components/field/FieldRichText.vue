@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { EditorToolbarItem } from '@nuxt/ui'
-import type { FieldOf, RichTextFeature, RichTextValue } from '@shadecms/schema'
+import type { FieldOf, RichTextFeature, RichTextValue } from '@shadecms/shade/schema'
 
 /**
  * Rich text editor (TipTap JSON in/out) on Nuxt UI's `UEditor`, with a toolbar limited to `field.features`

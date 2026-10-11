@@ -14,10 +14,7 @@ are listed below under the step that picks them up.
 - Media library: sharp, local storage, upload with variants, usage, focal point, picker.
 - API (Hono) and the admin SPA; Docker images; CI.
 - Browser tests: Playwright in `e2e/` (login, pages, footer entry, media, users), run in CI on a fresh database.
-
-## 2. One `shade` package (0009)
-Move `schema`, `collections`, `blocks`, `db`, `core`, `sdk`, `mcp`, `modules` and `config` into one package.
-Pure move: imports change, behaviour does not.
+- One `shade` package for the shared code (0009, first step).
 
 ## 3. Server-side feature folders (0009)
 Group the server code by feature (`features/<name>/shared|server`), with one Drizzle config reading every

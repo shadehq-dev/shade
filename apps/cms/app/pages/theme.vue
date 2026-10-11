@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { FormSubmitEvent } from '@nuxt/ui'
-import { DEFAULT_THEME, ThemeTokens } from '@shadecms/schema'
+import { DEFAULT_THEME, ThemeTokens } from '@shadecms/shade/schema'
 
 useSeoMeta({ title: 'Theme' })
 

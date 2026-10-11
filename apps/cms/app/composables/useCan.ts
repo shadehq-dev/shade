@@ -1,5 +1,5 @@
-import { can } from '@shadecms/core/permissions'
-import type { Action } from '@shadecms/schema'
+import { can } from '@shadecms/shade/core/permissions'
+import type { Action } from '@shadecms/shade/schema'
 
 /**
  * Permission check for the UI, using the same `ROLE_PERMISSIONS` as the server.

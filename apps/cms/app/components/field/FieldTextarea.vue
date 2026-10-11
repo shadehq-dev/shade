@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { FieldOf } from '@shadecms/schema'
+import type { FieldOf } from '@shadecms/shade/schema'
 
 defineProps<{ field: FieldOf<'textarea'> }>()
 const model = defineModel<string>()

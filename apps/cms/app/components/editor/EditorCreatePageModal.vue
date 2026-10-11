@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { FormSubmitEvent } from '@nuxt/ui'
-import { CreatePageInput, type PageWithDraft } from '@shadecms/schema'
+import { CreatePageInput, type PageWithDraft } from '@shadecms/shade/schema'
 
 const open = defineModel<boolean>('open', { default: false })
 

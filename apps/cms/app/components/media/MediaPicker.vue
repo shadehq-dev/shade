@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import type { Media, Paginated } from '@shadecms/schema'
-import { ALLOWED_IMAGE_MIME } from '@shadecms/schema'
+import type { Media, Paginated } from '@shadecms/shade/schema'
+import { ALLOWED_IMAGE_MIME } from '@shadecms/shade/schema'
 
 /**
  * Modal to choose (or upload) one image. Clicking an item selects it; "Use image" emits it and closes.

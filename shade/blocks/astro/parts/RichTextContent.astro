@@ -1,0 +1,21 @@
+---
+/**
+ * Renders TipTap/ProseMirror JSON to HTML.
+ * TODO(04-site-publish): walk the document recursively and whitelist node types (paragraph, heading
+ * levels 2–4, bulletList, orderedList, listItem, blockquote, hardBreak, text) and marks (bold, italic,
+ * underline, code, link). Escape all text (Astro does when rendering expressions). Links: only
+ * http(s)/mailto/tel/relative hrefs, add rel="noopener noreferrer" for target=_blank. Drop anything unknown.
+ * Never use set:html with editor content.
+ */
+import type { RichTextValue } from '../../../schema'
+
+interface Props {
+  content: RichTextValue
+}
+
+const { content } = Astro.props
+---
+
+<div class="shade-prose" data-nodes={content.content.length}>
+  <!-- TODO(04-site-publish): rendered nodes -->
+</div>
