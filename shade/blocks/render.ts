@@ -16,6 +16,11 @@ export interface RenderContext {
   preview: boolean
   /** Items of the page's data blocks (List, Cards) and their item shape, keyed by block id; resolved by the site (0013). */
   data?: Record<string, DataResult>
+  /**
+   * The signed-in visitor (decision 0016), only for personal blocks, inside their server island (0014); null when
+   * nobody is signed in.
+   */
+  visitor?: { name: string, email: string } | null
   /** Forms of the page's Form blocks, by form id; resolved by the site (decision 0012). */
   forms?: Record<string, PublicForm>
   /** The page being rendered (forms send it along with their submissions). */

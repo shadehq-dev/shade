@@ -16,9 +16,15 @@ RUN corepack enable
 ARG SHADE_API_URL
 ARG SHADE_MEDIA_BASE_URL
 ARG SITE_URL
+ARG SHADE_VISITOR_URL
+# Encrypts the props of personal blocks (server islands, decision 0014). Must be the same for every build and the
+# running Node server: the static site is rebuilt on publish while the server keeps running. `npx astro create-key`.
+ARG ASTRO_KEY
 ENV SHADE_API_URL=$SHADE_API_URL \
     SHADE_MEDIA_BASE_URL=$SHADE_MEDIA_BASE_URL \
-    SITE_URL=$SITE_URL
+    SHADE_VISITOR_URL=$SHADE_VISITOR_URL \
+    SITE_URL=$SITE_URL \
+    ASTRO_KEY=$ASTRO_KEY
 COPY . .
 RUN pnpm install --frozen-lockfile
 # The token is mounted as a BuildKit secret so it never ends up in an image layer.

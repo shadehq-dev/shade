@@ -1,0 +1,41 @@
+---
+/**
+ * The server island of a personal block (decision 0014). BlockRenderer renders a personal block through this with
+ * `server:defer`: the static page carries a placeholder, and the site's server renders the block for each
+ * request, with the visitor's cookie.
+ * - Who the visitor is comes from the API (`/api/visitor/auth/get-session`, decision 0016), with their cookie
+ *   forwarded; the visitor cookie reaches the site's server because the visitor routes are served under the
+ *   site's own domain (see docs/deployment.md).
+ * - Never cached: the answer is for this visitor only.
+ */
+import { SHADE_API_URL } from 'astro:env/server'
+import type { BlockNode } from '../types'
+import type { RenderContext } from '../render'
+import { blockComponents } from './components'
+
+interface Props {
+  block: BlockNode
+  locale?: string
+  pageId?: string
+}
+
+const { block, locale, pageId } = Astro.props
+Astro.response.headers.set('cache-control', 'private, no-store')
+
+let visitor: RenderContext['visitor'] = null
+const cookie = Astro.request.headers.get('cookie') ?? ''
+if (cookie.includes('shade_visitor.')) {
+  try {
+    const response = await fetch(`${SHADE_API_URL.replace(/\/+$/, '')}/api/visitor/auth/get-session`, { headers: { cookie } })
+    const session = response.ok ? await response.json() as { user?: { name: string, email: string } } | null : null
+    if (session?.user) visitor = { name: session.user.name, email: session.user.email }
+  } catch {
+    // The API is away: render as signed out rather than not at all.
+  }
+}
+
+const Component = blockComponents[block.type]
+const context: RenderContext = { media: {}, links: {}, preview: false, visitor, ...(locale ? { locale } : {}), ...(pageId ? { pageId } : {}) }
+---
+
+{Component && <Component id={block.id} variant={block.variant} props={block.props} children={block.children ?? []} context={context} />}

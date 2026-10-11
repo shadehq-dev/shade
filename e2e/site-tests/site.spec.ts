@@ -183,8 +183,17 @@ test('a visitor signs up, signs in and out on the account page', async ({ page }
   await page.reload()
   await expect(page.getByText('Ingelogd als')).toContainText('Ann de Vries')
 
+  // A personal block on a static page knows who is signed in (a server island); the page itself does not.
+  await page.goto('/aanmelden')
+  await expect(page.locator('.shade-account')).toContainText('Hallo Ann de Vries.')
+  const html = await (await page.request.get('/aanmelden')).text()
+  expect(html).not.toContain('Ann de Vries')
+
+  await page.goto('/account')
   await page.getByRole('button', { name: 'Uitloggen' }).click()
   await expect(page.getByRole('heading', { name: 'Inloggen' })).toBeVisible()
+  await page.goto('/aanmelden')
+  await expect(page.locator('.shade-account')).toContainText('Heb je een account?')
 })
 
 test('a visitor sends a form from the form builder', async ({ page }) => {
