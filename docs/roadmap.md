@@ -74,5 +74,8 @@ are listed below under the step that picks them up.
 
 ## Before launch
 - One image for every client from a registry (0017): release pipeline, waves, backups before migrations.
-- Follow `docs/deployment.md` on a test Coolify server.
+- Follow `docs/deployment.md` on a test Coolify server. Rehearsed locally in Docker (October 2026), with the same
+  images, settings and a fresh database. It works from the first admin to publish → webhook → rebuild, and the
+  rehearsal fixed `create-admin`'s path, the runner's builds volume (root-owned) and migration notices in the logs.
+  Still to do on Coolify itself: its volumes, domains and path-based routing for `/api/visitor/*`.
 - Decide the license and ownership of SHADE's code (options and a proposal in 0023; Dimitri decides).

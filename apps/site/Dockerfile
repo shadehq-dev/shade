@@ -64,7 +64,10 @@ RUN corepack enable
 ENV NODE_ENV=production     NODE_OPTIONS=--max-old-space-size=384     SITE_DIR=/app/apps/site
 # The whole workspace with its dependencies: the runner builds the site itself, again and again.
 COPY . .
-RUN pnpm install --frozen-lockfile --prod=false && chown -R node:node /app/apps/site
+# builds/ exists in the image, owned by node: a new volume mounted there takes that over (otherwise Docker creates
+# the mount point owned by root, and the runner can't write its builds).
+RUN pnpm install --frozen-lockfile --prod=false && mkdir -p /app/apps/site/builds && chown -R node:node /app/apps/site
+VOLUME ["/app/apps/site/builds"]
 USER node
 EXPOSE 8080 8081
 HEALTHCHECK --interval=30s --timeout=5s CMD wget -qO- http://127.0.0.1:8081/health || exit 1

@@ -15,6 +15,12 @@ export type DbOrTx = Database | Tx
  * @param url Postgres connection string, e.g. `postgres://user:pass@host:5432/db`.
  */
 export function createDb(url: string, options: { max?: number } = {}): Database {
-  const client = postgres(url, { max: options.max ?? 10 })
+  const client = postgres(url, {
+    max: options.max ?? 10,
+    // Plain notices ("schema already exists, skipping" from every migration run) are noise in the logs; warnings stay, on one line.
+    onnotice: (notice) => {
+      if (notice.severity !== 'NOTICE') console.warn(`[db] ${notice.severity}: ${notice.message}`)
+    }
+  })
   return drizzle(client, { schema })
 }
