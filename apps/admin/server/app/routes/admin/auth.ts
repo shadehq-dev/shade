@@ -20,6 +20,15 @@ import { applyRateLimit } from '../../http/protection'
 const signInLimit = (c: Context<AppEnv>, name: string) => applyRateLimit(c, { name, key: 'ip', limit: 10, windowMs: 15 * 60_000 })
 
 /**
+ * Better Auth's passkey endpoints that work without a session, i.e. signing in. Each gets the same budget as password
+ * sign-in (one passkey sign-in calls both once); the others need a session and are not counted.
+ */
+const PASSKEY_SIGN_IN_LIMITS: Record<string, string> = {
+  '/passkey/generate-authenticate-options': 'auth.passkey-options',
+  '/passkey/verify-authentication': 'auth.passkey'
+}
+
+/**
  * /api/auth and /api/account. Session middleware is applied by the admin app. Sessions, passwords, two-factor and
  * passkeys are Better Auth's (runtime.auth); these routes keep the admin's API and add SHADE's rules and audit
  * entries. Only the passkey ceremonies reach Better Auth's own endpoints (`/api/auth/passkey/*`), because they run
@@ -52,6 +61,11 @@ export const authRoutes = new Hono<AppEnv>()
     // Better Auth's own endpoints, for the paths the browser needs (passkeys); everything else stays unreachable.
     const path = c.req.path.slice('/api/auth'.length)
     if (!PUBLIC_AUTH_PATHS.some(prefix => path.startsWith(prefix))) return next()
+    const limitName = PASSKEY_SIGN_IN_LIMITS[path.replace(/\/+$/, '')]
+    if (limitName) {
+      const limited = await signInLimit(c, limitName)
+      if (limited) return limited
+    }
     return c.var.runtime.auth.handler(c.req.raw)
   })
   .post('/account/password', async (c) => {
