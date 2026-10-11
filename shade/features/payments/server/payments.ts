@@ -180,6 +180,29 @@ export async function handlePaymentWebhook(ctx: ServiceContext, request: { rawBo
   await ctx.db.update(tables.payments).set({ handledStatus: status }).where(eq(tables.payments.id, row.id))
 }
 
+/**
+ * Passes on the payment statuses a plugin has not heard yet (`handled_status` behind `status`): those that came in
+ * while it was off (its handler does not run then, and the provider does not repeat the webhook), or whose handler
+ * failed. Runs when a plugin is switched on. A failing handler is logged and stays due for the next run.
+ */
+export async function deliverMissedPaymentStatuses(ctx: ServiceContext, source: string): Promise<number> {
+  const handler = handlers.get(source)
+  if (!handler || !isPluginOn(source)) return 0
+  const due = await ctx.db.select().from(tables.payments)
+    .where(and(eq(tables.payments.source, source), sql`${tables.payments.handledStatus} is distinct from ${tables.payments.status}`))
+  let delivered = 0
+  for (const row of due) {
+    try {
+      await handler(ctx, toPayment(row))
+      await ctx.db.update(tables.payments).set({ handledStatus: row.status }).where(eq(tables.payments.id, row.id))
+      delivered++
+    } catch (error) {
+      console.error(`[payments] the ${row.status} status of payment ${row.id} could not be passed to ${source}`, error)
+    }
+  }
+  return delivered
+}
+
 // ─── reading and refunds ─────────────────────────────────────────────────────────────────────────
 
 /** Payments, newest first, by status or plugin. Permission: `settings.read`. */

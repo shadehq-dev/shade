@@ -17,7 +17,6 @@ Wrong behaviour that users or visitors can run into.
 
 | # | Issue | Effect | Details |
 | --- | --- | --- | --- |
-| 1.15 | Paid orders while the shop plugin is off stay Pending, their stock reserved | The payment status is not passed on, and the webhook is not repeated | [Shop](features/shop.md#open-points) · unverified whether a later webhook catches up |
 
 ## 2. Security and privacy
 
@@ -115,3 +114,5 @@ Items keep their numbers when they are fixed, so references to them stay valid.
   and `/health` answers 503 after a failed one.
 - 1.14 An AI user's alt-text change could reach the live site without anyone publishing: AI users may only set
   the alt text of images that published content does not use yet.
+- 1.15 Orders paid while the shop plugin was off stayed Pending: switching a plugin on passes on the payment
+  statuses it missed (`deliverMissedPaymentStatuses`).

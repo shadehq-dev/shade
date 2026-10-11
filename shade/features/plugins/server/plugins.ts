@@ -14,7 +14,7 @@ import type { FieldDescriptor } from '../../entries/shared/fields'
 import { SetPluginEnabledInput, UpdatePluginSettingsInput, type PluginInfo } from '../shared/plugins'
 import { turnOffPlugin } from './turn-off'
 import { isEmailConfigured } from '../../email/server/email'
-import { isPaymentsConfigured } from '../../payments/server/payments'
+import { deliverMissedPaymentStatuses, isPaymentsConfigured } from '../../payments/server/payments'
 
 /*
  * Switching plugins on and off, and their settings (decision 0011). Every plugin of the catalog is loaded at
@@ -170,6 +170,8 @@ export async function switchPlugin(ctx: ServiceContext, name: string, enabled: b
     } catch (error) {
       console.error(`[plugins] ${name} ${enabled ? 'onEnable' : 'onDisable'} failed`, error)
     }
+    // Payments that changed while it was off: the provider does not repeat its webhooks.
+    if (enabled) await deliverMissedPaymentStatuses(ctx, name)
     const onSite = !!plugin.blocks?.definitions.length || !!plugin.collections?.length || (plugin.server?.routes ?? []).some(route => route.auth === 'public')
     if (onSite) ctx.deploy.request(`Plugin ${name} switched ${enabled ? 'on' : 'off'}`, ctx.actor.id)
   }

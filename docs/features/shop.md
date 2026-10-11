@@ -258,9 +258,6 @@ API routes (`server/routes.ts`):
 
 - **Cancelling leaves the Mollie payment open.** A payment that still comes in makes the order Paid again (see
   Rules); cancelling the payment at Mollie as well would avoid that, but the payment provider has no cancel call yet.
-- **Payments while the plugin is off.** The payments service does not call the shop while it is off, and the
-  webhook is not normally repeated, so orders paid in that window stay Pending (unverified whether a later webhook
-  catches up). The reservation job also skips, so their stock stays reserved.
 - **No VAT.** No VAT rates, VAT lines on emails or invoices; a gap for the Dutch and European market (decision
   [0019](../decisions/0019-dutch-and-european-market.md)).
 - **Shipping is one flat amount**, regardless of country or weight; the country list (14 EU countries) is only in

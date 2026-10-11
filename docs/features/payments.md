@@ -107,7 +107,9 @@ recorded, and together they never exceed what was paid.
 
 **Plugin notifications.** The plugin's `payments.onStatus` runs once per new status. The last status it handled is
 stored (`handled_status`); if the handler throws, the webhook answers with an error and Mollie retries later,
-giving the plugin another go. No handler runs while the plugin is switched off.
+giving the plugin another go. No handler runs while the plugin is switched off; when it is switched on again,
+`deliverMissedPaymentStatuses` passes on every status it has not handled yet (`handled_status` behind `status`), so a
+payment made while the shop was off still marks its order paid.
 
 **Test and live.** The mode comes from the key: `test_…` is test, `live_…` is live. Each payment records the mode
 it was created in, shown as the **Test** badge. A key must match `test_` or `live_` followed by at least 20 letters
