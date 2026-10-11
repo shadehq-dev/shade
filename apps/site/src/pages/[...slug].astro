@@ -11,7 +11,8 @@ import { getSiteData, renderContext, shade } from '../lib/shade'
 export const getStaticPaths = (async () => {
   const pages = await shade.pages()
   // `[...slug]` with `undefined` renders the home page at `/`.
-  return pages.map(page => ({ params: { slug: page.path.slice(1) || undefined }, props: { slug: page.slug, locale: page.locale } }))
+  // The `404` page is the not-found page (pages/404.astro), not a page of its own, in any language.
+  return pages.filter(page => page.slug !== '404').map(page => ({ params: { slug: page.path.slice(1) || undefined }, props: { slug: page.slug, locale: page.locale } }))
 }) satisfies GetStaticPaths
 
 const { slug, locale } = Astro.props

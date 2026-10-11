@@ -100,3 +100,11 @@ test('follows the theme editor in the preview', async ({ page }) => {
   await expect.poll(() => frame.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--color-primary').trim())).toBe('#dc2626')
   expect(await frame.evaluate(() => getComputedStyle(document.querySelector('h1')!).fontFamily)).toContain('Georgia')
 })
+
+test('shows the editable not-found page for unknown paths', async ({ page }) => {
+  const response = await page.goto('/bestaat-niet')
+  expect(response?.status()).toBe(404)
+  await expect(page.getByText('Deze pagina is verhuisd of bestaat niet meer.')).toBeVisible()
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)
+  expect(await (await page.request.get('/sitemap.xml')).text()).not.toContain('/404')
+})
