@@ -77,7 +77,8 @@ async function seed(databaseUrl: string): Promise<string> {
   }
   try {
     await runMigrations(db, `${root}shade/platform/db/migrations`)
-    const admin = await createUser(ctx, { email: 'site@shade.test', name: 'Site Admin', role: 'admin', password: randomBytes(18).toString('base64url') })
+    const password = randomBytes(18).toString('base64url')
+    const admin = await createUser(ctx, { email: 'site@shade.test', name: 'Site Admin', role: 'admin', password })
     await updateSettings(ctx, {
       siteName: 'Voorbeeld',
       siteUrl,
@@ -135,7 +136,13 @@ async function seed(databaseUrl: string): Promise<string> {
     await publishEntry(ctx, 'footer', '1', { versionId: footer.meta.latestVersionId! } as never)
 
     mkdirSync(dirname(PREVIEW_FILE), { recursive: true })
-    writeFileSync(PREVIEW_FILE, JSON.stringify({ api: apiUrl, preview: (await createThemePreviewLink(ctx, appSecret)).url }))
+    // Test-only data for the site tests: a generated admin login of this throwaway database, and the home page.
+    writeFileSync(PREVIEW_FILE, JSON.stringify({
+      api: apiUrl,
+      preview: (await createThemePreviewLink(ctx, appSecret)).url,
+      homeId: home.id,
+      admin: { email: admin.email, password }
+    }))
 
     const { raw } = await createApiToken({ ...ctx, actor: { id: admin.id, role: 'admin', name: admin.name } }, { name: 'Site build', scope: 'read' })
     return raw

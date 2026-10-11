@@ -36,7 +36,10 @@ export function createApp(runtime: Runtime): Hono<AppEnv> {
 
   app.use(requestId())
   app.use(logger())
-  app.use(secureHeaders())
+  // Media may be loaded by the site's /preview, which runs on the site's origin; everything else is same-origin.
+  const secure = secureHeaders()
+  const secureMedia = secureHeaders({ crossOriginResourcePolicy: 'cross-origin' })
+  app.use((c, next) => (c.req.path.startsWith('/uploads/') ? secureMedia : secure)(c, next))
   app.use(async (c, next) => {
     c.set('runtime', runtime)
     await next()

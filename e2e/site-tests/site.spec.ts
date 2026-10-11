@@ -108,3 +108,28 @@ test('shows the editable not-found page for unknown paths', async ({ page }) => 
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)
   expect(await (await page.request.get('/sitemap.xml')).text()).not.toContain('/404')
 })
+
+test('the page editor previews unsaved changes live', async ({ page }) => {
+  const { api, homeId, admin } = JSON.parse(readFileSync(PREVIEW_FILE, 'utf8')) as { api: string, homeId: string, admin: { email: string, password: string } }
+  await page.setViewportSize({ width: 1600, height: 1000 })
+  await page.goto(`${api}/login`)
+  await page.getByLabel('Email').fill(admin.email)
+  await page.getByLabel('Password').fill(admin.password)
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await expect(page).not.toHaveURL(/\/login/)
+  await page.goto(`${api}/pages/${homeId}`)
+
+  const preview = page.frameLocator('iframe')
+  await expect(preview.getByRole('heading', { level: 1, name: 'Welkom bij Voorbeeld' })).toBeVisible()
+  // Drafts load media from the CMS, on another origin.
+  await expect.poll(() => preview.getByRole('img', { name: 'Een blauwe lucht' }).evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
+
+  // Edit the hero in the inspector: the preview shows it before anything is saved.
+  await page.getByTestId('outline').getByRole('button', { name: /^Hero/ }).click()
+  await page.getByRole('textbox', { name: /^Headline/ }).fill('Live bewerkt')
+  await expect(preview.getByRole('heading', { level: 1, name: 'Live bewerkt' })).toBeVisible()
+
+  // Clicking a block in the preview selects it in the editor.
+  await preview.getByRole('heading', { name: 'Vragen' }).click()
+  await expect(page.getByRole('textbox', { name: /^Headline/ })).toHaveValue('Vragen')
+})

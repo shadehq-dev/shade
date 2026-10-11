@@ -32,6 +32,9 @@ are listed below under the step that picks them up.
   language switch) and footer; media copied into the build. Browser tests of the built site (`pnpm test:site`).
 - Block tree operations (insert, move, remove, duplicate, update with the nesting rules) and the page editor's
   state: undo/redo with coalesced typing, autosave with conflict detection, shortcuts.
+- The visual editor: outline with drag and drop, block picker filtered by the nesting rules, inspector, toolbar
+  with the conflict dialog, publish and preview; the live preview follows unsaved changes (server-rendered
+  fragments over the bridge) and clicks in it select blocks.
 - The not-found page is editable: a published page with the slug `404`.
 - Site components in feature folders: header and footer in `features/layout/site`, the responsive image in
   `features/media/site`, exported as `@shadecms/shade/site`.
@@ -54,7 +57,6 @@ are listed below under the step that picks them up.
   decision).
 
 ## 12. Visual editor and data sources (0013)
-- Preview bridge and live fragments, outline, block picker, inspector, toolbar; the editor page wired to them.
 - Data sources, the List block, bindings and item templates.
 - Open from earlier phases: AI changes (list, diff, revert), API token screen, MCP server and tool handlers,
   the blocks field editor (`FieldBlocks`, a compact outline and inspector).

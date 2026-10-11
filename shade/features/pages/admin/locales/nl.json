@@ -127,7 +127,8 @@
           "media": "Media",
           "layout": "Opmaak",
           "form": "Formulieren"
-        }
+        },
+        "noMatches": "Geen blokken gevonden, of ze kunnen hier niet."
       },
       "inspectorTabs": {
         "block": "Blok",
@@ -170,6 +171,28 @@
         "title": "Kolommen met inhoud verwijderen?",
         "description": "De kolommen die niet meer passen bevatten blokken. Ze worden met hun blokken verwijderd; ongedaan maken brengt ze terug.",
         "confirm": "Verwijderen"
+      },
+      "moveUp": "Omhoog",
+      "moveDown": "Omlaag",
+      "collapse": "Inklappen",
+      "expand": "Uitklappen",
+      "blockActions": "Acties voor {name}",
+      "publishFailed": "Publiceren mislukt",
+      "saveFirst": "Sla de pagina eerst op: controleer de gemarkeerde velden.",
+      "published": "Gepubliceerd",
+      "siteWillRebuild": "De site wordt bijgewerkt.",
+      "previewFailed": "Het voorbeeld kon niet worden geopend",
+      "removeContainer": {
+        "title": "Deze {name} met de blokken erin verwijderen?",
+        "description": "Alles erin wordt ook verwijderd. Ongedaan maken brengt het terug."
+      },
+      "conflict": {
+        "title": "Iemand anders heeft deze pagina opgeslagen",
+        "description": "Je wijzigingen zijn niet opgeslagen. Laad hun versie (je wijzigingen gaan verloren), overschrijf die met de jouwe, of kopieer de jouwe eerst.",
+        "reload": "Hun versie laden",
+        "overwrite": "Overschrijven met de mijne",
+        "copy": "Mijn inhoud kopiëren",
+        "copied": "Je inhoud staat op het klembord"
       }
     }
   }

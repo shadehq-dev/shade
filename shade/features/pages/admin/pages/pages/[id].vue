@@ -1,34 +1,95 @@
 <script setup lang="ts">
+import type { PreviewLink } from '../../../../publishing/shared/public'
+import type { PageWithDraft } from '../../../shared/pages'
+
 /**
  * Visual page editor: outline (left), live preview (center), inspector (right).
- * State lives in `provideEditor()`; child components use `useEditor()`.
+ * State lives in `provideEditor()`; child components use `useEditor()`. The preview follows unsaved changes
+ * through the bridge (`useEditorPreview`).
  */
 const route = useRoute()
 const pageId = computed(() => String(route.params.id))
 
 const editor = provideEditor()
-const { byType } = useBlockDefinitions()
+const { byType, load: loadDefinitions } = useBlockDefinitions()
+const toast = useToast()
+const { t } = useI18n()
 
 const historyOpen = ref(false)
 const previewSrc = ref<string | null>(null)
 const siteOrigin = ref('')
-
-const { t } = useI18n()
+const preview = useTemplateRef('preview')
 
 useSeoMeta({ title: () => editor.state.value.page?.title ?? t('pages.editor.seoTitle') })
 
-// TODO(05-visual-editor):
-// - Load in parallel: GET /api/pages/:id → editor.load(page); useBlockDefinitions().load();
-//   POST /api/pages/:id/preview → previewSrc; siteOrigin = new URL(link.url).origin.
-// - After a version restore (history slide-over), reload the page into the editor.
-
-async function publish() {
-  // TODO(05-visual-editor): await editor.save() when dirty; POST /api/pages/:id/publish; show 422 issues
-  // (e.g. images without alt text) with links that select the offending block.
+async function previewLink(): Promise<PreviewLink> {
+  return $fetch<PreviewLink>(`/api/pages/${pageId.value}/preview`, { method: 'POST', body: {} })
 }
 
+async function load() {
+  let page: PageWithDraft
+  try {
+    ;[page] = await Promise.all([$fetch<PageWithDraft>(`/api/pages/${pageId.value}`), loadDefinitions()])
+  } catch (error) {
+    throw createError({ statusCode: apiErrorOf(error)?.code === 'NOT_FOUND' ? 404 : 500, statusMessage: apiErrorMessage(error) })
+  }
+  editor.load(page)
+  // The preview is a convenience: the editor works without it (no draft yet, site unreachable).
+  previewLink().then((link) => {
+    siteOrigin.value = new URL(link.url).origin
+    previewSrc.value = link.url
+  }, () => {})
+}
+await load()
+useEditorPreview(editor, preview, siteOrigin)
+
+/** Saves pending changes, then publishes the latest version. Validation problems select the block they are in. */
+async function publish() {
+  if (editor.state.value.dirty && !(await editor.save())) {
+    toast.add({ title: t('pages.editor.publishFailed'), description: t('pages.editor.saveFirst'), color: 'error' })
+    return
+  }
+  try {
+    await $fetch(`/api/pages/${pageId.value}/publish`, { method: 'POST', body: {} })
+    await editor.reload()
+    toast.add({ title: t('pages.editor.published'), description: t('pages.editor.siteWillRebuild'), color: 'success' })
+  } catch (error) {
+    const api = apiErrorOf(error)
+    if (api?.issues?.length) {
+      editor.state.value.issues = [...api.issues]
+      // `content.2.children.0.props.headline` → the block at [2, 0].
+      const blockPath = /^content\.((?:\d+\.children\.)*\d+)\./.exec(api.issues[0]!.path)?.[1]
+      if (blockPath) {
+        const indices = blockPath.split('.children.').map(Number)
+        let nodes = editor.state.value.tree
+        let id: string | null = null
+        for (const index of indices) {
+          id = nodes[index]?.id ?? null
+          nodes = nodes[index]?.children ?? []
+        }
+        if (id) editor.select(id)
+      }
+    }
+    toast.add({
+      title: t('pages.editor.publishFailed'),
+      description: api?.issues?.map(issue => issue.message).join(' ') || apiErrorMessage(error),
+      color: 'error'
+    })
+  }
+}
+
+/** Saves pending changes, then opens a fresh preview link in a new tab. */
 async function openPreview() {
-  // TODO(05-visual-editor): save if dirty, then open a fresh preview link in a new tab.
+  if (editor.state.value.dirty) await editor.save()
+  try {
+    window.open((await previewLink()).url, '_blank', 'noopener')
+  } catch (error) {
+    toast.add({ title: t('pages.editor.previewFailed'), description: apiErrorMessage(error), color: 'error' })
+  }
+}
+
+async function onRestored() {
+  await editor.reload()
 }
 </script>
 
@@ -69,11 +130,13 @@ async function openPreview() {
       />
     </template>
     <template #body>
-      <VisualPreview :src="previewSrc" :site-origin="siteOrigin" />
+      <VisualPreview ref="preview" :src="previewSrc" :site-origin="siteOrigin" />
       <EditorVersionHistory
         v-model:open="historyOpen"
         :page-id="pageId"
         :published-version-id="editor.state.value.page?.publishedVersionId ?? null"
+        :base-version-id="editor.state.value.baseVersionId"
+        @restored="onRestored"
       />
     </template>
   </UDashboardPanel>

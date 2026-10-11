@@ -2,14 +2,22 @@
  * Editor bridge for the /preview route, loaded only there. Talks to the admin's visual editor
  * through the protocol in @shadecms/schema (`AdminToPreviewMessage` / `PreviewToAdminMessage`).
  * Blocks are found through the `data-block-id` wrappers BlockRenderer adds in preview mode.
+ *
+ * - Outlines: hover (dashed) and selection (solid, with the block type as a label) are drawn on overlay
+ *   elements positioned over the block, so block layouts are never affected.
+ * - Clicks on a block select it in the editor (links do not navigate inside the editor); hovering mirrors.
+ * - Scroll sync: the block at the top of the viewport is reported (throttled).
+ * - `update`: the unsaved content is rendered by `POST /preview/fragment` and swapped into `<main>`, one
+ *   request at a time (the latest content wins), keeping the scroll position.
+ * - `theme`: the theme editor's tokens as CSS variables.
  */
+import { themeToCss } from '@shadecms/shade/blocks'
 import {
   AdminToPreviewMessage,
   BRIDGE_PROTOCOL_VERSION,
   type BridgePayload,
   type PreviewToAdminMessage
 } from '@shadecms/shade/schema'
-import { themeToCss } from '@shadecms/shade/blocks'
 
 export interface PreviewBridgeOptions {
   /** Origin of the CMS (the only origin allowed to talk to this page). */
@@ -17,26 +25,127 @@ export interface PreviewBridgeOptions {
   pageId: string
 }
 
-/**
- * Starts the bridge. No-op outside an iframe.
- * TODO(05-visual-editor):
- * - Inject a small stylesheet for outlines: hover (dashed), selected (solid, --color-primary), with a label
- *   showing the block type (`data-block-type`). Use outline/box-shadow on an absolutely positioned
- *   overlay element so block layouts are never affected.
- * - `click` (capture phase) on a `[data-block-id]`: preventDefault (links must not navigate),
- *   stopPropagation, send `select` with the innermost block id.
- * - `mouseover`/`mouseleave`: send `hover`.
- * - IntersectionObserver on top-level blocks → `scroll-sync` (throttled).
- * - Send `ready` once listening.
- */
-export function initPreviewBridge(options: PreviewBridgeOptions): void {
+const OVERLAY_CSS = `
+.shade-overlay{position:absolute;pointer-events:none;z-index:2147483646;border-radius:2px;display:none}
+.shade-overlay--hover{outline:1px dashed var(--color-primary,#2563eb);outline-offset:-1px}
+.shade-overlay--selected{outline:2px solid var(--color-primary,#2563eb);outline-offset:-2px}
+.shade-overlay__label{position:absolute;top:0;left:0;transform:translateY(-100%);background:var(--color-primary,#2563eb);color:var(--color-primary-contrast,#fff);font:600 11px/1.6 system-ui,sans-serif;padding:0 6px;border-radius:2px 2px 0 0;white-space:nowrap}
+`
+
+let options: PreviewBridgeOptions
+let selectedId: string | null = null
+let hoveredId: string | null = null
+const overlays = { hover: null as HTMLElement | null, selected: null as HTMLElement | null }
+
+/** Starts the bridge. No-op outside an iframe. */
+export function initPreviewBridge(bridgeOptions: PreviewBridgeOptions): void {
   if (window.parent === window) return
-  window.addEventListener('message', event => handleMessage(event, options))
-  send({ type: 'ready', pageId: options.pageId }, options)
+  options = bridgeOptions
+  const style = document.createElement('style')
+  style.textContent = OVERLAY_CSS
+  document.head.append(style)
+  overlays.hover = overlay('shade-overlay--hover')
+  overlays.selected = overlay('shade-overlay--selected')
+
+  window.addEventListener('message', handleMessage)
+  document.addEventListener('click', onClick, true)
+  document.addEventListener('mouseover', onHover)
+  document.addEventListener('mouseleave', () => setHover(null, true))
+  window.addEventListener('resize', redraw)
+  window.addEventListener('scroll', onScroll, { passive: true })
+  send({ type: 'ready', pageId: options.pageId })
+}
+
+function overlay(className: string): HTMLElement {
+  const element = document.createElement('div')
+  element.className = `shade-overlay ${className}`
+  const label = document.createElement('span')
+  label.className = 'shade-overlay__label'
+  element.append(label)
+  document.body.append(element)
+  return element
+}
+
+const blockElement = (id: string | null) => (id ? document.querySelector<HTMLElement>(`[data-block-id="${CSS.escape(id)}"]`) : null)
+
+/** The visible box of a block: its wrapper is `display: contents`, so measure its children. */
+function boxOf(wrapper: HTMLElement): DOMRect | null {
+  const rects = [...wrapper.children].map(child => child.getBoundingClientRect()).filter(rect => rect.width || rect.height)
+  if (!rects.length) return null
+  const left = Math.min(...rects.map(rect => rect.left))
+  const top = Math.min(...rects.map(rect => rect.top))
+  return new DOMRect(left, top, Math.max(...rects.map(rect => rect.right)) - left, Math.max(...rects.map(rect => rect.bottom)) - top)
+}
+
+function place(element: HTMLElement | null, id: string | null, withLabel: boolean) {
+  if (!element) return
+  const wrapper = blockElement(id)
+  const box = wrapper ? boxOf(wrapper) : null
+  if (!wrapper || !box) {
+    element.style.display = 'none'
+    return
+  }
+  Object.assign(element.style, {
+    display: 'block',
+    left: `${box.left + window.scrollX}px`,
+    top: `${box.top + window.scrollY}px`,
+    width: `${box.width}px`,
+    height: `${box.height}px`
+  })
+  const label = element.firstElementChild as HTMLElement
+  label.textContent = withLabel ? wrapper.dataset.blockType ?? '' : ''
+  label.style.display = withLabel ? 'block' : 'none'
+}
+
+function redraw() {
+  place(overlays.selected, selectedId, true)
+  place(overlays.hover, hoveredId !== selectedId ? hoveredId : null, false)
+}
+
+function onClick(event: MouseEvent) {
+  const wrapper = (event.target as Element | null)?.closest<HTMLElement>('[data-block-id]')
+  if (!wrapper) return
+  // Inside the editor a click selects; links and buttons do not act.
+  event.preventDefault()
+  event.stopPropagation()
+  selectedId = wrapper.dataset.blockId!
+  redraw()
+  send({ type: 'select', id: selectedId })
+}
+
+function onHover(event: MouseEvent) {
+  const wrapper = (event.target as Element | null)?.closest<HTMLElement>('[data-block-id]')
+  setHover(wrapper?.dataset.blockId ?? null, true)
+}
+
+function setHover(id: string | null, notify: boolean) {
+  if (id === hoveredId) return
+  hoveredId = id
+  redraw()
+  if (notify) send({ type: 'hover', id })
+}
+
+let scrollTimer: ReturnType<typeof setTimeout> | undefined
+let lastTop: string | null = null
+function onScroll() {
+  redraw()
+  if (scrollTimer) return
+  scrollTimer = setTimeout(() => {
+    scrollTimer = undefined
+    const top = [...document.querySelectorAll<HTMLElement>('main > [data-block-id]')].find((wrapper) => {
+      const box = boxOf(wrapper)
+      return box && box.bottom > 80
+    })
+    const id = top?.dataset.blockId ?? null
+    if (id !== lastTop) {
+      lastTop = id
+      send({ type: 'scroll-sync', id })
+    }
+  }, 150)
 }
 
 /** Validates origin, source and shape, then dispatches. */
-function handleMessage(event: MessageEvent, options: PreviewBridgeOptions): void {
+function handleMessage(event: MessageEvent): void {
   if (event.origin !== options.cmsOrigin || event.source !== window.parent) return
   const parsed = AdminToPreviewMessage.safeParse(event.data)
   if (!parsed.success) return
@@ -44,22 +153,55 @@ function handleMessage(event: MessageEvent, options: PreviewBridgeOptions): void
 
   switch (message.type) {
     case 'select':
-      // TODO(05-visual-editor): move the selection overlay to the block (or hide it).
+      selectedId = message.id
+      redraw()
       break
     case 'hover':
-      // TODO(05-visual-editor): move the hover overlay.
+      setHover(message.id, false)
       break
     case 'update':
-      // TODO(05-visual-editor): POST { token, content, media } to a server-rendered fragment endpoint
-      // (e.g. /preview/fragment, prerender = false, same token check as /preview) and swap `<main>`'s HTML;
-      // debounce to one request in flight; keep scroll position.
+      void render(message.content, message.media)
       break
     case 'scroll-to':
-      // TODO(05-visual-editor): scrollIntoView({ block: 'center', behavior: message.behavior }).
+      blockElement(message.id)?.firstElementChild?.scrollIntoView({ block: 'center', behavior: message.behavior === 'instant' ? 'instant' : 'smooth' })
       break
     case 'theme':
       applyTheme(themeToCss(message.theme))
       break
+  }
+}
+
+// ─── live fragments ──────────────────────────────────────────────────────────────────────────────
+
+let inFlight = false
+let queued: { content: unknown, media: unknown } | null = null
+
+/** Renders unsaved content on the server and swaps it in; the newest content wins, one request at a time. */
+async function render(content: unknown, media: unknown): Promise<void> {
+  queued = { content, media }
+  if (inFlight) return
+  inFlight = true
+  try {
+    while (queued) {
+      const next = queued
+      queued = null
+      const token = new URL(location.href).searchParams.get('token')
+      const response = await fetch('/preview/fragment', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ token, ...next })
+      })
+      if (!response.ok) continue
+      const html = await response.text()
+      const main = document.querySelector('main')
+      if (!main) continue
+      const scroll = window.scrollY
+      main.innerHTML = html
+      window.scrollTo({ top: scroll, behavior: 'instant' })
+      redraw()
+    }
+  } finally {
+    inFlight = false
   }
 }
 
@@ -72,8 +214,9 @@ function applyTheme(css: string): void {
     document.head.append(style)
   }
   style.textContent = css
+  redraw()
 }
 
-function send(message: BridgePayload<PreviewToAdminMessage>, options: PreviewBridgeOptions): void {
+function send(message: BridgePayload<PreviewToAdminMessage>): void {
   window.parent.postMessage({ ...message, source: 'shade', v: BRIDGE_PROTOCOL_VERSION }, options.cmsOrigin)
 }

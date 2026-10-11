@@ -2,17 +2,13 @@
 import type { SerializedBlockDefinition } from '../../../../blocks'
 import type { BlockNode } from '../../../../blocks/types'
 import { VueDraggable } from 'vue-draggable-plus'
+import { ancestorTypes, dropToMove, type OutlineDropEvent } from '../utils/outline'
 
 /**
- * Nested block outline with drag-and-drop (vue-draggable-plus / SortableJS).
- *
- * TODO(05-visual-editor):
- * - Lists are bound to local copies (`items`), never to the editor tree directly: on `@end`/`@add`, read
- *   the moved block id and its new parent/index from the event, call `editor.move(id, position)`, and let
- *   the recomputed tree re-render the lists (SortableJS must not own the data).
- * - All nested lists share `group: 'blocks'`; use SortableJS `put` to refuse drops that `canContain` rejects
- *   (so illegal drops snap back before they reach the editor).
- * - Keyboard alternative for accessibility: Alt+↑/↓ moves the selected block (move within the parent).
+ * Nested block outline with drag and drop (vue-draggable-plus / SortableJS).
+ * - Lists are bound one-way to the editor tree: a drop becomes `editor.move(id, position)` (see utils/outline.ts),
+ *   which applies the nesting rules; refused drops snap back with a message.
+ * - Keyboard: Alt+↑/↓ moves the selected block within its parent; the row menu does the same.
  */
 defineProps<{
   definitions: Map<string, SerializedBlockDefinition>
@@ -23,10 +19,10 @@ const editor = useEditor()
 
 const pickerOpen = ref(false)
 /** Where the picker inserts (the "+" button that opened it). */
-const insertAt = ref<{ parentId: string | null, index: number, parentType: string | null }>({ parentId: null, index: 0, parentType: null })
+const insertAt = ref<{ parentId: string | null, index: number, parentType: string | null, ancestors: string[] }>({ parentId: null, index: 0, parentType: null, ancestors: [] })
 
 function openPicker(parentId: string | null, parentType: string | null, index: number) {
-  insertAt.value = { parentId, index, parentType }
+  insertAt.value = { parentId, index, parentType, ancestors: ancestorTypes(editor.state.value.tree, parentId) }
   pickerOpen.value = true
 }
 
@@ -36,18 +32,20 @@ function onPick(type: string) {
 
 const items = computed<BlockNode[]>(() => editor.state.value.tree)
 
-function onEnd() {
-  // TODO(05-visual-editor): translate the SortableJS event into editor.move(...)
+function onEnd(event: OutlineDropEvent) {
+  const move = dropToMove(event)
+  if (move) editor.move(move.id, move.position)
 }
 </script>
 
 <template>
-  <div class="flex flex-col gap-1">
+  <div class="flex flex-col gap-1" data-testid="outline">
     <VueDraggable
       :model-value="items"
       group="blocks"
       handle=".outline-handle"
       :animation="150"
+      data-parent-id=""
       class="flex flex-col gap-0.5"
       @end="onEnd"
     >
@@ -76,6 +74,7 @@ function onEnd() {
       v-model:open="pickerOpen"
       :definitions="definitions"
       :parent-type="insertAt.parentType"
+      :ancestors="insertAt.ancestors"
       @pick="onPick"
     />
   </div>

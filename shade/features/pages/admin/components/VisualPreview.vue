@@ -39,9 +39,13 @@ const devices = computed(() => [
   { value: 'mobile', icon: 'i-lucide-smartphone', label: t('pages.editor.preview.devices.mobile') }
 ] as const)
 
-/** Posts a message to the preview with an explicit target origin (never '*'). */
+/**
+ * Posts a message to the preview with an explicit target origin (never '*'). Messages are copied to plain data
+ * first: editor state is reactive, and postMessage cannot clone Vue proxies.
+ */
 function send(message: BridgePayload<AdminToPreviewMessage>) {
-  iframe.value?.contentWindow?.postMessage({ ...message, source: 'shade', v: BRIDGE_PROTOCOL_VERSION }, props.siteOrigin)
+  const plain = JSON.parse(JSON.stringify({ ...message, source: 'shade', v: BRIDGE_PROTOCOL_VERSION }))
+  iframe.value?.contentWindow?.postMessage(plain, props.siteOrigin)
 }
 
 /** The preview's window, to check where messages come from (`event.source`). */

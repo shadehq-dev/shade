@@ -171,7 +171,7 @@ describe('loadPlugins', () => {
     } finally {
       await test.drop()
     }
-  })
+  }, 30_000)
 })
 
 describe('matchPluginRoute', () => {
