@@ -1,8 +1,9 @@
 import * as z from 'zod'
 import { defineBlock } from '../define'
-import { iconName, optionalLink, requiredText, shortText } from './_shared'
+import { iconName, itemId, optionalLink, requiredText, shortText } from './_shared'
 
 const FeatureItem = z.strictObject({
+  id: itemId,
   icon: iconName,
   title: requiredText(80),
   description: shortText(300),

@@ -174,7 +174,8 @@ be filled in. "Empty" means null, an empty list or, for text kinds, an empty str
   Pages use the full visual editor instead.
 - **Validation**: on every save the tree is checked against the block registry (props, nesting, data blocks) and
   normalised; top-level blocks must be in `allowed`. Required means at least one block when publishing.
-- **Stored**: `jsonb not null default '[]'`. In other languages the block text is stored per block id.
+- **Stored**: `jsonb not null default '[]'`. In other languages the block text is stored per block id, and the
+  text of a block's repeater items per item id (see [Languages](languages.md)).
 
 ## In the admin
 
@@ -266,10 +267,6 @@ Rich text is rendered through a whitelist (`shade/blocks/astro/parts/RichTextNod
   no effect on a group or a toggle.
 - `defaultValue` is not checked when the content model is validated; a wrong default only fails when an entry is
   saved.
-- **Bug:** only top-level text props of blocks are translated. Text in a block's repeater props (FAQ questions and
-  answers, Features items) stays the same in every language: `translatableProps` in `translations.ts` skips nested
-  fields, and saving a translation drops them. The admin still lets editors change that text in another language,
-  so those edits are lost without a warning. See [Languages](languages.md).
 - The rich text toolbar's heading button only makes level-2 headings; the site renders h2–h4.
 - The select dropdown has no way to clear a chosen value back to empty.
 - The repeater's remove button is disabled at `min` even in drafts, although `min` is only enforced when publishing.

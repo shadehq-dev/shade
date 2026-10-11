@@ -1,9 +1,10 @@
 import { EMPTY_RICH_TEXT } from '../../features/entries/shared/values'
 import * as z from 'zod'
 import { defineBlock } from '../define'
-import { requiredText, richText, shortText } from './_shared'
+import { itemId, requiredText, richText, shortText } from './_shared'
 
 const FaqItem = z.strictObject({
+  id: itemId,
   question: requiredText(200),
   answer: richText
 })

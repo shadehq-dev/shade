@@ -1,4 +1,4 @@
-import { createBlockNode, duplicateBlock, findBlock, getBlock, insertBlock, moveBlock, removeBlock, TreeOperationError, updateBlock, type BlockPosition } from '../../../../blocks'
+import { createBlockNode, duplicateBlock, findBlock, getBlock, insertBlock, moveBlock, removeBlock, TreeOperationError, updateBlock, withTreeItemIds, type BlockPosition } from '../../../../blocks'
 import type { BlockNode, BlockTree } from '../../../../blocks/types'
 import type { ValidationIssue } from '../../../../platform/common'
 import type { PageVersion, PageWithDraft } from '../../shared/pages'
@@ -227,7 +227,8 @@ export function provideEditor(): Editor {
 
     load(page) {
       if (timer) clearTimeout(timer)
-      const tree = page.draft?.content ?? []
+      // Repeater items of older content get their ids now, so every save of this session sends the same ones.
+      const tree = withTreeItemIds(page.draft?.content ?? [])
       history.value = emptyHistory(tree)
       Object.assign(state.value, {
         page,

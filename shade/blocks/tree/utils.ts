@@ -10,6 +10,52 @@ export function createBlockId(): string {
   return id
 }
 
+const isItem = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
+
+/**
+ * A block's props with a unique `id` on every item of its repeater props (existing ids kept, missing or repeated ones
+ * new), so translations of an item's text stay with that item when items move (decision 0015). Returns the same
+ * object when every item already has its own id.
+ */
+export function withItemIds(type: string, props: Record<string, unknown>): Record<string, unknown> {
+  let out = props
+  for (const field of getBlock(type)?.fields ?? []) {
+    if (field.kind !== 'repeater') continue
+    const items = props[field.name]
+    if (!Array.isArray(items)) continue
+    const seen = new Set<string>()
+    let changed = false
+    const next = items.map((item: unknown) => {
+      if (!isItem(item)) return item
+      if (typeof item.id === 'string' && !seen.has(item.id)) {
+        seen.add(item.id)
+        return item
+      }
+      changed = true
+      const id = createBlockId()
+      seen.add(id)
+      return { ...item, id }
+    })
+    if (!changed) continue
+    if (out === props) out = { ...props }
+    out[field.name] = next
+  }
+  return out
+}
+
+/** `withItemIds` for every block of a tree. Returns the same tree when nothing changed. */
+export function withTreeItemIds(tree: BlockTree): BlockTree {
+  let changed = false
+  const next = tree.map((node) => {
+    const props = withItemIds(node.type, node.props)
+    const children = node.children ? withTreeItemIds(node.children) : undefined
+    if (props === node.props && children === node.children) return node
+    changed = true
+    return { ...node, props, ...(children ? { children } : {}) }
+  })
+  return changed ? next : tree
+}
+
 /**
  * New node of a registered type with its default variant and a deep copy of its default props.
  * Throws for unknown types.
