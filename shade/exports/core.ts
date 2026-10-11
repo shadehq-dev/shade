@@ -1,0 +1,37 @@
+export * from '../platform/context'
+export * from '../features/users/server/crypto'
+export * from '../features/publishing/server/deploy'
+export * from '../platform/errors'
+export * from '../platform/hooks'
+export * from '../features/media/server/images'
+export * from '../platform/permissions'
+export * from '../features/publishing/server/preview'
+export * from '../features/ai/server/ai-changes'
+export * from '../features/audit/server/audit'
+export * from '../blocks/service'
+// Everything except `uncheckedEntries`, which only the facades inside core may use.
+export {
+  createEntry,
+  deleteEntry,
+  getEntry,
+  getEntryVersion,
+  getPublicEntry,
+  getSingleton,
+  listEntries,
+  listEntryVersions,
+  listPublicEntries,
+  publishEntry,
+  restoreEntryVersion,
+  saveEntry,
+  unpublishEntry,
+  type EntryListOptions,
+  type PublicEntryListOptions
+} from '../features/entries/server/collections'
+export * from '../features/publishing/server/deploys'
+export * from '../features/layout/server/layout'
+export * from '../features/media/server/media'
+export * from '../features/pages/server/pages'
+export * from '../features/publishing/server/public'
+export * from '../features/site/server/site'
+export * from '../features/users/server/users'
+export * from '../features/media/server/storage'

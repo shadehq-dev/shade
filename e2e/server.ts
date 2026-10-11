@@ -54,7 +54,7 @@ async function seed(databaseUrl: string): Promise<void> {
     hooks: noopHooks
   }
   try {
-    await runMigrations(db, `${root}shade/db/migrations`)
+    await runMigrations(db, `${root}shade/platform/db/migrations`)
     await createUser(ctx, {
       email: required('E2E_ADMIN_EMAIL'),
       name: 'Test Admin',

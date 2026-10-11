@@ -10,8 +10,9 @@ if (!url) throw new Error('DATABASE_URL is not set (see .env.example)')
 
 export default defineConfig({
   dialect: 'postgresql',
-  schema: './db/schema/index.ts',
-  out: './db/migrations',
+  // Every feature keeps its tables next to its service, in `*.sql.ts` files.
+  schema: ['./platform/**/*.sql.ts', './features/**/*.sql.ts'],
+  out: './platform/db/migrations',
   dbCredentials: { url },
   strict: true,
   verbose: true

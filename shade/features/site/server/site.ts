@@ -1,0 +1,148 @@
+import { tables } from '../../../platform/db'
+import { DEFAULT_SETTINGS, SiteSettings, UpdateSiteSettingsInput } from '../shared/settings'
+import { DEFAULT_THEME, ThemeTokens } from '../shared/theme'
+import { eq } from 'drizzle-orm'
+import type { ServiceContext } from '../../../platform/context'
+import { parseInput, validation } from '../../../platform/errors'
+import { assertCan } from '../../../platform/permissions'
+import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
+
+const ROW_ID = 1
+
+const userIdOf = (ctx: ServiceContext) => (ctx.actor && ctx.actor.id !== SYSTEM_ACTOR_ID ? ctx.actor.id : null)
+
+/** Paths (`colors.primary`) whose values differ between two plain objects. */
+function changedPaths(before: unknown, after: unknown, base = ''): string[] {
+  if (before && after && typeof before === 'object' && typeof after === 'object' && !Array.isArray(before) && !Array.isArray(after)) {
+    const keys = new Set([...Object.keys(before), ...Object.keys(after)])
+    return [...keys].flatMap(key => changedPaths(
+      (before as Record<string, unknown>)[key],
+      (after as Record<string, unknown>)[key],
+      base ? `${base}.${key}` : key
+    ))
+  }
+  return JSON.stringify(before) === JSON.stringify(after) ? [] : [base]
+}
+
+/** Stored theme JSON with per-section fallback to defaults (older rows may lack newer keys). */
+function readTheme(stored: unknown): ThemeTokens {
+  const value = (stored ?? {}) as Record<string, unknown>
+  const merged: Record<string, unknown> = {}
+  for (const [section, defaults] of Object.entries(DEFAULT_THEME)) {
+    const current = value[section]
+    merged[section] = defaults && typeof defaults === 'object' && !Array.isArray(defaults)
+      ? { ...defaults, ...(current && typeof current === 'object' ? current : {}) }
+      : current ?? defaults
+  }
+  const parsed = ThemeTokens.safeParse(merged)
+  return parsed.success ? parsed.data : DEFAULT_THEME
+}
+
+/**
+ * Current theme tokens.
+ * - Permission: `theme.read`.
+ * - No row yet → `DEFAULT_THEME`. Stored JSON is parsed with `ThemeTokens`, falling back to defaults
+ *   per section if an older row lacks newer keys.
+ */
+export async function getTheme(ctx: ServiceContext): Promise<ThemeTokens> {
+  assertCan(ctx.actor, 'theme.read')
+  const [row] = await ctx.db.select().from(tables.theme).where(eq(tables.theme.id, ROW_ID))
+  return row ? readTheme(row.tokens) : DEFAULT_THEME
+}
+
+/**
+ * Replaces the theme tokens (the editor always sends the full object).
+ * - Permission: `theme.update`. Validated with `ThemeTokens` — values end up in CSS, so the
+ *   schema's hex/font regexes are the injection guard.
+ * - Upserts row id 1 (`updated_by` = actor). Audits `theme.update` with the changed token paths.
+ * - After commit requests a deploy: the theme is baked into the static site. No change → no write.
+ */
+export async function updateTheme(ctx: ServiceContext, input: ThemeTokens): Promise<ThemeTokens> {
+  assertCan(ctx.actor, 'theme.update')
+  const tokens = parseInput(ThemeTokens, input)
+  let changed: string[] = []
+  await ctx.db.transaction(async (tx) => {
+    const [row] = await tx.select().from(tables.theme).where(eq(tables.theme.id, ROW_ID)).for('update')
+    changed = changedPaths(row ? readTheme(row.tokens) : DEFAULT_THEME, tokens)
+    if (!changed.length) return
+    await tx.insert(tables.theme)
+      .values({ id: ROW_ID, tokens, updatedBy: userIdOf(ctx) })
+      .onConflictDoUpdate({ target: tables.theme.id, set: { tokens, updatedBy: userIdOf(ctx), updatedAt: new Date() } })
+    await recordAudit(tx, ctx, {
+      action: 'theme.update',
+      targetType: 'theme',
+      summary: 'Updated the theme',
+      meta: { changed }
+    })
+  })
+  if (changed.length) ctx.deploy.request('update theme', ctx.actor?.id)
+  return tokens
+}
+
+/** Stored settings merged onto the defaults (older rows may lack newer keys). */
+function readSettings(stored: unknown): SiteSettings {
+  const value = (stored ?? {}) as Partial<SiteSettings>
+  const merged = { ...DEFAULT_SETTINGS, ...value, defaultSeo: { ...DEFAULT_SETTINGS.defaultSeo, ...(value.defaultSeo ?? {}) } }
+  const parsed = SiteSettings.safeParse(merged)
+  return parsed.success ? parsed.data : DEFAULT_SETTINGS
+}
+
+/**
+ * Site settings.
+ * - Permission: `settings.read`. No row → `DEFAULT_SETTINGS`.
+ * - For the public API use a separate projection without `deployWebhookUrl` (phase 04).
+ */
+export async function getSettings(ctx: ServiceContext): Promise<SiteSettings> {
+  assertCan(ctx.actor, 'settings.read')
+  const [row] = await ctx.db.select().from(tables.settings).where(eq(tables.settings.id, ROW_ID))
+  return row ? readSettings(row.values) : DEFAULT_SETTINGS
+}
+
+/**
+ * Partially updates site settings.
+ * - Permission: `settings.update`. Validated with `UpdateSiteSettingsInput`; merged onto the current
+ *   values (`defaultSeo` merged one level deep) and re-validated as a whole with `SiteSettings`.
+ * - Upserts row id 1. Audits `settings.update` with the changed paths; `deployWebhookUrl` is a secret URL and
+ *   never appears in meta, only that it changed.
+ * - Requests a deploy after commit if anything other than `deployWebhookUrl` changed.
+ */
+export async function updateSettings(ctx: ServiceContext, input: UpdateSiteSettingsInput): Promise<SiteSettings> {
+  assertCan(ctx.actor, 'settings.update')
+  const parsed = parseInput(UpdateSiteSettingsInput, input)
+  // `.partial()` keeps the schema's defaults, so parsing fills in fields the caller never sent (a missing
+  // `deployWebhookUrl` would become null and wipe the saved webhook). Keep only the keys that were sent.
+  const sent = (input ?? {}) as Record<string, unknown>
+  const patch: Partial<SiteSettings> = {}
+  for (const key of Object.keys(parsed) as (keyof SiteSettings)[]) {
+    if (key in sent) (patch as Record<string, unknown>)[key] = parsed[key]
+  }
+  if (patch.defaultSeo && sent.defaultSeo && typeof sent.defaultSeo === 'object') {
+    const sentSeo = sent.defaultSeo as Record<string, unknown>
+    patch.defaultSeo = Object.fromEntries(Object.entries(patch.defaultSeo).filter(([key]) => key in sentSeo)) as SiteSettings['defaultSeo']
+  }
+  let changed: string[] = []
+  let next: SiteSettings = DEFAULT_SETTINGS
+  await ctx.db.transaction(async (tx) => {
+    const [row] = await tx.select().from(tables.settings).where(eq(tables.settings.id, ROW_ID)).for('update')
+    const current = row ? readSettings(row.values) : DEFAULT_SETTINGS
+    const merged = { ...current, ...patch, defaultSeo: { ...current.defaultSeo, ...(patch.defaultSeo ?? {}) } }
+    const parsed = SiteSettings.safeParse(merged)
+    if (!parsed.success) {
+      throw validation('Invalid input', parsed.error.issues.map(issue => ({ path: issue.path.map(String).join('.'), message: issue.message })))
+    }
+    next = parsed.data
+    changed = changedPaths(current, next)
+    if (!changed.length) return
+    await tx.insert(tables.settings)
+      .values({ id: ROW_ID, values: next, updatedBy: userIdOf(ctx) })
+      .onConflictDoUpdate({ target: tables.settings.id, set: { values: next, updatedBy: userIdOf(ctx), updatedAt: new Date() } })
+    await recordAudit(tx, ctx, {
+      action: 'settings.update',
+      targetType: 'settings',
+      summary: 'Updated the site settings',
+      meta: { changed }
+    })
+  })
+  if (changed.some(path => path !== 'deployWebhookUrl')) ctx.deploy.request('update site settings', ctx.actor?.id)
+  return next
+}

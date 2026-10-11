@@ -39,7 +39,7 @@ ENV NODE_ENV=production \
 COPY --from=build /repo/apps/api/dist ./dist
 COPY --from=build /out/native/node_modules ./node_modules
 COPY --from=build /repo/apps/cms/.output/public ./admin
-COPY --from=build /repo/shade/db/migrations ./migrations
+COPY --from=build /repo/shade/platform/db/migrations ./migrations
 # Module migrations (resolved per module; see docs/todo/07-modules.md).
 COPY --from=build /out/modules ./modules
 

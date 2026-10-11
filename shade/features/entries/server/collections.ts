@@ -1,0 +1,850 @@
+import { validateBlockTree } from '../../../blocks'
+import { buildEntrySchema, columnName } from '../shared'
+import { tables, type DbOrTx } from '../../../platform/db'
+import { CreateEntryInput, EntryFilter, EntryListQuery, PublicEntryListQuery, PublishEntryInput, SaveEntryInput, type Entry, type EntryVersion, type EntryVersionSummary, type PublicEntry } from '../shared/entries'
+import type { FieldDescriptor } from '../shared/fields'
+import type { PublicMedia } from '../../publishing/shared/public'
+import type { Action } from '../../../platform/actions'
+import { ListQuery, type Paginated, type ValidationIssue } from '../../../platform/common'
+import { and, asc, count, desc, eq, inArray, isNotNull, type SQL } from 'drizzle-orm'
+import type * as z from 'zod'
+import type { ServiceContext } from '../../../platform/context'
+import { conflict, notFound, parseInput, validation } from '../../../platform/errors'
+import { assertCan } from '../../../platform/permissions'
+import { normalizeUuid, pageOf, toIso, toIsoOrNull } from '../../../platform/service-helpers'
+import { recordAudit } from '../../audit/server/audit'
+import { loadData, toColumns, writeLists, type Data, type Row } from './mapping'
+import { column, resolveModel, type Model } from './model'
+import { orderSql, searchSql, whereSql } from './filters'
+import { altTextIssues, collectReferences, findPageLinks, findReferrers, missingReferenceIssues, titleOf } from './refs'
+import { getPublicMedia } from '../../publishing/server/public'
+
+/*
+ * Generic entry service for every collection (docs/collections.md).
+ *
+ * Shared rules for every function:
+ * - Resolve the collection and its generated tables (`entries/model.ts`); unknown slug → NOT_FOUND.
+ * - Permission: `assertCan(ctx.actor, 'collections.<slug>.<verb>')`.
+ * - Storage model: the main table row is the working copy (typed columns + child tables); each save also
+ *   inserts an immutable snapshot into `<slug>_versions` (+ mirrored child tables) and moves
+ *   `latest_version_id`. Publishing points `published_version_id` at a snapshot. Collections with
+ *   `drafts: false` write the main table only and are live immediately.
+ * - Reading a row means: main/version row + child rows (ordered by position) + join-table ids, assembled
+ *   into nested `data` (`entries/mapping.ts`, shared by every function).
+ * - Writes run in one transaction: row, child tables (delete + insert in position order), join tables,
+ *   snapshot, audit (`collections.<slug>.<verb>`, entry id, version id). After commit: `ctx.hooks.run(...)`,
+ *   and `ctx.deploy.request(...)` when published content changed.
+ * - Relation targets, media and linked pages must exist (VALIDATION listing the bad `data.<path>`s); the
+ *   database's `restrict` foreign keys are the backstop, never the user-facing error.
+ */
+
+type Verb = 'read' | 'create' | 'update' | 'publish' | 'delete'
+
+/*
+ * List queries reach the services already parsed (routes decode `where` from its JSON string; MCP passes
+ * objects), so the services re-validate the parsed shape with `where` as an object.
+ */
+const ParsedEntryListQuery = EntryListQuery.extend({ where: EntryFilter.optional() })
+const ParsedPublicEntryListQuery = PublicEntryListQuery.extend({ where: EntryFilter.optional() })
+export type EntryListOptions = z.input<typeof ParsedEntryListQuery>
+export type PublicEntryListOptions = z.input<typeof ParsedPublicEntryListQuery>
+type Key = string | number
+
+const can = (ctx: ServiceContext, model: Model, verb: Verb) =>
+  assertCan(ctx.actor, `collections.${model.slug}.${verb}` as Action)
+
+const SINGLETON_ID = 1
+
+/** The main-table key for a route id: `"1"` for singletons, a uuid otherwise. NOT_FOUND for anything else. */
+function keyOf(model: Model, id: string): Key {
+  if (model.singleton) {
+    if (id !== String(SINGLETON_ID)) throw notFound(`${model.config.labels.singular} not found`)
+    return SINGLETON_ID
+  }
+  const uuid = normalizeUuid(id)
+  if (!uuid) throw notFound(`${model.config.labels.singular} not found`)
+  return uuid
+}
+
+const idColumn = (model: Model) => column(model.main.table, 'id')
+
+/** JSON with sorted keys: equal data → equal strings. */
+function stable(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stable).join(',')}]`
+  if (value && typeof value === 'object') {
+    return `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${stable((value as Record<string, unknown>)[key])}`).join(',')}}`
+  }
+  return JSON.stringify(value ?? null)
+}
+
+function toEntry(model: Model, row: Row, data: Data): Entry {
+  const latest = model.drafts ? (row.latestVersionId as string | null) ?? null : null
+  const published = model.drafts ? (row.publishedVersionId as string | null) ?? null : null
+  return {
+    id: String(row.id),
+    collection: model.slug,
+    data,
+    meta: {
+      status: model.drafts ? row.status as 'draft' | 'published' : 'published',
+      latestVersionId: latest,
+      publishedVersionId: published,
+      publishedAt: model.drafts ? toIsoOrNull(row.publishedAt as Date | null) : toIso(row.updatedAt as Date),
+      hasUnpublishedChanges: latest !== null && latest !== published,
+      createdAt: toIso(row.createdAt as Date),
+      updatedAt: toIso(row.updatedAt as Date),
+      createdBy: (row.createdBy as string | null) ?? null,
+      updatedBy: (row.updatedBy as string | null) ?? null
+    }
+  }
+}
+
+async function readEntries(db: DbOrTx, model: Model, rows: Row[]): Promise<Entry[]> {
+  const data = await loadData(db, model.main, model.fields, rows)
+  return rows.map((row, index) => toEntry(model, row, data[index]!))
+}
+
+async function readEntry(db: DbOrTx, model: Model, key: Key): Promise<Entry | null> {
+  const rows = await db.select().from(model.main.table).where(eq(idColumn(model), key)) as Row[]
+  return rows[0] ? (await readEntries(db, model, rows))[0]! : null
+}
+
+async function lockRow(tx: DbOrTx, model: Model, key: Key): Promise<Row | undefined> {
+  const rows = await tx.select().from(model.main.table).where(eq(idColumn(model), key)).for('update') as Row[]
+  return rows[0]
+}
+
+/** Prefixes issue paths with `data.`, as they appear in the request body. */
+const underData = (issues: readonly { path: PropertyKey[], message: string }[]): ValidationIssue[] =>
+  issues.map(issue => ({ path: ['data', ...issue.path.map(String)].join('.'), message: issue.message }))
+
+/**
+ * Validates entry data: the collection's Zod schema in `mode`, then every `blocks` field with `validateBlockTree`
+ * (and its `allowed` list) — normalised trees replace the input. Throws VALIDATION with every issue.
+ */
+function validateData(model: Model, data: unknown, mode: 'draft' | 'publish'): Data {
+  const parsed = buildEntrySchema(model.config, mode).safeParse(data)
+  if (!parsed.success) throw validation('Invalid input', underData(parsed.error.issues))
+  const value = parsed.data as Data
+  const issues = validateBlocks(model.fields, value, 'data')
+  if (issues.length) throw validation('Invalid content', issues)
+  return value
+}
+
+function validateBlocks(fields: readonly FieldDescriptor[], data: Data, base: string): ValidationIssue[] {
+  const issues: ValidationIssue[] = []
+  for (const field of fields) {
+    const value = data[field.name]
+    const at = `${base}.${field.name}`
+    if (field.kind === 'blocks') {
+      const result = validateBlockTree(value)
+      if (!result.ok) {
+        issues.push(...result.issues.map(issue => ({ path: issue.path ? `${at}.${issue.path}` : at, message: issue.message })))
+        continue
+      }
+      for (const [index, node] of result.tree.entries()) {
+        if (field.allowed && !field.allowed.includes(node.type)) issues.push({ path: `${at}.${index}.type`, message: `"${node.type}" blocks are not allowed here` })
+      }
+      data[field.name] = result.tree
+    } else if (field.kind === 'group' && value) {
+      issues.push(...validateBlocks(field.fields, value as Data, at))
+    } else if (field.kind === 'repeater' && Array.isArray(value)) {
+      value.forEach((item, index) => issues.push(...validateBlocks(field.fields, item as Data, `${at}.${index}`)))
+    }
+  }
+  return issues
+}
+
+async function assertReferencesExist(db: DbOrTx, model: Model, data: Data): Promise<void> {
+  const issues = await missingReferenceIssues(db, collectReferences(model.fields, data))
+  if (issues.length) throw validation('Some referenced items no longer exist', issues)
+}
+
+/** CONFLICT for a unique violation, naming the field when the constraint is known. */
+function uniqueConflict(model: Model, error: unknown): never | void {
+  for (let e: unknown = error; e && typeof e === 'object'; e = (e as { cause?: unknown }).cause) {
+    const pg = e as { code?: string, constraint_name?: string }
+    if (pg.code !== '23505') continue
+    const field = model.fields.find(f => pg.constraint_name === `${columnName(model.slug)}_${columnName(f.name)}_unique`)
+    throw conflict(field ? `Another ${model.config.labels.singular.toLowerCase()} already uses this ${field.label.toLowerCase()}` : 'This value must be unique')
+  }
+}
+
+/** Inserts a snapshot of `data` (+ child tables) and returns its id. */
+async function insertSnapshot(tx: DbOrTx, model: Model, key: Key, data: Data, note: string | null, authorId: string | null): Promise<string> {
+  const versions = model.versions!
+  const [row] = await tx.insert(versions.table)
+    .values({ ...toColumns(model.fields, data), parentId: key, versionNote: note, versionAuthorId: authorId } as never)
+    .returning({ id: column(versions.table, 'id') }) as { id: string }[]
+  await writeLists(tx, versions, model.fields, row!.id, data)
+  return row!.id
+}
+
+/** A real user id for `*_by` columns (the CLI's system actor has no row). */
+const userIdOf = (ctx: ServiceContext) => (ctx.actor && normalizeUuid(ctx.actor.id) !== '00000000-0000-0000-0000-000000000000' ? ctx.actor.id : null)
+
+/** Writes the working copy (insert or update) and its child tables; with drafts also a snapshot. Returns the version id. */
+async function writeEntry(
+  tx: DbOrTx,
+  ctx: ServiceContext,
+  model: Model,
+  key: Key | null,
+  data: Data,
+  note: string | null
+): Promise<{ key: Key, versionId: string | null }> {
+  const userId = userIdOf(ctx)
+  const columns = toColumns(model.fields, data)
+  try {
+    if (key === null || (model.singleton && !(await lockRow(tx, model, key)))) {
+      const values = { ...columns, createdBy: userId, updatedBy: userId, ...(model.singleton ? { id: SINGLETON_ID } : {}) }
+      const [row] = await tx.insert(model.main.table).values(values as never).returning({ id: idColumn(model) }) as { id: Key }[]
+      key = row!.id
+    } else {
+      await tx.update(model.main.table).set({ ...columns, updatedBy: userId } as never).where(eq(idColumn(model), key))
+    }
+  } catch (error) {
+    uniqueConflict(model, error)
+    throw error
+  }
+  await writeLists(tx, model.main, model.fields, key, data)
+  if (!model.versions) return { key, versionId: null }
+  const versionId = await insertSnapshot(tx, model, key, data, note, userId)
+  await tx.update(model.main.table).set({ latestVersionId: versionId } as never).where(eq(idColumn(model), key))
+  return { key, versionId }
+}
+
+/** Default data of a new entry (every field's default). */
+const defaultData = (model: Model): Data => buildEntrySchema(model.config, 'draft').parse({}) as Data
+
+const deployReason = (model: Model, verb: string, title: string) => `${verb} ${model.config.labels.singular.toLowerCase()} "${title}"`
+
+// ─── populate (depth) ─────────────────────────────────────────────────────────────────────────────
+
+interface Slot { holder: Data, key: string, to: string, many: boolean }
+
+function relationSlots(fields: readonly FieldDescriptor[], data: Data, out: Slot[] = []): Slot[] {
+  for (const field of fields) {
+    const value = data[field.name]
+    if (value === null || value === undefined) continue
+    if (field.kind === 'relation') out.push({ holder: data, key: field.name, to: field.to, many: !!field.many })
+    else if (field.kind === 'group') relationSlots(field.fields, value as Data, out)
+    else if (field.kind === 'repeater') for (const item of value as Data[]) relationSlots(field.fields, item, out)
+  }
+  return out
+}
+
+/**
+ * Replaces relation ids in `datas` with `{ id, collection, data }` of the related entries, `depth` levels deep.
+ * One query per target collection and level. `published`: published snapshots only (unpublished targets
+ * become null / are left out of lists); otherwise working copies.
+ */
+async function populate(db: DbOrTx, fields: readonly FieldDescriptor[], datas: Data[], depth: number, published: boolean): Promise<void> {
+  if (depth <= 0) return
+  const slots = datas.flatMap(data => relationSlots(fields, data))
+  for (const to of [...new Set(slots.map(slot => slot.to))]) {
+    const target = resolveModel(to)
+    const mine = slots.filter(slot => slot.to === to)
+    const ids = [...new Set(mine.flatMap(slot => (slot.many ? slot.holder[slot.key] as string[] : [slot.holder[slot.key] as string])))]
+    const loaded = published
+      ? await readPublished(db, target, inArray(idColumn(target), ids))
+      : (await readEntries(db, target, await db.select().from(target.main.table).where(inArray(idColumn(target), ids)) as Row[]))
+          .map(entry => ({ id: entry.id, data: entry.data }))
+    await populate(db, target.fields, loaded.map(item => item.data), depth - 1, published)
+    const byId = new Map(loaded.map(item => [item.id, { id: item.id, collection: to, data: item.data }]))
+    for (const slot of mine) {
+      slot.holder[slot.key] = slot.many
+        ? (slot.holder[slot.key] as string[]).map(id => byId.get(id)).filter(Boolean)
+        : byId.get(slot.holder[slot.key] as string) ?? null
+    }
+  }
+}
+
+// ─── admin API ────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Lists working copies (admin).
+ * - Permission: read. Validated with `EntryListQuery`.
+ * - `where`: each `{ path: { op: value } }` becomes a SQL condition on the matching column (`entries/filters.ts`);
+ *   unknown paths, JSON columns and type mismatches → VALIDATION. `contains` → ILIKE. `in`/`nin` take arrays.
+ * - `status`: `draft` / `published` / `any`. `search` matches the title field (ILIKE).
+ * - `sort`: field path with optional `-`; default the collection's `admin.defaultSort` or `-updatedAt`.
+ * - `depth` > 0: relation ids replaced with `{ id, collection, data }` of the related working copies (no N+1).
+ * - Singletons: VALIDATION — use `getSingleton`.
+ */
+export async function listEntries(ctx: ServiceContext, slug: string, query: EntryListOptions): Promise<Paginated<Entry>> {
+  const model = resolveModel(slug)
+  can(ctx, model, 'read')
+  const parsed = parseInput(ParsedEntryListQuery, query)
+  if (model.singleton) throw validation(`${model.config.labels.singular} is a single entry: use getSingleton`)
+  const table = model.main.table
+  const conditions: (SQL | undefined)[] = [whereSql(model, table, parsed.where), searchSql(model, table, parsed.search)]
+  if (parsed.status !== 'any') {
+    if (!model.drafts) {
+      if (parsed.status === 'draft') return { items: [], total: 0, page: parsed.page, perPage: parsed.perPage }
+    } else {
+      conditions.push(eq(column(table, 'status'), parsed.status))
+    }
+  }
+  const where = and(...conditions)
+  const order = orderSql(model, table, table, parsed.sort ?? model.config.admin?.defaultSort ?? '-updatedAt', idColumn(model))
+  const { limit, offset } = pageOf(parsed)
+  const [rows, [total]] = await Promise.all([
+    ctx.db.select().from(table).where(where).orderBy(...order).limit(limit).offset(offset) as Promise<Row[]>,
+    ctx.db.select({ value: count() }).from(table).where(where)
+  ])
+  const items = await readEntries(ctx.db, model, rows)
+  await populate(ctx.db, model.fields, items.map(item => item.data), parsed.depth, false)
+  return { items, total: total?.value ?? 0, page: parsed.page, perPage: parsed.perPage }
+}
+
+/** One working copy with `meta.hasUnpublishedChanges`. Permission: read. NOT_FOUND. */
+export async function getEntry(ctx: ServiceContext, slug: string, id: string, options: { depth?: number } = {}): Promise<Entry> {
+  const model = resolveModel(slug)
+  can(ctx, model, 'read')
+  return readOne(ctx, model, id, options)
+}
+
+async function readOne(ctx: ServiceContext, model: Model, id: string, options: { depth?: number } = {}): Promise<Entry> {
+  const entry = await readEntry(ctx.db, model, keyOf(model, id))
+  if (!entry) throw notFound(`${model.config.labels.singular} not found`)
+  await populate(ctx.db, model.fields, [entry.data], Math.min(Math.max(options.depth ?? 0, 0), 2), false)
+  return entry
+}
+
+/**
+ * The single entry of a singleton collection. Permission: read.
+ * No row yet → an entry built from field defaults with `meta.latestVersionId = null` (not NOT_FOUND).
+ */
+export async function getSingleton(ctx: ServiceContext, slug: string): Promise<Entry> {
+  const model = resolveModel(slug)
+  can(ctx, model, 'read')
+  return readSingleton(ctx, model)
+}
+
+async function readSingleton(ctx: ServiceContext, model: Model): Promise<Entry> {
+  if (!model.singleton) throw validation(`${model.config.labels.plural} is not a single entry`)
+  const entry = await readEntry(ctx.db, model, SINGLETON_ID)
+  if (entry) return entry
+  const now = new Date()
+  return toEntry(model, { id: SINGLETON_ID, status: 'draft', createdAt: now, updatedAt: now }, defaultData(model))
+}
+
+/**
+ * Creates an entry.
+ * - Permission: create. Validates `input.data` with `buildEntrySchema(collection, 'draft')` (`'publish'` for
+ *   collections without drafts, which are live at once). Checks relation/media/page targets. Unique violations →
+ *   CONFLICT naming the field.
+ * - Inserts the main row + children + first snapshot (note `input.note ?? 'Created'`). Singletons: VALIDATION.
+ */
+export async function createEntry(ctx: ServiceContext, slug: string, input: z.input<typeof CreateEntryInput>): Promise<Entry> {
+  const model = resolveModel(slug)
+  can(ctx, model, 'create')
+  return create(ctx, model, input, true)
+}
+
+async function create(ctx: ServiceContext, model: Model, input: z.input<typeof CreateEntryInput>, hooks: boolean): Promise<Entry> {
+  const slug = model.slug
+  const { data: raw, note } = parseInput(CreateEntryInput, input)
+  if (model.singleton) throw validation(`${model.config.labels.singular} is a single entry: save it instead`)
+  const data = validateData(model, raw, model.drafts ? 'draft' : 'publish')
+
+  const entry = await ctx.db.transaction(async (tx) => {
+    await assertReferencesExist(tx, model, data)
+    const { key, versionId } = await writeEntry(tx, ctx, model, null, data, note ?? 'Created')
+    await recordAudit(tx, ctx, {
+      action: `collections.${slug}.create`,
+      targetType: slug,
+      targetId: String(key),
+      summary: `Created ${model.config.labels.singular.toLowerCase()} "${titleOf(model, data)}"`,
+      meta: { versionId }
+    })
+    return (await readEntry(tx, model, key))!
+  })
+  if (hooks) await ctx.hooks.run(ctx, 'onEntrySave', { collection: slug, entry })
+  if (!model.drafts && model.config.publicApi) ctx.deploy.request(deployReason(model, 'create', titleOf(model, entry.data)), ctx.actor?.id)
+  return entry
+}
+
+/**
+ * Saves the working copy and a new snapshot.
+ * - Permission: update. Locks the main row (FOR UPDATE); CONFLICT when `latest_version_id ≠ baseVersionId`.
+ * - Validates with `buildEntrySchema(collection, 'draft')` (`'publish'` without drafts); unchanged data → returns
+ *   the entry without a snapshot (autosave must not flood history).
+ * - Singletons: `id` is `"1"`; the row is created on first save.
+ * - Hook `onEntrySave` (after commit). The published version is untouched.
+ */
+export async function saveEntry(ctx: ServiceContext, slug: string, id: string, input: z.input<typeof SaveEntryInput>): Promise<Entry> {
+  const model = resolveModel(slug)
+  can(ctx, model, 'update')
+  return save(ctx, model, id, input, true)
+}
+
+async function save(ctx: ServiceContext, model: Model, id: string, input: z.input<typeof SaveEntryInput>, hooks: boolean): Promise<Entry> {
+  const key = keyOf(model, id)
+  const { data: raw, baseVersionId, note } = parseInput(SaveEntryInput, input)
+  const data = validateData(model, raw, model.drafts ? 'draft' : 'publish')
+  return saveData(ctx, model, key, data, baseVersionId, note ?? null, 'update', {}, hooks)
+}
+
+/** Shared by `saveEntry` and `restoreEntryVersion`: guard, compare, write, audit, hook. */
+async function saveData(
+  ctx: ServiceContext,
+  model: Model,
+  key: Key,
+  data: Data,
+  baseVersionId: string | null,
+  note: string | null,
+  verb: 'update',
+  auditMeta: Record<string, unknown>,
+  hooks: boolean
+): Promise<Entry> {
+  let changed = false
+  const entry = await ctx.db.transaction(async (tx) => {
+    const row = await lockRow(tx, model, key)
+    if (!row && !model.singleton) throw notFound(`${model.config.labels.singular} not found`)
+    const latest = (row?.latestVersionId as string | null | undefined) ?? null
+    if (model.drafts && latest !== (baseVersionId?.toLowerCase() ?? null)) {
+      throw conflict(`This ${model.config.labels.singular.toLowerCase()} was changed by someone else. Reload to see their changes.`)
+    }
+    if (row) {
+      const [current] = await loadData(tx, model.main, model.fields, [row])
+      if (stable(current) === stable(data)) return toEntry(model, row, current!)
+    }
+    await assertReferencesExist(tx, model, data)
+    const { versionId } = await writeEntry(tx, ctx, model, row ? key : model.singleton ? key : null, data, note)
+    changed = true
+    await recordAudit(tx, ctx, {
+      action: `collections.${model.slug}.${verb}`,
+      targetType: model.slug,
+      targetId: String(key),
+      summary: `Saved ${model.config.labels.singular.toLowerCase()} "${titleOf(model, data)}"`,
+      meta: { versionId, ...auditMeta }
+    })
+    return (await readEntry(tx, model, key))!
+  })
+  if (changed) {
+    if (hooks) await ctx.hooks.run(ctx, 'onEntrySave', { collection: model.slug, entry })
+    if (!model.drafts && model.config.publicApi) ctx.deploy.request(deployReason(model, 'update', titleOf(model, entry.data)), ctx.actor?.id)
+  }
+  return entry
+}
+
+/**
+ * Publishes a snapshot (default: latest).
+ * - Permission: publish. Re-validates the snapshot with `buildEntrySchema(collection, 'publish')` — drafts may be
+ *   incomplete, published content may not — including `validateBlockTree` for blocks fields, the existence of
+ *   every reference, and the alt-text rule for images.
+ * - Sets `published_version_id`, `published_at`, `status = 'published'`. Requests a deploy when the collection
+ *   has `publicApi`. Hook `onEntryPublish`. Collections without drafts: VALIDATION (they are always live).
+ */
+export async function publishEntry(ctx: ServiceContext, slug: string, id: string, input: z.input<typeof PublishEntryInput>): Promise<Entry> {
+  const model = resolveModel(slug)
+  can(ctx, model, 'publish')
+  return publish(ctx, model, id, input, true)
+}
+
+async function publish(ctx: ServiceContext, model: Model, id: string, input: z.input<typeof PublishEntryInput>, hooks: boolean): Promise<Entry> {
+  const slug = model.slug
+  const key = keyOf(model, id)
+  const { versionId: requested } = parseInput(PublishEntryInput, input)
+  if (!model.versions) throw validation(`${model.config.labels.plural} are live as soon as they are saved`)
+  const versions = model.versions
+
+  let title = ''
+  const entry = await ctx.db.transaction(async (tx) => {
+    const row = await lockRow(tx, model, key)
+    if (!row) throw notFound(`${model.config.labels.singular} not found`)
+    const versionId = requested?.toLowerCase() ?? (row.latestVersionId as string | null)
+    if (!versionId) throw validation('Nothing to publish yet: save first')
+    const versionRows = await tx.select().from(versions.table)
+      .where(and(eq(column(versions.table, 'id'), versionId), eq(column(versions.table, 'parent_id'), key))) as Row[]
+    if (!versionRows[0]) throw notFound('Version not found')
+    const [snapshot] = await loadData(tx, versions, model.fields, versionRows)
+
+    const data = validateData(model, snapshot, 'publish')
+    const refs = collectReferences(model.fields, data)
+    const issues = [...await missingReferenceIssues(tx, refs), ...await altTextIssues(tx, refs)]
+    if (issues.length) throw validation('This version cannot be published yet', issues)
+
+    await tx.update(model.main.table)
+      .set({ publishedVersionId: versionId, publishedAt: new Date(), status: 'published', updatedBy: userIdOf(ctx) } as never)
+      .where(eq(idColumn(model), key))
+    title = titleOf(model, data)
+    await recordAudit(tx, ctx, {
+      action: `collections.${slug}.publish`,
+      targetType: slug,
+      targetId: String(key),
+      summary: `Published ${model.config.labels.singular.toLowerCase()} "${title}"`,
+      meta: { versionId }
+    })
+    return (await readEntry(tx, model, key))!
+  })
+  if (model.config.publicApi) ctx.deploy.request(deployReason(model, 'publish', title), ctx.actor?.id)
+  if (hooks) await ctx.hooks.run(ctx, 'onEntryPublish', { collection: slug, entry })
+  return entry
+}
+
+/** Takes an entry off the public API. Permission: publish. Idempotent (no audit, no deploy when not published). */
+export async function unpublishEntry(ctx: ServiceContext, slug: string, id: string): Promise<Entry> {
+  const model = resolveModel(slug)
+  can(ctx, model, 'publish')
+  return unpublish(ctx, model, id, true)
+}
+
+async function unpublish(ctx: ServiceContext, model: Model, id: string, hooks: boolean): Promise<Entry> {
+  const slug = model.slug
+  const key = keyOf(model, id)
+  if (!model.versions) throw validation(`${model.config.labels.plural} cannot be unpublished`)
+
+  let changed = false
+  const entry = await ctx.db.transaction(async (tx) => {
+    const row = await lockRow(tx, model, key)
+    if (!row) throw notFound(`${model.config.labels.singular} not found`)
+    if (row.publishedVersionId) {
+      await tx.update(model.main.table)
+        .set({ publishedVersionId: null, publishedAt: null, status: 'draft', updatedBy: userIdOf(ctx) } as never)
+        .where(eq(idColumn(model), key))
+      changed = true
+    }
+    const current = (await readEntry(tx, model, key))!
+    if (changed) {
+      await recordAudit(tx, ctx, {
+        action: `collections.${slug}.publish`,
+        targetType: slug,
+        targetId: String(key),
+        summary: `Unpublished ${model.config.labels.singular.toLowerCase()} "${titleOf(model, current.data)}"`
+      })
+    }
+    return current
+  })
+  if (changed) {
+    if (model.config.publicApi) ctx.deploy.request(deployReason(model, 'unpublish', titleOf(model, entry.data)), ctx.actor?.id)
+    if (hooks) await ctx.hooks.run(ctx, 'onEntryUnpublish', { collection: slug, entry })
+  }
+  return entry
+}
+
+/**
+ * Deletes an entry with its children and versions (cascade).
+ * - Permission: delete. CONFLICT when other entries reference it (relations, page links, links inside block
+ *   trees — in working copies or published versions), listing them.
+ * - Singletons cannot be deleted (VALIDATION). Deploys if it was published (or is live without drafts).
+ */
+export async function deleteEntry(ctx: ServiceContext, slug: string, id: string): Promise<void> {
+  const model = resolveModel(slug)
+  can(ctx, model, 'delete')
+  return remove(ctx, model, id, true)
+}
+
+async function remove(ctx: ServiceContext, model: Model, id: string, hooks: boolean): Promise<void> {
+  const slug = model.slug
+  if (model.singleton) throw validation(`${model.config.labels.singular} cannot be deleted`)
+  const key = keyOf(model, id)
+
+  let wasLive = false
+  let title = ''
+  await ctx.db.transaction(async (tx) => {
+    const row = await lockRow(tx, model, key)
+    if (!row) throw notFound(`${model.config.labels.singular} not found`)
+    const referrers = await findReferrers(tx, slug, String(key))
+    if (referrers.length) {
+      throw conflict(`This ${model.config.labels.singular.toLowerCase()} is still used by ${referrers.join(', ')}. Remove those references first.`)
+    }
+    const [data] = await loadData(tx, model.main, model.fields, [row])
+    title = titleOf(model, data!)
+    wasLive = model.drafts ? !!row.publishedVersionId : true
+    await tx.delete(model.main.table).where(eq(idColumn(model), key))
+    await recordAudit(tx, ctx, {
+      action: `collections.${slug}.delete`,
+      targetType: slug,
+      targetId: String(key),
+      summary: `Deleted ${model.config.labels.singular.toLowerCase()} "${title}"`,
+      meta: { title }
+    })
+  })
+  if (wasLive && model.config.publicApi) ctx.deploy.request(deployReason(model, 'delete', title), ctx.actor?.id)
+  if (hooks) await ctx.hooks.run(ctx, 'onEntryDelete', { collection: slug, id: String(key) })
+}
+
+/** Version history, newest first, without data. Permission: read. NOT_FOUND for unknown entries. */
+export async function listEntryVersions(
+  ctx: ServiceContext,
+  slug: string,
+  id: string,
+  query: z.input<typeof ListQuery>
+): Promise<Paginated<EntryVersionSummary>> {
+  const model = resolveModel(slug)
+  can(ctx, model, 'read')
+  return listVersions(ctx, model, id, query)
+}
+
+async function listVersions(ctx: ServiceContext, model: Model, id: string, query: z.input<typeof ListQuery>): Promise<Paginated<EntryVersionSummary>> {
+  const key = keyOf(model, id)
+  const parsed = parseInput(ListQuery, query)
+  const [row] = await ctx.db.select().from(model.main.table).where(eq(idColumn(model), key)) as Row[]
+  if (!row) throw notFound(`${model.config.labels.singular} not found`)
+  if (!model.versions) return { items: [], total: 0, page: parsed.page, perPage: parsed.perPage }
+
+  const versions = model.versions.table
+  const where = eq(column(versions, 'parent_id'), key)
+  const { limit, offset } = pageOf(parsed)
+  const [rows, [total]] = await Promise.all([
+    ctx.db
+      .select({
+        id: column(versions, 'id'),
+        note: column(versions, 'version_note'),
+        authorId: column(versions, 'version_author_id'),
+        authorName: tables.users.name,
+        createdAt: column(versions, 'version_created_at')
+      })
+      .from(versions)
+      .leftJoin(tables.users, eq(tables.users.id, column(versions, 'version_author_id')))
+      .where(where)
+      .orderBy(desc(column(versions, 'version_created_at')), desc(column(versions, 'id')))
+      .limit(limit)
+      .offset(offset) as Promise<{ id: string, note: string | null, authorId: string | null, authorName: string | null, createdAt: Date }[]>,
+    ctx.db.select({ value: count() }).from(versions).where(where)
+  ])
+  return {
+    items: rows.map(version => ({
+      id: version.id,
+      entryId: String(key),
+      note: version.note,
+      authorId: version.authorId,
+      authorName: version.authorName,
+      createdAt: toIso(version.createdAt),
+      isPublished: version.id === row.publishedVersionId
+    })),
+    total: total?.value ?? 0,
+    page: parsed.page,
+    perPage: parsed.perPage
+  }
+}
+
+/** One snapshot with data (preview, diff). Permission: read. NOT_FOUND unless it belongs to the entry. */
+export async function getEntryVersion(ctx: ServiceContext, slug: string, id: string, versionId: string): Promise<EntryVersion> {
+  const model = resolveModel(slug)
+  can(ctx, model, 'read')
+  return readVersion(ctx.db, model, keyOf(model, id), versionId)
+}
+
+async function readVersion(db: DbOrTx, model: Model, key: Key, versionId: string): Promise<EntryVersion> {
+  const versionKey = normalizeUuid(versionId)
+  if (!model.versions || !versionKey) throw notFound('Version not found')
+  const versions = model.versions.table
+  const rows = await db.select().from(versions)
+    .where(and(eq(column(versions, 'id'), versionKey), eq(column(versions, 'parent_id'), key))) as Row[]
+  const version = rows[0]
+  if (!version) throw notFound('Version not found')
+  const [[data], [main], author] = await Promise.all([
+    loadData(db, model.versions, model.fields, rows),
+    db.select({ publishedVersionId: column(model.main.table, 'published_version_id') }).from(model.main.table).where(eq(idColumn(model), key)) as Promise<{ publishedVersionId: string | null }[]>,
+    version.versionAuthorId
+      ? db.select({ name: tables.users.name }).from(tables.users).where(eq(tables.users.id, version.versionAuthorId as string))
+      : Promise.resolve([])
+  ])
+  return {
+    id: versionKey,
+    entryId: String(key),
+    note: (version.versionNote as string | null) ?? null,
+    authorId: (version.versionAuthorId as string | null) ?? null,
+    authorName: author[0]?.name ?? null,
+    createdAt: toIso(version.versionCreatedAt as Date),
+    isPublished: main?.publishedVersionId === versionKey,
+    data: data!
+  }
+}
+
+/**
+ * Copies an old snapshot into the working copy and a new snapshot (history is never rewritten).
+ * Permission: update. Same CONFLICT guard as `saveEntry`. Re-validated (`'draft'`, the current field
+ * definitions); missing relation targets → VALIDATION.
+ */
+export async function restoreEntryVersion(
+  ctx: ServiceContext,
+  slug: string,
+  id: string,
+  versionId: string,
+  input: { baseVersionId: string | null }
+): Promise<Entry> {
+  const model = resolveModel(slug)
+  can(ctx, model, 'update')
+  return restore(ctx, model, id, versionId, input, true)
+}
+
+async function restore(ctx: ServiceContext, model: Model, id: string, versionId: string, input: { baseVersionId: string | null }, hooks: boolean): Promise<Entry> {
+  const key = keyOf(model, id)
+  const version = await readVersion(ctx.db, model, key, versionId)
+  const data = validateData(model, version.data, 'draft')
+  const when = version.createdAt.slice(0, 16).replace('T', ' ')
+  const note = `Restored from ${when}${version.authorName ? ` (${version.authorName})` : ''}`
+  return saveData(ctx, model, key, data, input.baseVersionId, note, 'update', { restoredFrom: version.id }, hooks)
+}
+
+// ─── for facades ─────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * The entry operations without the `collections.<slug>.*` permission check and without entry hooks, for the
+ * typed facades in this package (pages, layout). A facade checks its own permission (`pages.*`) first and runs
+ * the hooks itself, with the caller's context. Everything else is the same as the public functions:
+ * validation, conflicts, references, deploys, and audit entries in the real user's name.
+ *
+ * Not exported from `@shadecms/core` (see src/index.ts): routes, MCP and modules only see the checked functions.
+ */
+export const uncheckedEntries = {
+  get: (ctx: ServiceContext, slug: string, id: string, options?: { depth?: number }) => readOne(ctx, resolveModel(slug), id, options),
+  getSingleton: (ctx: ServiceContext, slug: string) => readSingleton(ctx, resolveModel(slug)),
+  create: (ctx: ServiceContext, slug: string, input: z.input<typeof CreateEntryInput>) => create(ctx, resolveModel(slug), input, false),
+  save: (ctx: ServiceContext, slug: string, id: string, input: z.input<typeof SaveEntryInput>) => save(ctx, resolveModel(slug), id, input, false),
+  publish: (ctx: ServiceContext, slug: string, id: string, input: z.input<typeof PublishEntryInput>) => publish(ctx, resolveModel(slug), id, input, false),
+  unpublish: (ctx: ServiceContext, slug: string, id: string) => unpublish(ctx, resolveModel(slug), id, false),
+  remove: (ctx: ServiceContext, slug: string, id: string) => remove(ctx, resolveModel(slug), id, false),
+  listVersions: (ctx: ServiceContext, slug: string, id: string, query: z.input<typeof ListQuery>) => listVersions(ctx, resolveModel(slug), id, query),
+  getVersion: (ctx: ServiceContext, slug: string, id: string, versionId: string) => {
+    const model = resolveModel(slug)
+    return readVersion(ctx.db, model, keyOf(model, id), versionId)
+  },
+  restore: (ctx: ServiceContext, slug: string, id: string, versionId: string, input: { baseVersionId: string | null }) =>
+    restore(ctx, resolveModel(slug), id, versionId, input, false)
+}
+
+// ─── public read API ──────────────────────────────────────────────────────────────────────────────
+
+interface PublishedRow { id: string, data: Data, publishedAt: Date, updatedAt: Date }
+
+/**
+ * Published content of `model`: the versions table joined on `published_version_id` (never drafts); collections
+ * without drafts read the main table (always live). `condition`/`order` use versions columns for fields and main
+ * columns for `id` and system keys.
+ */
+async function readPublished(
+  db: DbOrTx,
+  model: Model,
+  condition: SQL | undefined,
+  order: SQL[] = [],
+  page?: { limit: number, offset: number }
+): Promise<PublishedRow[]> {
+  const main = model.main.table
+  if (!model.versions) {
+    let query = db.select().from(main).where(condition).orderBy(...order).$dynamic()
+    if (page) query = query.limit(page.limit).offset(page.offset)
+    const rows = await query as Row[]
+    const data = await loadData(db, model.main, model.fields, rows)
+    return rows.map((row, index) => ({ id: String(row.id), data: data[index]!, publishedAt: row.updatedAt as Date, updatedAt: row.updatedAt as Date }))
+  }
+  const versions = model.versions.table
+  let query = db
+    .select({ version: versions, entryId: idColumn(model), publishedAt: column(main, 'published_at') })
+    .from(versions)
+    .innerJoin(main, eq(column(main, 'published_version_id'), column(versions, 'id')))
+    .where(condition)
+    .orderBy(...order)
+    .$dynamic()
+  if (page) query = query.limit(page.limit).offset(page.offset)
+  const rows = await query as { version: Row, entryId: string | number, publishedAt: Date }[]
+  const data = await loadData(db, model.versions, model.fields, rows.map(row => row.version))
+  return rows.map((row, index) => ({
+    id: String(row.entryId),
+    data: data[index]!,
+    publishedAt: row.publishedAt,
+    updatedAt: row.version.versionCreatedAt as Date
+  }))
+}
+
+async function countPublished(db: DbOrTx, model: Model, condition: SQL | undefined): Promise<number> {
+  const main = model.main.table
+  const query = model.versions
+    ? db.select({ value: count() }).from(model.versions.table).innerJoin(main, eq(column(main, 'published_version_id'), column(model.versions.table, 'id'))).where(condition)
+    : db.select({ value: count() }).from(main).where(condition)
+  const [total] = await query
+  return total?.value ?? 0
+}
+
+/** The collection's public model, or NOT_FOUND (a collection without `publicApi` is not revealed). */
+function publicModel(ctx: ServiceContext, slug: string): Model {
+  let model: Model
+  try {
+    model = resolveModel(slug)
+  } catch {
+    throw notFound('Not found')
+  }
+  if (!model.config.publicApi) throw notFound('Not found')
+  can(ctx, model, 'read')
+  return model
+}
+
+/** Media and page links referenced by published data, resolved like `getPublicPage`; `publicApi.fields` applied. */
+async function toPublicEntries(ctx: ServiceContext, model: Model, rows: PublishedRow[]): Promise<PublicEntry[]> {
+  const allowed = model.config.publicApi && model.config.publicApi.fields ? new Set<string>(model.config.publicApi.fields) : null
+  const visible = rows.map(row => (allowed ? Object.fromEntries(Object.entries(row.data).filter(([key]) => allowed.has(key))) : row.data))
+
+  const refs = visible.map((data) => {
+    const collected = collectReferences(model.fields, data)
+    return { media: [...new Set(collected.media.map(ref => ref.id))], pages: [...new Set([...collected.pages.map(ref => ref.id), ...findPageLinks(data).map(link => link.pageId)])] }
+  })
+  const mediaIds = [...new Set(refs.flatMap(ref => ref.media))]
+  const media = new Map<string, PublicMedia>()
+  for (let i = 0; i < mediaIds.length; i += 100) {
+    for (const item of await getPublicMedia(ctx, mediaIds.slice(i, i + 100))) media.set(item.id, item)
+  }
+  const paths = await publishedPagePaths(ctx.db, [...new Set(refs.flatMap(ref => ref.pages))])
+
+  return rows.map((row, index) => ({
+    id: row.id,
+    collection: model.slug,
+    data: visible[index]!,
+    media: Object.fromEntries(refs[index]!.media.filter(id => media.has(id)).map(id => [id, media.get(id)!])),
+    links: Object.fromEntries(refs[index]!.pages.filter(id => paths.has(id)).map(id => [id, paths.get(id)!])),
+    publishedAt: toIso(row.publishedAt),
+    updatedAt: toIso(row.updatedAt)
+  }))
+}
+
+/** `/` or `/<slug>` of each published page, by id. Unpublished pages are left out (the site hides those links). */
+async function publishedPagePaths(db: DbOrTx, ids: string[]): Promise<Map<string, string>> {
+  if (!ids.length) return new Map()
+  const pages = resolveModel('pages')
+  const rows = await db
+    .select({ id: idColumn(pages), slug: column(pages.versions!.table, 'slug') })
+    .from(pages.main.table)
+    .innerJoin(pages.versions!.table, eq(column(pages.main.table, 'published_version_id'), column(pages.versions!.table, 'id')))
+    .where(and(inArray(idColumn(pages), ids), isNotNull(column(pages.main.table, 'published_version_id')))) as { id: string, slug: string | null }[]
+  return new Map(rows.map(row => [row.id, row.slug ? `/${row.slug}` : '/']))
+}
+
+/**
+ * Published entries for the site build (read token).
+ * - The collection must have `publicApi` (else NOT_FOUND — do not reveal it exists). Permission: read.
+ * - Reads the **versions** table joined on `published_version_id` (published content only, never drafts).
+ * - Returns only `publicApi.fields` when set. Media (`getPublicMedia`) and page links resolved per entry.
+ */
+export async function listPublicEntries(
+  ctx: ServiceContext,
+  slug: string,
+  query: PublicEntryListOptions
+): Promise<Paginated<PublicEntry>> {
+  const model = publicModel(ctx, slug)
+  const parsed = parseInput(ParsedPublicEntryListQuery, query)
+  const fieldsTable = model.versions?.table ?? model.main.table
+  const condition = and(whereSql(model, fieldsTable, parsed.where), searchSql(model, fieldsTable, parsed.search))
+  const order = orderSql(model, fieldsTable, model.main.table, parsed.sort ?? model.config.admin?.defaultSort ?? (model.drafts ? '-publishedAt' : '-updatedAt'), idColumn(model))
+  const rows = await readPublished(ctx.db, model, condition, order, pageOf(parsed))
+  const total = await countPublished(ctx.db, model, condition)
+  await populate(ctx.db, model.fields, rows.map(row => row.data), parsed.depth, true)
+  return { items: await toPublicEntries(ctx, model, rows), total, page: parsed.page, perPage: parsed.perPage }
+}
+
+/** One published entry by id, or by the collection's `slugField` value. NOT_FOUND when unpublished. */
+export async function getPublicEntry(ctx: ServiceContext, slug: string, idOrSlug: string): Promise<PublicEntry> {
+  const model = publicModel(ctx, slug)
+  const fieldsTable = model.versions?.table ?? model.main.table
+  const uuid = normalizeUuid(idOrSlug)
+  let condition: SQL
+  if (model.singleton && idOrSlug === String(SINGLETON_ID)) condition = eq(idColumn(model), SINGLETON_ID)
+  else if (uuid && !model.singleton) condition = eq(idColumn(model), uuid)
+  else if (model.config.slugField) condition = eq(column(fieldsTable, columnName(model.config.slugField)), idOrSlug)
+  else throw notFound('Not found')
+  const [row] = await readPublished(ctx.db, model, condition, [asc(idColumn(model))], { limit: 1, offset: 0 })
+  if (!row) throw notFound('Not found')
+  return (await toPublicEntries(ctx, model, [row]))[0]!
+}
+

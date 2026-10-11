@@ -1,4 +1,4 @@
-import type { BlockNode } from '../schema'
+import type { BlockNode } from './types'
 import { describe, expect, it } from 'vitest'
 import { createBlockNode } from './tree'
 import { canContain } from './tree/operations'

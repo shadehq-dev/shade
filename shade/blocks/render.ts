@@ -1,4 +1,6 @@
-import type { BlockNode, ImageValue, LinkValue, PublicMedia } from '../schema'
+import type { BlockNode } from './types'
+import type { ImageValue, LinkValue } from '../features/entries/shared/values'
+import type { PublicMedia } from '../features/publishing/shared/public'
 import type { BlockDefinition, BlockProps } from './define'
 
 /** Data every block component needs besides its own props. Built by the site per page. */

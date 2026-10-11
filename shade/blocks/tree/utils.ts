@@ -1,4 +1,4 @@
-import type { BlockNode, BlockTree } from '../../schema'
+import type { BlockNode, BlockTree } from '../types'
 import { getBlock } from '../registry'
 
 /** Random block id: 12 url-safe characters (~71 bits). */

@@ -1,0 +1,199 @@
+import '../../../blocks'
+import { builtinCollections, clearCollections, registerCollections } from '../../entries/shared'
+import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../platform/db/testing'
+import type { BlockNode } from '../../../blocks/types'
+import { DEFAULT_SETTINGS } from '../../site/shared/settings'
+import { DEFAULT_THEME } from '../../site/shared/theme'
+import type { User } from '../../users/shared/auth'
+import type { ErrorCode } from '../../../platform/common'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import type { ServiceContext } from '../../../platform/context'
+import { registerCollectionActions, resetPermissions } from '../../../platform/permissions'
+import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
+import { getSingleton, publishEntry, saveEntry } from '../../entries/server/collections'
+import { getPublishedLayout } from '../../layout/server/layout'
+import {
+  createPage,
+  deletePage,
+  getPage,
+  getPublishedPage,
+  listPages,
+  listPageVersions,
+  listPublishedSlugs,
+  publishPage,
+  restorePageVersion,
+  saveDraft,
+  unpublishPage,
+  updatePageMeta
+} from './pages'
+import { getSettings, getTheme, updateSettings, updateTheme } from '../../site/server/site'
+import { createUser } from '../../users/server/users'
+
+// Integration tests against Postgres: skipped unless SHADE_TEST_DATABASE_URL is set (see @shadecms/db/testing).
+
+const hero = (id: string, headline: string): BlockNode => ({
+  id,
+  type: 'hero',
+  variant: 'centered',
+  props: { eyebrow: '', headline, subheadline: '', image: null, primaryLabel: '', primaryLink: null, secondaryLabel: '', secondaryLink: null }
+})
+
+describe.skipIf(!TEST_DATABASE_URL)('pages, layout and site facades', () => {
+  let test: TestDatabase
+  let deploys: string[]
+  let hooks: { name: string, role: string | undefined }[]
+
+  beforeAll(() => {
+    registerCollections(builtinCollections)
+    registerCollectionActions(builtinCollections)
+  })
+  afterAll(() => {
+    clearCollections()
+    resetPermissions()
+  })
+  beforeEach(async () => {
+    test = await createTestDatabase()
+    deploys = []
+    hooks = []
+  })
+  afterEach(async () => {
+    await test.drop()
+  })
+
+  const context = (actor: ServiceContext['actor'] = { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }): ServiceContext => ({
+    db: test.db,
+    actor,
+    via: 'admin',
+    get storage(): never {
+      throw new Error('unused')
+    },
+    deploy: { request: (reason: string) => void deploys.push(reason), flush: async () => {} },
+    hooks: { run: async (ctx, name) => void hooks.push({ name, role: ctx.actor?.role }) }
+  })
+  const admin = () => context()
+  const as = (user: User) => context({ id: user.id, role: user.role, name: user.name })
+
+  async function expectCode(promise: Promise<unknown>, code: ErrorCode) {
+    const error = await promise.then(() => null, (e: unknown) => e)
+    expect(error).toMatchObject({ name: 'ShadeError', code })
+    return error as { message: string, issues?: { path: string, message: string }[] }
+  }
+
+  it('creates, saves, publishes and lists pages', async () => {
+    const page = await createPage(admin(), { title: 'About', slug: 'about', seo: { description: 'Who we are' } })
+    expect(page).toMatchObject({ status: 'draft', hasUnpublishedChanges: true, seo: { description: 'Who we are', noindex: false, image: null } })
+    expect(page.draft?.note).toBe('Created')
+
+    const v2 = await saveDraft(admin(), page.id, { content: [hero('h1', 'Hello')], baseVersionId: page.draft!.id })
+    expect(v2.content[0]!.props.headline).toBe('Hello')
+    // Unchanged content: no new version.
+    expect((await saveDraft(admin(), page.id, { content: [hero('h1', 'Hello')], baseVersionId: v2.id })).id).toBe(v2.id)
+    await expectCode(saveDraft(admin(), page.id, { content: [], baseVersionId: page.draft!.id }), 'CONFLICT')
+
+    const published = await publishPage(admin(), page.id, {})
+    expect(published).toMatchObject({ status: 'published', publishedVersionId: v2.id })
+    expect(deploys).toEqual(['publish page "About"'])
+    await createPage(admin(), { title: 'Contact', slug: 'contact' })
+
+    const list = await listPages(admin(), { sort: 'title', order: 'asc' })
+    expect(list.items.map(item => [item.title, item.status, item.hasUnpublishedChanges])).toEqual([['About', 'published', false], ['Contact', 'draft', true]])
+    expect((await listPages(admin(), { hasUnpublishedChanges: true })).items.map(item => item.title)).toEqual(['Contact'])
+    expect((await listPages(admin(), { search: 'ABO' })).total).toBe(1)
+    expect((await listPageVersions(admin(), page.id, {})).items.map(v => v.isPublished)).toEqual([true, false])
+  })
+
+  it('serves only published content to the site, and follows meta changes of clean live pages', async () => {
+    const page = await createPage(admin(), { title: 'Home', slug: '', content: [hero('h1', 'Live')] })
+    await expectCode(getPublishedPage(admin(), ''), 'NOT_FOUND')
+    await publishPage(admin(), page.id, {})
+
+    // Live and clean: a title change goes live at once.
+    await updatePageMeta(admin(), page.id, { title: 'Welcome' })
+    expect((await getPublishedPage(admin(), '')).title).toBe('Welcome')
+
+    // With pending content edits the meta change waits for the next publish.
+    const current = await getPage(admin(), page.id)
+    await saveDraft(admin(), page.id, { content: [hero('h1', 'Draft')], baseVersionId: current.draft!.id })
+    await updatePageMeta(admin(), page.id, { slug: 'start' })
+    const live = await getPublishedPage(admin(), '')
+    expect(live).toMatchObject({ title: 'Welcome', slug: '' })
+    expect(live.content[0]!.props.headline).toBe('Live')
+    expect((await listPublishedSlugs(admin())).map(s => s.slug)).toEqual([''])
+
+    await publishPage(admin(), page.id, {})
+    expect((await listPublishedSlugs(admin())).map(s => s.slug)).toEqual(['start'])
+    await unpublishPage(admin(), page.id)
+    expect(await listPublishedSlugs(admin())).toEqual([])
+  })
+
+  it('restores versions and refuses to delete linked pages', async () => {
+    const target = await createPage(admin(), { title: 'Target', slug: 'target', content: [hero('h1', 'One')] })
+    const two = await saveDraft(admin(), target.id, { content: [hero('h1', 'Two')], baseVersionId: target.draft!.id })
+    const restored = await restorePageVersion(admin(), target.id, target.draft!.id, { baseVersionId: two.id })
+    expect(restored.content[0]!.props.headline).toBe('One')
+    expect(restored.note).toMatch(/^Restored from /)
+
+    const nav = await getSingleton(admin(), 'navigation')
+    await saveEntry(admin(), 'navigation', '1', {
+      data: { items: [{ label: 'Target', link: { kind: 'page', pageId: target.id }, children: [] }] },
+      baseVersionId: nav.meta.latestVersionId
+    })
+    const error = await expectCode(deletePage(admin(), target.id), 'CONFLICT')
+    expect(error.message).toContain('Navigation')
+  })
+
+  it('reads the published layout in its public shape', async () => {
+    expect(await getPublishedLayout(admin(), 'footer')).toEqual({ columns: [], social: [], copyright: '' })
+
+    const content = {
+      columns: [{ title: 'Company', links: [{ label: 'Jobs', link: { kind: 'url', url: '/jobs', newTab: false } }] }],
+      social: [{ platform: 'github', url: 'https://github.com/shadecms' }],
+      copyright: '© {year} SHADE'
+    }
+    const footer = await saveEntry(admin(), 'footer', '1', { data: content, baseVersionId: null })
+    expect(await getPublishedLayout(admin(), 'footer')).toEqual({ columns: [], social: [], copyright: '' })
+    await publishEntry(admin(), 'footer', '1', { versionId: footer.meta.latestVersionId! })
+    expect(await getPublishedLayout(admin(), 'footer')).toEqual(content)
+
+    const navigation = await saveEntry(admin(), 'navigation', '1', { data: { items: [] }, baseVersionId: null })
+    await publishEntry(admin(), 'navigation', '1', { versionId: navigation.meta.latestVersionId! })
+    expect(await getPublishedLayout(admin(), 'navigation')).toEqual({ items: [], cta: null })
+    await expectCode(getPublishedLayout(admin(), 'sidebar' as 'footer'), 'VALIDATION')
+  })
+
+  it('keeps theme and settings with defaults, audits and deploys only on change', async () => {
+    expect(await getTheme(admin())).toEqual(DEFAULT_THEME)
+    const theme = { ...DEFAULT_THEME, colors: { ...DEFAULT_THEME.colors, primary: '#ff5500' } }
+    await updateTheme(admin(), theme)
+    await updateTheme(admin(), theme)
+    expect((await getTheme(admin())).colors.primary).toBe('#ff5500')
+    await expectCode(updateTheme(admin(), { ...theme, colors: { ...theme.colors, primary: 'red;}body{' } }), 'VALIDATION')
+
+    expect(await getSettings(admin())).toEqual(DEFAULT_SETTINGS)
+    await updateSettings(admin(), { deployWebhookUrl: 'https://coolify.example.com/hook?secret=1' })
+    const updated = await updateSettings(admin(), { siteName: 'Acme', defaultSeo: { titleTemplate: '%s | Acme' } as never })
+    expect(updated).toMatchObject({ siteName: 'Acme', defaultSeo: { titleTemplate: '%s | Acme', description: '' }, deployWebhookUrl: 'https://coolify.example.com/hook?secret=1' })
+    await expectCode(updateSettings(admin(), { defaultSeo: { titleTemplate: 'no placeholder' } as never }), 'VALIDATION')
+    // The webhook change alone does not rebuild the site.
+    expect(deploys).toEqual(['update theme', 'update site settings'])
+  })
+
+  it('lets AI users edit drafts but never publish, and runs hooks with the caller\'s own role', async () => {
+    const ai = await createUser(admin(), { email: 'bot@example.com', name: 'Bot', role: 'ai' })
+    const page = await createPage(as(ai), { title: 'AI page', slug: 'ai' })
+    await saveDraft(as(ai), page.id, { content: [hero('h1', 'By AI')], baseVersionId: page.draft!.id })
+    await expectCode(publishPage(as(ai), page.id, {}), 'FORBIDDEN')
+    await expectCode(deletePage(as(ai), page.id), 'FORBIDDEN')
+    expect(hooks.length).toBeGreaterThan(0)
+    expect(hooks.every(hook => hook.role === 'ai')).toBe(true)
+    // The facade does not lend the AI any other rights: the generic collection routes stay closed to it.
+    await expectCode(saveEntry(as(ai), 'pages', page.id, { data: {}, baseVersionId: null }), 'FORBIDDEN')
+    await expectCode(publishEntry(as(ai), 'pages', page.id, {}), 'FORBIDDEN')
+  })
+
+  it('keeps the unchecked entry functions out of the package exports', async () => {
+    const core = await import('../../../exports/core')
+    expect('uncheckedEntries' in core).toBe(false)
+    expect('facadeContext' in core).toBe(false)
+  })
+})

@@ -1,4 +1,4 @@
-import type { ThemeTokens } from '../schema'
+import type { ThemeTokens } from '../features/site/shared/theme'
 
 /** Type scale steps and their exponent relative to `--text-base`. */
 export const TEXT_STEPS = { 'xs': -2, 'sm': -1, 'base': 0, 'lg': 1, 'xl': 2, '2xl': 3, '3xl': 4, '4xl': 5, '5xl': 6 } as const

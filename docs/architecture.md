@@ -22,51 +22,68 @@ editors, one build per publish, previews, MCP, and visitor-facing dynamic routes
 
 ## Packages
 
-Shared code lives in one workspace package, `@shadecms/shade` (folder `shade/`), imported by subpath
-(`@shadecms/shade/core`, `@shadecms/shade/schema`, …). Inside it, folders import each other with relative paths.
-The folders below are the former separate packages; decision 0009 regroups them by feature next.
-
-| Folder | Responsibility | May depend on |
-| --- | --- | --- |
-| `shade/schema` | Zod schemas and inferred types: the contract between every other package and over HTTP. No runtime logic beyond validation. | `zod` only |
-| `shade/blocks` | Block definitions (props schema, editor fields, variants) and their Astro components. Single source of truth for what a block is. | `schema` |
-| `shade/db` | Postgres connection (`createDb`), Drizzle tables (hand-written core tables + generated collection tables), migrations. No queries with business meaning. | `schema` (enum values, JSON column types), drizzle, postgres.js |
-| `shade/core` | Business logic: services (including the generic collection service), permissions, errors, storage drivers. Framework-agnostic: no HTTP framework, no env reads. `@shadecms/shade/core/permissions` is browser-safe. | `schema`, `db`, `blocks`, `collections` |
-| `shade/collections` | Collection definitions (`defineCollection`), type inference, validation schemas, table generator. See docs/collections.md. | `schema`, `zod` |
-| `shade/sdk` | Typed read client for the public API, used by the site. | `schema` |
-| `shade/mcp` | MCP server exposing a safe subset of core to AI clients. | `core`, `schema`, `blocks` |
-| `shade/modules` | Module contract (`defineModule`) and loader. | `core`, `blocks`, `mcp`, `db`, `schema` |
-| `packages/config` (`@shadecms/config`) | This instance's configuration: content model (`/collections`, browser- and site-safe) and enabled modules (`/modules`, server-only). | `collections`, `modules` and the enabled module packages |
-| `apps/api` | Hono HTTP layer: auth, input parsing, error mapping, routes per role, admin SPA and uploads. | `core`, `db`, `schema`, `blocks`, `mcp`, `modules`, `config` |
-| `apps/cms` | Nuxt 4 + Nuxt UI admin, a static SPA calling `/api`. | `schema`, `blocks` (types), `core/permissions`, `config` (build time) |
-| `apps/site` | Astro static site; only `/preview` is server-rendered. | `sdk`, `schema`, `blocks` (components) |
-| `modules/*` | Optional extension modules, enabled in `packages/config/src/modules.ts`. See docs/modules.md. | `modules` and whatever their manifest needs |
-
-## Dependency graph
+Shared code lives in one workspace package, `@shadecms/shade` (folder `shade/`), organised by feature
+(decision 0009):
 
 ```
-            schema
-           /  |   \
-      blocks  db   sdk
-          \   |     \
-           core      site
-          /  |  \
-       mcp   |  modules ── config
-          \  |  /
-            api          cms (static SPA → /api over HTTP)
+shade/
+  platform/        service context, errors, permissions, actions, hooks, common schemas,
+                   db/ (client, migrations, test database, column helpers), modules/ (module contract and loader)
+  features/
+    users/         shared/ auth types and inputs      server/ users.sql.ts, users service, crypto
+    audit/         shared/ audit types                 server/ audit.sql.ts, recordAudit, listAudit
+    media/         shared/ media types                 server/ media.sql.ts, media service, images, storage
+    entries/       shared/ collection definitions, fields, values, validation, built-in collections
+                   server/ generated tables, collection service, mapping, filters, references, generator
+    pages/         shared/ page types                  server/ pages facade
+    layout/        shared/ navigation and footer types server/ published layout
+    site/          shared/ theme and settings types    server/ site.sql.ts, theme and settings service
+    publishing/    shared/ public read models, preview bridge
+                   server/ deploys.sql.ts, public read service, preview tokens, deploy trigger
+    ai/            server/ MCP server and tools, AI changes
+  blocks/          block definitions, registry, validation, tree helpers and the Astro components
+  sdk/             typed read client for the site
+  exports/         the package entry points `schema` and `core` (barrels over the features)
 ```
+
+- `shared/` is browser-safe: types and input schemas only. `server/` holds tables (`*.sql.ts`), services and
+  their tests. Admin screens and site components move into `admin/` and `site/` parts later (roadmap step 5).
+- Inside `shade/`, files import each other directly by relative path, never through `exports/`.
+- Every database object is declared in a `*.sql.ts` file; `drizzle.config.ts` reads them all, and
+  `platform/db/tables.ts` re-exports them for `createDb`.
+
+The apps import by subpath:
+
+| Import | What |
+| --- | --- |
+| `@shadecms/shade/schema` | Every `shared/` type and input schema (`exports/schema.ts`). |
+| `@shadecms/shade/core` | Every service, plus context, errors, permissions and hooks (`exports/core.ts`). |
+| `@shadecms/shade/core/permissions` | Permissions only; browser-safe. |
+| `@shadecms/shade/collections` (`/generate`) | Collection definitions; the table generator. |
+| `@shadecms/shade/blocks` (`/astro`) | Block definitions; the Astro components. |
+| `@shadecms/shade/db` (`/testing`) | Database client and migrations; the throwaway test database. |
+| `@shadecms/shade/mcp`, `/modules`, `/sdk` | MCP server, module contract and loader, read client. |
+
+| Other packages | Responsibility |
+| --- | --- |
+| `packages/config` (`@shadecms/config`) | This instance's configuration: content model (`/collections`, browser- and site-safe) and enabled modules (`/modules`, server-only). |
+| `apps/api` | Hono HTTP layer: auth, input parsing, error mapping, routes per role, admin SPA and uploads. |
+| `apps/cms` | Nuxt 4 + Nuxt UI admin, a static SPA calling `/api`. Imports `schema`, `blocks`, `collections`, `core/permissions`. |
+| `apps/site` | Astro static site; only `/preview` is server-rendered. Imports `sdk`, `schema`, `blocks`. |
+| `modules/*` | Optional extension modules, enabled in `packages/config/src/modules.ts`. See docs/modules.md. |
+| `e2e` | Playwright browser tests (`pnpm test:e2e`). |
 
 Rules:
 
-- **schema depends on nothing but zod.** Anything shared crosses package boundaries as a schema type.
-- **core never imports an HTTP framework, Astro or `process.env`.** Everything it needs arrives through `ServiceContext`.
+- **`shared/` depends on nothing but zod and other `shared/` parts.** Anything shared crosses into the browser as a schema type.
+- **Services never import an HTTP framework, Astro or `process.env`.** Everything they need arrives through `ServiceContext`.
 - **Only apps/api reads the environment** (`apps/api/src/config.ts`, parsed once at start).
-- **The admin and the site never import core services or db.** The admin calls `/api`; the site calls the
+- **The admin and the site never import services or db.** The admin calls `/api`; the site calls the
   read API through the sdk, so it can build anywhere.
 - **Client sites never use Nuxt UI.** Blocks style themselves with theme CSS variables only.
-- Packages export TypeScript source (`"exports": { ".": "./src/index.ts" }`). Nuxt, Astro and Vitest compile
-  them directly; the API is bundled with esbuild into `apps/api/dist/server.mjs`. The only runtime `node_modules` is sharp
-  (native image processing), installed for the image's platform by `apps/api/Dockerfile`.
+- The package exports TypeScript source. Nuxt, Astro and Vitest compile it directly; the API is bundled with
+  esbuild into `apps/api/dist/server.mjs`. The only runtime `node_modules` is sharp (native image processing),
+  installed for the image's platform by `apps/api/Dockerfile`.
 
 ## Request flow
 
@@ -77,12 +94,12 @@ Vue page (apps/cms/app/pages)
           withSession() → ServiceContext { db, actor, via, storage, deploy, hooks }
           1. parse params/body/query with a schema (param/body/query helpers)
           2. call the core service
-          └─ core service (shade/core/services/pages.ts)
+          └─ service (shade/features/pages/server/pages.ts)
               1. assertCan(ctx.actor, action)      – permission check
               2. parseInput(Schema, input)         – validation
               3. ctx.db.transaction(tx => …)       – writes
               4. recordAudit(tx, …)                – audit entry
-              └─ Drizzle → Postgres (shade/db)
+              └─ Drizzle → Postgres (shade/platform/db)
       ◄─ onError: ShadeError → HTTP status + ApiErrorBody (NOT_FOUND 404, FORBIDDEN 403,
                                                          UNAUTHORIZED 401, VALIDATION 422, CONFLICT 409)
 ```

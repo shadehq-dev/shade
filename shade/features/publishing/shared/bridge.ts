@@ -1,0 +1,74 @@
+import * as z from 'zod'
+import { BlockId, BlockTree } from '../../../blocks/types'
+import { Id } from '../../../platform/common'
+import { PublicMedia } from './public'
+
+/*
+ * postMessage protocol between the admin's visual editor and the site's /preview iframe.
+ *
+ * Origin rules (both sides; never trust a message just because it has the right shape):
+ * - **Sending**: always pass an explicit `targetOrigin` — the site origin from settings (admin → preview),
+ *   the CMS origin from `SHADE_API_URL` (preview → admin). Never `'*'`.
+ * - **Receiving in the admin**: accept only when `event.origin` equals the site origin **and**
+ *   `event.source === iframe.contentWindow`.
+ * - **Receiving in the preview**: accept only when `event.origin` equals the CMS origin **and**
+ *   `event.source === window.parent`. Outside an iframe (`window.parent === window`) the bridge stays inert.
+ * - Parse every message with the matching schema (`safeParse`) and drop anything that fails.
+ * - The /preview response sends `Content-Security-Policy: frame-ancestors <cms origin>` so no other
+ *   site can frame a draft.
+ *
+ * All messages carry `source: 'shade'` and the protocol `v`; bump `BRIDGE_PROTOCOL_VERSION` on
+ * breaking changes and ignore mismatches.
+ */
+
+export const BRIDGE_PROTOCOL_VERSION = 1
+
+const envelope = {
+  source: z.literal('shade'),
+  v: z.literal(BRIDGE_PROTOCOL_VERSION)
+}
+
+/** Where a block should go (mirrors `BlockPosition` in @shadecms/blocks). */
+const Position = z.object({
+  parentId: BlockId.nullable(),
+  index: z.number().int().min(0)
+})
+
+/** Admin → preview. */
+export const AdminToPreviewMessage = z.discriminatedUnion('type', [
+  /** Highlight the selected block (`null` clears). */
+  z.object({ ...envelope, type: z.literal('select'), id: BlockId.nullable() }),
+  /** Hover outline mirrored from the outline panel. */
+  z.object({ ...envelope, type: z.literal('hover'), id: BlockId.nullable() }),
+  /**
+   * The draft changed. The preview re-renders its `<main>` from this content (server-rendered fragment,
+   * see the bridge script) without a full reload, keeping scroll position.
+   * `media` carries resolved media added since the last full load.
+   */
+  z.object({
+    ...envelope,
+    type: z.literal('update'),
+    content: BlockTree,
+    media: z.record(Id, PublicMedia).default({})
+  }),
+  /** Scroll-sync: bring a block into view (outline click). */
+  z.object({ ...envelope, type: z.literal('scroll-to'), id: BlockId, behavior: z.enum(['smooth', 'instant']).default('smooth') })
+])
+export type AdminToPreviewMessage = z.infer<typeof AdminToPreviewMessage>
+
+/** Preview → admin. */
+export const PreviewToAdminMessage = z.discriminatedUnion('type', [
+  /** The bridge loaded and is listening. The admin re-sends selection and any unsaved content. */
+  z.object({ ...envelope, type: z.literal('ready'), pageId: Id }),
+  /** A block was clicked in the preview. */
+  z.object({ ...envelope, type: z.literal('select'), id: BlockId }),
+  z.object({ ...envelope, type: z.literal('hover'), id: BlockId.nullable() }),
+  /** A block was dragged inside the preview (optional feature; the admin applies it with moveBlock). */
+  z.object({ ...envelope, type: z.literal('reorder'), id: BlockId, position: Position }),
+  /** Scroll-sync: the block currently at the top of the viewport. */
+  z.object({ ...envelope, type: z.literal('scroll-sync'), id: BlockId.nullable() })
+])
+export type PreviewToAdminMessage = z.infer<typeof PreviewToAdminMessage>
+
+/** Distributive helper: a message without the envelope fields, for senders. */
+export type BridgePayload<M> = M extends unknown ? Omit<M, 'source' | 'v'> : never

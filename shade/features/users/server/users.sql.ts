@@ -1,0 +1,50 @@
+import { ApiTokenScope, Role, Via } from '../shared/auth'
+import { boolean, index, pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
+import { createdAt, enumValues, id, updatedAt } from '../../../platform/db/columns'
+
+export const roleEnum = pgEnum('role', enumValues(Role))
+export const apiTokenScopeEnum = pgEnum('api_token_scope', enumValues(ApiTokenScope))
+export const viaEnum = pgEnum('via', enumValues(Via))
+
+export const users = pgTable('users', {
+  id: id(),
+  /** Stored lowercase (normalised by the `CreateUserInput` schema). */
+  email: text('email').notNull().unique(),
+  name: text('name').notNull(),
+  role: roleEnum('role').notNull(),
+  /** `null` for users that only authenticate with API tokens (e.g. ai users). */
+  passwordHash: text('password_hash'),
+  active: boolean('active').notNull().default(true),
+  lastLoginAt: timestamp('last_login_at', { withTimezone: true }),
+  createdAt: createdAt(),
+  updatedAt: updatedAt()
+})
+
+export const sessions = pgTable('sessions', {
+  /** SHA-256 of the raw session token; the raw token only lives in the cookie. */
+  id: text('id').primaryKey(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  ip: text('ip'),
+  userAgent: text('user_agent'),
+  createdAt: createdAt()
+}, t => [
+  index('sessions_user_id_idx').on(t.userId),
+  index('sessions_expires_at_idx').on(t.expiresAt)
+])
+
+export const apiTokens = pgTable('api_tokens', {
+  id: id(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  /** SHA-256 of the raw token. */
+  tokenHash: text('token_hash').notNull().unique(),
+  /** First characters of the raw token, for display. */
+  prefix: text('prefix').notNull(),
+  scope: apiTokenScopeEnum('scope').notNull(),
+  lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+  expiresAt: timestamp('expires_at', { withTimezone: true }),
+  createdAt: createdAt()
+}, t => [
+  index('api_tokens_user_id_idx').on(t.userId)
+])
