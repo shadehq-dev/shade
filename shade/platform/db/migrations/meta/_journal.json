@@ -134,6 +134,13 @@
       "when": 1791593085959,
       "tag": "0018_commerce_catalogue",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1791755777157,
+      "tag": "0019_deploy_build_status",
+      "breakpoints": true
     }
   ]
 }

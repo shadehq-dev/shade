@@ -47,9 +47,15 @@ example `pages.publish` (admin, editor; never ai).
 | Status of the latest deploy | Label |
 | --- | --- |
 | `pending` (webhook call under way) | Deploying… (spinning icon) |
-| `sent` (webhook answered 2xx) | Site up to date |
+| `sent`, the builder has not reported (yet, or never: a builder that does not report) | Sent to the builder |
+| `sent`, the builder reported a successful build | Site up to date |
+| `sent`, the builder reported a failed build | Build failed (the error is in the popover) |
 | `failed` (error or non-2xx answer) | Deploy failed |
 | no deploys yet | Not deployed yet |
+
+The builder's report comes in at `POST /api/public/deploys/report` (`reportBuild`, permission `deploy.trigger`, the
+site's read token): `{ ok, error?, startedAt }` marks every sent, unreported deploy from before the build started.
+The sidebar keeps checking every 10 seconds while the latest deploy waits for a report.
 
 - Clicking it opens a popover **Recent deploys** with the last five deploys: status, how long ago, the reasons (joined
   with commas) and the error, if any. Empty: "No deploys yet."
@@ -89,9 +95,13 @@ changed page) through the same `/preview` route and applies unsaved theme tokens
     The newest two builds are kept (`SITE_KEEP_BUILDS`), older ones removed.
   - A failed build leaves the previous site online. `GET :8081/health` answers
     `{ ok, busy, builds, failures, lastError, lastBuiltAt }`; `ok` is false until a first build succeeded and after
-    a failed one. Port 8081 stays internal.
+    a failed one, and after a failed build the status is **503**, so Docker's `HEALTHCHECK` marks the container
+    unhealthy. Port 8081 stays internal.
+  - After each build the runner reports the outcome to the CMS (`SHADE_API_URL`, `SHADE_API_TOKEN`), so the admin
+    shows "Site up to date" or "Build failed" for the deploys that build took.
 - **Webhook to another builder**, for example a Coolify static-site application's deploy webhook. The CMS only calls
-  the URL; the builder rebuilds the whole static site.
+  the URL; the builder rebuilds the whole static site. Such a builder does not report back, so the sidebar shows
+  "Sent to the builder", not "Site up to date".
 
 HTML is served with `Cache-Control: max-age=0, must-revalidate`, so a rebuilt page shows at once (also behind a CDN).
 
@@ -203,11 +213,6 @@ Not deploying: saving drafts, media uploads and deletions, renaming a media file
 
 ## Open points
 
-- "Site up to date" only means the webhook answered 2xx. The runner answers `202` before building (another builder
-  likely also answers before its build ends), so a build that later fails still shows as up to date in the admin. The CMS does
-  not read the runner's `/health`.
-- The Dockerfile's `HEALTHCHECK` (`wget` on `:8081/health`) passes on any `200`, and `/health` always answers `200`
-  (failure is only in `ok`), so a failed build does not mark the container unhealthy.
 - A deploy row stays `pending` if the CMS process stops during the webhook call; the sidebar would keep polling.
 - Requests made while no webhook is set are dropped, not remembered.
 - The 2-minute cap (`maxWaitMs`) has no environment variable; only the debounce does (`DEPLOY_DEBOUNCE_MS`).

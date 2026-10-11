@@ -1,9 +1,9 @@
-import { dataSourceShape, getPreviewPage, getPublicEntry, listPublicRedirects, resolveDataSource, getPublicMedia, getPublicPage, getPublicSite, listPublicEntries, listPublicPages } from '@shadecms/shade/core'
-import { Id, PublicEntryListQuery, Slug } from '@shadecms/shade/schema'
+import { dataSourceShape, getPreviewPage, reportBuild, getPublicEntry, listPublicRedirects, resolveDataSource, getPublicMedia, getPublicPage, getPublicSite, listPublicEntries, listPublicPages } from '@shadecms/shade/core'
+import { Id, PublicEntryListQuery, ReportBuildInput, Slug } from '@shadecms/shade/schema'
 import { Hono } from 'hono'
 import * as z from 'zod'
 import type { AppEnv } from '../../http/env'
-import { param, query } from '../../http/input'
+import { body, param, query } from '../../http/input'
 
 /** `locale`: one of the site's visible languages; the default language when missing. */
 const Locale = z.object({ locale: z.string().max(10).optional() })
@@ -33,6 +33,8 @@ export const readApiRoutes = new Hono<AppEnv>()
   .get('/pages', async c => c.json(await listPublicPages(c.var.ctx)))
   /** Every redirect, for the build's redirect pages. */
   .get('/redirects', async c => c.json(await listPublicRedirects(c.var.ctx)))
+  /** The builder (site runner) reports how a build went; "Site up to date" in the admin waits for this. */
+  .post('/deploys/report', async c => c.json(await reportBuild(c.var.ctx, await body(c, ReportBuildInput))))
   /** `?slug=services/web-design&locale=en`. Omit `slug` (or pass `""`) for the home page. */
   .get('/pages/by-slug', async (c) => {
     const { slug, locale } = query(c, BySlug)
