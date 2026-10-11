@@ -1,3 +1,4 @@
+import { count, eq } from 'drizzle-orm'
 import { definePlugin } from '../../platform/plugins'
 import { COMMERCE_ACTIONS } from './shared/actions'
 import { categories, products } from './shared/collections'
@@ -6,37 +7,48 @@ import {
   commerceOrderNumbers,
   commerceOrders,
   commerceReservations,
-  commerceStock,
-  commerceWebhookEvents
+  commerceStock
 } from './server/commerce.sql'
 import { listOrdersTool } from './server/mcp'
+import { productsSource } from './server/products'
 import { routes } from './server/routes'
-import { releaseExpiredReservations } from './server/service'
+import { onPaymentStatus, releaseExpiredReservations } from './server/service'
 
 export * from './shared/actions'
 export * from './shared/collections'
-export * from './server/config'
-export * from './server/payments/mollie'
-export * from './server/payments/provider'
 export * from './shared/schema'
 
 /**
- * Shop plugin. Off for now (see ../catalog.ts): its services, the Mollie provider and the payment settings come
- * with the foundation services (roadmap step 13).
+ * The shop (decisions 0006, 0012): products and categories as content, checkout with stock reservations, payment
+ * through the payments service (Mollie's hosted checkout), orders and stock in the admin.
  */
 export default definePlugin({
   name: 'commerce',
-  version: '0.1.0',
+  version: '0.2.0',
   description: 'Products, orders, stock and hosted checkout.',
 
+  // Payment through the payments service; order confirmations by email.
+  services: ['payments', 'email'],
+
+  settings: {
+    fields: [
+      { kind: 'number', name: 'shippingCents', label: 'commerce.settings.shippingCents', help: 'commerce.settings.shippingCentsHelp', min: 0, max: 100_000, defaultValue: 0 },
+      { kind: 'number', name: 'reservationMinutes', label: 'commerce.settings.reservationMinutes', help: 'commerce.settings.reservationMinutesHelp', min: 5, max: 1440, defaultValue: 30 },
+      { kind: 'text', name: 'confirmationPath', label: 'commerce.settings.confirmationPath', help: 'commerce.settings.confirmationPathHelp', maxLength: 200 },
+      { kind: 'textarea', name: 'notify', label: 'commerce.settings.notify', help: 'commerce.settings.notifyHelp', maxLength: 1000 }
+    ]
+  },
+
   collections: [categories, products],
+  dataSources: [productsSource],
 
   db: {
-    tables: { commerceOrders, commerceOrderLines, commerceStock, commerceReservations, commerceOrderNumbers, commerceWebhookEvents },
+    tables: { commerceOrders, commerceOrderLines, commerceStock, commerceReservations, commerceOrderNumbers },
     migrationsFolder: 'migrations'
   },
 
   server: { routes },
+  payments: { onStatus: (ctx, payment) => onPaymentStatus(ctx, payment) },
 
   admin: {
     locales: 'admin/locales',
@@ -44,7 +56,7 @@ export default definePlugin({
       { path: '/plugins/commerce/orders', name: 'commerce-orders', file: 'admin/OrdersPage.vue' }
     ],
     sidebar: [
-      { label: 'Orders', icon: 'i-lucide-shopping-bag', to: '/plugins/commerce/orders', requires: 'commerce.orders.read' }
+      { label: 'commerce.sidebar.orders', icon: 'i-lucide-shopping-bag', to: '/plugins/commerce/orders', requires: 'commerce.orders.read' }
     ]
   },
 
@@ -53,6 +65,16 @@ export default definePlugin({
     grants: {
       editor: ['commerce.orders.read', 'commerce.orders.manage', 'commerce.stock.manage']
     }
+  },
+
+  // Unpaid or unshipped orders when switching off: the business still owes them something (decision 0011).
+  guards: async (ctx) => {
+    const [pending] = await ctx.db.select({ value: count() }).from(commerceOrders).where(eq(commerceOrders.status, 'pending'))
+    const [paid] = await ctx.db.select({ value: count() }).from(commerceOrders).where(eq(commerceOrders.status, 'paid'))
+    return [
+      ...(pending?.value ? [{ level: 'warn' as const, message: `${pending.value} order(s) are waiting for payment.` }] : []),
+      ...(paid?.value ? [{ level: 'warn' as const, message: `${paid.value} paid order(s) are not marked shipped yet.` }] : [])
+    ]
   },
 
   mcp: { tools: [listOrdersTool] },

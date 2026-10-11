@@ -177,7 +177,7 @@ export function planCollection(collection: CollectionConfig): CollectionPlan {
         references: { table: mainName, column: 'id', onDelete: 'cascade' }
       }
     )
-    versions.indexes.push({ name: `${name}_parent_idx`, columns: ['parent_id', 'version_created_at'], unique: false })
+    versions.indexes.push({ name: indexName(`${name}_parent_idx`), columns: ['parent_id', 'version_created_at'], unique: false })
   }
 
   addLocaleTables(main, singleton)
@@ -212,7 +212,7 @@ function addFields(table: TablePlan, fields: readonly FieldDescriptor[], groupPa
       if (onMain && field.unique) column.unique = true
       if (onMain && field.index && !field.unique) {
         column.index = true
-        table.indexes.push({ name: `${table.name}_${name}_idx`, columns: [name], unique: false })
+        table.indexes.push({ name: indexName(`${table.name}_${name}_idx`), columns: [name], unique: false })
       }
       table.columns.push(column)
     }
@@ -236,7 +236,7 @@ function addFields(table: TablePlan, fields: readonly FieldDescriptor[], groupPa
           indexes: [],
           children: []
         }
-        child.indexes.push({ name: `${child.name}_parent_idx`, columns: ['parent_id', 'position'], unique: false })
+        child.indexes.push({ name: indexName(`${child.name}_parent_idx`), columns: ['parent_id', 'position'], unique: false })
         table.children.push(child)
         return child
       },
@@ -277,11 +277,11 @@ function addLocaleTables(table: TablePlan, singletonMain: boolean): void {
           ...(column.references ? { references: column.references } : {})
         }))
       ],
-      indexes: [{ name: `${name}_parent_locale_unique`, columns: ['parent_id', 'locale'], unique: true }],
+      indexes: [{ name: indexName(`${name}_parent_locale_unique`), columns: ['parent_id', 'locale'], unique: true }],
       children: []
     }
     for (const column of translatable) {
-      if (column.unique) locales.indexes.push({ name: `${name}_locale_${column.name}_unique`, columns: ['locale', column.name], unique: true })
+      if (column.unique) locales.indexes.push({ name: indexName(`${name}_locale_${column.name}_unique`), columns: ['locale', column.name], unique: true })
     }
     table.locales = locales
   }
@@ -311,6 +311,22 @@ function columnOf(table: TablePlan, field: string): string {
   const column = table.columns.find(c => c.fieldPath.length === 1 && c.fieldPath[0] === field)
   if (!column) throw new Error(`Index on unknown or non-scalar field "${field}" of table ${table.name}`)
   return column.name
+}
+
+/**
+ * An index name that fits Postgres's identifier limit: as is when short enough, otherwise cut and ended with a hash
+ * of the full name (stable, so the same model always gives the same name). Deep repeaters with translations make
+ * long names (`commerce_products_versions_variants_locales_parent_locale_unique`).
+ */
+export function indexName(name: string): string {
+  if (Buffer.byteLength(name) <= MAX_IDENTIFIER_LENGTH) return name
+  // FNV-1a, 32 bits: enough to keep cut names apart within one table.
+  let hash = 0x811c9dc5
+  for (let index = 0; index < name.length; index++) {
+    hash ^= name.charCodeAt(index)
+    hash = Math.imul(hash, 0x01000193) >>> 0
+  }
+  return `${name.slice(0, MAX_IDENTIFIER_LENGTH - 9)}_${hash.toString(16).padStart(8, '0')}`
 }
 
 /** Every table, column and constraint name must fit Postgres's identifier limit (63 bytes). */

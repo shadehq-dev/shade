@@ -86,4 +86,11 @@ again, differently.
   - Switched on by admins. The site rebuilds; while on, `PublicSiteData.analytics` makes the layout include a small `sendBeacon` script (not in previews).
   - The hit route (`POST /api/visitor/analytics/hit`) is rate-limited and always answers 204.
   - Admin: an Analytics screen (`pages.read`) with totals, a daily chart, top pages and referrers over 7, 30 or 90 days.
+- **Commerce on the payments service** (October 2026; `plugins/commerce`, now in the catalog).
+  - Checkout matches cart lines to published variants (prices come from the products). In one transaction it locks the stock of tracked SKUs in SKU order and checks it (CONFLICT names what is short), reserves it, and takes the next order number. Then `createCheckout` starts Mollie's payment; if that fails, the order fails and its stock is released.
+  - The plugin's `payments.onStatus` handler: on `paid` it takes the reserved stock. If the reservation had lapsed, it takes the stock when there is some, and otherwise marks the order oversold (never refunded silently). Then the customer's and the shop's emails. On `failed`, `canceled` or `expired`, a pending order releases its stock. A job expires unpaid orders.
+  - Admin: orders (search, status, details), marking shipped, cancelling unpaid orders, refunds (part or whole, via `refundPayment`), and stock per tracked SKU (never below what is reserved).
+  - `commerce.products` is the shop's data source: title, first image, a ready price ("vanaf" when variants differ), the SKU of single-variant products, and the description; sortable by price. Products have item pages.
+  - The plugin's own Mollie client and webhook are gone; it uses the payments service.
+  - The schema generator now shortens index names over Postgres's 63 bytes with a stable hash, and the golden schema test lives in the admin app, which sees the whole catalog.
 

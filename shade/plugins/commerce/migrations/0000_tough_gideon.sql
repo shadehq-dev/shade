@@ -30,8 +30,8 @@ CREATE TABLE "commerce_orders" (
 	"shipping_cents" integer DEFAULT 0 NOT NULL,
 	"total_cents" integer NOT NULL,
 	"refunded_cents" integer DEFAULT 0 NOT NULL,
-	"payment_provider" text NOT NULL,
-	"provider_payment_id" text,
+	"payment_id" uuid,
+	"oversold" boolean DEFAULT false NOT NULL,
 	"idempotency_key" text,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"paid_at" timestamp with time zone,
@@ -39,7 +39,7 @@ CREATE TABLE "commerce_orders" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_by" uuid,
 	CONSTRAINT "commerce_orders_number_unique" UNIQUE("number"),
-	CONSTRAINT "commerce_orders_provider_payment_id_unique" UNIQUE("provider_payment_id"),
+	CONSTRAINT "commerce_orders_payment_id_unique" UNIQUE("payment_id"),
 	CONSTRAINT "commerce_orders_idempotency_key_unique" UNIQUE("idempotency_key"),
 	CONSTRAINT "commerce_orders_amounts_check" CHECK ("commerce_orders"."total_cents" = "commerce_orders"."subtotal_cents" + "commerce_orders"."shipping_cents" and "commerce_orders"."refunded_cents" <= "commerce_orders"."total_cents")
 );
@@ -62,13 +62,6 @@ CREATE TABLE "commerce_stock" (
 	CONSTRAINT "commerce_stock_check" CHECK ("commerce_stock"."on_hand" >= 0 and "commerce_stock"."reserved" >= 0 and "commerce_stock"."reserved" <= "commerce_stock"."on_hand")
 );
 --> statement-breakpoint
-CREATE TABLE "commerce_webhook_events" (
-	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-	"provider" text NOT NULL,
-	"event_key" text NOT NULL,
-	"received_at" timestamp with time zone DEFAULT now() NOT NULL
-);
---> statement-breakpoint
 ALTER TABLE "commerce_order_lines" ADD CONSTRAINT "commerce_order_lines_order_id_commerce_orders_id_fk" FOREIGN KEY ("order_id") REFERENCES "public"."commerce_orders"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "commerce_orders" ADD CONSTRAINT "commerce_orders_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "commerce_reservations" ADD CONSTRAINT "commerce_reservations_order_id_commerce_orders_id_fk" FOREIGN KEY ("order_id") REFERENCES "public"."commerce_orders"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -76,5 +69,4 @@ CREATE INDEX "commerce_order_lines_order_idx" ON "commerce_order_lines" USING bt
 CREATE INDEX "commerce_orders_status_idx" ON "commerce_orders" USING btree ("status");--> statement-breakpoint
 CREATE INDEX "commerce_orders_created_at_idx" ON "commerce_orders" USING btree ("created_at");--> statement-breakpoint
 CREATE INDEX "commerce_orders_email_idx" ON "commerce_orders" USING btree ("email");--> statement-breakpoint
-CREATE INDEX "commerce_reservations_open_idx" ON "commerce_reservations" USING btree ("expires_at") WHERE "commerce_reservations"."consumed_at" is null and "commerce_reservations"."released_at" is null;--> statement-breakpoint
-CREATE UNIQUE INDEX "commerce_webhook_events_key_idx" ON "commerce_webhook_events" USING btree ("provider","event_key");
+CREATE INDEX "commerce_reservations_open_idx" ON "commerce_reservations" USING btree ("expires_at") WHERE "commerce_reservations"."consumed_at" is null and "commerce_reservations"."released_at" is null;
