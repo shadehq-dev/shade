@@ -70,6 +70,9 @@ are listed below under the step that picks them up.
 - Version comparison (October 2026): opening an older version in the history shows what changed since, field by
   field for entries and block by block for pages, in the language being edited. The AI change review uses the
   same block comparison.
+- Docs site and feature reference (October 2026): `docs/` published with Docus at shade-docs.rg-digital.dev
+  (Cloudflare Pages behind Access, still to be set up there); `docs/features/` describes every feature from the
+  code, with the open points each one found. The admin and docs use Nuxt UI's Mono theme.
 
 ## 14. Editorial workflow
 Compared with Strapi in October 2026; Dimitri chose these, in this order. Each gets a decision record.

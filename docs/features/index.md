@@ -67,15 +67,14 @@ and limits*, *For developers*, *Tests* and *Open points*. Open points collect kn
 
 | Feature | What | Layer |
 | --- | --- | --- |
-| Plugins | Switching plugins on and off, settings, the guided turn-off, uninstall | Core |
-| Contact form | A form block with an inbox | Plugin |
-| Appointments | Visitors book a time | Plugin |
-| Shop | Products, cart, checkout, orders | Plugin |
+| [Plugins](plugins.md) | Switching plugins on and off, settings, the guided turn-off, uninstall | Core |
+| [Contact form](contact-form.md) | A form block with an inbox | Plugin |
+| [Appointments](appointments.md) | Visitors book a time | Plugin |
+| [Shop](shop.md) | Products, cart, checkout, orders | Plugin |
 
 ## AI
 
 | Feature | What | Layer |
 | --- | --- | --- |
-| AI assistants (MCP) | AI clients editing drafts, and reviewing what they changed | Core |
+| [AI assistants (MCP)](ai.md) | AI clients editing drafts, and reviewing what they changed | Core |
 
-Pages without a link are still to be written.
