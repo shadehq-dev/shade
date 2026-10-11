@@ -4,7 +4,7 @@
  */
 import { themeToCss } from '@shadecms/shade/blocks'
 import type { PublicSeo, PublicSiteData } from '@shadecms/shade/schema'
-import { Footer, Header } from '@shadecms/shade/site'
+import { Footer, Header, siteWords } from '@shadecms/shade/site'
 import '../styles/base.css'
 import { SHADE_API_URL, SHADE_VISITOR_URL } from 'astro:env/server'
 
@@ -68,8 +68,9 @@ const ogImage = seo.image
     <slot name="head" />
   </head>
   <body>
+    <a class="skip-link" href="#content">{siteWords(locale).skipToContent}</a>
     <Header site={site} alternates={alternates} />
-    <main data-pagefind-body={noindex ? undefined : true}>
+    <main id="content" tabindex="-1" data-pagefind-body={noindex ? undefined : true}>
       <slot />
     </main>
     <Footer site={site} />

@@ -121,6 +121,10 @@ or `#…`; others render as plain text. New-tab links get `rel="noopener norefer
   [theme.md](theme.md)).
 - Header and footer come from `shade/features/layout/site` (see [layout.md](layout.md)). The footer's `{year}` is
   filled in at build time.
+- The words the site's frame says itself are in the page's language, Dutch or English
+  (`shade/features/layout/site/words.ts`): the skip link (*Naar de inhoud* / *Skip to content*, the first thing
+  Tab reaches; it moves focus to `<main id="content">`) and the header's accessible names (*Menu*, *Hoofdmenu* /
+  *Main*, *Taal* / *Language*).
 
 ### Images and media
 
@@ -284,8 +288,6 @@ See [publishing.md](publishing.md) and [pages.md](pages.md).
 
 - The 404 page is only built from the default-language page; a page whose slug is `404` only in another
   language, or a translated slug of the `404` page, is built as an ordinary page and may appear in the sitemap.
-- Hard-coded English accessible names in the header ("Menu", "Main", "Language") on Dutch sites; no skip link
-  to the main content.
 - `/account` is built in the default language only, and its texts follow the default language, not the
   visitor's.
 - The footer's `{year}` is the year of the last build.

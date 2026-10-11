@@ -33,7 +33,6 @@ None known: all fifteen are fixed (see *Fixed* below).
 | 3.1 | **No VAT** in the shop (no rates, no VAT lines), and shipping is one flat amount. | [Shop](features/shop.md#open-points) |
 | 3.2 | **Emails to the business are always English** (forms, contact form, appointments, orders); account pages and emails to visitors use the default language only. | [Email](features/email.md#open-points), [Visitor accounts](features/visitors.md#open-points) |
 | 3.3 | **Parts of the admin are English in Dutch**: collection names, field labels (including navigation and footer), block field labels, API error messages. | [Collections](features/collections.md#open-points), [Header and footer](features/layout.md#open-points) |
-| 3.4 | **English on Dutch sites**: the header's accessible names ("Menu", "Main", "Language"); no skip link. | [The website](features/website.md#open-points) |
 | 3.5 | **No forgot-password and no invitations** for editors; a sole admin who loses their password needs server access. | [Users](features/users.md#open-points), [Signing in](features/sign-in.md#open-points) |
 | 3.6 | **No Audit screen**: the log is only readable through the API or SQL. | [Audit log](features/audit.md#open-points) |
 | 3.7 | **Not per language**: site name, SEO title template and description, the 404 page, the account page. | [Languages](features/languages.md#open-points) |
@@ -121,3 +120,5 @@ Items keep their numbers when they are fixed, so references to them stay valid.
   have one, with inline scripts allowed only by hash. The admin's icons no longer come from the Iconify API.
 - 2.10 Visitor email links used the CMS address (`PUBLIC_URL`): they now use `SHADE_VISITOR_URL`, the address
   visitors reach the visitor API at, set on the API the same as on the site.
+- 3.4 English on Dutch sites and no skip link: the header's accessible names follow the page's language, and
+  every page starts with a skip link to the content.
