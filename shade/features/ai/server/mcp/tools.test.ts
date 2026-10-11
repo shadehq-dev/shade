@@ -17,7 +17,7 @@ import { SYSTEM_ACTOR_ID } from '../../../audit/server/audit'
 import { builtinCollections, clearCollections, COLLECTION_VERBS, footerCollection, navigationCollection, formsCollection, pagesCollection, postsCollection, registerCollections, type CollectionConfig } from '../../../entries/shared'
 import { getEntry } from '../../../entries/server/collections'
 import { createLocalStorage } from '../../../media/server/storage'
-import { getMedia, uploadMedia } from '../../../media/server/media'
+import { getMedia, updateMedia, uploadMedia } from '../../../media/server/media'
 import { createPage, getPage, listPageVersions, publishPage } from '../../../pages/server/pages'
 import { createUser } from '../../../users/server/users'
 import type { User } from '../../../users/shared/auth'
@@ -286,6 +286,17 @@ describe.skipIf(!TEST_DATABASE_URL)('MCP tools (runtime)', () => {
       const result = await call(setAltTextTool, { mediaId: media.id, alt: 'The team on the beach', ...{ focal: { x: 0.1, y: 0.1 }, filename: 'x.jpg' } })
       expect(result).toMatchObject({ id: media.id, alt: 'The team on the beach', filename: 'team.jpg' })
       expect((await getMedia(admin(), media.id)).focal).toBeNull()
+    })
+
+    it('leaves the alt text of images on the live site to a person', async () => {
+      const media = await uploadMedia(admin(), { filename: 'sky.jpg', claimedMime: 'image/jpeg', data: await photo() })
+      await updateMedia(admin(), media.id, { alt: 'The sky' })
+      const block = hero('h9', 'Live')
+      const page = await createPage(admin(), { title: 'Live', slug: 'live', content: [{ ...block, props: { ...block.props, image: { mediaId: media.id } } }] })
+      await publishPage(admin(), page.id, {})
+      // Published content uses it: the AI's change would go live without anyone publishing.
+      await expectError(call(setAltTextTool, { mediaId: media.id, alt: 'Bikes at sunset' }), 'CONFLICT', /on the live site/)
+      expect((await getMedia(admin(), media.id)).alt).toBe('The sky')
     })
   })
 

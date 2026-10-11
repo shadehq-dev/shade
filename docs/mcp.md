@@ -61,7 +61,7 @@ Restart Claude Desktop; "shade" appears in the tools menu.
 | `update_block_props` | Change a block's props in a draft | pages.update |
 | `move_block` | Move a block within a draft | pages.update |
 | `remove_block_from_draft` | Remove a block from a draft (history keeps it) | pages.update |
-| `set_alt_text` | Set an image's alt text (nothing else about the image) | media.update |
+| `set_alt_text` | Set an image's alt text (nothing else about the image); images on the live site are left to a person | media.update |
 
 **Collections** (opt-in per collection with `ai: { read, write }`; see docs/collections.md):
 
