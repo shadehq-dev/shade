@@ -40,3 +40,34 @@ test('translates the footer into another language', async ({ page }) => {
   await expect(page).not.toHaveURL(/language=/)
   await expect(copyright).toHaveValue(dutch)
 })
+
+test('translates a page in the visual editor', async ({ page }) => {
+  const created = await page.request.post('/api/pages', { data: { title: 'Taaltest', slug: `taaltest-${Date.now()}` } })
+  const { id } = await created.json() as { id: string }
+  await page.goto(`/pages/${id}`)
+  const outline = page.getByTestId('outline')
+  await outline.getByRole('button', { name: 'Add block' }).click()
+  const picker = page.getByRole('dialog', { name: 'Add block' })
+  await picker.getByPlaceholder(/Search/).fill('hero')
+  await picker.getByPlaceholder(/Search/).press('Enter')
+  const headline = page.getByRole('textbox', { name: /^Headline/ })
+  await headline.fill('Welkom aan boord')
+  await expect(page.getByTestId('autosave-status')).toHaveText(/Saved/, { timeout: 10_000 })
+
+  // English: the structure is fixed and the Dutch text shows until translated.
+  await page.getByRole('combobox', { name: 'Language' }).click()
+  await page.getByRole('option', { name: 'English (hidden)' }).click()
+  await expect(outline.getByRole('button', { name: 'Add block' })).toHaveCount(0)
+  await expect(page.getByText(/not translated into English yet/)).toBeVisible()
+  await outline.getByRole('button', { name: /^Hero/ }).click()
+  await expect(headline).toHaveValue('Welkom aan boord')
+  // Fields that are the same in every language are locked.
+  await expect(page.getByRole('combobox', { name: 'Style' })).toHaveCount(0)
+
+  await headline.fill('Welcome aboard')
+  await expect(page.getByTestId('autosave-status')).toHaveText(/Saved/, { timeout: 10_000 })
+  const english = await (await page.request.get(`/api/collections/pages/${id}?locale=en`)).json() as { data: { content: { props: { headline: string } }[] } }
+  expect(english.data.content[0]!.props.headline).toBe('Welcome aboard')
+  const dutch = await (await page.request.get(`/api/pages/${id}`)).json() as { draft: { content: { props: { headline: string } }[] } }
+  expect(dutch.draft.content[0]!.props.headline).toBe('Welkom aan boord')
+})

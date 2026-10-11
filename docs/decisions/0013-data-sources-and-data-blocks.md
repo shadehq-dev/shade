@@ -52,11 +52,12 @@ bindings like any validated setting; sources of a switched-off plugin disappear 
   - A source that is gone renders no items; other errors fail the build.
 - **The List block** (`itemTemplate: true`).
   - Its children are the item template, repeated per item. `props.source` and `props.parameters` are edited in the inspector's Data section, and the settings form is generated from the source.
-  - A List cannot sit inside a List or inside a section's top level only.
+  - Lists never nest inside lists; the blocks inside are the item template.
 - **Bindings.** A whole prop can be `{ bind: '<field>' }`. `validateBlockTree` accepts them only inside a List and checks them against the source's item fields; the prop is validated with the block's default in its place.
 - **Saving.** A List's source and settings are also checked when content is saved, so the build never meets a list it cannot resolve.
 - **Not yet:**
   - level 2 ("what to show") arrives with the first plugin data block;
   - filters in collection settings;
   - live sources (0014);
-  - item templates (one page per item), which come next.
+  - item templates (one page per item), which come with the first collection that has item pages
+    (commerce's products, step 13).

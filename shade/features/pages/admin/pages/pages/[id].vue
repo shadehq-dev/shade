@@ -22,8 +22,17 @@ const preview = useTemplateRef('preview')
 
 useSeoMeta({ title: () => editor.state.value.page?.title ?? t('pages.editor.seoTitle') })
 
+/** A preview link of the draft in the language being edited. */
 async function previewLink(): Promise<PreviewLink> {
-  return $fetch<PreviewLink>(`/api/pages/${pageId.value}/preview`, { method: 'POST', body: {} })
+  const locale = editor.state.value.language
+  return $fetch<PreviewLink>(`/api/pages/${pageId.value}/preview`, { method: 'POST', body: locale ? { locale } : {} })
+}
+
+function refreshPreview() {
+  previewLink().then((link) => {
+    siteOrigin.value = new URL(link.url).origin
+    previewSrc.value = link.url
+  }, () => {})
 }
 
 async function load() {
@@ -35,13 +44,12 @@ async function load() {
   }
   editor.load(page)
   // The preview is a convenience: the editor works without it (no draft yet, site unreachable).
-  previewLink().then((link) => {
-    siteOrigin.value = new URL(link.url).origin
-    previewSrc.value = link.url
-  }, () => {})
+  refreshPreview()
 }
 await load()
 useEditorPreview(editor, preview, siteOrigin)
+// Another language: the preview shows the draft in that language.
+watch(() => editor.state.value.language, refreshPreview)
 
 /** Saves pending changes, then publishes the latest version. Validation problems select the block they are in. */
 async function publish() {

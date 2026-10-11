@@ -15,6 +15,17 @@ const emit = defineEmits<{
 
 const editor = useEditor()
 const can = useCan()
+const { languages, load: loadLanguages, nameOf } = useLanguages()
+await loadLanguages().catch(() => null)
+/** The site's languages, when it has more than one (decision 0015); hidden ones are marked. */
+const languageItems = computed(() => {
+  const site = languages.value
+  if (!site?.others.length) return []
+  return [
+    { label: nameOf(site.default), value: site.default },
+    ...site.others.map(other => ({ label: other.visible ? nameOf(other.code) : t('entries.edit.hiddenLanguage', { language: nameOf(other.code) }), value: other.code }))
+  ]
+})
 
 const { t } = useI18n()
 
@@ -62,6 +73,15 @@ async function copyMine() {
     </template>
 
     <template #right>
+      <USelect
+        v-if="languageItems.length"
+        :model-value="editor.state.value.language ?? languages?.default"
+        :items="languageItems"
+        icon="i-lucide-languages"
+        :aria-label="t('entries.edit.language')"
+        class="w-36"
+        @update:model-value="editor.setLanguage($event === languages?.default ? null : String($event))"
+      />
       <UTooltip :text="t('pages.editor.toolbar.undo')" :kbds="['meta', 'z']">
         <UButton
           icon="i-lucide-undo-2"

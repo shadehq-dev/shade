@@ -22,6 +22,8 @@ const props = defineProps<{
   issuePrefix?: string
   /** Fields of the surrounding list's items, when this block is in a list's item template. */
   bindable?: readonly { name: string, label: string }[]
+  /** Editing another language: fields that are the same in every language are locked (see FieldRenderer). */
+  translating?: { language: string, defaultLanguage: string, missing: ReadonlySet<string> } | null
 }>()
 
 const emit = defineEmits<{
@@ -57,7 +59,7 @@ function unbind(name: string) {
 }
 
 // Show the server's issues for this block on the matching fields.
-provideFieldContext(toRef(props, 'issues'), toRef(props, 'modelValue'), props.issuePrefix ?? '')
+provideFieldContext(toRef(props, 'issues'), toRef(props, 'modelValue'), props.issuePrefix ?? '', toRef(props, 'translating'))
 </script>
 
 <template>
@@ -87,7 +89,7 @@ provideFieldContext(toRef(props, 'issues'), toRef(props, 'modelValue'), props.is
           :model-value="modelValue[field.name]"
           @update:model-value="update(field.name, $event)"
         />
-        <UDropdownMenu v-if="bindable?.length && !boundTo(field.name)" :items="bindMenu(field)" :content="{ align: 'end' }">
+        <UDropdownMenu v-if="bindable?.length && !boundTo(field.name) && !translating" :items="bindMenu(field)" :content="{ align: 'end' }">
           <UButton
             icon="i-lucide-link"
             size="xs"
