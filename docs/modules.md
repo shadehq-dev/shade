@@ -98,6 +98,9 @@ with a schema and call the service. `auth` is `session` (admin, default), `token
 Tables go in `src/db.ts` with the module prefix. Generate migrations inside the module
 (`pnpm --filter @shadecms/contact-form db:generate`); they are applied by the loader with a separate
 migrations table (`__drizzle_migrations_contact_form`), so core and modules never conflict.
+In development `pnpm db:migrate` applies core and module migrations; in production the admin role applies them
+on start (`MIGRATE_ON_START=true`), core first. Modules load at start-up: a module that fails its checks stops
+the server instead of half-loading.
 
 ## Blocks
 

@@ -11,7 +11,5 @@ export default defineNitroPlugin((nitroApp) => {
     process.exit(1)
   })
   console.info(`[shade] api role: ${shade.config.SHADE_API_ROLE}`)
-  // TODO(10-commerce): on the admin role, start module jobs once the modules are loaded:
-  //   startModuleJobs((await shade.runtime.modules()).jobs, () => <system ctx via 'cli'>)
   nitroApp.hooks.hook('close', () => shade.runtime.close())
 })
