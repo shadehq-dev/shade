@@ -24,6 +24,7 @@ function sourceDirs(): string[] {
   const dirs = [join(root, 'apps/admin/app')]
   for (const feature of readdirSync(join(root, 'shade/features'))) dirs.push(join(root, 'shade/features', feature, 'admin'))
   for (const plugin of readdirSync(join(root, 'shade/plugins'))) dirs.push(join(root, 'shade/plugins', plugin, 'admin'))
+  for (const field of readdirSync(join(root, 'shade/fields'))) dirs.push(join(root, 'shade/fields', field, 'admin'))
   return dirs.filter(dir => existsSync(dir))
 }
 

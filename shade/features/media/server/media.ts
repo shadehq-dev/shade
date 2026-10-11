@@ -302,23 +302,5 @@ export async function deleteMedia(ctx: ServiceContext, id: string): Promise<void
   await Promise.allSettled([row.storageKey, ...row.variants.map(variant => variant.storageKey)].map(key => storage.delete(key)))
 }
 
-/**
- * Collects every `mediaId` referenced anywhere in a JSON value (block trees, layout, SEO),
- * with a dotted location for each (`0.props.image`, `2.props.items.1.image`).
- */
-export function findMediaReferences(value: unknown): { mediaId: string, location: string }[] {
-  const out: { mediaId: string, location: string }[] = []
-  const visit = (node: unknown, location: string) => {
-    if (Array.isArray(node)) {
-      node.forEach((item, index) => visit(item, location ? `${location}.${index}` : String(index)))
-    } else if (node && typeof node === 'object') {
-      const record = node as Record<string, unknown>
-      if (typeof record.mediaId === 'string') out.push({ mediaId: record.mediaId, location })
-      for (const [key, child] of Object.entries(record)) {
-        if (key !== 'mediaId') visit(child, location ? `${location}.${key}` : key)
-      }
-    }
-  }
-  visit(value, '')
-  return out
-}
+// Re-exported for the media service's callers; the scanner lives with the blocks field type, which needs it too.
+export { findMediaReferences } from '../../../fields/blocks/server'

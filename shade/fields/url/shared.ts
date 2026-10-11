@@ -1,0 +1,24 @@
+import * as z from 'zod'
+import type { BaseField } from '../base'
+import { textLike } from '../text/shared'
+import type { SharedFieldType } from '../types'
+
+export interface UrlField<N extends string = string> extends BaseField<N> {
+  kind: 'url'
+  /** Also accept site-relative paths (`/about`). Default false. */
+  allowRelative?: boolean
+}
+
+const RELATIVE_PATH = /^\/[^\s]*$/
+
+export const urlField: SharedFieldType<UrlField> = {
+  kind: 'url',
+  component: 'FieldText',
+  ...textLike,
+  schema: field => ({
+    value: field.allowRelative
+      ? z.union([z.url({ protocol: /^https?$/ }), z.string().regex(RELATIVE_PATH, 'Must be a URL or a path starting with /')])
+      : z.url({ protocol: /^https?$/ })
+  }),
+  emptyValue: () => null
+}

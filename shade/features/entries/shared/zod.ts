@@ -1,7 +1,5 @@
-import { BlockTree } from '../../../blocks/types'
 import type { FieldDescriptor } from './fields'
-import { ImageValue, LinkValue, RichTextValue } from './values'
-import { Id, Slug } from '../../../platform/common'
+import { fieldType } from '../../../fields/shared'
 import * as z from 'zod'
 import type { CollectionConfig } from './define'
 import type { InferFields } from './infer'
@@ -14,13 +12,10 @@ export type EntrySchemaMode
   /** Partial update: every field optional, provided values fully checked. */
     | 'patch'
 
-const REQUIRED = 'Required'
-const RELATIVE_PATH = /^\/[^\s]*$/
-
 /**
  * Builds the Zod schema that validates an entry's data — the runtime twin of `InferFields`.
  *
- * Per kind:
+ * Per kind (each field type's `schema`, shade/fields/<kind>/shared.ts):
  * - text/textarea: string, trimmed, `maxLength`; email: `z.email()`; url: `z.url()` (http/https), or a relative
  *   path when `allowRelative`; slug: the `Slug` schema from @shadecms/schema.
  * - number: `z.number()` with min/max; integer unless `decimals` (then at most that many decimals).
@@ -52,97 +47,17 @@ function objectSchema(fields: readonly FieldDescriptor[], mode: EntrySchemaMode)
 }
 
 function fieldSchema(field: FieldDescriptor, mode: EntrySchemaMode): z.ZodType {
-  const enforceRequired = mode === 'publish' && !!field.required
-  let schema: z.ZodType
-  let list = false
-
-  switch (field.kind) {
-    case 'text':
-    case 'textarea': {
-      let s = z.string().trim()
-      if (field.maxLength !== undefined) s = s.max(field.maxLength)
-      if (enforceRequired) s = s.min(1, REQUIRED)
-      schema = s
-      break
-    }
-    case 'email':
-      schema = z.email().max(254)
-      break
-    case 'url':
-      schema = field.allowRelative
-        ? z.union([z.url({ protocol: /^https?$/ }), z.string().regex(RELATIVE_PATH, 'Must be a URL or a path starting with /')])
-        : z.url({ protocol: /^https?$/ })
-      break
-    case 'slug':
-      schema = Slug
-      break
-    case 'number': {
-      let n = z.number()
-      if (!field.decimals) n = n.int()
-      else n = n.refine(value => Number.isInteger(Math.round(value * 10 ** field.decimals! * 1e6) / 1e6), `At most ${field.decimals} decimals`)
-      if (field.min !== undefined) n = n.min(field.min)
-      if (field.max !== undefined) n = n.max(field.max)
-      schema = n
-      break
-    }
-    case 'toggle':
-      // Never null: a toggle is false until switched on.
-      return withPresence(z.boolean(), mode, typeof field.defaultValue === 'boolean' ? field.defaultValue : false)
-    case 'date':
-      schema = field.time ? z.iso.datetime({ offset: true }) : z.iso.date()
-      break
-    case 'select': {
-      const values = field.options.map(option => option.value)
-      schema = z.enum(values as [string, ...string[]])
-      break
-    }
-    case 'richtext':
-      schema = RichTextValue
-      break
-    case 'link':
-      schema = LinkValue
-      break
-    case 'image':
-    case 'file':
-      schema = ImageValue.strict()
-      break
-    case 'relation':
-      if (field.many) {
-        let ids = z.array(Id).max(1000).refine(values => new Set(values).size === values.length, 'Duplicate ids')
-        if (enforceRequired) ids = ids.refine(values => values.length > 0, REQUIRED)
-        schema = ids
-        list = true
-      } else {
-        schema = Id
-      }
-      break
-    case 'group': {
-      // A group is always an object; its members carry their own required-ness. A missing group is parsed as `{}`
-      // (prefault), so its members' defaults apply and required members are still enforced when publishing.
-      const group = objectSchema(field.fields, mode)
-      return mode === 'patch' ? group.optional() : group.prefault({})
-    }
-    case 'repeater': {
-      let items = z.array(objectSchema(field.fields, mode))
-      if (field.max !== undefined) items = items.max(field.max)
-      if (mode === 'publish' && field.min !== undefined) items = items.min(field.min)
-      if (enforceRequired) items = items.min(Math.max(1, field.min ?? 1), REQUIRED)
-      schema = items
-      list = true
-      break
-    }
-    case 'blocks': {
-      let tree: z.ZodType = BlockTree
-      if (enforceRequired) tree = BlockTree.min(1, REQUIRED)
-      schema = tree
-      list = true
-      break
-    }
-  }
-
-  if (list) return withPresence(schema, mode, field.defaultValue ?? [])
-  if (enforceRequired) return withPresence(schema, mode, field.defaultValue)
-  return withPresence(schema.nullable(), mode, field.defaultValue ?? null)
+  const required = mode === 'publish' && !!field.required
+  const result = fieldType(field).schema(field, {
+    mode,
+    required,
+    object: fields => objectSchema(fields, mode),
+    presence: (schema, fallback) => withPresence(schema, mode, fallback)
+  })
+  if ('complete' in result) return result.complete
+  if (result.list) return withPresence(result.value, mode, field.defaultValue ?? [])
+  if (required) return withPresence(result.value, mode, field.defaultValue)
+  return withPresence(result.value.nullable(), mode, field.defaultValue ?? null)
 }
 
 /**

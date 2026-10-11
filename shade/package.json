@@ -18,7 +18,8 @@
     "./mcp": "./features/ai/server/mcp/index.ts",
     "./plugins": "./platform/plugins/index.ts",
     "./plugins/catalog": "./plugins/catalog.ts",
-    "./plugins/site": "./plugins/site.ts"
+    "./plugins/site": "./plugins/site.ts",
+    "./fields": "./fields/shared.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json && astro check --root . --tsconfig tsconfig.astro.json",

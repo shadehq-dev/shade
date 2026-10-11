@@ -21,10 +21,7 @@ are listed below under the step that picks them up.
 - Admin in Dutch and English (`@nuxtjs/i18n`, 0019): texts per feature and plugin, language switch in the user menu, browser language on the first visit.
 - Plugin loader: validation, per-plugin migrations, permissions, blocks, routes, MCP tools, hooks and jobs; plugins load at start-up.
 - Plugins in `shade/plugins/<name>/` (shared/server/admin/site + `plugin.ts`), one catalog; `packages/config` removed (0017).
-
-## 7. Field types as folders (0009)
-One folder per field type; the engine looks them up instead of switching over them.
-- Open from earlier phases: `FieldDate`, `FieldRelation`, `FieldFile`, `FieldBlocks`, slug derivation.
+- Field types as folders (`shade/fields/<kind>/`): the engine looks them up instead of switching over kinds.
 
 ## 8. Better Auth (0016)
 Editors move to Better Auth; visitor accounts added as a separate instance. The current login rules carry over
@@ -52,12 +49,14 @@ The `plugins` table replaces `ENABLED_PLUGINS` in `shade/plugins/catalog.ts`.
 - Tree operations, editor state (history, autosave, conflicts), preview bridge and live fragments, outline,
   block picker, inspector, toolbar.
 - Data sources, the List block, bindings and item templates.
-- Open from earlier phases: AI changes (list, diff, revert), API token screen, MCP server and tool handlers.
+- Open from earlier phases: AI changes (list, diff, revert), API token screen, MCP server and tool handlers,
+  the blocks field editor (`FieldBlocks`, a compact outline and inspector).
 
 ## 13. Foundation services and plugins (0012, 0014)
 Payments, email, scheduling, accounts, search, forms, analytics and redirects in core; server islands for
 personal parts; then the plugins on top (contact form, commerce with Mollie).
-- Open from earlier phases: S3 storage (aws4fetch, only when a client needs it).
+- Open from earlier phases: S3 storage (aws4fetch, only when a client needs it); documents (PDF) in the media
+  library, which the file field editor (`FieldFile`) needs.
 
 ## Before launch
 - One image for every client from a registry (0017): release pipeline, waves, backups before migrations.

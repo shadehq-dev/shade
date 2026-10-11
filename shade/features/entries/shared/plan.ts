@@ -1,6 +1,7 @@
 import type { FieldDescriptor } from './fields'
 import type { CollectionConfig } from './define'
 import { childTableName, columnName, MAX_IDENTIFIER_LENGTH, tableName, versionsTableName } from './naming'
+import { fieldType } from '../../../fields/shared'
 
 /*
  * The generator works in two steps, both pure functions:
@@ -65,8 +66,7 @@ export interface CollectionPlan {
   versions: TablePlan | null
 }
 
-/** Core tables collections may reference. */
-const MEDIA_TABLE = 'media'
+/** Core table versions reference (their author). */
 const USERS_TABLE = 'users'
 
 type Side = 'main' | 'versions'
@@ -207,100 +207,30 @@ function addFields(table: TablePlan, fields: readonly FieldDescriptor[], groupPa
       table.columns.push(column)
     }
 
-    switch (field.kind) {
-      case 'text':
-      case 'textarea':
-      case 'email':
-      case 'url':
-      case 'slug':
-        scalar({ kind: 'text' })
-        break
-      case 'number':
-        scalar(field.decimals ? { kind: 'numeric', scale: field.decimals } : { kind: 'integer' })
-        break
-      case 'toggle':
-        scalar({ kind: 'boolean' }, { notNull: true, default: 'false' })
-        break
-      case 'date':
-        scalar(field.time ? { kind: 'timestamptz' } : { kind: 'date' })
-        break
-      case 'select':
-        scalar({ kind: 'text' }, onMain ? { allowedValues: field.options.map(option => option.value) } : {})
-        break
-      case 'richtext':
-        scalar({ kind: 'jsonb', tsType: 'RichTextValue' })
-        break
-      case 'blocks':
-        table.columns.push({ name, fieldPath, type: { kind: 'jsonb', tsType: 'BlockTree' }, notNull: true, default: `'[]'::jsonb` })
-        break
-      case 'image':
-      case 'file':
-        table.columns.push({
-          name: `${name}_id`,
-          fieldPath,
-          type: { kind: 'uuid' },
-          notNull,
-          references: { table: MEDIA_TABLE, column: 'id', onDelete: restrict }
-        })
-        break
-      case 'relation':
-        if (field.many) {
-          const join: TablePlan = {
-            name: childTableName(table.name, name),
-            role: 'join',
-            fieldPath,
-            columns: [
-              ...childSystemColumns(table, context),
-              {
-                name: `${tableName(field.to)}_id`,
-                fieldPath,
-                type: { kind: 'uuid' },
-                notNull: onMain,
-                references: { table: tableName(field.to), column: 'id', onDelete: restrict }
-              }
-            ],
-            indexes: [],
-            children: []
-          }
-          join.indexes.push({ name: `${join.name}_parent_idx`, columns: ['parent_id', 'position'], unique: false })
-          table.children.push(join)
-        } else {
-          table.columns.push({
-            name: `${name}_id`,
-            fieldPath,
-            type: { kind: 'uuid' },
-            notNull,
-            references: { table: tableName(field.to), column: 'id', onDelete: restrict }
-          })
-        }
-        break
-      case 'link':
-        table.columns.push(
-          { name: `${name}_kind`, fieldPath, type: { kind: 'text' }, notNull, ...(onMain ? { allowedValues: ['page', 'url'], linkKind: true } : {}) },
-          { name: `${name}_page_id`, fieldPath, type: { kind: 'uuid' }, notNull: false, references: { table: tableName('pages'), column: 'id', onDelete: restrict } },
-          { name: `${name}_url`, fieldPath, type: { kind: 'text' }, notNull: false },
-          { name: `${name}_anchor`, fieldPath, type: { kind: 'text' }, notNull: false },
-          { name: `${name}_new_tab`, fieldPath, type: { kind: 'boolean' }, notNull: true, default: 'false' }
-        )
-        break
-      case 'group':
-        addFields(table, field.fields, path, context)
-        break
-      case 'repeater': {
+    fieldType(field).plan(field, {
+      name,
+      fieldPath,
+      notNull,
+      onMain,
+      onDelete: restrict,
+      scalar,
+      column: column => table.columns.push(column),
+      child: (role) => {
         const child: TablePlan = {
           name: childTableName(table.name, name),
-          role: 'repeater',
+          role,
           fieldPath,
           columns: childSystemColumns(table, context),
           indexes: [],
           children: []
         }
         child.indexes.push({ name: `${child.name}_parent_idx`, columns: ['parent_id', 'position'], unique: false })
-        addFields(child, field.fields, [], context)
         table.children.push(child)
-        break
-      }
-    }
+        return child
+      },
+      fields: (target, nested, prefix) => addFields(target === 'this' ? table : target, nested, target === 'this' ? [...groupPath, ...prefix] : prefix, context),
+      tableName
+    })
   }
 }
 
