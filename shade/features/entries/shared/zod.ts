@@ -6,13 +6,13 @@ import * as z from 'zod'
 import type { CollectionConfig } from './define'
 import type { InferFields } from './infer'
 
-export type EntrySchemaMode =
+export type EntrySchemaMode
   /** Full validation for publishing: required fields must be present. */
-  | 'publish'
+  = | 'publish'
   /** Drafts may be incomplete: required becomes optional, formats are still checked. */
-  | 'draft'
+    | 'draft'
   /** Partial update: every field optional, provided values fully checked. */
-  | 'patch'
+    | 'patch'
 
 const REQUIRED = 'Required'
 const RELATIVE_PATH = /^\/[^\s]*$/

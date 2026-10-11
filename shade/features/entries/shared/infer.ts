@@ -9,8 +9,8 @@ import type { CollectionConfig } from './define'
  * Mirrors the runtime Zod schema built by `buildEntrySchema`.
  */
 
-type ScalarValue<F> =
-  F extends { kind: 'text' | 'textarea' | 'email' | 'url' | 'slug' } ? string
+type ScalarValue<F>
+  = F extends { kind: 'text' | 'textarea' | 'email' | 'url' | 'slug' } ? string
     : F extends { kind: 'number' } ? number
       : F extends { kind: 'toggle' } ? boolean
         : F extends { kind: 'date' } ? string
@@ -26,8 +26,8 @@ type ScalarValue<F> =
                             : unknown
 
 /** Optional scalars are nullable; lists (repeater, many relation) are empty arrays instead; toggles default false. */
-type FieldValue<F> =
-  F extends { kind: 'repeater' | 'group' | 'toggle' | 'blocks' } | { kind: 'relation', many: true } ? ScalarValue<F>
+type FieldValue<F>
+  = F extends { kind: 'repeater' | 'group' | 'toggle' | 'blocks' } | { kind: 'relation', many: true } ? ScalarValue<F>
     : F extends { required: true } ? ScalarValue<F>
       : ScalarValue<F> | null
 

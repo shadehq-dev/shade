@@ -1,6 +1,6 @@
 import type { FieldDescriptor } from './fields'
 import type { CollectionConfig } from './define'
-import { planCollection, type TablePlan } from '../server/generate/plan'
+import { planCollection, type TablePlan } from './plan'
 import { columnName, RESERVED_NAMES, snakeCase, tableName } from './naming'
 
 // Same pattern as the block registry: filled once at startup (API) or at import time (admin, site).

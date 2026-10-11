@@ -42,7 +42,7 @@ export function parseCreateAdminArgs(argv: string[]): CreateAdminArgs {
       allowPositionals: false
     }))
   } catch (error) {
-    throw new Error(`${(error as Error).message}\n${USAGE}`)
+    throw new Error(`${(error as Error).message}\n${USAGE}`, { cause: error })
   }
   const email = values.email?.trim()
   const name = values.name?.trim()

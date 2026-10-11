@@ -96,4 +96,3 @@ export const COLLECTION_TOOLS = [
   createDraftEntryTool,
   updateDraftEntryTool
 ] as const
-

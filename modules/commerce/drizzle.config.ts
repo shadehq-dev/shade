@@ -3,7 +3,9 @@ import { defineConfig } from 'drizzle-kit'
 // Module migrations live next to the module and are tracked in their own migrations table.
 try {
   process.loadEnvFile('../../.env')
-} catch {}
+} catch {
+  // No .env file: use the environment as it is.
+}
 
 export default defineConfig({
   dialect: 'postgresql',

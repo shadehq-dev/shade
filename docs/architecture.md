@@ -31,23 +31,33 @@ shade/
                    db/ (client, migrations, test database, column helpers), modules/ (module contract and loader)
   features/
     users/         shared/ auth types and inputs      server/ users.sql.ts, users service, crypto
+                   admin/  login, account, users and API token screens, useSession
     audit/         shared/ audit types                 server/ audit.sql.ts, recordAudit, listAudit
     media/         shared/ media types                 server/ media.sql.ts, media service, images, storage
-    entries/       shared/ collection definitions, fields, values, validation, built-in collections
-                   server/ generated tables, collection service, mapping, filters, references, generator
+                   admin/  media library, detail, focal point, picker, useMedia
+    entries/       shared/ collection definitions, fields, values, validation, table planner, built-in collections
+                   server/ generated tables, collection service, mapping, filters, references, code generator
+                   admin/  collection list and entry screens, EntryForm
     pages/         shared/ page types                  server/ pages facade
+                   admin/  pages list, visual editor, page settings, versions
     layout/        shared/ navigation and footer types server/ published layout
-    site/          shared/ theme and settings types    server/ site.sql.ts, theme and settings service
+    settings/      shared/ theme and settings types    server/ settings.sql.ts, theme and settings service
+                   admin/  theme and settings screens
     publishing/    shared/ public read models, preview bridge
                    server/ deploys.sql.ts, public read service, preview tokens, deploy trigger
-    ai/            server/ MCP server and tools, AI changes
+                   admin/  deploy status
+    ai/            server/ MCP server and tools, AI changes      admin/ AI changes screen
   blocks/          block definitions, registry, validation, tree helpers and the Astro components
   sdk/             typed read client for the site
   exports/         the package entry points `schema` and `core` (barrels over the features)
 ```
 
 - `shared/` is browser-safe: types and input schemas only. `server/` holds tables (`*.sql.ts`), services and
-  their tests. Admin screens and site components move into `admin/` and `site/` parts later (roadmap step 5).
+  their tests. `admin/` holds the feature's admin screens: `pages/` (routes, Nuxt file naming), `components/`,
+  `composables/` and `utils/` (auto-imported). `apps/admin/modules/shade-features.ts` mounts them like the app's
+  own `app/` folder. Site components join as `site/` parts with the site rendering work (roadmap step 11).
+- `apps/admin/app/` keeps the shell: layout and sidebar, login guard, dashboard, the field editors (until field
+  types get their own folders, step 7), the block form and the instance's collections (`useCollections`).
 - Inside `shade/`, files import each other directly by relative path, never through `exports/`.
 - Every database object is declared in a `*.sql.ts` file; `drizzle.config.ts` reads them all, and
   `platform/db/tables.ts` re-exports them for `createDb`.
@@ -72,12 +82,12 @@ The apps import by subpath:
 | `modules/*` | Optional extension modules, enabled in `packages/config/src/modules.ts`. See docs/modules.md. |
 | `e2e` | Playwright browser tests (`pnpm test:e2e`). |
 
-Rules:
+Rules (checked by `pnpm lint`: `no-restricted-imports` in `eslint.config.mjs` and `apps/admin/eslint.config.mjs`):
 
 - **`shared/` depends on nothing but zod and other `shared/` parts.** Anything shared crosses into the browser as a schema type.
 - **Services never import an HTTP framework, Astro or `process.env`.** Everything they need arrives through `ServiceContext`.
 - **Only apps/admin reads the environment** (`apps/admin/server/app/config.ts`, parsed once at start).
-- **The admin and the site never import services or db.** The admin calls `/api`; the site calls the
+- **`admin/` and `site/` parts, the admin shell and the site never import services or db.** The admin calls `/api`; the site calls the
   read API through the sdk, so it can build anywhere.
 - **Client sites never use Nuxt UI.** Blocks style themselves with theme CSS variables only.
 - The package exports TypeScript source. Nuxt, Astro and Vitest compile it directly; `nuxt build` bundles the

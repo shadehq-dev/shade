@@ -3,7 +3,9 @@ import { defineConfig } from 'drizzle-kit'
 // drizzle-kit runs from shade/; load the repo-root .env when present.
 try {
   process.loadEnvFile('../.env')
-} catch {}
+} catch {
+  // No .env file: use the environment as it is.
+}
 
 const url = process.env.DATABASE_URL
 if (!url) throw new Error('DATABASE_URL is not set (see .env.example)')

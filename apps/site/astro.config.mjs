@@ -6,7 +6,9 @@ import { staticMedia } from './src/integrations/static-media.ts'
 // Load the repo-root .env for local builds (Coolify injects real env vars in production).
 try {
   process.loadEnvFile('../../.env')
-} catch {}
+} catch {
+  // No .env file: use the environment as it is.
+}
 
 export default defineConfig({
   site: process.env.SITE_URL || 'http://localhost:4321',

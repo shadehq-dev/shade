@@ -4,7 +4,7 @@ import type { ImageValue, LinkValue } from './values'
 import { defineCollection, type EntryData } from './index'
 import type { footerCollection, navigationCollection, pagesCollection } from './builtin'
 
-const teamMembers = defineCollection({
+export const teamMembers = defineCollection({
   slug: 'team-members',
   labels: { singular: 'Team member', plural: 'Team members' },
   fields: [

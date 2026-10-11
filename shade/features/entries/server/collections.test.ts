@@ -8,7 +8,6 @@ import type { ErrorCode } from '../../../platform/common'
 import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ServiceContext } from '../../../platform/context'
-import { noopHooks } from '../../../platform/hooks'
 import { registerCollectionActions, resetPermissions } from '../../../platform/permissions'
 import {
   createEntry,
@@ -166,7 +165,7 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
     expect(await titles({ status: 'published' })).toEqual(['Alpha'])
     expect(await titles({ search: '50%', sort: 'title' })).toEqual(['Gamma 50%'])
     expect(await titles({ where: { slug: { in: ['alpha', 'gamma'] } }, sort: 'title' })).toEqual(['Alpha', 'Gamma 50%'])
-    expect(await titles({ where: { 'seo.noindex': { eq: false }, title: { contains: 'ET' } } })).toEqual(['Beta'])
+    expect(await titles({ where: { 'seo.noindex': { eq: false }, 'title': { contains: 'ET' } } })).toEqual(['Beta'])
 
     const error = await expectCode(listEntries(admin(), 'pages', { where: { content: { eq: 1 }, title: { gt: 3 }, nope: { eq: 1 } } }), 'VALIDATION')
     expect(error.issues?.map(issue => issue.path).sort()).toEqual(['where.content', 'where.nope', 'where.title.gt'])

@@ -17,11 +17,11 @@ are listed below under the step that picks them up.
 - One `shade` package for the shared code (0009, first step).
 - Server code grouped by feature (`shade/platform`, `shade/features/<name>/shared|server`), one Drizzle config over every `*.sql.ts`.
 - Admin screens and API in one Nuxt app, `apps/admin` (0010); memory measured (+7 MB idle, +12 MB under load).
+- Admin screens in feature folders (`features/<name>/admin`), mounted by the feature loader; lint for every package with the folder rules, in CI.
 
-## 5. Admin and site parts in feature folders (0009, 0019)
-- Admin screens and site components move into `features/<name>/admin|site`, loaded by the feature loader.
-- Lint rules for the folder boundaries; every package is linted.
-- Admin i18n set up while the screens move (Dutch and English); confirm the dependency first.
+## 5. Admin translations (0019)
+- `@nuxtjs/i18n` (confirmed): every admin text through translation keys, Dutch and English, per feature.
+- Each editor picks their admin language; the default follows the browser. Dates and numbers per language.
 - Open from earlier phases: module sidebar badges.
 
 ## 6. Plugins as folders (0011)
@@ -52,6 +52,7 @@ Client admins turn plugins on and off in the CMS, with the guided turn-off steps
 - `themeToCssVariables`, block rendering (`Image`, rich text, buttons, the starter and layout blocks),
   header and footer, static media copied into the build.
 - Theme page as a full-page editor with preview (0008, 0018).
+- Site components (header, footer, images) move into `features/<name>/site` parts.
 
 ## 12. Visual editor and data sources (0013)
 - Tree operations, editor state (history, autosave, conflicts), preview bridge and live fragments, outline,

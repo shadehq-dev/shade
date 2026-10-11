@@ -3,7 +3,7 @@ import type { FieldDescriptor } from '../../shared/fields'
 import { describe, expect, it } from 'vitest'
 import { footerCollection, navigationCollection, pagesCollection } from '../../shared/builtin'
 import { defineCollection, type CollectionConfig } from '../../shared/define'
-import { planCollection, type ColumnPlan, type TablePlan } from './plan'
+import { planCollection, type ColumnPlan, type TablePlan } from '../../shared/plan'
 import { renderDrizzleSchema } from './render'
 
 const collection = (fields: readonly FieldDescriptor[], extra: Partial<CollectionConfig> = {}) =>

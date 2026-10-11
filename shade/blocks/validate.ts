@@ -5,9 +5,9 @@ import type { BlockDefinition } from './define'
 import { nestingProblem } from './nesting'
 import { getBlock } from './registry'
 
-export type ValidateBlockTreeResult =
-  | { ok: true, tree: BlockTree }
-  | { ok: false, issues: ValidationIssue[] }
+export type ValidateBlockTreeResult
+  = | { ok: true, tree: BlockTree }
+    | { ok: false, issues: ValidationIssue[] }
 
 export interface ValidateBlockTreeOptions {
   /** Maximum nesting depth (0 = top level). Default 3. */
