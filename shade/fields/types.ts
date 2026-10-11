@@ -19,6 +19,11 @@ export interface SchemaContext {
   required: boolean
   /** Strict object schema of nested fields, in the same mode. */
   object: (fields: readonly FieldDescriptor[]) => z.ZodType
+  /**
+   * A list item: like `object`, plus an optional `id` (the stored item's id, so saving updates it in place and its
+   * translations stay attached, decision 0015).
+   */
+  item: (fields: readonly FieldDescriptor[]) => z.ZodType
   /** Applies missing-value handling with `fallback` (see `withPresence`). */
   presence: (schema: z.ZodType, fallback: unknown) => z.ZodType
 }

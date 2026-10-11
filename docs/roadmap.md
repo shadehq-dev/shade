@@ -22,6 +22,8 @@ are listed below under the step that picks them up.
 - Plugin loader: validation, per-plugin migrations, permissions, blocks, routes, MCP tools, hooks and jobs; plugins load at start-up.
 - Plugins in `shade/plugins/<name>/` (shared/server/admin/site + `plugin.ts`), one catalog; `packages/config` removed (0017).
 - Editors sign in with Better Auth (0016): sessions and passwords on SHADE's tables; roles, audit and API tokens stay SHADE's.
+- Content in every language: `_locales` tables, entries read and saved per language with fallbacks, block text per
+  language, snapshots and restores with every language; repeater items keep their ids.
 - Languages in site settings (0015): default and others, hidden while prepared; `translatable` on fields.
 - Two-factor (authenticator app, backup codes) and passkeys for editors; admins can reset two-factor.
 - Request protection: Postgres-backed rate limits (sign-in, MCP, plugin routes), idempotency keys, webhook signatures.
@@ -29,9 +31,6 @@ are listed below under the step that picks them up.
 
 ## 9. Multi-language (0015)
 Storage design: 0015, "Implementation design".
-- Per-table `_locales` tables from the generator; entry reads and writes per language, fallback with the paths
-  that fell back; translated slugs unique per language.
-- Block text per language in page versions.
 - The entry editor's language switch with missing-translation warnings; media alt text per language.
 
 ## 10. Plugin switch and settings (0011)

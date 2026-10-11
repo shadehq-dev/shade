@@ -38,6 +38,13 @@ const hero = (id: string, headline: string, extra: Record<string, unknown> = {})
   }
 })
 
+/** Entry data without the `id`s list items carry, for comparing with what was sent. */
+function withoutIds(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(withoutIds)
+  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).filter(([key]) => key !== 'id').map(([key, child]) => [key, withoutIds(child)]))
+  return value
+}
+
 describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
   let test: TestDatabase
   let deploys: string[]
@@ -188,14 +195,17 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
       cta: { label: 'Contact', link: { kind: 'url', url: '/contact', newTab: false } }
     }
     const saved = await saveEntry(admin(), 'navigation', '1', { data, baseVersionId: null })
-    expect(saved.data).toEqual(data)
-    expect((await getSingleton(admin(), 'navigation')).data).toEqual(data)
+    expect(withoutIds(saved.data)).toEqual(data)
+    expect(withoutIds((await getSingleton(admin(), 'navigation')).data)).toEqual(data)
 
-    // Reordering rewrites positions; the snapshot keeps the old order.
-    const reordered = await saveEntry(admin(), 'navigation', '1', { data: { ...data, items: [data.items[1], data.items[0]] }, baseVersionId: saved.meta.latestVersionId })
-    expect((reordered.data.items as { label: string }[]).map(item => item.label)).toEqual(['Docs', 'About'])
+    // Items come back with their ids; reordering by id moves the same rows (their ids stay), and the snapshot keeps
+    // the old order.
+    const items = saved.data.items as { id: string, label: string }[]
+    expect(items.every(item => typeof item.id === 'string')).toBe(true)
+    const reordered = await saveEntry(admin(), 'navigation', '1', { data: { ...saved.data, items: [items[1], items[0]] }, baseVersionId: saved.meta.latestVersionId })
+    expect((reordered.data.items as { id: string, label: string }[]).map(item => [item.label, item.id])).toEqual([['Docs', items[1]!.id], ['About', items[0]!.id]])
     const snapshot = await getEntryVersion(admin(), 'navigation', '1', saved.meta.latestVersionId!)
-    expect(snapshot.data).toEqual(data)
+    expect(withoutIds(snapshot.data)).toEqual(data)
 
     await expectCode(saveEntry(admin(), 'navigation', '2', { data, baseVersionId: null }), 'NOT_FOUND')
     await expectCode(deleteEntry(admin(), 'navigation', '1'), 'VALIDATION')

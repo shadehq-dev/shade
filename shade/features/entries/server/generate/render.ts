@@ -77,6 +77,7 @@ function tablesOf(plan: CollectionPlan): TablePlan[] {
   const out: TablePlan[] = []
   const visit = (table: TablePlan) => {
     out.push(table)
+    if (table.locales) out.push(table.locales)
     table.children.forEach(visit)
   }
   visit(plan.main)
@@ -114,6 +115,14 @@ function renderTable(plan: CollectionPlan, table: TablePlan, used: Used): string
       const helper = plan.singleton ? 'versionIntegerParent' : 'versionUuidParent'
       used.helpers.add('versionColumns').add(helper)
       columns.push('...versionColumns()', `parentId: ${helper}((): AnyPgColumn => ${camel(parentId!.references!.table)}.id)`)
+      break
+    }
+    case 'locales': {
+      const kind = parentId!.type.kind === 'integer' ? 'integer' : 'uuid'
+      used.helpers.add('localeColumns')
+      used.pgCore.add(kind).add('foreignKey')
+      columns.push('...localeColumns()', `parentId: ${kind}('parent_id').notNull()`)
+      extras.push(`foreignKey({ name: ${quote(`${table.name}_parent_fk`)}, columns: [t.parentId], foreignColumns: [${camel(parentId!.references!.table)}.id] }).onDelete('cascade')`)
       break
     }
     case 'repeater':
@@ -223,12 +232,25 @@ function renderLookup(plans: readonly CollectionPlan[]): string {
     visit(root)
     return entries.length ? `{ ${entries.join(', ')} }` : '{}'
   }
+  /** Locale tables by field path of the table they belong to (`''` for the main or versions table itself). */
+  const localeMap = (root: TablePlan | null) => {
+    if (!root) return '{}'
+    const entries: string[] = []
+    const visit = (table: TablePlan) => {
+      if (table.locales) entries.push(`${quote(table.fieldPath.join('.'))}: ${camel(table.locales.name)}`)
+      table.children.forEach(visit)
+    }
+    visit(root)
+    return entries.length ? `{ ${entries.join(', ')} }` : '{}'
+  }
   const blocks = plans.map(plan => [
     `  ${key(plan.slug)}: {`,
     `    main: ${camel(plan.main.name)},`,
     `    versions: ${plan.versions ? camel(plan.versions.name) : 'null'},`,
     `    children: ${childMap(plan.main)},`,
-    `    versionChildren: ${childMap(plan.versions)}`,
+    `    versionChildren: ${childMap(plan.versions)},`,
+    `    locales: ${localeMap(plan.main)},`,
+    `    versionLocales: ${localeMap(plan.versions)}`,
     '  }'
   ].join('\n'))
   return `export const collectionTables = {\n${blocks.join(',\n')}\n} as const`

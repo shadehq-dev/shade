@@ -4,12 +4,13 @@
  */
 import type { BlockTree } from '../../../blocks/types'
 import { sql } from 'drizzle-orm'
-import { boolean, check, foreignKey, index, integer, jsonb, pgTable, text, uuid, type AnyPgColumn } from 'drizzle-orm/pg-core'
+import { boolean, check, foreignKey, index, integer, jsonb, pgTable, text, uniqueIndex, uuid, type AnyPgColumn } from 'drizzle-orm/pg-core'
 import {
   auditColumns,
   childColumns,
   entryId,
   linkKindCheck,
+  localeColumns,
   publishingColumns,
   singletonCheck,
   singletonId,
@@ -39,6 +40,20 @@ export const pages = pgTable('pages', {
   index('pages_updated_at_idx').on(t.updatedAt)
 ])
 
+export const pagesLocales = pgTable('pages_locales', {
+  ...localeColumns(),
+  parentId: uuid('parent_id').notNull(),
+  title: text('title'),
+  slug: text('slug'),
+  seoTitle: text('seo_title'),
+  seoDescription: text('seo_description'),
+  content: jsonb('content')
+}, t => [
+  foreignKey({ name: 'pages_locales_parent_fk', columns: [t.parentId], foreignColumns: [pages.id] }).onDelete('cascade'),
+  uniqueIndex('pages_locales_parent_locale_unique').on(t.parentId, t.locale),
+  uniqueIndex('pages_locales_locale_slug_unique').on(t.locale, t.slug)
+])
+
 export const pagesVersions = pgTable('pages_versions', {
   ...versionColumns(),
   parentId: versionUuidParent((): AnyPgColumn => pages.id),
@@ -52,6 +67,19 @@ export const pagesVersions = pgTable('pages_versions', {
   content: jsonb('content').$type<BlockTree>().notNull().default([])
 }, t => [
   index('pages_versions_parent_idx').on(t.parentId, t.versionCreatedAt)
+])
+
+export const pagesVersionsLocales = pgTable('pages_versions_locales', {
+  ...localeColumns(),
+  parentId: uuid('parent_id').notNull(),
+  title: text('title'),
+  slug: text('slug'),
+  seoTitle: text('seo_title'),
+  seoDescription: text('seo_description'),
+  content: jsonb('content')
+}, t => [
+  foreignKey({ name: 'pages_versions_locales_parent_fk', columns: [t.parentId], foreignColumns: [pagesVersions.id] }).onDelete('cascade'),
+  uniqueIndex('pages_versions_locales_parent_locale_unique').on(t.parentId, t.locale)
 ])
 
 // ─── navigation (singleton) ───────────────────────────────────────────────────────────────────────
@@ -71,6 +99,15 @@ export const navigation = pgTable('navigation', {
   linkKindCheck('navigation_cta_link_kind_check', t.ctaLinkKind)
 ])
 
+export const navigationLocales = pgTable('navigation_locales', {
+  ...localeColumns(),
+  parentId: integer('parent_id').notNull(),
+  ctaLabel: text('cta_label')
+}, t => [
+  foreignKey({ name: 'navigation_locales_parent_fk', columns: [t.parentId], foreignColumns: [navigation.id] }).onDelete('cascade'),
+  uniqueIndex('navigation_locales_parent_locale_unique').on(t.parentId, t.locale)
+])
+
 export const navigationItems = pgTable('navigation_items', {
   ...childColumns(),
   parentId: integer('parent_id').notNull(),
@@ -84,6 +121,15 @@ export const navigationItems = pgTable('navigation_items', {
   foreignKey({ name: 'navigation_items_parent_fk', columns: [t.parentId], foreignColumns: [navigation.id] }).onDelete('cascade'),
   index('navigation_items_parent_idx').on(t.parentId, t.position),
   linkKindCheck('navigation_items_link_kind_check', t.linkKind)
+])
+
+export const navigationItemsLocales = pgTable('navigation_items_locales', {
+  ...localeColumns(),
+  parentId: uuid('parent_id').notNull(),
+  label: text('label')
+}, t => [
+  foreignKey({ name: 'navigation_items_locales_parent_fk', columns: [t.parentId], foreignColumns: [navigationItems.id] }).onDelete('cascade'),
+  uniqueIndex('navigation_items_locales_parent_locale_unique').on(t.parentId, t.locale)
 ])
 
 export const navigationItemsChildren = pgTable('navigation_items_children', {
@@ -101,6 +147,15 @@ export const navigationItemsChildren = pgTable('navigation_items_children', {
   linkKindCheck('navigation_items_children_link_kind_check', t.linkKind)
 ])
 
+export const navigationItemsChildrenLocales = pgTable('navigation_items_children_locales', {
+  ...localeColumns(),
+  parentId: uuid('parent_id').notNull(),
+  label: text('label')
+}, t => [
+  foreignKey({ name: 'navigation_items_children_locales_parent_fk', columns: [t.parentId], foreignColumns: [navigationItemsChildren.id] }).onDelete('cascade'),
+  uniqueIndex('navigation_items_children_locales_parent_locale_unique').on(t.parentId, t.locale)
+])
+
 export const navigationVersions = pgTable('navigation_versions', {
   ...versionColumns(),
   parentId: versionIntegerParent((): AnyPgColumn => navigation.id),
@@ -112,6 +167,15 @@ export const navigationVersions = pgTable('navigation_versions', {
   ctaLinkNewTab: boolean('cta_link_new_tab').notNull().default(false)
 }, t => [
   index('navigation_versions_parent_idx').on(t.parentId, t.versionCreatedAt)
+])
+
+export const navigationVersionsLocales = pgTable('navigation_versions_locales', {
+  ...localeColumns(),
+  parentId: uuid('parent_id').notNull(),
+  ctaLabel: text('cta_label')
+}, t => [
+  foreignKey({ name: 'navigation_versions_locales_parent_fk', columns: [t.parentId], foreignColumns: [navigationVersions.id] }).onDelete('cascade'),
+  uniqueIndex('navigation_versions_locales_parent_locale_unique').on(t.parentId, t.locale)
 ])
 
 export const navigationVersionsItems = pgTable('navigation_versions_items', {
@@ -128,6 +192,15 @@ export const navigationVersionsItems = pgTable('navigation_versions_items', {
   index('navigation_versions_items_parent_idx').on(t.parentId, t.position)
 ])
 
+export const navigationVersionsItemsLocales = pgTable('navigation_versions_items_locales', {
+  ...localeColumns(),
+  parentId: uuid('parent_id').notNull(),
+  label: text('label')
+}, t => [
+  foreignKey({ name: 'navigation_versions_items_locales_parent_fk', columns: [t.parentId], foreignColumns: [navigationVersionsItems.id] }).onDelete('cascade'),
+  uniqueIndex('navigation_versions_items_locales_parent_locale_unique').on(t.parentId, t.locale)
+])
+
 export const navigationVersionsItemsChildren = pgTable('navigation_versions_items_children', {
   ...childColumns(),
   parentId: uuid('parent_id').notNull(),
@@ -142,6 +215,15 @@ export const navigationVersionsItemsChildren = pgTable('navigation_versions_item
   index('navigation_versions_items_children_parent_idx').on(t.parentId, t.position)
 ])
 
+export const navigationVersionsItemsChildrenLocales = pgTable('navigation_versions_items_children_locales', {
+  ...localeColumns(),
+  parentId: uuid('parent_id').notNull(),
+  label: text('label')
+}, t => [
+  foreignKey({ name: 'navigation_versions_items_children_locales_parent_fk', columns: [t.parentId], foreignColumns: [navigationVersionsItemsChildren.id] }).onDelete('cascade'),
+  uniqueIndex('navigation_versions_items_children_locales_parent_locale_unique').on(t.parentId, t.locale)
+])
+
 // ─── footer (singleton) ───────────────────────────────────────────────────────────────────────────
 
 export const footer = pgTable('footer', {
@@ -153,6 +235,15 @@ export const footer = pgTable('footer', {
   singletonCheck('footer', t.id)
 ])
 
+export const footerLocales = pgTable('footer_locales', {
+  ...localeColumns(),
+  parentId: integer('parent_id').notNull(),
+  copyright: text('copyright')
+}, t => [
+  foreignKey({ name: 'footer_locales_parent_fk', columns: [t.parentId], foreignColumns: [footer.id] }).onDelete('cascade'),
+  uniqueIndex('footer_locales_parent_locale_unique').on(t.parentId, t.locale)
+])
+
 export const footerColumns = pgTable('footer_columns', {
   ...childColumns(),
   parentId: integer('parent_id').notNull(),
@@ -160,6 +251,15 @@ export const footerColumns = pgTable('footer_columns', {
 }, t => [
   foreignKey({ name: 'footer_columns_parent_fk', columns: [t.parentId], foreignColumns: [footer.id] }).onDelete('cascade'),
   index('footer_columns_parent_idx').on(t.parentId, t.position)
+])
+
+export const footerColumnsLocales = pgTable('footer_columns_locales', {
+  ...localeColumns(),
+  parentId: uuid('parent_id').notNull(),
+  title: text('title')
+}, t => [
+  foreignKey({ name: 'footer_columns_locales_parent_fk', columns: [t.parentId], foreignColumns: [footerColumns.id] }).onDelete('cascade'),
+  uniqueIndex('footer_columns_locales_parent_locale_unique').on(t.parentId, t.locale)
 ])
 
 export const footerColumnsLinks = pgTable('footer_columns_links', {
@@ -175,6 +275,15 @@ export const footerColumnsLinks = pgTable('footer_columns_links', {
   foreignKey({ name: 'footer_columns_links_parent_fk', columns: [t.parentId], foreignColumns: [footerColumns.id] }).onDelete('cascade'),
   index('footer_columns_links_parent_idx').on(t.parentId, t.position),
   linkKindCheck('footer_columns_links_link_kind_check', t.linkKind)
+])
+
+export const footerColumnsLinksLocales = pgTable('footer_columns_links_locales', {
+  ...localeColumns(),
+  parentId: uuid('parent_id').notNull(),
+  label: text('label')
+}, t => [
+  foreignKey({ name: 'footer_columns_links_locales_parent_fk', columns: [t.parentId], foreignColumns: [footerColumnsLinks.id] }).onDelete('cascade'),
+  uniqueIndex('footer_columns_links_locales_parent_locale_unique').on(t.parentId, t.locale)
 ])
 
 export const footerSocial = pgTable('footer_social', {
@@ -196,6 +305,15 @@ export const footerVersions = pgTable('footer_versions', {
   index('footer_versions_parent_idx').on(t.parentId, t.versionCreatedAt)
 ])
 
+export const footerVersionsLocales = pgTable('footer_versions_locales', {
+  ...localeColumns(),
+  parentId: uuid('parent_id').notNull(),
+  copyright: text('copyright')
+}, t => [
+  foreignKey({ name: 'footer_versions_locales_parent_fk', columns: [t.parentId], foreignColumns: [footerVersions.id] }).onDelete('cascade'),
+  uniqueIndex('footer_versions_locales_parent_locale_unique').on(t.parentId, t.locale)
+])
+
 export const footerVersionsColumns = pgTable('footer_versions_columns', {
   ...childColumns(),
   parentId: uuid('parent_id').notNull(),
@@ -203,6 +321,15 @@ export const footerVersionsColumns = pgTable('footer_versions_columns', {
 }, t => [
   foreignKey({ name: 'footer_versions_columns_parent_fk', columns: [t.parentId], foreignColumns: [footerVersions.id] }).onDelete('cascade'),
   index('footer_versions_columns_parent_idx').on(t.parentId, t.position)
+])
+
+export const footerVersionsColumnsLocales = pgTable('footer_versions_columns_locales', {
+  ...localeColumns(),
+  parentId: uuid('parent_id').notNull(),
+  title: text('title')
+}, t => [
+  foreignKey({ name: 'footer_versions_columns_locales_parent_fk', columns: [t.parentId], foreignColumns: [footerVersionsColumns.id] }).onDelete('cascade'),
+  uniqueIndex('footer_versions_columns_locales_parent_locale_unique').on(t.parentId, t.locale)
 ])
 
 export const footerVersionsColumnsLinks = pgTable('footer_versions_columns_links', {
@@ -217,6 +344,15 @@ export const footerVersionsColumnsLinks = pgTable('footer_versions_columns_links
 }, t => [
   foreignKey({ name: 'footer_versions_columns_links_parent_fk', columns: [t.parentId], foreignColumns: [footerVersionsColumns.id] }).onDelete('cascade'),
   index('footer_versions_columns_links_parent_idx').on(t.parentId, t.position)
+])
+
+export const footerVersionsColumnsLinksLocales = pgTable('footer_versions_columns_links_locales', {
+  ...localeColumns(),
+  parentId: uuid('parent_id').notNull(),
+  label: text('label')
+}, t => [
+  foreignKey({ name: 'footer_versions_columns_links_locales_parent_fk', columns: [t.parentId], foreignColumns: [footerVersionsColumnsLinks.id] }).onDelete('cascade'),
+  uniqueIndex('footer_versions_columns_links_locales_parent_locale_unique').on(t.parentId, t.locale)
 ])
 
 export const footerVersionsSocial = pgTable('footer_versions_social', {
@@ -240,19 +376,25 @@ export const collectionTables = {
     main: pages,
     versions: pagesVersions,
     children: {},
-    versionChildren: {}
+    versionChildren: {},
+    locales: { '': pagesLocales },
+    versionLocales: { '': pagesVersionsLocales }
   },
   navigation: {
     main: navigation,
     versions: navigationVersions,
     children: { 'items': navigationItems, 'items.children': navigationItemsChildren },
-    versionChildren: { 'items': navigationVersionsItems, 'items.children': navigationVersionsItemsChildren }
+    versionChildren: { 'items': navigationVersionsItems, 'items.children': navigationVersionsItemsChildren },
+    locales: { '': navigationLocales, 'items': navigationItemsLocales, 'items.children': navigationItemsChildrenLocales },
+    versionLocales: { '': navigationVersionsLocales, 'items': navigationVersionsItemsLocales, 'items.children': navigationVersionsItemsChildrenLocales }
   },
   footer: {
     main: footer,
     versions: footerVersions,
     children: { 'columns': footerColumns, 'columns.links': footerColumnsLinks, 'social': footerSocial },
-    versionChildren: { 'columns': footerVersionsColumns, 'columns.links': footerVersionsColumnsLinks, 'social': footerVersionsSocial }
+    versionChildren: { 'columns': footerVersionsColumns, 'columns.links': footerVersionsColumnsLinks, 'social': footerVersionsSocial },
+    locales: { '': footerLocales, 'columns': footerColumnsLocales, 'columns.links': footerColumnsLinksLocales },
+    versionLocales: { '': footerVersionsLocales, 'columns': footerVersionsColumnsLocales, 'columns.links': footerVersionsColumnsLinksLocales }
   }
 } as const
 

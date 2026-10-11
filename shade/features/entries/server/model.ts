@@ -18,6 +18,8 @@ export interface Side {
   table: PgTable
   /** Repeater and join tables keyed by field path (`items`, `items.children`). */
   children: Record<string, PgTable>
+  /** `_locales` tables keyed by the field path of the table they belong to (`''` for this side's own table). */
+  locales: Record<string, PgTable>
 }
 
 export interface Model {
@@ -37,6 +39,8 @@ type GeneratedTables = Record<string, {
   versions: PgTable | null
   children: Record<string, PgTable>
   versionChildren: Record<string, PgTable>
+  locales?: Record<string, PgTable>
+  versionLocales?: Record<string, PgTable>
 }>
 
 /**
@@ -57,8 +61,8 @@ export function resolveModel(slug: string): Model {
     fields: config.fields,
     drafts,
     singleton: config.singleton === true,
-    main: { kind: 'main', table: generated.main, children: generated.children },
-    versions: drafts && generated.versions ? { kind: 'versions', table: generated.versions, children: generated.versionChildren } : null,
+    main: { kind: 'main', table: generated.main, children: generated.children, locales: generated.locales ?? {} },
+    versions: drafts && generated.versions ? { kind: 'versions', table: generated.versions, children: generated.versionChildren, locales: generated.versionLocales ?? {} } : null,
     titleField: config.titleField ?? config.fields.find(field => field.kind === 'text')?.name ?? null
   }
 }

@@ -13,7 +13,9 @@ import { conflict, notFound, parseInput, validation } from '../../../platform/er
 import { assertCan } from '../../../platform/permissions'
 import { normalizeUuid, pageOf, toIso, toIsoOrNull } from '../../../platform/service-helpers'
 import { recordAudit } from '../../audit/server/audit'
-import { loadData, toColumns, writeLists, type Data, type Row } from './mapping'
+import { loadData, toColumns, writeLists, type Data, type ItemIds, type Row } from './mapping'
+import { applyTranslation, cleanTranslation, hasTranslatable, loadTranslations, translationSchema, writeTranslations, type Translations } from './translations'
+import { readLanguages } from '../../settings/server/settings'
 import { column, resolveModel, type Model } from './model'
 import { orderSql, searchSql, whereSql } from './filters'
 import { altTextIssues, collectReferences, findPageLinks, findReferrers, missingReferenceIssues, titleOf } from './refs'
@@ -103,9 +105,37 @@ async function readEntries(db: DbOrTx, model: Model, rows: Row[]): Promise<Entry
   return rows.map((row, index) => toEntry(model, row, data[index]!))
 }
 
-async function readEntry(db: DbOrTx, model: Model, key: Key): Promise<Entry | null> {
+async function readEntry(db: DbOrTx, model: Model, key: Key, locale?: string): Promise<Entry | null> {
   const rows = await db.select().from(model.main.table).where(eq(idColumn(model), key)) as Row[]
-  return rows[0] ? (await readEntries(db, model, rows))[0]! : null
+  if (!rows[0]) return null
+  const entry = (await readEntries(db, model, rows))[0]!
+  if (!locale) return entry
+  const [translations] = await loadTranslations(db, model.main, model.fields, rows)
+  return inLanguage(model, entry, locale, translations!)
+}
+
+/** `entry` in `locale`: its translation laid over the default language, with what fell back. */
+function inLanguage<T extends { data: Data }>(model: Model, entry: T, locale: string, translations: Translations): T & { locale: string, missing: string[] } {
+  const merged = applyTranslation(model.fields, entry.data, translations[locale])
+  return { ...entry, data: merged.data, locale, missing: merged.missing }
+}
+
+/**
+ * The language to read in: `undefined` for the default language (or a request without one); VALIDATION for a code
+ * that is not one of the site's languages.
+ */
+async function languageOf(db: DbOrTx, locale: string | undefined): Promise<string | undefined> {
+  if (!locale) return undefined
+  const languages = await readLanguages(db)
+  if (locale === languages.default) return undefined
+  if (!languages.others.some(other => other.code === locale)) throw validation('Invalid input', [{ path: 'locale', message: `"${locale}" is not one of the site's languages` }])
+  return locale
+}
+
+/** Entry with `meta.locale` / `meta.missing` when read in another language. */
+function withLanguageMeta(entry: Entry & { locale?: string, missing?: string[] }): Entry {
+  const { locale, missing, ...rest } = entry
+  return locale ? { ...rest, meta: { ...rest.meta, locale, missing } } : rest
 }
 
 async function lockRow(tx: DbOrTx, model: Model, key: Key): Promise<Row | undefined> {
@@ -164,18 +194,20 @@ function uniqueConflict(model: Model, error: unknown): never | void {
   for (let e: unknown = error; e && typeof e === 'object'; e = (e as { cause?: unknown }).cause) {
     const pg = e as { code?: string, constraint_name?: string }
     if (pg.code !== '23505') continue
-    const field = model.fields.find(f => pg.constraint_name === `${columnName(model.slug)}_${columnName(f.name)}_unique`)
+    const field = model.fields.find(f => pg.constraint_name === `${columnName(model.slug)}_${columnName(f.name)}_unique`
+      || pg.constraint_name === `${columnName(model.slug)}_locales_locale_${columnName(f.name)}_unique`)
     throw conflict(field ? `Another ${model.config.labels.singular.toLowerCase()} already uses this ${field.label.toLowerCase()}` : 'This value must be unique')
   }
 }
 
-/** Inserts a snapshot of `data` (+ child tables) and returns its id. */
-async function insertSnapshot(tx: DbOrTx, model: Model, key: Key, data: Data, note: string | null, authorId: string | null): Promise<string> {
+/** Inserts a snapshot of `data` (+ child tables) with every language's text, and returns its id. */
+async function insertSnapshot(tx: DbOrTx, model: Model, key: Key, data: Data, translations: Translations, note: string | null, authorId: string | null): Promise<string> {
   const versions = model.versions!
   const [row] = await tx.insert(versions.table)
     .values({ ...toColumns(model.fields, data), parentId: key, versionNote: note, versionAuthorId: authorId } as never)
     .returning({ id: column(versions.table, 'id') }) as { id: string }[]
-  await writeLists(tx, versions, model.fields, row!.id, data)
+  const ids = await writeLists(tx, versions, model.fields, row!.id, data)
+  if (Object.keys(translations).length) await writeTranslations(tx, versions, model.fields, row!.id, translations, ids)
   return row!.id
 }
 
@@ -189,7 +221,9 @@ async function writeEntry(
   model: Model,
   key: Key | null,
   data: Data,
-  note: string | null
+  note: string | null,
+  /** Replace every language's text with these (language saves, restores); otherwise it stays as it is. */
+  translations?: Translations
 ): Promise<{ key: Key, versionId: string | null }> {
   const userId = userIdOf(ctx)
   const columns = toColumns(model.fields, data)
@@ -205,9 +239,13 @@ async function writeEntry(
     uniqueConflict(model, error)
     throw error
   }
-  await writeLists(tx, model.main, model.fields, key, data)
+  const ids: ItemIds = await writeLists(tx, model.main, model.fields, key, data)
+  if (translations) await writeTranslations(tx, model.main, model.fields, key, translations, ids)
   if (!model.versions) return { key, versionId: null }
-  const versionId = await insertSnapshot(tx, model, key, data, note, userId)
+  const current = hasTranslatable(model.fields)
+    ? (await loadTranslations(tx, model.main, model.fields, [{ id: key }]))[0]!
+    : {}
+  const versionId = await insertSnapshot(tx, model, key, data, current, note, userId)
   await tx.update(model.main.table).set({ latestVersionId: versionId } as never).where(eq(idColumn(model), key))
   return { key, versionId }
 }
@@ -297,33 +335,33 @@ export async function listEntries(ctx: ServiceContext, slug: string, query: Entr
 }
 
 /** One working copy with `meta.hasUnpublishedChanges`. Permission: read. NOT_FOUND. */
-export async function getEntry(ctx: ServiceContext, slug: string, id: string, options: { depth?: number } = {}): Promise<Entry> {
+export async function getEntry(ctx: ServiceContext, slug: string, id: string, options: { depth?: number, locale?: string } = {}): Promise<Entry> {
   const model = resolveModel(slug)
   can(ctx, model, 'read')
   return readOne(ctx, model, id, options)
 }
 
-async function readOne(ctx: ServiceContext, model: Model, id: string, options: { depth?: number } = {}): Promise<Entry> {
-  const entry = await readEntry(ctx.db, model, keyOf(model, id))
+async function readOne(ctx: ServiceContext, model: Model, id: string, options: { depth?: number, locale?: string } = {}): Promise<Entry> {
+  const entry = await readEntry(ctx.db, model, keyOf(model, id), await languageOf(ctx.db, options.locale))
   if (!entry) throw notFound(`${model.config.labels.singular} not found`)
   await populate(ctx.db, model.fields, [entry.data], Math.min(Math.max(options.depth ?? 0, 0), 2), false)
-  return entry
+  return withLanguageMeta(entry)
 }
 
 /**
  * The single entry of a singleton collection. Permission: read.
  * No row yet → an entry built from field defaults with `meta.latestVersionId = null` (not NOT_FOUND).
  */
-export async function getSingleton(ctx: ServiceContext, slug: string): Promise<Entry> {
+export async function getSingleton(ctx: ServiceContext, slug: string, options: { locale?: string } = {}): Promise<Entry> {
   const model = resolveModel(slug)
   can(ctx, model, 'read')
-  return readSingleton(ctx, model)
+  return readSingleton(ctx, model, options)
 }
 
-async function readSingleton(ctx: ServiceContext, model: Model): Promise<Entry> {
+async function readSingleton(ctx: ServiceContext, model: Model, options: { locale?: string } = {}): Promise<Entry> {
   if (!model.singleton) throw validation(`${model.config.labels.plural} is not a single entry`)
-  const entry = await readEntry(ctx.db, model, SINGLETON_ID)
-  if (entry) return entry
+  const entry = await readEntry(ctx.db, model, SINGLETON_ID, await languageOf(ctx.db, options.locale))
+  if (entry) return withLanguageMeta(entry)
   const now = new Date()
   return toEntry(model, { id: SINGLETON_ID, status: 'draft', createdAt: now, updatedAt: now }, defaultData(model))
 }
@@ -380,9 +418,54 @@ export async function saveEntry(ctx: ServiceContext, slug: string, id: string, i
 
 async function save(ctx: ServiceContext, model: Model, id: string, input: z.input<typeof SaveEntryInput>, hooks: boolean): Promise<Entry> {
   const key = keyOf(model, id)
-  const { data: raw, baseVersionId, note } = parseInput(SaveEntryInput, input)
+  const { data: raw, baseVersionId, note, locale: requested } = parseInput(SaveEntryInput, input)
+  const locale = await languageOf(ctx.db, requested)
+  if (locale) return saveLanguage(ctx, model, key, locale, raw, baseVersionId, note ?? null, hooks)
   const data = validateData(model, raw, model.drafts ? 'draft' : 'publish')
   return saveData(ctx, model, key, data, baseVersionId, note ?? null, 'update', {}, hooks)
+}
+
+/**
+ * Saves the text of another language (decision 0015): `raw` is that language's translation (translatable fields
+ * only). Same guard as a save; the entry's structure and default-language text stay as they are; a new snapshot holds
+ * every language. Unchanged → no snapshot.
+ */
+async function saveLanguage(ctx: ServiceContext, model: Model, key: Key, locale: string, raw: unknown, baseVersionId: string | null, note: string | null, hooks: boolean): Promise<Entry> {
+  const parsed = translationSchema(model.fields, 'draft').safeParse(raw)
+  if (!parsed.success) throw validation('Invalid input', underData(parsed.error.issues))
+  let changed = false
+  const entry = await ctx.db.transaction(async (tx) => {
+    const row = await lockRow(tx, model, key)
+    if (!row) throw notFound(`${model.config.labels.singular} not found`)
+    const latest = (row.latestVersionId as string | null | undefined) ?? null
+    if (model.drafts && latest !== (baseVersionId?.toLowerCase() ?? null)) {
+      throw conflict(`This ${model.config.labels.singular.toLowerCase()} was changed by someone else. Reload to see their changes.`)
+    }
+    const [data] = await loadData(tx, model.main, model.fields, [row])
+    const [translations] = await loadTranslations(tx, model.main, model.fields, [row])
+    const translation = cleanTranslation(model.fields, data!, parsed.data as Data)
+    if (stable(translation) !== stable(translations![locale] ?? {})) {
+      const next: Translations = Object.fromEntries(Object.entries(translations!).filter(([code]) => code !== locale))
+      if (Object.keys(translation).length) next[locale] = translation
+      try {
+        const { versionId } = await writeEntry(tx, ctx, model, key, data!, note ?? `Translated (${locale})`, next)
+        await recordAudit(tx, ctx, {
+          action: `collections.${model.slug}.update`,
+          targetType: model.slug,
+          targetId: String(key),
+          summary: `Saved the ${locale} text of ${model.config.labels.singular.toLowerCase()} "${titleOf(model, data!)}"`,
+          meta: { versionId, locale }
+        })
+      } catch (error) {
+        uniqueConflict(model, error)
+        throw error
+      }
+      changed = true
+    }
+    return (await readEntry(tx, model, key, locale))!
+  })
+  if (changed && hooks) await ctx.hooks.run(ctx, 'onEntrySave', { collection: model.slug, entry: withLanguageMeta(entry) })
+  return withLanguageMeta(entry)
 }
 
 /** Shared by `saveEntry` and `restoreEntryVersion`: guard, compare, write, audit, hook. */
@@ -395,7 +478,9 @@ async function saveData(
   note: string | null,
   verb: 'update',
   auditMeta: Record<string, unknown>,
-  hooks: boolean
+  hooks: boolean,
+  /** Restores: every language's text of the restored snapshot. */
+  translations?: Translations
 ): Promise<Entry> {
   let changed = false
   const entry = await ctx.db.transaction(async (tx) => {
@@ -405,12 +490,12 @@ async function saveData(
     if (model.drafts && latest !== (baseVersionId?.toLowerCase() ?? null)) {
       throw conflict(`This ${model.config.labels.singular.toLowerCase()} was changed by someone else. Reload to see their changes.`)
     }
-    if (row) {
+    if (row && !translations) {
       const [current] = await loadData(tx, model.main, model.fields, [row])
       if (stable(current) === stable(data)) return toEntry(model, row, current!)
     }
     await assertReferencesExist(tx, model, data)
-    const { versionId } = await writeEntry(tx, ctx, model, row ? key : model.singleton ? key : null, data, note)
+    const { versionId } = await writeEntry(tx, ctx, model, row ? key : model.singleton ? key : null, data, note, translations)
     changed = true
     await recordAudit(tx, ctx, {
       action: `collections.${model.slug}.${verb}`,
@@ -621,13 +706,17 @@ async function listVersions(ctx: ServiceContext, model: Model, id: string, query
 }
 
 /** One snapshot with data (preview, diff). Permission: read. NOT_FOUND unless it belongs to the entry. */
-export async function getEntryVersion(ctx: ServiceContext, slug: string, id: string, versionId: string): Promise<EntryVersion> {
+export async function getEntryVersion(ctx: ServiceContext, slug: string, id: string, versionId: string, options: { locale?: string } = {}): Promise<EntryVersion> {
   const model = resolveModel(slug)
   can(ctx, model, 'read')
-  return readVersion(ctx.db, model, keyOf(model, id), versionId)
+  const locale = await languageOf(ctx.db, options.locale)
+  const version = await readVersion(ctx.db, model, keyOf(model, id), versionId)
+  if (!locale) return version
+  const { translations, ...rest } = version
+  return inLanguage(model, rest, locale, translations)
 }
 
-async function readVersion(db: DbOrTx, model: Model, key: Key, versionId: string): Promise<EntryVersion> {
+async function readVersion(db: DbOrTx, model: Model, key: Key, versionId: string): Promise<EntryVersion & { translations: Translations }> {
   const versionKey = normalizeUuid(versionId)
   if (!model.versions || !versionKey) throw notFound('Version not found')
   const versions = model.versions.table
@@ -635,8 +724,9 @@ async function readVersion(db: DbOrTx, model: Model, key: Key, versionId: string
     .where(and(eq(column(versions, 'id'), versionKey), eq(column(versions, 'parent_id'), key))) as Row[]
   const version = rows[0]
   if (!version) throw notFound('Version not found')
-  const [[data], [main], author] = await Promise.all([
+  const [[data], [translations], [main], author] = await Promise.all([
     loadData(db, model.versions, model.fields, rows),
+    loadTranslations(db, model.versions, model.fields, rows),
     db.select({ publishedVersionId: column(model.main.table, 'published_version_id') }).from(model.main.table).where(eq(idColumn(model), key)) as Promise<{ publishedVersionId: string | null }[]>,
     version.versionAuthorId
       ? db.select({ name: tables.users.name }).from(tables.users).where(eq(tables.users.id, version.versionAuthorId as string))
@@ -650,7 +740,8 @@ async function readVersion(db: DbOrTx, model: Model, key: Key, versionId: string
     authorName: author[0]?.name ?? null,
     createdAt: toIso(version.versionCreatedAt as Date),
     isPublished: main?.publishedVersionId === versionKey,
-    data: data!
+    data: data!,
+    translations: translations!
   }
 }
 
@@ -677,7 +768,7 @@ async function restore(ctx: ServiceContext, model: Model, id: string, versionId:
   const data = validateData(model, version.data, 'draft')
   const when = version.createdAt.slice(0, 16).replace('T', ' ')
   const note = `Restored from ${when}${version.authorName ? ` (${version.authorName})` : ''}`
-  return saveData(ctx, model, key, data, input.baseVersionId, note, 'update', { restoredFrom: version.id }, hooks)
+  return saveData(ctx, model, key, data, input.baseVersionId, note, 'update', { restoredFrom: version.id }, hooks, version.translations)
 }
 
 // ─── for facades ─────────────────────────────────────────────────────────────────────────────────
@@ -691,8 +782,8 @@ async function restore(ctx: ServiceContext, model: Model, id: string, versionId:
  * Not exported from `@shadecms/core` (see src/index.ts): routes, MCP and modules only see the checked functions.
  */
 export const uncheckedEntries = {
-  get: (ctx: ServiceContext, slug: string, id: string, options?: { depth?: number }) => readOne(ctx, resolveModel(slug), id, options),
-  getSingleton: (ctx: ServiceContext, slug: string) => readSingleton(ctx, resolveModel(slug)),
+  get: (ctx: ServiceContext, slug: string, id: string, options?: { depth?: number, locale?: string }) => readOne(ctx, resolveModel(slug), id, options),
+  getSingleton: (ctx: ServiceContext, slug: string, options?: { locale?: string }) => readSingleton(ctx, resolveModel(slug), options),
   create: (ctx: ServiceContext, slug: string, input: z.input<typeof CreateEntryInput>) => create(ctx, resolveModel(slug), input, false),
   save: (ctx: ServiceContext, slug: string, id: string, input: z.input<typeof SaveEntryInput>) => save(ctx, resolveModel(slug), id, input, false),
   publish: (ctx: ServiceContext, slug: string, id: string, input: z.input<typeof PublishEntryInput>) => publish(ctx, resolveModel(slug), id, input, false),
