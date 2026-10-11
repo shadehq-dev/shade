@@ -1,0 +1,266 @@
+<script setup lang="ts">
+import { renderSVG } from 'uqr'
+import type { TwoFactorSetup, User } from '../../shared/auth'
+import type { Passkey } from '../composables/usePasskeys'
+
+/**
+ * Two-factor and passkeys for the signed-in editor (account page). Two-factor: password → QR code and backup codes
+ * → first code from the app turns it on; turning it off asks for the password again. Passkeys: add (the browser asks
+ * for Touch ID, Windows Hello or a security key), list, remove.
+ */
+const { t } = useI18n()
+const toast = useToast()
+const confirm = useConfirm()
+const { user, fetch: refreshUser } = useSession()
+const passkeys = usePasskeys()
+
+// ─── two-factor ──────────────────────────────────────────────────────────────────────────────────
+
+/** `idle` → `password` (confirm who you are) → `scan` (QR code, backup codes, first code). */
+const stage = ref<'idle' | 'password' | 'scan'>('idle')
+const intent = ref<'enable' | 'disable'>('enable')
+const password = ref('')
+const code = ref('')
+const setup = ref<TwoFactorSetup>()
+const busy = ref(false)
+const fieldError = ref<string>()
+
+// The SVG comes from uqr, built from our own server's otpauth link: rectangles only, no markup from users.
+const qr = computed(() => setup.value ? renderSVG(setup.value.totpURI, { border: 1 }) : '')
+const secret = computed(() => setup.value ? new URL(setup.value.totpURI).searchParams.get('secret') ?? '' : '')
+
+function begin(next: 'enable' | 'disable') {
+  intent.value = next
+  stage.value = 'password'
+  password.value = ''
+  fieldError.value = undefined
+}
+
+function cancel() {
+  stage.value = 'idle'
+  setup.value = undefined
+  code.value = ''
+  password.value = ''
+}
+
+async function submitPassword() {
+  busy.value = true
+  fieldError.value = undefined
+  try {
+    if (intent.value === 'enable') {
+      setup.value = await $fetch<TwoFactorSetup>('/api/account/two-factor/start', { method: 'POST', body: { password: password.value } })
+      stage.value = 'scan'
+    } else {
+      user.value = await $fetch<User>('/api/account/two-factor/disable', { method: 'POST', body: { password: password.value } })
+      toast.add({ title: t('users.security.twoFactorOff'), color: 'success' })
+      cancel()
+    }
+  } catch (error) {
+    fieldError.value = apiFormErrors(error)[0]?.message ?? apiErrorMessage(error)
+  } finally {
+    busy.value = false
+  }
+}
+
+async function submitCode() {
+  busy.value = true
+  fieldError.value = undefined
+  try {
+    user.value = await $fetch<User>('/api/account/two-factor/confirm', { method: 'POST', body: { code: code.value } })
+    toast.add({ title: t('users.security.twoFactorOn'), description: t('users.security.twoFactorOnDescription'), color: 'success' })
+    cancel()
+  } catch (error) {
+    fieldError.value = apiFormErrors(error)[0]?.message ?? apiErrorMessage(error)
+  } finally {
+    busy.value = false
+  }
+}
+
+async function copyBackupCodes() {
+  await navigator.clipboard.writeText(setup.value?.backupCodes.join('\n') ?? '')
+  toast.add({ title: t('users.security.backupCodesCopied'), color: 'success' })
+}
+
+// ─── passkeys ────────────────────────────────────────────────────────────────────────────────────
+
+const keys = ref<Passkey[]>([])
+const newKeyName = ref('')
+const adding = ref(false)
+
+async function loadKeys() {
+  keys.value = passkeys.supported ? await passkeys.list() : []
+}
+
+async function addKey() {
+  adding.value = true
+  try {
+    const failed = await passkeys.add(newKeyName.value.trim() || t('users.security.defaultPasskeyName'))
+    if (failed) {
+      toast.add({ title: t('users.security.passkeyAddFailed'), description: failed, color: 'error' })
+      return
+    }
+    newKeyName.value = ''
+    toast.add({ title: t('users.security.passkeyAdded'), color: 'success' })
+    await loadKeys()
+  } finally {
+    adding.value = false
+  }
+}
+
+async function removeKey(key: Passkey) {
+  const ok = await confirm({
+    title: t('users.security.removePasskeyTitle', { name: key.name || t('users.security.defaultPasskeyName') }),
+    description: t('users.security.removePasskeyDescription'),
+    confirmLabel: t('common.actions.remove'),
+    danger: true
+  })
+  if (!ok) return
+  try {
+    await passkeys.remove(key.id)
+    await loadKeys()
+  } catch (error) {
+    toast.add({ title: t('users.security.passkeyRemoveFailed'), description: apiErrorMessage(error), color: 'error' })
+  }
+}
+
+onMounted(async () => {
+  await Promise.all([loadKeys(), refreshUser({ force: true })])
+})
+</script>
+
+<template>
+  <UPageCard :title="t('users.security.title')" :description="t('users.security.description')" variant="subtle">
+    <section class="flex flex-col gap-3">
+      <div class="flex items-center justify-between gap-4">
+        <div>
+          <p class="font-medium text-highlighted">
+            {{ t('users.security.twoFactor') }}
+          </p>
+          <p class="text-sm text-muted">
+            {{ user?.twoFactorEnabled ? t('users.security.twoFactorEnabled') : t('users.security.twoFactorHelp') }}
+          </p>
+        </div>
+        <UButton
+          v-if="stage === 'idle'"
+          :label="user?.twoFactorEnabled ? t('users.security.turnOff') : t('users.security.turnOn')"
+          :color="user?.twoFactorEnabled ? 'neutral' : 'primary'"
+          :variant="user?.twoFactorEnabled ? 'outline' : 'solid'"
+          @click="begin(user?.twoFactorEnabled ? 'disable' : 'enable')"
+        />
+      </div>
+
+      <form v-if="stage === 'password'" class="flex flex-col gap-3" @submit.prevent="submitPassword">
+        <UFormField :label="t('users.security.confirmPassword')" :error="fieldError" required>
+          <UInput
+            v-model="password"
+            type="password"
+            autocomplete="current-password"
+            autofocus
+            class="w-full"
+          />
+        </UFormField>
+        <div class="flex gap-2">
+          <UButton type="submit" :label="t('common.actions.confirm')" :loading="busy" />
+          <UButton
+            color="neutral"
+            variant="ghost"
+            :label="t('common.actions.cancel')"
+            @click="cancel"
+          />
+        </div>
+      </form>
+
+      <form v-if="stage === 'scan' && setup" class="flex flex-col gap-4" @submit.prevent="submitCode">
+        <p class="text-sm">
+          {{ t('users.security.scanHelp') }}
+        </p>
+        <div class="flex flex-wrap items-start gap-4">
+          <!-- eslint-disable-next-line vue/no-v-html -->
+          <div class="size-44 rounded-md bg-white p-2 text-black" :aria-label="t('users.security.qrLabel')" v-html="qr" />
+          <div class="flex min-w-0 flex-1 flex-col gap-2 text-sm">
+            <p class="text-muted">
+              {{ t('users.security.manualKey') }}
+            </p>
+            <code class="rounded bg-elevated px-2 py-1 break-all">{{ secret }}</code>
+          </div>
+        </div>
+        <div class="flex flex-col gap-2">
+          <p class="text-sm font-medium text-highlighted">
+            {{ t('users.security.backupCodes') }}
+          </p>
+          <p class="text-sm text-muted">
+            {{ t('users.security.backupCodesHelp') }}
+          </p>
+          <ul class="grid grid-cols-2 gap-1 font-mono text-sm sm:grid-cols-5">
+            <li v-for="backup in setup.backupCodes" :key="backup">
+              {{ backup }}
+            </li>
+          </ul>
+          <UButton
+            class="w-fit"
+            color="neutral"
+            variant="outline"
+            icon="i-lucide-copy"
+            :label="t('users.security.copyBackupCodes')"
+            @click="copyBackupCodes"
+          />
+        </div>
+        <UFormField :label="t('users.security.firstCode')" :error="fieldError" required>
+          <UInput
+            v-model="code"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            class="w-40"
+          />
+        </UFormField>
+        <div class="flex gap-2">
+          <UButton type="submit" :label="t('users.security.turnOn')" :loading="busy" />
+          <UButton
+            color="neutral"
+            variant="ghost"
+            :label="t('common.actions.cancel')"
+            @click="cancel"
+          />
+        </div>
+      </form>
+    </section>
+
+    <USeparator v-if="passkeys.supported" />
+
+    <section v-if="passkeys.supported" class="flex flex-col gap-3">
+      <div>
+        <p class="font-medium text-highlighted">
+          {{ t('users.security.passkeys') }}
+        </p>
+        <p class="text-sm text-muted">
+          {{ t('users.security.passkeysHelp') }}
+        </p>
+      </div>
+      <ul v-if="keys.length" class="divide-y divide-default rounded-md border border-default">
+        <li v-for="key in keys" :key="key.id" class="flex items-center justify-between gap-2 px-3 py-2 text-sm">
+          <span class="flex items-center gap-2">
+            <UIcon name="i-lucide-key-round" class="text-muted" />
+            {{ key.name || t('users.security.defaultPasskeyName') }}
+          </span>
+          <UButton
+            size="sm"
+            color="neutral"
+            variant="ghost"
+            icon="i-lucide-trash-2"
+            :aria-label="t('users.security.removePasskey')"
+            @click="removeKey(key)"
+          />
+        </li>
+      </ul>
+      <form class="flex flex-wrap gap-2" @submit.prevent="addKey">
+        <UInput v-model="newKeyName" :placeholder="t('users.security.passkeyNamePlaceholder')" class="min-w-48 flex-1" />
+        <UButton
+          type="submit"
+          icon="i-lucide-plus"
+          :label="t('users.security.addPasskey')"
+          :loading="adding"
+        />
+      </form>
+    </section>
+  </UPageCard>
+</template>

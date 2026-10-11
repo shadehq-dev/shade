@@ -1,8 +1,8 @@
 import { tables } from '../../../platform/db'
-import { ChangePasswordInput, CreateApiTokenInput, CreateUserInput, LoginInput, UpdateUserInput, UserListQuery, type Actor, type ApiToken, type ApiTokenScope, type CreatedApiToken, type User } from '../shared/auth'
+import { ChangePasswordInput, CreateApiTokenInput, CreateUserInput, LoginInput, PasswordConfirmInput, TwoFactorCodeInput, UpdateUserInput, UserListQuery, type Actor, type ApiToken, type ApiTokenScope, type CreatedApiToken, type LoginResponse, type TwoFactorSetup, type User } from '../shared/auth'
 import type { Paginated } from '../../../platform/common'
 import { APIError } from 'better-auth/api'
-import { and, asc, count, desc, eq, ilike, isNull, lt, or, sql } from 'drizzle-orm'
+import { and, asc, count, desc, eq, ilike, isNull, lt, or } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { ServiceContext } from '../../../platform/context'
 import type { EditorAuth } from './auth'
@@ -34,6 +34,7 @@ const publicUserColumns = {
   name: tables.users.name,
   role: tables.users.role,
   active: tables.users.active,
+  twoFactorEnabled: tables.users.twoFactorEnabled,
   lastLoginAt: tables.users.lastLoginAt,
   createdAt: tables.users.createdAt,
   updatedAt: tables.users.updatedAt
@@ -58,6 +59,7 @@ function toUser(row: Pick<UserRow, keyof typeof publicUserColumns>): User {
     name: row.name,
     role: row.role,
     active: row.active,
+    twoFactorEnabled: row.twoFactorEnabled,
     lastLoginAt: toIsoOrNull(row.lastLoginAt),
     createdAt: toIso(row.createdAt),
     updatedAt: toIso(row.updatedAt)
@@ -82,22 +84,25 @@ const actorOf = (user: Pick<UserRow, 'id' | 'role' | 'name'>): Actor => ({ id: u
 /** The password sign-in account of a user (Better Auth's `credential` provider). */
 const credential = (userId: string) => and(eq(tables.authAccounts.userId, userId), eq(tables.authAccounts.providerId, 'credential'))
 
-/** First `x-forwarded-for` entry (set by the proxy in front of the API), for audit entries. */
-function requestIp(headers: Headers): string | null {
-  return headers.get('x-forwarded-for')?.split(',')[0]?.trim() || null
+/** The API shape of a user, read again after Better Auth changed it. */
+async function loadUser(ctx: ServiceContext, userId: string): Promise<User> {
+  const [row] = await ctx.db.select(publicUserColumns).from(tables.users).where(eq(tables.users.id, userId))
+  if (!row) throw notFound('User not found')
+  return toUser(row)
 }
 
 /**
- * Signs an editor in with email + password (Better Auth) and audits it.
+ * Signs an editor in with email + password (Better Auth).
  *
  * - No permission check (anonymous by definition); `ctx.actor` is ignored.
  * - Missing user, wrong password, inactive user, ai user, no password: UNAUTHORIZED "Invalid email or password",
  *   identical in every case. Better Auth hashes the password even for unknown emails, so timing does not reveal
  *   which emails have accounts; inactive and ai users are refused only after the password check (auth.ts).
- * - Sets `last_login_at` and audits `users.login` with the user as actor, in one transaction.
- * - `headers`: the request's headers (IP and user agent are stored with the session). Returns the session cookie.
+ * - Editors with two-factor get `twoFactorRequired` and a short-lived cookie for `verifyTwoFactor`; no session yet.
+ * - New sessions set `last_login_at` and are audited as `users.login` (auth.ts).
+ * - `headers`: the request's headers (IP and user agent are stored with the session). Returns the cookies to set.
  */
-export async function signIn(ctx: ServiceContext, auth: EditorAuth, input: LoginInput, headers: Headers): Promise<AuthResult<User>> {
+export async function signIn(ctx: ServiceContext, auth: EditorAuth, input: LoginInput, headers: Headers): Promise<AuthResult<LoginResponse>> {
   const { email, password } = parseInput(LoginInput, input)
   let result
   try {
@@ -106,22 +111,100 @@ export async function signIn(ctx: ServiceContext, auth: EditorAuth, input: Login
     if (error instanceof APIError) throw invalidLogin()
     throw error
   }
-  const userId = result.response.user.id
-  const user = await ctx.db.transaction(async (tx) => {
-    const [updated] = await tx.update(tables.users)
-      .set({ lastLoginAt: new Date(), updatedAt: sql`${tables.users.updatedAt}` }) // signing in is not an edit of the user
-      .where(eq(tables.users.id, userId))
-      .returning(publicUserColumns)
-    await recordAudit(tx, { actor: actorOf(updated!), via: ctx.via }, {
-      action: 'users.login',
-      targetType: 'user',
-      targetId: userId,
-      summary: 'Signed in',
-      meta: { ip: requestIp(headers) }
-    })
-    return toUser(updated!)
+  const response = result.response as { twoFactorRedirect?: boolean, user?: { id: string } }
+  if (response.twoFactorRedirect) return { value: { twoFactorRequired: true }, headers: result.headers }
+  return { value: { twoFactorRequired: false, user: await loadUser(ctx, response.user!.id) }, headers: result.headers }
+}
+
+/**
+ * Second sign-in step for editors with two-factor: a code from their app (or a backup code, each usable once).
+ * Needs the cookie `signIn` set. A wrong or expired code: UNAUTHORIZED "Invalid code" (repeated failures lock the
+ * step for a while, Better Auth). Returns the user and the session cookie.
+ */
+export async function verifyTwoFactor(ctx: ServiceContext, auth: EditorAuth, input: TwoFactorCodeInput, headers: Headers): Promise<AuthResult<User>> {
+  const { code, backup, trustDevice } = parseInput(TwoFactorCodeInput, input)
+  let result
+  try {
+    result = backup
+      ? await auth.api.verifyBackupCode({ body: { code, trustDevice }, headers, returnHeaders: true })
+      : await auth.api.verifyTOTP({ body: { code, trustDevice }, headers, returnHeaders: true })
+  } catch (error) {
+    if (error instanceof APIError) throw unauthorized('Invalid code')
+    throw error
+  }
+  const userId = (result.response as { user?: { id: string } }).user?.id
+  if (!userId) throw unauthorized('Invalid code')
+  return { value: await loadUser(ctx, userId), headers: result.headers }
+}
+
+/** A wrong password is a field error; anything else (no or stale session) means signing in again. */
+const passwordError = (error: APIError) => (error.body as { code?: string } | undefined)?.code === 'INVALID_PASSWORD'
+  ? validation('Invalid input', [{ path: 'password', message: 'Password is incorrect' }])
+  : unauthorized()
+
+/**
+ * Starts two-factor for the signed-in editor, confirmed with their password: returns the `otpauth://` link (shown as
+ * a QR code) and backup codes. Two-factor is on only after `confirmTwoFactor` with a code from the app.
+ */
+export async function startTwoFactor(ctx: ServiceContext, auth: EditorAuth, input: PasswordConfirmInput, headers: Headers): Promise<TwoFactorSetup> {
+  if (!ctx.actor) throw unauthorized()
+  const { password } = parseInput(PasswordConfirmInput, input)
+  try {
+    const setup = await auth.api.enableTwoFactor({ body: { password }, headers })
+    if (setup.method !== 'totp') throw new Error('Expected an authenticator app setup')
+    return { totpURI: setup.totpURI, backupCodes: setup.backupCodes }
+  } catch (error) {
+    if (error instanceof APIError) throw passwordError(error)
+    throw error
+  }
+}
+
+/** Turns two-factor on with the first code from the app. Audits `users.security`. */
+export async function confirmTwoFactor(ctx: ServiceContext, auth: EditorAuth, input: TwoFactorCodeInput, headers: Headers): Promise<AuthResult<User>> {
+  if (!ctx.actor) throw unauthorized()
+  const actor = ctx.actor
+  const { code } = parseInput(TwoFactorCodeInput, input)
+  let result
+  try {
+    result = await auth.api.verifyTOTP({ body: { code }, headers, returnHeaders: true })
+  } catch (error) {
+    if (error instanceof APIError) throw validation('Invalid input', [{ path: 'code', message: 'Invalid code' }])
+    throw error
+  }
+  await recordAudit(ctx.db, ctx, { action: 'users.security', targetType: 'user', targetId: actor.id, summary: 'Turned on two-factor' })
+  return { value: await loadUser(ctx, actor.id), headers: result.headers }
+}
+
+/** Turns two-factor off for the signed-in editor, confirmed with their password. Audits `users.security`. */
+export async function disableTwoFactor(ctx: ServiceContext, auth: EditorAuth, input: PasswordConfirmInput, headers: Headers): Promise<User> {
+  if (!ctx.actor) throw unauthorized()
+  const actor = ctx.actor
+  const { password } = parseInput(PasswordConfirmInput, input)
+  try {
+    await auth.api.disableTwoFactor({ body: { password }, headers })
+  } catch (error) {
+    if (error instanceof APIError) throw passwordError(error)
+    throw error
+  }
+  await recordAudit(ctx.db, ctx, { action: 'users.security', targetType: 'user', targetId: actor.id, summary: 'Turned off two-factor' })
+  return loadUser(ctx, actor.id)
+}
+
+/**
+ * Removes another editor's two-factor (lost phone, no backup codes left). Permission `users.manage`; they sign in
+ * with their password next time and can set it up again. Audits `users.security`.
+ */
+export async function resetTwoFactor(ctx: ServiceContext, id: string): Promise<User> {
+  assertCan(ctx.actor, 'users.manage')
+  const userId = normalizeUuid(id)
+  if (!userId) throw notFound('User not found')
+  return ctx.db.transaction(async (tx) => {
+    const [updated] = await tx.update(tables.users).set({ twoFactorEnabled: false }).where(eq(tables.users.id, userId)).returning(publicUserColumns)
+    if (!updated) throw notFound('User not found')
+    await tx.delete(tables.authTwoFactors).where(eq(tables.authTwoFactors.userId, userId))
+    await recordAudit(tx, ctx, { action: 'users.security', targetType: 'user', targetId: userId, summary: `Reset two-factor of ${updated.email}` })
+    return toUser(updated)
   })
-  return { value: user, headers: result.headers }
 }
 
 /**

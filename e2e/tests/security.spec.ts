@@ -1,0 +1,88 @@
+import { createHmac, randomUUID } from 'node:crypto'
+import { expect, test, type Browser, type Page } from '@playwright/test'
+
+/** RFC 6238 code (SHA-1, 6 digits, 30 s) for a base32 secret, like an authenticator app. */
+function totp(secret: string, at = Date.now()): string {
+  let bits = ''
+  for (const char of secret.replace(/=+$/, '').toUpperCase()) bits += 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(char).toString(2).padStart(5, '0')
+  const key = Buffer.from(bits.match(/.{8}/g)!.map(byte => Number.parseInt(byte, 2)))
+  const counter = Buffer.alloc(8)
+  counter.writeBigUInt64BE(BigInt(Math.floor(at / 30_000)))
+  const hmac = createHmac('sha1', key).update(counter).digest()
+  const offset = hmac[hmac.length - 1]! & 0xf
+  return String((hmac.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).padStart(6, '0')
+}
+
+/** Contexts made with `browser.newContext` inherit the project's admin session; these start signed out. */
+const SIGNED_OUT = { cookies: [], origins: [] }
+
+/** A fresh editor, created through the API as the signed-in admin, and a clean browser to sign in as them. */
+async function newEditor(page: Page, browser: Browser) {
+  const email = `editor-${randomUUID().slice(0, 8)}@shade.test`
+  const password = `pw-${randomUUID()}`
+  const response = await page.request.post('/api/users', { data: { email, name: 'Security Editor', role: 'editor', password } })
+  expect(response.ok()).toBe(true)
+  const context = await browser.newContext({ locale: 'en-GB', storageState: SIGNED_OUT })
+  return { email, password, context, page: await context.newPage() }
+}
+
+async function signIn(page: Page, email: string, password: string) {
+  await page.goto('/login')
+  await page.getByLabel('Email').fill(email)
+  await page.getByLabel('Password').fill(password)
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+}
+
+test('two-factor: set up with a QR code, then asked for at sign-in', async ({ page, browser }) => {
+  const editor = await newEditor(page, browser)
+  await signIn(editor.page, editor.email, editor.password)
+  await expect(editor.page).not.toHaveURL(/\/login/)
+
+  await editor.page.goto('/account')
+  await editor.page.getByRole('button', { name: 'Turn on' }).click()
+  await editor.page.getByLabel('Your password').fill(editor.password)
+  await editor.page.getByRole('button', { name: 'Confirm' }).click()
+  await expect(editor.page.getByLabel('QR code for your authenticator app')).toBeVisible()
+  const secret = (await editor.page.locator('code').first().textContent())!.trim()
+  await editor.page.getByLabel('Code from the app').fill(totp(secret))
+  await editor.page.getByRole('button', { name: 'Turn on' }).click()
+  await expect(editor.page.getByText('On: signing in asks for a code from your app.')).toBeVisible()
+
+  // A new browser: the password is not enough any more.
+  const fresh = await browser.newContext({ locale: 'en-GB', storageState: SIGNED_OUT })
+  const second = await fresh.newPage()
+  await signIn(second, editor.email, editor.password)
+  await expect(second.getByLabel('Code', { exact: true })).toBeVisible()
+  await second.getByLabel('Code', { exact: true }).fill('000000')
+  await second.getByRole('button', { name: 'Verify' }).click()
+  await expect(second.getByText('Invalid code')).toBeVisible()
+  await second.getByLabel('Code', { exact: true }).fill(totp(secret, Date.now() + 30_000))
+  await second.getByRole('button', { name: 'Verify' }).click()
+  await expect(second).not.toHaveURL(/\/login/)
+  await fresh.close()
+  await editor.context.close()
+})
+
+test('passkeys: add one on the account page, then sign in with it', async ({ page, browser }) => {
+  const editor = await newEditor(page, browser)
+  // Chromium's virtual authenticator plays Touch ID / Windows Hello.
+  const cdp = await editor.context.newCDPSession(editor.page)
+  await cdp.send('WebAuthn.enable')
+  await cdp.send('WebAuthn.addVirtualAuthenticator', {
+    options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true }
+  })
+
+  await signIn(editor.page, editor.email, editor.password)
+  await expect(editor.page).not.toHaveURL(/\/login/)
+  await editor.page.goto('/account')
+  await editor.page.getByPlaceholder('Name, for example "Work laptop"').fill('Test key')
+  await editor.page.getByRole('button', { name: 'Add passkey' }).click()
+  await expect(editor.page.getByText('Test key')).toBeVisible()
+
+  // Sign out and back in with the passkey, no password.
+  await editor.page.request.post('/api/auth/logout')
+  await editor.page.goto('/login')
+  await editor.page.getByRole('button', { name: 'Sign in with a passkey' }).click()
+  await expect(editor.page).not.toHaveURL(/\/login/)
+  await editor.context.close()
+})

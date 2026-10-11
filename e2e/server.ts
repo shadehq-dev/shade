@@ -86,7 +86,7 @@ async function main(): Promise<void> {
       HOST: '127.0.0.1',
       PORT: port,
       MIGRATIONS_DIR: `${root}shade/platform/db/migrations`,
-      PUBLIC_URL: `http://127.0.0.1:${port}`,
+      PUBLIC_URL: `http://localhost:${port}`,
       DATABASE_URL: databaseUrl,
       APP_SECRET: randomBytes(48).toString('base64'),
       STORAGE_DRIVER: 'local',

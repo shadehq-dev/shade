@@ -6,7 +6,8 @@ process.env.E2E_PORT ??= '4310'
 process.env.E2E_ADMIN_EMAIL ??= 'admin@shade.test'
 process.env.E2E_ADMIN_PASSWORD ??= randomBytes(18).toString('base64url')
 
-const baseURL = `http://127.0.0.1:${process.env.E2E_PORT}`
+// localhost, not 127.0.0.1: passkeys (WebAuthn) need a host name.
+const baseURL = `http://localhost:${process.env.E2E_PORT}`
 
 /**
  * Browser tests against the built admin and a fresh database (see server.ts).

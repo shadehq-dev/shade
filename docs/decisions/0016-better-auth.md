@@ -31,6 +31,11 @@ for Postgres and configurable table names, and is already familiar to the mainta
 - Better Auth's HTTP endpoints are not mounted yet: the API's own routes call `auth.api`, add audit entries and
   forward the session cookie (`shade.session_token`, signed with APP_SECRET). They get mounted with two-factor
   and passkeys.
+- **Two-factor** (TOTP with backup codes; Better Auth's plugin) and **passkeys** (`@better-auth/passkey`): editors set
+  them up on the account page; admins can reset someone's two-factor. Every new session, however it was opened, is
+  audited as `users.login`; turning two-factor on or off and adding or removing passkeys as `users.security`. Only
+  the passkey endpoints are mounted (`/api/auth/passkey/*`), because the WebAuthn ceremonies run in the browser.
+  Passkeys are bound to the host of `PUBLIC_URL`, which must therefore be the address editors use.
 - **API tokens stay SHADE's own** (scoped `read`/`mcp`, hashed, last-used tracking): they are for the site build
   and AI clients, not people, and Better Auth's API keys would add a plugin without adding anything we need.
 

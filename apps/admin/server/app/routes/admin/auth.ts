@@ -1,23 +1,45 @@
-import { changePassword, getCurrentUser, signIn, signOut } from '@shadecms/shade/core'
-import { ChangePasswordInput, LoginInput } from '@shadecms/shade/schema'
-import { Hono } from 'hono'
+import {
+  changePassword,
+  confirmTwoFactor,
+  disableTwoFactor,
+  getCurrentUser,
+  PUBLIC_AUTH_PATHS,
+  signIn,
+  signOut,
+  startTwoFactor,
+  verifyTwoFactor
+} from '@shadecms/shade/core'
+import { ChangePasswordInput, LoginInput, PasswordConfirmInput, TwoFactorCodeInput } from '@shadecms/shade/schema'
+import { Hono, type Context } from 'hono'
 import { forwardAuthHeaders } from '../../http/auth'
 import type { AppEnv } from '../../http/env'
 import { body } from '../../http/input'
 import { applyRateLimit } from '../../http/protection'
 
+/** Ten attempts per IP per quarter hour: enough for typos, too few for guessing. */
+const signInLimit = (c: Context<AppEnv>, name: string) => applyRateLimit(c, { name, key: 'ip', limit: 10, windowMs: 15 * 60_000 })
+
 /**
- * /api/auth and /api/account. Session middleware is applied by the admin app. Sessions and passwords are Better
- * Auth's (runtime.auth); these routes keep the admin's API and add SHADE's rules and audit entries.
+ * /api/auth and /api/account. Session middleware is applied by the admin app. Sessions, passwords, two-factor and
+ * passkeys are Better Auth's (runtime.auth); these routes keep the admin's API and add SHADE's rules and audit
+ * entries. Only the passkey ceremonies reach Better Auth's own endpoints (`/api/auth/passkey/*`), because they run
+ * in the browser with its client.
  */
 export const authRoutes = new Hono<AppEnv>()
   .post('/auth/login', async (c) => {
+    // Counted after parsing, so malformed requests are refused without touching the database.
     const input = await body(c, LoginInput)
-    // Ten attempts per IP per quarter hour: enough for typos, too few for guessing. Counted after parsing, so
-    // malformed requests are refused without touching the database.
-    const limited = await applyRateLimit(c, { name: 'auth.login', key: 'ip', limit: 10, windowMs: 15 * 60_000 })
+    const limited = await signInLimit(c, 'auth.login')
     if (limited) return limited
     const result = await signIn(c.var.ctx, c.var.runtime.auth, input, c.req.raw.headers)
+    forwardAuthHeaders(c, result.headers)
+    return c.json(result.value)
+  })
+  .post('/auth/two-factor', async (c) => {
+    const input = await body(c, TwoFactorCodeInput)
+    const limited = await signInLimit(c, 'auth.two-factor')
+    if (limited) return limited
+    const result = await verifyTwoFactor(c.var.ctx, c.var.runtime.auth, input, c.req.raw.headers)
     forwardAuthHeaders(c, result.headers)
     return c.json(result.value)
   })
@@ -26,9 +48,24 @@ export const authRoutes = new Hono<AppEnv>()
     return c.json({ ok: true })
   })
   .get('/auth/me', async c => c.json(await getCurrentUser(c.var.ctx)))
+  .on(['GET', 'POST'], '/auth/*', async (c, next) => {
+    // Better Auth's own endpoints, for the paths the browser needs (passkeys); everything else stays unreachable.
+    const path = c.req.path.slice('/api/auth'.length)
+    if (!PUBLIC_AUTH_PATHS.some(prefix => path.startsWith(prefix))) return next()
+    return c.var.runtime.auth.handler(c.req.raw)
+  })
   .post('/account/password', async (c) => {
     // Changing your own password ends your other sessions; Better Auth issues a fresh one for this browser.
     const issued = await changePassword(c.var.ctx, c.var.runtime.auth, await body(c, ChangePasswordInput), c.req.raw.headers)
     if (issued) forwardAuthHeaders(c, issued)
     return c.json({ ok: true })
   })
+  .post('/account/two-factor/start', async c =>
+    c.json(await startTwoFactor(c.var.ctx, c.var.runtime.auth, await body(c, PasswordConfirmInput), c.req.raw.headers)))
+  .post('/account/two-factor/confirm', async (c) => {
+    const result = await confirmTwoFactor(c.var.ctx, c.var.runtime.auth, await body(c, TwoFactorCodeInput), c.req.raw.headers)
+    forwardAuthHeaders(c, result.headers)
+    return c.json(result.value)
+  })
+  .post('/account/two-factor/disable', async c =>
+    c.json(await disableTwoFactor(c.var.ctx, c.var.runtime.auth, await body(c, PasswordConfirmInput), c.req.raw.headers)))
