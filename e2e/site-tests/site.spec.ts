@@ -1,4 +1,6 @@
+import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
+import { PREVIEW_FILE } from '../site-paths'
 
 test('renders the home page with every block, in Dutch', async ({ page }) => {
   await page.goto('/')
@@ -63,4 +65,38 @@ test('works on a phone: the menu opens', async ({ page }) => {
   await expect(link).toBeHidden()
   await page.getByRole('button', { name: 'Menu' }).click()
   await expect(link).toBeVisible()
+})
+
+test('follows the theme editor in the preview', async ({ page }) => {
+  const { api, preview } = JSON.parse(readFileSync(PREVIEW_FILE, 'utf8')) as { api: string, preview: string }
+  // Host the preview like the admin does: an iframe on the CMS origin, talking through the bridge.
+  await page.goto(`${api}/health`)
+  await page.evaluate(async (src) => {
+    const ready = new Promise<void>(resolve => window.addEventListener('message', (event) => {
+      if (event.data?.type === 'ready') resolve()
+    }))
+    const frame = document.createElement('iframe')
+    frame.src = src
+    frame.style.width = '1000px'
+    frame.style.height = '600px'
+    document.body.append(frame)
+    await ready
+    frame.contentWindow!.postMessage({
+      source: 'shade',
+      v: 1,
+      type: 'theme',
+      theme: {
+        colors: { primary: '#dc2626', primaryContrast: '#ffffff', secondary: '#0f172a', accent: '#f59e0b', background: '#ffffff', surface: '#f8fafc', text: '#0f172a', muted: '#64748b', border: '#e2e8f0' },
+        fonts: { heading: 'Georgia, serif', body: 'system-ui, sans-serif', mono: 'monospace' },
+        typeScale: { base: 18, ratio: 1.2 },
+        spacingUnit: 4,
+        radius: 0,
+        containerWidth: 1000
+      }
+    }, new URL(src).origin)
+  }, preview)
+
+  const frame = page.frames().find(candidate => candidate.url().includes('/preview'))!
+  await expect.poll(() => frame.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--color-primary').trim())).toBe('#dc2626')
+  expect(await frame.evaluate(() => getComputedStyle(document.querySelector('h1')!).fontFamily)).toContain('Georgia')
 })

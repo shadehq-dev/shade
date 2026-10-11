@@ -38,6 +38,9 @@
         "spacingUnit": "Ruimte-eenheid (px)",
         "radius": "Hoekradius (px)",
         "containerWidth": "Containerbreedte (px)"
+      },
+      "preview": {
+        "unavailable": "Geen voorbeeld"
       }
     },
     "settings": {
