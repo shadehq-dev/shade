@@ -172,9 +172,17 @@ export async function getPage(ctx: ServiceContext, id: string): Promise<PageWith
  * - SEO = defaults merged with `input.seo`. Status `draft`. Note "Created". Audited by the collection service.
  * - Hooks `onEntrySave` and `onPageSave` after commit.
  */
+/** Paths the site uses itself: a page there would never be shown. */
+const RESERVED_SLUGS = new Set(['account', 'preview', 'pagefind', '_astro', '_server-islands'])
+
+function assertSlugFree(slug: string | undefined): void {
+  if (slug && RESERVED_SLUGS.has(slug.split('/')[0]!)) throw validation('Invalid input', [{ path: 'slug', message: `"${slug.split('/')[0]}" is used by the site itself` }])
+}
+
 export async function createPage(ctx: ServiceContext, input: z.input<typeof CreatePageInput>): Promise<PageWithDraft> {
   assertCan(ctx.actor, 'pages.create')
   const { title, slug, seo, content } = parseInput(CreatePageInput, input)
+  assertSlugFree(slug)
   const entry = await uncheckedEntries.create(ctx, PAGES, { data: { title, slug, seo: fromSeo(seo), content } })
   const page = await withDraft(ctx, entry)
   await ctx.hooks.run(ctx, 'onEntrySave', { collection: PAGES, entry })
@@ -196,6 +204,7 @@ export async function updatePageMeta(ctx: ServiceContext, id: string, input: z.i
   const changes = parseInput(UpdatePageMetaInput, input)
   const current = await uncheckedEntries.get(ctx, PAGES, id)
   const data = current.data as unknown as PageData
+  assertSlugFree(changes.slug)
   if (changes.template) await assertTemplateFree(ctx, current.id, changes.template.collection)
   const next: PageData = {
     ...data,

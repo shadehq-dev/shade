@@ -158,6 +158,35 @@ test('a visitor books an appointment at a free time', async ({ page }) => {
   expect(appointments).toMatchObject([{ name: 'Ann de Vries', start }])
 })
 
+test('a visitor signs up, signs in and out on the account page', async ({ page }) => {
+  const { visitor } = JSON.parse(readFileSync(PREVIEW_FILE, 'utf8')) as { visitor: { email: string, password: string } }
+  await page.goto('/account')
+  await expect(page.getByRole('heading', { name: 'Inloggen' })).toBeVisible()
+
+  // Signing up asks to confirm the address first.
+  const signUp = page.locator('form[data-form="sign-up"]')
+  await signUp.getByLabel('Naam').fill('Bob Jansen')
+  await signUp.getByLabel('E-mail').fill(`bob-${Date.now()}@voorbeeld.test`)
+  await signUp.getByLabel('Wachtwoord').fill('een-lang-wachtwoord')
+  await signUp.getByRole('button', { name: 'Account maken' }).click()
+  await expect(page.getByRole('status')).toContainText('bevestigen')
+
+  // A wrong password is refused; the right one signs in, and the session lasts a reload.
+  const signIn = page.locator('form[data-form="sign-in"]')
+  await signIn.getByLabel('E-mail').fill(visitor.email)
+  await signIn.getByLabel('Wachtwoord').fill('niet-het-wachtwoord')
+  await signIn.getByRole('button', { name: 'Inloggen' }).click()
+  await expect(page.getByRole('status')).toContainText('klopt niet')
+  await signIn.getByLabel('Wachtwoord').fill(visitor.password)
+  await signIn.getByRole('button', { name: 'Inloggen' }).click()
+  await expect(page.getByText('Ingelogd als')).toContainText('Ann de Vries')
+  await page.reload()
+  await expect(page.getByText('Ingelogd als')).toContainText('Ann de Vries')
+
+  await page.getByRole('button', { name: 'Uitloggen' }).click()
+  await expect(page.getByRole('heading', { name: 'Inloggen' })).toBeVisible()
+})
+
 test('searches the site in its language', async ({ page }) => {
   await page.goto('/zoeken')
   const box = page.getByPlaceholder('Waar ben je naar op zoek?')

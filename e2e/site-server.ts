@@ -20,6 +20,8 @@ import {
   updateEmailSettings,
   ensureCalendar,
   updateCalendar,
+  createVisitorAuth,
+  updateVisitorAccountSettings,
   createUser,
   noopHooks,
   publishEntry,
@@ -194,13 +196,21 @@ async function seed(databaseUrl: string): Promise<string> {
     const footer = await saveEntry(ctx, 'footer', '1', { data: { copyright: '© {year} Voorbeeld', columns: [], social: [{ platform: 'github', url: 'https://github.com/shadecms' }] }, baseVersionId: null })
     await publishEntry(ctx, 'footer', '1', { versionId: footer.meta.latestVersionId! } as never)
 
+    // Visitor accounts on, with one confirmed visitor (a generated password, like the admin's).
+    await updateVisitorAccountSettings(ctx, { enabled: true })
+    const visitorPassword = randomBytes(12).toString('base64url')
+    const visitorAuth = createVisitorAuth({ db, secret: appSecret, baseURL: apiUrl, siteOrigin: siteUrl, sendMail: async () => {}, rateLimit: false })
+    await visitorAuth.api.signUpEmail({ body: { name: 'Ann de Vries', email: 'ann@voorbeeld.test', password: visitorPassword } })
+    await db.update(tables.visitors).set({ emailVerified: true })
+
     mkdirSync(dirname(PREVIEW_FILE), { recursive: true })
     // Test-only data for the site tests: a generated admin login of this throwaway database, and the home page.
     writeFileSync(PREVIEW_FILE, JSON.stringify({
       api: apiUrl,
       preview: (await createThemePreviewLink(ctx, appSecret)).url,
       homeId: home.id,
-      admin: { email: admin.email, password }
+      admin: { email: admin.email, password },
+      visitor: { email: 'ann@voorbeeld.test', password: visitorPassword }
     }))
 
     const { raw } = await createApiToken({ ...ctx, actor: { id: admin.id, role: 'admin', name: admin.name } }, { name: 'Site build', scope: 'read' })

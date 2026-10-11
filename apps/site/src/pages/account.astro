@@ -1,0 +1,298 @@
+---
+/**
+ * Visitor accounts (decision 0016): sign up, confirm by email, sign in, reset a forgotten password, sign out and
+ * delete one's account. A static page; its script talks to the visitor auth endpoints of the API with the
+ * visitor's cookie (`credentials: 'include'`), so nothing personal is ever built into the page. Never indexed.
+ * When an admin has not switched accounts on, the API answers 404 and the page says accounts are not available.
+ */
+import Base from '../layouts/Base.astro'
+import { getSiteData } from '../lib/shade'
+
+const site = await getSiteData()
+const dutch = site.settings.languages.default === 'nl'
+const WORDS = {
+  nl: {
+    title: 'Mijn account', loading: 'Even laden…', unavailable: 'Accounts zijn op deze site niet beschikbaar.',
+    signIn: 'Inloggen', signUp: 'Account maken', name: 'Naam', email: 'E-mail', password: 'Wachtwoord', newPassword: 'Nieuw wachtwoord',
+    passwordHelp: 'Minstens 10 tekens.', forgot: 'Wachtwoord vergeten?', sendLink: 'Stuur me een link', back: 'Terug naar inloggen',
+    save: 'Wachtwoord opslaan', signOut: 'Uitloggen', signedInAs: 'Ingelogd als', deleteTitle: 'Account verwijderen',
+    deleteHelp: 'Je account en je gegevens worden definitief verwijderd. Vul je wachtwoord in om te bevestigen.', delete: 'Account verwijderen',
+    checkEmail: 'Bijna klaar: we hebben je een e-mail gestuurd. Klik op de link om je e-mailadres te bevestigen.',
+    notConfirmed: 'Bevestig eerst je e-mailadres met de link uit onze e-mail.', wrong: 'Dat e-mailadres of wachtwoord klopt niet.',
+    exists: 'Er is al een account met dit e-mailadres. Log in, of vraag een nieuw wachtwoord aan.', tooShort: 'Kies een wachtwoord van minstens 10 tekens.',
+    linkSent: 'Als er een account met dit adres is, staat er een link in je mailbox.', resetDone: 'Je wachtwoord is gewijzigd. Je kunt nu inloggen.',
+    linkExpired: 'Deze link werkt niet meer. Vraag een nieuwe aan.', deleted: 'Je account is verwijderd.', tooMany: 'Te veel pogingen. Probeer het over een minuut opnieuw.',
+    failed: 'Dat is niet gelukt. Probeer het opnieuw.'
+  },
+  en: {
+    title: 'My account', loading: 'Loading…', unavailable: 'Accounts are not available on this site.',
+    signIn: 'Sign in', signUp: 'Create account', name: 'Name', email: 'Email', password: 'Password', newPassword: 'New password',
+    passwordHelp: 'At least 10 characters.', forgot: 'Forgot your password?', sendLink: 'Send me a link', back: 'Back to sign in',
+    save: 'Save password', signOut: 'Sign out', signedInAs: 'Signed in as', deleteTitle: 'Delete account',
+    deleteHelp: 'Your account and your data are removed for good. Enter your password to confirm.', delete: 'Delete account',
+    checkEmail: 'Almost done: we sent you an email. Follow the link to confirm your email address.',
+    notConfirmed: 'Confirm your email address first, with the link in our email.', wrong: 'That email address or password is not right.',
+    exists: 'There is already an account with this email address. Sign in, or ask for a new password.', tooShort: 'Choose a password of at least 10 characters.',
+    linkSent: 'If there is an account with this address, a link is in your inbox.', resetDone: 'Your password is changed. You can sign in now.',
+    linkExpired: 'This link no longer works. Ask for a new one.', deleted: 'Your account is deleted.', tooMany: 'Too many attempts. Try again in a minute.',
+    failed: 'That did not work. Please try again.'
+  }
+}
+const words = dutch ? WORDS.nl : WORDS.en
+---
+
+<Base site={site} seo={{ title: `${words.title} · ${site.settings.siteName}`, description: '', image: null, noindex: true, canonical: `${site.settings.siteUrl}/account` }}>
+  <section class="account container" data-account data-words={JSON.stringify(words)}>
+    <h1>{words.title}</h1>
+    <p class="account__status" role="status" aria-live="polite"></p>
+
+    <div data-view="loading">{words.loading}</div>
+    <div data-view="unavailable" hidden>{words.unavailable}</div>
+
+    <div data-view="signed-in" hidden>
+      <p>{words.signedInAs} <strong data-name></strong> (<span data-email></span>)</p>
+      <button type="button" data-sign-out>{words.signOut}</button>
+      <details class="account__danger">
+        <summary>{words.deleteTitle}</summary>
+        <form data-form="delete" class="account__form">
+          <p>{words.deleteHelp}</p>
+          <label for="account-delete-password">{words.password}</label>
+          <input id="account-delete-password" name="password" type="password" required autocomplete="current-password" />
+          <button type="submit">{words.delete}</button>
+        </form>
+      </details>
+    </div>
+
+    <div data-view="signed-out" hidden>
+      <form data-form="sign-in" class="account__form" aria-labelledby="account-sign-in">
+        <h2 id="account-sign-in">{words.signIn}</h2>
+        <label for="account-in-email">{words.email}</label>
+        <input id="account-in-email" name="email" type="email" required autocomplete="email" />
+        <label for="account-in-password">{words.password}</label>
+        <input id="account-in-password" name="password" type="password" required autocomplete="current-password" />
+        <button type="submit">{words.signIn}</button>
+        <button type="button" class="account__link" data-show="forgot">{words.forgot}</button>
+      </form>
+      <form data-form="sign-up" class="account__form" aria-labelledby="account-sign-up">
+        <h2 id="account-sign-up">{words.signUp}</h2>
+        <label for="account-up-name">{words.name}</label>
+        <input id="account-up-name" name="name" required maxlength="120" autocomplete="name" />
+        <label for="account-up-email">{words.email}</label>
+        <input id="account-up-email" name="email" type="email" required autocomplete="email" />
+        <label for="account-up-password">{words.password}</label>
+        <input id="account-up-password" name="password" type="password" required minlength="10" autocomplete="new-password" aria-describedby="account-up-help" />
+        <small id="account-up-help">{words.passwordHelp}</small>
+        <button type="submit">{words.signUp}</button>
+      </form>
+    </div>
+
+    <div data-view="forgot" hidden>
+      <form data-form="forgot" class="account__form" aria-labelledby="account-forgot">
+        <h2 id="account-forgot">{words.forgot}</h2>
+        <label for="account-forgot-email">{words.email}</label>
+        <input id="account-forgot-email" name="email" type="email" required autocomplete="email" />
+        <button type="submit">{words.sendLink}</button>
+        <button type="button" class="account__link" data-show="signed-out">{words.back}</button>
+      </form>
+    </div>
+
+    <div data-view="reset" hidden>
+      <form data-form="reset" class="account__form" aria-labelledby="account-reset">
+        <h2 id="account-reset">{words.newPassword}</h2>
+        <label for="account-reset-password">{words.newPassword}</label>
+        <input id="account-reset-password" name="password" type="password" required minlength="10" autocomplete="new-password" />
+        <button type="submit">{words.save}</button>
+      </form>
+    </div>
+  </section>
+</Base>
+
+<script>
+  const root = document.querySelector<HTMLElement>('[data-account]')!
+  const words = JSON.parse(root.dataset.words ?? '{}') as Record<string, string>
+  const api = `${document.querySelector<HTMLMetaElement>('meta[name="shade-visitor-api"]')?.content ?? ''}/api/visitor/auth`
+  const status = root.querySelector<HTMLElement>('.account__status')!
+  const here = `${location.origin}/account`
+
+  function show(view: string) {
+    for (const element of root.querySelectorAll<HTMLElement>('[data-view]')) element.hidden = element.dataset.view !== view
+  }
+  function say(text: string, state: 'success' | 'error' | '' = '') {
+    status.dataset.state = state
+    status.textContent = text
+  }
+  const call = (path: string, body?: unknown) => fetch(`${api}${path}`, {
+    method: body === undefined ? 'GET' : 'POST',
+    credentials: 'include',
+    headers: body === undefined ? {} : { 'content-type': 'application/json' },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) })
+  })
+  const fields = (form: HTMLFormElement) => Object.fromEntries([...new FormData(form)].map(([key, value]) => [key, String(value)]))
+  /** Better Auth's error code of a refused request. */
+  const codeOf = async (response: Response) => ((await response.json().catch(() => ({}))) as { code?: string }).code ?? ''
+
+  async function refresh() {
+    const response = await call('/get-session').catch(() => null)
+    if (!response || response.status === 404) return show('unavailable')
+    const session = await response.json().catch(() => null) as { user: { name: string, email: string } } | null
+    if (session?.user) {
+      root.querySelector('[data-name]')!.textContent = session.user.name
+      root.querySelector('[data-email]')!.textContent = session.user.email
+      show('signed-in')
+    } else {
+      show('signed-out')
+    }
+  }
+
+  const handlers: Record<string, (form: HTMLFormElement) => Promise<void>> = {
+    'sign-in': async (form) => {
+      const response = await call('/sign-in/email', fields(form))
+      if (response.ok) return void (say(''), await refresh())
+      const code = await codeOf(response)
+      say(response.status === 429 ? words.tooMany! : code === 'EMAIL_NOT_VERIFIED' ? words.notConfirmed! : words.wrong!, 'error')
+    },
+    'sign-up': async (form) => {
+      const response = await call('/sign-up/email', { ...fields(form), callbackURL: here })
+      if (response.ok) {
+        form.reset()
+        return say(words.checkEmail!, 'success')
+      }
+      const code = await codeOf(response)
+      say(response.status === 429 ? words.tooMany! : code.includes('ALREADY_EXISTS') ? words.exists! : code.includes('PASSWORD_TOO_SHORT') ? words.tooShort! : words.failed!, 'error')
+    },
+    'forgot': async (form) => {
+      await call('/request-password-reset', { ...fields(form), redirectTo: here })
+      show('signed-out')
+      say(words.linkSent!, 'success')
+    },
+    'reset': async (form) => {
+      const token = new URLSearchParams(location.search).get('token') ?? ''
+      const response = await call('/reset-password', { token, newPassword: fields(form).password })
+      history.replaceState(null, '', '/account')
+      if (response.ok) {
+        show('signed-out')
+        return say(words.resetDone!, 'success')
+      }
+      say(words.linkExpired!, 'error')
+    },
+    'delete': async (form) => {
+      const response = await call('/delete-user', fields(form))
+      if (!response.ok) return say(words.wrong!, 'error')
+      show('signed-out')
+      say(words.deleted!, 'success')
+    }
+  }
+
+  for (const form of root.querySelectorAll<HTMLFormElement>('form[data-form]')) {
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault()
+      if (!form.reportValidity()) return
+      const button = form.querySelector<HTMLButtonElement>('button[type="submit"]')!
+      button.disabled = true
+      try {
+        await handlers[form.dataset.form!]!(form)
+      } catch {
+        say(words.failed!, 'error')
+      } finally {
+        button.disabled = false
+      }
+    })
+  }
+  for (const button of root.querySelectorAll<HTMLButtonElement>('[data-show]')) {
+    button.addEventListener('click', () => {
+      say('')
+      show(button.dataset.show!)
+    })
+  }
+  root.querySelector('[data-sign-out]')!.addEventListener('click', async () => {
+    await call('/sign-out', {})
+    await refresh()
+  })
+
+  // Arriving from a reset link (`?token=`) or a link that no longer works (`?error=`).
+  const params = new URLSearchParams(location.search)
+  if (params.get('token')) {
+    show('reset')
+  } else {
+    if (params.get('error')) {
+      say(words.linkExpired!, 'error')
+      history.replaceState(null, '', '/account')
+    }
+    void refresh()
+  }
+</script>
+
+<style>
+  .account {
+    max-width: 32rem;
+    margin-inline: auto;
+    padding-block: var(--space-12);
+    font-family: var(--font-body);
+    color: var(--color-text);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+  }
+  .account h1,
+  .account h2 {
+    font-family: var(--font-heading);
+    margin: 0;
+  }
+  .account [data-view='signed-out'] {
+    display: grid;
+    gap: var(--space-8);
+  }
+  .account [hidden] {
+    display: none;
+  }
+  .account__form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+  .account__form label {
+    font-weight: 600;
+    font-size: var(--text-sm);
+  }
+  .account__form input {
+    font: inherit;
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-background);
+    color: var(--color-text);
+  }
+  .account button {
+    align-self: flex-start;
+    font: inherit;
+    font-weight: 600;
+    padding: var(--space-2) var(--space-6);
+    border: 0;
+    border-radius: var(--radius);
+    background: var(--color-primary);
+    color: var(--color-primary-contrast);
+    cursor: pointer;
+  }
+  .account button.account__link {
+    background: none;
+    color: var(--color-primary);
+    padding: 0;
+    font-weight: 400;
+    text-decoration: underline;
+  }
+  .account button:disabled {
+    opacity: 0.6;
+  }
+  .account__status[data-state='success'] {
+    color: var(--color-primary);
+    font-weight: 600;
+  }
+  .account__status[data-state='error'] {
+    border-inline-start: 3px solid var(--color-accent);
+    padding-inline-start: var(--space-2);
+  }
+  .account__danger summary {
+    cursor: pointer;
+    color: var(--color-muted);
+  }
+</style>
