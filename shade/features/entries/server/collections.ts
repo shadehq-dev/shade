@@ -721,8 +721,13 @@ async function listVersions(ctx: ServiceContext, model: Model, id: string, query
 export async function getEntryVersion(ctx: ServiceContext, slug: string, id: string, versionId: string, options: { locale?: string } = {}): Promise<EntryVersion> {
   const model = resolveModel(slug)
   can(ctx, model, 'read')
-  const locale = await languageOf(ctx.db, options.locale)
-  const version = await readVersion(ctx.db, model, keyOf(model, id), versionId)
+  return readVersionIn(ctx.db, model, id, versionId, options.locale)
+}
+
+/** A version with its text in `locale` (falling back where missing); the default language without one. */
+async function readVersionIn(db: DbOrTx, model: Model, id: string, versionId: string, requested: string | undefined): Promise<EntryVersion> {
+  const locale = await languageOf(db, requested)
+  const version = await readVersion(db, model, keyOf(model, id), versionId)
   if (!locale) return version
   const { translations, ...rest } = version
   return inLanguage(model, rest, locale, translations)
@@ -807,6 +812,9 @@ export const uncheckedEntries = {
     const model = resolveModel(slug)
     return readVersion(ctx.db, model, keyOf(model, id), versionId)
   },
+  /** A version with its text in `locale`, as `getEntryVersion` returns it (without the translations). */
+  getVersionIn: (ctx: ServiceContext, slug: string, id: string, versionId: string, locale: string | undefined) =>
+    readVersionIn(ctx.db, resolveModel(slug), id, versionId, locale),
   restore: (ctx: ServiceContext, slug: string, id: string, versionId: string, input: { baseVersionId: string | null }) =>
     restore(ctx, resolveModel(slug), id, versionId, input, false)
 }

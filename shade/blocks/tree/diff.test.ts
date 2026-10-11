@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { BlockNode } from '../../../../blocks/types'
+import type { BlockNode } from '../types'
 import { diffBlocks } from './diff'
 
 const block = (id: string, props: Record<string, unknown> = {}, children?: BlockNode[]): BlockNode => ({ id, type: 'hero', variant: 'centered', props, ...(children ? { children } : {}) })

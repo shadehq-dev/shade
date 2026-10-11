@@ -27,6 +27,7 @@ import * as z from 'zod'
 import type { AppEnv } from '../../http/env'
 import { body, param, query } from '../../http/input'
 
+const Locale = z.object({ locale: z.string().max(10).optional() })
 const PreviewBody = z.object({ versionId: Id.optional(), locale: z.string().max(10).optional() })
 
 /** /api/pages */
@@ -49,7 +50,7 @@ export const pageRoutes = new Hono<AppEnv>()
     return c.json(await createPreviewLink(c.var.ctx, param(c, 'id'), versionId, c.var.runtime.config.APP_SECRET, locale))
   })
   .get('/:id/versions', async c => c.json(await listPageVersions(c.var.ctx, param(c, 'id'), query(c, ListQuery))))
-  .get('/:id/versions/:versionId', async c => c.json(await getPageVersion(c.var.ctx, param(c, 'id'), param(c, 'versionId'))))
+  .get('/:id/versions/:versionId', async c => c.json(await getPageVersion(c.var.ctx, param(c, 'id'), param(c, 'versionId'), query(c, Locale))))
   /** Copies the version into a new latest version. 409 when `baseVersionId` is stale. */
   .post('/:id/versions/:versionId/restore', async c => c.json(await restorePageVersion(
     c.var.ctx,

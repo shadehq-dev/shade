@@ -1,4 +1,4 @@
-import type { BlockNode, BlockTree } from '../../../../blocks/types'
+import type { BlockNode, BlockTree } from '../types'
 
 /** One difference between two block trees, by block id. */
 export type BlockChange
@@ -20,7 +20,7 @@ function flatten(tree: BlockTree): Map<string, Placed> {
 }
 
 /**
- * What changed from `before` to `after`, block by block (for reviewing AI changes): blocks added and removed,
+ * What changed from `before` to `after`, block by block (AI change review, version history): blocks added and removed,
  * blocks moved to another parent or position, and blocks whose props or style changed (with the prop names).
  * In tree order of `after`, removed blocks last.
  */

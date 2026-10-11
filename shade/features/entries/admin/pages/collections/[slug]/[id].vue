@@ -341,6 +341,8 @@ const moreActions = computed<DropdownMenuItem[]>(() => [
         :published-version-id="entry.meta.publishedVersionId"
         :base-version-id="entry.meta.latestVersionId"
         :can-restore="verb('update')"
+        :fields="collection?.fields"
+        :language="language"
         @restored="onRestored"
       />
     </template>

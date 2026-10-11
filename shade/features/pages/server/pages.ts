@@ -373,12 +373,13 @@ export async function listPageVersions(
 }
 
 /**
- * One version with content (history preview, diff).
+ * One version with content (history preview and comparison, AI change review).
  * - Permission: `pages.read`. NOT_FOUND unless the version belongs to `pageId`.
+ * - `locale`: block text in that language (falling back where it is not translated); default language without it.
  */
-export async function getPageVersion(ctx: ServiceContext, pageId: string, versionId: string): Promise<PageVersion> {
+export async function getPageVersion(ctx: ServiceContext, pageId: string, versionId: string, options: { locale?: string } = {}): Promise<PageVersion> {
   assertCan(ctx.actor, 'pages.read')
-  return toVersion(await uncheckedEntries.getVersion(ctx, PAGES, pageId, versionId))
+  return toVersion(await uncheckedEntries.getVersionIn(ctx, PAGES, pageId, versionId, options.locale))
 }
 
 /**

@@ -116,7 +116,10 @@
       "restoredDescription": "It is now the latest draft.",
       "conflict": "Someone else saved in the meantime",
       "conflictDescription": "Reload the page to see their changes, then try again.",
-      "restoreFailed": "Could not restore this version"
+      "restoreFailed": "Could not restore this version",
+      "compare": "Changes since this version",
+      "compareNone": "Same as the latest version.",
+      "blocksInVersion": "Blocks in this version"
     },
     "editor": {
       "seoTitle": "Edit page",
@@ -210,6 +213,13 @@
         "title": "Page title and SEO in {language}",
         "help": "Empty fields show the {language} text."
       }
+    },
+    "changes": {
+      "added": "Added",
+      "removed": "Removed",
+      "moved": "Moved",
+      "changed": "Changed",
+      "style": "style"
     }
   }
 }

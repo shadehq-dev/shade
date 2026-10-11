@@ -63,14 +63,22 @@ are listed below under the step that picks them up.
   decide; settings with encrypted secrets, requirements, sidebar badges and translated labels.
 - The guided turn-off: impact report, plugin guards, hide or remove its blocks, export, typed confirmation;
   "Off, data kept"; uninstall with a backup.
-
-## 11. Publishing and the site
-
-## 13. Foundation services and plugins (0012, 0014)
 - S3 storage (October 2026, 0022): the S3 driver works with any S3-compatible bucket through the official
   AWS SDK (`@aws-sdk/client-s3`); tested against an in-memory S3 and a real RustFS server.
 - Documents (October 2026): the media library keeps PDFs (recognised by their content, no variants or alt
   text), the file field picks them, and the Download block links them; the site copies them into its build.
+- Version comparison (October 2026): opening an older version in the history shows what changed since, field by
+  field for entries and block by block for pages, in the language being edited. The AI change review uses the
+  same block comparison.
+
+## 14. Editorial workflow
+Compared with Strapi in October 2026; Dimitri chose these, in this order. Each gets a decision record.
+1. Scheduled publish and unpublish per page or entry ("publish on 1 December at 09:00"), followed by a rebuild.
+2. Custom roles: roles stored in the database, chosen per action on a Roles screen (e.g. "Blog editor: only
+   posts"). Admin stays fixed; the ai role keeps its hard limits.
+3. Review workflows for editors: a role that writes but cannot publish, "submit for review", approve or send back
+   with a comment, in the same comparison as the AI change review (which becomes one case of it).
+4. Releases: changes across several pages that go live together, at a set time or with one click.
 
 ## Before launch
 - One image for every client from a registry (0017): release pipeline, waves, backups before migrations.
@@ -79,3 +87,6 @@ are listed below under the step that picks them up.
   rehearsal fixed `create-admin`'s path, the runner's builds volume (root-owned) and migration notices in the logs.
   Still to do on Coolify itself: its volumes, domains and path-based routing for `/api/visitor/*`.
 - Decide the license and ownership of SHADE's code (options and a proposal in 0023; Dimitri decides).
+- Decide how clients personalise plugins and collections beyond what the plugins offer (revisits 0017; Dimitri
+  decides).
+- Discuss other databases than Postgres, once the editorial workflow has landed.
