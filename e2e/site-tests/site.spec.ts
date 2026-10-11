@@ -38,7 +38,7 @@ test('renders the home page with every block, in Dutch', async ({ page }) => {
 
   // The List shows every published page, ordered by title, with the item's title bound into each card.
   const titles = await page.locator('.shade-list__item h2').allTextContents()
-  expect(titles.map(text => text.trim())).toEqual(['Aanmelden', 'Afspraak maken', 'Niet gevonden', 'Nieuws', 'Over ons', 'Welkom', 'Zoeken'])
+  expect(titles.map(text => text.trim())).toEqual(['Aanmelden', 'Afspraak maken', 'Bestelling', 'Niet gevonden', 'Nieuws', 'Over ons', 'Welkom', 'Winkel', 'Winkelwagen', 'Zoeken'])
 
   // Header and footer from the layout.
   await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Over ons' })).toHaveAttribute('href', '/over-ons')
@@ -245,6 +245,55 @@ test.describe('analytics', () => {
   })
 })
 
+test('a customer buys from the shop and pays', async ({ page }) => {
+  const { api, admin } = JSON.parse(readFileSync(PREVIEW_FILE, 'utf8')) as { api: string, admin: { email: string, password: string } }
+  // The product grid: prices from the products, a button for the single-variant mug.
+  await page.goto('/winkel')
+  const mug = page.locator('.product-grid__item').filter({ hasText: 'Mok' })
+  await expect(mug).toContainText('€ 12,50')
+  await expect(page.locator('.product-grid__item').filter({ hasText: 'Poster' })).toContainText('vanaf € 15,00')
+  await mug.getByRole('button', { name: 'In winkelwagen' }).click()
+
+  // The poster's own page (the products' template) lets you choose a size.
+  await page.locator('.product-grid__item').filter({ hasText: 'Poster' }).getByRole('link', { name: 'Bekijken' }).click()
+  await expect(page).toHaveURL(/\/winkel\/poster$/)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Poster')
+  await page.getByLabel('Kies').selectOption('POS-L')
+  await expect(page.locator('.add-to-cart__price')).toHaveText('€ 25,00')
+  await page.getByRole('button', { name: 'In winkelwagen' }).click()
+  await expect(page.getByRole('status')).toHaveText('Toegevoegd.')
+
+  // The cart, at today's prices with shipping, then the delivery details and on to "Mollie".
+  await page.goto('/winkelwagen')
+  const cart = page.locator('[data-cart]')
+  await expect(cart.locator('tr[data-sku]')).toHaveCount(2)
+  await expect(cart).toContainText('€ 42,45')
+  await cart.getByLabel('Naam').fill('Ann de Vries')
+  await cart.getByLabel('E-mail').fill('ann@example.test')
+  await cart.getByLabel('Straat en huisnummer').fill('Voorbeeldstraat 1')
+  await cart.getByLabel('Postcode').fill('1011 AB')
+  await cart.getByLabel('Plaats').fill('Amsterdam')
+  await cart.getByRole('button', { name: 'Afrekenen' }).click()
+  await expect(page.getByText('Te betalen: € 42.45')).toBeVisible()
+  await page.getByRole('button', { name: 'Betalen' }).click()
+
+  // Back on the order page: paid, and the cart is empty.
+  await expect(page).toHaveURL(/\/bestelling\?order=/)
+  await expect(page.locator('[data-order-status]')).toContainText('Bedankt, je bestelling is betaald.')
+  expect(await page.evaluate(() => localStorage.getItem('shade-cart'))).toBeNull()
+
+  // In the admin: one paid order, and the mug's stock went down.
+  await page.goto(`${api}/login`)
+  await page.getByLabel('Email').fill(admin.email)
+  await page.getByLabel('Password').fill(admin.password)
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await expect(page).not.toHaveURL(/\/login/)
+  const orders = await (await page.request.get(`${api}/api/plugins/commerce/orders`)).json() as { items: { status: string, totalCents: number }[] }
+  expect(orders.items).toMatchObject([{ status: 'paid', totalCents: 4245 }])
+  const stock = await (await page.request.get(`${api}/api/plugins/commerce/stock-levels`)).json() as { sku: string, onHand: number }[]
+  expect(stock.find(row => row.sku === 'MOK')?.onHand).toBe(4)
+})
+
 test('searches the site in its language', async ({ page }) => {
   await page.goto('/zoeken')
   const box = page.getByPlaceholder('Waar ben je naar op zoek?')
@@ -259,7 +308,7 @@ test('shows items as cards with the chosen fields, filtered', async ({ page }) =
   await page.goto('/zoeken')
   const cards = page.locator('.shade-cards__item')
   // Sorted by title; the search page itself is hidden from search engines and filtered out.
-  await expect(cards.locator('.shade-cards__heading')).toHaveText(['Aanmelden', 'Afspraak maken', 'Niet gevonden', 'Nieuws', 'Over ons', 'Welkom'])
+  await expect(cards.locator('.shade-cards__heading')).toHaveText(['Aanmelden', 'Afspraak maken', 'Niet gevonden', 'Nieuws', 'Over ons', 'Welkom', 'Winkel'])
   await expect(cards.nth(4).locator('[data-field="slug"]')).toHaveText('Adresover-ons')
   await expect(cards.nth(4).locator('.shade-cards__label')).toHaveText('Adres')
 })

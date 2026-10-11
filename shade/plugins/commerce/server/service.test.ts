@@ -20,7 +20,7 @@ import { handlePaymentWebhook } from '../../../features/payments/server/payments
 import type { PaymentProvider } from '../../../features/payments/server/providers/types'
 import type { PaymentStatus } from '../../../features/payments/shared/payments'
 import { categories, products } from '../shared/collections'
-import { checkout, getStockLevels, listOrders, orderStatus, refundOrder, releaseExpiredReservations, setStock, updateOrderStatus } from './service'
+import { cartLines, checkout, getStockLevels, listOrders, orderStatus, refundOrder, releaseExpiredReservations, setStock, updateOrderStatus } from './service'
 
 const pluginsDir = fileURLToPath(new URL('../..', import.meta.url))
 const address = { line1: 'Voorbeeldstraat 1', postalCode: '1011 AB', city: 'Amsterdam', country: 'NL' }
@@ -211,6 +211,13 @@ describe.skipIf(!TEST_DATABASE_URL)('commerce', () => {
       { sku: 'MOK', availability: 'low' },
       { sku: 'POS-S', availability: 'untracked' },
       { sku: 'NOPE', availability: 'untracked' }
+    ])
+  })
+
+  it('prices a cart at the current prices, leaving out what is no longer sold', async () => {
+    expect(await cartLines(ctx(null), ['POS-L', 'SECRET', 'MOK'])).toEqual([
+      { sku: 'POS-L', title: 'Poster — Groot', priceCents: 2500 },
+      { sku: 'MOK', title: 'Mok', priceCents: 1250 }
     ])
   })
 

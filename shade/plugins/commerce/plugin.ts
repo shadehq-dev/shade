@@ -1,6 +1,7 @@
 import { count, eq } from 'drizzle-orm'
 import { definePlugin } from '../../platform/plugins'
 import { COMMERCE_ACTIONS } from './shared/actions'
+import { commerceBlocks } from './shared/blocks'
 import { categories, products } from './shared/collections'
 import {
   commerceOrderLines,
@@ -15,6 +16,7 @@ import { routes } from './server/routes'
 import { onPaymentStatus, releaseExpiredReservations } from './server/service'
 
 export * from './shared/actions'
+export * from './shared/blocks'
 export * from './shared/collections'
 export * from './shared/schema'
 
@@ -76,6 +78,8 @@ export default definePlugin({
       ...(paid?.value ? [{ level: 'warn' as const, message: `${paid.value} paid order(s) are not marked shipped yet.` }] : [])
     ]
   },
+
+  blocks: { definitions: commerceBlocks },
 
   mcp: { tools: [listOrdersTool] },
 

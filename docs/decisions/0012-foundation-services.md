@@ -93,4 +93,10 @@ again, differently.
   - `commerce.products` is the shop's data source: title, first image, a ready price ("vanaf" when variants differ), the SKU of single-variant products, and the description; sortable by price. Products have item pages.
   - The plugin's own Mollie client and webhook are gone; it uses the payments service.
   - The schema generator now shortens index names over Postgres's 63 bytes with a stable hash, and the golden schema test lives in the admin app, which sees the whole catalog.
+- **Commerce on the site** (October 2026). Four plugin blocks; plugins' block definitions are now registered on the site too (`pluginBlockDefinitions`), so their data blocks are resolved like core's.
+  - **Product grid**: the first plugin data block. It shows the fields the editor chooses from `commerce.products`, plus "Add to cart" for single-variant products or a link to the product page otherwise.
+  - **Add to cart**: for the products' item template, with `variants` bound to the product's. It offers a choice of variant, the price, a stock signal and the button.
+  - **Cart and checkout**: the cart lives in localStorage, as SKUs and quantities. The block shows today's prices (`GET /api/visitor/commerce/cart`), takes the delivery details, and posts the checkout with an Idempotency-Key kept for retries. Then it goes to Mollie.
+  - **Order status**: for the page Mollie sends customers back to (`confirmationPath`). It polls the order's status and empties the cart once paid.
+  - Tests: `MOLLIE_API_URL` points the API at a local stand-in for Mollie (`e2e/fake-mollie.ts`), so a whole purchase is tested end to end.
 

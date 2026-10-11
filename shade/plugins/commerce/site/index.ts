@@ -1,5 +1,12 @@
-// Astro entry: imported by the site only. Commerce has no page blocks yet; these are components the site's
-// shop pages use directly (see docs/archive/todo/10-commerce.md).
-export { default as AddToCart } from './AddToCart.astro'
-export { default as CartDrawer } from './CartDrawer.astro'
-export { default as OrderConfirmation } from './OrderConfirmation.astro'
+// Astro entry: imported by the site only (shade/plugins/site.ts).
+import AddToCart from './AddToCart.astro'
+import Cart from './Cart.astro'
+import OrderStatus from './OrderStatus.astro'
+import ProductGrid from './ProductGrid.astro'
+
+export const components = {
+  'commerce.product-grid': ProductGrid,
+  'commerce.add-to-cart': AddToCart,
+  'commerce.cart': Cart,
+  'commerce.order-status': OrderStatus
+}

@@ -1,7 +1,7 @@
 import { parseInput, validation } from '../../../platform/errors'
 import type { PluginRoute } from '../../../platform/plugins'
 import { CheckoutInput, OrderListQuery, RefundInput, SetStockInput, StockQuery, UpdateOrderStatusInput } from '../shared/schema'
-import { checkout, getOrder, getStockLevels, listOrders, listStock, orderStatus, refundOrder, setStock, updateOrderStatus } from './service'
+import { cartLines, checkout, getOrder, getStockLevels, listOrders, listStock, orderStatus, refundOrder, setStock, shippingCents, updateOrderStatus } from './service'
 
 /**
  * Thin: parse, call the service, return. Visitor routes (`auth: 'public'`) are served at
@@ -27,6 +27,14 @@ export const routes: PluginRoute[] = [
     auth: 'public',
     rateLimit: { limit: 120, windowMs: 60_000, key: 'ip' },
     handler: (ctx, request) => getStockLevels(ctx, parseInput(StockQuery, request.query).skus)
+  },
+  {
+    // The cart shows what is in it at today's prices (the browser keeps only SKUs and quantities).
+    method: 'GET',
+    path: '/cart',
+    auth: 'public',
+    rateLimit: { limit: 120, windowMs: 60_000, key: 'ip' },
+    handler: async (ctx, request) => ({ lines: await cartLines(ctx, parseInput(StockQuery, request.query).skus), ...await shippingCents(ctx) })
   },
   {
     // The confirmation page polls this until the payment is through.
