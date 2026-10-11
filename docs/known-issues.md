@@ -15,8 +15,7 @@ links to the page with the details, the code locations and how it was found.
 
 Wrong behaviour that users or visitors can run into.
 
-| # | Issue | Effect | Details |
-| --- | --- | --- | --- |
+None known: all fifteen are fixed (see *Fixed* below).
 
 ## 2. Security and privacy
 
