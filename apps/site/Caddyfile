@@ -5,6 +5,11 @@
 {
 	admin off
 	auto_https off
+	# Coolify's proxy in front of this Caddy is on the internal network: keep the visitor's address in
+	# X-Forwarded-For (otherwise every visitor looks like the proxy, and shares one rate-limit bucket).
+	servers {
+		trusted_proxies static private_ranges
+	}
 }
 
 :8080 {

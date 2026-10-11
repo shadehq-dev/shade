@@ -21,7 +21,6 @@ None known: all fifteen are fixed (see *Fixed* below).
 
 | # | Issue | Details |
 | --- | --- | --- |
-| 2.2 | **`X-Forwarded-For` is trusted blindly**. To check on the Coolify test server: can clients set their own IP, and does the site's Caddy make all visitors share one rate-limit bucket? | [Request protection](features/protection.md#open-points) · verified in code |
 | 2.3 | **Passkey sign-in has no rate limit** of SHADE's own, and Better Auth's is not configured for editors. | [Signing in](features/sign-in.md#open-points) |
 | 2.4 | **A read token acts with its owner's full role** on plugin routes with `auth: 'token'`; an admin-owned read token is an admin there. | [API tokens](features/api-tokens.md#open-points) |
 | 2.5 | **No Content-Security-Policy**; security headers cover the API only. | [Request protection](features/protection.md#open-points) |
@@ -116,3 +115,5 @@ Items keep their numbers when they are fixed, so references to them stay valid.
   statuses it missed (`deliverMissedPaymentStatuses`).
 - 2.1 Sign-in had no origin check (login CSRF): every change to the admin's session routes from another site is
   refused (`sameOrigin`).
+- 2.2 `X-Forwarded-For` was trusted blindly: the visitor's IP is read from the right, past our own proxies (API
+  and Better Auth), and the site's Caddy keeps it in the header.
