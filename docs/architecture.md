@@ -22,7 +22,7 @@ editors, one build per publish, previews, MCP, and visitor-facing dynamic routes
 
 ## Packages
 
-Shared code lives in one workspace package, `@shadecms/shade` (folder `shade/`), organised by feature
+Shared code lives in one workspace package, `@shadecms/shade`, organised by feature
 (decision 0009):
 
 ```

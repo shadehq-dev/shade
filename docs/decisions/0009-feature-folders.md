@@ -13,7 +13,7 @@ layer of one server in its own package, that separate database packages exist on
 databases, and that recent restructurings in those projects merged packages rather than split them.
 
 ## Decision
-- **Three workspace packages:** `apps/admin` (Nuxt admin and API, see 0010), `apps/site` (Astro) and `shade`
+- **Three workspace packages:** `apps/admin` (Nuxt admin and API, see 0010), `apps/site` (Astro) and `@shadecms/shade`
   (everything shared).
 - **Core features have the same shape as plugins** (0011): each is one folder under `shade/features/` with up
   to four parts:

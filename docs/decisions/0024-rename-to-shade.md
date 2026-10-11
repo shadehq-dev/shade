@@ -1,0 +1,36 @@
+# 0024 — The project is renamed SHADE
+
+## Context
+The product had another name until October 2026, when Dimitri renamed it to SHADE (Self-Hosted Adaptive Data Engine).
+No instance was in production yet, so the rename is a clean break: no fallbacks for old names.
+
+## Decision
+- **Product name** in the admin, emails, docs and README: SHADE.
+- **Packages**: scope `@shadecms`; the core package `@shadecms/shade`.
+- **Code**: `Shade*` (`ShadeError`, `ShadePlugin`, `createShadeClient`, `useShade`, …).
+- **Environment variables**: `SHADE_*` (`SHADE_API_ROLE`, `SHADE_API_URL`, `SHADE_API_TOKEN`,
+  `SHADE_VISITOR_URL`, `SHADE_MEDIA_BASE_URL`, `SHADE_TEST_*`), and the site's build secret `shade_api_token`.
+- **Runtime names**, all renamed:
+  - cookies `shade.*` (editors), `shade_visitor.*` (visitors), `shade_admin_locale`;
+  - browser storage `shade-cart`, `shade-checkout-attempt`, the `shade:cart` event;
+  - block CSS classes `.shade-*`, `data-shade-form`, meta tags `shade-visitor-api` and `shade-preview`, and
+    the preview bridge's `source: 'shade'`;
+  - key derivation: the vault's HKDF salt `shade` and purposes `shade:secrets` / `shade:plugin-settings`, and
+    the visitor-auth key `shade:visitor-auth:`;
+  - the Caddyfiles' default hosts `shade-api` and `shade-preview`; local and CI Postgres `shade:shade@…/shade`.
+- **Not renamed**: the repository, the GitHub organisation and the package folder (Dimitri renames those
+  himself). Paths through that folder still say `shade/`. `docs/archive/` stays as it was written.
+
+## Consequences
+- An instance or database made before the rename would lose:
+  - all sign-ins (editors and visitors);
+  - admin language choices and visitors' carts;
+  - its plugin secrets: the vault keys changed, so secrets saved before the rename no longer decrypt.
+    Enter them again.
+  - its client CSS, if that targets the old CSS classes.
+  Its Coolify variables also need the `SHADE_` names.
+- Local development: docker-compose now creates user and database `shade`. An existing `postgres-data` volume
+  keeps `shade`. Either recreate the volume (`docker compose down -v`, which deletes local data) or point
+  `DATABASE_URL` at the old credentials.
+- Once the folder is renamed, the remaining old paths (imports, configs, docs, `pnpm-workspace.yaml`,
+  the lockfile) follow.
