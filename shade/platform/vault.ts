@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from 'node:crypto'
+import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes } from 'node:crypto'
 
 /**
  * Encrypts secrets stored in the database (plugin API keys, webhook signing secrets; decision 0011), with
@@ -9,6 +9,11 @@ export interface Vault {
   seal: (plain: string) => string
   /** Throws when the value was not sealed with this vault's key. */
   open: (sealed: string) => string
+  /**
+   * A keyed, one-way hash (HMAC-SHA256, hex): the same input gives the same hash, which cannot be reversed
+   * without APP_SECRET. For values that are compared but never shown, like visitors' IP addresses.
+   */
+  hash: (value: string) => string
 }
 
 const VERSION = 'v1'
@@ -16,7 +21,9 @@ const VERSION = 'v1'
 export function createVault(secret: string, purpose = 'shade:secrets'): Vault {
   if (secret.length < 32) throw new Error('The vault secret must be at least 32 characters')
   const key = Buffer.from(hkdfSync('sha256', secret, 'shade', purpose, 32))
+  const hashKey = Buffer.from(hkdfSync('sha256', secret, 'shade', `${purpose}:hash`, 32))
   return {
+    hash: value => createHmac('sha256', hashKey).update(value).digest('hex'),
     seal(plain) {
       const iv = randomBytes(12)
       const cipher = createCipheriv('aes-256-gcm', key, iv)

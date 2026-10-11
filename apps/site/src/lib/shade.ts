@@ -51,6 +51,8 @@ export function renderContext(page: PublicPage, site: PublicSiteData, preview = 
     media: page.media,
     links: { ...site.links, ...page.links },
     preview,
-    data
+    data,
+    pageId: page.id,
+    locale: page.locale
   }
 }

@@ -27,7 +27,9 @@ export default defineConfig({
   env: {
     schema: {
       SHADE_API_URL: envField.string({ context: 'server', access: 'public', default: 'http://localhost:3000' }),
-      SHADE_API_TOKEN: envField.string({ context: 'server', access: 'secret', default: '' })
+      SHADE_API_TOKEN: envField.string({ context: 'server', access: 'secret', default: '' }),
+      // Where visitors' browsers post (forms): the API's public role. Default: SHADE_API_URL.
+      SHADE_VISITOR_URL: envField.string({ context: 'server', access: 'public', default: '' })
     }
   },
   vite: {

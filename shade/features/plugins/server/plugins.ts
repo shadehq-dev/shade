@@ -13,6 +13,7 @@ import { resolveModel } from '../../entries/server/model'
 import type { FieldDescriptor } from '../../entries/shared/fields'
 import { SetPluginEnabledInput, UpdatePluginSettingsInput, type PluginInfo } from '../shared/plugins'
 import { turnOffPlugin } from './turn-off'
+import { isEmailConfigured } from '../../email/server/email'
 
 /*
  * Switching plugins on and off, and their settings (decision 0011). Every plugin of the catalog is loaded at
@@ -52,11 +53,18 @@ function completeness(plugin: ShadePlugin, row: PluginRow | undefined) {
   return settingsSchema(fields, 'publish').safeParse(values)
 }
 
-function needsSetup(plugin: ShadePlugin, row: PluginRow | undefined): boolean {
-  return !!plugin.settings && !completeness(plugin, row).success
+/** Foundation services that are set up (decision 0012); a plugin needing another one needs setup. */
+async function readyServices(db: DbOrTx): Promise<Set<string>> {
+  return new Set(await isEmailConfigured(db) ? ['email'] : [])
 }
 
-function infoOf(plugin: ShadePlugin, all: Map<string, PluginRow>, data: boolean): PluginInfo {
+const missingServices = (plugin: ShadePlugin, ready: ReadonlySet<string>) => (plugin.services ?? []).filter(service => !ready.has(service))
+
+function needsSetup(plugin: ShadePlugin, row: PluginRow | undefined, ready: ReadonlySet<string>): boolean {
+  return (!!plugin.settings && !completeness(plugin, row).success) || missingServices(plugin, ready).length > 0
+}
+
+function infoOf(plugin: ShadePlugin, all: Map<string, PluginRow>, data: boolean, ready: ReadonlySet<string>): PluginInfo {
   const row = all.get(plugin.name)
   const secrets = secretNames(plugin)
   return {
@@ -65,7 +73,8 @@ function infoOf(plugin: ShadePlugin, all: Map<string, PluginRow>, data: boolean)
     description: plugin.description,
     enabled: row?.enabled ?? false,
     holdsData: data,
-    needsSetup: needsSetup(plugin, row),
+    needsSetup: needsSetup(plugin, row, ready),
+    missingServices: missingServices(plugin, ready),
     requires: [...plugin.requires ?? []],
     requiredBy: catalogPlugins().filter(other => other.requires?.includes(plugin.name) && all.get(other.name)?.enabled).map(other => other.name),
     settings: plugin.settings
@@ -82,7 +91,8 @@ function infoOf(plugin: ShadePlugin, all: Map<string, PluginRow>, data: boolean)
 export async function listPlugins(ctx: ServiceContext): Promise<PluginInfo[]> {
   assertCan(ctx.actor, 'plugins.read')
   const all = await rows(ctx.db)
-  return Promise.all(catalogPlugins().map(async plugin => infoOf(plugin, all, await holdsData(ctx.db, plugin))))
+  const ready = await readyServices(ctx.db)
+  return Promise.all(catalogPlugins().map(async plugin => infoOf(plugin, all, await holdsData(ctx.db, plugin), ready)))
 }
 
 /** Names of the plugins that are on, for the admin's plugin switch. Any signed-in user. */
@@ -104,7 +114,7 @@ export async function setPluginEnabled(ctx: ServiceContext, name: string, input:
   const plugin = pluginNamed(name)
   if (enabled) await switchPlugin(ctx, name, true)
   else await turnOffPlugin(ctx, name, { blocks: 'hide' })
-  return infoOf(plugin, await rows(ctx.db), await holdsData(ctx.db, plugin))
+  return infoOf(plugin, await rows(ctx.db), await holdsData(ctx.db, plugin), await readyServices(ctx.db))
 }
 
 /**
@@ -124,7 +134,10 @@ export async function switchPlugin(ctx: ServiceContext, name: string, enabled: b
     const row = all.get(name)
     if ((row?.enabled ?? false) === enabled) return false
     if (enabled) {
-      if (needsSetup(plugin, row)) throw conflict(`"${name}" needs setup first: fill in its required settings`)
+      const ready = await readyServices(tx)
+      const services = missingServices(plugin, ready)
+      if (services.length) throw conflict(`"${name}" needs ${services.join(', ')} to be set up first`)
+      if (needsSetup(plugin, row, ready)) throw conflict(`"${name}" needs setup first: fill in its required settings`)
       const missing = (plugin.requires ?? []).filter(required => !all.get(required)?.enabled)
       if (missing.length) throw conflict(`"${name}" needs ${missing.map(required => `"${required}"`).join(', ')} to be on first`)
     } else {
@@ -231,7 +244,7 @@ export async function updatePluginSettings(ctx: ServiceContext, name: string, in
       meta: { settings: changed }
     })
   })
-  return infoOf(plugin, await rows(ctx.db), await holdsData(ctx.db, plugin))
+  return infoOf(plugin, await rows(ctx.db), await holdsData(ctx.db, plugin), await readyServices(ctx.db))
 }
 
 /**

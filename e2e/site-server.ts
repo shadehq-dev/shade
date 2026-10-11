@@ -10,12 +10,14 @@ import { randomBytes } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import '@shadecms/shade/blocks'
+import { getBlock, registerBlock } from '@shadecms/shade/blocks'
 import {
   createApiToken,
   createLocalStorage,
   createRedirect,
   createThemePreviewLink,
+  createVault,
+  updateEmailSettings,
   createUser,
   noopHooks,
   publishEntry,
@@ -29,7 +31,9 @@ import {
   type ServiceContext
 } from '@shadecms/shade/core'
 import { builtinCollections, registerCollections } from '@shadecms/shade/collections'
-import { createDb, runMigrations } from '@shadecms/shade/db'
+import { createDb, runMigrations, tables } from '@shadecms/shade/db'
+
+import { PLUGINS } from '@shadecms/shade/plugins/catalog'
 import { PREVIEW_FILE } from './site-paths'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
@@ -67,6 +71,8 @@ const text = (value: string) => ({ type: 'doc', content: [{ type: 'paragraph', c
 async function seed(databaseUrl: string): Promise<string> {
   registerCollections(builtinCollections)
   registerCollectionActions(builtinCollections)
+  // Plugin blocks (the contact form) can be placed on pages.
+  for (const plugin of PLUGINS) for (const block of plugin.blocks?.definitions ?? []) if (!getBlock(block.type)) registerBlock(block)
   const db = createDb(databaseUrl, { max: 1 })
   const ctx: ServiceContext = {
     db,
@@ -74,7 +80,9 @@ async function seed(databaseUrl: string): Promise<string> {
     via: 'cli',
     storage: createLocalStorage({ root: uploads, publicBaseUrl: `${apiUrl}/uploads` }),
     deploy: { request: () => {}, flush: async () => {} },
-    hooks: noopHooks
+    hooks: noopHooks,
+    // The API's own vault, so the email settings it reads are the ones sealed here.
+    vault: createVault(appSecret, 'shade:plugin-settings')
   }
   try {
     await runMigrations(db, `${root}shade/platform/db/migrations`)
@@ -90,7 +98,12 @@ async function seed(databaseUrl: string): Promise<string> {
     await updateMedia(ctx, image.id, { alt: 'Een blauwe lucht', translations: { en: { alt: 'A blue sky' } } })
     const picture = { mediaId: image.id }
 
-    const about = await createEntry(ctx, 'pages', { data: { title: 'Over ons', slug: 'over-ons', content: [] } })
+    // The contact form: email set up (to a host that does not exist: messages are kept, the notification fails),
+    // a recipient, switched on, and a form on the about page.
+    await updateEmailSettings(ctx, { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'site@voorbeeld.test', smtp: { host: 'smtp.mail.invalid', port: 587, secure: false, username: '' } })
+    await db.insert(tables.plugins).values({ name: 'contact-form', enabled: true, settings: { recipients: 'info@voorbeeld.test' } })
+    const form = { id: 'contact', type: 'contact-form.form', variant: 'card', props: { headline: 'Mail ons', intro: '', submitLabel: 'Verstuur', successMessage: 'Bedankt, we antwoorden snel.', consentLabel: '' } }
+    const about = await createEntry(ctx, 'pages', { data: { title: 'Over ons', slug: 'over-ons', content: [form] } })
     const aboutEn = await saveEntry(ctx, 'pages', about.id, { data: { title: 'About us', slug: 'about-us' }, baseVersionId: about.meta.latestVersionId, locale: 'en' })
     await publishEntry(ctx, 'pages', about.id, { versionId: aboutEn.meta.latestVersionId! } as never)
     const toAbout = { kind: 'page', pageId: about.id, newTab: false }
@@ -193,6 +206,8 @@ async function main(): Promise<void> {
       STORAGE_LOCAL_ROOT: uploads,
       MIGRATE_ON_START: 'true',
       PLUGINS_DIR: `${root}shade/plugins`,
+      // The site may post forms to the visitor routes (CORS).
+      SITE_URL: siteUrl,
       LOG_LEVEL: 'warn'
     }
   })

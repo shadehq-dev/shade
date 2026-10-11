@@ -61,6 +61,10 @@
       "deleteTitle": "Delete this backup of {name}?",
       "deleteDescription": "The backup is deleted for good.",
       "deleteFailed": "Could not delete the backup"
+    },
+    "missingServices": "Set up first:",
+    "services": {
+      "email": "Email"
     }
   }
 }

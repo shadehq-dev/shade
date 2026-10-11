@@ -15,6 +15,22 @@ export default definePlugin({
   version: '0.1.0',
   description: 'Contact form block with a submissions inbox in the admin.',
 
+  // Notifications go out by email (decision 0012).
+  services: ['email'],
+
+  settings: {
+    fields: [
+      {
+        kind: 'textarea',
+        name: 'recipients',
+        label: 'contactForm.settings.recipients',
+        help: 'contactForm.settings.recipientsHelp',
+        required: true,
+        maxLength: 1000
+      }
+    ]
+  },
+
   db: {
     tables: { contactFormSubmissions },
     migrationsFolder: 'migrations'

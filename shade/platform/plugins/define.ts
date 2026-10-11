@@ -90,6 +90,9 @@ export interface ShadePlugin<N extends string = string> {
   /** Plugins that must be on (and set up) before this one can be switched on; they cannot be switched off first. */
   requires?: readonly string[]
 
+  /** Foundation services (decision 0012) that must be set up before this plugin can be switched on. */
+  services?: readonly 'email'[]
+
   /**
    * Settings edited on the Plugins page with the standard field components (decision 0011). A plugin whose
    * required settings are empty "needs setup" and cannot be switched on. Its server code reads them with

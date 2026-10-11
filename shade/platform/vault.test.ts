@@ -12,6 +12,14 @@ describe('vault', () => {
     expect(vault.open(first)).toBe('live_abc')
   })
 
+  it('hashes the same value the same way, per key', () => {
+    const vault = createVault(SECRET)
+    expect(vault.hash('192.0.2.1')).toBe(vault.hash('192.0.2.1'))
+    expect(vault.hash('192.0.2.1')).not.toBe(vault.hash('192.0.2.2'))
+    expect(createVault(`${SECRET}!`).hash('192.0.2.1')).not.toBe(vault.hash('192.0.2.1'))
+    expect(vault.hash('192.0.2.1')).toMatch(/^[0-9a-f]{64}$/)
+  })
+
   it('refuses values sealed with another key or changed afterwards', () => {
     const sealed = createVault(SECRET).seal('live_abc')
     expect(() => createVault(`${SECRET}!`).open(sealed)).toThrow()

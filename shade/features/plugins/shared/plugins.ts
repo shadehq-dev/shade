@@ -9,8 +9,10 @@ export interface PluginInfo {
   enabled: boolean
   /** Its tables or collections hold rows: kept while it is off, deleted by an uninstall. */
   holdsData: boolean
-  /** Required settings are empty: the plugin cannot be switched on yet. */
+  /** Required settings are empty, or a service it needs is not set up: it cannot be switched on yet. */
   needsSetup: boolean
+  /** Foundation services it needs that are not set up yet (`email`). */
+  missingServices: string[]
   /** Plugins this one needs. */
   requires: string[]
   /** Plugins that are on and need this one (it cannot be switched off before them). */

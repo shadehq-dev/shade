@@ -22,8 +22,11 @@ export const SubmitInput = z.object({
   message: z.string().trim().min(1).max(5000),
   pageId: Id.optional(),
   formBlockId: z.string().max(64).optional(),
-  /** Honeypot field: must be empty; bots fill every input. */
-  website: z.string().max(0).optional(),
+  /**
+   * Honeypot field: people leave it empty, bots fill every input. Accepted here so a bot is not told it was
+   * caught; the service drops filled-in submissions quietly.
+   */
+  website: z.string().max(500).optional(),
   /** Milliseconds the form was open before submit; very fast submissions are bots. */
   elapsedMs: z.number().int().min(0).optional()
 })

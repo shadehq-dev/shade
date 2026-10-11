@@ -61,6 +61,10 @@
       "deleteTitle": "Deze back-up van {name} verwijderen?",
       "deleteDescription": "De back-up wordt definitief verwijderd.",
       "deleteFailed": "De back-up kon niet worden verwijderd"
+    },
+    "missingServices": "Eerst instellen:",
+    "services": {
+      "email": "E-mail"
     }
   }
 }

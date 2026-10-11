@@ -51,7 +51,8 @@ export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/
     }
     const request: PluginRequest = {
       params: match.params,
-      query: c.req.queries() as PluginRequest['query'],
+      // One value per key as a string (what query schemas expect); repeated keys stay a list.
+      query: Object.fromEntries(Object.entries(c.req.queries()).map(([key, values]) => [key, values.length === 1 ? values[0]! : values])),
       body: rawBody ? parseJson(rawBody) : undefined,
       headers: c.req.header(),
       ip: requestMeta(c).ip
