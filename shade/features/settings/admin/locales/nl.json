@@ -49,9 +49,7 @@
         "title": "Site",
         "siteName": "Sitenaam",
         "siteUrl": "Site-URL",
-        "siteUrlHelp": "Openbare URL van de website, zonder slash aan het eind.",
-        "language": "Taal",
-        "languageHelp": "bijv. en, nl-NL"
+        "siteUrlHelp": "Openbare URL van de website, zonder slash aan het eind."
       },
       "seo": {
         "title": "Standaard-SEO",
@@ -65,6 +63,20 @@
         "description": "Wordt na het publiceren aangeroepen om de site opnieuw op te bouwen.",
         "webhookUrl": "Deploy-webhook-URL",
         "replace": "Vervangen"
+      },
+      "languages": {
+        "title": "Talen",
+        "description": "Elke pagina bestaat in elke taal. Tekst die nog niet vertaald is, verschijnt in de standaardtaal.",
+        "default": "Standaardtaal",
+        "defaultHelp": "De taal van de website zonder voorvoegsel (/over-ons). Ligt vast zodra er inhoud is.",
+        "others": "Andere talen",
+        "none": "Alleen de standaardtaal.",
+        "code": "Taalcode",
+        "visible": "Zichtbaar",
+        "hidden": "In voorbereiding",
+        "remove": "Taal verwijderen",
+        "add": "Taal toevoegen",
+        "hiddenHelp": "Een taal in voorbereiding kun je in de admin al vertalen; bezoekers zien hem pas als hij zichtbaar is. Codes: nl, en, de, fr, of met een regio: nl-BE."
       }
     }
   }

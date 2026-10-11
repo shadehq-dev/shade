@@ -11,6 +11,7 @@ export const emailField: SharedFieldType<EmailField> = {
   kind: 'email',
   component: 'FieldText',
   ...textLike,
+  translatable: false,
   schema: () => ({ value: z.email().max(254) }),
   emptyValue: () => null
 }

@@ -3,6 +3,7 @@ import type { FormSubmitEvent } from '@nuxt/ui'
 import { DEFAULT_SETTINGS, SiteSettings } from '../../shared/settings'
 
 const { t } = useI18n()
+const { nameOf, reload: reloadLanguages } = useLanguages()
 
 useSeoMeta({ title: () => t('settings.settings.title') })
 
@@ -48,6 +49,7 @@ async function onSubmit(event: FormSubmitEvent<SiteSettings>) {
   try {
     await $fetch('/api/settings', { method: 'PATCH', body: patch })
     await refresh()
+    if (patch.languages) await reloadLanguages()
     editingWebhook.value = false
     toast.add({
       title: t('settings.settings.saved'),
@@ -105,9 +107,59 @@ async function onSubmit(event: FormSubmitEvent<SiteSettings>) {
           >
             <UInput v-model="state.siteUrl" type="url" class="w-full" />
           </UFormField>
-          <UFormField :label="t('settings.settings.site.language')" name="locale" :help="t('settings.settings.site.languageHelp')">
-            <UInput v-model="state.locale" class="w-full" />
+        </UPageCard>
+
+        <UPageCard :title="t('settings.settings.languages.title')" :description="t('settings.settings.languages.description')" variant="subtle">
+          <UFormField
+            :label="t('settings.settings.languages.default')"
+            name="languages.default"
+            :help="t('settings.settings.languages.defaultHelp')"
+            required
+          >
+            <div class="flex items-center gap-2">
+              <UInput v-model="state.languages.default" class="w-28" />
+              <span class="text-sm text-muted">{{ nameOf(state.languages.default) }}</span>
+            </div>
           </UFormField>
+          <div class="flex flex-col gap-2">
+            <p class="text-sm font-medium text-highlighted">
+              {{ t('settings.settings.languages.others') }}
+            </p>
+            <p v-if="!state.languages.others.length" class="text-sm text-muted">
+              {{ t('settings.settings.languages.none') }}
+            </p>
+            <div
+              v-for="(other, index) in state.languages.others"
+              :key="index"
+              class="flex flex-wrap items-center gap-3"
+            >
+              <UFormField :name="`languages.others.${index}.code`" class="w-28">
+                <UInput v-model="other.code" :aria-label="t('settings.settings.languages.code')" class="w-full" />
+              </UFormField>
+              <span class="min-w-32 text-sm text-muted">{{ nameOf(other.code) }}</span>
+              <USwitch v-model="other.visible" :label="other.visible ? t('settings.settings.languages.visible') : t('settings.settings.languages.hidden')" />
+              <UButton
+                v-if="!readonly"
+                icon="i-lucide-x"
+                color="neutral"
+                variant="ghost"
+                :aria-label="t('settings.settings.languages.remove')"
+                @click="state.languages.others.splice(index, 1)"
+              />
+            </div>
+            <UButton
+              v-if="!readonly"
+              icon="i-lucide-plus"
+              color="neutral"
+              variant="outline"
+              class="w-fit"
+              :label="t('settings.settings.languages.add')"
+              @click="state.languages.others.push({ code: '', visible: false })"
+            />
+            <p class="text-sm text-muted">
+              {{ t('settings.settings.languages.hiddenHelp') }}
+            </p>
+          </div>
         </UPageCard>
 
         <UPageCard :title="t('settings.settings.seo.title')" variant="subtle">

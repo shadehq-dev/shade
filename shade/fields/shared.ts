@@ -44,6 +44,11 @@ export function fieldType(field: FieldDescriptor): SharedFieldType {
   return FIELD_TYPES[field.kind] as unknown as SharedFieldType
 }
 
+/** Whether `field` stores its value per language: its own `translatable`, else its type's default. */
+export function isTranslatable(field: FieldDescriptor): boolean {
+  return field.translatable ?? fieldType(field).translatable ?? false
+}
+
 /** The value a new item starts with: the field's `defaultValue` (copied), else its type's empty value. */
 export function emptyValue(field: FieldDescriptor): unknown {
   if (field.defaultValue !== undefined) return structuredClone(field.defaultValue)

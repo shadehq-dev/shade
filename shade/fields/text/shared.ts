@@ -28,6 +28,7 @@ export const textField: SharedFieldType<TextField> = {
   component: 'FieldText',
   ...textLike,
   slugSource: true,
+  translatable: true,
   schema: (field, { required }) => ({ value: textSchema(field, required) }),
   emptyValue: () => ''
 }

@@ -14,6 +14,7 @@ export const slugField: SharedFieldType<SlugField> = {
   component: 'FieldText',
   ...textLike,
   slugSource: true,
+  translatable: true,
   schema: () => ({ value: Slug }),
   emptyValue: () => ''
 }

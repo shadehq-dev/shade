@@ -90,6 +90,7 @@ export function validateCollections(collections: readonly CollectionConfig[], op
           problems.push(`${label}: index/unique is only allowed on scalar fields`)
         }
 
+        if (field.translatable && type.translatable === undefined) problems.push(`${label}: ${field.kind} fields cannot be translated`)
         type.validate?.(field, { label, problems, collections: bySlug, blockTypes: blockTypes ?? undefined })
         const nested = type.nested?.(field)
         if (nested?.table === 'same') visit(nested.fields, [...path, field.name], [...prefix, field.name], columns)

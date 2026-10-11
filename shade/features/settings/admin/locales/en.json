@@ -49,9 +49,7 @@
         "title": "Site",
         "siteName": "Site name",
         "siteUrl": "Site URL",
-        "siteUrlHelp": "Public URL of the website, without trailing slash.",
-        "language": "Language",
-        "languageHelp": "e.g. en, nl-NL"
+        "siteUrlHelp": "Public URL of the website, without trailing slash."
       },
       "seo": {
         "title": "Default SEO",
@@ -65,6 +63,20 @@
         "description": "Called after publishing to rebuild the site.",
         "webhookUrl": "Deploy webhook URL",
         "replace": "Replace"
+      },
+      "languages": {
+        "title": "Languages",
+        "description": "Every page exists in every language. Text that is not translated yet shows in the default language.",
+        "default": "Default language",
+        "defaultHelp": "The language of the website without a prefix (/about). Fixed once there is content.",
+        "others": "Other languages",
+        "none": "Only the default language.",
+        "code": "Language code",
+        "visible": "Visible",
+        "hidden": "Being prepared",
+        "remove": "Remove language",
+        "add": "Add language",
+        "hiddenHelp": "A language that is being prepared can be translated in the admin; visitors only see it once it is visible. Codes: nl, en, de, fr, or with a region: nl-BE."
       }
     }
   }

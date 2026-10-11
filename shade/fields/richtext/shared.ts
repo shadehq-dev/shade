@@ -13,6 +13,7 @@ export interface RichTextField<N extends string = string> extends BaseField<N> {
 export const richtextField: SharedFieldType<RichTextField> = {
   kind: 'richtext',
   component: 'FieldRichText',
+  translatable: true,
   schema: () => ({ value: RichTextValue }),
   plan: (_field, { scalar }) => scalar({ kind: 'jsonb', tsType: 'RichTextValue' }),
   emptyValue: () => null,

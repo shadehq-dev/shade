@@ -27,3 +27,36 @@ every client, so the model is decided before the visual editor and before launch
 ## Consequences
 - The generated tables change for every collection; done before launch, so no client data is migrated.
 - Media alt text becomes per language.
+
+## Implementation design (October 2026)
+Decided while building it; the decision above stands.
+
+**Languages in settings.** `languages: { default, others: [{ code, visible }] }` replaces the single `locale`.
+Codes are a language with an optional region (`nl`, `en`, `de`, `nl-BE`); the code is also the URL prefix. The
+default language is chosen when the site is set up: it cannot be changed once content exists (that would mean
+swapping every stored text), so settings refuse it then.
+
+**Which fields are translatable.** Each field type has a default (text, textarea, rich text and slug: yes; numbers,
+dates, toggles, selects, relations, images, files and links: no), and a field can say `translatable: false` or
+`true`. Groups and repeaters are structure: their members decide. Block props follow the same rule through the
+block's field descriptors.
+
+**Storage.**
+- The default language stays in the existing columns. Sorting, filtering, unique constraints and foreign keys work
+  as before, and a one-language site stores nothing extra.
+- Every table with translatable columns (main, versions and repeater item tables) gets a `<table>_locales` table:
+  `id`, `parent_id` (the row, cascading), `locale`, and one nullable column per translatable field, under the same
+  name. One row per language that has any text; unique on (`parent_id`, `locale`). A translated slug is unique per
+  language (unique on `locale`, slug).
+- A blocks field keeps its tree, with the default language's text, in its jsonb column; the other languages' text is
+  stored in the `_locales` column of the same name as `{ [blockId]: { [prop]: value } }`.
+- Missing text is NULL and falls back to the default language.
+
+**Reading and writing.**
+- Entry reads take a `locale`; the answer is the entry in that language (fallbacks filled in) plus the paths that
+  fell back, so the editor can warn.
+- Writing in another language changes only translatable fields; the structure (repeater items, blocks, relations,
+  images) is edited in the default language.
+- Required fields are enforced for the default language only; other languages fall back.
+- Publishing snapshots every language together (the `_locales` rows of the version).
+

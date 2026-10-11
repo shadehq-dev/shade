@@ -14,6 +14,11 @@ export interface BaseField<Name extends string = string> {
   index?: boolean
   /** Collections: unique constraint (implies an index). Scalars only. */
   unique?: boolean
+  /**
+   * Text per language (decision 0015). Defaults to the field type's choice (text, rich text and slugs: yes);
+   * only types that can store text per language accept `true`.
+   */
+  translatable?: boolean
 }
 
 /** Message of a required value that is missing when publishing. */
