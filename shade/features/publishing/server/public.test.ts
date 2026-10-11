@@ -8,7 +8,7 @@ import { noopHooks } from '../../../platform/hooks'
 import { registerCollectionActions, resetPermissions } from '../../../platform/permissions'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { builtinCollections, clearCollections, registerCollections } from '../../entries/shared'
-import { createEntry, publishEntry, saveEntry } from '../../entries/server/collections'
+import { createEntry, getPublicEntry, listPublicEntries, publishEntry, saveEntry } from '../../entries/server/collections'
 import { createLocalStorage } from '../../media/server/storage'
 import { createPreviewLink, getPreviewPage, getPublicMedia, getPublicPage, getPublicSite, listPublicPages } from './public'
 
@@ -141,6 +141,16 @@ describe.skipIf(!TEST_DATABASE_URL)('public read models', () => {
     expect((await getPublicSite(admin())).navigation.items[0]!.label).toBe('Over ons')
 
     expect((await getPublicMedia(admin(), [imageId, '00000000-0000-4000-8000-000000000000'], 'en')).map(media => media.alt)).toEqual(['The sky'])
+  })
+
+  it('serves public collection entries in a language, by translated slug', async () => {
+    const about = await publishedPage('Over ons', 'over-ons', [], { title: 'About us', slug: 'about-us' })
+    const english = await getPublicEntry(admin(), 'pages', 'about-us', { locale: 'en' })
+    expect(english).toMatchObject({ id: about.id, data: { title: 'About us', slug: 'about-us' } })
+    expect((await getPublicEntry(admin(), 'pages', 'over-ons', { locale: 'en' })).data.title).toBe('About us')
+    await expect(getPublicEntry(admin(), 'pages', 'about-us')).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    expect((await listPublicEntries(admin(), 'pages', { locale: 'en' })).items.map(item => item.data.title)).toEqual(['About us'])
+    await expect(listPublicEntries(admin(), 'pages', { locale: 'de' })).rejects.toMatchObject({ code: 'NOT_FOUND' })
   })
 
   it('previews drafts with a short-lived signed link, hidden languages too', async () => {

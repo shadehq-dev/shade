@@ -99,6 +99,29 @@ function publicLocale(languages: Languages, locale: string | undefined): string 
   return locale
 }
 
+/**
+ * For other services' public reads (collection entries): the language to read in, `undefined` for the default;
+ * NOT_FOUND for hidden or unknown codes.
+ */
+export async function publicLanguage(db: DbOrTx, locale: string | undefined): Promise<string | undefined> {
+  if (!locale) return undefined
+  const languages = languagesOf(await readSiteSettings(db))
+  const code = publicLocale(languages, locale)
+  return code === languages.default ? undefined : code
+}
+
+/** The public path of each page in a language, by id; pages that are not public there are left out. */
+export async function publicPagePaths(db: DbOrTx, ids: string[], locale?: string): Promise<Map<string, string>> {
+  if (!ids.length) return new Map()
+  const languages = languagesOf(await readSiteSettings(db))
+  const index = await pathIndex(db, languages)
+  const code = locale ?? languages.default
+  return new Map(ids.flatMap((id) => {
+    const path = pathIn(index, id, code)
+    return path ? [[id, path] as const] : []
+  }))
+}
+
 // ─── media ───────────────────────────────────────────────────────────────────────────────────────
 
 async function mediaById(ctx: ServiceContext, ids: string[], locale: string, languages: Languages): Promise<Record<string, PublicMedia>> {

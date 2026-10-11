@@ -126,6 +126,8 @@ export interface PublicEntry<T = Record<string, unknown>> {
 
 export const PublicEntryListQuery = ListQuery.omit({ order: true }).extend({
   where: EntryListQuery.shape.where,
-  depth: EntryListQuery.shape.depth
+  depth: EntryListQuery.shape.depth,
+  /** One of the site's visible languages (decision 0015). Filters and search use the default language's text. */
+  locale: z.string().max(10).optional()
 })
 export type PublicEntryListQuery = z.infer<typeof PublicEntryListQuery>

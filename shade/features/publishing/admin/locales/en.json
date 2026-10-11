@@ -5,7 +5,11 @@
       "sent": "Site up to date",
       "failed": "Deploy failed",
       "none": "Not deployed yet",
-      "deployNow": "Deploy now"
+      "deployNow": "Deploy now",
+      "requested": "Deploy requested",
+      "requestFailed": "Could not start a deploy",
+      "log": "Recent deploys",
+      "empty": "No deploys yet."
     }
   }
 }

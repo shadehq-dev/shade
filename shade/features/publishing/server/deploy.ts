@@ -1,4 +1,7 @@
-import type { Database } from '../../../platform/db'
+import { eq } from 'drizzle-orm'
+import { tables, type Database } from '../../../platform/db'
+import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
+import { readSiteSettings } from '../../settings/server/settings'
 
 /**
  * Asks the hosting platform to rebuild the static site (a Coolify deploy webhook).
@@ -19,6 +22,8 @@ export interface DeployTriggerOptions {
   db: Database
   /** Quiet period before firing. Default 30 000 ms. */
   debounceMs?: number
+  /** A steady stream of requests still deploys this long after the first one. Default 120 000 ms. */
+  maxWaitMs?: number
   /** Injected for tests. Defaults to global fetch. */
   fetch?: typeof fetch
   /** Where to report webhook failures (they are also stored in `deploys.error`). Default console.error. */
@@ -32,8 +37,8 @@ export interface DeployTriggerOptions {
  * - **Debounce**: each `request` (re)starts a `debounceMs` timer and appends its reason (deduplicated)
  *   and actor to the pending burst. When the timer fires, exactly **one** webhook call is made for the
  *   whole burst. Publishing ten pages in a minute = one deploy.
- * - Optionally cap the wait (e.g. fire at most 2 minutes after the first request of a burst) so a
- *   constant stream of edits still deploys.
+ * - The wait is capped (`maxWaitMs`, 2 minutes after the first request of a burst) so a constant stream of
+ *   edits still deploys.
  * - On fire: read `settings.values.deployWebhookUrl` (row id 1) at that moment. `null` → do nothing
  *   (no log row). Otherwise insert a `deploys` row { status: 'pending', reasons, requestedById: first actor },
  *   `POST` the webhook (10 s timeout via AbortSignal.timeout, no body needed for Coolify),
@@ -43,7 +48,66 @@ export interface DeployTriggerOptions {
  * - Never throws out of `request`; errors go to `onError`.
  * - The timer must not keep the process alive (`timer.unref?.()`).
  */
-export function createDeployTrigger(_options: DeployTriggerOptions): DeployTrigger {
-  // TODO(04-site-publish)
-  throw new Error('Not implemented')
+export function createDeployTrigger(options: DeployTriggerOptions): DeployTrigger {
+  const { db } = options
+  const debounceMs = options.debounceMs ?? 30_000
+  const maxWaitMs = Math.max(debounceMs, options.maxWaitMs ?? 120_000)
+  const fetchImpl = options.fetch ?? globalThis.fetch
+  const onError = options.onError ?? ((error: unknown) => console.error('[deploy] webhook failed', error))
+
+  let reasons: string[] = []
+  let actorId: string | null = null
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let firstAt = 0
+  /** The webhook call in flight; the next burst waits for it. */
+  let running: Promise<void> = Promise.resolve()
+
+  async function call(burst: string[], requestedById: string | null): Promise<void> {
+    const url = (await readSiteSettings(db)).deployWebhookUrl
+    if (!url) return
+    const [row] = await db.insert(tables.deploys).values({ reasons: burst, requestedById }).returning({ id: tables.deploys.id })
+    let update: Partial<typeof tables.deploys.$inferInsert>
+    try {
+      const response = await fetchImpl(url, { method: 'POST', signal: AbortSignal.timeout(10_000) })
+      update = response.ok
+        ? { status: 'sent', responseStatus: response.status }
+        : { status: 'failed', responseStatus: response.status, error: `The webhook answered ${response.status} ${response.statusText}`.trim() }
+    } catch (error) {
+      update = { status: 'failed', error: error instanceof Error ? error.message : String(error) }
+    }
+    await db.update(tables.deploys).set({ ...update, finishedAt: new Date() }).where(eq(tables.deploys.id, row!.id))
+    if (update.status === 'failed') onError(new Error(update.error ?? 'Deploy webhook failed'))
+  }
+
+  function fire(): Promise<void> {
+    if (timer) clearTimeout(timer)
+    timer = undefined
+    if (!reasons.length) return running
+    const burst = reasons
+    const requestedById = actorId
+    reasons = []
+    actorId = null
+    firstAt = 0
+    running = running.then(() => call(burst, requestedById)).catch(onError)
+    return running
+  }
+
+  return {
+    request(reason, requestedBy) {
+      try {
+        if (!reasons.includes(reason)) reasons.push(reason)
+        // The system actor (CLI, jobs) is not a user row.
+        actorId ??= requestedBy && requestedBy !== SYSTEM_ACTOR_ID ? requestedBy : null
+        const now = Date.now()
+        firstAt ||= now
+        if (timer) clearTimeout(timer)
+        // Debounced, but never later than `maxWaitMs` after the first request of the burst.
+        timer = setTimeout(() => void fire(), Math.min(debounceMs, firstAt + maxWaitMs - now))
+        timer.unref?.()
+      } catch (error) {
+        onError(error)
+      }
+    },
+    flush: () => fire()
+  }
 }
