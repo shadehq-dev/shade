@@ -35,6 +35,8 @@ export interface LoadModulesOptions {
   db: Database
   /** Apply each module's migrations (production start; dev uses `pnpm db:migrate`). */
   migrate: boolean
+  /** Folder holding one folder per module (`<modulesDir>/<name>/`); manifest paths are relative to those. */
+  modulesDir: string
   onHookError?: (moduleName: string, hook: string, error: unknown) => void
 }
 
@@ -65,14 +67,14 @@ export function validateModule(_module: ShadeModule): void {
  * 4. Permissions: `registerActions(name, permissions.actions, permissions.grants)`.
  * 5. Blocks: `registerBlock` for each definition (the site registers the Astro components itself).
  *    Collections contributed by modules are registered with the content model at API startup
- *    (apps/api/src/content.ts), not here — their tables come from the generator like any collection.
+ *    (apps/admin/server/app/content.ts), not here — their tables come from the generator like any collection.
  * 6. Routes: build the route table (the CMS catch-all `/api/modules/[name]/[...path]` dispatches).
  * 7. MCP: `[...MCP_TOOLS, ...safe-for-ai module tools]`.
  * 8. Hooks: `createHookRunner(modules, onHookError)`.
  * 9. Jobs: collected into `jobs`; the API's admin role starts them (`startModuleJobs`) — never the public role.
  *
  * Admin pages and sidebar entries are wired at build time by the CMS Nuxt module
- * (`apps/cms/modules/shade-modules.ts`), not here.
+ * (`apps/admin/modules/shade-modules.ts`), not here.
  * Loading is all-or-nothing: if any step fails, throw — a half-loaded module is worse than none.
  */
 export async function loadModules(_config: ShadeConfig, _options: LoadModulesOptions): Promise<LoadedModules> {

@@ -1,7 +1,7 @@
 import type { CommerceConfig } from './service'
 
 /**
- * Module configuration is provided by the instance (apps/api reads env and calls `configureCommerce` at startup)
+ * Module configuration is provided by the instance (apps/admin reads env and calls `configureCommerce` at startup)
  * so the module never reads env. Env names: `COMMERCE_MOLLIE_API_KEY`, `COMMERCE_SHIPPING_CENTS`,
  * `COMMERCE_RESERVATION_MINUTES`.
  */

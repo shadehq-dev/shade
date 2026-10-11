@@ -45,7 +45,7 @@ jobs:
           node-version: 22
           cache: pnpm
 
-      # Also runs `nuxt prepare` (apps/cms postinstall), which generates the types typecheck needs.
+      # Also runs `nuxt prepare` (apps/admin postinstall), which generates the types typecheck needs.
       - run: pnpm install --frozen-lockfile
 
       - run: pnpm typecheck

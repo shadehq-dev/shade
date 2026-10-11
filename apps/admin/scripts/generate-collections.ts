@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { listBlocks } from '@shadecms/shade/blocks'
 import { validateCollections } from '@shadecms/shade/collections'
 import { planCollection, renderDrizzleSchema } from '@shadecms/shade/collections/generate'
-import { allCollections } from '../src/content'
+import { allCollections } from '../server/app/content'
 
 const target = fileURLToPath(new URL('../../../shade/features/entries/server/collections.generated.sql.ts', import.meta.url))
 

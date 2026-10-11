@@ -16,9 +16,7 @@ are listed below under the step that picks them up.
 - Browser tests: Playwright in `e2e/` (login, pages, footer entry, media, users), run in CI on a fresh database.
 - One `shade` package for the shared code (0009, first step).
 - Server code grouped by feature (`shade/platform`, `shade/features/<name>/shared|server`), one Drizzle config over every `*.sql.ts`.
-
-## 4. Admin and API in one Nuxt app (0010)
-Hono runs inside Nitro; one app, one image, one dev server. Measure memory against 0005.
+- Admin screens and API in one Nuxt app, `apps/admin` (0010); memory measured (+7 MB idle, +12 MB under load).
 
 ## 5. Admin and site parts in feature folders (0009, 0019)
 - Admin screens and site components move into `features/<name>/admin|site`, loaded by the feature loader.
@@ -29,7 +27,8 @@ Hono runs inside Nitro; one app, one image, one dev server. Measure memory again
 ## 6. Plugins as folders (0011)
 Contact form and commerce become `plugins/<name>` with the same four parts.
 - Open from earlier phases: the module loader (`validateModule`, `matchModuleRoute`, `loadModules`), the hook
-  runner and the hook calls in the services, module jobs, and module migration folders in Docker.
+  runner and the hook calls in the services, and module jobs. Until the loader exists, `MIGRATE_ON_START` and
+  the visitor routes fail (the loader throws).
 
 ## 7. Field types as folders (0009)
 One folder per field type; the engine looks them up instead of switching over them.

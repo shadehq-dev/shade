@@ -3,7 +3,7 @@ import sharp, { type Metadata, type Sharp, type SharpOptions } from 'sharp'
 
 /*
  * Image processing with `sharp` (libvips): fast, handles EXIF orientation, AVIF/WebP and metadata stripping.
- * Native module: kept out of the API bundle and installed for the image's platform (apps/api/Dockerfile).
+ * Native module: not bundled; Nitro copies it with its binary for the build platform into .output/server/node_modules.
  */
 
 export interface ImageInfo {

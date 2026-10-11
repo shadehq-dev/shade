@@ -10,8 +10,6 @@ const bool = z.enum(['true', 'false', '1', '0', '']).transform(value => value ==
 const Env = z.object({
   /** `admin`: editors, build, MCP. `public`: visitor-facing routes. `all`: both (development, small sites). */
   SHADE_API_ROLE: z.enum(['admin', 'public', 'all']).default('all'),
-  HOST: z.string().default('0.0.0.0'),
-  PORT: z.coerce.number().int().min(1).max(65535).default(4000),
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
 
   DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
@@ -19,13 +17,10 @@ const Env = z.object({
   /** Signs sessions and preview tokens. Long, random, stable. */
   APP_SECRET: z.string().min(32, 'APP_SECRET must be at least 32 characters'),
 
-  /** Public URL of the API/admin, without trailing slash. */
-  PUBLIC_URL: z.url().default('http://localhost:4000'),
+  /** Public URL of the admin and API, without trailing slash. */
+  PUBLIC_URL: z.url().default('http://localhost:3000'),
   /** Public URL of the site; the only origin allowed to call public routes from a browser. */
   SITE_URL: z.url().default('http://localhost:4321'),
-
-  /** Built admin SPA (`nuxt generate` output). Served by the admin role. Empty = not served (development). */
-  ADMIN_DIST: z.string().default(''),
 
   STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
   STORAGE_LOCAL_ROOT: z.string().default('.data/uploads'),
@@ -41,6 +36,8 @@ const Env = z.object({
 
   MIGRATE_ON_START: bool.default(false),
   MIGRATIONS_DIR: z.string().default('../../shade/platform/db/migrations'),
+  /** One folder per module (`<MODULES_DIR>/<name>/migrations`). The image copies them to /app/modules. */
+  MODULES_DIR: z.string().default('../../modules'),
   DEPLOY_DEBOUNCE_MS: z.coerce.number().int().min(0).default(30_000),
 
   /** JSON body limit for ordinary requests. Uploads have their own limit (MAX_UPLOAD_BYTES). */
@@ -70,7 +67,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     ...value,
     STORAGE_LOCAL_ROOT: resolve(value.STORAGE_LOCAL_ROOT),
     MIGRATIONS_DIR: resolve(value.MIGRATIONS_DIR),
-    ADMIN_DIST: value.ADMIN_DIST ? resolve(value.ADMIN_DIST) : '',
+    MODULES_DIR: resolve(value.MODULES_DIR),
     serveAdmin: value.SHADE_API_ROLE !== 'public',
     servePublic: value.SHADE_API_ROLE !== 'admin',
     siteOrigin: new URL(value.SITE_URL).origin,

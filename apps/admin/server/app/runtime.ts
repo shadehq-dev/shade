@@ -61,6 +61,7 @@ export function createRuntime(config: Config): Runtime {
       modules ??= loadModules(shadeModules, {
         db,
         migrate: config.MIGRATE_ON_START,
+        modulesDir: config.MODULES_DIR,
         onHookError: (module, hook, error) => console.error(`[modules] ${module} hook ${hook} failed`, error)
       })
       return modules

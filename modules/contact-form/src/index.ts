@@ -1,4 +1,3 @@
-import { fileURLToPath } from 'node:url'
 import { defineModule } from '@shadecms/shade/modules'
 import { CONTACT_FORM_ACTIONS } from './actions'
 import { contactFormBlock } from './block'
@@ -18,7 +17,7 @@ export default defineModule({
 
   db: {
     tables: { contactFormSubmissions },
-    migrationsFolder: fileURLToPath(new URL('../migrations', import.meta.url))
+    migrationsFolder: 'migrations'
   },
 
   server: { routes },
@@ -28,7 +27,7 @@ export default defineModule({
       {
         path: '/modules/contact-form/inbox',
         name: 'contact-form-inbox',
-        file: fileURLToPath(new URL('./admin/InboxPage.vue', import.meta.url))
+        file: 'src/admin/InboxPage.vue'
       }
     ],
     sidebar: [

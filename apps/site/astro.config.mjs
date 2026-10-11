@@ -16,12 +16,12 @@ export default defineConfig({
   integrations: [
     // Copies every image the published pages use into the build (visitors never hit the CMS).
     staticMedia({
-      mediaBaseUrl: process.env.SHADE_MEDIA_BASE_URL || `${process.env.SHADE_API_URL || 'http://localhost:4000'}/uploads`
+      mediaBaseUrl: process.env.SHADE_MEDIA_BASE_URL || `${process.env.SHADE_API_URL || 'http://localhost:3000'}/uploads`
     })
   ],
   env: {
     schema: {
-      SHADE_API_URL: envField.string({ context: 'server', access: 'public', default: 'http://localhost:4000' }),
+      SHADE_API_URL: envField.string({ context: 'server', access: 'public', default: 'http://localhost:3000' }),
       SHADE_API_TOKEN: envField.string({ context: 'server', access: 'secret', default: '' })
     }
   },

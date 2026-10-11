@@ -12,10 +12,10 @@
     "typecheck": "pnpm --recursive --no-bail typecheck",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "pnpm --filter @shadecms/cms build && pnpm --filter @shadecms/e2e test",
+    "test:e2e": "pnpm --filter @shadecms/admin build && pnpm --filter @shadecms/e2e test",
     "db:generate": "pnpm --filter @shadecms/shade db:generate",
     "db:migrate": "pnpm --filter @shadecms/shade db:migrate",
-    "db:collections": "pnpm --filter @shadecms/api collections:generate"
+    "db:collections": "pnpm --filter @shadecms/admin collections:generate"
   },
   "devDependencies": {
     "@types/node": "^22.19.0",

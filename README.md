@@ -1,12 +1,12 @@
 # SHADE
 
-A self-hosted, block-based CMS: a standalone TypeScript API, a Nuxt admin for editing, and a static
+A self-hosted, block-based CMS: a Nuxt admin app (admin screens and the API in one app) and a static
 Astro site for visitors. One server per client.
 
 ```sh
 cp .env.example .env
 pnpm install
-pnpm dev          # Postgres (Docker) + API on :4000 + admin on :3000 (proxies /api) + site on :4321
+pnpm dev          # Postgres (Docker) + admin and API on :3000 + site on :4321
 pnpm db:migrate   # apply migrations
 pnpm typecheck
 pnpm test         # CI runs typecheck + test on every PR (.github/workflows/ci.yml)
@@ -15,8 +15,7 @@ pnpm test:e2e     # builds the admin, then runs the Playwright tests in e2e/ on 
 
 | App | What it is |
 | --- | --- |
-| `apps/api` | Hono backend. Roles `admin` (editors, admin SPA, site-build API, MCP) and `public` (visitor routes). |
-| `apps/cms` | Nuxt admin, built as static files and served by the API. |
+| `apps/admin` | Nuxt app: the admin screens and the API (Hono, in `server/app`). Roles `admin` (editors, site-build API, MCP) and `public` (visitor routes). |
 | `apps/site` | Astro site: static pages and media served by Caddy; a small Node server for `/preview`. |
 
 - `CLAUDE.md` — working rules and stack.

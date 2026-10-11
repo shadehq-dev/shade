@@ -26,5 +26,16 @@ processes. Plugins (0011) also have an admin half and a server half, which would
 - The image includes Nuxt's server runtime. Memory is measured before and after the move against the
   ~85 MB of 0001; if the difference threatens the small-server budget in 0005, this is reconsidered.
 
+## Measured (October 2026)
+Same database and requests (1,400 requests over 7 admin endpoints), Windows, Node 24, after 10 s settling:
+
+| | Working set idle | Private idle | Working set after load | Private after load |
+| --- | --- | --- | --- | --- |
+| Standalone API (esbuild bundle) | 77 MB | 39 MB | 81 MB | 76 MB |
+| One app (Nuxt server + Hono) | 84 MB | 47 MB | 92 MB | 88 MB |
+
+About +7 MB idle and +12 MB under load. The Docker image (`node:22-alpine`) used 70 MiB after start-up and a
+few requests. Within the 0005 budget.
+
 ## Revisit when
 The measured memory or startup cost is too high for 0005, or Nuxt's server stops fitting the visitor role.

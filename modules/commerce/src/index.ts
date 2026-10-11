@@ -1,4 +1,3 @@
-import { fileURLToPath } from 'node:url'
 import { defineModule } from '@shadecms/shade/modules'
 import { COMMERCE_ACTIONS } from './actions'
 import { categories, products } from './collections'
@@ -34,14 +33,14 @@ export default defineModule({
 
   db: {
     tables: { commerceOrders, commerceOrderLines, commerceStock, commerceReservations, commerceOrderNumbers, commerceWebhookEvents },
-    migrationsFolder: fileURLToPath(new URL('../migrations', import.meta.url))
+    migrationsFolder: 'migrations'
   },
 
   server: { routes },
 
   admin: {
     pages: [
-      { path: '/modules/commerce/orders', name: 'commerce-orders', file: fileURLToPath(new URL('./admin/OrdersPage.vue', import.meta.url)) }
+      { path: '/modules/commerce/orders', name: 'commerce-orders', file: 'src/admin/OrdersPage.vue' }
     ],
     sidebar: [
       { label: 'Orders', icon: 'i-lucide-shopping-bag', to: '/modules/commerce/orders', requires: 'commerce.orders.read' }
