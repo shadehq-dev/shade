@@ -1,0 +1,25 @@
+{
+  "analytics": {
+    "title": "Statistieken",
+    "period": "Periode",
+    "days": "Laatste {count} dagen",
+    "counting": "Bezoek tellen",
+    "intro": "SHADE telt paginaweergaven zelf: geen cookies, geen IP-adressen opgeslagen, niets gedeeld met andere bedrijven, dus hiervoor is geen cookiebanner nodig. Bezoekers worden alleen binnen één dag herkend. Browsers die vragen om niet gevolgd te worden, tellen niet mee.",
+    "on": "Paginaweergaven tellen",
+    "switchedOn": "Statistieken staan aan",
+    "switchedOff": "Statistieken staan uit",
+    "rebuilds": "De site wordt opnieuw gebouwd om het tellen toe te voegen of weg te laten.",
+    "switchFailed": "Statistieken konden niet worden omgezet",
+    "views": "Paginaweergaven",
+    "visitors": "Bezoekers",
+    "viewsShort": "weergaven",
+    "visitorsShort": "bezoekers",
+    "perDay": "Per dag",
+    "chart": "Paginaweergaven per dag over de laatste {days} dagen",
+    "pages": "Meest bezochte pagina's",
+    "page": "Pagina",
+    "empty": "Geen paginaweergaven geteld in deze periode.",
+    "referrers": "Kwamen van",
+    "noReferrers": "Geen andere sites hebben in deze periode hierheen gelinkt."
+  }
+}

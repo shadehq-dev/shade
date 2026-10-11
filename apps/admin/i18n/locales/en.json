@@ -48,7 +48,8 @@
       "email": "Email",
       "payments": "Payments",
       "visitors": "Visitors",
-      "formSubmissions": "Form submissions"
+      "formSubmissions": "Form submissions",
+      "analytics": "Analytics"
     },
     "dashboard": {
       "title": "Dashboard",

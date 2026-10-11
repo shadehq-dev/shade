@@ -95,7 +95,9 @@ export const PublicSiteData = z.object({
   navigation: NavigationContent,
   footer: FooterContent,
   /** Paths of pages linked from navigation/footer, keyed by page id. */
-  links: z.record(Id, z.string())
+  links: z.record(Id, z.string()),
+  /** Whether the site counts page views (decision 0012): the layout includes the analytics script. */
+  analytics: z.boolean()
 })
 export type PublicSiteData = z.infer<typeof PublicSiteData>
 

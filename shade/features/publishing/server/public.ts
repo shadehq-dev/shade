@@ -16,6 +16,7 @@ import type { SiteSettings } from '../../settings/shared/settings'
 import { getTheme, readSiteSettings } from '../../settings/server/settings'
 import type { PreviewLink, PublicMedia, PublicPage, PublicPageSummary, PublicSiteData } from '../shared/public'
 import { itemTemplates, languagesOf, pathOf, type ItemTemplate, type Languages } from './items'
+import { isAnalyticsOn } from '../../analytics/server/analytics'
 import { signPreviewToken, verifyPreviewToken } from './preview'
 
 export { pathOf } from './items'
@@ -164,11 +165,12 @@ export async function getPublicSite(ctx: ServiceContext, locale?: string): Promi
   const languages = languagesOf(settings)
   const code = publicLocale(languages, locale)
   const other = code === languages.default ? undefined : code
-  const [theme, navigation, footer, index] = await Promise.all([
+  const [theme, navigation, footer, index, analytics] = await Promise.all([
     getTheme(ctx),
     getPublishedLayout(ctx, 'navigation', other),
     getPublishedLayout(ctx, 'footer', other),
-    pathIndex(ctx.db, languages)
+    pathIndex(ctx.db, languages),
+    isAnalyticsOn(ctx.db)
   ])
   const { deployWebhookUrl: _webhook, defaultSeo: _seo, ...rest } = settings
   return {
@@ -177,7 +179,8 @@ export async function getPublicSite(ctx: ServiceContext, locale?: string): Promi
     theme,
     navigation,
     footer,
-    links: linksIn(index, [navigation, footer], code)
+    links: linksIn(index, [navigation, footer], code),
+    analytics
   }
 }
 
