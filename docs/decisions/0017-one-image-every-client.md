@@ -37,3 +37,9 @@ Many: a page listing every client's version, health and pinned state.
 
 Sources: https://coolify.io/docs/applications/deployments/docker-image,
 https://coolify.io/docs/applications/sources/github/actions
+
+## Implemented (October 2026)
+- **The site image builds its own content** (Dockerfile target `runner`, `apps/site/runner/runner.mjs`, Dimitri's choice). One image holds the code for every client. On start and on every `POST :8081/rebuild` (the CMS's deploy webhook, with a token), it runs the Astro build against the client's CMS into a new folder, then switches the `current` link in one step. Caddy serves it; the site's Node server of that build handles islands and previews. Builds queue one at a time, and the newest two are kept.
+- Tried against a real CMS (the site tests' seeded one): the start and rebuild builds, the switch, media and PDFs copied in, an island rendered in a browser, the token refused or accepted, a failed build reported on `/health`.
+- **Not yet:** the registry pipeline (pushing versioned images, waves, backups before migrations). Dimitri chose to wait with it.
+

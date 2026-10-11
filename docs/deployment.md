@@ -69,6 +69,22 @@ isolated from editors ([decision 0002](decisions/0002-standalone-api.md)).
    Runtime variables `SHADE_API_URL` and `SHADE_API_TOKEN`. Only editors use it (inside the admin).
 3. Publish at least the home page, then deploy the static site once.
 
+**Or: one site container that builds itself** (Dockerfile target `runner`, decision 0017). The same image for
+every client: the code without content. On start, and on every publish, it builds the site from the client's CMS
+into a fresh folder and switches to it in one step. Caddy serves it on `:8080`, and the site's Node server
+(islands, `/preview`) runs next to it, so this one container replaces both the static site and the preview.
+- Runtime variables:
+  - `SHADE_API_URL`, `SHADE_API_TOKEN` (the read token), `SITE_URL`;
+  - `SHADE_VISITOR_URL` (`https://www.example.com`), `VISITOR_API_URL`;
+  - `ASTRO_KEY`;
+  - `SITE_REBUILD_TOKEN` (`openssl rand -hex 24`).
+- CMS **Settings → Deployment → Deploy webhook URL**: `http://<site container>:8081/rebuild?token=<SITE_REBUILD_TOKEN>`.
+  Port 8081 stays internal; `GET :8081/health` reports the last build.
+- A volume on `/app/apps/site/builds` keeps the current build (and one before it) across restarts, so the site is
+  served at once while the next build runs.
+- Builds run one at a time; publishes during a build give one more build after it. A failed build keeps the
+  previous site online.
+
 **Visitors' personal parts and routes** (decision 0014). The static site's Caddy sends two paths on, so visitors
 only ever talk to `www.example.com`. That matters for visitor accounts: their cookie must belong to the site.
 - `/_server-islands/*` → the site's Node server (`SITE_SERVER_URL`, default `http://shade-preview:4321`). It
