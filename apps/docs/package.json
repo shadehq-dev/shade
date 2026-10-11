@@ -1,0 +1,16 @@
+{
+  "name": "@shadecms/docs",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "nuxt dev --port 3100",
+    "generate": "nuxt generate",
+    "preview": "npx serve .output/public",
+    "postinstall": "nuxt prepare"
+  },
+  "dependencies": {
+    "@nuxt/content": "3.16.1",
+    "docus": "5.14.0",
+    "nuxt": "^4.5.2"
+  }
+}

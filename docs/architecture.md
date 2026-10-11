@@ -3,7 +3,7 @@
 SHADE is a self-hosted, block-based CMS. Editors work in a Nuxt app (`apps/admin`) that holds both the admin
 screens and the API; visitors get a fully static Astro site (`apps/site`) rebuilt on publish.
 Each client runs their own instance on their own server. The reasons behind these choices are in
-[docs/decisions](decisions/README.md).
+[docs/decisions](decisions/index.md).
 
 ## Runtime picture
 

@@ -20,11 +20,13 @@ migrations, the first admin if there is none, then the admin (:3000) and the sit
 | --- | --- |
 | `apps/admin` | Nuxt app: the admin screens and the API (Hono, in `server/app`). Roles `admin` (editors, site-build API, MCP) and `public` (visitor routes). |
 | `apps/site` | Astro site: static pages and media served by Caddy; a small Node server for `/preview`. |
+| `apps/docs` | Docs site: the Markdown in `docs/`, published at shade-docs.rg-digital.dev (`docs/docs-site.md`). |
 
 - `CLAUDE.md` — working rules and stack.
 - `docs/architecture.md` — runtime picture, packages, dependency rules, request flow.
-- `docs/decisions/` — why it is built this way and where it is going.
+- `docs/decisions/` — why it is built this way and where it is going (`docs/decisions/index.md` lists them).
 - `docs/collections.md` — defining content types and how they become tables.
 - `docs/deployment.md` — Coolify setup. `docs/mcp.md` — connecting an AI assistant. `docs/plugins.md` — writing a module.
 - `docs/roadmap.md` — the steps left before launch, in order.
+- `docs/docs-site.md` — how these docs are published, and how to write them.
 - `docs/archive/` — the original per-phase checklists and scaffold prompts (history only).
