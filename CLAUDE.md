@@ -8,7 +8,7 @@ Claude implements features end to end: logic, admin UI, tests and docs. Dimitri 
 - docs/roadmap.md lists the remaining steps in order; tick them off there as they land.
 - Ask before adding a dependency.
 - Commit, push and merge only when asked. One PR per step, each leaving typecheck and tests green.
-- Test what you build: Postgres integration tests for services, browser checks (and Playwright tests once added) for admin screens.
+- Test what you build: Postgres integration tests for services, Playwright tests (`e2e/`, `pnpm test:e2e`) for admin screens.
 - Write admin text through translation keys (Dutch and English), once the admin i18n setup exists (0019).
 
 ## Direction (accepted, being implemented)

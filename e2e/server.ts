@@ -1,0 +1,107 @@
+/**
+ * Starts the API for the browser tests: a fresh database with migrations and one admin, empty uploads, and the
+ * built admin SPA (`pnpm --filter @shadecms/cms build`). Started by Playwright's `webServer` (playwright.config.ts),
+ * which passes the test admin's credentials in E2E_ADMIN_EMAIL / E2E_ADMIN_PASSWORD.
+ *
+ * The database is `<E2E_DATABASE_URL's database>_e2e` on the same server, dropped and recreated on every run.
+ */
+import { spawn } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
+import { existsSync, rmSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { createUser, noopHooks, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadecms/core'
+import { createDb, runMigrations } from '@shadecms/db'
+
+const root = fileURLToPath(new URL('..', import.meta.url))
+const adminDist = `${root}apps/cms/.output/public`
+const uploads = `${root}e2e/.data/uploads`
+
+function required(name: string): string {
+  const value = process.env[name]
+  if (!value) throw new Error(`${name} is not set`)
+  return value
+}
+
+async function prepareDatabase(serverUrl: string): Promise<string> {
+  const url = new URL(serverUrl)
+  const name = `${url.pathname.slice(1) || 'shade'}_e2e`
+  const server = createDb(serverUrl, { max: 1 })
+  try {
+    await server.$client.unsafe(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`)
+    await server.$client.unsafe(`CREATE DATABASE "${name}"`)
+  } finally {
+    await server.$client.end()
+  }
+  url.pathname = `/${name}`
+  return url.toString()
+}
+
+async function seed(databaseUrl: string): Promise<void> {
+  const db = createDb(databaseUrl, { max: 1 })
+  const unavailable = (): never => {
+    throw new Error('Not available while seeding')
+  }
+  const ctx: ServiceContext = {
+    db,
+    actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'E2E' },
+    via: 'cli',
+    get storage() {
+      return unavailable()
+    },
+    get deploy() {
+      return unavailable()
+    },
+    hooks: noopHooks
+  }
+  try {
+    await runMigrations(db, `${root}packages/db/migrations`)
+    await createUser(ctx, {
+      email: required('E2E_ADMIN_EMAIL'),
+      name: 'Test Admin',
+      role: 'admin',
+      password: required('E2E_ADMIN_PASSWORD')
+    })
+  } finally {
+    await db.$client.end()
+  }
+}
+
+async function main(): Promise<void> {
+  if (!existsSync(`${adminDist}/index.html`)) {
+    throw new Error('The admin is not built: run `pnpm --filter @shadecms/cms build` first (pnpm test:e2e does)')
+  }
+  const databaseUrl = await prepareDatabase(
+    process.env.E2E_DATABASE_URL ?? process.env.SHADE_TEST_DATABASE_URL ?? 'postgres://shade:shade@localhost:5432/shade'
+  )
+  await seed(databaseUrl)
+  rmSync(uploads, { recursive: true, force: true })
+
+  const port = required('E2E_PORT')
+  const api = spawn(process.execPath, ['--import', 'tsx', 'src/server.ts'], {
+    cwd: `${root}apps/api`,
+    stdio: 'inherit',
+    env: {
+      ...process.env,
+      SHADE_API_ROLE: 'all',
+      HOST: '127.0.0.1',
+      PORT: port,
+      PUBLIC_URL: `http://127.0.0.1:${port}`,
+      DATABASE_URL: databaseUrl,
+      APP_SECRET: randomBytes(48).toString('base64'),
+      ADMIN_DIST: adminDist,
+      STORAGE_DRIVER: 'local',
+      STORAGE_LOCAL_ROOT: uploads,
+      MIGRATE_ON_START: 'false',
+      LOG_LEVEL: 'warn'
+    }
+  })
+  const stop = () => api.kill('SIGTERM')
+  process.on('SIGTERM', stop)
+  process.on('SIGINT', stop)
+  api.on('exit', code => process.exit(code ?? 0))
+}
+
+main().catch((error: unknown) => {
+  console.error(error)
+  process.exit(1)
+})
