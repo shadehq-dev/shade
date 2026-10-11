@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { FocalPoint, Media, MediaUsage } from '../../shared/media'
+import { isImageMime } from '../../shared/media'
 
 /**
  * Media details: preview with focal point, alt text (also in the site's other languages), display name, usage, delete.
@@ -123,7 +124,19 @@ defineShortcuts({
   <USlideover v-model:open="open" :title="media?.filename ?? t('media.title')" :ui="{ content: 'max-w-lg' }">
     <template #body>
       <div v-if="media" class="flex flex-col gap-6">
-        <div class="flex flex-col gap-2">
+        <div v-if="!isImageMime(media.mime)" class="flex items-center gap-3 rounded-md bg-elevated p-4">
+          <UIcon name="i-lucide-file-text" class="size-8 text-muted" />
+          <UButton
+            :to="media.url"
+            external
+            target="_blank"
+            :label="t('media.detail.openDocument')"
+            color="neutral"
+            variant="outline"
+            icon="i-lucide-external-link"
+          />
+        </div>
+        <div v-else class="flex flex-col gap-2">
           <MediaFocalPointPicker
             v-model="focal"
             :src="thumbnailUrl(media, 960)"
@@ -136,6 +149,7 @@ defineShortcuts({
         </div>
 
         <UFormField
+          v-if="isImageMime(media.mime)"
           :label="t('media.altText')"
           name="alt"
           :help="t('media.detail.altText.help')"
@@ -150,7 +164,7 @@ defineShortcuts({
         </UFormField>
 
         <UFormField
-          v-for="other in languages?.others ?? []"
+          v-for="other in isImageMime(media.mime) ? languages?.others ?? [] : []"
           :key="other.code"
           :label="t('media.detail.altText.inLanguage', { language: nameOf(other.code) })"
           :name="`translations.${other.code}`"

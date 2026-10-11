@@ -1,0 +1,72 @@
+---
+/**
+ * The Download block: a document from the media library (a PDF), linked with its title, type and size. The file
+ * is copied into the site at build like images, so visitors download it from the site itself.
+ */
+import type { downloadBlock } from '../../definitions/download'
+import { resolveImage, type BlockComponentProps } from '../../render'
+
+type Props = BlockComponentProps<typeof downloadBlock>
+
+const { variant, props, context } = Astro.props
+const file = resolveImage(props.file, context)
+const locale = (context.locale ?? 'nl').startsWith('nl') ? 'nl-NL' : 'en-GB'
+const size = (bytes: number) => bytes >= 1024 * 1024
+  ? `${new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(bytes / 1024 / 1024)} MB`
+  : `${Math.max(1, Math.round(bytes / 1024))} kB`
+---
+
+{file && (
+  <section class="shade-download container" data-variant={variant}>
+    <a class="shade-download__link" href={file.url} download type={file.mime}>
+      <svg class="shade-download__icon" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6" /><path d="M12 12v6" /><path d="m9 15 3 3 3-3" /></svg>
+      <span class="shade-download__text">
+        <span class="shade-download__title">{props.title || props.label}</span>
+        {props.description && <span class="shade-download__description">{props.description}</span>}
+        <span class="shade-download__meta">{props.title ? `${props.label} · ` : ''}PDF{file.size ? `, ${size(file.size)}` : ''}</span>
+      </span>
+    </a>
+  </section>
+)}
+
+<style>
+  .shade-download {
+    padding-block: var(--space-4);
+    font-family: var(--font-body);
+  }
+  .shade-download__link {
+    display: flex;
+    gap: var(--space-4);
+    align-items: flex-start;
+    color: var(--color-text);
+    text-decoration: none;
+  }
+  .shade-download[data-variant='card'] .shade-download__link {
+    max-width: 36rem;
+    padding: var(--space-4) var(--space-6);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+  }
+  .shade-download__link:hover .shade-download__title {
+    text-decoration: underline;
+  }
+  .shade-download__icon {
+    flex-shrink: 0;
+    color: var(--color-primary);
+  }
+  .shade-download__text {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+  .shade-download__title {
+    font-weight: 600;
+    color: var(--color-primary);
+  }
+  .shade-download__meta,
+  .shade-download__description {
+    color: var(--color-muted);
+    font-size: var(--text-sm);
+  }
+</style>

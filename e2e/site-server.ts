@@ -109,6 +109,7 @@ async function seed(databaseUrl: string): Promise<string> {
     const image = await uploadMedia(ctx, { filename: 'sky.png', data: new Uint8Array(readFileSync(`${root}e2e/fixtures/sky.png`)) })
     await updateMedia(ctx, image.id, { alt: 'Een blauwe lucht', translations: { en: { alt: 'A blue sky' } } })
     const picture = { mediaId: image.id }
+    const priceList = await uploadMedia(ctx, { filename: 'prijslijst.pdf', data: new Uint8Array(readFileSync(`${root}e2e/fixtures/prijslijst.pdf`)) })
 
     // The contact form: email set up (to a host that does not exist: messages are kept, the notification fails),
     // a recipient, switched on, and a form on the about page.
@@ -193,7 +194,8 @@ async function seed(databaseUrl: string): Promise<string> {
     await saveEntry(ctx, 'posts', post.id, { data: { title: 'New bike rack', slug: 'new-bike-rack', excerpt: 'The sky has a new rack.' }, baseVersionId: post.meta.latestVersionId, locale: 'en' })
     await publishEntry(ctx, 'posts', post.id, {})
     const news = await createEntry(ctx, 'pages', { data: { title: 'Nieuws', slug: 'nieuws', content: [
-      { id: 'post-cards', type: 'cards', variant: 'cards', props: { source: 'collection:posts', parameters: { sort: '-date', limit: 10 }, show: [{ field: 'title', label: '' }, { field: 'date', label: '' }], columns: '3', empty: '' } }
+      { id: 'post-cards', type: 'cards', variant: 'cards', props: { source: 'collection:posts', parameters: { sort: '-date', limit: 10 }, show: [{ field: 'title', label: '' }, { field: 'date', label: '' }], columns: '3', empty: '' } },
+      { id: 'price-list', type: 'download', variant: 'card', props: { file: { mediaId: priceList.id }, title: 'Prijslijst', description: 'Alle prijzen op een rij.', label: 'Download' } }
     ] } })
     await publishEntry(ctx, 'pages', news.id, {})
 

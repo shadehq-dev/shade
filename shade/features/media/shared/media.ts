@@ -8,6 +8,15 @@ import { Id, ListQuery, Timestamp } from '../../../platform/common'
 export const ALLOWED_IMAGE_MIME = ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif'] as const
 export type AllowedImageMime = (typeof ALLOWED_IMAGE_MIME)[number]
 
+/** Documents the media library keeps besides images (for file fields and the Download block). */
+export const ALLOWED_DOCUMENT_MIME = ['application/pdf'] as const
+
+/** Everything an upload may be, recognised by its content (never by name or claimed type). */
+export const ALLOWED_UPLOAD_MIME = [...ALLOWED_IMAGE_MIME, ...ALLOWED_DOCUMENT_MIME] as const
+
+/** Images have dimensions, variants, alt text and a focal point; documents have none of those. */
+export const isImageMime = (mime: string): boolean => mime.startsWith('image/')
+
 /** Maximum upload size in bytes (20 MB). */
 export const MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 

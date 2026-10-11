@@ -67,8 +67,9 @@ are listed below under the step that picks them up.
 ## 11. Publishing and the site
 
 ## 13. Foundation services and plugins (0012, 0014)
-- Open from earlier phases: S3 storage (aws4fetch, only when a client needs it); documents (PDF) in the media
-  library, which the file field editor (`FieldFile`) needs.
+- Open from earlier phases: S3 storage (aws4fetch, only when a client needs it).
+- Documents (October 2026): the media library keeps PDFs (recognised by their content, no variants or alt
+  text), the file field picks them, and the Download block links them; the site copies them into its build.
 
 ## Before launch
 - One image for every client from a registry (0017): release pipeline, waves, backups before migrations.

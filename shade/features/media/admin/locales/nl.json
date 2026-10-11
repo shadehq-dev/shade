@@ -9,7 +9,8 @@
       "types": {
         "all": "Alle typen",
         "images": "Afbeeldingen",
-        "gifs": "GIF's"
+        "gifs": "GIF's",
+        "documents": "Documenten (pdf)"
       },
       "missingAlt": "Zonder alt-tekst",
       "uploading": "Bezig met uploaden…",
@@ -55,7 +56,8 @@
       "deleteConfirm": {
         "title": "\"{name}\" verwijderen?",
         "description": "Het bestand en alle formaten worden verwijderd. Dit kan niet ongedaan worden gemaakt."
-      }
+      },
+      "openDocument": "Document openen"
     },
     "focal": {
       "label": "Focuspunt",
@@ -73,7 +75,8 @@
       "altHelp": "\"{name}\" heeft nog geen alt-tekst. Pagina's die hem gebruiken kunnen zonder alt-tekst niet gepubliceerd worden.",
       "altPlaceholder": "Beschrijf de afbeelding",
       "nothingSelected": "Niets geselecteerd",
-      "useImage": "Afbeelding gebruiken"
+      "useImage": "Afbeelding gebruiken",
+      "useFile": "Bestand gebruiken"
     },
     "upload": {
       "failed": "{name} uploaden mislukt",

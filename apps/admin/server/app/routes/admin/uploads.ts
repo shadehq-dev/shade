@@ -4,7 +4,7 @@ import type { AppEnv } from '../../http/env'
 import type { Config } from '../../config'
 
 /** Only these extensions are ever served from the upload folder (the formats media can produce). */
-const ALLOWED_EXTENSIONS = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'gif'])
+const ALLOWED_EXTENSIONS = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'gif', 'pdf'])
 
 /**
  * /uploads/* — files of the local storage driver, for the admin (thumbnails) and the site's /preview, which
@@ -23,7 +23,8 @@ export function uploadRoutes(config: Config) {
       await next()
       c.header('cache-control', 'public, max-age=31536000, immutable')
       c.header('x-content-type-options', 'nosniff')
-      c.header('content-security-policy', 'default-src \'none\'')
+      // Images need nothing; a PDF needs the browser's viewer, which `default-src 'none'` would block.
+      if (extension !== 'pdf') c.header('content-security-policy', 'default-src \'none\'')
     })
     .use('/*', serveStatic({
       root: config.STORAGE_LOCAL_ROOT,

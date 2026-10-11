@@ -111,7 +111,7 @@ async function usageOf(db: DbOrTx, id: string): Promise<MediaUsage[]> {
  * Lists media, newest first.
  * - Permission: `media.read`.
  * - `search` matches filename and alt (ILIKE). `mime`: exact, or `image/*` → `LIKE 'image/%'`.
- * - `missingAlt` → `alt = ''`. Paginate.
+ * - `missingAlt` → images with `alt = ''`. Paginate.
  * - Map rows to `Media` adding `url`/variant urls via `ctx.storage.url(key)`.
  */
 export async function listMedia(ctx: ServiceContext, query: z.input<typeof ParsedMediaListQuery>): Promise<Paginated<Media>> {
@@ -127,7 +127,8 @@ export async function listMedia(ctx: ServiceContext, query: z.input<typeof Parse
       ? like(tables.media.mime, `${parsed.mime.slice(0, -2)}/%`)
       : eq(tables.media.mime, parsed.mime))
   }
-  if (parsed.missingAlt) conditions.push(eq(tables.media.alt, ''))
+  // Only images need alt text; documents are linked by their name.
+  if (parsed.missingAlt) conditions.push(eq(tables.media.alt, ''), like(tables.media.mime, 'image/%'))
   const where = and(...conditions)
   const { limit, offset } = pageOf(parsed)
   const [rows, [total]] = await Promise.all([
@@ -145,8 +146,42 @@ export async function getMedia(ctx: ServiceContext, id: string): Promise<Media> 
   return media!
 }
 
+/** A PDF by its content: it starts with `%PDF-` (within the first bytes, as readers allow). */
+function isPdf(data: Uint8Array): boolean {
+  const head = new TextDecoder('latin1').decode(data.subarray(0, 1024))
+  return head.includes('%PDF-')
+}
+
 /**
- * Stores an uploaded image.
+ * Stores an uploaded document (a PDF): as it is, recognised by its content; no variants, no dimensions, no alt
+ * text (documents are linked, not shown). Same storage keys, audit and hook as images.
+ */
+async function uploadDocument(ctx: ServiceContext & { actor: NonNullable<ServiceContext['actor']> }, file: UploadedFile, filename: string): Promise<Media> {
+  const createdBy = ctx.actor.id === SYSTEM_ACTOR_ID ? null : ctx.actor.id
+  const id = randomUUID()
+  const now = new Date()
+  const storageKey = `media/${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, '0')}/${id}.pdf`
+  await ctx.storage.put(storageKey, file.data, { contentType: 'application/pdf' })
+  let row: MediaRow
+  try {
+    row = await ctx.db.transaction(async (tx) => {
+      const [inserted] = await tx.insert(tables.media).values({
+        id, filename, storageKey, mime: 'application/pdf', size: file.data.byteLength, width: 0, height: 0, alt: '', focal: null, variants: [], createdBy, createdAt: now
+      }).returning()
+      await recordAudit(tx, ctx, { action: 'media.upload', targetType: 'media', targetId: id, summary: `Uploaded "${filename}"`, meta: { mime: 'application/pdf', size: file.data.byteLength } })
+      return inserted!
+    })
+  } catch (error) {
+    await ctx.storage.delete(storageKey).catch(() => {})
+    throw error
+  }
+  const media = toMedia(ctx.storage, row)
+  await ctx.hooks.run(ctx, 'onMediaUpload', { media })
+  return media
+}
+
+/**
+ * Stores an uploaded image (or a PDF, see `uploadDocument`).
  * - Permission: `media.upload`.
  * - Validate: `data.byteLength` ≤ MAX_UPLOAD_BYTES (VALIDATION), `readImageInfo(data)` not null and its
  *   sniffed mime in ALLOWED_IMAGE_MIME (VALIDATION "Unsupported file type") — never trust `claimedMime`
@@ -168,8 +203,9 @@ export async function uploadMedia(ctx: ServiceContext, file: UploadedFile): Prom
     throw validation(`"${filename}" is larger than ${MAX_UPLOAD_BYTES / 1024 / 1024} MB`)
   }
   const sniffed = await readImageInfo(file.data)
+  if (!sniffed && isPdf(file.data)) return uploadDocument(ctx as never, file, filename)
   if (!sniffed || !(ALLOWED_IMAGE_MIME as readonly string[]).includes(sniffed.mime)) {
-    throw validation(`Unsupported file type for "${filename}": use JPEG, PNG, WebP, AVIF or GIF`)
+    throw validation(`Unsupported file type for "${filename}": use JPEG, PNG, WebP, AVIF, GIF or PDF`)
   }
 
   const data = await stripMetadata(file.data, sniffed.mime)
