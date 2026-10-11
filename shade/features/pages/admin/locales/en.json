@@ -163,6 +163,13 @@
         "saved": "Saved",
         "conflict": "Changed elsewhere",
         "error": "Save failed"
+      },
+      "cannotDoThat": "That is not possible here",
+      "saveFailed": "Could not save the page",
+      "removeColumns": {
+        "title": "Remove columns with content?",
+        "description": "The columns that no longer fit hold blocks. They are removed with their blocks; undo brings them back.",
+        "confirm": "Remove"
       }
     }
   }
