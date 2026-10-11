@@ -317,6 +317,10 @@ async function populate(db: DbOrTx, fields: readonly FieldDescriptor[], datas: D
 export async function listEntries(ctx: ServiceContext, slug: string, query: EntryListOptions): Promise<Paginated<Entry>> {
   const model = resolveModel(slug)
   can(ctx, model, 'read')
+  return list(ctx, model, query)
+}
+
+async function list(ctx: ServiceContext, model: Model, query: EntryListOptions): Promise<Paginated<Entry>> {
   const parsed = parseInput(ParsedEntryListQuery, query)
   if (model.singleton) throw validation(`${model.config.labels.singular} is a single entry: use getSingleton`)
   const table = model.main.table
@@ -790,6 +794,7 @@ async function restore(ctx: ServiceContext, model: Model, id: string, versionId:
  * Not exported from `@shadecms/core` (see src/index.ts): routes, MCP and modules only see the checked functions.
  */
 export const uncheckedEntries = {
+  list: (ctx: ServiceContext, slug: string, query: EntryListOptions) => list(ctx, resolveModel(slug), query),
   get: (ctx: ServiceContext, slug: string, id: string, options?: { depth?: number, locale?: string }) => readOne(ctx, resolveModel(slug), id, options),
   getSingleton: (ctx: ServiceContext, slug: string, options?: { locale?: string }) => readSingleton(ctx, resolveModel(slug), options),
   create: (ctx: ServiceContext, slug: string, input: z.input<typeof CreateEntryInput>) => create(ctx, resolveModel(slug), input, false),

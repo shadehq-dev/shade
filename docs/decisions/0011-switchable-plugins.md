@@ -69,9 +69,11 @@ off.
     publish.
   - Typing the name is needed when the plugin holds data. The plain `PUT …/enabled {enabled: false}` takes the same
     path, with blocks kept.
-  - Redirects for item pages wait for the core redirects feature (step 13).
+  - Redirects for item pages (October 2026): the impact report counts the public item pages of its collections, in every language. `redirectItemsTo` makes each a temporary redirect (302) while the plugin is off, noted as the plugin's; switching it on again removes them.
+  - Item pages of a switched-off plugin's collections leave the site: its templates are skipped, so the build never trips over a collection it may not read.
 - **Uninstall.** The backup is a JSON copy of the plugin's settings (without secrets), tables and collection entries,
   in `plugin_backups` in the same database, not a full database backup. Admins can download or delete it. It may hold
   personal data, so the Plugins page asks to delete it when it is no longer needed. Uninstall then truncates the
-  plugin's tables and deletes its row; the tables stay, empty. Plugins with collections cannot be uninstalled until
-  their item pages can be redirected.
+  plugin's tables, deletes its collections' entries (versions and translations follow), and deletes its row; the
+  tables stay, empty. The backup reads the collections without the plugin's own permissions, which are refused
+  while it is off; the uninstall itself needs `plugins.manage`.

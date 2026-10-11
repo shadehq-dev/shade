@@ -44,6 +44,8 @@ export interface PluginImpact {
   blocks: { collection: string, id: string, title: string, in: ('latest' | 'published')[] }[]
   /** The plugin's collections and their entry counts (their item pages disappear). */
   items: { collection: string, label: string, count: number }[]
+  /** Public item pages of its collections, every language counted: what `redirectItemsTo` would redirect. */
+  itemPages: number
   /** Plugins that are on and need this one. */
   requiredBy: string[]
   /** Rows per table of the plugin: kept while it is off. */
@@ -60,7 +62,12 @@ export const TurnOffPluginInput = z.object({
   /** The plugin's name, typed by the admin; needed when it holds data. */
   confirm: z.string().max(100).optional(),
   /** Whether the admin downloaded an export first (recorded in the audit entry). */
-  exported: z.boolean().optional()
+  exported: z.boolean().optional(),
+  /**
+   * Where its item pages (products…) send visitors while it is off: a path of the site, e.g. `/` or `/winkel`.
+   * Temporary redirects (302), removed when the plugin is switched on again. Empty: no redirects.
+   */
+  redirectItemsTo: z.string().trim().max(500).regex(/^\/[^\s]*$/, 'A path of the site, starting with /').optional()
 })
 export type TurnOffPluginInput = z.infer<typeof TurnOffPluginInput>
 

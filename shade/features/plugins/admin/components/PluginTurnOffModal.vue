@@ -23,6 +23,8 @@ const { data: impact, error } = await useFetch<PluginImpact>(`/api/plugin-catalo
 const blocks = ref<'hide' | 'remove'>('hide')
 const confirmText = ref('')
 const exported = ref(false)
+/** Where its item pages send visitors while it is off; empty for no redirects. */
+const redirectTo = ref('/')
 const busy = ref(false)
 
 const blocked = computed(() => !!impact.value && (impact.value.guards.some(guard => guard.level === 'block') || impact.value.requiredBy.length > 0))
@@ -42,7 +44,7 @@ function entryLink(use: PluginImpact['blocks'][number]): string {
 async function turnOff() {
   busy.value = true
   try {
-    await $fetch(`/api/plugin-catalog/${props.name}/turn-off`, { method: 'POST', body: { blocks: blocks.value, confirm: confirmText.value.trim() || undefined, exported: exported.value } })
+    await $fetch(`/api/plugin-catalog/${props.name}/turn-off`, { method: 'POST', body: { blocks: blocks.value, confirm: confirmText.value.trim() || undefined, exported: exported.value, ...(impact.value?.itemPages && redirectTo.value.trim() ? { redirectItemsTo: redirectTo.value.trim() } : {}) } })
     emit('done')
   } catch (cause) {
     toast.add({ title: t('plugins.switchFailed'), description: apiErrorMessage(cause), color: 'error' })
@@ -102,6 +104,14 @@ async function turnOff() {
           <p v-for="item in impact.items" :key="item.collection" class="text-muted">
             {{ t('plugins.turnOff.itemCount', { label: item.label }, item.count) }}
           </p>
+          <UFormField
+            v-if="impact.itemPages"
+            :label="t('plugins.turnOff.redirect', impact.itemPages)"
+            :help="t('plugins.turnOff.redirectHelp')"
+            name="redirectItemsTo"
+          >
+            <UInput v-model="redirectTo" placeholder="/" class="w-full font-mono" />
+          </UFormField>
         </section>
 
         <section v-if="impact.holdsData" class="flex flex-col gap-2">

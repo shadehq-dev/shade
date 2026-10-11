@@ -2,6 +2,7 @@ import { and, eq, inArray, isNotNull } from 'drizzle-orm'
 import { tables, type DbOrTx } from '../../../platform/db'
 import type { SiteSettings } from '../../settings/shared/settings'
 import { readSiteSettings } from '../../settings/server/settings'
+import { isAvailable } from '../../../platform/plugins/switch'
 
 /*
  * Item templates (decision 0013): a published page whose `templateFor` names a collection with item pages is
@@ -46,7 +47,8 @@ export async function itemTemplates(db: DbOrTx, languages: Languages): Promise<M
     : []
   const templates = new Map<string, ItemTemplate>()
   for (const row of rows) {
-    if (!row.collection || !row.base) continue
+    // A switched-off plugin's collection has no item pages (decision 0011).
+    if (!row.collection || !row.base || !isAvailable(row.collection)) continue
     const bases: Record<string, string> = { [languages.default]: row.base }
     for (const code of languages.visible) bases[code] = translated.find(entry => entry.parentId === row.versionId && entry.locale === code)?.base || row.base
     templates.set(row.collection, { collection: row.collection, pageId: row.id, versionId: row.versionId, bases })
