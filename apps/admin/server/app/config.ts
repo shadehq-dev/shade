@@ -44,6 +44,12 @@ const Env = z.object({
   BODY_LIMIT_BYTES: z.coerce.number().int().min(1024).default(1024 * 1024),
   /** Mollie's API. Only changed for tests (a local stand-in) or a proxy. */
   MOLLIE_API_URL: z.url().default('https://api.mollie.com/v2')
+}).superRefine((value, context) => {
+  // S3 needs its bucket, keys and the bucket's public URL (`/uploads` only serves local files): refused at start, not at the first upload.
+  if (value.STORAGE_DRIVER !== 's3') return
+  for (const name of ['STORAGE_S3_BUCKET', 'STORAGE_S3_ACCESS_KEY_ID', 'STORAGE_S3_SECRET_ACCESS_KEY', 'STORAGE_PUBLIC_BASE_URL'] as const) {
+    if (!value[name]) context.addIssue({ code: 'custom', path: [name], message: `${name} is required when STORAGE_DRIVER is s3` })
+  }
 })
 
 export type Env = z.infer<typeof Env>

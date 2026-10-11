@@ -29,6 +29,7 @@
     "db:studio": "drizzle-kit studio"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1149.0",
     "@better-auth/passkey": "1.7.6",
     "@iconify-json/lucide": "1.2.137",
     "@modelcontextprotocol/sdk": "^1.31.0",

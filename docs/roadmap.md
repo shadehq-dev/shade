@@ -67,7 +67,8 @@ are listed below under the step that picks them up.
 ## 11. Publishing and the site
 
 ## 13. Foundation services and plugins (0012, 0014)
-- Open from earlier phases: S3 storage (aws4fetch, only when a client needs it).
+- S3 storage (October 2026, 0022): the S3 driver works with any S3-compatible bucket through the official
+  AWS SDK (`@aws-sdk/client-s3`); tested against an in-memory S3 and a real RustFS server.
 - Documents (October 2026): the media library keeps PDFs (recognised by their content, no variants or alt
   text), the file field picks them, and the Download block links them; the site copies them into its build.
 

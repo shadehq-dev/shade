@@ -38,7 +38,7 @@ Small sites can skip the separate public container: run one API container with `
    | `PUBLIC_URL` | `https://cms.example.com` |
    | `SITE_URL` | `https://www.example.com` |
    | `MIGRATE_ON_START` | `true` |
-   | `STORAGE_DRIVER` | `local` (or `s3` + `STORAGE_S3_*`) |
+   | `STORAGE_DRIVER` | `local` (or `s3` + `STORAGE_S3_*` and `STORAGE_PUBLIC_BASE_URL`; examples per provider in `.env.example`) |
 
 5. Deploy, then check `https://cms.example.com/health`.
 6. Create the first admin from the container terminal: `node dist/create-admin.mjs --email … --name …` (prompts for the password; or pipe it in with `--password-stdin`).

@@ -1,3 +1,5 @@
+import { DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client, S3ServiceException, type S3ClientConfig } from '@aws-sdk/client-s3'
+import { validation } from '../../../../platform/errors'
 import type { StorageDriver } from './types'
 
 export interface S3StorageOptions {
@@ -13,22 +15,94 @@ export interface S3StorageOptions {
   publicBaseUrl: string
   /** Optional key prefix inside the bucket, e.g. `shade/`. */
   prefix?: string
+  /** Injected for tests: answers the SDK's HTTP requests. */
+  requestHandler?: S3ClientConfig['requestHandler']
 }
 
+/** Keys as local storage accepts them: relative, forward slashes, no `..` or empty segments. */
+function checkKey(key: string): string {
+  const segments = key.split('/')
+  if (!key || key.startsWith('/') || key.includes('\\') || segments.some(segment => !segment || segment === '.' || segment === '..')) {
+    throw validation(`Invalid storage key "${key}"`)
+  }
+  return key
+}
+
+/** The SDK's error for a missing object: `NoSuchKey` from GET, a bare 404 (`NotFound`) from HEAD. */
+const isMissing = (error: unknown) => error instanceof S3ServiceException && (error.name === 'NoSuchKey' || error.name === 'NotFound' || error.$metadata.httpStatusCode === 404)
+
 /**
- * Stores files in an S3-compatible bucket.
- *
- * Needs an S3 client — **ask before adding one**. Options: `@aws-sdk/client-s3` (official, heavy)
- * or `aws4fetch` (tiny, SigV4 over fetch, works with every S3-compatible provider).
- *
- * - Same key validation as local storage (no `..`, no leading `/`), then prepend `prefix`.
- * - `put`: PutObject with `ContentType` and `Cache-Control: public, max-age=31536000, immutable`
- *   (keys are content-addressed, so they never change).
- * - `get`: GetObject → bytes; `NoSuchKey`/404 → `null`.
- * - `delete`: DeleteObject (idempotent). `exists`: HeadObject.
- * - `url`: `${publicBaseUrl}/${prefix}${key}`.
+ * Stores files in an S3-compatible bucket (AWS, Scaleway, Hetzner, MinIO, R2) with the official AWS SDK
+ * (`@aws-sdk/client-s3`), which signs the requests.
+ * - Keys are checked like local storage's, then `prefix` is put in front.
+ * - `put`: PutObject with the content type and `Cache-Control: public, max-age=31536000, immutable` (keys are
+ *   content-addressed, so a key never changes content).
+ * - `get`: GetObject → bytes; missing → `null`. `delete`: DeleteObject (a missing key is fine). `exists`: HeadObject.
+ * - `url`: `${publicBaseUrl}/${prefix}${key}`, each segment encoded.
+ * - Checksums only where S3 requires them: the SDK's default CRC32 headers are refused by some S3-compatible services.
+ * - Errors carry the status and S3's error code, never the credentials. Every call times out after 30 seconds.
  */
-export function createS3Storage(_options: S3StorageOptions): StorageDriver {
-  // TODO(03-media)
-  throw new Error('Not implemented')
+export function createS3Storage(options: S3StorageOptions): StorageDriver {
+  const prefix = options.prefix ? options.prefix.replace(/^\/+|\/+$/g, '') + '/' : ''
+  const objectKey = (key: string) => `${prefix}${checkKey(key)}`
+  const client = new S3Client({
+    region: options.region,
+    ...(options.endpoint ? { endpoint: options.endpoint } : {}),
+    forcePathStyle: options.forcePathStyle ?? false,
+    credentials: { accessKeyId: options.accessKeyId, secretAccessKey: options.secretAccessKey },
+    requestChecksumCalculation: 'WHEN_REQUIRED',
+    responseChecksumValidation: 'WHEN_REQUIRED',
+    maxAttempts: 3,
+    ...(options.requestHandler ? { requestHandler: options.requestHandler } : {})
+  })
+  const timeout = () => ({ abortSignal: AbortSignal.timeout(30_000) })
+
+  function fail(error: unknown, action: string, key: string): never {
+    if (error instanceof S3ServiceException) {
+      throw new Error(`S3 ${action} of "${key}" failed: ${error.$metadata.httpStatusCode ?? '?'} ${error.name}`)
+    }
+    throw new Error(`S3 ${action} of "${key}" failed: ${error instanceof Error ? error.name : 'error'}`)
+  }
+
+  return {
+    async put(key, body, putOptions) {
+      const command = new PutObjectCommand({
+        Bucket: options.bucket,
+        Key: objectKey(key),
+        Body: body,
+        ContentType: putOptions?.contentType ?? 'application/octet-stream',
+        CacheControl: 'public, max-age=31536000, immutable'
+      })
+      await client.send(command, timeout()).catch(error => fail(error, 'put', key))
+    },
+    async get(key) {
+      const command = new GetObjectCommand({ Bucket: options.bucket, Key: objectKey(key) })
+      try {
+        const response = await client.send(command, timeout())
+        return response.Body ? await response.Body.transformToByteArray() : new Uint8Array()
+      } catch (error) {
+        if (isMissing(error)) return null
+        return fail(error, 'get', key)
+      }
+    },
+    async delete(key) {
+      const command = new DeleteObjectCommand({ Bucket: options.bucket, Key: objectKey(key) })
+      await client.send(command, timeout()).catch((error) => {
+        if (!isMissing(error)) fail(error, 'delete', key)
+      })
+    },
+    async exists(key) {
+      const command = new HeadObjectCommand({ Bucket: options.bucket, Key: objectKey(key) })
+      try {
+        await client.send(command, timeout())
+        return true
+      } catch (error) {
+        if (isMissing(error)) return false
+        return fail(error, 'exists check', key)
+      }
+    },
+    url(key) {
+      return `${options.publicBaseUrl.replace(/\/+$/, '')}/${objectKey(key).split('/').map(encodeURIComponent).join('/')}`
+    }
+  }
 }
