@@ -1,0 +1,280 @@
+import { fileURLToPath } from 'node:url'
+import { sql } from 'drizzle-orm'
+import { pgTable, serial, text } from 'drizzle-orm/pg-core'
+import * as z from 'zod'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { defineBlock } from '../../blocks/define'
+import { getBlock } from '../../blocks/registry'
+import { MCP_TOOLS } from '../../features/ai/server/mcp/tools'
+import { createTestDatabase, TEST_DATABASE_URL } from '../db/testing'
+import { createHookRunner } from '../hooks'
+import type { ServiceContext } from '../context'
+import { can, listActions, resetPermissions } from '../permissions'
+import type { ShadePlugin } from './define'
+import { loadPlugins, matchPluginRoute, startPluginJobs, validatePlugin } from './loader'
+
+const pluginsDir = fileURLToPath(new URL('./fixtures', import.meta.url))
+const unusedDb = {} as never
+
+/** A small valid plugin; tests break one rule at a time. Names are unique per test (registries are global). */
+function testPlugin(name: string, extra: Partial<ShadePlugin> = {}): ShadePlugin {
+  return {
+    name,
+    version: '1.0.0',
+    description: 'Test plugin',
+    permissions: {
+      actions: [`${name}.items.read`, `${name}.items.manage`] as never[],
+      grants: { editor: [`${name}.items.read`] as never[], ai: [`${name}.items.read`] as never[] }
+    },
+    server: {
+      routes: [
+        { method: 'GET', path: '/items', handler: async () => [] },
+        { method: 'GET', path: '/items/:id', handler: async () => null },
+        { method: 'POST', path: '/items', auth: 'public', handler: async () => null }
+      ]
+    },
+    ...extra
+  }
+}
+
+const tool = (name: string, action: string, readOnly = true) => ({
+  spec: { name, description: 'test', action: action as never, readOnly, input: z.object({}), handler: async () => null },
+  exposure: 'safe-for-ai' as const
+})
+
+const block = (type: string) => defineBlock({
+  type,
+  label: 'Test block',
+  category: 'content',
+  props: z.object({}),
+  defaultProps: {},
+  fields: []
+} as never)
+
+afterEach(() => resetPermissions())
+
+describe('validatePlugin', () => {
+  it('rejects a name that is not kebab-case or collides with a core namespace (pages, media, …)', () => {
+    expect(() => validatePlugin(testPlugin('Bad_Name'))).toThrow(/kebab-case/)
+    expect(() => validatePlugin(testPlugin('media'))).toThrow(/reserved/)
+    expect(() => validatePlugin(testPlugin('collections'))).toThrow(/reserved/)
+  })
+
+  it('rejects tables not prefixed with <snake_name>_', () => {
+    const table = pgTable('items', { id: serial('id').primaryKey() })
+    expect(() => validatePlugin(testPlugin('my-shop', { db: { tables: { table }, migrationsFolder: 'migrations' } })))
+      .toThrow(/table "items" must start with "my_shop_"/)
+  })
+
+  it('rejects block types not prefixed with <name>.', () => {
+    expect(() => validatePlugin(testPlugin('my-shop', { blocks: { definitions: [block('hero-2')] } }))).toThrow(/block type "hero-2"/)
+  })
+
+  it('rejects admin pages outside /plugins/<name>/', () => {
+    expect(() => validatePlugin(testPlugin('my-shop', { admin: { pages: [{ path: '/orders', file: 'src/admin/Orders.vue' }] } })))
+      .toThrow(/admin page "\/orders"/)
+  })
+
+  it('rejects actions outside the plugin namespace and grants of foreign actions', () => {
+    expect(() => validatePlugin(testPlugin('my-shop', { permissions: { actions: ['pages.publish'] as never[] } }))).toThrow(/must start with "my-shop."/)
+    expect(() => validatePlugin(testPlugin('my-shop', {
+      permissions: { actions: ['my-shop.items.read'] as never[], grants: { editor: ['pages.publish'] as never[] } }
+    }))).toThrow(/not one of the plugin's own actions/)
+  })
+
+  it('rejects safe-for-ai MCP tools whose action is not granted to ai or is forbidden', () => {
+    expect(() => validatePlugin(testPlugin('my-shop', { mcp: { tools: [tool('my_shop_manage', 'my-shop.items.manage', false)] } })))
+      .toThrow(/not granted to ai/)
+    expect(() => validatePlugin(testPlugin('my-shop', { mcp: { tools: [tool('my_shop_publish', 'pages.publish', false)] } })))
+      .toThrow(/never allowed over MCP/)
+    expect(() => validatePlugin(testPlugin('my-shop', { mcp: { tools: [tool('list_pages', 'my-shop.items.read')] } })))
+      .toThrow(/must start with "my_shop_"/)
+    expect(() => validatePlugin(testPlugin('my-shop', { mcp: { tools: [tool('my_shop_list', 'my-shop.items.read')] } }))).not.toThrow()
+  })
+
+  it('rejects duplicate method + path routes', () => {
+    const handler = async () => null
+    expect(() => validatePlugin(testPlugin('my-shop', {
+      server: { routes: [{ method: 'GET', path: '/a', handler }, { method: 'GET', path: '/a', handler }] }
+    }))).toThrow(/declared twice/)
+  })
+
+  it('rejects collection slugs without the plugin prefix and lists every problem at once', () => {
+    const error = (() => {
+      try {
+        validatePlugin(testPlugin('my-shop', { collections: [{ slug: 'products' } as never], blocks: { definitions: [block('x')] } }))
+      } catch (thrown) {
+        return (thrown as Error).message
+      }
+    })()
+    expect(error).toMatch(/collection "products"/)
+    expect(error).toMatch(/block type "x"/)
+  })
+})
+
+describe('loadPlugins', () => {
+  it('rejects duplicate plugin names', async () => {
+    await expect(loadPlugins([testPlugin('twice'), testPlugin('twice')], { db: unusedDb, migrate: false, pluginsDir }))
+      .rejects.toThrow(/enabled twice/)
+  })
+
+  it('registers actions and grants (can() sees them afterwards)', async () => {
+    await loadPlugins([testPlugin('grants-test')], { db: unusedDb, migrate: false, pluginsDir })
+    expect(can({ role: 'editor' }, 'grants-test.items.read' as never)).toBe(true)
+    expect(can({ role: 'editor' }, 'grants-test.items.manage' as never)).toBe(false)
+    expect(can({ role: 'admin' }, 'grants-test.items.manage' as never)).toBe(true)
+  })
+
+  it('registers block definitions (getBlock returns them)', async () => {
+    await loadPlugins([testPlugin('blocks-test', { blocks: { definitions: [block('blocks-test.card')] } })], { db: unusedDb, migrate: false, pluginsDir })
+    expect(getBlock('blocks-test.card')?.label).toBe('Test block')
+  })
+
+  it('exposes only safe-for-ai plugin tools next to MCP_TOOLS', async () => {
+    const loaded = await loadPlugins([testPlugin('tools-test', {
+      mcp: { tools: [tool('tools_test_list', 'tools-test.items.read'), { ...tool('tools_test_all', 'tools-test.items.read'), exposure: 'admin-only' }] }
+    })], { db: unusedDb, migrate: false, pluginsDir })
+    expect(loaded.mcpTools.map(spec => spec.name)).toEqual([...MCP_TOOLS.map(spec => spec.name), 'tools_test_list'])
+  })
+
+  it('prefixes job names with the plugin name', async () => {
+    const loaded = await loadPlugins([testPlugin('jobs-test', { jobs: [{ name: 'tidy', intervalMs: 1000, run: async () => {} }] })], { db: unusedDb, migrate: false, pluginsDir })
+    expect(loaded.jobs.map(job => job.name)).toEqual(['jobs-test.tidy'])
+  })
+
+  it('is all-or-nothing: a failing plugin leaves nothing registered', async () => {
+    const good = testPlugin('all-or-nothing', { blocks: { definitions: [block('all-or-nothing.card')] } })
+    const bad = testPlugin('media')
+    await expect(loadPlugins([good, bad], { db: unusedDb, migrate: false, pluginsDir })).rejects.toThrow(/reserved/)
+    expect(listActions()).not.toContain('all-or-nothing.items.read')
+    expect(getBlock('all-or-nothing.card')).toBeUndefined()
+  })
+
+  it('refuses to migrate a plugin without generated migrations', async () => {
+    const table = pgTable('no_migrations_items', { id: serial('id').primaryKey() })
+    await expect(loadPlugins([testPlugin('no-migrations', { db: { tables: { table }, migrationsFolder: 'migrations' } })], { db: unusedDb, migrate: true, pluginsDir }))
+      .rejects.toThrow(/no migrations/)
+  })
+
+  it.skipIf(!TEST_DATABASE_URL)('runs plugin migrations with a per-plugin migrations table only when migrate is true', async () => {
+    const test = await createTestDatabase()
+    try {
+      const items = pgTable('loader_test_items', { id: serial('id').primaryKey(), name: text('name').notNull() })
+      const exists = async () => (await test.db.execute<{ found: string | null }>(sql`select to_regclass('loader_test_items') as found`))[0]?.found
+      await loadPlugins([testPlugin('loader-test', { db: { tables: { items }, migrationsFolder: 'migrations' } })], { db: test.db, migrate: false, pluginsDir })
+      expect(await exists()).toBeNull()
+      resetPermissions()
+      await loadPlugins([testPlugin('loader-test', { db: { tables: { items }, migrationsFolder: 'migrations' } })], { db: test.db, migrate: true, pluginsDir })
+      expect(await exists()).toBe('loader_test_items')
+      const history = await test.db.execute<{ found: string | null }>(sql`select to_regclass('drizzle.__drizzle_migrations_loader_test') as found`)
+      expect(history[0]?.found).toBe('drizzle.__drizzle_migrations_loader_test')
+    } finally {
+      await test.drop()
+    }
+  })
+})
+
+describe('matchPluginRoute', () => {
+  const routesOf = async (name: string) => (await loadPlugins([testPlugin(name)], { db: unusedDb, migrate: false, pluginsDir })).routes
+
+  it('matches method and exact path', async () => {
+    const routes = await routesOf('match-a')
+    expect(matchPluginRoute(routes, 'GET', 'match-a', '/items')?.route.path).toBe('/items')
+    expect(matchPluginRoute(routes, 'post', 'match-a', '/items')?.route.auth).toBe('public')
+  })
+
+  it('captures :param segments', async () => {
+    const routes = await routesOf('match-b')
+    expect(matchPluginRoute(routes, 'GET', 'match-b', '/items/a%20b')?.params).toEqual({ id: 'a b' })
+  })
+
+  it('returns null for unknown plugin, path or method', async () => {
+    const routes = await routesOf('match-c')
+    expect(matchPluginRoute(routes, 'GET', 'other', '/items')).toBeNull()
+    expect(matchPluginRoute(routes, 'GET', 'match-c', '/nope')).toBeNull()
+    expect(matchPluginRoute(routes, 'DELETE', 'match-c', '/items')).toBeNull()
+    expect(matchPluginRoute(routes, 'GET', 'match-c', '/items/1/extra')).toBeNull()
+  })
+})
+
+describe('createHookRunner', () => {
+  it('runs handlers in plugin order and keeps going after a failing one', async () => {
+    const calls: string[] = []
+    const onError = vi.fn()
+    const runner = createHookRunner([
+      { name: 'first', hooks: { onMediaUpload: async () => { calls.push('first') } } },
+      { name: 'broken', hooks: { onMediaUpload: async () => { throw new Error('boom') } } },
+      { name: 'last', hooks: { onMediaUpload: async () => { calls.push('last') } } }
+    ], onError)
+    await runner.run({} as ServiceContext, 'onMediaUpload', { media: {} as never })
+    expect(calls).toEqual(['first', 'last'])
+    expect(onError).toHaveBeenCalledWith('broken', 'onMediaUpload', expect.any(Error))
+  })
+})
+
+describe('startPluginJobs', () => {
+  it('runs each job on its interval with a fresh context, never overlapping, and stops', async () => {
+    vi.useFakeTimers()
+    try {
+      let running = 0
+      let maxRunning = 0
+      let runs = 0
+      let release: () => void = () => {}
+      const fakeDb = {
+        transaction: async (work: (tx: unknown) => Promise<void>) => work({ execute: async () => [{ locked: true }] })
+      }
+      const contexts: string[] = []
+      const stop = startPluginJobs([{
+        name: 'demo.job',
+        intervalMs: 100,
+        run: async () => {
+          running++
+          runs++
+          maxRunning = Math.max(maxRunning, running)
+          await new Promise<void>((resolve) => {
+            release = resolve
+          })
+          running--
+        }
+      }], (name) => {
+        contexts.push(name)
+        return { db: fakeDb } as unknown as ServiceContext
+      })
+      await vi.advanceTimersByTimeAsync(350)
+      expect(runs).toBe(1)
+      release()
+      await vi.advanceTimersByTimeAsync(100)
+      expect(runs).toBe(2)
+      expect(maxRunning).toBe(1)
+      expect(contexts.every(name => name === 'demo.job')).toBe(true)
+      stop()
+      release()
+      await vi.advanceTimersByTimeAsync(500)
+      expect(runs).toBe(2)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('skips a run when another process holds the job lock, and reports errors', async () => {
+    vi.useFakeTimers()
+    try {
+      const run = vi.fn(async () => {
+        throw new Error('boom')
+      })
+      const onError = vi.fn()
+      let locked = false
+      const fakeDb = { transaction: async (work: (tx: unknown) => Promise<void>) => work({ execute: async () => [{ locked }] }) }
+      const stop = startPluginJobs([{ name: 'demo.locked', intervalMs: 100, run }], () => ({ db: fakeDb }) as unknown as ServiceContext, onError)
+      await vi.advanceTimersByTimeAsync(100)
+      expect(run).not.toHaveBeenCalled()
+      locked = true
+      await vi.advanceTimersByTimeAsync(100)
+      expect(run).toHaveBeenCalledTimes(1)
+      expect(onError).toHaveBeenCalledWith('demo.locked', expect.any(Error))
+      stop()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})

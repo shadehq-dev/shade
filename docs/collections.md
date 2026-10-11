@@ -1,7 +1,8 @@
 # Collections
 
-Collections are the content types of an instance — pages, navigation and footer are built in; a client
-adds their own (team members, products, events, vacancies…). One definition in code drives everything:
+Collections are the content types of SHADE — pages, navigation and footer are built in; plugins add their own
+(products, events, vacancies…). Clients never get code of their own (decision 0017), so every collection is either
+built in or part of a plugin. One definition in code drives everything:
 
 | From the definition | Where |
 | --- | --- |
@@ -10,7 +11,7 @@ adds their own (team members, products, events, vacancies…). One definition in
 | Database tables, versions, child and join tables | generator → `shade/features/entries/server/collections.generated.sql.ts` → migration |
 | Permissions `collections.<slug>.<verb>` | registered at API startup, typed via `ActionRegistry` |
 | Admin API `/api/collections/:slug` and read API `/api/public/collections/:slug` | `apps/admin` |
-| Admin list and edit screens, sidebar group | `apps/admin/app/pages/collections` |
+| Admin list and edit screens, sidebar group | `shade/features/entries/admin` |
 | SDK client `shade.collection('…')` | `shade/sdk` |
 | MCP access (opt-in, drafts only) | `shade/features/ai/server/mcp/collection-tools.ts` |
 
@@ -18,7 +19,9 @@ Decision record: [0003 — collections compile to real SQL tables](decisions/000
 
 ## Defining a collection
 
-Add a file to `packages/config/src/collections/`, list it in `packages/config/src/collections.ts` and export it from there:
+Built-in collections live in `shade/features/entries/shared/builtin/`. A plugin lists its collections in its
+manifest (`collections: [...]`, slugs prefixed `<plugin>-`) and declares their actions next to them (see
+`shade/plugins/commerce/shared/collections.ts`). A definition looks like this:
 
 ```ts
 import { defineCollection } from '@shadecms/shade/collections'

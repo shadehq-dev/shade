@@ -17,7 +17,6 @@
     "@iconify-json/lucide": "^1.2.137",
     "@nuxt/ui": "^4.11.2",
     "@nuxtjs/i18n": "^10.6.0",
-    "@shadecms/config": "workspace:*",
     "@shadecms/shade": "workspace:*",
     "@vueuse/core": "^14.4.0",
     "@vueuse/nuxt": "^14.4.0",

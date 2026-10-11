@@ -1,16 +1,15 @@
 // @ts-check
 // Lints everything outside apps/admin (which has its own Nuxt-aware config). Same style as the admin, plus the
-// folder rules of decision 0009: browser parts never reach server code, features never reach plugins.
+// folder rules of decision 0009: browser parts never reach server code, core never reaches plugins.
 import { createConfigForNuxt } from '@nuxt/eslint-config/flat'
 
 const SERVER_ONLY = ['drizzle-orm', 'drizzle-orm/*', 'postgres', 'sharp', '@modelcontextprotocol/*', 'node:*']
 const SERVER_PARTS = ['**/server', '**/server/**', '**/platform/db', '**/platform/db/**']
 
-/** Rules for code inside shade/: never plugins or the instance config, never the package's own entry points. */
-const CORE = [
-  { group: ['@shadecms/contact-form', '@shadecms/contact-form/*', '@shadecms/commerce', '@shadecms/commerce/*', '@shadecms/config', '@shadecms/config/*'], message: 'Core never imports plugins or the instance configuration (decision 0009).' },
-  { group: ['@shadecms/shade/*'], message: 'Inside shade/, import the defining file by relative path.' }
-]
+/** Code inside shade/ never imports the package's own entry points. */
+const INSIDE = { group: ['@shadecms/shade/*'], message: 'Inside shade/, import the defining file by relative path.' }
+/** Core (features, platform, blocks) never imports a plugin; plugins build on core, not the other way round. */
+const NO_PLUGINS = { regex: '^([.][.]/)+plugins/', message: 'Core never imports plugins (decision 0009).' }
 // A later `no-restricted-imports` replaces an earlier one for the same file, so each group lists all its patterns.
 const restrict = (...patterns) => ({ 'no-restricted-imports': ['error', { patterns }] })
 
@@ -36,18 +35,22 @@ export default createConfigForNuxt({
   },
   {
     files: ['shade/**'],
-    rules: restrict(...CORE)
+    rules: restrict(INSIDE)
   },
   {
-    files: ['shade/features/*/shared/**'],
-    rules: restrict(...CORE, {
+    files: ['shade/features/**', 'shade/blocks/**'],
+    rules: restrict(INSIDE, NO_PLUGINS)
+  },
+  {
+    files: ['shade/features/*/shared/**', 'shade/plugins/*/shared/**'],
+    rules: restrict(INSIDE, NO_PLUGINS, {
       group: ['**/server', '**/server/**', '**/admin', '**/admin/**', '**/site', '**/site/**', ...SERVER_ONLY],
       message: 'shared/ is browser-safe: types and input schemas only (decision 0009).'
     })
   },
   {
-    files: ['shade/features/*/admin/**', 'shade/features/*/site/**'],
-    rules: restrict(...CORE, {
+    files: ['shade/features/*/admin/**', 'shade/features/*/site/**', 'shade/plugins/*/admin/**', 'shade/plugins/*/site/**'],
+    rules: restrict(INSIDE, NO_PLUGINS, {
       group: [...SERVER_PARTS, ...SERVER_ONLY],
       message: 'admin/ and site/ run in the browser or the site build: no server code (decision 0009). Use shared/ or the API.'
     })
@@ -55,7 +58,7 @@ export default createConfigForNuxt({
   {
     files: ['apps/site/**'],
     rules: restrict({
-      regex: '^(@shadecms/shade/(core|db|mcp|modules)(/.*)?|drizzle-orm(/.*)?|postgres|sharp|@modelcontextprotocol/.*)$',
+      regex: '^(@shadecms/shade/(core|db|mcp|plugins|plugins/catalog)|@shadecms/shade/(core|db|mcp)/.*|drizzle-orm(/.*)?|postgres|sharp|@modelcontextprotocol/.*)$',
       message: 'The site reads content through the sdk over HTTP, never core or the database (CLAUDE.md).'
     })
   }

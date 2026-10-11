@@ -18,12 +18,9 @@ are listed below under the step that picks them up.
 - Server code grouped by feature (`shade/platform`, `shade/features/<name>/shared|server`), one Drizzle config over every `*.sql.ts`.
 - Admin screens and API in one Nuxt app, `apps/admin` (0010); memory measured (+7 MB idle, +12 MB under load).
 - Admin screens in feature folders (`features/<name>/admin`), mounted by the feature loader; lint for every package with the folder rules, in CI.
-- Admin in Dutch and English (`@nuxtjs/i18n`, 0019): texts per feature and module, language switch in the user menu, browser language on the first visit.
-- Module loader: validation, per-module migrations, permissions, blocks, routes, MCP tools, hooks and jobs; modules load at start-up.
-
-## 6. Plugins as folders (0011)
-Contact form and commerce become `plugins/<name>` with the same four parts.
-- Open from earlier phases: module sidebar badges. Module sidebar labels become translation keys.
+- Admin in Dutch and English (`@nuxtjs/i18n`, 0019): texts per feature and plugin, language switch in the user menu, browser language on the first visit.
+- Plugin loader: validation, per-plugin migrations, permissions, blocks, routes, MCP tools, hooks and jobs; plugins load at start-up.
+- Plugins in `shade/plugins/<name>/` (shared/server/admin/site + `plugin.ts`), one catalog; `packages/config` removed (0017).
 
 ## 7. Field types as folders (0009)
 One folder per field type; the engine looks them up instead of switching over them.
@@ -40,6 +37,8 @@ fallback with warnings, the editor's language switch.
 
 ## 10. Plugin switch and settings (0011)
 Client admins turn plugins on and off in the CMS, with the guided turn-off steps and plugin settings.
+The `plugins` table replaces `ENABLED_PLUGINS` in `shade/plugins/catalog.ts`.
+- Open from earlier phases: plugin sidebar badges; plugin sidebar labels as translation keys.
 
 ## 11. Publishing and the site
 - Public read models (`getPublicSite`, `listPublicPages`, `getPublicPage`, `getPublicMedia`) with languages.

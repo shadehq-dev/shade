@@ -1,7 +1,7 @@
 // Pure configuration: imports only @shadecms/schema so the admin SPA can use it (`useCan`)
 // without pulling database code into the browser bundle.
 import type { Actor, Role } from '../features/users/shared/auth'
-import { CORE_ACTIONS, type Action, type CoreAction, type ModuleActionName } from './actions'
+import { CORE_ACTIONS, type Action, type CoreAction, type PluginActionName } from './actions'
 import { forbidden, unauthorized } from './errors'
 
 const read = ['pages.read', 'media.read', 'theme.read'] as const satisfies readonly CoreAction[]
@@ -48,17 +48,17 @@ const grants = new Map<Role, Set<string>>(
 /**
  * Registers a module's actions and default role grants. Called by the module loader at startup,
  * in the CMS (server and — for `useCan` — the client, from the same module manifests).
- * - Every action must be namespaced `<moduleName>.…` and not registered yet (throws otherwise).
+ * - Every action must be namespaced `<pluginName>.…` and not registered yet (throws otherwise).
  * - admin is granted every registered action automatically; `grants.admin` is ignored.
  * - Granting a module action to `ai` is the module author's explicit decision (MCP exposure is separate).
  */
 export function registerActions<N extends string>(
-  moduleName: N,
-  actions: readonly NoInfer<Extract<Action, ModuleActionName<N>>>[],
-  roleGrants: Partial<Record<Exclude<Role, 'admin'>, readonly NoInfer<Extract<Action, ModuleActionName<N>>>[]>> = {}
+  pluginName: N,
+  actions: readonly NoInfer<Extract<Action, PluginActionName<N>>>[],
+  roleGrants: Partial<Record<Exclude<Role, 'admin'>, readonly NoInfer<Extract<Action, PluginActionName<N>>>[]>> = {}
 ): void {
   for (const action of actions) {
-    if (!action.startsWith(`${moduleName}.`)) throw new Error(`Action "${action}" must start with "${moduleName}."`)
+    if (!action.startsWith(`${pluginName}.`)) throw new Error(`Action "${action}" must start with "${pluginName}."`)
     if (registered.has(action)) throw new Error(`Action "${action}" is already registered`)
   }
   for (const action of actions) {

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { CommandPaletteGroup, NavigationMenuItem } from '@nuxt/ui'
 import type { Action } from '@shadecms/shade/schema'
-import type { ClientModuleSidebarEntry } from '~~/modules/shade-modules'
+import type { ClientPluginSidebarEntry } from '~~/modules/shade-plugins'
 
 const open = ref(false)
 const can = useCan()
@@ -46,8 +46,8 @@ function visible(items: SidebarLink[]): NavigationMenuItem[] {
 }
 
 // Module entries (phase 07), declared in each module's manifest.
-const moduleSidebar = useRuntimeConfig().public.moduleSidebar as ClientModuleSidebarEntry[]
-const moduleLinks: SidebarLink[] = moduleSidebar.map(entry => ({
+const pluginSidebar = useRuntimeConfig().public.pluginSidebar as ClientPluginSidebarEntry[]
+const moduleLinks: SidebarLink[] = pluginSidebar.map(entry => ({
   label: entry.label,
   icon: entry.icon,
   to: entry.to,

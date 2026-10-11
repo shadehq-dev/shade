@@ -16,12 +16,14 @@
     "./core/permissions": "./platform/permissions.ts",
     "./sdk": "./sdk/index.ts",
     "./mcp": "./features/ai/server/mcp/index.ts",
-    "./modules": "./platform/modules/index.ts"
+    "./plugins": "./platform/plugins/index.ts",
+    "./plugins/catalog": "./plugins/catalog.ts",
+    "./plugins/site": "./plugins/site.ts"
   },
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json && astro check --root blocks/astro",
-    "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate",
+    "typecheck": "tsc -p tsconfig.json && astro check --root . --tsconfig tsconfig.astro.json",
+    "db:generate": "drizzle-kit generate && node scripts/plugins-db.mjs generate",
+    "db:migrate": "drizzle-kit migrate && node scripts/plugins-db.mjs migrate",
     "db:studio": "drizzle-kit studio"
   },
   "dependencies": {

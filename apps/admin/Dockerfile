@@ -14,9 +14,9 @@ RUN pnpm install --frozen-lockfile
 # Nuxt server + admin screens → apps/admin/.output (Nitro copies the server's runtime dependencies, including
 # sharp's native binary for this platform, into .output/server/node_modules); CLI tools → .output/server/cli.
 RUN pnpm --filter @shadecms/admin build \
- && mkdir -p /out/modules \
- && for dir in modules/*/; do name=$(basename "$dir"); \
-      if [ -d "$dir/migrations" ]; then mkdir -p "/out/modules/$name" && cp -r "$dir/migrations" "/out/modules/$name/"; fi; \
+ && mkdir -p /out/plugins \
+ && for dir in shade/plugins/*/; do name=$(basename "$dir"); \
+      if [ -d "$dir/migrations" ]; then mkdir -p "/out/plugins/$name" && cp -r "$dir/migrations" "/out/plugins/$name/"; fi; \
     done
 
 FROM node:22-alpine AS runtime
@@ -26,14 +26,14 @@ ENV NODE_ENV=production \
     PORT=4000 \
     SHADE_API_ROLE=admin \
     MIGRATIONS_DIR=/app/migrations \
-    MODULES_DIR=/app/modules \
+    PLUGINS_DIR=/app/plugins \
     STORAGE_LOCAL_ROOT=/app/data/uploads \
     NODE_OPTIONS=--max-old-space-size=192
 
 COPY --from=build /repo/apps/admin/.output ./.output
 COPY --from=build /repo/shade/platform/db/migrations ./migrations
-# Module migrations: MODULES_DIR/<name>/migrations (module manifests give paths relative to their folder).
-COPY --from=build /out/modules ./modules
+# Plugin migrations: PLUGINS_DIR/<name>/migrations (plugin manifests give paths relative to their folder).
+COPY --from=build /out/plugins ./plugins
 
 # Uploaded media (local storage driver). Mount a persistent volume here.
 RUN mkdir -p /app/data/uploads && chown -R node:node /app/data

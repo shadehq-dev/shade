@@ -1,9 +1,9 @@
 @import "tailwindcss" theme(static);
 @import "@nuxt/ui";
 
-/* Admin parts of features and modules live outside this app. */
+/* Admin parts of features and plugins live outside this app. */
 @source "../../../../../shade/features";
-@source "../../../../../modules";
+@source "../../../../../shade/plugins";
 
 @theme static {
   --font-sans: 'Public Sans', sans-serif;

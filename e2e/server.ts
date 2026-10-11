@@ -91,9 +91,9 @@ async function main(): Promise<void> {
       APP_SECRET: randomBytes(48).toString('base64'),
       STORAGE_DRIVER: 'local',
       STORAGE_LOCAL_ROOT: uploads,
-      // Core migrations already ran in seed(); this applies the modules' own migrations on start.
+      // Core migrations already ran in seed(); this applies the plugins' own migrations on start.
       MIGRATE_ON_START: 'true',
-      MODULES_DIR: `${root}modules`,
+      PLUGINS_DIR: `${root}shade/plugins`,
       LOG_LEVEL: 'warn'
     }
   })

@@ -14,7 +14,7 @@ export const mcpRoutes = new Hono<AppEnv>()
     const ctx = c.var.ctx
     if (ctx.actor?.role !== 'ai') throw forbidden('MCP is only available to AI users')
     const body = c.req.method === 'POST' ? await c.req.json().catch(() => undefined) : undefined
-    const { mcpTools } = await c.var.runtime.modules()
+    const { mcpTools } = await c.var.runtime.plugins()
     await handleMcpHttpRequest(c.env.incoming, c.env.outgoing, body, () => ctx, { tools: mcpTools })
     return RESPONSE_ALREADY_SENT
   })

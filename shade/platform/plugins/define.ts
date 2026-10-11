@@ -1,0 +1,155 @@
+import type { BlockDefinition } from '../../blocks'
+import type { CollectionConfig } from '../../features/entries/shared'
+import type { ServiceContext } from '../context'
+import type { HookHandlers } from '../hooks'
+import type { McpToolSpec } from '../../features/ai/server/mcp'
+import type { Role } from '../../features/users/shared/auth'
+import type { Action, PluginActionName } from '../actions'
+import type { PgTable } from 'drizzle-orm/pg-core'
+
+/** Actions of plugin `N`: registered names (via `ActionRegistry` augmentation) in its namespace. */
+export type PluginAction<N extends string> = Extract<Action, PluginActionName<N>>
+
+export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+
+/** Framework-agnostic request passed to plugin route handlers. Everything here is untrusted input. */
+export interface PluginRequest {
+  params: Record<string, string>
+  query: Record<string, string | string[]>
+  body: unknown
+  /** The unparsed body, only for routes with `rawBody: true` or `webhook` (signature checks, form posts). */
+  rawBody?: string
+  headers: Record<string, string | undefined>
+  ip: string | null
+}
+
+export interface PluginRoute {
+  method: HttpMethod
+  /**
+   * Path under the plugin's prefix, e.g. `/submissions/:id`. Prefix by auth mode:
+   * `session`/`token` → `/api/plugins/<name>` (admin role), `public` → `/api/visitor/<name>` (public role).
+   */
+  path: string
+  /**
+   * - `session`: admin users (cookie), like core admin routes. The default.
+   * - `token`: read-scope API token (the site build).
+   * - `public`: no authentication (e.g. a contact form posted by visitors). The handler must validate,
+   *   rate limit and protect against spam itself; `ctx.actor` is null.
+   */
+  auth?: 'session' | 'token' | 'public'
+  /** Per-route rate limit (visitor routes should always set one). Applied by the dispatcher. */
+  rateLimit?: { limit: number, windowMs: number, key: 'ip' | 'token' }
+  /** Require an `Idempotency-Key` header and replay stored responses for retries (checkout, payments). */
+  idempotent?: boolean
+  /**
+   * Webhook signature check over the raw body before the handler runs. `secret` names the plugin
+   * setting/env value holding the signing secret.
+   */
+  webhook?: { header: string, secret: string }
+  /** Keep the raw request body in `request.rawBody` (form-encoded webhooks, signature checks). */
+  rawBody?: boolean
+  /** Parse input with a schema, call the plugin's service, return JSON. Same rules as core routes. */
+  handler: (ctx: ServiceContext, request: PluginRequest) => Promise<unknown>
+}
+
+export interface PluginMcpTool {
+  spec: McpToolSpec
+  /**
+   * `safe-for-ai`: registered on the MCP server (its action must be granted to `ai` and not be a
+   * forbidden kind of action). `admin-only`: never exposed over MCP; kept for a future admin MCP surface.
+   */
+  exposure: 'safe-for-ai' | 'admin-only'
+}
+
+export interface PluginSidebarEntry<N extends string = string> {
+  label: string
+  /** Iconify name, e.g. `i-lucide-inbox`. */
+  icon: string
+  /** Admin route, under `/plugins/<name>/`. */
+  to: string
+  /** Hidden unless the user can perform this action. */
+  requires: PluginAction<N> | Action
+  /** Badge endpoint (plugin route path) returning `{ count }`, e.g. unread submissions. */
+  badge?: string
+}
+
+/**
+ * Manifest of an extension plugin. Everything a plugin adds to SHADE is declared here; the loader
+ * wires it up. See docs/plugins.md and plugins/contact-form.
+ */
+export interface ShadePlugin<N extends string = string> {
+  /** kebab-case, unique. Prefix of its tables (snake_case), actions, block types, routes and admin paths. */
+  name: N
+  /** Semver of the plugin. */
+  version: string
+  description: string
+
+  db?: {
+    /** Drizzle tables. Every table name must start with `<name in snake_case>_`. */
+    tables: Record<string, PgTable>
+    /**
+     * The plugin's drizzle-kit migrations folder, relative to the plugin's own folder (`plugins/<name>/`), e.g.
+     * `migrations`. Resolved against the server's plugins directory (`PLUGINS_DIR`), never through
+     * `import.meta.url`, which points into the bundle once the server is built.
+     */
+    migrationsFolder: string
+  }
+
+  server?: {
+    /** Mounted under `/api/plugins/<name>` (session/token) or `/api/visitor/<name>` (public). */
+    routes: PluginRoute[]
+  }
+
+  admin?: {
+    /** Admin pages, mounted at `path` (must start with `/plugins/<name>/`). `file` = path of a .vue page relative to the plugin's folder (`plugins/<name>/`), e.g. `src/admin/InboxPage.vue`. */
+    pages: { path: string, file: string, name?: string }[]
+    /**
+     * Folder with the plugin's admin texts, one `<language>.json` per admin language (`en.json`, `nl.json`),
+     * relative to the plugin's folder, e.g. `src/admin/locales`. Keys start with the plugin name.
+     */
+    locales?: string
+    sidebar?: PluginSidebarEntry<N>[]
+  }
+
+  permissions?: {
+    /** Every action the plugin checks. Must also be declared in `ActionRegistry` (declaration merging). */
+    actions: readonly PluginAction<N>[]
+    /** Default grants for non-admin roles (admin gets all). */
+    grants?: Partial<Record<Exclude<Role, 'admin'>, readonly PluginAction<N>[]>>
+  }
+
+  /**
+   * Content types the plugin adds (e.g. products for commerce). Slugs must start with `<name>-`. They get
+   * generated tables, versions, permissions and admin screens like any collection; transactional records
+   * (orders, submissions) belong in `db.tables` instead.
+   */
+  collections?: CollectionConfig[]
+
+  blocks?: {
+    /** Block definitions; types must be `<name>.<block>`. */
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    definitions: BlockDefinition<any, any>[]
+  }
+
+  mcp?: {
+    tools: PluginMcpTool[]
+  }
+
+  hooks?: HookHandlers
+
+  /**
+   * Periodic background work (e.g. releasing expired stock reservations). Run by the API's admin role only,
+   * one process, never overlapping with itself; each run gets a ServiceContext with `via: 'cli'` and the
+   * system actor.
+   */
+  jobs?: { name: string, intervalMs: number, run: (ctx: ServiceContext) => Promise<void> }[]
+}
+
+/** Identity helper that type-checks a manifest against its own name. */
+export function definePlugin<const N extends string>(plugin: ShadePlugin<N>): ShadePlugin<N> {
+  return plugin
+}
+
+/** Any plugin, whatever its name (catalog lists, the loader). */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type AnyPlugin = ShadePlugin<any>
