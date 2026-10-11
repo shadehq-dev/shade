@@ -66,9 +66,9 @@ export async function verifyPassword(password: string, hash: string): Promise<bo
 
 /**
  * Generates a random secret token: `<prefix>_<32 random bytes, base64url>`.
- * Prefix `vsl` for API tokens (lets secret scanners recognise them). Sessions are Better Auth's (auth.ts).
+ * Prefix `shd` for API tokens (lets secret scanners recognise them). Sessions are Better Auth's (auth.ts).
  */
-export function generateToken(prefix: 'vsl'): string {
+export function generateToken(prefix: 'shd'): string {
   return `${prefix}_${randomBytes(32).toString('base64url')}`
 }
 

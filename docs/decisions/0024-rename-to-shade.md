@@ -18,6 +18,8 @@ No instance was in production yet, so the rename is a clean break: no fallbacks 
   - key derivation: the vault's HKDF salt `shade` and purposes `shade:secrets` / `shade:plugin-settings`, and
     the visitor-auth key `shade:visitor-auth:`;
   - the Caddyfiles' default hosts `shade-api` and `shade-preview`; local and CI Postgres `shade:shade@…/shade`.
+  - the API token prefix `vsl_` → `shd_` (renamed later, after the feature reference found it); older tokens are
+    refused and must be created again.
 - **Repository and folders**: Dimitri renamed the GitHub repository to `shadecms/shade` and the checkout
   folder himself; the package folder became `shade/` in a follow-up PR, with every path through it.
 - **Not renamed**: `docs/archive/` stays as it was written.

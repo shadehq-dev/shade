@@ -39,9 +39,9 @@ describe('hashPassword / verifyPassword', () => {
 
 describe('tokens', () => {
   it('generates prefixed, unique, url-safe tokens', () => {
-    const token = generateToken('vsl')
-    expect(token).toMatch(/^vsl_[A-Za-z0-9_-]{43}$/)
-    expect(generateToken('vsl')).not.toBe(token)
+    const token = generateToken('shd')
+    expect(token).toMatch(/^shd_[A-Za-z0-9_-]{43}$/)
+    expect(generateToken('shd')).not.toBe(token)
   })
 
   it('hashes with SHA-256', () => {
