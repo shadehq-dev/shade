@@ -122,7 +122,18 @@
       "actsAs": "Acts as user",
       "actsAsHelp": "MCP tokens must belong to an AI user.",
       "me": "Me",
-      "submit": "Create token"
+      "submit": "Create token",
+      "empty": "No tokens yet.",
+      "createFailed": "Could not create the token",
+      "copied": "Token copied",
+      "revokeTitle": "Revoke {name}?",
+      "revokeDescription": "Sites and AI clients using it stop working immediately.",
+      "revokeFailed": "Could not revoke the token",
+      "expiry": {
+        "never": "Never",
+        "days": "In {days} days",
+        "year": "In a year"
+      }
     },
     "security": {
       "title": "Security",

@@ -9,7 +9,8 @@ test('lists admins, editors and AI accounts on separate tabs', async ({ page }) 
   await expect(page.getByRole('cell', { name: process.env.E2E_ADMIN_EMAIL! })).toBeHidden()
 
   await page.getByRole('tab', { name: 'AI accounts' }).click()
-  await expect(page.getByText('No AI accounts yet.')).toBeVisible()
+  await expect(page).toHaveURL(/role=ai/)
+  await expect(page.getByRole('cell', { name: process.env.E2E_ADMIN_EMAIL! })).toBeHidden()
 })
 
 test('creates an editor from the Editors tab', async ({ page }) => {

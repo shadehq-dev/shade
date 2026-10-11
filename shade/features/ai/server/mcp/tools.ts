@@ -1,7 +1,16 @@
 import type { Action } from '../../../../platform/actions'
-import { BlockId, BlockType } from '../../../../blocks/types'
+import { BlockId, BlockType, type BlockTree } from '../../../../blocks/types'
+import { createBlockNode, getBlock, insertBlock, moveBlock, removeBlock, TreeOperationError, updateBlock } from '../../../../blocks'
+import { listBlockTypes } from '../../../../blocks/service'
 import { CreatePageInput, PageStatus } from '../../../pages/shared/pages'
+import { createPage, getPage, listPages, saveDraft } from '../../../pages/server/pages'
+import { getPublishedLayout } from '../../../layout/server/layout'
+import { listMedia, updateMedia } from '../../../media/server/media'
+import type { Media } from '../../../media/shared/media'
 import { Id, ListQuery } from '../../../../platform/common'
+import type { ServiceContext } from '../../../../platform/context'
+import { validation } from '../../../../platform/errors'
+import { isAvailable } from '../../../../platform/plugins/switch'
 import * as z from 'zod'
 import { COLLECTION_TOOLS } from './collection-tools'
 import { defineTool, type McpToolSpec } from './spec'
@@ -17,6 +26,50 @@ const position = z.object({
   index: z.number().int().min(0).describe('Position among the siblings, 0 = first')
 })
 
+/** What the model needs of an image: enough to pick one and to look at it, not storage internals. */
+const mediaSummary = (media: Media) => ({
+  id: media.id,
+  filename: media.filename,
+  alt: media.alt,
+  width: media.width,
+  height: media.height,
+  url: media.url
+})
+
+/**
+ * Loads the page's draft, applies `edit` and saves the result as a new draft version based on the draft it
+ * started from (so a concurrent human edit gives CONFLICT instead of being overwritten). An impossible tree
+ * operation becomes a VALIDATION error with the operation's message, which the model can act on.
+ */
+async function editDraft(
+  ctx: ServiceContext,
+  pageId: string,
+  note: string,
+  edit: (tree: BlockTree) => BlockTree
+): Promise<{ pageId: string, draftVersionId: string }> {
+  const page = await getPage(ctx, pageId)
+  let content: BlockTree
+  try {
+    content = edit(page.draft?.content ?? [])
+  } catch (error) {
+    if (error instanceof TreeOperationError) throw validation(error.message)
+    throw error
+  }
+  const version = await saveDraft(ctx, page.id, { content, baseVersionId: page.draft?.id ?? null, note })
+  return { pageId: page.id, draftVersionId: version.id }
+}
+
+/** JSON Schema of a block's props, so the model can build valid props; omitted when a schema cannot be expressed. */
+function propsJsonSchema(type: string): unknown {
+  const props = getBlock(type)?.props
+  if (!props) return undefined
+  try {
+    return z.toJSONSchema(props, { io: 'input', unrepresentable: 'any' })
+  } catch {
+    return undefined
+  }
+}
+
 // ---------- read ----------
 
 export const listPagesTool = defineTool({
@@ -25,9 +78,18 @@ export const listPagesTool = defineTool({
   action: 'pages.read',
   readOnly: true,
   input: ListQuery.pick({ search: true, page: true, perPage: true }).extend({ status: PageStatus.optional() }),
-  // TODO(06-mcp): listPages(ctx, input); return a compact list (id, title, slug, status, hasUnpublishedChanges).
-  handler: async () => {
-    throw new Error('Not implemented')
+  handler: async (ctx, input) => {
+    const result = await listPages(ctx, input)
+    return {
+      ...result,
+      items: result.items.map(page => ({
+        id: page.id,
+        title: page.title,
+        slug: page.slug,
+        status: page.status,
+        hasUnpublishedChanges: page.hasUnpublishedChanges
+      }))
+    }
   }
 })
 
@@ -37,9 +99,19 @@ export const getPageTool = defineTool({
   action: 'pages.read',
   readOnly: true,
   input: z.object({ pageId: Id }),
-  // TODO(06-mcp): getPage(ctx, pageId); return { page meta, draftVersionId, content }.
-  handler: async () => {
-    throw new Error('Not implemented')
+  handler: async (ctx, input) => {
+    const page = await getPage(ctx, input.pageId)
+    return {
+      id: page.id,
+      title: page.title,
+      slug: page.slug,
+      status: page.status,
+      seo: page.seo,
+      hasUnpublishedChanges: page.hasUnpublishedChanges,
+      // Pass this back as-is through the write tools; they use it as the save's base version.
+      draftVersionId: page.draft?.id ?? null,
+      content: page.draft?.content ?? []
+    }
   }
 })
 
@@ -49,9 +121,9 @@ export const listBlockTypesTool = defineTool({
   action: 'pages.read',
   readOnly: true,
   input: z.object({}),
-  // TODO(06-mcp): listBlockTypes(ctx). Consider including a JSON Schema of each props schema (z.toJSONSchema).
-  handler: async () => {
-    throw new Error('Not implemented')
+  handler: async (ctx) => {
+    const blocks = await listBlockTypes(ctx)
+    return blocks.map(block => ({ ...block, propsSchema: propsJsonSchema(block.type) }))
   }
 })
 
@@ -61,9 +133,9 @@ export const getLayoutTool = defineTool({
   action: 'pages.read',
   readOnly: true,
   input: z.object({}),
-  // TODO(06-mcp): getPublishedLayout for navigation and footer.
-  handler: async () => {
-    throw new Error('Not implemented')
+  handler: async (ctx) => {
+    const [navigation, footer] = await Promise.all([getPublishedLayout(ctx, 'navigation'), getPublishedLayout(ctx, 'footer')])
+    return { navigation, footer }
   }
 })
 
@@ -73,9 +145,9 @@ export const searchMediaTool = defineTool({
   action: 'media.read',
   readOnly: true,
   input: ListQuery.pick({ search: true, page: true, perPage: true }),
-  // TODO(06-mcp): listMedia(ctx, { ...input, mime: 'image/*' }); return id, filename, alt, width, height, url.
-  handler: async () => {
-    throw new Error('Not implemented')
+  handler: async (ctx, input) => {
+    const result = await listMedia(ctx, { ...input, mime: 'image/*' })
+    return { ...result, items: result.items.map(mediaSummary) }
   }
 })
 
@@ -85,9 +157,10 @@ export const listMediaWithoutAltTextTool = defineTool({
   action: 'media.read',
   readOnly: true,
   input: ListQuery.pick({ page: true, perPage: true }),
-  // TODO(06-mcp): listMedia(ctx, { ...input, missingAlt: true }).
-  handler: async () => {
-    throw new Error('Not implemented')
+  handler: async (ctx, input) => {
+    // Alt text is about images: other files never need it.
+    const result = await listMedia(ctx, { ...input, mime: 'image/*', missingAlt: true })
+    return { ...result, items: result.items.map(mediaSummary) }
   }
 })
 
@@ -99,9 +172,9 @@ export const createDraftPageTool = defineTool({
   action: 'pages.create',
   readOnly: false,
   input: CreatePageInput.pick({ title: true, slug: true, content: true }),
-  // TODO(06-mcp): createPage(ctx, input). Return the page id and draft version id.
-  handler: async () => {
-    throw new Error('Not implemented')
+  handler: async (ctx, input) => {
+    const page = await createPage(ctx, input)
+    return { pageId: page.id, slug: page.slug, status: page.status, draftVersionId: page.draft?.id ?? null }
   }
 })
 
@@ -117,10 +190,13 @@ export const addBlockTool = defineTool({
     props: z.record(z.string(), z.unknown()).default({}),
     position
   }),
-  // TODO(06-mcp): getPage → createBlockNode(type, { variant, props }) → insertBlock → saveDraft(baseVersionId = draft.id).
-  // Return the new block id. Validation issues come back as a tool error the model can fix.
-  handler: async () => {
-    throw new Error('Not implemented')
+  handler: async (ctx, input) => {
+    // Unknown types and blocks of plugins that are off: a readable error instead of createBlockNode's crash.
+    const definition = getBlock(input.type)
+    if (!definition || !isAvailable(input.type)) throw validation(`Unknown block type "${input.type}". Call list_block_types for the available types.`)
+    const node = createBlockNode(input.type, { ...(input.variant !== undefined ? { variant: input.variant } : {}), props: input.props })
+    const saved = await editDraft(ctx, input.pageId, `AI added a ${definition.label} block`, tree => insertBlock(tree, node, input.position))
+    return { ...saved, blockId: node.id }
   }
 })
 
@@ -134,9 +210,9 @@ export const updateBlockPropsTool = defineTool({
     blockId: BlockId,
     props: z.record(z.string(), z.unknown())
   }),
-  // TODO(06-mcp): getPage → updateBlock → saveDraft.
-  handler: async () => {
-    throw new Error('Not implemented')
+  handler: async (ctx, input) => {
+    const saved = await editDraft(ctx, input.pageId, 'AI changed a block', tree => updateBlock(tree, input.blockId, { props: input.props }))
+    return { ...saved, blockId: input.blockId }
   }
 })
 
@@ -146,9 +222,9 @@ export const moveBlockTool = defineTool({
   action: 'pages.update',
   readOnly: false,
   input: z.object({ pageId: Id, blockId: BlockId, position }),
-  // TODO(06-mcp): getPage → moveBlock → saveDraft.
-  handler: async () => {
-    throw new Error('Not implemented')
+  handler: async (ctx, input) => {
+    const saved = await editDraft(ctx, input.pageId, 'AI moved a block', tree => moveBlock(tree, input.blockId, input.position))
+    return { ...saved, blockId: input.blockId }
   }
 })
 
@@ -158,9 +234,8 @@ export const removeBlockFromDraftTool = defineTool({
   action: 'pages.update',
   readOnly: false,
   input: z.object({ pageId: Id, blockId: BlockId }),
-  // TODO(06-mcp): getPage → removeBlock → saveDraft.
-  handler: async () => {
-    throw new Error('Not implemented')
+  handler: async (ctx, input) => {
+    return editDraft(ctx, input.pageId, 'AI removed a block', tree => removeBlock(tree, input.blockId))
   }
 })
 
@@ -170,9 +245,9 @@ export const setAltTextTool = defineTool({
   action: 'media.update',
   readOnly: false,
   input: z.object({ mediaId: Id, alt: z.string().trim().min(1).max(300) }),
-  // TODO(06-mcp): updateMedia(ctx, mediaId, { alt }) — the service also refuses non-alt fields for ai.
-  handler: async () => {
-    throw new Error('Not implemented')
+  handler: async (ctx, input) => {
+    const media = await updateMedia(ctx, input.mediaId, { alt: input.alt })
+    return mediaSummary(media)
   }
 })
 

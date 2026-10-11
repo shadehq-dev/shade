@@ -122,7 +122,18 @@
       "actsAs": "Werkt als gebruiker",
       "actsAsHelp": "MCP-tokens moeten bij een AI-gebruiker horen.",
       "me": "Ik",
-      "submit": "Token aanmaken"
+      "submit": "Token aanmaken",
+      "empty": "Nog geen tokens.",
+      "createFailed": "Het token kon niet worden gemaakt",
+      "copied": "Token gekopieerd",
+      "revokeTitle": "{name} intrekken?",
+      "revokeDescription": "Sites en AI-clients die het gebruiken werken meteen niet meer.",
+      "revokeFailed": "Het token kon niet worden ingetrokken",
+      "expiry": {
+        "never": "Nooit",
+        "days": "Over {days} dagen",
+        "year": "Over een jaar"
+      }
     },
     "security": {
       "title": "Beveiliging",

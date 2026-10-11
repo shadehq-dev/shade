@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import type { FormSubmitEvent, TableColumn } from '@nuxt/ui'
 import { CreateApiTokenInput, type ApiToken, type CreatedApiToken, type User } from '../../shared/auth'
+import type { Paginated } from '../../../../platform/common'
+
+/**
+ * API tokens: `read` tokens for the site build, `mcp` tokens for AI clients (owned by an AI user). A new token's
+ * value is shown once; revoking stops whatever uses it at once.
+ */
 
 const { t } = useI18n()
 useSeoMeta({ title: () => t('users.tokens.title') })
@@ -9,31 +15,69 @@ const UBadge = resolveComponent('UBadge')
 const UButton = resolveComponent('UButton')
 
 const can = useCan()
+const toast = useToast()
+const confirm = useConfirm()
 
-// TODO(06-mcp): useFetch<ApiToken[]>('/api/tokens'); users for the owner select from GET /api/users.
-const tokens = ref<ApiToken[]>([])
-const users = ref<User[]>([])
+const { data: tokens, refresh } = await useFetch<ApiToken[]>('/api/tokens', { default: () => [] })
+const { data: userPage } = await useFetch<Paginated<User>>('/api/users', { query: { perPage: 100 }, default: () => ({ items: [], total: 0, page: 1, perPage: 100 }) })
+const users = computed(() => userPage.value.items)
+const ownerName = (id: string) => users.value.find(user => user.id === id)?.name ?? '—'
 
 const createOpen = ref(false)
 const state = reactive<Partial<CreateApiTokenInput>>({ name: undefined, scope: 'read', userId: undefined, expiresAt: null })
 /** The raw token, shown once after creation. Cleared when the modal closes. */
 const created = ref<CreatedApiToken | null>(null)
 
-async function onCreate(_event: FormSubmitEvent<CreateApiTokenInput>) {
-  // TODO(06-mcp): POST /api/tokens → created.value = result; refresh list. `mcp` scope: owner must be an ai user
-  // (restrict the owner select to ai users when scope is mcp; the server enforces it).
+/** MCP tokens act as an AI user; read tokens as anyone with read access. */
+const owners = computed(() => users.value.filter(user => state.scope !== 'mcp' || user.role === 'ai'))
+watch(() => state.scope, () => {
+  if (state.userId && !owners.value.some(user => user.id === state.userId)) state.userId = undefined
+})
+
+const expiry = ref<'never' | '30' | '90' | '365'>('never')
+const expiries = computed(() => [
+  { label: t('users.tokens.expiry.never'), value: 'never' },
+  { label: t('users.tokens.expiry.days', { days: 30 }), value: '30' },
+  { label: t('users.tokens.expiry.days', { days: 90 }), value: '90' },
+  { label: t('users.tokens.expiry.year'), value: '365' }
+])
+
+async function onCreate(event: FormSubmitEvent<CreateApiTokenInput>) {
+  const expiresAt = expiry.value === 'never' ? null : new Date(Date.now() + Number(expiry.value) * 86_400_000).toISOString()
+  try {
+    created.value = await $fetch<CreatedApiToken>('/api/tokens', { method: 'POST', body: { ...event.data, expiresAt } })
+    await refresh()
+  } catch (error) {
+    toast.add({ title: t('users.tokens.createFailed'), description: apiErrorMessage(error), color: 'error' })
+  }
 }
 
-function copyToken() {
-  // TODO(06-mcp): navigator.clipboard.writeText(created.value!.raw) + toast.
+async function copyToken() {
+  await navigator.clipboard.writeText(created.value!.raw)
+  toast.add({ title: t('users.tokens.copied'), color: 'success' })
 }
 
-async function revoke(_token: ApiToken) {
-  // TODO(06-mcp): confirm ("sites/AI clients using it stop working immediately"), DELETE /api/tokens/:id, refresh.
+async function revoke(token: ApiToken) {
+  const ok = await confirm({
+    title: t('users.tokens.revokeTitle', { name: token.name }),
+    description: t('users.tokens.revokeDescription'),
+    confirmLabel: t('users.tokens.revoke'),
+    danger: true
+  })
+  if (!ok) return
+  try {
+    await $fetch(`/api/tokens/${token.id}`, { method: 'DELETE' })
+    await refresh()
+  } catch (error) {
+    toast.add({ title: t('users.tokens.revokeFailed'), description: apiErrorMessage(error), color: 'error' })
+  }
 }
 
 watch(createOpen, (open) => {
-  if (!open) created.value = null
+  if (open) return
+  created.value = null
+  Object.assign(state, { name: undefined, scope: 'read', userId: undefined, expiresAt: null })
+  expiry.value = 'never'
 })
 
 const scopes = computed(() => [
@@ -49,13 +93,13 @@ const columns = computed<TableColumn<ApiToken>[]>(() => [
     cell: ({ row }) => h(UBadge, { variant: 'subtle', color: row.original.scope === 'mcp' ? 'info' : 'neutral' }, () => row.original.scope)
   },
   { accessorKey: 'prefix', header: t('users.tokens.columns.token'), cell: ({ row }) => h('code', { class: 'text-muted' }, `${row.original.prefix}…`) },
-  // TODO(06-mcp): owner name (join with users), relative times
-  { accessorKey: 'lastUsedAt', header: t('users.tokens.columns.lastUsed'), cell: ({ row }) => row.original.lastUsedAt ?? t('users.tokens.never') },
-  { accessorKey: 'expiresAt', header: t('users.tokens.columns.expires'), cell: ({ row }) => row.original.expiresAt ?? t('users.tokens.never') },
+  { accessorKey: 'userId', header: t('users.tokens.actsAs'), cell: ({ row }) => ownerName(row.original.userId) },
+  { accessorKey: 'lastUsedAt', header: t('users.tokens.columns.lastUsed'), cell: ({ row }) => row.original.lastUsedAt ? timeAgo(row.original.lastUsedAt) : t('users.tokens.never') },
+  { accessorKey: 'expiresAt', header: t('users.tokens.columns.expires'), cell: ({ row }) => row.original.expiresAt ? new Date(row.original.expiresAt).toLocaleDateString() : t('users.tokens.never') },
   {
     id: 'actions',
     cell: ({ row }) => can('tokens.manage')
-      ? h('div', { class: 'text-right' }, h(UButton, { label: t('users.tokens.revoke'), color: 'error', variant: 'ghost', size: 'sm', onClick: () => revoke(row.original) }))
+      ? h('div', { class: 'text-right' }, h(UButton, { 'label': t('users.tokens.revoke'), 'color': 'error', 'variant': 'ghost', 'size': 'sm', 'onClick': () => revoke(row.original), 'aria-label': `${t('users.tokens.revoke')}: ${row.original.name}` }))
       : null
   }
 ])
@@ -86,7 +130,7 @@ const columns = computed<TableColumn<ApiToken>[]>(() => [
         variant="subtle"
         :description="t('users.tokens.info')"
       />
-      <UTable :data="tokens" :columns="columns" />
+      <UTable :data="tokens" :columns="columns" :empty="t('users.tokens.empty')" />
 
       <UModal v-model:open="createOpen" :title="t('users.tokens.createTitle')">
         <template #body>
@@ -139,13 +183,20 @@ const columns = computed<TableColumn<ApiToken>[]>(() => [
             <UFormField :label="t('users.tokens.actsAs')" name="userId" :help="t('users.tokens.actsAsHelp')">
               <USelect
                 v-model="state.userId"
-                :items="users.map(u => ({ label: `${u.name} (${u.role})`, value: u.id }))"
+                :items="owners.map(u => ({ label: `${u.name} (${u.role})`, value: u.id }))"
                 value-key="value"
                 :placeholder="t('users.tokens.me')"
                 class="w-full"
               />
             </UFormField>
-            <!-- TODO(06-mcp): expiry select (never, 30 days, 90 days, 1 year) → expiresAt -->
+            <UFormField :label="t('users.tokens.columns.expires')" name="expiresAt">
+              <USelect
+                v-model="expiry"
+                :items="expiries"
+                value-key="value"
+                class="w-full"
+              />
+            </UFormField>
             <UButton type="submit" :label="t('users.tokens.submit')" class="w-fit self-end" />
           </UForm>
         </template>

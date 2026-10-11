@@ -32,6 +32,9 @@ are listed below under the step that picks them up.
   language switch) and footer; media copied into the build. Browser tests of the built site (`pnpm test:site`).
 - Block tree operations (insert, move, remove, duplicate, update with the nesting rules) and the page editor's
   state: undo/redo with coalesced typing, autosave with conflict detection, shortcuts.
+- MCP: the server and every tool handler (pages, blocks, media, layout, collections with their `ai` option;
+  drafts only); AI changes to review, compare block by block and revert; the API token screen; the blocks field
+  editor (`FieldBlocks`) for collection entries.
 - The page editor in every language: a language switch, block text and the page's title, slug and SEO per
   language, structure fixed outside the default language, warnings for untranslated text, previews per language.
 - Data sources (decision 0013): one per public collection, plugin sources, resolved by the site per page; the
@@ -60,12 +63,8 @@ are listed below under the step that picks them up.
 - Icons for the features block and the footer's social links: needs an icon set at build time (a dependency
   decision).
 
-## 12. Visual editor and data sources (0013)
-- Data source filters, and "what to show" for plugin data blocks (with the first plugin data block, step 13).
-- Open from earlier phases: AI changes (list, diff, revert), API token screen, MCP server and tool handlers,
-  the blocks field editor (`FieldBlocks`, a compact outline and inspector).
-
 ## 13. Foundation services and plugins (0012, 0014)
+Data source filters and "what to show" for plugin data blocks (0013), with the first plugin data block.
 Item templates (0013): a page designed once with bindings, built once per published item of a collection that
 has item pages (products first).
 With redirects: redirects for a plugin's item pages when it is switched off, and uninstalling plugins with

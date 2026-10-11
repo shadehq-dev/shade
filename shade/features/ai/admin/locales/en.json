@@ -6,7 +6,8 @@
       "actions": {
         "openInEditor": "Open in editor",
         "viewChanges": "View changes",
-        "revert": "Revert"
+        "revert": "Revert",
+        "label": "Actions for {title}"
       },
       "columns": {
         "page": "Page",
@@ -21,7 +22,23 @@
         "superseded": "Superseded"
       },
       "diffTitle": "Changes",
-      "comparing": "{title}: comparing with the previous version."
+      "comparing": "{title}: comparing with the previous version.",
+      "empty": "No AI changes.",
+      "createdByAi": "The AI made this page.",
+      "revert": {
+        "title": "Revert the AI change to {title}?",
+        "description": "The version before it is restored as a new version; the AI change stays in the history.",
+        "done": "Reverted",
+        "failed": "Could not revert"
+      },
+      "diff": {
+        "added": "Added",
+        "removed": "Removed",
+        "moved": "Moved",
+        "changed": "Changed",
+        "style": "style",
+        "none": "No block changes (the page text or settings may have changed)."
+      }
     }
   }
 }
