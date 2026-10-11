@@ -1,0 +1,10 @@
+{
+  "contactForm": {
+    "inbox": {
+      "title": "Inbox",
+      "unreadOnly": "Unread only",
+      "empty": "No messages yet.",
+      "selectMessage": "Select a message."
+    }
+  }
+}

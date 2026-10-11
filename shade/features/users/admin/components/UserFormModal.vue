@@ -14,11 +14,13 @@ const form = useTemplateRef('form')
 const saving = ref(false)
 const errorMessage = ref<string>()
 
-const roles: { label: string, value: Role, description: string }[] = [
-  { label: 'Admin', value: 'admin', description: 'Everything, including users and settings' },
-  { label: 'Editor', value: 'editor', description: 'Content and media' },
-  { label: 'AI', value: 'ai', description: 'MCP access only, no password' }
-]
+const { t } = useI18n()
+
+const roles = computed<{ label: string, value: Role, description: string }[]>(() => [
+  { label: t('users.roles.admin'), value: 'admin', description: t('users.form.roleDescriptions.admin') },
+  { label: t('users.roles.editor'), value: 'editor', description: t('users.form.roleDescriptions.editor') },
+  { label: t('users.roles.ai'), value: 'ai', description: t('users.form.roleDescriptions.ai') }
+])
 
 watch(open, (isOpen) => {
   if (!isOpen) return
@@ -49,7 +51,7 @@ async function onSubmit(event: FormSubmitEvent<CreateUserInput | UpdateUserInput
 </script>
 
 <template>
-  <UModal v-model:open="open" :title="editing ? 'Edit user' : 'New user'">
+  <UModal v-model:open="open" :title="editing ? t('users.form.editTitle') : t('users.form.createTitle')">
     <template #body>
       <UForm
         ref="form"
@@ -58,10 +60,10 @@ async function onSubmit(event: FormSubmitEvent<CreateUserInput | UpdateUserInput
         class="flex flex-col gap-4"
         @submit="onSubmit"
       >
-        <UFormField label="Name" name="name" required>
+        <UFormField :label="t('users.fields.name')" name="name" required>
           <UInput v-model="state.name" class="w-full" autofocus />
         </UFormField>
-        <UFormField label="Email" name="email" required>
+        <UFormField :label="t('users.fields.email')" name="email" required>
           <UInput
             v-model="state.email"
             type="email"
@@ -69,14 +71,14 @@ async function onSubmit(event: FormSubmitEvent<CreateUserInput | UpdateUserInput
             class="w-full"
           />
         </UFormField>
-        <UFormField label="Role" name="role" required>
+        <UFormField :label="t('users.fields.role')" name="role" required>
           <USelect v-model="state.role" :items="roles" class="w-full" />
         </UFormField>
         <UFormField
           v-if="!editing && state.role !== 'ai'"
-          label="Password"
+          :label="t('users.fields.password')"
           name="password"
-          help="At least 12 characters. Leave empty to set it later."
+          :help="t('users.form.passwordHelp')"
         >
           <UInput
             v-model="state.password"
@@ -97,10 +99,10 @@ async function onSubmit(event: FormSubmitEvent<CreateUserInput | UpdateUserInput
           <UButton
             color="neutral"
             variant="ghost"
-            label="Cancel"
+            :label="t('common.actions.cancel')"
             @click="open = false"
           />
-          <UButton type="submit" :label="editing ? 'Save' : 'Create'" :loading="saving" />
+          <UButton type="submit" :label="editing ? t('common.actions.save') : t('common.actions.create')" :loading="saving" />
         </div>
       </UForm>
     </template>

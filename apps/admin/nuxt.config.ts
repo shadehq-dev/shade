@@ -3,6 +3,7 @@ export default defineNuxtConfig({
   modules: [
     '@nuxt/eslint',
     '@nuxt/ui',
+    '@nuxtjs/i18n',
     '@vueuse/nuxt'
   ],
 
@@ -43,5 +44,19 @@ export default defineNuxtConfig({
         braceStyle: '1tbs'
       }
     }
+  },
+
+  // Admin text in Dutch and English (decision 0019). The app's own texts are in i18n/locales; every feature and
+  // module adds its own locales folder (modules/shade-features.ts, modules/shade-modules.ts). Each editor's choice
+  // is kept in a cookie; the first visit follows the browser.
+  i18n: {
+    strategy: 'no_prefix',
+    defaultLocale: 'en',
+    locales: [
+      { code: 'en', language: 'en-GB', name: 'English', file: 'en.json' },
+      { code: 'nl', language: 'nl-NL', name: 'Nederlands', file: 'nl.json' }
+    ],
+    // Chosen by app/plugins/admin-locale.ts: the editor's saved choice, else the browser's language.
+    detectBrowserLanguage: false
   }
 })

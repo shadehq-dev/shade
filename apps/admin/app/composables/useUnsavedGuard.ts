@@ -6,13 +6,14 @@ import type { Ref } from 'vue'
  */
 export function useUnsavedGuard(dirty: Ref<boolean>) {
   const confirm = useConfirm()
+  const { t } = useI18n()
 
   onBeforeRouteLeave(async () => {
     if (!dirty.value) return true
     return await confirm({
-      title: 'Leave without saving?',
-      description: 'Your changes since the last save will be lost.',
-      confirmLabel: 'Leave',
+      title: t('app.unsaved.title'),
+      description: t('app.unsaved.description'),
+      confirmLabel: t('app.unsaved.leave'),
       danger: true
     })
   })

@@ -18,6 +18,7 @@ const emit = defineEmits<{
   addChild: [parentId: string, parentType: string, index: number]
 }>()
 
+const { t } = useI18n()
 const editor = useEditor()
 
 const definition = computed(() => props.definitions.get(props.block.type))
@@ -72,7 +73,7 @@ function summary(block: BlockNode): string {
         size="xs"
         color="neutral"
         variant="ghost"
-        label="Add"
+        :label="t('common.actions.add')"
         @click="emit('addChild', block.id, block.type, block.children?.length ?? 0)"
       />
     </div>

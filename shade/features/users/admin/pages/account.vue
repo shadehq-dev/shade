@@ -2,7 +2,8 @@
 import type { FormSubmitEvent } from '@nuxt/ui'
 import { ChangePasswordInput } from '../../shared/auth'
 
-useSeoMeta({ title: 'Account' })
+const { t } = useI18n()
+useSeoMeta({ title: () => t('users.account.title') })
 
 const { user } = useSession()
 
@@ -23,11 +24,11 @@ async function onChangePassword(event: FormSubmitEvent<ChangePasswordInput>) {
     password.currentPassword = undefined
     password.newPassword = undefined
     form.value?.clear()
-    toast.add({ title: 'Password changed', description: 'Your other sessions have been signed out.', color: 'success' })
+    toast.add({ title: t('users.account.passwordChanged'), description: t('users.account.passwordChangedDescription'), color: 'success' })
   } catch (error) {
     const fieldErrors = apiFormErrors(error)
     if (fieldErrors.length) form.value?.setErrors(fieldErrors)
-    else toast.add({ title: 'Could not change the password', description: apiErrorMessage(error), color: 'error' })
+    else toast.add({ title: t('users.account.passwordChangeFailed'), description: apiErrorMessage(error), color: 'error' })
   } finally {
     saving.value = false
   }
@@ -37,7 +38,7 @@ async function onChangePassword(event: FormSubmitEvent<ChangePasswordInput>) {
 <template>
   <UDashboardPanel id="account" :ui="{ body: 'lg:py-12' }">
     <template #header>
-      <UDashboardNavbar title="Account">
+      <UDashboardNavbar :title="t('users.account.title')">
         <template #leading>
           <UDashboardSidebarCollapse />
         </template>
@@ -46,26 +47,26 @@ async function onChangePassword(event: FormSubmitEvent<ChangePasswordInput>) {
 
     <template #body>
       <div class="mx-auto flex w-full flex-col gap-4 sm:gap-6 lg:max-w-2xl lg:gap-12">
-        <UPageCard title="Profile" variant="subtle">
+        <UPageCard :title="t('users.account.profile')" variant="subtle">
           <dl class="grid grid-cols-[8rem_1fr] gap-2 text-sm">
             <dt class="text-muted">
-              Name
+              {{ t('users.fields.name') }}
             </dt>
             <dd>{{ user?.name }}</dd>
             <dt class="text-muted">
-              Email
+              {{ t('users.fields.email') }}
             </dt>
             <dd>{{ user?.email }}</dd>
             <dt class="text-muted">
-              Role
+              {{ t('users.fields.role') }}
             </dt>
             <dd class="capitalize">
-              {{ user?.role }}
+              {{ user?.role ? t(`users.roles.${user.role}`) : '' }}
             </dd>
           </dl>
         </UPageCard>
 
-        <UPageCard title="Password" description="At least 12 characters." variant="subtle">
+        <UPageCard :title="t('users.fields.password')" :description="t('users.account.passwordHelp')" variant="subtle">
           <UForm
             ref="form"
             :schema="ChangePasswordInput"
@@ -73,7 +74,7 @@ async function onChangePassword(event: FormSubmitEvent<ChangePasswordInput>) {
             class="flex flex-col gap-4"
             @submit="onChangePassword"
           >
-            <UFormField label="Current password" name="currentPassword" required>
+            <UFormField :label="t('users.fields.currentPassword')" name="currentPassword" required>
               <UInput
                 v-model="password.currentPassword"
                 type="password"
@@ -81,7 +82,7 @@ async function onChangePassword(event: FormSubmitEvent<ChangePasswordInput>) {
                 class="w-full"
               />
             </UFormField>
-            <UFormField label="New password" name="newPassword" required>
+            <UFormField :label="t('users.fields.newPassword')" name="newPassword" required>
               <UInput
                 v-model="password.newPassword"
                 type="password"
@@ -91,7 +92,7 @@ async function onChangePassword(event: FormSubmitEvent<ChangePasswordInput>) {
             </UFormField>
             <UButton
               type="submit"
-              label="Change password"
+              :label="t('users.account.changePassword')"
               class="w-fit"
               :loading="saving"
             />

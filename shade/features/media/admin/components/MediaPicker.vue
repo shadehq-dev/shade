@@ -15,6 +15,7 @@ const emit = defineEmits<{
   select: [media: Media]
 }>()
 
+const { t } = useI18n()
 const can = useCan()
 const toast = useToast()
 const { upload, remember } = useMedia()
@@ -37,7 +38,7 @@ async function load() {
     })
     remember(data.value.items)
   } catch (error) {
-    toast.add({ title: 'Could not load media', description: apiErrorMessage(error), color: 'error' })
+    toast.add({ title: t('media.picker.loadFailed'), description: apiErrorMessage(error), color: 'error' })
   } finally {
     loading.value = false
   }
@@ -92,7 +93,7 @@ async function choose() {
       item = await $fetch<Media>(`/api/media/${item.id}`, { method: 'PATCH', body: { alt: alt.value.trim() } })
       remember([item])
     } catch (error) {
-      toast.add({ title: 'Could not save the alt text', description: apiErrorMessage(error), color: 'error' })
+      toast.add({ title: t('media.picker.saveAltFailed'), description: apiErrorMessage(error), color: 'error' })
       return
     } finally {
       savingAlt.value = false
@@ -104,14 +105,14 @@ async function choose() {
 </script>
 
 <template>
-  <UModal v-model:open="open" title="Choose image" :ui="{ content: 'max-w-4xl' }">
+  <UModal v-model:open="open" :title="t('media.picker.title')" :ui="{ content: 'max-w-4xl' }">
     <template #body>
       <div class="flex flex-col gap-4">
         <div class="flex flex-wrap items-center gap-2">
           <UInput
             v-model="search"
             icon="i-lucide-search"
-            placeholder="Search filename or alt text…"
+            :placeholder="t('media.searchPlaceholder')"
             class="min-w-0 flex-1"
           />
           <UFileUpload
@@ -129,7 +130,7 @@ async function choose() {
                 variant="outline"
                 icon="i-lucide-upload"
                 :loading="uploading"
-                label="Upload"
+                :label="t('media.picker.upload')"
                 @click="openFileDialog()"
               />
             </template>
@@ -159,7 +160,7 @@ async function choose() {
               color="warning"
               variant="solid"
               size="sm"
-              label="No alt"
+              :label="t('media.noAlt')"
               class="absolute top-1 left-1"
             />
           </button>
@@ -167,7 +168,7 @@ async function choose() {
         <UEmpty
           v-if="!loading && !data.items.length"
           icon="i-lucide-images"
-          :description="search ? 'No images match.' : 'No images yet. Upload one to get started.'"
+          :description="search ? t('media.picker.noMatches') : t('media.picker.empty')"
         />
         <div v-if="data.total > data.perPage" class="flex justify-end">
           <UPagination v-model:page="page" :items-per-page="data.perPage" :total="data.total" />
@@ -175,13 +176,13 @@ async function choose() {
 
         <UFormField
           v-if="current && !current.alt"
-          label="Alt text"
-          :help="`&quot;${current.filename}&quot; has no alt text yet. Pages using it can't be published without it.`"
+          :label="t('media.altText')"
+          :help="t('media.picker.altHelp', { name: current.filename })"
         >
           <UInput
             v-model="alt"
             :maxlength="300"
-            placeholder="Describe the image"
+            :placeholder="t('media.picker.altPlaceholder')"
             class="w-full"
             :disabled="!can('media.update')"
           />
@@ -190,9 +191,9 @@ async function choose() {
     </template>
     <template #footer>
       <div class="flex w-full items-center justify-between gap-2">
-        <span class="truncate text-sm text-muted">{{ current?.filename ?? 'Nothing selected' }}</span>
+        <span class="truncate text-sm text-muted">{{ current?.filename ?? t('media.picker.nothingSelected') }}</span>
         <UButton
-          label="Use image"
+          :label="t('media.picker.useImage')"
           :disabled="!current"
           :loading="savingAlt"
           @click="choose"

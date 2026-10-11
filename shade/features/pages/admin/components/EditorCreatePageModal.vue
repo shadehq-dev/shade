@@ -4,6 +4,8 @@ import { CreatePageInput, type PageWithDraft } from '../../shared/pages'
 
 const open = defineModel<boolean>('open', { default: false })
 
+const { t } = useI18n()
+
 const state = reactive<{ title?: string, slug?: string }>({})
 const form = useTemplateRef('form')
 const saving = ref(false)
@@ -42,7 +44,7 @@ async function onSubmit(event: FormSubmitEvent<CreatePageInput>) {
 </script>
 
 <template>
-  <UModal v-model:open="open" title="New page">
+  <UModal v-model:open="open" :title="t('pages.create.title')">
     <template #body>
       <UForm
         ref="form"
@@ -51,10 +53,10 @@ async function onSubmit(event: FormSubmitEvent<CreatePageInput>) {
         class="flex flex-col gap-4"
         @submit="onSubmit"
       >
-        <UFormField label="Title" name="title" required>
+        <UFormField :label="t('pages.fields.title')" name="title" required>
           <UInput v-model="state.title" class="w-full" autofocus />
         </UFormField>
-        <UFormField label="Slug" name="slug" help="Leave empty for the home page.">
+        <UFormField :label="t('pages.fields.slug')" name="slug" :help="t('pages.create.slugHelp')">
           <UInput v-model="state.slug" class="w-full" @update:model-value="slugEdited = true">
             <template #leading>
               <span class="text-muted">/</span>
@@ -71,10 +73,10 @@ async function onSubmit(event: FormSubmitEvent<CreatePageInput>) {
           <UButton
             color="neutral"
             variant="ghost"
-            label="Cancel"
+            :label="t('common.actions.cancel')"
             @click="open = false"
           />
-          <UButton type="submit" label="Create" :loading="saving" />
+          <UButton type="submit" :label="t('common.actions.create')" :loading="saving" />
         </div>
       </UForm>
     </template>

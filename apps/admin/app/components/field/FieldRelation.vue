@@ -8,14 +8,15 @@ import type { Entry, FieldOf, Paginated } from '@shadecms/shade/schema'
  */
 const props = defineProps<{ field: FieldOf<'relation'>, path?: string }>()
 const model = defineModel<string | string[] | null>()
+const { t } = useI18n()
 
 const target = computed(() => useCollections().bySlug.get(props.field.to))
 const titleField = computed(() => target.value?.titleField ?? target.value?.fields.find(field => field.kind === 'text')?.name)
 
 const labelOf = (entry: Entry) => {
   const value = titleField.value ? entry.data[titleField.value] : null
-  const title = typeof value === 'string' && value.trim() ? value : 'Untitled'
-  return entry.meta.status === 'draft' ? `${title} (draft)` : title
+  const title = typeof value === 'string' && value.trim() ? value : t('common.untitled')
+  return entry.meta.status === 'draft' ? t('app.fields.relation.draft', { title }) : title
 }
 
 const search = ref('')
@@ -35,7 +36,7 @@ watch([results, selectedIds], async () => {
     try {
       known.value.set(id, labelOf(await $fetch<Entry>(`/api/collections/${props.field.to}/${id}`)))
     } catch {
-      known.value.set(id, 'Missing entry')
+      known.value.set(id, t('app.fields.relation.missing'))
     }
   }))
 }, { immediate: true })
@@ -55,7 +56,7 @@ const options = computed(() => {
     value-key="value"
     multiple
     ignore-filter
-    :placeholder="`Choose ${field.label.toLowerCase()}…`"
+    :placeholder="t('app.fields.relation.placeholder', { label: field.label.toLowerCase() })"
     class="w-full"
     @update:model-value="model = $event"
   />
@@ -66,7 +67,7 @@ const options = computed(() => {
     :items="options"
     value-key="value"
     ignore-filter
-    :placeholder="`Choose ${field.label.toLowerCase()}…`"
+    :placeholder="t('app.fields.relation.placeholder', { label: field.label.toLowerCase() })"
     class="w-full"
     @update:model-value="model = $event ?? null"
   />

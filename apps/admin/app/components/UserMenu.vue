@@ -7,20 +7,21 @@ defineProps<{
 
 const colorMode = useColorMode()
 const { user, logout } = useSession()
+const { t, locale, locales, setLocale } = useI18n()
 
 const items = computed<DropdownMenuItem[][]>(() => ([[{
   type: 'label',
   label: user.value?.name ?? '',
   description: user.value?.email
 }], [{
-  label: 'Account',
+  label: t('app.userMenu.account'),
   icon: 'i-lucide-circle-user',
   to: '/account'
 }, {
-  label: 'Appearance',
+  label: t('app.userMenu.appearance'),
   icon: 'i-lucide-sun-moon',
   children: [{
-    label: 'Light',
+    label: t('app.userMenu.light'),
     icon: 'i-lucide-sun',
     type: 'checkbox',
     checked: colorMode.value === 'light',
@@ -30,7 +31,7 @@ const items = computed<DropdownMenuItem[][]>(() => ([[{
       colorMode.preference = 'light'
     }
   }, {
-    label: 'Dark',
+    label: t('app.userMenu.dark'),
     icon: 'i-lucide-moon',
     type: 'checkbox',
     checked: colorMode.value === 'dark',
@@ -43,8 +44,17 @@ const items = computed<DropdownMenuItem[][]>(() => ([[{
       e.preventDefault()
     }
   }]
+}, {
+  label: t('app.userMenu.language'),
+  icon: 'i-lucide-languages',
+  children: locales.value.map(option => ({
+    label: option.name ?? option.code,
+    type: 'checkbox' as const,
+    checked: locale.value === option.code,
+    onSelect: () => setLocale(option.code)
+  }))
 }], [{
-  label: 'Log out',
+  label: t('app.userMenu.logout'),
   icon: 'i-lucide-log-out',
   onSelect: () => logout()
 }]]))

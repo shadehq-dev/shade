@@ -1,0 +1,143 @@
+{
+  "common": {
+    "actions": {
+      "save": "Save",
+      "cancel": "Cancel",
+      "delete": "Delete",
+      "create": "Create",
+      "edit": "Edit",
+      "close": "Close",
+      "back": "Back",
+      "confirm": "Confirm",
+      "retry": "Try again",
+      "remove": "Remove",
+      "add": "Add",
+      "moreActions": "More actions"
+    },
+    "errors": {
+      "generic": "Something went wrong. Please try again."
+    },
+    "time": {
+      "justNow": "just now"
+    },
+    "untitled": "Untitled"
+  },
+  "app": {
+    "userMenu": {
+      "account": "Account",
+      "appearance": "Appearance",
+      "light": "Light",
+      "dark": "Dark",
+      "language": "Language",
+      "logout": "Log out"
+    },
+    "nav": {
+      "dashboard": "Dashboard",
+      "pages": "Pages",
+      "media": "Media",
+      "theme": "Theme",
+      "users": "Users",
+      "tokens": "API tokens",
+      "settings": "Settings",
+      "aiChanges": "AI changes",
+      "collections": "Collections",
+      "content": "Content",
+      "admin": "Admin"
+    },
+    "dashboard": {
+      "title": "Dashboard",
+      "greeting": {
+        "morning": "Good morning",
+        "afternoon": "Good afternoon",
+        "evening": "Good evening",
+        "withName": "{greeting}, {name}"
+      },
+      "intro": "Here is what is happening on the site.",
+      "actions": {
+        "newPage": "New page",
+        "mediaLibrary": "Media library",
+        "theme": "Theme"
+      },
+      "pending": {
+        "title": "Waiting to be published",
+        "description": "{count} page with changes that are not live yet. | {count} pages with changes that are not live yet.",
+        "empty": "Everything that was edited is live."
+      },
+      "status": {
+        "changes": "Changes",
+        "draft": "Draft"
+      },
+      "recent": {
+        "title": "Recently edited",
+        "emptyTitle": "No pages yet",
+        "emptyDescription": "Create the first page to get started."
+      }
+    },
+    "error": {
+      "title": "Page not found",
+      "description": "We are sorry but this page could not be found."
+    },
+    "unsaved": {
+      "title": "Leave without saving?",
+      "description": "Your changes since the last save will be lost.",
+      "leave": "Leave"
+    },
+    "fields": {
+      "blocks": {
+        "count": "no blocks | {count} block | {count} blocks"
+      },
+      "file": {
+        "choose": "Choose file",
+        "change": "Change file"
+      },
+      "image": {
+        "choose": "Choose image",
+        "change": "Change image",
+        "changeNamed": "Change image {filename}",
+        "changeShort": "Change",
+        "remove": "Remove image",
+        "noAlt": "No alt text",
+        "missing": "Image no longer exists"
+      },
+      "link": {
+        "page": "Page",
+        "url": "URL",
+        "choose": "Choose link",
+        "missingPage": "Missing page",
+        "choosePage": "Choose a page",
+        "invalid": "Invalid link",
+        "searchPages": "Search pages…",
+        "anchor": "Anchor (optional), e.g. pricing",
+        "urlPlaceholder": "https://… or /path",
+        "newTab": "Open in a new tab",
+        "apply": "Apply",
+        "clear": "Clear link"
+      },
+      "relation": {
+        "draft": "{title} (draft)",
+        "missing": "Missing entry",
+        "placeholder": "Choose {label}…"
+      },
+      "repeater": {
+        "item": "Item {number}",
+        "add": "Add item",
+        "collapse": "Collapse",
+        "expand": "Expand",
+        "moveUp": "Move up",
+        "moveDown": "Move down",
+        "max": "Maximum of {max} reached."
+      },
+      "richText": {
+        "bold": "Bold",
+        "italic": "Italic",
+        "underline": "Underline",
+        "code": "Code",
+        "heading": "Heading",
+        "bulletList": "Bullet list",
+        "orderedList": "Numbered list",
+        "blockquote": "Quote",
+        "link": "Link"
+      }
+    }
+  }
+}

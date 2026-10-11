@@ -14,6 +14,7 @@ const emit = defineEmits<{
   deleted: [id: string]
 }>()
 
+const { t } = useI18n()
 const can = useCan()
 const toast = useToast()
 const confirm = useConfirm()
@@ -63,9 +64,9 @@ async function save() {
   try {
     const updated = await $fetch<Media>(`/api/media/${media.id}`, { method: 'PATCH', body: changes.value })
     emit('updated', updated)
-    toast.add({ title: 'Saved', color: 'success' })
+    toast.add({ title: t('media.detail.saved'), color: 'success' })
   } catch (error) {
-    toast.add({ title: 'Could not save', description: apiErrorMessage(error), color: 'error' })
+    toast.add({ title: t('media.detail.saveFailed'), description: apiErrorMessage(error), color: 'error' })
   } finally {
     saving.value = false
   }
@@ -75,18 +76,18 @@ async function remove() {
   const media = props.media
   if (!media) return
   const ok = await confirm({
-    title: `Delete "${media.filename}"?`,
-    description: 'The file and all its sizes are removed. This cannot be undone.',
-    confirmLabel: 'Delete',
+    title: t('media.detail.deleteConfirm.title', { name: media.filename }),
+    description: t('media.detail.deleteConfirm.description'),
+    confirmLabel: t('common.actions.delete'),
     danger: true
   })
   if (!ok) return
   try {
     await $fetch(`/api/media/${media.id}`, { method: 'DELETE' })
-    toast.add({ title: 'Deleted', color: 'success' })
+    toast.add({ title: t('media.detail.deleted'), color: 'success' })
     emit('deleted', media.id)
   } catch (error) {
-    toast.add({ title: 'Could not delete', description: apiErrorMessage(error), color: 'error' })
+    toast.add({ title: t('media.detail.deleteFailed'), description: apiErrorMessage(error), color: 'error' })
   }
 }
 
@@ -97,7 +98,7 @@ function usageLink(use: MediaUsage): string {
   return bySlug.get(use.collection!)?.singleton ? `/collections/${use.collection}/singleton` : `/collections/${use.collection}/${use.id}`
 }
 
-const usageLabel = (use: MediaUsage) => (use.in.includes('latest') ? (use.in.includes('published') ? 'live and draft' : 'draft') : 'live only')
+const usageLabel = (use: MediaUsage) => (use.in.includes('latest') ? (use.in.includes('published') ? t('media.detail.usage.liveAndDraft') : t('media.detail.usage.draft')) : t('media.detail.usage.liveOnly'))
 
 defineShortcuts({
   meta_s: {
@@ -110,7 +111,7 @@ defineShortcuts({
 </script>
 
 <template>
-  <USlideover v-model:open="open" :title="media?.filename ?? 'Media'" :ui="{ content: 'max-w-lg' }">
+  <USlideover v-model:open="open" :title="media?.filename ?? t('media.title')" :ui="{ content: 'max-w-lg' }">
     <template #body>
       <div v-if="media" class="flex flex-col gap-6">
         <div class="flex flex-col gap-2">
@@ -121,14 +122,14 @@ defineShortcuts({
             :disabled="!can('media.update') || altOnly"
           />
           <p class="text-xs text-muted">
-            Click the image to set the focal point: the part that stays visible when the image is cropped.
+            {{ t('media.detail.focalHelp') }}
           </p>
         </div>
 
         <UFormField
-          label="Alt text"
+          :label="t('media.altText')"
           name="alt"
-          help="Describe the image for people who can't see it. Required before publishing a page that uses it."
+          :help="t('media.detail.altText.help')"
         >
           <UTextarea
             v-model="alt"
@@ -139,7 +140,7 @@ defineShortcuts({
           />
         </UFormField>
 
-        <UFormField label="Name" name="filename" help="Only shown in the media library.">
+        <UFormField :label="t('media.detail.name.label')" name="filename" :help="t('media.detail.name.help')">
           <UInput
             v-model="filename"
             :maxlength="200"
@@ -150,30 +151,30 @@ defineShortcuts({
 
         <dl class="grid grid-cols-[6rem_1fr] gap-1 text-sm">
           <dt class="text-muted">
-            Size
+            {{ t('media.detail.size') }}
           </dt>
-          <dd>{{ media.width }} × {{ media.height }} · {{ Math.round(media.size / 1024) }} KB</dd>
+          <dd>{{ t('media.detail.sizeValue', { width: media.width, height: media.height, kb: Math.round(media.size / 1024) }) }}</dd>
           <dt class="text-muted">
-            Type
+            {{ t('media.detail.type') }}
           </dt>
-          <dd>{{ media.mime }} · {{ media.variants.length }} generated sizes</dd>
+          <dd>{{ t('media.detail.typeValue', { mime: media.mime, count: media.variants.length }) }}</dd>
           <dt class="text-muted">
-            Uploaded
+            {{ t('media.detail.uploaded') }}
           </dt>
           <dd>{{ timeAgo(media.createdAt) }}</dd>
           <dt class="text-muted">
-            Original
+            {{ t('media.detail.original') }}
           </dt>
           <dd>
             <ULink :to="media.url" target="_blank" class="text-primary">
-              Open in new tab
+              {{ t('media.detail.openInNewTab') }}
             </ULink>
           </dd>
         </dl>
 
         <div>
           <p class="mb-2 text-sm font-medium">
-            Used in
+            {{ t('media.detail.usedIn') }}
           </p>
           <USkeleton v-if="usageLoading" class="h-5 w-40" />
           <ul v-else-if="usage.length" class="flex flex-col gap-1 text-sm">
@@ -185,7 +186,7 @@ defineShortcuts({
             </li>
           </ul>
           <p v-else class="text-sm text-muted">
-            Not used anywhere.
+            {{ t('media.detail.notUsed') }}
           </p>
         </div>
       </div>
@@ -198,12 +199,12 @@ defineShortcuts({
           color="error"
           variant="ghost"
           icon="i-lucide-trash"
-          label="Delete"
+          :label="t('common.actions.delete')"
           @click="remove"
         />
         <UButton
           v-if="can('media.update')"
-          label="Save"
+          :label="t('common.actions.save')"
           class="ms-auto"
           :loading="saving"
           :disabled="!dirty"

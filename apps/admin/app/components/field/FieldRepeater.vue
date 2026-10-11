@@ -12,6 +12,7 @@ type Item = Record<string, unknown>
  */
 const props = defineProps<{ field: FieldOf<'repeater'>, path?: string }>()
 const model = defineModel<Item[] | null>({ default: () => [] })
+const { t } = useI18n()
 
 const items = computed<Item[]>(() => model.value ?? [])
 const atMax = computed(() => props.field.max !== undefined && items.value.length >= props.field.max)
@@ -22,7 +23,7 @@ const open = ref<boolean[]>(items.value.map(() => false))
 
 function titleOf(item: Item, index: number): string {
   const label = props.field.itemLabel ? item[props.field.itemLabel] : undefined
-  return typeof label === 'string' && label.trim() ? label : `Item ${index + 1}`
+  return typeof label === 'string' && label.trim() ? label : t('app.fields.repeater.item', { number: index + 1 })
 }
 
 function updateItem(index: number, name: string, value: unknown) {
@@ -68,7 +69,7 @@ const childPath = (index: number, name: string) => `${props.path ?? props.field.
           color="neutral"
           variant="ghost"
           size="sm"
-          :aria-label="open[index] ? 'Collapse' : 'Expand'"
+          :aria-label="open[index] ? t('app.fields.repeater.collapse') : t('app.fields.repeater.expand')"
           @click="open[index] = !open[index]"
         />
         <button type="button" class="min-w-0 flex-1 truncate text-left text-sm font-medium" @click="open[index] = !open[index]">
@@ -79,7 +80,7 @@ const childPath = (index: number, name: string) => `${props.path ?? props.field.
           color="neutral"
           variant="ghost"
           size="sm"
-          aria-label="Move up"
+          :aria-label="t('app.fields.repeater.moveUp')"
           :disabled="index === 0"
           @click="move(index, -1)"
         />
@@ -88,7 +89,7 @@ const childPath = (index: number, name: string) => `${props.path ?? props.field.
           color="neutral"
           variant="ghost"
           size="sm"
-          aria-label="Move down"
+          :aria-label="t('app.fields.repeater.moveDown')"
           :disabled="index === items.length - 1"
           @click="move(index, 1)"
         />
@@ -97,7 +98,7 @@ const childPath = (index: number, name: string) => `${props.path ?? props.field.
           color="neutral"
           variant="ghost"
           size="sm"
-          aria-label="Remove"
+          :aria-label="t('common.actions.remove')"
           :disabled="atMin"
           @click="remove(index)"
         />
@@ -117,13 +118,13 @@ const childPath = (index: number, name: string) => `${props.path ?? props.field.
       color="neutral"
       variant="outline"
       icon="i-lucide-plus"
-      :label="field.addLabel ?? 'Add item'"
+      :label="field.addLabel ?? t('app.fields.repeater.add')"
       :disabled="atMax"
       class="w-fit"
       @click="add"
     />
     <p v-if="atMax" class="text-xs text-muted">
-      Maximum of {{ field.max }} reached.
+      {{ t('app.fields.repeater.max', { max: field.max }) }}
     </p>
   </div>
 </template>

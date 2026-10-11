@@ -1,3 +1,4 @@
+import type {} from '@nuxtjs/i18n'
 import { existsSync, readdirSync, statSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import { addComponentsDir, addImportsDir, defineNuxtModule, extendPages } from 'nuxt/kit'
@@ -8,7 +9,8 @@ import type { NuxtPage } from 'nuxt/schema'
  * folder is mounted (decision 0009):
  * - `pages/`       routes, with Nuxt's file naming (`[id].vue` → `:id`, `index.vue` → the folder's path),
  * - `components/`  auto-imported by file name (no folder prefix),
- * - `composables/` and `utils/` auto-imported.
+ * - `composables/` and `utils/` auto-imported,
+ * - `locales/`     the feature's admin texts (`en.json`, `nl.json`), keys prefixed with the feature name.
  * Plugins get the same treatment once they move into folders (roadmap step 6).
  */
 export default defineNuxtModule({
@@ -20,6 +22,7 @@ export default defineNuxtModule({
       .filter(dir => existsSync(dir))
 
     const pages: NuxtPage[] = []
+    const localeDirs = adminDirs.map(dir => join(dir, 'locales')).filter(dir => existsSync(dir))
     for (const dir of adminDirs) {
       if (existsSync(join(dir, 'components'))) addComponentsDir({ path: join(dir, 'components'), pathPrefix: false })
       for (const sub of ['composables', 'utils']) {
@@ -27,6 +30,11 @@ export default defineNuxtModule({
       }
       if (existsSync(join(dir, 'pages'))) pages.push(...scanPages(join(dir, 'pages')))
     }
+    // @nuxtjs/i18n collects these when every module is set up (`modules:done`).
+    nuxt.hook('i18n:registerModule', (register) => {
+      for (const langDir of localeDirs) register({ langDir, locales: ADMIN_LOCALES.map(code => ({ code, file: `${code}.json` })) })
+    })
+
     extendPages((existing) => {
       for (const page of pages) {
         if (existing.some(other => other.path === page.path)) throw new Error(`[shade-features] two pages claim ${page.path}`)
@@ -41,6 +49,9 @@ export default defineNuxtModule({
     })
   }
 })
+
+/** Admin languages (decision 0019). Every locales folder has one file per language. */
+export const ADMIN_LOCALES = ['en', 'nl'] as const
 
 /** Nuxt's file-to-route naming for one folder: `collections/[slug]/[id].vue` → `/collections/:slug()/:id()`. */
 export function scanPages(root: string): NuxtPage[] {

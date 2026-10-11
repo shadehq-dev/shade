@@ -1,0 +1,143 @@
+{
+  "common": {
+    "actions": {
+      "save": "Opslaan",
+      "cancel": "Annuleren",
+      "delete": "Verwijderen",
+      "create": "Aanmaken",
+      "edit": "Bewerken",
+      "close": "Sluiten",
+      "back": "Terug",
+      "confirm": "Bevestigen",
+      "retry": "Opnieuw proberen",
+      "remove": "Weghalen",
+      "add": "Toevoegen",
+      "moreActions": "Meer acties"
+    },
+    "errors": {
+      "generic": "Er ging iets mis. Probeer het opnieuw."
+    },
+    "time": {
+      "justNow": "zojuist"
+    },
+    "untitled": "Zonder titel"
+  },
+  "app": {
+    "userMenu": {
+      "account": "Account",
+      "appearance": "Weergave",
+      "light": "Licht",
+      "dark": "Donker",
+      "language": "Taal",
+      "logout": "Uitloggen"
+    },
+    "nav": {
+      "dashboard": "Dashboard",
+      "pages": "Pagina's",
+      "media": "Media",
+      "theme": "Thema",
+      "users": "Gebruikers",
+      "tokens": "API-tokens",
+      "settings": "Instellingen",
+      "aiChanges": "AI-wijzigingen",
+      "collections": "Collecties",
+      "content": "Inhoud",
+      "admin": "Beheer"
+    },
+    "dashboard": {
+      "title": "Dashboard",
+      "greeting": {
+        "morning": "Goedemorgen",
+        "afternoon": "Goedemiddag",
+        "evening": "Goedenavond",
+        "withName": "{greeting}, {name}"
+      },
+      "intro": "Dit gebeurt er op de site.",
+      "actions": {
+        "newPage": "Nieuwe pagina",
+        "mediaLibrary": "Mediabibliotheek",
+        "theme": "Thema"
+      },
+      "pending": {
+        "title": "Wacht op publicatie",
+        "description": "{count} pagina met wijzigingen die nog niet live zijn. | {count} pagina's met wijzigingen die nog niet live zijn.",
+        "empty": "Alles wat is bewerkt, staat live."
+      },
+      "status": {
+        "changes": "Wijzigingen",
+        "draft": "Concept"
+      },
+      "recent": {
+        "title": "Recent bewerkt",
+        "emptyTitle": "Nog geen pagina's",
+        "emptyDescription": "Maak de eerste pagina om te beginnen."
+      }
+    },
+    "error": {
+      "title": "Pagina niet gevonden",
+      "description": "Sorry, deze pagina kon niet worden gevonden."
+    },
+    "unsaved": {
+      "title": "Verlaten zonder op te slaan?",
+      "description": "Je wijzigingen sinds de laatste keer opslaan gaan verloren.",
+      "leave": "Verlaten"
+    },
+    "fields": {
+      "blocks": {
+        "count": "geen blokken | {count} blok | {count} blokken"
+      },
+      "file": {
+        "choose": "Bestand kiezen",
+        "change": "Bestand wijzigen"
+      },
+      "image": {
+        "choose": "Afbeelding kiezen",
+        "change": "Afbeelding wijzigen",
+        "changeNamed": "Afbeelding {filename} wijzigen",
+        "changeShort": "Wijzigen",
+        "remove": "Afbeelding weghalen",
+        "noAlt": "Geen alt-tekst",
+        "missing": "Afbeelding bestaat niet meer"
+      },
+      "link": {
+        "page": "Pagina",
+        "url": "URL",
+        "choose": "Link kiezen",
+        "missingPage": "Ontbrekende pagina",
+        "choosePage": "Kies een pagina",
+        "invalid": "Ongeldige link",
+        "searchPages": "Pagina's zoeken…",
+        "anchor": "Anker (optioneel), bijv. prijzen",
+        "urlPlaceholder": "https://… of /pad",
+        "newTab": "Openen in een nieuw tabblad",
+        "apply": "Toepassen",
+        "clear": "Link wissen"
+      },
+      "relation": {
+        "draft": "{title} (concept)",
+        "missing": "Ontbrekend item",
+        "placeholder": "{label} kiezen…"
+      },
+      "repeater": {
+        "item": "Item {number}",
+        "add": "Item toevoegen",
+        "collapse": "Inklappen",
+        "expand": "Uitklappen",
+        "moveUp": "Omhoog",
+        "moveDown": "Omlaag",
+        "max": "Maximum van {max} bereikt."
+      },
+      "richText": {
+        "bold": "Vet",
+        "italic": "Cursief",
+        "underline": "Onderstrepen",
+        "code": "Code",
+        "heading": "Kop",
+        "bulletList": "Opsomming",
+        "orderedList": "Genummerde lijst",
+        "blockquote": "Citaat",
+        "link": "Link"
+      }
+    }
+  }
+}

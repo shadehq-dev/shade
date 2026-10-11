@@ -10,6 +10,7 @@
  */
 import type { ContactSubmission } from '../schema'
 
+const { t } = useI18n()
 const submissions = ref<ContactSubmission[]>([])
 const selected = ref<ContactSubmission | null>(null)
 const unreadOnly = ref(false)
@@ -18,12 +19,12 @@ const unreadOnly = ref(false)
 <template>
   <UDashboardPanel id="contact-form-inbox" :default-size="30" resizable>
     <template #header>
-      <UDashboardNavbar title="Inbox">
+      <UDashboardNavbar :title="t('contactForm.inbox.title')">
         <template #leading>
           <UDashboardSidebarCollapse />
         </template>
         <template #right>
-          <USwitch v-model="unreadOnly" label="Unread only" />
+          <USwitch v-model="unreadOnly" :label="t('contactForm.inbox.unreadOnly')" />
         </template>
       </UDashboardNavbar>
     </template>
@@ -38,7 +39,7 @@ const unreadOnly = ref(false)
         <span class="font-medium" :class="{ 'text-highlighted': !submission.read }">{{ submission.name }}</span>
         <span class="truncate text-sm text-muted">{{ submission.message }}</span>
       </button>
-      <UEmpty v-if="!submissions.length" icon="i-lucide-inbox" description="No messages yet." />
+      <UEmpty v-if="!submissions.length" icon="i-lucide-inbox" :description="t('contactForm.inbox.empty')" />
     </template>
   </UDashboardPanel>
 
@@ -55,7 +56,7 @@ const unreadOnly = ref(false)
           {{ selected.message }}
         </p>
       </div>
-      <UEmpty v-else icon="i-lucide-mail" description="Select a message." />
+      <UEmpty v-else icon="i-lucide-mail" :description="t('contactForm.inbox.selectMessage')" />
     </template>
   </UDashboardPanel>
 </template>

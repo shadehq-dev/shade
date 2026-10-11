@@ -10,7 +10,7 @@ Claude implements features end to end: logic, admin UI, tests and docs. Dimitri 
 - Commit, push and merge only when asked. One PR per step, each leaving typecheck and tests green.
 - `pnpm lint` checks style and the folder rules (no server code in shared/admin/site parts); CI runs it.
 - Test what you build: Postgres integration tests for services, Playwright tests (`e2e/`, `pnpm test:e2e`) for admin screens.
-- Write admin text through translation keys (Dutch and English), once the admin i18n setup exists (0019).
+- Write admin text through translation keys, Dutch and English (0019): `t('<feature>.…')` with the texts in the feature's `admin/locales/{en,nl}.json` (the shell's in `apps/admin/i18n/locales`, a module's in its manifest's `admin.locales`). `apps/admin/scripts/locales.test.ts` checks that every key exists and both languages match.
 
 ## Direction (accepted, being implemented)
 Decisions 0009–0019 describe where the codebase is going. The stack below describes the code as it is today.

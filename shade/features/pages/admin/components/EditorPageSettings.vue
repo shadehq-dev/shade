@@ -9,6 +9,7 @@ import { UpdatePageMetaInput, type Page, type PageWithDraft } from '../../shared
 const props = defineProps<{ page: PageWithDraft }>()
 const emit = defineEmits<{ saved: [page: Page] }>()
 
+const { t } = useI18n()
 const can = useCan()
 const toast = useToast()
 const confirm = useConfirm()
@@ -27,9 +28,9 @@ async function onSubmit(event: FormSubmitEvent<UpdatePageMetaInput>) {
   const slugChanged = event.data.slug !== undefined && event.data.slug !== props.page.slug
   if (slugChanged && props.page.status === 'published') {
     const ok = await confirm({
-      title: 'Change the address of a live page?',
-      description: `Links to /${props.page.slug} from other websites and search engines will stop working.`,
-      confirmLabel: 'Change slug'
+      title: t('pages.settings.slugChange.confirmTitle'),
+      description: t('pages.settings.slugChange.confirmDescription', { slug: props.page.slug }),
+      confirmLabel: t('pages.settings.slugChange.confirmLabel')
     })
     if (!ok) return
   }
@@ -38,10 +39,10 @@ async function onSubmit(event: FormSubmitEvent<UpdatePageMetaInput>) {
     const page = await $fetch<Page>(`/api/pages/${props.page.id}`, { method: 'PATCH', body: event.data })
     emit('saved', page)
     toast.add({
-      title: 'Page settings saved',
+      title: t('pages.settings.saved'),
       description: props.page.status === 'published' && !props.page.hasUnpublishedChanges
-        ? 'The site will rebuild.'
-        : props.page.status === 'published' ? 'They go live with the next publish.' : undefined,
+        ? t('pages.settings.savedRebuild')
+        : props.page.status === 'published' ? t('pages.settings.savedNextPublish') : undefined,
       color: 'success'
     })
   } catch (error) {
@@ -49,7 +50,7 @@ async function onSubmit(event: FormSubmitEvent<UpdatePageMetaInput>) {
     const fieldErrors = apiFormErrors(error)
     if (api?.code === 'CONFLICT') form.value?.setErrors([{ name: 'slug', message: api.message }])
     else if (fieldErrors.length) form.value?.setErrors(fieldErrors)
-    else toast.add({ title: 'Could not save the page settings', description: apiErrorMessage(error), color: 'error' })
+    else toast.add({ title: t('pages.settings.saveFailed'), description: apiErrorMessage(error), color: 'error' })
   } finally {
     saving.value = false
   }
@@ -65,10 +66,10 @@ async function onSubmit(event: FormSubmitEvent<UpdatePageMetaInput>) {
     class="flex flex-col gap-4"
     @submit="onSubmit"
   >
-    <UFormField label="Title" name="title" required>
+    <UFormField :label="t('pages.fields.title')" name="title" required>
       <UInput v-model="state.title" class="w-full" />
     </UFormField>
-    <UFormField label="Slug" name="slug" help="Empty for the home page.">
+    <UFormField :label="t('pages.fields.slug')" name="slug" :help="t('pages.settings.slugHelp')">
       <UInput v-model="state.slug" class="w-full">
         <template #leading>
           <span class="text-muted">/</span>
@@ -76,24 +77,24 @@ async function onSubmit(event: FormSubmitEvent<UpdatePageMetaInput>) {
       </UInput>
     </UFormField>
 
-    <USeparator label="SEO" />
+    <USeparator :label="t('pages.settings.seo')" />
 
-    <UFormField label="SEO title" name="seo.title" help="Defaults to the page title.">
+    <UFormField :label="t('pages.fields.seoTitle')" name="seo.title" :help="t('pages.settings.seoTitleHelp')">
       <UInput v-model="state.seo.title" class="w-full" />
     </UFormField>
-    <UFormField label="Meta description" name="seo.description">
+    <UFormField :label="t('pages.fields.metaDescription')" name="seo.description">
       <UTextarea v-model="state.seo.description" :rows="3" class="w-full" />
     </UFormField>
-    <UFormField label="Social image" name="seo.image" help="Shown when the page is shared. Falls back to the site default.">
-      <FieldImage v-model="state.seo.image" :field="{ kind: 'image', name: 'image', label: 'Social image', aspectRatio: '1200/630' }" />
+    <UFormField :label="t('pages.fields.socialImage')" name="seo.image" :help="t('pages.settings.socialImageHelp')">
+      <FieldImage v-model="state.seo.image" :field="{ kind: 'image', name: 'image', label: t('pages.fields.socialImage'), aspectRatio: '1200/630' }" />
     </UFormField>
-    <UFormField label="Hide from search engines" name="seo.noindex">
+    <UFormField :label="t('pages.fields.noindex')" name="seo.noindex">
       <USwitch v-model="state.seo.noindex" />
     </UFormField>
 
     <UButton
       type="submit"
-      label="Save settings"
+      :label="t('pages.settings.save')"
       class="w-fit"
       :loading="saving"
     />

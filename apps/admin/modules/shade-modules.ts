@@ -1,5 +1,7 @@
+import type {} from '@nuxtjs/i18n'
 import { dirname, join, relative, resolve } from 'node:path'
 import { defineNuxtModule, extendPages } from 'nuxt/kit'
+import { ADMIN_LOCALES } from './shade-features'
 import type { ShadeConfig } from '@shadecms/shade/modules'
 
 export interface ClientModuleSidebarEntry {
@@ -31,6 +33,13 @@ export default defineNuxtModule({
     // Manifest paths are relative to the module's folder, `modules/<name>/` in the repository.
     const modulesDir = resolve(nuxt.options.rootDir, '../../modules')
     const pageFile = (moduleName: string, file: string) => resolve(modulesDir, moduleName, file)
+
+    nuxt.hook('i18n:registerModule', (register) => {
+      for (const module of config.modules) {
+        if (!module.admin?.locales) continue
+        register({ langDir: resolve(modulesDir, module.name, module.admin.locales), locales: ADMIN_LOCALES.map(code => ({ code, file: `${code}.json` })) })
+      }
+    })
 
     extendPages((pages) => {
       for (const module of config.modules) {

@@ -5,6 +5,7 @@ import type { ClientModuleSidebarEntry } from '~~/modules/shade-modules'
 
 const open = ref(false)
 const can = useCan()
+const { t } = useI18n()
 
 useDashboard()
 
@@ -14,24 +15,24 @@ interface SidebarLink extends NavigationMenuItem {
 }
 
 /** Content work: what editors use every day. */
-const content: SidebarLink[] = [
-  { label: 'Dashboard', icon: 'i-lucide-house', to: '/', exact: true },
-  { label: 'Pages', icon: 'i-lucide-file-text', to: '/pages', requires: 'pages.read' },
-  { label: 'Media', icon: 'i-lucide-image', to: '/media', requires: 'media.read' }
+const content = (): SidebarLink[] => [
+  { label: t('app.nav.dashboard'), icon: 'i-lucide-house', to: '/', exact: true },
+  { label: t('app.nav.pages'), icon: 'i-lucide-file-text', to: '/pages', requires: 'pages.read' },
+  { label: t('app.nav.media'), icon: 'i-lucide-image', to: '/media', requires: 'media.read' }
 ]
 
 /**
  * Running the site: only shown to roles that may manage it (admins by default).
  * The theme moves into the visual builder as its own full-page editor (stage 3); until then it lives here.
  */
-const admin: SidebarLink[] = [
-  { label: 'Theme', icon: 'i-lucide-palette', to: '/theme', requires: 'theme.update' },
-  { label: 'Users', icon: 'i-lucide-users', to: '/users', requires: 'users.read' },
-  { label: 'API tokens', icon: 'i-lucide-key-round', to: '/tokens', requires: 'tokens.read' },
-  { label: 'Settings', icon: 'i-lucide-settings', to: '/settings', requires: 'settings.read' }
+const admin = (): SidebarLink[] => [
+  { label: t('app.nav.theme'), icon: 'i-lucide-palette', to: '/theme', requires: 'theme.update' },
+  { label: t('app.nav.users'), icon: 'i-lucide-users', to: '/users', requires: 'users.read' },
+  { label: t('app.nav.tokens'), icon: 'i-lucide-key-round', to: '/tokens', requires: 'tokens.read' },
+  { label: t('app.nav.settings'), icon: 'i-lucide-settings', to: '/settings', requires: 'settings.read' }
 ]
 
-const aiChanges: SidebarLink = { label: 'AI changes', icon: 'i-lucide-sparkles', to: '/ai-changes', requires: 'pages.read' }
+const aiChanges = (): SidebarLink => ({ label: t('app.nav.aiChanges'), icon: 'i-lucide-sparkles', to: '/ai-changes', requires: 'pages.read' })
 
 function visible(items: SidebarLink[]): NavigationMenuItem[] {
   return items
@@ -55,7 +56,8 @@ const moduleLinks: SidebarLink[] = moduleSidebar.map(entry => ({
 }))
 
 // Collections from the content model and modules, grouped by `admin.group` (phase 09).
-const collectionLinks: SidebarLink[] = useCollections().groups.map(group => ({
+// Computed so the label of the ungrouped collections follows the admin language.
+const collectionLinks = computed<SidebarLink[]>(() => useCollections().groups.map(group => ({
   label: group.label,
   icon: 'i-lucide-database',
   defaultOpen: true,
@@ -66,14 +68,14 @@ const collectionLinks: SidebarLink[] = useCollections().groups.map(group => ({
       icon: collection.admin?.icon,
       to: `/collections/${collection.slug}`
     }))
-})).filter(group => group.children.length > 0)
+})).filter(group => group.children.length > 0))
 
-const contentLinks = computed(() => visible([...content, ...collectionLinks, aiChanges, ...moduleLinks]))
-const adminLinks = computed(() => visible(admin))
+const contentLinks = computed(() => visible([...content(), ...collectionLinks.value, aiChanges(), ...moduleLinks]))
+const adminLinks = computed(() => visible(admin()))
 
 const groups = computed<CommandPaletteGroup[]>(() => [
-  { id: 'content', label: 'Content', items: contentLinks.value.map(({ label, icon, to }) => ({ label, icon, to })) },
-  { id: 'admin', label: 'Admin', items: adminLinks.value.map(({ label, icon, to }) => ({ label, icon, to })) }
+  { id: 'content', label: t('app.nav.content'), items: contentLinks.value.map(({ label, icon, to }) => ({ label, icon, to })) },
+  { id: 'admin', label: t('app.nav.admin'), items: adminLinks.value.map(({ label, icon, to }) => ({ label, icon, to })) }
 ].filter(group => group.items.length > 0))
 </script>
 
@@ -107,7 +109,7 @@ const groups = computed<CommandPaletteGroup[]>(() => [
 
         <div v-if="adminLinks.length" class="mt-auto flex flex-col gap-1">
           <p v-if="!collapsed" class="px-2.5 text-xs font-medium text-dimmed">
-            Admin
+            {{ t('app.nav.admin') }}
           </p>
           <USeparator v-else />
           <UNavigationMenu

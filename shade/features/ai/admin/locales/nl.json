@@ -1,0 +1,27 @@
+{
+  "ai": {
+    "changes": {
+      "title": "AI-wijzigingen",
+      "awaitingReviewOnly": "Alleen wachtend op controle",
+      "actions": {
+        "openInEditor": "Openen in de editor",
+        "viewChanges": "Wijzigingen bekijken",
+        "revert": "Terugdraaien"
+      },
+      "columns": {
+        "page": "Pagina",
+        "aiUser": "AI-gebruiker",
+        "note": "Notitie",
+        "when": "Wanneer",
+        "state": "Status"
+      },
+      "states": {
+        "published": "Gepubliceerd",
+        "awaitingReview": "Wacht op controle",
+        "superseded": "Vervangen"
+      },
+      "diffTitle": "Wijzigingen",
+      "comparing": "{title}: vergeleken met de vorige versie."
+    }
+  }
+}

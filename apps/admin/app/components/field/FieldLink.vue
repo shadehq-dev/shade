@@ -10,9 +10,10 @@ import { LinkValue, type FieldOf, type PageSummary, type Paginated } from '@shad
  */
 const props = defineProps<{ field: FieldOf<'link'>, path?: string }>()
 const model = defineModel<LinkValue | null>()
+const { t } = useI18n()
 
 const kinds = computed(() => props.field.allow ?? ['page', 'url'])
-const tabs = computed(() => kinds.value.map(value => ({ label: value === 'page' ? 'Page' : 'URL', value })))
+const tabs = computed(() => kinds.value.map(value => ({ label: value === 'page' ? t('app.fields.link.page') : t('app.fields.link.url'), value })))
 
 const open = ref(false)
 const kind = ref<'page' | 'url'>('page')
@@ -38,7 +39,7 @@ watch(open, (isOpen) => {
 const pageTitles = useState<Record<string, { title: string, slug: string }>>('field-link-pages', () => ({}))
 
 function remember(items: readonly { id: string, title: string, slug: string }[]) {
-  pageTitles.value = { ...pageTitles.value, ...Object.fromEntries(items.map(page => [page.id, { title: page.title || 'Untitled', slug: page.slug }])) }
+  pageTitles.value = { ...pageTitles.value, ...Object.fromEntries(items.map(page => [page.id, { title: page.title || t('common.untitled'), slug: page.slug }])) }
 }
 
 // Page options: searched on the server while the popover is open.
@@ -73,7 +74,7 @@ watch(linkedPageId, async (id) => {
 }, { immediate: true })
 
 const pageOptions = computed(() => {
-  const items = pages.value.map(page => ({ label: page.title || 'Untitled', description: `/${page.slug}`, value: page.id }))
+  const items = pages.value.map(page => ({ label: page.title || t('common.untitled'), description: `/${page.slug}`, value: page.id }))
   const linked = linkedPageId.value ? pageTitles.value[linkedPageId.value] : undefined
   if (linked && linkedPageId.value && !items.some(item => item.value === linkedPageId.value)) {
     items.unshift({ label: linked.title, description: `/${linked.slug}`, value: linkedPageId.value })
@@ -83,9 +84,9 @@ const pageOptions = computed(() => {
 
 const label = computed(() => {
   const value = model.value
-  if (!value) return 'Choose link'
+  if (!value) return t('app.fields.link.choose')
   if (value.kind === 'url') return value.url
-  const title = pageTitles.value[value.pageId]?.title ?? (missing.value ? 'Missing page' : 'Page')
+  const title = pageTitles.value[value.pageId]?.title ?? (missing.value ? t('app.fields.link.missingPage') : t('app.fields.link.page'))
   return value.anchor ? `${title} #${value.anchor}` : title
 })
 
@@ -95,7 +96,7 @@ function apply() {
     : { kind: 'url', url: url.value.trim(), newTab: newTab.value }
   const parsed = LinkValue.safeParse(candidate)
   if (!parsed.success) {
-    error.value = kind.value === 'page' && !pageId.value ? 'Choose a page' : parsed.error.issues[0]?.message ?? 'Invalid link'
+    error.value = kind.value === 'page' && !pageId.value ? t('app.fields.link.choosePage') : parsed.error.issues[0]?.message ?? t('app.fields.link.invalid')
     return
   }
   model.value = parsed.data
@@ -128,11 +129,11 @@ function apply() {
               v-model:search-term="search"
               :items="pageOptions"
               value-key="value"
-              placeholder="Search pages…"
+              :placeholder="t('app.fields.link.searchPages')"
               ignore-filter
               class="w-full"
             />
-            <UInput v-model="anchor" placeholder="Anchor (optional), e.g. pricing" class="w-full">
+            <UInput v-model="anchor" :placeholder="t('app.fields.link.anchor')" class="w-full">
               <template #leading>
                 <span class="text-muted">#</span>
               </template>
@@ -141,11 +142,11 @@ function apply() {
           <UInput
             v-else
             v-model="url"
-            placeholder="https://… or /path"
+            :placeholder="t('app.fields.link.urlPlaceholder')"
             class="w-full"
             @keydown.enter.prevent="apply"
           />
-          <USwitch v-model="newTab" label="Open in a new tab" />
+          <USwitch v-model="newTab" :label="t('app.fields.link.newTab')" />
           <p v-if="error" class="text-sm text-error">
             {{ error }}
           </p>
@@ -153,10 +154,10 @@ function apply() {
             <UButton
               color="neutral"
               variant="ghost"
-              label="Cancel"
+              :label="t('common.actions.cancel')"
               @click="open = false"
             />
-            <UButton label="Apply" @click="apply" />
+            <UButton :label="t('app.fields.link.apply')" @click="apply" />
           </div>
         </div>
       </template>
@@ -166,7 +167,7 @@ function apply() {
       color="neutral"
       variant="ghost"
       icon="i-lucide-x"
-      aria-label="Clear link"
+      :aria-label="t('app.fields.link.clear')"
       @click="model = null"
     />
   </div>

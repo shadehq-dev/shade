@@ -14,6 +14,7 @@ const props = defineProps<{
   page: PageWithDraft | null
 }>()
 
+const { t } = useI18n()
 const editor = useEditor()
 const tab = ref<'block' | 'page'>('block')
 
@@ -26,7 +27,7 @@ const definition = computed(() => selected.value ? props.definitions.get(selecte
   <div class="flex flex-col gap-4">
     <UTabs
       v-model="tab"
-      :items="[{ label: 'Block', value: 'block' }, { label: 'Page', value: 'page' }]"
+      :items="[{ label: t('pages.editor.inspectorTabs.block'), value: 'block' }, { label: t('pages.editor.inspectorTabs.page'), value: 'page' }]"
       :content="false"
       size="sm"
     />
@@ -41,7 +42,7 @@ const definition = computed(() => selected.value ? props.definitions.get(selecte
             size="sm"
             color="neutral"
             variant="ghost"
-            aria-label="Duplicate"
+            :aria-label="t('pages.editor.duplicate')"
             @click="editor.duplicate(selected.id)"
           />
           <UButton
@@ -49,12 +50,12 @@ const definition = computed(() => selected.value ? props.definitions.get(selecte
             size="sm"
             color="error"
             variant="ghost"
-            aria-label="Remove"
+            :aria-label="t('common.actions.remove')"
             @click="editor.remove(selected.id)"
           />
         </div>
 
-        <UFormField v-if="definition.variants.length > 1" label="Style">
+        <UFormField v-if="definition.variants.length > 1" :label="t('pages.editor.style')">
           <USelect
             :model-value="selected.variant ?? definition.defaultVariant"
             :items="definition.variants.map(v => ({ label: v.label, value: v.value }))"
@@ -74,8 +75,8 @@ const definition = computed(() => selected.value ? props.definitions.get(selecte
       <UEmpty
         v-else
         icon="i-lucide-mouse-pointer-click"
-        title="No block selected"
-        description="Click a block in the preview or the outline."
+        :title="t('pages.editor.noSelection.title')"
+        :description="t('pages.editor.noSelection.description')"
       />
     </template>
 

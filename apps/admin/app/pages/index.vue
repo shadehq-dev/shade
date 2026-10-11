@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import type { PageSummary, Paginated } from '@shadecms/shade/schema'
 
-useSeoMeta({ title: 'Dashboard' })
+const { t } = useI18n()
+
+useSeoMeta({ title: () => t('app.dashboard.title') })
 
 const can = useCan()
 const { user } = useSession()
@@ -27,24 +29,24 @@ const { data: recent, status: recentStatus } = useFetch<Paginated<PageSummary>>(
 
 const greeting = computed(() => {
   const hour = new Date().getHours()
-  const part = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
+  const part = hour < 12 ? t('app.dashboard.greeting.morning') : hour < 18 ? t('app.dashboard.greeting.afternoon') : t('app.dashboard.greeting.evening')
   const first = user.value?.name.split(' ')[0]
-  return first ? `${part}, ${first}` : part
+  return first ? t('app.dashboard.greeting.withName', { greeting: part, name: first }) : part
 })
 
 const createOpen = ref(false)
 
 const quickActions = computed(() => [
-  { label: 'New page', icon: 'i-lucide-file-plus', onClick: () => { createOpen.value = true }, show: can('pages.create') },
-  { label: 'Media library', icon: 'i-lucide-image', to: '/media', show: can('media.read') },
-  { label: 'Theme', icon: 'i-lucide-palette', to: '/theme', show: can('theme.update') }
+  { label: t('app.dashboard.actions.newPage'), icon: 'i-lucide-file-plus', onClick: () => { createOpen.value = true }, show: can('pages.create') },
+  { label: t('app.dashboard.actions.mediaLibrary'), icon: 'i-lucide-image', to: '/media', show: can('media.read') },
+  { label: t('app.dashboard.actions.theme'), icon: 'i-lucide-palette', to: '/theme', show: can('theme.update') }
 ].filter(action => action.show))
 </script>
 
 <template>
   <UDashboardPanel id="home">
     <template #header>
-      <UDashboardNavbar title="Dashboard">
+      <UDashboardNavbar :title="t('app.dashboard.title')">
         <template #leading>
           <UDashboardSidebarCollapse />
         </template>
@@ -58,7 +60,7 @@ const quickActions = computed(() => [
             {{ greeting }}
           </h1>
           <p class="text-sm text-muted">
-            Here is what is happening on the site.
+            {{ t('app.dashboard.intro') }}
           </p>
         </div>
 
@@ -77,16 +79,16 @@ const quickActions = computed(() => [
 
         <div v-if="canReadPages" class="grid gap-6 lg:grid-cols-2">
           <UPageCard
-            title="Waiting to be published"
-            :description="pending.total ? `${pending.total} page${pending.total === 1 ? '' : 's'} with changes that are not live yet.` : 'Everything that was edited is live.'"
+            :title="t('app.dashboard.pending.title')"
+            :description="pending.total ? t('app.dashboard.pending.description', pending.total) : t('app.dashboard.pending.empty')"
             variant="subtle"
           >
             <ul v-if="pending.items.length" class="flex flex-col divide-y divide-default">
               <li v-for="page in pending.items" :key="page.id">
                 <NuxtLink :to="`/pages/${page.id}`" class="flex items-center gap-3 py-2 hover:text-highlighted">
                   <UIcon name="i-lucide-file-pen" class="size-4 shrink-0 text-warning" />
-                  <span class="min-w-0 flex-1 truncate font-medium">{{ page.title || 'Untitled' }}</span>
-                  <UBadge :color="page.status === 'published' ? 'warning' : 'neutral'" variant="subtle" :label="page.status === 'published' ? 'Changes' : 'Draft'" />
+                  <span class="min-w-0 flex-1 truncate font-medium">{{ page.title || t('common.untitled') }}</span>
+                  <UBadge :color="page.status === 'published' ? 'warning' : 'neutral'" variant="subtle" :label="page.status === 'published' ? t('app.dashboard.status.changes') : t('app.dashboard.status.draft')" />
                   <span class="shrink-0 text-xs text-muted">{{ timeAgo(page.updatedAt) }}</span>
                 </NuxtLink>
               </li>
@@ -94,12 +96,12 @@ const quickActions = computed(() => [
             <USkeleton v-else-if="pendingStatus === 'pending'" class="h-16 w-full" />
           </UPageCard>
 
-          <UPageCard title="Recently edited" variant="subtle">
+          <UPageCard :title="t('app.dashboard.recent.title')" variant="subtle">
             <ul v-if="recent.items.length" class="flex flex-col divide-y divide-default">
               <li v-for="page in recent.items" :key="page.id">
                 <NuxtLink :to="`/pages/${page.id}`" class="flex items-center gap-3 py-2 hover:text-highlighted">
                   <UIcon name="i-lucide-file-text" class="size-4 shrink-0 text-muted" />
-                  <span class="min-w-0 flex-1 truncate font-medium">{{ page.title || 'Untitled' }}</span>
+                  <span class="min-w-0 flex-1 truncate font-medium">{{ page.title || t('common.untitled') }}</span>
                   <span class="shrink-0 font-mono text-xs text-muted">/{{ page.slug }}</span>
                   <span class="w-20 shrink-0 text-right text-xs text-muted">{{ timeAgo(page.updatedAt) }}</span>
                 </NuxtLink>
@@ -109,8 +111,8 @@ const quickActions = computed(() => [
             <UEmpty
               v-else
               icon="i-lucide-file-text"
-              title="No pages yet"
-              description="Create the first page to get started."
+              :title="t('app.dashboard.recent.emptyTitle')"
+              :description="t('app.dashboard.recent.emptyDescription')"
             />
           </UPageCard>
         </div>

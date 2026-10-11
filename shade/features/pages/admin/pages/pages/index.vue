@@ -3,7 +3,9 @@ import type { DropdownMenuItem, TableColumn } from '@nuxt/ui'
 import type { PageStatus, PageSummary } from '../../../shared/pages'
 import type { Paginated } from '../../../../../platform/common'
 
-useSeoMeta({ title: 'Pages' })
+const { t, locale } = useI18n()
+
+useSeoMeta({ title: () => t('pages.title') })
 
 const UBadge = resolveComponent('UBadge')
 const UButton = resolveComponent('UButton')
@@ -48,11 +50,11 @@ function toggleSort(column: SortColumn) {
   }
 }
 
-const statusFilter = [
-  { label: 'All', value: 'all' },
-  { label: 'Published', value: 'published' },
-  { label: 'Draft', value: 'draft' }
-]
+const statusFilter = computed(() => [
+  { label: t('pages.list.filter.all'), value: 'all' },
+  { label: t('pages.list.filter.published'), value: 'published' },
+  { label: t('pages.list.filter.draft'), value: 'draft' }
+])
 
 // The live URL needs the site URL; editors without `settings.read` simply get no "View on site".
 const { data: settings } = useFetch<{ siteUrl: string }>('/api/settings', {
@@ -67,7 +69,7 @@ async function publish(summary: PageSummary): Promise<boolean> {
     return true
   } catch (error) {
     const issues = apiErrorOf(error)?.issues?.map(issue => issue.message).slice(0, 3).join(' · ')
-    toast.add({ title: `Could not publish "${summary.title}"`, description: issues || apiErrorMessage(error), color: 'error' })
+    toast.add({ title: t('pages.list.publishFailed', { title: summary.title }), description: issues || apiErrorMessage(error), color: 'error' })
     return false
   }
 }
@@ -77,7 +79,7 @@ async function unpublish(summary: PageSummary): Promise<boolean> {
     await $fetch(`/api/pages/${summary.id}/unpublish`, { method: 'POST' })
     return true
   } catch (error) {
-    toast.add({ title: `Could not unpublish "${summary.title}"`, description: apiErrorMessage(error), color: 'error' })
+    toast.add({ title: t('pages.list.unpublish.failed', { title: summary.title }), description: apiErrorMessage(error), color: 'error' })
     return false
   }
 }
@@ -88,51 +90,51 @@ async function remove(summary: PageSummary): Promise<boolean> {
     return true
   } catch (error) {
     // A CONFLICT names the pages, navigation or footer that still link here.
-    toast.add({ title: `Could not delete "${summary.title}"`, description: apiErrorMessage(error), color: 'error' })
+    toast.add({ title: t('pages.list.delete.failed', { title: summary.title }), description: apiErrorMessage(error), color: 'error' })
     return false
   }
 }
 
 function rowActions(summary: PageSummary): DropdownMenuItem[] {
   return [
-    { label: 'Edit', icon: 'i-lucide-pencil', to: `/pages/${summary.id}` },
+    { label: t('common.actions.edit'), icon: 'i-lucide-pencil', to: `/pages/${summary.id}` },
     {
-      label: 'View on site',
+      label: t('pages.list.actions.viewOnSite'),
       icon: 'i-lucide-external-link',
       disabled: summary.status !== 'published' || !settings.value.siteUrl,
       onSelect: () => void window.open(liveUrl(summary), '_blank', 'noopener')
     },
     {
-      label: 'Unpublish',
+      label: t('pages.list.actions.unpublish'),
       icon: 'i-lucide-eye-off',
       disabled: !can('pages.publish') || summary.status !== 'published',
       onSelect: async () => {
         const ok = await confirm({
-          title: `Unpublish "${summary.title}"?`,
-          description: 'The page is taken off the site at the next rebuild. Its versions are kept.',
-          confirmLabel: 'Unpublish'
+          title: t('pages.list.unpublish.confirmTitle', { title: summary.title }),
+          description: t('pages.list.unpublish.confirmDescription'),
+          confirmLabel: t('pages.list.actions.unpublish')
         })
         if (ok && await unpublish(summary)) {
-          toast.add({ title: `"${summary.title}" unpublished`, color: 'success' })
+          toast.add({ title: t('pages.list.unpublish.done', { title: summary.title }), color: 'success' })
           await refresh()
         }
       }
     },
     { type: 'separator' },
     {
-      label: 'Delete',
+      label: t('common.actions.delete'),
       icon: 'i-lucide-trash',
       color: 'error',
       disabled: !can('pages.delete'),
       onSelect: async () => {
         const ok = await confirm({
-          title: `Delete "${summary.title}"?`,
-          description: 'The page and its whole history are deleted. This cannot be undone.',
-          confirmLabel: 'Delete',
+          title: t('pages.list.delete.confirmTitle', { title: summary.title }),
+          description: t('pages.list.delete.confirmDescription'),
+          confirmLabel: t('common.actions.delete'),
           danger: true
         })
         if (ok && await remove(summary)) {
-          toast.add({ title: `"${summary.title}" deleted`, color: 'success' })
+          toast.add({ title: t('pages.list.delete.done', { title: summary.title }), color: 'success' })
           await refresh()
         }
       }
@@ -149,106 +151,104 @@ const sortHeader = (label: string, column: SortColumn) => () => h(UButton, {
   onClick: () => toggleSort(column)
 })
 
-const columns: TableColumn<PageSummary>[] = [
+const columns = computed<TableColumn<PageSummary>[]>(() => [
   {
     id: 'select',
     header: ({ table }) => h(UCheckbox, {
       'modelValue': table.getIsSomePageRowsSelected() ? 'indeterminate' : table.getIsAllPageRowsSelected(),
       'onUpdate:modelValue': (value: boolean | 'indeterminate') => table.toggleAllPageRowsSelected(!!value),
-      'ariaLabel': 'Select all'
+      'ariaLabel': t('pages.list.columns.selectAll')
     }),
     cell: ({ row }) => h(UCheckbox, {
       'modelValue': row.getIsSelected(),
       'onUpdate:modelValue': (value: boolean | 'indeterminate') => row.toggleSelected(!!value),
-      'ariaLabel': 'Select row'
+      'ariaLabel': t('pages.list.columns.selectRow')
     })
   },
   {
     accessorKey: 'title',
-    header: sortHeader('Title', 'title'),
+    header: sortHeader(t('pages.list.columns.title'), 'title'),
     cell: ({ row }) => h('div', undefined, [
-      h(resolveComponent('NuxtLink'), { to: `/pages/${row.original.id}`, class: 'font-medium text-highlighted hover:underline' }, () => row.original.title || 'Untitled'),
+      h(resolveComponent('NuxtLink'), { to: `/pages/${row.original.id}`, class: 'font-medium text-highlighted hover:underline' }, () => row.original.title || t('pages.untitled')),
       h('p', { class: 'text-muted' }, `/${row.original.slug}`)
     ])
   },
   {
     accessorKey: 'status',
-    header: 'Status',
+    header: t('pages.list.columns.status'),
     cell: ({ row }) => h('div', { class: 'flex items-center gap-1.5' }, [
-      h(UBadge, { variant: 'subtle', color: row.original.status === 'published' ? 'success' : 'neutral', class: 'capitalize' }, () => row.original.status),
+      h(UBadge, { variant: 'subtle', color: row.original.status === 'published' ? 'success' : 'neutral', class: 'capitalize' }, () => row.original.status === 'published' ? t('pages.list.status.published') : t('pages.list.status.draft')),
       row.original.hasUnpublishedChanges && row.original.status === 'published'
-        ? h(UBadge, { variant: 'outline', color: 'warning' }, () => 'Changes')
+        ? h(UBadge, { variant: 'outline', color: 'warning' }, () => t('pages.list.status.changes'))
         : null
     ])
   },
   {
     accessorKey: 'updatedAt',
-    header: sortHeader('Updated', 'updatedAt'),
-    cell: ({ row }) => h('span', { title: new Date(row.original.updatedAt).toLocaleString() }, timeAgo(row.original.updatedAt))
+    header: sortHeader(t('pages.list.columns.updated'), 'updatedAt'),
+    cell: ({ row }) => h('span', { title: new Date(row.original.updatedAt).toLocaleString(locale.value) }, timeAgo(row.original.updatedAt))
   },
   {
     id: 'actions',
     cell: ({ row }) => h('div', { class: 'text-right' }, h(UDropdownMenu, { items: rowActions(row.original), content: { align: 'end' } }, () =>
-      h(UButton, { icon: 'i-lucide-ellipsis-vertical', color: 'neutral', variant: 'ghost', ariaLabel: 'Actions' })
+      h(UButton, { icon: 'i-lucide-ellipsis-vertical', color: 'neutral', variant: 'ghost', ariaLabel: t('pages.list.columns.actions') })
     ))
   }
-]
+])
 
 const selected = computed(() => data.value.items.filter(item => rowSelection.value[item.id]))
 const selectedCount = computed(() => selected.value.length)
 
 /** Runs `action` over pages one by one (each reports its own error), then reports the total. */
-async function bulk(verb: string, action: (summary: PageSummary) => Promise<boolean>, items: PageSummary[]) {
+async function bulk(message: (done: number, total: number) => string, action: (summary: PageSummary) => Promise<boolean>, items: PageSummary[]) {
   let done = 0
   for (const item of items) {
     if (await action(item)) done++
   }
   if (done) {
-    toast.add({ title: `${verb} ${done} of ${items.length} page${items.length === 1 ? '' : 's'}`, color: done === items.length ? 'success' : 'warning' })
+    toast.add({ title: message(done, items.length), color: done === items.length ? 'success' : 'warning' })
   }
   rowSelection.value = {}
   await refresh()
 }
 
-const plural = (count: number) => `${count} page${count === 1 ? '' : 's'}`
-
 const bulkActions = computed<DropdownMenuItem[]>(() => [
   {
-    label: 'Publish',
+    label: t('pages.list.actions.publish'),
     icon: 'i-lucide-upload',
     disabled: !can('pages.publish'),
-    onSelect: () => bulk('Published', publish, selected.value)
+    onSelect: () => bulk((done, total) => t('pages.list.bulk.published', { done, total }, total), publish, selected.value)
   },
   {
-    label: 'Unpublish',
+    label: t('pages.list.actions.unpublish'),
     icon: 'i-lucide-eye-off',
     disabled: !can('pages.publish'),
     onSelect: async () => {
       const items = selected.value.filter(item => item.status === 'published')
       if (!items.length) {
-        toast.add({ title: 'None of the selected pages are published' })
+        toast.add({ title: t('pages.list.bulk.noneSelectedPublished') })
         return
       }
-      if (await confirm({ title: `Unpublish ${plural(items.length)}?`, confirmLabel: 'Unpublish' })) {
-        await bulk('Unpublished', unpublish, items)
+      if (await confirm({ title: t('pages.list.bulk.unpublishTitle', { count: items.length }, items.length), confirmLabel: t('pages.list.actions.unpublish') })) {
+        await bulk((done, total) => t('pages.list.bulk.unpublished', { done, total }, total), unpublish, items)
       }
     }
   },
   { type: 'separator' },
   {
-    label: 'Delete',
+    label: t('common.actions.delete'),
     icon: 'i-lucide-trash',
     color: 'error',
     disabled: !can('pages.delete'),
     onSelect: async () => {
       const items = selected.value
       const ok = await confirm({
-        title: `Delete ${plural(items.length)}?`,
-        description: 'Pages that are still linked from other pages, the navigation or the footer are skipped. This cannot be undone.',
-        confirmLabel: 'Delete',
+        title: t('pages.list.bulk.deleteTitle', { count: items.length }, items.length),
+        description: t('pages.list.bulk.deleteDescription'),
+        confirmLabel: t('common.actions.delete'),
         danger: true
       })
-      if (ok) await bulk('Deleted', remove, items)
+      if (ok) await bulk((done, total) => t('pages.list.bulk.deleted', { done, total }, total), remove, items)
     }
   }
 ])
@@ -259,14 +259,14 @@ const createOpen = ref(false)
 <template>
   <UDashboardPanel id="pages">
     <template #header>
-      <UDashboardNavbar title="Pages">
+      <UDashboardNavbar :title="t('pages.title')">
         <template #leading>
           <UDashboardSidebarCollapse />
         </template>
         <template #right>
           <UButton
             v-if="can('pages.create')"
-            label="New page"
+            :label="t('pages.list.newPage')"
             icon="i-lucide-plus"
             @click="createOpen = true"
           />
@@ -278,7 +278,7 @@ const createOpen = ref(false)
           <UInput
             v-model="search"
             icon="i-lucide-search"
-            placeholder="Search title or slug…"
+            :placeholder="t('pages.list.searchPlaceholder')"
             class="-ms-1 max-w-sm"
           />
           <USelect
@@ -293,7 +293,7 @@ const createOpen = ref(false)
             <UButton
               color="neutral"
               variant="outline"
-              :label="`${selectedCount} selected`"
+              :label="t('pages.list.selected', { count: selectedCount })"
               trailing-icon="i-lucide-chevron-down"
             />
           </UDropdownMenu>
@@ -312,8 +312,8 @@ const createOpen = ref(false)
       <UEmpty
         v-if="!loading && !data.items.length"
         icon="i-lucide-file-text"
-        :title="search || status !== 'all' ? 'No pages match' : 'No pages yet'"
-        :description="search || status !== 'all' ? 'Try another search or filter.' : 'Create the first page of the site.'"
+        :title="search || status !== 'all' ? t('pages.list.empty.filteredTitle') : t('pages.list.empty.title')"
+        :description="search || status !== 'all' ? t('pages.list.empty.filteredDescription') : t('pages.list.empty.description')"
       />
       <div class="flex justify-end">
         <UPagination v-model:page="page" :items-per-page="data.perPage" :total="data.total" />

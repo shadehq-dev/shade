@@ -1,0 +1,96 @@
+{
+  "entries": {
+    "actions": {
+      "publish": "Publiceren",
+      "unpublish": "Offline halen"
+    },
+    "status": {
+      "draft": "concept",
+      "published": "gepubliceerd"
+    },
+    "errors": {
+      "unknownCollection": "Onbekende collectie"
+    },
+    "values": {
+      "yes": "Ja",
+      "no": "Nee",
+      "pageLink": "Paginalink",
+      "linked": "Gekoppeld",
+      "linkedCount": "{count} gekoppeld",
+      "attached": "Bijgevoegd",
+      "items": "{count} item | {count} items"
+    },
+    "list": {
+      "fallbackTitle": "Collectie",
+      "new": "Nieuw: {name}",
+      "search": "Zoeken…",
+      "searchUnavailable": "Zoeken is niet beschikbaar",
+      "selected": "{count} geselecteerd",
+      "selectAll": "Alles selecteren",
+      "selectRow": "Rij selecteren",
+      "untitled": "Zonder titel",
+      "changes": "Wijzigingen",
+      "count": "{count} {singular} | {count} {plural}",
+      "columns": {
+        "status": "Status",
+        "updated": "Bijgewerkt",
+        "created": "Aangemaakt",
+        "published": "Gepubliceerd"
+      },
+      "filters": {
+        "anyStatus": "Elke status",
+        "published": "Gepubliceerd",
+        "draft": "Concept",
+        "any": "{name}: alle"
+      },
+      "empty": {
+        "noMatches": "Niets gevonden",
+        "none": "Nog geen {name}",
+        "tryAnother": "Probeer een andere zoekterm of filter."
+      },
+      "bulk": {
+        "publish": {
+          "done": "{label} gepubliceerd",
+          "failed": "Eén item kon niet worden gepubliceerd"
+        },
+        "unpublish": {
+          "confirm": "{label} offline halen?",
+          "done": "{label} offline gehaald",
+          "failed": "Eén item kon niet offline worden gehaald"
+        },
+        "delete": {
+          "confirm": "{label} verwijderen?",
+          "description": "Items waarnaar elders nog wordt verwezen, worden overgeslagen. Dit kan niet ongedaan worden gemaakt.",
+          "done": "{label} verwijderd",
+          "failed": "Eén item kon niet worden verwijderd"
+        }
+      }
+    },
+    "edit": {
+      "fallbackTitle": "Item",
+      "saveDraft": "Concept opslaan",
+      "unsaved": "Niet opgeslagen",
+      "unpublishedChanges": "Niet-gepubliceerde wijzigingen",
+      "history": "Versiegeschiedenis",
+      "draftSaved": "Concept opgeslagen",
+      "saved": "Opgeslagen",
+      "published": "Gepubliceerd",
+      "siteWillRebuild": "De site wordt opnieuw opgebouwd.",
+      "saveFailed": "Opslaan is mislukt",
+      "publishFailed": "Publiceren is mislukt",
+      "checkFields": "Controleer de gemarkeerde velden.",
+      "unpublishConfirm": "Dit item ({name}) offline halen?",
+      "unpublished": "Offline gehaald",
+      "unpublishFailed": "Offline halen is mislukt",
+      "deleteConfirm": "\"{title}\" verwijderen?",
+      "deleteDescription": "Het item en de hele geschiedenis ervan worden verwijderd. Dit kan niet ongedaan worden gemaakt.",
+      "deleted": "Verwijderd",
+      "deleteFailed": "Verwijderen is mislukt",
+      "conflict": {
+        "title": "Iemand anders heeft dit item opgeslagen",
+        "description": "Laad hun versie opnieuw (je niet-opgeslagen wijzigingen gaan verloren), of bewerk verder en neem je wijzigingen eerst over.",
+        "reload": "Hun versie laden"
+      }
+    }
+  }
+}

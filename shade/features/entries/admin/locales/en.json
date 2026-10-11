@@ -1,0 +1,96 @@
+{
+  "entries": {
+    "actions": {
+      "publish": "Publish",
+      "unpublish": "Unpublish"
+    },
+    "status": {
+      "draft": "draft",
+      "published": "published"
+    },
+    "errors": {
+      "unknownCollection": "Unknown collection"
+    },
+    "values": {
+      "yes": "Yes",
+      "no": "No",
+      "pageLink": "Page link",
+      "linked": "Linked",
+      "linkedCount": "{count} linked",
+      "attached": "Attached",
+      "items": "{count} item | {count} items"
+    },
+    "list": {
+      "fallbackTitle": "Collection",
+      "new": "New {name}",
+      "search": "Search…",
+      "searchUnavailable": "Search is unavailable",
+      "selected": "{count} selected",
+      "selectAll": "Select all",
+      "selectRow": "Select row",
+      "untitled": "Untitled",
+      "changes": "Changes",
+      "count": "{count} {singular} | {count} {plural}",
+      "columns": {
+        "status": "Status",
+        "updated": "Updated",
+        "created": "Created",
+        "published": "Published"
+      },
+      "filters": {
+        "anyStatus": "Any status",
+        "published": "Published",
+        "draft": "Draft",
+        "any": "Any {name}"
+      },
+      "empty": {
+        "noMatches": "Nothing matches",
+        "none": "No {name} yet",
+        "tryAnother": "Try another search or filter."
+      },
+      "bulk": {
+        "publish": {
+          "done": "Published {label}",
+          "failed": "Could not publish one item"
+        },
+        "unpublish": {
+          "confirm": "Unpublish {label}?",
+          "done": "Unpublished {label}",
+          "failed": "Could not unpublish one item"
+        },
+        "delete": {
+          "confirm": "Delete {label}?",
+          "description": "Items that are still referenced elsewhere are skipped. This cannot be undone.",
+          "done": "Deleted {label}",
+          "failed": "Could not delete one item"
+        }
+      }
+    },
+    "edit": {
+      "fallbackTitle": "Entry",
+      "saveDraft": "Save draft",
+      "unsaved": "Unsaved",
+      "unpublishedChanges": "Unpublished changes",
+      "history": "History",
+      "draftSaved": "Draft saved",
+      "saved": "Saved",
+      "published": "Published",
+      "siteWillRebuild": "The site will rebuild.",
+      "saveFailed": "Could not save",
+      "publishFailed": "Could not publish",
+      "checkFields": "Check the highlighted fields.",
+      "unpublishConfirm": "Unpublish this {name}?",
+      "unpublished": "Unpublished",
+      "unpublishFailed": "Could not unpublish",
+      "deleteConfirm": "Delete \"{title}\"?",
+      "deleteDescription": "The entry and its whole history are deleted. This cannot be undone.",
+      "deleted": "Deleted",
+      "deleteFailed": "Could not delete",
+      "conflict": {
+        "title": "Someone else saved this entry",
+        "description": "Reload their version (your unsaved changes are lost), or keep editing and copy your changes over first.",
+        "reload": "Reload their version"
+      }
+    }
+  }
+}

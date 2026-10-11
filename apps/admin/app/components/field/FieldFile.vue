@@ -8,6 +8,7 @@ import type { FieldOf, ImageValue } from '@shadecms/shade/schema'
  */
 defineProps<{ field: FieldOf<'file'> }>()
 const model = defineModel<ImageValue | null>()
+const { t } = useI18n()
 </script>
 
 <template>
@@ -15,6 +16,6 @@ const model = defineModel<ImageValue | null>()
     color="neutral"
     variant="outline"
     icon="i-lucide-paperclip"
-    :label="model ? 'Change file' : 'Choose file'"
+    :label="model ? t('app.fields.file.change') : t('app.fields.file.choose')"
   />
 </template>

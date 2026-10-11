@@ -1,0 +1,27 @@
+{
+  "ai": {
+    "changes": {
+      "title": "AI changes",
+      "awaitingReviewOnly": "Awaiting review only",
+      "actions": {
+        "openInEditor": "Open in editor",
+        "viewChanges": "View changes",
+        "revert": "Revert"
+      },
+      "columns": {
+        "page": "Page",
+        "aiUser": "AI user",
+        "note": "Note",
+        "when": "When",
+        "state": "State"
+      },
+      "states": {
+        "published": "Published",
+        "awaitingReview": "Awaiting review",
+        "superseded": "Superseded"
+      },
+      "diffTitle": "Changes",
+      "comparing": "{title}: comparing with the previous version."
+    }
+  }
+}

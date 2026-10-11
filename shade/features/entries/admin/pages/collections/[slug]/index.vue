@@ -11,6 +11,7 @@ import type { Paginated } from '../../../../../../platform/common'
  * - Cells formatted per field kind (select labels, dates, toggles, links, relations by id count).
  * - Bulk publish / unpublish / delete, each respecting can().
  */
+const { t } = useI18n()
 const route = useRoute()
 const { bySlug } = useCollections()
 const can = useCan()
@@ -18,16 +19,18 @@ const toast = useToast()
 const confirm = useConfirm()
 
 const collection = computed(() => bySlug.get(String(route.params.slug)))
-if (!collection.value) throw createError({ statusCode: 404, statusMessage: 'Unknown collection' })
+if (!collection.value) throw createError({ statusCode: 404, statusMessage: t('entries.errors.unknownCollection') })
 if (collection.value.singleton) await navigateTo(`/collections/${collection.value.slug}/singleton`, { replace: true })
 const slug = computed(() => collection.value!.slug)
 const drafts = computed(() => collection.value?.drafts !== false)
 
-useSeoMeta({ title: () => collection.value?.labels.plural ?? 'Collection' })
+useSeoMeta({ title: () => collection.value?.labels.plural ?? t('entries.list.fallbackTitle') })
 
 const UBadge = resolveComponent('UBadge')
 const UButton = resolveComponent('UButton')
 const UCheckbox = resolveComponent('UCheckbox')
+
+const statusLabel = (status: Entry['meta']['status']) => status === 'published' ? t('entries.status.published') : t('entries.status.draft')
 
 const verb = (v: 'create' | 'publish' | 'delete') => can(`collections.${slug.value}.${v}` as never)
 const canCreate = computed(() => verb('create'))
@@ -89,22 +92,22 @@ function format(field: FieldDescriptor | undefined, value: unknown): string {
     case 'select':
       return field.options.find(option => option.value === value)?.label ?? String(value)
     case 'toggle':
-      return value ? 'Yes' : 'No'
+      return value ? t('entries.values.yes') : t('entries.values.no')
     case 'date':
       return field.time ? new Date(String(value)).toLocaleString() : new Date(`${value}T00:00:00`).toLocaleDateString()
     case 'number':
       return Number(value).toLocaleString()
     case 'link': {
       const link = value as { kind: string, url?: string }
-      return link.kind === 'url' ? link.url ?? '—' : 'Page link'
+      return link.kind === 'url' ? link.url ?? '—' : t('entries.values.pageLink')
     }
     case 'relation':
-      return Array.isArray(value) ? `${value.length} linked` : 'Linked'
+      return Array.isArray(value) ? t('entries.values.linkedCount', { count: value.length }) : t('entries.values.linked')
     case 'image':
     case 'file':
-      return 'Attached'
+      return t('entries.values.attached')
     case 'repeater':
-      return `${(value as unknown[]).length} item${(value as unknown[]).length === 1 ? '' : 's'}`
+      return t('entries.values.items', (value as unknown[]).length)
     case 'richtext':
     case 'blocks':
     case 'group':
@@ -131,12 +134,12 @@ const columns = computed<TableColumn<Entry>[]>(() => [
     header: ({ table }) => h(UCheckbox, {
       'modelValue': table.getIsSomePageRowsSelected() ? 'indeterminate' : table.getIsAllPageRowsSelected(),
       'onUpdate:modelValue': (value: boolean | 'indeterminate') => table.toggleAllPageRowsSelected(!!value),
-      'ariaLabel': 'Select all'
+      'ariaLabel': t('entries.list.selectAll')
     }),
     cell: ({ row }) => h(UCheckbox, {
       'modelValue': row.getIsSelected(),
       'onUpdate:modelValue': (value: boolean | 'indeterminate') => row.toggleSelected(!!value),
-      'ariaLabel': 'Select row',
+      'ariaLabel': t('entries.list.selectRow'),
       'onClick': (event: Event) => event.stopPropagation()
     })
   },
@@ -144,17 +147,17 @@ const columns = computed<TableColumn<Entry>[]>(() => [
     if (name === 'status') {
       return {
         id: 'status',
-        header: 'Status',
+        header: t('entries.list.columns.status'),
         cell: ({ row }) => h('div', { class: 'flex items-center gap-1.5' }, [
-          h(UBadge, { variant: 'subtle', color: row.original.meta.status === 'published' ? 'success' : 'neutral', class: 'capitalize' }, () => row.original.meta.status),
+          h(UBadge, { variant: 'subtle', color: row.original.meta.status === 'published' ? 'success' : 'neutral', class: 'capitalize' }, () => statusLabel(row.original.meta.status)),
           row.original.meta.status === 'published' && row.original.meta.hasUnpublishedChanges
-            ? h(UBadge, { variant: 'outline', color: 'warning' }, () => 'Changes')
+            ? h(UBadge, { variant: 'outline', color: 'warning' }, () => t('entries.list.changes'))
             : null
         ])
       }
     }
     if (name === 'updatedAt' || name === 'createdAt' || name === 'publishedAt') {
-      const label = name === 'updatedAt' ? 'Updated' : name === 'createdAt' ? 'Created' : 'Published'
+      const label = name === 'updatedAt' ? t('entries.list.columns.updated') : name === 'createdAt' ? t('entries.list.columns.created') : t('entries.list.columns.published')
       return {
         id: name,
         header: sortHeader(label, name),
@@ -171,7 +174,7 @@ const columns = computed<TableColumn<Entry>[]>(() => [
       header: field && SORTABLE_KINDS.has(field.kind) ? sortHeader(field.label, name) : field?.label ?? name,
       cell: ({ row }) => {
         const text = format(field, row.original.data[name])
-        return isTitle ? h('span', { class: 'font-medium text-highlighted' }, text === '—' ? 'Untitled' : text) : text
+        return isTitle ? h('span', { class: 'font-medium text-highlighted' }, text === '—' ? t('entries.list.untitled') : text) : text
       }
     }
   })
@@ -180,23 +183,34 @@ const columns = computed<TableColumn<Entry>[]>(() => [
 // ─── bulk actions ────────────────────────────────────────────────────────────────────────────────
 
 const selected = computed(() => data.value.items.filter(item => rowSelection.value[item.id]))
-const label = (count: number) => `${count} ${count === 1 ? collection.value!.labels.singular.toLowerCase() : collection.value!.labels.plural.toLowerCase()}`
+const label = (count: number) => t('entries.list.count', {
+  count,
+  singular: collection.value!.labels.singular.toLowerCase(),
+  plural: collection.value!.labels.plural.toLowerCase()
+}, count)
 
 /** Plain `string` (not a template literal type), so Nuxt's typed-route inference stays shallow. */
 const entryUrl = (id: string, action = ''): string => `/api/collections/${slug.value}/${id}${action}`
 const post = (url: string, body?: object) => $fetch<unknown>(url, { method: 'POST', ...(body ? { body } : {}) })
 
-async function bulk(verbLabel: string, items: Entry[], action: (entry: Entry) => Promise<unknown>) {
+type BulkKind = 'publish' | 'unpublish' | 'delete'
+const bulkFailed = (kind: BulkKind) => kind === 'publish' ? t('entries.list.bulk.publish.failed') : kind === 'unpublish' ? t('entries.list.bulk.unpublish.failed') : t('entries.list.bulk.delete.failed')
+const bulkDone = (kind: BulkKind, count: number) => {
+  const params = { label: label(count) }
+  return kind === 'publish' ? t('entries.list.bulk.publish.done', params) : kind === 'unpublish' ? t('entries.list.bulk.unpublish.done', params) : t('entries.list.bulk.delete.done', params)
+}
+
+async function bulk(kind: BulkKind, items: Entry[], action: (entry: Entry) => Promise<unknown>) {
   let done = 0
   for (const item of items) {
     try {
       await action(item)
       done++
     } catch (error) {
-      toast.add({ title: `Could not ${verbLabel.toLowerCase()} one item`, description: apiErrorMessage(error), color: 'error' })
+      toast.add({ title: bulkFailed(kind), description: apiErrorMessage(error), color: 'error' })
     }
   }
-  if (done) toast.add({ title: `${verbLabel} ${label(done)}`, color: done === items.length ? 'success' : 'warning' })
+  if (done) toast.add({ title: bulkDone(kind, done), color: done === items.length ? 'success' : 'warning' })
   rowSelection.value = {}
   await refresh()
 }
@@ -205,19 +219,19 @@ const bulkActions = computed<DropdownMenuItem[]>(() => [
   ...(drafts.value
     ? [
         {
-          label: 'Publish',
+          label: t('entries.actions.publish'),
           icon: 'i-lucide-upload',
           disabled: !verb('publish'),
-          onSelect: () => bulk('Published', selected.value, entry => post(entryUrl(entry.id, '/publish'), {}))
+          onSelect: () => bulk('publish', selected.value, entry => post(entryUrl(entry.id, '/publish'), {}))
         },
         {
-          label: 'Unpublish',
+          label: t('entries.actions.unpublish'),
           icon: 'i-lucide-eye-off',
           disabled: !verb('publish'),
           onSelect: async () => {
             const items = selected.value.filter(item => item.meta.status === 'published')
-            if (items.length && await confirm({ title: `Unpublish ${label(items.length)}?`, confirmLabel: 'Unpublish' })) {
-              await bulk('Unpublished', items, entry => post(entryUrl(entry.id, '/unpublish')))
+            if (items.length && await confirm({ title: t('entries.list.bulk.unpublish.confirm', { label: label(items.length) }), confirmLabel: t('entries.actions.unpublish') })) {
+              await bulk('unpublish', items, entry => post(entryUrl(entry.id, '/unpublish')))
             }
           }
         },
@@ -225,33 +239,33 @@ const bulkActions = computed<DropdownMenuItem[]>(() => [
       ]
     : []),
   {
-    label: 'Delete',
+    label: t('common.actions.delete'),
     icon: 'i-lucide-trash',
     color: 'error',
     disabled: !verb('delete'),
     onSelect: async () => {
       const items = selected.value
       const ok = await confirm({
-        title: `Delete ${label(items.length)}?`,
-        description: 'Items that are still referenced elsewhere are skipped. This cannot be undone.',
-        confirmLabel: 'Delete',
+        title: t('entries.list.bulk.delete.confirm', { label: label(items.length) }),
+        description: t('entries.list.bulk.delete.description'),
+        confirmLabel: t('common.actions.delete'),
         danger: true
       })
-      if (ok) await bulk('Deleted', items, entry => $fetch<unknown>(entryUrl(entry.id), { method: 'DELETE' }))
+      if (ok) await bulk('delete', items, entry => $fetch<unknown>(entryUrl(entry.id), { method: 'DELETE' }))
     }
   }
 ])
 
-const statusItems = [
-  { label: 'Any status', value: 'any' },
-  { label: 'Published', value: 'published' },
-  { label: 'Draft', value: 'draft' }
-]
+const statusItems = computed(() => [
+  { label: t('entries.list.filters.anyStatus'), value: 'any' },
+  { label: t('entries.list.filters.published'), value: 'published' },
+  { label: t('entries.list.filters.draft'), value: 'draft' }
+])
 const filterItems = (field: FieldDescriptor) => [
-  { label: `Any ${field.label.toLowerCase()}`, value: 'any' },
+  { label: t('entries.list.filters.any', { name: field.label.toLowerCase() }), value: 'any' },
   ...(field.kind === 'select'
     ? field.options.map(option => ({ label: option.label, value: option.value }))
-    : [{ label: 'Yes', value: 'yes' }, { label: 'No', value: 'no' }])
+    : [{ label: t('entries.values.yes'), value: 'yes' }, { label: t('entries.values.no'), value: 'no' }])
 ]
 const hasQuery = computed(() => !!debouncedSearch.value || status.value !== 'any' || !!where.value)
 </script>
@@ -266,7 +280,7 @@ const hasQuery = computed(() => !!debouncedSearch.value || status.value !== 'any
         <template #right>
           <UButton
             v-if="canCreate"
-            :label="`New ${collection?.labels.singular.toLowerCase()}`"
+            :label="t('entries.list.new', { name: collection?.labels.singular.toLowerCase() })"
             icon="i-lucide-plus"
             :to="`/collections/${collection?.slug}/new`"
           />
@@ -277,7 +291,7 @@ const hasQuery = computed(() => !!debouncedSearch.value || status.value !== 'any
           <UInput
             v-model="search"
             icon="i-lucide-search"
-            :placeholder="titleField ? 'Search…' : 'Search is unavailable'"
+            :placeholder="titleField ? t('entries.list.search') : t('entries.list.searchUnavailable')"
             :disabled="!titleField"
             class="-ms-1 max-w-sm"
           />
@@ -303,7 +317,7 @@ const hasQuery = computed(() => !!debouncedSearch.value || status.value !== 'any
             <UButton
               color="neutral"
               variant="outline"
-              :label="`${selected.length} selected`"
+              :label="t('entries.list.selected', { count: selected.length })"
               trailing-icon="i-lucide-chevron-down"
             />
           </UDropdownMenu>
@@ -324,8 +338,8 @@ const hasQuery = computed(() => !!debouncedSearch.value || status.value !== 'any
       <UEmpty
         v-if="!loading && !data.items.length"
         :icon="collection?.admin?.icon ?? 'i-lucide-database'"
-        :title="hasQuery ? 'Nothing matches' : `No ${collection?.labels.plural.toLowerCase()} yet`"
-        :description="hasQuery ? 'Try another search or filter.' : undefined"
+        :title="hasQuery ? t('entries.list.empty.noMatches') : t('entries.list.empty.none', { name: collection?.labels.plural.toLowerCase() })"
+        :description="hasQuery ? t('entries.list.empty.tryAnother') : undefined"
       />
       <div class="flex justify-end">
         <UPagination v-model:page="page" :items-per-page="data.perPage" :total="data.total" />

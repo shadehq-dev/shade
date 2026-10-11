@@ -1,0 +1,10 @@
+{
+  "contactForm": {
+    "inbox": {
+      "title": "Inbox",
+      "unreadOnly": "Alleen ongelezen",
+      "empty": "Nog geen berichten.",
+      "selectMessage": "Kies een bericht."
+    }
+  }
+}

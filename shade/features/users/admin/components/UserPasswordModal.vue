@@ -8,6 +8,8 @@ const props = defineProps<{ user: User | null }>()
 const emit = defineEmits<{ saved: [] }>()
 const open = defineModel<boolean>('open', { default: false })
 
+const { t } = useI18n()
+
 const schema = z.object({ newPassword: Password })
 const state = reactive<{ newPassword?: string }>({})
 const form = useTemplateRef('form')
@@ -39,7 +41,7 @@ async function onSubmit(event: FormSubmitEvent<z.output<typeof schema>>) {
 </script>
 
 <template>
-  <UModal v-model:open="open" :title="`Set password for ${user?.name ?? ''}`">
+  <UModal v-model:open="open" :title="t('users.passwordModal.title', { name: user?.name ?? '' })">
     <template #body>
       <UForm
         ref="form"
@@ -49,9 +51,9 @@ async function onSubmit(event: FormSubmitEvent<z.output<typeof schema>>) {
         @submit="onSubmit"
       >
         <UFormField
-          label="New password"
+          :label="t('users.fields.newPassword')"
           name="newPassword"
-          help="At least 12 characters. Their current sessions end."
+          :help="t('users.passwordModal.help')"
           required
         >
           <UInput
@@ -74,10 +76,10 @@ async function onSubmit(event: FormSubmitEvent<z.output<typeof schema>>) {
           <UButton
             color="neutral"
             variant="ghost"
-            label="Cancel"
+            :label="t('common.actions.cancel')"
             @click="open = false"
           />
-          <UButton type="submit" label="Set password" :loading="saving" />
+          <UButton type="submit" :label="t('users.passwordModal.submit')" :loading="saving" />
         </div>
       </UForm>
     </template>

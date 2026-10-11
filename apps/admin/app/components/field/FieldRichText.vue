@@ -9,22 +9,27 @@ import type { FieldOf, RichTextFeature, RichTextValue } from '@shadecms/shade/sc
  */
 const props = defineProps<{ field: FieldOf<'richtext'>, path?: string }>()
 const model = defineModel<RichTextValue | null>()
+const { t } = useI18n()
 
 const DEFAULT_FEATURES: readonly RichTextFeature[] = ['bold', 'italic', 'link', 'bulletList', 'orderedList']
 const features = computed(() => new Set(props.field.features ?? DEFAULT_FEATURES))
 
-const ITEMS: Record<RichTextFeature, EditorToolbarItem> = {
-  bold: { 'kind': 'mark', 'mark': 'bold', 'icon': 'i-lucide-bold', 'aria-label': 'Bold' },
-  italic: { 'kind': 'mark', 'mark': 'italic', 'icon': 'i-lucide-italic', 'aria-label': 'Italic' },
-  underline: { 'kind': 'mark', 'mark': 'underline', 'icon': 'i-lucide-underline', 'aria-label': 'Underline' },
-  code: { 'kind': 'mark', 'mark': 'code', 'icon': 'i-lucide-code', 'aria-label': 'Code' },
-  heading: { 'kind': 'heading', 'level': 2, 'icon': 'i-lucide-heading-2', 'aria-label': 'Heading' },
-  bulletList: { 'kind': 'bulletList', 'icon': 'i-lucide-list', 'aria-label': 'Bullet list' },
-  orderedList: { 'kind': 'orderedList', 'icon': 'i-lucide-list-ordered', 'aria-label': 'Numbered list' },
-  blockquote: { 'kind': 'blockquote', 'icon': 'i-lucide-text-quote', 'aria-label': 'Quote' },
-  link: { 'kind': 'link', 'icon': 'i-lucide-link', 'aria-label': 'Link' }
-}
-const items = computed(() => (Object.keys(ITEMS) as RichTextFeature[]).filter(feature => features.value.has(feature)).map(feature => ITEMS[feature]))
+// A function so the aria-labels follow the admin language.
+const toolbarItems = (): Record<RichTextFeature, EditorToolbarItem> => ({
+  bold: { 'kind': 'mark', 'mark': 'bold', 'icon': 'i-lucide-bold', 'aria-label': t('app.fields.richText.bold') },
+  italic: { 'kind': 'mark', 'mark': 'italic', 'icon': 'i-lucide-italic', 'aria-label': t('app.fields.richText.italic') },
+  underline: { 'kind': 'mark', 'mark': 'underline', 'icon': 'i-lucide-underline', 'aria-label': t('app.fields.richText.underline') },
+  code: { 'kind': 'mark', 'mark': 'code', 'icon': 'i-lucide-code', 'aria-label': t('app.fields.richText.code') },
+  heading: { 'kind': 'heading', 'level': 2, 'icon': 'i-lucide-heading-2', 'aria-label': t('app.fields.richText.heading') },
+  bulletList: { 'kind': 'bulletList', 'icon': 'i-lucide-list', 'aria-label': t('app.fields.richText.bulletList') },
+  orderedList: { 'kind': 'orderedList', 'icon': 'i-lucide-list-ordered', 'aria-label': t('app.fields.richText.orderedList') },
+  blockquote: { 'kind': 'blockquote', 'icon': 'i-lucide-text-quote', 'aria-label': t('app.fields.richText.blockquote') },
+  link: { 'kind': 'link', 'icon': 'i-lucide-link', 'aria-label': t('app.fields.richText.link') }
+})
+const items = computed(() => {
+  const all = toolbarItems()
+  return (Object.keys(all) as RichTextFeature[]).filter(feature => features.value.has(feature)).map(feature => all[feature])
+})
 
 // Local copy for the editor; changes go out debounced so typing does not re-render the whole form per key.
 const local = ref<RichTextValue>(model.value ?? { type: 'doc', content: [] })

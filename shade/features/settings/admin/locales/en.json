@@ -1,0 +1,71 @@
+{
+  "settings": {
+    "siteWillRebuild": "The site will rebuild.",
+    "theme": {
+      "title": "Theme",
+      "saved": "Theme saved",
+      "saveFailed": "Could not save the theme",
+      "reset": {
+        "button": "Reset to defaults",
+        "title": "Reset the theme to its defaults?",
+        "description": "All colours, fonts and sizes go back to the defaults. Nothing is saved until you click Save.",
+        "confirm": "Reset"
+      },
+      "colors": {
+        "title": "Colours",
+        "pick": "Pick {name} colour",
+        "primary": "Primary",
+        "primaryContrast": "Text on primary",
+        "secondary": "Secondary",
+        "accent": "Accent",
+        "background": "Background",
+        "surface": "Surface",
+        "text": "Text",
+        "muted": "Muted text",
+        "border": "Border"
+      },
+      "fonts": {
+        "title": "Fonts",
+        "description": "CSS font stacks. Self-hosted web fonts come later.",
+        "heading": "Headings",
+        "body": "Body",
+        "mono": "Monospace"
+      },
+      "sizing": {
+        "title": "Sizing",
+        "baseFontSize": "Base font size (px)",
+        "typeScaleRatio": "Type scale ratio",
+        "spacingUnit": "Spacing unit (px)",
+        "radius": "Corner radius (px)",
+        "containerWidth": "Container width (px)"
+      }
+    },
+    "settings": {
+      "title": "Settings",
+      "nothingChanged": "Nothing changed",
+      "saved": "Settings saved",
+      "saveFailed": "Could not save the settings",
+      "site": {
+        "title": "Site",
+        "siteName": "Site name",
+        "siteUrl": "Site URL",
+        "siteUrlHelp": "Public URL of the website, without trailing slash.",
+        "language": "Language",
+        "languageHelp": "e.g. en, nl-NL"
+      },
+      "seo": {
+        "title": "Default SEO",
+        "titleTemplate": "Title template",
+        "titleTemplateHelp": "%s is replaced by the page title.",
+        "description": "Default description",
+        "image": "Default social image"
+      },
+      "deployment": {
+        "title": "Deployment",
+        "description": "Called after publishing to rebuild the site.",
+        "webhookUrl": "Deploy webhook URL",
+        "replace": "Replace"
+      }
+    }
+  }
+}
