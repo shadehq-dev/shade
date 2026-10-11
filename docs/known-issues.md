@@ -17,7 +17,6 @@ Wrong behaviour that users or visitors can run into.
 
 | # | Issue | Effect | Details |
 | --- | --- | --- | --- |
-| 1.2 | An order paid after it was cancelled is ignored | Money is taken, the order stays Cancelled, no email | [Shop](features/shop.md#open-points) · verified |
 | 1.3 | Text inside a block's repeater (FAQ items, Features items) cannot be translated | Editors' translations of that text are lost on save, without a warning | [Languages](features/languages.md#open-points), [Field types](features/fields.md#open-points) · verified |
 | 1.4 | A form with translated choices refuses the translated choices | Visitors on the translated page cannot send it ("Not a valid select") | [Forms](features/forms.md#open-points) · verified |
 | 1.5 | `og:image` becomes a relative URL in the static build | Links shared on social media show no image | [The website](features/website.md#open-points) · verified |
@@ -103,3 +102,5 @@ Items keep their numbers when they are fixed, so references to them stay valid.
 - API token prefix `vsl_`, now `shd_` (#74).
 - 1.1 Refunds of one payment made at the same moment were under-recorded: payments and orders are now locked
   during a refund.
+- 1.2 An order paid after it was cancelled was ignored: it now becomes Paid, and the shop's email says it was paid
+  after it was cancelled.

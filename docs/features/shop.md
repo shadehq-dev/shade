@@ -167,6 +167,9 @@ blocks update on the `shade:cart` window event. There is no cart on the server u
 - Statuses: Pending, Paid, Failed, Expired, Shipped (`fulfilled`), Cancelled, Refunded.
 - Manual changes: Paid → Shipped; Pending → Cancelled (stock released). A paid order is cancelled by refunding it.
   Anything else is refused (CONFLICT).
+- Cancelling does not cancel the Mollie payment. If the customer still pays, the order becomes Paid like a late
+  payment (taking the stock if there is some, otherwise marked oversold), the customer gets the usual confirmation,
+  and the shop's email starts with "PAID AFTER IT WAS CANCELLED: … Ship it, or refund it under Orders."
 - Refunds: paid or shipped orders only, any amount up to what is left. A full refund (of what is left) makes the
   order Refunded; a partial refund keeps its status and adds to the refunded amount. The order (and its payment)
   stays locked from the check until the refund is recorded, so refunds made at the same moment wait for each other
@@ -253,9 +256,8 @@ API routes (`server/routes.ts`):
 
 ## Open points
 
-- **Bug: paid after cancel is lost.** Cancelling a pending order does not cancel its Mollie payment. If the customer
-  still pays, `onPaymentStatus` ignores the payment (only pending, expired and failed orders become paid): money is
-  taken, the order stays Cancelled, and no email is sent. Verified in `shade/plugins/commerce/server/service.ts`.
+- **Cancelling leaves the Mollie payment open.** A payment that still comes in makes the order Paid again (see
+  Rules); cancelling the payment at Mollie as well would avoid that, but the payment provider has no cancel call yet.
 - **Payments while the plugin is off.** The payments service does not call the shop while it is off, and the
   webhook is not normally repeated, so orders paid in that window stay Pending (unverified whether a later webhook
   catches up). The reservation job also skips, so their stock stays reserved.
