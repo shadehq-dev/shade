@@ -32,7 +32,7 @@ export const navigationCollection = defineCollection({
       ]
     }
   ],
-  admin: { icon: 'i-lucide-menu', group: 'Layout', hidden: true },
+  admin: { icon: 'i-lucide-menu', group: 'Layout' },
   publicApi: {}
 })
 
@@ -80,6 +80,6 @@ export const footerCollection = defineCollection({
     },
     { kind: 'text', name: 'copyright', label: 'Copyright', help: '{year} is replaced with the current year.', maxLength: 200 }
   ],
-  admin: { icon: 'i-lucide-panel-bottom', group: 'Layout', hidden: true },
+  admin: { icon: 'i-lucide-panel-bottom', group: 'Layout' },
   publicApi: {}
 })

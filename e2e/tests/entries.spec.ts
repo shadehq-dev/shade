@@ -16,3 +16,15 @@ test('edits and publishes the footer', async ({ page }) => {
   await page.reload()
   await expect(page.getByRole('textbox', { name: 'Copyright' })).toHaveValue(copyright)
 })
+
+test('opens the navigation and the footer from the sidebar', async ({ page }) => {
+  await page.goto('/')
+  const sidebar = page.getByRole('navigation').first()
+  await page.getByRole('link', { name: 'Navigation', exact: true }).click()
+  await expect(page).toHaveURL(/\/collections\/navigation\/singleton$/)
+  await expect(page.getByRole('heading', { name: 'Navigation' })).toBeVisible()
+  await page.getByRole('link', { name: 'Footer', exact: true }).click()
+  await expect(page).toHaveURL(/\/collections\/footer\/singleton$/)
+  await expect(page.getByRole('heading', { name: 'Footer' })).toBeVisible()
+  await expect(sidebar).toBeVisible()
+})

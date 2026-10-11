@@ -185,10 +185,9 @@ Both style themselves only with theme CSS variables. Header and footer are not i
 
 ## Open points
 
-- **Not yet in the visual editor.** Decision 0008 puts layout editing in the visual builder; today only the
-  generic entry editor exists, and nothing in the admin links to it (both collections are hidden from the
-  sidebar). Editors must know the URLs `/collections/navigation` and `/collections/footer`. Whether layout
-  changes publish with the page or separately is still open (0008).
+- **Not yet in the visual editor.** Decision 0008 puts layout editing in the visual builder; today the generic
+  entry editor does it, reached from **Layout → Navigation / Footer** in the sidebar. Whether layout changes
+  publish with the page or separately is still open (0008).
 - The page editor's preview always shows the published layout, so a draft layout cannot be previewed.
 - Field labels of the two collections ("Menu items", "Dropdown items", "Call-to-action button", "Columns",
   "Social links", the copyright help text) are hard-coded English in the collection definition, not translation

@@ -34,8 +34,8 @@ collection is covered in the developer guide, [Collections](../collections.md).
 | Collection | Kind | Fields | Sidebar | Public API | `ai` |
 | --- | --- | --- | --- | --- | --- |
 | `pages` (Page / Pages) | list, visual editor | title, slug, SEO group, content (blocks), template for, address of the items | hidden; has its own **Pages** screen | title, slug, seo, content | read + write |
-| `navigation` | singleton | menu items (max 12, each with up to 20 dropdown items), call-to-action button | hidden | all fields | off |
-| `footer` | singleton | columns (max 6, up to 20 links each), social links (max 10, 8 platforms), copyright (`{year}` is replaced) | hidden | all fields | off |
+| `navigation` | singleton | menu items (max 12, each with up to 20 dropdown items), call-to-action button | **Layout** group | all fields | off |
+| `footer` | singleton | columns (max 6, up to 20 links each), social links (max 10, 8 platforms), copyright (`{year}` is replaced) | **Layout** group | all fields | off |
 | `posts` (Post / Posts) | list, item pages | title, slug, date, summary, image, text, SEO group | **Content** group | all fields | read + write |
 | `forms` (Form / Forms) | list | name, fields (1–30), button label, message after sending, email submissions to | **Content** group | title, fields, submitLabel, successMessage (not `notify`) | off |
 
@@ -89,7 +89,8 @@ Each collection has five permissions, `collections.<slug>.<verb>`, registered at
 ### Sidebar
 Collections that are not `hidden` appear under their `admin.group`, for example **Content** (Posts, Forms) or
 **Shop**. Collections without a group go under **Collections**. Each links to `/collections/<slug>`. Pages have
-their own **Pages** entry. Navigation and footer are hidden from the sidebar (see Open points).
+their own **Pages** entry. Navigation and footer are under **Layout**; a singleton's editor is titled with the
+collection's name.
 
 ### Collection list (`/collections/<slug>`)
 - Header: the plural name and a **New {name}** button (for example "New post"). The button only shows with
@@ -279,10 +280,8 @@ Decisions [0013](../decisions/0013-data-sources-and-data-blocks.md) and
   tools refuse them. Pages are reachable through the dedicated page tools (`pages.*`). Posts are not reachable
   at all. The MCP test overrides these definitions (`postsCollection` with `ai: false`), so this case is not
   tested. Either add `access: { ai: ['read', 'create', 'update'] }` to posts or drop the option.
-- **Navigation and footer screens:** both are hidden from the sidebar. Decision 0008, `docs/collections.md` and
-  `shade/features/layout` say they are edited in the visual builder. No admin code outside the generic editor
-  edits them. They are only reachable at `/collections/navigation` and `/collections/footer` by URL, or from a
-  media item's "used by" link. The e2e tests go there directly.
+- **Navigation and footer in the visual builder:** decision 0008 puts layout editing there; today the generic
+  entry editor does it (from the sidebar's **Layout** group).
 - `hidden` only removes a collection from the sidebar. `/collections/pages` still opens the generic list and
   editor for pages.
 - `docs/collections.md`'s built-in table lists pages, navigation, footer and posts, but not `forms`.

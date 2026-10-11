@@ -17,7 +17,6 @@ Wrong behaviour that users or visitors can run into.
 
 | # | Issue | Effect | Details |
 | --- | --- | --- | --- |
-| 1.7 | Navigation and footer have no way in from the admin | Editors must know `/collections/navigation` and `/collections/footer` | [Header and footer](features/layout.md#open-points) · verified |
 | 1.8 | Posts (and pages, through the collection tools) are unreachable for AI users | `ai: { read, write }` has no effect without `access.ai` | [AI assistants](features/ai.md#open-points) · verified |
 | 1.9 | Uninstalling Appointments leaves its calendar bookings | After a reinstall those times stay taken, with nothing to cancel | [Appointments](features/appointments.md#open-points) |
 | 1.10 | Redirects are meta-refresh pages with status 200 | Search engines never see a 301 or 302 | [Redirects](features/redirects.md#open-points) · verified |
@@ -61,7 +60,7 @@ Each needs either building or an update of the decision.
 
 | Decision | What does not match | Details |
 | --- | --- | --- |
-| [0008](decisions/0008-layout-in-visual-builder.md) | Layout is not edited in the visual editor (see 1.7). | [Header and footer](features/layout.md#open-points) |
+| [0008](decisions/0008-layout-in-visual-builder.md) | Layout is edited in the generic entry editor, not the visual editor. | [Header and footer](features/layout.md#open-points) |
 | [0011](decisions/0011-switchable-plugins.md) | Admins aren't notified after a turn-off; no separate uninstall hook. | [Plugins](features/plugins.md#open-points) |
 | [0012](decisions/0012-foundation-services.md) | Payments, Email and Analytics are always in the sidebar; the analytics hit route doesn't always answer 204; "not yet: plugin item-page redirects" is done. | [Payments](features/payments.md#open-points), [Analytics](features/analytics.md#open-points), [Redirects](features/redirects.md#open-points) |
 | [0014](decisions/0014-personal-pages-astro.md) | Live data sources and on-demand routes are not built; no plugin uses visitor accounts. | [Data sources](features/data-sources.md#open-points), [Visitor accounts](features/visitors.md#open-points) |
@@ -107,3 +106,4 @@ Items keep their numbers when they are fixed, so references to them stay valid.
 - 1.5 `og:image` was a relative URL: media URLs in `<meta>` tags and JSON-LD are now absolute (the site's URL).
 - 1.6 "Hidden" blocks of a switched-off plugin still showed on the site: the public API now leaves them out
   (`withoutUnavailableBlocks`); pages keep them for when the plugin returns.
+- 1.7 Navigation and footer had no way in from the admin: they are now under **Layout** in the sidebar.
