@@ -57,11 +57,11 @@ and limits*, *For developers*, *Tests* and *Open points*. Open points collect kn
 
 | Feature | What | Layer |
 | --- | --- | --- |
-| Email | SMTP or Brevo, test email, log | Foundation service |
-| Forms | The form builder and its submissions | Foundation service |
-| Payments | Mollie checkout and refunds | Foundation service |
-| Scheduling | Calendars and free time slots | Foundation service |
-| Analytics | Cookie-free page view counts | Core (a plugin candidate) |
+| [Email](email.md) | SMTP or Brevo, test email, log | Foundation service |
+| [Forms](forms.md) | The form builder and its submissions | Foundation service |
+| [Payments](payments.md) | Mollie checkout and refunds | Foundation service |
+| [Scheduling](scheduling.md) | Calendars and free time slots | Foundation service |
+| [Analytics](analytics.md) | Cookie-free page view counts | Core (a plugin candidate) |
 
 ## Plugins
 
