@@ -20,3 +20,17 @@ for Postgres and configurable table names, and is already familiar to the mainta
 - A new dependency (approved).
 - The tested login code is replaced; its rules (timing-safe login, last-admin guard under row locks, a fresh
   session after a password change) carry over as requirements and tests.
+
+## Implemented (October 2026, editors)
+- Better Auth 1.7 on SHADE's tables: `users` (its user model, with `role`, `active` and `last_login_at` as
+  SHADE's fields), `auth_sessions`, `auth_accounts` (the `credential` account holds the password) and
+  `auth_verifications`. Ids stay uuids. Telemetry is off.
+- Passwords keep SHADE's scrypt format (`crypto.ts`, plugged into Better Auth), so existing hashes still verify;
+  the migration moved them into credential accounts.
+- Sign-up is off; admins create editors. Inactive and AI users get no session (refused like a wrong password).
+- Better Auth's HTTP endpoints are not mounted yet: the API's own routes call `auth.api`, add audit entries and
+  forward the session cookie (`shade.session_token`, signed with APP_SECRET). They get mounted with two-factor
+  and passkeys.
+- **API tokens stay SHADE's own** (scoped `read`/`mcp`, hashed, last-used tracking): they are for the site build
+  and AI clients, not people, and Better Auth's API keys would add a plugin without adding anything we need.
+

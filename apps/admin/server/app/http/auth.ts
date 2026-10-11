@@ -1,29 +1,16 @@
 import { resolveApiToken, resolveSession, unauthorized, type ServiceContext } from '@shadecms/shade/core'
 import type { ApiTokenScope, Via } from '@shadecms/shade/schema'
 import type { Context, MiddlewareHandler } from 'hono'
-import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { getConnInfo } from '@hono/node-server/conninfo'
 import { baseContext } from './context'
 import type { AppEnv } from './env'
 
-export const SESSION_COOKIE = 'shade_session'
-
 /**
- * Session cookie: httpOnly, SameSite=Lax (blocks cross-site POSTs, i.e. CSRF on the JSON API),
- * Secure when the API is served over https. The admin SPA is served by the same origin, so no CORS.
+ * Copies Better Auth's response headers (the session cookie: set, renewed or cleared) onto the response. The cookie
+ * is httpOnly, SameSite=Lax (blocks cross-site POSTs, i.e. CSRF on the JSON API) and Secure over https.
  */
-export function setSessionCookie(c: Context<AppEnv>, token: string, expiresAt: Date): void {
-  setCookie(c, SESSION_COOKIE, token, {
-    httpOnly: true,
-    sameSite: 'Lax',
-    secure: c.var.runtime.config.PUBLIC_URL.startsWith('https://'),
-    path: '/',
-    expires: expiresAt
-  })
-}
-
-export function clearSessionCookie(c: Context<AppEnv>): void {
-  deleteCookie(c, SESSION_COOKIE, { path: '/' })
+export function forwardAuthHeaders(c: Context<AppEnv>, headers: Headers): void {
+  for (const cookie of headers.getSetCookie()) c.header('set-cookie', cookie, { append: true })
 }
 
 /**
@@ -40,20 +27,13 @@ export function requestMeta(c: Context<AppEnv>): { ip: string | null, userAgent:
 
 /**
  * ServiceContext with the actor from the session cookie (may be null — services decide; login accepts it,
- * everything else throws UNAUTHORIZED). Re-sends the cookie on sliding renewal, clears it when invalid.
+ * everything else throws UNAUTHORIZED). Forwards the renewed cookie when Better Auth extended the session.
  */
 export async function contextFromSession(c: Context<AppEnv>): Promise<ServiceContext> {
   const ctx = baseContext(c.var.runtime, 'admin')
-  const token = getCookie(c, SESSION_COOKIE)
-  if (token) {
-    const session = await resolveSession(ctx, token)
-    if (session) {
-      ctx.actor = session.actor
-      if (session.renewed) setSessionCookie(c, token, session.expiresAt)
-    } else {
-      clearSessionCookie(c)
-    }
-  }
+  const session = await resolveSession(ctx, c.var.runtime.auth, c.req.raw.headers)
+  ctx.actor = session.value
+  forwardAuthHeaders(c, session.headers)
   return ctx
 }
 

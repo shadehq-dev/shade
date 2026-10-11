@@ -21,12 +21,13 @@ are listed below under the step that picks them up.
 - Admin in Dutch and English (`@nuxtjs/i18n`, 0019): texts per feature and plugin, language switch in the user menu, browser language on the first visit.
 - Plugin loader: validation, per-plugin migrations, permissions, blocks, routes, MCP tools, hooks and jobs; plugins load at start-up.
 - Plugins in `shade/plugins/<name>/` (shared/server/admin/site + `plugin.ts`), one catalog; `packages/config` removed (0017).
+- Editors sign in with Better Auth (0016): sessions and passwords on SHADE's tables; roles, audit and API tokens stay SHADE's.
 - Field types as folders (`shade/fields/<kind>/`): the engine looks them up instead of switching over kinds.
 
-## 8. Better Auth (0016)
-Editors move to Better Auth; visitor accounts added as a separate instance. The current login rules carry over
-as tests (timing-safe login, last-admin guard, fresh session after a password change).
-- Open from earlier phases: login rate limiting (`rateLimit`, `idempotency`, `verifyWebhookSignature`).
+## 8. Better Auth, the rest (0016)
+- Rate limiting for sign-in and plugin routes, idempotency and webhook signatures (`http/protection.ts`).
+- Two-factor and passkeys for editors (Better Auth plugins; its HTTP endpoints mounted for those flows).
+- Visitor accounts: a second, separate Better Auth instance with its own tables and cookie.
 
 ## 9. Multi-language (0015)
 Languages in site settings, translatable fields in per-collection language tables, block text per language,

@@ -64,27 +64,16 @@ export async function verifyPassword(password: string, hash: string): Promise<bo
   }
 }
 
-let dummyHash: Promise<string> | undefined
-
-/**
- * A valid hash of a random password, verified against when a login names an unknown user so the response
- * takes as long as for a real one (no account enumeration by timing). Computed once, on first use.
- */
-export function getDummyHash(): Promise<string> {
-  dummyHash ??= hashPassword(randomBytes(32).toString('hex'))
-  return dummyHash
-}
-
 /**
  * Generates a random secret token: `<prefix>_<32 random bytes, base64url>`.
- * Prefixes: `vss` for sessions, `vsl` for API tokens (lets secret scanners recognise them).
+ * Prefix `vsl` for API tokens (lets secret scanners recognise them). Sessions are Better Auth's (auth.ts).
  */
-export function generateToken(prefix: 'vss' | 'vsl'): string {
+export function generateToken(prefix: 'vsl'): string {
   return `${prefix}_${randomBytes(32).toString('base64url')}`
 }
 
 /**
- * SHA-256 hex digest of a raw token. Session ids and API token hashes are stored this way,
+ * SHA-256 hex digest of a raw token. API token hashes are stored this way,
  * so a database leak does not leak usable credentials. Fast hash is fine: tokens are high-entropy.
  */
 export function hashToken(raw: string): string {

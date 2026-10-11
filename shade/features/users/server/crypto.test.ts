@@ -1,6 +1,6 @@
 import { randomBytes, scryptSync } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
-import { generateToken, getDummyHash, hashPassword, hashToken, verifyPassword } from './crypto'
+import { generateToken, hashPassword, hashToken, verifyPassword } from './crypto'
 
 describe('hashPassword / verifyPassword', () => {
   it('round-trips and rejects a wrong password', async () => {
@@ -34,11 +34,6 @@ describe('hashPassword / verifyPassword', () => {
     'scrypt$N=1024,r=8,p=1$c2FsdHNhbHRzYWx0c2FsdA==$'
   ])('returns false for malformed hash %j', async (hash) => {
     expect(await verifyPassword('pw', hash)).toBe(false)
-  })
-
-  it('has a stable dummy hash that matches nothing obvious', async () => {
-    expect(await getDummyHash()).toBe(await getDummyHash())
-    expect(await verifyPassword('', await getDummyHash())).toBe(false)
   })
 })
 
