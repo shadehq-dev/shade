@@ -60,3 +60,14 @@ again, differently.
   - Languages: pages are grouped by their `<html lang>`, so each language searches its own pages.
   - On the site: the Search block (`blocks/definitions/search.ts`) loads Pagefind's UI, styled with the theme variables. Editors set its headline and placeholder.
   - Not in the editor's live preview, because the index belongs to the build.
+- **Scheduling** (October 2026; `features/scheduling`), built with its first plugin, **appointments** (Dimitri's choice).
+  - Calendars belong to a plugin (`ensureCalendar(ctx, source, key, name)`). Each holds a time zone, opening periods per weekday, slot length, places per slot, closed days, minimum notice and how far ahead.
+  - `availableSlots` gives the free slots between two local dates. `reserveSlot` locks the calendar row, so the last place is never taken twice. `cancelBooking` frees a place.
+  - Times are local to the calendar's time zone, handled with `Intl` alone (no date library); clock changes are tested.
+  - The calendar only holds time (`calendar_bookings`); who booked and why stays in the plugin.
+  - Admin: `CalendarEditor`, a component that plugin pages show for their opening hours.
+- **Appointments plugin** (`plugins/appointments`).
+  - A booking block shows free times (radio buttons per day, loaded from the visitor API) and a short form, with a honeypot, a fill-time check and a rate limit.
+  - The visitor gets a confirmation email in their language; the business gets a notification.
+  - Admin: upcoming appointments with cancelling (the visitor is emailed), and the opening hours.
+  - Switching it off is blocked while appointments are due in the next 24 hours.

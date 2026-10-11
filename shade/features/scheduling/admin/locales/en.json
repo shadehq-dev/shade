@@ -1,0 +1,35 @@
+{
+  "scheduling": {
+    "week": "Opening hours",
+    "weekdays": {
+      "0": "Monday",
+      "1": "Tuesday",
+      "2": "Wednesday",
+      "3": "Thursday",
+      "4": "Friday",
+      "5": "Saturday",
+      "6": "Sunday"
+    },
+    "closedDay": "Closed",
+    "open": "Open",
+    "opens": "{day} opens",
+    "closes": "{day} closes",
+    "addPeriod": "Add opening hours on {day}",
+    "removePeriod": "Remove these hours on {day}",
+    "slotMinutes": "Length of an appointment (minutes)",
+    "slotMinutesHelp": "The opening hours are divided into slots of this length.",
+    "capacity": "Bookings per slot",
+    "capacityHelp": "1 for one person at a time; more for groups or several staff.",
+    "notice": "Book at least … minutes ahead",
+    "noticeHelp": "Slots sooner than this are not offered.",
+    "daysAhead": "Book at most … days ahead",
+    "closedDays": "Closed days",
+    "closedDaysHelp": "Holidays and other days without appointments, even if the week says open.",
+    "closedNote": "Why (optional)",
+    "closedNoteFor": "Why closed on {date}",
+    "removeClosed": "Open again on {date}",
+    "closedDate": "Closed day",
+    "addClosed": "Add closed day",
+    "save": "Save opening hours"
+  }
+}
