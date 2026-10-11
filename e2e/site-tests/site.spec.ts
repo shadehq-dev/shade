@@ -43,6 +43,10 @@ test('renders the home page with every block, in Dutch', async ({ page }) => {
   // Header and footer from the layout.
   await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Over ons' })).toHaveAttribute('href', '/over-ons')
   await expect(page.getByText(`© ${new Date().getFullYear()} Voorbeeld`)).toBeVisible()
+
+  // Icons are inlined at build time: the feature's anchor, and GitHub's logo named for screen readers.
+  await expect(page.locator('.shade-features__item svg.shade-icon')).toHaveCount(1)
+  await expect(page.getByRole('link', { name: 'GitHub' })).toHaveAttribute('href', 'https://github.com/shadecms')
 })
 
 test('serves every language at its own path', async ({ page }) => {

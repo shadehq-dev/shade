@@ -102,7 +102,7 @@ async function seed(databaseUrl: string): Promise<string> {
         { type: 'paragraph', content: [{ type: 'text', text: 'We bouwen ' }, { type: 'text', text: 'snelle', marks: [{ type: 'bold' }] }, { type: 'text', text: ' sites. ' }, { type: 'text', text: 'Lees meer', marks: [{ type: 'link', attrs: { href: 'javascript:alert(1)' } }] }] }
       ] } } },
       { id: 'features', type: 'features', variant: 'cards', props: { headline: 'Wat we doen', intro: '', columns: '3', items: [
-        { icon: null, title: 'Ontwerp', description: 'Mooi en snel.', link: null },
+        { icon: 'i-lucide-anchor', title: 'Ontwerp', description: 'Mooi en snel.', link: null },
         { icon: null, title: 'Bouw', description: 'Statisch en veilig.', link: null },
         { icon: null, title: 'Beheer', description: 'Zelf aanpassen.', link: toAbout }
       ] } },

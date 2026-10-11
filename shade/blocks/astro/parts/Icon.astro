@@ -1,0 +1,42 @@
+---
+/**
+ * A Lucide icon, inlined as SVG at build time (decision 0020): nothing loads in the visitor's browser. `name` is
+ * `i-lucide-<name>` (as editors pick it) or a bare Lucide name; aliases are followed. Unknown names render
+ * nothing. Decorative unless `label` is given.
+ */
+import { icons } from '@iconify-json/lucide'
+
+interface Props {
+  name: string | null | undefined
+  /** Accessible name; without it the icon is hidden from assistive tech. */
+  label?: string
+  class?: string
+}
+
+const { name, label, class: className } = Astro.props
+const key = (name ?? '').replace(/^i-lucide-/, '')
+const resolved = icons.icons[key] ?? icons.icons[icons.aliases?.[key]?.parent ?? '']
+const size = { width: resolved?.width ?? icons.width ?? 24, height: resolved?.height ?? icons.height ?? 24 }
+---
+
+{resolved && (
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    viewBox={`0 0 ${size.width} ${size.height}`}
+    width="1em"
+    height="1em"
+    class:list={['shade-icon', className]}
+    aria-hidden={label ? undefined : 'true'}
+    role={label ? 'img' : undefined}
+    aria-label={label}
+    set:html={resolved.body}
+  />
+)}
+
+<style>
+  .shade-icon {
+    display: inline-block;
+    flex-shrink: 0;
+    vertical-align: -0.125em;
+  }
+</style>

@@ -2,6 +2,7 @@
 import type { features } from '../../definitions/features'
 import type { BlockComponentProps } from '../../render'
 import { resolveLink } from '../../render'
+import Icon from '../parts/Icon.astro'
 
 type Props = BlockComponentProps<typeof features>
 
@@ -16,11 +17,11 @@ const { variant, props, context } = Astro.props
     </header>
   )}
   <ul class="shade-features__list">
-    {/* Icons are not rendered yet: they need a build-time Lucide lookup (dependency decision pending). */}
     {props.items.map((item) => {
       const link = resolveLink(item.link, context)
       return (
         <li class="shade-features__item">
+          {item.icon && <Icon name={item.icon} class="shade-features__icon" />}
           <h3 class="shade-features__title">{link ? <a class="shade-features__link" {...link}>{item.title}</a> : item.title}</h3>
           {item.description && <p class="shade-features__description">{item.description}</p>}
         </li>
@@ -30,6 +31,12 @@ const { variant, props, context } = Astro.props
 </section>
 
 <style>
+  .shade-features__item :global(.shade-features__icon) {
+    display: block;
+    font-size: var(--text-2xl);
+    color: var(--color-primary);
+    margin-bottom: var(--space-3);
+  }
   .shade-features {
     max-width: var(--container);
     margin-inline: auto;

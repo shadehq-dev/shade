@@ -24,3 +24,4 @@ Read these before proposing a change of direction; add a new record instead of e
 | [0017](0017-one-image-every-client.md) | One image for every client, updated from a registry | Accepted |
 | [0018](0018-layered-design.md) | Layered design: theme first, client CSS on top | Accepted |
 | [0019](0019-dutch-and-european-market.md) | Built for the Dutch and European market | Accepted |
+| [0020](0020-email-icons-search.md) | Email (SMTP and Brevo), Lucide icons, Pagefind search | Accepted |
