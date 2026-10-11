@@ -4,6 +4,7 @@ import { parseEnv } from 'node:util'
 import { defineConfig, envField } from 'astro/config'
 import node from '@astrojs/node'
 import { staticMedia } from './src/integrations/static-media.ts'
+import { searchIndex } from './src/integrations/search-index.ts'
 
 // Load the repo-root .env for local builds (Coolify injects real env vars in production). Variables that are
 // already set win, so a build can be pointed elsewhere from the command line.
@@ -22,7 +23,9 @@ export default defineConfig({
     // Copies every image the published pages use into the build (visitors never hit the CMS).
     staticMedia({
       mediaBaseUrl: process.env.SHADE_MEDIA_BASE_URL || `${process.env.SHADE_API_URL || 'http://localhost:3000'}/uploads`
-    })
+    }),
+    // Indexes the built pages for the Search block (Pagefind, decision 0020).
+    searchIndex()
   ],
   env: {
     schema: {

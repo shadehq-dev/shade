@@ -44,3 +44,9 @@ again, differently.
   - Log: `email_log` records every attempt without its body (it may be personal).
   - Admin: an Email screen with a test email, for admins (`settings.update`).
   - Tests and development: `ServiceContext.mail` replaces the driver.
+- **Search** (October 2026; decision 0020).
+  - Index: after the site build, Pagefind indexes the built pages into static files under `/pagefind` (`apps/site/src/integrations/search-index.ts`). There is no server or database at runtime.
+  - What is indexed: only `<main>`, so the header and footer don't match. Pages marked `noindex` are left out.
+  - Languages: pages are grouped by their `<html lang>`, so each language searches its own pages.
+  - On the site: the Search block (`blocks/definitions/search.ts`) loads Pagefind's UI, styled with the theme variables. Editors set its headline and placeholder.
+  - Not in the editor's live preview, because the index belongs to the build.

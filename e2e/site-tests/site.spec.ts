@@ -38,7 +38,7 @@ test('renders the home page with every block, in Dutch', async ({ page }) => {
 
   // The List shows every published page, ordered by title, with the item's title bound into each card.
   const titles = await page.locator('.shade-list__item h2').allTextContents()
-  expect(titles.map(text => text.trim())).toEqual(['Niet gevonden', 'Over ons', 'Welkom'])
+  expect(titles.map(text => text.trim())).toEqual(['Niet gevonden', 'Over ons', 'Welkom', 'Zoeken'])
 
   // Header and footer from the layout.
   await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Over ons' })).toHaveAttribute('href', '/over-ons')
@@ -130,6 +130,16 @@ test('a visitor sends a message with the contact form', async ({ page }) => {
   const inbox = await (await page.request.get(`${api}/api/plugins/contact-form/submissions`)).json() as { items: { name: string, pageId: string | null }[] }
   expect(inbox.items).toMatchObject([{ name: 'Ann de Vries' }])
   expect(inbox.items[0]!.pageId).not.toBeNull()
+})
+
+test('searches the site in its language', async ({ page }) => {
+  await page.goto('/zoeken')
+  const box = page.getByPlaceholder('Waar ben je naar op zoek?')
+  await box.fill('verhaal')
+  // The home page has "Ons verhaal" in its content; the header and footer are not indexed.
+  await expect(page.locator('.pagefind-ui__result-link').first()).toHaveAttribute('href', /^\/$/)
+  await box.fill('zaterdagochtend-bestaat-niet')
+  await expect(page.locator('.pagefind-ui__message')).toContainText(/0|Geen/)
 })
 
 test('sends old addresses on', async ({ page }) => {

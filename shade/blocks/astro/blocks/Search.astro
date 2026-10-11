@@ -1,0 +1,69 @@
+---
+/**
+ * The Search block (decisions 0012, 0020): Pagefind's search box and results, over the static index the site build
+ * writes to `/pagefind`. Pagefind follows the page's `<html lang>` for its language and its own texts; its look
+ * comes from the theme variables. Not available in the editor's live fragments (the index belongs to the build).
+ */
+import type { search } from '../../definitions/search'
+import type { BlockComponentProps } from '../../render'
+
+type Props = BlockComponentProps<typeof search>
+
+const { id, props } = Astro.props
+---
+
+<section class="shade-search">
+  {props.headline && <h2 class="shade-search__headline">{props.headline}</h2>}
+  <div class="shade-search__box" id={`search-${id}`} data-search data-placeholder={props.placeholder || undefined}></div>
+</section>
+
+<script>
+  // Pagefind's UI ships with the index; load it once, then mount every search box on the page.
+  const boxes = document.querySelectorAll<HTMLElement>('[data-search]')
+  if (boxes.length) {
+    const style = document.createElement('link')
+    style.rel = 'stylesheet'
+    style.href = '/pagefind/pagefind-ui.css'
+    document.head.append(style)
+    const script = document.createElement('script')
+    script.src = '/pagefind/pagefind-ui.js'
+    script.onload = () => {
+      const PagefindUI = (window as unknown as { PagefindUI: new (options: Record<string, unknown>) => unknown }).PagefindUI
+      for (const box of boxes) {
+        new PagefindUI({
+          element: `#${box.id}`,
+          showSubResults: true,
+          showImages: false,
+          resetStyles: false,
+          ...(box.dataset.placeholder ? { translations: { placeholder: box.dataset.placeholder } } : {})
+        })
+      }
+    }
+    document.head.append(script)
+  }
+</script>
+
+<style>
+  .shade-search {
+    max-width: 48rem;
+    margin-inline: auto;
+    padding: var(--space-12) var(--space-4);
+    font-family: var(--font-body);
+  }
+  .shade-search__headline {
+    font-family: var(--font-heading);
+    font-size: var(--text-2xl);
+    margin: 0 0 var(--space-4);
+  }
+  /* Pagefind's own variables, from the theme. */
+  .shade-search__box {
+    --pagefind-ui-scale: 0.9;
+    --pagefind-ui-primary: var(--color-primary);
+    --pagefind-ui-text: var(--color-text);
+    --pagefind-ui-background: var(--color-background);
+    --pagefind-ui-border: var(--color-border);
+    --pagefind-ui-tag: var(--color-surface);
+    --pagefind-ui-border-radius: var(--radius);
+    --pagefind-ui-font: var(--font-body);
+  }
+</style>

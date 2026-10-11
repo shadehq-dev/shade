@@ -57,7 +57,7 @@ const ogImage = seo.image
   </head>
   <body>
     <Header site={site} alternates={alternates} />
-    <main>
+    <main data-pagefind-body={noindex ? undefined : true}>
       <slot />
     </main>
     <Footer site={site} />
