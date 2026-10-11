@@ -1,4 +1,5 @@
-import { validateBlockTree } from '../../../blocks'
+import { validateBlockTree, withoutUnavailableBlocks } from '../../../blocks'
+import type { BlockTree } from '../../../blocks/types'
 import { buildEntrySchema, columnName, propertyName } from '../shared'
 import { tables, type DbOrTx } from '../../../platform/db'
 import { CreateEntryInput, EntryFilter, EntryListQuery, PublicEntryListQuery, PublishEntryInput, SaveEntryInput, type Entry, type EntryVersion, type EntryVersionSummary, type PublicEntry } from '../shared/entries'
@@ -897,7 +898,13 @@ function publicModel(ctx: ServiceContext, slug: string): Model {
 /** Media and page links referenced by published data, resolved like `getPublicPage`; `publicApi.fields` applied. */
 async function toPublicEntries(ctx: ServiceContext, model: Model, rows: PublishedRow[], locale?: string): Promise<PublicEntry[]> {
   const allowed = model.config.publicApi && model.config.publicApi.fields ? new Set<string>(model.config.publicApi.fields) : null
-  const visible = rows.map(row => (allowed ? Object.fromEntries(Object.entries(row.data).filter(([key]) => allowed.has(key))) : row.data))
+  const blocksFields = model.fields.filter(field => field.kind === 'blocks').map(field => field.name)
+  const visible = rows.map((row) => {
+    const data = allowed ? Object.fromEntries(Object.entries(row.data).filter(([key]) => allowed.has(key))) : { ...row.data }
+    // Blocks of plugins that are off stay in the entry but never reach the site (decision 0011).
+    for (const name of blocksFields) if (Array.isArray(data[name])) data[name] = withoutUnavailableBlocks(data[name] as BlockTree)
+    return data
+  })
 
   const refs = visible.map((data) => {
     const collected = collectReferences(model.fields, data)

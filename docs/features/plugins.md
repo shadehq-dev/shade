@@ -259,13 +259,6 @@ architecture is in [Architecture](../architecture.md). Map of the switching side
 
 ## Open points
 
-- **Bug: "hidden" blocks still show on the site.** Decision 0011 and comments in `apps/site/src/plugins.ts` and
-  `shade/plugins/site.ts` say blocks of a plugin that is off never reach a page because "the API only serves the
-  enabled plugins' blocks". No code does that: `isAvailable` is only checked for the editor's block list, MCP,
-  data sources, item pages and permissions, not in `shade/features/publishing/server/public.ts`. The site
-  registers every plugin's components and `BlockRenderer.astro` renders any registered type. So a kept ("hidden")
-  block in a published page still renders on the rebuilt site, posting to a route that now answers 404. Verified
-  in the code, not yet in a browser; no test covers it.
 - **Plugin admin pages while off.** Their sidebar entries disappear, but the pages stay mounted in the SPA; opening
   the URL directly loads the page, whose API calls are refused. Not hidden as such.
 - **Not implemented from decision 0011:** notifying other admins after a turn-off (step 6); a separate `uninstall`

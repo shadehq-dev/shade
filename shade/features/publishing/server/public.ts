@@ -7,6 +7,7 @@ import { assertCan } from '../../../platform/permissions'
 import { normalizeUuid, toIso } from '../../../platform/service-helpers'
 import { findMediaReferences, findPageLinks } from '../../../fields/blocks/server'
 import { bindTemplate } from '../../../blocks/render'
+import { withoutUnavailableBlocks } from '../../../blocks/tree/utils'
 import type { PublicEntry } from '../../entries/shared/entries'
 import { getPublicEntry, listPublicEntries, uncheckedEntries } from '../../entries/server/collections'
 import { applyTranslation } from '../../entries/server/translations'
@@ -294,7 +295,9 @@ async function resolvePage(ctx: ServiceContext, settings: SiteSettings, index: P
   const data: Data = locale === index.languages.default ? version.data : applyTranslation(fields, version.data, version.translations[locale]).data
   // An item page: the template's blocks show the item's fields; its SEO comes from the item.
   const item = entry ? asItem(entry) : undefined
-  const content = (item ? bindTemplate((data.content ?? []) as BlockTree, item) : data.content ?? []) as BlockTree
+  // Blocks of plugins that are off stay in the page but never reach the site (decision 0011).
+  const visibleContent = withoutUnavailableBlocks((data.content ?? []) as BlockTree)
+  const content = (item ? bindTemplate(visibleContent, item) : visibleContent) as BlockTree
   const seo = (item ? itemSeo(entry!) : data.seo ?? {}) as Seo
   const slug = item ? `${(index.templates.get(entry!.collection)?.bases[locale]) ?? ''}/${String(entry!.data[getCollection(entry!.collection)?.slugField ?? ''] ?? '')}` : (data.slug as string | null) ?? ''
   const path = item ? pathOf(index.languages, locale, slug) : pathIn(index, pageId, locale) ?? pathOf(index.languages, locale, slug)
