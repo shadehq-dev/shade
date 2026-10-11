@@ -18,8 +18,9 @@ No instance was in production yet, so the rename is a clean break: no fallbacks 
   - key derivation: the vault's HKDF salt `shade` and purposes `shade:secrets` / `shade:plugin-settings`, and
     the visitor-auth key `shade:visitor-auth:`;
   - the Caddyfiles' default hosts `shade-api` and `shade-preview`; local and CI Postgres `shade:shade@…/shade`.
-- **Not renamed**: the repository, the GitHub organisation and the package folder (Dimitri renames those
-  himself). Paths through that folder still say `shade/`. `docs/archive/` stays as it was written.
+- **Repository and folders**: Dimitri renamed the GitHub repository to `shadecms/shade` and the checkout
+  folder himself; the package folder became `shade/` in a follow-up PR, with every path through it.
+- **Not renamed**: `docs/archive/` stays as it was written.
 
 ## Consequences
 - An instance or database made before the rename would lose:
@@ -32,5 +33,3 @@ No instance was in production yet, so the rename is a clean break: no fallbacks 
 - Local development: docker-compose now creates user and database `shade`. An existing `postgres-data` volume
   keeps `shade`. Either recreate the volume (`docker compose down -v`, which deletes local data) or point
   `DATABASE_URL` at the old credentials.
-- Once the folder is renamed, the remaining old paths (imports, configs, docs, `pnpm-workspace.yaml`,
-  the lockfile) follow.
