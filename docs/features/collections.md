@@ -33,7 +33,7 @@ collection is covered in the developer guide, [Collections](../collections.md).
 
 | Collection | Kind | Fields | Sidebar | Public API | `ai` |
 | --- | --- | --- | --- | --- | --- |
-| `pages` (Page / Pages) | list, visual editor | title, slug, SEO group, content (blocks), template for, address of the items | hidden; has its own **Pages** screen | title, slug, seo, content | read + write |
+| `pages` (Page / Pages) | list, visual editor | title, slug, SEO group, content (blocks), template for, address of the items | hidden; has its own **Pages** screen | title, slug, seo, content | off (AI uses the page tools) |
 | `navigation` | singleton | menu items (max 12, each with up to 20 dropdown items), call-to-action button | **Layout** group | all fields | off |
 | `footer` | singleton | columns (max 6, up to 20 links each), social links (max 10, 8 platforms), copyright (`{year}` is replaced) | **Layout** group | all fields | off |
 | `posts` (Post / Posts) | list, item pages | title, slug, date, summary, image, text, SEO group | **Content** group | all fields | read + write |
@@ -76,7 +76,8 @@ Each collection has five permissions, `collections.<slug>.<verb>`, registered at
 - **editor** gets all five verbs when a collection has no `access`. That is the case for every built-in
   collection. Commerce sets `access` explicitly.
 - **ai** gets nothing unless the collection's `access.ai` lists verbs. On top of that, the MCP tools also check
-  the collection's `ai` option. Commerce products grant ai `read`, `create` and `update`.
+  the collection's `ai` option; `validateCollections` refuses an `ai` option without the matching `access.ai`
+  grants. Posts and commerce products grant ai `read`, `create` and `update`.
 - Pages also have their own `pages.*` permissions, which the Pages screens and page MCP tools use. Navigation and
   footer use `collections.navigation.*` and `collections.footer.*`.
 - The **Form submissions** sidebar entry requires `collections.forms.read`.
@@ -275,11 +276,6 @@ Decisions [0013](../decisions/0013-data-sources-and-data-blocks.md) and
 
 ## Open points
 
-- **Posts and AI:** `posts` (and `pages`) set `ai: { read: true, write: true }` but no `access.ai`. The ai role
-  therefore has no `collections.posts.*` permission. `list_collections` leaves posts out and the generic MCP
-  tools refuse them. Pages are reachable through the dedicated page tools (`pages.*`). Posts are not reachable
-  at all. The MCP test overrides these definitions (`postsCollection` with `ai: false`), so this case is not
-  tested. Either add `access: { ai: ['read', 'create', 'update'] }` to posts or drop the option.
 - **Navigation and footer in the visual builder:** decision 0008 puts layout editing there; today the generic
   entry editor does it (from the sidebar's **Layout** group).
 - `hidden` only removes a collection from the sidebar. `/collections/pages` still opens the generic list and

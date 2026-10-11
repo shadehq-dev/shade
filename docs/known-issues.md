@@ -17,7 +17,6 @@ Wrong behaviour that users or visitors can run into.
 
 | # | Issue | Effect | Details |
 | --- | --- | --- | --- |
-| 1.8 | Posts (and pages, through the collection tools) are unreachable for AI users | `ai: { read, write }` has no effect without `access.ai` | [AI assistants](features/ai.md#open-points) · verified |
 | 1.9 | Uninstalling Appointments leaves its calendar bookings | After a reinstall those times stay taken, with nothing to cancel | [Appointments](features/appointments.md#open-points) |
 | 1.10 | Redirects are meta-refresh pages with status 200 | Search engines never see a 301 or 302 | [Redirects](features/redirects.md#open-points) · verified |
 | 1.11 | A data block (Cards) inside a List gets no items | `resolveData` stops at the first data block | [Data sources](features/data-sources.md#open-points) |
@@ -107,3 +106,5 @@ Items keep their numbers when they are fixed, so references to them stay valid.
 - 1.6 "Hidden" blocks of a switched-off plugin still showed on the site: the public API now leaves them out
   (`withoutUnavailableBlocks`); pages keep them for when the plugin returns.
 - 1.7 Navigation and footer had no way in from the admin: they are now under **Layout** in the sidebar.
+- 1.8 Posts were unreachable for AI users: posts now grant the ai role read, create and update; pages stay with
+  the page tools (`ai: false`); `validateCollections` refuses an `ai` option without the matching grants.
