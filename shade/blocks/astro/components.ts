@@ -4,6 +4,7 @@ import Columns from './blocks/Columns.astro'
 import Cta from './blocks/Cta.astro'
 import Faq from './blocks/Faq.astro'
 import Features from './blocks/Features.astro'
+import Form from './blocks/Form.astro'
 import Grid from './blocks/Grid.astro'
 import Hero from './blocks/Hero.astro'
 import List from './blocks/List.astro'
@@ -25,6 +26,7 @@ export const blockComponents: Record<string, AstroComponent> = {
   'cta': Cta,
   'features': Features,
   'faq': Faq,
+  'form': Form,
   'section': Section,
   'columns': Columns,
   'column': Column,

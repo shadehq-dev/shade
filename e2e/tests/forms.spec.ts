@@ -1,0 +1,27 @@
+import { expect, test } from '@playwright/test'
+
+test('reads, downloads and deletes form submissions', async ({ page }) => {
+  // A form, built and published through the collection API, and a visitor's submission through the public route.
+  const title = `Inschrijving ${Date.now()}`
+  const created = await (await page.request.post('/api/collections/forms', { data: { data: {
+    title,
+    fields: [{ label: 'Naam', type: 'text', required: true }, { label: 'E-mail', type: 'email', required: true }],
+    submitLabel: 'Verstuur',
+    successMessage: 'Dank je!'
+  } } })).json() as { id: string }
+  expect((await page.request.post(`/api/collections/forms/${created.id}/publish`, { data: {} })).ok()).toBe(true)
+  const sent = await page.request.post(`/api/visitor/forms/${created.id}/submit`, { data: { values: { f0: 'Ann', f1: 'ann@example.test' }, elapsedMs: 9000 } })
+  expect(sent.ok()).toBe(true)
+
+  await page.goto(`/form-submissions?form=${created.id}`)
+  const row = page.getByRole('row', { name: /ann@example\.test/ })
+  await expect(row).toContainText('Ann')
+  await expect(page.getByRole('link', { name: 'Download CSV' })).toHaveAttribute('href', `/api/forms/${created.id}/submissions.csv`)
+  const csv = await (await page.request.get(`/api/forms/${created.id}/submissions.csv`)).text()
+  expect(csv).toContain('Sent,Naam,E-mail')
+
+  await row.getByRole('button', { name: 'Delete this submission' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+  await expect(page.getByText('Submission deleted').first()).toBeVisible()
+  await expect(row).toHaveCount(0)
+})

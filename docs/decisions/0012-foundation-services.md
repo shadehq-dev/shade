@@ -71,3 +71,11 @@ again, differently.
   - The visitor gets a confirmation email in their language; the business gets a notification.
   - Admin: upcoming appointments with cancelling (the visitor is emailed), and the opening hours.
   - Switching it off is blocked while appointments are due in the next 24 hours.
+- **Form builder** (October 2026; `features/forms`).
+  - Forms are a built-in collection (`forms`): a name, fields (label, type, required, choices, help), a button, a message after sending, and where submissions are emailed. Editing uses the normal collection screens, with drafts and publishing; where submissions go is left out of the public API.
+  - The **Form** block picks a form. The site resolves the forms a page uses at build, like data blocks (`RenderContext.forms`).
+  - Fields are keyed by position (`f0`, `f1`…): repeater rows get new ids with every version, and the site and the service both read the published version.
+  - Visitors post to `POST /api/visitor/forms/:id/submit`, rate-limited per IP. Only published forms and only their fields are accepted, each checked against its type. A honeypot and a fill-time check drop bots quietly. Only a keyed hash of the IP is kept.
+  - Submissions keep labels with values (`form_submissions`), so they read right after a form changes. They are emailed to the form's addresses (reply-to: the first email field).
+  - Admin: **Form submissions** (`collections.forms.read`). Read per form, download CSV (UTF-8 with BOM; values that would be spreadsheet formulas are defused), and delete one on request (`collections.forms.delete`).
+

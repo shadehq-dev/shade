@@ -1,0 +1,124 @@
+import '../../../blocks'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import type { ServiceContext } from '../../../platform/context'
+import { tables } from '../../../platform/db'
+import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../platform/db/testing'
+import { noopHooks } from '../../../platform/hooks'
+import { registerCollectionActions, resetPermissions } from '../../../platform/permissions'
+import { createVault } from '../../../platform/vault'
+import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
+import type { EmailDriver } from '../../email/server/drivers/types'
+import { updateEmailSettings } from '../../email/server/email'
+import { builtinCollections, clearCollections, registerCollections } from '../../entries/shared'
+import { createEntry, publishEntry } from '../../entries/server/collections'
+import { deleteFormSubmission, exportFormSubmissions, listFormSubmissions, submitForm } from './forms'
+
+describe.skipIf(!TEST_DATABASE_URL)('form builder', () => {
+  let test: TestDatabase
+  let sent: Parameters<EmailDriver['send']>[0][]
+
+  beforeAll(async () => {
+    registerCollections(builtinCollections)
+    registerCollectionActions(builtinCollections)
+    test = await createTestDatabase()
+    await test.db.insert(tables.settings).values({
+      id: 1,
+      values: { siteName: 'Voorbeeld', siteUrl: 'https://example.org', languages: { default: 'nl', others: [] }, defaultSeo: { titleTemplate: '%s' } } as never
+    })
+  })
+  afterAll(async () => {
+    clearCollections()
+    resetPermissions()
+    await test.drop()
+  })
+  beforeEach(async () => {
+    sent = []
+    await test.db.delete(tables.formSubmissions)
+  })
+
+  const ctx = (role: 'admin' | 'editor' | 'ai' | null = 'admin'): ServiceContext => ({
+    db: test.db,
+    actor: role ? { id: SYSTEM_ACTOR_ID, role, name: 'CLI' } : null,
+    via: role ? 'admin' : 'api',
+    get storage(): never {
+      throw new Error('unused')
+    },
+    deploy: { request: () => {}, flush: async () => {} },
+    hooks: noopHooks,
+    vault: createVault('a-test-secret-that-is-long-enough-to-use'),
+    mail: { send: async (message) => {
+      sent.push(message)
+    } }
+  })
+
+  /** A published form: name, email, a choice and a required checkbox. Returns its id and field ids by label. */
+  async function form(publish = true) {
+    await updateEmailSettings(ctx(), { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'site@voorbeeld.test', smtp: { host: 'smtp.voorbeeld.test', port: 587, secure: false, username: '' } })
+    const entry = await createEntry(ctx(), 'forms', { data: {
+      title: 'Aanmelden',
+      fields: [
+        { label: 'Naam', type: 'text', required: true },
+        { label: 'E-mail', type: 'email', required: true },
+        { label: 'Dag', type: 'select', required: false, options: 'Zaterdag\nZondag' },
+        { label: 'Akkoord', type: 'checkbox', required: true }
+      ],
+      submitLabel: 'Aanmelden',
+      successMessage: 'Dank je!',
+      notify: 'info@voorbeeld.test, niet-een-adres'
+    } })
+    if (publish) await publishEntry(ctx(), 'forms', entry.id, {})
+    const ids = Object.fromEntries((entry.data.fields as { label: string }[]).map((field, index) => [field.label, `f${index}`]))
+    return { id: entry.id, ids }
+  }
+
+  it('takes a valid submission of a published form, and emails it', async () => {
+    const { id, ids } = await form()
+    const values = { [ids.Naam!]: 'Ann', [ids['E-mail']!]: 'ann@example.org', [ids.Dag!]: 'Zondag', [ids.Akkoord!]: true, extra: 'ignored' }
+    expect(await submitForm(ctx(null), id, { values, elapsedMs: 9000 }, { ip: '203.0.113.5' })).toEqual({ ok: true })
+
+    const [row] = await test.db.select().from(tables.formSubmissions)
+    expect(row!.answers).toEqual([
+      { id: ids.Naam, label: 'Naam', value: 'Ann' },
+      { id: ids['E-mail'], label: 'E-mail', value: 'ann@example.org' },
+      { id: ids.Dag, label: 'Dag', value: 'Zondag' },
+      { id: ids.Akkoord, label: 'Akkoord', value: 'yes' }
+    ])
+    expect(row!.ipHash).not.toContain('203.0.113.5')
+    expect(sent).toMatchObject([{ to: ['info@voorbeeld.test'], subject: 'Aanmelden via Voorbeeld', replyTo: 'ann@example.org' }])
+  })
+
+  it('refuses missing and wrong values, and unpublished forms; drops bots quietly', async () => {
+    const { id, ids } = await form()
+    const issues = await submitForm(ctx(null), id, { values: { [ids['E-mail']!]: 'geen adres', [ids.Dag!]: 'Maandag' }, elapsedMs: 9000 }, { ip: null }).catch((error: { issues: { path: string }[] }) => error.issues.map(issue => issue.path))
+    expect(issues).toEqual([`values.${ids.Naam}`, `values.${ids['E-mail']}`, `values.${ids.Dag}`, `values.${ids.Akkoord}`])
+
+    await submitForm(ctx(null), id, { values: {}, website: 'spam.example', elapsedMs: 9000 }, { ip: null })
+    await submitForm(ctx(null), id, { values: {}, elapsedMs: 100 }, { ip: null })
+    expect(await test.db.select().from(tables.formSubmissions)).toHaveLength(0)
+
+    const draft = await form(false)
+    await expect(submitForm(ctx(null), draft.id, { values: {}, elapsedMs: 9000 }, { ip: null })).rejects.toMatchObject({ code: 'NOT_FOUND' })
+  })
+
+  it('lists, exports and deletes submissions for editors only', async () => {
+    const { id, ids } = await form()
+    const values = (name: string) => ({ [ids.Naam!]: name, [ids['E-mail']!]: 'ann@example.org', [ids.Akkoord!]: true })
+    await submitForm(ctx(null), id, { values: values('Ann'), elapsedMs: 9000 }, { ip: null })
+    await submitForm(ctx(null), id, { values: values('=HYPERLINK("x")'), elapsedMs: 9000 }, { ip: null })
+
+    const list = await listFormSubmissions(ctx('editor'), id, {})
+    expect(list.items.map(item => item.answers[0]!.value)).toEqual(['=HYPERLINK("x")', 'Ann'])
+    await expect(listFormSubmissions(ctx('ai'), id, {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
+
+    const csv = await exportFormSubmissions(ctx('editor'), id)
+    const lines = csv.replace('﻿', '').trim().split('\r\n')
+    expect(lines[0]).toBe('Sent,Naam,E-mail,Dag,Akkoord')
+    expect(lines[1]).toMatch(/,Ann,ann@example\.org,,yes$/)
+    // A value that would be a spreadsheet formula is defused.
+    expect(lines[2]).toContain('"\'=HYPERLINK(""x"")"')
+
+    await deleteFormSubmission(ctx('editor'), id, list.items[0]!.id)
+    expect((await listFormSubmissions(ctx(), id, {})).total).toBe(1)
+    await expect(deleteFormSubmission(ctx(), id, list.items[0]!.id)).rejects.toMatchObject({ code: 'NOT_FOUND' })
+  })
+})

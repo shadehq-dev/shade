@@ -21,7 +21,8 @@ const content = (): SidebarLink[] => [
   { label: t('app.nav.dashboard'), icon: 'i-lucide-house', to: '/', exact: true },
   { label: t('app.nav.pages'), icon: 'i-lucide-file-text', to: '/pages', requires: 'pages.read' },
   { label: t('app.nav.media'), icon: 'i-lucide-image', to: '/media', requires: 'media.read' },
-  { label: t('app.nav.redirects'), icon: 'i-lucide-signpost', to: '/redirects', requires: 'redirects.read' }
+  { label: t('app.nav.redirects'), icon: 'i-lucide-signpost', to: '/redirects', requires: 'redirects.read' },
+  { label: t('app.nav.formSubmissions'), icon: 'i-lucide-inbox', to: '/form-submissions', requires: 'collections.forms.read' }
 ]
 
 /**

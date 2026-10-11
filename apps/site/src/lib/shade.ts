@@ -1,7 +1,7 @@
 import '../plugins'
 import { SHADE_API_TOKEN, SHADE_API_URL } from 'astro:env/server'
 import { getBlock, isDataBlock, type RenderContext } from '@shadecms/shade/blocks'
-import type { BlockNode, DataResult, PublicPage, PublicSiteData } from '@shadecms/shade/schema'
+import { toPublicForm, type BlockNode, type DataResult, type FormData, type PublicForm, type PublicPage, type PublicSiteData } from '@shadecms/shade/schema'
 import { createShadeClient, ShadeApiError } from '@shadecms/shade/sdk'
 
 export const shade = createShadeClient({ baseUrl: SHADE_API_URL, token: SHADE_API_TOKEN })
@@ -46,9 +46,33 @@ export async function resolveData(blocks: readonly BlockNode[], locale?: string)
   return Object.fromEntries(entries)
 }
 
+/**
+ * The forms of every Form block in a block tree, by form id, in the page's language (decision 0012). A form that
+ * is not published (anymore) is left out: its block renders nothing.
+ */
+export async function resolveForms(blocks: readonly BlockNode[], locale?: string): Promise<Record<string, PublicForm>> {
+  const ids = new Set<string>()
+  const visit = (nodes: readonly BlockNode[]) => nodes.forEach((node) => {
+    if (node.type === 'form' && typeof node.props.form === 'string') ids.add(node.props.form)
+    if (node.children) visit(node.children)
+  })
+  visit(blocks)
+  const entries = await Promise.all([...ids].map(async (id) => {
+    try {
+      const entry = await shade.collection<FormData>('forms').get(id, locale)
+      return [[id, toPublicForm(entry.id, entry.data)] as const]
+    } catch (error) {
+      if (error instanceof ShadeApiError && error.status === 404) return []
+      throw error
+    }
+  }))
+  return Object.fromEntries(entries.flat())
+}
+
 /** Render context for BlockRenderer: page media, page + global links, the items of its data blocks. */
-export function renderContext(page: PublicPage, site: PublicSiteData, preview = false, data: Record<string, DataResult> = {}): RenderContext {
+export function renderContext(page: PublicPage, site: PublicSiteData, preview = false, data: Record<string, DataResult> = {}, forms: Record<string, PublicForm> = {}): RenderContext {
   return {
+    forms,
     media: page.media,
     links: { ...site.links, ...page.links },
     preview,

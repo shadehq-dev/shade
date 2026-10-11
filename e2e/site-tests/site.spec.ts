@@ -38,7 +38,7 @@ test('renders the home page with every block, in Dutch', async ({ page }) => {
 
   // The List shows every published page, ordered by title, with the item's title bound into each card.
   const titles = await page.locator('.shade-list__item h2').allTextContents()
-  expect(titles.map(text => text.trim())).toEqual(['Afspraak maken', 'Niet gevonden', 'Nieuws', 'Over ons', 'Welkom', 'Zoeken'])
+  expect(titles.map(text => text.trim())).toEqual(['Aanmelden', 'Afspraak maken', 'Niet gevonden', 'Nieuws', 'Over ons', 'Welkom', 'Zoeken'])
 
   // Header and footer from the layout.
   await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Over ons' })).toHaveAttribute('href', '/over-ons')
@@ -187,6 +187,31 @@ test('a visitor signs up, signs in and out on the account page', async ({ page }
   await expect(page.getByRole('heading', { name: 'Inloggen' })).toBeVisible()
 })
 
+test('a visitor sends a form from the form builder', async ({ page }) => {
+  const { api, admin } = JSON.parse(readFileSync(PREVIEW_FILE, 'utf8')) as { api: string, admin: { email: string, password: string } }
+  await page.goto('/aanmelden')
+  const form = page.locator('form[data-shade-form]')
+  await form.getByLabel('Naam').fill('Ann de Vries')
+  await form.getByLabel('Aantal personen').fill('3')
+  await form.getByLabel('Dag').selectOption('Zondag')
+  await page.waitForTimeout(3100)
+  await form.getByRole('button', { name: 'Aanmelden' }).click()
+  await expect(form.getByRole('status')).toHaveText('Je bent aangemeld.')
+
+  await page.goto(`${api}/login`)
+  await page.getByLabel('Email').fill(admin.email)
+  await page.getByLabel('Password').fill(admin.password)
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await expect(page).not.toHaveURL(/\/login/)
+  const forms = await (await page.request.get(`${api}/api/collections/forms`)).json() as { items: { id: string }[] }
+  const submissions = await (await page.request.get(`${api}/api/forms/${forms.items[0]!.id}/submissions`)).json() as { items: { answers: { label: string, value: string }[] }[] }
+  expect(submissions.items[0]!.answers).toEqual([
+    { id: 'f0', label: 'Naam', value: 'Ann de Vries' },
+    { id: 'f1', label: 'Aantal personen', value: '3' },
+    { id: 'f2', label: 'Dag', value: 'Zondag' }
+  ])
+})
+
 test('searches the site in its language', async ({ page }) => {
   await page.goto('/zoeken')
   const box = page.getByPlaceholder('Waar ben je naar op zoek?')
@@ -201,9 +226,9 @@ test('shows items as cards with the chosen fields, filtered', async ({ page }) =
   await page.goto('/zoeken')
   const cards = page.locator('.shade-cards__item')
   // Sorted by title; the search page itself is hidden from search engines and filtered out.
-  await expect(cards.locator('.shade-cards__heading')).toHaveText(['Afspraak maken', 'Niet gevonden', 'Nieuws', 'Over ons', 'Welkom'])
-  await expect(cards.nth(3).locator('[data-field="slug"]')).toHaveText('Adresover-ons')
-  await expect(cards.nth(3).locator('.shade-cards__label')).toHaveText('Adres')
+  await expect(cards.locator('.shade-cards__heading')).toHaveText(['Aanmelden', 'Afspraak maken', 'Niet gevonden', 'Nieuws', 'Over ons', 'Welkom'])
+  await expect(cards.nth(4).locator('[data-field="slug"]')).toHaveText('Adresover-ons')
+  await expect(cards.nth(4).locator('.shade-cards__label')).toHaveText('Adres')
 })
 
 test('gives every post its own page from the template', async ({ page }) => {

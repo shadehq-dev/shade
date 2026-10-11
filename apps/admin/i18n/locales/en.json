@@ -47,7 +47,8 @@
       "redirects": "Redirects",
       "email": "Email",
       "payments": "Payments",
-      "visitors": "Visitors"
+      "visitors": "Visitors",
+      "formSubmissions": "Form submissions"
     },
     "dashboard": {
       "title": "Dashboard",

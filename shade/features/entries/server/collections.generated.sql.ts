@@ -439,6 +439,103 @@ export const postsVersionsLocales = pgTable('posts_versions_locales', {
   uniqueIndex('posts_versions_locales_parent_locale_unique').on(t.parentId, t.locale)
 ])
 
+// ─── forms ────────────────────────────────────────────────────────────────────────────────────────
+
+export const forms = pgTable('forms', {
+  id: entryId(),
+  title: text('title'),
+  submitLabel: text('submit_label'),
+  successMessage: text('success_message'),
+  notify: text('notify'),
+  ...publishingColumns((): AnyPgColumn => formsVersions.id),
+  ...auditColumns()
+}, t => [
+  index('forms_status_idx').on(t.status),
+  index('forms_updated_at_idx').on(t.updatedAt)
+])
+
+export const formsLocales = pgTable('forms_locales', {
+  ...localeColumns(),
+  parentId: uuid('parent_id').notNull(),
+  title: text('title'),
+  submitLabel: text('submit_label'),
+  successMessage: text('success_message')
+}, t => [
+  foreignKey({ name: 'forms_locales_parent_fk', columns: [t.parentId], foreignColumns: [forms.id] }).onDelete('cascade'),
+  uniqueIndex('forms_locales_parent_locale_unique').on(t.parentId, t.locale)
+])
+
+export const formsFields = pgTable('forms_fields', {
+  ...childColumns(),
+  parentId: uuid('parent_id').notNull(),
+  label: text('label'),
+  type: text('type'),
+  required: boolean('required').notNull().default(false),
+  options: text('options'),
+  help: text('help')
+}, t => [
+  foreignKey({ name: 'forms_fields_parent_fk', columns: [t.parentId], foreignColumns: [forms.id] }).onDelete('cascade'),
+  index('forms_fields_parent_idx').on(t.parentId, t.position),
+  check('forms_fields_type_check', sql`${t.type} in ('text', 'textarea', 'email', 'phone', 'number', 'date', 'select', 'checkbox')`)
+])
+
+export const formsFieldsLocales = pgTable('forms_fields_locales', {
+  ...localeColumns(),
+  parentId: uuid('parent_id').notNull(),
+  label: text('label'),
+  options: text('options'),
+  help: text('help')
+}, t => [
+  foreignKey({ name: 'forms_fields_locales_parent_fk', columns: [t.parentId], foreignColumns: [formsFields.id] }).onDelete('cascade'),
+  uniqueIndex('forms_fields_locales_parent_locale_unique').on(t.parentId, t.locale)
+])
+
+export const formsVersions = pgTable('forms_versions', {
+  ...versionColumns(),
+  parentId: versionUuidParent((): AnyPgColumn => forms.id),
+  title: text('title'),
+  submitLabel: text('submit_label'),
+  successMessage: text('success_message'),
+  notify: text('notify')
+}, t => [
+  index('forms_versions_parent_idx').on(t.parentId, t.versionCreatedAt)
+])
+
+export const formsVersionsLocales = pgTable('forms_versions_locales', {
+  ...localeColumns(),
+  parentId: uuid('parent_id').notNull(),
+  title: text('title'),
+  submitLabel: text('submit_label'),
+  successMessage: text('success_message')
+}, t => [
+  foreignKey({ name: 'forms_versions_locales_parent_fk', columns: [t.parentId], foreignColumns: [formsVersions.id] }).onDelete('cascade'),
+  uniqueIndex('forms_versions_locales_parent_locale_unique').on(t.parentId, t.locale)
+])
+
+export const formsVersionsFields = pgTable('forms_versions_fields', {
+  ...childColumns(),
+  parentId: uuid('parent_id').notNull(),
+  label: text('label'),
+  type: text('type'),
+  required: boolean('required').notNull().default(false),
+  options: text('options'),
+  help: text('help')
+}, t => [
+  foreignKey({ name: 'forms_versions_fields_parent_fk', columns: [t.parentId], foreignColumns: [formsVersions.id] }).onDelete('cascade'),
+  index('forms_versions_fields_parent_idx').on(t.parentId, t.position)
+])
+
+export const formsVersionsFieldsLocales = pgTable('forms_versions_fields_locales', {
+  ...localeColumns(),
+  parentId: uuid('parent_id').notNull(),
+  label: text('label'),
+  options: text('options'),
+  help: text('help')
+}, t => [
+  foreignKey({ name: 'forms_versions_fields_locales_parent_fk', columns: [t.parentId], foreignColumns: [formsVersionsFields.id] }).onDelete('cascade'),
+  uniqueIndex('forms_versions_fields_locales_parent_locale_unique').on(t.parentId, t.locale)
+])
+
 // ─── lookup for the generic collection service ────────────────────────────────────────────────────
 
 /**
@@ -477,6 +574,14 @@ export const collectionTables = {
     versionChildren: {},
     locales: { '': postsLocales },
     versionLocales: { '': postsVersionsLocales }
+  },
+  forms: {
+    main: forms,
+    versions: formsVersions,
+    children: { fields: formsFields },
+    versionChildren: { fields: formsVersionsFields },
+    locales: { '': formsLocales, 'fields': formsFieldsLocales },
+    versionLocales: { '': formsVersionsLocales, 'fields': formsVersionsFieldsLocales }
   }
 } as const
 
