@@ -7,7 +7,7 @@ import { createVault } from '../../../platform/vault'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { createLocalStorage } from '../../media/server/storage'
 import type { Payment, PaymentStatus } from '../shared/payments'
-import { clearPaymentHandlers, createCheckout, getPaymentSettings, handlePaymentWebhook, isPaymentsConfigured, listPayments, refundPayment, registerPaymentHandler, updatePaymentSettings } from './payments'
+import { clearPaymentHandlers, createCheckout, getPaymentById, getPaymentSettings, handlePaymentWebhook, isPaymentsConfigured, listPayments, refundPayment, registerPaymentHandler, updatePaymentSettings } from './payments'
 import type { PaymentProvider } from './providers/types'
 
 /** A provider in memory: payments are created open; tests set their status and amount at "the provider". */
@@ -28,6 +28,8 @@ function fakeProvider() {
       return remote.get(id)!
     },
     async refund(id, amountCents) {
+      // Takes a moment, like a real call, so refunds started together really overlap.
+      await new Promise(resolve => setTimeout(resolve, 20))
       refunds.push({ id, amountCents })
       return { providerRefundId: `re_${refunds.length}` }
     },
@@ -145,6 +147,26 @@ describe.skipIf(!TEST_DATABASE_URL)('payments', () => {
     expect((await refundPayment(context(), paymentId, { amountCents: 2000 })).refundedCents).toBe(2000)
     await expect(refundPayment(context(), paymentId, { amountCents: 600 })).rejects.toMatchObject({ code: 'CONFLICT' })
     expect(fake.refunds).toEqual([{ id: 'tr_1aaaa', amountCents: 2000 }])
+  })
+
+  it('records refunds made at the same moment, and refuses what is no longer left', async () => {
+    const { paymentId } = await checkout()
+    fake.remote.set('tr_1aaaa', { status: 'paid', amountCents: 2550, currency: 'EUR' })
+    await webhook('tr_1aaaa')
+    // Two partial refunds at once both reach Mollie, and both are recorded.
+    await Promise.all([
+      refundPayment(context(), paymentId, { amountCents: 1000 }),
+      refundPayment(context(), paymentId, { amountCents: 500 })
+    ])
+    expect((await getPaymentById(context(), paymentId)).refundedCents).toBe(1500)
+    // Two that together exceed what is left: the second is refused before it reaches Mollie.
+    const results = await Promise.allSettled([
+      refundPayment(context(), paymentId, { amountCents: 1000 }),
+      refundPayment(context(), paymentId, { amountCents: 1000 })
+    ])
+    expect(results.map(result => result.status).sort()).toEqual(['fulfilled', 'rejected'])
+    expect(fake.refunds).toHaveLength(3)
+    expect((await getPaymentById(context(), paymentId)).refundedCents).toBe(2500)
   })
 
   it('refuses checkouts until payments are set up', async () => {

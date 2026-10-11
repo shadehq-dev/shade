@@ -1,4 +1,4 @@
-import { and, count, desc, eq, type SQL } from 'drizzle-orm'
+import { and, count, desc, eq, sql, type SQL } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { Paginated } from '../../../platform/common'
 import type { ServiceContext } from '../../../platform/context'
@@ -209,18 +209,23 @@ export async function getPaymentById(ctx: ServiceContext, id: string): Promise<P
 /**
  * Refunds (part of) a paid payment, for its plugin (an order refund). No permission check: the plugin checks its
  * own. CONFLICT unless it is paid, or when the amount is more than what is left. Audited.
+ * The payment row stays locked from the check until the refund is recorded, so a second refund of the same payment
+ * waits and then sees this one: refunds made at the same moment are all recorded, and never exceed what was paid.
  */
 export async function refundPayment(ctx: ServiceContext, id: string, input: z.input<typeof RefundInput>): Promise<Payment> {
   const { amountCents, reason } = parseInput(RefundInput, input)
-  const payment = await getPaymentById(ctx, id)
-  if (payment.status !== 'paid' || !payment.providerPaymentId) throw conflict('Only paid payments can be refunded')
-  const left = payment.amountCents - payment.refundedCents
-  if (amountCents > left) throw conflict(`At most ${left} cents can still be refunded`)
-  const provider = await providerFor(ctx)
-  await provider.refund(payment.providerPaymentId, amountCents, reason)
+  const key = normalizeUuid(id)
+  if (!key) throw notFound('Payment not found')
   await ctx.db.transaction(async (tx) => {
-    await tx.update(tables.payments).set({ refundedCents: payment.refundedCents + amountCents }).where(eq(tables.payments.id, payment.id))
-    await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'payment', targetId: payment.id, summary: `Refunded ${amountCents} cents of "${payment.description}"` })
+    const [payment] = await tx.select().from(tables.payments).where(eq(tables.payments.id, key)).for('update')
+    if (!payment) throw notFound('Payment not found')
+    if (payment.status !== 'paid' || !payment.providerPaymentId) throw conflict('Only paid payments can be refunded')
+    const left = payment.amountCents - payment.refundedCents
+    if (amountCents > left) throw conflict(`At most ${left} cents can still be refunded`)
+    const provider = await providerFor(ctx)
+    await provider.refund(payment.providerPaymentId, amountCents, reason)
+    await tx.update(tables.payments).set({ refundedCents: sql`${tables.payments.refundedCents} + ${amountCents}` }).where(eq(tables.payments.id, key))
+    await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'payment', targetId: key, summary: `Refunded ${amountCents} cents of "${payment.description}"` })
   })
-  return getPaymentById(ctx, payment.id)
+  return getPaymentById(ctx, key)
 }

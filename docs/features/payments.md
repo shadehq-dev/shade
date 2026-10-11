@@ -101,7 +101,9 @@ checkout route requires the visitor's `Idempotency-Key` header on top.
 **Refunds.** Only `paid` payments can be refunded, in full or in part, as long as the total stays within the
 amount paid ("At most N cents can still be refunded"). An optional reason (max 255 characters) is passed to Mollie
 as the refund description. Who may refund is decided by the plugin; the shop allows admins and editors
-(`commerce.orders.manage`) and refunds what is left by default.
+(`commerce.orders.manage`) and refunds what is left by default. The payment row stays locked from the check until
+the refund is recorded, so refunds of one payment made at the same moment wait for each other: all of them are
+recorded, and together they never exceed what was paid.
 
 **Plugin notifications.** The plugin's `payments.onStatus` runs once per new status. The last status it handled is
 stored (`handled_status`); if the handler throws, the webhook answers with an error and Mollie retries later,
@@ -181,12 +183,8 @@ audited by the service; the shop audits its own order changes.
   button for it.
 - The list API supports filters by status and plugin; the screen does not offer them.
 - Refunds are audited with the action `settings.update`, not a payments-specific action.
-- **Bug: refunds at the same moment can be under-recorded.** `refundPayment` reads the payment without a lock, calls
-  Mollie, then writes `refundedCents = <value it read> + amount`. Two partial refunds at the same moment both pass
-  the check; Mollie accepts both when together they stay within the amount paid, but the second write overwrites
-  the first, so SHADE records less than was refunded. Mollie still refuses refunding more than was paid. Fix: lock
-  the row (`for update`) and add in SQL (`refunded_cents + amount`). A refund Mollie made is also lost from the
-  record if the database update then fails.
+- A refund Mollie made is lost from the record if the database update right after it fails (the call to Mollie
+  cannot be rolled back).
 - Two checkouts with the same key at the same moment would both try to insert a row; the second hits the unique
   index and fails with a database error rather than returning the first payment. The shop's idempotency layer makes
   this unlikely.
