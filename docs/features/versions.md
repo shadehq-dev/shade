@@ -32,7 +32,7 @@ Automatically:
   pending changes, that version is published straight away, so the site follows.
 
 AI assistants save drafts only and never publish. Their changes appear in the same history and on the AI changes
-screen, where a person can review and revert them; see AI assistants (page to come).
+screen, where a person can review and revert them; see [AI assistants](ai.md).
 
 Collections defined with `drafts: false` have none of this: a save is live at once, there are no versions, no
 history and no publish or unpublish (see [Collections and entries](collections.md)).
@@ -53,7 +53,7 @@ history and no publish or unpublish (see [Collections and entries](collections.m
 - "Editor by default": a collection's `access` option can narrow what editors may do; without it editors get every
   verb (`shade/platform/permissions.ts`, `registerCollectionActions`).
 - ai: no `collections.<slug>.*` permissions. Collections with the `ai` option are reachable through MCP, drafts
-  only (AI assistants (page to come)).
+  only ([AI assistants](ai.md)).
 - Saving a page's text in another language goes through the collection route, so it checks
   `collections.pages.update` (editors have it; the ai role does not).
 - In the admin, **Publish** and **Unpublish** are hidden or disabled without the publish permission, and
