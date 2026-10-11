@@ -47,11 +47,11 @@ and limits*, *For developers*, *Tests* and *Open points*. Open points collect kn
 
 | Feature | What | Layer |
 | --- | --- | --- |
-| Users and roles | Admins, editors and AI users; what each may do | Core |
-| Signing in | Passwords, two-factor, passkeys | Core |
-| API tokens | Tokens for site builds and AI clients | Core |
-| Audit log | Who changed what, when | Core |
-| Request protection | Rate limits, idempotency, webhook signatures | Core |
+| [Users and roles](users.md) | Admins, editors and AI users; what each may do | Core |
+| [Signing in](sign-in.md) | Passwords, two-factor, passkeys | Core |
+| [API tokens](api-tokens.md) | Tokens for site builds and AI clients | Core |
+| [Audit log](audit.md) | Who changed what, when | Core |
+| [Request protection](protection.md) | Rate limits, idempotency, webhook signatures | Core |
 
 ## Services
 
