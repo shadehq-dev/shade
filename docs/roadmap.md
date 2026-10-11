@@ -68,7 +68,7 @@ are listed below under the step that picks them up.
 
 ## 13. Foundation services and plugins (0012, 0014)
 Redirects for a plugin's item pages when it is switched off, and uninstalling plugins with collections (0011),
-with the first plugin collection; redirects for translated slugs.
+with the first plugin collection (commerce).
 Commerce's product grid, the first plugin data block, uses "what to show" (`showsFields`) when the plugin joins
 the catalog. Payments, scheduling, accounts (with visitor accounts: a second, separate Better Auth instance with its own
 tables and cookie, which needs email for verification and password reset), forms and analytics in core; server islands for

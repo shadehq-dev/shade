@@ -13,6 +13,7 @@ import { likePattern, pageOf, toIso, toIsoOrNull } from '../../../platform/servi
 import { uncheckedEntries } from '../../entries/server/collections'
 import { recordAudit } from '../../audit/server/audit'
 import { clearRedirect, pagePath, putRedirect } from '../../redirects/server/redirects'
+import { followPublicPaths } from '../../redirects/server/paths'
 
 /*
  * Pages are the built-in `pages` collection (shade/features/entries/shared/builtin/pages.ts). These functions
@@ -215,6 +216,7 @@ export async function updatePageMeta(ctx: ServiceContext, id: string, input: z.i
     const previousSlug = await liveSlug(ctx, current)
     saved = await uncheckedEntries.publish(ctx, PAGES, current.id, { versionId: saved.meta.latestVersionId! })
     await followRename(ctx, toPage(saved), previousSlug)
+    await followPublicPaths(ctx)
   }
   await ctx.hooks.run(ctx, 'onEntrySave', { collection: PAGES, entry: saved })
   return toPage(saved)
@@ -286,7 +288,7 @@ export async function saveDraft(ctx: ServiceContext, id: string, input: z.input<
  * - The collection service re-validates the version (blocks, required fields), checks every reference and the
  *   alt-text rule, sets `published_version_id`/`status`/`published_at`, audits and requests the deploy.
  * - A new slug for a page that was live redirects its old path to the new one (301, decision 0012); a path that
- *   is a page again loses its redirect.
+ *   is a page again loses its redirect. So do translated slugs and item addresses that moved (`followPublicPaths`).
  * - After commit: hooks `onEntryPublish` and `onPublish`.
  */
 export async function publishPage(ctx: ServiceContext, id: string, input: z.input<typeof PublishInput>): Promise<Page> {
@@ -297,6 +299,7 @@ export async function publishPage(ctx: ServiceContext, id: string, input: z.inpu
   const page = toPage(entry)
   const version = toVersion(await uncheckedEntries.getVersion(ctx, PAGES, entry.id, entry.meta.publishedVersionId!))
   await followRename(ctx, page, previousSlug)
+  await followPublicPaths(ctx)
   await ctx.hooks.run(ctx, 'onEntryPublish', { collection: PAGES, entry })
   await ctx.hooks.run(ctx, 'onPublish', { page, version })
   return page

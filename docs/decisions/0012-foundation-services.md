@@ -36,7 +36,8 @@ again, differently.
   - Automatic redirects: a page whose live slug changes (on publish, or when page settings go live at once) redirects its old path, and a path that is a page again keeps no redirect.
   - On the site: the build turns redirects into static redirect pages (`Astro.redirect` in the catch-all route); a page at the same path wins.
   - Admin: the Redirects screen, with permissions `redirects.read` and `redirects.manage` (editors too; never AI).
-  - Not yet: redirects for translated slugs and for a switched-off plugin's item pages.
+  - Moved addresses (October 2026): `public_paths` remembers where every page and item page was last public, per language. After a publish, each one that moved redirects from its old path (`followPublicPaths`), unless another page lives there now. That covers translated slugs, renamed posts and a template whose item address changed; pages and items that come back online under a new slug redirect too.
+  - Not yet: redirects for a switched-off plugin's item pages (with the first plugin collection).
 - **Email** (October 2026; `features/email`, decision 0020).
   - Interface: `sendEmail(ctx, { to, subject, text, replyTo }, source)`, plain text only. It throws CONFLICT when email isn't set up, and a delivery failure is thrown after it is logged.
   - Drivers: SMTP through nodemailer, always encrypted (TLS, or STARTTLS required), and Brevo over fetch.

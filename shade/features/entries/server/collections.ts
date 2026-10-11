@@ -21,6 +21,7 @@ import { column, resolveModel, type Model, type Side } from './model'
 import { orderSql, searchSql, whereSql } from './filters'
 import { altTextIssues, collectReferences, findPageLinks, findReferrers, missingReferenceIssues, titleOf } from './refs'
 import { getPublicMedia, publicLanguage, publicPagePaths } from '../../publishing/server/public'
+import { followPublicPaths } from '../../redirects/server/paths'
 import { dataBlockIssues, dataSourceFields } from '../../data/server/sources'
 
 /*
@@ -569,6 +570,8 @@ async function publish(ctx: ServiceContext, model: Model, id: string, input: z.i
     return (await readEntry(tx, model, key))!
   })
   if (model.config.publicApi) ctx.deploy.request(deployReason(model, 'publish', title), ctx.actor?.id)
+  // An item page whose slug changed redirects from its old address (decision 0021).
+  if (model.config.itemPages) await followPublicPaths(ctx)
   if (hooks) await ctx.hooks.run(ctx, 'onEntryPublish', { collection: slug, entry })
   return entry
 }
