@@ -13,6 +13,9 @@ pnpm test         # CI runs typecheck + test on every PR (.github/workflows/ci.y
 pnpm test:e2e     # builds the admin, then runs the Playwright tests in e2e/ on a fresh `shade_e2e` database
 ```
 
+On Windows, `./scripts/start.ps1` does the setup and starts everything in one terminal: Postgres, `.env`, install,
+migrations, the first admin if there is none, then the admin (:3000) and the site (:4321).
+
 | App | What it is |
 | --- | --- |
 | `apps/admin` | Nuxt app: the admin screens and the API (Hono, in `server/app`). Roles `admin` (editors, site-build API, MCP) and `public` (visitor routes). |
