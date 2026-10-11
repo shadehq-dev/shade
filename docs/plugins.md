@@ -156,6 +156,19 @@ A plugin that needs a foundation service (decision 0012) names it: `services: ['
 set up, the plugin shows "Needs setup" on the Plugins page, with a link to the service's screen, and cannot be
 switched on. The contact form is the example: it sends its notifications with `sendEmail`.
 
+**Payments** (`services: ['payments']`). A plugin starts a hosted checkout and sends the visitor to `checkoutUrl`:
+
+```ts
+const { paymentId, checkoutUrl } = await createCheckout(ctx, {
+  source: 'commerce', reference: order.id, amountCents: 2550, description: 'Bestelling 1001',
+  redirectUrl: `${siteUrl}/bestelling/${order.id}`, locale: 'nl', idempotencyKey
+})
+```
+
+The provider's webhook updates the payment, and the plugin hears every change in its manifest's
+`payments: { onStatus: async (ctx, payment) => … }`. Throwing there makes the provider retry later. Refunds go
+through `refundPayment(ctx, paymentId, { amountCents })`, after the plugin's own permission check.
+
 ## Turning a plugin on and off
 
 Every plugin in `shade/plugins/catalog.ts` loads on start: its migrations run, its permissions, blocks, routes,

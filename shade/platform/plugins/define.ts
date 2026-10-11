@@ -2,6 +2,7 @@ import type { BlockDefinition } from '../../blocks'
 import type { CollectionConfig } from '../../features/entries/shared'
 import type { FieldDescriptor } from '../../features/entries/shared/fields'
 import type { DataSource } from '../../features/data/server/sources'
+import type { Payment } from '../../features/payments/shared/payments'
 import type { ServiceContext } from '../context'
 import type { HookHandlers } from '../hooks'
 import type { McpToolSpec } from '../../features/ai/server/mcp'
@@ -91,7 +92,13 @@ export interface ShadePlugin<N extends string = string> {
   requires?: readonly string[]
 
   /** Foundation services (decision 0012) that must be set up before this plugin can be switched on. */
-  services?: readonly 'email'[]
+  services?: readonly ('email' | 'payments')[]
+
+  /**
+   * Payments the plugin started (`createCheckout` with `source: <plugin name>`): `onStatus` runs for every change
+   * the provider reports (paid, failed, expired…). Throwing makes the provider retry the webhook (decision 0012).
+   */
+  payments?: { onStatus: (ctx: ServiceContext, payment: Payment) => Promise<void> }
 
   /**
    * Settings edited on the Plugins page with the standard field components (decision 0011). A plugin whose

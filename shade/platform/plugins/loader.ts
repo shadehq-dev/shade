@@ -13,6 +13,7 @@ import { listActions, registerActions } from '../permissions'
 import type { AnyPlugin, PluginRoute, ShadePlugin } from './define'
 import { isPluginOn } from './switch'
 import { registerDataSource } from '../../features/data/server/sources'
+import { registerPaymentHandler } from '../../features/payments/server/payments'
 
 export interface LoadedPlugins {
   plugins: readonly ShadePlugin[]
@@ -96,7 +97,7 @@ export interface LoadPluginsOptions {
 /** Names a plugin may not take: core action namespaces and the URL prefixes the API uses. */
 const RESERVED_NAMES = new Set([
   ...CORE_ACTIONS.map(action => action.split('.')[0]!),
-  'collections', 'plugins', 'visitor', 'public', 'api', 'auth', 'mcp', 'core', 'shade', 'admin', 'uploads', 'plugins'
+  'collections', 'plugins', 'visitor', 'public', 'api', 'auth', 'mcp', 'core', 'shade', 'admin', 'uploads', 'payments', 'email'
 ])
 
 const snake = (name: string) => name.replaceAll('-', '_')
@@ -261,6 +262,7 @@ export async function loadPlugins(all: readonly AnyPlugin[], options: LoadPlugin
     if (plugin.permissions) registerActions(plugin.name, plugin.permissions.actions as never[], plugin.permissions.grants as never)
     for (const block of plugin.blocks?.definitions ?? []) registerBlock(block)
     for (const source of plugin.dataSources ?? []) registerDataSource(source)
+    if (plugin.payments) registerPaymentHandler(plugin.name, plugin.payments.onStatus)
     for (const route of plugin.server?.routes ?? []) routes.set(`${route.method} /${plugin.name}${route.path}`, { plugin: plugin.name, route })
     for (const tool of plugin.mcp?.tools ?? []) {
       if (tool.exposure !== 'safe-for-ai') continue

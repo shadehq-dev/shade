@@ -1,0 +1,155 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import type { ServiceContext } from '../../../platform/context'
+import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../platform/db/testing'
+import { noopHooks } from '../../../platform/hooks'
+import { setPluginSwitch } from '../../../platform/plugins/switch'
+import { createVault } from '../../../platform/vault'
+import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
+import { createLocalStorage } from '../../media/server/storage'
+import type { Payment, PaymentStatus } from '../shared/payments'
+import { clearPaymentHandlers, createCheckout, getPaymentSettings, handlePaymentWebhook, isPaymentsConfigured, listPayments, refundPayment, registerPaymentHandler, updatePaymentSettings } from './payments'
+import type { PaymentProvider } from './providers/types'
+
+/** A provider in memory: payments are created open; tests set their status and amount at "the provider". */
+function fakeProvider() {
+  const remote = new Map<string, { status: PaymentStatus, amountCents: number, currency: string }>()
+  const created: Parameters<PaymentProvider['createPayment']>[0][] = []
+  const refunds: { id: string, amountCents: number }[] = []
+  const provider: PaymentProvider = {
+    name: 'mollie',
+    mode: 'test',
+    async createPayment(input) {
+      created.push(input)
+      const id = `tr_${created.length}aaaa`
+      remote.set(id, { status: 'open', amountCents: input.amountCents, currency: 'EUR' })
+      return { providerPaymentId: id, checkoutUrl: `https://mollie.test/checkout/${id}` }
+    },
+    async getPayment(id) {
+      return remote.get(id)!
+    },
+    async refund(id, amountCents) {
+      refunds.push({ id, amountCents })
+      return { providerRefundId: `re_${refunds.length}` }
+    },
+    parseWebhook: ({ rawBody }) => {
+      const id = new URLSearchParams(rawBody).get('id')
+      return id ? { providerPaymentId: id } : null
+    }
+  }
+  return { provider, remote, created, refunds }
+}
+
+describe.skipIf(!TEST_DATABASE_URL)('payments', () => {
+  let test: TestDatabase
+  let fake: ReturnType<typeof fakeProvider>
+
+  beforeEach(async () => {
+    test = await createTestDatabase()
+    fake = fakeProvider()
+    setPluginSwitch(['shop'], ['shop'])
+  })
+  afterEach(async () => {
+    clearPaymentHandlers()
+    setPluginSwitch([], [])
+    await test.drop()
+  })
+
+  const context = (role: 'admin' | 'editor' | null = 'admin', provider: PaymentProvider | undefined = fake.provider): ServiceContext => ({
+    db: test.db,
+    actor: role ? { id: SYSTEM_ACTOR_ID, role, name: 'CLI' } : null,
+    via: 'api',
+    storage: createLocalStorage({ root: '.', publicBaseUrl: 'https://cms.example.org/uploads' }),
+    deploy: { request: () => {}, flush: async () => {} },
+    hooks: noopHooks,
+    vault: createVault('a-secret-that-is-long-enough-for-tests', 'shade:plugin-settings'),
+    publicUrl: 'https://cms.example.org',
+    ...(provider ? { payments: provider } : {})
+  })
+
+  const checkout = (key = 'checkout-1', amountCents = 2550) => createCheckout(context(null), {
+    source: 'shop', reference: 'order-1', amountCents, description: 'Bestelling 1001', redirectUrl: 'https://example.org/bedankt', locale: 'nl', idempotencyKey: key
+  })
+  const webhook = (id: string) => handlePaymentWebhook(context(null), { rawBody: `id=${id}`, headers: {} })
+
+  it('stores the Mollie key sealed and knows test from live', async () => {
+    expect(await isPaymentsConfigured(test.db)).toBe(false)
+    await expect(updatePaymentSettings(context('editor'), { provider: 'mollie' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(updatePaymentSettings(context(), { provider: 'mollie', mollieApiKey: 'sk_nope' })).rejects.toMatchObject({ code: 'VALIDATION' })
+
+    const view = await updatePaymentSettings(context(), { provider: 'mollie', mollieApiKey: 'test_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' })
+    expect(view).toEqual({ settings: { provider: 'mollie' }, secrets: { mollieApiKey: true }, mode: 'test', configured: true })
+    expect(JSON.stringify(await test.db.query.serviceSettings.findMany())).not.toContain('test_aaaa')
+    // Saving without a key keeps it.
+    expect((await updatePaymentSettings(context(), { provider: 'mollie' })).mode).toBe('test')
+    expect((await getPaymentSettings(context())).configured).toBe(true)
+  })
+
+  it('starts a checkout once per idempotency key, with the webhook address', async () => {
+    const first = await checkout()
+    expect(first.checkoutUrl).toBe('https://mollie.test/checkout/tr_1aaaa')
+    expect(fake.created[0]).toMatchObject({ amountCents: 2550, webhookUrl: 'https://cms.example.org/api/visitor/payments/webhook', locale: 'nl', idempotencyKey: 'shop:checkout-1' })
+    expect(await checkout()).toEqual(first)
+    expect(fake.created).toHaveLength(1)
+
+    const payments = await listPayments(context(), {})
+    expect(payments.items).toMatchObject([{ source: 'shop', reference: 'order-1', amountCents: 2550, status: 'open', mode: 'test' }])
+    await expect(listPayments(context('editor'), {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
+  })
+
+  it('follows the provider on webhooks and tells the plugin each change once', async () => {
+    const heard: Payment[] = []
+    registerPaymentHandler('shop', async (_ctx, payment) => {
+      heard.push(payment)
+    })
+    await checkout()
+    fake.remote.set('tr_1aaaa', { status: 'paid', amountCents: 2550, currency: 'EUR' })
+    await webhook('tr_1aaaa')
+    await webhook('tr_1aaaa')
+    expect(heard.map(payment => payment.status)).toEqual(['paid'])
+    expect(heard[0]!.paidAt).not.toBeNull()
+
+    // Unknown payments are ignored; a request without one is refused.
+    await webhook('tr_unknown')
+    await expect(handlePaymentWebhook(context(null), { rawBody: 'nothing', headers: {} })).rejects.toMatchObject({ code: 'VALIDATION' })
+  })
+
+  it('retries a failed plugin handler on the next webhook', async () => {
+    let fail = true
+    const heard: string[] = []
+    registerPaymentHandler('shop', async (_ctx, payment) => {
+      if (fail) throw new Error('database away')
+      heard.push(payment.status)
+    })
+    await checkout()
+    fake.remote.set('tr_1aaaa', { status: 'paid', amountCents: 2550, currency: 'EUR' })
+    await expect(webhook('tr_1aaaa')).rejects.toThrow('database away')
+    fail = false
+    await webhook('tr_1aaaa')
+    expect(heard).toEqual(['paid'])
+  })
+
+  it('counts a payment of the wrong amount as failed', async () => {
+    const heard: string[] = []
+    registerPaymentHandler('shop', async (_ctx, payment) => void heard.push(payment.status))
+    await checkout()
+    fake.remote.set('tr_1aaaa', { status: 'paid', amountCents: 1, currency: 'EUR' })
+    await webhook('tr_1aaaa')
+    expect(heard).toEqual(['failed'])
+  })
+
+  it('refunds at most what was paid', async () => {
+    const { paymentId } = await checkout()
+    await expect(refundPayment(context(), paymentId, { amountCents: 100 })).rejects.toMatchObject({ code: 'CONFLICT' })
+    fake.remote.set('tr_1aaaa', { status: 'paid', amountCents: 2550, currency: 'EUR' })
+    await webhook('tr_1aaaa')
+    expect((await refundPayment(context(), paymentId, { amountCents: 2000 })).refundedCents).toBe(2000)
+    await expect(refundPayment(context(), paymentId, { amountCents: 600 })).rejects.toMatchObject({ code: 'CONFLICT' })
+    expect(fake.refunds).toEqual([{ id: 'tr_1aaaa', amountCents: 2000 }])
+  })
+
+  it('refuses checkouts until payments are set up', async () => {
+    await expect(createCheckout({ ...context(null), payments: undefined }, {
+      source: 'shop', reference: 'o', amountCents: 100, description: 'x', redirectUrl: 'https://example.org/', idempotencyKey: 'abcdefgh'
+    })).rejects.toMatchObject({ code: 'CONFLICT' })
+  })
+})

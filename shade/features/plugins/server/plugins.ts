@@ -14,6 +14,7 @@ import type { FieldDescriptor } from '../../entries/shared/fields'
 import { SetPluginEnabledInput, UpdatePluginSettingsInput, type PluginInfo } from '../shared/plugins'
 import { turnOffPlugin } from './turn-off'
 import { isEmailConfigured } from '../../email/server/email'
+import { isPaymentsConfigured } from '../../payments/server/payments'
 
 /*
  * Switching plugins on and off, and their settings (decision 0011). Every plugin of the catalog is loaded at
@@ -55,7 +56,8 @@ function completeness(plugin: ShadePlugin, row: PluginRow | undefined) {
 
 /** Foundation services that are set up (decision 0012); a plugin needing another one needs setup. */
 async function readyServices(db: DbOrTx): Promise<Set<string>> {
-  return new Set(await isEmailConfigured(db) ? ['email'] : [])
+  const [email, payments] = await Promise.all([isEmailConfigured(db), isPaymentsConfigured(db)])
+  return new Set([...email ? ['email'] : [], ...payments ? ['payments'] : []])
 }
 
 const missingServices = (plugin: ShadePlugin, ready: ReadonlySet<string>) => (plugin.services ?? []).filter(service => !ready.has(service))

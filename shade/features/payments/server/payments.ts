@@ -1,0 +1,226 @@
+import { and, count, desc, eq, type SQL } from 'drizzle-orm'
+import type * as z from 'zod'
+import type { Paginated } from '../../../platform/common'
+import type { ServiceContext } from '../../../platform/context'
+import { tables, type DbOrTx } from '../../../platform/db'
+import { conflict, notFound, parseInput, validation } from '../../../platform/errors'
+import { assertCan } from '../../../platform/permissions'
+import { isPluginOn } from '../../../platform/plugins/switch'
+import { normalizeUuid, pageOf, toIso, toIsoOrNull } from '../../../platform/service-helpers'
+import { recordAudit } from '../../audit/server/audit'
+import { readServiceSecrets, readServiceSettings, writeServiceSettings } from '../../services/server/settings'
+import { CheckoutInput, PaymentListQuery, PaymentSettings, RefundInput, UpdatePaymentSettingsInput, type Payment, type PaymentSettingsView, type PaymentStatus } from '../shared/payments'
+import { createMollieProvider } from './providers/mollie'
+import type { PaymentProvider } from './providers/types'
+
+/*
+ * The payments service (decisions 0006, 0012). Plugins call `createCheckout` and send the visitor to the
+ * provider's hosted checkout; the provider's webhook updates the payment, and the plugin hears every change
+ * through its `payments.onStatus`. The client enters the Mollie API key on the Payments screen.
+ */
+
+const SERVICE = 'payments'
+
+type Row = typeof tables.payments.$inferSelect
+
+/** What a plugin does when one of its payments changes: mark an order paid, release stock. Errors make the
+ * provider retry the webhook. */
+export type PaymentStatusHandler = (ctx: ServiceContext, payment: Payment) => Promise<void>
+
+const handlers = new Map<string, PaymentStatusHandler>()
+
+/** Registers a plugin's payment handler (the plugin loader does this from `payments.onStatus`). */
+export function registerPaymentHandler(source: string, handler: PaymentStatusHandler): void {
+  handlers.set(source, handler)
+}
+
+/** Test helper. */
+export function clearPaymentHandlers(): void {
+  handlers.clear()
+}
+
+function toPayment(row: Row): Payment {
+  return {
+    id: row.id,
+    source: row.source,
+    reference: row.reference,
+    amountCents: row.amountCents,
+    refundedCents: row.refundedCents,
+    currency: 'EUR',
+    description: row.description,
+    status: row.status as PaymentStatus,
+    provider: 'mollie',
+    mode: row.mode as 'test' | 'live',
+    providerPaymentId: row.providerPaymentId,
+    checkoutUrl: row.checkoutUrl,
+    paidAt: toIsoOrNull(row.paidAt),
+    createdAt: toIso(row.createdAt),
+    updatedAt: toIso(row.updatedAt)
+  }
+}
+
+// ─── settings ────────────────────────────────────────────────────────────────────────────────────
+
+async function stored(db: DbOrTx): Promise<PaymentSettingsView> {
+  const { settings, secrets } = await readServiceSettings(db, SERVICE)
+  const parsed = PaymentSettings.safeParse(settings)
+  const mode = secrets.mollieApiKey && (settings.mode === 'live' || settings.mode === 'test') ? settings.mode : null
+  return { settings: parsed.success ? parsed.data : null, secrets: { mollieApiKey: !!secrets.mollieApiKey }, mode, configured: parsed.success && !!secrets.mollieApiKey }
+}
+
+/** True when payments can be taken (plugins needing payments check it for "needs setup"). */
+export async function isPaymentsConfigured(db: DbOrTx): Promise<boolean> {
+  return (await stored(db)).configured
+}
+
+/** The payment settings, without the API key. Permission: `settings.read`. */
+export async function getPaymentSettings(ctx: ServiceContext): Promise<PaymentSettingsView> {
+  assertCan(ctx.actor, 'settings.read')
+  return stored(ctx.db)
+}
+
+/**
+ * Saves the payment settings. Permission: `settings.update`. The key: a string replaces the stored one, `null`
+ * removes it, absent keeps it; whether it is a test or live key is remembered (never the key itself in the
+ * clear). Audit `settings.update`.
+ */
+export async function updatePaymentSettings(ctx: ServiceContext, input: z.input<typeof UpdatePaymentSettingsInput>): Promise<PaymentSettingsView> {
+  assertCan(ctx.actor, 'settings.update')
+  const { mollieApiKey, ...settings } = parseInput(UpdatePaymentSettingsInput, input)
+  await ctx.db.transaction(async (tx) => {
+    const previous = (await readServiceSettings(tx, SERVICE)).settings
+    const mode = typeof mollieApiKey === 'string' ? (mollieApiKey.startsWith('live_') ? 'live' : 'test') : previous.mode
+    const changed = await writeServiceSettings(tx, ctx, SERVICE, { ...settings, ...(mode ? { mode } : {}) }, { mollieApiKey })
+    await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'service', targetId: SERVICE, summary: `Updated the payment settings (${settings.provider}${mode ? `, ${String(mode)}` : ''})`, meta: { secrets: changed } })
+  })
+  return getPaymentSettings(ctx)
+}
+
+async function providerFor(ctx: ServiceContext): Promise<PaymentProvider> {
+  if (ctx.payments) return ctx.payments
+  const { configured } = await stored(ctx.db)
+  const { mollieApiKey } = await readServiceSecrets(ctx, SERVICE, ['mollieApiKey'])
+  if (!configured || !mollieApiKey) throw conflict('Payments are not set up')
+  return createMollieProvider({ apiKey: mollieApiKey })
+}
+
+// ─── checkout ────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Starts a hosted checkout for a plugin. No permission check: plugins call it for visitors after their own checks.
+ * - CONFLICT when payments are not set up, or the provider refuses (the payment is then marked failed).
+ * - The same `idempotencyKey` (per source) returns the payment already started instead of a second one.
+ * - The provider's webhook is `<publicUrl>/api/visitor/payments/webhook`.
+ */
+export async function createCheckout(ctx: ServiceContext, input: z.input<typeof CheckoutInput>): Promise<{ paymentId: string, checkoutUrl: string }> {
+  const parsed = parseInput(CheckoutInput, input)
+  const provider = await providerFor(ctx)
+  if (!ctx.publicUrl) throw conflict('Payments need the CMS\'s public address (PUBLIC_URL)')
+  const [existing] = await ctx.db.select().from(tables.payments)
+    .where(and(eq(tables.payments.source, parsed.source), eq(tables.payments.idempotencyKey, parsed.idempotencyKey)))
+  if (existing?.checkoutUrl) return { paymentId: existing.id, checkoutUrl: existing.checkoutUrl }
+
+  const row = existing ?? (await ctx.db.insert(tables.payments).values({
+    source: parsed.source,
+    reference: parsed.reference,
+    amountCents: parsed.amountCents,
+    description: parsed.description,
+    provider: provider.name,
+    mode: provider.mode,
+    idempotencyKey: parsed.idempotencyKey
+  }).returning())[0]!
+  try {
+    const created = await provider.createPayment({
+      paymentId: row.id,
+      amountCents: row.amountCents,
+      currency: 'EUR',
+      description: row.description,
+      redirectUrl: parsed.redirectUrl,
+      webhookUrl: `${ctx.publicUrl.replace(/\/+$/, '')}/api/visitor/payments/webhook`,
+      ...(parsed.locale ? { locale: parsed.locale } : {}),
+      idempotencyKey: `${parsed.source}:${parsed.idempotencyKey}`
+    })
+    await ctx.db.update(tables.payments).set({ providerPaymentId: created.providerPaymentId, checkoutUrl: created.checkoutUrl, status: 'open' }).where(eq(tables.payments.id, row.id))
+    return { paymentId: row.id, checkoutUrl: created.checkoutUrl }
+  } catch (error) {
+    await ctx.db.update(tables.payments).set({ status: 'failed' }).where(eq(tables.payments.id, row.id))
+    throw conflict(`The payment could not be started: ${error instanceof Error ? error.message : String(error)}`)
+  }
+}
+
+// ─── webhook ─────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * A provider's webhook. The request only names a payment: its state is fetched from the provider. Unknown
+ * payments are ignored (nothing is revealed). VALIDATION for a request that names no payment.
+ * - A paid amount or currency that differs from what was asked counts as failed.
+ * - The plugin's `onStatus` runs for every status it has not handled yet; when it throws, so does this (the
+ *   provider retries the webhook later and the plugin gets another go).
+ */
+export async function handlePaymentWebhook(ctx: ServiceContext, request: { rawBody: string, headers: Record<string, string | undefined> }): Promise<void> {
+  const provider = await providerFor(ctx)
+  const parsed = provider.parseWebhook(request)
+  if (!parsed) throw validation('Invalid webhook', [])
+  const [row] = await ctx.db.select().from(tables.payments).where(eq(tables.payments.providerPaymentId, parsed.providerPaymentId))
+  if (!row) return
+
+  const remote = await provider.getPayment(parsed.providerPaymentId)
+  const mismatch = remote.status === 'paid' && (remote.amountCents !== row.amountCents || remote.currency !== row.currency)
+  const status: PaymentStatus = mismatch ? 'failed' : remote.status
+  const [updated] = await ctx.db.update(tables.payments)
+    .set({ status, ...(status === 'paid' && !row.paidAt ? { paidAt: new Date() } : {}) })
+    .where(eq(tables.payments.id, row.id))
+    .returning()
+  if (mismatch) console.warn(`[payments] ${row.id}: paid ${remote.amountCents} ${remote.currency}, expected ${row.amountCents} ${row.currency}; marked failed`)
+
+  if (updated!.handledStatus === status) return
+  const handler = handlers.get(row.source)
+  if (!handler || !isPluginOn(row.source)) return
+  await handler(ctx, toPayment(updated!))
+  await ctx.db.update(tables.payments).set({ handledStatus: status }).where(eq(tables.payments.id, row.id))
+}
+
+// ─── reading and refunds ─────────────────────────────────────────────────────────────────────────
+
+/** Payments, newest first, by status or plugin. Permission: `settings.read`. */
+export async function listPayments(ctx: ServiceContext, query: z.input<typeof PaymentListQuery>): Promise<Paginated<Payment>> {
+  assertCan(ctx.actor, 'settings.read')
+  const parsed = parseInput(PaymentListQuery, query)
+  const conditions: SQL[] = []
+  if (parsed.status) conditions.push(eq(tables.payments.status, parsed.status))
+  if (parsed.source) conditions.push(eq(tables.payments.source, parsed.source))
+  const where = and(...conditions)
+  const { limit, offset } = pageOf(parsed)
+  const [rows, [total]] = await Promise.all([
+    ctx.db.select().from(tables.payments).where(where).orderBy(desc(tables.payments.createdAt), desc(tables.payments.id)).limit(limit).offset(offset),
+    ctx.db.select({ value: count() }).from(tables.payments).where(where)
+  ])
+  return { items: rows.map(toPayment), total: total?.value ?? 0, page: parsed.page, perPage: parsed.perPage }
+}
+
+/** One payment, for its plugin. No permission check (plugins check their own). NOT_FOUND. */
+export async function getPaymentById(ctx: ServiceContext, id: string): Promise<Payment> {
+  const key = normalizeUuid(id)
+  const [row] = key ? await ctx.db.select().from(tables.payments).where(eq(tables.payments.id, key)) : []
+  if (!row) throw notFound('Payment not found')
+  return toPayment(row)
+}
+
+/**
+ * Refunds (part of) a paid payment, for its plugin (an order refund). No permission check: the plugin checks its
+ * own. CONFLICT unless it is paid, or when the amount is more than what is left. Audited.
+ */
+export async function refundPayment(ctx: ServiceContext, id: string, input: z.input<typeof RefundInput>): Promise<Payment> {
+  const { amountCents, reason } = parseInput(RefundInput, input)
+  const payment = await getPaymentById(ctx, id)
+  if (payment.status !== 'paid' || !payment.providerPaymentId) throw conflict('Only paid payments can be refunded')
+  const left = payment.amountCents - payment.refundedCents
+  if (amountCents > left) throw conflict(`At most ${left} cents can still be refunded`)
+  const provider = await providerFor(ctx)
+  await provider.refund(payment.providerPaymentId, amountCents, reason)
+  await ctx.db.transaction(async (tx) => {
+    await tx.update(tables.payments).set({ refundedCents: payment.refundedCents + amountCents }).where(eq(tables.payments.id, payment.id))
+    await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'payment', targetId: payment.id, summary: `Refunded ${amountCents} cents of "${payment.description}"` })
+  })
+  return getPaymentById(ctx, payment.id)
+}

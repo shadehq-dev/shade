@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vitest'
+import { createMollieProvider, fromMollieAmount, toMollieAmount } from './mollie'
+
+/** A fake Mollie: records requests and answers from a table. */
+function fakeMollie(answers: Record<string, { status?: number, body: unknown }>) {
+  const requests: { method: string, url: string, headers: Record<string, string>, body: unknown }[] = []
+  const fetch = (async (url: string, init: RequestInit) => {
+    const method = init.method ?? 'GET'
+    requests.push({ method, url, headers: init.headers as Record<string, string>, body: init.body ? JSON.parse(String(init.body)) : undefined })
+    const answer = answers[`${method} ${url.replace('https://api.mollie.com/v2', '')}`]
+    if (!answer) return new Response(JSON.stringify({ detail: 'Not found' }), { status: 404 })
+    return new Response(JSON.stringify(answer.body), { status: answer.status ?? 200 })
+  }) as typeof globalThis.fetch
+  return { fetch, requests }
+}
+
+describe('Mollie', () => {
+  it('converts amounts with integer math', () => {
+    expect(toMollieAmount(1234)).toBe('12.34')
+    expect(toMollieAmount(5)).toBe('0.05')
+    expect(toMollieAmount(100_000)).toBe('1000.00')
+    expect(fromMollieAmount('12.34')).toBe(1234)
+    expect(fromMollieAmount('0.10')).toBe(10)
+    expect(() => fromMollieAmount('12.3')).toThrow()
+  })
+
+  it('creates a payment with an idempotency key and returns its checkout', async () => {
+    const mollie = fakeMollie({ 'POST /payments': { status: 201, body: { id: 'tr_abc123', _links: { checkout: { href: 'https://www.mollie.com/checkout/abc' } } } } })
+    const provider = createMollieProvider({ apiKey: 'test_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', fetch: mollie.fetch })
+    expect(provider.mode).toBe('test')
+    const created = await provider.createPayment({ paymentId: 'p1', amountCents: 2550, currency: 'EUR', description: 'Bestelling 1001', redirectUrl: 'https://example.org/bedankt', webhookUrl: 'https://cms.example.org/api/visitor/payments/webhook', locale: 'nl', idempotencyKey: 'commerce:k1' })
+    expect(created).toEqual({ providerPaymentId: 'tr_abc123', checkoutUrl: 'https://www.mollie.com/checkout/abc' })
+    expect(mollie.requests[0]).toMatchObject({
+      headers: { 'authorization': 'Bearer test_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'idempotency-key': 'commerce:k1' },
+      body: { amount: { currency: 'EUR', value: '25.50' }, locale: 'nl_NL', metadata: { paymentId: 'p1' } }
+    })
+  })
+
+  it('reads a payment\'s status and amount, and refunds', async () => {
+    const mollie = fakeMollie({
+      'GET /payments/tr_abc123': { body: { status: 'authorized', amount: { currency: 'EUR', value: '25.50' } } },
+      'POST /payments/tr_abc123/refunds': { status: 201, body: { id: 're_1' } }
+    })
+    const provider = createMollieProvider({ apiKey: 'live_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', fetch: mollie.fetch })
+    expect(provider.mode).toBe('live')
+    expect(await provider.getPayment('tr_abc123')).toEqual({ status: 'pending', amountCents: 2550, currency: 'EUR' })
+    expect(await provider.refund('tr_abc123', 500, 'Kapot')).toEqual({ providerRefundId: 're_1' })
+    expect(mollie.requests[1]!.body).toEqual({ amount: { currency: 'EUR', value: '5.00' }, description: 'Kapot' })
+    await expect(provider.getPayment('tr_missing')).rejects.toThrow(/Mollie answered 404: Not found/)
+  })
+
+  it('reads the payment id from a webhook, and nothing else', () => {
+    const provider = createMollieProvider({ apiKey: 'test_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' })
+    expect(provider.parseWebhook({ rawBody: 'id=tr_abc123', headers: {} })).toEqual({ providerPaymentId: 'tr_abc123' })
+    expect(provider.parseWebhook({ rawBody: 'id=../../x', headers: {} })).toBeNull()
+    expect(provider.parseWebhook({ rawBody: '', headers: {} })).toBeNull()
+  })
+})

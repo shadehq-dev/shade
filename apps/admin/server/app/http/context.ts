@@ -15,6 +15,7 @@ export function baseContext(runtime: Runtime, via: Via): ServiceContext {
       return runtime.deploy
     },
     hooks: runtime.hooks,
-    vault: runtime.vault
+    vault: runtime.vault,
+    publicUrl: runtime.config.PUBLIC_URL
   }
 }
