@@ -1,11 +1,14 @@
 // @ts-check
+import { readFileSync } from 'node:fs'
+import { parseEnv } from 'node:util'
 import { defineConfig, envField } from 'astro/config'
 import node from '@astrojs/node'
 import { staticMedia } from './src/integrations/static-media.ts'
 
-// Load the repo-root .env for local builds (Coolify injects real env vars in production).
+// Load the repo-root .env for local builds (Coolify injects real env vars in production). Variables that are
+// already set win, so a build can be pointed elsewhere from the command line.
 try {
-  process.loadEnvFile('../../.env')
+  for (const [name, value] of Object.entries(parseEnv(readFileSync('../../.env', 'utf8')))) process.env[name] ??= value
 } catch {
   // No .env file: use the environment as it is.
 }

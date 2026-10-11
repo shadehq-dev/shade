@@ -1,0 +1,189 @@
+/**
+ * Builds and serves the public site for the site browser tests (site.config.ts):
+ * 1. A fresh database `<db>_site` with an admin, a read token, an image, and published content in Dutch and
+ *    English: a home page with every block type, an about page, navigation and footer.
+ * 2. The built admin app as the API (`pnpm --filter @shadecms/admin build` first).
+ * 3. `astro build` of apps/site against that API, then `astro preview` on SITE_PORT.
+ */
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
+import { existsSync, readFileSync, rmSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import '@shadecms/shade/blocks'
+import {
+  createApiToken,
+  createLocalStorage,
+  createUser,
+  noopHooks,
+  publishEntry,
+  saveEntry,
+  createEntry,
+  registerCollectionActions,
+  SYSTEM_ACTOR_ID,
+  updateMedia,
+  updateSettings,
+  uploadMedia,
+  type ServiceContext
+} from '@shadecms/shade/core'
+import { builtinCollections, registerCollections } from '@shadecms/shade/collections'
+import { createDb, runMigrations } from '@shadecms/shade/db'
+
+const root = fileURLToPath(new URL('..', import.meta.url))
+const serverEntry = `${root}apps/admin/.output/server/index.mjs`
+const uploads = `${root}e2e/.data/site-uploads`
+const apiPort = process.env.SITE_API_PORT ?? '4311'
+const sitePort = process.env.SITE_PORT ?? '4322'
+const apiUrl = `http://localhost:${apiPort}`
+const siteUrl = `http://localhost:${sitePort}`
+
+const children: ChildProcess[] = []
+const stop = () => children.forEach(child => child.kill('SIGTERM'))
+process.on('SIGTERM', stop)
+process.on('SIGINT', stop)
+process.on('exit', stop)
+
+async function prepareDatabase(serverUrl: string): Promise<string> {
+  const url = new URL(serverUrl)
+  const name = `${url.pathname.slice(1) || 'shade'}_site`
+  const server = createDb(serverUrl, { max: 1 })
+  try {
+    await server.$client.unsafe(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`)
+    await server.$client.unsafe(`CREATE DATABASE "${name}"`)
+  } finally {
+    await server.$client.end()
+  }
+  url.pathname = `/${name}`
+  return url.toString()
+}
+
+const text = (value: string) => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: value }] }] })
+
+/** Seeds the content and returns a read token for the build. */
+async function seed(databaseUrl: string): Promise<string> {
+  registerCollections(builtinCollections)
+  registerCollectionActions(builtinCollections)
+  const db = createDb(databaseUrl, { max: 1 })
+  const ctx: ServiceContext = {
+    db,
+    actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Site test' },
+    via: 'cli',
+    storage: createLocalStorage({ root: uploads, publicBaseUrl: `${apiUrl}/uploads` }),
+    deploy: { request: () => {}, flush: async () => {} },
+    hooks: noopHooks
+  }
+  try {
+    await runMigrations(db, `${root}shade/platform/db/migrations`)
+    const admin = await createUser(ctx, { email: 'site@shade.test', name: 'Site Admin', role: 'admin', password: randomBytes(18).toString('base64url') })
+    await updateSettings(ctx, {
+      siteName: 'Voorbeeld',
+      siteUrl,
+      languages: { default: 'nl', others: [{ code: 'en', visible: true }] },
+      defaultSeo: { titleTemplate: '%s · Voorbeeld', description: 'Het voorbeeld van SHADE', image: null }
+    })
+    const image = await uploadMedia(ctx, { filename: 'sky.png', data: new Uint8Array(readFileSync(`${root}e2e/fixtures/sky.png`)) })
+    await updateMedia(ctx, image.id, { alt: 'Een blauwe lucht', translations: { en: { alt: 'A blue sky' } } })
+    const picture = { mediaId: image.id }
+
+    const about = await createEntry(ctx, 'pages', { data: { title: 'Over ons', slug: 'over-ons', content: [] } })
+    const aboutEn = await saveEntry(ctx, 'pages', about.id, { data: { title: 'About us', slug: 'about-us' }, baseVersionId: about.meta.latestVersionId, locale: 'en' })
+    await publishEntry(ctx, 'pages', about.id, { versionId: aboutEn.meta.latestVersionId! } as never)
+    const toAbout = { kind: 'page', pageId: about.id, newTab: false }
+
+    const content = [
+      { id: 'hero', type: 'hero', variant: 'split', props: { eyebrow: 'SHADE', headline: 'Welkom bij Voorbeeld', subheadline: 'Alles op één plek.', image: picture, primaryLabel: 'Over ons', primaryLink: toAbout, secondaryLabel: '', secondaryLink: null } },
+      { id: 'text', type: 'rich-text', variant: 'plain', props: { width: 'narrow', content: { type: 'doc', content: [
+        { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Ons verhaal' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: 'We bouwen ' }, { type: 'text', text: 'snelle', marks: [{ type: 'bold' }] }, { type: 'text', text: ' sites. ' }, { type: 'text', text: 'Lees meer', marks: [{ type: 'link', attrs: { href: 'javascript:alert(1)' } }] }] }
+      ] } } },
+      { id: 'features', type: 'features', variant: 'cards', props: { headline: 'Wat we doen', intro: '', columns: '3', items: [
+        { icon: null, title: 'Ontwerp', description: 'Mooi en snel.', link: null },
+        { icon: null, title: 'Bouw', description: 'Statisch en veilig.', link: null },
+        { icon: null, title: 'Beheer', description: 'Zelf aanpassen.', link: toAbout }
+      ] } },
+      { id: 'section', type: 'section', variant: 'default', props: { background: 'surface', backgroundImage: null, padding: 'md', width: 'container', anchor: 'werkwijze' }, children: [
+        { id: 'columns', type: 'columns', variant: '2', props: { gap: 'md', verticalAlign: 'start', stackBelow: 'md', reverseWhenStacked: false }, children: [
+          { id: 'col-a', type: 'column', variant: 'default', props: {}, children: [{ id: 'text-a', type: 'rich-text', variant: 'plain', props: { width: 'normal', content: text('Links') } }] },
+          { id: 'col-b', type: 'column', variant: 'default', props: {}, children: [{ id: 'text-b', type: 'rich-text', variant: 'boxed', props: { width: 'normal', content: text('Rechts') } }] }
+        ] }
+      ] },
+      { id: 'spacer', type: 'spacer', variant: 'divider', props: { size: 'md' } },
+      { id: 'faq', type: 'faq', variant: 'accordion', props: { headline: 'Vragen', intro: '', structuredData: true, items: [{ question: 'Wat kost het?', answer: text('Dat hangt ervan af.') }] } },
+      { id: 'cta', type: 'cta', variant: 'banner', props: { headline: 'Klaar om te beginnen?', body: '', primaryLabel: 'Neem contact op', primaryLink: toAbout, secondaryLabel: '', secondaryLink: null } }
+    ]
+    const home = await createEntry(ctx, 'pages', { data: { title: 'Welkom', slug: '', content } })
+    const homeEn = await saveEntry(ctx, 'pages', home.id, {
+      data: { title: 'Welcome', content: { hero: { headline: 'Welcome to Example', primaryLabel: 'About us' }, faq: { headline: 'Questions' } } },
+      baseVersionId: home.meta.latestVersionId,
+      locale: 'en'
+    })
+    await publishEntry(ctx, 'pages', home.id, { versionId: homeEn.meta.latestVersionId! } as never)
+
+    const navigation = await saveEntry(ctx, 'navigation', '1', { data: { items: [{ label: 'Over ons', link: toAbout, children: [] }] }, baseVersionId: null })
+    const items = navigation.data.items as { id: string }[]
+    const navigationEn = await saveEntry(ctx, 'navigation', '1', { data: { items: [{ id: items[0]!.id, label: 'About us' }] }, baseVersionId: navigation.meta.latestVersionId, locale: 'en' })
+    await publishEntry(ctx, 'navigation', '1', { versionId: navigationEn.meta.latestVersionId! } as never)
+    const footer = await saveEntry(ctx, 'footer', '1', { data: { copyright: '© {year} Voorbeeld', columns: [], social: [{ platform: 'github', url: 'https://github.com/shadecms' }] }, baseVersionId: null })
+    await publishEntry(ctx, 'footer', '1', { versionId: footer.meta.latestVersionId! } as never)
+
+    const { raw } = await createApiToken({ ...ctx, actor: { id: admin.id, role: 'admin', name: admin.name } }, { name: 'Site build', scope: 'read' })
+    return raw
+  } finally {
+    await db.$client.end()
+  }
+}
+
+async function waitFor(url: string, timeoutMs = 60_000): Promise<void> {
+  const until = Date.now() + timeoutMs
+  while (Date.now() < until) {
+    try {
+      if ((await fetch(url)).ok) return
+    } catch {
+      // Not up yet.
+    }
+    await new Promise(resolve => setTimeout(resolve, 250))
+  }
+  throw new Error(`${url} did not come up`)
+}
+
+async function main(): Promise<void> {
+  if (!existsSync(serverEntry)) throw new Error('The admin is not built: run `pnpm --filter @shadecms/admin build` first')
+  const databaseUrl = await prepareDatabase(process.env.E2E_DATABASE_URL ?? process.env.SHADE_TEST_DATABASE_URL ?? 'postgres://shade:shade@localhost:5432/shade')
+  rmSync(uploads, { recursive: true, force: true })
+  const token = await seed(databaseUrl)
+
+  const api = spawn(process.execPath, [serverEntry], {
+    cwd: `${root}apps/admin`,
+    stdio: 'inherit',
+    env: {
+      ...process.env,
+      SHADE_API_ROLE: 'all',
+      HOST: '127.0.0.1',
+      PORT: apiPort,
+      MIGRATIONS_DIR: `${root}shade/platform/db/migrations`,
+      PUBLIC_URL: apiUrl,
+      DATABASE_URL: databaseUrl,
+      APP_SECRET: randomBytes(48).toString('base64'),
+      STORAGE_DRIVER: 'local',
+      STORAGE_LOCAL_ROOT: uploads,
+      MIGRATE_ON_START: 'true',
+      PLUGINS_DIR: `${root}shade/plugins`,
+      LOG_LEVEL: 'warn'
+    }
+  })
+  children.push(api)
+  await waitFor(`${apiUrl}/health`)
+
+  const siteEnv = { ...process.env, SHADE_API_URL: apiUrl, SHADE_API_TOKEN: token, SITE_URL: siteUrl, SHADE_MEDIA_BASE_URL: `${apiUrl}/uploads` }
+  const build = spawnSync('pnpm', ['--filter', '@shadecms/site', 'build'], { cwd: root, stdio: 'inherit', env: siteEnv, shell: true })
+  if (build.status !== 0) throw new Error('The site build failed')
+
+  const preview = spawn('pnpm', ['--filter', '@shadecms/site', 'exec', 'astro', 'preview', '--port', sitePort, '--host', '127.0.0.1'], { cwd: root, stdio: 'inherit', env: siteEnv, shell: true })
+  children.push(preview)
+  preview.on('exit', code => process.exit(code ?? 0))
+}
+
+main().catch((error: unknown) => {
+  console.error(error)
+  stop()
+  process.exit(1)
+})

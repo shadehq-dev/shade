@@ -1,24 +1,142 @@
 ---
 import type { hero } from '../../definitions/hero'
 import type { BlockComponentProps } from '../../render'
+import { resolveImage } from '../../render'
 import Image from '../Image.astro'
 import Button from '../parts/Button.astro'
 
 type Props = BlockComponentProps<typeof hero>
 
 const { variant, props, context } = Astro.props
+const hasImage = resolveImage(props.image, context) !== null
+const sizes = variant === 'split' ? '(min-width: 768px) 50vw, 100vw' : '100vw'
 ---
 
-<section class="hero" data-variant={variant}>
-  <!-- TODO(04-site-publish): layout per variant (centered, split, background) using theme variables only. -->
-  <div class="hero__text">
-    {props.eyebrow && <p class="hero__eyebrow">{props.eyebrow}</p>}
-    <h1>{props.headline}</h1>
-    {props.subheadline && <p>{props.subheadline}</p>}
-    <div class="hero__actions">
-      <Button label={props.primaryLabel} link={props.primaryLink} context={context} />
-      <Button label={props.secondaryLabel} link={props.secondaryLink} context={context} style="secondary" />
+<section class="shade-hero" data-variant={variant} data-image={hasImage ? '' : undefined}>
+  {variant === 'background' && (
+    <Image image={props.image} context={context} fit="cover" loading="eager" priority sizes={sizes} class="shade-hero__background" />
+  )}
+  <div class="shade-hero__inner">
+    <div class="shade-hero__text">
+      {props.eyebrow && <p class="shade-hero__eyebrow">{props.eyebrow}</p>}
+      <h1 class="shade-hero__headline">{props.headline}</h1>
+      {props.subheadline && <p class="shade-hero__subheadline">{props.subheadline}</p>}
+      <div class="shade-hero__actions">
+        <Button label={props.primaryLabel} link={props.primaryLink} context={context} />
+        <Button label={props.secondaryLabel} link={props.secondaryLink} context={context} style="secondary" />
+      </div>
     </div>
+    {variant !== 'background' && hasImage && (
+      <div class="shade-hero__media">
+        <Image image={props.image} context={context} loading="eager" priority sizes={sizes} />
+      </div>
+    )}
   </div>
-  <Image image={props.image} context={context} loading="eager" priority sizes="(min-width: 1024px) 50vw, 100vw" />
 </section>
+
+<style>
+  .shade-hero {
+    position: relative;
+    padding-block: var(--space-16);
+    color: var(--color-text);
+    font-family: var(--font-body);
+  }
+  .shade-hero__inner {
+    position: relative;
+    display: grid;
+    gap: var(--space-8);
+    max-width: var(--container);
+    margin-inline: auto;
+    padding-inline: var(--space-4);
+  }
+  .shade-hero__text {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+  .shade-hero__eyebrow {
+    margin: 0;
+    color: var(--color-primary);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .shade-hero__headline {
+    margin: 0;
+    font-family: var(--font-heading);
+    font-size: var(--text-4xl);
+    line-height: 1.1;
+  }
+  .shade-hero__subheadline {
+    margin: 0;
+    color: var(--color-muted);
+    font-size: var(--text-lg);
+    line-height: 1.6;
+  }
+  .shade-hero__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    margin-top: var(--space-2);
+  }
+  .shade-hero__actions:empty {
+    display: none;
+  }
+  .shade-hero__media :global(img) {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: var(--radius);
+  }
+
+  /* Centered: text centered, image below. */
+  .shade-hero[data-variant='centered'] .shade-hero__text {
+    align-items: center;
+    max-width: 48rem;
+    margin-inline: auto;
+    text-align: center;
+  }
+  .shade-hero[data-variant='centered'] .shade-hero__actions {
+    justify-content: center;
+  }
+
+  /* Split: text left, image right from tablets up. */
+  @media (min-width: 768px) {
+    .shade-hero[data-variant='split'][data-image] .shade-hero__inner {
+      grid-template-columns: 1fr 1fr;
+      align-items: center;
+    }
+  }
+
+  /* Background: the image covers the section; a scrim keeps the text readable. */
+  .shade-hero[data-variant='background'] {
+    display: flex;
+    align-items: center;
+    min-height: 32rem;
+    overflow: hidden;
+  }
+  .shade-hero[data-variant='background'] .shade-hero__inner {
+    z-index: 2;
+    flex: 1;
+  }
+  .shade-hero[data-variant='background'] :global(.shade-hero__background) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .shade-hero[data-variant='background'][data-image]::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: color-mix(in srgb, var(--color-background) 72%, transparent);
+  }
+  .shade-hero[data-variant='background'] .shade-hero__text {
+    max-width: 40rem;
+  }
+  .shade-hero[data-variant='background'] .shade-hero__subheadline {
+    color: var(--color-text);
+  }
+</style>

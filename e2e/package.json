@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "test": "playwright test",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "test:site": "playwright test --config site.config.ts"
   },
   "dependencies": {
     "@shadecms/shade": "workspace:*"

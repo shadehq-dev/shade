@@ -28,6 +28,8 @@ are listed below under the step that picks them up.
 - Public read models in every visible language (`getPublicSite`, `listPublicPages`, `getPublicPage`,
   `getPublicMedia`): `/<code>/<slug>` paths, translated slugs, hreflang alternates, alt text per language; signed
   preview links (hidden languages too). The site builds every language. Public collection entries in a language.
+- The site renders: theme variables, every block, responsive images, rich text, header (menu, dropdowns,
+  language switch) and footer; media copied into the build. Browser tests of the built site (`pnpm test:site`).
 - Deploys: the webhook trigger (debounced bursts, capped wait, one call at a time), the deploy log and the status
   with "Deploy now" in the admin sidebar.
 - The entry editor in every language: a language switch, warnings for text that is not translated yet, fields that
@@ -41,8 +43,8 @@ are listed below under the step that picks them up.
   "Off, data kept"; uninstall with a backup.
 
 ## 11. Publishing and the site
-- `themeToCssVariables`, block rendering (`Image`, rich text, buttons, the starter and layout blocks),
-  header and footer, static media copied into the build.
+- Icons for the features block and the footer's social links: needs an icon set at build time (a dependency
+  decision); the 404 page as editable content.
 - Theme page as a full-page editor with preview (0008, 0018).
 - Site components (header, footer, images) move into `features/<name>/site` parts.
 
