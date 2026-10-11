@@ -8,11 +8,11 @@ function mockFetch(status: number, body: unknown) {
 describe('createShadeClient', () => {
   it('sends the bearer token and query parameters', async () => {
     const fetch = mockFetch(200, { id: 'x' })
-    const client = createShadeClient({ baseUrl: 'https://cms.test/', token: 'vsl_abc', fetch })
+    const client = createShadeClient({ baseUrl: 'https://cms.test/', token: 'shd_abc', fetch })
     await client.page('services/web')
     const [url, init] = fetch.mock.calls[0] as unknown as [URL, RequestInit]
     expect(url.toString()).toBe('https://cms.test/api/public/pages/by-slug?slug=services%2Fweb')
-    expect((init.headers as Record<string, string>).authorization).toBe('Bearer vsl_abc')
+    expect((init.headers as Record<string, string>).authorization).toBe('Bearer shd_abc')
   })
 
   it('throws ShadeApiError with the API error body', async () => {

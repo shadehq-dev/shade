@@ -10,7 +10,7 @@ Endpoint: `https://cms.example.com/api/mcp` (Streamable HTTP, stateless).
 
 1. **Users → New user**: name it after the assistant or person using it (e.g. "Claude – Anna"),
    role **ai**, no password (AI users cannot sign in to the admin).
-2. **API tokens → New token**: scope **MCP**, "Acts as user" = that AI user. Copy the token (`vsl_…`) —
+2. **API tokens → New token**: scope **MCP**, "Acts as user" = that AI user. Copy the token (`shd_…`) —
    it is shown once. One token per person/device makes revoking easy.
 
 ## 2. Connect a client
@@ -19,7 +19,7 @@ Endpoint: `https://cms.example.com/api/mcp` (Streamable HTTP, stateless).
 
 ```sh
 claude mcp add --transport http shade https://cms.example.com/api/mcp \
-  --header "Authorization: Bearer vsl_…"
+  --header "Authorization: Bearer shd_…"
 ```
 
 ### Claude Desktop
@@ -36,7 +36,7 @@ bridge in `claude_desktop_config.json` (Settings → Developer → Edit config):
         "-y", "mcp-remote", "https://cms.example.com/api/mcp",
         "--header", "Authorization:Bearer ${SHADE_TOKEN}"
       ],
-      "env": { "SHADE_TOKEN": "vsl_…" }
+      "env": { "SHADE_TOKEN": "shd_…" }
     }
   }
 }

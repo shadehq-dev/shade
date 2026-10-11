@@ -250,7 +250,7 @@ export async function resolveApiToken(
   rawToken: string,
   requiredScope: ApiTokenScope
 ): Promise<Actor | null> {
-  if (!rawToken.startsWith('vsl_')) return null
+  if (!rawToken.startsWith('shd_')) return null
   const [row] = await ctx.db
     .select({
       id: tables.apiTokens.id,
@@ -500,7 +500,7 @@ export async function listApiTokens(ctx: ServiceContext): Promise<ApiToken[]> {
  * - `mcp` scope requires the target user to have role `ai` (VALIDATION otherwise) — AI never
  *   gets a human's permissions.
  * - `expiresAt` must be in the future when set.
- * - raw = `generateToken('vsl')`; stores `hashToken(raw)` and `prefix = raw.slice(0, 10)`.
+ * - raw = `generateToken('shd')`; stores `hashToken(raw)` and `prefix = raw.slice(0, 10)`.
  * - Audits `tokens.manage` "Created <scope> token <name> for <user>".
  */
 export async function createApiToken(ctx: ServiceContext, input: z.input<typeof CreateApiTokenInput>): Promise<CreatedApiToken> {
@@ -512,7 +512,7 @@ export async function createApiToken(ctx: ServiceContext, input: z.input<typeof 
   if (expires && expires.getTime() <= Date.now()) {
     throw validation('Invalid input', [{ path: 'expiresAt', message: 'Must be in the future' }])
   }
-  const raw = generateToken('vsl')
+  const raw = generateToken('shd')
 
   return ctx.db.transaction(async (tx) => {
     const [owner] = ownerId ? await tx.select().from(tables.users).where(eq(tables.users.id, ownerId)) : []

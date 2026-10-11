@@ -46,7 +46,7 @@ shown to roles with `tokens.read`. The admin is also available in Dutch.
 - A note at the top explains the two kinds: read tokens let the website build fetch published content; MCP tokens
   connect an AI assistant as an AI user that can read and edit drafts, never publish or delete.
 - The table has the columns **Name**, **Scope** (a badge `read` or `mcp`), **Token** (the stored prefix followed by
-  `…`, e.g. `vsl_3fa9c1…`), **Acts as user**, **Last used** ("Never" or a relative time) and **Expires** ("Never"
+  `…`, e.g. `shd_3fa9c1…`), **Acts as user**, **Last used** ("Never" or a relative time) and **Expires** ("Never"
   or a date). Each row has a **Revoke** button for roles with `tokens.manage`. Empty state: "No tokens yet."
 - **New token** opens the **New API token** dialog:
   - **Name** (required, 1–80 characters), with the hint "Where it is used, e.g. “Website build” or “Claude Desktop –
@@ -78,11 +78,11 @@ with a read token. See [publishing.md](publishing.md) and [website.md](website.m
 
 **Format and storage**
 
-- A token is `vsl_` followed by 32 random bytes in base64url (`generateToken` in
-  `shade/features/users/server/crypto.ts`). The `vsl_` prefix lets secret scanners recognise leaked tokens.
+- A token is `shd_` followed by 32 random bytes in base64url (`generateToken` in
+  `shade/features/users/server/crypto.ts`). The `shd_` prefix lets secret scanners recognise leaked tokens.
 - Only a SHA-256 hash of the token is stored (`token_hash`, unique), so a database leak does not leak usable
   tokens. A fast hash is enough because the tokens are long and random.
-- The first 10 characters (`vsl_` plus 6) are stored as `prefix` for display. The list API never returns the hash.
+- The first 10 characters (`shd_` plus 6) are stored as `prefix` for display. The list API never returns the hash.
 - The raw value is returned once, in the create response (`{ token, raw }`).
 
 **Creating**
@@ -96,7 +96,7 @@ with a read token. See [publishing.md](publishing.md) and [website.md](website.m
 
 **Using**
 
-- Requests send `Authorization: Bearer <token>`. A token is accepted only when it starts with `vsl_`, its hash is
+- Requests send `Authorization: Bearer <token>`. A token is accepted only when it starts with `shd_`, its hash is
   known, it has not expired, its owner is active, and its scope is exactly the scope the route requires. An `mcp`
   token is also refused when its owner is no longer an `ai` user. Anything else is 401 "A valid API token is
   required".
@@ -192,6 +192,3 @@ with a read token. See [publishing.md](publishing.md) and [website.md](website.m
 - A deactivated user's tokens stay listed without any sign that they no longer work.
 - No rate limit on `/api/public/*` (build traffic from a trusted token); only `/api/mcp` is limited.
 - Using a token is not audited; only **Last used** shows activity.
-- The token prefix `vsl_` dates from the old name. Decision [0024](../decisions/0024-rename-to-shade.md)
-  renamed the environment variables but does not mention the prefix; whether keeping it was deliberate is
-  unverified.
