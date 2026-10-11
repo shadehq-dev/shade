@@ -105,6 +105,12 @@ test('follows the theme editor in the preview', async ({ page }) => {
   expect(await frame.evaluate(() => getComputedStyle(document.querySelector('h1')!).fontFamily)).toContain('Georgia')
 })
 
+test('sends old addresses on', async ({ page }) => {
+  await page.goto('/team')
+  await expect(page).toHaveURL(/\/over-ons$/)
+  await expect(page).toHaveTitle('Over ons · Voorbeeld')
+})
+
 test('shows the editable not-found page for unknown paths', async ({ page }) => {
   const response = await page.goto('/bestaat-niet')
   expect(response?.status()).toBe(404)

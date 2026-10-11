@@ -28,3 +28,12 @@ again, differently.
 - Plugins stay small and consistent; one payment integration serves every plugin that charges money.
 - Service interfaces are internal contracts that several plugins rely on; changing one means updating its users
   in the same PR.
+
+## Implementation notes
+- **Redirects** (October 2026; `features/redirects`), the first service.
+  - Storage: one redirect per old path (`redirects` table), normalised without a trailing slash, to a site path or a full http(s) URL, 301 or 302.
+  - No chains: adding a redirect points older redirects past it, and loops are refused.
+  - Automatic redirects: a page whose live slug changes (on publish, or when page settings go live at once) redirects its old path, and a path that is a page again keeps no redirect.
+  - On the site: the build turns redirects into static redirect pages (`Astro.redirect` in the catch-all route); a page at the same path wins.
+  - Admin: the Redirects screen, with permissions `redirects.read` and `redirects.manage` (editors too; never AI).
+  - Not yet: redirects for translated slugs and for a switched-off plugin's item pages.

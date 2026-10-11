@@ -43,7 +43,8 @@
       "collections": "Collections",
       "content": "Content",
       "admin": "Admin",
-      "plugins": "Plugins"
+      "plugins": "Plugins",
+      "redirects": "Redirects"
     },
     "dashboard": {
       "title": "Dashboard",

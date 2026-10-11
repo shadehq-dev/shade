@@ -37,7 +37,11 @@ export const CORE_ACTIONS = [
   /** See the plugin catalog. */
   'plugins.read',
   /** Switch plugins on and off, change their settings (decision 0011). */
-  'plugins.manage'
+  'plugins.manage',
+
+  'redirects.read',
+  /** Add and remove redirects (decision 0012); renamed pages add theirs automatically. */
+  'redirects.manage'
 ] as const
 
 export type CoreAction = (typeof CORE_ACTIONS)[number]

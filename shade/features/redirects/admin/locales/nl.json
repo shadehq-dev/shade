@@ -1,0 +1,33 @@
+{
+  "redirects": {
+    "title": "Doorverwijzingen",
+    "new": "Nieuwe doorverwijzing",
+    "search": "Paden zoeken…",
+    "intro": "Oude adressen die bezoekers doorsturen. Hernoemde pagina's voegen de hunne toe bij publiceren.",
+    "empty": "Geen doorverwijzingen.",
+    "saved": "Doorverwijzing opgeslagen",
+    "saveFailed": "De doorverwijzing kon niet worden opgeslagen",
+    "siteWillRebuild": "De site wordt bijgewerkt.",
+    "removeTitle": "De doorverwijzing van {from} verwijderen?",
+    "removeLabel": "Doorverwijzing van {from} verwijderen",
+    "removeFailed": "De doorverwijzing kon niet worden verwijderd",
+    "fromHelp": "Het oude adres, een pad op deze site.",
+    "toHelp": "Een pad op deze site of een volledig webadres.",
+    "columns": {
+      "from": "Van",
+      "to": "Naar",
+      "status": "Soort",
+      "source": "Gemaakt door",
+      "created": "Gemaakt"
+    },
+    "status": {
+      "301": "Blijvend verhuisd (301)",
+      "302": "Tijdelijk (302)"
+    },
+    "source": {
+      "manual": "Een redacteur",
+      "page": "Hernoemde pagina",
+      "plugin": "Plugin uitgezet"
+    }
+  }
+}

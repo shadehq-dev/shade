@@ -10,6 +10,8 @@ import { notFound, parseInput } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
 import { likePattern, pageOf, toIso, toIsoOrNull } from '../../../platform/service-helpers'
 import { uncheckedEntries } from '../../entries/server/collections'
+import { recordAudit } from '../../audit/server/audit'
+import { clearRedirect, pagePath, putRedirect } from '../../redirects/server/redirects'
 
 /*
  * Pages are the built-in `pages` collection (shade/features/entries/shared/builtin/pages.ts). These functions
@@ -180,7 +182,8 @@ export async function createPage(ctx: ServiceContext, input: z.input<typeof Crea
  * - `seo` is merged into the existing SEO object.
  * - Saved as a new version (note "Updated page settings"). When the page was live without other pending changes,
  *   that version is published right away (with its deploy), so the live site follows; otherwise the change goes
- *   live with the next publish. A changed slug of a published page is recorded in the audit (`previousSlug`).
+ *   live with the next publish. A changed slug of a published page is recorded in the audit (`previousSlug`), and
+ *   once live, its old path redirects to the new one.
  */
 export async function updatePageMeta(ctx: ServiceContext, id: string, input: z.input<typeof UpdatePageMetaInput>): Promise<Page> {
   assertCan(ctx.actor, 'pages.update')
@@ -202,10 +205,33 @@ export async function updatePageMeta(ctx: ServiceContext, id: string, input: z.i
   if (saved.meta.latestVersionId === current.meta.latestVersionId) return toPage(saved)
   if (liveAndClean) {
     assertCan(ctx.actor, 'pages.publish')
+    const previousSlug = await liveSlug(ctx, current)
     saved = await uncheckedEntries.publish(ctx, PAGES, current.id, { versionId: saved.meta.latestVersionId! })
+    await followRename(ctx, toPage(saved), previousSlug)
   }
   await ctx.hooks.run(ctx, 'onEntrySave', { collection: PAGES, entry: saved })
   return toPage(saved)
+}
+
+/** The slug a page has on the live site, or null when it is not published. */
+async function liveSlug(ctx: ServiceContext, entry: Entry): Promise<string | null> {
+  if (!entry.meta.publishedVersionId) return null
+  return ((await uncheckedEntries.getVersion(ctx, PAGES, entry.id, entry.meta.publishedVersionId)).data.slug as string | null) ?? ''
+}
+
+/**
+ * After a page went live at `slug`: its path keeps no redirect, and when it was live at another path before,
+ * that path redirects to the new one (301, decision 0012).
+ */
+async function followRename(ctx: ServiceContext, page: Page, previousSlug: string | null): Promise<void> {
+  await ctx.db.transaction(async (tx) => {
+    const path = pagePath(page.slug)
+    await clearRedirect(tx, path)
+    if (previousSlug === null || previousSlug === page.slug) return
+    const from = pagePath(previousSlug)
+    await putRedirect(tx, ctx, { from, to: path, status: 301, source: 'page', note: page.title })
+    await recordAudit(tx, ctx, { action: 'redirects.manage', targetType: 'redirect', targetId: page.id, summary: `Redirected ${from} to ${path} (page renamed)` })
+  })
 }
 
 /**
@@ -239,14 +265,18 @@ export async function saveDraft(ctx: ServiceContext, id: string, input: z.input<
  * - Permission: `pages.publish`. NOT_FOUND for unknown page or a `versionId` of another page.
  * - The collection service re-validates the version (blocks, required fields), checks every reference and the
  *   alt-text rule, sets `published_version_id`/`status`/`published_at`, audits and requests the deploy.
+ * - A new slug for a page that was live redirects its old path to the new one (301, decision 0012); a path that
+ *   is a page again loses its redirect.
  * - After commit: hooks `onEntryPublish` and `onPublish`.
  */
 export async function publishPage(ctx: ServiceContext, id: string, input: z.input<typeof PublishInput>): Promise<Page> {
   assertCan(ctx.actor, 'pages.publish')
   const { versionId } = parseInput(PublishInput, input)
+  const previousSlug = await liveSlug(ctx, await uncheckedEntries.get(ctx, PAGES, id))
   const entry = await uncheckedEntries.publish(ctx, PAGES, id, versionId ? { versionId } : {})
   const page = toPage(entry)
   const version = toVersion(await uncheckedEntries.getVersion(ctx, PAGES, entry.id, entry.meta.publishedVersionId!))
+  await followRename(ctx, page, previousSlug)
   await ctx.hooks.run(ctx, 'onEntryPublish', { collection: PAGES, entry })
   await ctx.hooks.run(ctx, 'onPublish', { page, version })
   return page
