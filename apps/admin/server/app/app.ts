@@ -19,6 +19,7 @@ import { userRoutes } from './routes/admin/users'
 import { pluginDispatcher } from './routes/plugins'
 import { pluginCatalogRoutes } from './routes/admin/plugin-catalog'
 import { redirectRoutes } from './routes/admin/redirects'
+import { emailRoutes } from './routes/admin/email'
 import type { Runtime } from './runtime'
 
 /**
@@ -80,6 +81,7 @@ export function createApp(runtime: Runtime): Hono<AppEnv> {
     api.route('/mcp', mcpRoutes)
     api.route('/plugin-catalog', pluginCatalogRoutes)
     api.route('/redirects', redirectRoutes)
+    api.route('/email', emailRoutes)
     // Editors' and token-authenticated module routes (`auth: 'session' | 'token'`).
     api.all('/plugins/:name/*', pluginDispatcher(['session', 'token'], '/api/plugins'))
   }

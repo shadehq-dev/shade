@@ -33,6 +33,7 @@ const admin = (): SidebarLink[] => [
   { label: t('app.nav.users'), icon: 'i-lucide-users', to: '/users', requires: 'users.read' },
   { label: t('app.nav.tokens'), icon: 'i-lucide-key-round', to: '/tokens', requires: 'tokens.read' },
   { label: t('app.nav.plugins'), icon: 'i-lucide-puzzle', to: '/plugins', requires: 'plugins.read' },
+  { label: t('app.nav.email'), icon: 'i-lucide-mail', to: '/email', requires: 'settings.update' },
   { label: t('app.nav.settings'), icon: 'i-lucide-settings', to: '/settings', requires: 'settings.read' }
 ]
 

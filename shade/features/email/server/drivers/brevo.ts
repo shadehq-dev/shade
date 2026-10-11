@@ -1,0 +1,28 @@
+import type { EmailDriver } from './types'
+
+const BREVO_URL = 'https://api.brevo.com/v3/smtp/email'
+
+/** Brevo's transactional email API over fetch (decision 0020). */
+export function createBrevoDriver(options: { apiKey: string, fetch?: typeof fetch }): EmailDriver {
+  const fetchImpl = options.fetch ?? globalThis.fetch
+  return {
+    async send(message) {
+      const response = await fetchImpl(BREVO_URL, {
+        method: 'POST',
+        headers: { 'api-key': options.apiKey, 'content-type': 'application/json', 'accept': 'application/json' },
+        body: JSON.stringify({
+          sender: { name: message.from.name, email: message.from.address },
+          to: message.to.map(email => ({ email })),
+          subject: message.subject,
+          textContent: message.text,
+          ...(message.replyTo ? { replyTo: { email: message.replyTo } } : {})
+        }),
+        signal: AbortSignal.timeout(15_000)
+      })
+      if (!response.ok) {
+        const body = await response.json().catch(() => null) as { message?: string } | null
+        throw new Error(`Brevo answered ${response.status}${body?.message ? `: ${body.message}` : ''}`)
+      }
+    }
+  }
+}

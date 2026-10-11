@@ -44,7 +44,8 @@
       "content": "Inhoud",
       "admin": "Beheer",
       "plugins": "Plugins",
-      "redirects": "Doorverwijzingen"
+      "redirects": "Doorverwijzingen",
+      "email": "E-mail"
     },
     "dashboard": {
       "title": "Dashboard",

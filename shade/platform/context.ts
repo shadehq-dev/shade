@@ -4,6 +4,7 @@ import type { DeployTrigger } from '../features/publishing/server/deploy'
 import type { HookRunner } from './hooks'
 import type { StorageDriver } from '../features/media/server/storage/types'
 import type { Vault } from './vault'
+import type { EmailDriver } from '../features/email/server/drivers/types'
 
 /**
  * First argument of every core service. Built per request by the CMS
@@ -21,4 +22,6 @@ export interface ServiceContext {
   hooks: HookRunner
   /** Encrypts stored secrets (plugin settings). Only services that store secrets need it. */
   vault?: Vault
+  /** Delivers email instead of the configured driver (tests, local development). */
+  mail?: EmailDriver
 }
