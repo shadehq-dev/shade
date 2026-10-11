@@ -10,7 +10,8 @@ import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import type { EmailDriver } from '../../email/server/drivers/types'
 import { updateEmailSettings } from '../../email/server/email'
 import { builtinCollections, clearCollections, registerCollections } from '../../entries/shared'
-import { createEntry, publishEntry } from '../../entries/server/collections'
+import { createEntry, getEntry, publishEntry, saveEntry } from '../../entries/server/collections'
+import { eq } from 'drizzle-orm'
 import { deleteFormSubmission, exportFormSubmissions, listFormSubmissions, submitForm } from './forms'
 
 describe.skipIf(!TEST_DATABASE_URL)('form builder', () => {
@@ -86,6 +87,36 @@ describe.skipIf(!TEST_DATABASE_URL)('form builder', () => {
     expect(row!.ipHash).not.toContain('203.0.113.5')
     expect(sent).toMatchObject([{ to: ['info@voorbeeld.test'], subject: 'Aanmelden via Voorbeeld', replyTo: 'ann@example.org' }])
   })
+
+  it('takes a choice made on a page in another language, and stores it in the default language', async () => {
+    await test.db.update(tables.settings).set({ values: { siteName: 'Voorbeeld', siteUrl: 'https://example.org', languages: { default: 'nl', others: [{ code: 'en', visible: true }] }, defaultSeo: { titleTemplate: '%s' } } as never }).where(eq(tables.settings.id, 1))
+    const { id, ids } = await form()
+    const entry = await saveEntry(ctx(), 'forms', id, {
+      data: { fields: (await formFields(id)).map(field => ({ id: field.id, label: field.label === 'Dag' ? 'Day' : field.label, ...(field.label === 'Dag' ? { options: ['Saturday', 'Sunday'].join('\n') } : {}) })) },
+      baseVersionId: (await publishedVersionOf(id)),
+      locale: 'en'
+    })
+    await publishEntry(ctx(), 'forms', id, { versionId: entry.meta.latestVersionId! })
+    const values = (day: string) => ({ [ids.Naam!]: 'Ann', [ids['E-mail']!]: 'ann@example.org', [ids.Dag!]: day, [ids.Akkoord!]: true })
+
+    // The visitor on the English page picks "Sunday": accepted, and kept as the default language's "Zondag".
+    expect(await submitForm(ctx(null), id, { values: values('Sunday'), elapsedMs: 9000 }, { ip: null })).toEqual({ ok: true })
+    // The Dutch page still works, and a choice that is in no language is still refused.
+    expect(await submitForm(ctx(null), id, { values: values('Zaterdag'), elapsedMs: 9000 }, { ip: null })).toEqual({ ok: true })
+    await expect(submitForm(ctx(null), id, { values: values('Monday'), elapsedMs: 9000 }, { ip: null })).rejects.toMatchObject({ code: 'VALIDATION' })
+    const days = (await test.db.select().from(tables.formSubmissions)).map(row => (row.answers as { id: string, value: string }[]).find(answer => answer.id === ids.Dag)!.value)
+    expect(days.sort()).toEqual(['Zaterdag', 'Zondag'])
+    await test.db.update(tables.settings).set({ values: { siteName: 'Voorbeeld', siteUrl: 'https://example.org', languages: { default: 'nl', others: [] }, defaultSeo: { titleTemplate: '%s' } } as never }).where(eq(tables.settings.id, 1))
+  })
+
+  /** The stored fields of a form (with their item ids), for saving a translation. */
+  async function formFields(id: string): Promise<{ id: string, label: string }[]> {
+    const entry = await getEntry(ctx(), 'forms', id)
+    return entry.data.fields as { id: string, label: string }[]
+  }
+  async function publishedVersionOf(id: string): Promise<string> {
+    return (await getEntry(ctx(), 'forms', id)).meta.latestVersionId!
+  }
 
   it('refuses missing and wrong values, and unpublished forms; drops bots quietly', async () => {
     const { id, ids } = await form()
