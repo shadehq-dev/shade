@@ -1,6 +1,6 @@
 # SHADE
 
-A self-hosted, block-based CMS. Content is edited in a Nuxt admin app and rendered by a fully static Astro site. Each client gets their own instance (one Docker deployment on Coolify). Clients own their instance outright: no license keys, no external services, and any competent developer must be able to take it over.
+SHADE (Self-Hosted Adaptive Data Engine) is a self-hosted, block-based CMS. Content is edited in a Nuxt admin app and rendered by a fully static Astro site. Each client gets their own instance (one Docker deployment on Coolify). Clients own their instance outright: no license keys, no external services, and any competent developer must be able to take it over.
 
 ## Working mode
 Claude implements features end to end: logic, admin UI, tests and docs. Dimitri reviews the PRs and makes the product decisions.
@@ -14,7 +14,7 @@ Claude implements features end to end: logic, admin UI, tests and docs. Dimitri 
 
 ## Direction (accepted, being implemented)
 Decisions 0009–0019 describe where the codebase is going. The stack below describes the code as it is today.
-- One `shade` package organised by feature: each feature has `shared/`, `server/`, `admin/`, `site/` parts; one folder per field type (0009).
+- One `@shadecms/shade` package (folder `shade/`) organised by feature: each feature has `shared/`, `server/`, `admin/`, `site/` parts; one folder per field type (0009).
 - Admin and API in one Nuxt app (0010).
 - Plugins: one catalog, switched on and off by client admins in the CMS (0011), on top of foundation services in core (0012).
 - Data sources and data blocks; item templates (0013). Personal pages via Astro server islands (0014).

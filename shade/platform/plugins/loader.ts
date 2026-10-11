@@ -211,7 +211,7 @@ export function validatePlugin(plugin: ShadePlugin): void {
  * 9. Jobs: collected into `jobs`; the API's admin role starts them (`startPluginJobs`) — never the public role.
  *
  * Admin pages and sidebar entries are wired at build time by the admin's Nuxt module
- * (`apps/admin/plugins/shade-plugins.ts`), not here.
+ * (`apps/admin/modules/shade-plugins.ts`), not here.
  * Loading is all-or-nothing: every check runs before anything is registered, so a failing plugin leaves the
  * registries untouched.
  */
