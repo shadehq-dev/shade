@@ -1,0 +1,108 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import type { ServiceContext } from '../../../platform/context'
+import { tables } from '../../../platform/db'
+import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../platform/db/testing'
+import { noopHooks } from '../../../platform/hooks'
+import { createVault } from '../../../platform/vault'
+import { listAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
+import type { EmailDriver } from '../../email/server/drivers/types'
+import { updateEmailSettings } from '../../email/server/email'
+import { verifyPassword } from './crypto'
+import { requestPasswordReset, resetPasswordWithLink, sendInvitation } from './password-links'
+import { createUser } from './users'
+
+const vault = createVault('a-test-secret-that-is-long-enough-to-use')
+
+describe.skipIf(!TEST_DATABASE_URL)('password links', () => {
+  let test: TestDatabase
+  let sent: Parameters<EmailDriver['send']>[0][]
+
+  beforeAll(async () => {
+    test = await createTestDatabase()
+  })
+  afterAll(async () => {
+    await test.drop()
+  })
+  beforeEach(async () => {
+    sent = []
+    for (const table of [tables.authVerifications, tables.authSessions, tables.authAccounts, tables.serviceSettings, tables.auditLog, tables.users]) await test.db.delete(table)
+  })
+
+  const ctx = (actor: ServiceContext['actor'] = null): ServiceContext => ({
+    db: test.db,
+    actor,
+    via: actor ? 'admin' : 'api',
+    get storage(): never {
+      throw new Error('unused')
+    },
+    deploy: { request: () => {}, flush: async () => {} },
+    hooks: noopHooks,
+    vault,
+    publicUrl: 'https://cms.example.org',
+    mail: { send: async message => void sent.push(message) }
+  })
+  const system = () => ctx({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })
+  const emailOn = () => updateEmailSettings(system(), { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'info@example.org', smtp: { host: 'smtp.example.org', port: 587, secure: false, username: '' } })
+  const tokenIn = (text: string) => /\/reset-password\?token=([\w-]+)/.exec(text)?.[1] ?? ''
+  const passwordOf = async (userId: string) => (await test.db.select().from(tables.authAccounts)).find(row => row.userId === userId)?.password ?? ''
+
+  it('sends a reset link to an active editor, and lets it set a new password once', async () => {
+    await emailOn()
+    const bea = await createUser(system(), { email: 'bea@example.org', name: 'Bea', role: 'editor', password: 'een-oud-wachtwoord' })
+    await test.db.insert(tables.authSessions).values({ userId: bea.id, token: 'session-1', expiresAt: new Date(Date.now() + 60_000) })
+
+    expect(await requestPasswordReset(ctx(), { email: 'Bea@Example.org' })).toEqual({ ok: true })
+    expect(sent).toHaveLength(1)
+    expect(sent[0]).toMatchObject({ to: ['bea@example.org'] })
+    expect(sent[0]!.text).toContain('https://cms.example.org/reset-password?token=')
+    const token = tokenIn(sent[0]!.text)
+    // Only the token's hash is stored.
+    expect(JSON.stringify(await test.db.select().from(tables.authVerifications))).not.toContain(token)
+
+    expect(await resetPasswordWithLink(ctx(), { token, newPassword: 'een-nieuw-wachtwoord' })).toEqual({ ok: true })
+    expect(await verifyPassword('een-nieuw-wachtwoord', await passwordOf(bea.id))).toBe(true)
+    expect(await test.db.$count(tables.authSessions)).toBe(0) // every session ended
+    await expect(resetPasswordWithLink(ctx(), { token, newPassword: 'nog-een-wachtwoord' })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'token' }] })
+
+    const entries = (await listAudit(system(), { action: 'users.password' })).items.map(item => item.summary)
+    expect(entries).toEqual(expect.arrayContaining(['Asked for a password reset link', 'Set own password with an emailed link']))
+  })
+
+  it('never tells whether an account exists, and sends nothing to unknown, inactive or AI accounts', async () => {
+    await emailOn()
+    await createUser(system(), { email: 'old@example.org', name: 'Old', role: 'editor', password: 'een-oud-wachtwoord' })
+    await test.db.update(tables.users).set({ active: false })
+    await createUser(system(), { email: 'bot@example.org', name: 'Bot', role: 'ai' })
+    for (const email of ['nobody@example.org', 'old@example.org', 'bot@example.org']) expect(await requestPasswordReset(ctx(), { email })).toEqual({ ok: true })
+    expect(sent).toEqual([])
+  })
+
+  it('refuses expired and made-up links', async () => {
+    await emailOn()
+    const bea = await createUser(system(), { email: 'bea@example.org', name: 'Bea', role: 'editor', password: 'een-oud-wachtwoord' })
+    await requestPasswordReset(ctx(), { email: 'bea@example.org' })
+    await test.db.update(tables.authVerifications).set({ expiresAt: new Date(Date.now() - 1000) })
+    await expect(resetPasswordWithLink(ctx(), { token: tokenIn(sent[0]!.text), newPassword: 'een-nieuw-wachtwoord' })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(resetPasswordWithLink(ctx(), { token: 'x'.repeat(43), newPassword: 'een-nieuw-wachtwoord' })).rejects.toMatchObject({ code: 'VALIDATION' })
+    expect(await verifyPassword('een-oud-wachtwoord', await passwordOf(bea.id))).toBe(true)
+  })
+
+  it('invites a new editor in their language, with a link that works for a week', async () => {
+    const admin = await createUser(system(), { email: 'ann@example.org', name: 'Ann', role: 'admin', password: 'een-lang-wachtwoord' })
+    const cas = await createUser(system(), { email: 'cas@example.org', name: 'Cas', role: 'editor' })
+    const asAnn = ctx({ id: admin.id, role: 'admin', name: 'Ann' })
+    await expect(sendInvitation(asAnn, cas.id)).rejects.toMatchObject({ code: 'CONFLICT' }) // email not set up
+    await emailOn()
+    await test.db.update(tables.users).set({ locale: 'nl' })
+    expect(await sendInvitation(asAnn, cas.id)).toEqual({ ok: true })
+    expect(sent[0]).toMatchObject({ to: ['cas@example.org'], subject: 'Je bent uitgenodigd voor het beheer van My site' })
+    const [link] = await test.db.select().from(tables.authVerifications)
+    expect(link!.expiresAt.getTime() - Date.now()).toBeGreaterThan(6 * 24 * 60 * 60 * 1000)
+    await resetPasswordWithLink(ctx(), { token: tokenIn(sent[0]!.text), newPassword: 'mijn-eerste-wachtwoord' })
+    expect(await verifyPassword('mijn-eerste-wachtwoord', await passwordOf(cas.id))).toBe(true)
+
+    await expect(sendInvitation(ctx({ id: cas.id, role: 'editor', name: 'Cas' }), admin.id)).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    const bot = await createUser(system(), { email: 'bot@example.org', name: 'Bot', role: 'ai' })
+    await expect(sendInvitation(asAnn, bot.id)).rejects.toMatchObject({ code: 'VALIDATION' })
+  })
+})

@@ -27,7 +27,6 @@ None known: all fifteen are fixed (see *Fixed* below).
 | # | Gap | Details |
 | --- | --- | --- |
 | 3.3 | **Parts of the admin are English in Dutch**: collection names, field labels (including navigation and footer), block field labels, API error messages. | [Collections](features/collections.md#open-points), [Header and footer](features/layout.md#open-points) |
-| 3.5 | **No forgot-password and no invitations** for editors; a sole admin who loses their password needs server access. | [Users](features/users.md#open-points), [Signing in](features/sign-in.md#open-points) |
 | 3.7 | **Not per language**: site name, SEO title template and description, the 404 page, the account page and emails to visitors. | [Languages](features/languages.md#open-points), [Visitor accounts](features/visitors.md#open-points) |
 
 ## 4. Decisions out of step with the code
@@ -131,3 +130,5 @@ Items keep their numbers when they are fixed, so references to them stay valid.
   and the details of each entry.
 - 3.8 There were no retries for email: a failed delivery waits in the log and is tried again five times over about
   fifteen hours before it counts as failed.
+- 3.5 Editors had no forgot-password flow and no invitations: *Forgot your password?* emails a one-hour link, and
+  admins send seven-day invitations from the Users screen; both let the editor choose their own password.

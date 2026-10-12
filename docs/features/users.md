@@ -138,6 +138,10 @@ Nothing directly: users work in the admin. Website accounts are [visitors](visit
 - **Admin language.** The language an editor picks in the user menu is also saved on their account (`locale`,
   `PUT /api/account/locale`, audited once per change); until they pick one, the language the admin first opened in
   is saved. Emails to the business reach them in it ([Email](email.md)).
+- **Inviting** (row menu *Send invitation*, for active editors and admins; `POST /api/users/:id/invite`,
+  `sendInvitation`) emails a link to choose a password, valid once for seven days, in their admin language
+  (else the site's). Needs email (CONFLICT otherwise). Audited as `users.manage` "Invited …". Editors can also
+  reset a forgotten password themselves ([Signing in](sign-in.md)).
 - **Deleting** (row menu *Delete*, after a confirmation; `DELETE /api/users/:id`, `deleteUser`) removes the
   account for good, for example on a GDPR request. Not yourself, and never the last active admin (CONFLICT).
   Sessions, sign-in records, two-factor, passkeys and API tokens go with it; content, media and audit entries
@@ -205,10 +209,7 @@ Nothing directly: users work in the admin. Website accounts are [visitors](visit
 
 ## Open points
 
-- **No invitation.** Creating a user sends no email; an admin shares the password or sets it later with
-  *Set password*. The `auth_verifications` table (Better Auth's one-time values, for example reset links) exists
-  but no SHADE screen or route for users uses it (unverified whether Better Auth writes to it internally).
-- **No self-service password reset** ("forgot password"); an admin must use *Set password*.
+- **Creating a user doesn't invite them by itself**: the admin picks *Send invitation* afterwards.
 - **Own name and email** are read-only on the Account page; only an admin can change them (on the Users screen).
 - **The Users screen itself has no `useCan` check**: it is hidden from the sidebar for editors, but opening
   `/users` directly still shows the page; the list request and the *New user* dialog are refused by the API.

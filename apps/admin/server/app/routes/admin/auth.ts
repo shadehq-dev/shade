@@ -5,12 +5,14 @@ import {
   getCurrentUser,
   PUBLIC_AUTH_PATHS,
   setOwnLocale,
+  requestPasswordReset,
+  resetPasswordWithLink,
   signIn,
   signOut,
   startTwoFactor,
   verifyTwoFactor
 } from '@shadecms/shade/core'
-import { ChangePasswordInput, LoginInput, PasswordConfirmInput, SetOwnLocaleInput, TwoFactorCodeInput } from '@shadecms/shade/schema'
+import { ChangePasswordInput, ForgotPasswordInput, LoginInput, PasswordConfirmInput, ResetPasswordInput, SetOwnLocaleInput, TwoFactorCodeInput } from '@shadecms/shade/schema'
 import { Hono, type Context } from 'hono'
 import { forwardAuthHeaders } from '../../http/auth'
 import type { AppEnv } from '../../http/env'
@@ -52,6 +54,19 @@ export const authRoutes = new Hono<AppEnv>()
     const result = await verifyTwoFactor(c.var.ctx, c.var.runtime.auth, input, c.req.raw.headers)
     forwardAuthHeaders(c, result.headers)
     return c.json(result.value)
+  })
+  // Password links (known issue 3.5): public, rate limited like signing in. The answer never says whether an account exists.
+  .post('/auth/forgot-password', async (c) => {
+    const input = await body(c, ForgotPasswordInput)
+    const limited = await signInLimit(c, 'auth.forgot-password')
+    if (limited) return limited
+    return c.json(await requestPasswordReset(c.var.ctx, input))
+  })
+  .post('/auth/reset-password', async (c) => {
+    const input = await body(c, ResetPasswordInput)
+    const limited = await signInLimit(c, 'auth.reset-password')
+    if (limited) return limited
+    return c.json(await resetPasswordWithLink(c.var.ctx, input))
   })
   .post('/auth/logout', async (c) => {
     forwardAuthHeaders(c, await signOut(c.var.ctx, c.var.runtime.auth, c.req.raw.headers))

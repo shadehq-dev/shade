@@ -67,6 +67,7 @@ Every caller passes a `source`, shown in the log's **From** column. Verified in 
 | Source | Sent by | To | When | Language |
 | --- | --- | --- | --- | --- |
 | `test` | Email screen | the typed address | **Send test** | English |
+| `password-reset`, `invitation` | [Signing in](sign-in.md), [Users](users.md) (`shade/features/users/server/password-links.ts`) | the editor | *Forgot your password*; *Send invitation* | the editor's admin language, else the site's default |
 | `visitor-accounts` | [Visitor accounts](visitors.md) (`sendVisitorMail`) | the visitor | sign-up confirmation, password reset | site's default language: Dutch if it starts with `nl`, otherwise English |
 | `forms` | [Forms](forms.md) (`submitForm`) | the form's notification addresses | a visitor submits a form | each recipient's language: an editor's admin language, else the site's default (Dutch or English); reply-to is the first filled-in email field |
 | `contact-form` | Contact form plugin | the plugin's "Send messages to" addresses | a new message | each recipient's language: an editor's admin language, else the site's default (Dutch or English); reply-to is the visitor |

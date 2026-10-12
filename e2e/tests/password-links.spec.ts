@@ -1,0 +1,34 @@
+import { expect, test } from '@playwright/test'
+import { setUpContactForm } from '../helpers'
+
+/** These pages are for people who can't sign in: a browser without the admin session. */
+const SIGNED_OUT = { cookies: [], origins: [] }
+
+test('a signed-out editor asks for a reset link; a bad link is refused', async ({ browser }) => {
+  const context = await browser.newContext({ storageState: SIGNED_OUT, locale: 'en-GB' })
+  const page = await context.newPage()
+  await page.goto('/login')
+  await page.getByRole('link', { name: 'Forgot your password?' }).click()
+  await expect(page).toHaveURL(/\/forgot-password$/)
+  await page.getByLabel('Email').fill('nobody@shade.test')
+  await page.getByRole('button', { name: 'Send the link' }).click()
+  // The same answer whether the account exists or not.
+  await expect(page.getByRole('status')).toContainText('If an account has this address')
+
+  await page.goto('/reset-password?token=not-a-real-token-but-long-enough')
+  await page.getByLabel('New password').fill('een-nieuw-wachtwoord')
+  await page.getByLabel('Repeat the password').fill('een-nieuw-wachtwoord')
+  await page.getByRole('button', { name: 'Save the password' }).click()
+  await expect(page.getByText('This link is invalid or has expired')).toBeVisible()
+  await context.close()
+})
+
+test('an admin sends an invitation from the Users screen', async ({ page }) => {
+  await setUpContactForm(page.request) // sets up email
+  const email = `invited-${Date.now()}@shade.test`
+  expect((await page.request.post('/api/users', { data: { email, name: 'Invited Editor', role: 'editor' } })).ok()).toBe(true)
+  await page.goto('/users?role=editor')
+  await page.getByRole('row').filter({ hasText: email }).getByRole('button', { name: 'Actions' }).click()
+  await page.getByRole('menuitem', { name: 'Send invitation' }).click()
+  await expect(page.getByText(`Invitation sent to ${email}`).first()).toBeVisible()
+})

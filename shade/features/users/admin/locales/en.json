@@ -27,7 +27,8 @@
       "trustDevice": "Trust this browser for 30 days",
       "verify": "Verify",
       "useApp": "Use the app instead",
-      "useBackup": "Use a backup code"
+      "useBackup": "Use a backup code",
+      "forgot": "Forgot your password?"
     },
     "account": {
       "title": "Account",
@@ -68,7 +69,8 @@
         "deactivate": "Deactivate",
         "reactivate": "Reactivate",
         "resetTwoFactor": "Reset two-factor",
-        "delete": "Delete"
+        "delete": "Delete",
+        "invite": "Send invitation"
       },
       "columns": {
         "status": "Status",
@@ -84,7 +86,9 @@
       "twoFactorReset": "Two-factor reset for {name}",
       "deleteTitle": "Delete {name}?",
       "deleteDescription": "The account is deleted for good: they can no longer sign in, and their API tokens stop working. What they made stays; the audit log keeps their name with what they did.",
-      "deleted": "{name} deleted"
+      "deleted": "{name} deleted",
+      "invited": "Invitation sent to {email}",
+      "inviteFailed": "Could not send the invitation"
     },
     "form": {
       "createTitle": "New user",
@@ -170,6 +174,24 @@
       "removePasskeyTitle": "Remove \"{name}\"?",
       "removePasskeyDescription": "You can no longer sign in with it.",
       "passkeyRemoveFailed": "Could not remove the passkey"
+    },
+    "forgot": {
+      "title": "Forgot your password",
+      "intro": "Enter the email address of your account. We send you a link to choose a new password.",
+      "submit": "Send the link",
+      "sent": "If an account has this address, a link to choose a new password is on its way. It works for an hour.",
+      "back": "Back to sign in"
+    },
+    "reset": {
+      "title": "Choose a password",
+      "newPassword": "New password",
+      "help": "At least 12 characters.",
+      "repeat": "Repeat the password",
+      "mismatch": "The passwords are not the same",
+      "submit": "Save the password",
+      "done": "Your password is saved. Sign in with it.",
+      "signIn": "Sign in",
+      "invalidLink": "This link is invalid or has expired. Ask for a new one on the sign-in page."
     }
   }
 }
