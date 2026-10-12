@@ -7,14 +7,14 @@
 import { BlockRenderer } from '@shadecms/shade/blocks/astro'
 import type { GetStaticPaths } from 'astro'
 import Base from '../layouts/Base.astro'
-import { getSiteData, renderContext, resolveData, resolveForms, shade } from '../lib/shade'
+import { getSiteData, notFoundPages, renderContext, resolveData, resolveForms, shade } from '../lib/shade'
 
 export const getStaticPaths = (async () => {
-  const [pages, redirects] = await Promise.all([shade.pages(), shade.redirects()])
+  const [pages, redirects, notFound] = await Promise.all([shade.pages(), shade.redirects(), notFoundPages()])
   // `[...slug]` with `undefined` renders the home page at `/`.
   // The `404` page is the not-found page (pages/404.astro), not a page of its own, in any language.
   const pagePaths = pages
-    .filter(page => page.slug !== '404')
+    .filter(page => !notFound.some(entry => entry.id === page.id))
     .map(page => ({ params: { slug: page.path.slice(1) || undefined }, props: { slug: page.slug, locale: page.locale, redirect: null } }))
   const taken = new Set(pagePaths.map(path => path.params.slug ?? ''))
   const redirectPaths = redirects

@@ -13,7 +13,7 @@ import { getPublicEntry, listPublicEntries, uncheckedEntries } from '../../entri
 import { applyTranslation } from '../../entries/server/translations'
 import { getCollection } from '../../entries/shared'
 import { getPublishedLayout } from '../../layout/server/layout'
-import type { SiteSettings } from '../../settings/shared/settings'
+import { settingsIn, type SiteSettings } from '../../settings/shared/settings'
 import { getTheme, readSiteSettings } from '../../settings/server/settings'
 import type { PreviewLink, PublicMedia, PublicPage, PublicPageSummary, PublicSiteData } from '../shared/public'
 import { itemTemplates, languagesOf, pathOf, type ItemTemplate, type Languages } from './items'
@@ -175,10 +175,11 @@ export async function getPublicSite(ctx: ServiceContext, locale?: string): Promi
     pathIndex(ctx.db, languages),
     isAnalyticsOn(ctx.db)
   ])
-  const { deployWebhookUrl: _webhook, defaultSeo: _seo, ...rest } = settings
+  const { deployWebhookUrl: _webhook, defaultSeo: _seo, translations: _translations, ...rest } = settings
   return {
     locale: code,
-    settings: { ...rest, languages: { default: languages.default, others: settings.languages.others.filter(entry => entry.visible) } },
+    // The site name in this language (known issue 3.7).
+    settings: { ...rest, siteName: settingsIn(settings, code).siteName, languages: { default: languages.default, others: settings.languages.others.filter(entry => entry.visible) } },
     theme,
     navigation,
     footer,
@@ -323,8 +324,9 @@ async function resolvePage(ctx: ServiceContext, settings: SiteSettings, index: P
     alternates,
     title,
     seo: {
-      title: settings.defaultSeo.titleTemplate.replace('%s', seo.title || title),
-      description: seo.description || settings.defaultSeo.description,
+      // The page's language's template and description, else the default language's (known issue 3.7).
+      title: settingsIn(settings, locale).titleTemplate.replace('%s', seo.title || title),
+      description: seo.description || settingsIn(settings, locale).description,
       image: imageId ? media[imageId] ?? null : null,
       noindex: preview || !!seo.noindex,
       canonical: seo.canonical || `${settings.siteUrl}${path === '/' ? '' : path}`

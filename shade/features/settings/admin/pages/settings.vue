@@ -30,6 +30,13 @@ const maskedWebhook = computed(() => {
 
 const saving = ref(false)
 
+/** One other language's own site name and SEO defaults (known issue 3.7); empty fields use the default language's. */
+function translation(code: string) {
+  state.translations ??= {}
+  state.translations[code] ??= {}
+  return state.translations[code]
+}
+
 /** Only the top-level keys that differ from what was loaded. */
 function changes(next: SiteSettings): Partial<SiteSettings> {
   const out: Partial<SiteSettings> = {}
@@ -174,6 +181,33 @@ async function onSubmit(event: FormSubmitEvent<SiteSettings>) {
               <FieldImage
                 v-model="state.defaultSeo.image"
                 :field="{ kind: 'image', name: 'image', label: t('settings.settings.seo.image'), aspectRatio: '1200/630' }"
+              />
+            </UFormField>
+          </UPageCard>
+
+          <UPageCard
+            v-for="other in state.languages.others.filter(entry => entry.code)"
+            :key="other.code"
+            :title="t('settings.settings.perLanguage.title', { language: nameOf(other.code) })"
+            :description="t('settings.settings.perLanguage.description')"
+            variant="subtle"
+          >
+            <UFormField :label="t('settings.settings.site.siteName')" :name="`translations.${other.code}.siteName`">
+              <UInput v-model="translation(other.code).siteName" :placeholder="state.siteName" class="w-full" />
+            </UFormField>
+            <UFormField
+              :label="t('settings.settings.seo.titleTemplate')"
+              :name="`translations.${other.code}.titleTemplate`"
+              :help="t('settings.settings.seo.titleTemplateHelp')"
+            >
+              <UInput v-model="translation(other.code).titleTemplate" :placeholder="state.defaultSeo.titleTemplate" class="w-full" />
+            </UFormField>
+            <UFormField :label="t('settings.settings.seo.description')" :name="`translations.${other.code}.description`">
+              <UTextarea
+                v-model="translation(other.code).description"
+                :placeholder="state.defaultSeo.description"
+                :rows="3"
+                class="w-full"
               />
             </UFormField>
           </UPageCard>

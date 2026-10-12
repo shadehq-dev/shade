@@ -85,7 +85,7 @@ export const PublicPage = z.object({
 export type PublicPage = z.infer<typeof PublicPage>
 
 /** Settings safe to expose publicly (no deploy webhook). */
-export const PublicSettings = SiteSettings.omit({ deployWebhookUrl: true, defaultSeo: true })
+export const PublicSettings = SiteSettings.omit({ deployWebhookUrl: true, defaultSeo: true, translations: true })
 export type PublicSettings = z.infer<typeof PublicSettings>
 
 /** Everything the site layout needs, fetched once per build. */

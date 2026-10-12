@@ -80,6 +80,10 @@
         "remove": "Taal verwijderen",
         "add": "Taal toevoegen",
         "hiddenHelp": "Een taal in voorbereiding kun je in de admin al vertalen; bezoekers zien hem pas als hij zichtbaar is. Codes: nl, en, de, fr, of met een regio: nl-BE."
+      },
+      "perLanguage": {
+        "title": "In het {language}",
+        "description": "Laat een veld leeg om de tekst van de standaardtaal te gebruiken."
       }
     }
   }

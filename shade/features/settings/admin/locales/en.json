@@ -80,6 +80,10 @@
         "remove": "Remove language",
         "add": "Add language",
         "hiddenHelp": "A language that is being prepared can be translated in the admin; visitors only see it once it is visible. Codes: nl, en, de, fr, or with a region: nl-BE."
+      },
+      "perLanguage": {
+        "title": "In {language}",
+        "description": "Leave a field empty to use the default language's text."
       }
     }
   }

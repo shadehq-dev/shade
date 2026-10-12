@@ -75,3 +75,13 @@ export function renderContext(page: PublicPage, site: PublicSiteData, preview = 
     locale: page.locale
   }
 }
+
+/**
+ * The not-found page's entries in every language: the published page whose default-language slug is `404`, found by
+ * its id, so a translated slug (`/en/not-found`) still counts as the not-found page (known issue 3.7).
+ */
+export async function notFoundPages(): Promise<Awaited<ReturnType<typeof shade.pages>>> {
+  const [pages, site] = await Promise.all([shade.pages(), getSiteData()])
+  const id = pages.find(page => page.slug === '404' && page.locale === site.settings.languages.default)?.id
+  return id ? pages.filter(page => page.id === id) : []
+}

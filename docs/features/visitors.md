@@ -75,7 +75,8 @@ endpoints with the visitor's cookie, so nothing personal is ever built into the 
   already exists, password too short, too many attempts (HTTP 429), and an expired link (`?error=` in the URL).
 - "Forgot your password?" always answers "If there is an account with this address, a link is in your inbox", so
   it does not reveal whether an address has an account.
-- The page's words are Dutch when the site's default language is `nl`, otherwise English. It is marked `noindex`.
+- The page exists in every visible language (`/account`, `/en/account`); its words are Dutch on Dutch pages,
+  otherwise English. It is marked `noindex`.
 - It finds the API through the `<meta name="shade-visitor-api">` tag that `apps/site/src/layouts/Base.astro`
   writes (`SHADE_VISITOR_URL`, falling back to `SHADE_API_URL`).
 
@@ -128,16 +129,17 @@ belongs to the site's own domain and reaches the island renderer.
   endpoints only; other visitor routes never get credentials. Better Auth also trusts only that origin.
 - **Rate limits**: Better Auth's built-in limiter is on (30 requests per 60 seconds per client, with Better Auth's
   stricter default rules for sign-in and sign-up).
-- **Emails** (confirmation, password reset) go through the email service, tagged `visitor-accounts`, in the site's
-  default language (Dutch when it starts with `nl`, otherwise English), with the site name. A failed send is logged
+- **Emails** (confirmation, password reset) go through the email service, tagged `visitor-accounts`, in the language of
+  the page the visitor came from (the `callbackURL` in the link, `linkLanguage`; Dutch or English), with the site
+  name in that language. A failed send is logged
   on the server and never shown to the visitor. The reset email says the link works for an hour.
 - **Deleting an account** (by an admin or by the visitor) removes the visitor row; sessions and sign-in records go
   with it (`on delete cascade`). The admin's delete is audited as `settings.update` on target type `visitor` with
   only the id: the summary "Deleted a visitor account" holds no name or address.
 - **Reserved slugs**: `account`, `preview`, `pagefind`, `_astro` and `_server-islands` cannot be page slugs
   (`shade/features/pages/server/pages.ts`). Analytics does not count `/account` (`analytics.ts`).
-- **Languages**: the account page and the emails use the site's default language only, not the language of the page
-  the visitor came from.
+- **Languages**: the account page is built per visible language, and emails use the language of the page the
+  visitor came from (known issue 3.7).
 
 ## For developers
 
@@ -198,8 +200,6 @@ belongs to the site's own domain and reaches the island renderer.
   services). Whether Better Auth also asks for a recent session on that endpoint is not checked here.
 - **Account block when accounts are off**: the block still invites visitors to sign in, and `/account` then says
   accounts are not available. Nothing warns the editor.
-- **Default language only**: the account page and emails ignore the visitor's language on multi-language sites
-  ([languages.md](languages.md)).
 - **Email links follow `SHADE_VISITOR_URL`**, which must be set on the API to the same value as the site's (the
   site's domain in the documented deployment). Left empty on the API while the site uses its own domain, the
   links go to the CMS address again. The full path (link → site's Caddy → API → cookie on the site) has not been

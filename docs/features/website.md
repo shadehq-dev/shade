@@ -168,9 +168,11 @@ or `#…`; others render as plain text. New-tab links get `rel="noopener norefer
 
 ### Not-found page
 
-`src/pages/404.astro` renders the published page with slug `404` (default language), always noindex. Without one
-it shows a short "Page not found" message in Dutch or English, depending on the site's default language. Caddy
-serves `404.html` for any missing path, with status 404.
+`src/pages/404.astro` and `src/pages/[lang]/404.astro` (component `src/components/NotFoundPage.astro`) render the
+not-found page in each visible language: the published page whose default-language slug is `404`, found by its id
+(so a translated slug counts too), always noindex. Without one they show a short "Page not found" message in the
+page's language. Caddy serves `/<language>/404.html` for a missing path under a language when the build has one,
+else `404.html`, with status 404. The not-found page is never an ordinary page or in the sitemap, in any language.
 
 ### Accessibility
 
@@ -235,8 +237,8 @@ See [publishing.md](publishing.md) and [pages.md](pages.md).
   `ASTRO_KEY` must be the same for every build and the running server.
 - The live site never shows unknown block types; the preview does, as a placeholder.
 - Rich text links with other schemes (e.g. `javascript:`) render as plain text.
-- The not-found page and the `/account` page exist in the default language only; their built-in fallback texts
-  are Dutch or English depending on that language. The Form block's built-in texts follow the page language
+- The not-found page and the account page exist in every visible language; their built-in texts follow the page's
+  language (Dutch, else English). The Form block's built-in texts follow the page language
   (Dutch, else English).
 - The read token is a secret: the Docker `static` build mounts it as a BuildKit secret so it is not stored in an
   image layer.
@@ -286,10 +288,6 @@ See [publishing.md](publishing.md) and [pages.md](pages.md).
 
 ## Open points
 
-- The 404 page is only built from the default-language page; a page whose slug is `404` only in another
-  language, or a translated slug of the `404` page, is built as an ordinary page and may appear in the sitemap.
-- `/account` is built in the default language only, and its texts follow the default language, not the
-  visitor's.
 - The footer's `{year}` is the year of the last build.
 - The runner starts the Node server only after its first build finishes: after a restart, Caddy serves the
   previous build at once, but `/preview` and islands wait for the new build.

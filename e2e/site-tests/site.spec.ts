@@ -84,7 +84,8 @@ test('serves every language at its own path', async ({ page }) => {
   await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', /^http:\/\/localhost:4322\/media\/.+/)
 
   await page.goto('/en/about-us')
-  await expect(page).toHaveTitle('About us · Voorbeeld')
+  // The English title template (settings per language).
+  await expect(page).toHaveTitle('About us · Example')
 
   const sitemap = await (await page.request.get('/sitemap.xml')).text()
   for (const path of ['', '/over-ons', '/en', '/en/about-us']) expect(sitemap).toContain(`<loc>http://localhost:4322${path}</loc>`)
@@ -454,6 +455,19 @@ test('shows the editable not-found page for unknown paths', async ({ page }) => 
   await expect(page.getByText('Deze pagina is verhuisd of bestaat niet meer.')).toBeVisible()
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)
   expect(await (await page.request.get('/sitemap.xml')).text()).not.toContain('/404')
+})
+
+test('builds the not-found and account pages in every language', async ({ page }) => {
+  // Caddy serves /en/404.html for missing English paths; here it is opened directly.
+  await page.goto('/en/404')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)
+
+  await page.goto('/en/account')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+  await expect(page.getByRole('heading', { level: 1, name: 'My account' })).toBeVisible()
+  await expect(page).toHaveTitle('My account · Example')
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
 })
 
 test('the page editor previews unsaved changes live', async ({ page }) => {

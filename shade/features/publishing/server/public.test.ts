@@ -11,6 +11,7 @@ import { builtinCollections, clearCollections, registerCollections } from '../..
 import { createEntry, getPublicEntry, listPublicEntries, publishEntry, saveEntry } from '../../entries/server/collections'
 import { createLocalStorage } from '../../media/server/storage'
 import { createPreviewLink, createThemePreviewLink, getPreviewPage, getPublicMedia, getPublicPage, getPublicSite, listPublicPages } from './public'
+import { updateSettings } from '../../settings/server/settings'
 
 const SECRET = 'a-preview-secret-that-is-long-enough'
 
@@ -141,6 +142,22 @@ describe.skipIf(!TEST_DATABASE_URL)('public read models', () => {
     expect((await getPublicSite(admin())).navigation.items[0]!.label).toBe('Over ons')
 
     expect((await getPublicMedia(admin(), [imageId, '00000000-0000-4000-8000-000000000000'], 'en')).map(media => media.alt)).toEqual(['The sky'])
+  })
+
+  it('uses the site name and SEO defaults of each language, falling back to the default language', async () => {
+    await updateSettings(admin(), { translations: { en: { siteName: 'Example', titleTemplate: '%s | Example', description: 'The example' } } })
+    const about = await publishedPage('Over ons', 'over-ons', [], { title: 'About us', slug: 'about-us' })
+    void about
+    expect((await getPublicSite(admin(), 'en')).settings.siteName).toBe('Example')
+    expect((await getPublicSite(admin())).settings.siteName).toBe('Voorbeeld')
+    expect((await getPublicSite(admin(), 'en')).settings).not.toHaveProperty('translations')
+    expect((await getPublicPage(admin(), 'about-us', 'en')).seo).toMatchObject({ title: 'About us | Example', description: 'The example' })
+    expect((await getPublicPage(admin(), 'over-ons')).seo).toMatchObject({ title: 'Over ons · Voorbeeld', description: 'Het voorbeeld' })
+
+    // Empty fields use the default language's; a template without %s is refused.
+    await updateSettings(admin(), { translations: { en: { siteName: '', titleTemplate: '' } } })
+    expect((await getPublicPage(admin(), 'about-us', 'en')).seo.title).toBe('About us · Voorbeeld')
+    await expect(updateSettings(admin(), { translations: { en: { titleTemplate: 'no placeholder' } } })).rejects.toMatchObject({ code: 'VALIDATION' })
   })
 
   it('serves public collection entries in a language, by translated slug', async () => {

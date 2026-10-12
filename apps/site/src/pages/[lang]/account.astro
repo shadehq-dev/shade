@@ -1,0 +1,16 @@
+---
+/** The account page in each visible other language, at `/<language>/account` (known issue 3.7). */
+import type { GetStaticPaths } from 'astro'
+import AccountPage from '../../components/AccountPage.astro'
+import { getSiteData } from '../../lib/shade'
+
+export const getStaticPaths = (async () => {
+  const site = await getSiteData()
+  return site.settings.languages.others.map(other => ({ params: { lang: other.code } }))
+}) satisfies GetStaticPaths
+
+const { lang } = Astro.params
+const site = await getSiteData(lang)
+---
+
+<AccountPage site={site} path={`/${lang}/account`} />
