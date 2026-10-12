@@ -12,7 +12,9 @@
       "formSubmissions": "Formulierinzendingen",
       "auditLog": "Auditlog",
       "analyticsVisitors": "Statistieken: een bezoeker herkennen",
-      "analyticsVisitorsHelp": "Bezoekers worden maar één dag herkend; de dag erna is er niets meer dat bezoeken aan hen koppelt."
+      "analyticsVisitorsHelp": "Bezoekers worden maar één dag herkend; de dag erna is er niets meer dat bezoeken aan hen koppelt.",
+      "expiredTokens": "Verlopen API-tokens",
+      "expiredTokensHelp": "Geteld vanaf de dag dat de token verliep; tot dan staat hij als verlopen in de lijst."
     }
   }
 }

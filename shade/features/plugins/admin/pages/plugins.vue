@@ -122,16 +122,17 @@ async function deleteBackup(backup: PluginBackupSummary) {
                   :label="t('plugins.status.offDataKept')"
                 />
                 <UBadge
-                  v-else-if="plugin.needsSetup"
-                  color="warning"
-                  variant="subtle"
-                  :label="t('plugins.status.needsSetup')"
-                />
-                <UBadge
-                  v-else
+                  v-else-if="!plugin.needsSetup"
                   color="neutral"
                   variant="subtle"
                   :label="t('plugins.status.off')"
+                />
+                <!-- Also next to "Off, data kept": it says why the switch is disabled. -->
+                <UBadge
+                  v-if="!plugin.enabled && plugin.needsSetup"
+                  color="warning"
+                  variant="subtle"
+                  :label="t('plugins.status.needsSetup')"
                 />
                 <span class="text-xs text-dimmed">{{ plugin.version }}</span>
               </div>

@@ -85,7 +85,8 @@
     },
     "error": {
       "title": "Pagina niet gevonden",
-      "description": "Sorry, deze pagina kon niet worden gevonden."
+      "description": "Sorry, deze pagina kon niet worden gevonden.",
+      "pluginOff": "Deze plug-in staat uit."
     },
     "unsaved": {
       "title": "Verlaten zonder op te slaan?",

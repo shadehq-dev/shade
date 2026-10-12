@@ -1,4 +1,4 @@
-import { lt } from 'drizzle-orm'
+import { and, isNotNull, lt } from 'drizzle-orm'
 import type { ServiceContext } from '../../../platform/context'
 import { tables, type DbOrTx } from '../../../platform/db'
 import { parseInput, validation } from '../../../platform/errors'
@@ -191,4 +191,16 @@ registerRetention({
     const today = localParts(now, 'Europe/Amsterdam').date
     return (await db.delete(tables.analyticsSeen).where(lt(tables.analyticsSeen.day, today)).returning({ day: tables.analyticsSeen.day })).length
   }
+})
+
+// An expired API token no longer works; it stays listed (marked expired) for a while, then goes.
+registerRetention({
+  key: 'expired-tokens',
+  label: 'retention.kinds.expiredTokens',
+  help: 'retention.kinds.expiredTokensHelp',
+  defaultDays: 90,
+  minDays: 1,
+  purge: async (db, before) => (await db.delete(tables.apiTokens)
+    .where(and(isNotNull(tables.apiTokens.expiresAt), lt(tables.apiTokens.expiresAt, before)))
+    .returning({ id: tables.apiTokens.id })).length
 })

@@ -12,7 +12,9 @@
       "formSubmissions": "Form submissions",
       "auditLog": "Audit log",
       "analyticsVisitors": "Analytics: recognising a visitor",
-      "analyticsVisitorsHelp": "Visitors are recognised for one day only; the next day nothing is left that links visits to them."
+      "analyticsVisitorsHelp": "Visitors are recognised for one day only; the next day nothing is left that links visits to them.",
+      "expiredTokens": "Expired API tokens",
+      "expiredTokensHelp": "Counted from the day the token expired; until then it is listed as expired."
     }
   }
 }

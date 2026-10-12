@@ -46,13 +46,15 @@ shown to roles with `tokens.read`. The admin is also available in Dutch.
 - A note at the top explains the two kinds: read tokens let the website build fetch published content; MCP tokens
   connect an AI assistant as an AI user that can read and edit drafts, never publish or delete.
 - The table has the columns **Name**, **Scope** (a badge `read` or `mcp`), **Token** (the stored prefix followed by
-  `…`, e.g. `shd_3fa9c1…`), **Acts as user**, **Last used** ("Never" or a relative time) and **Expires** ("Never"
-  or a date). Each row has a **Revoke** button for roles with `tokens.manage`. Empty state: "No tokens yet."
+  `…`, e.g. `shd_3fa9c1…`), **Acts as user** (with **User deactivated** when that user is deactivated: the token
+  is refused), **Last used** ("Never" or a relative time) and **Expires** ("Never" or a date, with **Expired** once
+  it has passed). Each row has a **Revoke** button for roles with `tokens.manage`. Empty state: "No tokens yet."
 - **New token** opens the **New API token** dialog:
   - **Name** (required, 1–80 characters), with the hint "Where it is used, e.g. “Website build” or “Claude Desktop –
     Anna”."
   - **Scope**: **Read (website build)** or **MCP (AI assistant)**. Default: Read.
-  - **Acts as user**: a list of users as "Name (role)". Empty means **Me** (the admin creating it). With scope MCP
+  - **Acts as user**: a list of every active user (loaded page by page) as "Name (role)". Empty means **Me** (the
+    admin creating it). With scope MCP
     the list only shows AI users, and a non-AI choice is cleared when switching to MCP. Hint: "MCP tokens must
     belong to an AI user."
   - **Expires**: Never, In 30 days, In 90 days, In a year. The date is computed in the browser from today.
@@ -75,6 +77,12 @@ up is described in `docs/deployment.md`, which advises a dedicated user "Site bu
 with a read token. See [publishing.md](publishing.md) and [website.md](website.md) for what the build does with it.
 
 ## Rules and limits
+
+- **Expired tokens** are refused at once and listed as **Expired**; 90 days after expiring they are deleted by the
+  retention job (kind `expired-tokens`, adjustable on the Settings page, see [Retention](retention.md)).
+- **No rate limit on `/api/public/*`**: it needs a read token, and a site build makes bursts of requests. Only
+  `/api/mcp` is limited.
+- **Using a token is not audited** (it would flood the log); **Last used** shows activity.
 
 **Format and storage**
 
@@ -182,12 +190,9 @@ with a read token. See [publishing.md](publishing.md) and [website.md](website.m
 - `e2e/tests/ai-changes.spec.ts` (Playwright): creates an AI user and an `mcp` token through the API and makes an
   MCP tool call with it.
 - `e2e/site-server.ts` creates a read token for the e2e site build.
+- `retention.test.ts`: tokens go 90 days after they expired, never tokens without an expiry.
+- `e2e/tests/tokens.spec.ts` also: a deactivated user's token is marked, and that user is not offered.
 
 ## Open points
 
-- The **Acts as user** list loads at most 100 users and also lists inactive users (the server then refuses them).
-- Expired tokens are not cleaned up; they stay in the list (with their date under **Expires**) until revoked. The
-  list does not mark them as expired.
-- A deactivated user's tokens stay listed without any sign that they no longer work.
-- No rate limit on `/api/public/*` (build traffic from a trusted token); only `/api/mcp` is limited.
-- Using a token is not audited; only **Last used** shows activity.
+None known.

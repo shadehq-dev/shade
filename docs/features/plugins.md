@@ -47,14 +47,14 @@ Sidebar entry **Plugins** (admin group), route `/plugins`. A short intro ("Plugi
 the admin. Switching one off stops it everywhere; its data is kept.") and one card per plugin, showing:
 
 - The title and description (translated in Dutch and English by the plugin) and the version.
-- A status badge, the first that applies:
+- A status badge:
 
   | Badge | Meaning |
   | --- | --- |
   | **On** | The plugin is running. |
   | **Off, data kept** | Off, and its tables or collections still hold rows. |
-  | **Needs setup** | Off, and a required setting is empty or a service it needs is not set up. |
-  | **Off** | Off, nothing stored. |
+  | **Off** | Off, nothing stored (not shown next to **Needs setup**). |
+  | **Needs setup** | Off, and a required setting is empty or a service it needs is not set up. Shown next to **Off, data kept** too, so it is clear why the switch is disabled. |
 
 - **Set up first:** with links to the services that are missing (for example **Email**, linking to `/email`).
 - **Needs: …** (plugins it requires) and **Needed by: …** (plugins that are on and require it).
@@ -101,7 +101,7 @@ away and the site rebuilds. Its data is kept…"). Step by step:
 1. **Impact report.** The server collects what the plugin affects:
    - pages and entries that use its blocks, each linked, marked **live** when the published version has them;
    - its collections and their entry counts ("Its items disappear from the site");
-   - plugins that are on and need it ("Switch these off first: …");
+   - plugins that are on and need it ("Switch these off first: …", by their translated titles);
    - row counts per table ("Its data is kept", "<n> records stay in the database");
    - the plugin's own **guards**: open business it reports. A `block` guard is shown in red and stops the turn-off;
      a `warn` guard is shown as a warning. A guard that fails to run counts as blocking.
@@ -111,12 +111,13 @@ away and the site rebuilds. Its data is kept…"). Step by step:
      restorable from the history ([Versions](versions.md)). Published versions keep them, hidden, until the entry is
      published again.
 3. **Redirects for item pages** (when its collections have public item pages, e.g. products): "Send visitors of
-   its <n> pages there instead", prefilled with `/`. Each item page, in every language, becomes a temporary (302)
-   redirect to that path while the plugin is off; empty means no redirects. See [Redirects](redirects.md).
+   its <n> pages there instead", prefilled with `/` (decided: a redirect home is better for visitors and search
+   engines than a not-found page; the help text says so). Each item page, in every language, becomes a temporary
+   (302) redirect to that path while the plugin is off; empty means no redirects. See [Redirects](redirects.md).
 4. **Export** (when it holds data): **Export data** downloads a JSON file; the audit entry records that it was
    used.
-5. **Typed confirmation** (when it holds data): "Type <name> to confirm", with the plugin's technical name
-   (e.g. `appointments`).
+5. **Typed confirmation** (when it holds data): "Type <name> to switch <title> off": the technical name
+   (e.g. `appointments`) is typed, the translated title says which plugin it is.
 6. **Switch off.** Disabled while the report is loading, something blocks, or the name is not typed. The plugin
    stops, redirects are created, the site rebuilds, and an audit entry records the choices.
 7. **Afterwards** the card shows **Off, data kept** with **Export data**, **Uninstall** and the switch to turn it on
@@ -166,7 +167,8 @@ plugins.
   - its background jobs skip their ticks, its hooks are skipped, its MCP tools are left out of the tool list;
   - its permissions are refused (`can` returns false), for admins too;
   - its sidebar entries, collections and blocks disappear from the admin and the block picker (they follow from the
-    refused permissions and the block list);
+    refused permissions and the block list), and its admin pages answer "This plugin is switched off." (a 404 in
+    the admin's route middleware, `meta.plugin` set by `modules/shade-plugins.ts`);
   - its data sources answer NOT_FOUND; its collections have no item pages; payment status changes are not passed
     to it.
 - **Requirements.** A plugin cannot be switched on before the plugins it `requires` are on, nor off while a plugin
@@ -186,6 +188,10 @@ plugins.
   starting with `/` (max 500 characters).
 - **Uninstall** is refused (CONFLICT) while the plugin is on and (VALIDATION) unless the name is typed.
 - **Errors in `onEnable`/`onDisable`** are logged; the switch still happens.
+- **Who hears of a turn-off.** The other active admins get an email when email is set up; the audit log always
+  records it, with the choices.
+- **Requirements and secret settings** (`requires`, `secret: true`) are supported and tested with fixture plugins;
+  no catalog plugin uses them yet.
 - **Across languages:** the impact report counts item pages in every language, and each gets its own redirect.
 - **Several processes.** Each server process (admin and public roles, replicas) re-reads the `plugins` table every
   5 seconds; the process that made the switch updates at once. A switch can take up to 5 seconds to reach the
@@ -256,20 +262,10 @@ architecture is in [Architecture](../architecture.md). Map of the switching side
 - `e2e/tests/plugins.spec.ts` (Playwright): switching appointments on (sidebar **Appointments** appears, its route
   answers 200) and off through the dialog (impact report, **Switch off** disabled until the name is typed,
   **Off, data kept**, the route answers 404 again).
+- `e2e/tests/plugins.spec.ts` also: a switched-off plugin's admin page says it is switched off.
 
 ## Open points
 
-- **Plugin admin pages while off.** Their sidebar entries disappear, but the pages stay mounted in the SPA; opening
-  the URL directly loads the page, whose API calls are refused. Not hidden as such.
-- **Notifying other admins needs email**: without it, nobody but the audit log hears about a turn-off.
-- **Redirect target prefilled.** The turn-off dialog prefills `/`, so item pages are redirected unless the admin
-  clears the field.
-- **Raw names in two places.** "Switch these off first: …" in the turn-off dialog and "Type <name> to confirm" use
-  the technical name (`appointments`), not the translated title.
-- **Status precedence.** A plugin that holds data and also needs setup shows **Off, data kept**; only the
-  **Set up first** line hints at why the switch is disabled (and nothing does when a required setting is empty).
-- **Requirements and secrets unused by the catalog.** No catalog plugin declares `requires` or secret settings yet;
-  these paths are covered only by fixture plugins in tests.
 - **Plugin model.** How clients get plugins is being discussed (for example plugins installed separately per
   client, with code clients can change), revisiting 0011 and [0017](../decisions/0017-one-image-every-client.md);
   see the [roadmap](../roadmap.md) ("Decide how clients personalise plugins and collections").

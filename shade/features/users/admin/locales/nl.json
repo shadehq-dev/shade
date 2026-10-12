@@ -141,7 +141,9 @@
         "never": "Nooit",
         "days": "Over {days} dagen",
         "year": "Over een jaar"
-      }
+      },
+      "userInactive": "Gebruiker gedeactiveerd",
+      "expired": "Verlopen"
     },
     "security": {
       "title": "Beveiliging",

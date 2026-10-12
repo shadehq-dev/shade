@@ -25,7 +25,7 @@ test('switches a plugin on and off: appointments', async ({ page }) => {
   const dialog = page.getByRole('dialog', { name: 'Switch Appointments off?' })
   await expect(dialog.getByTestId('plugin-impact')).toBeVisible()
   // When earlier tests left appointments, its data is kept and the name must be typed.
-  const confirm = dialog.getByLabel('Type appointments to confirm')
+  const confirm = dialog.getByLabel('Type appointments to switch Appointments off')
   if (await confirm.count()) {
     await expect(dialog.getByRole('button', { name: 'Switch off' })).toBeDisabled()
     await confirm.fill('appointments')
@@ -34,4 +34,7 @@ test('switches a plugin on and off: appointments', async ({ page }) => {
   await expect(card.getByRole('switch', { name: 'Appointments on' })).not.toBeChecked()
   await expect(sidebar.getByRole('link', { name: 'Appointments' })).toHaveCount(0)
   expect((await page.request.get('/api/plugins/appointments/appointments')).status()).toBe(404)
+  // Its admin page is gone too, not just its sidebar entry.
+  await page.goto('/plugins/appointments/appointments')
+  await expect(page.getByText('This plugin is switched off.')).toBeVisible()
 })

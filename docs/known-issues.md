@@ -42,19 +42,18 @@ UI wording, missing filters, test gaps, stale comments and edge cases. They are 
 | --- | --- | --- | --- |
 | [AI assistants](features/ai.md#open-points) | 8 | [Pages](features/pages.md#open-points) | 10 |
 | [Analytics](features/analytics.md#open-points) | 3 | [Payments](features/payments.md#open-points) | 9 |
-| [API tokens](features/api-tokens.md#open-points) | 5 | [Personal data](features/privacy.md#open-points) | 4 |
-| [Appointments](features/appointments.md#open-points) | 11 | [Plugins](features/plugins.md#open-points) | 7 |
-| [Audit log](features/audit.md#open-points) | 6 | [Redirects](features/redirects.md#open-points) | 1 |
-| [Collections](features/collections.md#open-points) | 7 | [Request protection](features/protection.md#open-points) | 11 |
-| [Consent banner](features/consent.md#open-points) | 2 | [Retention](features/retention.md#open-points) | 3 |
-| [Data sources](features/data-sources.md#open-points) | 10 | [Scheduling](features/scheduling.md#open-points) | 9 |
-| [Drafts and history](features/versions.md#open-points) | 12 | [Shop](features/shop.md#open-points) | 13 |
-| [Email](features/email.md#open-points) | 11 | [Signing in](features/sign-in.md#open-points) | 6 |
-| [Field types](features/fields.md#open-points) | 1 | [The website](features/website.md#open-points) | 6 |
-| [Forms](features/forms.md#open-points) | 6 | [Theme and settings](features/theme.md#open-points) | 10 |
-| [Header and footer](features/layout.md#open-points) | 7 | [Users and roles](features/users.md#open-points) | 7 |
-| [Languages](features/languages.md#open-points) | 9 | [Visitor accounts](features/visitors.md#open-points) | 8 |
-| [Media](features/media.md#open-points) | 2 | — | — |
+| [Appointments](features/appointments.md#open-points) | 11 | [Personal data](features/privacy.md#open-points) | 4 |
+| [Audit log](features/audit.md#open-points) | 6 | [Plugins](features/plugins.md#open-points) | 1 |
+| [Collections](features/collections.md#open-points) | 7 | [Redirects](features/redirects.md#open-points) | 1 |
+| [Consent banner](features/consent.md#open-points) | 2 | [Request protection](features/protection.md#open-points) | 11 |
+| [Data sources](features/data-sources.md#open-points) | 10 | [Retention](features/retention.md#open-points) | 3 |
+| [Drafts and history](features/versions.md#open-points) | 12 | [Scheduling](features/scheduling.md#open-points) | 9 |
+| [Email](features/email.md#open-points) | 11 | [Shop](features/shop.md#open-points) | 13 |
+| [Field types](features/fields.md#open-points) | 1 | [Signing in](features/sign-in.md#open-points) | 6 |
+| [Forms](features/forms.md#open-points) | 6 | [The website](features/website.md#open-points) | 6 |
+| [Header and footer](features/layout.md#open-points) | 7 | [Theme and settings](features/theme.md#open-points) | 10 |
+| [Languages](features/languages.md#open-points) | 9 | [Users and roles](features/users.md#open-points) | 7 |
+| [Media](features/media.md#open-points) | 2 | [Visitor accounts](features/visitors.md#open-points) | 8 |
 
 ## Fixed
 
@@ -158,3 +157,7 @@ Items keep their numbers when they are fixed, so references to them stay valid.
   cache; files a failed delete left behind are retried (`media.orphans`); `showIf` in entry forms, groups and
   repeaters; required rich text and slugs; invalid defaults and `required` on groups/toggles refused; heading levels
   2–4; a clearable select; removing repeater items below `min` in drafts.
+- Section 5, Plugins and API tokens: a switched-off plugin's admin pages answer not found; titles instead of
+  technical names in the turn-off dialog; **Needs setup** shown next to **Off, data kept**; the `/` redirect
+  default kept (decision 4); **Acts as** lists every active user; **Expired** and **User deactivated** badges;
+  expired tokens deleted after 90 days (retention kind `expired-tokens`).
