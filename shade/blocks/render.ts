@@ -27,6 +27,8 @@ export interface RenderContext {
   pageId?: string
   /** The page's language (`nl`, `en`): blocks with built-in text (form labels) use it. */
   locale?: string
+  /** The page in every visible language, by code (`PublicPage.alternates`): the language switcher uses it. */
+  alternates?: Record<string, string>
 }
 
 type VariantOf<D> = D extends BlockDefinition<infer _P, infer V> ? V : string

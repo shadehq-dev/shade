@@ -104,6 +104,8 @@ only that language's text. The list screens always show the default language.
 - **Header.** When the site has more than one visible language, the header shows a language switch with each
   language's own name ("English", "Deutsch"). Each item links to the current page in that language, or to that
   language's home page if the page is not public there.
+- **Language switcher.** Besides the header's switch, the *Language switcher* block puts one anywhere on a page
+  (the page's alternates, each language named in its own language).
 - **Search engines.** `<html lang>` is the page's language. Pages with more than one language carry
   `<link rel="alternate" hreflang>` for each visible language plus `x-default` (the default language's path).
   `sitemap.xml` is an index of one sitemap per visible language (`sitemap-nl.xml`, `sitemap-en.xml`); each lists
@@ -256,7 +258,5 @@ languages.
 - **Some text fields are not really text.** A Features item's `icon` field is a text field, so it is translatable
   by default.
 - **Not built yet, compared with decision 0015**: the text view (every text on the page next to the default
-  language), a language switcher block (the switch is
-  part of the header), and AI tools in the page's language (the MCP tools have no `locale`). Plugin emails per
+  language), and AI tools in the page's language (the MCP tools have no `locale`). Plugin emails per
   language were not checked.
-- The header's language list has a fixed English `aria-label="Language"`.

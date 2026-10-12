@@ -14,6 +14,7 @@ import RichText from './blocks/RichText.astro'
 import Search from './blocks/Search.astro'
 import Section from './blocks/Section.astro'
 import Spacer from './blocks/Spacer.astro'
+import LanguageSwitcher from './blocks/LanguageSwitcher.astro'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type AstroComponent = (props: any) => any
@@ -38,6 +39,7 @@ export const blockComponents: Record<string, AstroComponent> = {
   'account': Account,
   'list': List,
   'search': Search,
+  'language-switcher': LanguageSwitcher,
   'spacer': Spacer
 }
 

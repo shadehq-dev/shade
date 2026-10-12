@@ -123,7 +123,8 @@ async function seed(databaseUrl: string): Promise<string> {
     await updateEmailSettings(ctx, { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'site@voorbeeld.test', smtp: { host: 'smtp.mail.invalid', port: 587, secure: false, username: '' } })
     await db.insert(tables.plugins).values({ name: 'contact-form', enabled: true, settings: { recipients: 'info@voorbeeld.test' } })
     const form = { id: 'contact', type: 'contact-form.form', variant: 'card', props: { headline: 'Mail ons', intro: '', submitLabel: 'Verstuur', successMessage: 'Bedankt, we antwoorden snel.', consentLabel: 'Ik ga akkoord met de privacyverklaring.' } }
-    const about = await createEntry(ctx, 'pages', { data: { title: 'Over ons', slug: 'over-ons', content: [form] } })
+    const switcher = { id: 'languages', type: 'language-switcher', variant: 'inline', props: { label: 'Lees dit in' } }
+    const about = await createEntry(ctx, 'pages', { data: { title: 'Over ons', slug: 'over-ons', content: [switcher, form] } })
     const aboutEn = await saveEntry(ctx, 'pages', about.id, { data: { title: 'About us', slug: 'about-us' }, baseVersionId: about.meta.latestVersionId, locale: 'en' })
     await publishEntry(ctx, 'pages', about.id, { versionId: aboutEn.meta.latestVersionId! } as never)
     const toAbout = { kind: 'page', pageId: about.id, newTab: false }

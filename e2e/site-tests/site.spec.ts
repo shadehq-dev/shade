@@ -466,6 +466,14 @@ test('shows the editable not-found page for unknown paths', async ({ page }) => 
   for (const file of ['/sitemap-nl.xml', '/sitemap-en.xml']) expect(await (await page.request.get(file)).text()).not.toContain('/404')
 })
 
+test('the language switcher block links to the page in every language', async ({ page }) => {
+  await page.goto('/over-ons')
+  const switcher = page.getByRole('navigation', { name: 'Lees dit in' })
+  await expect(switcher.getByRole('link', { name: 'Nederlands' })).toHaveAttribute('aria-current', 'page')
+  await switcher.getByRole('link', { name: 'English' }).click()
+  await expect(page).toHaveURL(/\/en\/about-us$/)
+})
+
 test('applies the client CSS last, on top of the theme and the blocks', async ({ page }) => {
   await page.goto('/')
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--client-check').trim())).toBe('yes')

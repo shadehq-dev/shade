@@ -72,7 +72,8 @@ export function renderContext(page: PublicPage, site: PublicSiteData, preview = 
     preview,
     data,
     pageId: page.id,
-    locale: page.locale
+    locale: page.locale,
+    alternates: page.alternates
   }
 }
 
