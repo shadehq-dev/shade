@@ -48,7 +48,7 @@ only when the plugin is on and marks them `safe-for-ai`.
 | Tool | What it does | Permission |
 | --- | --- | --- |
 | `list_pages` | Pages with title, slug, status and "has unpublished changes"; search and status filter | `pages.read` |
-| `get_page` | One page with SEO, its draft version id and the draft block tree | `pages.read` |
+| `get_page` | One page with SEO, its draft version id and the draft block tree; with `locale`, the text in that language and the paths still untranslated (`untranslated`) | `pages.read` |
 | `list_block_types` | Block types with fields, variants, defaults, nesting rules and a JSON schema of their props | `pages.read` |
 | `get_layout` | The published navigation and footer (read only) | `pages.read` |
 | `search_media` | Images by filename or alt text (id, filename, alt, size, URL) | `media.read` |
@@ -56,6 +56,7 @@ only when the plugin is on and marks them `safe-for-ai`.
 | `create_draft_page` | New unpublished page from title, slug and optional blocks | `pages.create` |
 | `add_block` | Adds a block at a position in a page draft; props are validated against the block type | `pages.update` |
 | `update_block_props` | Changes some props of a block in a draft (shallow merge) | `pages.update` |
+| `translate_block` | Saves one block's text in another of the site's languages (text props only; other blocks and languages keep their translations) | `pages.update` |
 | `move_block` | Moves a block (with its children) within the same draft | `pages.update` |
 | `remove_block_from_draft` | Removes a block (with its children) from the draft; marked destructive for the client | `pages.update` |
 | `set_alt_text` | Sets an image's alt text (1–300 characters), nothing else; not for images on the live site | `media.update` |
@@ -144,8 +145,10 @@ Nothing directly: AI changes are drafts and reach the site only when a person pu
 - **Unchanged content** saves no new version (the draft save skips identical content).
 - **Audit**: every write is recorded with `via: mcp` and the AI user as actor ([Audit log](audit.md)).
   Page saves carry a note, so the version history shows what the AI did.
-- **Languages**: no tool takes a language. The AI reads and writes the default language only; translations
-  ([Languages](languages.md)) and translated alt texts are out of its reach.
+- **Languages** (decision 0015): `get_page` reads a draft in another language, and `translate_block` translates
+  one block's text (`translatePageBlock` in `shade/features/pages/server/pages.ts`; the default language and
+  unknown languages are refused). Collection entries and alt texts are still read and written in the default
+  language only.
 - **Revert** is not allowed for AI users. Reverting a *superseded* change restores the version just before it, so
   later edits by people are undone too (as a new version; they stay in the history).
 
@@ -196,7 +199,7 @@ Nothing directly: AI changes are drafts and reach the site only when a person pu
 - The **Awaiting review only** filter means "still the latest version", so a latest AI version that has already
   been published also shows there, with the state Published.
 - **View changes** compares blocks only; changes to title, slug or SEO show "No block changes".
-- No language support in any tool (see Rules and limits).
+- The collection tools and `set_alt_text` take no language yet (see Rules and limits).
 - Plugin tools `commerce_list_orders` and `contact_form_list_submissions` exist but are `admin-only`, kept for a
   future admin MCP surface that does not exist yet.
 - Route-level tests are `it.todo` in `tools.test.ts`: an mcp token of a non-ai user and a read-scope token at

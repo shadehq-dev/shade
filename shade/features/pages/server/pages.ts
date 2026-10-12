@@ -8,6 +8,8 @@ import * as z from 'zod'
 import type { ServiceContext } from '../../../platform/context'
 import { conflict, notFound, parseInput, validation } from '../../../platform/errors'
 import { getCollection } from '../../entries/shared'
+import { toTranslation } from '../../entries/shared/translation'
+import { readLanguages } from '../../settings/server/settings'
 import { assertCan } from '../../../platform/permissions'
 import { likePattern, pageOf, toIso, toIsoOrNull } from '../../../platform/service-helpers'
 import { uncheckedEntries } from '../../entries/server/collections'
@@ -453,4 +455,54 @@ export async function getPublishedPage(ctx: ServiceContext, slug: string): Promi
     content: version.content,
     publishedAt: toIso(page.publishedAt ?? version.versionCreatedAt)
   }
+}
+
+/** A page draft's content in another language, with the paths of text that still shows the default language's. */
+export async function getPageDraftIn(ctx: ServiceContext, id: string, locale: string): Promise<{ content: BlockTree, missing: string[] }> {
+  assertCan(ctx.actor, 'pages.read')
+  const entry = await uncheckedEntries.get(ctx, PAGES, id, { locale })
+  return { content: (entry.data.content as BlockTree | null) ?? [], missing: entry.meta.missing ?? [] }
+}
+
+/**
+ * Translates the text of one block in a page draft (decision 0015; the AI's `translate_block`). Permission
+ * `pages.update`. Only text props (strings, and repeater items' texts) are taken; the other languages and blocks
+ * keep their translations. VALIDATION for the default language, an unknown language or block; CONFLICT when the
+ * page changed since it was read (`baseVersionId`).
+ */
+export async function translatePageBlock(
+  ctx: ServiceContext,
+  id: string,
+  input: { locale: string, blockId: string, props: Record<string, unknown>, baseVersionId?: string | null, note?: string }
+): Promise<PageVersion> {
+  assertCan(ctx.actor, 'pages.update')
+  const languages = await readLanguages(ctx.db)
+  if (input.locale === languages.default || !languages.others.some(other => other.code === input.locale)) {
+    throw validation('Invalid input', [{ path: 'locale', message: 'One of the site\'s other languages' }])
+  }
+  const entry = await uncheckedEntries.get(ctx, PAGES, id, { locale: input.locale })
+  const loaded = structuredClone(entry.data)
+  const data = structuredClone(entry.data)
+  let found = false
+  const walk = (nodes: BlockTree) => {
+    for (const node of nodes) {
+      if (node.id === input.blockId) {
+        found = true
+        for (const [name, value] of Object.entries(input.props)) {
+          if (typeof value === 'string' || Array.isArray(value)) (node.props as Record<string, unknown>)[name] = value
+        }
+      }
+      if (node.children) walk(node.children)
+    }
+  }
+  walk((data.content as BlockTree | null) ?? [])
+  if (!found) throw validation('Invalid input', [{ path: 'blockId', message: 'No such block on this page' }])
+  const fields = getCollection(PAGES)?.fields ?? []
+  const saved = await uncheckedEntries.save(ctx, PAGES, id, {
+    data: toTranslation(fields, data, loaded, new Set(entry.meta.missing ?? [])),
+    baseVersionId: input.baseVersionId === undefined ? entry.meta.latestVersionId ?? null : input.baseVersionId,
+    locale: input.locale,
+    ...(input.note ? { note: input.note } : {})
+  })
+  return toVersion(await uncheckedEntries.getVersionIn(ctx, PAGES, id, saved.meta.latestVersionId!, input.locale))
 }

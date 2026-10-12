@@ -51,7 +51,8 @@ Restart Claude Desktop; "shade" appears in the tools menu.
 | Tool | What it does | Permission |
 | --- | --- | --- |
 | `list_pages` | List pages with status | pages.read |
-| `get_page` | Read a page's draft block tree | pages.read |
+| `get_page` | Read a page's draft block tree (optionally in another language) | pages.read |
+| `translate_block` | Translate one block's text into another language | pages.update |
 | `list_block_types` | Available blocks, fields, variants, nesting rules | pages.read |
 | `get_layout` | Read published navigation and footer | pages.read |
 | `search_media` | Find images by filename/alt | media.read |

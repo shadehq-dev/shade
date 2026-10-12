@@ -30,6 +30,7 @@ import {
   createDraftPageTool,
   getLayoutTool,
   getPageTool,
+  translateBlockTool,
   listBlockTypesTool,
   listMediaWithoutAltTextTool,
   listPagesTool,
@@ -43,6 +44,7 @@ import {
   setAltTextTool,
   updateBlockPropsTool
 } from './tools'
+import { updateSettings } from '../../../settings/server/settings'
 
 describe('MCP tool surface (static)', () => {
   it('registers exactly the documented tools', () => {
@@ -61,6 +63,7 @@ describe('MCP tool surface (static)', () => {
       'create_draft_page',
       'add_block',
       'update_block_props',
+      'translate_block',
       'move_block',
       'remove_block_from_draft',
       'set_alt_text'
@@ -255,6 +258,25 @@ describe.skipIf(!TEST_DATABASE_URL)('MCP tools (runtime)', () => {
       const audit = await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.actorId, ai.id))
       expect(audit).toHaveLength(4)
       expect(audit.every(row => row.via === 'mcp')).toBe(true)
+    })
+
+    it('reads and translates a page in another language, block by block (decision 0015)', async () => {
+      await updateSettings(admin(), { languages: { default: 'nl', others: [{ code: 'en', visible: true }] } })
+      const page = await pageWithBlocks()
+      const before = await call(getPageTool, { pageId: page.id, locale: 'en' }) as { content: { id: string, props: { headline: string } }[], untranslated: string[] }
+      expect(before.content.map(block => block.props.headline)).toEqual(['One', 'Two'])
+      expect(before.untranslated).toEqual(expect.arrayContaining(['content.0.props.headline', 'content.1.props.headline']))
+
+      await call(translateBlockTool, { pageId: page.id, locale: 'en', blockId: 'h1', props: { headline: 'First' } })
+      await call(translateBlockTool, { pageId: page.id, locale: 'en', blockId: 'h2', props: { headline: 'Second' } })
+      const after = await call(getPageTool, { pageId: page.id, locale: 'en' }) as typeof before
+      // The second translation kept the first; the default language is untouched.
+      expect(after.content.map(block => block.props.headline)).toEqual(['First', 'Second'])
+      expect(after.untranslated).not.toContain('content.0.props.headline')
+      expect((await getPage(admin(), page.id)).draft!.content.map(block => block.props.headline)).toEqual(['One', 'Two'])
+
+      await expect(call(translateBlockTool, { pageId: page.id, locale: 'nl', blockId: 'h1', props: { headline: 'x' } })).rejects.toMatchObject({ code: 'VALIDATION' })
+      await expect(call(translateBlockTool, { pageId: page.id, locale: 'en', blockId: 'nope', props: { headline: 'x' } })).rejects.toMatchObject({ code: 'VALIDATION' })
     })
 
     it('creates an unpublished page', async () => {

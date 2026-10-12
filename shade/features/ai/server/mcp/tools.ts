@@ -3,7 +3,7 @@ import { BlockId, BlockType, type BlockTree } from '../../../../blocks/types'
 import { createBlockNode, getBlock, insertBlock, moveBlock, removeBlock, TreeOperationError, updateBlock } from '../../../../blocks'
 import { listBlockTypes } from '../../../../blocks/service'
 import { CreatePageInput, PageStatus } from '../../../pages/shared/pages'
-import { createPage, getPage, listPages, saveDraft } from '../../../pages/server/pages'
+import { createPage, getPage, getPageDraftIn, listPages, saveDraft, translatePageBlock } from '../../../pages/server/pages'
 import { getPublishedLayout } from '../../../layout/server/layout'
 import { listMedia, updateMedia } from '../../../media/server/media'
 import type { Media } from '../../../media/shared/media'
@@ -95,12 +95,17 @@ export const listPagesTool = defineTool({
 
 export const getPageTool = defineTool({
   name: 'get_page',
-  description: 'Get a page with its current draft content (block tree with ids, types, variants and props). Call this before editing a page.',
+  description: 'Get a page with its current draft content (block tree with ids, types, variants and props). Call this before editing a page. With `locale` (one of the site\'s other languages), the text is in that language and `untranslated` lists the paths that still show the default language\'s text.',
   action: 'pages.read',
   readOnly: true,
-  input: z.object({ pageId: Id }),
+  input: z.object({ pageId: Id, locale: z.string().max(10).optional() }),
   handler: async (ctx, input) => {
     const page = await getPage(ctx, input.pageId)
+    if (input.locale) {
+      // The draft in that language (decision 0015): translated text, the default language's where there is none.
+      const { content, missing } = await getPageDraftIn(ctx, page.id, input.locale)
+      return { id: page.id, title: page.title, locale: input.locale, draftVersionId: page.draft?.id ?? null, content, untranslated: missing }
+    }
     return {
       id: page.id,
       title: page.title,
@@ -252,6 +257,23 @@ export const setAltTextTool = defineTool({
 })
 
 /** The complete MCP surface, in the order clients list them. */
+export const translateBlockTool = defineTool({
+  name: 'translate_block',
+  description: 'Translate the text of one block of a page draft into another of the site\'s languages. `props` holds the translated text props only (strings, and repeater items with their ids); other blocks and languages keep their translations. Read the page with get_page and `locale` first.',
+  action: 'pages.update',
+  readOnly: false,
+  input: z.object({
+    pageId: Id,
+    locale: z.string().max(10),
+    blockId: BlockId,
+    props: z.record(z.string(), z.unknown())
+  }),
+  handler: async (ctx, input) => {
+    const version = await translatePageBlock(ctx, input.pageId, { locale: input.locale, blockId: input.blockId, props: input.props, note: `AI translated a block into ${input.locale}` })
+    return { pageId: input.pageId, locale: input.locale, blockId: input.blockId, draftVersionId: version.id }
+  }
+})
+
 export const MCP_TOOLS: readonly McpToolSpec[] = [
   ...COLLECTION_TOOLS,
   listPagesTool,
@@ -263,6 +285,7 @@ export const MCP_TOOLS: readonly McpToolSpec[] = [
   createDraftPageTool,
   addBlockTool,
   updateBlockPropsTool,
+  translateBlockTool,
   moveBlockTool,
   removeBlockFromDraftTool,
   setAltTextTool
