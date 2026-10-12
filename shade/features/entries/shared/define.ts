@@ -10,7 +10,7 @@ export type CollectionAction<S extends string = string> = `collections.${S}.${Co
 
 /**
  * A content type, defined in code. The single source of truth for validation, database tables
- * (docs/collections.md), versions, permissions, API routes, admin screens, SDK types and MCP access.
+ * (docs/3.developers/2.collections.md), versions, permissions, API routes, admin screens, SDK types and MCP access.
  */
 export interface CollectionConfig<
   S extends string = string,

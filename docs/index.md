@@ -1,6 +1,6 @@
 ---
 title: Home
-description: How SHADE is built, why, and what is next.
+description: What SHADE can do, how it is built and how to run it.
 ---
 
 <!-- The docs site's home page (apps/docs). It uses Nuxt UI components; the other pages are plain Markdown. -->
@@ -19,21 +19,21 @@ These pages are written in the repository's `docs/` folder, next to the code, an
 #links
   :::u-button
   ---
-  to: /architecture
+  to: /getting-started/introduction
   size: xl
   trailing-icon: i-lucide-arrow-right
   ---
-  Start with the architecture
+  Get started
   :::
 
   :::u-button
   ---
-  to: /roadmap
+  to: /guide
   size: xl
   color: neutral
   variant: subtle
   ---
-  Roadmap
+  Browse the guide
   :::
 ::
 
@@ -41,73 +41,73 @@ These pages are written in the repository's `docs/` folder, next to the code, an
   :::u-page-grid
     ::::u-page-card
     ---
-    to: /features
-    icon: i-lucide-list-checks
-    title: Features
-    description: What SHADE can do, feature by feature: who may do what, where, the rules and the open points.
+    to: /getting-started/introduction
+    icon: i-lucide-rocket
+    title: Introduction
+    description: "What SHADE is, how its parts fit together and the ideas behind it."
     ---
     ::::
 
     ::::u-page-card
     ---
-    to: /known-issues
-    icon: i-lucide-bug
-    title: Known issues
-    description: Every bug and gap the feature reference found, ranked, with links to the details.
+    to: /getting-started/deployment
+    icon: i-lucide-server
+    title: Setting up an instance
+    description: "Running a client instance on Coolify: services, domains, settings and the first admin."
     ---
     ::::
 
     ::::u-page-card
     ---
-    to: /architecture
+    to: /guide
+    icon: i-lucide-book-open
+    title: Guide
+    description: "Every feature: what users can do, who may do it, the screens and the rules."
+    ---
+    ::::
+
+    ::::u-page-card
+    ---
+    to: /guide/ai/connecting
+    icon: i-lucide-bot
+    title: Connecting an AI assistant
+    description: "Letting an AI assistant write drafts over MCP, with a person reviewing."
+    ---
+    ::::
+
+    ::::u-page-card
+    ---
+    to: /developers/architecture
     icon: i-lucide-layers
     title: Architecture
-    description: The runtime picture, packages, dependency rules and how a request flows.
+    description: "The runtime picture, packages, dependency rules and how a request flows."
     ---
     ::::
 
     ::::u-page-card
     ---
-    to: /collections
-    icon: i-lucide-database
-    title: Collections
-    description: Content types, and how one definition becomes tables, validation and screens.
-    ---
-    ::::
-
-    ::::u-page-card
-    ---
-    to: /plugins
+    to: /developers/plugins
     icon: i-lucide-puzzle
-    title: Plugins
-    description: Writing a plugin, and how admins switch plugins on and off.
+    title: Writing a plugin
+    description: "Adding a switchable feature: tables, routes, screens, blocks and permissions."
     ---
     ::::
 
     ::::u-page-card
     ---
-    to: /mcp
-    icon: i-lucide-bot
-    title: MCP
-    description: Connecting an AI assistant, and what it may and may not do.
+    to: /project/roadmap
+    icon: i-lucide-map
+    title: Roadmap
+    description: "The steps left before the first client launches, in order."
     ---
     ::::
 
     ::::u-page-card
     ---
-    to: /deployment
-    icon: i-lucide-server
-    title: Deployment
-    description: Setting up a client instance on Coolify.
-    ---
-    ::::
-
-    ::::u-page-card
-    ---
-    to: /decisions
-    icon: i-lucide-scale
-    title: Decisions
-    description: Why SHADE is built this way, and where it is going.
+    to: /project/known-issues
+    icon: i-lucide-bug
+    title: Known issues
+    description: "Every known bug and gap, ranked, with links to the details."
     ---
     ::::
   :::

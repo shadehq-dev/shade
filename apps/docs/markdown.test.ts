@@ -3,8 +3,8 @@ import { absoluteDocsLinks, headingAsTitle, prepareDocsMarkdown } from './markdo
 
 describe('headingAsTitle', () => {
   it('moves the first heading into front matter, without a description', () => {
-    expect(headingAsTitle('# 0017 — One image\n\nEvery client runs the same images.\n'))
-      .toBe('---\ntitle: "0017 — One image"\ndescription: ""\n---\n\nEvery client runs the same images.\n')
+    expect(headingAsTitle('# Media\n\nThe media library holds every image.\n'))
+      .toBe('---\ntitle: "Media"\ndescription: ""\n---\n\nThe media library holds every image.\n')
   })
 
   it('leaves pages with front matter, or without a heading first, as written', () => {
@@ -16,22 +16,33 @@ describe('headingAsTitle', () => {
 
 describe('absoluteDocsLinks', () => {
   it('makes relative Markdown links absolute site paths, from the page\'s folder', () => {
-    expect(absoluteDocsLinks('See [0017](0017-one-image-every-client.md).', 'decisions/index.md'))
-      .toBe('See [0017](/decisions/0017-one-image-every-client).')
-    expect(absoluteDocsLinks('[decisions](decisions/index.md) and [collections](./collections.md#tables)', 'architecture.md'))
-      .toBe('[decisions](/decisions) and [collections](/collections#tables)')
-    expect(absoluteDocsLinks('[home](../index.md)', 'decisions/0009-feature-folders.md')).toBe('[home](/)')
+    expect(absoluteDocsLinks('See [Media](3.media.md).', '2.guide/2.pages-and-design/1.pages.md'))
+      .toBe('See [Media](/guide/pages-and-design/media).')
+    expect(absoluteDocsLinks('[guide](../2.guide/index.md) and [collections](./2.collections.md#tables)', '3.developers/1.architecture.md'))
+      .toBe('[guide](/guide) and [collections](/developers/collections#tables)')
+    expect(absoluteDocsLinks('[home](../../index.md)', '2.guide/7.ai/1.assistants.md')).toBe('[home](/)')
+  })
+
+  it('drops the number prefixes that order the sidebar', () => {
+    expect(absoluteDocsLinks('[issues](../4.project/2.known-issues.md#bugs)', '2.guide/index.md'))
+      .toBe('[issues](/project/known-issues#bugs)')
+  })
+
+  it('keeps only the text of links to unpublished pages', () => {
+    expect(absoluteDocsLinks('decision [0012](../../decisions/0012-foundation-services.md)', '2.guide/5.services/1.email.md'))
+      .toBe('decision 0012')
+    expect(absoluteDocsLinks('[old](archive/todo/01-auth.md)', 'index.md')).toBe('old')
   })
 
   it('leaves absolute paths, other schemes, other files and links outside the docs alone', () => {
-    const text = '[a](/roadmap) [b](https://example.com/x.md) [c](image.png) [d](../../README.md) [e](#top)'
-    expect(absoluteDocsLinks(text, 'architecture.md')).toBe(text)
+    const text = '[a](/project/roadmap) [b](https://example.com/x.md) [c](image.png) [d](../../README.md) [e](#top)'
+    expect(absoluteDocsLinks(text, '3.developers/1.architecture.md')).toBe(text)
   })
 })
 
 describe('prepareDocsMarkdown', () => {
   it('does both', () => {
-    expect(prepareDocsMarkdown('# Decisions\n\n| [0001](0001-a.md) |\n', 'decisions/index.md'))
-      .toBe('---\ntitle: "Decisions"\ndescription: ""\n---\n\n| [0001](/decisions/0001-a) |\n')
+    expect(prepareDocsMarkdown('# Guide\n\n| [Email](5.services/1.email.md) |\n', '2.guide/index.md'))
+      .toBe('---\ntitle: "Guide"\ndescription: ""\n---\n\n| [Email](/guide/services/email) |\n')
   })
 })

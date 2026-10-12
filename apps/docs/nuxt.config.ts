@@ -3,7 +3,7 @@ import { prepareDocsMarkdown } from './markdown'
 /**
  * SHADE's documentation site: Docus (Nuxt + Nuxt UI + Nuxt Content) over the Markdown in the repository's `docs/`
  * folder (see content.config.ts). A static build (`pnpm --filter @shadecms/docs generate`) served by Cloudflare
- * Pages behind Cloudflare Access; docs/docs-site.md describes the setup.
+ * Pages behind Cloudflare Access; docs/3.developers/4.docs-site.md describes the setup.
  */
 export default defineNuxtConfig({
   extends: ['docus'],
