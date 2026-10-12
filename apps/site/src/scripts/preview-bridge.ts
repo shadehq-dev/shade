@@ -10,6 +10,7 @@
  * - `update`: the unsaved content is rendered by `POST /preview/fragment` and swapped into `<main>`, one
  *   request at a time (the latest content wins), keeping the scroll position.
  * - `theme`: the theme editor's tokens as CSS variables.
+ * - `css`: the theme editor's unsaved custom CSS, in place of the site's own.
  * - `layout`: the layout editor's unsaved header or footer, rendered by `POST /preview/layout` and swapped in.
  */
 import { themeToCss } from '@shadecms/shade/blocks'
@@ -169,6 +170,9 @@ function handleMessage(event: MessageEvent): void {
     case 'theme':
       applyTheme(themeToCss(message.theme))
       break
+    case 'css':
+      applyClientCss(message.css)
+      break
     case 'token':
       token = message.token
       break
@@ -254,6 +258,21 @@ function applyTheme(css: string): void {
     style = document.createElement('style')
     style.id = 'shade-theme-preview'
     document.head.append(style)
+  }
+  style.textContent = css
+  redraw()
+}
+
+/**
+ * The Theme screen's unsaved custom CSS, in place of the site's own (`style[data-client-css]`, last in the body, so it
+ * wins over the theme and the blocks as on the built site).
+ */
+function applyClientCss(css: string): void {
+  let style = document.querySelector<HTMLStyleElement>('style[data-client-css]')
+  if (!style) {
+    style = document.createElement('style')
+    style.dataset.clientCss = ''
+    document.body.append(style)
   }
   style.textContent = css
   redraw()

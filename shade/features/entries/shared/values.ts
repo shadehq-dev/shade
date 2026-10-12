@@ -29,8 +29,8 @@ export const ImageValue = z.object({
 export type ImageValue = z.infer<typeof ImageValue>
 
 /**
- * TipTap/ProseMirror document JSON. Deliberately loose: the editor owns the node structure,
- * rendering (phase 04) must whitelist node and mark types instead of trusting this shape.
+ * TipTap/ProseMirror document JSON. Deliberately loose: the editor owns the node structure, and the site's rich
+ * text rendering whitelists node and mark types instead of trusting this shape.
  */
 export const RichTextValue = z.looseObject({
   type: z.literal('doc'),

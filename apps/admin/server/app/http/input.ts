@@ -11,16 +11,22 @@ export function param(c: Context, name: string): string {
 
 /** JSON body parsed with `schema` (a missing or empty body counts as `{}`). Malformed JSON → VALIDATION. */
 export async function body<T extends z.ZodType>(c: Context, schema: T): Promise<z.output<T>> {
+  return parseInput(schema, await rawBody(c))
+}
+
+/**
+ * The JSON body as sent, for a service that parses it itself because it must know which keys were sent: a partial
+ * schema with defaults would fill in the missing ones (a partial settings update would reset the webhook). Malformed
+ * JSON → VALIDATION; a missing body counts as `{}`.
+ */
+export async function rawBody(c: Context): Promise<unknown> {
   const text = await c.req.text()
-  let json: unknown = {}
-  if (text.trim()) {
-    try {
-      json = JSON.parse(text)
-    } catch {
-      throw validation('Request body is not valid JSON')
-    }
+  if (!text.trim()) return {}
+  try {
+    return JSON.parse(text)
+  } catch {
+    throw validation('Request body is not valid JSON')
   }
-  return parseInput(schema, json)
 }
 
 /** Query string parsed with `schema`. Repeated keys arrive as arrays. */

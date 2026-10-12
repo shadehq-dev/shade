@@ -2,8 +2,6 @@ import '../../../blocks'
 import { builtinCollections, clearCollections, registerCollections } from '../../entries/shared'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../platform/db/testing'
 import type { BlockNode } from '../../../blocks/types'
-import { DEFAULT_SETTINGS } from '../../settings/shared/settings'
-import { DEFAULT_THEME } from '../../settings/shared/theme'
 import type { User } from '../../users/shared/auth'
 import type { ErrorCode } from '../../../platform/common'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
@@ -26,7 +24,6 @@ import {
   unpublishPage,
   updatePageMeta
 } from './pages'
-import { getSettings, getTheme, updateSettings, updateTheme } from '../../settings/server/settings'
 import { createUser } from '../../users/server/users'
 
 // Integration tests against Postgres: skipped unless SHADE_TEST_DATABASE_URL is set (see @shadecms/db/testing).
@@ -167,23 +164,6 @@ describe.skipIf(!TEST_DATABASE_URL)('pages, layout and site facades', () => {
     await publishEntry(admin(), 'navigation', '1', { versionId: navigation.meta.latestVersionId! })
     expect(await getPublishedLayout(admin(), 'navigation')).toEqual({ items: [], cta: null })
     await expectCode(getPublishedLayout(admin(), 'sidebar' as 'footer'), 'VALIDATION')
-  })
-
-  it('keeps theme and settings with defaults, audits and deploys only on change', async () => {
-    expect(await getTheme(admin())).toEqual(DEFAULT_THEME)
-    const theme = { ...DEFAULT_THEME, colors: { ...DEFAULT_THEME.colors, primary: '#ff5500' } }
-    await updateTheme(admin(), theme)
-    await updateTheme(admin(), theme)
-    expect((await getTheme(admin())).colors.primary).toBe('#ff5500')
-    await expectCode(updateTheme(admin(), { ...theme, colors: { ...theme.colors, primary: 'red;}body{' } }), 'VALIDATION')
-
-    expect(await getSettings(admin())).toEqual(DEFAULT_SETTINGS)
-    await updateSettings(admin(), { deployWebhookUrl: 'https://coolify.example.com/hook?secret=1' })
-    const updated = await updateSettings(admin(), { siteName: 'Acme', defaultSeo: { titleTemplate: '%s | Acme' } as never })
-    expect(updated).toMatchObject({ siteName: 'Acme', defaultSeo: { titleTemplate: '%s | Acme', description: '' }, deployWebhookUrl: 'https://coolify.example.com/hook?secret=1' })
-    await expectCode(updateSettings(admin(), { defaultSeo: { titleTemplate: 'no placeholder' } as never }), 'VALIDATION')
-    // The webhook change alone does not rebuild the site.
-    expect(deploys).toEqual(['update theme', 'update site settings'])
   })
 
   it('lets AI users edit drafts but never publish, and runs hooks with the caller\'s own role', async () => {

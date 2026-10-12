@@ -6,8 +6,8 @@ export const HexColor = z.string().regex(/^#(?:[0-9a-fA-F]{3}){1,2}$/, 'Hex colo
 export const FontStack = z.string().min(1).max(200).regex(/^[\w\s,'"-]+$/, 'Font family names only')
 
 /**
- * Design tokens for the client site. Turned into CSS custom properties by
- * `themeToCssVariables` (phase 04); blocks style themselves only with those variables.
+ * Design tokens for the client site. Turned into CSS custom properties by `themeToCssVariables`
+ * (`shade/blocks/theme.ts`); blocks style themselves only with those variables.
  */
 export const ThemeTokens = z.object({
   colors: z.object({
