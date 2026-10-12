@@ -2,8 +2,8 @@
 import { diffBlocks } from '../../../../blocks/tree/diff'
 import type { BlockNode } from '../../../../blocks/types'
 import type { Paginated } from '../../../../platform/common'
-import { diffEntryData, type FieldChange } from '../../../entries/shared/diff'
-import type { FieldDescriptor } from '../../../entries/shared/fields'
+import { diffEntryData, type FieldChange } from '../../shared/diff'
+import type { FieldDescriptor } from '../../shared/fields'
 
 /** What both page and entry histories return (pages: `PageVersionSummary`, entries: `EntryVersionSummary`). */
 interface VersionSummary {
@@ -26,8 +26,8 @@ interface LoadedVersion {
  * editor's `baseVersionId` for the conflict guard; without it, the newest version in the list.
  *
  * Opening an older version also compares it with the newest one ("changes since this version"): field by field
- * with `fields` (entries), block by block otherwise (pages). Versions load in `language`, the language being edited,
- * so translated text is compared too.
+ * with `fields` (entries, and pages with the pages collection's fields: title, slug and SEO too), block by block
+ * otherwise. Versions load in `language`, the language being edited, so translated text is compared too.
  */
 const props = defineProps<{
   /** Page id; or use `basePath` for other entries. */
@@ -42,6 +42,11 @@ const props = defineProps<{
   fields?: readonly FieldDescriptor[]
   /** The language being edited; null or missing for the default language. */
   language?: string | null
+  /**
+   * Runs before a restore, after the confirmation: the page editor saves what autosave has not sent yet, the entry
+   * editor warns about unsaved changes. False stops the restore.
+   */
+  beforeRestore?: () => Promise<boolean>
 }>()
 
 const base = computed(() => props.basePath ?? `/api/pages/${props.pageId}`)
@@ -68,7 +73,7 @@ async function load(page = 1) {
     const result = await $fetch<Paginated<VersionSummary>>(`${base.value}/versions`, { query: { page, perPage } })
     versions.value = page === 1 ? result : { ...result, items: [...versions.value.items, ...result.items] }
   } catch (error) {
-    toast.add({ title: t('pages.history.loadFailed'), description: apiErrorMessage(error), color: 'error' })
+    toast.add({ title: t('entries.history.loadFailed'), description: apiErrorMessage(error), color: 'error' })
   } finally {
     loading.value = false
   }
@@ -130,7 +135,7 @@ async function toggle(version: VersionSummary) {
     if (newest) comparisons.value[version.id] = compare(loaded, newest)
     previews.value[version.id] = blocksOf(loaded)
   } catch (error) {
-    toast.add({ title: t('pages.history.versionLoadFailed'), description: apiErrorMessage(error), color: 'error' })
+    toast.add({ title: t('entries.history.versionLoadFailed'), description: apiErrorMessage(error), color: 'error' })
   }
 }
 
@@ -146,17 +151,18 @@ function summaryOf(props: Record<string, unknown>): string {
 
 async function restore(version: VersionSummary) {
   const ok = await confirm({
-    title: t('pages.history.restoreConfirm.title'),
-    description: t('pages.history.restoreConfirm.description', { date: new Date(version.createdAt).toLocaleString(locale.value) }),
-    confirmLabel: t('pages.history.restore')
+    title: t('entries.history.restoreConfirm.title'),
+    description: t('entries.history.restoreConfirm.description', { date: new Date(version.createdAt).toLocaleString(locale.value) }),
+    confirmLabel: t('entries.history.restore')
   })
   if (!ok) return
+  if (props.beforeRestore && !(await props.beforeRestore())) return
   try {
     const restored = await $fetch<{ id: string, meta?: { latestVersionId: string | null } }>(`${base.value}/versions/${version.id}/restore`, {
       method: 'POST',
       body: { baseVersionId: props.baseVersionId ?? versions.value.items[0]?.id ?? null }
     })
-    toast.add({ title: t('pages.history.restored'), description: t('pages.history.restoredDescription'), color: 'success' })
+    toast.add({ title: t('entries.history.restored'), description: t('entries.history.restoredDescription'), color: 'success' })
     // Pages answer with the new version, entries with the entry.
     emit('restored', restored.meta?.latestVersionId ?? restored.id)
     // The newest version changed, so every comparison is out of date.
@@ -165,8 +171,8 @@ async function restore(version: VersionSummary) {
   } catch (error) {
     const api = apiErrorOf(error)
     toast.add({
-      title: api?.code === 'CONFLICT' ? t('pages.history.conflict') : t('pages.history.restoreFailed'),
-      description: api?.code === 'CONFLICT' ? t('pages.history.conflictDescription') : apiErrorMessage(error),
+      title: api?.code === 'CONFLICT' ? t('entries.history.conflict') : t('entries.history.restoreFailed'),
+      description: api?.code === 'CONFLICT' ? t('entries.history.conflictDescription') : apiErrorMessage(error),
       color: 'error'
     })
   }
@@ -174,7 +180,7 @@ async function restore(version: VersionSummary) {
 </script>
 
 <template>
-  <USlideover v-model:open="open" :title="t('pages.history.title')">
+  <USlideover v-model:open="open" :title="t('entries.history.title')">
     <template #body>
       <ul class="flex flex-col divide-y divide-default">
         <li
@@ -187,10 +193,10 @@ async function restore(version: VersionSummary) {
             <button type="button" class="min-w-0 flex-1 text-left" @click="toggle(version)">
               <p class="text-sm font-medium text-highlighted" :title="new Date(version.createdAt).toLocaleString(locale)">
                 {{ timeAgo(version.createdAt) }}
-                <span v-if="index === 0" class="font-normal text-muted">{{ t('pages.history.latest') }}</span>
+                <span v-if="index === 0" class="font-normal text-muted">{{ t('entries.history.latest') }}</span>
               </p>
               <p class="truncate text-sm text-muted">
-                {{ version.authorName ?? t('pages.history.unknownAuthor') }}<template v-if="version.note">
+                {{ version.authorName ?? t('entries.history.unknownAuthor') }}<template v-if="version.note">
                   · {{ version.note }}
                 </template>
               </p>
@@ -199,28 +205,28 @@ async function restore(version: VersionSummary) {
               v-if="version.id === publishedVersionId"
               color="success"
               variant="subtle"
-              :label="t('pages.history.published')"
+              :label="t('entries.history.published')"
             />
             <UButton
               v-if="index > 0 && (canRestore ?? can('pages.update'))"
               size="sm"
               color="neutral"
               variant="outline"
-              :label="t('pages.history.restore')"
+              :label="t('entries.history.restore')"
               @click="restore(version)"
             />
           </div>
           <div v-if="expanded === version.id" class="mt-2 flex flex-col gap-3 rounded-md bg-elevated/50 p-2 text-sm">
             <p v-if="previews[version.id] === undefined" class="text-muted">
-              {{ t('pages.history.loading') }}
+              {{ t('entries.history.loading') }}
             </p>
             <template v-else>
               <section v-if="comparisons[version.id]" data-testid="version-changes">
                 <p class="mb-1 font-medium text-highlighted">
-                  {{ t('pages.history.compare') }}
+                  {{ t('entries.history.compare') }}
                 </p>
                 <p v-if="!comparisons[version.id]!.length" class="text-muted">
-                  {{ t('pages.history.compareNone') }}
+                  {{ t('entries.history.compareNone') }}
                 </p>
                 <ul v-else class="flex flex-col gap-2">
                   <li v-for="change in comparisons[version.id]" :key="change.path.join('.')">
@@ -244,14 +250,14 @@ async function restore(version: VersionSummary) {
               </section>
               <section>
                 <p v-if="comparisons[version.id] && previews[version.id]" class="mb-1 font-medium text-highlighted">
-                  {{ t('pages.history.blocksInVersion') }}
+                  {{ t('entries.history.blocksInVersion') }}
                 </p>
                 <ol class="flex flex-col gap-1">
                   <li v-if="previews[version.id] === null" class="text-muted">
-                    {{ version.note ?? t('pages.history.savedVersion') }}
+                    {{ version.note ?? t('entries.history.savedVersion') }}
                   </li>
                   <li v-else-if="!previews[version.id]!.length" class="text-muted">
-                    {{ t('pages.history.noBlocks') }}
+                    {{ t('entries.history.noBlocks') }}
                   </li>
                   <li v-for="block in previews[version.id] ?? []" :key="block.id" class="flex items-center gap-2">
                     <UIcon :name="byType.get(block.type)?.icon ?? 'i-lucide-square'" class="size-4 shrink-0 text-muted" />
@@ -268,12 +274,12 @@ async function restore(version: VersionSummary) {
         <UButton
           color="neutral"
           variant="ghost"
-          :label="t('pages.history.loadOlder')"
+          :label="t('entries.history.loadOlder')"
           :loading="loading"
           @click="load(versions.page + 1)"
         />
       </div>
-      <UEmpty v-if="!loading && !versions.items.length" icon="i-lucide-history" :description="t('pages.history.empty')" />
+      <UEmpty v-if="!loading && !versions.items.length" icon="i-lucide-history" :description="t('entries.history.empty')" />
     </template>
   </USlideover>
 </template>

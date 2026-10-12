@@ -88,13 +88,44 @@
       "deleteFailed": "Could not delete",
       "conflict": {
         "title": "Someone else saved this entry",
-        "description": "Reload their version (your unsaved changes are lost), or keep editing and copy your changes over first.",
-        "reload": "Reload their version"
+        "description": "Your changes are not saved. Reload their version (your changes are lost), overwrite theirs with yours (theirs stays in the history), or copy yours first.",
+        "reload": "Reload their version",
+        "overwrite": "Overwrite with mine",
+        "copy": "Copy my content",
+        "copied": "Your content is on the clipboard"
       },
       "language": "Language",
       "hiddenLanguage": "{language} (hidden)",
       "missingTitle": "All text is translated into {language} | 1 text is not translated into {language} yet | {count} texts are not translated into {language} yet",
-      "missingDescription": "They show the {language} text on the site until you translate them."
+      "missingDescription": "They show the {language} text on the site until you translate them.",
+      "restoreUnsaved": "Your unsaved changes are replaced by the restored version. Save first to keep them in the history.",
+      "restoreAnyway": "Restore anyway"
+    },
+    "history": {
+      "title": "Version history",
+      "latest": "· latest",
+      "unknownAuthor": "Unknown",
+      "published": "Published",
+      "restore": "Restore",
+      "loading": "Loading…",
+      "savedVersion": "Saved version",
+      "noBlocks": "No blocks",
+      "loadOlder": "Load older versions",
+      "empty": "No versions yet.",
+      "loadFailed": "Could not load the history",
+      "versionLoadFailed": "Could not load this version",
+      "restoreConfirm": {
+        "title": "Restore this version?",
+        "description": "A copy of the version from {date} becomes the newest draft. Nothing is published, and no history is lost."
+      },
+      "restored": "Version restored",
+      "restoredDescription": "It is now the latest draft.",
+      "conflict": "Someone else saved in the meantime",
+      "conflictDescription": "Reload the page to see their changes, then try again.",
+      "restoreFailed": "Could not restore this version",
+      "compare": "Changes since this version",
+      "compareNone": "Same as the latest version.",
+      "blocksInVersion": "Blocks in this version"
     }
   }
 }

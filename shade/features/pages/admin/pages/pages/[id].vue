@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { pagesCollection } from '../../../../entries/shared/builtin/pages'
 import type { PreviewLink } from '../../../../publishing/shared/public'
 import type { PageWithDraft } from '../../../shared/pages'
 
@@ -116,6 +117,12 @@ async function openPreview() {
 async function onRestored() {
   await editor.reload()
 }
+
+/** Before a restore: what autosave has not sent yet is saved first, so it is in the history, not lost. */
+async function saveBeforeRestore(): Promise<boolean> {
+  if (editor.state.value.dirty) await editor.save()
+  return true
+}
 </script>
 
 <template>
@@ -162,6 +169,8 @@ async function onRestored() {
         :published-version-id="editor.state.value.page?.publishedVersionId ?? null"
         :base-version-id="editor.state.value.baseVersionId"
         :language="editor.state.value.language"
+        :fields="pagesCollection.fields"
+        :before-restore="saveBeforeRestore"
         @restored="onRestored"
       />
     </template>

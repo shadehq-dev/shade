@@ -28,3 +28,22 @@ test('opens the navigation and the footer from the sidebar', async ({ page }) =>
   await expect(page.getByRole('heading', { name: 'Footer' })).toBeVisible()
   await expect(sidebar).toBeVisible()
 })
+
+test('offers to overwrite when someone else saved the entry meanwhile', async ({ page, context }) => {
+  const stamp = Date.now()
+  const post = await (await page.request.post('/api/collections/posts', { data: { data: { title: `Botsing ${stamp}`, slug: `botsing-${stamp}` } } })).json() as { id: string }
+  await page.goto(`/collections/posts/${post.id}`)
+  const other = await context.newPage()
+  await other.goto(`/collections/posts/${post.id}`)
+  await other.getByRole('textbox', { name: /^Title/ }).fill(`Hun titel ${stamp}`)
+  await other.getByRole('button', { name: 'Save draft' }).click()
+  await expect(other.getByText('Draft saved').first()).toBeVisible()
+
+  await page.getByRole('textbox', { name: /^Title/ }).fill(`Mijn titel ${stamp}`)
+  await page.getByRole('button', { name: 'Save draft' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Someone else saved this entry' })
+  await expect(dialog.getByRole('button', { name: 'Reload their version' })).toBeVisible()
+  await dialog.getByRole('button', { name: 'Overwrite with mine' }).click()
+  await expect.poll(async () => (await (await page.request.get(`/api/collections/posts/${post.id}`)).json() as { data: { title: string } }).data.title).toBe(`Mijn titel ${stamp}`)
+  await other.close()
+})

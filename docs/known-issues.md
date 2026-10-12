@@ -47,7 +47,7 @@ UI wording, missing filters, test gaps, stale comments and edge cases. They are 
 | [Collections](features/collections.md#open-points) | 7 | [Request protection](features/protection.md#open-points) | 11 |
 | [Consent banner](features/consent.md#open-points) | 2 | [Retention](features/retention.md#open-points) | 3 |
 | [Data sources](features/data-sources.md#open-points) | 10 | [Scheduling](features/scheduling.md#open-points) | 9 |
-| [Drafts and history](features/versions.md#open-points) | 12 | [Shop](features/shop.md#open-points) | 13 |
+| [Drafts and history](features/versions.md#open-points) | 2 | [Shop](features/shop.md#open-points) | 13 |
 | [Field types](features/fields.md#open-points) | 1 | [The website](features/website.md#open-points) | 6 |
 | [Header and footer](features/layout.md#open-points) | 1 | [Theme and settings](features/theme.md#open-points) | 1 |
 | [Languages](features/languages.md#open-points) | 1 | [Users and roles](features/users.md#open-points) | 2 |
@@ -182,3 +182,7 @@ Items keep their numbers when they are fixed, so references to them stay valid.
   submissions stay reachable and can be deleted all at once, and the selector lists every form (decision 8); the
   consent checkbox is a setting of the form, required by the server (decision 9); the page a submission came from
   is kept only when published and shown as *Sent from*.
+- Section 5, Drafts and history: pages compare title, slug and SEO; *moved* only for real reorderings; unsaved edits
+  saved or asked about before a restore; an unchanged restore adds nothing; the entry editor's conflict dialog
+  offers overwrite and copy; publish notes in the audit log (decision 18); old versions thinned out by retention
+  (decision 19); the history panel moved to the entries feature.

@@ -503,9 +503,11 @@ async function saveData(
     if (model.drafts && latest !== (baseVersionId?.toLowerCase() ?? null)) {
       throw conflict(`This ${model.config.labels.singular.toLowerCase()} was changed by someone else. Reload to see their changes.`)
     }
-    if (row && !translations) {
+    if (row) {
+      // Nothing to save when the data, and on a restore every language's text, are as they are now.
       const [current] = await loadData(tx, model.main, model.fields, [row])
-      if (stable(current) === stable(data)) return toEntry(model, row, current!)
+      const sameText = !translations || stable((await loadTranslations(tx, model.main, model.fields, [row]))[0] ?? {}) === stable(translations)
+      if (stable(current) === stable(data) && sameText) return toEntry(model, row, current!)
     }
     await assertReferencesExist(tx, model, data)
     const { versionId } = await writeEntry(tx, ctx, model, row ? key : model.singleton ? key : null, data, note, translations)
@@ -543,7 +545,7 @@ export async function publishEntry(ctx: ServiceContext, slug: string, id: string
 async function publish(ctx: ServiceContext, model: Model, id: string, input: z.input<typeof PublishEntryInput>, hooks: boolean): Promise<Entry> {
   const slug = model.slug
   const key = keyOf(model, id)
-  const { versionId: requested } = parseInput(PublishEntryInput, input)
+  const { versionId: requested, note } = parseInput(PublishEntryInput, input)
   if (!model.versions) throw validation(`${model.config.labels.plural} are live as soon as they are saved`)
   const versions = model.versions
 
@@ -571,8 +573,8 @@ async function publish(ctx: ServiceContext, model: Model, id: string, input: z.i
       action: `collections.${slug}.publish`,
       targetType: slug,
       targetId: String(key),
-      summary: `Published ${model.config.labels.singular.toLowerCase()} "${title}"`,
-      meta: { versionId }
+      summary: `Published ${model.config.labels.singular.toLowerCase()} "${title}"${note ? `: ${note}` : ''}`,
+      meta: { versionId, ...(note ? { note } : {}) }
     })
     return (await readEntry(tx, model, key))!
   })

@@ -1,4 +1,5 @@
 import '../../../blocks'
+import { listAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { tables } from '../../../platform/db'
 import { builtinCollections, clearCollections, registerCollections } from '../../entries/shared'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../platform/db/testing'
@@ -8,7 +9,7 @@ import type { ErrorCode } from '../../../platform/common'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../platform/context'
 import { registerCollectionActions, resetPermissions } from '../../../platform/permissions'
-import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
+
 import { getSingleton, publishEntry, saveEntry } from '../../entries/server/collections'
 import { getPublishedLayout } from '../../layout/server/layout'
 import {
@@ -130,6 +131,13 @@ describe.skipIf(!TEST_DATABASE_URL)('pages, layout and site facades', () => {
     expect((await listPublishedSlugs(admin())).map(s => s.slug)).toEqual(['start'])
     await unpublishPage(admin(), page.id)
     expect(await listPublishedSlugs(admin())).toEqual([])
+  })
+
+  it('keeps the publish note in the audit log (decision 18)', async () => {
+    const page = await createPage(admin(), { title: 'Prijzen', slug: 'prijzen' })
+    await publishPage(admin(), page.id, { note: 'Prijzen voor 2027' })
+    const [entry] = (await listAudit(admin(), { action: 'collections.pages.publish' })).items
+    expect(entry).toMatchObject({ summary: 'Published page "Prijzen": Prijzen voor 2027', meta: { note: 'Prijzen voor 2027' } })
   })
 
   it('changes only the SEO fields that were sent', async () => {

@@ -32,6 +32,7 @@ period below the minimum shows the server's message under the field.
 | Appointments | `appointments.appointments` | 365 | 1 | the end of the appointment |
 | Orders | `commerce.orders` | 2557 (7 years) | 2557 | the order (lines and reservations go with it) |
 | Expired API tokens | `expired-tokens` | 90 | 1 | the day the token expired |
+| Old versions of pages and entries | `versions` | 730 | 30 | the version (never the latest or the published one) |
 
 - The job `retention.purge` runs every hour on the API's admin role (one process at a time). Each kind is
   cleaned up in its own transaction; a kind that fails is logged and the others still run.
@@ -72,7 +73,7 @@ The clean-up's entries are made by the system, named `retention.purge`, via `cli
 
 ## Open points
 
-- **Not covered yet**: page versions, analytics daily counts and referrers, the core `payments` rows,
+- **Not covered yet**: analytics daily counts and referrers, the core `payments` rows,
   plugin uninstall backups, rate-limit rows. (Expired API tokens are covered: `expired-tokens`.)
 - Orders are deleted whatever their status; unpaid or expired orders could go much sooner than seven years.
 - No preview of how much the next clean-up will delete, and no way to run it by hand.

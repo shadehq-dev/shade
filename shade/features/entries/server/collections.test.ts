@@ -147,6 +147,10 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
     expect(versions.items.find(v => v.id === page.meta.latestVersionId)?.isPublished).toBe(true)
     const old = await getEntryVersion(admin(), 'pages', page.id, page.meta.latestVersionId!)
     expect(old.data.title).toBe('Pricing')
+    // Restoring what is already the newest version adds nothing.
+    const again = await restoreEntryVersion(admin(), 'pages', page.id, page.meta.latestVersionId!, { baseVersionId: restored.meta.latestVersionId })
+    expect(again.meta.latestVersionId).toBe(restored.meta.latestVersionId)
+    expect((await listEntryVersions(admin(), 'pages', page.id, {})).total).toBe(versions.total)
 
     await unpublishEntry(admin(), 'pages', page.id)
     await unpublishEntry(admin(), 'pages', page.id)

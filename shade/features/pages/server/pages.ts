@@ -90,6 +90,7 @@ function toVersion(version: EntryVersion): PageVersion {
     id: version.id,
     pageId: version.entryId,
     content: (version.data as unknown as PageData).content,
+    data: version.data,
     authorId: version.authorId,
     authorName: version.authorName,
     note: version.note,
@@ -304,9 +305,10 @@ export async function saveDraft(ctx: ServiceContext, id: string, input: z.input<
  */
 export async function publishPage(ctx: ServiceContext, id: string, input: z.input<typeof PublishInput>): Promise<Page> {
   assertCan(ctx.actor, 'pages.publish')
-  const { versionId } = parseInput(PublishInput, input)
+  const { versionId, note } = parseInput(PublishInput, input)
   const previousSlug = await liveSlug(ctx, await uncheckedEntries.get(ctx, PAGES, id))
-  const entry = await uncheckedEntries.publish(ctx, PAGES, id, versionId ? { versionId } : {})
+  // The note goes with the publish entry in the audit log (decision 18).
+  const entry = await uncheckedEntries.publish(ctx, PAGES, id, { ...(versionId ? { versionId } : {}), ...(note ? { note } : {}) })
   const page = toPage(entry)
   const version = toVersion(await uncheckedEntries.getVersion(ctx, PAGES, entry.id, entry.meta.publishedVersionId!))
   await followRename(ctx, page, previousSlug)

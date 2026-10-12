@@ -6,6 +6,9 @@ import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../
 import { noopHooks } from '../../../platform/hooks'
 import { listAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { getRetention, purgeExpired, registerRetention, updateRetention } from './retention'
+import { builtinCollections, clearCollections, registerCollections } from '../../entries/shared'
+import { registerCollectionActions, resetPermissions } from '../../../platform/permissions'
+import { createEntry, listEntryVersions, publishEntry, saveEntry } from '../../entries/server/collections'
 
 const DAY = 24 * 60 * 60 * 1000
 const NOW = new Date('2026-10-12T10:00:00Z')
@@ -90,6 +93,27 @@ describe.skipIf(!TEST_DATABASE_URL)('retention', () => {
     await test.db.insert(tables.apiTokens).values([token('long-gone', daysAgo(91)), token('just-expired', daysAgo(10)), token('forever', null)])
     expect(await purgeExpired(ctx('admin', 'retention.purge'), NOW)).toEqual({ 'expired-tokens': 1 })
     expect((await test.db.select().from(tables.apiTokens)).map(row => row.name).sort()).toEqual(['forever', 'just-expired'])
+  })
+
+  it('thins out old versions, never the latest or the published one (decision 19)', async () => {
+    registerCollections(builtinCollections)
+    registerCollectionActions(builtinCollections)
+    try {
+      const entry = await createEntry(ctx(), 'posts', { data: { title: 'Nieuws', slug: 'nieuws', date: '2026-01-01' } })
+      const second = await saveEntry(ctx(), 'posts', entry.id, { data: { ...entry.data, title: 'Nieuws 2' }, baseVersionId: entry.meta.latestVersionId })
+      await publishEntry(ctx(), 'posts', entry.id, {})
+      const third = await saveEntry(ctx(), 'posts', entry.id, { data: { ...second.data, title: 'Nieuws 3' }, baseVersionId: second.meta.latestVersionId })
+      const fourth = await saveEntry(ctx(), 'posts', entry.id, { data: { ...third.data, title: 'Nieuws 4' }, baseVersionId: third.meta.latestVersionId })
+      // Every version is three years old now.
+      await test.db.update(tables.postsVersions).set({ versionCreatedAt: daysAgo(3 * 365) })
+
+      expect(await purgeExpired(ctx('admin', 'retention.purge'), NOW)).toMatchObject({ versions: 2 })
+      const left = (await listEntryVersions(ctx(), 'posts', entry.id, {})).items.map(version => version.id).sort()
+      expect(left).toEqual([second.meta.latestVersionId, fourth.meta.latestVersionId].sort())
+    } finally {
+      clearCollections()
+      resetPermissions()
+    }
   })
 
   it('follows a changed period, and keeps going when one kind fails', async () => {

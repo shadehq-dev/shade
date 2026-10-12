@@ -174,6 +174,21 @@ Normal saves from the editors carry no note.
 items they mention: their references are set to null instead.
 
 **Retention.** Versions are kept until the item is deleted; there is no limit or clean-up.
+- **Comparing.** The history panel (`EditorVersionHistory`, in the entries feature, texts `entries.history.*`)
+  compares field by field for pages too: page versions carry their whole data, so a change of title, slug or SEO
+  shows. A block counts as *moved* only when its parent changes or its order among the siblings it kept changes:
+  adding or removing a block moves no other.
+- **Restoring** runs after a check: the page editor first saves what autosave has not sent yet; the entry editor
+  asks before replacing unsaved changes. Restoring the version that is already the newest adds nothing.
+- **Conflicts.** The entry editor offers what the page editor does when someone else saved meanwhile: *Reload their
+  version*, *Overwrite with mine* (saved on top of theirs, which stays in the history) and *Copy my content*.
+- **Publish notes** (`note` on publish, pages and entries alike) are kept with the publish entry in the audit log
+  (decision 18): "Published page "Prijzen": Prijzen voor 2027", and `meta.note`.
+- **Publishing an older version** is restore, then publish; the API also takes a `versionId` to publish.
+- **Old versions** are thinned out by retention (kind `versions`, decision 19): versions older than two years by
+  default (at least 30 days, adjustable), never an entry's latest or published version.
+- **AI users** hold `pages.update`, which is what restoring checks, but cannot reach the restore route: they cannot
+  sign in to the admin, and their MCP tokens only work on `/api/mcp`, where no tool restores.
 
 ## For developers
 
@@ -240,29 +255,14 @@ items they mention: their references are set to null instead.
   with the problem block shown, then published.
 - `e2e/tests/pages.spec.ts` (Playwright): creating a page and a taken slug; nothing about versions.
 - Not covered by an e2e test: the conflict dialogs, Restore in the panel, unpublish.
+- `shade/blocks/tree/diff.test.ts`: adding or removing a block moves no other; into another parent is a move.
+- `collections.test.ts` also: restoring the newest version adds nothing.
+- `pages.test.ts` also: the publish note in the audit log.
+- `retention.test.ts`: old versions go, the latest and the published one stay.
+- `e2e/tests/entries.spec.ts`: "offers to overwrite when someone else saved the entry meanwhile".
 
 ## Open points
 
-- **Page comparison shows blocks only.** Title, slug and SEO live in the same page versions, but the page history
-  compares only blocks (the page version endpoint returns content only). A version that differs only in title or
-  SEO shows "Same as the latest version."
-- **"Moved" is noisy.** A block counts as moved when its position number changes, so adding or removing a block
-  marks every later sibling as moved (the unit test expects this).
-- **Restoring drops unsaved edits without asking.** The page editor reloads after a restore and loses changes
-  that autosave had not sent yet; the entry editor discards all unsaved changes.
-- **Restore always adds a version**, even when nothing differs from the newest one (unlike a save).
-- **Conflict handling differs**: the page editor offers **Overwrite with mine** and **Copy my content**; the entry
-  editor only reload or keep editing.
-- **Publish note ignored**: `PublishInput` accepts a `note`, but `publishPage` does not use it and publishing adds
-  no version to put it on.
-- **No admin action to publish an older version**: the API supports `versionId`; the admin publishes the latest
-  only (restore, then publish, is the way).
 - **Unpublish has no audit action of its own**: it is recorded as `collections.<slug>.publish` with an
-  "Unpublished" summary.
-- **The history panel is in the pages feature** (`pages.history.*` texts) but serves entries too.
-- **No retention limit** on versions; a busy page keeps every autosaved version.
-- The ai role holds `pages.update`, which is all `restorePageVersion` checks, but an AI user cannot reach the restore
-  route: AI users cannot sign in to the admin (password sign-in refuses them, `shade/features/users/server/auth.ts`,
-  and a session never resolves to an AI user, `users.ts`), and their MCP tokens only work on `/api/mcp`, where no
-  tool restores.
+  "Unpublished" summary (to be settled with the other audit action names).
 - Planned: scheduled publish and unpublish, review workflows and releases ([roadmap §14](../roadmap.md)).
