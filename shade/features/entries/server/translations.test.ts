@@ -71,6 +71,20 @@ describe.skipIf(!TEST_DATABASE_URL)('entries in other languages', () => {
     await expect(getEntry(admin(), 'pages', page.id, { locale: 'fr' })).rejects.toMatchObject({ code: 'VALIDATION' })
   })
 
+  it('keeps the text of a removed language, so adding the language again brings it back', async () => {
+    const page = await createPage('Over ons', 'over-ons')
+    await saveEntry(admin(), 'pages', page.id, { data: { title: 'About us', slug: 'about-us' }, baseVersionId: page.meta.latestVersionId, locale: 'en' })
+    const languages = (others: { code: string, visible: boolean }[]) => test.db.update(tables.settings)
+      .set({ values: { siteName: 'Site', siteUrl: 'https://example.org', languages: { default: 'nl', others }, defaultSeo: { titleTemplate: '%s' } } as never })
+    // English goes, and the page is edited in Dutch meanwhile.
+    await languages([{ code: 'de', visible: false }])
+    const current = await getEntry(admin(), 'pages', page.id)
+    await saveEntry(admin(), 'pages', page.id, { data: { ...current.data, title: 'Over ons en meer' }, baseVersionId: current.meta.latestVersionId })
+    // English comes back with its text.
+    await languages([{ code: 'en', visible: true }, { code: 'de', visible: false }])
+    expect((await getEntry(admin(), 'pages', page.id, { locale: 'en' })).data).toMatchObject({ title: 'About us', slug: 'about-us' })
+  })
+
   it('keeps translated slugs unique per language', async () => {
     const first = await createPage('Contact', 'contact')
     const second = await createPage('Bereik ons', 'bereik-ons')

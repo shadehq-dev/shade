@@ -36,8 +36,10 @@ const { blocks, context } = Astro.props
   }
 
   if (getBlock(block.type)?.personal && !context.preview) {
+    // Without visitor accounts there is nobody to be personal for: nothing at all (decision 22).
+    if (context.visitorAccounts === false) return null
     return (
-      <PersonalBlock server:defer block={block} locale={context.locale} pageId={context.pageId}>
+      <PersonalBlock server:defer block={block} locale={context.locale} pageId={context.pageId} accountPath={context.accountPath}>
         <span slot="fallback" class="shade-personal-loading" aria-hidden="true"></span>
       </PersonalBlock>
     )

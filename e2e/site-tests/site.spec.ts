@@ -193,6 +193,12 @@ test('shows the unsaved header and footer of the layout editor in the preview (d
   await expect(frame.locator('main')).not.toBeEmpty()
 })
 
+test('shows the current year in the footer, also when the site was built last year', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2031-01-02T10:00:00Z'))
+  await page.goto('/')
+  await expect(page.locator('footer.site-footer')).toContainText('© 2031 Voorbeeld')
+})
+
 test('follows the theme editor in the preview', async ({ page }) => {
   const { api, preview } = JSON.parse(readFileSync(PREVIEW_FILE, 'utf8')) as { api: string, preview: string }
   // Host the preview like the admin does: an iframe on the CMS origin, talking through the bridge.

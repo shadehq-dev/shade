@@ -1,8 +1,9 @@
 ---
 /**
- * Site footer from the footer global: link columns (links that do not resolve are hidden), social links and
- * the copyright with `{year}` replaced. Social links show the platform's icon where Lucide has one (named for
- * screen readers), the platform's name otherwise.
+ * Site footer from the footer collection: link columns (links that do not resolve are hidden), social links and
+ * the copyright with `{year}` replaced. The year is the build's, and a small script sets the visitor's current
+ * year, so a site not rebuilt since New Year stays right (without JavaScript the build year shows). Social links
+ * show the platform's icon where Lucide has one (named for screen readers), the platform's name otherwise.
  */
 import Icon from '../../../blocks/astro/parts/Icon.astro'
 import { resolveLink } from '../../../blocks/render'
@@ -14,7 +15,9 @@ interface Props {
 
 const { site } = Astro.props
 const context = { media: {}, links: site.links, preview: false }
-const copyright = site.footer.copyright.replaceAll('{year}', String(new Date().getFullYear()))
+const buildYear = String(new Date().getFullYear())
+/** The copyright split around `{year}`: the year goes between the parts, in a span the script updates. */
+const copyright = site.footer.copyright.split('{year}')
 const columns = site.footer.columns
   .map(column => ({
     title: column.title,
@@ -65,9 +68,19 @@ const PLATFORMS: Record<string, string> = {
         ))}
       </ul>
     )}
-    {copyright && <p class="site-footer__copyright">{copyright}</p>}
+    {site.footer.copyright && (
+      <p class="site-footer__copyright">
+        {copyright.map((part, index) => <>{index > 0 && <span data-current-year>{buildYear}</span>}{part}</>)}
+      </p>
+    )}
   </div>
 </footer>
+
+<script>
+  // The visitor's current year, for a site not rebuilt since New Year.
+  const year = String(new Date().getFullYear())
+  for (const element of document.querySelectorAll('[data-current-year]')) element.textContent = year
+</script>
 
 <style>
   .site-footer {

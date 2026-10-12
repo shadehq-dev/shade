@@ -62,6 +62,8 @@ export function useEditorPreview(editor: Editor, preview: Readonly<Ref<PreviewHa
   const sendContentSoon = useDebounceFn(sendContent, 150)
   editor.onChange(() => void sendContentSoon())
 
+  const inView = useState<string | null>('editor:in-view', () => null)
+
   // Selecting in the outline brings the block into view; a click in the preview already has it in view.
   let selectedInPreview: string | null = null
   watch(() => editor.state.value.selectedId, (id) => {
@@ -89,7 +91,12 @@ export function useEditorPreview(editor: Editor, preview: Readonly<Ref<PreviewHa
       case 'hover':
         editor.hover(message.id)
         break
+      case 'scroll-sync':
+        // The block at the top of the preview: the outline marks its row and keeps it in view.
+        inView.value = message.id
+        break
       default:
+        // `reorder` (dragging inside the preview) is not offered: blocks move in the outline.
         break
     }
   })

@@ -1,4 +1,5 @@
 import {
+  createLayoutPreviewLink,
   createThemePreviewLink,
   listDataSources,
   getLanguages, getPublicSettings, getSettings,
@@ -19,6 +20,7 @@ import type {
 import {
   AiChangeQuery,
   ClientCss,
+  LayoutPreviewInput,
   ListQuery,
   ThemeTokens
 } from '@shadecms/shade/schema'
@@ -35,6 +37,8 @@ export const contentRoutes = new Hono<AppEnv>()
   .put('/theme/css', async c => c.json(await updateClientCss(c.var.ctx, await body(c, ClientCss))))
   /** `{ token, url, expiresAt }`: the home page on the site's /preview, for the theme editor's live preview. */
   .post('/theme/preview', async c => c.json(await createThemePreviewLink(c.var.ctx, c.var.runtime.config.APP_SECRET)))
+  // The header and footer editors' preview: the home page in the language being edited (decision 0008).
+  .post('/layout/preview', async c => c.json(await createLayoutPreviewLink(c.var.ctx, c.var.runtime.config.APP_SECRET, (await body(c, LayoutPreviewInput)).locale)))
   .get('/settings', async c => c.json(await getSettings(c.var.ctx)))
   // Name, URL and languages for every editor (decision 15); the rest of the settings stay admin-only.
   .get('/settings/public', async c => c.json(await getPublicSettings(c.var.ctx)))

@@ -8,3 +8,7 @@ export const PreviewLayoutBody = z.object({
   footer: FooterContent.optional()
 })
 export type PreviewLayoutBody = z.infer<typeof PreviewLayoutBody>
+
+/** Asking for the layout editors' preview link: the language being edited (the default when left out). */
+export const LayoutPreviewInput = z.object({ locale: z.string().max(10).optional() })
+export type LayoutPreviewInput = z.infer<typeof LayoutPreviewInput>

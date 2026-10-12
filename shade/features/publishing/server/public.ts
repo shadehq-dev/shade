@@ -1,4 +1,5 @@
 import { and, desc, eq, inArray, isNotNull } from 'drizzle-orm'
+import { isVisitorAccountsOn } from '../../visitors/server/visitors'
 import type { BlockTree } from '../../../blocks/types'
 import type { ServiceContext } from '../../../platform/context'
 import { tables, type DbOrTx } from '../../../platform/db'
@@ -168,12 +169,13 @@ export async function getPublicSite(ctx: ServiceContext, locale?: string): Promi
   const languages = languagesOf(settings)
   const code = publicLocale(languages, locale)
   const other = code === languages.default ? undefined : code
-  const [theme, navigation, footer, index, analytics] = await Promise.all([
+  const [theme, navigation, footer, index, analytics, visitorAccounts] = await Promise.all([
     getTheme(ctx),
     getPublishedLayout(ctx, 'navigation', other),
     getPublishedLayout(ctx, 'footer', other),
     pathIndex(ctx.db, languages),
-    isAnalyticsOn(ctx.db)
+    isAnalyticsOn(ctx.db),
+    isVisitorAccountsOn(ctx.db)
   ])
   const clientCss = await readClientCss(ctx.db)
   const { deployWebhookUrl: _webhook, defaultSeo: _seo, translations: _translations, ...rest } = settings
@@ -187,7 +189,8 @@ export async function getPublicSite(ctx: ServiceContext, locale?: string): Promi
     links: linksIn(index, [navigation, footer], code),
     analytics,
     consent: publicConsentCategories(code),
-    clientCss
+    clientCss,
+    visitorAccounts
   }
 }
 
@@ -432,6 +435,17 @@ export async function createPreviewLink(ctx: ServiceContext, pageId: string, ver
  * A preview link for the theme editor: the home page (or else the most recently changed page) as it is now, in
  * the default language. Permissions `theme.read`, `pages.read`. NOT_FOUND when the site has no pages yet.
  */
+/**
+ * A preview link to the home page in `locale`, for the header and footer editors' live preview (decision 0008).
+ * NOT_FOUND when there is no home page yet. Permission: `pages.read`.
+ */
+export async function createLayoutPreviewLink(ctx: ServiceContext, secret: string, locale?: string): Promise<PreviewLink> {
+  assertCan(ctx.actor, 'pages.read')
+  const [home] = await ctx.db.select({ id: tables.pages.id }).from(tables.pages).where(eq(tables.pages.slug, '')).limit(1)
+  if (!home) throw notFound('There is no home page yet to show the header and footer on')
+  return createPreviewLink(ctx, home.id, undefined, secret, locale)
+}
+
 export async function createThemePreviewLink(ctx: ServiceContext, secret: string): Promise<PreviewLink> {
   assertCan(ctx.actor, 'theme.read')
   assertCan(ctx.actor, 'pages.read')

@@ -40,7 +40,7 @@ UI wording, missing filters, test gaps, stale comments and edge cases. They are 
 
 | Feature | Points | Feature | Points |
 | --- | --- | --- | --- |
-| [AI assistants](features/ai.md#open-points) | 8 | [Pages](features/pages.md#open-points) | 9 |
+| [AI assistants](features/ai.md#open-points) | 8 | [Pages](features/pages.md#open-points) | 2 |
 | [Analytics](features/analytics.md#open-points) | 3 | [Payments](features/payments.md#open-points) | 9 |
 | [Appointments](features/appointments.md#open-points) | 11 | [Personal data](features/privacy.md#open-points) | 4 |
 | [Audit log](features/audit.md#open-points) | 6 | [Plugins](features/plugins.md#open-points) | 1 |
@@ -51,8 +51,8 @@ UI wording, missing filters, test gaps, stale comments and edge cases. They are 
 | [Email](features/email.md#open-points) | 11 | [Shop](features/shop.md#open-points) | 13 |
 | [Field types](features/fields.md#open-points) | 1 | [The website](features/website.md#open-points) | 6 |
 | [Forms](features/forms.md#open-points) | 6 | [Theme and settings](features/theme.md#open-points) | 1 |
-| [Header and footer](features/layout.md#open-points) | 7 | [Users and roles](features/users.md#open-points) | 2 |
-| [Languages](features/languages.md#open-points) | 9 | [Visitor accounts](features/visitors.md#open-points) | 8 |
+| [Header and footer](features/layout.md#open-points) | 1 | [Users and roles](features/users.md#open-points) | 2 |
+| [Languages](features/languages.md#open-points) | 1 | [Visitor accounts](features/visitors.md#open-points) | 8 |
 | [Media](features/media.md#open-points) | 2 | — | — |
 
 ## Fixed
@@ -170,3 +170,8 @@ Items keep their numbers when they are fixed, so references to them stay valid.
   by the API; custom CSS is previewed while typing (decision 14); editors read the public settings and get *View on
   site* (decision 15); the Theme screen refuses those who cannot change it; settings tests moved to the settings
   feature; Playwright tests for the Theme and Settings screens; stale comments.
+- Section 5, Pages, Languages, Header and footer: a partial SEO update cleared the social image and `noindex`
+  (`PageSeoPatch`); removing a block with children asks everywhere; scroll sync in the outline; canonical URL field;
+  *Changed since publishing* filter; the Account block only with visitor accounts, linking in the page's language
+  (decision 22); Download under Media; translated item address and SEO hints; the icon not translated; removing a
+  language keeps its text (tested); the layout preview finds the home page directly; the footer's current year.

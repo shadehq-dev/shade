@@ -1,4 +1,5 @@
 import '../../../blocks'
+import { tables } from '../../../platform/db'
 import { builtinCollections, clearCollections, registerCollections } from '../../entries/shared'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../platform/db/testing'
 import type { BlockNode } from '../../../blocks/types'
@@ -131,6 +132,15 @@ describe.skipIf(!TEST_DATABASE_URL)('pages, layout and site facades', () => {
     expect(await listPublishedSlugs(admin())).toEqual([])
   })
 
+  it('changes only the SEO fields that were sent', async () => {
+    const [image] = await test.db.insert(tables.media).values({ filename: 'deel.jpg', storageKey: 'media/2026/10/deel.jpg', mime: 'image/jpeg', size: 1, width: 10, height: 10, alt: 'Delen' }).returning()
+    const page = await createPage(admin(), { title: 'Over', slug: 'over', seo: { image: { mediaId: image!.id }, noindex: true } })
+    // An API or AI call that only sets the SEO title keeps the social image and noindex.
+    const updated = await updatePageMeta(admin(), page.id, { seo: { title: 'Over ons' } })
+    expect(updated.seo).toMatchObject({ title: 'Over ons', image: { mediaId: image!.id }, noindex: true })
+    expect((await updatePageMeta(admin(), page.id, { seo: { noindex: false, image: null } })).seo).toMatchObject({ title: 'Over ons', image: null, noindex: false })
+  })
+
   it('restores versions and refuses to delete linked pages', async () => {
     const target = await createPage(admin(), { title: 'Target', slug: 'target', content: [hero('h1', 'One')] })
     const two = await saveDraft(admin(), target.id, { content: [hero('h1', 'Two')], baseVersionId: target.draft!.id })
@@ -163,6 +173,20 @@ describe.skipIf(!TEST_DATABASE_URL)('pages, layout and site facades', () => {
     const navigation = await saveEntry(admin(), 'navigation', '1', { data: { items: [] }, baseVersionId: null })
     await publishEntry(admin(), 'navigation', '1', { versionId: navigation.meta.latestVersionId! })
     expect(await getPublishedLayout(admin(), 'navigation')).toEqual({ items: [], cta: null })
+
+    // The whole shape, dropdown items and the button included: the collection definition still matches the public
+    // `NavigationContent` the site reads (decision 0008).
+    const link = (url: string) => ({ kind: 'url', url, newTab: false })
+    const menu = {
+      items: [
+        { label: 'Diensten', link: link('/diensten'), children: [{ label: 'Advies', link: link('/diensten/advies') }, { label: 'Bouw', link: link('/diensten/bouw') }] },
+        { label: 'Contact', link: link('/contact'), children: [] }
+      ],
+      cta: { label: 'Afspraak maken', link: link('/afspraak') }
+    }
+    const full = await saveEntry(admin(), 'navigation', '1', { data: menu, baseVersionId: navigation.meta.latestVersionId })
+    await publishEntry(admin(), 'navigation', '1', { versionId: full.meta.latestVersionId! })
+    expect(await getPublishedLayout(admin(), 'navigation')).toEqual(menu)
     await expectCode(getPublishedLayout(admin(), 'sidebar' as 'footer'), 'VALIDATION')
   })
 

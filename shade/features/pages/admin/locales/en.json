@@ -9,7 +9,8 @@
       "seoTitle": "SEO title",
       "metaDescription": "Meta description",
       "socialImage": "Social image",
-      "noindex": "Hide from search engines"
+      "noindex": "Hide from search engines",
+      "canonical": "Canonical URL"
     },
     "list": {
       "newPage": "New page",
@@ -18,7 +19,8 @@
       "filter": {
         "all": "All",
         "published": "Published",
-        "draft": "Draft"
+        "draft": "Draft",
+        "changed": "Changed since publishing"
       },
       "status": {
         "published": "published",
@@ -93,7 +95,8 @@
         "help": "The page is built once for every published item, showing that item's fields. The page itself is not on the site.",
         "path": "Address of the items",
         "pathHelp": "Items live at {example}."
-      }
+      },
+      "canonicalHelp": "Only when this content has its main address elsewhere; search engines then list that address. Usually empty."
     },
     "history": {
       "title": "Version history",

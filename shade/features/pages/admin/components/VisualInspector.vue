@@ -14,7 +14,6 @@ const props = defineProps<{
 
 const { t } = useI18n()
 const editor = useEditor()
-const confirm = useConfirm()
 const tab = ref<'block' | 'page'>('block')
 
 const found = computed(() => editor.state.value.selectedId ? findBlock(editor.state.value.tree, editor.state.value.selectedId) : null)
@@ -57,19 +56,9 @@ const translating = computed(() => {
   return { language: nameOf(language.value), defaultLanguage: nameOf(languages.value.default), missing }
 })
 
+/** Removing a block with children asks first (in `editor.remove`, as from the outline and the keyboard). */
 async function remove() {
-  const block = selected.value
-  if (!block) return
-  if (block.children?.length) {
-    const ok = await confirm({
-      title: t('pages.editor.removeContainer.title', { name: definition.value?.label ?? block.type }),
-      description: t('pages.editor.removeContainer.description'),
-      confirmLabel: t('common.actions.remove'),
-      danger: true
-    })
-    if (!ok) return
-  }
-  editor.remove(block.id)
+  if (selected.value) await editor.remove(selected.value.id)
 }
 </script>
 

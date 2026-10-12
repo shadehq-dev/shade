@@ -20,7 +20,8 @@ type SortColumn = 'updatedAt' | 'title' | 'slug'
 
 const search = ref('')
 const debouncedSearch = refDebounced(search, 300)
-const status = ref<PageStatus | 'all'>('all')
+/** A status, or `changed`: published pages with edits that are not live yet (`hasUnpublishedChanges`). */
+const status = ref<PageStatus | 'all' | 'changed'>('all')
 const page = ref(1)
 const sort = ref<SortColumn>('updatedAt')
 const order = ref<'asc' | 'desc'>('desc')
@@ -35,7 +36,7 @@ const { data, status: fetchStatus, refresh } = useFetch<Paginated<PageSummary>>(
     sort: sort.value,
     order: order.value,
     ...(debouncedSearch.value ? { search: debouncedSearch.value } : {}),
-    ...(status.value !== 'all' ? { status: status.value } : {})
+    ...(status.value === 'changed' ? { status: 'published', hasUnpublishedChanges: 'true' } : status.value !== 'all' ? { status: status.value } : {})
   })),
   default: () => ({ items: [], total: 0, page: 1, perPage: 20 })
 })
@@ -53,7 +54,8 @@ function toggleSort(column: SortColumn) {
 const statusFilter = computed(() => [
   { label: t('pages.list.filter.all'), value: 'all' },
   { label: t('pages.list.filter.published'), value: 'published' },
-  { label: t('pages.list.filter.draft'), value: 'draft' }
+  { label: t('pages.list.filter.draft'), value: 'draft' },
+  { label: t('pages.list.filter.changed'), value: 'changed' }
 ])
 
 // The live URL needs the site URL, which every editor may read (decision 15). The list is in the default language,
