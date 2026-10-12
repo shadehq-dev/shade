@@ -22,6 +22,9 @@
     "settings": {
       "recipients": "Berichten sturen naar",
       "recipientsHelp": "Eén of meer e-mailadressen, gescheiden door komma's. Elk nieuw bericht wordt daarheen gemaild en blijft ook in de inbox staan."
+    },
+    "retention": {
+      "messages": "Berichten via het contactformulier"
     }
   }
 }

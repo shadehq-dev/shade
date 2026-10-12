@@ -111,8 +111,9 @@ The admin texts are in English and Dutch.
   "Sent" plus every label that ever appeared, matched by label. Values starting with `= + - @`, tab or CR are
   prefixed with `'` so spreadsheets do not run them as formulas.
 - **Consent checkbox.** Required in the browser only; its value is not sent or stored.
-- **Personal data and retention.** Submissions are kept until an editor deletes them one by one. There is no
-  automatic retention period, no bulk delete, and deleting a form does not delete its submissions.
+- **Personal data and retention.** Submissions are deleted automatically after a year (at least 30 days; admins
+  can change it, see [Data retention](retention.md)), or earlier by an editor one by one. There is no bulk delete,
+  and deleting a form does not delete its submissions.
 - **Languages.** Form texts (name, labels, choices, help, button, message) are translatable; the notify field is
   not. The site renders the form in the page's language; the block's own messages are Dutch or English, English
   for other languages. A choice is accepted from the default language or any translation of the form, and stored
@@ -170,9 +171,8 @@ The admin texts are in English and Dutch.
 
 - **Translated choices are matched by position.** A translation with its choices in another order than the default
   language stores the wrong default choice; the choices of one field should be translated line by line.
-- **No retention.** No automatic deletion after a period and no bulk delete; personal data stays until removed by
-  hand. Submissions of a deleted form stay in the table but can no longer be reached in the admin (the selector
-  lists existing forms only).
+- **No bulk delete.** Submissions of a deleted form stay in the table (until their retention period ends) but can
+  no longer be reached in the admin (the selector lists existing forms only).
 - **Form selector limit.** The Form submissions screen loads at most 100 forms.
 - **No read state or count.** Unlike the contact form inbox, there is no unread marker or sidebar badge.
 - **Consent is not recorded.** The consent checkbox is enforced only in the browser; nothing proves consent later.

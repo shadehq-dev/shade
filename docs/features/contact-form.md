@@ -118,7 +118,8 @@ rebuild. Its visitor route answers 404.
   - Plain text: name, email, message, and a line pointing to the inbox. The text is English only.
   - If sending fails, the error is logged and the visitor still gets success; the message stays in the inbox.
 - **Read state**: marking read stores who read it (`read_by`, empty for the system actor). Marking unread clears it.
-- **Retention**: none. Messages stay until the plugin is uninstalled; there is no delete and no automatic clean-up.
+- **Retention**: messages are deleted automatically after a year (at least 30 days; admins can change it, also
+  while the plugin is off). See [Data retention](retention.md).
 - **Languages**: one inbox for all languages; the site form's own words are Dutch or English (decision
   [0019](../decisions/0019-dutch-and-european-market.md)).
 
@@ -202,9 +203,8 @@ Code in `shade/plugins/contact-form/`:
   has editor-defined fields, per-form recipients, CSV export and delete. The contact form has fixed fields, a
   read/unread inbox with a sidebar badge, and one recipient list. Both use the same spam protection. Whether to keep
   both, or fold the inbox features into the form builder, is an open product decision.
-- **No retention and no delete.** Messages hold personal data (name, email, message, IP hash). They cannot be
-  deleted one by one, and nothing removes them automatically. The only way to remove them is to uninstall the whole
-  plugin, and that keeps a backup.
+- **No delete.** Messages hold personal data (name, email, message, IP hash). They cannot be deleted one by one
+  before their retention period ends, other than by uninstalling the whole plugin, which keeps a backup.
 - **No export from the inbox.** The only export is the plugin-level JSON export on the Plugins screen (admins only).
 - **MCP tool not reachable.** `contact_form_list_submissions` is `admin-only` and so not registered anywhere today.
   It only serves as an example of the manifest (`docs/plugins.md` uses its name in the naming table).

@@ -24,6 +24,7 @@ import { paymentRoutes } from './routes/admin/payments'
 import { handlePaymentWebhook, isVisitorAccountsOn, recordHit, submitForm, VISITOR_AUTH_PATH } from '@shadecms/shade/core'
 import { AnalyticsHit, FormSubmitInput } from '@shadecms/shade/schema'
 import { analyticsRoutes } from './routes/admin/analytics'
+import { retentionRoutes } from './routes/admin/retention'
 import { formRoutes } from './routes/admin/forms'
 import { rateLimit } from './http/protection'
 import { sameOrigin } from './http/origin'
@@ -123,6 +124,7 @@ export function createApp(runtime: Runtime): Hono<AppEnv> {
     api.route('/visitors', visitorRoutes)
     api.route('/forms', formRoutes)
     api.route('/analytics', analyticsRoutes)
+    api.route('/retention', retentionRoutes)
     // Editors' and token-authenticated module routes (`auth: 'session' | 'token'`).
     api.all('/plugins/:name/*', pluginDispatcher(['session', 'token'], '/api/plugins'))
   }

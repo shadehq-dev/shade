@@ -22,6 +22,9 @@
     "settings": {
       "recipients": "Send messages to",
       "recipientsHelp": "One or more email addresses, separated by commas. Each new message is emailed there; it is also kept in the inbox."
+    },
+    "retention": {
+      "messages": "Contact form messages"
     }
   }
 }

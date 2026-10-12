@@ -21,7 +21,6 @@ None known: all fifteen are fixed (see *Fixed* below).
 
 | # | Issue | Details |
 | --- | --- | --- |
-| 2.6 | **Nothing is ever deleted** that holds personal data: email log, audit log, form submissions, contact messages, appointments, orders, visitor hashes of analytics days without hits. A retention decision is needed (GDPR). | [Audit](features/audit.md#open-points), [Email](features/email.md#open-points), [Forms](features/forms.md#open-points), [Contact form](features/contact-form.md#open-points), [Appointments](features/appointments.md#open-points), [Shop](features/shop.md#open-points) |
 | 2.7 | **No data export or deletion per person**: visitors can't be exported; editors can't be deleted; one customer's orders or appointments can't be removed. | [Visitor accounts](features/visitors.md#open-points), [Users](features/users.md#open-points), [Shop](features/shop.md#open-points) |
 | 2.8 | **Consent is never stored**: form, contact form and appointment consent checkboxes, and the shop's terms acceptance, exist in the browser only. | [Forms](features/forms.md#open-points), [Shop](features/shop.md#open-points) |
 | 2.9 | **No consent banner**, although decision 0019 says core provides one. | [Analytics](features/analytics.md#open-points) |
@@ -122,3 +121,5 @@ Items keep their numbers when they are fixed, so references to them stay valid.
   visitors reach the visitor API at, set on the API the same as on the site.
 - 3.4 English on Dutch sites and no skip link: the header's accessible names follow the page's language, and
   every page starts with a skip link to the content.
+- 2.6 Nothing holding personal data was ever deleted: each kind now has a retention period (defaults that admins
+  can change, orders seven years) and an hourly job deletes what is older (decision 0026).

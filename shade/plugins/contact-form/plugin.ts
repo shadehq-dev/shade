@@ -1,3 +1,4 @@
+import { lt } from 'drizzle-orm'
 import { definePlugin } from '../../platform/plugins'
 import { CONTACT_FORM_ACTIONS } from './shared/actions'
 import { contactFormBlock } from './shared/block'
@@ -71,5 +72,16 @@ export default definePlugin({
 
   mcp: {
     tools: [listSubmissionsTool]
-  }
+  },
+
+  // Messages hold a name, an email address and whatever the visitor wrote (decision 0026).
+  retention: [
+    {
+      key: 'messages',
+      label: 'contactForm.retention.messages',
+      defaultDays: 365,
+      minDays: 30,
+      purge: async (db, before) => (await db.delete(contactFormSubmissions).where(lt(contactFormSubmissions.createdAt, before)).returning({ id: contactFormSubmissions.id })).length
+    }
+  ]
 })
