@@ -35,7 +35,6 @@ Each needs either building or an update of the decision.
 | --- | --- | --- |
 | [0008](decisions/0008-layout-in-visual-builder.md) | Layout is edited in the generic entry editor, not the visual editor. | [Header and footer](features/layout.md#open-points) |
 | [0014](decisions/0014-personal-pages-astro.md) | Live data sources and on-demand routes are not built; no plugin uses visitor accounts. | [Data sources](features/data-sources.md#open-points), [Visitor accounts](features/visitors.md#open-points) |
-| [0015](decisions/0015-multi-language.md) | No text view. | [Languages](features/languages.md#open-points) |
 | [0019](decisions/0019-dutch-and-european-market.md) | See section 3 (language gaps, VAT). | [Analytics](features/analytics.md#open-points) |
 | — | The form builder and the contact form plugin overlap almost completely; analytics is a "plugin candidate" without a decision. Both belong in decision 0025 (the plugin model). | [Forms](features/forms.md#open-points), [Analytics](features/analytics.md#open-points) |
 
@@ -143,3 +142,5 @@ Items keep their numbers when they are fixed, so references to them stay valid.
   language.
 - 0015 (section 4, part) AI tools had no language: `get_page` reads a draft in another language and `translate_block`
   translates a block's text.
+- 0015 (section 4, last part) No text view: while translating a page, the *Text view* lists every text next to the
+  default language's. Decision 0015 now matches the code.

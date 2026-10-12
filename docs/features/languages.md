@@ -237,6 +237,14 @@ languages.
 - `e2e/tests/i18n.spec.ts`: the admin follows the browser's language (Dutch) and switches to English from the
   user menu, kept after reload. `apps/admin/scripts/locales.test.ts`: locale files complete and matching.
 
+### Text view
+
+While another language is edited in the page editor, the inspector has a **Text view** button
+(`shade/features/pages/admin/components/EditorTextView.vue`, decision 0015). It opens every text of the page in one
+list: the page's title and SEO text, then each block's text fields and the texts of its repeater items, in page
+order. The default language's text is on the left and the translation on the right, and texts not translated yet
+are marked, with a count at the top. Edits go through the editor like any other, so they autosave and can be undone.
+
 ## Open points
 
 - **Older content gets item ids on its next save.** FAQ and Features items saved before item ids existed have none
@@ -257,7 +265,7 @@ languages.
   brings that text back.
 - **Some text fields are not really text.** A Features item's `icon` field is a text field, so it is translatable
   by default.
-- **Not built yet, compared with decision 0015**: the text view (every text on the page next to the default
-  language). The AI translates pages with `get_page` (with `locale`) and `translate_block`; its collection tools have no
-  language yet. Plugin emails per
-  language were not checked.
+- The AI translates pages with `get_page` (with `locale`) and `translate_block`; its collection tools have no
+  language yet. Plugin emails per language were not checked.
+- The text view covers text and long-text fields and repeater item texts; rich text is translated in the
+  inspector, block by block.

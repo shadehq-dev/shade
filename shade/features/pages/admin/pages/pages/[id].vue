@@ -178,6 +178,7 @@ async function onRestored() {
       <UDashboardNavbar :title="t('pages.editor.inspector')" />
     </template>
     <template #body>
+      <EditorTextView />
       <VisualInspector :definitions="byType" :page="editor.state.value.page" />
     </template>
   </UDashboardPanel>
