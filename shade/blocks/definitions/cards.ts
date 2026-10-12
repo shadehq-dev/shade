@@ -18,6 +18,8 @@ export const cards = defineBlock({
     source: z.union([z.literal(''), z.string().max(100).regex(/^(collection:[a-z][a-z0-9-]*|[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*)$/)]),
     /** The source's settings (sort, limit, filters), validated by the source. */
     parameters: z.record(z.string(), z.unknown()),
+    /** Loads the items on every visit (a server island, decision 0014) instead of at publish. */
+    live: z.boolean().default(false),
     /** The item fields shown, in order; an empty label shows the value alone. Checked against the source on save. */
     show: z.array(z.strictObject({
       field: z.string().regex(/^[a-zA-Z]\w*$/).max(64),
@@ -28,6 +30,7 @@ export const cards = defineBlock({
     empty: shortText(200)
   }),
   fields: [
+    { kind: 'toggle', name: 'live', label: 'Always up to date', help: 'Loads the items when someone visits, instead of when you publish. Needs the site\'s server.' },
     {
       kind: 'select',
       name: 'columns',
@@ -47,6 +50,6 @@ export const cards = defineBlock({
     { value: 'plain', label: 'Plain' }
   ],
   defaultVariant: 'cards',
-  defaultProps: { source: '', parameters: {}, show: [], columns: '3', empty: '' },
+  defaultProps: { source: '', parameters: {}, live: false, show: [], columns: '3', empty: '' },
   showsFields: true
 })

@@ -15,6 +15,8 @@ import { fileURLToPath } from 'node:url'
 export interface ContentSecurityOptions {
   /** Where the browser calls the CMS (forms, analytics, visitor accounts, shop): SHADE_VISITOR_URL or SHADE_API_URL. */
   visitorApiUrl: string
+  /** Where the CMS serves media: images of live data blocks (decision 0014) come from there. */
+  mediaBaseUrl?: string
 }
 
 const INLINE_SCRIPT = /<script(?![^>]*\ssrc=)([^>]*)>([\s\S]*?)<\/script>/gi
@@ -38,11 +40,12 @@ export function inlineScriptHashes(html: string): string[] {
  */
 export function sitePolicy(html: string, options: ContentSecurityOptions): string {
   const api = new URL(options.visitorApiUrl).origin
+  const media = options.mediaBaseUrl ? [new URL(options.mediaBaseUrl).origin] : []
   const directives: [string, ...string[]][] = [
     ['default-src', '\'self\''],
     ['script-src', '\'self\'', '\'wasm-unsafe-eval\'', ...inlineScriptHashes(html)],
     ['style-src', '\'self\'', '\'unsafe-inline\''],
-    ['img-src', '\'self\'', 'data:'],
+    ['img-src', '\'self\'', 'data:', ...media],
     ['font-src', '\'self\'', 'data:'],
     ['connect-src', '\'self\'', api],
     ['form-action', '\'self\'', api],

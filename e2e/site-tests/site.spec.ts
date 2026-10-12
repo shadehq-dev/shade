@@ -474,6 +474,32 @@ test('the language switcher block links to the page in every language', async ({
   await expect(page).toHaveURL(/\/en\/about-us$/)
 })
 
+test('a data block that is always up to date shows a post published after the build', async ({ page, browser }) => {
+  const { api, admin } = JSON.parse(readFileSync(PREVIEW_FILE, 'utf8')) as { api: string, admin: { email: string, password: string } }
+  // The cards come from a server island, not from the built page.
+  const island = page.waitForResponse(response => response.url().includes('/_server-islands/'))
+  await page.goto('/nieuws')
+  expect((await island).headers()['cache-control']).toBe('public, max-age=60')
+  const cards = page.locator('.shade-cards').first()
+  await expect(cards).toContainText('Nieuw fietsenrek')
+  await expect(cards).not.toContainText('Late voorbeeld news')
+
+  // Publish a post through the API; the site is not rebuilt.
+  await page.goto(`${api}/login`)
+  await page.getByLabel('Email').fill(admin.email)
+  await page.getByLabel('Password').fill(admin.password)
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await expect(page).not.toHaveURL(/\/login/)
+  const created = await (await page.request.post(`${api}/api/collections/posts`, { data: { data: { title: 'Late voorbeeld news', slug: `late-${Date.now()}`, date: '2026-12-01', excerpt: 'After the build.' } } })).json() as { id: string }
+  expect((await page.request.post(`${api}/api/collections/posts/${created.id}/publish`, { data: {} })).ok()).toBe(true)
+
+  // A visitor who comes now (the island is cached for a minute per browser) sees it.
+  const visitor = await browser.newPage()
+  await visitor.goto('/nieuws')
+  await expect(visitor.locator('.shade-cards').first()).toContainText('Late voorbeeld news')
+  await visitor.close()
+})
+
 test('applies the client CSS last, on top of the theme and the blocks', async ({ page }) => {
   await page.goto('/')
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--client-check').trim())).toBe('yes')
