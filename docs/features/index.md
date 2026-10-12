@@ -64,6 +64,7 @@ and limits*, *For developers*, *Tests* and *Open points*. Open points collect kn
 | [Scheduling](scheduling.md) | Calendars and free time slots | Foundation service |
 | [Analytics](analytics.md) | Cookie-free page view counts | Core (a plugin candidate) |
 | [Data retention](retention.md) | Personal data deleted after a period per kind | Core |
+| [Consent banner](consent.md) | Asks visitors before plugins load what needs consent | Core |
 
 ## Plugins
 

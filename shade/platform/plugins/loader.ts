@@ -15,6 +15,7 @@ import { isPluginOn } from './switch'
 import { registerDataSource } from '../../features/data/server/sources'
 import { registerPaymentHandler } from '../../features/payments/server/payments'
 import { registerRetention } from '../../features/retention/server/retention'
+import { ConsentCategory } from '../../features/consent/shared/consent'
 
 export interface LoadedPlugins {
   plugins: readonly ShadePlugin[]
@@ -140,6 +141,12 @@ export function validatePlugin(plugin: ShadePlugin): void {
   }
   for (const entry of plugin.admin?.sidebar ?? []) {
     if (!entry.to.startsWith(`/plugins/${name}/`)) problems.push(`sidebar entry "${entry.label}" must link under /plugins/${name}/`)
+  }
+  const consentKeys = new Set<string>()
+  for (const category of plugin.consent?.categories ?? []) {
+    if (!ConsentCategory.safeParse(category).success) problems.push(`consent category "${category.key}" needs a lowercase key and Dutch and English texts`)
+    if (consentKeys.has(category.key)) problems.push(`consent category "${category.key}" is declared twice`)
+    consentKeys.add(category.key)
   }
 
   const actions = new Set<string>(plugin.permissions?.actions ?? [])

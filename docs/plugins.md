@@ -139,6 +139,13 @@ defaultDays, minDays, purge(db, before, now) }]`. Each kind appears in **Setting
 with the plugin name, label an admin translation key), and the core's hourly job calls `purge` with the cut-off,
 also while the plugin is off. See [features/retention.md](features/retention.md).
 
+## Consent
+
+A plugin whose site parts need the visitor's consent (an embedded map, a video, a pixel) declares categories:
+`consent: { categories: [{ key, label: { nl, en }, description: { nl, en } }] }`. Core shows the banner while the
+plugin is on; the plugin's script checks `window.shadeConsent?.has('<plugin>.<key>')` and listens for
+`shade:consent` before loading anything (decision 0027, [features/consent.md](features/consent.md)).
+
 ## Raw bodies and webhooks
 
 Routes that need the unparsed body (form-encoded webhooks, signature checks) set `rawBody: true` or `webhook`;

@@ -65,7 +65,8 @@ device, browser, country or language; per-language pages show up as separate pat
 **Cookie banner.** The admin text, the shared schema comment and the screen's comment all state that no cookie
 banner is needed for this analytics, because it sets no cookies, stores no IP addresses and shares nothing.
 [Decision 0019](../decisions/0019-dutch-and-european-market.md) says analytics is privacy-friendly by default and
-that anything needing consent goes through a consent banner provided by core. This page reports what the code and
+that anything needing consent goes through a consent banner provided by core. That banner exists for plugins
+([Consent banner](consent.md), decision 0027); analytics stay outside it. This page reports what the code and
 decisions say; it is not legal advice.
 
 ## Rules and limits
@@ -153,7 +154,6 @@ decisions say; it is not legal advice.
   always shown to users with `pages.read`, also while analytics is off.
 - The feature index calls analytics "a plugin candidate"; decision 0012 lists it as a foundation service in core.
   No decision records a move to a plugin.
-- The consent banner provided by core (decision 0019) does not exist in the code yet; analytics does not use one.
 - Visitors per page are summed over days, so on the top-pages table they are daily visitors added up, like the
   totals.
 - A path is counted even if no such page exists (any path starting with `/` outside the excluded prefixes), so

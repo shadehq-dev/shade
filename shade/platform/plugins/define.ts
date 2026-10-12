@@ -4,6 +4,7 @@ import type { FieldDescriptor } from '../../features/entries/shared/fields'
 import type { DataSource } from '../../features/data/server/sources'
 import type { Payment } from '../../features/payments/shared/payments'
 import type { RetentionTarget } from '../../features/retention/server/retention'
+import type { ConsentCategory } from '../../features/consent/shared/consent'
 import type { ServiceContext } from '../context'
 import type { HookHandlers } from '../hooks'
 import type { McpToolSpec } from '../../features/ai/server/mcp'
@@ -194,6 +195,14 @@ export interface ShadePlugin<N extends string = string> {
    * Keys are prefixed with the plugin name (`messages` → `contact-form.messages`); labels are admin translation keys.
    */
   retention?: RetentionTarget[]
+
+  /**
+   * What the plugin's site parts need the visitor's consent for (decision 0027): an embedded map, a video, a
+   * tracking pixel. While a plugin with categories is on, the site shows its consent banner; the plugin's scripts
+   * check `window.shadeConsent.has('<plugin>.<key>')` and listen for the `shade:consent` event before loading
+   * anything. Texts in Dutch and English.
+   */
+  consent?: { categories: ConsentCategory[] }
 }
 
 /** One finding of a plugin's `guards`. `message` is shown to the admin as is (a translation key also works). */

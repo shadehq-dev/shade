@@ -17,7 +17,8 @@ privacy, accessibility and the providers behind foundation services (0012).
 **Privacy (GDPR) by default.**
 - Each client's data stays on their own server (0005), chosen in an EU region.
 - Analytics (0012) is privacy-friendly by default; anything that needs consent goes through a consent banner
-  provided by core, never by individual plugins.
+  provided by core, never by individual plugins (built in decision 0027: plugins declare categories, core shows
+  the banner).
 - Visitor data can be exported and deleted across core and every plugin, including plugins that are switched off
   (0011).
 

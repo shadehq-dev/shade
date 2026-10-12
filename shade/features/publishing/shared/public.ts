@@ -1,5 +1,6 @@
 import * as z from 'zod'
 import { BlockTree } from '../../../blocks/types'
+import { PublicConsentCategory } from '../../consent/shared/consent'
 import { Id, Slug, Timestamp } from '../../../platform/common'
 import { FooterContent, NavigationContent } from '../../layout/shared/layout'
 import { FocalPoint, VariantFormat } from '../../media/shared/media'
@@ -99,7 +100,9 @@ export const PublicSiteData = z.object({
   /** Paths of pages linked from navigation/footer, keyed by page id. */
   links: z.record(Id, z.string()),
   /** Whether the site counts page views (decision 0012): the layout includes the analytics script. */
-  analytics: z.boolean()
+  analytics: z.boolean(),
+  /** What switched-on plugins need consent for (decision 0027); the layout shows the banner only when not empty. */
+  consent: z.array(PublicConsentCategory).default([])
 })
 export type PublicSiteData = z.infer<typeof PublicSiteData>
 
