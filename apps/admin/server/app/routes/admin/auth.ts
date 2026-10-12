@@ -4,12 +4,13 @@ import {
   disableTwoFactor,
   getCurrentUser,
   PUBLIC_AUTH_PATHS,
+  setOwnLocale,
   signIn,
   signOut,
   startTwoFactor,
   verifyTwoFactor
 } from '@shadecms/shade/core'
-import { ChangePasswordInput, LoginInput, PasswordConfirmInput, TwoFactorCodeInput } from '@shadecms/shade/schema'
+import { ChangePasswordInput, LoginInput, PasswordConfirmInput, SetOwnLocaleInput, TwoFactorCodeInput } from '@shadecms/shade/schema'
 import { Hono, type Context } from 'hono'
 import { forwardAuthHeaders } from '../../http/auth'
 import type { AppEnv } from '../../http/env'
@@ -68,6 +69,8 @@ export const authRoutes = new Hono<AppEnv>()
     }
     return c.var.runtime.auth.handler(c.req.raw)
   })
+  // The editor's admin language, so emails to them use it (decision 0019).
+  .put('/account/locale', async c => c.json(await setOwnLocale(c.var.ctx, await body(c, SetOwnLocaleInput))))
   .post('/account/password', async (c) => {
     // Changing your own password ends your other sessions; Better Auth issues a fresh one for this browser.
     const issued = await changePassword(c.var.ctx, c.var.runtime.auth, await body(c, ChangePasswordInput), c.req.raw.headers)

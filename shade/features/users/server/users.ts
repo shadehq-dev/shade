@@ -1,5 +1,5 @@
 import { tables } from '../../../platform/db'
-import { ChangePasswordInput, CreateApiTokenInput, CreateUserInput, LoginInput, PasswordConfirmInput, TwoFactorCodeInput, UpdateUserInput, UserListQuery, type Actor, type ApiToken, type ApiTokenScope, type CreatedApiToken, type LoginResponse, type TwoFactorSetup, type User } from '../shared/auth'
+import { AdminLocale, ChangePasswordInput, CreateApiTokenInput, SetOwnLocaleInput, CreateUserInput, LoginInput, PasswordConfirmInput, TwoFactorCodeInput, UpdateUserInput, UserListQuery, type Actor, type ApiToken, type ApiTokenScope, type CreatedApiToken, type LoginResponse, type TwoFactorSetup, type User } from '../shared/auth'
 import type { Paginated } from '../../../platform/common'
 import { APIError } from 'better-auth/api'
 import { and, asc, count, desc, eq, ilike, isNull, lt, or } from 'drizzle-orm'
@@ -36,6 +36,7 @@ const publicUserColumns = {
   active: tables.users.active,
   twoFactorEnabled: tables.users.twoFactorEnabled,
   lastLoginAt: tables.users.lastLoginAt,
+  locale: tables.users.locale,
   createdAt: tables.users.createdAt,
   updatedAt: tables.users.updatedAt
 }
@@ -61,6 +62,7 @@ function toUser(row: Pick<UserRow, keyof typeof publicUserColumns>): User {
     active: row.active,
     twoFactorEnabled: row.twoFactorEnabled,
     lastLoginAt: toIsoOrNull(row.lastLoginAt),
+    locale: AdminLocale.safeParse(row.locale).data ?? null,
     createdAt: toIso(row.createdAt),
     updatedAt: toIso(row.updatedAt)
   }
@@ -287,6 +289,26 @@ export async function getCurrentUser(ctx: ServiceContext): Promise<User> {
   const [user] = id ? await ctx.db.select(publicUserColumns).from(tables.users).where(eq(tables.users.id, id)) : []
   if (!user) throw notFound('User not found')
   return toUser(user)
+}
+
+/**
+ * Saves the signed-in user's admin language (any role; it is their own preference). Emails to them use it
+ * (`languageGroups` in the email service). Nothing happens when it did not change; otherwise audited as
+ * `users.update` on themselves.
+ */
+export async function setOwnLocale(ctx: ServiceContext, input: SetOwnLocaleInput): Promise<User> {
+  if (!ctx.actor) throw unauthorized()
+  const { locale } = parseInput(SetOwnLocaleInput, input)
+  const id = normalizeUuid(ctx.actor.id)
+  if (!id) throw notFound('User not found')
+  await ctx.db.transaction(async (tx) => {
+    const [row] = await tx.select({ locale: tables.users.locale }).from(tables.users).where(eq(tables.users.id, id))
+    if (!row) throw notFound('User not found')
+    if (row.locale === locale) return
+    await tx.update(tables.users).set({ locale }).where(eq(tables.users.id, id))
+    await recordAudit(tx, ctx, { action: 'users.update', targetType: 'user', targetId: id, summary: `Set their admin language to ${locale === 'nl' ? 'Dutch' : 'English'}`, meta: { locale } })
+  })
+  return getCurrentUser(ctx)
 }
 
 /**

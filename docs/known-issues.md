@@ -29,11 +29,10 @@ None known: all fifteen are fixed (see *Fixed* below).
 | # | Gap | Details |
 | --- | --- | --- |
 | 3.1 | **No VAT** in the shop (no rates, no VAT lines), and shipping is one flat amount. | [Shop](features/shop.md#open-points) |
-| 3.2 | **Emails to the business are always English** (forms, contact form, appointments, orders); account pages and emails to visitors use the default language only. | [Email](features/email.md#open-points), [Visitor accounts](features/visitors.md#open-points) |
 | 3.3 | **Parts of the admin are English in Dutch**: collection names, field labels (including navigation and footer), block field labels, API error messages. | [Collections](features/collections.md#open-points), [Header and footer](features/layout.md#open-points) |
 | 3.5 | **No forgot-password and no invitations** for editors; a sole admin who loses their password needs server access. | [Users](features/users.md#open-points), [Signing in](features/sign-in.md#open-points) |
 | 3.6 | **No Audit screen**: the log is only readable through the API or SQL. | [Audit log](features/audit.md#open-points) |
-| 3.7 | **Not per language**: site name, SEO title template and description, the 404 page, the account page. | [Languages](features/languages.md#open-points) |
+| 3.7 | **Not per language**: site name, SEO title template and description, the 404 page, the account page and emails to visitors. | [Languages](features/languages.md#open-points), [Visitor accounts](features/visitors.md#open-points) |
 | 3.8 | **No retries for email**: a provider outage loses the mails. | [Email](features/email.md#open-points) |
 
 ## 4. Decisions out of step with the code
@@ -124,3 +123,5 @@ Items keep their numbers when they are fixed, so references to them stay valid.
   can change, orders seven years) and an hourly job deletes what is older (decision 0026).
 - 2.9 There was no consent banner: core now shows one while a switched-on plugin declares a consent category
   (decision 0027). SHADE's own parts need none.
+- 3.2 Emails to the business were always English: they now go out in each recipient's language, an editor's admin
+  language or else the site's. (The visitor side, account page and visitor emails per language, moved to 3.7.)

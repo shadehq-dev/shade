@@ -18,6 +18,9 @@ export function useSession() {
     if (user.value !== undefined && !options.force) return user.value
     try {
       user.value = await $fetch<User>('/api/auth/me')
+      // An editor who never switched language: remember the one the admin opened in, for emails to them.
+      const current = useNuxtApp().$i18n.locale.value
+      if (user.value && !user.value.locale) $fetch('/api/account/locale', { method: 'PUT', body: { locale: current } }).catch(() => {})
     } catch (error) {
       if ((error as { statusCode?: number }).statusCode !== 401) throw error
       user.value = null

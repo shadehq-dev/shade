@@ -15,6 +15,7 @@ import {
   createApiToken,
   createUser,
   getCurrentUser,
+  setOwnLocale,
   listApiTokens,
   listUsers,
   resolveApiToken,
@@ -310,7 +311,17 @@ describe.skipIf(!TEST_DATABASE_URL)('users service', () => {
     expect(newestFirst.total).toBe(3)
     expect(newestFirst.items[0]!.id).toBe(oldestFirst.items[2]!.id)
 
-    expect(await getCurrentUser(as(ann))).toMatchObject({ email: 'ann@example.com' })
+    expect(await getCurrentUser(as(ann))).toMatchObject({ email: 'ann@example.com', locale: null })
     await expectCode(getCurrentUser(anonymous()), 'UNAUTHORIZED')
+  })
+
+  it('keeps the admin language each user chose, for emails to them', async () => {
+    const bea = await create('bea@example.com', 'editor')
+    expect(await setOwnLocale(as(bea), { locale: 'nl' })).toMatchObject({ email: 'bea@example.com', locale: 'nl' })
+    expect(await setOwnLocale(as(bea), { locale: 'nl' })).toMatchObject({ locale: 'nl' }) // unchanged: no second entry
+    const entries = (await listAudit(system(), { action: 'users.update', search: 'admin language' })).items
+    expect(entries).toHaveLength(1)
+    await expectCode(setOwnLocale(as(bea), { locale: 'de' } as never), 'VALIDATION')
+    await expectCode(setOwnLocale(anonymous(), { locale: 'en' }), 'UNAUTHORIZED')
   })
 })

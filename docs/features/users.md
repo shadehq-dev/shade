@@ -135,6 +135,9 @@ Nothing directly: users work in the admin. Website accounts are [visitors](visit
   the same moment still leave one.
 - **No self-lockout.** You cannot deactivate yourself or change your own role ("You cannot deactivate or change
   the role of your own account"). You can change your own name and email through *Edit*.
+- **Admin language.** The language an editor picks in the user menu is also saved on their account (`locale`,
+  `PUT /api/account/locale`, audited once per change); until they pick one, the language the admin first opened in
+  is saved. Emails to the business reach them in it ([Email](email.md)).
 - **Deactivating** ends all of the user's sessions; inactive users cannot sign in and their API tokens stop
   working.
 - **Changing a role to ai** ends the user's sessions and removes their password. **Changing a role away from ai**
@@ -158,8 +161,8 @@ Nothing directly: users work in the admin. Website accounts are [visitors](visit
 - **API routes** (`apps/admin/server/app/routes/admin/users.ts`, `auth.ts`):
   - `GET /api/users` (`search`, `role`, `page`, `perPage`), `POST /api/users`, `PATCH /api/users/:id`,
     `POST /api/users/:id/reset-two-factor`
-  - `GET /api/auth/me`, `POST /api/account/password` (own password, or another user's with `userId`)
-- **Tables**: `users` (email, name, role, active, two_factor_enabled, last_login_at…), plus Better Auth's
+  - `GET /api/auth/me`, `PUT /api/account/locale`, `POST /api/account/password` (own password, or another user's with `userId`)
+- **Tables**: `users` (email, name, role, active, two_factor_enabled, last_login_at, locale…), plus Better Auth's
   `auth_sessions`, `auth_accounts`, `auth_verifications`, `auth_two_factors`, `auth_passkeys`, and `api_tokens`.
   Postgres enum `role` = admin, editor, ai.
 - **Permissions**: `shade/platform/actions.ts` (`CORE_ACTIONS`, the `ActionRegistry` interface that plugins extend
