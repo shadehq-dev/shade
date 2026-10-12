@@ -28,3 +28,15 @@ test('creates an editor from the Editors tab', async ({ page }) => {
   await page.getByRole('tab', { name: 'Admins' }).click()
   await expect(page.getByRole('cell', { name: email })).toBeHidden()
 })
+
+test('deletes an editor for good', async ({ page }) => {
+  const email = `leaving-${Date.now()}@shade.test`
+  expect((await page.request.post('/api/users', { data: { email, name: 'Leaving Editor', role: 'editor', password: `pw-${crypto.randomUUID()}` } })).ok()).toBe(true)
+  await page.goto('/users?role=editor')
+  const row = page.getByRole('row').filter({ hasText: email })
+  await row.getByRole('button', { name: 'Actions' }).click()
+  await page.getByRole('menuitem', { name: 'Delete' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+  await expect(page.getByText('Leaving Editor deleted').first()).toBeVisible()
+  await expect(page.getByRole('row').filter({ hasText: email })).toHaveCount(0)
+})

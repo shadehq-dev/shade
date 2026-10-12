@@ -451,6 +451,36 @@ export async function updateUser(ctx: ServiceContext, id: string, input: UpdateU
 }
 
 /**
+ * Deletes a user account for good (GDPR erasure; known issue 2.7).
+ * - Permission: `users.manage`. NOT_FOUND for unknown id. You cannot delete yourself (CONFLICT).
+ * - **Never removes the last admin**: the active admins are locked as in `updateUser`; deleting the last one is a
+ *   CONFLICT.
+ * - Their sessions, sign-in records, two-factor, passkeys and API tokens go with the row (on delete cascade). What
+ *   they made stays: content, media and audit entries keep their work but point at no one (on delete set null);
+ *   audit entries keep the name they had then, as the record of who did what.
+ * - Audits `users.manage` without their name or address (the account is gone; its personal data should be too).
+ */
+export async function deleteUser(ctx: ServiceContext, id: string): Promise<void> {
+  assertCan(ctx.actor, 'users.manage')
+  const userId = normalizeUuid(id)
+  if (!userId) throw notFound('User not found')
+  if (ctx.actor.id === userId) throw conflict('You cannot delete your own account')
+  await ctx.db.transaction(async (tx) => {
+    const activeAdmins = await tx.select({ id: tables.users.id }).from(tables.users)
+      .where(and(eq(tables.users.role, 'admin'), eq(tables.users.active, true)))
+      .orderBy(asc(tables.users.id))
+      .for('update')
+    const [before] = await tx.select({ role: tables.users.role, active: tables.users.active }).from(tables.users).where(eq(tables.users.id, userId)).for('update')
+    if (!before) throw notFound('User not found')
+    if (before.role === 'admin' && before.active && !activeAdmins.some(admin => admin.id !== userId)) {
+      throw conflict('At least one active admin is required')
+    }
+    await tx.delete(tables.users).where(eq(tables.users.id, userId))
+    await recordAudit(tx, ctx, { action: 'users.manage', targetType: 'user', targetId: userId, summary: `Deleted a user account (${before.role})` })
+  })
+}
+
+/**
  * Changes a password.
  * - Own password (`userId` omitted or equal to the actor): requires a correct `currentPassword`
  *   (VALIDATION on `currentPassword` otherwise). No action permission needed. Better Auth revokes the caller's

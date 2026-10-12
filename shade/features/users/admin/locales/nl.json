@@ -67,7 +67,8 @@
         "setPassword": "Wachtwoord instellen",
         "deactivate": "Deactiveren",
         "reactivate": "Weer activeren",
-        "resetTwoFactor": "Tweestapsverificatie resetten"
+        "resetTwoFactor": "Tweestapsverificatie resetten",
+        "delete": "Verwijderen"
       },
       "columns": {
         "status": "Status",
@@ -80,7 +81,10 @@
       "never": "Nooit",
       "resetTwoFactorTitle": "Tweestapsverificatie van {name} resetten?",
       "resetTwoFactorDescription": "De volgende keer logt deze persoon in met alleen het wachtwoord en kan het opnieuw instellen.",
-      "twoFactorReset": "Tweestapsverificatie van {name} gereset"
+      "twoFactorReset": "Tweestapsverificatie van {name} gereset",
+      "deleteTitle": "{name} verwijderen?",
+      "deleteDescription": "Het account wordt definitief verwijderd: inloggen kan niet meer en hun API-tokens werken niet meer. Wat ze gemaakt hebben blijft; het auditlog houdt hun naam bij wat ze deden.",
+      "deleted": "{name} verwijderd"
     },
     "form": {
       "createTitle": "Nieuwe gebruiker",
