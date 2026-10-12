@@ -33,8 +33,6 @@ Each needs either building or an update of the decision.
 
 | Decision | What does not match | Details |
 | --- | --- | --- |
-| [0008](decisions/0008-layout-in-visual-builder.md) | Layout is edited in the generic entry editor, not the visual editor. | [Header and footer](features/layout.md#open-points) |
-| [0019](decisions/0019-dutch-and-european-market.md) | See section 3 (language gaps, VAT). | [Analytics](features/analytics.md#open-points) |
 
 ## 5. Smaller points, per feature
 
@@ -54,7 +52,7 @@ UI wording, missing filters, test gaps, stale comments and edge cases. They are 
 | [Email](features/email.md#open-points) | 12 | [Signing in](features/sign-in.md#open-points) | 8 |
 | [Field types](features/fields.md#open-points) | 10 | [Theme and settings](features/theme.md#open-points) | 10 |
 | [Forms](features/forms.md#open-points) | 8 | [Users and roles](features/users.md#open-points) | 9 |
-| [Header and footer](features/layout.md#open-points) | 9 | [Visitor accounts](features/visitors.md#open-points) | 9 |
+| [Header and footer](features/layout.md#open-points) | 7 | [Visitor accounts](features/visitors.md#open-points) | 9 |
 | [Languages](features/languages.md#open-points) | 9 | [The website](features/website.md#open-points) | 11 |
 
 ## Fixed
@@ -147,3 +145,6 @@ Items keep their numbers when they are fixed, so references to them stay valid.
   the decision now says.
 - 0025 (section 4) The form builder and the contact form plugin overlapped, and analytics had no decision: the contact
   form merged into the form builder (which got an inbox), and analytics stays in core (decision 0025).
+- 0008 (section 4) The layout was edited without seeing it: the header and footer editors now have a live preview of
+  the site with the unsaved changes; layout publishes on its own (decision 0008, updated).
+- 0019 (section 4) Out of step through the section 3 gaps (language, VAT): all of section 3 is fixed.

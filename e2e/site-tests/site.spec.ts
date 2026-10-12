@@ -166,6 +166,33 @@ test('renders live updates with the token the editor renews', async ({ page }) =
   await expect(frame.locator('main')).toContainText('Met een vernieuwd token')
 })
 
+test('shows the unsaved header and footer of the layout editor in the preview (decision 0008)', async ({ page }) => {
+  const { api, preview } = JSON.parse(readFileSync(PREVIEW_FILE, 'utf8')) as { api: string, preview: string }
+  await openEditorStandIn(page, api)
+  await page.evaluate(async (src) => {
+    const ready = new Promise<void>(resolve => window.addEventListener('message', (event) => {
+      if (event.data?.type === 'ready') resolve()
+    }))
+    const frame = document.createElement('iframe')
+    frame.src = src
+    frame.style.width = '1000px'
+    frame.style.height = '600px'
+    document.body.append(frame)
+    await ready
+  }, preview)
+  const frame = page.frames().find(candidate => candidate.url().includes('/preview'))!
+  const send = (message: Record<string, unknown>) => page.evaluate(({ message, origin }) => {
+    document.querySelector('iframe')!.contentWindow!.postMessage({ source: 'shade', v: 1, ...message }, origin)
+  }, { message, origin: new URL(preview).origin })
+
+  await send({ type: 'layout', footer: { columns: [], social: [], copyright: '© {year} Live voettekst' } })
+  await expect(frame.locator('footer.site-footer')).toContainText('Live voettekst')
+  await send({ type: 'layout', navigation: { items: [{ label: 'Nieuw menu-item', link: { kind: 'url', url: '/nieuws', newTab: false }, children: [] }], cta: null } })
+  await expect(frame.locator('header.site-header')).toContainText('Nieuw menu-item')
+  // The page itself is untouched.
+  await expect(frame.locator('main')).not.toBeEmpty()
+})
+
 test('follows the theme editor in the preview', async ({ page }) => {
   const { api, preview } = JSON.parse(readFileSync(PREVIEW_FILE, 'utf8')) as { api: string, preview: string }
   // Host the preview like the admin does: an iframe on the CMS origin, talking through the bridge.
