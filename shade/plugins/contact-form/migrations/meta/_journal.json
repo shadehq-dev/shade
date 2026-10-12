@@ -8,6 +8,13 @@
       "when": 1791545584882,
       "tag": "0000_short_silver_samurai",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1791809081699,
+      "tag": "0001_consent",
+      "breakpoints": true
     }
   ]
 }

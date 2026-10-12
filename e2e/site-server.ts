@@ -117,7 +117,7 @@ async function seed(databaseUrl: string): Promise<string> {
     // a recipient, switched on, and a form on the about page.
     await updateEmailSettings(ctx, { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'site@voorbeeld.test', smtp: { host: 'smtp.mail.invalid', port: 587, secure: false, username: '' } })
     await db.insert(tables.plugins).values({ name: 'contact-form', enabled: true, settings: { recipients: 'info@voorbeeld.test' } })
-    const form = { id: 'contact', type: 'contact-form.form', variant: 'card', props: { headline: 'Mail ons', intro: '', submitLabel: 'Verstuur', successMessage: 'Bedankt, we antwoorden snel.', consentLabel: '' } }
+    const form = { id: 'contact', type: 'contact-form.form', variant: 'card', props: { headline: 'Mail ons', intro: '', submitLabel: 'Verstuur', successMessage: 'Bedankt, we antwoorden snel.', consentLabel: 'Ik ga akkoord met de privacyverklaring.' } }
     const about = await createEntry(ctx, 'pages', { data: { title: 'Over ons', slug: 'over-ons', content: [form] } })
     const aboutEn = await saveEntry(ctx, 'pages', about.id, { data: { title: 'About us', slug: 'about-us' }, baseVersionId: about.meta.latestVersionId, locale: 'en' })
     await publishEntry(ctx, 'pages', about.id, { versionId: aboutEn.meta.latestVersionId! } as never)
@@ -242,7 +242,7 @@ async function seed(databaseUrl: string): Promise<string> {
     await publishEntry(ctx, 'pages', productTemplate.id, {})
     const shopPages = [
       { title: 'Winkel', slug: 'winkel', noindex: false, block: { id: 'products', type: 'commerce.product-grid', variant: 'cards', props: { source: 'commerce.products', parameters: { sort: 'price', limit: 12, category: null }, show: [{ field: 'title', label: '' }, { field: 'price', label: '' }], columns: '3', buttonLabel: 'In winkelwagen', viewLabel: 'Bekijken', empty: '' } } },
-      { title: 'Winkelwagen', slug: 'winkelwagen', noindex: true, block: { id: 'cart', type: 'commerce.cart', variant: 'default', props: { headline: 'Je winkelwagen', emptyText: 'Je winkelwagen is leeg.', checkoutLabel: 'Afrekenen', termsLabel: '' } } },
+      { title: 'Winkelwagen', slug: 'winkelwagen', noindex: true, block: { id: 'cart', type: 'commerce.cart', variant: 'default', props: { headline: 'Je winkelwagen', emptyText: 'Je winkelwagen is leeg.', checkoutLabel: 'Afrekenen', termsLabel: 'Ik ga akkoord met de algemene voorwaarden.' } } },
       { title: 'Bestelling', slug: 'bestelling', noindex: true, block: { id: 'status', type: 'commerce.order-status', variant: 'default', props: { paidText: 'Bedankt, je bestelling is betaald.', pendingText: 'We wachten op je betaling…', failedText: 'De betaling is niet gelukt.' } } }
     ]
     for (const shopPage of shopPages) {

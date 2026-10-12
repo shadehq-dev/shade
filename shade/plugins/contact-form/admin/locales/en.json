@@ -10,7 +10,8 @@
       "markUnread": "Mark unread",
       "reply": "Reply",
       "replySubject": "Your message",
-      "updateFailed": "Could not update the message"
+      "updateFailed": "Could not update the message",
+      "consent": "Consent given: “{text}”, {date}"
     },
     "sidebar": {
       "inbox": "Inbox"

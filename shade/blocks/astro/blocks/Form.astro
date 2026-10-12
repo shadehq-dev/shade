@@ -118,7 +118,13 @@ const autocomplete = { email: 'email', phone: 'tel' } as Record<string, string>
             values,
             website: form.querySelector<HTMLInputElement>('[name="website"]')?.value ?? '',
             elapsedMs: Date.now() - loadedAt,
-            ...(form.dataset.pageId ? { pageId: form.dataset.pageId } : {})
+            ...(form.dataset.pageId ? { pageId: form.dataset.pageId } : {}),
+            // The consent the visitor ticked, as the text they saw: kept with the submission (known issue 2.8).
+            ...(() => {
+              const box = form.querySelector<HTMLInputElement>('input[name="consent"]')
+              const text = box?.checked ? form.querySelector(`label[for="${box.id}"]`)?.textContent?.trim() : ''
+              return text ? { consent: text } : {}
+            })()
           })
         })
         if (response.ok) {

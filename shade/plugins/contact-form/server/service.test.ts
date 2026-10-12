@@ -147,6 +147,20 @@ describe.skipIf(!TEST_DATABASE_URL)('contact form', () => {
     expect(rows).toEqual(expect.arrayContaining([{ pageId: page.id, formBlockId: 'form1' }, { pageId: null, formBlockId: null }]))
   })
 
+  it('needs consent when the form asks for it, and keeps what the visitor ticked', async () => {
+    await setUp()
+    const page = await createEntry(admin(), 'pages', { data: { title: 'Privacy', slug: 'privacy-form', content: [
+      { id: 'asks', type: 'contact-form.form', variant: 'stacked', props: { headline: '', intro: '', submitLabel: 'Verstuur', successMessage: 'Bedankt!', consentLabel: 'Ik ga akkoord met de privacyverklaring.' } }
+    ] } })
+    await publishEntry(admin(), 'pages', page.id, {})
+    await expect(submit(visitor(), { ...message, pageId: page.id, formBlockId: 'asks' }, { ip: null })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'consent' }] })
+    await submit(visitor(), { ...message, pageId: page.id, formBlockId: 'asks', consent: 'Ik ga akkoord met de privacyverklaring.' }, { ip: null })
+    const { items } = await listSubmissions(admin(), {})
+    expect(items).toHaveLength(1)
+    expect(items[0]!.consent).toMatchObject({ text: 'Ik ga akkoord met de privacyverklaring.' })
+    expect(Date.now() - new Date(items[0]!.consent!.at).getTime()).toBeLessThan(60_000)
+  })
+
   it('lists, searches and marks messages, for people with the permissions', async () => {
     await setUp()
     await submit(visitor(), message, { ip: null })

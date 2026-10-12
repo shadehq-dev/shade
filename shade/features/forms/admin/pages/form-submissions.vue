@@ -63,6 +63,13 @@ const columns = computed<TableColumn<FormSubmission>[]>(() => [
     header: label,
     cell: ({ row }) => row.original.answers.find(answer => answer.label === label)?.value ?? ''
   })),
+  ...(submissions.value.items.some(submission => submission.consent)
+    ? [{
+        id: 'consent',
+        header: t('forms.submissions.consent'),
+        cell: ({ row }: { row: { original: FormSubmission } }) => row.original.consent ? `${row.original.consent.text} (${new Date(row.original.consent.at).toLocaleString()})` : ''
+      }]
+    : []),
   {
     id: 'actions',
     header: '',

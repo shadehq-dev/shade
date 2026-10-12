@@ -2,7 +2,7 @@ import { and, count, desc, eq, ilike, or, type SQL } from 'drizzle-orm'
 import * as z from 'zod'
 import type { ServiceContext } from '../../../platform/context'
 import type { Paginated } from '../../../platform/common'
-import { notFound, parseInput } from '../../../platform/errors'
+import { notFound, parseInput, validation } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
 import { likePattern, normalizeUuid, pageOf, toIso } from '../../../platform/service-helpers'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../../features/audit/server/audit'
@@ -33,17 +33,26 @@ const toSubmission = (row: Row): ContactSubmission => ({
   email: row.email,
   message: row.message,
   read: row.read,
+  consent: row.consent ?? null,
   createdAt: toIso(row.createdAt)
 })
 
-/** Whether a published page has a contact form block with this id (anything else is not trusted). */
-async function formOnPage(ctx: ServiceContext, pageId: string, blockId: string): Promise<boolean> {
+/** The contact form block with this id on a published page, or null (anything else is not trusted). */
+async function formOnPage(ctx: ServiceContext, pageId: string, blockId: string): Promise<{ props?: { consentLabel?: string } } | null> {
   const [row] = await ctx.db.select({ content: tables.pagesVersions.content })
     .from(tables.pages)
     .innerJoin(tables.pagesVersions, eq(tables.pages.publishedVersionId, tables.pagesVersions.id))
     .where(eq(tables.pages.id, pageId))
-  const visit = (nodes: unknown): boolean => Array.isArray(nodes) && nodes.some((node: { id?: string, type?: string, children?: unknown }) =>
-    (node.type === 'contact-form.form' && node.id === blockId) || visit(node.children))
+  type Node = { id?: string, type?: string, props?: { consentLabel?: string }, children?: unknown }
+  const visit = (nodes: unknown): Node | null => {
+    if (!Array.isArray(nodes)) return null
+    for (const node of nodes as Node[]) {
+      if (node.type === 'contact-form.form' && node.id === blockId) return node
+      const inner = visit(node.children)
+      if (inner) return inner
+    }
+    return null
+  }
   return visit(row?.content)
 }
 
@@ -54,7 +63,8 @@ async function formOnPage(ctx: ServiceContext, pageId: string, blockId: string):
  *   (return without storing; never tell bots they were caught).
  * - Rate limiting is the route's `rateLimit` option (5 per IP per 10 minutes); no counting here.
  * - `pageId`, when given, must be a published page containing a `contact-form.form` block with `formBlockId`
- *   (otherwise store null for both — do not fail the visitor).
+ *   (otherwise store null for both — do not fail the visitor). When that block asks for consent, VALIDATION
+ *   without it; the consent text and time are stored with the message.
  * - Store a keyed hash of the IP (`ctx.vault.hash`) only, never the raw IP.
  * - Audit `contact-form.submit` with actor null and `via: 'api'`; no message content in meta (personal data).
  * - After commit: the notification email (errors logged, never surfaced to the visitor).
@@ -63,7 +73,11 @@ export async function submit(ctx: ServiceContext, input: SubmitInput, meta: Subm
   const parsed = parseInput(SubmitInput, input)
   if (parsed.website || (parsed.elapsedMs !== undefined && parsed.elapsedMs < MIN_FILL_MS)) return { ok: true }
 
-  const pageId = parsed.pageId && parsed.formBlockId && await formOnPage(ctx, parsed.pageId, parsed.formBlockId) ? parsed.pageId : null
+  const block = parsed.pageId && parsed.formBlockId ? await formOnPage(ctx, parsed.pageId, parsed.formBlockId) : null
+  const pageId = block ? parsed.pageId! : null
+  // A form that asks for consent gets it, or nothing is stored (known issue 2.8). The text is the visitor's page
+  // language's, so it is kept as sent rather than compared with the block's (default-language) label.
+  if (block?.props?.consentLabel?.trim() && !parsed.consent) throw validation('Invalid input', [{ path: 'consent', message: 'Consent is required' }])
   const submission = await ctx.db.transaction(async (tx) => {
     const [row] = await tx.insert(contactFormSubmissions).values({
       pageId,
@@ -71,7 +85,8 @@ export async function submit(ctx: ServiceContext, input: SubmitInput, meta: Subm
       name: parsed.name,
       email: parsed.email,
       message: parsed.message,
-      ipHash: meta.ip && ctx.vault ? ctx.vault.hash(meta.ip) : null
+      ipHash: meta.ip && ctx.vault ? ctx.vault.hash(meta.ip) : null,
+      consent: parsed.consent ? { text: parsed.consent, at: new Date().toISOString() } : null
     }).returning()
     await recordAudit(tx, ctx, { action: 'contact-form.submit', targetType: 'contact-form-submission', targetId: row!.id, summary: 'Received a contact form message' })
     return toSubmission(row!)

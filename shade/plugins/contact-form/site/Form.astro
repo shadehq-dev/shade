@@ -83,7 +83,13 @@ const words = WORDS[(context.locale ?? '').slice(0, 2) as keyof typeof WORDS] ??
         website: String(data.get('website') ?? ''),
         elapsedMs: Date.now() - loadedAt,
         formBlockId: form.dataset.formBlockId,
-        ...(form.dataset.pageId ? { pageId: form.dataset.pageId } : {})
+        ...(form.dataset.pageId ? { pageId: form.dataset.pageId } : {}),
+        // The consent the visitor ticked, as the text they saw: kept with the message (known issue 2.8).
+        ...(() => {
+          const box = form.querySelector<HTMLInputElement>('input[name="consent"]')
+          const text = box?.checked ? form.querySelector(`label[for="${box.id}"]`)?.textContent?.trim() : ''
+          return text ? { consent: text } : {}
+        })()
       }
       button.disabled = true
       status.dataset.state = ''

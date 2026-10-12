@@ -112,7 +112,9 @@ export async function submitForm(ctx: ServiceContext, id: string, input: z.input
       formId: form.id,
       answers,
       pageId: parsed.pageId ?? null,
-      ipHash: meta.ip && ctx.vault ? ctx.vault.hash(meta.ip) : null
+      ipHash: meta.ip && ctx.vault ? ctx.vault.hash(meta.ip) : null,
+      // What the visitor ticked, and when (known issue 2.8).
+      consent: parsed.consent ? { text: parsed.consent, at: new Date().toISOString() } : null
     }).returning()
     await recordAudit(tx, ctx, { action: 'forms.submit', targetType: 'form', targetId: form.id, summary: `Received a submission of "${form.title}"` })
     return inserted!
@@ -151,6 +153,7 @@ const toSubmission = (row: typeof tables.formSubmissions.$inferSelect): FormSubm
   formId: row.formId,
   answers: row.answers,
   pageId: row.pageId,
+  consent: row.consent ?? null,
   createdAt: toIso(row.createdAt)
 })
 

@@ -75,9 +75,11 @@ describe.skipIf(!TEST_DATABASE_URL)('form builder', () => {
   it('takes a valid submission of a published form, and emails it', async () => {
     const { id, ids } = await form()
     const values = { [ids.Naam!]: 'Ann', [ids['E-mail']!]: 'ann@example.org', [ids.Dag!]: 'Zondag', [ids.Akkoord!]: true, extra: 'ignored' }
-    expect(await submitForm(ctx(null), id, { values, elapsedMs: 9000 }, { ip: '203.0.113.5' })).toEqual({ ok: true })
+    expect(await submitForm(ctx(null), id, { values, elapsedMs: 9000, consent: 'Ik ga akkoord.' }, { ip: '203.0.113.5' })).toEqual({ ok: true })
 
     const [row] = await test.db.select().from(tables.formSubmissions)
+    // The consent the visitor ticked is kept with the submission (known issue 2.8).
+    expect(row!.consent).toMatchObject({ text: 'Ik ga akkoord.', at: expect.any(String) })
     expect(row!.answers).toEqual([
       { id: ids.Naam, label: 'Naam', value: 'Ann' },
       { id: ids['E-mail'], label: 'E-mail', value: 'ann@example.org' },

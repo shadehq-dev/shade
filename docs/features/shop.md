@@ -158,7 +158,8 @@ blocks update on the `shade:cart` window event. There is no cart on the server u
   page's language, with the description "<site name> <order number>" and the return address
   `<site URL>/<order page>?order=<id>`. If starting the payment fails, the order is marked Failed and its stock
   released.
-- The terms checkbox is checked in the browser only; acceptance is not stored with the order.
+- The terms checkbox is required in the browser; its text and the time are stored with the order (`terms`) and
+  shown in the admin's order view ("Terms accepted: …").
 
 **After payment** (`onPaymentStatus`, called by the payments service for each new status)
 
@@ -271,7 +272,7 @@ API routes (`server/routes.ts`):
 - **Shipping per country or weight** isn't possible (one amount, free above a threshold); the country list (14 EU
   countries) is only in the cart block and not checked on the server.
 - Orders from before VAT was recorded show no VAT breakdown.
-- **No way to remove one customer's data** before the seven years end; the terms acceptance is not recorded.
+- **No way to remove one customer's data** before the seven years end. Terms acceptance is not checked on the server.
 - **SKU uniqueness is not enforced** across products (the help text says it should be unique). Two published
   variants with the same SKU share stock, and checkout picks one of them.
 - **Order page and languages.** The return address is always `<site URL>/<order page>` without a language prefix,
