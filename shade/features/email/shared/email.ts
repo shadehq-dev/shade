@@ -58,8 +58,11 @@ export const EmailLogEntry = z.object({
   subject: z.string(),
   /** What sent it: `contact-form`, `test`. */
   source: z.string(),
-  status: z.enum(['sent', 'failed']),
+  /** `retrying`: it failed and is tried again later; `failed`: every attempt failed. */
+  status: z.enum(['sent', 'failed', 'retrying']),
   error: z.string().nullable(),
+  /** How often it was tried. */
+  attempts: z.number().int(),
   createdAt: Timestamp
 })
 export type EmailLogEntry = z.infer<typeof EmailLogEntry>

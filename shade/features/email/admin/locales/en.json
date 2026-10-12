@@ -44,7 +44,8 @@
       "source": "From",
       "status": "Status",
       "sent": "Sent",
-      "failed": "Failed"
+      "failed": "Failed",
+      "retrying": "Retrying"
     }
   }
 }

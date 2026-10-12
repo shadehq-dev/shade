@@ -44,7 +44,8 @@
       "source": "Van",
       "status": "Status",
       "sent": "Verstuurd",
-      "failed": "Mislukt"
+      "failed": "Mislukt",
+      "retrying": "Wordt opnieuw geprobeerd"
     }
   }
 }

@@ -71,7 +71,7 @@ const columns = computed<TableColumn<EmailLogEntry>[]>(() => [
   {
     accessorKey: 'status',
     header: t('email.log.status'),
-    cell: ({ row }) => h(UBadge, { variant: 'subtle', color: row.original.status === 'sent' ? 'success' : 'error', title: row.original.error ?? undefined }, () => t(`email.log.${row.original.status}`))
+    cell: ({ row }) => h(UBadge, { variant: 'subtle', color: row.original.status === 'sent' ? 'success' : row.original.status === 'retrying' ? 'warning' : 'error', title: row.original.error ?? undefined }, () => t(`email.log.${row.original.status}`))
   }
 ])
 </script>
