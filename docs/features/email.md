@@ -138,6 +138,23 @@ example the visitor's name ("New message from Ann via …") or an order number.
 public forms, if any, belong to those features.
 
 **Retention.** Log entries older than 90 days are deleted automatically (at least 7; admins can change it). See [Data retention](retention.md).
+- **The log screen** pages by 20 and filters by status (*Sent*, *Retrying*, *Failed*). Each row shows what went
+  wrong as text under the status, a waiting mail its next try, and the source by name (*Form*, *Shop*,
+  *Invitation*, *Test email*…; a plugin's own source shows as it is called).
+- **Refusals are logged too.** A mail refused before sending, because email is not set up or the message is invalid,
+  gets a *Failed* entry with the reason before the error is thrown.
+- **Subjects** are at most 200 characters; every caller caps them (the shop's order mails too).
+- **Ready means it can send.** The stored secret the driver needs is opened to check it: after a change of the
+  server's `APP_SECRET` the screen says *Enter the secret again* instead of *Ready*. (`isEmailConfigured`, used by
+  plugins and services without the vault, only checks that a secret is stored.)
+- **Email cannot be switched off while it is needed** (decision 6): a change that leaves email unusable while visitor
+  accounts or a plugin that sends email is on is refused, naming them ("Email is still needed by visitor accounts:
+  switch them off first").
+- **Retries** run with the other core jobs on the API's admin role; a `public`-only process queues mails but does not
+  retry them (the documented deployment always runs the admin role).
+- **The test email** is written in the admin language of whoever sends it.
+- Another mail API is another driver, written when a client needs one (decision
+  [0020](../decisions/0020-email-icons-search.md)).
 
 ## For developers
 
@@ -181,25 +198,10 @@ Wrap it in `try/catch` when the visitor's action must succeed regardless (as eve
   password field is empty again; a test to a non-existent server shows the failure toast and a **Failed** row in
   the log.
 - Callers have their own tests (visitors, forms, the plugins).
+- `email.test.ts` also: refusals logged and the log filtered by status, with the next try; switching email off
+  refused while visitor accounts need it; a secret that cannot be opened; the test email in Dutch.
+- `e2e/tests/email.spec.ts` also: the error as text, the named source, and the status filter.
 
 ## Open points
 
-- **The log screen shows only the 20 newest entries.** The API pages (`page`, `perPage`), but the screen has no
-  pagination or filter.
-- **Error text is only a tooltip** on the status badge, which is hard to find and not reachable by touch.
-- **"From" column** shows the source (`forms`, `appointments`), not the sender; the label can be misread. Source
-  values are shown raw, not translated.
-- **Refusals before sending are not logged**: "not set up" (CONFLICT) and invalid messages (VALIDATION) throw before
-  the log entry, so they appear only in the server console.
-- **Commerce subject is not capped** at 200 characters (other callers slice it); a very long site name would make
-  the order mails fail validation and be skipped silently.
-- **"Configured" does not check secrets can be opened.** After an `APP_SECRET` change the screen still says
-  **Ready**; SMTP then tries without a password and Brevo fails with "the Brevo API key is missing".
-- **Switching email off later** is not guarded: visitor accounts and email-dependent plugins stay on, and their
-  mails fail (logged to the console only).
-- **Retries run only on the admin role**, so a `public`-only process queues but never retries; and a mail that is
-  waiting is not shown with its next attempt time in the log.
-- **The test email is always English.**
-- **Intro text is stale**: it says order mails come "later", but the commerce plugin sends them now.
-- Another mail API is another driver, to be written when a client needs one (decision
-  [0020](../decisions/0020-email-icons-search.md)).
+None known.

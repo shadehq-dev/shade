@@ -81,6 +81,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     process.exit(1)
   }
   const value = parsed.data
+  const visitorUrl = (value.SHADE_VISITOR_URL || value.PUBLIC_URL).replace(/\/+$/, '')
+  // Visitor emails link to `visitorUrl`, and the sign-in cookie is set there: it must be the site's host (decisions
+  // 0014, 0016). Said at start, since visitor accounts are switched on in the CMS, not here. Ports may differ (local).
+  const siteHost = new URL(value.SITE_URL).hostname
+  if (new URL(visitorUrl).hostname !== siteHost) {
+    console.warn(`[config] Visitor accounts: links and the sign-in cookie go to ${new URL(visitorUrl).host}, not the site (${siteHost}). Set SHADE_VISITOR_URL to SITE_URL when visitors have accounts.`)
+  }
   return {
     ...value,
     STORAGE_LOCAL_ROOT: resolve(value.STORAGE_LOCAL_ROOT),
@@ -89,7 +96,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     serveAdmin: value.SHADE_API_ROLE !== 'public',
     servePublic: value.SHADE_API_ROLE !== 'admin',
     siteOrigin: new URL(value.SITE_URL).origin,
-    visitorUrl: (value.SHADE_VISITOR_URL || value.PUBLIC_URL).replace(/\/+$/, ''),
+    visitorUrl,
     storageBaseUrl: value.STORAGE_PUBLIC_BASE_URL || `${value.PUBLIC_URL.replace(/\/+$/, '')}/uploads`
   }
 }

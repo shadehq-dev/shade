@@ -8,14 +8,20 @@ import type { Paginated } from '../../../../platform/common'
  * the driver's settings, a test email, and the log of what was sent. Secrets are never shown: a field says
  * whether one is stored; typing replaces it.
  */
-const { t } = useI18n()
+const { t, te, locale } = useI18n()
 const can = useCan()
 const toast = useToast()
 useSeoMeta({ title: () => t('email.title') })
 
 const { data: view, refresh } = await useFetch<EmailSettingsView>('/api/email/settings')
+/** The log: newest first, 20 per page, optionally one status. */
+const logPage = ref(1)
+const logStatus = ref<'all' | EmailLogEntry['status']>('all')
+watch(logStatus, () => {
+  logPage.value = 1
+})
 const { data: log, refresh: refreshLog } = await useFetch<Paginated<EmailLogEntry>>('/api/email/log', {
-  query: { perPage: 20 },
+  query: computed(() => ({ perPage: 20, page: logPage.value, ...(logStatus.value !== 'all' ? { status: logStatus.value } : {}) })),
   default: () => ({ items: [], total: 0, page: 1, perPage: 20 })
 })
 
@@ -63,15 +69,29 @@ async function sendTest() {
 }
 
 const UBadge = resolveComponent('UBadge')
+const statusFilter = computed(() => [
+  { label: t('email.log.allStatuses'), value: 'all' },
+  { label: t('email.log.sent'), value: 'sent' },
+  { label: t('email.log.retrying'), value: 'retrying' },
+  { label: t('email.log.failed'), value: 'failed' }
+])
+/** What sent it, translated where the admin knows the name (plugins may add their own). */
+const sourceLabel = (source: string) => (te(`email.log.sources.${source}`) ? t(`email.log.sources.${source}`) : source)
+const at = (iso: string) => new Date(iso).toLocaleString(locale.value, { dateStyle: 'short', timeStyle: 'short' })
 const columns = computed<TableColumn<EmailLogEntry>[]>(() => [
   { accessorKey: 'createdAt', header: t('email.log.when'), cell: ({ row }) => timeAgo(row.original.createdAt) },
   { accessorKey: 'subject', header: t('email.log.subject') },
   { accessorKey: 'to', header: t('email.log.to'), cell: ({ row }) => row.original.to.join(', ') },
-  { accessorKey: 'source', header: t('email.log.source') },
+  { accessorKey: 'source', header: t('email.log.source'), cell: ({ row }) => sourceLabel(row.original.source) },
   {
     accessorKey: 'status',
     header: t('email.log.status'),
-    cell: ({ row }) => h(UBadge, { variant: 'subtle', color: row.original.status === 'sent' ? 'success' : row.original.status === 'retrying' ? 'warning' : 'error', title: row.original.error ?? undefined }, () => t(`email.log.${row.original.status}`))
+    // The reason is shown as text (not only a tooltip), with the next attempt of a mail that waits.
+    cell: ({ row }) => h('div', { class: 'flex flex-col items-start gap-1' }, [
+      h(UBadge, { variant: 'subtle', color: row.original.status === 'sent' ? 'success' : row.original.status === 'retrying' ? 'warning' : 'error' }, () => t(`email.log.${row.original.status}`)),
+      row.original.nextAttemptAt ? h('span', { class: 'text-xs text-muted' }, t('email.log.nextAttempt', { time: at(row.original.nextAttemptAt) })) : null,
+      row.original.error ? h('span', { 'class': 'max-w-80 text-xs whitespace-normal text-error', 'data-testid': 'email-error' }, row.original.error) : null
+    ])
   }
 ])
 </script>
@@ -94,7 +114,7 @@ const columns = computed<TableColumn<EmailLogEntry>[]>(() => [
             v-else
             color="warning"
             variant="subtle"
-            :label="t('email.notSetUp')"
+            :label="view?.secretUnreadable ? t('email.secretUnreadable') : t('email.notSetUp')"
           />
           <UButton
             v-if="!readonly"
@@ -208,9 +228,18 @@ const columns = computed<TableColumn<EmailLogEntry>[]>(() => [
         </UPageCard>
 
         <section class="flex flex-col gap-2">
-          <h2 class="font-semibold text-highlighted">
-            {{ t('email.log.title') }}
-          </h2>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="font-semibold text-highlighted">
+              {{ t('email.log.title') }}
+            </h2>
+            <USelect
+              v-model="logStatus"
+              :items="statusFilter"
+              value-key="value"
+              class="w-44"
+              :aria-label="t('email.log.status')"
+            />
+          </div>
           <!-- Focusable, so the log scrolls by keyboard too. -->
           <UTable
             :data="log.items"
@@ -219,6 +248,9 @@ const columns = computed<TableColumn<EmailLogEntry>[]>(() => [
             tabindex="0"
             :aria-label="t('email.log.title')"
           />
+          <div v-if="log.total > log.perPage" class="flex justify-end">
+            <UPagination v-model:page="logPage" :items-per-page="log.perPage" :total="log.total" />
+          </div>
         </section>
       </div>
     </template>

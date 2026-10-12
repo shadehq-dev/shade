@@ -9,6 +9,8 @@ import { pageOf, toIso } from '../../../platform/service-helpers'
 import { recordAudit } from '../../audit/server/audit'
 import { readServiceSecrets, readServiceSettings, writeServiceSettings } from '../../services/server/settings'
 import { readSiteSettings } from '../../settings/server/settings'
+import { catalogPlugins } from '../../../platform/plugins/loader'
+import { isPluginOn } from '../../../platform/plugins/switch'
 import { EmailLogQuery, EmailMessage, EmailSettings, SendTestEmailInput, UpdateEmailSettingsInput, type EmailLogEntry, type EmailSettingsView } from '../shared/email'
 import { createBrevoDriver } from './drivers/brevo'
 import { createSmtpDriver } from './drivers/smtp'
@@ -36,21 +38,49 @@ export async function isEmailConfigured(db: DbOrTx): Promise<boolean> {
   return isConfigured(settings, secrets)
 }
 
-/** The email settings, without secrets. Permission: `settings.read`. */
+/**
+ * The email settings, without secrets. Permission: `settings.read`. The stored secret the driver needs is also
+ * opened (with the vault): one that can no longer be read counts as missing (`secretUnreadable`).
+ */
 export async function getEmailSettings(ctx: ServiceContext): Promise<EmailSettingsView> {
   assertCan(ctx.actor, 'settings.read')
   const { settings, secrets } = await stored(ctx.db)
-  return { settings, secrets, configured: isConfigured(settings, secrets) }
+  const needed = settings?.driver === 'brevo' ? (secrets.brevoApiKey ? 'brevoApiKey' : null) : (settings && secrets.smtpPassword ? 'smtpPassword' : null)
+  const secretUnreadable = needed !== null && !(await readServiceSecrets(ctx, SERVICE, [needed]))[needed]
+  return { settings, secrets, configured: isConfigured(settings, secrets) && !secretUnreadable, secretUnreadable }
+}
+
+/** What needs email right now (decision 6): visitor accounts, and plugins that are on and use it. */
+async function emailDependants(db: DbOrTx): Promise<{ visitors: boolean, plugins: boolean }> {
+  const visitors = (await readServiceSettings(db, 'visitor-accounts')).settings as { enabled?: boolean } | null
+  return {
+    visitors: !!visitors?.enabled,
+    plugins: catalogPlugins().some(plugin => plugin.services?.includes('email') && isPluginOn(plugin.name))
+  }
 }
 
 /**
  * Saves the email settings. Permission: `settings.update`. Secrets: a string replaces the stored one, `null`
  * removes it, absent keeps it. Audit `settings.update` naming the changed secrets, never their values.
+ * CONFLICT when the change leaves email unusable while something needs it (decision 6): visitor accounts, or a
+ * plugin that sends email, must be switched off first.
  */
 export async function updateEmailSettings(ctx: ServiceContext, input: z.input<typeof UpdateEmailSettingsInput>): Promise<EmailSettingsView> {
   assertCan(ctx.actor, 'settings.update')
   const { smtpPassword, brevoApiKey, ...settings } = parseInput(UpdateEmailSettingsInput, input)
   await ctx.db.transaction(async (tx) => {
+    const before = await stored(tx)
+    const after = {
+      smtpPassword: smtpPassword === undefined ? before.secrets.smtpPassword : !!smtpPassword,
+      brevoApiKey: brevoApiKey === undefined ? before.secrets.brevoApiKey : !!brevoApiKey
+    }
+    if (isConfigured(before.settings, before.secrets) && !isConfigured(settings, after)) {
+      // Fixed messages, so the admin can show them in Dutch too.
+      const { visitors, plugins } = await emailDependants(tx)
+      if (visitors && plugins) throw conflict('Email is still needed by visitor accounts and a plugin that sends email: switch them off first')
+      if (visitors) throw conflict('Email is still needed by visitor accounts: switch them off first')
+      if (plugins) throw conflict('Email is still needed by a plugin that sends email: switch it off first')
+    }
     const changedSecrets = await writeServiceSettings(tx, ctx, SERVICE, settings, { smtpPassword, brevoApiKey })
     await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'service', targetId: SERVICE, summary: `Updated the email settings (${settings.driver})`, meta: { secrets: changedSecrets } })
   })
@@ -104,11 +134,29 @@ const reasonOf = (error: unknown) => (error instanceof Error ? error.message : S
  *   with its message, and `retryEmails` tries again on the schedule of `EMAIL_RETRY_DELAYS_MS`. The caller is not
  *   told; it carries on as if the email went out later.
  * - The test email is never retried: its failure is thrown, so the admin sees what is wrong with the settings.
+ * - A refusal before sending (not set up, an invalid message) is logged as `failed` too, then thrown, so the Email
+ *   screen shows mails that never left.
  */
 export async function sendEmail(ctx: ServiceContext, input: z.input<typeof EmailMessage>, source: string): Promise<void> {
-  const message = parseInput(EmailMessage, input)
+  const refused = async (error: unknown) => {
+    const raw = (input ?? {}) as { to?: unknown, subject?: unknown }
+    await ctx.db.insert(tables.emailLog).values({
+      to: Array.isArray(raw.to) ? raw.to.filter((value): value is string => typeof value === 'string').slice(0, 50) : [],
+      subject: typeof raw.subject === 'string' ? raw.subject.slice(0, 200) : '',
+      source,
+      status: 'failed',
+      error: reasonOf(error)
+    })
+    return error
+  }
+  let message: z.output<typeof EmailMessage>
+  try {
+    message = parseInput(EmailMessage, input)
+  } catch (error) {
+    throw await refused(error)
+  }
   const { settings, secrets } = await stored(ctx.db)
-  if (!settings || (!ctx.mail && !isConfigured(settings, secrets))) throw conflict('Email is not set up')
+  if (!settings || (!ctx.mail && !isConfigured(settings, secrets))) throw await refused(conflict('Email is not set up'))
   try {
     await (await driverFor(ctx, settings)).send({ ...message, from: { name: settings.fromName, address: settings.fromAddress } })
   } catch (error) {
@@ -175,8 +223,13 @@ export const EMAIL_RETRY_JOB = {
 export async function sendTestEmail(ctx: ServiceContext, input: z.input<typeof SendTestEmailInput>): Promise<{ ok: true }> {
   assertCan(ctx.actor, 'settings.update')
   const { to } = parseInput(SendTestEmailInput, input)
+  // In the admin language of whoever sends it.
+  const [user] = ctx.actor ? await ctx.db.select({ locale: tables.users.locale }).from(tables.users).where(eq(tables.users.id, ctx.actor.id)) : []
+  const words = user?.locale === 'nl'
+    ? { subject: 'SHADE-testmail', text: 'Dit is een testmail van je SHADE-site. E-mail werkt.' }
+    : { subject: 'SHADE test email', text: 'This is a test email from your SHADE site. Email works.' }
   try {
-    await sendEmail(ctx, { to: [to], subject: 'SHADE test email', text: 'This is a test email from your SHADE site. Email works.' }, 'test')
+    await sendEmail(ctx, { to: [to], ...words }, 'test')
   } catch (error) {
     if (error instanceof Error && error.name !== 'ShadeError') throw conflict(`Sending failed: ${error.message}`)
     throw error
@@ -189,12 +242,23 @@ export async function listEmailLog(ctx: ServiceContext, query: z.input<typeof Em
   assertCan(ctx.actor, 'settings.read')
   const parsed = parseInput(EmailLogQuery, query)
   const { limit, offset } = pageOf(parsed)
+  const where = parsed.status ? eq(tables.emailLog.status, parsed.status) : undefined
   const [rows, [total]] = await Promise.all([
-    ctx.db.select().from(tables.emailLog).orderBy(desc(tables.emailLog.createdAt)).limit(limit).offset(offset),
-    ctx.db.select({ value: count() }).from(tables.emailLog)
+    ctx.db.select().from(tables.emailLog).where(where).orderBy(desc(tables.emailLog.createdAt)).limit(limit).offset(offset),
+    ctx.db.select({ value: count() }).from(tables.emailLog).where(where)
   ])
   return {
-    items: rows.map(row => ({ id: row.id, to: row.to, subject: row.subject, source: row.source, status: row.status as 'sent' | 'failed' | 'retrying', error: row.error, attempts: row.attempts, createdAt: toIso(row.createdAt) })),
+    items: rows.map(row => ({
+      id: row.id,
+      to: row.to,
+      subject: row.subject,
+      source: row.source,
+      status: row.status as 'sent' | 'failed' | 'retrying',
+      error: row.error,
+      attempts: row.attempts,
+      nextAttemptAt: row.status === 'retrying' && row.nextAttemptAt ? toIso(row.nextAttemptAt) : null,
+      createdAt: toIso(row.createdAt)
+    })),
     total: total?.value ?? 0,
     page: parsed.page,
     perPage: parsed.perPage

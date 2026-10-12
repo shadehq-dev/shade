@@ -5,6 +5,7 @@ import type { Database } from '../../../platform/db'
 import { hashPassword, verifyPassword } from '../../users/server/crypto'
 import { visitorAccounts, visitors, visitorSessions, visitorVerifications } from './visitors.sql'
 import { INTERNAL_NETWORKS } from '../../../platform/internal-networks'
+import { recordAudit } from '../../audit/server/audit'
 
 /** How long a visitor stays signed in without activity. */
 export const VISITOR_SESSION_TTL_SECONDS = 60 * 60 * 24 * 30
@@ -34,12 +35,17 @@ export interface VisitorAuthOptions {
   rateLimit?: boolean
 }
 
+/** How recent a visitor's sign-in must be to delete their account without the password. */
+export const VISITOR_FRESH_SECONDS = 60 * 60
+
 /**
  * Better Auth for visitors (decision 0016): sign-up with a confirmed email address, password sign-in, password
  * reset by email, and deleting one's own account. A separate instance from the editors': own tables (`visitor_*`),
  * own cookie (`shade_visitor.*`), own signing key, mounted only on the public role at `/api/visitor/auth/*`.
  * - Visitors can sign in only after confirming their email; the link signs them in.
  * - Built-in rate limiting; telemetry off.
+ * - Deleting one's own account needs a session younger than an hour (`freshAge`), or the password; it is audited
+ *   like an admin's delete, without the address.
  */
 export function createVisitorAuth(options: VisitorAuthOptions) {
   const url = new URL(options.baseURL)
@@ -58,7 +64,8 @@ export function createVisitorAuth(options: VisitorAuthOptions) {
       modelName: 'visitors',
       deleteUser: { enabled: true }
     },
-    session: { modelName: 'visitorSessions', expiresIn: VISITOR_SESSION_TTL_SECONDS, updateAge: 60 * 60 * 24 },
+    // A session older than an hour cannot delete the account without the password (Better Auth's `freshAge`).
+    session: { modelName: 'visitorSessions', expiresIn: VISITOR_SESSION_TTL_SECONDS, updateAge: 60 * 60 * 24, freshAge: VISITOR_FRESH_SECONDS },
     account: { modelName: 'visitorAccounts' },
     verification: { modelName: 'visitorVerifications' },
     emailAndPassword: {
@@ -78,6 +85,16 @@ export function createVisitorAuth(options: VisitorAuthOptions) {
       sendVerificationEmail: async ({ user, url: link }) => options.sendMail({ kind: 'verify', to: user.email, name: user.name, url: link })
     },
     rateLimit: { enabled: options.rateLimit ?? true, window: 60, max: 30 },
+    databaseHooks: {
+      user: {
+        delete: {
+          // A visitor deleting their own account: in the audit log like an admin's delete (no address: it is gone).
+          after: async (visitor) => {
+            await recordAudit(options.db, { actor: null, via: 'api' }, { action: 'settings.update', targetType: 'visitor', targetId: visitor.id, summary: 'A visitor deleted their own account' })
+          }
+        }
+      }
+    },
     advanced: {
       cookiePrefix: 'shade_visitor',
       useSecureCookies: url.protocol === 'https:',

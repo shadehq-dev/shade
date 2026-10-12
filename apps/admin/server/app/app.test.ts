@@ -15,6 +15,23 @@ function app(env: Record<string, string> = {}) {
 }
 
 describe('api app', () => {
+  it('warns when visitor links would not go to the site', () => {
+    const warnings: string[] = []
+    const warn = vi.spyOn(console, 'warn').mockImplementation((message: string) => void warnings.push(message))
+    try {
+      const base = { DATABASE_URL: 'postgres://x', APP_SECRET: 'x'.repeat(32), PUBLIC_URL: 'https://cms.example.org', SITE_URL: 'https://example.org' }
+      loadConfig(base)
+      expect(warnings).toEqual(['[config] Visitor accounts: links and the sign-in cookie go to cms.example.org, not the site (example.org). Set SHADE_VISITOR_URL to SITE_URL when visitors have accounts.'])
+      warnings.length = 0
+      expect(loadConfig({ ...base, SHADE_VISITOR_URL: 'https://example.org' }).visitorUrl).toBe('https://example.org')
+      // Locally the ports differ, the host does not.
+      loadConfig({ DATABASE_URL: 'postgres://x', APP_SECRET: 'x'.repeat(32) })
+      expect(warnings).toEqual([])
+    } finally {
+      warn.mockRestore()
+    }
+  })
+
   it('refuses to start with S3 storage but no bucket, keys or public URL', () => {
     const errors: string[] = []
     const error = vi.spyOn(console, 'error').mockImplementation((message: string) => void errors.push(message))

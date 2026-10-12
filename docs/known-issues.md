@@ -48,12 +48,11 @@ UI wording, missing filters, test gaps, stale comments and edge cases. They are 
 | [Consent banner](features/consent.md#open-points) | 2 | [Request protection](features/protection.md#open-points) | 11 |
 | [Data sources](features/data-sources.md#open-points) | 10 | [Retention](features/retention.md#open-points) | 3 |
 | [Drafts and history](features/versions.md#open-points) | 12 | [Scheduling](features/scheduling.md#open-points) | 9 |
-| [Email](features/email.md#open-points) | 11 | [Shop](features/shop.md#open-points) | 13 |
-| [Field types](features/fields.md#open-points) | 1 | [The website](features/website.md#open-points) | 6 |
-| [Forms](features/forms.md#open-points) | 6 | [Theme and settings](features/theme.md#open-points) | 1 |
-| [Header and footer](features/layout.md#open-points) | 1 | [Users and roles](features/users.md#open-points) | 2 |
-| [Languages](features/languages.md#open-points) | 1 | [Visitor accounts](features/visitors.md#open-points) | 8 |
-| [Media](features/media.md#open-points) | 2 | — | — |
+| [Field types](features/fields.md#open-points) | 1 | [Shop](features/shop.md#open-points) | 13 |
+| [Forms](features/forms.md#open-points) | 6 | [The website](features/website.md#open-points) | 6 |
+| [Header and footer](features/layout.md#open-points) | 1 | [Theme and settings](features/theme.md#open-points) | 1 |
+| [Languages](features/languages.md#open-points) | 1 | [Users and roles](features/users.md#open-points) | 2 |
+| [Media](features/media.md#open-points) | 2 | [Visitor accounts](features/visitors.md#open-points) | 2 |
 
 ## Fixed
 
@@ -175,3 +174,7 @@ Items keep their numbers when they are fixed, so references to them stay valid.
   *Changed since publishing* filter; the Account block only with visitor accounts, linking in the page's language
   (decision 22); Download under Media; translated item address and SEO hints; the icon not translated; removing a
   language keeps its text (tested); the layout preview finds the home page directly; the footer's current year.
+- Section 5, Email and Visitor accounts: the log pages and filters, shows the error and next try as text, names the
+  source; refusals are logged; capped shop subjects; *Ready* checks the secret opens; email cannot be switched off
+  while needed (decision 6); the test email in the admin's language; self-deletion audited with an explicit
+  `freshAge`; a start-up warning for a visitor URL off the site.

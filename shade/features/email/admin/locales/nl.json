@@ -1,7 +1,7 @@
 {
   "email": {
     "title": "E-mail",
-    "intro": "Hoe de site e-mail verstuurt: meldingen van formulieren, berichten aan bezoekers en later ordermails.",
+    "intro": "Hoe de site e-mail stuurt: formuliermeldingen, berichten aan bezoekers, bestelmails van de winkel, en uitnodigingen en wachtwoordlinks voor redacteuren.",
     "ready": "Klaar",
     "notSetUp": "Niet ingesteld",
     "sender": "Afzender",
@@ -41,11 +41,25 @@
       "when": "Wanneer",
       "subject": "Onderwerp",
       "to": "Aan",
-      "source": "Van",
+      "source": "Bron",
       "status": "Status",
       "sent": "Verstuurd",
       "failed": "Mislukt",
-      "retrying": "Wordt opnieuw geprobeerd"
-    }
+      "retrying": "Wordt opnieuw geprobeerd",
+      "allStatuses": "Alle statussen",
+      "nextAttempt": "Volgende poging {time}",
+      "sources": {
+        "forms": "Formulier",
+        "appointments": "Afspraken",
+        "commerce": "Winkel",
+        "test": "Testmail",
+        "invitation": "Uitnodiging",
+        "password-reset": "Wachtwoordherstel",
+        "email-change": "E-mailwijziging",
+        "plugins": "Plug-ins",
+        "visitor-accounts": "Bezoekersaccounts"
+      }
+    },
+    "secretUnreadable": "Vul het geheim opnieuw in"
   }
 }
