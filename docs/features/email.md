@@ -70,16 +70,15 @@ Every caller passes a `source`, shown in the log's **From** column. Verified in 
 | `password-reset`, `invitation` | [Signing in](sign-in.md), [Users](users.md) (`shade/features/users/server/password-links.ts`) | the editor | *Forgot your password*; *Send invitation* | the editor's admin language, else the site's default |
 | `visitor-accounts` | [Visitor accounts](visitors.md) (`sendVisitorMail`) | the visitor | sign-up confirmation, password reset | site's default language: Dutch if it starts with `nl`, otherwise English |
 | `forms` | [Forms](forms.md) (`submitForm`) | the form's notification addresses | a visitor submits a form | each recipient's language: an editor's admin language, else the site's default (Dutch or English); reply-to is the first filled-in email field |
-| `contact-form` | Contact form plugin | the plugin's "Send messages to" addresses | a new message | each recipient's language: an editor's admin language, else the site's default (Dutch or English); reply-to is the visitor |
 | `appointments` | Appointments plugin | the visitor; and the business's recipients | booked; canceled (visitor only) | visitor: their booking language, else the site default (Dutch or English); business: each recipient's language (as for forms) |
 | `commerce` | Commerce plugin | the customer; and the shop's notification addresses | an order is paid | customer: order language, else site default (Dutch or English); shop: each recipient's language (as for forms) |
 
-**Language of emails to the business.** Forms, contact form, appointments and order notifications go out once per
+**Language of emails to the business.** Form, appointment and order notifications go out once per
 language: an address that belongs to an editor who chose an admin language gets that language (`users.locale`,
 saved when they switch, or when they first open the admin); any other address gets the site's default language
 (`languageGroups` in `shade/features/email/server/email.ts`).
 
-Callers that have no recipients skip the mail (forms, contact form, the business side of appointments and orders).
+Callers that have no recipients skip the mail (forms, the business side of appointments and orders).
 
 ## On the website
 
@@ -97,7 +96,7 @@ name; for Brevo a stored API key. An SMTP password is not required (servers with
 - `sendEmail` refuses with CONFLICT ("Email is not set up"); nothing is logged.
 - Visitor accounts cannot be switched on ("Set up email first: visitors confirm their address by email"); the
   switch on the Visitors screen is disabled with an explanation.
-- Plugins that declare `services: ['email']` (contact form, appointments, commerce) show "Needs setup" with
+- Plugins that declare `services: ['email']` (appointments, commerce) show "Needs setup" with
   "Set up first:" on the Plugins page and cannot be switched on.
 
 **Settings validation** (`shade/features/email/shared/email.ts`):
@@ -188,7 +187,7 @@ Wrap it in `try/catch` when the visitor's action must succeed regardless (as eve
 - **The log screen shows only the 20 newest entries.** The API pages (`page`, `perPage`), but the screen has no
   pagination or filter.
 - **Error text is only a tooltip** on the status badge, which is hard to find and not reachable by touch.
-- **"From" column** shows the source (`forms`, `contact-form`), not the sender; the label can be misread. Source
+- **"From" column** shows the source (`forms`, `appointments`), not the sender; the label can be misread. Source
   values are shown raw, not translated.
 - **Refusals before sending are not logged**: "not set up" (CONFLICT) and invalid messages (VALIDATION) throw before
   the log entry, so they appear only in the server console.

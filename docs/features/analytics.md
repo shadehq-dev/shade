@@ -129,8 +129,7 @@ decisions say; it is not legal advice.
 - Site: `PublicSiteData.analytics` is filled by `getSiteData` in `shade/features/publishing/server/public.ts`; the
   script is in `apps/site/src/layouts/Base.astro`.
 - `analytics` is a reserved name that plugins may not take (`shade/platform/plugins/loader.ts`).
-- Layer: core today, listed as "Core (a plugin candidate)" in the feature index; see
-  [plugins](../plugins.md) and [decision 0011](../decisions/0011-switchable-plugins.md) for the plugin model.
+- Layer: core, a foundation service (decisions 0012 and 0025: not a plugin candidate).
 
 ## Tests
 
@@ -147,8 +146,6 @@ decisions say; it is not legal advice.
 ## Open points
 
 - No retention limit or delete for the daily counts and referrers; they grow by one row per page per day.
-- The feature index calls analytics "a plugin candidate"; decision 0012 lists it as a foundation service in core.
-  No decision records a move to a plugin.
 - Visitors per page are summed over days, so on the top-pages table they are daily visitors added up, like the
   totals.
 - A path is counted even if no such page exists (any path starting with `/` outside the excluded prefixes), so

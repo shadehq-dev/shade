@@ -30,7 +30,6 @@ goes and that orders stay. Nothing found: "Nothing is kept about …". The file 
 | Website account | `visitor-account` | the account's address | deleted, with its sessions |
 | Form submissions | `form-submissions` | any answer equal to the address | deleted |
 | Emails sent to them | `email-log` | the log's recipients | deleted |
-| Contact form messages | `contact-form.messages` | the sender's address | deleted |
 | Appointments | `appointments.appointments` | the booking's address | deleted; upcoming ones free their time |
 | Orders | `commerce.orders` | the customer's address | **kept**: bookkeeping records, seven years by law (then deleted by [retention](retention.md)) |
 

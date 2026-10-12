@@ -3,21 +3,21 @@
 A plugin adds a self-contained feature to SHADE — tables, API routes, admin pages, permissions, blocks,
 collections, MCP tools, lifecycle hooks and jobs — without touching core (decision 0011). Every plugin lives in
 `shade/plugins/<name>/`, ships in every build and is listed in `shade/plugins/catalog.ts`. The reference plugin
-is `shade/plugins/contact-form`.
+is `shade/plugins/appointments`.
 
 ## Layout
 
 The same parts as a core feature (decision 0009), plus the manifest and the plugin's own migrations:
 
 ```
-shade/plugins/contact-form/
+shade/plugins/appointments/
   plugin.ts             definePlugin({ … }) — the manifest (default export)
   plugin.test.ts        the manifest passes validatePlugin
   drizzle.config.ts     own migrations, own history table (run by shade/scripts/plugins-db.mjs)
   migrations/
   shared/               browser-safe: action names (+ ActionRegistry augmentation), Zod schemas, block definitions
-  server/               contact-form.sql.ts (tables, prefixed contact_form_), service, routes, MCP tools, email
-  admin/                InboxPage.vue, locales/{en,nl}.json (Nuxt UI components and admin composables are
+  server/               appointments.sql.ts (tables, prefixed appointments_), service, routes, email
+  admin/                AppointmentsPage.vue, locales/{en,nl}.json (Nuxt UI components and admin composables are
                         auto-imported, like in apps/admin)
   site/                 Astro components for its blocks, collected in shade/plugins/site.ts
 ```
@@ -29,16 +29,16 @@ plugin; plugins build on core.
 
 ```ts
 export default definePlugin({
-  name: 'contact-form',            // kebab-case; prefixes everything below
+  name: 'appointments',            // kebab-case; prefixes everything below
   version: '0.1.0',
   description: '…',
-  db: { tables: { contactFormSubmissions }, migrationsFolder: 'migrations' },
-  server: { routes },              // /api/plugins/contact-form/… and /api/visitor/contact-form/… (public)
-  admin: { pages: [{ path: '/plugins/contact-form/inbox', file: 'src/admin/InboxPage.vue' }], sidebar: [...] },
-  permissions: { actions: CONTACT_FORM_ACTIONS, grants: { editor: [...] } },
-  blocks: { definitions: [contactFormBlock] },
-  mcp: { tools: [listSubmissionsTool] },
-  hooks: { onPublish: async (ctx, { page }) => { … } }
+  db: { tables: { appointmentsBookings }, migrationsFolder: 'migrations' },
+  server: { routes },              // /api/plugins/appointments/… and /api/visitor/appointments/… (public)
+  admin: { pages: [{ path: '/plugins/appointments/appointments', file: 'admin/AppointmentsPage.vue' }], sidebar: [...] },
+  permissions: { actions: APPOINTMENTS_ACTIONS, grants: { editor: [...] } },
+  blocks: { definitions: [bookingBlock] },
+  guards: async (ctx) => [...],     // block or warn before it is switched off
+  retention: [...], personalData: [...]
 })
 ```
 
@@ -53,25 +53,25 @@ bundle. The admin build resolves page files against `plugins/`; the server resol
 
 | Thing | Rule | Example |
 | --- | --- | --- |
-| Plugin name | kebab-case, not a core namespace | `contact-form` |
-| Tables | `<snake_name>_…` | `contact_form_submissions` |
-| Actions | `<name>.<resource>.<verb>` | `contact-form.submissions.read` |
-| Block types | `<name>.<block>` | `contact-form.form` |
-| Routes | `/api/plugins/<name>/` (session/token), `/api/visitor/<name>/` (public) | `/api/visitor/contact-form/submit` |
-| Admin pages | under `/plugins/<name>/` | `/plugins/contact-form/inbox` |
-| MCP tools | `<snake_name>_…` | `contact_form_list_submissions` |
+| Plugin name | kebab-case, not a core namespace | `appointments` |
+| Tables | `<snake_name>_…` | `appointments_bookings` |
+| Actions | `<name>.<verb>` or `<name>.<resource>.<verb>` | `appointments.read`, `commerce.orders.manage` |
+| Block types | `<name>.<block>` | `appointments.booking` |
+| Routes | `/api/plugins/<name>/` (session/token), `/api/visitor/<name>/` (public) | `/api/visitor/appointments/book` |
+| Admin pages | under `/plugins/<name>/` | `/plugins/appointments/appointments` |
+| MCP tools | `<snake_name>_…` | `commerce_list_orders` |
 
 ## Permissions
 
 Actions are type-safe through declaration merging. Declare them once, next to the runtime list:
 
 ```ts
-export const CONTACT_FORM_ACTIONS = ['contact-form.submissions.read', 'contact-form.submissions.manage'] as const
+export const APPOINTMENTS_ACTIONS = ['appointments.read', 'appointments.manage'] as const
 
 declare module '@shadecms/shade/schema' {
   interface ActionRegistry {
-    'contact-form.submissions.read': true
-    'contact-form.submissions.manage': true
+    'appointments.read': true
+    'appointments.manage': true
   }
 }
 ```
@@ -79,7 +79,7 @@ declare module '@shadecms/shade/schema' {
 At startup the loader calls `registerActions(name, actions, grants)`. Admins get every plugin action
 automatically; other roles only what `grants` lists. Deny by default still holds: an action that was
 declared but not registered is refused for everyone. Services check permissions exactly like core:
-`assertCan(ctx.actor, 'contact-form.submissions.read')`.
+`assertCan(ctx.actor, 'appointments.read')`.
 
 ## Routes
 
@@ -112,8 +112,8 @@ collects for `apps/site/src/plugins.ts`. Add a new plugin's components to `site.
 Each tool is an `McpToolSpec` plus `exposure`:
 - `safe-for-ai` — registered on the MCP server. Its action must be granted to the `ai` role and must not be
   a publishing, deleting, user, token, settings or theme action.
-- `admin-only` — never exposed over MCP. Contact-form's tool is admin-only because submissions contain
-  visitors' personal data.
+- `admin-only` — never exposed over MCP. Commerce's order tool is admin-only because orders contain customers'
+  personal data.
 
 ## Hooks
 
@@ -180,7 +180,7 @@ translation keys from the plugin's admin texts.
 
 A plugin that needs a foundation service (decision 0012) names it: `services: ['email']`. Until that service is
 set up, the plugin shows "Needs setup" on the Plugins page, with a link to the service's screen, and cannot be
-switched on. The contact form is the example: it sends its notifications with `sendEmail`.
+switched on. Appointments is the example: it sends its confirmations with `sendEmail`.
 
 **Payments** (`services: ['payments']`). A plugin starts a hosted checkout and sends the visitor to `checkoutUrl`:
 
@@ -205,5 +205,5 @@ Plugins page (`plugins.manage`). A plugin that is off is unreachable, enforced o
 
 Each process re-reads the switch every 5 seconds, so a switch made in another process is followed. `requires`
 names plugins that must be on first (and cannot be switched off before this one). `onEnable` and `onDisable` run
-after a switch. Sidebar labels are translation keys (`contactForm.sidebar.inbox`); `badge` names a route returning
+after a switch. Sidebar labels are translation keys (`appointments.sidebar`); `badge` names a route returning
 `{ count }`, shown next to the entry.

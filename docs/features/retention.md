@@ -29,7 +29,6 @@ period below the minimum shows the server's message under the field.
 | Form submissions | `form-submissions` | 365 | 30 | sending |
 | Audit log | `audit-log` | 730 | 180 | the entry |
 | Analytics: recognising a visitor | `analytics-visitors` | 1 (fixed) | — | the day (Amsterdam) |
-| Contact form messages | `contact-form.messages` | 365 | 30 | sending |
 | Appointments | `appointments.appointments` | 365 | 1 | the end of the appointment |
 | Orders | `commerce.orders` | 2557 (7 years) | 2557 | the order (lines and reservations go with it) |
 
@@ -65,8 +64,7 @@ The clean-up's entries are made by the system, named `retention.purge`, via `cli
 - `shade/features/retention/server/retention.test.ts` (Postgres): the kinds with defaults; permissions,
   minimum, unknown and fixed kinds; old rows deleted and new ones kept for every core kind, with audit entries;
   a changed period applies; a failing kind doesn't stop the others.
-- The contact form, appointments and commerce service tests each check their kind (messages after a year;
-  appointments a year after they ended, never upcoming ones; orders after seven years with their lines).
+- The appointments and commerce service tests each check their kind (appointments a year after they ended, never upcoming ones; orders after seven years with their lines).
 - `shade/platform/plugins/loader.test.ts`: core jobs run while a switched-off plugin's jobs wait.
 - `e2e/tests/retention.spec.ts`: the card shows the kinds (fixed ones disabled, plugin kinds listed), saves a
   period, and the API refuses one below the minimum.

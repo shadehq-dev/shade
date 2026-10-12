@@ -68,7 +68,7 @@ export interface PluginMcpTool {
 }
 
 export interface PluginSidebarEntry<N extends string = string> {
-  /** Translation key from the plugin's admin texts (`contactForm.sidebar.inbox`); plain text also works. */
+  /** Translation key from the plugin's admin texts (`appointments.sidebar`); plain text also works. */
   label: string
   /** Iconify name, e.g. `i-lucide-inbox`. */
   icon: string
@@ -82,7 +82,7 @@ export interface PluginSidebarEntry<N extends string = string> {
 
 /**
  * Manifest of an extension plugin. Everything a plugin adds to SHADE is declared here; the loader
- * wires it up. See docs/plugins.md and plugins/contact-form.
+ * wires it up. See docs/plugins.md and plugins/appointments.
  */
 export interface ShadePlugin<N extends string = string> {
   /** kebab-case, unique. Prefix of its tables (snake_case), actions, block types, routes and admin paths. */
@@ -200,7 +200,7 @@ export interface ShadePlugin<N extends string = string> {
   /**
    * Personal data the plugin keeps, and how long (decision 0026). Each kind gets a period in Settings (its default,
    * never below `minDays`); the core retention job calls `purge` with the cut-off, also while the plugin is off.
-   * Keys are prefixed with the plugin name (`messages` → `contact-form.messages`); labels are admin translation keys.
+   * Keys are prefixed with the plugin name (`messages` → `appointments.appointments`); labels are admin translation keys.
    */
   retention?: RetentionTarget[]
 

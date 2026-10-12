@@ -265,7 +265,7 @@ export interface BlockUser {
 
 /**
  * Entries whose block fields (top level or in groups) hold a block whose type starts with `typePrefix`
- * (`contact-form.`), anywhere in the tree, in the working copy or the published version.
+ * (`appointments.`), anywhere in the tree, in the working copy or the published version.
  */
 export async function findBlockUsers(db: DbOrTx, typePrefix: string): Promise<BlockUser[]> {
   const path = `$.** ? (@.type starts with ${JSON.stringify(typePrefix)})`

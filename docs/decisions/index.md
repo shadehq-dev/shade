@@ -29,6 +29,7 @@ Read these before proposing a change of direction; add a new record instead of e
 | [0022](0022-s3-with-the-aws-sdk.md) | S3 storage with the official AWS SDK | Accepted |
 | [0023](0023-licence-and-ownership.md) | Licence and ownership of SHADE's code | Proposed |
 | [0024](0024-rename-to-shade.md) | The project is renamed SHADE | Accepted |
+| [0025](0025-plugin-model.md) | The plugin model: one form feature, analytics in core | Accepted |
 | [0026](0026-retention.md) | Personal data is deleted after a period per kind | Accepted |
 | [0027](0027-consent-banner.md) | A consent banner in core, for plugins | Accepted |
 | [0028](0028-vat-in-the-shop.md) | VAT in the shop: prices include VAT, a rate per product | Accepted |

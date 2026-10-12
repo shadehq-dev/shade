@@ -39,7 +39,7 @@ describe.skipIf(!TEST_DATABASE_URL)('personal data per person', () => {
     ])
     await test.db.insert(tables.emailLog).values([
       { to: ['ann@example.org'], subject: 'Bevestig je e-mailadres', source: 'visitor-accounts', status: 'sent' },
-      { to: ['info@example.org'], subject: 'Nieuw bericht', source: 'contact-form', status: 'sent' }
+      { to: ['info@example.org'], subject: 'Nieuw bericht', source: 'forms', status: 'sent' }
     ])
   }
 

@@ -27,7 +27,7 @@ const { data: backups, refresh: refreshBackups } = await useFetch<PluginBackupSu
   immediate: can('plugins.manage')
 })
 
-/** Plugin texts are translation keys under the plugin's camelCase name (`contactForm.plugin.title`). */
+/** Plugin texts are translation keys under the plugin's camelCase name (`appointments.plugin.title`). */
 const key = (plugin: PluginInfo, path: string) => `${plugin.name.replace(/-(\w)/g, (_, letter: string) => letter.toUpperCase())}.plugin.${path}`
 const titleOf = (plugin: PluginInfo) => (te(key(plugin, 'title')) ? t(key(plugin, 'title')) : plugin.name)
 const descriptionOf = (plugin: PluginInfo) => (te(key(plugin, 'description')) ? t(key(plugin, 'description')) : plugin.description)

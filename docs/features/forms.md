@@ -67,6 +67,14 @@ Field types offered: Short text, Long text, Email address, Phone number, Number,
 
 The admin texts are in English and Dutch.
 
+**The inbox** (decision 0025: the contact form plugin merged into the form builder). New submissions are marked
+*New* until read; *New only* shows just those; the sidebar's *Form submissions* shows how many are new over every
+form. Each row has *Reply by email* (a mail to the first answer that is an address, subject "Re: <form>", which
+also marks it read) and *Mark as read* / *Mark as unread*. Routes: `PUT /api/forms/:id/submissions/:sid/read`
+(`{ read }`) and `GET /api/forms/submissions/unread-count`; `form_submissions.read` (migration
+`0025_form_submission_read.sql`). Marking needs `collections.forms.read` and is not audited. A contact form is a
+form with name, email and message fields, placed with the Form block.
+
 ## On the website
 
 - At build time the site collects the forms used by Form blocks on a page and fetches them in the page's language
@@ -153,28 +161,11 @@ The admin texts are in English and Dutch.
 
 ## Open points
 
-- **Overlap with the contact form plugin** (`shade/plugins/contact-form`). Both exist today and solve the same
-  basic need; this duplication is known and may be resolved.
-
-  | | Form builder (this page) | Contact form plugin |
-  | --- | --- | --- |
-  | Where | Core feature, always on | Plugin, switched on in the catalog ([plugins](../plugins.md)) |
-  | Fields | Editor-defined, 8 types, 1–30 fields | Fixed: name, email, message |
-  | Texts | On the form entry, with drafts, publishing and translations | Button and success message on the block |
-  | Recipients | Per form ("Email submissions to") | One list in the plugin's settings |
-  | Visitor route | `POST /api/visitor/forms/:id/submit` | `POST /api/visitor/contact-form/submit` |
-  | Spam protection | Honeypot, 3 s fill time, 5 per IP per 10 min, IP hash | Same |
-  | Admin | Form submissions: per form, CSV download, delete | Inbox: read/unread, unread badge in the sidebar |
-  | Delete / export | Delete one; CSV | No delete or CSV in its routes (plugin-level export when uninstalling) |
-  | MCP | None | `contact_form_list_submissions` (admin-only) |
-  | Table | `form_submissions` | `contact_form_submissions` |
-
 - **Translated choices are matched by position.** A translation with its choices in another order than the default
   language stores the wrong default choice; the choices of one field should be translated line by line.
 - **No bulk delete.** Submissions of a deleted form stay in the table (until their retention period ends) but can
   no longer be reached in the admin (the selector lists existing forms only).
 - **Form selector limit.** The Form submissions screen loads at most 100 forms.
-- **No read state or count.** Unlike the contact form inbox, there is no unread marker or sidebar badge.
 - **Consent is not checked on the server**: the service doesn't know which Form block a submission came from, so a
   submission without consent is still stored (without a consent record).
 - **`pageId` is not checked.** It is taken from the request as any valid id and not shown in the admin.

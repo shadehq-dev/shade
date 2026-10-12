@@ -46,7 +46,7 @@ Small sites can skip the separate public container: run one API container with `
 
 ## 3. Public role (visitor-facing routes)
 
-Only needed when plugins expose public routes (contact form, commerce) and you want visitor traffic
+Only needed when plugins expose public routes (forms, appointments, commerce) and you want visitor traffic
 isolated from editors ([decision 0002](decisions/0002-standalone-api.md)).
 
 1. A second application from the same repository and Dockerfile.

@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test'
-import { setUpContactForm } from '../helpers'
+import { setUpEmail } from '../helpers'
 
 test('switches the shop on and keeps stock', async ({ page }) => {
   // The shop needs payments and email; a made-up Mollie test key (nothing calls Mollie here).
-  await setUpContactForm(page.request)
+  await setUpEmail(page.request)
   expect((await page.request.put('/api/payments/settings', { data: { provider: 'mollie', mollieApiKey: `test_${'x'.repeat(30)}` } })).ok()).toBe(true)
   expect((await page.request.put('/api/plugin-catalog/commerce/enabled', { data: { enabled: true } })).ok()).toBe(true)
 
@@ -36,7 +36,7 @@ test('switches the shop on and keeps stock', async ({ page }) => {
 })
 
 test('switching the shop off can send its product pages elsewhere', async ({ page }) => {
-  await setUpContactForm(page.request)
+  await setUpEmail(page.request)
   expect((await page.request.put('/api/payments/settings', { data: { provider: 'mollie', mollieApiKey: `test_${'x'.repeat(30)}` } })).ok()).toBe(true)
   expect((await page.request.put('/api/plugin-catalog/commerce/enabled', { data: { enabled: true } })).ok()).toBe(true)
 

@@ -4,7 +4,7 @@ import * as z from 'zod'
 export const BlockId = z.string().min(1).max(64).regex(/^[A-Za-z0-9_-]+$/)
 export type BlockId = z.infer<typeof BlockId>
 
-/** Registered block type name, e.g. `hero`, `rich-text`, `contact-form.form`. */
+/** Registered block type name, e.g. `hero`, `rich-text`, `appointments.booking`. */
 export const BlockType = z.string().min(1).max(64).regex(/^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)?$/)
 
 /**

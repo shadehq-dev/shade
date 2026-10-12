@@ -60,9 +60,14 @@ function visible(items: SidebarLink[]): NavigationMenuItem[] {
 // entries of plugins that are off disappear because their `requires` action is refused.
 const pluginSidebar = useRuntimeConfig().public.pluginSidebar as ClientPluginSidebarEntry[]
 const badges = ref<Record<string, number>>({})
+/** Core screens with a count of new items (the forms inbox, decision 0025), next to the plugins' own. */
+const coreBadges: { to: string, badge: string, requires: Action }[] = [
+  { to: '/form-submissions', badge: '/api/forms/submissions/unread-count', requires: 'collections.forms.read' as Action }
+]
 async function loadBadges() {
-  const entries = pluginSidebar.filter(entry => entry.badge && can(entry.requires as Action))
-  const counts = await Promise.all(entries.map(entry => $fetch<{ count: number }>(entry.badge!).then(body => body.count, () => 0)))
+  const entries = [...coreBadges, ...pluginSidebar.filter(entry => entry.badge).map(entry => ({ to: entry.to, badge: entry.badge!, requires: entry.requires as Action }))]
+    .filter(entry => can(entry.requires))
+  const counts = await Promise.all(entries.map(entry => $fetch<{ count: number }>(entry.badge).then(body => body.count, () => 0)))
   badges.value = Object.fromEntries(entries.map((entry, index) => [entry.to, counts[index]!]))
 }
 onMounted(() => void loadBadges())
@@ -91,7 +96,12 @@ const collectionLinks = computed<SidebarLink[]>(() => useCollections().groups.ma
     }))
 })).filter(group => group.children.length > 0))
 
-const contentLinks = computed(() => visible([...content(), ...collectionLinks.value, aiChanges(), ...moduleLinks.value]))
+const contentLinks = computed(() => visible([
+  ...content().map(link => (badges.value[String(link.to)] ? { ...link, badge: String(badges.value[String(link.to)]) } : link)),
+  ...collectionLinks.value,
+  aiChanges(),
+  ...moduleLinks.value
+]))
 const adminLinks = computed(() => visible(admin()))
 
 const groups = computed<CommandPaletteGroup[]>(() => [

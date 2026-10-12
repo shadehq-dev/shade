@@ -20,6 +20,15 @@ test('reads, downloads and deletes form submissions', async ({ page }) => {
   const csv = await (await page.request.get(`/api/forms/${created.id}/submissions.csv`)).text()
   expect(csv).toContain('Sent,Naam,E-mail')
 
+  // The inbox (decision 0025): new until read, counted in the sidebar, answered by email.
+  await expect(row.getByText('New', { exact: true })).toBeVisible()
+  await expect(page.getByRole('link', { name: /Form submissions/ })).toContainText(/\d/)
+  await expect(row.getByRole('link', { name: 'Reply by email' })).toHaveAttribute('href', /^mailto:ann%40example\.test\?subject=Re%3A%20/)
+  await row.getByRole('button', { name: 'Mark as read' }).click()
+  await expect(row.getByText('New', { exact: true })).toHaveCount(0)
+  await row.getByRole('button', { name: 'Mark as unread' }).click()
+  await expect(row.getByText('New', { exact: true })).toBeVisible()
+
   await row.getByRole('button', { name: 'Delete this submission' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
   await expect(page.getByText('Submission deleted').first()).toBeVisible()

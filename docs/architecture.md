@@ -47,7 +47,7 @@ shade/
                    server/ deploys.sql.ts, public read service, preview tokens, deploy trigger
                    admin/  deploy status
     ai/            server/ MCP server and tools, AI changes      admin/ AI changes screen
-  plugins/         the plugin catalog (0011): contact-form/, commerce/ — same parts plus plugin.ts and migrations/;
+  plugins/         the plugin catalog (0011): appointments/, commerce/ — same parts plus plugin.ts and migrations/;
                    catalog.ts (every plugin, which are on), site.ts (their block components)
   fields/          one folder per field type: shared.ts (descriptor, validation, columns), server.ts (mapping, filters,
                    references), admin/ (editor component); shared.ts and server.ts are the registries

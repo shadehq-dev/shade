@@ -1,5 +1,5 @@
 import type { GivenConsent } from '../../consent/shared/consent'
-import { index, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core'
+import { boolean, index, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core'
 import { createdAt, id } from '../../../platform/db/columns'
 
 /**
@@ -17,6 +17,8 @@ export const formSubmissions = pgTable('form_submissions', {
   ipHash: text('ip_hash'),
   /** Consent the visitor gave (the checkbox's text and when), if asked (known issue 2.8). */
   consent: jsonb('consent').$type<GivenConsent>(),
+  /** Opened in the admin (the inbox's read/unread; decision 0025). */
+  read: boolean('read').notNull().default(false),
   createdAt: createdAt()
 }, t => [
   index('form_submissions_form_created_idx').on(t.formId, t.createdAt)

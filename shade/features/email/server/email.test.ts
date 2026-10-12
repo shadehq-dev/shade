@@ -95,7 +95,7 @@ describe.skipIf(!TEST_DATABASE_URL)('email service', () => {
 
   it('sends from the configured sender and logs every attempt without the body', async () => {
     await updateEmailSettings(context(), { ...settings, smtpPassword: 'geheim123' })
-    await sendEmail(context(), { to: ['ann@example.org'], subject: 'Nieuw bericht', text: 'Persoonlijke tekst', replyTo: 'bob@example.org' }, 'contact-form')
+    await sendEmail(context(), { to: ['ann@example.org'], subject: 'Nieuw bericht', text: 'Persoonlijke tekst', replyTo: 'bob@example.org' }, 'forms')
     expect(sent).toEqual([{ to: ['ann@example.org'], subject: 'Nieuw bericht', text: 'Persoonlijke tekst', replyTo: 'bob@example.org', from: { name: 'Voorbeeld', address: 'info@example.org' } }])
 
     failWith = 'Connection refused'
@@ -104,7 +104,7 @@ describe.skipIf(!TEST_DATABASE_URL)('email service', () => {
     const log = await listEmailLog(context(), {})
     expect(log.items).toMatchObject([
       { subject: 'SHADE test email', source: 'test', status: 'failed', error: 'Connection refused' },
-      { subject: 'Nieuw bericht', source: 'contact-form', status: 'sent', to: ['ann@example.org'] }
+      { subject: 'Nieuw bericht', source: 'forms', status: 'sent', to: ['ann@example.org'] }
     ])
     expect(JSON.stringify(await test.db.select().from(tables.emailLog))).not.toContain('Persoonlijke tekst')
   })

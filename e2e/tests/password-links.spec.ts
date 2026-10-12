@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { setUpContactForm } from '../helpers'
+import { setUpEmail } from '../helpers'
 
 /** These pages are for people who can't sign in: a browser without the admin session. */
 const SIGNED_OUT = { cookies: [], origins: [] }
@@ -24,7 +24,7 @@ test('a signed-out editor asks for a reset link; a bad link is refused', async (
 })
 
 test('an admin sends an invitation from the Users screen', async ({ page }) => {
-  await setUpContactForm(page.request) // sets up email
+  await setUpEmail(page.request)
   const email = `invited-${Date.now()}@shade.test`
   expect((await page.request.post('/api/users', { data: { email, name: 'Invited Editor', role: 'editor' } })).ok()).toBe(true)
   await page.goto('/users?role=editor')
