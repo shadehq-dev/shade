@@ -7,6 +7,7 @@ import type { PgTable } from 'drizzle-orm/pg-core'
 import { fieldType } from '../../../fields/shared'
 import { MEDIA_TARGET, serverFieldType, type FoundReferences } from '../../../fields/server'
 import { childTable, column, resolveModel, type Model, type Side } from './model'
+import { mimeAccepted } from '../../media/shared/media'
 
 /*
  * References from entry data to media, other entries and pages: existence checks on save, the alt-text rule
@@ -59,11 +60,27 @@ async function existing(db: DbOrTx, table: PgTable, ids: string[]): Promise<Set<
   return new Set(rows.map(row => row.id))
 }
 
-/** VALIDATION issues (paths prefixed `data.`) for media, entries and pages that do not exist. */
+/**
+ * VALIDATION issues (paths prefixed `data.`) for media, entries and pages that do not exist, and for media of a kind
+ * its field does not take (a PDF in an image field, an image in a PDF-only file field).
+ */
 export async function missingReferenceIssues(db: DbOrTx, refs: References): Promise<ValidationIssue[]> {
   const issues: ValidationIssue[] = []
-  const media = await existing(db, tables.media, unique(refs.media.map(ref => ref.id)))
-  for (const ref of refs.media) if (!media.has(ref.id)) issues.push({ path: `data.${ref.path}`, message: 'This file no longer exists in the media library' })
+  const ids = unique(refs.media.map(ref => ref.id))
+  const media = new Map(ids.length
+    ? (await db.select({ id: tables.media.id, mime: tables.media.mime }).from(tables.media).where(inArray(tables.media.id, ids))).map(row => [row.id, row.mime])
+    : [])
+  for (const ref of refs.media) {
+    const mime = media.get(ref.id)
+    if (mime === undefined) issues.push({ path: `data.${ref.path}`, message: 'This file no longer exists in the media library' })
+    // The field decides the kind: the picker filters too, but the server does not trust it.
+    else if (ref.accept && !mimeAccepted(mime, ref.accept)) {
+      const path = `data.${ref.path}`
+      issues.push(ref.accept.every(entry => entry.startsWith('image/'))
+        ? { path, message: 'This file is not an image' }
+        : { path, message: 'This type of file is not allowed here' })
+    }
+  }
 
   for (const slug of unique(refs.entries.map(ref => ref.collection))) {
     const target = resolveModel(slug)

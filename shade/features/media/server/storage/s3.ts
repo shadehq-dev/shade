@@ -36,7 +36,7 @@ const isMissing = (error: unknown) => error instanceof S3ServiceException && (er
  * (`@aws-sdk/client-s3`), which signs the requests.
  * - Keys are checked like local storage's, then `prefix` is put in front.
  * - `put`: PutObject with the content type and `Cache-Control: public, max-age=31536000, immutable` (keys are
- *   content-addressed, so a key never changes content).
+ *   random UUIDs, never rewritten, so a key never changes content).
  * - `get`: GetObject → bytes; missing → `null`. `delete`: DeleteObject (a missing key is fine). `exists`: HeadObject.
  * - `url`: `${publicBaseUrl}/${prefix}${key}`, each segment encoded.
  * - Checksums only where S3 requires them: the SDK's default CRC32 headers are refused by some S3-compatible services.

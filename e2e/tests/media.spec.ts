@@ -29,6 +29,14 @@ test('keeps a PDF as a document and links it from a Download block', async ({ pa
   await page.getByRole('combobox').filter({ hasText: /All/ }).first().click()
   await page.getByRole('option', { name: 'Documents (PDF)' }).click()
   await expect(tile).toBeVisible()
+  await expect(page.getByText('Drop files here or click to choose')).toBeVisible()
+  // Its details: no pixels or generated sizes for a document.
+  await tile.click()
+  const detail = page.getByRole('dialog', { name: 'prijslijst.pdf' })
+  await expect(detail).toContainText('application/pdf')
+  await expect(detail).not.toContainText('generated sizes')
+  await expect(detail).not.toContainText('×')
+  await detail.getByRole('button', { name: 'Close' }).click()
 
   // A page with a Download block: the file field opens the library with documents only.
   const created = await page.request.post('/api/pages', { data: { title: 'Prijzen', slug: `prijzen-${Date.now()}` } })

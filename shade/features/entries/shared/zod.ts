@@ -48,7 +48,8 @@ function objectSchema(fields: readonly FieldDescriptor[], mode: EntrySchemaMode,
   return z.strictObject(shape)
 }
 
-function fieldSchema(field: FieldDescriptor, mode: EntrySchemaMode): z.ZodType {
+/** One field's schema in a mode (the content model checks `defaultValue` with it). */
+export function fieldSchema(field: FieldDescriptor, mode: EntrySchemaMode): z.ZodType {
   const required = mode === 'publish' && !!field.required
   const result = fieldType(field).schema(field, {
     mode,

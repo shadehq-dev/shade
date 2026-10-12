@@ -12,7 +12,8 @@ import type { ServiceContext } from '../../../platform/context'
 import { registerCollectionActions, resetPermissions } from '../../../platform/permissions'
 import { createLocalStorage } from './storage'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
-import { deleteMedia, getMedia, getMediaUsage, listMedia, updateMedia, uploadMedia } from './media'
+import { deleteMedia, deleteOrphanedFiles, getMedia, getMediaUsage, listMedia, updateMedia, uploadMedia } from './media'
+import { tables } from '../../../platform/db'
 import { createPage, getPage, publishPage, saveDraft, updatePageMeta } from '../../pages/server/pages'
 import { updateSettings } from '../../settings/server/settings'
 import { createUser } from '../../users/server/users'
@@ -151,6 +152,10 @@ describe.skipIf(!TEST_DATABASE_URL)('media service', () => {
       .toEqual({ de: { alt: 'Unser Team!' } })
     await expectCode(updateMedia(admin(), media.id, { translations: { fr: { alt: 'Notre équipe' } } }), 'VALIDATION')
     expect((await getMedia(admin(), media.id)).translations).toEqual({ de: { alt: 'Unser Team!' } })
+    // Missing alt text in any site language counts as missing (decision 21): English is gone now.
+    expect((await listMedia(admin(), { missingAlt: 'true' })).items.map(m => m.filename)).toEqual(['team.jpg'])
+    await updateMedia(admin(), media.id, { translations: { en: { alt: 'Our team' } } })
+    expect((await listMedia(admin(), { missingAlt: 'true' })).items).toEqual([])
   })
 
   it('reports usage, guards deletes and rebuilds the site when live images change', async () => {
@@ -201,5 +206,25 @@ describe.skipIf(!TEST_DATABASE_URL)('media service', () => {
     await expectCode(getMedia(admin(), media.id), 'NOT_FOUND')
     await expectCode(deleteMedia(admin(), media.id), 'NOT_FOUND')
     await expectCode(getMedia(admin(), 'not-a-uuid'), 'NOT_FOUND')
+  })
+
+  it('remembers files the storage would not delete, and deletes them later', async () => {
+    const media = await uploadMedia(admin(), { filename: 'weg.jpg', data: await photo(40, 40) })
+    const storage = admin().storage
+    let down = true
+    const flaky = { ...storage, delete: async (key: string) => (down ? Promise.reject(new Error('storage unreachable')) : storage.delete(key)) }
+    const withFlaky = () => Object.create(admin(), { storage: { value: flaky } }) as ServiceContext
+
+    await deleteMedia(withFlaky(), media.id)
+    const keys = [media.storageKey, ...media.variants.map(variant => variant.storageKey)]
+    expect((await test.db.select().from(tables.mediaOrphans)).map(row => row.storageKey).sort()).toEqual(keys.sort())
+    expect(await storage.exists(media.storageKey)).toBe(true)
+
+    // Still down: counted, kept.
+    expect(await deleteOrphanedFiles(withFlaky())).toEqual({ deleted: 0, failed: keys.length })
+    down = false
+    expect(await deleteOrphanedFiles(withFlaky())).toEqual({ deleted: keys.length, failed: 0 })
+    expect(await test.db.select().from(tables.mediaOrphans)).toEqual([])
+    expect(await storage.exists(media.storageKey)).toBe(false)
   })
 })

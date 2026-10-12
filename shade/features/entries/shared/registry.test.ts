@@ -72,6 +72,22 @@ describe('validateCollections', () => {
     expect(message).not.toContain('"website"')
   })
 
+  it('refuses required on groups and toggles, and defaults that are not valid values', () => {
+    const message = problems([make('events', [
+      { kind: 'toggle', name: 'online', label: 'x', required: true },
+      { kind: 'group', name: 'place', label: 'x', required: true, fields: [{ kind: 'text', name: 'city', label: 'x', required: true }] },
+      { kind: 'select', name: 'size', label: 'x', options: [{ label: 'S', value: 's' }], defaultValue: 'xl' },
+      { kind: 'number', name: 'seats', label: 'x', max: 10, defaultValue: 20 },
+      { kind: 'text', name: 'title', label: 'x', defaultValue: 'Nieuw' }
+    ])])
+    expect(message).toContain('field "online": required has no effect on a toggle field')
+    expect(message).toContain('field "place": required has no effect on a group field')
+    expect(message).not.toContain('"place.city"')
+    expect(message).toContain('field "size": defaultValue is not a valid select value')
+    expect(message).toContain('field "seats": defaultValue is not a valid number value')
+    expect(message).not.toContain('"title"')
+  })
+
   it('checks titleField, slugField, indexes, listColumns and publicApi.fields', () => {
     const message = problems([make('posts', [
       { kind: 'number', name: 'rank', label: 'x' },

@@ -137,21 +137,25 @@
         "expand": "Uitklappen",
         "moveUp": "Omhoog",
         "moveDown": "Omlaag",
-        "max": "Maximum van {max} bereikt."
+        "max": "Maximum van {max} bereikt.",
+        "min": "Minimaal {min} nodig om te publiceren."
       },
       "richText": {
         "bold": "Vet",
         "italic": "Cursief",
         "underline": "Onderstrepen",
         "code": "Code",
-        "heading": "Kop",
+        "headingLevel": "Kop {level}",
         "bulletList": "Opsomming",
         "orderedList": "Genummerde lijst",
         "blockquote": "Citaat",
         "link": "Link"
       },
       "sameInEveryLanguage": "Hetzelfde in elke taal. Wijzig dit in het {language}.",
-      "notTranslated": "Nog niet vertaald: toont de tekst in het {language}"
+      "notTranslated": "Nog niet vertaald: toont de tekst in het {language}",
+      "select": {
+        "clear": "Keuze wissen"
+      }
     }
   }
 }

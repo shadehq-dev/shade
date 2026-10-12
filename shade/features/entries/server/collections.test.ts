@@ -251,6 +251,24 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
     await expect(test.db.delete(tables.media).where(eq(tables.media.id, image!.id))).rejects.toThrow()
   })
 
+  it('checks that media is the kind its field takes, in fields and in blocks', async () => {
+    const [pdf, photo] = await test.db.insert(tables.media).values([
+      { filename: 'menu.pdf', storageKey: 'media/2026/10/menu.pdf', mime: 'application/pdf', size: 1, width: 0, height: 0 },
+      { filename: 'team.jpg', storageKey: 'media/2026/10/team2.jpg', mime: 'image/jpeg', size: 1, width: 10, height: 10, alt: 'Team' }
+    ]).returning()
+    const download = (mediaId: string): BlockNode => ({ id: 'd1', type: 'download', variant: 'card', props: { file: { mediaId }, title: '', description: '', label: 'Download' } })
+
+    const inHero = await expectCode(createPage('A', 'a', [hero('h1', 'Hi', { image: { mediaId: pdf!.id } })]), 'VALIDATION')
+    expect(inHero.issues).toEqual([{ path: 'data.content.0.props.image', message: 'This file is not an image' }])
+    const inSeo = await expectCode(createEntry(admin(), 'pages', { data: { title: 'B', slug: 'b', seo: { image: { mediaId: pdf!.id } } } }), 'VALIDATION')
+    expect(inSeo.issues).toEqual([{ path: 'data.seo.image', message: 'This file is not an image' }])
+    // The Download block takes PDFs only.
+    const inDownload = await expectCode(createPage('C', 'c', [download(photo!.id)]), 'VALIDATION')
+    expect(inDownload.issues).toEqual([{ path: 'data.content.0.props.file', message: 'This type of file is not allowed here' }])
+
+    await createPage('D', 'd', [hero('h1', 'Hi', { image: { mediaId: photo!.id } }), { ...download(pdf!.id), id: 'd2' }])
+  })
+
   it('validates select options and enforces collection permissions', async () => {
     const error = await expectCode(saveEntry(admin(), 'footer', '1', { data: { social: [{ platform: 'myspace', url: 'https://x.test' }] }, baseVersionId: null }), 'VALIDATION')
     expect(error.issues?.[0]?.path).toBe('data.social.0.platform')

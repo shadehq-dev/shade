@@ -17,6 +17,10 @@ export const ALLOWED_UPLOAD_MIME = [...ALLOWED_IMAGE_MIME, ...ALLOWED_DOCUMENT_M
 /** Images have dimensions, variants, alt text and a focal point; documents have none of those. */
 export const isImageMime = (mime: string): boolean => mime.startsWith('image/')
 
+/** Whether `mime` is one of `accept`: an exact type (`application/pdf`) or a family (`image/*`). */
+export const mimeAccepted = (mime: string, accept: readonly string[]): boolean =>
+  accept.some(entry => entry === mime || (entry.endsWith('/*') && mime.startsWith(entry.slice(0, -1))))
+
 /** Maximum upload size in bytes (20 MB). */
 export const MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 

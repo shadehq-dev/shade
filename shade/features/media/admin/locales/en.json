@@ -14,14 +14,14 @@
       },
       "missingAlt": "Missing alt text",
       "uploading": "Uploading…",
-      "dropzone": "Drop images here or click to choose",
-      "dropzoneDescription": "JPEG, PNG, WebP, AVIF or GIF · up to 20 MB each · location data is removed",
+      "dropzone": "Drop files here or click to choose",
+      "dropzoneDescription": "Images (JPEG, PNG, WebP, AVIF or GIF) or PDF · up to 20 MB each · location data is removed from images",
       "itemLabelNoAlt": "{name}, no alt text",
       "empty": {
         "filteredTitle": "Nothing matches",
         "filteredDescription": "Try another search or clear the filters.",
         "title": "No media yet",
-        "description": "Upload images to use them in pages."
+        "description": "Upload images and documents to use them in pages."
       }
     },
     "detail": {
@@ -37,8 +37,10 @@
       },
       "size": "Size",
       "sizeValue": "{width} × {height} · {kb} KB",
+      "fileSizeValue": "{kb} KB",
       "type": "Type",
       "typeValue": "{mime} · {count} generated sizes",
+      "fileTypeValue": "{mime}",
       "uploaded": "Uploaded",
       "original": "Original",
       "openInNewTab": "Open in new tab",
@@ -81,7 +83,7 @@
     "upload": {
       "failed": "Could not upload {name}",
       "uploadedOne": "Uploaded {name}",
-      "uploadedMany": "Uploaded {count} images",
+      "uploadedMany": "Uploaded {count} files",
       "altReminder": "Add alt text before publishing pages that use them."
     }
   }

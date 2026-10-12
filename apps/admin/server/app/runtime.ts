@@ -9,6 +9,7 @@ import {
   refreshPluginSwitch,
   RETENTION_JOB,
   EMAIL_RETRY_JOB,
+  MEDIA_ORPHANS_JOB,
   type DeployTrigger,
   type EditorAuth,
   type HookRunner,
@@ -121,8 +122,8 @@ export function createRuntime(config: Config): Runtime {
     async startJobs() {
       if (stopJobs || !config.serveAdmin) return
       const { jobs } = await runtime.plugins()
-      // Core jobs (retention, decision 0026; email retries, known issue 3.8) run next to the plugins' jobs, with the same single-runner lock.
-      stopJobs = startPluginJobs([RETENTION_JOB, EMAIL_RETRY_JOB, ...jobs], name => ({
+      // Core jobs (retention, decision 0026; email retries, known issue 3.8; left-behind media files) run next to the plugins' jobs, with the same single-runner lock.
+      stopJobs = startPluginJobs([RETENTION_JOB, EMAIL_RETRY_JOB, MEDIA_ORPHANS_JOB, ...jobs], name => ({
         ...baseContext(runtime, 'cli'),
         actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name }
       }))

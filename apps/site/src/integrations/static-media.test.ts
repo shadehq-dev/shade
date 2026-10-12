@@ -62,4 +62,24 @@ describe('copyMediaIntoBuild', () => {
     await expect(copyMediaIntoBuild({ outDir, mediaBaseUrl: BASE, publicPath: '/media', log: () => {}, fetch: fakeFetch(['gone.jpg']) }))
       .rejects.toThrow(/Media not found/)
   })
+
+  it('copies files kept from an earlier build instead of downloading them again', async () => {
+    const cacheDir = join(outDir, '..', `${outDir.split(/[\\/]/).pop()}-cache`)
+    try {
+      await writeFile(join(outDir, 'index.html'), `<img src="${BASE}/2026/a.jpg"><img src="${BASE}/2026/b.jpg">`)
+      await copyMediaIntoBuild({ outDir, mediaBaseUrl: BASE, publicPath: '/media', cacheDir, log: () => {}, fetch: fakeFetch() })
+      expect(requests).toHaveLength(2)
+      expect(await readFile(join(cacheDir, '2026', 'a.jpg'), 'utf8')).toBe(`image ${BASE}/2026/a.jpg`)
+
+      // The next build starts from an empty output folder, as Astro's does.
+      await rm(join(outDir, 'media'), { recursive: true })
+      await writeFile(join(outDir, 'index.html'), `<img src="${BASE}/2026/a.jpg"><img src="${BASE}/2026/c.jpg">`)
+      requests = []
+      await copyMediaIntoBuild({ outDir, mediaBaseUrl: BASE, publicPath: '/media', cacheDir, log: () => {}, fetch: fakeFetch() })
+      expect(requests).toEqual([`${BASE}/2026/c.jpg`])
+      expect(await readFile(join(outDir, 'media', '2026', 'a.jpg'), 'utf8')).toBe(`image ${BASE}/2026/a.jpg`)
+    } finally {
+      await rm(cacheDir, { recursive: true, force: true })
+    }
+  })
 })

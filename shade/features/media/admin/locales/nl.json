@@ -14,14 +14,14 @@
       },
       "missingAlt": "Zonder alt-tekst",
       "uploading": "Bezig met uploaden…",
-      "dropzone": "Sleep afbeeldingen hierheen of klik om te kiezen",
-      "dropzoneDescription": "JPEG, PNG, WebP, AVIF of GIF · max. 20 MB per bestand · locatiegegevens worden verwijderd",
+      "dropzone": "Sleep bestanden hierheen of klik om te kiezen",
+      "dropzoneDescription": "Afbeeldingen (JPEG, PNG, WebP, AVIF of GIF) of pdf · max. 20 MB per bestand · locatiegegevens worden uit afbeeldingen verwijderd",
       "itemLabelNoAlt": "{name}, geen alt-tekst",
       "empty": {
         "filteredTitle": "Niets gevonden",
         "filteredDescription": "Probeer een andere zoekterm of wis de filters.",
         "title": "Nog geen media",
-        "description": "Upload afbeeldingen om ze in pagina's te gebruiken."
+        "description": "Upload afbeeldingen en documenten om ze in pagina's te gebruiken."
       }
     },
     "detail": {
@@ -37,8 +37,10 @@
       },
       "size": "Formaat",
       "sizeValue": "{width} × {height} · {kb} KB",
+      "fileSizeValue": "{kb} KB",
       "type": "Type",
       "typeValue": "{mime} · {count} gegenereerde formaten",
+      "fileTypeValue": "{mime}",
       "uploaded": "Geüpload",
       "original": "Origineel",
       "openInNewTab": "Openen in nieuw tabblad",
@@ -81,7 +83,7 @@
     "upload": {
       "failed": "{name} uploaden mislukt",
       "uploadedOne": "{name} geüpload",
-      "uploadedMany": "{count} afbeeldingen geüpload",
+      "uploadedMany": "{count} bestanden geüpload",
       "altReminder": "Voeg alt-tekst toe voordat je pagina's publiceert die ze gebruiken."
     }
   }

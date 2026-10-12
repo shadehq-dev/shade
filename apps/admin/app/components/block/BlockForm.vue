@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
 import type { SerializedBlockDefinition } from '@shadecms/shade/blocks'
-import { isBinding, type FieldDescriptor, type ValidationIssue } from '@shadecms/shade/schema'
+import { fieldShown, isBinding, type FieldDescriptor, type ValidationIssue } from '@shadecms/shade/schema'
 
 /**
  * Generates the props form for one block from its definition's `fields`.
@@ -32,11 +32,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
-function isVisible(field: FieldDescriptor): boolean {
-  if (!field.showIf) return true
-  const current = field.showIf.field === 'variant' ? props.variant : props.modelValue[field.showIf.field]
-  return current === field.showIf.equals
-}
+const isVisible = (field: FieldDescriptor) => fieldShown(field, props.modelValue, props.variant ?? '')
 
 function update(name: string, value: unknown) {
   emit('update:modelValue', { ...props.modelValue, [name]: value })

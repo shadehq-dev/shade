@@ -192,11 +192,17 @@ defineShortcuts({
           <dt class="text-muted">
             {{ t('media.detail.size') }}
           </dt>
-          <dd>{{ t('media.detail.sizeValue', { width: media.width, height: media.height, kb: Math.round(media.size / 1024) }) }}</dd>
+          <!-- A document has no pixels or generated sizes: only its file size and type. -->
+          <dd v-if="isImageMime(media.mime)">
+            {{ t('media.detail.sizeValue', { width: media.width, height: media.height, kb: Math.round(media.size / 1024) }) }}
+          </dd>
+          <dd v-else>
+            {{ t('media.detail.fileSizeValue', { kb: Math.round(media.size / 1024) }) }}
+          </dd>
           <dt class="text-muted">
             {{ t('media.detail.type') }}
           </dt>
-          <dd>{{ t('media.detail.typeValue', { mime: media.mime, count: media.variants.length }) }}</dd>
+          <dd>{{ isImageMime(media.mime) ? t('media.detail.typeValue', { mime: media.mime, count: media.variants.length }) : t('media.detail.fileTypeValue', { mime: media.mime }) }}</dd>
           <dt class="text-muted">
             {{ t('media.detail.uploaded') }}
           </dt>

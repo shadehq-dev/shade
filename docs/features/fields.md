@@ -59,13 +59,16 @@ their members decide.
 
 Every field has these (`shade/fields/base.ts`):
 
-- `name` (camelCase; also the column name in snake_case) and `label` (shown as written; see Open points).
+- `name` (camelCase; also the column name in snake_case) and `label` (translated in the Dutch admin through
+  `apps/admin/i18n/labels/nl.json`, checked by `labels.test.ts`).
 - `help`: text under the input.
 - `required`: marked with an asterisk; enforced when publishing, not in drafts (see [Rules and limits](#rules-and-limits)).
-- `showIf: { field, equals }`: hide the field unless another field (or the block's `variant`) has that value. Only
-  block settings forms apply it.
+- `showIf: { field, equals }`: hide the field unless a sibling field (or, in block settings, the block's `variant`)
+  has that value. Block settings, entry forms, groups and repeater items all apply it (`fieldShown`,
+  `shade/fields/base.ts`). The form builder uses it: *Choices* shows only for a *Choice* field. A hidden field keeps
+  its value.
 - `defaultValue`: the value a new entry, block or repeater item starts with; also filled in when the value is missing
-  on save.
+  on save. The content model check refuses a default that is not a valid value for the field.
 - `index` / `unique` (collections only): a database index or unique constraint on the column. Only for single-column
   kinds (text, textarea, email, url, slug, number, toggle, date, select). A unique violation is reported as
   CONFLICT naming the field. A translated unique field (a slug) is unique per language.
@@ -98,7 +101,8 @@ be filled in. "Empty" means null, an empty list or, for text kinds, an empty str
 - **Editor**: input with a `/` in front (`FieldText`). With `from: 'title'` the slug follows that field (made URL-safe)
   until the editor changes the slug by hand.
 - **Validation**: lowercase letters, digits and dashes, segments separated by `/`, at most 200 characters, no leading
-  slash. The empty string is valid (the home page), so `required` does not refuse an empty slug.
+  slash. A required slug must not be empty when publishing, unless the field has `allowEmpty` (the pages' slug: the
+  home page has the empty slug).
 - **Stored**: `text`, filterable. A collection's `slugField` must be a text or slug field and should be `unique`.
 
 ### number
@@ -117,14 +121,17 @@ be filled in. "Empty" means null, an empty list or, for text kinds, an empty str
 - **Stored**: `date` or `timestamptz`. Filterable (date-times without `in`/`nin`).
 
 ### select
-- **Editor**: a dropdown of the `options` labels (`FieldSelect`).
+- **Editor**: a dropdown of the `options` labels, with a clear button when the field is not required
+  (`FieldSelect`).
 - **Validation**: one of the option values. **Stored**: `text` with a check constraint listing the values on the main
   table (versions keep old values readable). Filterable. Lists show the option's label.
 
 ### richtext
-- **Editor**: a rich text editor with a toolbar limited to `features`: bold, italic, underline, link, heading,
-  bullet list, numbered list, quote, code. Default: bold, italic, link and both lists (`FieldRichText`).
-- **Validation**: a document `{ type: 'doc', content: [...] }`; the node structure inside is not checked.
+- **Editor**: a rich text editor with a toolbar limited to `features`: bold, italic, underline, link, headings (levels
+  2, 3 and 4, as the site renders), bullet list, numbered list, quote, code. Default: bold, italic, link and both
+  lists (`FieldRichText`).
+- **Validation**: a document `{ type: 'doc', content: [...] }`; the node structure inside is not checked. A required
+  rich text must hold some text when publishing (a document of empty paragraphs counts as empty).
 - **Stored**: `jsonb`. Not filterable, indexable or unique.
 
 ### link
@@ -138,13 +145,16 @@ be filled in. "Empty" means null, an empty list or, for text kinds, an empty str
 ### image
 - **Editor**: a thumbnail (framed in `aspectRatio`), "Choose image" / "Change" opening the media library, "Remove
   image", the filename, and the badges "No alt text" or "Image no longer exists" (`FieldImage`).
-- **Validation**: `{ mediaId }`; the media item must exist. Publishing also requires the image to have alt text.
+- **Validation**: `{ mediaId }`; the media item must exist and be an image (*This file is not an image*). Publishing
+  also requires the image to have alt text.
 - **Stored**: `<name>_id uuid` → `media`. A media item in use cannot be deleted.
 
 ### file
-- **Editor**: the chosen file's name as a link, "Choose file" / "Change file" opening the media library limited to
-  documents (PDF), and "Remove the file" when the field is not required (`FieldFile`).
-- **Validation and storage**: as image, without the alt-text rule.
+- **Editor**: the chosen file's name as a link, "Choose file" / "Change file" opening the media library on documents
+  (PDF), or on images when `accept` takes only images, and "Remove the file" when the field is not required
+  (`FieldFile`).
+- **Validation and storage**: as image, without the alt-text rule; the file's type must be in `accept` when it is
+  set (*This type of file is not allowed here*).
 
 ### relation
 - **Editor**: a searchable picker of entries of the collection `to`, labelled by its title field; drafts are marked
@@ -156,13 +166,15 @@ be filled in. "Empty" means null, an empty list or, for text kinds, an empty str
 
 ### group
 - **Editor**: a card with its `fields` (`FieldGroup`).
-- **Validation**: always an object; its members carry their own rules (`required` on the group itself has no effect).
+- **Validation**: always an object; its members carry their own rules (`required` on the group itself is refused by
+  the content model check, as on a toggle).
 - **Stored**: no column of its own; members become columns of the same table named `<group>_<field>`, recursively.
   Members are filterable by dotted path (`seo.title`).
 
 ### repeater
 - **Editor**: collapsible items titled by the `itemLabel` field (else "Item N"), move up/down, remove, and an add
-  button (`addLabel`, default "Add item"). Add is disabled at `max` ("Maximum of {max} reached."), remove at `min`.
+  button (`addLabel`, default "Add item"). Add is disabled at `max` ("Maximum of {max} reached."). Removing works
+  below `min` in a draft, with the hint "At least {min} needed before publishing."
   In another language the items are fixed: only their text changes.
 - **Validation**: at most `max` items always; at least `min` when publishing; `required` means at least one.
 - **Stored**: a child table `<table>_<name>` (`id`, `parent_id`, `position`, item columns); repeaters inside
@@ -242,31 +254,22 @@ Rich text is rendered through a whitelist (`shade/blocks/astro/parts/RichTextNod
 ## Tests
 
 - `shade/features/entries/shared/zod.test.ts`: defaults in drafts, required only when publishing, formats in every
-  mode, unknown keys, trimming, repeater limits, duplicate relation ids, patch mode.
+  mode, unknown keys, trimming, repeater limits, duplicate relation ids, patch mode, an empty required rich text or
+  slug (and the home page's empty slug).
 - `shade/features/entries/shared/registry.test.ts`: names and clashes, relations, which kinds may be translatable,
-  title/slug fields, blocks fields.
+  title/slug fields, blocks fields, `required` on groups and toggles, invalid defaults.
 - `shade/features/entries/server/generate/plan.test.ts`: the column mapping of every kind, child and join tables,
   versions tables, identifier lengths.
 - `shade/features/entries/server/mapping.test.ts`: row ↔ data round trips per kind (numeric as string, timestamps).
 - `shade/features/entries/server/collections.test.ts` (Postgres): drafts vs publish, block trees, unique
-  conflicts, filters, nested repeaters and links, references and alt text, select options.
+  conflicts, filters, nested repeaters and links, references and alt text, media of the wrong kind (fields and
+  blocks), select options.
 - `shade/features/entries/shared/translation.test.ts`, `shade/features/entries/server/translations.test.ts`:
   translatable fields, repeater items and block text per language.
 - Playwright: `e2e/tests/entries.spec.ts` (footer entry form), `e2e/tests/media.spec.ts` (file field opens the
-  library with documents only). The kinds have no tests in `shade/fields/` itself.
+  library with documents only), `e2e/tests/forms.spec.ts` (`showIf` in a repeater item, removing below `min`).
+  The kinds have no tests in `shade/fields/` itself.
 
 ## Open points
 
-- `file.accept` is declared but not used: the picker always offers the media library's documents (PDF only), and the
-  server does not check the media type. Likewise image fields do not check that the media item is an image.
 - `image.aspectRatio` only shapes the thumbnail frame in the form; there is no cropper.
-- `showIf` only works in block settings forms; entry forms, groups and repeaters ignore it.
-- Field labels and help in collection definitions are plain English and are shown as-is in the Dutch admin (plugin
-  settings do translate theirs).
-- `required` does not refuse an empty rich text document (`{ type: 'doc', content: [] }`) or an empty slug, and has
-  no effect on a group or a toggle.
-- `defaultValue` is not checked when the content model is validated; a wrong default only fails when an entry is
-  saved.
-- The rich text toolbar's heading button only makes level-2 headings; the site renders h2–h4.
-- The select dropdown has no way to clear a chosen value back to empty.
-- The repeater's remove button is disabled at `min` even in drafts, although `min` is only enforced when publishing.
