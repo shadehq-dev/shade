@@ -262,9 +262,7 @@ architecture is in [Architecture](../architecture.md). Map of the switching side
 
 - **Plugin admin pages while off.** Their sidebar entries disappear, but the pages stay mounted in the SPA; opening
   the URL directly loads the page, whose API calls are refused. Not hidden as such.
-- **Not implemented from decision 0011:** notifying other admins after a turn-off (step 6); a separate `uninstall`
-  lifecycle hook (only `onEnable`/`onDisable` exist); "privacy requests also reach plugins that are off" was not
-  verified here.
+- **Notifying other admins needs email**: without it, nobody but the audit log hears about a turn-off.
 - **Redirects are not atomic with the switch.** The plugin is switched off first, then the redirects are written
   in a separate transaction; if that fails, the plugin is off without redirects.
 - **Redirect target prefilled.** The turn-off dialog prefills `/`, so item pages are redirected unless the admin

@@ -21,7 +21,8 @@ was its own package, and a client could not switch anything.
   whose settings are incomplete shows "Needs setup" and cannot be switched on.
 - **Dependencies.** A plugin declares what it needs (`requires: ['payments']`); it cannot be switched on before
   those are set up, and a plugin others depend on cannot be switched off first.
-- **Lifecycle hooks:** `onEnable`, `onDisable`, and a separate `uninstall`.
+- **Lifecycle hooks:** `onEnable`, `onDisable`, and a separate `onUninstall` (after the backup, before the data
+  goes; throwing stops the uninstall).
 
 ## Turning a plugin off is a guided flow
 1. **Impact report:** pages using its blocks, item pages that will disappear, open business the plugin reports
@@ -32,12 +33,12 @@ was its own package, and a client could not switch anything.
 4. **Optional export** of its data.
 5. **Confirm** by typing the plugin's name when it holds data.
 6. **Carry out:** everything of the plugin stops, redirects go live, the site rebuilds, an audit entry records
-   the choices, other admins are notified.
+   the choices, other admins are notified (by email, in their own language, when email is set up).
 7. **Afterwards:** "Off, data kept", with turn on again, export, or uninstall.
 
 **Uninstall** is the only destructive step: it takes a database backup, deletes the plugin's data and settings,
 and needs the name typed again. Privacy requests (export or delete a visitor's data) also reach plugins that are
-off.
+off (the *Personal data* screen, known issue 2.7).
 
 ## Consequences
 - Every client's build contains every plugin (more code, no runtime cost while off).
