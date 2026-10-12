@@ -152,6 +152,12 @@ A plugin that keeps data about people declares where (decision 0019): `personalD
 erase?(ctx, email) | keepReason }]`. Admins then see, export and delete it per email address on the *Personal
 data* screen, also while the plugin is off ([features/privacy.md](features/privacy.md)).
 
+## Uninstall hook
+
+`onUninstall(ctx)` runs when an admin uninstalls the plugin, after the backup and before its data and settings are
+removed, in the same transaction (`ctx.db`). Use it for what core doesn't know about, such as a webhook registered
+at an outside service. If it throws, the uninstall stops and nothing is removed (decision 0011).
+
 ## Raw bodies and webhooks
 
 Routes that need the unparsed body (form-encoded webhooks, signature checks) set `rawBody: true` or `webhook`;
