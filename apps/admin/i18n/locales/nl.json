@@ -157,7 +157,8 @@
       "notTranslated": "Nog niet vertaald: toont de tekst in het {language}",
       "select": {
         "clear": "Keuze wissen"
-      }
+      },
+      "lineTranslation": "Vertaling van {line}"
     }
   }
 }

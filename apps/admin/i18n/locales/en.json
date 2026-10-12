@@ -157,7 +157,8 @@
       "notTranslated": "Not translated yet: shows the {language} text",
       "select": {
         "clear": "Clear the choice"
-      }
+      },
+      "lineTranslation": "Translation of {line}"
     }
   }
 }

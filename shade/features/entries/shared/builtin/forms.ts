@@ -38,15 +38,17 @@ export const formsCollection = defineCollection({
           ]
         },
         { kind: 'toggle', name: 'required', label: 'Required' },
-        { kind: 'textarea', name: 'options', label: 'Choices', maxLength: 2000, help: 'One per line.', showIf: { field: 'type', equals: 'select' } },
+        { kind: 'textarea', name: 'options', label: 'Choices', maxLength: 2000, help: 'One per line.', lines: true, showIf: { field: 'type', equals: 'select' } },
         { kind: 'text', name: 'help', label: 'Help text', maxLength: 200 }
       ]
     },
     { kind: 'text', name: 'submitLabel', label: 'Button label', required: true, maxLength: 40, defaultValue: 'Send' },
     { kind: 'textarea', name: 'successMessage', label: 'Message after sending', required: true, maxLength: 300, defaultValue: 'Thank you! We received your message.' },
+    // On the form, not the block, so the server can require it (decision 9).
+    { kind: 'text', name: 'consent', label: 'Consent checkbox', maxLength: 300, help: 'Empty: no checkbox. Otherwise visitors must tick it to send the form, and what they agreed to is kept with the submission.' },
     { kind: 'textarea', name: 'notify', label: 'Email submissions to', maxLength: 1000, translatable: false, help: 'Email addresses, separated by commas. Empty: submissions are only kept in the admin.' }
   ],
   admin: { group: 'Content', icon: 'i-lucide-clipboard-list', listColumns: ['title', 'status', 'updatedAt'], defaultSort: '-updatedAt' },
   // Where submissions go is not the site's business.
-  publicApi: { fields: ['title', 'fields', 'submitLabel', 'successMessage'] }
+  publicApi: { fields: ['title', 'fields', 'submitLabel', 'successMessage', 'consent'] }
 })

@@ -24,7 +24,16 @@
       "markRead": "Markeren als gelezen",
       "markUnread": "Markeren als ongelezen",
       "markFailed": "De status kon niet worden gewijzigd",
-      "reply": "Beantwoorden per e-mail"
+      "reply": "Beantwoorden per e-mail",
+      "deletedForm": "Verwijderd formulier ({count} inzendingen)",
+      "sentFrom": "Verstuurd vanaf",
+      "deleteAll": {
+        "label": "Alles verwijderen",
+        "title": "Alle {count} inzendingen van dit formulier verwijderen?",
+        "description": "Ze worden definitief verwijderd. Download ze eerst als je ze nodig hebt.",
+        "confirm": "Alles verwijderen",
+        "done": "Inzendingen verwijderd"
+      }
     }
   }
 }

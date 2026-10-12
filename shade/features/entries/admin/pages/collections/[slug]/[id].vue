@@ -59,8 +59,10 @@ const language = computed(() => {
   const code = route.query.language
   return typeof code === 'string' && code !== languages.value?.default && languageItems.value.some(item => item.value === code) ? code : null
 })
+/** The default language's data while translating: fields translated line by line show it next to each line. */
+const defaults = ref<Record<string, unknown>>({})
 const translating = computed(() => language.value && languages.value
-  ? { language: nameOf(language.value), defaultLanguage: nameOf(languages.value.default), missing: missing.value }
+  ? { language: nameOf(language.value), defaultLanguage: nameOf(languages.value.default), missing: missing.value, defaultAt: (path: string) => valueAt(defaults.value, path) }
   : null)
 
 async function switchLanguage(code: string) {
@@ -95,6 +97,7 @@ async function load() {
     let fetched: Entry
     try {
       fetched = await $fetch<Entry>(path, { query: language.value ? { locale: language.value } : {} })
+      defaults.value = language.value ? structuredClone((await $fetch<Entry>(path)).data) : {}
     } catch (error) {
       throw createError({ statusCode: apiErrorOf(error)?.code === 'NOT_FOUND' ? 404 : 500, statusMessage: apiErrorMessage(error) })
     }

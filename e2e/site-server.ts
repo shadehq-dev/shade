@@ -126,10 +126,11 @@ async function seed(databaseUrl: string): Promise<string> {
       fields: [{ label: 'Naam', type: 'text', required: true }, { label: 'E-mail', type: 'email', required: true }, { label: 'Bericht', type: 'textarea', required: true }],
       submitLabel: 'Verstuur',
       successMessage: 'Bedankt, we antwoorden snel.',
+      consent: 'Ik ga akkoord met de privacyverklaring.',
       notify: 'info@voorbeeld.test'
     } })
     await publishEntry(ctx, 'forms', contactForm.id, {})
-    const form = { id: 'contact', type: 'form', variant: 'card', props: { form: contactForm.id, headline: 'Mail ons', intro: '', consentLabel: 'Ik ga akkoord met de privacyverklaring.' } }
+    const form = { id: 'contact', type: 'form', variant: 'card', props: { form: contactForm.id, headline: 'Mail ons', intro: '' } }
     const switcher = { id: 'languages', type: 'language-switcher', variant: 'inline', props: { label: 'Lees dit in' } }
     const about = await createEntry(ctx, 'pages', { data: { title: 'Over ons', slug: 'over-ons', content: [switcher, form] } })
     const aboutEn = await saveEntry(ctx, 'pages', about.id, { data: { title: 'About us', slug: 'about-us' }, baseVersionId: about.meta.latestVersionId, locale: 'en' })
@@ -239,7 +240,7 @@ async function seed(databaseUrl: string): Promise<string> {
     await publishEntry(ctx, 'forms', signUpForm.id, {})
     const signUpPage = await createEntry(ctx, 'pages', { data: { title: 'Aanmelden', slug: 'aanmelden', content: [
       { id: 'who', type: 'account', variant: 'bar', props: { signedIn: 'Hallo {name}.', signedOut: 'Heb je een account?', accountLabel: 'Mijn account', signInLabel: 'Inloggen' } },
-      { id: 'signup', type: 'form', variant: 'card', props: { form: signUpForm.id, headline: 'Meld je aan', intro: '', consentLabel: '' } }
+      { id: 'signup', type: 'form', variant: 'card', props: { form: signUpForm.id, headline: 'Meld je aan', intro: '' } }
     ] } })
     await publishEntry(ctx, 'pages', signUpPage.id, {})
 

@@ -14,7 +14,7 @@ of decision [0012](../decisions/0012-foundation-services.md).
 - Save drafts and publish, like any collection entry (see [collections](collections.md) and
   [versions](versions.md)). Only the published version is shown and accepted.
 - Translate the form's texts into the site's other languages (see [languages](languages.md)).
-- Place a form on a page with the **Form** block, with an optional headline, intro and consent checkbox.
+- Place a form on a page with the **Form** block, with an optional headline and intro.
 - Read a form's submissions, newest first, download them all as CSV, and delete a single submission (for example
   when someone asks for their data to be erased).
 
@@ -45,25 +45,32 @@ columns name, status and last updated. The editor fields:
 | Field | Notes |
 | --- | --- |
 | Name | Required, max 120. "For you; visitors do not see it." |
-| Fields | Repeater, 1–30 rows, button "Add field". Per row: **Label** (required, max 120), **Type**, **Required** (toggle), **Choices** (one per line, max 2000), **Help text** (max 200). |
+| Fields | Repeater, 1–30 rows, button "Add field". Per row: **Label** (required, max 120), **Type**, **Required** (toggle), **Choices** (one per line, max 2000; shown only for a *Choice*; translated line by line), **Help text** (max 200). |
 | Button label | Required, max 40, default "Send". |
 | Message after sending | Required, max 300, default "Thank you! We received your message." |
+| Consent checkbox | Max 300. Empty: no checkbox. Otherwise visitors must tick it to send the form (decision 9). Translatable. |
 | Email submissions to | Addresses separated by commas, max 1000. Empty: submissions are only kept in the admin. Not translatable. |
 
 Field types offered: Short text, Long text, Email address, Phone number, Number, Date, Choice, Checkbox.
 
 **Form submissions** (sidebar, inbox icon, `/form-submissions`; shown with `collections.forms.read`).
-- A **Form** selector at the top (`?form=<id>` in the address); the first form is chosen by default.
-- A table: **Sent** (date and time) and one column per field label, 25 rows per page with paging.
-- **Download CSV** (top right, when there are submissions).
+- A **Form** selector at the top (`?form=<id>` in the address): every form with its number of new submissions, and
+  forms deleted since that still have submissions ("Deleted form (3 submissions)", decision 8). The first is chosen
+  by default. (`GET /api/forms/submission-forms`.)
+- A table: **Sent** (date and time), **Sent from** (the page, while it exists) and one column per field label, 25
+  rows per page with paging.
+- **Download CSV** (top right, when there are submissions), and **Delete all** (with `collections.forms.delete`,
+  after a confirmation; `DELETE /api/forms/:id/submissions`, audited with the count), for example for a deleted
+  form's submissions.
 - A delete button per row ("Delete this submission"), with a confirmation: "It is removed for good, for example
   when someone asks for their data to be erased." Shown only with `collections.forms.delete`.
 - Empty states: "No forms yet. Build one under Forms, then put it on a page with the Form block." and "Nothing
   sent through this form yet."
 
 **Form block** (in the page editor, category *form*). Settings: **Form** (pick an entry from Forms, required),
-**Headline** (max 120), **Intro** (max 400), **Consent checkbox label** (empty = no checkbox). Variants
-**Stacked** (default) and **Card**. The fields, button and message are edited on the form itself, not on the block.
+**Headline** (max 120), **Intro** (max 400). Variants **Stacked** (default) and **Card**. The fields, button,
+message and consent checkbox are edited on the form itself, not on the block. The **Form** picker also lists draft
+forms ("{title} (draft)"); a draft form renders nothing on the site until it is published.
 
 The admin texts are in English and Dutch.
 
@@ -109,7 +116,8 @@ form with name, email and message fields, placed with the Form block.
   nothing. The route allows 5 submissions per IP per 10 minutes (`forms.submit`, see [protection](protection.md)).
 - **Stored.** Each submission keeps `{ id, label, value }` per field in the form's order, so it still reads right
   after the form changes. Labels are stored as the published version reads them (see Open points on languages).
-  Also stored: the page id the block sent, the time, and a keyed hash of the IP (never the IP itself). Each
+  Also stored: the page it came from (only when the id the block sent is a published page), the time, and a keyed
+  hash of the IP (never the IP itself). Each
   submission writes an audit entry `forms.submit` (see [audit](audit.md)).
 - **Email.** When the form has valid notify addresses (invalid ones are dropped silently), the submission is
   emailed after it is stored: subject "`<form name>` via `<site name>`", one block per field, reply-to the first
@@ -118,15 +126,20 @@ form with name, email and message fields, placed with the Form block.
 - **CSV.** All submissions of the form, oldest first, UTF-8 with BOM (for spreadsheets), comma-separated. Columns:
   "Sent" plus every label that ever appeared, matched by label. Values starting with `= + - @`, tab or CR are
   prefixed with `'` so spreadsheets do not run them as formulas.
-- **Consent checkbox.** Required in the browser; the browser sends the checkbox's text when it is ticked, and it is kept with the submission with the time (`consent`: `{ text, at }`), shown in a *Consent* column on Form submissions.
+- **Consent checkbox** (a setting of the form, decision 9). A form with one refuses a submission without it
+  (VALIDATION on `consent`): the text sent must be the form's own, in one of its languages, and that text is kept
+  with the time (`consent`: `{ text, at }`), shown in a *Consent* column on Form submissions. A form without one
+  keeps nothing, whatever is sent. The form's column `consent` came with migration `0027_form_consent.sql`.
 - **Personal data and retention.** Submissions are deleted automatically after a year (at least 30 days; admins
-  can change it, see [Data retention](retention.md)), or earlier by an editor one by one. There is no bulk delete,
-  and deleting a form does not delete its submissions.
+  can change it, see [Data retention](retention.md)), or earlier by an editor: one by one, or all of a form at once.
+  Deleting a form keeps its submissions; they stay listed under the deleted form until then.
 - **Languages.** Form texts (name, labels, choices, help, button, message) are translatable; the notify field is
   not. The site renders the form in the page's language; the block's own messages are Dutch or English, English
   for other languages. A choice is accepted from the default language or any translation of the form, and stored
-  as the default language's choice at the same position (as sent when a translation has more choices), so the
-  submissions screen and the email show one language.
+  as the default language's choice at the same position, so the submissions screen and the email show one language.
+  To keep the positions right, choices are translated line by line (decision 7): in another language each Dutch
+  choice gets an input of its own, and a translation with another number of choices is refused (the textarea's
+  `lines` option, checked by `lineCountIssues`).
 
 ## For developers
 
@@ -158,15 +171,11 @@ form with name, email and message fields, placed with the Form block.
   Form submissions, checks the CSV link and content, deletes the submission.
 - `e2e/site-tests/site.spec.ts`, "a visitor sends a form from the form builder": fills in a Dutch form on the
   built site (text, number, choice), sees the success message, and finds the submission through the admin API.
+- `forms.test.ts` also: consent required by a form that asks for it, and kept as the form's own text; the page
+  kept only when published, with its title; a deleted form's submissions listed and deleted all at once; choices
+  translated with another number of lines refused.
+- `e2e/tests/languages.spec.ts`: "translates the choices of a form line by line".
 
 ## Open points
 
-- **Translated choices are matched by position.** A translation with its choices in another order than the default
-  language stores the wrong default choice; the choices of one field should be translated line by line.
-- **No bulk delete.** Submissions of a deleted form stay in the table (until their retention period ends) but can
-  no longer be reached in the admin (the selector lists existing forms only).
-- **Form selector limit.** The Form submissions screen loads at most 100 forms.
-- **Consent is not checked on the server**: the service doesn't know which Form block a submission came from, so a
-  submission without consent is still stored (without a consent record).
-- **`pageId` is not checked.** It is taken from the request as any valid id and not shown in the admin.
-- Unverified: whether the Form block's relation picker hides unpublished forms (the site renders nothing for them).
+None known.
