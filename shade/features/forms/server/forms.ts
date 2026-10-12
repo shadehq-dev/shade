@@ -9,6 +9,8 @@ import { normalizeUuid, pageOf, toIso } from '../../../platform/service-helpers'
 import { recordAudit } from '../../audit/server/audit'
 import { sendEmail } from '../../email/server/email'
 import { uncheckedEntries } from '../../entries/server/collections'
+import { applyTranslation } from '../../entries/server/translations'
+import { getCollection } from '../../entries/shared'
 import { readSiteSettings } from '../../settings/server/settings'
 import { FormSubmissionQuery, FormSubmitInput, toPublicForm, type FormData, type FormSubmission, type PublicForm, type PublicFormField } from '../shared/forms'
 
@@ -21,20 +23,42 @@ import { FormSubmissionQuery, FormSubmitInput, toPublicForm, type FormData, type
 /** Submissions faster than this after the form loaded are bots. */
 const MIN_FILL_MS = 3000
 
-/** The published version of a form, or NOT_FOUND. */
-async function publishedForm(ctx: ServiceContext, id: string): Promise<{ form: PublicForm, notify: string[] }> {
+/**
+ * The published version of a form, or NOT_FOUND: in the default language (`form`, what is stored and emailed), and
+ * in each other language it has a translation for (`translated`, what visitors on those pages see).
+ */
+async function publishedForm(ctx: ServiceContext, id: string): Promise<{ form: PublicForm, translated: PublicForm[], notify: string[] }> {
   const key = normalizeUuid(id)
   const entry = key ? await uncheckedEntries.get(ctx, 'forms', key).catch(() => null) : null
   if (!entry?.meta.publishedVersionId) throw notFound('Form not found')
   const version = await uncheckedEntries.getVersion(ctx, 'forms', entry.id, entry.meta.publishedVersionId)
   const data = version.data as FormData
+  const fields = getCollection('forms')?.fields ?? []
+  const translated = Object.values(version.translations).map(translation => toPublicForm(entry.id, applyTranslation(fields, version.data, translation).data as FormData))
   const address = z.email().max(254)
   const notify = (data.notify ?? '').split(/[\s,;]+/).filter(entry => address.safeParse(entry).success)
-  return { form: toPublicForm(entry.id, data), notify }
+  return { form: toPublicForm(entry.id, data), translated, notify }
 }
 
-/** The value of one field, checked against its type; `null` when it is empty. VALIDATION issues are collected. */
-function checkValue(field: PublicFormField, raw: unknown, issues: { path: string, message: string }[]): string | null {
+/**
+ * A choice as the default language has it. Visitors on a page in another language pick from that language's
+ * choices: a choice found there is mapped to the default choice at the same position (kept as sent when the
+ * translation has more choices than the default). Null when the choice is in no language.
+ */
+function defaultChoice(field: PublicFormField, value: string, translated: PublicFormField[]): string | null {
+  if (field.options.includes(value)) return value
+  for (const other of translated) {
+    const position = other.options.indexOf(value)
+    if (position >= 0) return field.options[position] ?? value
+  }
+  return null
+}
+
+/**
+ * The value of one field, checked against its type; `null` when it is empty. VALIDATION issues are collected.
+ * `translated`: the same field in the form's other languages, whose choices are accepted too.
+ */
+function checkValue(field: PublicFormField, raw: unknown, issues: { path: string, message: string }[], translated: PublicFormField[] = []): string | null {
   const path = `values.${field.id}`
   if (field.type === 'checkbox') {
     if (field.required && raw !== true) issues.push({ path, message: 'Required' })
@@ -52,9 +76,14 @@ function checkValue(field: PublicFormField, raw: unknown, issues: { path: string
     phone: /^[+\d][\d\s()./-]{4,29}$/.test(value),
     number: value.length <= 30 && Number.isFinite(Number(value.replace(',', '.'))),
     date: z.iso.date().safeParse(value).success,
-    select: field.options.includes(value)
+    select: true
   }[field.type]
   if (!ok) issues.push({ path, message: `Not a valid ${field.type}` })
+  if (field.type === 'select') {
+    const choice = defaultChoice(field, value, translated)
+    if (choice === null) issues.push({ path, message: 'Not a valid select' })
+    return choice ?? value
+  }
   return value
 }
 
@@ -68,11 +97,14 @@ function checkValue(field: PublicFormField, raw: unknown, issues: { path: string
  */
 export async function submitForm(ctx: ServiceContext, id: string, input: z.input<typeof FormSubmitInput>, meta: { ip: string | null }): Promise<{ ok: true }> {
   const parsed = parseInput(FormSubmitInput, input)
-  const { form, notify } = await publishedForm(ctx, id)
+  const { form, translated, notify } = await publishedForm(ctx, id)
   if (parsed.website || (parsed.elapsedMs !== undefined && parsed.elapsedMs < MIN_FILL_MS)) return { ok: true }
 
   const issues: { path: string, message: string }[] = []
-  const answers = form.fields.map(field => ({ id: field.id, label: field.label, value: checkValue(field, parsed.values[field.id], issues) ?? '' }))
+  const answers = form.fields.map((field) => {
+    const others = translated.flatMap(other => other.fields.filter(candidate => candidate.id === field.id))
+    return { id: field.id, label: field.label, value: checkValue(field, parsed.values[field.id], issues, others) ?? '' }
+  })
   if (issues.length) throw validation('Invalid input', issues)
 
   const row = await ctx.db.transaction(async (tx) => {
