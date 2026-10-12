@@ -73,6 +73,7 @@ Admins get every registered action automatically. The grants are in `shade/plugi
   | Setting | Meaning | Default |
   | --- | --- | --- |
   | Shipping (cents) | Added to every order; 0 = free shipping (0–100,000) | 0 |
+  | Free shipping from (cents) | Orders of at least this amount ship free; 0 = never (0–10,000,000) | 0 |
   | Hold stock while paying (minutes) | How long stock is reserved during payment (5–1440) | 30 |
   | Order page | Slug of the page with the Order status block | `bestelling` |
   | Email new orders to | Addresses (separated by commas, spaces or semicolons) that get a mail per paid order | none |
@@ -117,9 +118,14 @@ blocks update on the `shade:cart` window event. There is no cart on the server u
 
 - Prices are entered in cents per variant. Currency is EUR only. Prices are never taken from the browser: the
   server reads the published variants at checkout and stores title, unit price and total per line.
-- There is no VAT handling: no rates, no VAT lines, no prices excluding VAT. The amount charged is the sum of the
-  prices plus shipping.
-- Shipping is one flat amount per order from the settings, the same for every country and order size.
+- **VAT** ([decision 0028](../decisions/0028-vat-in-the-shop.md)): prices include VAT. Each product has a *VAT
+  rate*: 21% (default), 9% or 0%. Products from before VAT rates existed are 21%. VAT per rate = round(amount ×
+  rate / (100 + rate)); shipping's VAT is split over the rates by each rate's share of the goods (shipping alone:
+  21%). Each order line keeps its rate and the order keeps the VAT per rate and in total, as charged. The product
+  page says *incl. btw* / *incl. VAT*; the cart, both emails and the admin's order view list *Waarvan btw N%* /
+  *including VAT N%* per rate. The same calculation (`shared/vat.ts`) runs in the cart and at checkout.
+- Shipping is one amount per order from the settings, the same for every country; free from the *Free shipping
+  from* amount when that is set. The cart and emails say *Gratis* / *free*.
 - Compare-at price is stored but not used anywhere on the site.
 
 **Stock and reservations**
@@ -178,7 +184,7 @@ blocks update on the `shade:cart` window event. There is no cart on the server u
 **Emails** (sent through [email](email.md) when an order becomes paid; failures are logged, the order stays paid)
 
 - To the customer: plain text, Dutch or English (the checkout's language, else the site's default language):
-  greeting, the lines, shipping and total. Reply-to is the first notification address.
+  greeting, the lines, shipping, total and the VAT in it per rate. Reply-to is the first notification address.
 - To the shop (each "Email new orders to" address): English, with the customer, the lines and totals, and an
   OVERSOLD warning when relevant. Reply-to is the customer.
 - No emails on failure, shipping, cancellation or refund.
@@ -214,7 +220,8 @@ blocks update on the `shade:cart` window event. There is no cart on the server u
 - Data source: `server/products.ts` (`commerce.products`, reads public entries as the system actor).
 - MCP: `server/mcp.ts` — `commerce_list_orders` (action `commerce.orders.read`, read-only, no addresses), exposure
   `admin-only`, so it is not registered on the MCP server ([MCP](../mcp.md)).
-- Tables (`server/commerce.sql.ts`, migration `migrations/0000_tough_gideon.sql`): `commerce_orders`,
+- Tables (`server/commerce.sql.ts`, migrations `migrations/0000_tough_gideon.sql` and `0001_vat.sql`, which adds
+  `vat_cents` and `vat` to orders and `vat_rate` to lines): `commerce_orders`,
   `commerce_order_lines`, `commerce_stock`, `commerce_reservations`, `commerce_order_numbers`. Database checks keep
   totals consistent (total = subtotal + shipping, refunded ≤ total, line total = unit × quantity, 0 ≤ reserved ≤ on
   hand). Products and categories are generated collection tables.
@@ -229,7 +236,7 @@ API routes (`server/routes.ts`):
 | --- | --- | --- |
 | `POST /api/visitor/commerce/checkout` | public, idempotent, 10/min/IP | Cart to order, start payment |
 | `GET /api/visitor/commerce/stock?skus=` | public, 120/min/IP | Stock signals (1–100 SKUs) |
-| `GET /api/visitor/commerce/cart?skus=` | public, 120/min/IP | Titles and prices, plus shipping |
+| `GET /api/visitor/commerce/cart?skus=` | public, 120/min/IP | Titles, prices and VAT rates, plus shipping and the free-shipping amount |
 | `GET /api/visitor/commerce/orders/:id/status` | public, 60/min/IP | Number and status |
 | `GET /api/plugins/commerce/orders` | session | List (page, perPage, search, status) |
 | `GET /api/plugins/commerce/orders/:id` | session | One order |
@@ -259,10 +266,11 @@ API routes (`server/routes.ts`):
 
 - **Cancelling leaves the Mollie payment open.** A payment that still comes in makes the order Paid again (see
   Rules); cancelling the payment at Mollie as well would avoid that, but the payment provider has no cancel call yet.
-- **No VAT.** No VAT rates, VAT lines on emails or invoices; a gap for the Dutch and European market (decision
-  [0019](../decisions/0019-dutch-and-european-market.md)).
-- **Shipping is one flat amount**, regardless of country or weight; the country list (14 EU countries) is only in
-  the cart block and not checked on the server.
+- **VAT for businesses and other EU countries**: no prices excluding VAT, no reverse charge for EU businesses, no
+  One-Stop-Shop rates for consumers in other EU countries (decision 0028). No invoices.
+- **Shipping per country or weight** isn't possible (one amount, free above a threshold); the country list (14 EU
+  countries) is only in the cart block and not checked on the server.
+- Orders from before VAT was recorded show no VAT breakdown.
 - **No way to remove one customer's data** before the seven years end; the terms acceptance is not recorded.
 - **SKU uniqueness is not enforced** across products (the help text says it should be unique). Two published
   variants with the same SKU share stock, and checkout picks one of them.

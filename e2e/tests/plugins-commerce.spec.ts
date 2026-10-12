@@ -16,6 +16,13 @@ test('switches the shop on and keeps stock', async ({ page }) => {
   } } })).json() as { id: string }
   expect((await page.request.post(`/api/collections/commerce-products/${product.id}/publish`, { data: {} })).ok()).toBe(true)
 
+  // Prices include VAT at the product's rate: 21, 9 or 0 (decision 0028); the editor offers the three.
+  const reduced = await page.request.post('/api/collections/commerce-products', { data: { data: { title: `Boek ${sku}`, slug: `boek-${sku.toLowerCase()}`, vatRate: '9', variants: [{ sku: `B-${sku}`, priceCents: 1999 }] } } })
+  expect(reduced.ok()).toBe(true)
+  expect((await page.request.post('/api/collections/commerce-products', { data: { data: { title: 'Fout', slug: `fout-${sku.toLowerCase()}`, vatRate: '6', variants: [{ sku: `F-${sku}`, priceCents: 1 }] } } })).status()).toBe(422)
+  await page.goto(`/collections/commerce-products/${product.id}`)
+  await expect(page.getByText('VAT rate')).toBeVisible()
+
   await page.goto('/plugins/commerce/orders')
   await expect(page.getByRole('table')).toBeVisible()
   await page.getByRole('tab', { name: 'Stock' }).click()

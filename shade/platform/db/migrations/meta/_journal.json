@@ -148,6 +148,13 @@
       "when": 1791806998152,
       "tag": "0020_user_locale",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1791808096429,
+      "tag": "0021_commerce_vat_rate",
+      "breakpoints": true
     }
   ]
 }
