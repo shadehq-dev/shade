@@ -8,6 +8,7 @@ import type { Paginated } from '../../../../platform/common'
  * value is shown once; revoking stops whatever uses it at once.
  */
 
+definePageMeta({ can: 'tokens.read' })
 const { t } = useI18n()
 useSeoMeta({ title: () => t('users.tokens.title') })
 

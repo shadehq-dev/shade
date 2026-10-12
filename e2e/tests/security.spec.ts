@@ -41,7 +41,7 @@ test('two-factor: set up with a QR code, then asked for at sign-in', async ({ pa
   await editor.page.goto('/account')
   await editor.page.getByRole('button', { name: 'Turn on' }).click()
   await editor.page.getByLabel('Your password').fill(editor.password)
-  await editor.page.getByRole('button', { name: 'Confirm' }).click()
+  await editor.page.getByRole('button', { name: 'Confirm', exact: true }).click()
   await expect(editor.page.getByLabel('QR code for your authenticator app')).toBeVisible()
   const secret = (await editor.page.locator('code').first().textContent())!.trim()
   await editor.page.getByLabel('Code from the app').fill(totp(secret))

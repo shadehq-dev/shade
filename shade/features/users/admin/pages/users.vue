@@ -3,6 +3,7 @@ import type { DropdownMenuItem, TableColumn } from '@nuxt/ui'
 import type { Role, User } from '../../shared/auth'
 import type { Paginated } from '../../../../platform/common'
 
+definePageMeta({ can: 'users.read' })
 const { t } = useI18n()
 useSeoMeta({ title: () => t('users.list.title') })
 
@@ -217,6 +218,7 @@ const columns = computed<TableColumn<User>[]>(() => [
         v-model:open="formOpen"
         :user="selected"
         :default-role="role"
+        :self="!!selected && selected.id === me?.id"
         @saved="() => refresh()"
       />
       <UserPasswordModal

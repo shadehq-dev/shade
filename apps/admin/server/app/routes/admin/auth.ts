@@ -1,18 +1,21 @@
 import {
   changePassword,
+  confirmEmailChange,
   confirmTwoFactor,
   disableTwoFactor,
   getCurrentUser,
   PUBLIC_AUTH_PATHS,
   setOwnLocale,
+  requestEmailChange,
   requestPasswordReset,
   resetPasswordWithLink,
   signIn,
   signOut,
   startTwoFactor,
+  updateOwnProfile,
   verifyTwoFactor
 } from '@shadecms/shade/core'
-import { ChangePasswordInput, ForgotPasswordInput, LoginInput, PasswordConfirmInput, ResetPasswordInput, SetOwnLocaleInput, TwoFactorCodeInput } from '@shadecms/shade/schema'
+import { ChangePasswordInput, ConfirmEmailChangeInput, ForgotPasswordInput, LoginInput, PasswordConfirmInput, RequestEmailChangeInput, ResetPasswordInput, SetOwnLocaleInput, TwoFactorCodeInput, UpdateOwnProfileInput } from '@shadecms/shade/schema'
 import { Hono, type Context } from 'hono'
 import { forwardAuthHeaders } from '../../http/auth'
 import type { AppEnv } from '../../http/env'
@@ -68,6 +71,13 @@ export const authRoutes = new Hono<AppEnv>()
     if (limited) return limited
     return c.json(await resetPasswordWithLink(c.var.ctx, input))
   })
+  // Confirming a new email address (decision 17): public, the link is the proof; rate limited like signing in.
+  .post('/auth/confirm-email', async (c) => {
+    const input = await body(c, ConfirmEmailChangeInput)
+    const limited = await signInLimit(c, 'auth.confirm-email')
+    if (limited) return limited
+    return c.json(await confirmEmailChange(c.var.ctx, input))
+  })
   .post('/auth/logout', async (c) => {
     forwardAuthHeaders(c, await signOut(c.var.ctx, c.var.runtime.auth, c.req.raw.headers))
     return c.json({ ok: true })
@@ -86,6 +96,8 @@ export const authRoutes = new Hono<AppEnv>()
   })
   // The editor's admin language, so emails to them use it (decision 0019).
   .put('/account/locale', async c => c.json(await setOwnLocale(c.var.ctx, await body(c, SetOwnLocaleInput))))
+  .patch('/account/profile', async c => c.json(await updateOwnProfile(c.var.ctx, await body(c, UpdateOwnProfileInput))))
+  .post('/account/email', async c => c.json(await requestEmailChange(c.var.ctx, await body(c, RequestEmailChangeInput))))
   .post('/account/password', async (c) => {
     // Changing your own password ends your other sessions; Better Auth issues a fresh one for this browser.
     const issued = await changePassword(c.var.ctx, c.var.runtime.auth, await body(c, ChangePasswordInput), c.req.raw.headers)

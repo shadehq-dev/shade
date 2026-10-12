@@ -30,7 +30,7 @@
       "light": "Light",
       "dark": "Dark",
       "language": "Language",
-      "logout": "Log out"
+      "logout": "Sign out"
     },
     "nav": {
       "dashboard": "Dashboard",
@@ -86,7 +86,8 @@
     "error": {
       "title": "Page not found",
       "description": "We are sorry but this page could not be found.",
-      "pluginOff": "This plugin is switched off."
+      "pluginOff": "This plugin is switched off.",
+      "forbidden": "You do not have access to this page."
     },
     "unsaved": {
       "title": "Leave without saving?",

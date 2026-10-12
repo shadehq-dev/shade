@@ -2,14 +2,25 @@
 import type { FormSubmitEvent } from '@nuxt/ui'
 import { CreateUserInput, UpdateUserInput, type Role, type User } from '../../shared/auth'
 
-/** Creates a user (starting with `defaultRole`), or edits name, email and role of `user` when given. */
-const props = defineProps<{ user?: User | null, defaultRole?: Role }>()
+/**
+ * Creates a user (starting with `defaultRole`), or edits name, email and role of `user` when given. A new user without
+ * a password can get the invitation at once (decision 16; on by default, shown when email is set up). On one's own
+ * row (`self`) the role is locked: nobody changes their own role.
+ */
+const props = defineProps<{ user?: User | null, defaultRole?: Role, self?: boolean }>()
 const emit = defineEmits<{ saved: [user: User] }>()
 const open = defineModel<boolean>('open', { default: false })
 
 const editing = computed(() => !!props.user)
 const schema = computed(() => (editing.value ? UpdateUserInput : CreateUserInput))
-const state = reactive<{ email?: string, name?: string, role?: Role, password?: string }>({})
+const state = reactive<{ email?: string, name?: string, role?: Role, password?: string, invite?: boolean }>({})
+/** Whether email is set up, so an invitation can go out; read once when the dialog first opens. */
+const emailReady = ref(false)
+// An emptied password field means "no password" (the invitation then sets one), not a too-short password.
+watch(() => state.password, (value) => {
+  if (value === '') state.password = undefined
+})
+const canInvite = computed(() => !editing.value && state.role !== 'ai' && !state.password && emailReady.value)
 const form = useTemplateRef('form')
 const saving = ref(false)
 const errorMessage = ref<string>()
@@ -22,19 +33,24 @@ const roles = computed<{ label: string, value: Role, description: string }[]>(()
   { label: t('users.roles.ai'), value: 'ai', description: t('users.form.roleDescriptions.ai') }
 ])
 
-watch(open, (isOpen) => {
+watch(open, async (isOpen) => {
   if (!isOpen) return
   errorMessage.value = undefined
-  Object.assign(state, { email: props.user?.email, name: props.user?.name, role: props.user?.role ?? props.defaultRole ?? 'editor', password: undefined })
+  Object.assign(state, { email: props.user?.email, name: props.user?.name, role: props.user?.role ?? props.defaultRole ?? 'editor', password: undefined, invite: true })
+  if (!editing.value && !emailReady.value) {
+    emailReady.value = await $fetch<{ configured: boolean }>('/api/email/settings').then(view => view.configured, () => false)
+  }
 })
 
 async function onSubmit(event: FormSubmitEvent<CreateUserInput | UpdateUserInput>) {
   saving.value = true
   errorMessage.value = undefined
   try {
-    const body = { ...event.data }
+    const body: Record<string, unknown> = { ...event.data }
     // AI users authenticate with tokens only; never send a password for them.
     if (body.role === 'ai' && 'password' in body) delete body.password
+    if (!editing.value) body.invite = canInvite.value && !!state.invite
+    else delete body.invite
     const user = props.user
       ? await $fetch<User>(`/api/users/${props.user.id}`, { method: 'PATCH', body })
       : await $fetch<User>('/api/users', { method: 'POST', body })
@@ -71,8 +87,18 @@ async function onSubmit(event: FormSubmitEvent<CreateUserInput | UpdateUserInput
             class="w-full"
           />
         </UFormField>
-        <UFormField :label="t('users.fields.role')" name="role" required>
-          <USelect v-model="state.role" :items="roles" class="w-full" />
+        <UFormField
+          :label="t('users.fields.role')"
+          name="role"
+          required
+          :help="self ? t('users.form.ownRole') : undefined"
+        >
+          <USelect
+            v-model="state.role"
+            :items="roles"
+            class="w-full"
+            :disabled="self"
+          />
         </UFormField>
         <UFormField
           v-if="!editing && state.role !== 'ai'"
@@ -87,6 +113,13 @@ async function onSubmit(event: FormSubmitEvent<CreateUserInput | UpdateUserInput
             class="w-full"
           />
         </UFormField>
+
+        <UCheckbox
+          v-if="canInvite"
+          v-model="state.invite"
+          :label="t('users.form.invite')"
+          :description="t('users.form.inviteHelp')"
+        />
 
         <UAlert
           v-if="errorMessage"

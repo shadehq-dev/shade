@@ -20,6 +20,18 @@ export type ForgotPasswordInput = z.infer<typeof ForgotPasswordInput>
 export const ResetPasswordInput = z.object({ token: z.string().min(20).max(200), newPassword: Password })
 export type ResetPasswordInput = z.infer<typeof ResetPasswordInput>
 
+/** Changing one's own name (decision 17). */
+export const UpdateOwnProfileInput = z.object({ name: z.string().trim().min(1).max(120) })
+export type UpdateOwnProfileInput = z.infer<typeof UpdateOwnProfileInput>
+
+/** Asking to change one's own email (decision 17): the new address gets a link to confirm it. */
+export const RequestEmailChangeInput = z.object({ email: Email, currentPassword: z.string().min(1).max(200) })
+export type RequestEmailChangeInput = z.infer<typeof RequestEmailChangeInput>
+
+/** Confirming an email change with the emailed link. */
+export const ConfirmEmailChangeInput = z.object({ token: z.string().min(20).max(200) })
+export type ConfirmEmailChangeInput = z.infer<typeof ConfirmEmailChangeInput>
+
 /** The admin's languages (decision 0019). */
 export const AdminLocale = z.enum(['en', 'nl'])
 export type AdminLocale = z.infer<typeof AdminLocale>
@@ -60,7 +72,9 @@ export const CreateUserInput = z.object({
   name: z.string().trim().min(1).max(120),
   role: Role,
   /** Optional: ai users and invite-style accounts have no password (API tokens only). */
-  password: Password.optional()
+  password: Password.optional(),
+  /** Email an invitation to choose a password right away (decision 16). Only without a password, not for AI users. */
+  invite: z.boolean().optional()
 })
 export type CreateUserInput = z.infer<typeof CreateUserInput>
 
