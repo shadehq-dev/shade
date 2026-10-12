@@ -7,8 +7,8 @@ fact, including changes made by the AI over MCP or by scripts.
 
 ## What users can do
 
-- **Admins** can read the log through the API (`GET /api/audit`), filtered by person, action, target, channel or
-  text, newest or oldest first. There is no screen for it in the admin yet (see [Open points](#open-points)).
+- **Admins** read the log on the **Audit log** screen, or through the API (`GET /api/audit`), filtered by person,
+  action, target, channel or text, newest or oldest first.
 - **Everyone else** only writes to it, as a side effect of their work. Editors, the ai role and visitors cannot
   read it.
 - Nobody can edit or delete entries through SHADE: there is no update, delete or cleanup service.
@@ -29,11 +29,15 @@ fact, including changes made by the AI over MCP or by scripts.
 
 ## In the admin
 
-Nothing: there is no Audit screen, sidebar entry, composable or translation key for the audit log in
-`apps/admin/app` or any feature's `admin/` folder. Today an admin reads it:
+**Audit log** (sidebar, settings group, route `/audit`, needs `audit.read`; `shade/features/audit/admin/pages/audit.vue`):
 
-- with `GET /api/audit` while signed in as an admin (for example from the browser on the admin's own origin), or
-- directly in Postgres: `SELECT * FROM audit_log ORDER BY created_at DESC`.
+- A table, newest first, 50 per page: *When*, *Who* (the name at the time; *System* for jobs and the CLI),
+  *Through* (Admin, API, AI (MCP), System) and *What* (the summary).
+- *Search the summaries* (text in the summary) and a *Through* filter.
+- The info button on a row opens *Details*: the action, the target (type and id) and the extra data as JSON.
+- The screen is in English and Dutch; the summaries themselves are written by the server in English.
+
+The log can also be read in Postgres: `SELECT * FROM audit_log ORDER BY created_at DESC`.
 
 ## On the website
 
@@ -210,7 +214,8 @@ Most other actions in the tables above have no test asserting their audit entry.
 
 ## Open points
 
-- **No Audit screen** in the admin. Admins can only read the log through `GET /api/audit` or in the database.
+- **The screen can't filter by person, action or date** yet (the API can by person, action and target); summaries
+  are English on a Dutch admin.
 - **Action names are inconsistent:**
   - unpublish is recorded as `collections.<slug>.publish` (only the summary says "Unpublished");
   - restoring a version is recorded as `update` (only `meta.restoredFrom` tells);

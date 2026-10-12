@@ -39,6 +39,7 @@ const admin = (): SidebarLink[] => [
   { label: t('app.nav.payments'), icon: 'i-lucide-credit-card', to: '/payments', requires: 'settings.update' },
   { label: t('app.nav.visitors'), icon: 'i-lucide-user-round', to: '/visitors', requires: 'settings.read' },
   { label: t('app.nav.privacy'), icon: 'i-lucide-shield-check', to: '/privacy', requires: 'settings.update' },
+  { label: t('app.nav.audit'), icon: 'i-lucide-scroll-text', to: '/audit', requires: 'audit.read' },
   { label: t('app.nav.settings'), icon: 'i-lucide-settings', to: '/settings', requires: 'settings.read' }
 ]
 

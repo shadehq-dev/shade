@@ -28,7 +28,6 @@ None known: all fifteen are fixed (see *Fixed* below).
 | --- | --- | --- |
 | 3.3 | **Parts of the admin are English in Dutch**: collection names, field labels (including navigation and footer), block field labels, API error messages. | [Collections](features/collections.md#open-points), [Header and footer](features/layout.md#open-points) |
 | 3.5 | **No forgot-password and no invitations** for editors; a sole admin who loses their password needs server access. | [Users](features/users.md#open-points), [Signing in](features/sign-in.md#open-points) |
-| 3.6 | **No Audit screen**: the log is only readable through the API or SQL. | [Audit log](features/audit.md#open-points) |
 | 3.7 | **Not per language**: site name, SEO title template and description, the 404 page, the account page and emails to visitors. | [Languages](features/languages.md#open-points), [Visitor accounts](features/visitors.md#open-points) |
 | 3.8 | **No retries for email**: a provider outage loses the mails. | [Email](features/email.md#open-points) |
 
@@ -129,3 +128,5 @@ Items keep their numbers when they are fixed, so references to them stay valid.
 - 2.7 There was no export or deletion per person: admins look up an email address on *Personal data*, download
   everything as JSON and delete what may go, across core and plugins (orders are kept by law); editor accounts can
   be deleted on the Users screen.
+- 3.6 There was no Audit screen: admins read the log on *Audit log*, with search, a filter on where it came from,
+  and the details of each entry.

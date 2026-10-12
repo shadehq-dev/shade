@@ -51,7 +51,8 @@
       "visitors": "Bezoekers",
       "formSubmissions": "Formulierinzendingen",
       "analytics": "Statistieken",
-      "privacy": "Persoonsgegevens"
+      "privacy": "Persoonsgegevens",
+      "audit": "Auditlog"
     },
     "dashboard": {
       "title": "Dashboard",

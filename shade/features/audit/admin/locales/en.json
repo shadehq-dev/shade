@@ -1,0 +1,24 @@
+{
+  "audit": {
+    "title": "Audit log",
+    "search": "Search the summaries",
+    "empty": "Nothing recorded yet.",
+    "nobody": "System",
+    "details": "Details",
+    "action": "Action",
+    "target": "Target",
+    "columns": {
+      "when": "When",
+      "who": "Who",
+      "via": "Through",
+      "what": "What"
+    },
+    "via": {
+      "all": "Everywhere",
+      "admin": "Admin",
+      "api": "API",
+      "mcp": "AI (MCP)",
+      "cli": "System"
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "audit": {
+    "title": "Auditlog",
+    "search": "Zoek in de samenvattingen",
+    "empty": "Nog niets vastgelegd.",
+    "nobody": "Systeem",
+    "details": "Details",
+    "action": "Actie",
+    "target": "Onderwerp",
+    "columns": {
+      "when": "Wanneer",
+      "who": "Wie",
+      "via": "Via",
+      "what": "Wat"
+    },
+    "via": {
+      "all": "Overal",
+      "admin": "Beheer",
+      "api": "API",
+      "mcp": "AI (MCP)",
+      "cli": "Systeem"
+    }
+  }
+}
