@@ -200,6 +200,9 @@ useEventListener(window, 'message', (event: MessageEvent) => {
               </UFormField>
             </div>
           </UPageCard>
+
+          <!-- Saved on its own: the client's CSS on top of the theme (decision 0018). -->
+          <ClientCssCard />
         </UForm>
         <div class="hidden min-w-0 flex-1 lg:block" data-testid="theme-preview">
           <UEmpty

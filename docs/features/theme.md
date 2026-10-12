@@ -5,8 +5,15 @@ theme, so changing a colour once changes it everywhere. The site settings hold w
 name and address, the default search-engine texts, its languages and the deploy webhook that rebuilds the site.
 Both are edited by admins and are baked into the static site, so saving a change rebuilds it.
 
-Decision [0018](../decisions/0018-layered-design.md) describes the intended layering: the theme first, the client's
-own CSS on top. Only the theme layer exists today (see Open points).
+Decision [0018](../decisions/0018-layered-design.md) layers the design: the theme first, the client's own CSS on top.
+
+**Custom CSS** (the last card on the Theme screen, `theme.update`): the client's own CSS, saved on its own with
+*Save CSS*, and written on every page of the site as the last stylesheet (`<style data-client-css>` at the end of
+`<body>`), so it wins over the theme and the blocks' styles. At most 100,000 characters; `</style` is refused and
+`</` is escaped on output, so it can never close its element. The site's Content-Security-Policy lets it use only
+the site's own files and fonts. Saving rebuilds the site. Stored in `theme.custom_css` (migration
+`0024_client_css.sql`); `GET`/`PUT /api/theme/css`; `PublicSiteData.clientCss`. Audited as `theme.update`
+"Changed the custom CSS".
 
 ## What users can do
 
@@ -200,8 +207,8 @@ See [../architecture.md](../architecture.md) for the feature layout.
 
 ## Open points
 
-- **Client CSS (decision 0018) is not built.** There is no custom CSS field, table or output; only the theme
-  layer exists. 0018 leaves where custom CSS is written to the visual builder work.
+- **Custom CSS has no preview** in the Theme screen's preview pane (it shows after the rebuild), and block markup
+  has no promise of stable class names yet, so custom CSS can break after an update (decision 0018).
 - **No web fonts.** Fonts are CSS stacks only; the editor says self-hosted web fonts come later.
 - **No Playwright test of the Theme screen itself** (editing, reset, save, the live preview inside the admin) and
   none for saving site name, SEO or the webhook; the theme and settings service tests live in `pages.test.ts`

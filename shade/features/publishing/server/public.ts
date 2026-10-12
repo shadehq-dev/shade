@@ -14,7 +14,7 @@ import { applyTranslation } from '../../entries/server/translations'
 import { getCollection } from '../../entries/shared'
 import { getPublishedLayout } from '../../layout/server/layout'
 import { settingsIn, type SiteSettings } from '../../settings/shared/settings'
-import { getTheme, readSiteSettings } from '../../settings/server/settings'
+import { getTheme, readClientCss, readSiteSettings } from '../../settings/server/settings'
 import type { PreviewLink, PublicMedia, PublicPage, PublicPageSummary, PublicSiteData } from '../shared/public'
 import { itemTemplates, languagesOf, pathOf, type ItemTemplate, type Languages } from './items'
 import { isAnalyticsOn } from '../../analytics/server/analytics'
@@ -175,6 +175,7 @@ export async function getPublicSite(ctx: ServiceContext, locale?: string): Promi
     pathIndex(ctx.db, languages),
     isAnalyticsOn(ctx.db)
   ])
+  const clientCss = await readClientCss(ctx.db)
   const { deployWebhookUrl: _webhook, defaultSeo: _seo, translations: _translations, ...rest } = settings
   return {
     locale: code,
@@ -185,7 +186,8 @@ export async function getPublicSite(ctx: ServiceContext, locale?: string): Promi
     footer,
     links: linksIn(index, [navigation, footer], code),
     analytics,
-    consent: publicConsentCategories(code)
+    consent: publicConsentCategories(code),
+    clientCss
   }
 }
 

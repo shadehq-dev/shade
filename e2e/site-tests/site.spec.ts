@@ -457,6 +457,13 @@ test('shows the editable not-found page for unknown paths', async ({ page }) => 
   expect(await (await page.request.get('/sitemap.xml')).text()).not.toContain('/404')
 })
 
+test('applies the client CSS last, on top of the theme and the blocks', async ({ page }) => {
+  await page.goto('/')
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--client-check').trim())).toBe('yes')
+  // The last stylesheet of the page, so it wins.
+  expect(await page.evaluate(() => [...document.styleSheets].at(-1)?.ownerNode instanceof HTMLStyleElement && (document.styleSheets[document.styleSheets.length - 1]!.ownerNode as HTMLElement).hasAttribute('data-client-css'))).toBe(true)
+})
+
 test('builds the not-found and account pages in every language', async ({ page }) => {
   // Caddy serves /en/404.html for missing English paths; here it is opened directly.
   await page.goto('/en/404')

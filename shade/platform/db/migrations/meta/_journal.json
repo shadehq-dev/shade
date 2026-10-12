@@ -169,6 +169,13 @@
       "when": 1791812265803,
       "tag": "0023_email_retries",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1791817799208,
+      "tag": "0024_client_css",
+      "breakpoints": true
     }
   ]
 }

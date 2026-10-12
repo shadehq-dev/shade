@@ -102,7 +102,9 @@ export const PublicSiteData = z.object({
   /** Whether the site counts page views (decision 0012): the layout includes the analytics script. */
   analytics: z.boolean(),
   /** What switched-on plugins need consent for (decision 0027); the layout shows the banner only when not empty. */
-  consent: z.array(PublicConsentCategory).default([])
+  consent: z.array(PublicConsentCategory).default([]),
+  /** The client's own CSS (decision 0018), written after the theme and the blocks' styles; empty when there is none. */
+  clientCss: z.string().default('')
 })
 export type PublicSiteData = z.infer<typeof PublicSiteData>
 

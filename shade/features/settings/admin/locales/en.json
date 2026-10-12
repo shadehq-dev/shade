@@ -41,6 +41,14 @@
       },
       "preview": {
         "unavailable": "No preview"
+      },
+      "css": {
+        "title": "Custom CSS",
+        "description": "Your own CSS, applied on top of the theme and the blocks on every page.",
+        "label": "CSS",
+        "help": "Use the theme variables, such as var(--color-primary). Block markup can change with updates; the site's own files and fonts only.",
+        "save": "Save CSS",
+        "saved": "Custom CSS saved"
       }
     },
     "settings": {
