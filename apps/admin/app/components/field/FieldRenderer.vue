@@ -26,18 +26,22 @@ const fieldPath = computed(() => props.path ?? props.field.name)
 const issue = useFieldIssue(fieldPath)
 const { t } = useI18n()
 
+// The definition's texts in the admin's language (known issue 3.3); the editor component gets them too.
+const labelled = useLabelledField()
+const shown = computed(() => labelled(props.field))
+
 const translating = useFieldTranslating()
 const locked = computed(() => !!translating.value && !holdsTranslatable(props.field))
 const untranslated = computed(() => !!translating.value?.missing.has(fieldPath.value))
 const help = computed(() => locked.value
   ? t('app.fields.sameInEveryLanguage', { language: translating.value!.defaultLanguage })
-  : props.field.help)
+  : shown.value.help)
 </script>
 
 <template>
   <UFormField
     :name="fieldPath"
-    :label="field.label"
+    :label="shown.label"
     :help="help"
     :required="field.required"
     :error="issue"
@@ -51,7 +55,7 @@ const help = computed(() => locked.value
     <fieldset :disabled="locked" class="contents">
       <component
         :is="component"
-        :field="field"
+        :field="shown"
         :path="fieldPath"
         :model-value="modelValue"
         @update:model-value="emit('update:modelValue', $event)"

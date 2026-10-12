@@ -1,3 +1,4 @@
+import DUTCH_MESSAGES from '../../i18n/labels/errors.nl.json'
 import type { ApiErrorBody } from '@shadecms/shade/schema'
 
 type ApiError = ApiErrorBody['error']
@@ -10,12 +11,21 @@ export function apiErrorOf(error: unknown): ApiError | undefined {
 
 /** A message to show the user: the API's message, else `fallback` (default: the generic "something went wrong"). */
 export function apiErrorMessage(error: unknown, fallback?: string): string {
-  return apiErrorOf(error)?.message ?? fallback ?? useNuxtApp().$i18n.t('common.errors.generic')
+  const message = apiErrorOf(error)?.message
+  return message ? serverMessage(message) : fallback ?? useNuxtApp().$i18n.t('common.errors.generic')
+}
+
+/**
+ * A message from the API in the admin's language (known issue 3.3): the server writes them in English, and the fixed
+ * ones have a Dutch translation in `i18n/labels/errors.nl.json`. Others (with values filled in) stay as they are.
+ */
+export function serverMessage(message: string): string {
+  return useNuxtApp().$i18n.locale.value === 'nl' ? (DUTCH_MESSAGES as Record<string, string>)[message] ?? message : message
 }
 
 /** VALIDATION issues as UForm errors (`form.setErrors(...)`), so they appear under the matching fields. */
 export function apiFormErrors(error: unknown): { name: string, message: string }[] {
-  return (apiErrorOf(error)?.issues ?? []).filter(issue => issue.path).map(issue => ({ name: issue.path, message: issue.message }))
+  return (apiErrorOf(error)?.issues ?? []).filter(issue => issue.path).map(issue => ({ name: issue.path, message: serverMessage(issue.message) }))
 }
 
 const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [

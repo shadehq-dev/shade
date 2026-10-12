@@ -6,7 +6,16 @@ import { builtinCollections, type CollectionConfig } from '@shadecms/shade/colle
  */
 export function useCollections() {
   const pluginCollections = useRuntimeConfig().public.pluginCollections as CollectionConfig[]
-  const all: CollectionConfig[] = [...builtinCollections, ...pluginCollections]
+  // Names, groups and field labels in the admin's language (known issue 3.3). Call it where the language may change
+  // (a computed value), and it follows.
+  const label = useLabel()
+  const labelled = useLabelledField()
+  const all: CollectionConfig[] = [...builtinCollections, ...pluginCollections].map(collection => ({
+    ...collection,
+    labels: { singular: label(collection.labels.singular), plural: label(collection.labels.plural) },
+    ...(collection.admin?.group ? { admin: { ...collection.admin, group: label(collection.admin.group) } } : {}),
+    fields: collection.fields.map(field => labelled(field))
+  }) as CollectionConfig)
   const bySlug = new Map(all.map(collection => [collection.slug, collection]))
 
   /** Collections shown in the generic navigation, grouped by `admin.group` (ungrouped ones under "Collections"). */
