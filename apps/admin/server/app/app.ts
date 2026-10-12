@@ -83,9 +83,16 @@ export function createApp(runtime: Runtime): Hono<AppEnv> {
     // The form builder's forms (decision 0012): five submissions per visitor per ten minutes.
     api.post('/visitor/forms/:id/submit', rateLimit({ limit: 5, windowMs: 10 * 60_000, key: 'ip', name: 'forms.submit' }), async c =>
       c.json(await submitForm(baseContext(runtime, 'api'), c.req.param('id'), await body(c, FormSubmitInput), { ip: requestMeta(c).ip })))
-    // Page views (decision 0012). Sent with sendBeacon as text, so no CORS preflight; always answers 204.
+    // Page views (decision 0012). Sent with sendBeacon as text, so no CORS preflight. Answers 204 whatever the body
+    // (a malformed one is ignored, not an error); 429 only when rate-limited.
     api.post('/visitor/analytics/hit', rateLimit({ limit: 120, windowMs: 60_000, key: 'ip', name: 'analytics.hit' }), async (c) => {
-      const parsed = AnalyticsHit.safeParse(JSON.parse(await c.req.text().catch(() => '') || 'null'))
+      let body: unknown = null
+      try {
+        body = JSON.parse(await c.req.text())
+      } catch {
+        // Not JSON: nothing to count.
+      }
+      const parsed = AnalyticsHit.safeParse(body)
       if (parsed.success) await recordHit(baseContext(runtime, 'api'), parsed.data, { ip: requestMeta(c).ip, userAgent: requestMeta(c).userAgent })
       return c.body(null, 204)
     })

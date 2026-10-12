@@ -193,7 +193,5 @@ The turn-off field accepts a site path starting with `/`, at most 500 characters
 - **Turn-off target is looser than a redirect path**: `redirectItemsTo` only checks `^/[^\s]*$`, so `?`, `#`, `..`
   and a trailing slash are not refused or normalised there (the comparison that skips the target's own item page
   is exact), and a full URL is not allowed.
-- **Stale decision text**: decision 0012 still lists "Not yet: redirects for a switched-off plugin's item pages",
-  which decision 0011 and the code show as done.
 - **Unverified**: how Astro's meta-refresh page treats unusual characters in paths (encoded or non-ASCII); not
   covered by tests.
