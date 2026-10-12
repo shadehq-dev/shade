@@ -98,7 +98,7 @@ export function createRuntime(config: Config): Runtime {
     },
     vault,
     get deploy() {
-      deploy ??= deployTriggerOrLog(() => createDeployTrigger({ db, debounceMs: config.DEPLOY_DEBOUNCE_MS }))
+      deploy ??= deployTriggerOrLog(() => createDeployTrigger({ db, debounceMs: config.DEPLOY_DEBOUNCE_MS, maxWaitMs: config.DEPLOY_MAX_WAIT_MS }))
       return deploy
     },
     plugins() {
@@ -167,8 +167,8 @@ function reportOnce(key: string, message: string, error: unknown): void {
 }
 
 /**
- * The deploy trigger, or — while it cannot be created (deploys are phase 04) — one that only logs what would have
- * been rebuilt, so publishing keeps working.
+ * The deploy trigger, or — when it cannot be created (a misconfiguration) — one that only logs what would have been
+ * rebuilt, so publishing keeps working.
  */
 function deployTriggerOrLog(create: () => DeployTrigger): DeployTrigger {
   try {

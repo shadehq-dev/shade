@@ -45,6 +45,8 @@ const Env = z.object({
   /** One folder per plugin (`<PLUGINS_DIR>/<name>/migrations`). The image copies their migrations to /app/plugins. */
   PLUGINS_DIR: z.string().default('../../shade/plugins'),
   DEPLOY_DEBOUNCE_MS: z.coerce.number().int().min(0).default(30_000),
+  /** A steady stream of changes still deploys this long after the first one (at least the debounce). */
+  DEPLOY_MAX_WAIT_MS: z.coerce.number().int().min(0).default(120_000),
 
   /** JSON body limit for ordinary requests. Uploads have their own limit (MAX_UPLOAD_BYTES). */
   BODY_LIMIT_BYTES: z.coerce.number().int().min(1024).default(1024 * 1024),

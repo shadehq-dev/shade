@@ -483,8 +483,16 @@ test('sends old addresses on', async ({ page }) => {
   await expect(page).toHaveTitle('Over ons · Voorbeeld')
   // The build also writes the redirect for Caddy, which answers it with a real 301 (astro preview here has no Caddy).
   const rules = await (await page.request.get('/redirects.caddy')).text()
-  expect(rules).toContain('@redirect0 path /team /team/')
-  expect(rules).toContain('redir @redirect0 /over-ons 301')
+  const name = /(@redirect\d+) path \/team \/team\//.exec(rules)?.[1]
+  expect(name).toBeTruthy()
+  expect(rules).toContain(`redir ${name} /over-ons 301`)
+})
+
+test('sends old addresses with unusual characters on', async ({ page }) => {
+  await page.goto('/caf%C3%A9')
+  await expect(page).toHaveURL(/\/over-ons$/)
+  const rules = await (await page.request.get('/redirects.caddy')).text()
+  expect(rules).toContain(' path /café /café/')
 })
 
 test('shows the editable not-found page for unknown paths', async ({ page }) => {

@@ -57,19 +57,30 @@ that are never reachable over MCP (`MCP_FORBIDDEN_ACTIONS` in `shade/features/ai
 
 - Header: **New redirect** (only with `redirects.manage`) and a search field, "Search paths…".
 - Intro line: "Old addresses that send visitors on. Renamed pages add theirs when published."
-- Table columns: **From**, **To**, **Type** (the number, 301 or 302), **Made by** and **Created** (time ago).
-  "Made by" is one of: "An editor", "Renamed page", "Moved item page", "Plugin switched off".
+- Table columns: **From**, **To**, **Type** ("Moved for good (301)" or "For now (302)"), **Made by**, **Note** and
+  **Created** (time ago). "Made by" is one of: "An editor", "Renamed page", "Moved item page", "Plugin switched
+  off".
+- **No page here** (a warning badge next to **To**): the target is a path of this site where no page is published
+  (unpublished, deleted or mistyped), so visitors end on the not-found page. The redirect is kept; the editor
+  publishes the page again or changes the target (decision 0012). Web addresses and `/account` (in any language)
+  are never flagged.
+- A pencil button on each row (only with `redirects.manage`) opens **Edit the redirect of {from}**: the same form with
+  **From** locked; saving replaces the redirect of that path.
 - A trash button on each row (only with `redirects.manage`) asks "Remove the redirect of {from}?" before removing.
 - Empty list: "No redirects." Pagination below the table.
 
 **New redirect** dialog: **From** ("The old address, a path on this site."), **To** ("A path on this site or a full
-web address.") and **Type** ("Moved for good (301)" or "For now (302)", default 301), then **Save**. The form checks
+web address."), **Type** ("Moved for good (301)" or "For now (302)", default 301) and **Note** ("Optional: why it
+exists, for other editors."), then **Save**. A **From** path where a published page lives is refused ("A published
+page lives at this path: change or unpublish the page first"). The form checks
 the input in the browser with the same schema as the server. After saving, a toast says "Redirect saved" and "The
 site will rebuild."
 
 The plugin turn-off dialog (Plugins screen) has the field "Send visitors of its {count} pages there instead", shown
-when the plugin has public item pages, with the help text "A page of the site, e.g. / or /shop. Temporary:
-switching the plugin on again removes these redirects. Empty: no redirects."
+when the plugin has public item pages, prefilled with `/` (decision 0011: a redirect home is better for visitors and
+search engines than a not-found page), with the help text "Prefilled with the home page. A page of the site, e.g. /
+or /shop, or a full web address. Temporary: switching the plugin on again removes these redirects. Empty: its pages
+show the not-found page."
 
 ## On the website
 
@@ -92,10 +103,13 @@ switching the plugin on again removes these redirects. Empty: no redirects."
 
 **Paths** (`RedirectPath`, `shade/features/redirects/shared/redirects.ts`):
 
-- Start with `/`; no spaces, `?` or `#`; no `..` segment; at most 500 characters; trimmed.
+- Start with `/`; no spaces, `?`, `#` or `%`; no `..` segment; at most 500 characters; trimmed.
+- Written as visitors see them: `/café`, not `/caf%C3%A9`. The site build decodes the path it renders, so an encoded
+  path stopped the whole build; the CMS refuses `%`, and the site skips any old row with one (both the redirect page
+  and the Caddy rule). Non-ASCII paths work on the built site and in the Caddy rules (tested).
 - Stored without a trailing slash (`/oud/` becomes `/oud`); `/` stays `/`.
 - **To** may also be a full `http://` or `https://` URL of at most 2000 characters.
-- Note (API only, not in the dialog): at most 200 characters.
+- Note: at most 200 characters.
 
 **One redirect per old path.** Adding a redirect for a path that already has one replaces it (target, type, source
 and note).
@@ -115,7 +129,11 @@ and note).
 
 - When a page or item page goes live at a path, any redirect from that path is deleted.
 - An automatic redirect is not made if another page now lives at the old path.
-- A hand-made redirect from a path where a page lives is accepted, but the build skips it (the page wins).
+- A hand-made redirect from a path where a published page lives is refused (VALIDATION). One made while no page
+  lived there stays; the build skips it while a page lives there (the page wins).
+- Unpublishing makes no redirect: the page keeps its last path, so publishing it later under another slug redirects
+  (see above). Redirects that pointed at it are kept and flagged **No page here**.
+- Deleting a page or item forgets its last paths (`public_paths`), since it can no longer move.
 
 **Languages:** automatic redirects are tracked per page or item and per language (`<id>:<locale>`), so a changed
 English slug redirects the English path only, and a post with a Dutch and an English page gets one redirect per
@@ -124,7 +142,10 @@ language. Hand-made redirects have no language: the editor types the full path, 
 
 **Plugin redirects:** status 302, source `plugin`, note "Plugin {name} is off". An item page whose path equals the
 chosen target is skipped. Switching the plugin on removes the redirects with that source and note.
-The turn-off field accepts a site path starting with `/`, at most 500 characters.
+The turn-off field is checked and normalised like any redirect target (`RedirectTarget`), so the comparison that
+skips the target's own item page works on the normalised path. The redirects are written in the switch's own
+transaction (switched off with them, or not at all); switching on removes them in its transaction and records one
+`redirects.manage` entry.
 
 **Audit:** hand-made additions and removals, automatic redirects and plugin redirects are recorded as
 `redirects.manage`.
@@ -163,35 +184,27 @@ The turn-off field accepts a site path starting with `/`, at most 500 characters
 ## Tests
 
 - `shade/features/redirects/server/redirects.test.ts` (Postgres): add, list, search and remove; trailing slash
-  stripped; refusals for a path without `/`, with `?`, to itself, and for the `ai` role; deploy requests; no chains
-  and loops refused; a renamed page redirects and renaming back turns the redirect around.
+  stripped; refusals for a path without `/`, with `?` or `%`, to itself, and for the `ai` role; a non-ASCII path;
+  deploy requests; no chains and loops refused; a renamed page redirects and renaming back turns the redirect around;
+  a redirect from a published page's path is refused; targets without a page are flagged and kept; a deleted page's
+  `public_paths` rows go.
 - `shade/features/redirects/server/paths.test.ts` (Postgres): a changed English slug redirects in its language and
   turns around when changed back; a renamed post redirects in both languages with source `item`; a template's new
   item address moves every post and re-points earlier redirects; a post taken offline and republished under
   another slug redirects.
 - `shade/plugins/commerce/server/turn-off.test.ts` (Postgres): a switched-off shop's product pages redirect (302,
-  both languages) and the redirects disappear when it is switched on; no redirects without `redirectItemsTo`.
+  both languages) and the redirects disappear when it is switched on, audited; no redirects without
+  `redirectItemsTo`; a target that is not a redirect target is refused, and a trailing slash is normalised.
 - `e2e/tests/redirects.spec.ts` (Playwright): add a redirect through the dialog (trailing slash stripped, "An
-  editor") and remove it.
+  editor", the translated type, **No page here**), edit its target and note, and remove it.
+- `apps/site/src/lib/redirects.test.ts`: the Caddy rules, leaving out paths with `%`.
 - `e2e/tests/plugins-commerce.spec.ts` (Playwright): the turn-off dialog's redirect field, the resulting 302 with
   source `plugin`, and its removal on switch-on.
 - `e2e/site-tests/site.spec.ts` ("sends old addresses on"): on the built site, `/team` (seeded in
-  `e2e/site-server.ts`) lands on `/over-ons`.
+  `e2e/site-server.ts`) lands on `/over-ons`; "sends old addresses with unusual characters on": so does `/café`.
 - `e2e/tests/zz-a11y.spec.ts`: accessibility check of the Redirects screen.
 
 ## Open points
 
-- **No edit button.** Changing a redirect means adding it again for the same From path (which replaces it) or
-  removing it. The **Type** column shows the bare number, not the translated label, and the note is not shown.
-- **Hand-made redirects from a page's path** are accepted without a warning but ignored by the build while the
-  page lives there; they stay in the list.
-- **Redirects pointing at a page that goes offline** are kept, so they lead to the not-found page. Unpublishing
-  does not run the moved-address check, and `public_paths` rows of deleted pages and items are never cleaned up.
-- **Plugin switch-on**: removing the plugin's redirects is not audited and runs outside the switch's transaction.
-  Other redirects that pointed at the item pages were re-pointed to the plugin's target when it was switched off
-  (no chains) and are not pointed back when it is switched on.
-- **Turn-off target is looser than a redirect path**: `redirectItemsTo` only checks `^/[^\s]*$`, so `?`, `#`, `..`
-  and a trailing slash are not refused or normalised there (the comparison that skips the target's own item page
-  is exact), and a full URL is not allowed.
-- **Unverified**: how Astro's meta-refresh page treats unusual characters in paths (encoded or non-ASCII); not
-  covered by tests.
+- Switching a plugin on does not point back the redirects that were re-pointed to its target when it was switched
+  off (to keep the set chain-free); that would mean storing their original targets.

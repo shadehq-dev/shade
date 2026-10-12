@@ -55,7 +55,8 @@ example `pages.publish` (admin, editor; never ai).
 
 The builder's report comes in at `POST /api/public/deploys/report` (`reportBuild`, permission `deploy.read`, the
 site's read token): `{ ok, error?, startedAt }` marks every sent, unreported deploy from before the build started.
-The sidebar keeps checking every 10 seconds while the latest deploy waits for a report.
+The sidebar keeps checking every 10 seconds while the latest deploy waits for a report, for at most 15 minutes after
+it was sent (a builder that never reports is not polled forever).
 
 - Clicking it opens a popover **Recent deploys** with the last five deploys: status, how long ago, the reasons (joined
   with commas) and the error, if any. Empty: "No deploys yet."
@@ -149,7 +150,8 @@ Not deploying: saving drafts, media uploads and deletions, renaming a media file
 - **Debounce.** Each request restarts a quiet period (default 30 seconds, `DEPLOY_DEBOUNCE_MS`). When it ends, one
   webhook call covers the whole burst; its reasons are stored deduplicated. Publishing ten pages in a minute is one
   deploy.
-- **Capped wait.** A steady stream of changes still deploys at most 2 minutes after the first request of the burst.
+- **Capped wait.** A steady stream of changes still deploys at most 2 minutes after the first request of the burst
+  (`DEPLOY_MAX_WAIT_MS`, never less than the debounce).
 - **One call at a time.** A burst that ends while a call is running waits for it; two webhook calls never overlap.
 - **The call.** `POST` to the webhook, no body, 10-second timeout. 2xx → `sent` with the response status; anything
   else or an error → `failed` with the status or message. The webhook URL is read when the call fires.
@@ -157,6 +159,9 @@ Not deploying: saving drafts, media uploads and deletions, renaming a media file
   replay them; use **Deploy now**. **Deploy now** without a webhook is refused: "No deploy webhook configured".
 - The system actor (CLI, jobs) is not stored as the requester; the first real user of the burst is.
 - On shutdown the CMS fires a pending burst before closing. Requesting a deploy never fails the change that caused it.
+- **Interrupted deploys.** A deploy still `pending` a minute after it started was cut off (the CMS stopped during the
+  webhook call, which takes at most 10 seconds). The log reads it as `failed` with "Interrupted: the CMS stopped
+  during the webhook call", so the sidebar stops waiting for it.
 - **Preview links** last 10 minutes. They are signed with `APP_SECRET` (HMAC-SHA256, at least 32 characters) and name
   one page version and optionally a language. A tampered, foreign, malformed or expired token is refused. The page
   editor gets a new link a minute before its link expires and passes the token to the preview over the bridge
@@ -198,7 +203,7 @@ Not deploying: saving drafts, media uploads and deletions, renaming a media file
 
 - `shade/features/publishing/server/deploy.test.ts` (Postgres): a burst becomes one logged call with deduplicated
   reasons; failures are logged as `failed`; no webhook means no call and no row; **Deploy now** is refused without a
-  webhook and for the ai role, and works for admin.
+  webhook and for the ai role, and works for admin; a deploy cut off during its call reads as failed.
 - `shade/features/publishing/server/preview.test.ts` (unit): tokens round-trip until expiry; tampered, foreign and
   malformed tokens are refused; short secrets throw.
 - `shade/features/publishing/server/public.test.ts` (Postgres): preview links, preview in another (hidden) language,
@@ -208,13 +213,11 @@ Not deploying: saving drafts, media uploads and deletions, renaming a media file
   `analytics.test.ts` and `plugins.test.ts`.
 - `apps/site/runner/runner.test.ts`: builds one at a time with one extra build for any number of requests; a failed
   build is recorded and the next carries on; the token check; finding the Astro CLI.
+- `e2e/tests/deploy.spec.ts` (Playwright): **Deploy now** without a webhook is refused; with a stand-in webhook the
+  sidebar shows "Sent to the builder", and with a failing one "Deploy failed" with the answer in **Recent deploys**.
 - `e2e/site-tests/site.spec.ts` (Playwright): the page editor previews unsaved changes live and selects blocks
   clicked in the preview; the preview follows the theme editor.
 
 ## Open points
 
-- A deploy row stays `pending` if the CMS process stops during the webhook call; the sidebar would keep polling.
-- Requests made while no webhook is set are dropped, not remembered.
-- The 2-minute cap (`maxWaitMs`) has no environment variable; only the debounce does (`DEPLOY_DEBOUNCE_MS`).
-- No Playwright test covers the sidebar deploy status or **Deploy now**.
-- Stale comment in `apps/admin/server/app/runtime.ts`: the logging fallback says deploys are "phase 04".
+None known.

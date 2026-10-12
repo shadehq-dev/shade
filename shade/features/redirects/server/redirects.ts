@@ -7,6 +7,7 @@ import { conflict, notFound, parseInput, validation } from '../../../platform/er
 import { assertCan } from '../../../platform/permissions'
 import { likePattern, normalizeUuid, pageOf, toIso } from '../../../platform/service-helpers'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
+import { listPublicPages } from '../../publishing/server/public'
 import { CreateRedirectInput, RedirectListQuery, RedirectPath, type Redirect } from '../shared/redirects'
 
 /*
@@ -17,19 +18,32 @@ import { CreateRedirectInput, RedirectListQuery, RedirectPath, type Redirect } f
 
 type Row = typeof tables.redirects.$inferSelect
 
-const toRedirect = (row: Row): Redirect => ({
+const toRedirect = (row: Row, live?: Set<string>): Redirect => ({
   id: row.id,
   from: row.fromPath,
   to: row.toPath,
   status: row.status as 301 | 302,
   source: row.source as Redirect['source'],
   note: row.note,
+  targetOffline: !!live && row.toPath.startsWith('/') && !live.has(row.toPath) && !SITE_ROUTE.test(row.toPath),
   createdAt: toIso(row.createdAt)
 })
 
+/** Site paths that are not pages: the account page, in any language. */
+const SITE_ROUTE = /^(\/[a-z]{2}(-[a-z]{2})?)?\/account$/
+
 const userIdOf = (ctx: ServiceContext) => (ctx.actor && ctx.actor.id !== SYSTEM_ACTOR_ID ? ctx.actor.id : null)
 
-/** Redirects, newest first; `search` matches either path. Permission: `redirects.read`. */
+/** The paths of every published page and item page, in every language (read as the system). */
+async function livePaths(ctx: ServiceContext): Promise<Set<string>> {
+  const system = Object.create(ctx, { actor: { value: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'System' } } }) as ServiceContext
+  return new Set((await listPublicPages(system)).map(page => page.path))
+}
+
+/**
+ * Redirects, newest first; `search` matches either path. Each says whether its target is a site path without a
+ * published page (`targetOffline`). Permission: `redirects.read`.
+ */
 export async function listRedirects(ctx: ServiceContext, query: z.input<typeof RedirectListQuery>): Promise<Paginated<Redirect>> {
   assertCan(ctx.actor, 'redirects.read')
   const parsed = parseInput(RedirectListQuery, query)
@@ -41,7 +55,8 @@ export async function listRedirects(ctx: ServiceContext, query: z.input<typeof R
     ctx.db.select().from(tables.redirects).where(where).orderBy(desc(tables.redirects.createdAt)).limit(limit).offset(offset),
     ctx.db.select({ value: count() }).from(tables.redirects).where(where)
   ])
-  return { items: rows.map(toRedirect), total: total?.value ?? 0, page: parsed.page, perPage: parsed.perPage }
+  const live = rows.length ? await livePaths(ctx) : new Set<string>()
+  return { items: rows.map(row => toRedirect(row, live)), total: total?.value ?? 0, page: parsed.page, perPage: parsed.perPage }
 }
 
 /** Every redirect, for the site build (read token, `pages.read`). */
@@ -79,19 +94,22 @@ export async function clearRedirect(tx: DbOrTx, path: string): Promise<void> {
 }
 
 /**
- * Adds a redirect by hand. Permission: `redirects.manage`. Replaces an existing one for the same path.
+ * Adds a redirect by hand. Permission: `redirects.manage`. Replaces an existing one for the same path (that is how
+ * the screen edits one). VALIDATION when a published page lives at `from`: the site would ignore the redirect.
  * Audit `redirects.manage`; the site rebuilds.
  */
 export async function createRedirect(ctx: ServiceContext, input: z.input<typeof CreateRedirectInput>): Promise<Redirect> {
   assertCan(ctx.actor, 'redirects.manage')
   const parsed = parseInput(CreateRedirectInput, input)
+  const live = await livePaths(ctx)
+  if (live.has(parsed.from)) throw validation('Invalid input', [{ path: 'from', message: 'A published page lives at this path: change or unpublish the page first' }])
   const row = await ctx.db.transaction(async (tx) => {
     const saved = await putRedirect(tx, ctx, { ...parsed, source: 'manual' })
     await recordAudit(tx, ctx, { action: 'redirects.manage', targetType: 'redirect', targetId: saved.id, summary: `Redirected ${saved.fromPath} to ${saved.toPath}` })
     return saved
   })
   ctx.deploy.request(`Redirect ${row.fromPath}`, ctx.actor.id)
-  return toRedirect(row)
+  return toRedirect(row, live)
 }
 
 /** Removes a redirect. Permission: `redirects.manage`. NOT_FOUND. Audited; the site rebuilds. */

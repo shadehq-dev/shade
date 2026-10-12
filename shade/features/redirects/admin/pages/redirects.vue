@@ -5,7 +5,8 @@ import type { Paginated } from '../../../../platform/common'
 
 /**
  * The site's redirects (decision 0012): old paths that send visitors elsewhere. Renamed pages add theirs when
- * published; editors add and remove others here. Changes rebuild the site.
+ * published; editors add, edit and remove others here. Editing saves the same From path again, which replaces it.
+ * A target without a published page is flagged, not removed. Changes rebuild the site.
  */
 const { t } = useI18n()
 const can = useCan()
@@ -15,6 +16,7 @@ useSeoMeta({ title: () => t('redirects.title') })
 
 const UButton = resolveComponent('UButton')
 const UBadge = resolveComponent('UBadge')
+const UTooltip = resolveComponent('UTooltip')
 
 const search = ref('')
 const page = ref(1)
@@ -27,7 +29,21 @@ const { data, refresh } = await useFetch<Paginated<Redirect>>('/api/redirects', 
 })
 
 const createOpen = ref(false)
-const state = reactive<{ from?: string, to?: string, status: 301 | 302 }>({ status: 301 })
+/** The redirect being edited (its From path stays), or null for a new one. */
+const editing = ref<Redirect | null>(null)
+const state = reactive<{ from?: string, to?: string, status: 301 | 302, note?: string }>({ status: 301 })
+
+function openNew() {
+  editing.value = null
+  Object.assign(state, { from: undefined, to: undefined, status: 301, note: undefined })
+  createOpen.value = true
+}
+
+function openEdit(redirect: Redirect) {
+  editing.value = redirect
+  Object.assign(state, { from: redirect.from, to: redirect.to, status: redirect.status, note: redirect.note ?? undefined })
+  createOpen.value = true
+}
 const statuses = computed(() => [
   { label: t('redirects.status.301'), value: 301 },
   { label: t('redirects.status.302'), value: 302 }
@@ -37,7 +53,7 @@ async function onCreate(event: FormSubmitEvent<CreateRedirectInput>) {
   try {
     await $fetch('/api/redirects', { method: 'POST', body: event.data })
     createOpen.value = false
-    Object.assign(state, { from: undefined, to: undefined, status: 301 })
+    Object.assign(state, { from: undefined, to: undefined, status: 301, note: undefined })
     toast.add({ title: t('redirects.saved'), description: t('redirects.siteWillRebuild'), color: 'success' })
     await refresh()
   } catch (error) {
@@ -58,21 +74,41 @@ async function remove(redirect: Redirect) {
 
 const columns = computed<TableColumn<Redirect>[]>(() => [
   { accessorKey: 'from', header: t('redirects.columns.from'), cell: ({ row }) => h('code', row.original.from) },
-  { accessorKey: 'to', header: t('redirects.columns.to'), cell: ({ row }) => h('code', row.original.to) },
-  { accessorKey: 'status', header: t('redirects.columns.status'), cell: ({ row }) => h(UBadge, { variant: 'subtle', color: 'neutral' }, () => String(row.original.status)) },
+  {
+    accessorKey: 'to',
+    header: t('redirects.columns.to'),
+    cell: ({ row }) => h('div', { class: 'flex items-center gap-2' }, [
+      h('code', row.original.to),
+      row.original.targetOffline
+        ? h(UTooltip, { text: t('redirects.offlineHelp') }, () => h(UBadge, { color: 'warning', variant: 'subtle', icon: 'i-lucide-triangle-alert' }, () => t('redirects.offline')))
+        : null
+    ])
+  },
+  { accessorKey: 'status', header: t('redirects.columns.status'), cell: ({ row }) => h(UBadge, { variant: 'subtle', color: 'neutral' }, () => t(`redirects.status.${row.original.status}`)) },
   { accessorKey: 'source', header: t('redirects.columns.source'), cell: ({ row }) => t(`redirects.source.${row.original.source}`) },
+  { accessorKey: 'note', header: t('redirects.columns.note'), cell: ({ row }) => h('span', { class: 'text-muted' }, row.original.note ?? '') },
   { accessorKey: 'createdAt', header: t('redirects.columns.created'), cell: ({ row }) => timeAgo(row.original.createdAt) },
   {
     id: 'actions',
     cell: ({ row }) => can('redirects.manage')
-      ? h('div', { class: 'text-right' }, h(UButton, {
-          'icon': 'i-lucide-trash',
-          'color': 'neutral',
-          'variant': 'ghost',
-          'size': 'sm',
-          'aria-label': t('redirects.removeLabel', { from: row.original.from }),
-          'onClick': () => remove(row.original)
-        }))
+      ? h('div', { class: 'flex justify-end gap-1' }, [
+          h(UButton, {
+            'icon': 'i-lucide-pencil',
+            'color': 'neutral',
+            'variant': 'ghost',
+            'size': 'sm',
+            'aria-label': t('redirects.editLabel', { from: row.original.from }),
+            'onClick': () => openEdit(row.original)
+          }),
+          h(UButton, {
+            'icon': 'i-lucide-trash',
+            'color': 'neutral',
+            'variant': 'ghost',
+            'size': 'sm',
+            'aria-label': t('redirects.removeLabel', { from: row.original.from }),
+            'onClick': () => remove(row.original)
+          })
+        ])
       : null
   }
 ])
@@ -90,7 +126,7 @@ const columns = computed<TableColumn<Redirect>[]>(() => [
             v-if="can('redirects.manage')"
             icon="i-lucide-plus"
             :label="t('redirects.new')"
-            @click="createOpen = true"
+            @click="openNew"
           />
         </template>
       </UDashboardNavbar>
@@ -115,7 +151,7 @@ const columns = computed<TableColumn<Redirect>[]>(() => [
         <UPagination v-model:page="page" :items-per-page="data.perPage" :total="data.total" />
       </div>
 
-      <UModal v-model:open="createOpen" :title="t('redirects.new')">
+      <UModal v-model:open="createOpen" :title="editing ? t('redirects.editTitle', { from: editing.from }) : t('redirects.new')">
         <template #body>
           <UForm
             :schema="CreateRedirectInput"
@@ -129,7 +165,12 @@ const columns = computed<TableColumn<Redirect>[]>(() => [
               required
               :help="t('redirects.fromHelp')"
             >
-              <UInput v-model="state.from" placeholder="/oude-pagina" class="w-full font-mono" />
+              <UInput
+                v-model="state.from"
+                placeholder="/oude-pagina"
+                class="w-full font-mono"
+                :disabled="!!editing"
+              />
             </UFormField>
             <UFormField
               :label="t('redirects.columns.to')"
@@ -146,6 +187,9 @@ const columns = computed<TableColumn<Redirect>[]>(() => [
                 value-key="value"
                 class="w-full"
               />
+            </UFormField>
+            <UFormField :label="t('redirects.columns.note')" name="note" :help="t('redirects.noteHelp')">
+              <UInput v-model="state.note" class="w-full" />
             </UFormField>
             <UButton type="submit" :label="t('common.actions.save')" class="w-fit self-end" />
           </UForm>

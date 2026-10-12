@@ -185,6 +185,8 @@ async function seed(databaseUrl: string): Promise<string> {
     await publishEntry(ctx, 'pages', notFound.id, {})
 
     await createRedirect(ctx, { from: '/team', to: '/over-ons' })
+    // A path with a non-ASCII character (redirects.md).
+    await createRedirect(ctx, { from: '/café', to: '/over-ons' })
     // Hidden from search engines, so the cards (only indexable pages) leave it out.
     const searchPage = await createEntry(ctx, 'pages', { data: { title: 'Zoeken', slug: 'zoeken', seo: { noindex: true }, content: [
       { id: 'search', type: 'search', variant: 'default', props: { headline: 'Zoek op de site', placeholder: 'Waar ben je naar op zoek?' } },

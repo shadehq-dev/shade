@@ -17,8 +17,9 @@ export const getStaticPaths = (async () => {
     .filter(page => !notFound.some(entry => entry.id === page.id))
     .map(page => ({ params: { slug: page.path.slice(1) || undefined }, props: { slug: page.slug, locale: page.locale, redirect: null } }))
   const taken = new Set(pagePaths.map(path => path.params.slug ?? ''))
+  // A `%` code in an old path would stop the build (Astro decodes the path it renders); the CMS refuses those now.
   const redirectPaths = redirects
-    .filter(redirect => !taken.has(redirect.from.slice(1)))
+    .filter(redirect => !taken.has(redirect.from.slice(1)) && !redirect.from.includes('%'))
     .map(redirect => ({ params: { slug: redirect.from.slice(1) || undefined }, props: { slug: '', locale: undefined, redirect } }))
   return [...pagePaths, ...redirectPaths]
 }) satisfies GetStaticPaths

@@ -1,5 +1,6 @@
 import * as z from 'zod'
 import type { FieldDescriptor } from '../../entries/shared/fields'
+import { RedirectTarget } from '../../redirects/shared/redirects'
 
 /** A plugin of the catalog as the Plugins page sees it (decision 0011). */
 export interface PluginInfo {
@@ -64,10 +65,11 @@ export const TurnOffPluginInput = z.object({
   /** Whether the admin downloaded an export first (recorded in the audit entry). */
   exported: z.boolean().optional(),
   /**
-   * Where its item pages (products…) send visitors while it is off: a path of the site, e.g. `/` or `/winkel`.
-   * Temporary redirects (302), removed when the plugin is switched on again. Empty: no redirects.
+   * Where its item pages (products…) send visitors while it is off: a path of the site, e.g. `/` or `/winkel`, or a
+   * full web address; checked and normalised like any redirect target. Temporary redirects (302), removed when the
+   * plugin is switched on again. Left out: no redirects.
    */
-  redirectItemsTo: z.string().trim().max(500).regex(/^\/[^\s]*$/, 'A path of the site, starting with /').optional()
+  redirectItemsTo: RedirectTarget.optional()
 })
 export type TurnOffPluginInput = z.infer<typeof TurnOffPluginInput>
 

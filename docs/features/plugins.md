@@ -262,8 +262,6 @@ architecture is in [Architecture](../architecture.md). Map of the switching side
 - **Plugin admin pages while off.** Their sidebar entries disappear, but the pages stay mounted in the SPA; opening
   the URL directly loads the page, whose API calls are refused. Not hidden as such.
 - **Notifying other admins needs email**: without it, nobody but the audit log hears about a turn-off.
-- **Redirects are not atomic with the switch.** The plugin is switched off first, then the redirects are written
-  in a separate transaction; if that fails, the plugin is off without redirects.
 - **Redirect target prefilled.** The turn-off dialog prefills `/`, so item pages are redirected unless the admin
   clears the field.
 - **Raw names in two places.** "Switch these off first: …" in the turn-off dialog and "Type <name> to confirm" use
