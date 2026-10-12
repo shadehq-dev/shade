@@ -87,8 +87,17 @@ test('serves every language at its own path', async ({ page }) => {
   // The English title template (settings per language).
   await expect(page).toHaveTitle('About us · Example')
 
-  const sitemap = await (await page.request.get('/sitemap.xml')).text()
-  for (const path of ['', '/over-ons', '/en', '/en/about-us']) expect(sitemap).toContain(`<loc>http://localhost:4322${path}</loc>`)
+  // One sitemap per language, with the translations as alternates (decision 0015).
+  const index = await (await page.request.get('/sitemap.xml')).text()
+  expect(index).toContain('<loc>http://localhost:4322/sitemap-nl.xml</loc>')
+  expect(index).toContain('<loc>http://localhost:4322/sitemap-en.xml</loc>')
+  const dutch = await (await page.request.get('/sitemap-nl.xml')).text()
+  const english = await (await page.request.get('/sitemap-en.xml')).text()
+  for (const path of ['', '/over-ons']) expect(dutch).toContain(`<loc>http://localhost:4322${path}</loc>`)
+  for (const path of ['/en', '/en/about-us']) expect(english).toContain(`<loc>http://localhost:4322${path}</loc>`)
+  expect(english).not.toContain('<loc>http://localhost:4322/over-ons</loc>')
+  expect(dutch).toContain('hreflang="en" href="http://localhost:4322/en/about-us"')
+  expect(english).toContain('hreflang="x-default" href="http://localhost:4322/over-ons"')
 })
 
 test('the first Tab offers a skip link in the page language, which jumps to the content', async ({ page }) => {
@@ -428,7 +437,7 @@ test('gives every post its own page from the template', async ({ page }) => {
   await page.goto('/en/news/new-bike-rack')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('New bike rack')
   expect((await page.request.get('/sjabloon-bericht')).status()).toBe(404)
-  const sitemap = await (await page.request.get('/sitemap.xml')).text()
+  const sitemap = await (await page.request.get('/sitemap-nl.xml')).text()
   expect(sitemap).toContain('/nieuws/nieuw-fietsenrek</loc>')
   expect(sitemap).not.toContain('sjabloon')
 })
@@ -454,7 +463,7 @@ test('shows the editable not-found page for unknown paths', async ({ page }) => 
   expect(response?.status()).toBe(404)
   await expect(page.getByText('Deze pagina is verhuisd of bestaat niet meer.')).toBeVisible()
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)
-  expect(await (await page.request.get('/sitemap.xml')).text()).not.toContain('/404')
+  for (const file of ['/sitemap-nl.xml', '/sitemap-en.xml']) expect(await (await page.request.get(file)).text()).not.toContain('/404')
 })
 
 test('applies the client CSS last, on top of the theme and the blocks', async ({ page }) => {
