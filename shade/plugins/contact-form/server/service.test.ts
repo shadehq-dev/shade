@@ -18,6 +18,7 @@ import type { EmailDriver } from '../../../features/email/server/drivers/types'
 import { listPlugins, refreshPluginSwitch, setPluginEnabled, updatePluginSettings } from '../../../features/plugins/server/plugins'
 import { recipientsOf } from './notify'
 import { getRetention, purgeExpired } from '../../../features/retention/server/retention'
+import { erasePersonalData, findPersonalData } from '../../../features/privacy/server/privacy'
 import { countUnread, listSubmissions, markRead, submit } from './service'
 
 const pluginsDir = fileURLToPath(new URL('../..', import.meta.url))
@@ -190,5 +191,16 @@ describe.skipIf(!TEST_DATABASE_URL)('contact form', () => {
     ])
     expect(await purgeExpired(admin(), now)).toMatchObject({ 'contact-form.messages': 1 })
     expect((await test.db.select().from(contactFormSubmissions)).map(row => row.name)).toEqual(['Nieuw'])
+  })
+
+  it('hands over and deletes the messages of one person on request', async () => {
+    await test.db.insert(contactFormSubmissions).values([
+      { name: 'Ann', email: 'Ann@Example.org', message: 'Hallo' },
+      { name: 'Bob', email: 'bob@example.org', message: 'Hoi' }
+    ])
+    const found = await findPersonalData(admin(), { email: 'ann@example.org' })
+    expect(found.kinds.find(kind => kind.key === 'contact-form.messages')?.records).toMatchObject([{ name: 'Ann', message: 'Hallo' }])
+    expect((await erasePersonalData(admin(), { email: 'ann@example.org' })).deleted).toMatchObject({ 'contact-form.messages': 1 })
+    expect((await test.db.select().from(contactFormSubmissions)).map(row => row.name)).toEqual(['Bob'])
   })
 })

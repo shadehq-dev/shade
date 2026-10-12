@@ -205,7 +205,8 @@ blocks update on the `shade:cart` window event. There is no cart on the server u
 - Orders hold the customer's name, email and delivery address, the language and the amounts. They are not linked to
   a visitor account ([visitors](visitors.md)).
 - Orders are kept seven years, the Dutch bookkeeping term, and then deleted with their lines (see
-  [Data retention](retention.md)); there is no anonymisation or per-customer deletion.
+  [Data retention](retention.md)); a customer's orders are shown and exported on the [Personal data](privacy.md) screen but kept
+  when they ask for deletion (bookkeeping law).
 - The public status route reveals only the number and status, and only to someone with the order's random id.
 - The MCP order tool leaves out addresses, and is not exposed to AI at all (see below).
 
@@ -272,7 +273,7 @@ API routes (`server/routes.ts`):
 - **Shipping per country or weight** isn't possible (one amount, free above a threshold); the country list (14 EU
   countries) is only in the cart block and not checked on the server.
 - Orders from before VAT was recorded show no VAT breakdown.
-- **No way to remove one customer's data** before the seven years end. Terms acceptance is not checked on the server.
+- **Orders can't be anonymised** before the seven years end. Terms acceptance is not checked on the server.
 - **SKU uniqueness is not enforced** across products (the help text says it should be unique). Two published
   variants with the same SKU share stock, and checkout picks one of them.
 - **Order page and languages.** The return address is always `<site URL>/<order page>` without a language prefix,

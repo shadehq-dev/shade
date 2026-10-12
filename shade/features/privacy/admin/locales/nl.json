@@ -1,0 +1,25 @@
+{
+  "privacy": {
+    "title": "Persoonsgegevens",
+    "intro": "Vraagt iemand wat je over hem of haar bewaart, of vraagt iemand om verwijdering? Zoek op e-mailadres. Je kunt alles als bestand meegeven en verwijderen wat de wet toestaat. Opzoeken en verwijderen komt in het auditlog, zonder het adres.",
+    "email": "E-mailadres",
+    "search": "Opzoeken",
+    "searchFailed": "De gegevens konden niet worden opgezocht",
+    "nothing": "Er wordt niets bewaard over {email}.",
+    "download": "Downloaden (JSON)",
+    "kinds": {
+      "visitorAccount": "Account op de website",
+      "formSubmissions": "Formulierinzendingen",
+      "emailLog": "E-mails aan deze persoon"
+    },
+    "erase": {
+      "button": "Alles verwijderen wat mag",
+      "title": "Gegevens van {email} verwijderen?",
+      "description": "Het account op de website, formulierinzendingen, berichten, afspraken en het log van e-mails aan deze persoon worden definitief verwijderd. Bestellingen blijven: de wet vraagt ze te bewaren.",
+      "confirm": "Verwijderen",
+      "done": "Niets verwijderd | {deleted} gegeven verwijderd | {deleted} gegevens verwijderd",
+      "kept": "{kept} gegeven is bewaard omdat de wet dat vraagt. | {kept} gegevens zijn bewaard omdat de wet dat vraagt.",
+      "failed": "De gegevens konden niet worden verwijderd"
+    }
+  }
+}

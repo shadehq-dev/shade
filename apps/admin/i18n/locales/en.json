@@ -50,7 +50,8 @@
       "payments": "Payments",
       "visitors": "Visitors",
       "formSubmissions": "Form submissions",
-      "analytics": "Analytics"
+      "analytics": "Analytics",
+      "privacy": "Personal data"
     },
     "dashboard": {
       "title": "Dashboard",

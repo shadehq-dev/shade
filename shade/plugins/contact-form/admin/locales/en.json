@@ -26,6 +26,9 @@
     },
     "retention": {
       "messages": "Contact form messages"
+    },
+    "privacy": {
+      "messages": "Contact form messages"
     }
   }
 }

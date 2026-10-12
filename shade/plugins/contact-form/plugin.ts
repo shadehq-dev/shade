@@ -1,4 +1,4 @@
-import { lt } from 'drizzle-orm'
+import { lt, sql } from 'drizzle-orm'
 import { definePlugin } from '../../platform/plugins'
 import { CONTACT_FORM_ACTIONS } from './shared/actions'
 import { contactFormBlock } from './shared/block'
@@ -82,6 +82,17 @@ export default definePlugin({
       defaultDays: 365,
       minDays: 30,
       purge: async (db, before) => (await db.delete(contactFormSubmissions).where(lt(contactFormSubmissions.createdAt, before)).returning({ id: contactFormSubmissions.id })).length
+    }
+  ],
+
+  // What a person can ask to see or have deleted (decision 0019).
+  personalData: [
+    {
+      key: 'messages',
+      label: 'contactForm.privacy.messages',
+      find: async (ctx, email) => (await ctx.db.select().from(contactFormSubmissions).where(sql`lower(${contactFormSubmissions.email}) = ${email}`))
+        .map(row => ({ name: row.name, email: row.email, message: row.message, consent: row.consent, createdAt: row.createdAt.toISOString() })),
+      erase: async (ctx, email) => (await ctx.db.delete(contactFormSubmissions).where(sql`lower(${contactFormSubmissions.email}) = ${email}`).returning({ id: contactFormSubmissions.id })).length
     }
   ]
 })

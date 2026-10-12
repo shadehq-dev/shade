@@ -26,6 +26,9 @@
     },
     "retention": {
       "messages": "Berichten via het contactformulier"
+    },
+    "privacy": {
+      "messages": "Berichten via het contactformulier"
     }
   }
 }
