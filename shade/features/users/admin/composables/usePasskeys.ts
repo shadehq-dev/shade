@@ -38,10 +38,14 @@ export function usePasskeys() {
     await $fetch('/api/auth/passkey/delete-passkey', { method: 'POST', body: { id } })
   }
 
+  async function rename(id: string, name: string): Promise<void> {
+    await $fetch('/api/auth/passkey/update-passkey', { method: 'POST', body: { id, name } })
+  }
+
   async function signIn(): Promise<string | null> {
     const result = await auth.signIn.passkey()
     return result?.error ? result.error.message ?? 'Could not sign in with a passkey' : null
   }
 
-  return { supported, list, add, remove, signIn }
+  return { supported, list, add, remove, rename, signIn }
 }

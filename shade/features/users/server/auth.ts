@@ -14,6 +14,10 @@ import { INTERNAL_NETWORKS } from '../../../platform/internal-networks'
 export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 14
 /** Sessions are extended at most once a day while used (sliding expiry). */
 export const SESSION_UPDATE_AGE_SECONDS = 60 * 60 * 24
+/** How long the code step may take after the password (the pending two-factor cookie). */
+export const TWO_FACTOR_PENDING_SECONDS = 10 * 60
+/** "Trust this browser for 30 days" on the code step. */
+export const TRUST_BROWSER_SECONDS = 30 * 24 * 60 * 60
 
 /** Better Auth endpoints the API exposes over HTTP (the passkey ceremonies run in the browser). */
 export const PUBLIC_AUTH_PATHS = ['/passkey/']
@@ -34,7 +38,12 @@ export interface EditorAuthOptions {
  * - Sign-up is off: admins create editors (users service).
  * - Passwords keep SHADE's scrypt format (crypto.ts), so existing hashes still verify.
  * - Inactive users and AI users never get a session: refused with the same error as a wrong password.
- * - Every new session (password, two-factor, passkey) sets `last_login_at` and is audited as `users.login`.
+ * - Every sign-in (password, two-factor code, passkey) sets `last_login_at` and is audited once as `users.login`.
+ *   A password sign-in is recorded after the two-factor plugin had its say (the `shade-sign-in` plugin below): when
+ *   a code is still needed there is no sign-in yet, and the code step records it. Sessions re-issued for someone
+ *   already signed in (a password change, confirming two-factor) are not sign-ins.
+ * - The code step after the password must come within 10 minutes; "Trust this browser" lasts 30 days. Wrong codes
+ *   are limited by the API's sign-in rate limit (`auth.two-factor`).
  * - No telemetry: nothing leaves the client's server.
  * - Only the passkey endpoints are reachable over HTTP (PUBLIC_AUTH_PATHS); everything else goes through the API's
  *   own routes, which call `auth.api` and add SHADE's rules.
@@ -46,6 +55,10 @@ export function createEditorAuth(options: EditorAuthOptions) {
   const audit = async (userId: string, action: string, summary: string, meta?: Record<string, unknown>) => {
     const [user] = await db.select({ id: users.id, role: users.role, name: users.name }).from(users).where(eq(users.id, userId))
     if (user) await recordAudit(db, { actor: user, via: 'admin' }, { action, targetType: 'user', targetId: userId, summary, meta })
+  }
+  const signedIn = async (userId: string, ip: string | null | undefined, method: string) => {
+    await db.update(users).set({ lastLoginAt: new Date() }).where(eq(users.id, userId))
+    await audit(userId, 'users.login', 'Signed in', { ip: ip ?? null, method })
   }
 
   return betterAuth({
@@ -80,8 +93,27 @@ export function createEditorAuth(options: EditorAuthOptions) {
       }
     },
     plugins: [
-      twoFactor({ issuer: 'SHADE', schema: { twoFactor: { modelName: 'authTwoFactors' } } }),
-      passkey({ rpID: url.hostname, rpName: 'SHADE', origin: url.origin, schema: { passkey: { modelName: 'authPasskeys' } } })
+      twoFactor({
+        issuer: 'SHADE',
+        twoFactorCookieMaxAge: TWO_FACTOR_PENDING_SECONDS,
+        trustDeviceMaxAge: TRUST_BROWSER_SECONDS,
+        schema: { twoFactor: { modelName: 'authTwoFactors' } }
+      }),
+      passkey({ rpID: url.hostname, rpName: 'SHADE', origin: url.origin, schema: { passkey: { modelName: 'authPasskeys' } } }),
+      // After two-factor (plugins' hooks run in order): a password sign-in that still needs a code has no session
+      // left here, so only real sign-ins are recorded, a trusted browser's included.
+      {
+        id: 'shade-sign-in',
+        hooks: {
+          after: [{
+            matcher: (context: { path?: string }) => !!context.path?.startsWith('/sign-in/'),
+            handler: createAuthMiddleware(async (ctx) => {
+              const created = ctx.context.newSession
+              if (created) await signedIn(created.user.id, created.session.ipAddress, 'password')
+            })
+          }]
+        }
+      }
     ],
     advanced: {
       cookiePrefix: 'shade',
@@ -98,10 +130,13 @@ export function createEditorAuth(options: EditorAuthOptions) {
             if (!user?.active || user.role === 'ai') throw new APIError('UNAUTHORIZED', { message: 'Invalid email or password' })
           },
           after: async (session, context) => {
-            // A password change re-issues the session: that is not a new sign-in.
+            // A password change re-issues the session, and so does confirming two-factor while signed in: neither is a
+            // new sign-in. (The code step of signing in has no session yet, so it does count.)
             if (context?.path === '/change-password') return
-            await db.update(users).set({ lastLoginAt: new Date() }).where(eq(users.id, session.userId))
-            await audit(session.userId, 'users.login', 'Signed in', { ip: session.ipAddress ?? null, method: signInMethod(context?.path) })
+            if (context?.path?.startsWith('/two-factor/') && context.context.session) return
+            // Password sign-ins are recorded by the `shade-sign-in` plugin, once two-factor has decided.
+            if (context?.path?.startsWith('/sign-in/')) return
+            await signedIn(session.userId, session.ipAddress, signInMethod(context?.path))
           }
         }
       }
@@ -111,6 +146,9 @@ export function createEditorAuth(options: EditorAuthOptions) {
         const userId = ctx.context.session?.user.id ?? ctx.context.newSession?.user.id
         if (ctx.path === '/passkey/verify-registration' && userId && !(ctx.context.returned instanceof Error)) {
           await audit(userId, 'users.security', 'Added a passkey')
+        }
+        if (ctx.path === '/passkey/update-passkey' && userId && !(ctx.context.returned instanceof Error)) {
+          await audit(userId, 'users.security', 'Renamed a passkey')
         }
         if (ctx.path === '/passkey/delete-passkey' && userId && !(ctx.context.returned instanceof Error)) {
           await audit(userId, 'users.security', 'Removed a passkey')

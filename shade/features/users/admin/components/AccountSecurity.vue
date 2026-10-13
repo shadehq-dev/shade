@@ -107,6 +107,28 @@ async function addKey() {
   }
 }
 
+/** The passkey being renamed, and its new name. */
+const renaming = ref<string | null>(null)
+const renameTo = ref('')
+function startRename(key: Passkey) {
+  renaming.value = key.id
+  renameTo.value = key.name ?? ''
+}
+async function saveRename(key: Passkey) {
+  const name = renameTo.value.trim()
+  if (!name || name === key.name) {
+    renaming.value = null
+    return
+  }
+  try {
+    await passkeys.rename(key.id, name)
+    renaming.value = null
+    await loadKeys()
+  } catch (error) {
+    toast.add({ title: t('users.security.passkeyRenameFailed'), description: apiErrorMessage(error), color: 'error' })
+  }
+}
+
 async function removeKey(key: Passkey) {
   const ok = await confirm({
     title: t('users.security.removePasskeyTitle', { name: key.name || t('users.security.defaultPasskeyName') }),
@@ -238,18 +260,47 @@ onMounted(async () => {
       </div>
       <ul v-if="keys.length" class="divide-y divide-default rounded-md border border-default">
         <li v-for="key in keys" :key="key.id" class="flex items-center justify-between gap-2 px-3 py-2 text-sm">
-          <span class="flex items-center gap-2">
-            <UIcon name="i-lucide-key-round" class="text-muted" />
-            {{ key.name || t('users.security.defaultPasskeyName') }}
-          </span>
-          <UButton
-            size="sm"
-            color="neutral"
-            variant="ghost"
-            icon="i-lucide-trash-2"
-            :aria-label="t('users.security.removePasskey')"
-            @click="removeKey(key)"
-          />
+          <form v-if="renaming === key.id" class="flex flex-1 items-center gap-2" @submit.prevent="saveRename(key)">
+            <UInput
+              v-model="renameTo"
+              :aria-label="t('users.security.passkeyName')"
+              :maxlength="80"
+              class="flex-1"
+              autofocus
+            />
+            <UButton type="submit" size="sm" :label="t('common.actions.save')" />
+            <UButton
+              size="sm"
+              color="neutral"
+              variant="ghost"
+              :label="t('common.actions.cancel')"
+              @click="renaming = null"
+            />
+          </form>
+          <template v-else>
+            <span class="flex items-center gap-2">
+              <UIcon name="i-lucide-key-round" class="text-muted" />
+              {{ key.name || t('users.security.defaultPasskeyName') }}
+            </span>
+            <span class="flex items-center">
+              <UButton
+                size="sm"
+                color="neutral"
+                variant="ghost"
+                icon="i-lucide-pencil"
+                :aria-label="t('users.security.renamePasskey', { name: key.name || t('users.security.defaultPasskeyName') })"
+                @click="startRename(key)"
+              />
+              <UButton
+                size="sm"
+                color="neutral"
+                variant="ghost"
+                icon="i-lucide-trash-2"
+                :aria-label="t('users.security.removePasskey')"
+                @click="removeKey(key)"
+              />
+            </span>
+          </template>
         </li>
       </ul>
       <form class="flex flex-wrap gap-2" @submit.prevent="addKey">

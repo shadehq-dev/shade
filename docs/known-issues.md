@@ -49,11 +49,11 @@ UI wording, missing filters, test gaps, stale comments and edge cases. They are 
 | [Data sources](features/data-sources.md#open-points) | 10 | [Retention](features/retention.md#open-points) | 3 |
 | [Drafts and history](features/versions.md#open-points) | 12 | [Scheduling](features/scheduling.md#open-points) | 9 |
 | [Email](features/email.md#open-points) | 11 | [Shop](features/shop.md#open-points) | 13 |
-| [Field types](features/fields.md#open-points) | 1 | [Signing in](features/sign-in.md#open-points) | 6 |
-| [Forms](features/forms.md#open-points) | 6 | [The website](features/website.md#open-points) | 6 |
-| [Header and footer](features/layout.md#open-points) | 7 | [Theme and settings](features/theme.md#open-points) | 10 |
-| [Languages](features/languages.md#open-points) | 9 | [Users and roles](features/users.md#open-points) | 7 |
-| [Media](features/media.md#open-points) | 2 | [Visitor accounts](features/visitors.md#open-points) | 8 |
+| [Field types](features/fields.md#open-points) | 1 | [The website](features/website.md#open-points) | 6 |
+| [Forms](features/forms.md#open-points) | 6 | [Theme and settings](features/theme.md#open-points) | 10 |
+| [Header and footer](features/layout.md#open-points) | 7 | [Users and roles](features/users.md#open-points) | 2 |
+| [Languages](features/languages.md#open-points) | 9 | [Visitor accounts](features/visitors.md#open-points) | 8 |
+| [Media](features/media.md#open-points) | 2 | — | — |
 
 ## Fixed
 
@@ -161,3 +161,7 @@ Items keep their numbers when they are fixed, so references to them stay valid.
   technical names in the turn-off dialog; **Needs setup** shown next to **Off, data kept**; the `/` redirect
   default kept (decision 4); **Acts as** lists every active user; **Expired** and **User deactivated** badges;
   expired tokens deleted after 90 days (retention kind `expired-tokens`).
+- Section 5, Users and Signing in: invitation on create (decision 16); own name and email, the email confirmed from
+  the new address (decision 17); Users and API tokens screens refused without the permission (`meta.can`); own role
+  locked; no resetting your own two-factor; two-factor sign-ins were audited twice (fixed: one `users.login` per
+  sign-in); explicit two-factor timings; rate-limit route tests; passkey rename; *Sign out* wording.

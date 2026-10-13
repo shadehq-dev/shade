@@ -17,7 +17,7 @@ their own tables and cookie: see [Visitors](visitors.md).
 - When two-factor is on: after the password, enter the 6-digit code from the authenticator app, or one of the
   backup codes. Optionally tick *Trust this browser for 30 days* to skip the code on that browser.
 - Stay signed in for 14 days without activity; using the admin keeps extending that.
-- Sign out (*Log out* in the user menu).
+- Sign out (*Sign out* in the user menu).
 - On the *Account* page:
   - change their own password (needs the current one); their other sessions end, this browser stays signed in;
   - turn two-factor on (password, then QR code and backup codes, then a first code) or off (password);
@@ -30,9 +30,9 @@ their own tables and cookie: see [Visitors](visitors.md).
   only their password and can set it up again.
 
 **Not available**
-- There is no "forgot password" link or password-reset email for editors. A user who forgot their password asks
-  an admin to set a new one. The first admin of a new instance is created on the command line
-  (`pnpm create-admin`, see `apps/admin/scripts/create-admin.ts`).
+- *Forgot your password?* needs email: without it nothing is sent (the page still answers the same), and a sole
+  admin who lost their password needs server access (`pnpm create-admin`, see
+  `apps/admin/scripts/create-admin.ts`), which also creates the first admin of a new instance.
 - There is no sign-up: admins create accounts.
 - AI users can never sign in to the admin; they connect over MCP with an [API token](api-tokens.md).
 
@@ -89,6 +89,14 @@ Nothing directly: editors sign in to the admin only. Visitors sign in on the sit
 separate Better Auth instance, see [Visitors](visitors.md).
 
 ## Rules and limits
+
+- **One `users.login` per sign-in.** A password sign-in is recorded once two-factor has decided (a small Better
+  Auth plugin after the two-factor one): when a code is still needed, the code step records it. Sessions re-issued
+  for someone already signed in (changing the password, confirming two-factor) are not sign-ins. Before this, every
+  two-factor sign-in was recorded twice.
+- **Two-factor timing.** The code must follow the password within 10 minutes (the pending cookie); *Trust this
+  browser* lasts 30 days; wrong codes count against the code step's rate limit (10 per IP in 15 minutes).
+- **Passkeys** can be renamed on the Account page (pencil button; audited "Renamed a passkey").
 
 **Other sites.** Sign-in and every other change sent from another website are refused (403, `sameOrigin`, see
 [Request protection](protection.md)), so another site cannot sign a visitor's browser in to an account here (login
@@ -200,25 +208,18 @@ A password change re-issues the session but is not recorded as a sign-in.
   AI user end sessions; own password change ends other sessions; admins setting passwords.
 - `shade/features/users/server/two-factor.test.ts` (Postgres): setup with password and first code, the code step
   at sign-in with no session before it, single-use backup codes, turning off with the password, admin reset and
-  its permission check.
+  its permission check; exactly one `users.login` per sign-in (turning two-factor on is none; a password plus code
+  is one, method `two-factor`).
+- `apps/admin/server/app/routes/admin/auth.test.ts`: ten password attempts per IP in fifteen minutes, then 429
+  without trying the password; the code step's own budget, backup codes included; passkey sign-in's budget.
 - `shade/features/users/server/crypto.test.ts`: hash round trip, fresh salts, parameters read from the stored
   hash and refusal of malformed or oversized ones.
 - `apps/admin/server/app/app.test.ts`: malformed JSON (422) and oversized bodies (413) on `/api/auth/login`.
 - `e2e/tests/login.spec.ts`: redirect to the login page when signed out; wrong password message.
+  `e2e/tests/users.spec.ts`: an admin sets an editor's password and the editor signs in with it.
 - `e2e/tests/security.spec.ts`: turning on two-factor with the QR code and signing in with a code (wrong code
   refused); adding a passkey and signing in with it (Chromium virtual authenticator).
 
 ## Open points
 
-- **Password links need email.** Without email set up, *Forgot your password?* sends nothing, and a sole admin
-  who loses their password still needs server access (`create-admin`).
-- Possibly an extra `users.login` entry when turning two-factor on: confirming the first code makes Better Auth
-  issue a fresh session (the test notes this), and the session hook audits every new session except after a
-  password change. Not verified.
-- The password and code sign-in rate limits have no route-level test (only the generic limiter in
-  `apps/admin/server/app/http/protection.test.ts`); passkey sign-in's has one
-  (`apps/admin/server/app/routes/admin/auth.test.ts`). Admin password reset and two-factor reset have no e2e test.
-- Passkeys can't be renamed after adding them (Better Auth has an endpoint for it, but there is no UI).
-- Wording: the login page says *Sign in*, the user menu says *Log out*.
-- How long the "pending two-factor" cookie lives and how long the code-step lock lasts are Better Auth defaults,
-  not set or tested in SHADE.
+None known.

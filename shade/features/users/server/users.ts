@@ -1,5 +1,5 @@
 import { tables, type DbOrTx } from '../../../platform/db'
-import { AdminLocale, ChangePasswordInput, CreateApiTokenInput, SetOwnLocaleInput, CreateUserInput, LoginInput, PasswordConfirmInput, TwoFactorCodeInput, UpdateUserInput, UserListQuery, type Actor, type ApiToken, type ApiTokenScope, type CreatedApiToken, type LoginResponse, type TwoFactorSetup, type User } from '../shared/auth'
+import { AdminLocale, ChangePasswordInput, UpdateOwnProfileInput, CreateApiTokenInput, SetOwnLocaleInput, CreateUserInput, LoginInput, PasswordConfirmInput, TwoFactorCodeInput, UpdateUserInput, UserListQuery, type Actor, type ApiToken, type ApiTokenScope, type CreatedApiToken, type LoginResponse, type TwoFactorSetup, type User } from '../shared/auth'
 import type { Paginated } from '../../../platform/common'
 import { APIError } from 'better-auth/api'
 import { and, asc, count, desc, eq, ilike, isNull, lt, or } from 'drizzle-orm'
@@ -11,6 +11,8 @@ import { conflict, notFound, parseInput, unauthorized, validation } from '../../
 import { assertCan } from '../../../platform/permissions'
 import { isUniqueViolation, likePattern, normalizeUuid, pageOf, toIso, toIsoOrNull } from '../../../platform/service-helpers'
 import { recordAudit } from '../../audit/server/audit'
+import { isEmailConfigured } from '../../email/server/email'
+import { sendInvitation } from './password-links'
 
 /** API tokens record `last_used_at` at most this often. */
 const TOKEN_TOUCH_INTERVAL_MS = 60_000
@@ -194,12 +196,14 @@ export async function disableTwoFactor(ctx: ServiceContext, auth: EditorAuth, in
 
 /**
  * Removes another editor's two-factor (lost phone, no backup codes left). Permission `users.manage`; they sign in
- * with their password next time and can set it up again. Audits `users.security`.
+ * with their password next time and can set it up again. Not for one's own account (CONFLICT: that is turned off on
+ * the Account page, with the password). Audits `users.security`.
  */
 export async function resetTwoFactor(ctx: ServiceContext, id: string): Promise<User> {
   assertCan(ctx.actor, 'users.manage')
   const userId = normalizeUuid(id)
   if (!userId) throw notFound('User not found')
+  if (userId === ctx.actor!.id.toLowerCase()) throw conflict('Turn off your own two-factor on your Account page')
   return ctx.db.transaction(async (tx) => {
     const [updated] = await tx.update(tables.users).set({ twoFactorEnabled: false }).where(eq(tables.users.id, userId)).returning(publicUserColumns)
     if (!updated) throw notFound('User not found')
@@ -312,6 +316,25 @@ export async function setOwnLocale(ctx: ServiceContext, input: SetOwnLocaleInput
 }
 
 /**
+ * Changes the signed-in user's own name (decision 17; any role with an account). Nothing happens when it did not
+ * change; otherwise audited as `users.update` on themselves. Their email changes with `requestEmailChange`.
+ */
+export async function updateOwnProfile(ctx: ServiceContext, input: UpdateOwnProfileInput): Promise<User> {
+  if (!ctx.actor) throw unauthorized()
+  const { name } = parseInput(UpdateOwnProfileInput, input)
+  const id = normalizeUuid(ctx.actor.id)
+  if (!id) throw notFound('User not found')
+  await ctx.db.transaction(async (tx) => {
+    const [row] = await tx.select({ name: tables.users.name }).from(tables.users).where(eq(tables.users.id, id))
+    if (!row) throw notFound('User not found')
+    if (row.name === name) return
+    await tx.update(tables.users).set({ name }).where(eq(tables.users.id, id))
+    await recordAudit(tx, ctx, { action: 'users.update', targetType: 'user', targetId: id, summary: `Changed their name to ${name}`, meta: { from: row.name, to: name } })
+  })
+  return getCurrentUser(ctx)
+}
+
+/**
  * Lists users.
  * - Permission: `users.read`.
  * - `search` matches name or email (ILIKE, wildcards escaped); `role` keeps one role. Order: name asc. Paginated.
@@ -342,17 +365,24 @@ export async function listUsers(ctx: ServiceContext, query: z.input<typeof UserL
  * - `ai` users must not have a password (VALIDATION); others without a password cannot log in until an admin
  *   sets one via `changePassword`.
  * - Audits `users.manage` "Created user <email> (<role>)". Never puts the password in meta.
+ * - `invite` (decision 16): emails the invitation right after creating (`sendInvitation`). Only for a user without a
+ *   password who is not an AI user (VALIDATION); CONFLICT before anything is created when email is not set up.
  */
 export async function createUser(ctx: ServiceContext, input: CreateUserInput): Promise<User> {
   assertCan(ctx.actor, 'users.manage')
-  const { email, name, role, password } = parseInput(CreateUserInput, input)
+  const { email, name, role, password, invite } = parseInput(CreateUserInput, input)
   if (role === 'ai' && password !== undefined) {
     throw validation('Invalid input', [{ path: 'password', message: 'AI users cannot have a password' }])
   }
+  if (invite && (role === 'ai' || password !== undefined)) {
+    throw validation('Invalid input', [{ path: 'invite', message: 'Only a user without a password can be invited' }])
+  }
+  if (invite && !await isEmailConfigured(ctx.db)) throw conflict('Set up email first')
   const passwordHash = password === undefined ? null : await hashPassword(password)
 
+  let user: User
   try {
-    return await ctx.db.transaction(async (tx) => {
+    user = await ctx.db.transaction(async (tx) => {
       const [created] = await tx.insert(tables.users).values({ email, name, role }).returning(publicUserColumns)
       if (passwordHash) {
         await tx.insert(tables.authAccounts).values({ accountId: created!.id, providerId: 'credential', userId: created!.id, password: passwordHash })
@@ -370,6 +400,8 @@ export async function createUser(ctx: ServiceContext, input: CreateUserInput): P
     if (isUniqueViolation(error, 'users_email_unique')) throw duplicateEmail()
     throw error
   }
+  if (invite) await sendInvitation(ctx, user.id)
+  return user
 }
 
 /**

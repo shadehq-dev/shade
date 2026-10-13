@@ -97,9 +97,11 @@ are refused for everyone, admins included, until it is switched back on.
   *Last login* (or *Never*), and pagination (20 per page) when there are more users.
 - Button *New user* (on the AI tab: *New AI account*) opens the *New user* dialog: *Name*, *Email*, *Role*
   (with a short description per role) and, for admin and editor, an optional *Password* ("At least 12
-  characters. Leave empty to set it later."). The role starts as the open tab.
+  characters. Leave empty to set it later."). The role starts as the open tab. Without a password, and when email
+  is set up, *Send an invitation* is ticked: the new user gets the invitation at once (decision 16).
 - Row menu:
-  - *Edit*: the *Edit user* dialog with name, email and role (no password field).
+  - *Edit*: the *Edit user* dialog with name, email and role (no password field). On your own row the role is
+    locked ("You cannot change your own role.").
   - *Set password*: dialog *Set password for {name}*. Disabled for AI users and for your own row (change your
     own on the Account page).
   - *Reset two-factor*: only for users who have two-factor on, not for yourself; asks for confirmation first.
@@ -107,7 +109,10 @@ are refused for everyone, admins included, until it is switched back on.
 - Errors from the server (for example the last-admin rule) appear as a toast or in the dialog.
 
 **Account** (user menu → *Account*, route `/account`)
-- *Profile* card: name, email and role, read-only.
+- *Profile* card: your *Name* with *Save name* (decision 17), and your email and role.
+- *Email address* card: *New email address* and *Current password*, button *Send confirmation link*. The link goes
+  to the new address (valid once, for a day); your current address gets a notice. The address changes only when
+  the link is opened (`/confirm-email`, which works without being signed in).
 - *Password* card: *Current password* and *New password*, button *Change password*.
 - *Security* card: two-factor and passkeys (see [Sign-in](sign-in.md)).
 
@@ -115,7 +120,9 @@ are refused for everyone, admins included, until it is switched back on.
 `can()` check as the server, with the signed-in user's role. The sidebar uses it to hide entries (each has a
 `requires` action), and screens use it to hide buttons. The client plugin `apps/admin/app/plugins/plugin-permissions.ts`
 registers plugin and collection actions in the browser so `useCan` knows them, and checks re-run when plugins are
-switched on or off. Hiding is a convenience only: the API checks every action.
+switched on or off. A page can also declare the action it needs (`definePageMeta({ can: 'users.read' })`, used
+by **Users** and **API tokens**): without it, the route middleware shows "You do not have access to this page."
+instead of loading it. Hiding is a convenience only: the API checks every action.
 
 All texts exist in English and Dutch.
 
@@ -139,7 +146,15 @@ Nothing directly: users work in the admin. Website accounts are [visitors](visit
   is saved. Emails to the business reach them in it ([Email](email.md)).
 - **Inviting** (row menu *Send invitation*, for active editors and admins; `POST /api/users/:id/invite`,
   `sendInvitation`) emails a link to choose a password, valid once for seven days, in their admin language
-  (else the site's). Needs email (CONFLICT otherwise). Audited as `users.manage` "Invited …". Editors can also
+  (else the site's). Needs email (CONFLICT otherwise). Audited as `users.manage` "Invited …". Creating a user with
+  `invite: true` does the same right after creating (only without a password and not for AI users: VALIDATION;
+  without email: CONFLICT before anything is created).
+- **Own name and email** (decision 17). `PATCH /api/account/profile` (`updateOwnProfile`) changes your name.
+  `POST /api/account/email` (`requestEmailChange`) checks your current password, refuses an address in use
+  (CONFLICT) or your own (VALIDATION), and emails the confirmation link; `POST /api/auth/confirm-email`
+  (`confirmEmailChange`, public, rate limited like signing in) makes the change. All audited as `users.update`.
+- **Two-factor reset** is for other users only: resetting your own is refused (CONFLICT); you turn it off on your
+  Account page with your password. Editors can also
   reset a forgotten password themselves ([Signing in](sign-in.md)).
 - **Deleting** (row menu *Delete*, after a confirmation; `DELETE /api/users/:id`, `deleteUser`) removes the
   account for good, for example on a GDPR request. Not yourself, and never the last active admin (CONFLICT).
@@ -203,18 +218,18 @@ Nothing directly: users work in the admin. Website accounts are [visitors](visit
   plugin's namespace or duplicates.
 - Plugin switch: `shade/plugins/*/server/turn-off.test.ts` and `shade/features/plugins/server/plugins.test.ts`.
 - `apps/admin/scripts/create-admin.test.ts`: argument parsing and reading the piped password.
+- `shade/features/users/server/password-links.test.ts` also: inviting on create (refused without email, with a
+  password or for AI users); own name, and own email confirmed from the new address; no resetting your own
+  two-factor.
 - `e2e/tests/users.spec.ts`: the three tabs filter by role (and set `?role=`); creating an editor from the
-  Editors tab. `e2e/tests/security.spec.ts`: two-factor and passkeys on the Account page.
+  Editors tab; the invitation ticked by default (and gone once a password is typed); your own role locked; *Set
+  password*, then that editor refused the Users and API tokens screens; deactivation ends their session.
+  `e2e/tests/users-account.spec.ts`: changing your own name; an email change refused with a wrong password, then sent;
+  an invalid confirmation link. `e2e/tests/security.spec.ts`: two-factor and passkeys on the Account page.
 
 ## Open points
 
-- **Creating a user doesn't invite them by itself**: the admin picks *Send invitation* afterwards.
-- **Own name and email** are read-only on the Account page; only an admin can change them (on the Users screen).
-- **The Users screen itself has no `useCan` check**: it is hidden from the sidebar for editors, but opening
-  `/users` directly still shows the page; the list request and the *New user* dialog are refused by the API.
-- **Edit dialog on your own row** offers the role field; the server refuses the change (CONFLICT). The UI does not
-  hide it.
-- `resetTwoFactor` in the service does not stop an admin resetting their own two-factor; only the UI hides it.
 - Custom roles (roles stored in the database, a Roles screen) are planned as roadmap step 14.2; see
   [../roadmap.md](../roadmap.md). Today the three roles and their grants are fixed in code.
-- No e2e test covers deactivation, *Set password*, *Reset two-factor* or an editor being refused the Users screen.
+- No e2e test resets another user's two-factor (setting it up needs an authenticator in the browser); the
+  Postgres tests cover it.

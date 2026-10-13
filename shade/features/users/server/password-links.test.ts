@@ -8,8 +8,8 @@ import { listAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import type { EmailDriver } from '../../email/server/drivers/types'
 import { updateEmailSettings } from '../../email/server/email'
 import { verifyPassword } from './crypto'
-import { requestPasswordReset, resetPasswordWithLink, sendInvitation } from './password-links'
-import { createUser } from './users'
+import { confirmEmailChange, requestEmailChange, requestPasswordReset, resetPasswordWithLink, sendInvitation } from './password-links'
+import { createUser, getCurrentUser, resetTwoFactor, updateOwnProfile } from './users'
 
 const vault = createVault('a-test-secret-that-is-long-enough-to-use')
 
@@ -104,5 +104,47 @@ describe.skipIf(!TEST_DATABASE_URL)('password links', () => {
     await expect(sendInvitation(ctx({ id: cas.id, role: 'editor', name: 'Cas' }), admin.id)).rejects.toMatchObject({ code: 'FORBIDDEN' })
     const bot = await createUser(system(), { email: 'bot@example.org', name: 'Bot', role: 'ai' })
     await expect(sendInvitation(asAnn, bot.id)).rejects.toMatchObject({ code: 'VALIDATION' })
+  })
+
+  it('invites a new user right away when asked (decision 16)', async () => {
+    await expect(createUser(system(), { email: 'eva@example.org', name: 'Eva', role: 'editor', invite: true })).rejects.toMatchObject({ code: 'CONFLICT' })
+    expect(await test.db.$count(tables.users)).toBe(0) // nothing created without email
+    await emailOn()
+    await expect(createUser(system(), { email: 'eva@example.org', name: 'Eva', role: 'editor', password: 'een-lang-wachtwoord', invite: true })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'invite' }] })
+    await expect(createUser(system(), { email: 'bot@example.org', name: 'Bot', role: 'ai', invite: true })).rejects.toMatchObject({ code: 'VALIDATION' })
+
+    await createUser(system(), { email: 'eva@example.org', name: 'Eva', role: 'editor', invite: true })
+    expect(sent).toHaveLength(1)
+    expect(sent[0]).toMatchObject({ to: ['eva@example.org'] })
+    expect(sent[0]!.text).toContain('/reset-password?token=')
+  })
+
+  it('lets users change their own name, and their email once the new address confirms it (decision 17)', async () => {
+    await emailOn()
+    const bea = await createUser(system(), { email: 'bea@example.org', name: 'Bea', role: 'editor', password: 'een-oud-wachtwoord' })
+    const asBea = () => ctx({ id: bea.id, role: 'editor', name: 'Bea' })
+    expect((await updateOwnProfile(asBea(), { name: 'Bea de Vries' })).name).toBe('Bea de Vries')
+    await expect(updateOwnProfile(ctx(), { name: 'X' })).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+
+    await expect(requestEmailChange(asBea(), { email: 'bea.new@example.org', currentPassword: 'fout' })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'currentPassword' }] })
+    await createUser(system(), { email: 'bezet@example.org', name: 'Bezet', role: 'editor' })
+    await expect(requestEmailChange(asBea(), { email: 'bezet@example.org', currentPassword: 'een-oud-wachtwoord' })).rejects.toMatchObject({ code: 'CONFLICT' })
+
+    expect(await requestEmailChange(asBea(), { email: 'Bea.New@Example.org', currentPassword: 'een-oud-wachtwoord' })).toEqual({ ok: true })
+    // The link goes to the new address, a notice to the old one; nothing changed yet.
+    expect(sent.map(message => message.to[0])).toEqual(['bea.new@example.org', 'bea@example.org'])
+    expect((await getCurrentUser(asBea())).email).toBe('bea@example.org')
+    const token = /\/confirm-email\?token=([\w-]+)/.exec(sent[0]!.text)?.[1] ?? ''
+
+    expect(await confirmEmailChange(ctx(), { token })).toEqual({ email: 'bea.new@example.org' })
+    expect((await getCurrentUser(asBea())).email).toBe('bea.new@example.org')
+    await expect(confirmEmailChange(ctx(), { token })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'token' }] })
+    const entries = (await listAudit(system(), { action: 'users.update' })).items.map(item => item.summary)
+    expect(entries).toEqual(expect.arrayContaining(['Changed their name to Bea de Vries', 'Asked to change their email to bea.new@example.org', 'Changed their email from bea@example.org to bea.new@example.org']))
+  })
+
+  it('does not let admins reset their own two-factor', async () => {
+    const ann = await createUser(system(), { email: 'ann@example.org', name: 'Ann', role: 'admin', password: 'een-oud-wachtwoord' })
+    await expect(resetTwoFactor(ctx({ id: ann.id, role: 'admin', name: 'Ann' }), ann.id)).rejects.toMatchObject({ code: 'CONFLICT' })
   })
 })

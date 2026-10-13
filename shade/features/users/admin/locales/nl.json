@@ -37,7 +37,16 @@
       "changePassword": "Wachtwoord wijzigen",
       "passwordChanged": "Wachtwoord gewijzigd",
       "passwordChangedDescription": "Je bent uitgelogd in je andere sessies.",
-      "passwordChangeFailed": "Kan het wachtwoord niet wijzigen"
+      "passwordChangeFailed": "Kan het wachtwoord niet wijzigen",
+      "saveName": "Naam opslaan",
+      "nameSaved": "Naam opgeslagen",
+      "saveFailed": "Opslaan is mislukt",
+      "changeEmail": "E-mailadres",
+      "changeEmailHelp": "Er gaat een link naar het nieuwe adres; het adres verandert zodra je die opent. Je huidige adres krijgt een melding.",
+      "newEmail": "Nieuw e-mailadres",
+      "sendEmailLink": "Bevestigingslink sturen",
+      "emailSent": "Link gestuurd naar {email}",
+      "emailSentDescription": "Open hem binnen een dag om het nieuwe adres te gaan gebruiken."
     },
     "list": {
       "title": "Gebruikers",
@@ -98,7 +107,10 @@
         "admin": "Alles, ook gebruikers en instellingen",
         "editor": "Content en media",
         "ai": "Alleen MCP-toegang, geen wachtwoord"
-      }
+      },
+      "invite": "Uitnodiging sturen",
+      "inviteHelp": "Een e-mail met een link om een wachtwoord te kiezen, zeven dagen geldig.",
+      "ownRole": "Je kunt je eigen rol niet wijzigen."
     },
     "passwordModal": {
       "title": "Wachtwoord instellen voor {name}",
@@ -175,7 +187,10 @@
       "removePasskey": "Passkey verwijderen",
       "removePasskeyTitle": "\"{name}\" verwijderen?",
       "removePasskeyDescription": "Je kunt er daarna niet meer mee inloggen.",
-      "passkeyRemoveFailed": "Passkey verwijderen is niet gelukt"
+      "passkeyRemoveFailed": "Passkey verwijderen is niet gelukt",
+      "renamePasskey": "{name} hernoemen",
+      "passkeyName": "Naam van de passkey",
+      "passkeyRenameFailed": "De passkey kon niet worden hernoemd"
     },
     "forgot": {
       "title": "Wachtwoord vergeten",
@@ -194,6 +209,13 @@
       "done": "Je wachtwoord is opgeslagen. Log er nu mee in.",
       "signIn": "Inloggen",
       "invalidLink": "Deze link klopt niet of is verlopen. Vraag een nieuwe aan via de inlogpagina."
+    },
+    "confirmEmail": {
+      "title": "Bevestig je e-mailadres",
+      "busy": "Bezig met bevestigen…",
+      "done": "Je e-mailadres is nu {email}. Log voortaan daarmee in.",
+      "invalid": "Deze link is ongeldig of verlopen. Vraag een nieuwe aan op je Account-pagina.",
+      "toAdmin": "Naar het beheer"
     }
   }
 }
