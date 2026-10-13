@@ -76,6 +76,8 @@ Admins get every registered action automatically. The grants are in `shade/plugi
   | Setting | Meaning | Default |
   | --- | --- | --- |
   | Shipping (cents) | Added to every order; 0 = free shipping (0–100,000) | 0 |
+  | Charge the customer's country VAT (One-Stop-Shop) | VAT at the delivery country's rate for consumers abroad (decision 0029) | off |
+  | Sell to businesses (reverse charge) | EU businesses abroad with a VAT number buy without VAT (decision 0029) | off |
   | Shipping per country | Countries with their own shipping, each a country from the shop's list and an amount in cents (up to 14) | none |
   | Free shipping from (cents) | Orders of at least this amount ship free; 0 = never (0–10,000,000) | 0 |
   | Hold stock while paying (minutes) | How long stock is reserved during payment (5–1440) | 30 |
@@ -132,6 +134,16 @@ blocks update on the `shade:cart` window event. There is no cart on the server u
   21%). Each order line keeps its rate and the order keeps the VAT per rate and in total, as charged. The product
   page says *incl. btw* / *incl. VAT*; the cart, both emails and the admin's order view list *Waarvan btw N%* /
   *including VAT N%* per rate. The same calculation (`shared/vat.ts`) runs in the cart and at checkout.
+- **Other EU countries and businesses** ([decision 0029](../decisions/0029-eu-vat.md)), in `shared/eu-vat.ts`:
+  - *Charge the customer's country VAT (One-Stop-Shop)* (off by default): a consumer in another EU country pays the
+    same price, with the VAT of their country inside it, at its rate for the product's category (standard, reduced,
+    zero); the order keeps the VAT country.
+  - *Sell to businesses (reverse charge)* (off by default): the cart offers *I am ordering for a business* with the
+    company name and VAT number. A business in another EU country with a VAT number of that country's format pays
+    the price without VAT, and no VAT is charged; the cart shows *VAT reverse-charged*, and the order, the emails
+    ("VAT reverse-charged (Article 196 VAT Directive): …, VAT number …") and the admin say so. A Dutch business pays
+    Dutch VAT. A number that doesn't fit the country is refused ("This is not a VAT number of the delivery
+    country"). Only the format is checked: check numbers in VIES yourself.
 - Shipping is one amount per order from the settings, or the amount of the delivery country when *Shipping per
   country* sets one (a list of countries, each with its own amount in cents); free from the *Free shipping from*
   amount, in every country, when that is set. The cart recalculates when the country changes, and checkout uses the
@@ -246,8 +258,9 @@ blocks update on the `shade:cart` window event. There is no cart on the server u
   `refundOrder`, `listStock`, `setStock`; `publishedVariants` reads the published product versions' variants.
 - Data source: `server/products.ts` (`commerce.products`, reads public entries as the system actor).
 - Publish check: `uniqueSkus` (manifest `publishChecks`, `shade/features/entries/server/publish-checks.ts`).
-- Tables (`server/commerce.sql.ts`, migrations `migrations/0000_tough_gideon.sql` and `0001_vat.sql`, which adds
-  `vat_cents` and `vat` to orders and `vat_rate` to lines): `commerce_orders`,
+- Tables (`server/commerce.sql.ts`, migrations `migrations/0000_tough_gideon.sql`, `0001_vat.sql` (`vat_cents` and
+  `vat` on orders, `vat_rate` on lines) and `0003_eu_vat.sql` (`vat_country`, `reverse_charge`, `company`,
+  `vat_number`; `vat_rate` with decimals)): `commerce_orders`,
   `commerce_order_lines`, `commerce_stock`, `commerce_reservations`, `commerce_order_numbers`. Database checks keep
   totals consistent (total = subtotal + shipping, refunded ≤ total, line total = unit × quantity, 0 ≤ reserved ≤ on
   hand). Products and categories are generated collection tables.
@@ -281,7 +294,11 @@ API routes (`server/routes.ts`):
   and on expiry; late payment taken when stock is there, oversold when not; ship, cancel and refund with
   permissions (AI refused); stock never below reserved and rough public signals; cart pricing; the data source;
   required terms and the shipping countries; the order page in the customer's language; SKUs unique on publish;
-  cancelling cancels the payment at Mollie, shipping emails the customer, the to-ship count; the compare-at price.
+  cancelling cancels the payment at Mollie, shipping emails the customer, the to-ship count; the compare-at price;
+  One-Stop-Shop VAT for a consumer in Germany, reverse charge for a German business (and its email), a VAT number
+  of another country refused.
+- `shade/plugins/commerce/shared/eu-vat.test.ts`: rates per country and category, VAT number formats, the same price
+  with another country's VAT, a business abroad charged without VAT.
 - `shade/plugins/commerce/server/turn-off.test.ts` (Postgres): product pages redirected while off and restored when
   on; uninstall backs up and deletes the products.
 - `e2e/tests/plugins-commerce.spec.ts` (Playwright): switching the shop on and setting stock on the Stock tab; a
@@ -296,7 +313,5 @@ API routes (`server/routes.ts`):
 
 ## Open points
 
-- **VAT for businesses and other EU countries**: no prices excluding VAT, no reverse charge for EU businesses, no
-  One-Stop-Shop rates for consumers in other EU countries (decision 0028). No invoices.
 - **Shipping by weight** isn't possible: an amount per order (or per country), free above a threshold. It needs a
   weight per variant and a choice of how weight and country amounts combine (decision 0028 left it to come).

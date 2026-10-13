@@ -420,7 +420,7 @@ test('a customer buys from the shop and pays', async ({ page }) => {
   await expect(cart).toContainText('€ 42,45')
   // Prices include VAT: everything here is at 21%, shipping too (decision 0028): 4245 × 21 / 121 = 737.
   await expect(cart.getByRole('row', { name: /Waarvan btw 21%/ })).toContainText('€ 7,37')
-  await cart.getByLabel('Naam').fill('Ann de Vries')
+  await cart.getByLabel('Naam', { exact: true }).fill('Ann de Vries')
   await cart.getByLabel('E-mail').fill('ann@example.test')
   await cart.getByLabel('Straat en huisnummer').fill('Voorbeeldstraat 1')
   await cart.getByLabel('Postcode').fill('1011 AB')

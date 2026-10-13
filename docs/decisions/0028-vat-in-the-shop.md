@@ -26,5 +26,7 @@ In October 2026 Dimitri chose prices including VAT, with a rate per product.
 - **Not handled**: selling to businesses with prices excluding VAT, reverse-charge for EU businesses, and the EU
   One-Stop-Shop (above €10,000 a year in sales to consumers in other EU countries, their VAT rates apply).
   Shipping per country or weight is also still to come. These are open points on the shop page.
+- **Update (October 2026):** reverse charge and the One-Stop-Shop are decision [0029](0029-eu-vat.md); shipping
+  per country is a shop setting; shipping by weight stays open.
 - SHADE doesn't produce invoices; the order email and the admin show the VAT, and bookkeeping software takes it
   from there.

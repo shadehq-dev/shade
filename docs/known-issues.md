@@ -41,7 +41,7 @@ UI wording, missing filters, test gaps, stale comments and edge cases. They are 
 | Feature | Points | Feature | Points |
 | --- | --- | --- | --- |
 | [Consent banner](features/consent.md#open-points) | 1 | [The website](features/website.md#open-points) | 1 |
-| [Shop](features/shop.md#open-points) | 2 | [Theme and settings](features/theme.md#open-points) | 1 |
+| [Shop](features/shop.md#open-points) | 1 | [Theme and settings](features/theme.md#open-points) | 1 |
 
 ## Fixed
 
@@ -231,3 +231,4 @@ Items keep their numbers when they are fixed, so references to them stay valid.
   decisions (one menu, 0008; Mollie and EUR, 0006) moved out of the Open points into *Planned* / *By design* notes on
   their pages, as this page's rule says.
 - Section 5, Shop: shipping per country (a shop setting; the cart follows the chosen country).
+- Section 5, Shop: EU VAT, One-Stop-Shop and reverse charge for businesses (decision 0029).
