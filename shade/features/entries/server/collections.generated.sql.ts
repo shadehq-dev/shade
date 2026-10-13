@@ -639,7 +639,8 @@ export const commerceProductsVariants = pgTable('commerce_products_variants', {
   label: text('label'),
   priceCents: integer('price_cents'),
   compareAtCents: integer('compare_at_cents'),
-  trackStock: boolean('track_stock').notNull().default(false)
+  trackStock: boolean('track_stock').notNull().default(false),
+  weightGrams: integer('weight_grams')
 }, t => [
   foreignKey({ name: 'commerce_products_variants_parent_fk', columns: [t.parentId], foreignColumns: [commerceProducts.id] }).onDelete('cascade'),
   index('commerce_products_variants_parent_idx').on(t.parentId, t.position)
@@ -697,7 +698,8 @@ export const commerceProductsVersionsVariants = pgTable('commerce_products_versi
   label: text('label'),
   priceCents: integer('price_cents'),
   compareAtCents: integer('compare_at_cents'),
-  trackStock: boolean('track_stock').notNull().default(false)
+  trackStock: boolean('track_stock').notNull().default(false),
+  weightGrams: integer('weight_grams')
 }, t => [
   foreignKey({ name: 'commerce_products_versions_variants_parent_fk', columns: [t.parentId], foreignColumns: [commerceProductsVersions.id] }).onDelete('cascade'),
   index('commerce_products_versions_variants_parent_idx').on(t.parentId, t.position)

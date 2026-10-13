@@ -34,3 +34,4 @@ Read these before proposing a change of direction; add a new record instead of e
 | [0027](0027-consent-banner.md) | A consent banner in core, for plugins | Accepted |
 | [0028](0028-vat-in-the-shop.md) | VAT in the shop: prices include VAT, a rate per product | Accepted |
 | [0029](0029-eu-vat.md) | EU VAT in the shop: One-Stop-Shop and reverse charge | Accepted |
+| [0030](0030-shipping-by-weight.md) | Shipping by weight in the shop | Accepted |

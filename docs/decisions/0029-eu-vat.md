@@ -35,4 +35,4 @@ issues listed both. In October 2026 Dimitri chose to build both.
 - Lines store their charged rate as `numeric(4,1)` (5.5, 13.5, 25.5).
 - SHADE still makes no invoices. The emails and the admin hold what bookkeeping software needs.
 - Countries outside the shop's 14 are not offered, as before (`SHIPPING_COUNTRIES`).
-- Shipping by weight stays open (Dimitri, October 2026).
+- Shipping by weight: decision [0030](0030-shipping-by-weight.md).

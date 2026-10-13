@@ -255,10 +255,10 @@ async function seed(databaseUrl: string): Promise<string> {
     // The shop: payments with a test key (Mollie is the local stand-in), two products, product pages at /winkel/<slug>,
     // the shop page, the cart and the order page.
     await updatePaymentSettings(ctx, { provider: 'mollie', mollieApiKey: `test_${'e2e'.repeat(10)}` })
-    await db.insert(tables.plugins).values({ name: 'commerce', enabled: true, settings: { shippingCents: 495, reservationMinutes: 30, confirmationPath: 'bestelling', notify: '' } })
+    await db.insert(tables.plugins).values({ name: 'commerce', enabled: true, settings: { shippingCents: 495, reservationMinutes: 30, confirmationPath: 'bestelling', notify: '', shippingWeights: [{ fromGrams: 5000, cents: 300 }] } })
     const mug = await createEntry(ctx, 'commerce-products', { data: { title: 'Mok', slug: 'mok', description: text('Een stevige mok.'), variants: [{ sku: 'MOK', label: '', priceCents: 1250, trackStock: true }] } })
     await publishEntry(ctx, 'commerce-products', mug.id, {})
-    const poster = await createEntry(ctx, 'commerce-products', { data: { title: 'Poster', slug: 'poster', variants: [{ sku: 'POS-S', label: 'Klein', priceCents: 1500 }, { sku: 'POS-L', label: 'Groot', priceCents: 2500 }] } })
+    const poster = await createEntry(ctx, 'commerce-products', { data: { title: 'Poster', slug: 'poster', variants: [{ sku: 'POS-S', label: 'Klein', priceCents: 1500 }, { sku: 'POS-L', label: 'Groot', priceCents: 2500, weightGrams: 2000 }] } })
     await publishEntry(ctx, 'commerce-products', poster.id, {})
     const productTemplate = await createEntry(ctx, 'pages', { data: { title: 'Product', slug: 'sjabloon-product', templateFor: 'commerce-products', itemPath: 'winkel', content: [
       { id: 'product-title', type: 'hero', variant: 'centered', props: { eyebrow: '', headline: { bind: 'title' }, subheadline: '', image: null, primaryLabel: '', primaryLink: null, secondaryLabel: '', secondaryLink: null } },
