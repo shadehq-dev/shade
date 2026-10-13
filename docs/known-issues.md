@@ -23,7 +23,6 @@ None known: all fifteen are fixed (see *Fixed* below).
 | --- | --- | --- |
 | 2.7 | **No data export or deletion per person**: visitors can't be exported; editors can't be deleted; one customer's orders or appointments can't be removed. | [Visitor accounts](features/visitors.md#open-points), [Users](features/users.md#open-points), [Shop](features/shop.md#open-points) |
 | 2.8 | **Consent is never stored**: form, contact form and appointment consent checkboxes, and the shop's terms acceptance, exist in the browser only. | [Forms](features/forms.md#open-points), [Shop](features/shop.md#open-points) |
-| 2.9 | **No consent banner**, although decision 0019 says core provides one. | [Analytics](features/analytics.md#open-points) |
 
 ## 3. Gaps for the Dutch and European market, and for launch
 
@@ -49,7 +48,7 @@ Each needs either building or an update of the decision.
 | [0014](decisions/0014-personal-pages-astro.md) | Live data sources and on-demand routes are not built; no plugin uses visitor accounts. | [Data sources](features/data-sources.md#open-points), [Visitor accounts](features/visitors.md#open-points) |
 | [0015](decisions/0015-multi-language.md) | No text view, no sitemap per language, no language-switcher block, AI tools have no language. | [Languages](features/languages.md#open-points) |
 | [0018](decisions/0018-layered-design.md) | Client CSS doesn't exist; only the theme layer. 0017 and 0023 assume it does. | [Theme](features/theme.md#open-points) |
-| [0019](decisions/0019-dutch-and-european-market.md) | No consent banner; see also section 3. | [Analytics](features/analytics.md#open-points) |
+| [0019](decisions/0019-dutch-and-european-market.md) | See section 3 (language gaps, VAT). | [Analytics](features/analytics.md#open-points) |
 | — | The form builder and the contact form plugin overlap almost completely; analytics is a "plugin candidate" without a decision. Both belong in decision 0025 (the plugin model). | [Forms](features/forms.md#open-points), [Analytics](features/analytics.md#open-points) |
 
 ## 5. Smaller points, per feature
@@ -123,3 +122,5 @@ Items keep their numbers when they are fixed, so references to them stay valid.
   every page starts with a skip link to the content.
 - 2.6 Nothing holding personal data was ever deleted: each kind now has a retention period (defaults that admins
   can change, orders seven years) and an hourly job deletes what is older (decision 0026).
+- 2.9 There was no consent banner: core now shows one while a switched-on plugin declares a consent category
+  (decision 0027). SHADE's own parts need none.

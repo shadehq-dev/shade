@@ -13,6 +13,7 @@ import { can, listActions, resetPermissions } from '../permissions'
 import type { ShadePlugin } from './define'
 import { loadPlugins, matchPluginRoute, startPluginJobs, validatePlugin } from './loader'
 import { setPluginSwitch } from './switch'
+import { publicConsentCategories } from '../../features/consent/server/consent'
 
 const pluginsDir = fileURLToPath(new URL('./fixtures', import.meta.url))
 const unusedDb = {} as never
@@ -210,6 +211,27 @@ describe('createHookRunner', () => {
     await runner.run({} as ServiceContext, 'onMediaUpload', { media: {} as never })
     expect(calls).toEqual(['first', 'last'])
     expect(onError).toHaveBeenCalledWith('broken', 'onMediaUpload', expect.any(Error))
+  })
+})
+
+describe('consent categories', () => {
+  const maps = { key: 'embed', label: { nl: 'Kaarten', en: 'Maps' }, description: { nl: 'Kaarten van Google laden.', en: 'Load maps from Google.' } }
+
+  it('refuses categories without both languages or with the same key twice', () => {
+    expect(() => validatePlugin(testPlugin('consent-bad', { consent: { categories: [{ ...maps, label: { nl: 'Kaarten' } as never }] } }))).toThrow(/Dutch and English/)
+    expect(() => validatePlugin(testPlugin('consent-twice', { consent: { categories: [maps, maps] } }))).toThrow(/declared twice/)
+  })
+
+  it('gives the site the categories of plugins that are on, in the page language', async () => {
+    await loadPlugins([testPlugin('consent-maps', { consent: { categories: [maps] } })], { db: unusedDb, migrate: false, pluginsDir })
+    expect(publicConsentCategories('nl')).toEqual([{ key: 'consent-maps.embed', label: 'Kaarten', description: 'Kaarten van Google laden.' }])
+    expect(publicConsentCategories('en')[0]?.label).toBe('Maps')
+    setPluginSwitch(['consent-maps'], [])
+    try {
+      expect(publicConsentCategories('nl')).toEqual([])
+    } finally {
+      setPluginSwitch([], [])
+    }
   })
 })
 

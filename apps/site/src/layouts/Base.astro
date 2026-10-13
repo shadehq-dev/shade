@@ -4,7 +4,7 @@
  */
 import { themeToCss } from '@shadecms/shade/blocks'
 import type { PublicSeo, PublicSiteData } from '@shadecms/shade/schema'
-import { Footer, Header, siteWords } from '@shadecms/shade/site'
+import { ConsentBanner, Footer, Header, siteWords } from '@shadecms/shade/site'
 import '../styles/base.css'
 import { SHADE_API_URL, SHADE_VISITOR_URL } from 'astro:env/server'
 
@@ -74,5 +74,7 @@ const ogImage = seo.image
       <slot />
     </main>
     <Footer site={site} />
+    {/* Only while a switched-on plugin needs consent (decision 0027); never in the editor's preview. */}
+    {!preview && site.consent.length > 0 && <ConsentBanner categories={site.consent} locale={locale} />}
   </body>
 </html>

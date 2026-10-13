@@ -18,6 +18,7 @@ import { getTheme, readSiteSettings } from '../../settings/server/settings'
 import type { PreviewLink, PublicMedia, PublicPage, PublicPageSummary, PublicSiteData } from '../shared/public'
 import { itemTemplates, languagesOf, pathOf, type ItemTemplate, type Languages } from './items'
 import { isAnalyticsOn } from '../../analytics/server/analytics'
+import { publicConsentCategories } from '../../consent/server/consent'
 import { signPreviewToken, verifyPreviewToken } from './preview'
 
 export { pathOf } from './items'
@@ -182,7 +183,8 @@ export async function getPublicSite(ctx: ServiceContext, locale?: string): Promi
     navigation,
     footer,
     links: linksIn(index, [navigation, footer], code),
-    analytics
+    analytics,
+    consent: publicConsentCategories(code)
   }
 }
 
