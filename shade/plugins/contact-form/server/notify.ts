@@ -1,6 +1,6 @@
 import * as z from 'zod'
 import type { ServiceContext } from '../../../platform/context'
-import { sendEmail } from '../../../features/email/server/email'
+import { languageGroups, sendEmail } from '../../../features/email/server/email'
 import type { ContactSubmission } from '../shared/schema'
 
 const Address = z.email().max(254)
@@ -27,17 +27,24 @@ export async function notifyNewSubmission(
 ): Promise<void> {
   if (!recipients.length) return
   const name = oneLine(submission.name)
-  await sendEmail(ctx, {
-    to: recipients,
-    subject: oneLine(`New message from ${name} via ${context.siteName}`).slice(0, 200),
-    text: [
-      `${name} <${oneLine(submission.email)}> wrote via the contact form:`,
-      '',
-      submission.message,
-      '',
-      '—',
-      'Reply to this email to answer them. The message is also in the inbox in your SHADE admin.'
-    ].join('\n'),
-    replyTo: oneLine(submission.email)
-  }, 'contact-form')
+  const email = oneLine(submission.email)
+  // In each recipient's own language (decision 0019): an editor's admin language, else the site's.
+  for (const { language, to } of await languageGroups(ctx.db, recipients)) {
+    const dutch = language === 'nl'
+    await sendEmail(ctx, {
+      to,
+      subject: oneLine(dutch ? `Nieuw bericht van ${name} via ${context.siteName}` : `New message from ${name} via ${context.siteName}`).slice(0, 200),
+      text: [
+        dutch ? `${name} <${email}> schreef via het contactformulier:` : `${name} <${email}> wrote via the contact form:`,
+        '',
+        submission.message,
+        '',
+        '—',
+        dutch
+          ? 'Beantwoord deze e-mail om te reageren. Het bericht staat ook in de inbox in je SHADE-beheer.'
+          : 'Reply to this email to answer them. The message is also in the inbox in your SHADE admin.'
+      ].join('\n'),
+      replyTo: email
+    }, 'contact-form')
+  }
 }

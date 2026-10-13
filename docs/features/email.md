@@ -68,10 +68,15 @@ Every caller passes a `source`, shown in the log's **From** column. Verified in 
 | --- | --- | --- | --- | --- |
 | `test` | Email screen | the typed address | **Send test** | English |
 | `visitor-accounts` | [Visitor accounts](visitors.md) (`sendVisitorMail`) | the visitor | sign-up confirmation, password reset | site's default language: Dutch if it starts with `nl`, otherwise English |
-| `forms` | [Forms](forms.md) (`submitForm`) | the form's notification addresses | a visitor submits a form | English; reply-to is the first filled-in email field |
-| `contact-form` | Contact form plugin | the plugin's "Send messages to" addresses | a new message | English; reply-to is the visitor |
-| `appointments` | Appointments plugin | the visitor; and the business's recipients | booked; canceled (visitor only) | visitor: their booking language, else the site default (Dutch or English); business: English |
-| `commerce` | Commerce plugin | the customer; and the shop's notification addresses | an order is paid | customer: order language, else site default (Dutch or English); shop: English |
+| `forms` | [Forms](forms.md) (`submitForm`) | the form's notification addresses | a visitor submits a form | each recipient's language: an editor's admin language, else the site's default (Dutch or English); reply-to is the first filled-in email field |
+| `contact-form` | Contact form plugin | the plugin's "Send messages to" addresses | a new message | each recipient's language: an editor's admin language, else the site's default (Dutch or English); reply-to is the visitor |
+| `appointments` | Appointments plugin | the visitor; and the business's recipients | booked; canceled (visitor only) | visitor: their booking language, else the site default (Dutch or English); business: each recipient's language (as for forms) |
+| `commerce` | Commerce plugin | the customer; and the shop's notification addresses | an order is paid | customer: order language, else site default (Dutch or English); shop: each recipient's language (as for forms) |
+
+**Language of emails to the business.** Forms, contact form, appointments and order notifications go out once per
+language: an address that belongs to an editor who chose an admin language gets that language (`users.locale`,
+saved when they switch, or when they first open the admin); any other address gets the site's default language
+(`languageGroups` in `shade/features/email/server/email.ts`).
 
 Callers that have no recipients skip the mail (forms, contact form, the business side of appointments and orders).
 
@@ -190,8 +195,7 @@ Wrap it in `try/catch` when the visitor's action must succeed regardless (as eve
 - **Switching email off later** is not guarded: visitor accounts and email-dependent plugins stay on, and their
   mails fail (logged to the console only).
 - **No retries or queue**: a temporary provider outage loses those mails.
-- **Business notifications are always English** (forms, contact form, appointments, commerce), and the test email
-  is English; only visitor-facing mails follow Dutch/English.
+- **The test email is always English.**
 - **Intro text is stale**: it says order mails come "later", but the commerce plugin sends them now.
 - Another mail API is another driver, to be written when a client needs one (decision
   [0020](../decisions/0020-email-icons-search.md)).

@@ -12,6 +12,14 @@ const Email = z.email().max(254).transform(value => value.trim().toLowerCase())
 /** Minimum 12 characters; no composition rules (NIST 800-63B). */
 export const Password = z.string().min(12, 'At least 12 characters').max(256)
 
+/** The admin's languages (decision 0019). */
+export const AdminLocale = z.enum(['en', 'nl'])
+export type AdminLocale = z.infer<typeof AdminLocale>
+
+/** Saves the signed-in editor's admin language, so emails to them use it. */
+export const SetOwnLocaleInput = z.object({ locale: AdminLocale })
+export type SetOwnLocaleInput = z.infer<typeof SetOwnLocaleInput>
+
 /** A user as returned by the API. Never includes the password hash. */
 export const User = z.object({
   id: Id,
@@ -22,6 +30,8 @@ export const User = z.object({
   /** Signs in with a code from an authenticator app after the password. */
   twoFactorEnabled: z.boolean(),
   lastLoginAt: Timestamp.nullable(),
+  /** The admin language they chose; null until they switch once. */
+  locale: AdminLocale.nullable(),
   createdAt: Timestamp,
   updatedAt: Timestamp
 })

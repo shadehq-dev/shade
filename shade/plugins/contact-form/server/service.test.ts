@@ -102,11 +102,28 @@ describe.skipIf(!TEST_DATABASE_URL)('contact form', () => {
 
     expect(sent).toEqual([{
       to: ['info@example.org'],
-      subject: 'New message from Ann de Vries via My site',
+      subject: 'Nieuw bericht van Ann de Vries via My site',
       text: expect.stringContaining('Hoe laat zijn jullie open?'),
       replyTo: 'ann@example.org',
       from: { name: 'Voorbeeld', address: 'site@example.org' }
     }])
+  })
+
+  it('writes to each recipient in their own language: the choice of an editor, else the site language', async () => {
+    await setUp()
+    await updatePluginSettings(admin(), 'contact-form', { values: { recipients: 'info@example.org, Bea@Example.org' } })
+    await test.db.insert(tables.users).values({ email: 'bea@example.org', name: 'Bea', role: 'editor', locale: 'en' })
+    try {
+      sent = []
+      await submit(visitor(), message, { ip: '192.0.2.8' })
+      expect(sent.map(mail => [mail.to, mail.subject])).toEqual([
+        [['info@example.org'], 'Nieuw bericht van Ann de Vries via My site'],
+        [['Bea@Example.org'], 'New message from Ann de Vries via My site']
+      ])
+      expect(sent[0]!.text).toContain('schreef via het contactformulier')
+    } finally {
+      await test.db.delete(tables.users)
+    }
   })
 
   it('ignores bots quietly, keeps messages when mail fails, and only trusts real forms', async () => {

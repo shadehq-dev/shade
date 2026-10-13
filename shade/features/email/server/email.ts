@@ -1,4 +1,4 @@
-import { count, desc } from 'drizzle-orm'
+import { count, desc, inArray } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { Paginated } from '../../../platform/common'
 import type { ServiceContext } from '../../../platform/context'
@@ -8,6 +8,7 @@ import { assertCan } from '../../../platform/permissions'
 import { pageOf, toIso } from '../../../platform/service-helpers'
 import { recordAudit } from '../../audit/server/audit'
 import { readServiceSecrets, readServiceSettings, writeServiceSettings } from '../../services/server/settings'
+import { readSiteSettings } from '../../settings/server/settings'
 import { EmailLogQuery, EmailMessage, EmailSettings, SendTestEmailInput, UpdateEmailSettingsInput, type EmailLogEntry, type EmailSettingsView } from '../shared/email'
 import { createBrevoDriver } from './drivers/brevo'
 import { createSmtpDriver } from './drivers/smtp'
@@ -64,6 +65,31 @@ async function driverFor(ctx: ServiceContext, settings: EmailSettings): Promise<
     return createBrevoDriver({ apiKey: secrets.brevoApiKey })
   }
   return createSmtpDriver({ ...settings.smtp, password: secrets.smtpPassword ?? null })
+}
+
+/** The languages emails to the business are written in (decision 0019). */
+export type EmailLanguage = 'en' | 'nl'
+
+/**
+ * Splits the addresses of an email to the business by the language to write it in: an editor's own admin language
+ * when the address belongs to one who chose it, otherwise the site's default language (Dutch when it is Dutch,
+ * English otherwise). Groups keep the order the addresses came in; empty groups are left out.
+ */
+export async function languageGroups(db: DbOrTx, recipients: readonly string[]): Promise<{ language: EmailLanguage, to: string[] }[]> {
+  if (!recipients.length) return []
+  const lower = recipients.map(address => address.trim().toLowerCase())
+  const [site, users] = await Promise.all([
+    readSiteSettings(db),
+    db.select({ email: tables.users.email, locale: tables.users.locale }).from(tables.users).where(inArray(tables.users.email, lower))
+  ])
+  const fallback: EmailLanguage = site.languages.default.startsWith('nl') ? 'nl' : 'en'
+  const chosen = new Map(users.flatMap(user => (user.locale === 'nl' || user.locale === 'en' ? [[user.email, user.locale as EmailLanguage]] : [])))
+  const groups = new Map<EmailLanguage, string[]>()
+  recipients.forEach((address, index) => {
+    const language = chosen.get(lower[index]!) ?? fallback
+    groups.set(language, [...(groups.get(language) ?? []), address])
+  })
+  return [...groups].map(([language, to]) => ({ language, to }))
 }
 
 /**

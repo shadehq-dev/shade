@@ -20,6 +20,8 @@ export const users = pgTable('users', {
   /** Better Auth two-factor plugin: true once the editor confirmed their authenticator app. */
   twoFactorEnabled: boolean('two_factor_enabled').notNull().default(false),
   lastLoginAt: timestamp('last_login_at', { withTimezone: true }),
+  /** The admin language the editor chose (`en`, `nl`); emails to them use it. Null until they choose. */
+  locale: text('locale'),
   createdAt: createdAt(),
   updatedAt: updatedAt()
 })

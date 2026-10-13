@@ -7,7 +7,7 @@ import { notFound, parseInput, validation } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
 import { normalizeUuid, pageOf, toIso } from '../../../platform/service-helpers'
 import { recordAudit } from '../../audit/server/audit'
-import { sendEmail } from '../../email/server/email'
+import { languageGroups, sendEmail } from '../../email/server/email'
 import { uncheckedEntries } from '../../entries/server/collections'
 import { applyTranslation } from '../../entries/server/translations'
 import { getCollection } from '../../entries/shared'
@@ -123,18 +123,22 @@ export async function submitForm(ctx: ServiceContext, id: string, input: z.input
       const site = await readSiteSettings(ctx.db)
       const replyTo = form.fields.find(field => field.type === 'email' && answers.find(answer => answer.id === field.id)?.value)
       const oneLine = (text: string) => text.replace(/[\r\n]+/g, ' ').trim()
-      await sendEmail(ctx, {
-        to: notify,
-        subject: oneLine(`${form.title} via ${site.siteName}`).slice(0, 200),
-        text: [
-          `A new submission of "${form.title}":`,
-          '',
-          ...answers.flatMap(answer => [`${answer.label}:`, answer.value || '—', '']),
-          '—',
-          'It is also under Form submissions in your SHADE admin.'
-        ].join('\n'),
-        ...(replyTo ? { replyTo: oneLine(answers.find(answer => answer.id === replyTo.id)!.value) } : {})
-      }, 'forms')
+      // In each recipient's own language (decision 0019): an editor's admin language, else the site's.
+      for (const { language, to } of await languageGroups(ctx.db, notify)) {
+        const dutch = language === 'nl'
+        await sendEmail(ctx, {
+          to,
+          subject: oneLine(`${form.title} via ${site.siteName}`).slice(0, 200),
+          text: [
+            dutch ? `Een nieuwe inzending van "${form.title}":` : `A new submission of "${form.title}":`,
+            '',
+            ...answers.flatMap(answer => [`${answer.label}:`, answer.value || '—', '']),
+            '—',
+            dutch ? 'Je vindt hem ook onder Formulierinzendingen in je SHADE-beheer.' : 'It is also under Form submissions in your SHADE admin.'
+          ].join('\n'),
+          ...(replyTo ? { replyTo: oneLine(answers.find(answer => answer.id === replyTo.id)!.value) } : {})
+        }, 'forms')
+      }
     } catch (error) {
       console.error(`[forms] the submission of ${row.id} could not be emailed`, error)
     }
