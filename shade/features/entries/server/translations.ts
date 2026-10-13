@@ -1,4 +1,5 @@
 import { inArray } from 'drizzle-orm'
+import { textLists } from '../../../blocks/define'
 import { linesOf } from '../../../fields/textarea/shared'
 import type { PgTable } from 'drizzle-orm/pg-core'
 import * as z from 'zod'
@@ -215,7 +216,8 @@ export function applyTranslation(fields: readonly FieldDescriptor[], data: Data,
  * (the items' translations are matched by item id, see `withItemIds` in shade/blocks/tree/utils.ts).
  */
 function blockText(type: string): { props: string[], repeaters: { name: string, members: string[] }[] } {
-  const fields = getBlock(type)?.fields ?? []
+  const definition = getBlock(type)
+  const fields = definition?.fields ?? []
   return {
     props: fields.filter(field => !fieldType(field).nested && isTranslatable(field)).map(field => field.name),
     repeaters: fields.flatMap((field) => {
@@ -223,7 +225,7 @@ function blockText(type: string): { props: string[], repeaters: { name: string, 
       if (!nested || nested.table === 'same') return []
       const members = nested.fields.filter(member => !fieldType(member).nested && isTranslatable(member)).map(member => member.name)
       return members.length ? [{ name: field.name, members }] : []
-    })
+    }).concat(textLists(definition))
   }
 }
 

@@ -120,6 +120,21 @@ describe.skipIf(!TEST_DATABASE_URL)('entries in other languages', () => {
     expect(await headlines()).toEqual(['Welkom thuis', 'Onze diensten'])
   })
 
+  it('translates the labels of the fields a Cards block shows, by item id', async () => {
+    const cards: BlockNode = { id: 'c1', type: 'cards', variant: 'cards', props: { source: 'collection:posts', parameters: {}, live: false, show: [{ field: 'title', label: 'Titel' }, { field: 'date', label: '' }], columns: '3', empty: '' } }
+    const page = await createPage('Nieuws', 'nieuws', [cards])
+    const shown = (page.data.content as BlockNode[])[0]!.props.show as { id: string, label: string }[]
+    expect(shown[0]!.id).toMatch(/^[\w-]+$/)
+    const en = await saveEntry(admin(), 'pages', page.id, {
+      data: { content: { c1: { show: [{ id: shown[0]!.id, label: 'Title' }] } } },
+      baseVersionId: page.meta.latestVersionId,
+      locale: 'en'
+    })
+    expect(((en.data.content as BlockNode[])[0]!.props.show as { label: string }[]).map(item => item.label)).toEqual(['Title', ''])
+    // The Dutch label stays.
+    expect((((await getEntry(admin(), 'pages', page.id)).data.content as BlockNode[])[0]!.props.show as { label: string }[])[0]!.label).toBe('Titel')
+  })
+
   it('translates the items in a block repeater by item id, also after they move', async () => {
     const answer = (text: string) => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] })
     const faq: BlockNode = {

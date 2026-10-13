@@ -29,7 +29,8 @@
       "down": "{field} omlaag",
       "remove": "{field} niet meer tonen",
       "add": "Nog een veld tonen",
-      "help": "Labels zijn optioneel: zonder label staat alleen de waarde er. Het eerste tekstveld is de kop van de kaart."
+      "help": "Labels zijn optioneel: zonder label staat alleen de waarde er. Het eerste getoonde veld dat geen afbeelding of opgemaakte tekst is, is de kop van de kaart.",
+      "translateLabels": "Labels van de getoonde velden"
     },
     "bind": {
       "label": "Een veld van het item tonen",

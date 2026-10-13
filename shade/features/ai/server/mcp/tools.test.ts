@@ -42,6 +42,7 @@ import {
   removeBlockFromDraftTool,
   searchMediaTool,
   setAltTextTool,
+  listDataSourcesTool,
   updateBlockPropsTool
 } from './tools'
 import { updateSettings } from '../../../settings/server/settings'
@@ -57,6 +58,7 @@ describe('MCP tool surface (static)', () => {
       'list_pages',
       'get_page',
       'list_block_types',
+      'list_data_sources',
       'get_layout',
       'search_media',
       'list_media_without_alt_text',
@@ -211,6 +213,13 @@ describe.skipIf(!TEST_DATABASE_URL)('MCP tools (runtime)', () => {
       const got = await call(getPageTool, { pageId: page.id }) as { draftVersionId: string, content: { id: string }[] }
       expect(got.draftVersionId).toBe(page.latestVersionId)
       expect(got.content.map(block => block.id)).toEqual(['h1', 'h2'])
+    })
+
+    it('lists the data sources with their settings and item fields', async () => {
+      const sources = await call(listDataSourcesTool, {}) as { name: string, item: { name: string, kind: string }[], parameters: { name: string }[] }[]
+      const posts = sources.find(source => source.name === 'collection:posts')
+      expect(posts?.item).toEqual(expect.arrayContaining([expect.objectContaining({ name: 'title', kind: 'text' })]))
+      expect(posts?.parameters.map(parameter => parameter.name)).toContain('limit')
     })
 
     it('lists block types with fields and a props JSON schema, and the published layout', async () => {

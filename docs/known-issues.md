@@ -44,9 +44,9 @@ UI wording, missing filters, test gaps, stale comments and edge cases. They are 
 | [Analytics](features/analytics.md#open-points) | 3 | [Personal data](features/privacy.md#open-points) | 4 |
 | [Appointments](features/appointments.md#open-points) | 11 | [Plugins](features/plugins.md#open-points) | 1 |
 | [Audit log](features/audit.md#open-points) | 6 | [Redirects](features/redirects.md#open-points) | 1 |
-| [Collections](features/collections.md#open-points) | 7 | [Request protection](features/protection.md#open-points) | 11 |
+| [Collections](features/collections.md#open-points) | 3 | [Request protection](features/protection.md#open-points) | 11 |
 | [Consent banner](features/consent.md#open-points) | 2 | [Retention](features/retention.md#open-points) | 3 |
-| [Data sources](features/data-sources.md#open-points) | 10 | [Scheduling](features/scheduling.md#open-points) | 9 |
+| [Data sources](features/data-sources.md#open-points) | 2 | [Scheduling](features/scheduling.md#open-points) | 9 |
 | [Drafts and history](features/versions.md#open-points) | 2 | [Shop](features/shop.md#open-points) | 13 |
 | [Field types](features/fields.md#open-points) | 1 | [The website](features/website.md#open-points) | 6 |
 | [Header and footer](features/layout.md#open-points) | 1 | [Theme and settings](features/theme.md#open-points) | 1 |
@@ -189,3 +189,8 @@ Items keep their numbers when they are fixed, so references to them stay valid.
 - Section 5, AI assistants: *AI changes* covers every versioned collection, compared field by field (decision 23); a
   published AI change is reviewed; the block tools take the `baseVersionId` `get_page` gave; the entry tools and
   `set_alt_text` take a language; the MCP token route tests.
+- Section 5, Data sources and collections: "What to show" labels translated per language; bindings and the bind
+  menu limited to fitting field kinds; the product grid locked to products (decision 20) and showing rich text;
+  the products source sorts every product by price and formats prices per language; `list_data_sources` for AI
+  clients; data blocks only on pages; `/collections/pages` opens the Pages screen; the bulk delete text and the
+  built-in collections table corrected.

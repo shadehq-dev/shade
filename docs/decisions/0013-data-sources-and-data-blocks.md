@@ -70,7 +70,7 @@ bindings like any validated setting; sources of a switched-off plugin disappear 
   - The core **Cards** block is the first such block. The first text field is a card's heading; labels are optional.
   - Plugin data blocks (commerce's product grid) set `showsFields` the same way.
 - **Not yet:**
-  - labels in "what to show" are not translated per language yet;
+  - labels in "what to show" are translated per language by item id (October 2026);
   - live sources (0014).
 - **Item templates** (October 2026, decision 0021).
   - Collections with `itemPages: true` (the built-in `posts`) get one page per published item.

@@ -159,7 +159,10 @@ test('builds a list from a collection and binds a block to the item', async ({ p
   await outline(page).locator('[data-block-type="list"]').getByRole('button', { name: 'Add' }).click()
   await picker.getByPlaceholder(/Search/).fill('hero')
   await picker.getByPlaceholder(/Search/).press('Enter')
+  // Only item fields that fit: no page field is an image, and the page's blocks never read as a headline.
+  await expect(page.getByRole('button', { name: 'Show an item field: Image' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Show an item field: Headline' }).click()
+  await expect(page.getByRole('menuitem', { name: 'Content' })).toHaveCount(0)
   await page.getByRole('menuitem', { name: 'Title' }).click()
   await expect(page.getByTestId('bound-field')).toContainText('Title')
 

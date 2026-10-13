@@ -27,6 +27,8 @@ const { languages, load: loadLanguages, nameOf } = useLanguages()
 const collection = computed(() => bySlug.get(String(route.params.slug)))
 if (!collection.value) throw createError({ statusCode: 404, statusMessage: t('entries.errors.unknownCollection') })
 const slug = collection.value.slug
+// Pages have a screen of their own: open the page there (a new page is created from the Pages list).
+if (slug === 'pages') await navigateTo(route.params.id === 'new' ? '/pages' : `/pages/${String(route.params.id)}`, { replace: true })
 
 const id = computed(() => String(route.params.id))
 const isNew = computed(() => id.value === 'new')

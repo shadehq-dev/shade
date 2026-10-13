@@ -219,9 +219,9 @@ export type { DataItem, DataSourceInfo, ItemField } from '../shared/sources'
 // ─── checks on save ──────────────────────────────────────────────────────────────────────────────
 
 /** Item field names of a source, or undefined when there is no such source (for `validateBlockTree`). */
-export function dataSourceFields(name: string): string[] | undefined {
+export function dataSourceFields(name: string): { name: string, kind: string }[] | undefined {
   try {
-    return sourceNamed(name).item.map(field => field.name)
+    return sourceNamed(name).item.map(field => ({ name: field.name, kind: field.kind }))
   } catch {
     return undefined
   }

@@ -41,6 +41,7 @@
   "Invalid sort": "Ongeldige sortering",
   "Invalid storage key": "Ongeldige opslagsleutel",
   "Invalid webhook": "Ongeldige webhook",
+  "Lists and Cards only go on pages": "Lijsten en kaarten horen alleen op pagina's",
   "MCP tokens must belong to an AI user": "MCP-tokens moeten bij een AI-gebruiker horen",
   "MCP tools are only available to AI users": "MCP-tools zijn alleen voor AI-gebruikers",
   "MCP tools can only be called over MCP": "MCP-tools kunnen alleen via MCP worden aangeroepen",
