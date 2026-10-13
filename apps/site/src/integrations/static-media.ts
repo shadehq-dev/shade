@@ -10,6 +10,9 @@ export interface StaticMediaOptions {
   publicPath?: string
 }
 
+/** Tags whose media URLs must be absolute: Open Graph and Twitter images, and structured data (JSON-LD). */
+const ABSOLUTE = /<meta\s[^>]*>|<script\s[^>]*application\/ld\+json[^>]*>[\s\S]*?<\/script>/gi
+
 /**
  * Makes the published site self-contained: after the build, every media file a page references is
  * downloaded into the static output and the HTML is rewritten to point at it. Visitors never request
@@ -18,14 +21,19 @@ export interface StaticMediaOptions {
  * The /preview server does not go through this: drafts keep using CMS URLs (editors only).
  */
 export function staticMedia(options: StaticMediaOptions): AstroIntegration {
+  let siteUrl: string | undefined
   return {
     name: 'shade-static-media',
     hooks: {
+      'astro:config:done': ({ config }) => {
+        siteUrl = config.site
+      },
       'astro:build:done': async ({ dir, logger }) => {
         await copyMediaIntoBuild({
           outDir: fileURLToPath(dir),
           mediaBaseUrl: options.mediaBaseUrl.replace(/\/+$/, ''),
           publicPath: options.publicPath ?? '/media',
+          ...(siteUrl ? { siteUrl } : {}),
           log: message => logger.info(message)
         })
       }
@@ -43,13 +51,16 @@ const CONCURRENCY = 6
  * - Downloads each unique file once (6 at a time, two retries) to `outDir + publicPath + <key>`, keeping the key
  *   path so names stay content-addressed and cacheable. A missing file fails the build: a published page must
  *   not reference missing media. Files already there with the same size are skipped (incremental builds).
- * - Rewrites each occurrence to `publicPath + <key>` (root-relative, so a CDN or another domain works) and logs
- *   the number of files and bytes copied.
+ * - Rewrites each occurrence to `publicPath + <key>` (root-relative, so a CDN or another domain works), except in
+ *   `<meta>` tags and JSON-LD, which need absolute URLs (`og:image`, `twitter:image`, structured data): there it
+ *   is `siteUrl + publicPath + <key>`. Logs the number of files and bytes copied.
  */
 export async function copyMediaIntoBuild(options: {
   outDir: string
   mediaBaseUrl: string
   publicPath: string
+  /** The site's public URL (Astro's `site`), for the absolute URLs in `<meta>` tags and JSON-LD. */
+  siteUrl?: string
   log: (message: string) => void
   /** Injected for tests. */
   fetch?: typeof fetch
@@ -92,7 +103,11 @@ export async function copyMediaIntoBuild(options: {
   }
   await Promise.all(Array.from({ length: Math.min(CONCURRENCY, queue.length) }, () => worker()))
 
-  for (const [file, text] of texts) await writeFile(file, text.replace(pattern, (_, key: string) => `${publicPath}/${key}`))
+  const absolute = options.siteUrl ? `${options.siteUrl.replace(/\/+$/, '')}${publicPath}` : publicPath
+  const rewrite = (text: string, to: string) => text.replace(pattern, (_, key: string) => `${to}/${key}`)
+  for (const [file, text] of texts) {
+    await writeFile(file, rewrite(text.replace(ABSOLUTE, tag => rewrite(tag, absolute)), publicPath))
+  }
   options.log(`[media] ${keys.size} files referenced, ${copied} copied (${Math.round(bytes / 1024)} KB)`)
   return { files: keys.size, bytes }
 }

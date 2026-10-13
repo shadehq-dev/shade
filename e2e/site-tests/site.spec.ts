@@ -58,6 +58,8 @@ test('serves every language at its own path', async ({ page }) => {
   // Untranslated text falls back to Dutch.
   await expect(page.getByRole('heading', { name: 'Wat we doen' })).toBeVisible()
   await expect(page.locator('link[rel="alternate"][hreflang="nl"]')).toHaveAttribute('href', 'http://localhost:4322')
+  // Shared links need an absolute image URL; the image is copied into the build.
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', /^http:\/\/localhost:4322\/media\/.+/)
 
   await page.goto('/en/about-us')
   await expect(page).toHaveTitle('About us · Voorbeeld')
