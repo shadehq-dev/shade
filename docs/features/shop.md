@@ -76,6 +76,7 @@ Admins get every registered action automatically. The grants are in `shade/plugi
   | Setting | Meaning | Default |
   | --- | --- | --- |
   | Shipping (cents) | Added to every order; 0 = free shipping (0–100,000) | 0 |
+  | Shipping per country | Countries with their own shipping, each a country from the shop's list and an amount in cents (up to 14) | none |
   | Free shipping from (cents) | Orders of at least this amount ship free; 0 = never (0–10,000,000) | 0 |
   | Hold stock while paying (minutes) | How long stock is reserved during payment (5–1440) | 30 |
   | Order page | Slug of the page with the Order status block | `bestelling` |
@@ -131,8 +132,10 @@ blocks update on the `shade:cart` window event. There is no cart on the server u
   21%). Each order line keeps its rate and the order keeps the VAT per rate and in total, as charged. The product
   page says *incl. btw* / *incl. VAT*; the cart, both emails and the admin's order view list *Waarvan btw N%* /
   *including VAT N%* per rate. The same calculation (`shared/vat.ts`) runs in the cart and at checkout.
-- Shipping is one amount per order from the settings, the same for every country; free from the *Free shipping
-  from* amount when that is set. The cart and emails say *Gratis* / *free*.
+- Shipping is one amount per order from the settings, or the amount of the delivery country when *Shipping per
+  country* sets one (a list of countries, each with its own amount in cents); free from the *Free shipping from*
+  amount, in every country, when that is set. The cart recalculates when the country changes, and checkout uses the
+  same rule (`shippingFor`). The cart and emails say *Gratis* / *free*.
 - Compare-at price: shown struck through before the price in the product grid, and available to other blocks as the
   products source's `compareAt` field. The product's SEO group is used by its item page.
 
@@ -295,4 +298,5 @@ API routes (`server/routes.ts`):
 
 - **VAT for businesses and other EU countries**: no prices excluding VAT, no reverse charge for EU businesses, no
   One-Stop-Shop rates for consumers in other EU countries (decision 0028). No invoices.
-- **Shipping per country or weight** isn't possible: one amount, free above a threshold.
+- **Shipping by weight** isn't possible: an amount per order (or per country), free above a threshold. It needs a
+  weight per variant and a choice of how weight and country amounts combine (decision 0028 left it to come).
