@@ -147,7 +147,8 @@ hours leaves existing appointments in place.
 |---|---|---|---|
 | Booked | the visitor: "Your appointment at {site}" with the date and time | the language they booked in, else the site's default; Dutch for `nl*`, English otherwise | the first recipient, if any |
 | Booked | the recipients: "New appointment: {name}, {when}" with email, phone and note | each recipient's own admin language (a user with that address), else the site's default | the visitor |
-| Canceled by the business | the visitor: "Your appointment at {site} is canceled" | as above | the first recipient, if any |
+| Canceled (by the business or the visitor) | the visitor: "Your appointment at {site} is canceled" | as above | the first recipient, if any |
+| Canceled by the visitor | the recipients: "{name} canceled their appointment of {when}. The time is free again." | each recipient's own admin language | the visitor |
 
 Date and time are written in the site's time zone ("maandag 19 oktober 2026, 09:00–09:30" /
 "Monday, 19 October 2026, 09:00–09:30"). Line breaks are removed from values that end up in headers. An email
@@ -155,6 +156,17 @@ failure is logged and never shown to the visitor; the booking stands. The busine
 
 **Recipients**: split on commas, semicolons, spaces and new lines (the help text says so); invalid addresses are
 skipped.
+
+**Cancelling by the visitor** (`cancelOwnAppointment`): the confirmation email holds a link, "Can't make it? Cancel
+your appointment here:" (`<visitor URL>/api/visitor/appointments/cancel?id=…&token=…`). Its token is a keyed hash of
+the appointment id (the vault's key, so nothing extra is stored), compared in constant time. The link opens a plain
+page in the language they booked in that shows the appointment and a **Cancel appointment** button; posting it
+cancels the appointment and frees the time in one transaction (audited as `appointments.cancel-own`, "A visitor
+canceled their appointment", without the name), emails the visitor and the business, and says so. A wrong link
+answers 404 ("This link does not work…"); a canceled or started appointment says it can't be canceled. Rate-limited
+(30 views, 10 cancels per 10 minutes per IP).
+
+**Rescheduling** is cancelling (with the link, or by the business) and booking another time.
 
 **Cancelling** (`cancelAppointment`): sets the status to `canceled` with `canceled_at`, audits `appointments.manage`
 ("Canceled an appointment", without the visitor's name) and frees the calendar slot in one transaction, then emails
@@ -226,4 +238,4 @@ ticked and kept with the appointment with the time, shown under it in the admin.
 
 ## Open points
 
-- **Visitors cannot cancel or reschedule** themselves; they reply to the email and the business cancels.
+None known.

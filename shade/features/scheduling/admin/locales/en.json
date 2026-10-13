@@ -31,6 +31,8 @@
     "closedDate": "Closed day",
     "addClosed": "Add closed day",
     "save": "Save opening hours",
-    "timeZone": "Times are in the site's time zone, {zone}: change it under Settings."
+    "timeZone": "Times are in the site's time zone, {zone}: change it under Settings.",
+    "buffer": "Free time around each booking (minutes)",
+    "bufferHelp": "Kept free before and after every booking, to clean up or travel. 0: back to back."
   }
 }

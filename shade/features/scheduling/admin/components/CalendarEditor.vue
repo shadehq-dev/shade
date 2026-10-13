@@ -115,6 +115,14 @@ const setTime = (period: OpeningPeriod, key: 'from' | 'to', value: string) => {
       <UFormField :label="t('scheduling.capacity')" :help="t('scheduling.capacityHelp')">
         <UInputNumber v-model="state.capacity" :min="1" :max="100" />
       </UFormField>
+      <UFormField :label="t('scheduling.buffer')" :help="t('scheduling.bufferHelp')">
+        <UInputNumber
+          v-model="state.bufferMinutes"
+          :min="0"
+          :max="240"
+          :step="5"
+        />
+      </UFormField>
       <UFormField :label="t('scheduling.notice')" :help="t('scheduling.noticeHelp')">
         <UInputNumber
           v-model="state.noticeMinutes"
