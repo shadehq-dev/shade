@@ -258,5 +258,6 @@ languages.
 - **Some text fields are not really text.** A Features item's `icon` field is a text field, so it is translatable
   by default.
 - **Not built yet, compared with decision 0015**: the text view (every text on the page next to the default
-  language), and AI tools in the page's language (the MCP tools have no `locale`). Plugin emails per
+  language). The AI translates pages with `get_page` (with `locale`) and `translate_block`; its collection tools have no
+  language yet. Plugin emails per
   language were not checked.
