@@ -195,6 +195,9 @@ audited by the service; the shop audits its own order changes.
   or returned again; the status and plugin filters; removing the key.
 - `e2e/tests/plugins-commerce.spec.ts`: sets up payments with a test key so the shop can be switched on.
 
+**By design** ([decision 0006](../decisions/0006-hosted-payments.md)): only Mollie and only EUR. Another provider
+implements `PaymentProvider`.
+
 ## Open points
 
-- **Only Mollie and only EUR** are supported (decision 0006). Another provider implements `PaymentProvider`.
+None known.

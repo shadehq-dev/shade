@@ -285,11 +285,14 @@ Decisions [0013](../decisions/0013-data-sources-and-data-blocks.md) and
   - `forms.spec.ts` and `plugins-commerce.spec.ts` create entries through the API.
 - Built site: `e2e/site-tests/site.spec.ts`, "gives every post its own page from the template".
 
+**By design**: labels of plugins outside the catalog stay English on a Dutch admin unless the plugin uses
+translation keys; only core and catalog definitions are in the Dutch dictionary (see above). List filters cover
+choice and yes/no columns (a select each) and date and number columns (a range each); search covers the title and
+the other top-level text fields.
+
+**Planned** ([roadmap](../roadmap.md), step 14): scheduled publish/unpublish, custom roles (per-collection roles
+such as "Blog editor"), review workflows and releases.
+
 ## Open points
 
-- **Labels of plugins outside the catalog** stay English on a Dutch admin unless the plugin uses translation keys:
-  only core and catalog definitions are in the Dutch dictionary (see below).
-- Search covers top-level text fields only (not text in groups, repeaters or rich text), and filters only cover
-  choice and yes/no list columns. There is no free-form filtering in the admin.
-- Planned in [the roadmap](../roadmap.md), step 14: scheduled publish/unpublish, custom roles (per-collection
-  roles such as "Blog editor"), review workflows and releases.
+None known.

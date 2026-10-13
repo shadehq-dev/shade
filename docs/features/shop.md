@@ -289,9 +289,10 @@ API routes (`server/routes.ts`):
   is empty, the order and stock in the admin API.
 - `e2e/tests/zz-a11y.spec.ts` includes `/plugins/commerce/orders` in the accessibility check.
 
+**By design**: orders from before VAT was recorded show no VAT breakdown; there is nothing to show it from.
+
 ## Open points
 
 - **VAT for businesses and other EU countries**: no prices excluding VAT, no reverse charge for EU businesses, no
   One-Stop-Shop rates for consumers in other EU countries (decision 0028). No invoices.
 - **Shipping per country or weight** isn't possible: one amount, free above a threshold.
-- Orders from before VAT was recorded show no VAT breakdown (nothing to show it from).

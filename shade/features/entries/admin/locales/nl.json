@@ -41,7 +41,13 @@
         "anyStatus": "Elke status",
         "published": "Gepubliceerd",
         "draft": "Concept",
-        "any": "{name}: alle"
+        "any": "{name}: alle",
+        "from": "{name} vanaf",
+        "to": "{name} tot en met",
+        "atLeast": "{name} minstens",
+        "atMost": "{name} hoogstens",
+        "min": "min",
+        "max": "max"
       },
       "empty": {
         "noMatches": "Niets gevonden",

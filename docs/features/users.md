@@ -228,7 +228,9 @@ Nothing directly: users work in the admin. Website accounts are [visitors](visit
   an invalid confirmation link. `e2e/tests/security.spec.ts`: two-factor and passkeys on the Account page; an admin resetting
   someone's two-factor on the Users screen, after which the password is enough.
 
+**Planned** ([roadmap](../roadmap.md), step 14.2): custom roles, stored in the database with a Roles screen. Today
+the three roles and their grants are fixed in code.
+
 ## Open points
 
-- Custom roles (roles stored in the database, a Roles screen) are planned as roadmap step 14.2; see
-  [../roadmap.md](../roadmap.md). Today the three roles and their grants are fixed in code.
+None known.

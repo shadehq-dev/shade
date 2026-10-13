@@ -47,3 +47,20 @@ test('offers to overwrite when someone else saved the entry meanwhile', async ({
   await expect.poll(async () => (await (await page.request.get(`/api/collections/posts/${post.id}`)).json() as { data: { title: string } }).data.title).toBe(`Mijn titel ${stamp}`)
   await other.close()
 })
+
+test('filters a collection by a range of dates', async ({ page }) => {
+  const stamp = Date.now()
+  for (const [title, date] of [[`Oud ${stamp}`, '2024-03-01'], [`Nieuw ${stamp}`, '2026-03-01']] as const) {
+    expect((await page.request.post('/api/collections/posts', { data: { data: { title, slug: `${title.toLowerCase().replace(' ', '-')}`, date } } })).ok()).toBe(true)
+  }
+  await page.goto('/collections/posts')
+  await page.getByRole('textbox', { name: 'Search…' }).fill(String(stamp))
+  await expect(page.getByRole('row').filter({ hasText: String(stamp) })).toHaveCount(2)
+  await page.getByLabel('Date from').fill('2025-01-01')
+  await expect(page.getByRole('row').filter({ hasText: `Nieuw ${stamp}` })).toHaveCount(1)
+  await expect(page.getByRole('row').filter({ hasText: `Oud ${stamp}` })).toHaveCount(0)
+  await page.getByLabel('Date from').fill('')
+  await page.getByLabel('Date up to and including').fill('2024-12-31')
+  await expect(page.getByRole('row').filter({ hasText: `Oud ${stamp}` })).toHaveCount(1)
+  await expect(page.getByRole('row').filter({ hasText: `Nieuw ${stamp}` })).toHaveCount(0)
+})

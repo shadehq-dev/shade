@@ -195,7 +195,9 @@ Nothing directly: AI changes are drafts and reach the site only when a person pu
 - `apps/admin/server/app/routes/admin/mcp.test.ts`: an mcp token of a user who is not an AI user, and a read token,
   are refused at `/api/mcp` (401).
 
+**Planned** ([roadmap](../roadmap.md), step 14): review workflows will make the AI change review one case of a
+general review step.
+
 ## Open points
 
-- Future: review workflows will make the AI change review one case of a general review step
-  ([../roadmap.md](../roadmap.md), section 14).
+None known.

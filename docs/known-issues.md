@@ -40,13 +40,8 @@ UI wording, missing filters, test gaps, stale comments and edge cases. They are 
 
 | Feature | Points | Feature | Points |
 | --- | --- | --- | --- |
-| [AI assistants](features/ai.md#open-points) | 1 | [Plugins](features/plugins.md#open-points) | 1 |
-| [Collections](features/collections.md#open-points) | 3 | [Shop](features/shop.md#open-points) | 3 |
 | [Consent banner](features/consent.md#open-points) | 1 | [The website](features/website.md#open-points) | 1 |
-| [Drafts and history](features/versions.md#open-points) | 1 | [Theme and settings](features/theme.md#open-points) | 1 |
-| [Header and footer](features/layout.md#open-points) | 1 | [Users and roles](features/users.md#open-points) | 1 |
-| [Pages](features/pages.md#open-points) | 1 | [Visitor accounts](features/visitors.md#open-points) | 1 |
-| [Payments](features/payments.md#open-points) | 1 | — | — |
+| [Shop](features/shop.md#open-points) | 2 | [Theme and settings](features/theme.md#open-points) | 1 |
 
 ## Fixed
 
@@ -231,3 +226,7 @@ Items keep their numbers when they are fixed, so references to them stay valid.
 - Section 5, Appointments and Scheduling: visitors cancel their own appointment with a signed link from their
   confirmation email; free time (a buffer) around every booking; holds documented as not needed (a booking is
   atomic at sending).
+- Section 5, Collections and the rest: date and number list columns get range filters; points that are roadmap
+  plans (review workflows, scheduled publishing, custom roles, the Coolify routing, the plugin model) or recorded
+  decisions (one menu, 0008; Mollie and EUR, 0006) moved out of the Open points into *Planned* / *By design* notes on
+  their pages, as this page's rule says.

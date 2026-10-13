@@ -41,7 +41,13 @@
         "anyStatus": "Any status",
         "published": "Published",
         "draft": "Draft",
-        "any": "Any {name}"
+        "any": "Any {name}",
+        "from": "{name} from",
+        "to": "{name} up to and including",
+        "atLeast": "{name} at least",
+        "atMost": "{name} at most",
+        "min": "min",
+        "max": "max"
       },
       "empty": {
         "noMatches": "Nothing matches",

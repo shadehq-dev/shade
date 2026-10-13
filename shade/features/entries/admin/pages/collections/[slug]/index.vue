@@ -57,12 +57,30 @@ const filterable = computed(() => listColumns.value
   .map(name => fieldOf(name))
   .filter((field): field is Extract<FieldDescriptor, { kind: 'select' | 'toggle' }> => field?.kind === 'select' || field?.kind === 'toggle'))
 
+/** Date and number list columns: filtered by a range (from/to, at least/at most). */
+const ranged = computed(() => listColumns.value
+  .map(name => fieldOf(name))
+  .filter((field): field is Extract<FieldDescriptor, { kind: 'date' | 'number' }> => field?.kind === 'date' || field?.kind === 'number'))
+const ranges = ref<Record<string, { from?: string | number | null, to?: string | number | null }>>({})
+function setRange(name: string, end: 'from' | 'to', value: string | number | null | undefined) {
+  ranges.value = { ...ranges.value, [name]: { ...ranges.value[name], [end]: value === '' ? null : value } }
+}
+
 const where = computed<EntryFilter | undefined>(() => {
   const out: EntryFilter = {}
   for (const field of filterable.value) {
     const value = filters.value[field.name]
     if (value === undefined || value === 'any') continue
     out[field.name] = { eq: field.kind === 'toggle' ? value === 'yes' : value }
+  }
+  for (const field of ranged.value) {
+    const { from, to } = ranges.value[field.name] ?? {}
+    const timed = field.kind === 'date' && field.time
+    const bounds: Record<string, string | number> = {}
+    // A day with a time field means the whole day: from its start, up to its end (in the browser's time zone).
+    if (from !== undefined && from !== null && from !== '') bounds.gte = timed ? new Date(`${from}T00:00:00`).toISOString() : from
+    if (to !== undefined && to !== null && to !== '') bounds.lte = timed ? new Date(`${to}T23:59:59.999`).toISOString() : to
+    if (Object.keys(bounds).length) out[field.name] = bounds as EntryFilter[string]
   }
   return Object.keys(out).length ? out : undefined
 })
@@ -290,6 +308,47 @@ const hasQuery = computed(() => !!debouncedSearch.value || status.value !== 'any
             class="min-w-32"
             @update:model-value="filters = { ...filters, [field.name]: $event as string }"
           />
+          <div
+            v-for="field in ranged"
+            :key="field.name"
+            class="flex items-center gap-1"
+            :data-testid="`range-${field.name}`"
+          >
+            <template v-if="field.kind === 'date'">
+              <UInput
+                type="date"
+                :model-value="(ranges[field.name]?.from as string) ?? ''"
+                :aria-label="t('entries.list.filters.from', { name: field.label })"
+                class="w-36"
+                @update:model-value="setRange(field.name, 'from', $event as string)"
+              />
+              <span class="text-muted">–</span>
+              <UInput
+                type="date"
+                :model-value="(ranges[field.name]?.to as string) ?? ''"
+                :aria-label="t('entries.list.filters.to', { name: field.label })"
+                class="w-36"
+                @update:model-value="setRange(field.name, 'to', $event as string)"
+              />
+            </template>
+            <template v-else>
+              <UInputNumber
+                :model-value="(ranges[field.name]?.from as number | undefined) ?? undefined"
+                :placeholder="t('entries.list.filters.min')"
+                :aria-label="t('entries.list.filters.atLeast', { name: field.label })"
+                class="w-28"
+                @update:model-value="setRange(field.name, 'from', $event)"
+              />
+              <span class="text-muted">–</span>
+              <UInputNumber
+                :model-value="(ranges[field.name]?.to as number | undefined) ?? undefined"
+                :placeholder="t('entries.list.filters.max')"
+                :aria-label="t('entries.list.filters.atMost', { name: field.label })"
+                class="w-28"
+                @update:model-value="setRange(field.name, 'to', $event)"
+              />
+            </template>
+          </div>
         </template>
         <template #right>
           <UDropdownMenu v-if="selected.length" :items="bulkActions">
