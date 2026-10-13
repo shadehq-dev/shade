@@ -16,7 +16,7 @@ describe('registerContentModel', () => {
     expect(getCollection('pages')?.labels.plural).toBe('Pages')
     expect(can(actor('admin'), 'collections.footer.publish')).toBe(true)
     expect(can(actor('editor'), 'collections.navigation.update')).toBe(true)
-    // ai users never get collection permissions directly; MCP goes through the `ai` option.
+    // ai users get no permission on pages as a collection: they edit pages through the page tools (`pages.*`).
     expect(can(actor('ai'), 'collections.pages.read')).toBe(false)
   })
 

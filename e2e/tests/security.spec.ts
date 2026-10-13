@@ -41,7 +41,7 @@ test('two-factor: set up with a QR code, then asked for at sign-in', async ({ pa
   await editor.page.goto('/account')
   await editor.page.getByRole('button', { name: 'Turn on' }).click()
   await editor.page.getByLabel('Your password').fill(editor.password)
-  await editor.page.getByRole('button', { name: 'Confirm' }).click()
+  await editor.page.getByRole('button', { name: 'Confirm', exact: true }).click()
   await expect(editor.page.getByLabel('QR code for your authenticator app')).toBeVisible()
   const secret = (await editor.page.locator('code').first().textContent())!.trim()
   await editor.page.getByLabel('Code from the app').fill(totp(secret))
@@ -60,6 +60,20 @@ test('two-factor: set up with a QR code, then asked for at sign-in', async ({ pa
   await second.getByRole('button', { name: 'Verify' }).click()
   await expect(second).not.toHaveURL(/\/login/)
   await fresh.close()
+
+  // Lost the phone: an admin resets their two-factor on the Users screen, and the password is enough again.
+  await page.goto('/users?role=editor')
+  await page.getByRole('textbox', { name: /Search/ }).fill(editor.email)
+  const row = page.getByRole('row').filter({ hasText: editor.email })
+  await row.getByRole('button', { name: 'Actions' }).click()
+  await page.getByRole('menuitem', { name: 'Reset two-factor' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Reset two-factor' }).click()
+  await expect(page.getByText(/two-factor/i).first()).toBeVisible()
+  const third = await (await browser.newContext({ locale: 'en-GB', storageState: SIGNED_OUT })).newPage()
+  await signIn(third, editor.email, editor.password)
+  await expect(third).not.toHaveURL(/\/login/)
+  await expect(third.getByLabel('Code', { exact: true })).toHaveCount(0)
+  await third.context().close()
   await editor.context.close()
 })
 
@@ -85,4 +99,37 @@ test('passkeys: add one on the account page, then sign in with it', async ({ pag
   await editor.page.getByRole('button', { name: 'Sign in with a passkey' }).click()
   await expect(editor.page).not.toHaveURL(/\/login/)
   await editor.context.close()
+})
+
+test('refuses a sign-in sent from another site', async ({ request }) => {
+  const response = await request.post('/api/auth/login', { headers: { origin: 'https://evil.example' }, data: { email: 'admin@shade.test', password: 'whatever' } })
+  expect(response.status()).toBe(403)
+  expect(await response.json()).toMatchObject({ error: { code: 'FORBIDDEN' } })
+})
+
+test('the admin screens run under a Content-Security-Policy without breaking it', async ({ page }) => {
+  // Chromium logs every blocked script, style, image or frame as "Refused to …".
+  const refused: string[] = []
+  page.on('console', (message) => {
+    if (message.text().includes('Content Security Policy')) refused.push(`${page.url()}: ${message.text()}`)
+  })
+  const response = await page.goto('/')
+  const policy = response?.headers()['content-security-policy'] ?? ''
+  expect(policy).toContain('script-src \'self\' \'sha256-')
+  expect(policy).not.toMatch(/script-src[^;]*unsafe-inline/)
+  expect(policy).toContain('frame-ancestors \'none\'')
+  await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
+  // Icons come from the admin itself, not from the Iconify API.
+  const icons = await page.request.get('/_nuxt_icon/lucide.json?icons=house')
+  expect(await icons.json()).toMatchObject({ prefix: 'lucide', icons: { house: {} } })
+
+  const created = await page.request.post('/api/pages', { data: { title: 'CSP check', slug: `csp-${Date.now()}` } })
+  const { id } = await created.json() as { id: string }
+  for (const path of [`/pages/${id}`, '/media', '/theme', '/settings', '/users', '/tokens', '/account', '/plugins', '/analytics']) {
+    await page.goto(path)
+    await page.waitForLoadState('networkidle')
+  }
+  await page.goto('/login')
+  await page.waitForLoadState('networkidle')
+  expect(refused).toEqual([])
 })

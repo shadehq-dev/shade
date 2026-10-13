@@ -81,6 +81,12 @@ export async function stripMetadata(data: Uint8Array, mime: string): Promise<Uin
   }
 }
 
+/** The part `rect` (pixels) of an image, in its own format (metadata is stripped afterwards, like an upload). */
+export async function cropImage(data: Uint8Array, mime: string, rect: { left: number, top: number, width: number, height: number }): Promise<Uint8Array> {
+  const cut = await toBytes(open(data).extract(rect))
+  return stripMetadata(cut, mime)
+}
+
 async function toBytes(image: Sharp): Promise<Uint8Array> {
   return new Uint8Array(await image.toBuffer())
 }

@@ -10,9 +10,9 @@ import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import type { EmailDriver } from '../../email/server/drivers/types'
 import { updateEmailSettings } from '../../email/server/email'
 import { builtinCollections, clearCollections, registerCollections } from '../../entries/shared'
-import { createEntry, getEntry, publishEntry, saveEntry } from '../../entries/server/collections'
+import { createEntry, getEntry, publishEntry, saveEntry, deleteEntry } from '../../entries/server/collections'
 import { eq } from 'drizzle-orm'
-import { deleteFormSubmission, exportFormSubmissions, listFormSubmissions, submitForm } from './forms'
+import { countUnreadFormSubmissions, deleteFormSubmission, deleteFormSubmissions, exportFormSubmissions, listFormSubmissions, listSubmissionForms, markFormSubmission, submitForm } from './forms'
 
 describe.skipIf(!TEST_DATABASE_URL)('form builder', () => {
   let test: TestDatabase
@@ -53,7 +53,7 @@ describe.skipIf(!TEST_DATABASE_URL)('form builder', () => {
   })
 
   /** A published form: name, email, a choice and a required checkbox. Returns its id and field ids by label. */
-  async function form(publish = true) {
+  async function form(publish = true, consent: string | null = null) {
     await updateEmailSettings(ctx(), { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'site@voorbeeld.test', smtp: { host: 'smtp.voorbeeld.test', port: 587, secure: false, username: '' } })
     const entry = await createEntry(ctx(), 'forms', { data: {
       title: 'Aanmelden',
@@ -65,6 +65,7 @@ describe.skipIf(!TEST_DATABASE_URL)('form builder', () => {
       ],
       submitLabel: 'Aanmelden',
       successMessage: 'Dank je!',
+      ...(consent ? { consent } : {}),
       notify: 'info@voorbeeld.test, niet-een-adres'
     } })
     if (publish) await publishEntry(ctx(), 'forms', entry.id, {})
@@ -73,11 +74,13 @@ describe.skipIf(!TEST_DATABASE_URL)('form builder', () => {
   }
 
   it('takes a valid submission of a published form, and emails it', async () => {
-    const { id, ids } = await form()
+    const { id, ids } = await form(true, 'Ik ga akkoord.')
     const values = { [ids.Naam!]: 'Ann', [ids['E-mail']!]: 'ann@example.org', [ids.Dag!]: 'Zondag', [ids.Akkoord!]: true, extra: 'ignored' }
-    expect(await submitForm(ctx(null), id, { values, elapsedMs: 9000 }, { ip: '203.0.113.5' })).toEqual({ ok: true })
+    expect(await submitForm(ctx(null), id, { values, elapsedMs: 9000, consent: 'Ik ga akkoord.' }, { ip: '203.0.113.5' })).toEqual({ ok: true })
 
     const [row] = await test.db.select().from(tables.formSubmissions)
+    // The consent the visitor ticked is kept with the submission (known issue 2.8).
+    expect(row!.consent).toMatchObject({ text: 'Ik ga akkoord.', at: expect.any(String) })
     expect(row!.answers).toEqual([
       { id: ids.Naam, label: 'Naam', value: 'Ann' },
       { id: ids['E-mail'], label: 'E-mail', value: 'ann@example.org' },
@@ -98,6 +101,13 @@ describe.skipIf(!TEST_DATABASE_URL)('form builder', () => {
     })
     await publishEntry(ctx(), 'forms', id, { versionId: entry.meta.latestVersionId! })
     const values = (day: string) => ({ [ids.Naam!]: 'Ann', [ids['E-mail']!]: 'ann@example.org', [ids.Dag!]: day, [ids.Akkoord!]: true })
+    // Choices are translated line by line (decision 7): another number of lines is refused.
+    const fields = await formFields(id)
+    await expect(saveEntry(ctx(), 'forms', id, {
+      data: { fields: fields.map(field => ({ id: field.id, ...(field.label === 'Dag' ? { options: ['Saturday', 'Sunday', 'Monday'].join('\n') } : {}) })) },
+      baseVersionId: entry.meta.latestVersionId,
+      locale: 'en'
+    })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'data.fields.2.options' }] })
 
     // The visitor on the English page picks "Sunday": accepted, and kept as the default language's "Zondag".
     expect(await submitForm(ctx(null), id, { values: values('Sunday'), elapsedMs: 9000 }, { ip: null })).toEqual({ ok: true })
@@ -125,6 +135,8 @@ describe.skipIf(!TEST_DATABASE_URL)('form builder', () => {
 
     await submitForm(ctx(null), id, { values: {}, website: 'spam.example', elapsedMs: 9000 }, { ip: null })
     await submitForm(ctx(null), id, { values: {}, elapsedMs: 100 }, { ip: null })
+    // A client that leaves out the time the form was open is treated as too fast (the site always sends it).
+    expect(await submitForm(ctx(null), id, { values: { [ids.Naam!]: 'Ann', [ids['E-mail']!]: 'ann@example.org', [ids.Dag!]: 'Zondag', [ids.Akkoord!]: true } }, { ip: null })).toEqual({ ok: true })
     expect(await test.db.select().from(tables.formSubmissions)).toHaveLength(0)
 
     const draft = await form(false)
@@ -151,5 +163,77 @@ describe.skipIf(!TEST_DATABASE_URL)('form builder', () => {
     await deleteFormSubmission(ctx('editor'), id, list.items[0]!.id)
     expect((await listFormSubmissions(ctx(), id, {})).total).toBe(1)
     await expect(deleteFormSubmission(ctx(), id, list.items[0]!.id)).rejects.toMatchObject({ code: 'NOT_FOUND' })
+  })
+
+  it('is an inbox: new submissions are marked, counted and can be read or unread (decision 0025)', async () => {
+    const { id, ids } = await form()
+    const values = (name: string) => ({ [ids.Naam!]: name, [ids['E-mail']!]: 'ann@example.org', [ids.Akkoord!]: true })
+    await submitForm(ctx(null), id, { values: values('Ann'), elapsedMs: 9000 }, { ip: null })
+    await submitForm(ctx(null), id, { values: values('Bob'), elapsedMs: 9000 }, { ip: null })
+    expect(await countUnreadFormSubmissions(ctx('editor'))).toEqual({ count: 2 })
+
+    const [newest] = (await listFormSubmissions(ctx('editor'), id, {})).items
+    expect(newest).toMatchObject({ read: false })
+    expect(await markFormSubmission(ctx('editor'), id, newest!.id, { read: true })).toMatchObject({ read: true })
+    expect(await countUnreadFormSubmissions(ctx('editor'))).toEqual({ count: 1 })
+    expect((await listFormSubmissions(ctx('editor'), id, { unreadOnly: true })).items.map(item => item.answers[0]!.value)).toEqual(['Ann'])
+    await markFormSubmission(ctx('editor'), id, newest!.id, { read: false })
+    expect(await countUnreadFormSubmissions(ctx('editor'))).toEqual({ count: 2 })
+
+    await expect(markFormSubmission(ctx('ai'), id, newest!.id, { read: true })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(markFormSubmission(ctx('editor'), crypto.randomUUID(), newest!.id, { read: true })).rejects.toMatchObject({ code: 'NOT_FOUND' })
+  })
+
+  it('emails each recipient in their own language: the choice of an editor, else the site language', async () => {
+    const { id, ids } = await form()
+    await test.db.insert(tables.users).values({ email: 'info@voorbeeld.test', name: 'Info', role: 'editor', locale: 'en' })
+    try {
+      await submitForm(ctx(null), id, { values: { [ids.Naam!]: 'Ann', [ids['E-mail']!]: 'ann@example.org', [ids.Akkoord!]: true }, elapsedMs: 9000 }, { ip: null })
+      expect(sent[0]!.text).toContain('A new submission of "Aanmelden"')
+    } finally {
+      await test.db.delete(tables.users)
+    }
+  })
+
+  it('requires the consent a form asks for, and keeps only its own text (decision 9)', async () => {
+    const { id, ids } = await form(true, 'Ik ga akkoord met de privacyverklaring.')
+    const values = { [ids.Naam!]: 'Ann', [ids['E-mail']!]: 'ann@example.org', [ids.Akkoord!]: true }
+    await expect(submitForm(ctx(null), id, { values, elapsedMs: 9000 }, { ip: null })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'consent' }] })
+    await expect(submitForm(ctx(null), id, { values, elapsedMs: 9000, consent: 'Iets anders' }, { ip: null })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await submitForm(ctx(null), id, { values, elapsedMs: 9000, consent: 'Ik ga akkoord met de privacyverklaring.' }, { ip: null })
+    // A form that asks for nothing keeps nothing, whatever is sent.
+    const plain = await form()
+    await submitForm(ctx(null), plain.id, { values: { [plain.ids.Naam!]: 'Bob', [plain.ids['E-mail']!]: 'bob@example.org', [plain.ids.Akkoord!]: true }, elapsedMs: 9000, consent: 'Verzonnen' }, { ip: null })
+    const rows = await test.db.select().from(tables.formSubmissions)
+    expect(rows.map(row => row.consent?.text ?? null).sort()).toEqual(['Ik ga akkoord met de privacyverklaring.', null])
+  })
+
+  it('keeps the page a submission came from only when it is a published page, and names it', async () => {
+    const { id, ids } = await form()
+    const values = { [ids.Naam!]: 'Ann', [ids['E-mail']!]: 'ann@example.org', [ids.Akkoord!]: true }
+    const page = await createEntry(ctx(), 'pages', { data: { title: 'Contact', slug: `contact-${Date.now()}` } })
+    await submitForm(ctx(null), id, { values, elapsedMs: 9000, pageId: page.id }, { ip: null })
+    await publishEntry(ctx(), 'pages', page.id, {})
+    await submitForm(ctx(null), id, { values, elapsedMs: 9000, pageId: page.id }, { ip: null })
+    await submitForm(ctx(null), id, { values, elapsedMs: 9000, pageId: '6d7f9a10-0000-4000-8000-000000000000' }, { ip: null })
+    const items = (await listFormSubmissions(ctx('editor'), id, {})).items
+    expect(items.map(item => item.pageTitle).sort()).toEqual(['Contact', null, null])
+  })
+
+  it('keeps the submissions of a deleted form reachable until they are deleted (decision 8)', async () => {
+    const { id, ids } = await form()
+    await submitForm(ctx(null), id, { values: { [ids.Naam!]: 'Ann', [ids['E-mail']!]: 'ann@example.org', [ids.Akkoord!]: true }, elapsedMs: 9000 }, { ip: null })
+    expect(await listSubmissionForms(ctx('editor'))).toContainEqual({ id, title: 'Aanmelden', deleted: false, total: 1, unread: 1 })
+
+    await publishEntry(ctx(), 'forms', id, {})
+    const { unpublishEntry } = await import('../../entries/server/collections')
+    await unpublishEntry(ctx(), 'forms', id)
+    await deleteEntry(ctx(), 'forms', id)
+    expect(await listSubmissionForms(ctx('editor'))).toContainEqual({ id, title: null, deleted: true, total: 1, unread: 1 })
+    expect((await listFormSubmissions(ctx('editor'), id, {})).total).toBe(1)
+
+    await expect(deleteFormSubmissions(ctx('ai'), id)).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    expect(await deleteFormSubmissions(ctx('editor'), id)).toEqual({ deleted: 1 })
+    expect((await listSubmissionForms(ctx('editor'))).find(entry => entry.id === id)).toBeUndefined()
   })
 })

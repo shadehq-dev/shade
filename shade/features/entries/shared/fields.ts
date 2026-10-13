@@ -45,6 +45,7 @@ export type FieldKind = (typeof FIELD_KINDS)[number]
 
 // Each field type's descriptor lives in its folder (shade/fields/<kind>/shared.ts); re-exported here with the union.
 export type { BaseField } from '../../../fields/base'
+export { fieldShown } from '../../../fields/base'
 export type { TextField, TextareaField, EmailField, UrlField, SlugField, NumberField, ToggleField, DateField, SelectField, RichTextField, LinkField, ImageField, FileField, RelationField, GroupField, RepeaterField, BlocksField, SelectOption, RichTextFeature }
 
 export type FieldDescriptor<N extends string = string>

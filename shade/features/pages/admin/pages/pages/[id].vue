@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { pagesCollection } from '../../../../entries/shared/builtin/pages'
 import type { PreviewLink } from '../../../../publishing/shared/public'
 import type { PageWithDraft } from '../../../shared/pages'
 
@@ -32,8 +33,25 @@ function refreshPreview() {
   previewLink().then((link) => {
     siteOrigin.value = new URL(link.url).origin
     previewSrc.value = link.url
+    renewBefore(link)
   }, () => {})
 }
+
+// The link's token lasts 10 minutes. A minute before it expires the preview gets a new one over the bridge, so live
+// updates keep working without reloading the preview (known issue 1.12).
+let renewal: ReturnType<typeof setTimeout> | undefined
+function renewBefore(link: PreviewLink) {
+  clearTimeout(renewal)
+  const delay = Math.max(new Date(link.expiresAt).getTime() - Date.now() - 60_000, 30_000)
+  renewal = setTimeout(() => {
+    previewLink().then((next) => {
+      const token = new URL(next.url).searchParams.get('token')
+      if (token) preview.value?.send({ type: 'token', token })
+      renewBefore(next)
+    }, () => renewBefore({ ...link, expiresAt: new Date(Date.now() + 90_000).toISOString() }))
+  }, delay)
+}
+onBeforeUnmount(() => clearTimeout(renewal))
 
 async function load() {
   let page: PageWithDraft
@@ -99,6 +117,12 @@ async function openPreview() {
 async function onRestored() {
   await editor.reload()
 }
+
+/** Before a restore: what autosave has not sent yet is saved first, so it is in the history, not lost. */
+async function saveBeforeRestore(): Promise<boolean> {
+  if (editor.state.value.dirty) await editor.save()
+  return true
+}
 </script>
 
 <template>
@@ -145,6 +169,8 @@ async function onRestored() {
         :published-version-id="editor.state.value.page?.publishedVersionId ?? null"
         :base-version-id="editor.state.value.baseVersionId"
         :language="editor.state.value.language"
+        :fields="pagesCollection.fields"
+        :before-restore="saveBeforeRestore"
         @restored="onRestored"
       />
     </template>
@@ -161,6 +187,7 @@ async function onRestored() {
       <UDashboardNavbar :title="t('pages.editor.inspector')" />
     </template>
     <template #body>
+      <EditorTextView />
       <VisualInspector :definitions="byType" :page="editor.state.value.page" />
     </template>
   </UDashboardPanel>

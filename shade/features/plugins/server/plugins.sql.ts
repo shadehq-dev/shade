@@ -7,7 +7,7 @@ import { users } from '../../users/server/users.sql'
  * Plugins' own tables always exist (created on start), empty while unused.
  */
 export const plugins = pgTable('plugins', {
-  /** The plugin's name (`contact-form`). */
+  /** The plugin's name (`appointments`). */
   name: text('name').primaryKey(),
   enabled: boolean('enabled').notNull().default(false),
   /** Values of the plugin's settings, except secrets. */

@@ -32,3 +32,13 @@ export const mediaLocales = pgTable('media_locales', {
 }, t => [
   uniqueIndex('media_locales_parent_locale_unique').on(t.parentId, t.locale)
 ])
+
+/**
+ * Storage files of deleted media whose delete failed (storage unreachable): retried by the `media.orphans` job until
+ * they are gone, so no file is left behind for good.
+ */
+export const mediaOrphans = pgTable('media_orphans', {
+  storageKey: text('storage_key').primaryKey(),
+  attempts: integer('attempts').notNull().default(1),
+  createdAt: createdAt()
+})

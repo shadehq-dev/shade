@@ -446,6 +446,7 @@ export const forms = pgTable('forms', {
   title: text('title'),
   submitLabel: text('submit_label'),
   successMessage: text('success_message'),
+  consent: text('consent'),
   notify: text('notify'),
   ...publishingColumns((): AnyPgColumn => formsVersions.id),
   ...auditColumns()
@@ -459,7 +460,8 @@ export const formsLocales = pgTable('forms_locales', {
   parentId: uuid('parent_id').notNull(),
   title: text('title'),
   submitLabel: text('submit_label'),
-  successMessage: text('success_message')
+  successMessage: text('success_message'),
+  consent: text('consent')
 }, t => [
   foreignKey({ name: 'forms_locales_parent_fk', columns: [t.parentId], foreignColumns: [forms.id] }).onDelete('cascade'),
   uniqueIndex('forms_locales_parent_locale_unique').on(t.parentId, t.locale)
@@ -496,6 +498,7 @@ export const formsVersions = pgTable('forms_versions', {
   title: text('title'),
   submitLabel: text('submit_label'),
   successMessage: text('success_message'),
+  consent: text('consent'),
   notify: text('notify')
 }, t => [
   index('forms_versions_parent_idx').on(t.parentId, t.versionCreatedAt)
@@ -506,7 +509,8 @@ export const formsVersionsLocales = pgTable('forms_versions_locales', {
   parentId: uuid('parent_id').notNull(),
   title: text('title'),
   submitLabel: text('submit_label'),
-  successMessage: text('success_message')
+  successMessage: text('success_message'),
+  consent: text('consent')
 }, t => [
   foreignKey({ name: 'forms_versions_locales_parent_fk', columns: [t.parentId], foreignColumns: [formsVersions.id] }).onDelete('cascade'),
   uniqueIndex('forms_versions_locales_parent_locale_unique').on(t.parentId, t.locale)
@@ -593,6 +597,7 @@ export const commerceProducts = pgTable('commerce_products', {
   slug: text('slug').unique(),
   description: jsonb('description').$type<RichTextValue>(),
   categoryId: uuid('category_id').references((): AnyPgColumn => commerceCategories.id, { onDelete: 'restrict' }),
+  vatRate: text('vat_rate'),
   seoTitle: text('seo_title'),
   seoDescription: text('seo_description'),
   ...publishingColumns((): AnyPgColumn => commerceProductsVersions.id),
@@ -600,7 +605,8 @@ export const commerceProducts = pgTable('commerce_products', {
 }, t => [
   index('commerce_products_title_idx').on(t.title),
   index('commerce_products_status_idx').on(t.status),
-  index('commerce_products_updated_at_idx').on(t.updatedAt)
+  index('commerce_products_updated_at_idx').on(t.updatedAt),
+  check('commerce_products_vat_rate_check', sql`${t.vatRate} in ('21', '9', '0')`)
 ])
 
 export const commerceProductsLocales = pgTable('commerce_products_locales', {
@@ -633,7 +639,8 @@ export const commerceProductsVariants = pgTable('commerce_products_variants', {
   label: text('label'),
   priceCents: integer('price_cents'),
   compareAtCents: integer('compare_at_cents'),
-  trackStock: boolean('track_stock').notNull().default(false)
+  trackStock: boolean('track_stock').notNull().default(false),
+  weightGrams: integer('weight_grams')
 }, t => [
   foreignKey({ name: 'commerce_products_variants_parent_fk', columns: [t.parentId], foreignColumns: [commerceProducts.id] }).onDelete('cascade'),
   index('commerce_products_variants_parent_idx').on(t.parentId, t.position)
@@ -655,6 +662,7 @@ export const commerceProductsVersions = pgTable('commerce_products_versions', {
   slug: text('slug'),
   description: jsonb('description').$type<RichTextValue>(),
   categoryId: uuid('category_id').references((): AnyPgColumn => commerceCategories.id, { onDelete: 'set null' }),
+  vatRate: text('vat_rate'),
   seoTitle: text('seo_title'),
   seoDescription: text('seo_description')
 }, t => [
@@ -690,7 +698,8 @@ export const commerceProductsVersionsVariants = pgTable('commerce_products_versi
   label: text('label'),
   priceCents: integer('price_cents'),
   compareAtCents: integer('compare_at_cents'),
-  trackStock: boolean('track_stock').notNull().default(false)
+  trackStock: boolean('track_stock').notNull().default(false),
+  weightGrams: integer('weight_grams')
 }, t => [
   foreignKey({ name: 'commerce_products_versions_variants_parent_fk', columns: [t.parentId], foreignColumns: [commerceProductsVersions.id] }).onDelete('cascade'),
   index('commerce_products_versions_variants_parent_idx').on(t.parentId, t.position)

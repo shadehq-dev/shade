@@ -18,8 +18,10 @@ again, differently.
 - Each has **one small, documented interface** that plugins call (`payments.createCheckout(…)`,
   `email.send(…)`). Providers behind it are swappable, like storage drivers (Mollie or Stripe, SMTP or a mail
   API).
-- Services **stay dormant until used**: a service appears in the admin, with its own settings screen, once a
-  plugin that requires it is switched on, or the client turns it on directly (search, forms, analytics).
+- Services **stay dormant until used**: they do nothing until a plugin that requires them is switched on, or the
+  client turns them on directly (search, forms, analytics). Their settings screens are always there for admins
+  (October 2026): a plugin can only be switched on once the services it needs are set up, and core itself uses
+  email (forms, visitor accounts, password links) and analytics (switched on on its own screen).
 - Services cannot be switched off while a plugin that requires them is on.
 - **Multi-language is not a service**: it is part of the content model (0015).
 - A service is built together with the first plugin that needs it, not ahead of time.
@@ -37,9 +39,9 @@ again, differently.
   - On the site: the build turns redirects into static redirect pages (`Astro.redirect` in the catch-all route); a page at the same path wins.
   - Admin: the Redirects screen, with permissions `redirects.read` and `redirects.manage` (editors too; never AI).
   - Moved addresses (October 2026): `public_paths` remembers where every page and item page was last public, per language. After a publish, each one that moved redirects from its old path (`followPublicPaths`), unless another page lives there now. That covers translated slugs, renamed posts and a template whose item address changed; pages and items that come back online under a new slug redirect too.
-  - Not yet: redirects for a switched-off plugin's item pages (with the first plugin collection).
+  - A switched-off plugin's item pages redirect too (decision 0011).
 - **Email** (October 2026; `features/email`, decision 0020).
-  - Interface: `sendEmail(ctx, { to, subject, text, replyTo }, source)`, plain text only. It throws CONFLICT when email isn't set up, and a delivery failure is thrown after it is logged.
+  - Interface: `sendEmail(ctx, { to, subject, text, replyTo }, source)`, plain text only. It throws CONFLICT when email isn't set up; a delivery failure waits in the log and is retried (known issue 3.8), except the test email, which fails at once.
   - Drivers: SMTP through nodemailer, always encrypted (TLS, or STARTTLS required), and Brevo over fetch.
   - Settings: stored in the shared `service_settings` table (`features/services`), with the SMTP password and Brevo key sealed with the vault.
   - Log: `email_log` records every attempt without its body (it may be personal).
@@ -84,7 +86,7 @@ again, differently.
   - Bots, Do Not Track and Global Privacy Control are respected (not counted), as are the site's own paths.
   - Stored: views and visitors per day and path (`analytics_daily`; path `''` is the whole site) and referring hosts per day (`analytics_referrers`). Days are days in Amsterdam.
   - Switched on by admins. The site rebuilds; while on, `PublicSiteData.analytics` makes the layout include a small `sendBeacon` script (not in previews).
-  - The hit route (`POST /api/visitor/analytics/hit`) is rate-limited and always answers 204.
+  - The hit route (`POST /api/visitor/analytics/hit`) answers 204 whatever the body (a malformed one is ignored); only its rate limit answers 429.
   - Admin: an Analytics screen (`pages.read`) with totals, a daily chart, top pages and referrers over 7, 30 or 90 days.
 - **Commerce on the payments service** (October 2026; `plugins/commerce`, now in the catalog).
   - Checkout matches cart lines to published variants (prices come from the products). In one transaction it locks the stock of tracked SKUs in SKU order and checks it (CONFLICT names what is short), reserves it, and takes the next order number. Then `createCheckout` starts Mollie's payment; if that fails, the order fails and its stock is released.
@@ -99,4 +101,11 @@ again, differently.
   - **Cart and checkout**: the cart lives in localStorage, as SKUs and quantities. The block shows today's prices (`GET /api/visitor/commerce/cart`), takes the delivery details, and posts the checkout with an Idempotency-Key kept for retries. Then it goes to Mollie.
   - **Order status**: for the page Mollie sends customers back to (`confirmationPath`). It polls the order's status and empties the cart once paid.
   - Tests: `MOLLIE_API_URL` points the API at a local stand-in for Mollie (`e2e/fake-mollie.ts`), so a whole purchase is tested end to end.
+
+## Update (October 2026): one time zone per site
+
+Calendars held their own time zone, but nothing could change it and every calendar used `Europe/Amsterdam`. Decided
+with Dimitri (2026-10-12, decision 2 of the section 5 known issues): the time zone is a **site setting**
+(`timeZone`, Settings → Site), used by every calendar, and by analytics and retention for their days. One instance is
+one business, so one time zone. A time zone stored in a calendar is ignored.
 

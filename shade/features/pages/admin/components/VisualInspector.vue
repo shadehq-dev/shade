@@ -14,7 +14,6 @@ const props = defineProps<{
 
 const { t } = useI18n()
 const editor = useEditor()
-const confirm = useConfirm()
 const tab = ref<'block' | 'page'>('block')
 
 const found = computed(() => editor.state.value.selectedId ? findBlock(editor.state.value.tree, editor.state.value.selectedId) : null)
@@ -36,7 +35,7 @@ const bindable = computed(() => {
     nodes = node.children ?? []
   }
   if (source === undefined) return undefined
-  return (sourcesByName.value.get(source)?.item ?? []).map(field => ({ name: field.name, label: field.label }))
+  return (sourcesByName.value.get(source)?.item ?? []).map(field => ({ name: field.name, label: field.label, kind: field.kind }))
 })
 const selected = computed(() => found.value?.node ?? null)
 const definition = computed(() => selected.value ? props.definitions.get(selected.value.type) : undefined)
@@ -57,19 +56,16 @@ const translating = computed(() => {
   return { language: nameOf(language.value), defaultLanguage: nameOf(languages.value.default), missing }
 })
 
+/** A block showing chosen fields: its `show` list, whose labels are translated in another language. */
+const showList = computed(() => (Array.isArray(selected.value?.props.show) ? selected.value!.props.show as { id?: string, field: string, label: string }[] : []))
+function setShowLabel(index: number, label: string) {
+  if (!selected.value) return
+  editor.updateProps(selected.value.id, { ...selected.value.props, show: showList.value.map((item, at) => (at === index ? { ...item, label } : item)) })
+}
+
+/** Removing a block with children asks first (in `editor.remove`, as from the outline and the keyboard). */
 async function remove() {
-  const block = selected.value
-  if (!block) return
-  if (block.children?.length) {
-    const ok = await confirm({
-      title: t('pages.editor.removeContainer.title', { name: definition.value?.label ?? block.type }),
-      description: t('pages.editor.removeContainer.description'),
-      confirmLabel: t('common.actions.remove'),
-      danger: true
-    })
-    if (!ok) return
-  }
-  editor.remove(block.id)
+  if (selected.value) await editor.remove(selected.value.id)
 }
 </script>
 
@@ -130,8 +126,19 @@ async function remove() {
           v-if="(definition.itemTemplate || definition.showsFields) && !language"
           :block="selected"
           :shows-fields="definition.showsFields"
+          :fixed-source="definition.dataSource"
           @update="editor.updateProps(selected.id, $event)"
         />
+
+        <!-- In another language: the labels of "What to show", one per field (decision 0015). -->
+        <section v-if="definition.showsFields && language && showList.length" class="flex flex-col gap-2" data-testid="show-labels">
+          <p class="text-sm font-medium">
+            {{ t('data.show.translateLabels') }}
+          </p>
+          <UFormField v-for="(item, index) in showList" :key="item.id ?? index" :label="item.field">
+            <UInput :model-value="item.label" class="w-full" @update:model-value="setShowLabel(index, String($event))" />
+          </UFormField>
+        </section>
 
         <BlockForm
           :definition="definition"

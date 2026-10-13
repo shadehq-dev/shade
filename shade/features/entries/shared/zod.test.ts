@@ -113,4 +113,25 @@ describe('buildEntrySchema', () => {
     const footer = buildEntrySchema(footerCollection, 'publish').safeParse({ social: [{ platform: 'myspace', url: 'https://x' }] })
     expect(footer.success).toBe(false)
   })
+
+  it('refuses an empty rich text and an empty slug for required fields when publishing', () => {
+    const articles = defineCollection({
+      slug: 'articles',
+      labels: { singular: 'Article', plural: 'Articles' },
+      fields: [
+        { kind: 'slug', name: 'slug', label: 'Slug', required: true },
+        { kind: 'richtext', name: 'body', label: 'Body', required: true }
+      ]
+    })
+    const paths = (mode: 'draft' | 'publish', data: unknown) => {
+      const result = buildEntrySchema(articles, mode).safeParse(data)
+      return result.success ? [] : result.error.issues.map(issue => issue.path.join('.'))
+    }
+    const empty = { type: 'doc', content: [{ type: 'paragraph' }, { type: 'paragraph', content: [{ type: 'text', text: '  ' }] }] }
+    expect(paths('publish', { slug: '', body: empty }).sort()).toEqual(['body', 'slug'])
+    expect(paths('draft', { slug: '', body: empty })).toEqual([])
+    expect(paths('publish', { slug: 'a', body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Hoi' }] }] } })).toEqual([])
+    // The home page: a required slug that may be empty.
+    expect(buildEntrySchema(pagesCollection, 'publish').safeParse({ title: 'Home', slug: '' }).error?.issues.map(issue => issue.path.join('.')) ?? []).not.toContain('slug')
+  })
 })

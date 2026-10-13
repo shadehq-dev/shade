@@ -50,8 +50,11 @@ export interface Editor {
   moveBy(id: string, delta: -1 | 1): void
   /** Copies a block right after itself and selects the copy. */
   duplicate(id: string): void
-  /** Removes a block; clears the selection if it was inside the removed subtree. */
-  remove(id: string): void
+  /**
+   * Removes a block; clears the selection if it was inside the removed subtree. A block with children asks first,
+   * however it is removed (inspector, outline menu, Delete or Backspace).
+   */
+  remove(id: string): Promise<void>
   /** New props for a block; quick edits of the same block become one undo step. */
   updateProps(id: string, props: Record<string, unknown>): void
   /**
@@ -273,10 +276,20 @@ export function provideEditor(): Editor {
         return result.tree
       })) state.value.selectedId = copyId
     },
-    remove(id) {
+    async remove(id) {
       if (structureLocked()) return
       const found = findBlock(history.value.tree, id)
-      if (found && apply(tree => removeBlock(tree, id)) && contains(found.node, state.value.selectedId)) state.value.selectedId = null
+      if (!found) return
+      if (found.node.children?.length) {
+        const ok = await confirm({
+          title: t('pages.editor.removeContainer.title', { name: getBlock(found.node.type)?.label ?? found.node.type }),
+          description: t('pages.editor.removeContainer.description'),
+          confirmLabel: t('common.actions.remove'),
+          danger: true
+        })
+        if (!ok) return
+      }
+      if (apply(tree => removeBlock(tree, id)) && contains(found.node, state.value.selectedId)) state.value.selectedId = null
     },
     updateProps(id, props) {
       apply(tree => updateBlock(tree, id, { props }), `props:${id}`)
@@ -366,8 +379,8 @@ export function provideEditor(): Editor {
     meta_shift_z: () => editor.redo(),
     meta_s: { usingInput: true, handler: () => void save() },
     meta_d: () => state.value.selectedId && editor.duplicate(state.value.selectedId),
-    delete: () => state.value.selectedId && editor.remove(state.value.selectedId),
-    backspace: () => state.value.selectedId && editor.remove(state.value.selectedId),
+    delete: () => state.value.selectedId && void editor.remove(state.value.selectedId),
+    backspace: () => state.value.selectedId && void editor.remove(state.value.selectedId),
     escape: () => editor.select(null),
     alt_arrowup: () => state.value.selectedId && editor.moveBy(state.value.selectedId, -1),
     alt_arrowdown: () => state.value.selectedId && editor.moveBy(state.value.selectedId, 1)

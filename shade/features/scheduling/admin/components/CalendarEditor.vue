@@ -4,9 +4,9 @@ import type { CalendarSettings, OpeningPeriod } from '../../shared/scheduling'
 /**
  * When a calendar is open (decision 0012), for the admin pages of plugins that book time: opening periods per
  * weekday, slot length, places per slot, notice, how far ahead, and closed days. Emits the whole settings
- * object on save; the plugin's page sends it to its own route.
+ * object on save; the plugin's page sends it to its own route. Times are in the site's time zone (`timeZone`).
  */
-const props = defineProps<{ settings: CalendarSettings, saving?: boolean, disabled?: boolean }>()
+const props = defineProps<{ settings: CalendarSettings, timeZone?: string, saving?: boolean, disabled?: boolean }>()
 const emit = defineEmits<{ save: [settings: CalendarSettings] }>()
 
 const { t } = useI18n()
@@ -15,6 +15,12 @@ watch(() => props.settings, value => Object.assign(state, structuredClone(toRaw(
 
 const days = computed(() => [0, 1, 2, 3, 4, 5, 6].map(index => ({ index, name: t(`scheduling.weekdays.${index}`) })))
 const newClosed = ref('')
+
+/** Another period fits after the day's last one: at most four, and not after one that ends at 23:59. */
+function canAdd(day: number) {
+  const periods = state.week[day]!
+  return periods.length < 4 && (periods[periods.length - 1]?.to ?? '00:00') < '23:59'
+}
 
 function addPeriod(day: number) {
   const periods = state.week[day]!
@@ -48,6 +54,9 @@ const setTime = (period: OpeningPeriod, key: 'from' | 'to', value: string) => {
       <h3 class="font-medium text-highlighted">
         {{ t('scheduling.week') }}
       </h3>
+      <p v-if="timeZone" class="text-sm text-muted" data-testid="calendar-time-zone">
+        {{ t('scheduling.timeZone', { zone: timeZone }) }}
+      </p>
       <div
         v-for="day in days"
         :key="day.index"
@@ -82,7 +91,7 @@ const setTime = (period: OpeningPeriod, key: 'from' | 'to', value: string) => {
           />
         </span>
         <UButton
-          v-if="state.week[day.index]!.length < 4"
+          v-if="canAdd(day.index)"
           icon="i-lucide-plus"
           color="neutral"
           variant="ghost"
@@ -105,6 +114,14 @@ const setTime = (period: OpeningPeriod, key: 'from' | 'to', value: string) => {
       </UFormField>
       <UFormField :label="t('scheduling.capacity')" :help="t('scheduling.capacityHelp')">
         <UInputNumber v-model="state.capacity" :min="1" :max="100" />
+      </UFormField>
+      <UFormField :label="t('scheduling.buffer')" :help="t('scheduling.bufferHelp')">
+        <UInputNumber
+          v-model="state.bufferMinutes"
+          :min="0"
+          :max="240"
+          :step="5"
+        />
       </UFormField>
       <UFormField :label="t('scheduling.notice')" :help="t('scheduling.noticeHelp')">
         <UInputNumber

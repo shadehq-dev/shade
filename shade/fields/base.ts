@@ -21,5 +21,15 @@ export interface BaseField<Name extends string = string> {
   translatable?: boolean
 }
 
+/**
+ * Whether a field is shown next to its sibling values: `showIf` compares one sibling (in a block form, `variant` is the
+ * block's variant). Used by block settings, entry forms, groups and repeater items alike.
+ */
+export function fieldShown(field: Pick<BaseField, 'showIf'>, siblings: Record<string, unknown> | null | undefined, variant?: string): boolean {
+  if (!field.showIf) return true
+  const current = field.showIf.field === 'variant' && variant !== undefined ? variant : siblings?.[field.showIf.field]
+  return current === field.showIf.equals
+}
+
 /** Message of a required value that is missing when publishing. */
 export const REQUIRED = 'Required'

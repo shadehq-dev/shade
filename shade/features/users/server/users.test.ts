@@ -8,12 +8,15 @@ import type { ServiceContext } from '../../../platform/context'
 import { createEditorAuth, SESSION_TTL_SECONDS, type EditorAuth } from './auth'
 import { verifyPassword } from './crypto'
 import { noopHooks } from '../../../platform/hooks'
+import { can } from '../../../platform/permissions'
 import { listAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import {
   changePassword,
   createApiToken,
   createUser,
   getCurrentUser,
+  setOwnLocale,
+  deleteUser,
   listApiTokens,
   listUsers,
   resolveApiToken,
@@ -89,6 +92,9 @@ describe.skipIf(!TEST_DATABASE_URL)('users service', () => {
     const audit = await listAudit(as(user), { action: 'users.login' })
     expect(audit.total).toBe(1)
     expect(audit.items[0]!.actorId).toBe(user.id)
+    // The IP is kept hashed, never as is (like form submissions and bookings).
+    expect(audit.items[0]!.meta).toHaveProperty('ipHash')
+    expect(audit.items[0]!.meta).not.toHaveProperty('ip')
   })
 
   it('fails every bad sign-in identically, without revealing accounts by timing', async () => {
@@ -256,7 +262,12 @@ describe.skipIf(!TEST_DATABASE_URL)('users service', () => {
     const read = await createApiToken(as(ann), { name: 'site build', scope: 'read' })
     expect(read.token.prefix).toBe(read.raw.slice(0, 10))
     expect(read.token.userId).toBe(ann.id)
-    expect(await resolveApiToken(anonymous(), read.raw, 'read')).toMatchObject({ id: ann.id })
+    const reader = await resolveApiToken(anonymous(), read.raw, 'read')
+    expect(reader).toMatchObject({ id: ann.id, role: 'admin', readOnly: true })
+    // An admin's read token is not an admin: it reads, and nothing else.
+    expect(can(reader, 'pages.read')).toBe(true)
+    expect(can(reader, 'users.manage')).toBe(false)
+    await expectCode(createApiToken(context(reader), { name: 'escalate', scope: 'read' }), 'FORBIDDEN')
     expect(await resolveApiToken(anonymous(), read.raw, 'mcp')).toBeNull()
 
     // AI never gets a human's permissions.
@@ -304,7 +315,44 @@ describe.skipIf(!TEST_DATABASE_URL)('users service', () => {
     expect(newestFirst.total).toBe(3)
     expect(newestFirst.items[0]!.id).toBe(oldestFirst.items[2]!.id)
 
-    expect(await getCurrentUser(as(ann))).toMatchObject({ email: 'ann@example.com' })
+    expect(await getCurrentUser(as(ann))).toMatchObject({ email: 'ann@example.com', locale: null })
     await expectCode(getCurrentUser(anonymous()), 'UNAUTHORIZED')
+  })
+
+  it('deletes an account for good, keeping what they did but not who they are', async () => {
+    const ann = await create('ann@example.com', 'admin')
+    const bea = await create('bea@example.com', 'editor')
+    await createApiToken(as(ann), { name: 'site build', scope: 'read', userId: bea.id })
+    await setOwnLocale(as(bea), { locale: 'nl' }) // an audit entry by Bea
+
+    await expectCode(deleteUser(as(bea), ann.id), 'FORBIDDEN')
+    await expectCode(deleteUser(as(ann), ann.id), 'CONFLICT') // not yourself
+    await deleteUser(as(ann), bea.id)
+    await expectCode(deleteUser(as(ann), bea.id), 'NOT_FOUND')
+    expect((await listUsers(as(ann), {})).items.map(user => user.email)).toEqual(['ann@example.com'])
+    expect(await test.db.$count(tables.apiTokens)).toBe(0)
+
+    // Her audit entry stays, pointing at no one but keeping her name as the record of who did it.
+    const own = (await listAudit(as(ann), { search: 'admin language' })).items[0]
+    expect(own).toMatchObject({ actorId: null, actorName: 'bea@example.com' })
+    const deletion = (await listAudit(as(ann), { search: 'Deleted a user account' })).items[0]
+    expect(deletion).toMatchObject({ summary: 'Deleted a user account (editor)', targetId: bea.id })
+    expect(JSON.stringify(deletion)).not.toContain('bea@')
+  })
+
+  it('never deletes the last active admin', async () => {
+    const ann = await create('ann@example.com', 'admin')
+    const cli = context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, 'cli')
+    await expectCode(deleteUser(cli, ann.id), 'CONFLICT')
+  })
+
+  it('keeps the admin language each user chose, for emails to them', async () => {
+    const bea = await create('bea@example.com', 'editor')
+    expect(await setOwnLocale(as(bea), { locale: 'nl' })).toMatchObject({ email: 'bea@example.com', locale: 'nl' })
+    expect(await setOwnLocale(as(bea), { locale: 'nl' })).toMatchObject({ locale: 'nl' }) // unchanged: no second entry
+    const entries = (await listAudit(system(), { action: 'users.update', search: 'admin language' })).items
+    expect(entries).toHaveLength(1)
+    await expectCode(setOwnLocale(as(bea), { locale: 'de' } as never), 'VALIDATION')
+    await expectCode(setOwnLocale(anonymous(), { locale: 'en' }), 'UNAUTHORIZED')
   })
 })

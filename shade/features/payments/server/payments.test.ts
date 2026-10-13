@@ -12,7 +12,7 @@ import type { PaymentProvider } from './providers/types'
 
 /** A provider in memory: payments are created open; tests set their status and amount at "the provider". */
 function fakeProvider() {
-  const remote = new Map<string, { status: PaymentStatus, amountCents: number, currency: string }>()
+  const remote = new Map<string, { status: PaymentStatus, amountCents: number, currency: string, refundedCents?: number }>()
   const created: Parameters<PaymentProvider['createPayment']>[0][] = []
   const refunds: { id: string, amountCents: number }[] = []
   const provider: PaymentProvider = {
@@ -79,7 +79,7 @@ describe.skipIf(!TEST_DATABASE_URL)('payments', () => {
     await expect(updatePaymentSettings(context(), { provider: 'mollie', mollieApiKey: 'sk_nope' })).rejects.toMatchObject({ code: 'VALIDATION' })
 
     const view = await updatePaymentSettings(context(), { provider: 'mollie', mollieApiKey: 'test_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' })
-    expect(view).toEqual({ settings: { provider: 'mollie' }, secrets: { mollieApiKey: true }, mode: 'test', configured: true })
+    expect(view).toEqual({ settings: { provider: 'mollie' }, secrets: { mollieApiKey: true }, mode: 'test', configured: true, needKey: 0 })
     expect(JSON.stringify(await test.db.query.serviceSettings.findMany())).not.toContain('test_aaaa')
     // Saving without a key keeps it.
     expect((await updatePaymentSettings(context(), { provider: 'mollie' })).mode).toBe('test')
@@ -167,6 +167,41 @@ describe.skipIf(!TEST_DATABASE_URL)('payments', () => {
     expect(results.map(result => result.status).sort()).toEqual(['fulfilled', 'rejected'])
     expect(fake.refunds).toHaveLength(3)
     expect((await getPaymentById(context(), paymentId)).refundedCents).toBe(2500)
+  })
+
+  it('keeps a refund Mollie made even when recording it failed, and never refunds it twice', async () => {
+    const { paymentId } = await checkout()
+    fake.remote.set('tr_1aaaa', { status: 'paid', amountCents: 2550, currency: 'EUR' })
+    await webhook('tr_1aaaa')
+    // Mollie refunded 1000, but the database update after it was lost.
+    fake.remote.set('tr_1aaaa', { status: 'paid', amountCents: 2550, currency: 'EUR', refundedCents: 1000 })
+    await expect(refundPayment(context(), paymentId, { amountCents: 2000 })).rejects.toMatchObject({ code: 'CONFLICT', message: 'At most 1550 cents can still be refunded' })
+    expect((await getPaymentById(context(), paymentId)).refundedCents).toBe(1000)
+    // The webhook catches up too.
+    fake.remote.set('tr_1aaaa', { status: 'paid', amountCents: 2550, currency: 'EUR', refundedCents: 1500 })
+    await webhook('tr_1aaaa')
+    expect((await getPaymentById(context(), paymentId)).refundedCents).toBe(1500)
+  })
+
+  it('gives two checkouts with the same key at the same moment one payment', async () => {
+    const [first, second] = await Promise.all([checkout('checkout-race'), checkout('checkout-race')])
+    expect(first.paymentId).toBe(second.paymentId)
+    expect((await listPayments(context(), {})).total).toBe(1)
+  })
+
+  it('counts the payments that still need the stored key (decision 3)', async () => {
+    await updatePaymentSettings(context(), { provider: 'mollie', mollieApiKey: 'test_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' })
+    const open = await checkout('need-key-1')
+    const paid = await checkout('need-key-2')
+    fake.remote.set('tr_2aaaa', { status: 'paid', amountCents: 2550, currency: 'EUR' })
+    await webhook('tr_2aaaa')
+    expect((await getPaymentSettings(context())).needKey).toBe(2)
+    // Fully refunded: nothing left to do with it at Mollie.
+    await refundPayment(context(), paid.paymentId, { amountCents: 2550 })
+    fake.remote.set('tr_1aaaa', { status: 'expired', amountCents: 2550, currency: 'EUR' })
+    await webhook('tr_1aaaa')
+    expect(open.paymentId).toBeTruthy()
+    expect((await getPaymentSettings(context())).needKey).toBe(0)
   })
 
   it('refuses checkouts until payments are set up', async () => {

@@ -18,11 +18,14 @@ export const list = defineBlock({
     source: z.union([z.literal(''), z.string().max(100).regex(/^(collection:[a-z][a-z0-9-]*|[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*)$/)]),
     /** The source's settings (sort, limit, filters), validated by the source. */
     parameters: z.record(z.string(), z.unknown()),
+    /** Loads the items on every visit (a server island, decision 0014) instead of at publish. */
+    live: z.boolean().default(false),
     columns: z.enum(['1', '2', '3', '4']),
     /** Shown when the source has no items. */
     empty: shortText(200)
   }),
   fields: [
+    { kind: 'toggle', name: 'live', label: 'Always up to date', help: 'Loads the items when someone visits, instead of when you publish. Needs the site\'s server.' },
     {
       kind: 'select',
       name: 'columns',
@@ -42,7 +45,7 @@ export const list = defineBlock({
     { value: 'cards', label: 'Cards', description: 'Each item on a bordered surface.' }
   ],
   defaultVariant: 'grid',
-  defaultProps: { source: '', parameters: {}, columns: '3', empty: '' },
+  defaultProps: { source: '', parameters: {}, live: false, columns: '3', empty: '' },
   itemTemplate: true,
   nesting: {
     accepts: '*',

@@ -1,0 +1,180 @@
+<script setup lang="ts">
+import type { TableColumn } from '@nuxt/ui'
+import type { Paginated } from '../../../../platform/common'
+import type { User } from '../../../users/shared/auth'
+import type { AuditEntry } from '../../shared/audit'
+
+/**
+ * The audit log (known issue 3.6): who did what and when, newest first, searchable by summary and filterable by
+ * person, action, days and where it came from (admin, API, AI, system). A row opens its details: the action, the
+ * target and the extra data. Summaries are written by the server in English (decision 25). Admins only (`audit.read`).
+ */
+const { t } = useI18n()
+useSeoMeta({ title: () => t('audit.title') })
+
+const search = ref('')
+const via = ref<'all' | AuditEntry['via']>('all')
+const actorId = ref('all')
+const action = ref('all')
+const from = ref('')
+const to = ref('')
+const page = ref(1)
+watch([search, via, actorId, action, from, to], () => {
+  page.value = 1
+})
+const filtered = computed(() => !!(search.value || via.value !== 'all' || actorId.value !== 'all' || action.value !== 'all' || from.value || to.value))
+function clearFilters() {
+  search.value = ''
+  via.value = 'all'
+  actorId.value = 'all'
+  action.value = 'all'
+  from.value = ''
+  to.value = ''
+}
+const query = computed(() => ({
+  search: search.value || undefined,
+  via: via.value === 'all' ? undefined : via.value,
+  actorId: actorId.value === 'all' ? undefined : actorId.value,
+  action: action.value === 'all' ? undefined : action.value,
+  from: from.value || undefined,
+  to: to.value || undefined,
+  page: page.value,
+  perPage: 50
+}))
+const { data: list } = await useFetch<Paginated<AuditEntry>>('/api/audit', {
+  query,
+  default: () => ({ items: [], total: 0, page: 1, perPage: 50 })
+})
+
+// The people (editors, admins, AI users) and the actions recorded so far, for the filters.
+const { data: people } = await useFetch<Paginated<User>>('/api/users', { query: { perPage: 100 }, default: () => ({ items: [], total: 0, page: 1, perPage: 100 }) })
+const { data: actions } = await useFetch<string[]>('/api/audit/actions', { default: () => [] })
+const personItems = computed(() => [{ label: t('audit.filters.everyone'), value: 'all' }, ...people.value.items.map(user => ({ label: user.name, value: user.id }))])
+const actionItems = computed(() => [{ label: t('audit.filters.allActions'), value: 'all' }, ...actions.value.map(value => ({ label: value, value }))])
+const viaItems = computed(() => (['all', 'admin', 'api', 'mcp', 'cli'] as const).map(value => ({ label: t(`audit.via.${value}`), value })))
+const selected = ref<AuditEntry | null>(null)
+const open = computed({
+  get: () => !!selected.value,
+  set: (value: boolean) => {
+    if (!value) selected.value = null
+  }
+})
+
+const UButton = resolveComponent('UButton')
+const columns = computed<TableColumn<AuditEntry>[]>(() => [
+  { accessorKey: 'createdAt', header: t('audit.columns.when'), cell: ({ row }) => new Date(row.original.createdAt).toLocaleString() },
+  { accessorKey: 'actorName', header: t('audit.columns.who'), cell: ({ row }) => row.original.actorName ?? t('audit.nobody') },
+  { accessorKey: 'via', header: t('audit.columns.via'), cell: ({ row }) => t(`audit.via.${row.original.via}`) },
+  { accessorKey: 'summary', header: t('audit.columns.what') },
+  {
+    id: 'details',
+    header: '',
+    cell: ({ row }) => h(UButton, { 'icon': 'i-lucide-info', 'color': 'neutral', 'variant': 'ghost', 'size': 'sm', 'aria-label': t('audit.details'), 'onClick': () => (selected.value = row.original) })
+  }
+])
+</script>
+
+<template>
+  <UDashboardPanel id="audit">
+    <template #header>
+      <UDashboardNavbar :title="t('audit.title')">
+        <template #leading>
+          <UDashboardSidebarCollapse />
+        </template>
+      </UDashboardNavbar>
+    </template>
+
+    <template #body>
+      <div class="flex flex-col gap-2">
+        <div class="flex flex-wrap gap-2">
+          <UInput
+            v-model="search"
+            icon="i-lucide-search"
+            :placeholder="t('audit.search')"
+            :aria-label="t('audit.search')"
+            class="max-w-sm flex-1"
+          />
+          <USelect
+            v-model="actorId"
+            :items="personItems"
+            :aria-label="t('audit.filters.person')"
+            class="w-48"
+          />
+          <USelectMenu
+            v-model="action"
+            :items="actionItems"
+            value-key="value"
+            :aria-label="t('audit.action')"
+            class="w-64"
+          />
+          <USelect
+            v-model="via"
+            :items="viaItems"
+            :aria-label="t('audit.columns.via')"
+            class="w-48"
+          />
+          <UFormField :label="t('audit.filters.from')" class="flex items-center gap-2">
+            <UInput v-model="from" type="date" :max="to || undefined" />
+          </UFormField>
+          <UFormField :label="t('audit.filters.to')" class="flex items-center gap-2">
+            <UInput v-model="to" type="date" :min="from || undefined" />
+          </UFormField>
+          <UButton
+            v-if="filtered"
+            :label="t('audit.filters.clear')"
+            color="neutral"
+            variant="ghost"
+            icon="i-lucide-x"
+            @click="clearFilters"
+          />
+        </div>
+        <p class="text-xs text-muted">
+          {{ t('audit.filters.englishNote') }}
+        </p>
+        <UTable :data="list.items" :columns="columns" :empty="t('audit.empty')" />
+        <UPagination
+          v-if="list.total > list.perPage"
+          v-model:page="page"
+          :items-per-page="list.perPage"
+          :total="list.total"
+        />
+      </div>
+
+      <USlideover v-model:open="open" :title="t('audit.details')">
+        <template #body>
+          <dl v-if="selected" class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+            <dt class="text-muted">
+              {{ t('audit.columns.when') }}
+            </dt>
+            <dd>{{ new Date(selected.createdAt).toLocaleString() }}</dd>
+            <dt class="text-muted">
+              {{ t('audit.columns.who') }}
+            </dt>
+            <dd>{{ selected.actorName ?? t('audit.nobody') }}</dd>
+            <dt class="text-muted">
+              {{ t('audit.columns.via') }}
+            </dt>
+            <dd>{{ t(`audit.via.${selected.via}`) }}</dd>
+            <dt class="text-muted">
+              {{ t('audit.action') }}
+            </dt>
+            <dd class="font-mono">
+              {{ selected.action }}
+            </dd>
+            <dt class="text-muted">
+              {{ t('audit.target') }}
+            </dt>
+            <dd class="font-mono break-all">
+              {{ selected.targetType }}{{ selected.targetId ? ` ${selected.targetId}` : '' }}
+            </dd>
+            <dt class="text-muted">
+              {{ t('audit.columns.what') }}
+            </dt>
+            <dd>{{ selected.summary }}</dd>
+          </dl>
+          <pre v-if="selected?.meta" class="mt-4 overflow-auto rounded-md bg-muted p-3 text-xs">{{ JSON.stringify(selected.meta, null, 2) }}</pre>
+        </template>
+      </USlideover>
+    </template>
+  </UDashboardPanel>
+</template>

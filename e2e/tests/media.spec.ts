@@ -29,6 +29,14 @@ test('keeps a PDF as a document and links it from a Download block', async ({ pa
   await page.getByRole('combobox').filter({ hasText: /All/ }).first().click()
   await page.getByRole('option', { name: 'Documents (PDF)' }).click()
   await expect(tile).toBeVisible()
+  await expect(page.getByText('Drop files here or click to choose')).toBeVisible()
+  // Its details: no pixels or generated sizes for a document.
+  await tile.click()
+  const detail = page.getByRole('dialog', { name: 'prijslijst.pdf' })
+  await expect(detail).toContainText('application/pdf')
+  await expect(detail).not.toContainText('generated sizes')
+  await expect(detail).not.toContainText('×')
+  await detail.getByRole('button', { name: 'Close' }).click()
 
   // A page with a Download block: the file field opens the library with documents only.
   const created = await page.request.post('/api/pages', { data: { title: 'Prijzen', slug: `prijzen-${Date.now()}` } })
@@ -46,4 +54,36 @@ test('keeps a PDF as a document and links it from a Download block', async ({ pa
   await expect(page.getByTestId('autosave-status')).toHaveText(/Saved/, { timeout: 10_000 })
   const draft = await (await page.request.get(`/api/pages/${id}`)).json() as { draft: { content: { type: string, props: { file: { mediaId: string } | null } }[] } }
   expect(draft.draft.content[0]).toMatchObject({ type: 'download', props: { file: { mediaId: expect.any(String) } } })
+})
+
+test('sorts and lists the library, and replaces a file in place', async ({ page }) => {
+  await page.goto('/media')
+  await page.getByRole('button', { name: 'Show as a list' }).click()
+  await expect(page.getByTestId('media-list')).toBeVisible()
+  await page.getByRole('combobox', { name: 'Sort' }).click()
+  await page.getByRole('option', { name: 'Name A–Z' }).click()
+  await expect(page.getByTestId('media-list').getByRole('button').first()).toBeVisible()
+  // Remembered in this browser.
+  await page.reload()
+  await expect(page.getByTestId('media-list')).toBeVisible()
+
+  // The sky picture gets a new file; its alt text stays.
+  const before = (await (await page.request.get('/api/media?search=sky')).json()).items[0] as { id: string, storageKey: string, alt: string }
+  await page.getByTestId('media-list').getByRole('button', { name: /sky/ }).first().click()
+  const detail = page.getByRole('dialog')
+  await detail.getByTestId('media-replace-input').setInputFiles('fixtures/sky.png')
+  await expect(page.getByText('File replaced').first()).toBeVisible()
+  const after = await (await page.request.get(`/api/media/${before.id}`)).json() as { storageKey: string, alt: string }
+  expect(after.storageKey).not.toBe(before.storageKey)
+  expect(after.alt).toBe(before.alt)
+
+  // Cropped in place: the default rectangle keeps the middle 80%.
+  await detail.getByRole('button', { name: 'Crop', exact: true }).click()
+  await detail.getByTestId('media-cropper').getByRole('button', { name: 'Crop image' }).click()
+  await expect(page.getByText('Image cropped').first()).toBeVisible()
+  const cropped = await (await page.request.get(`/api/media/${before.id}`)).json() as { width: number, storageKey: string }
+  expect(cropped.storageKey).not.toBe(after.storageKey)
+
+  await detail.getByRole('button', { name: 'Close' }).click()
+  await page.getByRole('button', { name: 'Show as a grid' }).click()
 })

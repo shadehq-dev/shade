@@ -13,8 +13,9 @@ import { richTextBlock } from './rich-text'
 import { search } from './search'
 import { section } from './section'
 import { spacer } from './spacer'
+import { languageSwitcher } from './language-switcher'
 
-export { accountBlock, cards, downloadBlock, column, columns, cta, faq, formBlock, features, grid, hero, list, richTextBlock, search, section, spacer }
+export { accountBlock, cards, downloadBlock, column, columns, cta, faq, formBlock, features, grid, hero, languageSwitcher, list, richTextBlock, search, section, spacer }
 
 /** Blocks that ship with SHADE, in picker order. Registered by the package entry. */
-export const builtinBlocks = [hero, richTextBlock, cta, features, faq, formBlock, search, section, columns, column, grid, list, cards, downloadBlock, accountBlock, spacer] as const
+export const builtinBlocks = [hero, richTextBlock, cta, features, faq, formBlock, search, section, columns, column, grid, list, cards, downloadBlock, accountBlock, languageSwitcher, spacer] as const

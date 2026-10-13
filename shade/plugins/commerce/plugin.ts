@@ -1,8 +1,9 @@
-import { count, eq } from 'drizzle-orm'
+import { and, count, eq, inArray, isNull, lt, sql } from 'drizzle-orm'
 import { definePlugin } from '../../platform/plugins'
 import { COMMERCE_ACTIONS } from './shared/actions'
 import { commerceBlocks } from './shared/blocks'
 import { categories, products } from './shared/collections'
+import { SHIPPING_COUNTRIES } from './shared/schema'
 import {
   commerceOrderLines,
   commerceOrderNumbers,
@@ -10,10 +11,9 @@ import {
   commerceReservations,
   commerceStock
 } from './server/commerce.sql'
-import { listOrdersTool } from './server/mcp'
 import { productsSource } from './server/products'
 import { routes } from './server/routes'
-import { onPaymentStatus, releaseExpiredReservations } from './server/service'
+import { onPaymentStatus, releaseExpiredReservations, uniqueSkus } from './server/service'
 
 export * from './shared/actions'
 export * from './shared/blocks'
@@ -35,14 +35,47 @@ export default definePlugin({
   settings: {
     fields: [
       { kind: 'number', name: 'shippingCents', label: 'commerce.settings.shippingCents', help: 'commerce.settings.shippingCentsHelp', min: 0, max: 100_000, defaultValue: 0 },
+      {
+        kind: 'repeater',
+        name: 'shippingCountries',
+        label: 'commerce.settings.shippingCountries',
+        help: 'commerce.settings.shippingCountriesHelp',
+        max: 14,
+        itemLabel: 'country',
+        addLabel: 'commerce.settings.addShippingCountry',
+        fields: [
+          { kind: 'select', name: 'country', label: 'commerce.settings.country', required: true, options: SHIPPING_COUNTRIES.map(code => ({ label: `commerce.countries.${code}`, value: code })) },
+          { kind: 'number', name: 'cents', label: 'commerce.settings.countryCents', required: true, min: 0, max: 100_000 }
+        ]
+      },
+      {
+        // Decision 0030: a surcharge on top of the shipping above, from a parcel weight.
+        kind: 'repeater',
+        name: 'shippingWeights',
+        label: 'commerce.settings.shippingWeights',
+        help: 'commerce.settings.shippingWeightsHelp',
+        max: 10,
+        itemLabel: 'fromGrams',
+        addLabel: 'commerce.settings.addShippingWeight',
+        fields: [
+          { kind: 'number', name: 'fromGrams', label: 'commerce.settings.fromGrams', required: true, min: 1, max: 1_000_000 },
+          { kind: 'number', name: 'cents', label: 'commerce.settings.weightCents', required: true, min: 0, max: 100_000 }
+        ]
+      },
+      { kind: 'number', name: 'freeShippingFromCents', label: 'commerce.settings.freeShippingFromCents', help: 'commerce.settings.freeShippingFromCentsHelp', min: 0, max: 10_000_000, defaultValue: 0 },
       { kind: 'number', name: 'reservationMinutes', label: 'commerce.settings.reservationMinutes', help: 'commerce.settings.reservationMinutesHelp', min: 5, max: 1440, defaultValue: 30 },
       { kind: 'text', name: 'confirmationPath', label: 'commerce.settings.confirmationPath', help: 'commerce.settings.confirmationPathHelp', maxLength: 200 },
-      { kind: 'textarea', name: 'notify', label: 'commerce.settings.notify', help: 'commerce.settings.notifyHelp', maxLength: 1000 }
+      { kind: 'textarea', name: 'notify', label: 'commerce.settings.notify', help: 'commerce.settings.notifyHelp', maxLength: 1000 },
+      { kind: 'toggle', name: 'oss', label: 'commerce.settings.oss', help: 'commerce.settings.ossHelp', defaultValue: false },
+      { kind: 'toggle', name: 'businessCustomers', label: 'commerce.settings.businessCustomers', help: 'commerce.settings.businessCustomersHelp', defaultValue: false },
+      { kind: 'toggle', name: 'requireTerms', label: 'commerce.settings.requireTerms', help: 'commerce.settings.requireTermsHelp', defaultValue: false }
     ]
   },
 
   collections: [categories, products],
   dataSources: [productsSource],
+  // A SKU belongs to one product: stock is kept per SKU.
+  publishChecks: { 'commerce-products': uniqueSkus },
 
   db: {
     tables: { commerceOrders, commerceOrderLines, commerceStock, commerceReservations, commerceOrderNumbers },
@@ -58,7 +91,8 @@ export default definePlugin({
       { path: '/plugins/commerce/orders', name: 'commerce-orders', file: 'admin/OrdersPage.vue' }
     ],
     sidebar: [
-      { label: 'commerce.sidebar.orders', icon: 'i-lucide-shopping-bag', to: '/plugins/commerce/orders', requires: 'commerce.orders.read' }
+      // The badge: paid orders not marked shipped yet (decision 12).
+      { label: 'commerce.sidebar.orders', icon: 'i-lucide-shopping-bag', to: '/plugins/commerce/orders', requires: 'commerce.orders.read', badge: '/orders/to-ship-count' }
     ]
   },
 
@@ -81,9 +115,44 @@ export default definePlugin({
 
   blocks: { definitions: commerceBlocks },
 
-  mcp: { tools: [listOrdersTool] },
-
   jobs: [
     { name: 'release-reservations', intervalMs: 60_000, run: async (ctx) => { await releaseExpiredReservations(ctx) } }
+  ],
+
+  // Orders are bookkeeping records: Dutch law keeps them seven years (decision 0026). Lines and reservations go
+  // with their order.
+  retention: [
+    {
+      key: 'orders',
+      label: 'commerce.retention.orders',
+      help: 'commerce.retention.ordersHelp',
+      defaultDays: 2557,
+      minDays: 2557,
+      purge: async (db, before) => (await db.delete(commerceOrders).where(lt(commerceOrders.createdAt, before)).returning({ id: commerceOrders.id })).length
+    },
+    // An order never paid (failed, expired, cancelled before payment) is no bookkeeping record: it goes much sooner
+    // (decision 27). A pending order is still waiting for its payment, and anything paid stays seven years.
+    {
+      key: 'unpaid-orders',
+      label: 'commerce.retention.unpaidOrders',
+      help: 'commerce.retention.unpaidOrdersHelp',
+      defaultDays: 90,
+      minDays: 30,
+      purge: async (db, before) => (await db.delete(commerceOrders)
+        .where(and(isNull(commerceOrders.paidAt), inArray(commerceOrders.status, ['failed', 'expired', 'cancelled']), lt(commerceOrders.createdAt, before)))
+        .returning({ id: commerceOrders.id })).length
+    }
+  ],
+
+  // What a person can ask to see (decision 0019). Orders are bookkeeping records: the law keeps them seven years,
+  // after which retention deletes them; a request to delete them is counted, not carried out.
+  personalData: [
+    {
+      key: 'orders',
+      label: 'commerce.privacy.orders',
+      keepReason: 'commerce.privacy.ordersKept',
+      find: async (ctx, email) => (await ctx.db.select().from(commerceOrders).where(sql`lower(${commerceOrders.email}) = ${email}`))
+        .map(row => ({ number: row.number, status: row.status, name: row.name, email: row.email, shippingAddress: row.shippingAddress, totalCents: row.totalCents, vat: row.vat, terms: row.terms, createdAt: row.createdAt.toISOString(), paidAt: row.paidAt?.toISOString() ?? null }))
+    }
   ]
 })

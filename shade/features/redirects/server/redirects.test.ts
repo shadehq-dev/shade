@@ -6,7 +6,8 @@ import { noopHooks } from '../../../platform/hooks'
 import { registerCollectionActions, resetPermissions } from '../../../platform/permissions'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { builtinCollections, clearCollections, registerCollections } from '../../entries/shared'
-import { createPage, publishPage, updatePageMeta } from '../../pages/server/pages'
+import { tables } from '../../../platform/db'
+import { createPage, deletePage, publishPage, unpublishPage, updatePageMeta } from '../../pages/server/pages'
 import { createRedirect, deleteRedirect, listPublicRedirects, listRedirects } from './redirects'
 
 describe.skipIf(!TEST_DATABASE_URL)('redirects', () => {
@@ -50,11 +51,14 @@ describe.skipIf(!TEST_DATABASE_URL)('redirects', () => {
 
     await expect(createRedirect(context(), { from: 'zonder-slash', to: '/x' })).rejects.toMatchObject({ code: 'VALIDATION' })
     await expect(createRedirect(context(), { from: '/a?b=1', to: '/x' })).rejects.toMatchObject({ code: 'VALIDATION' })
+    // Written as visitors see it: a `%` code would break the site build.
+    await expect(createRedirect(context(), { from: '/50%25-korting', to: '/x' })).rejects.toMatchObject({ code: 'VALIDATION' })
+    expect(await createRedirect(context(), { from: '/café', to: '/x' })).toMatchObject({ from: '/café' })
     await expect(createRedirect(context(), { from: '/zelf', to: '/zelf' })).rejects.toMatchObject({ code: 'VALIDATION' })
     await expect(createRedirect(context('ai'), { from: '/x', to: '/y' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
 
     await deleteRedirect(context(), created.id)
-    expect(await paths()).toEqual(['/actie → https://example.org/actie'])
+    expect(await paths()).toEqual(['/actie → https://example.org/actie', '/café → /x'])
   })
 
   it('never makes chains or loops', async () => {
@@ -79,5 +83,39 @@ describe.skipIf(!TEST_DATABASE_URL)('redirects', () => {
     await updatePageMeta(context(), page.id, { slug: 'over-ons' })
     await publishPage(context(), page.id, {})
     expect(await paths()).toEqual(['/wie-we-zijn → /over-ons'])
+  })
+
+  it('refuses a hand-made redirect from the path of a published page', async () => {
+    const page = await createPage(context(), { title: 'Contact', slug: 'contact' })
+    await publishPage(context(), page.id, {})
+    await expect(createRedirect(context(), { from: '/contact', to: '/elders' })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'from' }] })
+    // Unpublished, the path is free again.
+    await unpublishPage(context(), page.id)
+    expect(await createRedirect(context(), { from: '/contact', to: '/elders' })).toMatchObject({ from: '/contact' })
+  })
+
+  it('flags redirects whose target has no published page, and keeps them (decision 0012)', async () => {
+    const page = await createPage(context(), { title: 'Nieuw', slug: 'nieuw' })
+    await publishPage(context(), page.id, {})
+    await createRedirect(context(), { from: '/oud', to: '/nieuw' })
+    await createRedirect(context(), { from: '/typfout', to: '/bestaat-niet' })
+    await createRedirect(context(), { from: '/extern', to: 'https://example.org/' })
+    await createRedirect(context(), { from: '/mijn-account', to: '/account' })
+    const offline = async () => Object.fromEntries((await listRedirects(context(), {})).items.map(redirect => [redirect.from, redirect.targetOffline]))
+    expect(await offline()).toEqual({ '/oud': false, '/typfout': true, '/extern': false, '/mijn-account': false })
+
+    await unpublishPage(context(), page.id)
+    expect(await offline()).toMatchObject({ '/oud': true })
+    expect(await paths()).toContain('/oud → /nieuw')
+  })
+
+  it('forgets where a deleted page was public', async () => {
+    const page = await createPage(context(), { title: 'Weg', slug: 'weg' })
+    await publishPage(context(), page.id, {})
+    const keys = async () => (await test.db.select().from(tables.publicPaths)).map(row => row.key)
+    expect(await keys()).toContain(`${page.id}:nl`)
+    await unpublishPage(context(), page.id)
+    await deletePage(context(), page.id)
+    expect(await keys()).not.toContain(`${page.id}:nl`)
   })
 })

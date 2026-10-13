@@ -1,5 +1,5 @@
-import { tables } from '../../../platform/db'
-import { ChangePasswordInput, CreateApiTokenInput, CreateUserInput, LoginInput, PasswordConfirmInput, TwoFactorCodeInput, UpdateUserInput, UserListQuery, type Actor, type ApiToken, type ApiTokenScope, type CreatedApiToken, type LoginResponse, type TwoFactorSetup, type User } from '../shared/auth'
+import { tables, type DbOrTx } from '../../../platform/db'
+import { AdminLocale, ChangePasswordInput, UpdateOwnProfileInput, CreateApiTokenInput, SetOwnLocaleInput, CreateUserInput, LoginInput, PasswordConfirmInput, TwoFactorCodeInput, UpdateUserInput, UserListQuery, type Actor, type ApiToken, type ApiTokenScope, type CreatedApiToken, type LoginResponse, type TwoFactorSetup, type User } from '../shared/auth'
 import type { Paginated } from '../../../platform/common'
 import { APIError } from 'better-auth/api'
 import { and, asc, count, desc, eq, ilike, isNull, lt, or } from 'drizzle-orm'
@@ -11,6 +11,8 @@ import { conflict, notFound, parseInput, unauthorized, validation } from '../../
 import { assertCan } from '../../../platform/permissions'
 import { isUniqueViolation, likePattern, normalizeUuid, pageOf, toIso, toIsoOrNull } from '../../../platform/service-helpers'
 import { recordAudit } from '../../audit/server/audit'
+import { isEmailConfigured } from '../../email/server/email'
+import { sendInvitation } from './password-links'
 
 /** API tokens record `last_used_at` at most this often. */
 const TOKEN_TOUCH_INTERVAL_MS = 60_000
@@ -36,6 +38,7 @@ const publicUserColumns = {
   active: tables.users.active,
   twoFactorEnabled: tables.users.twoFactorEnabled,
   lastLoginAt: tables.users.lastLoginAt,
+  locale: tables.users.locale,
   createdAt: tables.users.createdAt,
   updatedAt: tables.users.updatedAt
 }
@@ -61,6 +64,7 @@ function toUser(row: Pick<UserRow, keyof typeof publicUserColumns>): User {
     active: row.active,
     twoFactorEnabled: row.twoFactorEnabled,
     lastLoginAt: toIsoOrNull(row.lastLoginAt),
+    locale: AdminLocale.safeParse(row.locale).data ?? null,
     createdAt: toIso(row.createdAt),
     updatedAt: toIso(row.updatedAt)
   }
@@ -192,12 +196,14 @@ export async function disableTwoFactor(ctx: ServiceContext, auth: EditorAuth, in
 
 /**
  * Removes another editor's two-factor (lost phone, no backup codes left). Permission `users.manage`; they sign in
- * with their password next time and can set it up again. Audits `users.security`.
+ * with their password next time and can set it up again. Not for one's own account (CONFLICT: that is turned off on
+ * the Account page, with the password). Audits `users.security`.
  */
 export async function resetTwoFactor(ctx: ServiceContext, id: string): Promise<User> {
   assertCan(ctx.actor, 'users.manage')
   const userId = normalizeUuid(id)
   if (!userId) throw notFound('User not found')
+  if (userId === ctx.actor!.id.toLowerCase()) throw conflict('Turn off your own two-factor on your Account page')
   return ctx.db.transaction(async (tx) => {
     const [updated] = await tx.update(tables.users).set({ twoFactorEnabled: false }).where(eq(tables.users.id, userId)).returning(publicUserColumns)
     if (!updated) throw notFound('User not found')
@@ -272,7 +278,8 @@ export async function resolveApiToken(
       eq(tables.apiTokens.id, row.id),
       or(isNull(tables.apiTokens.lastUsedAt), lt(tables.apiTokens.lastUsedAt, new Date(Date.now() - TOKEN_TOUCH_INTERVAL_MS)))
     ))
-  return actorOf(row.user)
+  // A read token only reads, whatever its owner may do (see `can`).
+  return row.scope === 'read' ? { ...actorOf(row.user), readOnly: true } : actorOf(row.user)
 }
 
 /**
@@ -286,6 +293,45 @@ export async function getCurrentUser(ctx: ServiceContext): Promise<User> {
   const [user] = id ? await ctx.db.select(publicUserColumns).from(tables.users).where(eq(tables.users.id, id)) : []
   if (!user) throw notFound('User not found')
   return toUser(user)
+}
+
+/**
+ * Saves the signed-in user's admin language (any role; it is their own preference). Emails to them use it
+ * (`languageGroups` in the email service). Nothing happens when it did not change; otherwise audited as
+ * `users.update` on themselves.
+ */
+export async function setOwnLocale(ctx: ServiceContext, input: SetOwnLocaleInput): Promise<User> {
+  if (!ctx.actor) throw unauthorized()
+  const { locale } = parseInput(SetOwnLocaleInput, input)
+  const id = normalizeUuid(ctx.actor.id)
+  if (!id) throw notFound('User not found')
+  await ctx.db.transaction(async (tx) => {
+    const [row] = await tx.select({ locale: tables.users.locale }).from(tables.users).where(eq(tables.users.id, id))
+    if (!row) throw notFound('User not found')
+    if (row.locale === locale) return
+    await tx.update(tables.users).set({ locale }).where(eq(tables.users.id, id))
+    await recordAudit(tx, ctx, { action: 'users.update', targetType: 'user', targetId: id, summary: `Set their admin language to ${locale === 'nl' ? 'Dutch' : 'English'}`, meta: { locale } })
+  })
+  return getCurrentUser(ctx)
+}
+
+/**
+ * Changes the signed-in user's own name (decision 17; any role with an account). Nothing happens when it did not
+ * change; otherwise audited as `users.update` on themselves. Their email changes with `requestEmailChange`.
+ */
+export async function updateOwnProfile(ctx: ServiceContext, input: UpdateOwnProfileInput): Promise<User> {
+  if (!ctx.actor) throw unauthorized()
+  const { name } = parseInput(UpdateOwnProfileInput, input)
+  const id = normalizeUuid(ctx.actor.id)
+  if (!id) throw notFound('User not found')
+  await ctx.db.transaction(async (tx) => {
+    const [row] = await tx.select({ name: tables.users.name }).from(tables.users).where(eq(tables.users.id, id))
+    if (!row) throw notFound('User not found')
+    if (row.name === name) return
+    await tx.update(tables.users).set({ name }).where(eq(tables.users.id, id))
+    await recordAudit(tx, ctx, { action: 'users.update', targetType: 'user', targetId: id, summary: `Changed their name to ${name}`, meta: { from: row.name, to: name } })
+  })
+  return getCurrentUser(ctx)
 }
 
 /**
@@ -319,17 +365,24 @@ export async function listUsers(ctx: ServiceContext, query: z.input<typeof UserL
  * - `ai` users must not have a password (VALIDATION); others without a password cannot log in until an admin
  *   sets one via `changePassword`.
  * - Audits `users.manage` "Created user <email> (<role>)". Never puts the password in meta.
+ * - `invite` (decision 16): emails the invitation right after creating (`sendInvitation`). Only for a user without a
+ *   password who is not an AI user (VALIDATION); CONFLICT before anything is created when email is not set up.
  */
 export async function createUser(ctx: ServiceContext, input: CreateUserInput): Promise<User> {
   assertCan(ctx.actor, 'users.manage')
-  const { email, name, role, password } = parseInput(CreateUserInput, input)
+  const { email, name, role, password, invite } = parseInput(CreateUserInput, input)
   if (role === 'ai' && password !== undefined) {
     throw validation('Invalid input', [{ path: 'password', message: 'AI users cannot have a password' }])
   }
+  if (invite && (role === 'ai' || password !== undefined)) {
+    throw validation('Invalid input', [{ path: 'invite', message: 'Only a user without a password can be invited' }])
+  }
+  if (invite && !await isEmailConfigured(ctx.db)) throw conflict('Set up email first')
   const passwordHash = password === undefined ? null : await hashPassword(password)
 
+  let user: User
   try {
-    return await ctx.db.transaction(async (tx) => {
+    user = await ctx.db.transaction(async (tx) => {
       const [created] = await tx.insert(tables.users).values({ email, name, role }).returning(publicUserColumns)
       if (passwordHash) {
         await tx.insert(tables.authAccounts).values({ accountId: created!.id, providerId: 'credential', userId: created!.id, password: passwordHash })
@@ -347,6 +400,8 @@ export async function createUser(ctx: ServiceContext, input: CreateUserInput): P
     if (isUniqueViolation(error, 'users_email_unique')) throw duplicateEmail()
     throw error
   }
+  if (invite) await sendInvitation(ctx, user.id)
+  return user
 }
 
 /**
@@ -428,6 +483,47 @@ export async function updateUser(ctx: ServiceContext, id: string, input: UpdateU
 }
 
 /**
+ * Sets a user's password without asking for the current one (an admin's "Set password", an emailed link): stores
+ * the hash as Better Auth's credential and ends every session of the user. Callers check who may do this.
+ */
+export async function setPasswordOf(tx: DbOrTx, userId: string, newPassword: string): Promise<void> {
+  const passwordHash = await hashPassword(newPassword)
+  const updated = await tx.update(tables.authAccounts).set({ password: passwordHash, updatedAt: new Date() }).where(credential(userId)).returning({ id: tables.authAccounts.id })
+  if (!updated.length) await tx.insert(tables.authAccounts).values({ accountId: userId, providerId: 'credential', userId, password: passwordHash })
+  await tx.delete(tables.authSessions).where(eq(tables.authSessions.userId, userId))
+}
+
+/**
+ * Deletes a user account for good (GDPR erasure; known issue 2.7).
+ * - Permission: `users.manage`. NOT_FOUND for unknown id. You cannot delete yourself (CONFLICT).
+ * - **Never removes the last admin**: the active admins are locked as in `updateUser`; deleting the last one is a
+ *   CONFLICT.
+ * - Their sessions, sign-in records, two-factor, passkeys and API tokens go with the row (on delete cascade). What
+ *   they made stays: content, media and audit entries keep their work but point at no one (on delete set null);
+ *   audit entries keep the name they had then, as the record of who did what.
+ * - Audits `users.manage` without their name or address (the account is gone; its personal data should be too).
+ */
+export async function deleteUser(ctx: ServiceContext, id: string): Promise<void> {
+  assertCan(ctx.actor, 'users.manage')
+  const userId = normalizeUuid(id)
+  if (!userId) throw notFound('User not found')
+  if (ctx.actor.id === userId) throw conflict('You cannot delete your own account')
+  await ctx.db.transaction(async (tx) => {
+    const activeAdmins = await tx.select({ id: tables.users.id }).from(tables.users)
+      .where(and(eq(tables.users.role, 'admin'), eq(tables.users.active, true)))
+      .orderBy(asc(tables.users.id))
+      .for('update')
+    const [before] = await tx.select({ role: tables.users.role, active: tables.users.active }).from(tables.users).where(eq(tables.users.id, userId)).for('update')
+    if (!before) throw notFound('User not found')
+    if (before.role === 'admin' && before.active && !activeAdmins.some(admin => admin.id !== userId)) {
+      throw conflict('At least one active admin is required')
+    }
+    await tx.delete(tables.users).where(eq(tables.users.id, userId))
+    await recordAudit(tx, ctx, { action: 'users.manage', targetType: 'user', targetId: userId, summary: `Deleted a user account (${before.role})` })
+  })
+}
+
+/**
  * Changes a password.
  * - Own password (`userId` omitted or equal to the actor): requires a correct `currentPassword`
  *   (VALIDATION on `currentPassword` otherwise). No action permission needed. Better Auth revokes the caller's
@@ -466,12 +562,7 @@ export async function changePassword(
       throw error
     }
   } else {
-    const passwordHash = await hashPassword(newPassword)
-    await ctx.db.transaction(async (tx) => {
-      const updated = await tx.update(tables.authAccounts).set({ password: passwordHash, updatedAt: new Date() }).where(credential(targetId)).returning({ id: tables.authAccounts.id })
-      if (!updated.length) await tx.insert(tables.authAccounts).values({ accountId: targetId, providerId: 'credential', userId: targetId, password: passwordHash })
-      await tx.delete(tables.authSessions).where(eq(tables.authSessions.userId, targetId))
-    })
+    await ctx.db.transaction(tx => setPasswordOf(tx, targetId, newPassword))
   }
   await recordAudit(ctx.db, ctx, {
     action: 'users.password',

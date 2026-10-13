@@ -50,7 +50,9 @@
       "payments": "Betalingen",
       "visitors": "Bezoekers",
       "formSubmissions": "Formulierinzendingen",
-      "analytics": "Statistieken"
+      "analytics": "Statistieken",
+      "privacy": "Persoonsgegevens",
+      "audit": "Auditlog"
     },
     "dashboard": {
       "title": "Dashboard",
@@ -83,7 +85,9 @@
     },
     "error": {
       "title": "Pagina niet gevonden",
-      "description": "Sorry, deze pagina kon niet worden gevonden."
+      "description": "Sorry, deze pagina kon niet worden gevonden.",
+      "pluginOff": "Deze plug-in staat uit.",
+      "forbidden": "Je hebt geen toegang tot deze pagina."
     },
     "unsaved": {
       "title": "Verlaten zonder op te slaan?",
@@ -135,21 +139,26 @@
         "expand": "Uitklappen",
         "moveUp": "Omhoog",
         "moveDown": "Omlaag",
-        "max": "Maximum van {max} bereikt."
+        "max": "Maximum van {max} bereikt.",
+        "min": "Minimaal {min} nodig om te publiceren."
       },
       "richText": {
         "bold": "Vet",
         "italic": "Cursief",
         "underline": "Onderstrepen",
         "code": "Code",
-        "heading": "Kop",
+        "headingLevel": "Kop {level}",
         "bulletList": "Opsomming",
         "orderedList": "Genummerde lijst",
         "blockquote": "Citaat",
         "link": "Link"
       },
       "sameInEveryLanguage": "Hetzelfde in elke taal. Wijzig dit in het {language}.",
-      "notTranslated": "Nog niet vertaald: toont de tekst in het {language}"
+      "notTranslated": "Nog niet vertaald: toont de tekst in het {language}",
+      "select": {
+        "clear": "Keuze wissen"
+      },
+      "lineTranslation": "Vertaling van {line}"
     }
   }
 }

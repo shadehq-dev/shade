@@ -1,8 +1,10 @@
 import '../plugins'
 import { SHADE_API_TOKEN, SHADE_API_URL } from 'astro:env/server'
-import { getBlock, isDataBlock, type RenderContext } from '@shadecms/shade/blocks'
+import type { RenderContext } from '@shadecms/shade/blocks'
 import { toPublicForm, type BlockNode, type DataResult, type FormData, type PublicForm, type PublicPage, type PublicSiteData } from '@shadecms/shade/schema'
 import { createShadeClient, ShadeApiError } from '@shadecms/shade/sdk'
+import { dataBlocksIn } from './data-blocks'
+import { siteUrlMismatch } from './site-url'
 
 export const shade = createShadeClient({ baseUrl: SHADE_API_URL, token: SHADE_API_TOKEN })
 
@@ -15,7 +17,12 @@ const sites = new Map<string, Promise<PublicSiteData>>()
 export function getSiteData(locale?: string): Promise<PublicSiteData> {
   const key = locale ?? ''
   if (!sites.has(key)) {
-    sites.set(key, shade.site(locale).catch((error: unknown) => {
+    sites.set(key, shade.site(locale).then((site) => {
+      // Once per build: the two places the site's address comes from should agree.
+      const warning = !key ? siteUrlMismatch(import.meta.env.SITE, site.settings.siteUrl) : null
+      if (warning) console.warn(`[site] ${warning}`)
+      return site
+    }, (error: unknown) => {
       if (locale && error instanceof ShadeApiError && error.status === 404) return getSiteData()
       throw error
     }))
@@ -28,14 +35,7 @@ export function getSiteData(locale?: string): Promise<PublicSiteData> {
  * source that is gone (a switched-off plugin) shows no items; other errors fail the build.
  */
 export async function resolveData(blocks: readonly BlockNode[], locale?: string): Promise<Record<string, DataResult>> {
-  const lists: BlockNode[] = []
-  const visit = (nodes: readonly BlockNode[]) => nodes.forEach((node) => {
-    const definition = getBlock(node.type)
-    if (definition && isDataBlock(definition) && typeof node.props.source === 'string' && node.props.source) lists.push(node)
-    else if (node.children) visit(node.children)
-  })
-  visit(blocks)
-  const entries = await Promise.all(lists.map(async (node) => {
+  const entries = await Promise.all(dataBlocksIn(blocks).map(async (node) => {
     try {
       return [node.id, await shade.data(node.props.source as string, (node.props.parameters ?? {}) as Record<string, unknown>, locale)] as const
     } catch (error) {
@@ -78,6 +78,19 @@ export function renderContext(page: PublicPage, site: PublicSiteData, preview = 
     preview,
     data,
     pageId: page.id,
-    locale: page.locale
+    locale: page.locale,
+    alternates: page.alternates,
+    visitorAccounts: site.visitorAccounts,
+    accountPath: page.locale === site.settings.languages.default ? '/account' : `/${page.locale}/account`
   }
+}
+
+/**
+ * The not-found page's entries in every language: the published page whose default-language slug is `404`, found by
+ * its id, so a translated slug (`/en/not-found`) still counts as the not-found page (known issue 3.7).
+ */
+export async function notFoundPages(): Promise<Awaited<ReturnType<typeof shade.pages>>> {
+  const [pages, site] = await Promise.all([shade.pages(), getSiteData()])
+  const id = pages.find(page => page.slug === '404' && page.locale === site.settings.languages.default)?.id
+  return id ? pages.filter(page => page.id === id) : []
 }

@@ -1,3 +1,4 @@
+import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../platform/context'
 import { tables } from '../../../platform/db'
@@ -7,7 +8,7 @@ import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { updateEmailSettings } from '../../email/server/email'
 import { createEditorAuth } from '../../users/server/auth'
 import { createVisitorAuth, type VisitorMail } from './auth'
-import { deleteVisitor, getVisitorAccountSettings, isVisitorAccountsOn, listVisitors, updateVisitorAccountSettings } from './visitors'
+import { deleteVisitor, getVisitorAccountSettings, isVisitorAccountsOn, linkLanguage, listVisitors, resendVisitorConfirmation, signOutVisitor, updateVisitor, updateVisitorAccountSettings } from './visitors'
 
 const SECRET = 'a-test-secret-that-is-long-enough-to-use'
 const SITE = 'http://localhost:4321'
@@ -39,7 +40,7 @@ describe.skipIf(!TEST_DATABASE_URL)('visitor accounts', () => {
     hooks: noopHooks
   })
 
-  const auth = () => createVisitorAuth({ db: test.db, secret: SECRET, baseURL: API, siteOrigin: SITE, sendMail: async mail => void mails.push(mail), rateLimit: false })
+  const auth = () => createVisitorAuth({ db: test.db, secret: SECRET, baseURL: API, siteOrigin: SITE, sendMail: async mail => void mails.push(mail) })
   const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
     auth().handler(new Request(`${API}/api/visitor/auth${path}`, { method: 'POST', headers: { 'content-type': 'application/json', 'origin': SITE, ...headers }, body: JSON.stringify(body) }))
   const get = (path: string, headers: Record<string, string> = {}) =>
@@ -50,6 +51,8 @@ describe.skipIf(!TEST_DATABASE_URL)('visitor accounts', () => {
   it('signs up, confirms by email, then signs in; an unconfirmed visitor cannot', async () => {
     expect((await post('/sign-up/email', { name: 'Ann de Vries', email: 'Ann@Example.org', password: 'een-lang-wachtwoord', callbackURL: `${SITE}/account` })).ok).toBe(true)
     expect(mails).toMatchObject([{ kind: 'verify', to: 'ann@example.org', name: 'Ann de Vries' }])
+    // The way back is in the link: the email's language comes from it (linkLanguage).
+    expect(new URL(mails[0]!.url).searchParams.get('callbackURL')).toBe(`${SITE}/account`)
 
     const refused = await post('/sign-in/email', { email: 'ann@example.org', password: 'een-lang-wachtwoord' })
     expect(refused.status).toBe(403)
@@ -66,11 +69,29 @@ describe.skipIf(!TEST_DATABASE_URL)('visitor accounts', () => {
     expect(cookiesOf(signedIn)).toMatch(/^shade_visitor\.session_token=/)
   })
 
+  it('lets visitors delete their own account, audited; a stale session needs the password', async () => {
+    await post('/sign-up/email', { name: 'Ann', email: 'ann@example.org', password: 'een-lang-wachtwoord' })
+    await get(new URL(mails[0]!.url).pathname.replace('/api/visitor/auth', '') + new URL(mails[0]!.url).search)
+    const cookie = cookiesOf(await post('/sign-in/email', { email: 'ann@example.org', password: 'een-lang-wachtwoord' }))
+
+    // A session signed in two hours ago is not fresh: deleting needs the password then.
+    await test.db.update(tables.visitorSessions).set({ createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000) })
+    expect((await post('/delete-user', {}, { cookie })).ok).toBe(false)
+    expect(await test.db.$count(tables.visitors)).toBe(1)
+    expect((await post('/delete-user', { password: 'een-lang-wachtwoord' }, { cookie })).ok).toBe(true)
+    expect(await test.db.$count(tables.visitors)).toBe(0)
+
+    const [entry] = await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.targetType, 'visitor'))
+    expect(entry).toMatchObject({ summary: 'A visitor deleted their own account', via: 'api', actorId: null })
+    expect(JSON.stringify(entry)).not.toContain('ann@example.org')
+  })
+
   it('resets a forgotten password by email', async () => {
     await post('/sign-up/email', { name: 'Ann', email: 'ann@example.org', password: 'een-lang-wachtwoord' })
     await test.db.update(tables.visitors).set({ emailVerified: true })
     expect((await post('/request-password-reset', { email: 'ann@example.org', redirectTo: `${SITE}/account` })).ok).toBe(true)
     const reset = mails.find(mail => mail.kind === 'reset')!
+    expect(new URL(reset.url).searchParams.get('callbackURL')).toBe(`${SITE}/account`)
     // The link leads to the site with a token; the site posts the new password with it.
     const landing = await get(new URL(reset.url).pathname.replace('/api/visitor/auth', '') + new URL(reset.url).search)
     const token = new URL(landing.headers.get('location')!).searchParams.get('token')!
@@ -105,5 +126,41 @@ describe.skipIf(!TEST_DATABASE_URL)('visitor accounts', () => {
     await deleteVisitor(ctx(), bob.id)
     expect((await listVisitors(ctx(), {})).total).toBe(1)
     await expect(deleteVisitor(ctx(), bob.id)).rejects.toMatchObject({ code: 'NOT_FOUND' })
+  })
+
+  it('lets admins help a visitor: resend the confirmation, confirm by hand, correct the name, sign them out', async () => {
+    await post('/sign-up/email', { name: 'Ann de Vris', email: 'ann@example.org', password: 'een-lang-wachtwoord', callbackURL: `${SITE}/account` })
+    const ann = (await listVisitors(ctx(), {})).items[0]!
+    expect(ann).toMatchObject({ emailVerified: false, sessions: 0 })
+
+    // The email never arrived: send it again (the route passes Better Auth's sender in).
+    const sent: string[] = []
+    await resendVisitorConfirmation(ctx(), ann.id, async email => void sent.push(email))
+    expect(sent).toEqual(['ann@example.org'])
+    await expect(resendVisitorConfirmation(ctx('editor'), ann.id, async () => {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
+
+    // Or confirmed by hand, and the typo in the name corrected.
+    expect(await updateVisitor(ctx(), ann.id, { name: 'Ann de Vries', emailVerified: true })).toMatchObject({ name: 'Ann de Vries', emailVerified: true })
+    await expect(resendVisitorConfirmation(ctx(), ann.id, async () => {})).rejects.toMatchObject({ code: 'CONFLICT' })
+
+    // Signed in on a shared computer: end every session.
+    expect((await post('/sign-in/email', { email: 'ann@example.org', password: 'een-lang-wachtwoord' })).ok).toBe(true)
+    expect((await listVisitors(ctx(), {})).items[0]!.sessions).toBe(1)
+    expect(await signOutVisitor(ctx(), ann.id)).toEqual({ ended: 1 })
+    expect((await listVisitors(ctx(), {})).items[0]!.sessions).toBe(0)
+
+    const audit = await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.targetId, ann.id))
+    expect(audit.map(entry => entry.action).sort()).toEqual(['visitors.confirmation', 'visitors.sign-out', 'visitors.update'])
+    expect(JSON.stringify(audit)).not.toContain('ann@example.org')
+  })
+})
+
+describe('linkLanguage', () => {
+  const languages = { default: 'nl', others: [{ code: 'en' }] }
+  it('writes visitor emails in the language of the page they came from', () => {
+    expect(linkLanguage('https://www.example.org/api/visitor/auth/verify-email?token=x&callbackURL=https%3A%2F%2Fwww.example.org%2Fen%2Faccount', languages)).toBe('en')
+    expect(linkLanguage('https://www.example.org/api/visitor/auth/verify-email?token=x&callbackURL=https%3A%2F%2Fwww.example.org%2Faccount', languages)).toBe('nl')
+    expect(linkLanguage('https://www.example.org/api/visitor/auth/reset-password/x?callbackURL=%2Fde%2Faccount', languages)).toBe('nl')
+    expect(linkLanguage('not a url', languages)).toBe('nl')
   })
 })

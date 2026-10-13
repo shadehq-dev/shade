@@ -3,8 +3,8 @@ import { LinkValue } from '../../entries/shared/values'
 
 /**
  * The site layout around every page: header navigation and footer. Stored as the built-in singleton collections
- * `navigation` and `footer` and edited in the visual builder (no separate screen, see ADR 0008). These schemas are
- * the shape the public API and the site use.
+ * `navigation` and `footer`, edited in the entry editor next to a live preview (decision 0008). These schemas are
+ * the shape the public API and the site use; `pages.test.ts` checks that the collections still produce them.
  */
 export const LayoutPart = z.enum(['navigation', 'footer'])
 export type LayoutPart = z.infer<typeof LayoutPart>

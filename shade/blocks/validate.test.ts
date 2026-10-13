@@ -134,7 +134,7 @@ describe('canContain', () => {
 })
 
 describe('bindings in data blocks', () => {
-  const sourceFields = (source: string) => (source === 'collection:team' ? ['name', 'photo'] : undefined)
+  const sourceFields = (source: string) => (source === 'collection:team' ? [{ name: 'name', kind: 'text' }, { name: 'photo', kind: 'image' }] : undefined)
   const heroBound = (headline: unknown) => node('hero', { props: { ...createBlockNode('hero').props, headline } })
   const list = (source: string, children: BlockNode[]) => node('list', { props: { source, parameters: {}, columns: '3', empty: '' }, children })
 
@@ -149,6 +149,15 @@ describe('bindings in data blocks', () => {
     expect(issues([list('collection:team', [heroBound({ bind: 'salary' })])], { sourceFields })[0]!.message).toMatch(/"salary"/)
     expect(issues([list('', [heroBound({ bind: 'name' })])], { sourceFields })[0]!.message).toMatch(/choose the list's data first/)
     expect(issues([list('collection:gone', [heroBound({ bind: 'name' })])], { sourceFields })[0]!.message).toMatch(/does not exist/)
+  })
+
+  it('refuses an item field that does not fit the block field (decision 0013)', () => {
+    // An image in a headline, a text in an image.
+    expect(issues([list('collection:team', [heroBound({ bind: 'photo' })])], { sourceFields })[0]!.message).toMatch(/cannot show "photo", a field of kind image/)
+    const imageBound = node('hero', { props: { ...createBlockNode('hero').props, image: { bind: 'name' } } })
+    expect(issues([list('collection:team', [imageBound])], { sourceFields })[0]!.message).toMatch(/cannot show "name"/)
+    const photo = node('hero', { props: { ...createBlockNode('hero').props, image: { bind: 'photo' } } })
+    expect(validateBlockTree([list('collection:team', [photo])], { sourceFields }).ok).toBe(true)
   })
 
   it('never nests a list in a list', () => {

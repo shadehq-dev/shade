@@ -1,19 +1,21 @@
 <script setup lang="ts">
 import type { DropdownMenuItem, TableColumn } from '@nuxt/ui'
-import type { AiChange, PageVersion } from '../../../pages/shared/pages'
+import type { AiChange } from '../../../pages/shared/pages'
 import type { Paginated } from '../../../../platform/common'
-import { diffBlocks, type BlockChange } from '../../../../blocks/tree/diff'
+import { diffEntryData, type FieldChange } from '../../../entries/shared/diff'
 
 /**
- * Page changes the AI made through MCP, for review: awaiting review (still the page's latest version) or all.
- * Each can be opened in the editor, compared with the version before it (block by block), or reverted, which
- * restores the previous version as a new version.
+ * Changes the AI made through MCP, to pages and to the entries of other collections (decision 23), for review:
+ * awaiting review (still the latest version, not published) or all. Each can be opened in its editor, compared with
+ * the version before it (field by field: title, SEO and blocks), or reverted, which restores the previous version as
+ * a new version.
  */
 const { t } = useI18n()
 const toast = useToast()
 const confirm = useConfirm()
 const can = useCan()
 const { load: loadDefinitions } = useBlockDefinitions()
+const { bySlug } = useCollections()
 useSeoMeta({ title: () => t('ai.changes.title') })
 
 const UBadge = resolveComponent('UBadge')
@@ -33,28 +35,35 @@ const { data, refresh } = await useFetch<Paginated<AiChange>>('/api/ai-changes',
 
 const diffOpen = ref(false)
 const diffChange = ref<AiChange | null>(null)
-const diff = ref<BlockChange[] | null>(null)
+const diff = ref<FieldChange[] | null>(null)
+
+/** Where the entry is edited, and where its versions are read. */
+const editorOf = (change: AiChange) => (change.collection === 'pages' ? `/pages/${change.entryId}` : `/collections/${change.collection}/${change.entryId}`)
+const apiOf = (change: AiChange) => (change.collection === 'pages' ? `/api/pages/${change.entryId}` : `/api/collections/${change.collection}/${change.entryId}`)
 
 async function openDiff(change: AiChange) {
   diffChange.value = change
   diff.value = null
   diffOpen.value = true
   await loadDefinitions().catch(() => null)
-  const version = (id: string) => $fetch<PageVersion>(`/api/pages/${change.pageId}/versions/${id}`)
+  const version = (id: string) => $fetch<{ data: Record<string, unknown> }>(`${apiOf(change)}/versions/${id}`)
   const [after, before] = await Promise.all([version(change.versionId), change.previousVersionId ? version(change.previousVersionId) : null])
-  diff.value = diffBlocks(before?.content ?? [], after.content)
+  diff.value = diffEntryData(bySlug.get(change.collection)?.fields ?? [], before?.data ?? {}, after.data)
 }
+
+/** Updating the entry, which a revert does. */
+const canUpdate = (change: AiChange) => can((change.collection === 'pages' ? 'pages.update' : `collections.${change.collection}.update`) as never)
 
 async function revert(change: AiChange) {
   const ok = await confirm({
-    title: t('ai.changes.revert.title', { title: change.pageTitle }),
+    title: t('ai.changes.revert.title', { title: change.title }),
     description: t('ai.changes.revert.description'),
     confirmLabel: t('ai.changes.actions.revert'),
     danger: true
   })
   if (!ok) return
   try {
-    await $fetch(`/api/ai-changes/${change.versionId}/revert`, { method: 'POST' })
+    await $fetch(`/api/ai-changes/${change.versionId}/revert`, { method: 'POST', query: { collection: change.collection } })
     toast.add({ title: t('ai.changes.revert.done'), color: 'success' })
     await refresh()
   } catch (error) {
@@ -64,14 +73,14 @@ async function revert(change: AiChange) {
 
 function rowActions(change: AiChange): DropdownMenuItem[] {
   return [
-    { label: t('ai.changes.actions.openInEditor'), icon: 'i-lucide-pencil', to: `/pages/${change.pageId}` },
+    { label: t('ai.changes.actions.openInEditor'), icon: 'i-lucide-pencil', to: editorOf(change) },
     { label: t('ai.changes.actions.viewChanges'), icon: 'i-lucide-git-compare', onSelect: () => void openDiff(change) },
     { type: 'separator' },
     {
       label: t('ai.changes.actions.revert'),
       icon: 'i-lucide-undo-2',
       color: 'error',
-      disabled: !change.previousVersionId || !can('pages.update'),
+      disabled: !change.previousVersionId || !canUpdate(change),
       onSelect: () => void revert(change)
     }
   ]
@@ -79,9 +88,12 @@ function rowActions(change: AiChange): DropdownMenuItem[] {
 
 const columns = computed<TableColumn<AiChange>[]>(() => [
   {
-    accessorKey: 'pageTitle',
+    accessorKey: 'title',
     header: t('ai.changes.columns.page'),
-    cell: ({ row }) => h(resolveComponent('NuxtLink'), { to: `/pages/${row.original.pageId}`, class: 'font-medium text-highlighted hover:underline' }, () => row.original.pageTitle)
+    cell: ({ row }) => h('div', { class: 'flex flex-col' }, [
+      h(resolveComponent('NuxtLink'), { to: editorOf(row.original), class: 'font-medium text-highlighted hover:underline' }, () => row.original.title || '—'),
+      h('span', { class: 'text-xs text-muted' }, bySlug.get(row.original.collection)?.labels.singular ?? row.original.collection)
+    ])
   },
   { accessorKey: 'authorName', header: t('ai.changes.columns.aiUser') },
   { accessorKey: 'note', header: t('ai.changes.columns.note'), cell: ({ row }) => row.original.note ?? '—' },
@@ -98,7 +110,7 @@ const columns = computed<TableColumn<AiChange>[]>(() => [
   {
     id: 'actions',
     cell: ({ row }) => h('div', { class: 'text-right' }, h(UDropdownMenu, { items: rowActions(row.original), content: { align: 'end' } }, () =>
-      h(UButton, { 'icon': 'i-lucide-ellipsis-vertical', 'color': 'neutral', 'variant': 'ghost', 'aria-label': t('ai.changes.actions.label', { title: row.original.pageTitle }) })
+      h(UButton, { 'icon': 'i-lucide-ellipsis-vertical', 'color': 'neutral', 'variant': 'ghost', 'aria-label': t('ai.changes.actions.label', { title: row.original.title }) })
     ))
   }
 ])
@@ -128,13 +140,13 @@ const columns = computed<TableColumn<AiChange>[]>(() => [
       <USlideover v-model:open="diffOpen" :title="t('ai.changes.diffTitle')" :ui="{ content: 'max-w-2xl' }">
         <template #body>
           <p class="mb-4 text-sm text-muted">
-            {{ diffChange?.previousVersionId ? t('ai.changes.comparing', { title: diffChange?.pageTitle ?? '' }) : t('ai.changes.createdByAi') }}
+            {{ diffChange?.previousVersionId ? t('ai.changes.comparing', { title: diffChange?.title ?? '' }) : t('ai.changes.createdByAi') }}
           </p>
           <UEmpty v-if="diff === null" icon="i-lucide-loader-circle" />
           <p v-else-if="!diff.length" class="text-sm">
             {{ t('ai.changes.diff.none') }}
           </p>
-          <BlockChangeList v-else :changes="diff" data-testid="ai-diff" />
+          <FieldChangeList v-else :changes="diff" data-testid="ai-diff" />
         </template>
       </USlideover>
     </template>

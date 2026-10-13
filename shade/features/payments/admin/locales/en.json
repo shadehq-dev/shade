@@ -30,6 +30,22 @@
       "failed": "Failed",
       "canceled": "Canceled",
       "expired": "Expired"
+    },
+    "keyRemoved": "The API key is removed: payments are off",
+    "remove": {
+      "button": "Remove key",
+      "title": "Remove the API key?",
+      "description": "Plugins can no longer take payments until a key is entered again.",
+      "confirm": "Remove key"
+    },
+    "needKey": {
+      "title": "Payments still need this key",
+      "description": "No payment still needs this key. | 1 payment is still open or can be refunded. Mollie only knows it under the key stored now: with another key (another account, or live instead of test), its updates and refunds stop working. | {count} payments are still open or can be refunded. Mollie only knows them under the key stored now: with another key (another account, or live instead of test), their updates and refunds stop working.",
+      "confirm": "Change the key anyway"
+    },
+    "filters": {
+      "allStatuses": "Every status",
+      "plugin": "Plugin, e.g. commerce"
     }
   }
 }

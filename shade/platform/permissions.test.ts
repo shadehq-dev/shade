@@ -54,6 +54,15 @@ describe('admin role', () => {
   })
 })
 
+describe('read tokens', () => {
+  it('only read, whatever the owner may do', () => {
+    const token = { ...actor('admin'), readOnly: true as const }
+    for (const action of ACTIONS) expect(can(token, action)).toBe(action.endsWith('.read'))
+    expect(() => assertCan(token, 'users.manage')).toThrow(expect.objectContaining({ code: 'FORBIDDEN' }))
+    expect(can({ ...actor('ai'), readOnly: true }, 'deploy.read')).toBe(false) // never more than the role
+  })
+})
+
 describe('assertCan', () => {
   it('throws UNAUTHORIZED for anonymous callers', () => {
     expect(() => assertCan(null, 'pages.read')).toThrow(expect.objectContaining({ code: 'UNAUTHORIZED' }))

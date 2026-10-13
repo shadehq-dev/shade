@@ -10,7 +10,7 @@
         "label": "Acties voor {title}"
       },
       "columns": {
-        "page": "Pagina",
+        "page": "Gewijzigd",
         "aiUser": "AI-gebruiker",
         "note": "Notitie",
         "when": "Wanneer",
@@ -24,7 +24,7 @@
       "diffTitle": "Wijzigingen",
       "comparing": "{title}: vergeleken met de vorige versie.",
       "empty": "Geen AI-wijzigingen.",
-      "createdByAi": "De AI heeft deze pagina gemaakt.",
+      "createdByAi": "De AI heeft dit gemaakt.",
       "revert": {
         "title": "De AI-wijziging aan {title} terugdraaien?",
         "description": "De versie ervoor wordt hersteld als nieuwe versie; de AI-wijziging blijft in de geschiedenis.",
@@ -32,7 +32,7 @@
         "failed": "Terugdraaien mislukt"
       },
       "diff": {
-        "none": "Geen blokwijzigingen (de paginatekst of instellingen kunnen wel gewijzigd zijn)."
+        "none": "Niets gewijzigd ten opzichte van de vorige versie."
       }
     }
   }

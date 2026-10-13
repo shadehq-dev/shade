@@ -27,7 +27,8 @@
       "trustDevice": "Deze browser 30 dagen vertrouwen",
       "verify": "Controleren",
       "useApp": "Toch de app gebruiken",
-      "useBackup": "Een back-upcode gebruiken"
+      "useBackup": "Een back-upcode gebruiken",
+      "forgot": "Wachtwoord vergeten?"
     },
     "account": {
       "title": "Account",
@@ -36,7 +37,16 @@
       "changePassword": "Wachtwoord wijzigen",
       "passwordChanged": "Wachtwoord gewijzigd",
       "passwordChangedDescription": "Je bent uitgelogd in je andere sessies.",
-      "passwordChangeFailed": "Kan het wachtwoord niet wijzigen"
+      "passwordChangeFailed": "Kan het wachtwoord niet wijzigen",
+      "saveName": "Naam opslaan",
+      "nameSaved": "Naam opgeslagen",
+      "saveFailed": "Opslaan is mislukt",
+      "changeEmail": "E-mailadres",
+      "changeEmailHelp": "Er gaat een link naar het nieuwe adres; het adres verandert zodra je die opent. Je huidige adres krijgt een melding.",
+      "newEmail": "Nieuw e-mailadres",
+      "sendEmailLink": "Bevestigingslink sturen",
+      "emailSent": "Link gestuurd naar {email}",
+      "emailSentDescription": "Open hem binnen een dag om het nieuwe adres te gaan gebruiken."
     },
     "list": {
       "title": "Gebruikers",
@@ -67,7 +77,9 @@
         "setPassword": "Wachtwoord instellen",
         "deactivate": "Deactiveren",
         "reactivate": "Weer activeren",
-        "resetTwoFactor": "Tweestapsverificatie resetten"
+        "resetTwoFactor": "Tweestapsverificatie resetten",
+        "delete": "Verwijderen",
+        "invite": "Uitnodiging sturen"
       },
       "columns": {
         "status": "Status",
@@ -80,7 +92,12 @@
       "never": "Nooit",
       "resetTwoFactorTitle": "Tweestapsverificatie van {name} resetten?",
       "resetTwoFactorDescription": "De volgende keer logt deze persoon in met alleen het wachtwoord en kan het opnieuw instellen.",
-      "twoFactorReset": "Tweestapsverificatie van {name} gereset"
+      "twoFactorReset": "Tweestapsverificatie van {name} gereset",
+      "deleteTitle": "{name} verwijderen?",
+      "deleteDescription": "Het account wordt definitief verwijderd: inloggen kan niet meer en hun API-tokens werken niet meer. Wat ze gemaakt hebben blijft; het auditlog houdt hun naam bij wat ze deden.",
+      "deleted": "{name} verwijderd",
+      "invited": "Uitnodiging gestuurd naar {email}",
+      "inviteFailed": "De uitnodiging kon niet worden verstuurd"
     },
     "form": {
       "createTitle": "Nieuwe gebruiker",
@@ -90,7 +107,10 @@
         "admin": "Alles, ook gebruikers en instellingen",
         "editor": "Content en media",
         "ai": "Alleen MCP-toegang, geen wachtwoord"
-      }
+      },
+      "invite": "Uitnodiging sturen",
+      "inviteHelp": "Een e-mail met een link om een wachtwoord te kiezen, zeven dagen geldig.",
+      "ownRole": "Je kunt je eigen rol niet wijzigen."
     },
     "passwordModal": {
       "title": "Wachtwoord instellen voor {name}",
@@ -133,7 +153,9 @@
         "never": "Nooit",
         "days": "Over {days} dagen",
         "year": "Over een jaar"
-      }
+      },
+      "userInactive": "Gebruiker gedeactiveerd",
+      "expired": "Verlopen"
     },
     "security": {
       "title": "Beveiliging",
@@ -165,7 +187,35 @@
       "removePasskey": "Passkey verwijderen",
       "removePasskeyTitle": "\"{name}\" verwijderen?",
       "removePasskeyDescription": "Je kunt er daarna niet meer mee inloggen.",
-      "passkeyRemoveFailed": "Passkey verwijderen is niet gelukt"
+      "passkeyRemoveFailed": "Passkey verwijderen is niet gelukt",
+      "renamePasskey": "{name} hernoemen",
+      "passkeyName": "Naam van de passkey",
+      "passkeyRenameFailed": "De passkey kon niet worden hernoemd"
+    },
+    "forgot": {
+      "title": "Wachtwoord vergeten",
+      "intro": "Vul het e-mailadres van je account in. We sturen je een link om een nieuw wachtwoord te kiezen.",
+      "submit": "Stuur de link",
+      "sent": "Als er een account met dit adres is, is een link om een nieuw wachtwoord te kiezen onderweg. Hij werkt een uur.",
+      "back": "Terug naar inloggen"
+    },
+    "reset": {
+      "title": "Kies een wachtwoord",
+      "newPassword": "Nieuw wachtwoord",
+      "help": "Minstens 12 tekens.",
+      "repeat": "Herhaal het wachtwoord",
+      "mismatch": "De wachtwoorden zijn niet hetzelfde",
+      "submit": "Wachtwoord opslaan",
+      "done": "Je wachtwoord is opgeslagen. Log er nu mee in.",
+      "signIn": "Inloggen",
+      "invalidLink": "Deze link klopt niet of is verlopen. Vraag een nieuwe aan via de inlogpagina."
+    },
+    "confirmEmail": {
+      "title": "Bevestig je e-mailadres",
+      "busy": "Bezig met bevestigen…",
+      "done": "Je e-mailadres is nu {email}. Log voortaan daarmee in.",
+      "invalid": "Deze link is ongeldig of verlopen. Vraag een nieuwe aan op je Account-pagina.",
+      "toAdmin": "Naar het beheer"
     }
   }
 }

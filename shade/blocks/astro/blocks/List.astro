@@ -26,7 +26,7 @@ const items = context.data?.[id]?.items ?? []
         </ul>
       )
     : context.preview && !props.source
-      ? <p class="shade-list__hint">Choose the list's data in the editor.</p>
+      ? <p class="shade-list__hint">{(context.locale ?? '').startsWith('nl') ? 'Kies de gegevens van de lijst in de editor.' : "Choose the list's data in the editor."}</p>
       : props.empty && <p class="shade-list__empty">{props.empty}</p>}
 </div>
 

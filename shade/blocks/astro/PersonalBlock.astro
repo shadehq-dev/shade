@@ -17,9 +17,10 @@ interface Props {
   block: BlockNode
   locale?: string
   pageId?: string
+  accountPath?: string
 }
 
-const { block, locale, pageId } = Astro.props
+const { block, locale, pageId, accountPath } = Astro.props
 Astro.response.headers.set('cache-control', 'private, no-store')
 
 let visitor: RenderContext['visitor'] = null
@@ -35,7 +36,7 @@ if (cookie.includes('shade_visitor.')) {
 }
 
 const Component = blockComponents[block.type]
-const context: RenderContext = { media: {}, links: {}, preview: false, visitor, ...(locale ? { locale } : {}), ...(pageId ? { pageId } : {}) }
+const context: RenderContext = { media: {}, links: {}, preview: false, visitor, ...(locale ? { locale } : {}), ...(pageId ? { pageId } : {}), ...(accountPath ? { accountPath } : {}) }
 ---
 
 {Component && <Component id={block.id} variant={block.variant} props={block.props} children={block.children ?? []} context={context} />}

@@ -5,7 +5,7 @@ import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../
 import { noopHooks } from '../../../platform/hooks'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { createDeployTrigger } from './deploy'
-import { listDeploys, requestDeploy } from './deploys'
+import { listDeploys, reportBuild, requestDeploy } from './deploys'
 
 describe.skipIf(!TEST_DATABASE_URL)('deploy trigger', () => {
   let test: TestDatabase
@@ -81,5 +81,61 @@ describe.skipIf(!TEST_DATABASE_URL)('deploy trigger', () => {
     await requestDeploy(ctx('admin'))
     expect(calls).toHaveLength(1)
     expect((await listDeploys(ctx('admin'), { page: 1, perPage: 5 } as never)).items).toMatchObject([{ status: 'sent', reasons: ['manual deploy'] }])
+  })
+
+  it('records the build report on the deploys sent before the build started', async () => {
+    const ctx = (role: 'admin' | 'editor' | 'ai' | null): ServiceContext => ({
+      db: test.db,
+      actor: role ? { id: SYSTEM_ACTOR_ID, role, name: 'Site build' } : null,
+      via: 'api',
+      get storage(): never {
+        throw new Error('unused')
+      },
+      deploy: { request: () => {}, flush: async () => {} },
+      hooks: noopHooks
+    })
+    const at = (minutes: number) => new Date(Date.UTC(2026, 9, 11, 10, minutes))
+    await test.db.insert(tables.deploys).values([
+      { status: 'sent', reasons: ['early'], createdAt: at(0) },
+      { status: 'failed', reasons: ['webhook down'], createdAt: at(1) },
+      { status: 'sent', reasons: ['during the build'], createdAt: at(5) }
+    ])
+    await expect(reportBuild(ctx('ai'), { ok: true, startedAt: at(2).toISOString() })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(reportBuild(ctx(null), { ok: true, startedAt: at(2).toISOString() })).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+
+    // The build started at 10:02 took the first deploy only; a webhook that failed was never sent.
+    expect(await reportBuild(ctx('editor'), { ok: false, error: 'astro build exited with 1', startedAt: at(2).toISOString() })).toEqual({ deploys: 1 })
+    const items = (await listDeploys(ctx('admin'), { page: 1, perPage: 5 } as never)).items
+    expect(items.map(item => [item.reasons[0], item.buildStatus, item.buildError])).toEqual([
+      ['during the build', null, null],
+      ['webhook down', null, null],
+      ['early', 'failed', 'astro build exited with 1']
+    ])
+    // The next build takes the rest; reports never overwrite an earlier outcome.
+    expect(await reportBuild(ctx('editor'), { ok: true, startedAt: at(6).toISOString() })).toEqual({ deploys: 1 })
+    const after = (await listDeploys(ctx('admin'), { page: 1, perPage: 5 } as never)).items
+    expect(after.map(item => item.buildStatus)).toEqual(['succeeded', null, 'failed'])
+  })
+
+  it('reads a deploy cut off during its webhook call as failed', async () => {
+    const ctx: ServiceContext = {
+      db: test.db,
+      actor: { id: SYSTEM_ACTOR_ID, role: 'editor', name: 'Editor' },
+      via: 'admin',
+      get storage(): never {
+        throw new Error('unused')
+      },
+      deploy: { request: () => {}, flush: async () => {} },
+      hooks: noopHooks
+    }
+    await test.db.insert(tables.deploys).values([
+      { status: 'pending', reasons: ['before a restart'], createdAt: new Date(Date.now() - 5 * 60_000) },
+      { status: 'pending', reasons: ['under way'], createdAt: new Date() }
+    ])
+    const items = (await listDeploys(ctx, { page: 1, perPage: 5 } as never)).items
+    expect(items.map(item => [item.reasons[0], item.status, item.error])).toEqual([
+      ['under way', 'pending', null],
+      ['before a restart', 'failed', 'Interrupted: the CMS stopped during the webhook call']
+    ])
   })
 })

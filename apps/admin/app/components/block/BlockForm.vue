@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
 import type { SerializedBlockDefinition } from '@shadecms/shade/blocks'
-import { isBinding, type FieldDescriptor, type ValidationIssue } from '@shadecms/shade/schema'
+import { bindingFits, fieldShown, isBinding, type FieldDescriptor, type ValidationIssue } from '@shadecms/shade/schema'
 
 /**
  * Generates the props form for one block from its definition's `fields`.
@@ -21,7 +21,7 @@ const props = defineProps<{
   /** Path of this block's props within those issues, e.g. `3.props` or `0.children.1.props`. */
   issuePrefix?: string
   /** Fields of the surrounding list's items, when this block is in a list's item template. */
-  bindable?: readonly { name: string, label: string }[]
+  bindable?: readonly { name: string, label: string, kind?: string }[]
   /** Editing another language: fields that are the same in every language are locked (see FieldRenderer). */
   translating?: { language: string, defaultLanguage: string, missing: ReadonlySet<string> } | null
 }>()
@@ -32,11 +32,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
-function isVisible(field: FieldDescriptor): boolean {
-  if (!field.showIf) return true
-  const current = field.showIf.field === 'variant' ? props.variant : props.modelValue[field.showIf.field]
-  return current === field.showIf.equals
-}
+const isVisible = (field: FieldDescriptor) => fieldShown(field, props.modelValue, props.variant ?? '')
 
 function update(name: string, value: unknown) {
   emit('update:modelValue', { ...props.modelValue, [name]: value })
@@ -50,7 +46,8 @@ const boundTo = (name: string) => {
 const fieldLabel = (name: string) => props.bindable?.find(field => field.name === name)?.label ?? name
 
 function bindMenu(field: FieldDescriptor): DropdownMenuItem[] {
-  return (props.bindable ?? []).map(item => ({ label: item.label, onSelect: () => update(field.name, { bind: item.name }) }))
+  // Only item fields that fit this field (decision 0013): an image field offers images, a text field what reads as text.
+  return (props.bindable ?? []).filter(item => !item.kind || bindingFits(field.kind, item.kind)).map(item => ({ label: item.label, onSelect: () => update(field.name, { bind: item.name }) }))
 }
 
 /** Back to fixed content: the block's default for that prop. */
@@ -89,7 +86,7 @@ provideFieldContext(toRef(props, 'issues'), toRef(props, 'modelValue'), props.is
           :model-value="modelValue[field.name]"
           @update:model-value="update(field.name, $event)"
         />
-        <UDropdownMenu v-if="bindable?.length && !boundTo(field.name) && !translating" :items="bindMenu(field)" :content="{ align: 'end' }">
+        <UDropdownMenu v-if="bindMenu(field).length && !boundTo(field.name) && !translating" :items="bindMenu(field)" :content="{ align: 'end' }">
           <UButton
             icon="i-lucide-link"
             size="xs"

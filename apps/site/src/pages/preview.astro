@@ -14,7 +14,8 @@ export const prerender = false
 
 Astro.response.headers.set('cache-control', 'no-store')
 Astro.response.headers.set('x-robots-tag', 'noindex, nofollow')
-// Only the CMS may frame drafts (the visual editor's iframe).
+// Only the CMS may frame drafts (the visual editor's iframe). In a build, the middleware replaces this with the
+// site's full policy plus the same frame-ancestors.
 const cmsOrigin = new URL(SHADE_API_URL).origin
 Astro.response.headers.set('content-security-policy', `frame-ancestors 'self' ${cmsOrigin}`)
 

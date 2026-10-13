@@ -1,4 +1,5 @@
 import { and, desc, eq, inArray, isNotNull } from 'drizzle-orm'
+import { isVisitorAccountsOn } from '../../visitors/server/visitors'
 import type { BlockTree } from '../../../blocks/types'
 import type { ServiceContext } from '../../../platform/context'
 import { tables, type DbOrTx } from '../../../platform/db'
@@ -7,16 +8,19 @@ import { assertCan } from '../../../platform/permissions'
 import { normalizeUuid, toIso } from '../../../platform/service-helpers'
 import { findMediaReferences, findPageLinks } from '../../../fields/blocks/server'
 import { bindTemplate } from '../../../blocks/render'
+import { withoutUnavailableBlocks } from '../../../blocks/tree/utils'
 import type { PublicEntry } from '../../entries/shared/entries'
 import { getPublicEntry, listPublicEntries, uncheckedEntries } from '../../entries/server/collections'
 import { applyTranslation } from '../../entries/server/translations'
 import { getCollection } from '../../entries/shared'
 import { getPublishedLayout } from '../../layout/server/layout'
-import type { SiteSettings } from '../../settings/shared/settings'
-import { getTheme, readSiteSettings } from '../../settings/server/settings'
+import { settingsIn, type SiteSettings } from '../../settings/shared/settings'
+import { getTheme, readClientCss, readSiteSettings } from '../../settings/server/settings'
 import type { PreviewLink, PublicMedia, PublicPage, PublicPageSummary, PublicSiteData } from '../shared/public'
 import { itemTemplates, languagesOf, pathOf, type ItemTemplate, type Languages } from './items'
 import { isAnalyticsOn } from '../../analytics/server/analytics'
+import { publicConsentCategories } from '../../consent/server/consent'
+import { pluginContentSources } from '../../../platform/plugins/loader'
 import { signPreviewToken, verifyPreviewToken } from './preview'
 
 export { pathOf } from './items'
@@ -166,22 +170,38 @@ export async function getPublicSite(ctx: ServiceContext, locale?: string): Promi
   const languages = languagesOf(settings)
   const code = publicLocale(languages, locale)
   const other = code === languages.default ? undefined : code
-  const [theme, navigation, footer, index, analytics] = await Promise.all([
+  const [theme, navigation, footer, index, analytics, visitorAccounts] = await Promise.all([
     getTheme(ctx),
     getPublishedLayout(ctx, 'navigation', other),
     getPublishedLayout(ctx, 'footer', other),
     pathIndex(ctx.db, languages),
-    isAnalyticsOn(ctx.db)
+    isAnalyticsOn(ctx.db),
+    isVisitorAccountsOn(ctx.db)
   ])
-  const { deployWebhookUrl: _webhook, defaultSeo: _seo, ...rest } = settings
+  const clientCss = await readClientCss(ctx.db)
+  // The web fonts' files, where the site loads them from (the build copies them into the site).
+  const fontRows = theme.webFonts.length
+    ? await ctx.db.select({ id: tables.media.id, storageKey: tables.media.storageKey, mime: tables.media.mime }).from(tables.media).where(inArray(tables.media.id, theme.webFonts.map(font => font.mediaId)))
+    : []
+  const fontFaces = theme.webFonts.flatMap((font) => {
+    const row = fontRows.find(candidate => candidate.id === font.mediaId && candidate.mime === 'font/woff2')
+    return row ? [{ family: font.family, url: ctx.storage.url(row.storageKey), weight: font.weight, style: font.style }] : []
+  })
+  const { deployWebhookUrl: _webhook, defaultSeo: _seo, translations: _translations, ...rest } = settings
   return {
     locale: code,
-    settings: { ...rest, languages: { default: languages.default, others: settings.languages.others.filter(entry => entry.visible) } },
+    // The site name in this language (known issue 3.7).
+    settings: { ...rest, siteName: settingsIn(settings, code).siteName, languages: { default: languages.default, others: settings.languages.others.filter(entry => entry.visible) } },
     theme,
+    fontFaces,
     navigation,
     footer,
     links: linksIn(index, [navigation, footer], code),
-    analytics
+    analytics,
+    consent: publicConsentCategories(code),
+    contentSources: pluginContentSources('site'),
+    clientCss,
+    visitorAccounts
   }
 }
 
@@ -294,7 +314,9 @@ async function resolvePage(ctx: ServiceContext, settings: SiteSettings, index: P
   const data: Data = locale === index.languages.default ? version.data : applyTranslation(fields, version.data, version.translations[locale]).data
   // An item page: the template's blocks show the item's fields; its SEO comes from the item.
   const item = entry ? asItem(entry) : undefined
-  const content = (item ? bindTemplate((data.content ?? []) as BlockTree, item) : data.content ?? []) as BlockTree
+  // Blocks of plugins that are off stay in the page but never reach the site (decision 0011).
+  const visibleContent = withoutUnavailableBlocks((data.content ?? []) as BlockTree)
+  const content = (item ? bindTemplate(visibleContent, item) : visibleContent) as BlockTree
   const seo = (item ? itemSeo(entry!) : data.seo ?? {}) as Seo
   const slug = item ? `${(index.templates.get(entry!.collection)?.bases[locale]) ?? ''}/${String(entry!.data[getCollection(entry!.collection)?.slugField ?? ''] ?? '')}` : (data.slug as string | null) ?? ''
   const path = item ? pathOf(index.languages, locale, slug) : pathIn(index, pageId, locale) ?? pathOf(index.languages, locale, slug)
@@ -318,8 +340,9 @@ async function resolvePage(ctx: ServiceContext, settings: SiteSettings, index: P
     alternates,
     title,
     seo: {
-      title: settings.defaultSeo.titleTemplate.replace('%s', seo.title || title),
-      description: seo.description || settings.defaultSeo.description,
+      // The page's language's template and description, else the default language's (known issue 3.7).
+      title: settingsIn(settings, locale).titleTemplate.replace('%s', seo.title || title),
+      description: seo.description || settingsIn(settings, locale).description,
       image: imageId ? media[imageId] ?? null : null,
       noindex: preview || !!seo.noindex,
       canonical: seo.canonical || `${settings.siteUrl}${path === '/' ? '' : path}`
@@ -423,6 +446,17 @@ export async function createPreviewLink(ctx: ServiceContext, pageId: string, ver
  * A preview link for the theme editor: the home page (or else the most recently changed page) as it is now, in
  * the default language. Permissions `theme.read`, `pages.read`. NOT_FOUND when the site has no pages yet.
  */
+/**
+ * A preview link to the home page in `locale`, for the header and footer editors' live preview (decision 0008).
+ * NOT_FOUND when there is no home page yet. Permission: `pages.read`.
+ */
+export async function createLayoutPreviewLink(ctx: ServiceContext, secret: string, locale?: string): Promise<PreviewLink> {
+  assertCan(ctx.actor, 'pages.read')
+  const [home] = await ctx.db.select({ id: tables.pages.id }).from(tables.pages).where(eq(tables.pages.slug, '')).limit(1)
+  if (!home) throw notFound('There is no home page yet to show the header and footer on')
+  return createPreviewLink(ctx, home.id, undefined, secret, locale)
+}
+
 export async function createThemePreviewLink(ctx: ServiceContext, secret: string): Promise<PreviewLink> {
   assertCan(ctx.actor, 'theme.read')
   assertCan(ctx.actor, 'pages.read')

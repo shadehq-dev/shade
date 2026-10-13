@@ -1,0 +1,9 @@
+{
+  "layout": {
+    "preview": {
+      "title": "Voorbeeld",
+      "unavailable": "Geen voorbeeld",
+      "noHome": "Er is nog geen homepage om de kop en voettekst op te tonen."
+    }
+  }
+}

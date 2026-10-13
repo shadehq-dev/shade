@@ -2,13 +2,19 @@ declare module '#app' {
   interface PageMeta {
     /** Page is reachable without a session (e.g. `/login`). */
     public?: boolean
+    /** A plugin's admin page (set by modules/shade-plugins.ts): not found while that plugin is off. */
+    plugin?: string
+    /** The action a page needs (`users.read`): without it the page answers "not allowed" instead of loading. */
+    can?: import('@shadecms/shade/schema').Action
   }
 }
 
 /**
  * Loads the session once, then:
  * - redirects signed-out users to `/login?redirect=<path>` on non-public pages;
- * - sends signed-in users away from `/login`.
+ * - sends signed-in users away from `/login`;
+ * - answers "not found" for a plugin's admin page while the plugin is off (its sidebar entry is gone too);
+ * - answers "not allowed" for a page whose `meta.can` action the user does not have (the API refuses it anyway).
  */
 export default defineNuxtRouteMiddleware(async (to) => {
   const session = useSession()
@@ -21,5 +27,17 @@ export default defineNuxtRouteMiddleware(async (to) => {
 
   if (!session.loggedIn.value) {
     return navigateTo({ path: '/login', query: to.fullPath === '/' ? {} : { redirect: to.fullPath } })
+  }
+
+  if (to.meta.can && !useCan()(to.meta.can)) {
+    return abortNavigation(createError({ statusCode: 403, statusMessage: useNuxtApp().$i18n.t('app.error.forbidden') }))
+  }
+
+  if (to.meta.plugin) {
+    const plugins = usePluginSwitch()
+    await plugins.load().catch(() => null)
+    if (plugins.enabled.value && !plugins.enabled.value.includes(to.meta.plugin)) {
+      return abortNavigation(createError({ statusCode: 404, statusMessage: useNuxtApp().$i18n.t('app.error.pluginOff') }))
+    }
   }
 })

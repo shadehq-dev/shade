@@ -6,7 +6,7 @@ Everything SHADE can do, feature by feature. Every page follows the same outline
   visitors meet it.
 - *Rules and limits*: the exact behaviour, such as sizes, checks and what happens in edge cases.
 - *For developers* and *Tests*: where the code and its tests are.
-- *Open points*: known gaps and inconsistencies. [Known issues](../4.project/2.known-issues.md) ranks all of them in
+- *Open points*: known gaps and inconsistencies. [Known issues](../4.project/2.known-issues.md) collects them in
   one list.
 
 The pages are written from the code and updated in the same pull request as the feature.
@@ -48,7 +48,7 @@ Every feature belongs to one of three layers:
 | [Publishing and preview](3.website-and-publishing/2.publishing.md) | Deploys after publishing, previews of drafts | Core |
 | [Visitor accounts](3.website-and-publishing/3.visitors.md) | Visitors signing in, personal pages | Foundation service |
 
-## Users and security
+## Users, security and privacy
 
 | Feature | What | Layer |
 | --- | --- | --- |
@@ -57,6 +57,9 @@ Every feature belongs to one of three layers:
 | [API tokens](4.users-and-security/3.api-tokens.md) | Tokens for site builds and AI clients | Core |
 | [Audit log](4.users-and-security/4.audit.md) | Who changed what, when | Core |
 | [Request protection](4.users-and-security/5.protection.md) | Rate limits, idempotency, webhook signatures | Core |
+| [Personal data](4.users-and-security/6.privacy.md) | One person's data: look up, export, delete | Core |
+| [Data retention](4.users-and-security/7.retention.md) | Personal data deleted after a period per kind | Core |
+| [Consent banner](4.users-and-security/8.consent.md) | Asks visitors before plugins load what needs consent | Core |
 
 ## Services
 
@@ -66,16 +69,15 @@ Every feature belongs to one of three layers:
 | [Forms](5.services/2.forms.md) | The form builder and its submissions | Foundation service |
 | [Payments](5.services/3.payments.md) | Mollie checkout and refunds | Foundation service |
 | [Scheduling](5.services/4.scheduling.md) | Calendars and free time slots | Foundation service |
-| [Analytics](5.services/5.analytics.md) | Cookie-free page view counts | Core (a plugin candidate) |
+| [Analytics](5.services/5.analytics.md) | Cookie-free page view counts | Foundation service |
 
 ## Plugins
 
 | Feature | What | Layer |
 | --- | --- | --- |
 | [Plugins](6.plugins/1.managing.md) | Switching plugins on and off, settings, the guided turn-off, uninstall | Core |
-| [Contact form](6.plugins/2.contact-form.md) | A form block with an inbox | Plugin |
-| [Appointments](6.plugins/3.appointments.md) | Visitors book a time | Plugin |
-| [Shop](6.plugins/4.shop.md) | Products, cart, checkout, orders | Plugin |
+| [Appointments](6.plugins/2.appointments.md) | Visitors book a time | Plugin |
+| [Shop](6.plugins/3.shop.md) | Products, cart, checkout, orders | Plugin |
 
 ## AI
 

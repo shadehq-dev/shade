@@ -13,7 +13,12 @@ import { listActions, registerActions } from '../permissions'
 import type { AnyPlugin, PluginRoute, ShadePlugin } from './define'
 import { isPluginOn } from './switch'
 import { registerDataSource } from '../../features/data/server/sources'
+import { registerPublishCheck } from '../../features/entries/server/publish-checks'
 import { registerPaymentHandler } from '../../features/payments/server/payments'
+import { registerRetention } from '../../features/retention/server/retention'
+import { ConsentCategory } from '../../features/consent/shared/consent'
+import { ContentSources, mergeContentSources } from '../content-sources'
+import { registerPersonalData } from '../../features/privacy/server/privacy'
 
 export interface LoadedPlugins {
   plugins: readonly ShadePlugin[]
@@ -25,7 +30,15 @@ export interface LoadedPlugins {
   /** Plugin tool name → plugin name. */
   toolPlugins: ReadonlyMap<string, string>
   /** Background jobs of every plugin, prefixed with the plugin name (`commerce.release-reservations`). */
-  jobs: readonly { name: string, plugin: string, intervalMs: number, run: NonNullable<ShadePlugin['jobs']>[number]['run'] }[]
+  jobs: readonly BackgroundJob[]
+}
+
+/** A periodic job. Plugin jobs name their plugin and skip their ticks while it is off; core jobs have none. */
+export interface BackgroundJob {
+  name: string
+  plugin?: string
+  intervalMs: number
+  run: (ctx: ServiceContext) => Promise<void>
 }
 
 /** The catalog as loaded (every plugin, on or off), for the plugins service. Empty until `loadPlugins` ran. */
@@ -43,7 +56,7 @@ export function activeMcpTools(loaded: LoadedPlugins): McpToolSpec[] {
 }
 
 /**
- * Runs plugin jobs on their intervals (admin role only).
+ * Runs plugin jobs, and core jobs such as retention, on their intervals (admin role only).
  * - One timer per job (`setInterval(...).unref()`); a tick is skipped while the previous run is still going.
  * - Each run gets a fresh ServiceContext from `contextFactory(jobName)` (the caller uses `via: 'cli'` and the
  *   system actor).
@@ -54,14 +67,14 @@ export function activeMcpTools(loaded: LoadedPlugins): McpToolSpec[] {
  * @returns a stop function for graceful shutdown.
  */
 export function startPluginJobs(
-  jobs: LoadedPlugins['jobs'],
+  jobs: readonly BackgroundJob[],
   contextFactory: (jobName: string) => ServiceContext,
   onError: (jobName: string, error: unknown) => void = (name, error) => console.error(`[plugins] job ${name} failed`, error)
 ): () => void {
   const timers = jobs.map((job) => {
     let running = false
     const tick = async () => {
-      if (running || !isPluginOn(job.plugin)) return
+      if (running || (job.plugin && !isPluginOn(job.plugin))) return
       running = true
       const ctx = contextFactory(job.name)
       // A transaction pins one connection, so the session lock and its release happen on the same one.
@@ -131,6 +144,16 @@ export function validatePlugin(plugin: ShadePlugin): void {
   }
   for (const entry of plugin.admin?.sidebar ?? []) {
     if (!entry.to.startsWith(`/plugins/${name}/`)) problems.push(`sidebar entry "${entry.label}" must link under /plugins/${name}/`)
+  }
+  const consentKeys = new Set<string>()
+  for (const category of plugin.consent?.categories ?? []) {
+    if (!ConsentCategory.safeParse(category).success) problems.push(`consent category "${category.key}" needs a lowercase key and Dutch and English texts`)
+    if (consentKeys.has(category.key)) problems.push(`consent category "${category.key}" is declared twice`)
+    consentKeys.add(category.key)
+  }
+  for (const side of ['site', 'admin'] as const) {
+    const sources = plugin.contentSecurity?.[side]
+    if (sources && !ContentSources.safeParse(sources).success) problems.push(`content security sources for the ${side} must be https:// host names, by kind (img, media, frame, connect, script, style, font)`)
   }
 
   const actions = new Set<string>(plugin.permissions?.actions ?? [])
@@ -209,6 +232,8 @@ export function validatePlugin(plugin: ShadePlugin): void {
  * 7. MCP: `[...MCP_TOOLS, ...safe-for-ai plugin tools]`.
  * 8. Hooks: `createHookRunner(plugins, onHookError)`.
  * 9. Jobs: collected into `jobs`; the API's admin role starts them (`startPluginJobs`) — never the public role.
+ * 10. Retention: `registerRetention` for each kind, the key prefixed with the plugin name (decision 0026).
+ * 11. Personal data: `registerPersonalData` for each source, the key prefixed likewise (decision 0019).
  *
  * Admin pages and sidebar entries are wired at build time by the admin's Nuxt module
  * (`apps/admin/modules/shade-plugins.ts`), not here.
@@ -257,11 +282,12 @@ export async function loadPlugins(all: readonly AnyPlugin[], options: LoadPlugin
   const routes = new Map<string, { plugin: string, route: PluginRoute }>()
   const mcpTools: McpToolSpec[] = [...MCP_TOOLS]
   const toolPlugins = new Map<string, string>()
-  const jobs: LoadedPlugins['jobs'][number][] = []
+  const jobs: BackgroundJob[] = []
   for (const plugin of plugins) {
     if (plugin.permissions) registerActions(plugin.name, plugin.permissions.actions as never[], plugin.permissions.grants as never)
     for (const block of plugin.blocks?.definitions ?? []) registerBlock(block)
     for (const source of plugin.dataSources ?? []) registerDataSource(source)
+    for (const [collection, check] of Object.entries(plugin.publishChecks ?? {})) registerPublishCheck(collection, check)
     if (plugin.payments) registerPaymentHandler(plugin.name, plugin.payments.onStatus)
     for (const route of plugin.server?.routes ?? []) routes.set(`${route.method} /${plugin.name}${route.path}`, { plugin: plugin.name, route })
     for (const tool of plugin.mcp?.tools ?? []) {
@@ -270,6 +296,8 @@ export async function loadPlugins(all: readonly AnyPlugin[], options: LoadPlugin
       toolPlugins.set(tool.spec.name, plugin.name)
     }
     for (const job of plugin.jobs ?? []) jobs.push({ ...job, name: `${plugin.name}.${job.name}`, plugin: plugin.name })
+    for (const target of plugin.retention ?? []) registerRetention({ ...target, key: `${plugin.name}.${target.key}` })
+    for (const source of plugin.personalData ?? []) registerPersonalData({ ...source, key: `${plugin.name}.${source.key}` })
   }
   catalog = plugins
 
@@ -304,4 +332,12 @@ export function matchPluginRoute(
     if (matches) return { plugin: entry.plugin, route: entry.route, params }
   }
   return null
+}
+
+/**
+ * The outside hosts plugins add to a Content-Security-Policy: for the site, those of the plugins that are on; for the
+ * admin, those of every plugin in the catalog (the admin is one app, loaded before a plugin is switched on).
+ */
+export function pluginContentSources(side: 'site' | 'admin'): ContentSources {
+  return mergeContentSources(catalogPlugins().filter(plugin => side === 'admin' || isPluginOn(plugin.name)).map(plugin => plugin.contentSecurity?.[side]))
 }

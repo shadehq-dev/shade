@@ -29,6 +29,12 @@ export interface PaymentSettingsView {
   /** `test` takes no real money. Null until a key is stored. */
   mode: 'test' | 'live' | null
   configured: boolean
+  /**
+   * Payments that still need the stored key (decision 3): open or pending ones, and paid ones not fully refunded.
+   * Webhooks and refunds for them go to Mollie with the key stored now, so replacing it with another account's or a
+   * live key for a test one breaks them. The screen warns before replacing or removing the key.
+   */
+  needKey: number
 }
 
 /** The key: a string replaces the stored one, `null` removes it, absent keeps it. */

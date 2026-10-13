@@ -4,7 +4,7 @@ import * as z from 'zod'
 export const BlockId = z.string().min(1).max(64).regex(/^[A-Za-z0-9_-]+$/)
 export type BlockId = z.infer<typeof BlockId>
 
-/** Registered block type name, e.g. `hero`, `rich-text`, `contact-form.form`. */
+/** Registered block type name, e.g. `hero`, `rich-text`, `appointments.booking`. */
 export const BlockType = z.string().min(1).max(64).regex(/^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)?$/)
 
 /**
@@ -41,3 +41,17 @@ export const Binding = z.strictObject({ bind: z.string().min(1).max(60).regex(/^
 export type Binding = z.infer<typeof Binding>
 
 export const isBinding = (value: unknown): value is Binding => Binding.safeParse(value).success
+
+/** Item field kinds a text prop can show: anything that reads as text. */
+const AS_TEXT = new Set(['text', 'textarea', 'email', 'url', 'slug', 'number', 'date', 'select'])
+
+/**
+ * Whether a block field (`target`, its kind) can show an item field of kind `source` (decision 0013): text props
+ * take anything that reads as text, rich text also takes plain text, and every other kind only its own (an image an
+ * image, a link a link). The bind menu offers only these, and saving refuses the rest.
+ */
+export function bindingFits(target: string, source: string): boolean {
+  if (target === 'text' || target === 'textarea') return AS_TEXT.has(source)
+  if (target === 'richtext') return source === 'richtext' || source === 'text' || source === 'textarea'
+  return target === source
+}

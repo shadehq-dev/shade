@@ -9,8 +9,8 @@ const can = useCan()
 const { user } = useSession()
 
 /**
- * Overview for editors: pages waiting to be published, recently edited pages, quick actions.
- * Deploy status joins once the deploy log API exists (phase 04).
+ * Overview for editors: pages waiting to be published, recently edited pages, quick actions. The deploy status
+ * is in the sidebar (DeployStatus), on every screen.
  */
 const canReadPages = can('pages.read')
 

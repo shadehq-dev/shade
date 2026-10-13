@@ -30,7 +30,7 @@
       "light": "Light",
       "dark": "Dark",
       "language": "Language",
-      "logout": "Log out"
+      "logout": "Sign out"
     },
     "nav": {
       "dashboard": "Dashboard",
@@ -50,7 +50,9 @@
       "payments": "Payments",
       "visitors": "Visitors",
       "formSubmissions": "Form submissions",
-      "analytics": "Analytics"
+      "analytics": "Analytics",
+      "privacy": "Personal data",
+      "audit": "Audit log"
     },
     "dashboard": {
       "title": "Dashboard",
@@ -83,7 +85,9 @@
     },
     "error": {
       "title": "Page not found",
-      "description": "We are sorry but this page could not be found."
+      "description": "We are sorry but this page could not be found.",
+      "pluginOff": "This plugin is switched off.",
+      "forbidden": "You do not have access to this page."
     },
     "unsaved": {
       "title": "Leave without saving?",
@@ -135,21 +139,26 @@
         "expand": "Expand",
         "moveUp": "Move up",
         "moveDown": "Move down",
-        "max": "Maximum of {max} reached."
+        "max": "Maximum of {max} reached.",
+        "min": "At least {min} needed before publishing."
       },
       "richText": {
         "bold": "Bold",
         "italic": "Italic",
         "underline": "Underline",
         "code": "Code",
-        "heading": "Heading",
+        "headingLevel": "Heading {level}",
         "bulletList": "Bullet list",
         "orderedList": "Numbered list",
         "blockquote": "Quote",
         "link": "Link"
       },
       "sameInEveryLanguage": "The same in every language. Change it in {language}.",
-      "notTranslated": "Not translated yet: shows the {language} text"
+      "notTranslated": "Not translated yet: shows the {language} text",
+      "select": {
+        "clear": "Clear the choice"
+      },
+      "lineTranslation": "Translation of {line}"
     }
   }
 }

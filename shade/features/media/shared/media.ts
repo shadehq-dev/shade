@@ -11,11 +11,21 @@ export type AllowedImageMime = (typeof ALLOWED_IMAGE_MIME)[number]
 /** Documents the media library keeps besides images (for file fields and the Download block). */
 export const ALLOWED_DOCUMENT_MIME = ['application/pdf'] as const
 
+/** Web fonts for the theme (`.woff2`), kept as they are like documents. */
+export const ALLOWED_FONT_MIME = ['font/woff2'] as const
+
 /** Everything an upload may be, recognised by its content (never by name or claimed type). */
-export const ALLOWED_UPLOAD_MIME = [...ALLOWED_IMAGE_MIME, ...ALLOWED_DOCUMENT_MIME] as const
+export const ALLOWED_UPLOAD_MIME = [...ALLOWED_IMAGE_MIME, ...ALLOWED_DOCUMENT_MIME, ...ALLOWED_FONT_MIME] as const
+
+/** A web font file (`.woff2`). */
+export const isFontMime = (mime: string): boolean => mime.startsWith('font/')
 
 /** Images have dimensions, variants, alt text and a focal point; documents have none of those. */
 export const isImageMime = (mime: string): boolean => mime.startsWith('image/')
+
+/** Whether `mime` is one of `accept`: an exact type (`application/pdf`) or a family (`image/*`). */
+export const mimeAccepted = (mime: string, accept: readonly string[]): boolean =>
+  accept.some(entry => entry === mime || (entry.endsWith('/*') && mime.startsWith(entry.slice(0, -1))))
 
 /** Maximum upload size in bytes (20 MB). */
 export const MAX_UPLOAD_BYTES = 20 * 1024 * 1024
@@ -71,6 +81,15 @@ export const MediaListQuery = ListQuery.extend({
   missingAlt: z.stringbool().optional()
 })
 export type MediaListQuery = z.infer<typeof MediaListQuery>
+
+/** A part of an image to keep, as fractions of its width and height (0–1). */
+export const CropMediaInput = z.object({
+  x: z.number().min(0).max(1),
+  y: z.number().min(0).max(1),
+  width: z.number().gt(0).max(1),
+  height: z.number().gt(0).max(1)
+})
+export type CropMediaInput = z.infer<typeof CropMediaInput>
 
 export const UpdateMediaInput = z.object({
   alt: z.string().trim().max(300).optional(),

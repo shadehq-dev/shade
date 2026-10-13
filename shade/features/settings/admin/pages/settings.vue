@@ -16,19 +16,27 @@ const { data: saved, refresh } = await useFetch<SiteSettings>('/api/settings', {
 const state = reactive<SiteSettings>(structuredClone(toRaw(saved.value)))
 watch(saved, value => Object.assign(state, structuredClone(toRaw(value))))
 
-/** The webhook URL is a secret: shown masked once saved, until the user chooses to replace it. */
+/**
+ * The webhook URL is a secret: the API only ever sends it masked (`https://host/••••••••`), and it stays so until the
+ * user chooses to replace it. Sending the mask back keeps the stored URL.
+ */
 const editingWebhook = ref(false)
-const maskedWebhook = computed(() => {
-  const url = saved.value.deployWebhookUrl
-  if (!url) return ''
-  try {
-    return `${new URL(url).origin}/••••••••`
-  } catch {
-    return '••••••••'
-  }
-})
+const maskedWebhook = computed(() => saved.value.deployWebhookUrl ?? '')
 
 const saving = ref(false)
+
+/** Every time zone the browser knows, the stored one first if it is not among them. */
+const timeZones = computed(() => {
+  const known = Intl.supportedValuesOf('timeZone')
+  return known.includes(state.timeZone) ? known : [state.timeZone, ...known]
+})
+
+/** One other language's own site name and SEO defaults (known issue 3.7); empty fields use the default language's. */
+function translation(code: string) {
+  state.translations ??= {}
+  state.translations[code] ??= {}
+  return state.translations[code]
+}
 
 /** Only the top-level keys that differ from what was loaded. */
 function changes(next: SiteSettings): Partial<SiteSettings> {
@@ -86,120 +94,165 @@ async function onSubmit(event: FormSubmitEvent<SiteSettings>) {
     </template>
 
     <template #body>
-      <UForm
-        id="settings"
-        ref="form"
-        :disabled="readonly"
-        :schema="SiteSettings"
-        :state="state"
-        class="mx-auto flex w-full flex-col gap-6 lg:max-w-2xl"
-        @submit="onSubmit"
-      >
-        <UPageCard :title="t('settings.settings.site.title')" variant="subtle">
-          <UFormField :label="t('settings.settings.site.siteName')" name="siteName" required>
-            <UInput v-model="state.siteName" class="w-full" />
-          </UFormField>
-          <UFormField
-            :label="t('settings.settings.site.siteUrl')"
-            name="siteUrl"
-            :help="t('settings.settings.site.siteUrlHelp')"
-            required
-          >
-            <UInput v-model="state.siteUrl" type="url" class="w-full" />
-          </UFormField>
-        </UPageCard>
-
-        <UPageCard :title="t('settings.settings.languages.title')" :description="t('settings.settings.languages.description')" variant="subtle">
-          <UFormField
-            :label="t('settings.settings.languages.default')"
-            name="languages.default"
-            :help="t('settings.settings.languages.defaultHelp')"
-            required
-          >
-            <div class="flex items-center gap-2">
-              <UInput v-model="state.languages.default" class="w-28" />
-              <span class="text-sm text-muted">{{ nameOf(state.languages.default) }}</span>
-            </div>
-          </UFormField>
-          <div class="flex flex-col gap-2">
-            <p class="text-sm font-medium text-highlighted">
-              {{ t('settings.settings.languages.others') }}
-            </p>
-            <p v-if="!state.languages.others.length" class="text-sm text-muted">
-              {{ t('settings.settings.languages.none') }}
-            </p>
-            <div
-              v-for="(other, index) in state.languages.others"
-              :key="index"
-              class="flex flex-wrap items-center gap-3"
+      <div class="mx-auto flex w-full flex-col gap-6 lg:max-w-2xl">
+        <UForm
+          id="settings"
+          ref="form"
+          :disabled="readonly"
+          :schema="SiteSettings"
+          :state="state"
+          class="flex flex-col gap-6"
+          @submit="onSubmit"
+        >
+          <UPageCard :title="t('settings.settings.site.title')" variant="subtle">
+            <UFormField :label="t('settings.settings.site.siteName')" name="siteName" required>
+              <UInput v-model="state.siteName" class="w-full" />
+            </UFormField>
+            <UFormField
+              :label="t('settings.settings.site.siteUrl')"
+              name="siteUrl"
+              :help="t('settings.settings.site.siteUrlHelp')"
+              required
             >
-              <UFormField :name="`languages.others.${index}.code`" class="w-28">
-                <UInput v-model="other.code" :aria-label="t('settings.settings.languages.code')" class="w-full" />
-              </UFormField>
-              <span class="min-w-32 text-sm text-muted">{{ nameOf(other.code) }}</span>
-              <USwitch v-model="other.visible" :label="other.visible ? t('settings.settings.languages.visible') : t('settings.settings.languages.hidden')" />
-              <UButton
-                v-if="!readonly"
-                icon="i-lucide-x"
-                color="neutral"
-                variant="ghost"
-                :aria-label="t('settings.settings.languages.remove')"
-                @click="state.languages.others.splice(index, 1)"
+              <UInput v-model="state.siteUrl" type="url" class="w-full" />
+            </UFormField>
+            <UFormField
+              :label="t('settings.settings.site.timeZone')"
+              name="timeZone"
+              :help="t('settings.settings.site.timeZoneHelp')"
+              required
+            >
+              <USelectMenu
+                v-model="state.timeZone"
+                :items="timeZones"
+                :aria-label="t('settings.settings.site.timeZone')"
+                class="w-full sm:w-80"
               />
-            </div>
-            <UButton
-              v-if="!readonly"
-              icon="i-lucide-plus"
-              color="neutral"
-              variant="outline"
-              class="w-fit"
-              :label="t('settings.settings.languages.add')"
-              @click="state.languages.others.push({ code: '', visible: false })"
-            />
-            <p class="text-sm text-muted">
-              {{ t('settings.settings.languages.hiddenHelp') }}
-            </p>
-          </div>
-        </UPageCard>
+            </UFormField>
+          </UPageCard>
 
-        <UPageCard :title="t('settings.settings.seo.title')" variant="subtle">
-          <UFormField :label="t('settings.settings.seo.titleTemplate')" name="defaultSeo.titleTemplate" :help="t('settings.settings.seo.titleTemplateHelp')">
-            <UInput v-model="state.defaultSeo.titleTemplate" class="w-full" />
-          </UFormField>
-          <UFormField :label="t('settings.settings.seo.description')" name="defaultSeo.description">
-            <UTextarea v-model="state.defaultSeo.description" :rows="3" class="w-full" />
-          </UFormField>
-          <UFormField :label="t('settings.settings.seo.image')" name="defaultSeo.image">
-            <FieldImage
-              v-model="state.defaultSeo.image"
-              :field="{ kind: 'image', name: 'image', label: t('settings.settings.seo.image'), aspectRatio: '1200/630' }"
-            />
-          </UFormField>
-        </UPageCard>
-
-        <UPageCard :title="t('settings.settings.deployment.title')" :description="t('settings.settings.deployment.description')" variant="subtle">
-          <UFormField :label="t('settings.settings.deployment.webhookUrl')" name="deployWebhookUrl">
-            <div v-if="saved.deployWebhookUrl && !editingWebhook" class="flex items-center gap-2">
-              <UInput :model-value="maskedWebhook" readonly class="w-full font-mono" />
+          <UPageCard :title="t('settings.settings.languages.title')" :description="t('settings.settings.languages.description')" variant="subtle">
+            <UFormField
+              :label="t('settings.settings.languages.default')"
+              name="languages.default"
+              :help="t('settings.settings.languages.defaultHelp')"
+              required
+            >
+              <div class="flex items-center gap-2">
+                <UInput v-model="state.languages.default" class="w-28" />
+                <span class="text-sm text-muted">{{ nameOf(state.languages.default) }}</span>
+              </div>
+            </UFormField>
+            <div class="flex flex-col gap-2">
+              <p class="text-sm font-medium text-highlighted">
+                {{ t('settings.settings.languages.others') }}
+              </p>
+              <p v-if="!state.languages.others.length" class="text-sm text-muted">
+                {{ t('settings.settings.languages.none') }}
+              </p>
+              <div
+                v-for="(other, index) in state.languages.others"
+                :key="index"
+                class="flex flex-wrap items-center gap-3"
+              >
+                <UFormField :name="`languages.others.${index}.code`" class="w-28">
+                  <UInput v-model="other.code" :aria-label="t('settings.settings.languages.code')" class="w-full" />
+                </UFormField>
+                <span class="min-w-32 text-sm text-muted">{{ nameOf(other.code) }}</span>
+                <USwitch v-model="other.visible" :label="other.visible ? t('settings.settings.languages.visible') : t('settings.settings.languages.hidden')" />
+                <UButton
+                  v-if="!readonly"
+                  icon="i-lucide-x"
+                  color="neutral"
+                  variant="ghost"
+                  :aria-label="t('settings.settings.languages.remove')"
+                  @click="state.languages.others.splice(index, 1)"
+                />
+              </div>
               <UButton
                 v-if="!readonly"
+                icon="i-lucide-plus"
                 color="neutral"
                 variant="outline"
-                :label="t('settings.settings.deployment.replace')"
-                @click="editingWebhook = true; state.deployWebhookUrl = null"
+                class="w-fit"
+                :label="t('settings.settings.languages.add')"
+                @click="state.languages.others.push({ code: '', visible: false })"
               />
+              <p class="text-sm text-muted">
+                {{ t('settings.settings.languages.hiddenHelp') }}
+              </p>
             </div>
-            <UInput
-              v-else
-              :model-value="state.deployWebhookUrl ?? ''"
-              type="url"
-              placeholder="https://…"
-              class="w-full"
-              @update:model-value="state.deployWebhookUrl = String($event) || null"
-            />
-          </UFormField>
-        </UPageCard>
-      </UForm>
+          </UPageCard>
+
+          <UPageCard :title="t('settings.settings.seo.title')" variant="subtle">
+            <UFormField :label="t('settings.settings.seo.titleTemplate')" name="defaultSeo.titleTemplate" :help="t('settings.settings.seo.titleTemplateHelp')">
+              <UInput v-model="state.defaultSeo.titleTemplate" class="w-full" />
+            </UFormField>
+            <UFormField :label="t('settings.settings.seo.description')" name="defaultSeo.description">
+              <UTextarea v-model="state.defaultSeo.description" :rows="3" class="w-full" />
+            </UFormField>
+            <UFormField :label="t('settings.settings.seo.image')" name="defaultSeo.image">
+              <FieldImage
+                v-model="state.defaultSeo.image"
+                :field="{ kind: 'image', name: 'image', label: t('settings.settings.seo.image'), aspectRatio: '1200/630' }"
+              />
+            </UFormField>
+          </UPageCard>
+
+          <UPageCard
+            v-for="other in state.languages.others.filter(entry => entry.code)"
+            :key="other.code"
+            :title="t('settings.settings.perLanguage.title', { language: nameOf(other.code) })"
+            :description="t('settings.settings.perLanguage.description')"
+            variant="subtle"
+          >
+            <UFormField :label="t('settings.settings.site.siteName')" :name="`translations.${other.code}.siteName`">
+              <UInput v-model="translation(other.code).siteName" :placeholder="state.siteName" class="w-full" />
+            </UFormField>
+            <UFormField
+              :label="t('settings.settings.seo.titleTemplate')"
+              :name="`translations.${other.code}.titleTemplate`"
+              :help="t('settings.settings.seo.titleTemplateHelp')"
+            >
+              <UInput v-model="translation(other.code).titleTemplate" :placeholder="state.defaultSeo.titleTemplate" class="w-full" />
+            </UFormField>
+            <UFormField :label="t('settings.settings.seo.description')" :name="`translations.${other.code}.description`">
+              <UTextarea
+                v-model="translation(other.code).description"
+                :placeholder="state.defaultSeo.description"
+                :rows="3"
+                class="w-full"
+              />
+            </UFormField>
+          </UPageCard>
+
+          <UPageCard :title="t('settings.settings.deployment.title')" :description="t('settings.settings.deployment.description')" variant="subtle">
+            <UFormField :label="t('settings.settings.deployment.webhookUrl')" name="deployWebhookUrl">
+              <div v-if="saved.deployWebhookUrl && !editingWebhook" class="flex items-center gap-2">
+                <UInput :model-value="maskedWebhook" readonly class="w-full font-mono" />
+                <UButton
+                  v-if="!readonly"
+                  color="neutral"
+                  variant="outline"
+                  :label="t('settings.settings.deployment.replace')"
+                  @click="editingWebhook = true; state.deployWebhookUrl = null"
+                />
+              </div>
+              <UInput
+                v-else
+                :model-value="state.deployWebhookUrl ?? ''"
+                type="url"
+                placeholder="https://…"
+                class="w-full"
+                @update:model-value="state.deployWebhookUrl = String($event) || null"
+              />
+            </UFormField>
+          </UPageCard>
+        </UForm>
+
+        <!-- Saved on its own: how long personal data is kept (decision 0026). -->
+        <RetentionSettings />
+      </div>
     </template>
   </UDashboardPanel>
 </template>

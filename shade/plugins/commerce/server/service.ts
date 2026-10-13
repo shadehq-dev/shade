@@ -7,13 +7,16 @@ import { conflict, notFound, parseInput, validation } from '../../../platform/er
 import { assertCan } from '../../../platform/permissions'
 import { likePattern, normalizeUuid, pageOf, toIso, toIsoOrNull } from '../../../platform/service-helpers'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../../features/audit/server/audit'
-import { sendEmail } from '../../../features/email/server/email'
-import { createCheckout, getPaymentById, refundPayment } from '../../../features/payments/server/payments'
+import type { PublishCheck } from '../../../features/entries/server/publish-checks'
+import { languageGroups, sendEmail } from '../../../features/email/server/email'
+import { cancelPayment, createCheckout, getPaymentById, refundPayment } from '../../../features/payments/server/payments'
 import type { Payment } from '../../../features/payments/shared/payments'
 import { getPluginSettings } from '../../../features/plugins/server/plugins'
 import { readSiteSettings } from '../../../features/settings/server/settings'
 import { CheckoutInput, OrderListQuery, RefundInput, SetStockInput, UpdateOrderStatusInput, type CheckoutResult, type Order, type OrderStatus, type StockLevel } from '../shared/schema'
 import { commerceOrderLines, commerceOrderNumbers, commerceOrders, commerceReservations, commerceStock } from './commerce.sql'
+import { shippingFor, toVatRate, totalVat, type VatRate, type WeightBand } from '../shared/vat'
+import { chargeOrder, HOME_COUNTRY, isReverseCharge, isVatNumberOf, normalizeVatNumber } from '../shared/eu-vat'
 
 /*
  * The shop (decisions 0006, 0012): checkout with stock reservations, payment through the payments service,
@@ -31,11 +34,31 @@ export async function shopSettings(ctx: ServiceContext) {
   const address = z.email().max(254)
   return {
     shippingCents: number(values.shippingCents, 0),
+    /** Shipping to a country of its own, in cents, by country code (*Shipping per country*). */
+    byCountry: Object.fromEntries((Array.isArray(values.shippingCountries) ? values.shippingCountries as { country?: unknown, cents?: unknown }[] : [])
+      .flatMap(row => (typeof row.country === 'string' && typeof row.cents === 'number' ? [[row.country, row.cents]] : []))) as Record<string, number>,
+    /** Surcharges from a parcel weight (*Shipping by weight*, decision 0030). */
+    byWeight: (Array.isArray(values.shippingWeights) ? values.shippingWeights as { fromGrams?: unknown, cents?: unknown }[] : [])
+      .flatMap(row => (typeof row.fromGrams === 'number' && typeof row.cents === 'number' ? [{ fromGrams: row.fromGrams, cents: row.cents }] : []))
+      .sort((a, b) => a.fromGrams - b.fromGrams),
+    freeShippingFromCents: number(values.freeShippingFromCents, 0),
     reservationMinutes: number(values.reservationMinutes, 30),
     /** Slug of the page with the Order status block, where Mollie sends the customer back. */
     confirmationPath: typeof values.confirmationPath === 'string' && values.confirmationPath ? values.confirmationPath : 'bestelling',
-    notify: (typeof values.notify === 'string' ? values.notify : '').split(/[\s,;]+/).filter(entry => address.safeParse(entry).success)
+    notify: (typeof values.notify === 'string' ? values.notify : '').split(/[\s,;]+/).filter(entry => address.safeParse(entry).success),
+    /** Checkout needs the customer to accept the terms (decision 11). */
+    requireTerms: values.requireTerms === true,
+    /** One-Stop-Shop: VAT at the delivery country's rate for consumers in other EU countries (decision 0029). */
+    oss: values.oss === true,
+    /** Businesses in other EU countries with a VAT number buy without VAT (reverse charge, decision 0029). */
+    businessCustomers: values.businessCustomers === true
   }
+}
+
+/** `/en` when the customer ordered in another visible language than the default; empty for the default. */
+function orderPagePrefix(site: { languages: { default: string, others: { code: string, visible: boolean }[] } }, locale: string | undefined): string {
+  const code = locale?.split('-')[0]
+  return code && code !== site.languages.default && site.languages.others.some(other => other.code === code && other.visible) ? `/${code}` : ''
 }
 
 /** A published variant: what can be bought, at what price. */
@@ -45,6 +68,9 @@ export interface Variant {
   title: string
   priceCents: number
   trackStock: boolean
+  vatRate: VatRate
+  /** With packaging; 0 when not filled in (decision 0030). */
+  weightGrams: number
 }
 
 /** The published variants with these SKUs (products' published versions only). */
@@ -56,7 +82,9 @@ export async function publishedVariants(db: DbOrTx, skus: readonly string[]): Pr
     sku: tables.commerceProductsVersionsVariants.sku,
     label: tables.commerceProductsVersionsVariants.label,
     priceCents: tables.commerceProductsVersionsVariants.priceCents,
-    trackStock: tables.commerceProductsVersionsVariants.trackStock
+    trackStock: tables.commerceProductsVersionsVariants.trackStock,
+    weightGrams: tables.commerceProductsVersionsVariants.weightGrams,
+    vatRate: tables.commerceProductsVersions.vatRate
   })
     .from(tables.commerceProducts)
     .innerJoin(tables.commerceProductsVersions, eq(tables.commerceProducts.publishedVersionId, tables.commerceProductsVersions.id))
@@ -67,12 +95,31 @@ export async function publishedVariants(db: DbOrTx, skus: readonly string[]): Pr
     sku: row.sku!,
     title: row.label ? `${row.title ?? ''} — ${row.label}` : row.title ?? '',
     priceCents: row.priceCents!,
-    trackStock: row.trackStock
+    trackStock: row.trackStock,
+    vatRate: toVatRate(row.vatRate),
+    weightGrams: row.weightGrams ?? 0
   }]))
+}
+
+/**
+ * Before a product is published: each SKU once in the product, and none that another published product sells
+ * (stock is kept per SKU, so two products with one SKU would share it).
+ */
+export const uniqueSkus: PublishCheck = async (tx, entry) => {
+  const variants = Array.isArray(entry.data.variants) ? entry.data.variants as { sku?: unknown }[] : []
+  const skus = variants.map(variant => (typeof variant.sku === 'string' ? variant.sku.trim() : ''))
+  const sold = await publishedVariants(tx, skus.filter(Boolean))
+  return skus.flatMap((sku, index) => {
+    if (!sku) return []
+    if (skus.indexOf(sku) !== index) return [{ path: `data.variants.${index}.sku`, message: 'This SKU is used twice in this product' }]
+    const other = sold.get(sku)
+    return other && other.productId !== entry.id ? [{ path: `data.variants.${index}.sku`, message: `Another product already sells this SKU: ${other.title}` }] : []
+  })
 }
 
 async function toOrder(db: DbOrTx, row: OrderRow): Promise<Order> {
   const lines = await db.select().from(commerceOrderLines).where(eq(commerceOrderLines.orderId, row.id)).orderBy(asc(commerceOrderLines.position))
+  const [payment] = row.paymentId ? await db.select({ providerPaymentId: tables.payments.providerPaymentId }).from(tables.payments).where(eq(tables.payments.id, row.paymentId)) : []
   return {
     id: row.id,
     number: row.number,
@@ -84,10 +131,18 @@ async function toOrder(db: DbOrTx, row: OrderRow): Promise<Order> {
     subtotalCents: row.subtotalCents,
     shippingCents: row.shippingCents,
     totalCents: row.totalCents,
+    vatCents: row.vatCents,
+    vat: row.vat,
+    vatCountry: row.vatCountry,
+    reverseCharge: row.reverseCharge,
+    company: row.company,
+    vatNumber: row.vatNumber,
+    terms: row.terms ?? null,
     refundedCents: row.refundedCents,
     oversold: row.oversold,
-    lines: lines.map(line => ({ sku: line.sku, productId: line.productId, title: line.title, unitCents: line.unitCents, quantity: line.quantity, totalCents: line.totalCents })),
+    lines: lines.map(line => ({ sku: line.sku, productId: line.productId, title: line.title, unitCents: line.unitCents, quantity: line.quantity, totalCents: line.totalCents, vatRate: line.vatRate })),
     paymentId: row.paymentId,
+    providerPaymentId: payment?.providerPaymentId ?? null,
     createdAt: toIso(row.createdAt),
     paidAt: toIsoOrNull(row.paidAt)
   }
@@ -111,6 +166,7 @@ async function releaseReservations(tx: DbOrTx, orderId: string, now: Date): Prom
  * `Idempotency-Key` and rate-limits.
  * - A retry with the same key returns the same order and checkout.
  * - Lines are matched to published variants (VALIDATION names unknown lines); prices come from the products.
+ * - With the shop's *Require terms* on, an order without accepted terms is refused (VALIDATION on `terms`).
  * - In one transaction: stock of tracked SKUs is locked in SKU order (no deadlocks), checked (CONFLICT lists
  *   what is short; nothing is reserved), reserved until `reservationMinutes`; the next order number is taken.
  * - Then the payments service starts Mollie's checkout. If that fails, the order is marked failed and the
@@ -126,6 +182,8 @@ export async function checkout(ctx: ServiceContext, input: z.input<typeof Checko
   if (existing) throw conflict('This checkout did not go through. Please start again.')
 
   const settings = await shopSettings(ctx)
+  // The shop asks for the terms to be accepted (decision 11): the cart sends the text the customer ticked.
+  if (settings.requireTerms && !parsed.terms) throw validation('Invalid input', [{ path: 'terms', message: 'Accept the terms to order' }])
   const quantities = new Map<string, number>()
   for (const line of parsed.lines) quantities.set(line.sku, (quantities.get(line.sku) ?? 0) + line.quantity)
   const variants = await publishedVariants(ctx.db, [...quantities.keys()])
@@ -135,8 +193,21 @@ export async function checkout(ctx: ServiceContext, input: z.input<typeof Checko
   if (tooMany.length) throw validation('Invalid input', tooMany.map(([sku]) => ({ path: 'lines', message: `At most 99 of "${sku}"` })))
 
   const lines = [...quantities].map(([sku, quantity]) => ({ variant: variants.get(sku)!, quantity }))
-  const subtotalCents = lines.reduce((sum, line) => sum + line.variant.priceCents * line.quantity, 0)
-  const shippingCents = settings.shippingCents
+  const country = parsed.shippingAddress.country
+  const grossSubtotal = lines.reduce((sum, line) => sum + line.variant.priceCents * line.quantity, 0)
+  // Decision 0029: the VAT of the delivery country with One-Stop-Shop, none for a business abroad (reverse charge).
+  // A VAT number that does not fit the country is refused rather than charged silently with VAT.
+  const vatNumber = parsed.business ? normalizeVatNumber(parsed.business.vatNumber) : undefined
+  if (parsed.business && settings.businessCustomers && country !== HOME_COUNTRY && !isVatNumberOf(country, vatNumber!)) {
+    throw validation('Invalid input', [{ path: 'business.vatNumber', message: 'This is not a VAT number of the delivery country' }])
+  }
+  const reverseCharge = isReverseCharge(settings, country, vatNumber)
+  const charged = chargeOrder(
+    lines.map(line => ({ unitCents: line.variant.priceCents, quantity: line.quantity, vatRate: line.variant.vatRate })),
+    shippingFor(grossSubtotal, settings, country, lines.reduce((sum, line) => sum + line.variant.weightGrams * line.quantity, 0)),
+    { country, oss: settings.oss, reverseCharge }
+  )
+  const { subtotalCents, shippingCents, vat } = charged
   const expiresAt = new Date(now.getTime() + settings.reservationMinutes * 60_000)
 
   const order = await ctx.db.transaction(async (tx) => {
@@ -164,6 +235,14 @@ export async function checkout(ctx: ServiceContext, input: z.input<typeof Checko
       subtotalCents,
       shippingCents,
       totalCents: subtotalCents + shippingCents,
+      vatCents: totalVat(vat),
+      vat,
+      vatCountry: settings.oss && !reverseCharge ? country : HOME_COUNTRY,
+      reverseCharge,
+      company: parsed.business?.company ?? null,
+      vatNumber: vatNumber ?? null,
+      // The terms the customer ticked, and when (known issue 2.8).
+      terms: parsed.terms ? { text: parsed.terms, at: now.toISOString() } : null,
       idempotencyKey: meta.idempotencyKey,
       expiresAt
     }).returning()
@@ -173,9 +252,10 @@ export async function checkout(ctx: ServiceContext, input: z.input<typeof Checko
       sku: line.variant.sku,
       productId: line.variant.productId,
       title: line.variant.title,
-      unitCents: line.variant.priceCents,
+      unitCents: charged.lines[position]!.unitCents,
       quantity: line.quantity,
-      totalCents: line.variant.priceCents * line.quantity
+      totalCents: charged.lines[position]!.totalCents,
+      vatRate: charged.lines[position]!.vatRate
     })))
     for (const line of tracked) {
       await tx.update(commerceStock).set({ reserved: sql`${commerceStock.reserved} + ${line.quantity}` }).where(eq(commerceStock.sku, line.variant.sku))
@@ -192,7 +272,8 @@ export async function checkout(ctx: ServiceContext, input: z.input<typeof Checko
       reference: order.id,
       amountCents: order.totalCents,
       description: `${site.siteName} ${order.number}`.slice(0, 255),
-      redirectUrl: `${site.siteUrl.replace(/\/+$/, '')}/${settings.confirmationPath}?order=${order.id}`,
+      // Back to the order page in the language the customer ordered in (`/en/…` for another language than the default).
+      redirectUrl: `${site.siteUrl.replace(/\/+$/, '')}${orderPagePrefix(site, parsed.locale)}/${settings.confirmationPath}?order=${order.id}`,
       ...(parsed.locale ? { locale: parsed.locale.slice(0, 2) } : {}),
       idempotencyKey: `order:${order.id}`
     })
@@ -211,14 +292,18 @@ export async function checkout(ctx: ServiceContext, input: z.input<typeof Checko
  * What is in a cart, as the shop sells it now: title and price per SKU (published variants only; others are
  * left out, so the cart can drop them). **Public.**
  */
-export async function cartLines(ctx: ServiceContext, skus: readonly string[]): Promise<{ sku: string, title: string, priceCents: number }[]> {
+export async function cartLines(ctx: ServiceContext, skus: readonly string[]): Promise<{ sku: string, title: string, priceCents: number, vatRate: VatRate, weightGrams: number }[]> {
   const variants = await publishedVariants(ctx.db, skus)
-  return skus.flatMap(sku => variants.has(sku) ? [{ sku, title: variants.get(sku)!.title, priceCents: variants.get(sku)!.priceCents }] : [])
+  return skus.flatMap((sku) => {
+    const variant = variants.get(sku)
+    return variant ? [{ sku, title: variant.title, priceCents: variant.priceCents, vatRate: variant.vatRate, weightGrams: variant.weightGrams }] : []
+  })
 }
 
-/** The shop's shipping, for the cart's total. **Public.** */
-export async function shippingCents(ctx: ServiceContext): Promise<{ shippingCents: number }> {
-  return { shippingCents: (await shopSettings(ctx)).shippingCents }
+/** The shop's shipping, from which amount it is free, and whether the terms must be accepted, for the cart. **Public.** */
+export async function shippingCents(ctx: ServiceContext): Promise<{ shippingCents: number, freeShippingFromCents: number, shippingByCountry: Record<string, number>, shippingByWeight: WeightBand[], requireTerms: boolean, oss: boolean, businessCustomers: boolean }> {
+  const settings = await shopSettings(ctx)
+  return { shippingCents: settings.shippingCents, freeShippingFromCents: settings.freeShippingFromCents, shippingByCountry: settings.byCountry, shippingByWeight: settings.byWeight, requireTerms: settings.requireTerms, oss: settings.oss, businessCustomers: settings.businessCustomers }
 }
 
 /** Number and status of an order, for the confirmation page. **Public**: the order id is an unguessable uuid. */
@@ -295,6 +380,21 @@ export async function onPaymentStatus(ctx: ServiceContext, payment: Payment, now
 
 const money = (cents: number, locale: string) => new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR' }).format(cents / 100)
 
+/** Shipping, total and the VAT in it per rate (decision 0028), for the order emails. */
+function totalsText(order: Order, dutch: boolean, locale: string): string[] {
+  return [
+    `${dutch ? 'Verzending' : 'Shipping'}: ${order.shippingCents ? money(order.shippingCents, locale) : (dutch ? 'gratis' : 'free')}`,
+    `${dutch ? 'Totaal' : 'Total'}: ${money(order.totalCents, locale)}`,
+    ...order.vat.map(line => `${dutch ? 'waarvan btw' : 'including VAT'} ${new Intl.NumberFormat(locale).format(line.rate)}%: ${money(line.vatCents, locale)}`),
+    // Decision 0029: a business abroad pays without VAT; the bookkeeping needs the number and the reason.
+    ...(order.reverseCharge
+      ? [dutch
+          ? `Btw verlegd (artikel 196 Btw-richtlijn): ${order.company ?? ''}, btw-nummer ${order.vatNumber ?? ''}`
+          : `VAT reverse-charged (Article 196 VAT Directive): ${order.company ?? ''}, VAT number ${order.vatNumber ?? ''}`]
+      : order.company ? [`${order.company}${order.vatNumber ? `, ${dutch ? 'btw-nummer' : 'VAT number'} ${order.vatNumber}` : ''}`] : [])
+  ]
+}
+
 /**
  * The customer's confirmation and the shop's notification. Failures are logged; the order stays paid.
  * `paidAfterCancel`: the shop's email asks to ship or refund an order that was cancelled before it was paid.
@@ -305,26 +405,67 @@ async function notifyPaid(ctx: ServiceContext, order: Order, options: { paidAfte
     const dutch = (row?.locale ?? site.languages.default).startsWith('nl')
     const locale = dutch ? 'nl-NL' : 'en-GB'
     const lines = order.lines.map(line => `${line.quantity} × ${line.title}  ${money(line.totalCents, locale)}`)
-    const totals = [`${dutch ? 'Verzending' : 'Shipping'}: ${money(order.shippingCents, locale)}`, `${dutch ? 'Totaal' : 'Total'}: ${money(order.totalCents, locale)}`]
+    const totals = totalsText(order, dutch, locale)
     await sendEmail(ctx, {
       to: [order.email],
-      subject: dutch ? `Je bestelling ${order.number} bij ${site.siteName}` : `Your order ${order.number} at ${site.siteName}`,
+      // Capped like every subject (a long site name would otherwise make the mail invalid).
+      subject: (dutch ? `Je bestelling ${order.number} bij ${site.siteName}` : `Your order ${order.number} at ${site.siteName}`).slice(0, 200),
       text: [dutch ? `Beste ${order.name},` : `Dear ${order.name},`, '', dutch ? 'Bedankt voor je bestelling. We hebben je betaling ontvangen.' : 'Thank you for your order. We received your payment.', '', ...lines, '', ...totals].join('\n'),
       ...(settings.notify[0] ? { replyTo: settings.notify[0] } : {})
     }, 'commerce')
-    if (settings.notify.length) {
+    // The shop's notification, in each recipient's own language (decision 0019).
+    for (const { language, to } of await languageGroups(ctx.db, settings.notify)) {
+      const nl = language === 'nl'
+      const shopLocale = nl ? 'nl-NL' : 'en-GB'
+      const shopLines = order.lines.map(line => `${line.quantity} × ${line.title}  ${money(line.totalCents, shopLocale)}`)
+      const shopTotals = totalsText(order, nl, shopLocale)
       await sendEmail(ctx, {
-        to: settings.notify,
-        subject: `New order ${order.number}: ${money(order.totalCents, 'en-GB')}`,
+        to,
+        subject: `${nl ? 'Nieuwe bestelling' : 'New order'} ${order.number}: ${money(order.totalCents, shopLocale)}`.slice(0, 200),
         text: [
-          `${order.name} <${order.email}> paid order ${order.number}${order.oversold ? ' — OVERSOLD: check the stock before shipping' : ''}.`,
-          ...(options.paidAfterCancel ? ['', 'PAID AFTER IT WAS CANCELLED: the customer paid on Mollie\'s page after the order was cancelled. Ship it, or refund it under Orders.'] : []),
-          '', ...lines, '', ...totals, '', 'It is under Orders in your SHADE admin.'].join('\n'),
+          nl
+            ? `${order.name} <${order.email}> heeft bestelling ${order.number} betaald${order.oversold ? ' — OVERVERKOCHT: controleer de voorraad voor je verzendt' : ''}.`
+            : `${order.name} <${order.email}> paid order ${order.number}${order.oversold ? ' — OVERSOLD: check the stock before shipping' : ''}.`,
+          ...(options.paidAfterCancel
+            ? ['', nl
+                ? 'BETAALD NA ANNULERING: de klant betaalde op de pagina van Mollie nadat de bestelling was geannuleerd. Verzend hem, of betaal terug onder Bestellingen.'
+                : 'PAID AFTER IT WAS CANCELLED: the customer paid on Mollie\'s page after the order was cancelled. Ship it, or refund it under Orders.']
+            : []),
+          '', ...shopLines, '', ...shopTotals, '', nl ? 'Je vindt hem onder Bestellingen in je SHADE-beheer.' : 'It is under Orders in your SHADE admin.'].join('\n'),
         replyTo: order.email
       }, 'commerce')
     }
   } catch (error) {
     console.error(`[commerce] the emails for order ${order.number} could not be sent`, error)
+  }
+}
+
+/** The customer's "on its way" email when the business marks the order shipped (decision 12). Failures are logged. */
+async function notifyShipped(ctx: ServiceContext, order: Order, orderLocale: string | null): Promise<void> {
+  try {
+    const [site, settings] = await Promise.all([readSiteSettings(ctx.db), shopSettings(ctx)])
+    const dutch = (orderLocale ?? site.languages.default).startsWith('nl')
+    const locale = dutch ? 'nl-NL' : 'en-GB'
+    await sendEmail(ctx, {
+      to: [order.email],
+      subject: (dutch ? `Je bestelling ${order.number} is onderweg` : `Your order ${order.number} is on its way`).slice(0, 200),
+      text: [
+        dutch ? `Beste ${order.name},` : `Dear ${order.name},`,
+        '',
+        dutch ? `We hebben je bestelling ${order.number} verzonden naar:` : `We have shipped your order ${order.number} to:`,
+        '',
+        order.shippingAddress.line1,
+        ...(order.shippingAddress.line2 ? [order.shippingAddress.line2] : []),
+        `${order.shippingAddress.postalCode} ${order.shippingAddress.city}`,
+        '',
+        ...order.lines.map(line => `${line.quantity} × ${line.title}  ${money(line.totalCents, locale)}`),
+        '',
+        dutch ? `Groet, ${site.siteName}` : `Kind regards, ${site.siteName}`
+      ].join('\n'),
+      ...(settings.notify[0] ? { replyTo: settings.notify[0] } : {})
+    }, 'commerce')
+  } catch (error) {
+    console.error(`[commerce] the shipping email for order ${order.number} could not be sent`, error)
   }
 }
 
@@ -338,6 +479,7 @@ export async function releaseExpiredReservations(ctx: ServiceContext, now: Date 
       if (order?.status !== 'pending') return
       await releaseReservations(tx, id, now)
       await tx.update(commerceOrders).set({ status: 'expired' }).where(eq(commerceOrders.id, id))
+      await recordAudit(tx, ctx, { action: 'commerce.orders.expire', targetType: 'commerce-order', targetId: id, summary: `Order ${order.number} expired unpaid; its stock was released` })
       released++
     })
   }
@@ -345,6 +487,13 @@ export async function releaseExpiredReservations(ctx: ServiceContext, now: Date 
 }
 
 // ─── the business ────────────────────────────────────────────────────────────────────────────────
+
+/** Paid orders not marked shipped yet: the sidebar badge (decision 12). Permission `commerce.orders.read`. */
+export async function toShipCount(ctx: ServiceContext): Promise<{ count: number }> {
+  assertCan(ctx.actor, 'commerce.orders.read')
+  const [row] = await ctx.db.select({ value: count() }).from(commerceOrders).where(eq(commerceOrders.status, 'paid'))
+  return { count: row?.value ?? 0 }
+}
 
 /** Orders, newest first; search by number, name or email; by status. Permission `commerce.orders.read`. */
 export async function listOrders(ctx: ServiceContext, query: z.input<typeof OrderListQuery>): Promise<Paginated<Order>> {
@@ -382,8 +531,9 @@ export async function getOrder(ctx: ServiceContext, id: string): Promise<Order> 
 
 /**
  * Marks an order shipped (`fulfilled`) or cancels it. Permission `commerce.orders.manage`.
- * Allowed: paid → fulfilled; pending → cancelled (its stock is released). A paid order is cancelled by refunding
- * it in full. Anything else: CONFLICT. Audited, with the note.
+ * Allowed: paid → fulfilled; pending → cancelled (its stock is released, and its payment is cancelled at Mollie when
+ * Mollie allows it). A paid order is cancelled by refunding it in full. Anything else: CONFLICT. Audited, with the
+ * note. Marking it shipped emails the customer (decision 12).
  */
 export async function updateOrderStatus(ctx: ServiceContext, id: string, input: z.input<typeof UpdateOrderStatusInput>, now = new Date()): Promise<Order> {
   assertCan(ctx.actor, 'commerce.orders.manage')
@@ -397,7 +547,11 @@ export async function updateOrderStatus(ctx: ServiceContext, id: string, input: 
     await recordAudit(tx, ctx, { action: 'commerce.orders.manage', targetType: 'commerce-order', targetId: order!.id, summary: `Order ${order!.number} ${status}${note ? `: ${note}` : ''}` })
     return row!
   })
-  return toOrder(ctx.db, updated)
+  // So the customer can no longer pay it (where Mollie allows it; otherwise a late payment makes it paid again).
+  if (status === 'cancelled' && updated.paymentId) await cancelPayment(ctx, updated.paymentId)
+  const order = await toOrder(ctx.db, updated)
+  if (status === 'fulfilled') await notifyShipped(ctx, order, updated.locale)
+  return order
 }
 
 /**
@@ -421,7 +575,7 @@ export async function refundOrder(ctx: ServiceContext, id: string, input: z.inpu
       ...(amountCents === left ? { status: 'refunded' as const } : {}),
       updatedBy: userIdOf(ctx)
     }).where(eq(commerceOrders.id, order.id)).returning()
-    await recordAudit(tx, ctx, { action: 'commerce.orders.manage', targetType: 'commerce-order', targetId: order.id, summary: `Refunded ${amountCents} cents of order ${order.number}${parsed.reason ? `: ${parsed.reason}` : ''}` })
+    await recordAudit(tx, ctx, { action: 'commerce.orders.manage', targetType: 'commerce-order', targetId: order.id, summary: `Refunded ${amountCents} cents of order ${order.number}`, ...(parsed.reason ? { meta: { reason: parsed.reason } } : {}) })
     return result
   })
   return toOrder(ctx.db, row!)

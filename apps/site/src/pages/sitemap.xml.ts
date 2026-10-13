@@ -1,17 +1,10 @@
 import type { APIRoute } from 'astro'
-import { getSiteData, shade } from '../lib/shade'
+import { getSiteData } from '../lib/shade'
+import { sitemapIndex } from '../lib/sitemap'
 
-/** sitemap.xml of all published, indexable pages in every visible language. Prerendered. */
+/** sitemap.xml: the index of one sitemap per visible language (decision 0015, `sitemap-[lang].xml.ts`). Prerendered. */
 export const GET: APIRoute = async () => {
-  const [pages, site] = await Promise.all([shade.pages(), getSiteData()])
-  const urls = pages
-    .filter(page => !page.noindex && page.slug !== '404')
-    .map(page => `  <url><loc>${escapeXml(site.settings.siteUrl + (page.path === '/' ? '' : page.path))}</loc><lastmod>${page.updatedAt}</lastmod></url>`)
-
-  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`
-  return new Response(xml, { headers: { 'content-type': 'application/xml; charset=utf-8' } })
-}
-
-function escapeXml(value: string): string {
-  return value.replace(/[<>&'"]/g, char => `&#${char.charCodeAt(0)};`)
+  const site = await getSiteData()
+  const languages = [site.settings.languages.default, ...site.settings.languages.others.map(other => other.code)]
+  return new Response(sitemapIndex(site.settings.siteUrl, languages), { headers: { 'content-type': 'application/xml; charset=utf-8' } })
 }

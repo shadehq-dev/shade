@@ -9,7 +9,7 @@ export interface ClientPluginSidebarEntry {
   icon: string
   to: string
   requires: string
-  /** Full API path of the badge endpoint, e.g. `/api/plugins/contact-form/submissions/unread-count`. */
+  /** Full API path of the badge endpoint, e.g. `/api/plugins/my-plugin/messages/unread-count`. */
   badge?: string
 }
 
@@ -44,7 +44,8 @@ export default defineNuxtModule({
     extendPages((pages) => {
       for (const plugin of plugins) {
         for (const page of plugin.admin?.pages ?? []) {
-          pages.push({ path: page.path, file: pageFile(plugin.name, page.file), name: page.name ?? `${plugin.name}${page.path.replaceAll('/', '-')}` })
+          // `meta.plugin`: the admin's middleware answers 404 while the plugin is off.
+          pages.push({ path: page.path, file: pageFile(plugin.name, page.file), name: page.name ?? `${plugin.name}${page.path.replaceAll('/', '-')}`, meta: { plugin: plugin.name } })
         }
       }
     })

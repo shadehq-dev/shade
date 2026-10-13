@@ -1,8 +1,9 @@
 import { tables, type DbOrTx } from '../../../platform/db'
 import { collectionTables } from '../../entries/server/collections.generated.sql'
 import { DEFAULT_SETTINGS, SiteSettings, UpdateSiteSettingsInput, type Languages } from '../shared/settings'
-import { DEFAULT_THEME, ThemeTokens } from '../shared/theme'
-import { eq, sql } from 'drizzle-orm'
+import { ClientCss, DEFAULT_THEME, ThemeTokens } from '../shared/theme'
+import { PublicSettings } from '../../publishing/shared/public'
+import { eq, inArray, sql } from 'drizzle-orm'
 import type { ServiceContext } from '../../../platform/context'
 import { conflict, parseInput, validation } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
@@ -61,6 +62,13 @@ export async function getTheme(ctx: ServiceContext): Promise<ThemeTokens> {
 export async function updateTheme(ctx: ServiceContext, input: ThemeTokens): Promise<ThemeTokens> {
   assertCan(ctx.actor, 'theme.update')
   const tokens = parseInput(ThemeTokens, input)
+  // Every web font must be a WOFF2 file in the media library.
+  if (tokens.webFonts.length) {
+    const ids = tokens.webFonts.map(font => font.mediaId)
+    const found = new Map((await ctx.db.select({ id: tables.media.id, mime: tables.media.mime }).from(tables.media).where(inArray(tables.media.id, ids))).map(row => [row.id, row.mime]))
+    const issues = tokens.webFonts.flatMap((font, index) => (found.get(font.mediaId) === 'font/woff2' ? [] : [{ path: `webFonts.${index}.mediaId`, message: 'Choose a WOFF2 font file from the media library' }]))
+    if (issues.length) throw validation('Invalid input', issues)
+  }
   let changed: string[] = []
   await ctx.db.transaction(async (tx) => {
     const [row] = await tx.select().from(tables.theme).where(eq(tables.theme.id, ROW_ID)).for('update')
@@ -80,6 +88,39 @@ export async function updateTheme(ctx: ServiceContext, input: ThemeTokens): Prom
   return tokens
 }
 
+/** The client's own CSS (decision 0018). Permission `theme.read`. Empty when there is none. */
+export async function getClientCss(ctx: ServiceContext): Promise<ClientCss> {
+  assertCan(ctx.actor, 'theme.read')
+  return { css: await readClientCss(ctx.db) }
+}
+
+/** The client's CSS for the public site data; no permission check. */
+export async function readClientCss(db: DbOrTx): Promise<string> {
+  const [row] = await db.select({ css: tables.theme.customCss }).from(tables.theme).where(eq(tables.theme.id, ROW_ID))
+  return row?.css ?? ''
+}
+
+/**
+ * Saves the client's own CSS (decision 0018). Permission `theme.update` (admins). VALIDATION over 100,000
+ * characters or with `</style`. Audited as `theme.update`; the site rebuilds. No change → no write.
+ */
+export async function updateClientCss(ctx: ServiceContext, input: ClientCss): Promise<ClientCss> {
+  assertCan(ctx.actor, 'theme.update')
+  const { css } = parseInput(ClientCss, input)
+  let changed = false
+  await ctx.db.transaction(async (tx) => {
+    const [row] = await tx.select().from(tables.theme).where(eq(tables.theme.id, ROW_ID)).for('update')
+    if ((row?.customCss ?? '') === css) return
+    changed = true
+    await tx.insert(tables.theme)
+      .values({ id: ROW_ID, tokens: row ? row.tokens : DEFAULT_THEME, customCss: css, updatedBy: userIdOf(ctx) })
+      .onConflictDoUpdate({ target: tables.theme.id, set: { customCss: css, updatedBy: userIdOf(ctx), updatedAt: new Date() } })
+    await recordAudit(tx, ctx, { action: 'theme.update', targetType: 'theme', summary: 'Changed the custom CSS', meta: { characters: css.length } })
+  })
+  if (changed) ctx.deploy.request('update custom CSS', ctx.actor?.id)
+  return { css }
+}
+
 /** Stored settings merged onto the defaults (older rows may lack newer keys; a single `locale` became `languages`). */
 function readSettings(stored: unknown): SiteSettings {
   const value = (stored ?? {}) as Partial<SiteSettings> & { locale?: string }
@@ -91,14 +132,39 @@ function readSettings(stored: unknown): SiteSettings {
 }
 
 /**
- * Site settings.
+ * The deploy webhook as the admin shows it: its origin and a mask (`https://host/••••••••`), because the rest usually
+ * holds a secret token. Sending this value back keeps the stored URL.
+ */
+export function maskWebhook(url: string | null): string | null {
+  if (!url) return null
+  try {
+    return `${new URL(url).origin}/••••••••`
+  } catch {
+    return '••••••••'
+  }
+}
+
+const masked = (settings: SiteSettings): SiteSettings => ({ ...settings, deployWebhookUrl: maskWebhook(settings.deployWebhookUrl) })
+
+/**
+ * Site settings, for the Settings screen.
  * - Permission: `settings.read`. No row → `DEFAULT_SETTINGS`.
- * - For the public API use a separate projection without `deployWebhookUrl` (phase 04).
+ * - The deploy webhook comes back masked (`maskWebhook`): the full URL never leaves the server. The site gets
+ *   `PublicSettings` (without the webhook) through the read API, and editors through `getPublicSettings`.
  */
 export async function getSettings(ctx: ServiceContext): Promise<SiteSettings> {
   assertCan(ctx.actor, 'settings.read')
   const [row] = await ctx.db.select().from(tables.settings).where(eq(tables.settings.id, ROW_ID))
-  return row ? readSettings(row.values) : DEFAULT_SETTINGS
+  return masked(row ? readSettings(row.values) : DEFAULT_SETTINGS)
+}
+
+/**
+ * What every editor may know of the settings (decision 15): the site's name, URL and languages (`PublicSettings`,
+ * no webhook, no SEO defaults), for "View on site" and the like. Permission `pages.read`.
+ */
+export async function getPublicSettings(ctx: ServiceContext): Promise<PublicSettings> {
+  assertCan(ctx.actor, 'pages.read')
+  return PublicSettings.parse(await readSiteSettings(ctx.db))
 }
 
 /**
@@ -119,6 +185,8 @@ export async function updateSettings(ctx: ServiceContext, input: UpdateSiteSetti
   for (const key of Object.keys(parsed) as (keyof SiteSettings)[]) {
     if (key in sent) (patch as Record<string, unknown>)[key] = parsed[key]
   }
+  // The masked webhook sent back unchanged keeps the stored one.
+  if (typeof sent.deployWebhookUrl === 'string' && sent.deployWebhookUrl.endsWith('/••••••••')) delete patch.deployWebhookUrl
   if (patch.defaultSeo && sent.defaultSeo && typeof sent.defaultSeo === 'object') {
     const sentSeo = sent.defaultSeo as Record<string, unknown>
     patch.defaultSeo = Object.fromEntries(Object.entries(patch.defaultSeo).filter(([key]) => key in sentSeo)) as SiteSettings['defaultSeo']
@@ -150,7 +218,7 @@ export async function updateSettings(ctx: ServiceContext, input: UpdateSiteSetti
     })
   })
   if (changed.some(path => path !== 'deployWebhookUrl')) ctx.deploy.request('update site settings', ctx.actor?.id)
-  return next
+  return masked(next)
 }
 
 /** True when any collection has an entry (the default language is then fixed). */
@@ -162,13 +230,13 @@ async function hasContent(tx: DbOrTx): Promise<boolean> {
   return false
 }
 
-/** The site's languages without a permission check, for other services (entries read and save per language). */
 /** The site settings without a permission check, for other services (public read models). */
 export async function readSiteSettings(db: DbOrTx): Promise<SiteSettings> {
   const [row] = await db.select().from(tables.settings).where(eq(tables.settings.id, ROW_ID))
   return row ? readSettings(row.values) : DEFAULT_SETTINGS
 }
 
+/** The site's languages without a permission check, for other services (entries read and save per language). */
 export async function readLanguages(db: DbOrTx): Promise<Languages> {
   const [row] = await db.select().from(tables.settings).where(eq(tables.settings.id, ROW_ID))
   return (row ? readSettings(row.values) : DEFAULT_SETTINGS).languages

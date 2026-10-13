@@ -20,7 +20,8 @@ type SortColumn = 'updatedAt' | 'title' | 'slug'
 
 const search = ref('')
 const debouncedSearch = refDebounced(search, 300)
-const status = ref<PageStatus | 'all'>('all')
+/** A status, or `changed`: published pages with edits that are not live yet (`hasUnpublishedChanges`). */
+const status = ref<PageStatus | 'all' | 'changed'>('all')
 const page = ref(1)
 const sort = ref<SortColumn>('updatedAt')
 const order = ref<'asc' | 'desc'>('desc')
@@ -35,7 +36,7 @@ const { data, status: fetchStatus, refresh } = useFetch<Paginated<PageSummary>>(
     sort: sort.value,
     order: order.value,
     ...(debouncedSearch.value ? { search: debouncedSearch.value } : {}),
-    ...(status.value !== 'all' ? { status: status.value } : {})
+    ...(status.value === 'changed' ? { status: 'published', hasUnpublishedChanges: 'true' } : status.value !== 'all' ? { status: status.value } : {})
   })),
   default: () => ({ items: [], total: 0, page: 1, perPage: 20 })
 })
@@ -53,15 +54,16 @@ function toggleSort(column: SortColumn) {
 const statusFilter = computed(() => [
   { label: t('pages.list.filter.all'), value: 'all' },
   { label: t('pages.list.filter.published'), value: 'published' },
-  { label: t('pages.list.filter.draft'), value: 'draft' }
+  { label: t('pages.list.filter.draft'), value: 'draft' },
+  { label: t('pages.list.filter.changed'), value: 'changed' }
 ])
 
-// The live URL needs the site URL; editors without `settings.read` simply get no "View on site".
-const { data: settings } = useFetch<{ siteUrl: string }>('/api/settings', {
-  default: () => ({ siteUrl: '' }),
-  immediate: can('settings.read')
-})
-const liveUrl = (summary: PageSummary) => `${settings.value.siteUrl}/${summary.slug}`
+// The live URL needs the site URL, which every editor may read (decision 15). The list is in the default language,
+// which has no prefix.
+const { data: settings } = useFetch<{ siteUrl: string }>('/api/settings/public', { default: () => ({ siteUrl: '' }) })
+const liveUrl = (summary: PageSummary) => `${settings.value.siteUrl.replace(/\/+$/, '')}/${summary.slug}`
+/** The not-found page and item templates have no address of their own on the site. */
+const hasOwnAddress = (summary: PageSummary) => !summary.template && summary.slug !== '404'
 
 async function publish(summary: PageSummary): Promise<boolean> {
   try {
@@ -101,7 +103,7 @@ function rowActions(summary: PageSummary): DropdownMenuItem[] {
     {
       label: t('pages.list.actions.viewOnSite'),
       icon: 'i-lucide-external-link',
-      disabled: summary.status !== 'published' || !settings.value.siteUrl,
+      disabled: summary.status !== 'published' || !settings.value.siteUrl || !hasOwnAddress(summary),
       onSelect: () => void window.open(liveUrl(summary), '_blank', 'noopener')
     },
     {

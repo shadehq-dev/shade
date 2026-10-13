@@ -22,8 +22,8 @@ export function isPluginOn(name: string): boolean {
 }
 
 /**
- * The plugin something belongs to, by its name: an action (`contact-form.submissions.read`), a block type
- * (`contact-form.form`), a collection action (`collections.commerce-products.read`) or a collection slug
+ * The plugin something belongs to, by its name: an action (`appointments.read`), a block type
+ * (`appointments.booking`), a collection action (`collections.commerce-products.read`) or a collection slug
  * (`commerce-products`). Undefined for core.
  */
 export function pluginOf(id: string): string | undefined {

@@ -26,7 +26,7 @@
       },
       "fonts": {
         "title": "Lettertypen",
-        "description": "CSS-lettertypestacks. Zelf gehoste webfonts komen later.",
+        "description": "CSS-lettertypestacks. Zet voor een weblettertype de familienaam vooraan, bijv. \"Inter\", system-ui, sans-serif.",
         "heading": "Koppen",
         "body": "Hoofdtekst",
         "mono": "Monospace"
@@ -41,6 +41,32 @@
       },
       "preview": {
         "unavailable": "Geen voorbeeld"
+      },
+      "css": {
+        "title": "Eigen CSS",
+        "description": "Je eigen CSS, bovenop het thema en de blokken op elke pagina. Het voorbeeld laat het zien terwijl je typt.",
+        "label": "CSS",
+        "help": "Gebruik de themavariabelen, zoals var(--color-primary). De opbouw van blokken kan veranderen met updates; alleen bestanden en lettertypen van de site zelf.",
+        "save": "CSS opslaan",
+        "saved": "Eigen CSS opgeslagen"
+      },
+      "webFonts": {
+        "title": "Weblettertypen",
+        "description": "Upload .woff2-bestanden in de mediabibliotheek en geef elk een familienaam; gebruik die naam daarna in de lettertypen hierboven, bijv. \"Inter\", system-ui, sans-serif. De site levert de bestanden zelf. Controleer of de licentie van het lettertype gebruik op een website toestaat.",
+        "family": "Familie",
+        "weight": "Gewicht",
+        "style": "Stijl",
+        "add": "Weblettertype toevoegen",
+        "remove": "{family} verwijderen",
+        "weights": {
+          "variable": "Elk gewicht (variabel)",
+          "normal": "Normaal",
+          "bold": "Vet"
+        },
+        "styles": {
+          "normal": "Rechtop",
+          "italic": "Cursief"
+        }
       }
     },
     "settings": {
@@ -52,7 +78,9 @@
         "title": "Site",
         "siteName": "Sitenaam",
         "siteUrl": "Site-URL",
-        "siteUrlHelp": "Openbare URL van de website, zonder slash aan het eind."
+        "siteUrlHelp": "Openbare URL van de website, zonder slash aan het eind.",
+        "timeZone": "Tijdzone",
+        "timeZoneHelp": "Openingstijden en afspraken staan in deze tijdzone, en de statistieken tellen dagen erin."
       },
       "seo": {
         "title": "Standaard-SEO",
@@ -80,6 +108,10 @@
         "remove": "Taal verwijderen",
         "add": "Taal toevoegen",
         "hiddenHelp": "Een taal in voorbereiding kun je in de admin al vertalen; bezoekers zien hem pas als hij zichtbaar is. Codes: nl, en, de, fr, of met een regio: nl-BE."
+      },
+      "perLanguage": {
+        "title": "In het {language}",
+        "description": "Laat een veld leeg om de tekst van de standaardtaal te gebruiken."
       }
     }
   }

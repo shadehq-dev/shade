@@ -1,4 +1,4 @@
-import { and, count, desc, eq } from 'drizzle-orm'
+import { and, count, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm'
 import * as z from 'zod'
 import type { Paginated } from '../../../platform/common'
 import type { ServiceContext } from '../../../platform/context'
@@ -7,12 +7,12 @@ import { notFound, parseInput, validation } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
 import { normalizeUuid, pageOf, toIso } from '../../../platform/service-helpers'
 import { recordAudit } from '../../audit/server/audit'
-import { sendEmail } from '../../email/server/email'
+import { languageGroups, sendEmail } from '../../email/server/email'
 import { uncheckedEntries } from '../../entries/server/collections'
 import { applyTranslation } from '../../entries/server/translations'
 import { getCollection } from '../../entries/shared'
 import { readSiteSettings } from '../../settings/server/settings'
-import { FormSubmissionQuery, FormSubmitInput, toPublicForm, type FormData, type FormSubmission, type PublicForm, type PublicFormField } from '../shared/forms'
+import { FormSubmissionQuery, FormSubmitInput, MarkSubmissionInput, toPublicForm, type FormData, type FormSubmission, type PublicForm, type PublicFormField, type SubmissionForm } from '../shared/forms'
 
 /*
  * The form builder (decision 0012). Editors build forms in the `forms` collection; visitors send them through
@@ -91,6 +91,7 @@ function checkValue(field: PublicFormField, raw: unknown, issues: { path: string
  * A visitor sends a form. **Public**: no permission check; these are the protection:
  * - only published forms, and only their fields (other keys are ignored), each checked against its type;
  * - honeypot or filled in under 3 seconds → pretend success, store nothing; the route's rate limit per IP;
+ * - a form with a consent checkbox refuses a submission without it (VALIDATION on `consent`);
  * - only a keyed hash of the IP is kept.
  * The submission is emailed to the form's addresses after it is stored (reply-to: the first email field); a
  * failure is logged, never shown to the visitor.
@@ -98,21 +99,33 @@ function checkValue(field: PublicFormField, raw: unknown, issues: { path: string
 export async function submitForm(ctx: ServiceContext, id: string, input: z.input<typeof FormSubmitInput>, meta: { ip: string | null }): Promise<{ ok: true }> {
   const parsed = parseInput(FormSubmitInput, input)
   const { form, translated, notify } = await publishedForm(ctx, id)
-  if (parsed.website || (parsed.elapsedMs !== undefined && parsed.elapsedMs < MIN_FILL_MS)) return { ok: true }
+  // A bot fills the hidden field, is too fast, or leaves out the time the form was open (the site always sends it).
+  if (parsed.website || parsed.elapsedMs === undefined || parsed.elapsedMs < MIN_FILL_MS) return { ok: true }
 
   const issues: { path: string, message: string }[] = []
+  // A form with a consent checkbox needs it ticked (decision 9): the text sent must be the form's, in one of its
+  // languages, and that text is what is kept.
+  const consentTexts = [form.consent, ...translated.map(other => other.consent)].filter((text): text is string => !!text)
+  const consent = form.consent ? consentTexts.find(text => text === parsed.consent?.trim()) ?? null : null
+  if (form.consent && !consent) issues.push({ path: 'consent', message: 'Required' })
   const answers = form.fields.map((field) => {
     const others = translated.flatMap(other => other.fields.filter(candidate => candidate.id === field.id))
     return { id: field.id, label: field.label, value: checkValue(field, parsed.values[field.id], issues, others) ?? '' }
   })
   if (issues.length) throw validation('Invalid input', issues)
 
+  // The page it came from counts only when it is a published page (the id comes from the visitor).
+  const [page] = parsed.pageId
+    ? await ctx.db.select({ id: tables.pages.id }).from(tables.pages).where(and(eq(tables.pages.id, parsed.pageId), isNotNull(tables.pages.publishedVersionId)))
+    : []
   const row = await ctx.db.transaction(async (tx) => {
     const [inserted] = await tx.insert(tables.formSubmissions).values({
       formId: form.id,
       answers,
-      pageId: parsed.pageId ?? null,
-      ipHash: meta.ip && ctx.vault ? ctx.vault.hash(meta.ip) : null
+      pageId: page?.id ?? null,
+      ipHash: meta.ip && ctx.vault ? ctx.vault.hash(meta.ip) : null,
+      // What the visitor ticked, and when (known issue 2.8); only a form that asks for consent keeps it.
+      consent: consent ? { text: consent, at: new Date().toISOString() } : null
     }).returning()
     await recordAudit(tx, ctx, { action: 'forms.submit', targetType: 'form', targetId: form.id, summary: `Received a submission of "${form.title}"` })
     return inserted!
@@ -123,18 +136,22 @@ export async function submitForm(ctx: ServiceContext, id: string, input: z.input
       const site = await readSiteSettings(ctx.db)
       const replyTo = form.fields.find(field => field.type === 'email' && answers.find(answer => answer.id === field.id)?.value)
       const oneLine = (text: string) => text.replace(/[\r\n]+/g, ' ').trim()
-      await sendEmail(ctx, {
-        to: notify,
-        subject: oneLine(`${form.title} via ${site.siteName}`).slice(0, 200),
-        text: [
-          `A new submission of "${form.title}":`,
-          '',
-          ...answers.flatMap(answer => [`${answer.label}:`, answer.value || '—', '']),
-          '—',
-          'It is also under Form submissions in your SHADE admin.'
-        ].join('\n'),
-        ...(replyTo ? { replyTo: oneLine(answers.find(answer => answer.id === replyTo.id)!.value) } : {})
-      }, 'forms')
+      // In each recipient's own language (decision 0019): an editor's admin language, else the site's.
+      for (const { language, to } of await languageGroups(ctx.db, notify)) {
+        const dutch = language === 'nl'
+        await sendEmail(ctx, {
+          to,
+          subject: oneLine(`${form.title} via ${site.siteName}`).slice(0, 200),
+          text: [
+            dutch ? `Een nieuwe inzending van "${form.title}":` : `A new submission of "${form.title}":`,
+            '',
+            ...answers.flatMap(answer => [`${answer.label}:`, answer.value || '—', '']),
+            '—',
+            dutch ? 'Je vindt hem ook onder Formulierinzendingen in je SHADE-beheer.' : 'It is also under Form submissions in your SHADE admin.'
+          ].join('\n'),
+          ...(replyTo ? { replyTo: oneLine(answers.find(answer => answer.id === replyTo.id)!.value) } : {})
+        }, 'forms')
+      }
     } catch (error) {
       console.error(`[forms] the submission of ${row.id} could not be emailed`, error)
     }
@@ -142,11 +159,14 @@ export async function submitForm(ctx: ServiceContext, id: string, input: z.input
   return { ok: true }
 }
 
-const toSubmission = (row: typeof tables.formSubmissions.$inferSelect): FormSubmission => ({
+const toSubmission = (row: typeof tables.formSubmissions.$inferSelect, pageTitles: ReadonlyMap<string, string> = new Map()): FormSubmission => ({
   id: row.id,
   formId: row.formId,
   answers: row.answers,
   pageId: row.pageId,
+  pageTitle: row.pageId ? pageTitles.get(row.pageId) ?? null : null,
+  consent: row.consent ?? null,
+  read: row.read,
   createdAt: toIso(row.createdAt)
 })
 
@@ -157,12 +177,55 @@ export async function listFormSubmissions(ctx: ServiceContext, formId: string, q
   const key = normalizeUuid(formId)
   if (!key) throw notFound('Form not found')
   const { limit, offset } = pageOf(parsed)
-  const where = eq(tables.formSubmissions.formId, key)
+  const where = parsed.unreadOnly ? and(eq(tables.formSubmissions.formId, key), eq(tables.formSubmissions.read, false)) : eq(tables.formSubmissions.formId, key)
   const [rows, [total]] = await Promise.all([
     ctx.db.select().from(tables.formSubmissions).where(where).orderBy(desc(tables.formSubmissions.createdAt), desc(tables.formSubmissions.id)).limit(limit).offset(offset),
     ctx.db.select({ value: count() }).from(tables.formSubmissions).where(where)
   ])
-  return { items: rows.map(toSubmission), total: total?.value ?? 0, page: parsed.page, perPage: parsed.perPage }
+  // "Sent from": the titles of the pages, where they still exist.
+  const pageIds = [...new Set(rows.map(row => row.pageId).filter((id): id is string => !!id))]
+  const pages = pageIds.length ? await ctx.db.select({ id: tables.pages.id, title: tables.pages.title }).from(tables.pages).where(inArray(tables.pages.id, pageIds)) : []
+  const titles = new Map(pages.map(page => [page.id, page.title ?? '']))
+  return { items: rows.map(row => toSubmission(row, titles)), total: total?.value ?? 0, page: parsed.page, perPage: parsed.perPage }
+}
+
+/**
+ * The forms of the submissions screen (decision 8): every form, with its number of submissions and of new ones, and
+ * forms deleted since that still have submissions (title null), so those stay reachable until retention removes
+ * them or an editor deletes them. Existing forms by title, deleted ones last. Permission `collections.forms.read`.
+ */
+export async function listSubmissionForms(ctx: ServiceContext): Promise<SubmissionForm[]> {
+  assertCan(ctx.actor, 'collections.forms.read')
+  const [forms, counts] = await Promise.all([
+    ctx.db.select({ id: tables.forms.id, title: tables.forms.title }).from(tables.forms),
+    ctx.db.select({
+      formId: tables.formSubmissions.formId,
+      total: count(),
+      unread: sql<number>`count(*) filter (where not ${tables.formSubmissions.read})`.mapWith(Number)
+    }).from(tables.formSubmissions).groupBy(tables.formSubmissions.formId)
+  ])
+  const byForm = new Map(counts.map(row => [row.formId, row]))
+  const existing = forms
+    .map(form => ({ id: form.id, title: form.title ?? '', deleted: false, total: byForm.get(form.id)?.total ?? 0, unread: byForm.get(form.id)?.unread ?? 0 }))
+    .sort((a, b) => (a.title ?? '').localeCompare(b.title ?? ''))
+  const known = new Set(forms.map(form => form.id))
+  const deleted = counts.filter(row => !known.has(row.formId)).map(row => ({ id: row.formId, title: null, deleted: true, total: row.total, unread: row.unread }))
+  return [...existing, ...deleted]
+}
+
+/**
+ * Deletes every submission of a form, for example of a form that was deleted (decision 8). Permission
+ * `collections.forms.delete`. Audited with the number deleted.
+ */
+export async function deleteFormSubmissions(ctx: ServiceContext, formId: string): Promise<{ deleted: number }> {
+  assertCan(ctx.actor, 'collections.forms.delete')
+  const key = normalizeUuid(formId)
+  if (!key) throw notFound('Form not found')
+  return ctx.db.transaction(async (tx) => {
+    const rows = await tx.delete(tables.formSubmissions).where(eq(tables.formSubmissions.formId, key)).returning({ id: tables.formSubmissions.id })
+    await recordAudit(tx, ctx, { action: 'forms.submissions.delete', targetType: 'form', targetId: key, summary: `Deleted all ${rows.length} submission(s) of a form`, meta: { count: rows.length } })
+    return { deleted: rows.length }
+  })
 }
 
 /** Every submission of a form as CSV (UTF-8 with BOM for spreadsheets), oldest first. Permission `collections.forms.read`. */
@@ -186,6 +249,27 @@ export async function exportFormSubmissions(ctx: ServiceContext, formId: string)
   return `\uFEFF${lines.join('\r\n')}\r\n`
 }
 
+/**
+ * Marks a submission read or unread (the inbox, decision 0025). Permission `collections.forms.read`: reading is what
+ * it records. NOT_FOUND for another form's or an unknown submission. Not audited: it changes nothing a visitor sent.
+ */
+export async function markFormSubmission(ctx: ServiceContext, formId: string, id: string, input: z.input<typeof MarkSubmissionInput>): Promise<FormSubmission> {
+  assertCan(ctx.actor, 'collections.forms.read')
+  const { read } = parseInput(MarkSubmissionInput, input)
+  const form = normalizeUuid(formId)
+  const key = normalizeUuid(id)
+  const [row] = form && key ? await ctx.db.update(tables.formSubmissions).set({ read }).where(and(eq(tables.formSubmissions.id, key), eq(tables.formSubmissions.formId, form))).returning() : []
+  if (!row) throw notFound('Submission not found')
+  return toSubmission(row)
+}
+
+/** Submissions not opened yet, over every form: the sidebar's badge. Permission `collections.forms.read`. */
+export async function countUnreadFormSubmissions(ctx: ServiceContext): Promise<{ count: number }> {
+  assertCan(ctx.actor, 'collections.forms.read')
+  const [row] = await ctx.db.select({ value: count() }).from(tables.formSubmissions).where(eq(tables.formSubmissions.read, false))
+  return { count: row?.value ?? 0 }
+}
+
 /** Deletes one submission (a visitor's request). Permission `collections.forms.delete`. NOT_FOUND. */
 export async function deleteFormSubmission(ctx: ServiceContext, formId: string, id: string): Promise<void> {
   assertCan(ctx.actor, 'collections.forms.delete')
@@ -194,6 +278,6 @@ export async function deleteFormSubmission(ctx: ServiceContext, formId: string, 
   await ctx.db.transaction(async (tx) => {
     const [deleted] = form && key ? await tx.delete(tables.formSubmissions).where(and(eq(tables.formSubmissions.id, key), eq(tables.formSubmissions.formId, form))).returning() : []
     if (!deleted) throw notFound('Submission not found')
-    await recordAudit(tx, ctx, { action: 'collections.forms.delete', targetType: 'form-submission', targetId: deleted.id, summary: 'Deleted a form submission' })
+    await recordAudit(tx, ctx, { action: 'forms.submissions.delete', targetType: 'form-submission', targetId: deleted.id, summary: 'Deleted a form submission' })
   })
 }

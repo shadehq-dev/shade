@@ -9,7 +9,8 @@
       "seoTitle": "SEO-titel",
       "metaDescription": "Metabeschrijving",
       "socialImage": "Afbeelding voor social media",
-      "noindex": "Verbergen voor zoekmachines"
+      "noindex": "Verbergen voor zoekmachines",
+      "canonical": "Canonieke URL"
     },
     "list": {
       "newPage": "Nieuwe pagina",
@@ -18,7 +19,8 @@
       "filter": {
         "all": "Alle",
         "published": "Gepubliceerd",
-        "draft": "Concept"
+        "draft": "Concept",
+        "changed": "Gewijzigd sinds publiceren"
       },
       "status": {
         "published": "gepubliceerd",
@@ -58,7 +60,7 @@
         "noneSelectedPublished": "Geen van de geselecteerde pagina's is gepubliceerd",
         "unpublishTitle": "{count} pagina offline halen? | {count} pagina's offline halen?",
         "deleteTitle": "{count} pagina verwijderen? | {count} pagina's verwijderen?",
-        "deleteDescription": "Pagina's waarnaar nog gelinkt wordt vanuit andere pagina's, de navigatie of de footer worden overgeslagen. Dit kan niet ongedaan worden gemaakt."
+        "deleteDescription": "Pagina's waar andere pagina's, de navigatie of de voettekst nog naar linken, kunnen niet worden verwijderd; elk daarvan wordt gemeld. Dit kan niet ongedaan worden gemaakt."
       },
       "empty": {
         "filteredTitle": "Geen pagina's gevonden",
@@ -93,33 +95,8 @@
         "help": "De pagina wordt voor elk gepubliceerd item gebouwd en toont de velden van dat item. De pagina zelf staat niet op de site.",
         "path": "Adres van de items",
         "pathHelp": "Items staan op {example}."
-      }
-    },
-    "history": {
-      "title": "Versiegeschiedenis",
-      "latest": "· nieuwste",
-      "unknownAuthor": "Onbekend",
-      "published": "Gepubliceerd",
-      "restore": "Terugzetten",
-      "loading": "Laden…",
-      "savedVersion": "Opgeslagen versie",
-      "noBlocks": "Geen blokken",
-      "loadOlder": "Oudere versies laden",
-      "empty": "Nog geen versies.",
-      "loadFailed": "Kan de geschiedenis niet laden",
-      "versionLoadFailed": "Kan deze versie niet laden",
-      "restoreConfirm": {
-        "title": "Deze versie terugzetten?",
-        "description": "Een kopie van de versie van {date} wordt het nieuwste concept. Er wordt niets gepubliceerd en er gaat geen geschiedenis verloren."
       },
-      "restored": "Versie teruggezet",
-      "restoredDescription": "Dit is nu het nieuwste concept.",
-      "conflict": "Iemand anders heeft intussen opgeslagen",
-      "conflictDescription": "Laad de pagina opnieuw om de wijzigingen te zien en probeer het daarna nog eens.",
-      "restoreFailed": "Kan deze versie niet terugzetten",
-      "compare": "Wijzigingen sinds deze versie",
-      "compareNone": "Gelijk aan de nieuwste versie.",
-      "blocksInVersion": "Blokken in deze versie"
+      "canonicalHelp": "Alleen als deze inhoud elders zijn hoofdadres heeft; zoekmachines tonen dan dat adres. Meestal leeg."
     },
     "editor": {
       "seoTitle": "Pagina bewerken",
@@ -212,6 +189,16 @@
       "languageText": {
         "title": "Paginatitel en SEO in het {language}",
         "help": "Lege velden tonen de tekst in het {language}."
+      },
+      "textView": {
+        "open": "Tekstweergave",
+        "title": "Alle tekst in het {language}",
+        "description": "De standaardtaal links, de vertaling rechts. {count} nog niet vertaald.",
+        "page": "Pagina",
+        "pageTitle": "Titel",
+        "seoTitle": "SEO-titel",
+        "seoDescription": "Metabeschrijving",
+        "untranslated": "Niet vertaald"
       }
     },
     "changes": {

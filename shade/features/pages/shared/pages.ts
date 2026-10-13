@@ -22,6 +22,19 @@ export const PageSeo = z.object({
 export type PageSeo = z.infer<typeof PageSeo>
 
 /**
+ * Changing some SEO fields: only the keys sent change, `null` clears one. No defaults, unlike `PageSeo`: a default
+ * would make a missing key look sent (an update of the title alone cleared the image and `noindex`).
+ */
+export const PageSeoPatch = z.object({
+  title: z.string().max(120).nullable().optional(),
+  description: z.string().max(320).nullable().optional(),
+  image: ImageValue.nullable().optional(),
+  noindex: z.boolean().optional(),
+  canonical: z.url().nullable().optional()
+})
+export type PageSeoPatch = z.infer<typeof PageSeoPatch>
+
+/**
  * An item template (decision 0013): the page is built once per published item of `collection`, at
  * `/<path>/<item slug>`, with its blocks showing that item's fields. The page itself is not on the site.
  */
@@ -59,6 +72,8 @@ export const PageVersion = z.object({
   id: Id,
   pageId: Id,
   content: BlockTree,
+  /** The whole page as this version has it (title, slug, SEO, item template, content): the history compares it. */
+  data: z.record(z.string(), z.unknown()),
   authorId: Id.nullable(),
   authorName: z.string().nullable(),
   note: z.string().nullable(),
@@ -67,7 +82,7 @@ export const PageVersion = z.object({
 export type PageVersion = z.infer<typeof PageVersion>
 
 /** Version without content, for history lists. */
-export const PageVersionSummary = PageVersion.omit({ content: true }).extend({
+export const PageVersionSummary = PageVersion.omit({ content: true, data: true }).extend({
   isPublished: z.boolean()
 })
 export type PageVersionSummary = z.infer<typeof PageVersionSummary>
@@ -98,7 +113,7 @@ export type CreatePageInput = z.infer<typeof CreatePageInput>
 export const UpdatePageMetaInput = z.object({
   title: z.string().trim().min(1).max(200).optional(),
   slug: Slug.optional(),
-  seo: PageSeo.partial().optional(),
+  seo: PageSeoPatch.optional(),
   /** Make the page an item template, or a normal page again (`null`). */
   template: PageTemplate.nullable().optional()
 })
@@ -129,7 +144,7 @@ export const RestoreVersionInput = z.object({
 })
 export type RestoreVersionInput = z.infer<typeof RestoreVersionInput>
 
-/** A published page as the public API needs it (resolved further in phase 04). */
+/** A published page as the public API serves it to the site. */
 export const PublishedPage = z.object({
   id: Id,
   slug: Slug,
@@ -150,23 +165,31 @@ export type PublishedSlug = z.infer<typeof PublishedSlug>
 /** A page version written through MCP, for the "AI changes" review page. */
 export const AiChange = z.object({
   versionId: Id,
-  pageId: Id,
-  pageTitle: z.string(),
+  /** The collection of the changed entry: `pages`, `posts`, a plugin's (decision 23). */
+  collection: z.string(),
+  entryId: Id,
+  /** The entry's title (its title field). */
+  title: z.string(),
   authorId: Id.nullable(),
   authorName: z.string().nullable(),
   note: z.string().nullable(),
   createdAt: Timestamp,
-  /** Still the page's latest version (nothing saved on top of it). */
+  /** Still the entry's latest version (nothing saved on top of it). */
   isLatest: z.boolean(),
   isPublished: z.boolean(),
-  /** Version before this one, for the diff and revert; null for a page the AI created. */
+  /** Version before this one, for the diff and revert; null for an entry the AI created. */
   previousVersionId: Id.nullable()
 })
 export type AiChange = z.infer<typeof AiChange>
 
 export const AiChangeQuery = ListQuery.extend({
-  pageId: Id.optional(),
-  /** Only versions that are still the latest, i.e. awaiting review. */
+  /** Only this collection's changes. */
+  collection: z.string().max(64).optional(),
+  entryId: Id.optional(),
+  /** Only versions nobody reviewed yet: still the latest, and not published. */
   pendingOnly: z.stringbool().optional()
 })
+
+/** Which change to revert: the version, and its collection (`pages` when left out). */
+export const RevertAiChangeQuery = z.object({ collection: z.string().max(64).default('pages') })
 export type AiChangeQuery = z.infer<typeof AiChangeQuery>

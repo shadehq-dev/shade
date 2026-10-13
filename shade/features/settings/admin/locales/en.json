@@ -26,7 +26,7 @@
       },
       "fonts": {
         "title": "Fonts",
-        "description": "CSS font stacks. Self-hosted web fonts come later.",
+        "description": "CSS font stacks. To use a web font, put its family name first, e.g. \"Inter\", system-ui, sans-serif.",
         "heading": "Headings",
         "body": "Body",
         "mono": "Monospace"
@@ -41,6 +41,32 @@
       },
       "preview": {
         "unavailable": "No preview"
+      },
+      "css": {
+        "title": "Custom CSS",
+        "description": "Your own CSS, applied on top of the theme and the blocks on every page. The preview shows it as you type.",
+        "label": "CSS",
+        "help": "Use the theme variables, such as var(--color-primary). Block markup can change with updates; the site's own files and fonts only.",
+        "save": "Save CSS",
+        "saved": "Custom CSS saved"
+      },
+      "webFonts": {
+        "title": "Web fonts",
+        "description": "Upload .woff2 files in the media library and give each a family name; then use that name in the fonts above, e.g. \"Inter\", system-ui, sans-serif. The site serves the files itself. Check that the font's licence allows use on a website.",
+        "family": "Family",
+        "weight": "Weight",
+        "style": "Style",
+        "add": "Add a web font",
+        "remove": "Remove {family}",
+        "weights": {
+          "variable": "Every weight (variable)",
+          "normal": "Regular",
+          "bold": "Bold"
+        },
+        "styles": {
+          "normal": "Upright",
+          "italic": "Italic"
+        }
       }
     },
     "settings": {
@@ -52,7 +78,9 @@
         "title": "Site",
         "siteName": "Site name",
         "siteUrl": "Site URL",
-        "siteUrlHelp": "Public URL of the website, without trailing slash."
+        "siteUrlHelp": "Public URL of the website, without trailing slash.",
+        "timeZone": "Time zone",
+        "timeZoneHelp": "Opening hours and bookings are in this time zone, and analytics count days in it."
       },
       "seo": {
         "title": "Default SEO",
@@ -80,6 +108,10 @@
         "remove": "Remove language",
         "add": "Add language",
         "hiddenHelp": "A language that is being prepared can be translated in the admin; visitors only see it once it is visible. Codes: nl, en, de, fr, or with a region: nl-BE."
+      },
+      "perLanguage": {
+        "title": "In {language}",
+        "description": "Leave a field empty to use the default language's text."
       }
     }
   }

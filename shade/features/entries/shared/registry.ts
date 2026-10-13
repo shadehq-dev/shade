@@ -3,6 +3,7 @@ import type { CollectionConfig } from './define'
 import { planCollection, type TablePlan } from './plan'
 import { columnName, RESERVED_NAMES, snakeCase, tableName } from './naming'
 import { fieldType, type SharedFieldType } from '../../../fields/shared'
+import { fieldSchema } from './zod'
 
 // Same pattern as the block registry: filled once at startup (API) or at import time (admin, site).
 const registry = new Map<string, CollectionConfig>()
@@ -56,6 +57,9 @@ export interface ValidateCollectionsOptions {
  * - `index`/`unique` only on scalar kinds; `listColumns`, `indexes` and `publicApi.fields` reference real fields.
  * - `blocks` fields: `allowed` types exist in the block registry; `editor: 'visual'` requires a blocks field.
  * - `ai.write` requires `drafts` (AI only ever writes drafts).
+ * - `required` is refused on groups and toggles (it would do nothing); `defaultValue` must pass the field's schema.
+ * - The `ai` option needs the matching grants in `access.ai` (read; create and update for `ai.write`): without them
+ *   the ai role has no permission on the collection, and the MCP tools refuse it whatever the option says.
  */
 export function validateCollections(collections: readonly CollectionConfig[], options: ValidateCollectionsOptions = {}): void {
   const problems: string[] = []
@@ -91,6 +95,12 @@ export function validateCollections(collections: readonly CollectionConfig[], op
         }
 
         if (field.translatable && type.translatable === undefined) problems.push(`${label}: ${field.kind} fields cannot be translated`)
+        // A group is never empty and a toggle is always true or false: `required` would promise a check that never runs.
+        if (field.required && (field.kind === 'group' || field.kind === 'toggle')) problems.push(`${label}: required has no effect on a ${field.kind} field`)
+        // A default must be a valid value, or every new entry would fail on its first save.
+        if (field.defaultValue !== undefined && !fieldSchema(field, 'draft').safeParse(field.defaultValue).success) {
+          problems.push(`${label}: defaultValue is not a valid ${field.kind} value`)
+        }
         type.validate?.(field, { label, problems, collections: bySlug, blockTypes: blockTypes ?? undefined })
         const nested = type.nested?.(field)
         if (nested?.table === 'same') visit(nested.fields, [...path, field.name], [...prefix, field.name], columns)
@@ -133,6 +143,12 @@ export function validateCollections(collections: readonly CollectionConfig[], op
     }
     if (collection.ai && collection.ai.write && collection.drafts === false) {
       problems.push(`${where}: ai.write requires drafts (AI only ever writes drafts)`)
+    }
+    if (collection.ai) {
+      const granted = new Set<string>(collection.access?.ai ?? [])
+      const needed = [...(collection.ai.read ? ['read'] : []), ...(collection.ai.write ? ['create', 'update'] : [])]
+      const missing = needed.filter(verb => !granted.has(verb))
+      if (missing.length) problems.push(`${where}: the ai option needs access.ai to grant ${missing.join(', ')}`)
     }
 
     // Table names: unique across the whole model (a child table may not shadow another collection's table).

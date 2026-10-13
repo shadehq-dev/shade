@@ -29,3 +29,14 @@ test('refuses a slug that is already taken', async ({ page }) => {
     else await expect(modal).toBeVisible()
   }
 })
+
+test('opens pages in their own screen, not the generic collection screens', async ({ page }) => {
+  const created = await page.request.post('/api/pages', { data: { title: 'Omleiding', slug: `omleiding-${Date.now()}` } })
+  const { id } = await created.json() as { id: string }
+  await page.goto('/collections/pages')
+  await expect(page).toHaveURL(/\/pages$/)
+  await page.goto(`/collections/pages/${id}`)
+  await expect(page).toHaveURL(new RegExp(`/pages/${id}$`))
+  await page.goto('/collections/pages/new')
+  await expect(page).toHaveURL(/\/pages$/)
+})

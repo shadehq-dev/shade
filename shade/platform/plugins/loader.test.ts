@@ -11,7 +11,9 @@ import { createHookRunner } from '../hooks'
 import type { ServiceContext } from '../context'
 import { can, listActions, resetPermissions } from '../permissions'
 import type { ShadePlugin } from './define'
-import { loadPlugins, matchPluginRoute, startPluginJobs, validatePlugin } from './loader'
+import { loadPlugins, matchPluginRoute, pluginContentSources, startPluginJobs, validatePlugin } from './loader'
+import { setPluginSwitch } from './switch'
+import { publicConsentCategories } from '../../features/consent/server/consent'
 
 const pluginsDir = fileURLToPath(new URL('./fixtures', import.meta.url))
 const unusedDb = {} as never
@@ -212,6 +214,51 @@ describe('createHookRunner', () => {
   })
 })
 
+describe('consent categories', () => {
+  const maps = { key: 'embed', label: { nl: 'Kaarten', en: 'Maps' }, description: { nl: 'Kaarten van Google laden.', en: 'Load maps from Google.' } }
+
+  it('refuses categories without both languages or with the same key twice', () => {
+    expect(() => validatePlugin(testPlugin('consent-bad', { consent: { categories: [{ ...maps, label: { nl: 'Kaarten' } as never }] } }))).toThrow(/Dutch and English/)
+    expect(() => validatePlugin(testPlugin('consent-twice', { consent: { categories: [maps, maps] } }))).toThrow(/declared twice/)
+  })
+
+  it('gives the site the categories of plugins that are on, in the page language', async () => {
+    await loadPlugins([testPlugin('consent-maps', { consent: { categories: [maps] } })], { db: unusedDb, migrate: false, pluginsDir })
+    expect(publicConsentCategories('nl')).toEqual([{ key: 'consent-maps.embed', label: 'Kaarten', description: 'Kaarten van Google laden.' }])
+    expect(publicConsentCategories('en')[0]?.label).toBe('Maps')
+    setPluginSwitch(['consent-maps'], [])
+    try {
+      expect(publicConsentCategories('nl')).toEqual([])
+    } finally {
+      setPluginSwitch([], [])
+    }
+  })
+})
+
+describe('content security sources', () => {
+  it('refuses sources that are not https host names', () => {
+    for (const source of ['http://maps.example.com', 'https://maps.example.com/embed', '*', `'unsafe-inline'`, 'https://*']) {
+      expect(() => validatePlugin(testPlugin('csp-bad', { contentSecurity: { site: { frame: [source] } } }))).toThrow(/https:\/\/ host names/)
+    }
+    expect(() => validatePlugin(testPlugin('csp-good', { contentSecurity: { site: { frame: ['https://*.maps.example.com'] }, admin: { img: ['https://tiles.example.com:8443'] } } }))).not.toThrow()
+  })
+
+  it('adds the sources of plugins that are on to the site, and of every plugin to the admin', async () => {
+    await loadPlugins([
+      testPlugin('csp-maps', { contentSecurity: { site: { frame: ['https://maps.example.com'], img: ['https://tiles.example.com'] }, admin: { img: ['https://tiles.example.com'] } } }),
+      testPlugin('csp-video', { contentSecurity: { site: { frame: ['https://video.example.com', 'https://maps.example.com'] } } })
+    ], { db: unusedDb, migrate: false, pluginsDir })
+    expect(pluginContentSources('site')).toEqual({ img: ['https://tiles.example.com'], frame: ['https://maps.example.com', 'https://video.example.com'] })
+    setPluginSwitch(['csp-maps'], [])
+    try {
+      expect(pluginContentSources('site')).toEqual({ frame: ['https://video.example.com', 'https://maps.example.com'] })
+      expect(pluginContentSources('admin')).toEqual({ img: ['https://tiles.example.com'] })
+    } finally {
+      setPluginSwitch([], [])
+    }
+  })
+})
+
 describe('startPluginJobs', () => {
   it('runs each job on its interval with a fresh context, never overlapping, and stops', async () => {
     vi.useFakeTimers()
@@ -253,6 +300,27 @@ describe('startPluginJobs', () => {
       await vi.advanceTimersByTimeAsync(500)
       expect(runs).toBe(2)
     } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('runs core jobs, which belong to no plugin, while the jobs of a switched-off plugin wait', async () => {
+    vi.useFakeTimers()
+    setPluginSwitch(['demo'], [])
+    try {
+      const fakeDb = { transaction: async (work: (tx: unknown) => Promise<void>) => work({ execute: async () => [{ locked: true }] }) }
+      const core = vi.fn(async () => {})
+      const plugin = vi.fn(async () => {})
+      const stop = startPluginJobs([
+        { name: 'retention.purge', intervalMs: 100, run: core },
+        { name: 'demo.job', plugin: 'demo', intervalMs: 100, run: plugin }
+      ], () => ({ db: fakeDb }) as unknown as ServiceContext)
+      await vi.advanceTimersByTimeAsync(100)
+      expect(core).toHaveBeenCalledTimes(1)
+      expect(plugin).not.toHaveBeenCalled()
+      stop()
+    } finally {
+      setPluginSwitch([], [])
       vi.useRealTimers()
     }
   })

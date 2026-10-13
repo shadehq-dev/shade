@@ -2,7 +2,7 @@ import * as z from 'zod'
 import { BlockId, BlockTree } from '../../../blocks/types'
 import { Id } from '../../../platform/common'
 import { PublicMedia } from './public'
-import { ThemeTokens } from '../../settings/shared/theme'
+import { ClientCss, ThemeTokens } from '../../settings/shared/theme'
 
 /*
  * postMessage protocol between the admin's visual editor and the site's /preview iframe.
@@ -58,7 +58,28 @@ export const AdminToPreviewMessage = z.discriminatedUnion('type', [
    * The theme editor's unsaved tokens: the preview applies them as CSS variables on top of the saved theme.
    * Validated with `ThemeTokens`, whose hex and font patterns keep the generated CSS injection-safe.
    */
-  z.object({ ...envelope, type: z.literal('theme'), theme: ThemeTokens })
+  z.object({
+    ...envelope,
+    type: z.literal('theme'),
+    theme: ThemeTokens,
+    /** The theme's web fonts with their files' addresses, so fonts added since the page loaded show too. */
+    fontFaces: z.array(z.object({ family: z.string().max(60), url: z.string().max(2000), weight: z.enum(['variable', 'normal', 'bold']), style: z.enum(['normal', 'italic']) })).max(12).optional()
+  }),
+  /**
+   * The Theme screen's unsaved custom CSS (decision 0018; previewed, decision 14): the preview puts it where the
+   * site's own custom CSS goes, last. Checked like saving it (`ClientCss`). An older bridge ignores it.
+   */
+  z.object({ ...envelope, type: z.literal('css'), css: ClientCss.shape.css }),
+  /**
+   * A renewed preview token (the link's lasts 10 minutes): the preview renders its next fragments with it, without
+   * reloading. An older bridge ignores this message, so it needs no new protocol version.
+   */
+  z.object({ ...envelope, type: z.literal('token'), token: z.string().min(1).max(2000) }),
+  /**
+   * The header or footer editor's unsaved content (decision 0008): the preview re-renders its header and footer
+   * from it (`POST /preview/layout`). An older bridge ignores it.
+   */
+  z.object({ ...envelope, type: z.literal('layout'), navigation: z.unknown().optional(), footer: z.unknown().optional() })
 ])
 export type AdminToPreviewMessage = z.infer<typeof AdminToPreviewMessage>
 

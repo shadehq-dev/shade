@@ -3,6 +3,7 @@ import type { DropdownMenuItem, TableColumn } from '@nuxt/ui'
 import type { Role, User } from '../../shared/auth'
 import type { Paginated } from '../../../../platform/common'
 
+definePageMeta({ can: 'users.read' })
 const { t } = useI18n()
 useSeoMeta({ title: () => t('users.list.title') })
 
@@ -81,6 +82,34 @@ async function resetTwoFactor(user: User) {
   }
 }
 
+/** Emails a link to choose a password, valid for seven days (known issue 3.5). */
+async function invite(user: User) {
+  try {
+    await $fetch(`/api/users/${user.id}/invite`, { method: 'POST' })
+    toast.add({ title: t('users.list.invited', { email: user.email }), color: 'success' })
+  } catch (error) {
+    toast.add({ title: t('users.list.inviteFailed'), description: apiErrorMessage(error), color: 'error' })
+  }
+}
+
+/** Deletes the account for good (GDPR erasure). Their work stays; the API refuses yourself and the last admin. */
+async function remove(user: User) {
+  const ok = await confirm({
+    title: t('users.list.deleteTitle', { name: user.name }),
+    description: t('users.list.deleteDescription'),
+    confirmLabel: t('users.list.actions.delete'),
+    danger: true
+  })
+  if (!ok) return
+  try {
+    await $fetch(`/api/users/${user.id}`, { method: 'DELETE' })
+    toast.add({ title: t('users.list.deleted', { name: user.name }), color: 'success' })
+    await refresh()
+  } catch (error) {
+    toast.add({ title: t('users.list.updateFailed'), description: apiErrorMessage(error), color: 'error' })
+  }
+}
+
 function rowActions(user: User): DropdownMenuItem[] {
   const isMe = user.id === me.value?.id
   return [
@@ -102,13 +131,17 @@ function rowActions(user: User): DropdownMenuItem[] {
         passwordOpen.value = true
       }
     },
+    ...(user.role !== 'ai' && user.active && !isMe
+      ? [{ label: t('users.list.actions.invite'), icon: 'i-lucide-send', onSelect: () => invite(user) }]
+      : []),
     ...(user.twoFactorEnabled && !isMe
       ? [{ label: t('users.list.actions.resetTwoFactor'), icon: 'i-lucide-shield-off', onSelect: () => resetTwoFactor(user) }]
       : []),
     { type: 'separator' },
     user.active
       ? { label: t('users.list.actions.deactivate'), icon: 'i-lucide-user-x', color: 'error', disabled: isMe, onSelect: () => setActive(user, false) }
-      : { label: t('users.list.actions.reactivate'), icon: 'i-lucide-user-check', onSelect: () => setActive(user, true) }
+      : { label: t('users.list.actions.reactivate'), icon: 'i-lucide-user-check', onSelect: () => setActive(user, true) },
+    { label: t('users.list.actions.delete'), icon: 'i-lucide-trash-2', color: 'error', disabled: isMe, onSelect: () => remove(user) }
   ]
 }
 
@@ -185,6 +218,7 @@ const columns = computed<TableColumn<User>[]>(() => [
         v-model:open="formOpen"
         :user="selected"
         :default-role="role"
+        :self="!!selected && selected.id === me?.id"
         @saved="() => refresh()"
       />
       <UserPasswordModal

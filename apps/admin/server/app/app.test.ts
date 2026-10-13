@@ -15,6 +15,23 @@ function app(env: Record<string, string> = {}) {
 }
 
 describe('api app', () => {
+  it('warns when visitor links would not go to the site', () => {
+    const warnings: string[] = []
+    const warn = vi.spyOn(console, 'warn').mockImplementation((message: string) => void warnings.push(message))
+    try {
+      const base = { DATABASE_URL: 'postgres://x', APP_SECRET: 'x'.repeat(32), PUBLIC_URL: 'https://cms.example.org', SITE_URL: 'https://example.org' }
+      loadConfig(base)
+      expect(warnings).toEqual(['[config] Visitor accounts: links and the sign-in cookie go to cms.example.org, not the site (example.org). Set SHADE_VISITOR_URL to SITE_URL when visitors have accounts.'])
+      warnings.length = 0
+      expect(loadConfig({ ...base, SHADE_VISITOR_URL: 'https://example.org' }).visitorUrl).toBe('https://example.org')
+      // Locally the ports differ, the host does not.
+      loadConfig({ DATABASE_URL: 'postgres://x', APP_SECRET: 'x'.repeat(32) })
+      expect(warnings).toEqual([])
+    } finally {
+      warn.mockRestore()
+    }
+  })
+
   it('refuses to start with S3 storage but no bucket, keys or public URL', () => {
     const errors: string[] = []
     const error = vi.spyOn(console, 'error').mockImplementation((message: string) => void errors.push(message))
@@ -34,10 +51,22 @@ describe('api app', () => {
     }
   })
 
+  it('sends visitors email links on the address they use, the site in a real deployment', () => {
+    const runtime = (env: Record<string, string>) => createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), PUBLIC_URL: 'https://cms.example.test', SITE_URL: 'https://www.example.test', ...env }))
+    expect(runtime({ SHADE_VISITOR_URL: 'https://www.example.test/' }).visitorAuth.options.baseURL).toBe('https://www.example.test')
+    // Without it, visitors call the API directly (local development), as the site's build does.
+    expect(runtime({}).visitorAuth.options.baseURL).toBe('https://cms.example.test')
+  })
+
   it('answers the health check with its role', async () => {
     const res = await app({ SHADE_API_ROLE: 'public' }).request('/health')
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ ok: true, role: 'public' })
+  })
+
+  it('sends a policy that loads nothing with API answers', async () => {
+    const res = await app().request('/api/nope')
+    expect(res.headers.get('content-security-policy')).toBe('default-src \'none\'; frame-ancestors \'none\'')
   })
 
   it('returns a JSON 404 for unknown API paths', async () => {
@@ -79,12 +108,12 @@ describe('api app', () => {
     })
 
     it('admin role does not serve visitor routes', async () => {
-      const res = await app({ SHADE_API_ROLE: 'admin' }).request('/api/visitor/contact-form/submit', { method: 'POST' })
+      const res = await app({ SHADE_API_ROLE: 'admin' }).request('/api/visitor/appointments/book', { method: 'POST' })
       expect(res.status).toBe(404)
     })
 
     it('answers CORS preflight for visitor routes from the site origin only', async () => {
-      const preflight = (origin: string) => app({ SHADE_API_ROLE: 'public' }).request('/api/visitor/contact-form/submit', {
+      const preflight = (origin: string) => app({ SHADE_API_ROLE: 'public' }).request('/api/visitor/appointments/book', {
         method: 'OPTIONS',
         headers: { 'origin': origin, 'access-control-request-method': 'POST' }
       })

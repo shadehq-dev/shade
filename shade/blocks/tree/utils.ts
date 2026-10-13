@@ -1,5 +1,7 @@
 import type { BlockNode, BlockTree } from '../types'
 import { getBlock } from '../registry'
+import { textLists } from '../define'
+import { isAvailable } from '../../platform/plugins/switch'
 
 /** Random block id: 12 url-safe characters (~71 bits). */
 export function createBlockId(): string {
@@ -19,8 +21,10 @@ const isItem = (value: unknown): value is Record<string, unknown> => !!value && 
  */
 export function withItemIds(type: string, props: Record<string, unknown>): Record<string, unknown> {
   let out = props
-  for (const field of getBlock(type)?.fields ?? []) {
-    if (field.kind !== 'repeater') continue
+  const definition = getBlock(type)
+  const lists = [...(definition?.fields ?? []).filter(field => field.kind === 'repeater').map(field => field.name), ...textLists(definition).map(list => list.name)]
+  for (const name of lists) {
+    const field = { name }
     const items = props[field.name]
     if (!Array.isArray(items)) continue
     const seen = new Set<string>()
@@ -41,6 +45,26 @@ export function withItemIds(type: string, props: Record<string, unknown>): Recor
     out[field.name] = next
   }
   return out
+}
+
+/**
+ * The tree without the blocks of plugins that are off, children included: what the public site may show. Pages keep
+ * those blocks ("hidden", decision 0011) and show them again when the plugin is switched back on. Returns the same
+ * tree when nothing was left out.
+ */
+export function withoutUnavailableBlocks(tree: BlockTree): BlockTree {
+  let changed = false
+  const next = tree.flatMap((node) => {
+    if (!isAvailable(node.type)) {
+      changed = true
+      return []
+    }
+    const children = node.children ? withoutUnavailableBlocks(node.children) : undefined
+    if (children === node.children) return [node]
+    changed = true
+    return [{ ...node, children: children! }]
+  })
+  return changed ? next : tree
 }
 
 /** `withItemIds` for every block of a tree. Returns the same tree when nothing changed. */

@@ -7,12 +7,15 @@
  * - Production: no wrapper, unknown types render nothing.
  * - Personal blocks (decision 0014) render as server islands on the site, per visitor; in the preview they render
  *   at once, as for a visitor who is not signed in.
+ * - Data blocks with *Always up to date* (`live`) render as server islands too, with the items of the moment; in the
+ *   preview they render at once with the items resolved for the page.
  */
 import type { BlockNode } from '../types'
 import type { RenderContext } from '../render'
 import { getBlock } from '../registry'
 import { blockComponents } from './components'
 import PersonalBlock from './PersonalBlock.astro'
+import LiveDataBlock from './LiveDataBlock.astro'
 
 interface Props {
   blocks: BlockNode[]
@@ -33,10 +36,20 @@ const { blocks, context } = Astro.props
   }
 
   if (getBlock(block.type)?.personal && !context.preview) {
+    // Without visitor accounts there is nobody to be personal for: nothing at all (decision 22).
+    if (context.visitorAccounts === false) return null
     return (
-      <PersonalBlock server:defer block={block} locale={context.locale} pageId={context.pageId}>
+      <PersonalBlock server:defer block={block} locale={context.locale} pageId={context.pageId} accountPath={context.accountPath}>
         <span slot="fallback" class="shade-personal-loading" aria-hidden="true"></span>
       </PersonalBlock>
+    )
+  }
+
+  if (block.props.live === true && block.props.source && !context.preview) {
+    return (
+      <LiveDataBlock server:defer block={block} locale={context.locale} pageId={context.pageId}>
+        <span slot="fallback" class="shade-personal-loading" aria-hidden="true"></span>
+      </LiveDataBlock>
     )
   }
 

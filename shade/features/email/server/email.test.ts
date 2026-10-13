@@ -1,3 +1,4 @@
+import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../platform/context'
 import { tables } from '../../../platform/db'
@@ -7,7 +8,8 @@ import { createVault } from '../../../platform/vault'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { createBrevoDriver } from './drivers/brevo'
 import type { EmailDriver } from './drivers/types'
-import { getEmailSettings, isEmailConfigured, listEmailLog, sendEmail, sendTestEmail, updateEmailSettings } from './email'
+import { getEmailSettings, isEmailConfigured, listEmailLog, retryEmails, sendEmail, sendTestEmail, updateEmailSettings } from './email'
+import { updateVisitorAccountSettings } from '../../visitors/server/visitors'
 
 describe('Brevo driver', () => {
   it('posts the message to the API with the key, and reports refusals', async () => {
@@ -94,7 +96,7 @@ describe.skipIf(!TEST_DATABASE_URL)('email service', () => {
 
   it('sends from the configured sender and logs every attempt without the body', async () => {
     await updateEmailSettings(context(), { ...settings, smtpPassword: 'geheim123' })
-    await sendEmail(context(), { to: ['ann@example.org'], subject: 'Nieuw bericht', text: 'Persoonlijke tekst', replyTo: 'bob@example.org' }, 'contact-form')
+    await sendEmail(context(), { to: ['ann@example.org'], subject: 'Nieuw bericht', text: 'Persoonlijke tekst', replyTo: 'bob@example.org' }, 'forms')
     expect(sent).toEqual([{ to: ['ann@example.org'], subject: 'Nieuw bericht', text: 'Persoonlijke tekst', replyTo: 'bob@example.org', from: { name: 'Voorbeeld', address: 'info@example.org' } }])
 
     failWith = 'Connection refused'
@@ -103,8 +105,82 @@ describe.skipIf(!TEST_DATABASE_URL)('email service', () => {
     const log = await listEmailLog(context(), {})
     expect(log.items).toMatchObject([
       { subject: 'SHADE test email', source: 'test', status: 'failed', error: 'Connection refused' },
-      { subject: 'Nieuw bericht', source: 'contact-form', status: 'sent', to: ['ann@example.org'] }
+      { subject: 'Nieuw bericht', source: 'forms', status: 'sent', to: ['ann@example.org'] }
     ])
     expect(JSON.stringify(await test.db.select().from(tables.emailLog))).not.toContain('Persoonlijke tekst')
+  })
+
+  it('does not lose an email when the provider is down: it tries again later, then gives up', async () => {
+    await updateEmailSettings(context(), { ...settings, smtpPassword: 'geheim123' })
+    const minute = 60_000
+    failWith = 'Connection refused'
+    // The caller is not told: the message waits in the log.
+    await sendEmail(context(), { to: ['ann@example.org'], subject: 'Je afspraak', text: 'Persoonlijke tekst' }, 'appointments')
+    const [waiting] = await test.db.select().from(tables.emailLog)
+    expect(waiting).toMatchObject({ status: 'retrying', attempts: 1, error: 'Connection refused', message: { text: 'Persoonlijke tekst' } })
+
+    // Not due yet: nothing happens. Due and the provider is back: it goes out and the body is cleared.
+    const start = waiting!.createdAt.getTime()
+    expect(await retryEmails(context(), new Date(start + 30_000))).toEqual({ sent: 0, failed: 0 })
+    failWith = null
+    expect(await retryEmails(context(), new Date(start + 2 * minute))).toEqual({ sent: 1, failed: 0 })
+    expect(sent).toMatchObject([{ to: ['ann@example.org'], subject: 'Je afspraak' }])
+    expect(await test.db.select().from(tables.emailLog)).toMatchObject([{ status: 'sent', attempts: 2, message: null, error: null }])
+
+    // Down for good: five more tries over about fifteen hours, then it is marked failed and the body goes.
+    failWith = 'Connection refused'
+    await sendEmail(context(), { to: ['bob@example.org'], subject: 'Je bestelling', text: 'Nog een tekst' }, 'commerce')
+    let at = Date.now()
+    let result = { sent: 0, failed: 0 }
+    for (let attempt = 0; attempt < 5; attempt++) {
+      at += 13 * 60 * minute
+      result = await retryEmails(context(), new Date(at))
+    }
+    expect(result).toEqual({ sent: 0, failed: 1 })
+    const [gaveUp] = await test.db.select().from(tables.emailLog).where(eq(tables.emailLog.subject, 'Je bestelling'))
+    expect(gaveUp).toMatchObject({ status: 'failed', attempts: 6, message: null, nextAttemptAt: null })
+    expect((await listEmailLog(context(), {})).items.find(item => item.subject === 'Je bestelling')).toMatchObject({ status: 'failed', attempts: 6 })
+    await expect(retryEmails(context('editor'))).rejects.toMatchObject({ code: 'FORBIDDEN' })
+  })
+
+  it('logs mails refused before sending, and filters the log by status', async () => {
+    await expect(sendEmail(context(), { to: ['ann@example.org'], subject: 'Nieuw bericht', text: 'y' }, 'forms')).rejects.toMatchObject({ code: 'CONFLICT' })
+    await updateEmailSettings(context(), { ...settings, smtpPassword: 'geheim123' })
+    await expect(sendEmail(context(), { to: ['geen adres'], subject: 'Kapot', text: 'y' }, 'forms')).rejects.toMatchObject({ code: 'VALIDATION' })
+    failWith = 'Connection refused'
+    await sendEmail(context(), { to: ['bob@example.org'], subject: 'Later', text: 'y' }, 'forms')
+
+    const failed = (await listEmailLog(context(), { status: 'failed' })).items
+    expect(failed.map(entry => [entry.subject, entry.error])).toEqual([
+      ['Kapot', expect.stringContaining('Invalid input')],
+      ['Nieuw bericht', 'Email is not set up']
+    ])
+    const waiting = (await listEmailLog(context(), { status: 'retrying' })).items
+    expect(waiting).toMatchObject([{ subject: 'Later', nextAttemptAt: expect.any(String) }])
+    expect((await listEmailLog(context(), { status: 'sent' })).items).toEqual([])
+  })
+
+  it('refuses to switch email off while visitor accounts or a plugin need it (decision 6)', async () => {
+    await updateEmailSettings(context(), { ...settings, smtpPassword: 'geheim123' })
+    await updateVisitorAccountSettings(context(), { enabled: true })
+    // Brevo without a key cannot send: refused, and the settings stay as they were.
+    await expect(updateEmailSettings(context(), { ...settings, driver: 'brevo' })).rejects.toMatchObject({ code: 'CONFLICT', message: 'Email is still needed by visitor accounts: switch them off first' })
+    expect((await getEmailSettings(context())).configured).toBe(true)
+    // Other changes that keep it working are fine.
+    expect((await updateEmailSettings(context(), { ...settings, fromName: 'Voorbeeld Fietsenstalling' })).configured).toBe(true)
+  })
+
+  it('says when a stored secret can no longer be opened', async () => {
+    await updateEmailSettings(context(), { ...settings, driver: 'brevo', brevoApiKey: 'xkeysib' })
+    // The server's APP_SECRET changed: the vault cannot open the stored key any more.
+    const otherVault = Object.create(context(), { vault: { value: createVault('another-secret-that-is-long-enough-to-use') } }) as ServiceContext
+    expect(await getEmailSettings(otherVault)).toMatchObject({ configured: false, secretUnreadable: true, secrets: { brevoApiKey: true } })
+  })
+
+  it('writes the test email in the language of the admin who sends it', async () => {
+    await updateEmailSettings(context(), { ...settings, smtpPassword: 'geheim123' })
+    const [dutch] = await test.db.insert(tables.users).values({ email: 'anna@example.org', name: 'Anna', role: 'admin', locale: 'nl' }).returning()
+    await sendTestEmail(Object.create(context(), { actor: { value: { id: dutch!.id, role: 'admin', name: 'Anna' } } }) as ServiceContext, { to: 'anna@example.org' })
+    expect(sent[0]).toMatchObject({ subject: 'SHADE-testmail', text: 'Dit is een testmail van je SHADE-site. E-mail werkt.' })
   })
 })

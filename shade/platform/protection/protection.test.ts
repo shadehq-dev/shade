@@ -31,7 +31,7 @@ describe.skipIf(!TEST_DATABASE_URL)('rate limits and idempotency keys', () => {
     await test.drop()
   })
 
-  it('counts requests per fixed window and starts again in the next one', async () => {
+  it('counts requests per window and starts afresh once the previous window has passed', async () => {
     const now = new Date('2026-10-09T12:00:10Z')
     const results = []
     for (let i = 0; i < 4; i++) results.push(await hitRateLimit(test.db, 'login:a', 3, 60_000, now))
@@ -40,7 +40,17 @@ describe.skipIf(!TEST_DATABASE_URL)('rate limits and idempotency keys', () => {
     expect(results[0]!.resetAt.toISOString()).toBe('2026-10-09T12:01:00.000Z')
 
     expect((await hitRateLimit(test.db, 'login:b', 3, 60_000, now)).allowed).toBe(true) // another client
-    expect((await hitRateLimit(test.db, 'login:a', 3, 60_000, new Date('2026-10-09T12:01:05Z'))).remaining).toBe(2)
+    expect((await hitRateLimit(test.db, 'login:a', 3, 60_000, new Date('2026-10-09T12:02:05Z'))).remaining).toBe(2)
+  })
+
+  it('allows no double burst at the edge of a window: the previous window still counts, fading out', async () => {
+    const hit = (at: string) => hitRateLimit(test.db, 'login:edge', 3, 60_000, new Date(`2026-10-09T${at}Z`))
+    for (let i = 0; i < 3; i++) expect((await hit('12:00:59')).allowed).toBe(true)
+    // A second later the three are still almost a full window's worth.
+    expect((await hit('12:01:01')).allowed).toBe(false)
+    // Two thirds into the next window a third of them still count: 3 x 1/3 + 2 (this window) = 3, allowed.
+    expect((await hit('12:01:40')).allowed).toBe(true)
+    expect((await hit('12:01:41')).allowed).toBe(false)
   })
 
   it('never lets concurrent requests past the limit', async () => {

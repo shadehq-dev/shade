@@ -1,6 +1,8 @@
 import * as z from 'zod'
 import { BlockTree } from '../../../blocks/types'
+import { PublicConsentCategory } from '../../consent/shared/consent'
 import { Id, Slug, Timestamp } from '../../../platform/common'
+import { ContentSources } from '../../../platform/content-sources'
 import { FooterContent, NavigationContent } from '../../layout/shared/layout'
 import { FocalPoint, VariantFormat } from '../../media/shared/media'
 import { SiteSettings } from '../../settings/shared/settings'
@@ -84,7 +86,7 @@ export const PublicPage = z.object({
 export type PublicPage = z.infer<typeof PublicPage>
 
 /** Settings safe to expose publicly (no deploy webhook). */
-export const PublicSettings = SiteSettings.omit({ deployWebhookUrl: true, defaultSeo: true })
+export const PublicSettings = SiteSettings.omit({ deployWebhookUrl: true, defaultSeo: true, translations: true })
 export type PublicSettings = z.infer<typeof PublicSettings>
 
 /** Everything the site layout needs, fetched once per build. */
@@ -94,12 +96,22 @@ export const PublicSiteData = z.object({
   /** Settings; `languages.others` lists only the visible languages. */
   settings: PublicSettings,
   theme: ThemeTokens,
+  /** The theme's web fonts with the address of each file (`fontFacesCss`). */
+  fontFaces: z.array(z.object({ family: z.string(), url: z.string(), weight: z.enum(['variable', 'normal', 'bold']), style: z.enum(['normal', 'italic']) })).default([]),
   navigation: NavigationContent,
   footer: FooterContent,
   /** Paths of pages linked from navigation/footer, keyed by page id. */
   links: z.record(Id, z.string()),
   /** Whether the site counts page views (decision 0012): the layout includes the analytics script. */
-  analytics: z.boolean()
+  analytics: z.boolean(),
+  /** What switched-on plugins need consent for (decision 0027); the layout shows the banner only when not empty. */
+  consent: z.array(PublicConsentCategory).default([]),
+  /** Outside hosts switched-on plugins' site parts load from, for the page's Content-Security-Policy. */
+  contentSources: ContentSources.default({}),
+  /** The client's own CSS (decision 0018), written after the theme and the blocks' styles; empty when there is none. */
+  clientCss: z.string().default(''),
+  /** Whether visitors can have accounts (decision 0016): without them personal blocks (the Account block) render nothing. */
+  visitorAccounts: z.boolean().default(false)
 })
 export type PublicSiteData = z.infer<typeof PublicSiteData>
 

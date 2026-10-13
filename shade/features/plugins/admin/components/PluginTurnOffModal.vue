@@ -31,6 +31,11 @@ const blocked = computed(() => !!impact.value && (impact.value.guards.some(guard
 const confirmed = computed(() => !impact.value?.holdsData || confirmText.value.trim() === props.name)
 const rowCount = computed(() => impact.value?.data.reduce((sum, table) => sum + table.rows, 0) ?? 0)
 const message = (text: string) => (te(text) ? t(text) : text)
+/** A plugin's translated title (`<camelName>.plugin.title`), or its name. */
+const titleNamed = (name: string) => {
+  const key = `${name.replace(/-(\w)/g, (_, letter: string) => letter.toUpperCase())}.plugin.title`
+  return te(key) ? t(key) : name
+}
 
 const blockOptions = computed(() => [
   { value: 'hide', label: t('plugins.turnOff.blocks.hide'), description: t('plugins.turnOff.blocks.hideHelp') },
@@ -79,7 +84,7 @@ async function turnOff() {
           v-if="impact.requiredBy.length"
           color="error"
           variant="subtle"
-          :title="t('plugins.turnOff.requiredBy', { names: impact.requiredBy.join(', ') })"
+          :title="t('plugins.turnOff.requiredBy', { names: impact.requiredBy.map(titleNamed).join(', ') })"
         />
 
         <section v-if="impact.blocks.length" class="flex flex-col gap-2">
@@ -133,7 +138,7 @@ async function turnOff() {
             :label="t('plugins.export')"
             @click="exported = true"
           />
-          <UFormField :label="t('plugins.turnOff.confirm', { name })" name="confirm">
+          <UFormField :label="t('plugins.turnOff.confirm', { name, title })" name="confirm">
             <UInput v-model="confirmText" autocomplete="off" class="w-full" />
           </UFormField>
         </section>

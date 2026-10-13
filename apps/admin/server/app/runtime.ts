@@ -7,6 +7,9 @@ import {
   createS3Storage,
   createVault,
   refreshPluginSwitch,
+  RETENTION_JOB,
+  EMAIL_RETRY_JOB,
+  MEDIA_ORPHANS_JOB,
   type DeployTrigger,
   type EditorAuth,
   type HookRunner,
@@ -17,7 +20,7 @@ import {
 } from '@shadecms/shade/core'
 import { createDb, type Database } from '@shadecms/shade/db'
 import { loadPlugins, startPluginJobs, type LoadedPlugins } from '@shadecms/shade/plugins'
-import { PLUGINS } from '@shadecms/shade/plugins/catalog'
+import { PLUGINS, TEST_PLUGINS } from '@shadecms/shade/plugins/catalog'
 import type { Config } from './config'
 import { baseContext } from './http/context'
 
@@ -73,7 +76,7 @@ export function createRuntime(config: Config): Runtime {
       visitorAuth ??= createVisitorAuth({
         db,
         secret: config.APP_SECRET,
-        baseURL: config.PUBLIC_URL,
+        baseURL: config.visitorUrl,
         siteOrigin: config.siteOrigin,
         sendMail: mail => sendVisitorMail(baseContext(runtime, 'api'), mail)
       })
@@ -96,11 +99,11 @@ export function createRuntime(config: Config): Runtime {
     },
     vault,
     get deploy() {
-      deploy ??= deployTriggerOrLog(() => createDeployTrigger({ db, debounceMs: config.DEPLOY_DEBOUNCE_MS }))
+      deploy ??= deployTriggerOrLog(() => createDeployTrigger({ db, debounceMs: config.DEPLOY_DEBOUNCE_MS, maxWaitMs: config.DEPLOY_MAX_WAIT_MS }))
       return deploy
     },
     plugins() {
-      plugins ??= loadPlugins(PLUGINS, {
+      plugins ??= loadPlugins(config.SHADE_TEST_PLUGINS ? [...PLUGINS, ...TEST_PLUGINS] : PLUGINS, {
         db,
         // Only the admin role migrates, like core.
         migrate: config.MIGRATE_ON_START && config.serveAdmin,
@@ -119,7 +122,8 @@ export function createRuntime(config: Config): Runtime {
     async startJobs() {
       if (stopJobs || !config.serveAdmin) return
       const { jobs } = await runtime.plugins()
-      stopJobs = startPluginJobs(jobs, name => ({
+      // Core jobs (retention, decision 0026; email retries, known issue 3.8; left-behind media files) run next to the plugins' jobs, with the same single-runner lock.
+      stopJobs = startPluginJobs([RETENTION_JOB, EMAIL_RETRY_JOB, MEDIA_ORPHANS_JOB, ...jobs], name => ({
         ...baseContext(runtime, 'cli'),
         actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name }
       }))
@@ -164,8 +168,8 @@ function reportOnce(key: string, message: string, error: unknown): void {
 }
 
 /**
- * The deploy trigger, or — while it cannot be created (deploys are phase 04) — one that only logs what would have
- * been rebuilt, so publishing keeps working.
+ * The deploy trigger, or — when it cannot be created (a misconfiguration) — one that only logs what would have been
+ * rebuilt, so publishing keeps working.
  */
 function deployTriggerOrLog(create: () => DeployTrigger): DeployTrigger {
   try {

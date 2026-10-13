@@ -1,4 +1,5 @@
-import { validateBlockTree } from '../../../blocks'
+import { getBlock, isDataBlock, validateBlockTree, withoutUnavailableBlocks } from '../../../blocks'
+import type { BlockNode, BlockTree } from '../../../blocks/types'
 import { buildEntrySchema, columnName, propertyName } from '../shared'
 import { tables, type DbOrTx } from '../../../platform/db'
 import { CreateEntryInput, EntryFilter, EntryListQuery, PublicEntryListQuery, PublishEntryInput, SaveEntryInput, type Entry, type EntryVersion, type EntryVersionSummary, type PublicEntry } from '../shared/entries'
@@ -6,7 +7,7 @@ import type { FieldDescriptor } from '../shared/fields'
 import type { PublicMedia } from '../../publishing/shared/public'
 import type { Action } from '../../../platform/actions'
 import { ListQuery, type Paginated, type ValidationIssue } from '../../../platform/common'
-import { and, asc, count, desc, eq, getTableColumns, inArray, type SQL } from 'drizzle-orm'
+import { and, asc, count, desc, eq, getTableColumns, inArray, like, type SQL } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { ServiceContext } from '../../../platform/context'
 import { conflict, notFound, parseInput, validation } from '../../../platform/errors'
@@ -15,11 +16,12 @@ import { normalizeUuid, pageOf, toIso, toIsoOrNull } from '../../../platform/ser
 import { recordAudit } from '../../audit/server/audit'
 import { loadData, toColumns, writeLists, type Data, type ItemIds, type Row } from './mapping'
 import { hasTranslatable } from '../../../fields/shared'
-import { applyTranslation, cleanTranslation, loadTranslations, translationSchema, writeTranslations, type Translations } from './translations'
+import { applyTranslation, cleanTranslation, lineCountIssues, loadTranslations, translationSchema, writeTranslations, type Translations } from './translations'
 import { readLanguages } from '../../settings/server/settings'
 import { column, resolveModel, type Model, type Side } from './model'
 import { orderSql, searchSql, whereSql } from './filters'
 import { altTextIssues, collectReferences, findPageLinks, findReferrers, missingReferenceIssues, titleOf } from './refs'
+import { publishCheckIssues } from './publish-checks'
 import { getPublicMedia, publicLanguage, publicPagePaths } from '../../publishing/server/public'
 import { followPublicPaths } from '../../redirects/server/paths'
 import { dataBlockIssues, dataSourceFields } from '../../data/server/sources'
@@ -160,12 +162,16 @@ function validateData(model: Model, data: unknown, mode: 'draft' | 'publish'): D
   const value = parsed.data as Data
   // A page that is an item template (decision 0013) binds its content to the items of its collection.
   const rootSource = model.slug === 'pages' && typeof value.templateFor === 'string' && value.templateFor ? `collection:${value.templateFor}` : undefined
-  const issues = validateBlocks(model.fields, value, 'data', rootSource)
+  const issues = validateBlocks(model.fields, value, 'data', rootSource, model.slug === 'pages')
   if (issues.length) throw validation('Invalid content', issues)
   return value
 }
 
-function validateBlocks(fields: readonly FieldDescriptor[], data: Data, base: string, rootSource?: string): ValidationIssue[] {
+/**
+ * Block trees of the entry's blocks fields: validated, allowed types, data blocks resolvable. Lists and Cards only go
+ * on pages (`onPage`): their data is chosen in the page editor, which other collections' forms do not have.
+ */
+function validateBlocks(fields: readonly FieldDescriptor[], data: Data, base: string, rootSource?: string, onPage = false): ValidationIssue[] {
   const issues: ValidationIssue[] = []
   for (const field of fields) {
     const value = data[field.name]
@@ -179,12 +185,20 @@ function validateBlocks(fields: readonly FieldDescriptor[], data: Data, base: st
       for (const [index, node] of result.tree.entries()) {
         if (field.allowed && !field.allowed.includes(node.type)) issues.push({ path: `${at}.${index}.type`, message: `"${node.type}" blocks are not allowed here` })
       }
+      if (!onPage) {
+        const visit = (nodes: readonly BlockNode[], path: string) => nodes.forEach((node, index) => {
+          const definition = getBlock(node.type)
+          if (definition && isDataBlock(definition)) issues.push({ path: `${path}.${index}.type`, message: 'Lists and Cards only go on pages' })
+          if (node.children) visit(node.children, `${path}.${index}.children`)
+        })
+        visit(result.tree, at)
+      }
       issues.push(...dataBlockIssues(result.tree, at))
       data[field.name] = result.tree
     } else if (field.kind === 'group' && value) {
-      issues.push(...validateBlocks(field.fields, value as Data, at))
+      issues.push(...validateBlocks(field.fields, value as Data, at, undefined, onPage))
     } else if (field.kind === 'repeater' && Array.isArray(value)) {
-      value.forEach((item, index) => issues.push(...validateBlocks(field.fields, item as Data, `${at}.${index}`)))
+      value.forEach((item, index) => issues.push(...validateBlocks(field.fields, item as Data, `${at}.${index}`, undefined, onPage)))
     }
   }
   return issues
@@ -454,6 +468,8 @@ async function saveLanguage(ctx: ServiceContext, model: Model, key: Key, locale:
     const [data] = await loadData(tx, model.main, model.fields, [row])
     const [translations] = await loadTranslations(tx, model.main, model.fields, [row])
     const translation = cleanTranslation(model.fields, data!, parsed.data as Data)
+    const lineIssues = lineCountIssues(model.fields, data!, translation)
+    if (lineIssues.length) throw validation('Invalid input', lineIssues.map(issue => ({ path: `data.${issue.path}`, message: issue.message })))
     if (stable(translation) !== stable(translations![locale] ?? {})) {
       const next: Translations = Object.fromEntries(Object.entries(translations!).filter(([code]) => code !== locale))
       if (Object.keys(translation).length) next[locale] = translation
@@ -486,7 +502,7 @@ async function saveData(
   data: Data,
   baseVersionId: string | null,
   note: string | null,
-  verb: 'update',
+  verb: 'update' | 'restore',
   auditMeta: Record<string, unknown>,
   hooks: boolean,
   /** Restores: every language's text of the restored snapshot. */
@@ -500,9 +516,11 @@ async function saveData(
     if (model.drafts && latest !== (baseVersionId?.toLowerCase() ?? null)) {
       throw conflict(`This ${model.config.labels.singular.toLowerCase()} was changed by someone else. Reload to see their changes.`)
     }
-    if (row && !translations) {
+    if (row) {
+      // Nothing to save when the data, and on a restore every language's text, are as they are now.
       const [current] = await loadData(tx, model.main, model.fields, [row])
-      if (stable(current) === stable(data)) return toEntry(model, row, current!)
+      const sameText = !translations || stable((await loadTranslations(tx, model.main, model.fields, [row]))[0] ?? {}) === stable(translations)
+      if (stable(current) === stable(data) && sameText) return toEntry(model, row, current!)
     }
     await assertReferencesExist(tx, model, data)
     const { versionId } = await writeEntry(tx, ctx, model, row ? key : model.singleton ? key : null, data, note, translations)
@@ -511,7 +529,7 @@ async function saveData(
       action: `collections.${model.slug}.${verb}`,
       targetType: model.slug,
       targetId: String(key),
-      summary: `Saved ${model.config.labels.singular.toLowerCase()} "${titleOf(model, data)}"`,
+      summary: `${verb === 'restore' ? 'Restored an earlier version of' : 'Saved'} ${model.config.labels.singular.toLowerCase()} "${titleOf(model, data)}"`,
       meta: { versionId, ...auditMeta }
     })
     return (await readEntry(tx, model, key))!
@@ -540,7 +558,7 @@ export async function publishEntry(ctx: ServiceContext, slug: string, id: string
 async function publish(ctx: ServiceContext, model: Model, id: string, input: z.input<typeof PublishEntryInput>, hooks: boolean): Promise<Entry> {
   const slug = model.slug
   const key = keyOf(model, id)
-  const { versionId: requested } = parseInput(PublishEntryInput, input)
+  const { versionId: requested, note } = parseInput(PublishEntryInput, input)
   if (!model.versions) throw validation(`${model.config.labels.plural} are live as soon as they are saved`)
   const versions = model.versions
 
@@ -557,7 +575,7 @@ async function publish(ctx: ServiceContext, model: Model, id: string, input: z.i
 
     const data = validateData(model, snapshot, 'publish')
     const refs = collectReferences(model.fields, data)
-    const issues = [...await missingReferenceIssues(tx, refs), ...await altTextIssues(tx, refs)]
+    const issues = [...await missingReferenceIssues(tx, refs), ...await altTextIssues(tx, refs), ...await publishCheckIssues(tx, slug, { id: String(key), data })]
     if (issues.length) throw validation('This version cannot be published yet', issues)
 
     await tx.update(model.main.table)
@@ -568,8 +586,8 @@ async function publish(ctx: ServiceContext, model: Model, id: string, input: z.i
       action: `collections.${slug}.publish`,
       targetType: slug,
       targetId: String(key),
-      summary: `Published ${model.config.labels.singular.toLowerCase()} "${title}"`,
-      meta: { versionId }
+      summary: `Published ${model.config.labels.singular.toLowerCase()} "${title}"${note ? `: ${note}` : ''}`,
+      meta: { versionId, ...(note ? { note } : {}) }
     })
     return (await readEntry(tx, model, key))!
   })
@@ -605,7 +623,7 @@ async function unpublish(ctx: ServiceContext, model: Model, id: string, hooks: b
     const current = (await readEntry(tx, model, key))!
     if (changed) {
       await recordAudit(tx, ctx, {
-        action: `collections.${slug}.publish`,
+        action: `collections.${slug}.unpublish`,
         targetType: slug,
         targetId: String(key),
         summary: `Unpublished ${model.config.labels.singular.toLowerCase()} "${titleOf(model, current.data)}"`
@@ -650,6 +668,8 @@ async function remove(ctx: ServiceContext, model: Model, id: string, hooks: bool
     title = titleOf(model, data!)
     wasLive = model.drafts ? !!row.publishedVersionId : true
     await tx.delete(model.main.table).where(eq(idColumn(model), key))
+    // Where it was last public is no longer needed: nothing can move it any more (decision 0012).
+    await tx.delete(tables.publicPaths).where(like(tables.publicPaths.key, `${key}:%`))
     await recordAudit(tx, ctx, {
       action: `collections.${slug}.delete`,
       targetType: slug,
@@ -785,7 +805,7 @@ async function restore(ctx: ServiceContext, model: Model, id: string, versionId:
   const data = validateData(model, version.data, 'draft')
   const when = version.createdAt.slice(0, 16).replace('T', ' ')
   const note = `Restored from ${when}${version.authorName ? ` (${version.authorName})` : ''}`
-  return saveData(ctx, model, key, data, input.baseVersionId, note, 'update', { restoredFrom: version.id }, hooks, version.translations)
+  return saveData(ctx, model, key, data, input.baseVersionId, note, 'restore', { restoredFrom: version.id }, hooks, version.translations)
 }
 
 // ─── for facades ─────────────────────────────────────────────────────────────────────────────────
@@ -897,7 +917,13 @@ function publicModel(ctx: ServiceContext, slug: string): Model {
 /** Media and page links referenced by published data, resolved like `getPublicPage`; `publicApi.fields` applied. */
 async function toPublicEntries(ctx: ServiceContext, model: Model, rows: PublishedRow[], locale?: string): Promise<PublicEntry[]> {
   const allowed = model.config.publicApi && model.config.publicApi.fields ? new Set<string>(model.config.publicApi.fields) : null
-  const visible = rows.map(row => (allowed ? Object.fromEntries(Object.entries(row.data).filter(([key]) => allowed.has(key))) : row.data))
+  const blocksFields = model.fields.filter(field => field.kind === 'blocks').map(field => field.name)
+  const visible = rows.map((row) => {
+    const data = allowed ? Object.fromEntries(Object.entries(row.data).filter(([key]) => allowed.has(key))) : { ...row.data }
+    // Blocks of plugins that are off stay in the entry but never reach the site (decision 0011).
+    for (const name of blocksFields) if (Array.isArray(data[name])) data[name] = withoutUnavailableBlocks(data[name] as BlockTree)
+    return data
+  })
 
   const refs = visible.map((data) => {
     const collected = collectReferences(model.fields, data)

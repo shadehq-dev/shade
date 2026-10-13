@@ -78,10 +78,10 @@ const autocomplete = { email: 'email', phone: 'tel' } as Record<string, string>
             <label for={field('website')}>Website</label>
             <input id={field('website')} name="website" tabindex="-1" autocomplete="off" />
           </div>
-          {props.consentLabel && (
+          {form.consent && (
             <div class="shade-form__check">
               <input id={field('consent')} type="checkbox" name="consent" required />
-              <label for={field('consent')}>{props.consentLabel}</label>
+              <label for={field('consent')}>{form.consent}</label>
             </div>
           )}
           <button type="submit" class="shade-form__submit">{form.submitLabel}</button>
@@ -118,7 +118,13 @@ const autocomplete = { email: 'email', phone: 'tel' } as Record<string, string>
             values,
             website: form.querySelector<HTMLInputElement>('[name="website"]')?.value ?? '',
             elapsedMs: Date.now() - loadedAt,
-            ...(form.dataset.pageId ? { pageId: form.dataset.pageId } : {})
+            ...(form.dataset.pageId ? { pageId: form.dataset.pageId } : {}),
+            // The consent the visitor ticked, as the text they saw: kept with the submission (known issue 2.8).
+            ...(() => {
+              const box = form.querySelector<HTMLInputElement>('input[name="consent"]')
+              const text = box?.checked ? form.querySelector(`label[for="${box.id}"]`)?.textContent?.trim() : ''
+              return text ? { consent: text } : {}
+            })()
           })
         })
         if (response.ok) {

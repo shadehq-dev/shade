@@ -27,8 +27,8 @@ const content = (): SidebarLink[] => [
 ]
 
 /**
- * Running the site: only shown to roles that may manage it (admins by default).
- * The theme moves into the visual builder as its own full-page editor (stage 3); until then it lives here.
+ * Running the site: only shown to roles that may manage it (admins by default). The theme is a full-page editor of
+ * its own (with the site's preview), not part of the page editor.
  */
 const admin = (): SidebarLink[] => [
   { label: t('app.nav.theme'), icon: 'i-lucide-palette', to: '/theme', requires: 'theme.update' },
@@ -38,6 +38,8 @@ const admin = (): SidebarLink[] => [
   { label: t('app.nav.email'), icon: 'i-lucide-mail', to: '/email', requires: 'settings.update' },
   { label: t('app.nav.payments'), icon: 'i-lucide-credit-card', to: '/payments', requires: 'settings.update' },
   { label: t('app.nav.visitors'), icon: 'i-lucide-user-round', to: '/visitors', requires: 'settings.read' },
+  { label: t('app.nav.privacy'), icon: 'i-lucide-shield-check', to: '/privacy', requires: 'settings.update' },
+  { label: t('app.nav.audit'), icon: 'i-lucide-scroll-text', to: '/audit', requires: 'audit.read' },
   { label: t('app.nav.settings'), icon: 'i-lucide-settings', to: '/settings', requires: 'settings.read' }
 ]
 
@@ -58,9 +60,14 @@ function visible(items: SidebarLink[]): NavigationMenuItem[] {
 // entries of plugins that are off disappear because their `requires` action is refused.
 const pluginSidebar = useRuntimeConfig().public.pluginSidebar as ClientPluginSidebarEntry[]
 const badges = ref<Record<string, number>>({})
+/** Core screens with a count of new items (the forms inbox, decision 0025), next to the plugins' own. */
+const coreBadges: { to: string, badge: string, requires: Action }[] = [
+  { to: '/form-submissions', badge: '/api/forms/submissions/unread-count', requires: 'collections.forms.read' as Action }
+]
 async function loadBadges() {
-  const entries = pluginSidebar.filter(entry => entry.badge && can(entry.requires as Action))
-  const counts = await Promise.all(entries.map(entry => $fetch<{ count: number }>(entry.badge!).then(body => body.count, () => 0)))
+  const entries = [...coreBadges, ...pluginSidebar.filter(entry => entry.badge).map(entry => ({ to: entry.to, badge: entry.badge!, requires: entry.requires as Action }))]
+    .filter(entry => can(entry.requires))
+  const counts = await Promise.all(entries.map(entry => $fetch<{ count: number }>(entry.badge).then(body => body.count, () => 0)))
   badges.value = Object.fromEntries(entries.map((entry, index) => [entry.to, counts[index]!]))
 }
 onMounted(() => void loadBadges())
@@ -89,7 +96,12 @@ const collectionLinks = computed<SidebarLink[]>(() => useCollections().groups.ma
     }))
 })).filter(group => group.children.length > 0))
 
-const contentLinks = computed(() => visible([...content(), ...collectionLinks.value, aiChanges(), ...moduleLinks.value]))
+const contentLinks = computed(() => visible([
+  ...content().map(link => (badges.value[String(link.to)] ? { ...link, badge: String(badges.value[String(link.to)]) } : link)),
+  ...collectionLinks.value,
+  aiChanges(),
+  ...moduleLinks.value
+]))
 const adminLinks = computed(() => visible(admin()))
 
 const groups = computed<CommandPaletteGroup[]>(() => [

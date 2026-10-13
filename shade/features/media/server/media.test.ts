@@ -12,9 +12,10 @@ import type { ServiceContext } from '../../../platform/context'
 import { registerCollectionActions, resetPermissions } from '../../../platform/permissions'
 import { createLocalStorage } from './storage'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
-import { deleteMedia, getMedia, getMediaUsage, listMedia, updateMedia, uploadMedia } from './media'
+import { deleteMedia, deleteOrphanedFiles, getMedia, getMediaUsage, listMedia, cropMedia, replaceMedia, updateMedia, uploadMedia } from './media'
+import { tables } from '../../../platform/db'
 import { createPage, getPage, publishPage, saveDraft, updatePageMeta } from '../../pages/server/pages'
-import { updateSettings } from '../../settings/server/settings'
+import { getTheme, updateSettings, updateTheme } from '../../settings/server/settings'
 import { createUser } from '../../users/server/users'
 
 // Integration tests against Postgres: skipped unless SHADE_TEST_DATABASE_URL is set (see @shadecms/db/testing).
@@ -112,6 +113,64 @@ describe.skipIf(!TEST_DATABASE_URL)('media service', () => {
     expect((await publishPage(admin(), page.id, {})).status).toBe('published')
   })
 
+  it('replaces a file in place: same id, alt and focal point, new files, the old ones gone', async () => {
+    const media = await uploadMedia(admin(), { filename: 'team.jpg', data: await photo(700, 350) })
+    await updateMedia(admin(), media.id, { alt: 'Het team', focal: { x: 0.2, y: 0.3 } })
+    const replaced = await replaceMedia(admin(), media.id, { filename: 'team-2026.png', data: await photo(400, 400, 'png') })
+    expect(replaced).toMatchObject({ id: media.id, filename: 'team-2026.png', mime: 'image/png', width: 400, height: 400, alt: 'Het team', focal: { x: 0.2, y: 0.3 } })
+    expect(replaced.storageKey).not.toBe(media.storageKey)
+    expect(await context().storage.get(media.storageKey)).toBeNull()
+    expect(await files()).toBe(1 + replaced.variants.length)
+
+    // An image stays an image (and a PDF a PDF); AI clients may not replace files.
+    const pdf = new Uint8Array(await readFile(new URL('../../../../e2e/fixtures/prijslijst.pdf', import.meta.url)))
+    await expectCode(replaceMedia(admin(), media.id, { filename: 'prijslijst.pdf', data: pdf }), 'VALIDATION')
+    const ai = await createUser(admin(), { email: 'ai-replace@example.com', name: 'AI', role: 'ai' })
+    await expectCode(replaceMedia(as(ai), media.id, { filename: 'x.jpg', data: await photo(20, 20) }), 'FORBIDDEN')
+  })
+
+  it('crops an image in place, and resets its focal point', async () => {
+    const media = await uploadMedia(admin(), { filename: 'voorbeeld.jpg', data: await photo(800, 400) })
+    await updateMedia(admin(), media.id, { alt: 'De voorbeeld', focal: { x: 0.9, y: 0.9 } })
+    const cropped = await cropMedia(admin(), media.id, { x: 0.25, y: 0, width: 0.5, height: 1 })
+    expect(cropped).toMatchObject({ id: media.id, width: 400, height: 400, alt: 'De voorbeeld', focal: null })
+    expect(cropped.variants.map(variant => variant.width)).toContain(320)
+    await expectCode(cropMedia(admin(), media.id, { x: 0.9, y: 0, width: 0.5, height: 1 }), 'VALIDATION')
+    await expectCode(cropMedia(admin(), media.id, { x: 0, y: 0, width: 0.001, height: 1 }), 'VALIDATION')
+  })
+
+  it('keeps WOFF2 web fonts for the theme, which then may not be deleted', async () => {
+    // A stand-in with the WOFF2 signature: the library recognises fonts by it, like PDFs by theirs.
+    const woff2 = new Uint8Array(64)
+    woff2.set([0x77, 0x4F, 0x46, 0x32])
+    const font = await uploadMedia(admin(), { filename: 'Inter-Variable.woff2', claimedMime: 'image/png', data: woff2 })
+    expect(font).toMatchObject({ mime: 'font/woff2', width: 0, height: 0, variants: [] })
+    expect(font.storageKey).toMatch(/\.woff2$/)
+    expect((await listMedia(admin(), { mime: 'font/woff2' })).items.map(item => item.id)).toEqual([font.id])
+
+    // The theme takes only WOFF2 files.
+    const image = await uploadMedia(admin(), { filename: 'logo.png', data: await photo(20, 20, 'png') })
+    const theme = await getTheme(admin())
+    await expectCode(updateTheme(admin(), { ...theme, webFonts: [{ family: 'Inter', mediaId: image.id, weight: 'variable', style: 'normal' }] }), 'VALIDATION')
+    await updateTheme(admin(), { ...theme, webFonts: [{ family: 'Inter', mediaId: font.id, weight: 'variable', style: 'normal' }], fonts: { ...theme.fonts, body: '"Inter", system-ui, sans-serif' } })
+    expect(await getMediaUsage(admin(), font.id)).toMatchObject([{ kind: 'settings', id: 'theme', locations: ['webFonts.Inter'] }])
+    await expectCode(deleteMedia(admin(), font.id), 'CONFLICT')
+    // A font is replaced by a font, never by an image.
+    await expectCode(replaceMedia(admin(), font.id, { filename: 'x.png', data: await photo(20, 20, 'png') }), 'VALIDATION')
+    expect((await replaceMedia(admin(), font.id, { filename: 'Inter-2.woff2', data: woff2 })).mime).toBe('font/woff2')
+  })
+
+  it('sorts the library by date, name or size', async () => {
+    await uploadMedia(admin(), { filename: 'b-groot.jpg', data: await photo(600, 600) })
+    await uploadMedia(admin(), { filename: 'A-klein.jpg', data: await photo(20, 20) })
+    const names = async (sort?: string) => (await listMedia(admin(), sort ? { sort } : {})).items.map(item => item.filename)
+    expect(await names()).toEqual(['A-klein.jpg', 'b-groot.jpg'])
+    expect(await names('createdAt')).toEqual(['b-groot.jpg', 'A-klein.jpg'])
+    expect(await names('filename')).toEqual(['A-klein.jpg', 'b-groot.jpg'])
+    expect(await names('-size')).toEqual(['b-groot.jpg', 'A-klein.jpg'])
+    await expectCode(listMedia(admin(), { sort: 'nope' }), 'VALIDATION')
+  })
+
   it('lists with search, type and missing-alt filters', async () => {
     const a = await uploadMedia(admin(), { filename: 'team.jpg', data: await photo(40, 40) })
     await uploadMedia(admin(), { filename: 'logo.png', data: await photo(40, 40, 'png') })
@@ -151,6 +210,10 @@ describe.skipIf(!TEST_DATABASE_URL)('media service', () => {
       .toEqual({ de: { alt: 'Unser Team!' } })
     await expectCode(updateMedia(admin(), media.id, { translations: { fr: { alt: 'Notre équipe' } } }), 'VALIDATION')
     expect((await getMedia(admin(), media.id)).translations).toEqual({ de: { alt: 'Unser Team!' } })
+    // Missing alt text in any site language counts as missing (decision 21): English is gone now.
+    expect((await listMedia(admin(), { missingAlt: 'true' })).items.map(m => m.filename)).toEqual(['team.jpg'])
+    await updateMedia(admin(), media.id, { translations: { en: { alt: 'Our team' } } })
+    expect((await listMedia(admin(), { missingAlt: 'true' })).items).toEqual([])
   })
 
   it('reports usage, guards deletes and rebuilds the site when live images change', async () => {
@@ -201,5 +264,25 @@ describe.skipIf(!TEST_DATABASE_URL)('media service', () => {
     await expectCode(getMedia(admin(), media.id), 'NOT_FOUND')
     await expectCode(deleteMedia(admin(), media.id), 'NOT_FOUND')
     await expectCode(getMedia(admin(), 'not-a-uuid'), 'NOT_FOUND')
+  })
+
+  it('remembers files the storage would not delete, and deletes them later', async () => {
+    const media = await uploadMedia(admin(), { filename: 'weg.jpg', data: await photo(40, 40) })
+    const storage = admin().storage
+    let down = true
+    const flaky = { ...storage, delete: async (key: string) => (down ? Promise.reject(new Error('storage unreachable')) : storage.delete(key)) }
+    const withFlaky = () => Object.create(admin(), { storage: { value: flaky } }) as ServiceContext
+
+    await deleteMedia(withFlaky(), media.id)
+    const keys = [media.storageKey, ...media.variants.map(variant => variant.storageKey)]
+    expect((await test.db.select().from(tables.mediaOrphans)).map(row => row.storageKey).sort()).toEqual(keys.sort())
+    expect(await storage.exists(media.storageKey)).toBe(true)
+
+    // Still down: counted, kept.
+    expect(await deleteOrphanedFiles(withFlaky())).toEqual({ deleted: 0, failed: keys.length })
+    down = false
+    expect(await deleteOrphanedFiles(withFlaky())).toEqual({ deleted: keys.length, failed: 0 })
+    expect(await test.db.select().from(tables.mediaOrphans)).toEqual([])
+    expect(await storage.exists(media.storageKey)).toBe(false)
   })
 })

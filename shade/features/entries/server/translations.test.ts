@@ -71,6 +71,20 @@ describe.skipIf(!TEST_DATABASE_URL)('entries in other languages', () => {
     await expect(getEntry(admin(), 'pages', page.id, { locale: 'fr' })).rejects.toMatchObject({ code: 'VALIDATION' })
   })
 
+  it('keeps the text of a removed language, so adding the language again brings it back', async () => {
+    const page = await createPage('Over ons', 'over-ons')
+    await saveEntry(admin(), 'pages', page.id, { data: { title: 'About us', slug: 'about-us' }, baseVersionId: page.meta.latestVersionId, locale: 'en' })
+    const languages = (others: { code: string, visible: boolean }[]) => test.db.update(tables.settings)
+      .set({ values: { siteName: 'Site', siteUrl: 'https://example.org', languages: { default: 'nl', others }, defaultSeo: { titleTemplate: '%s' } } as never })
+    // English goes, and the page is edited in Dutch meanwhile.
+    await languages([{ code: 'de', visible: false }])
+    const current = await getEntry(admin(), 'pages', page.id)
+    await saveEntry(admin(), 'pages', page.id, { data: { ...current.data, title: 'Over ons en meer' }, baseVersionId: current.meta.latestVersionId })
+    // English comes back with its text.
+    await languages([{ code: 'en', visible: true }, { code: 'de', visible: false }])
+    expect((await getEntry(admin(), 'pages', page.id, { locale: 'en' })).data).toMatchObject({ title: 'About us', slug: 'about-us' })
+  })
+
   it('keeps translated slugs unique per language', async () => {
     const first = await createPage('Contact', 'contact')
     const second = await createPage('Bereik ons', 'bereik-ons')
@@ -104,6 +118,21 @@ describe.skipIf(!TEST_DATABASE_URL)('entries in other languages', () => {
       (await getPageVersion(admin(), page.id, en.meta.latestVersionId!, locale ? { locale } : {})).content.map(node => node.props.headline)
     expect(await headlines('en')).toEqual(['Welcome home', 'Onze diensten'])
     expect(await headlines()).toEqual(['Welkom thuis', 'Onze diensten'])
+  })
+
+  it('translates the labels of the fields a Cards block shows, by item id', async () => {
+    const cards: BlockNode = { id: 'c1', type: 'cards', variant: 'cards', props: { source: 'collection:posts', parameters: {}, live: false, show: [{ field: 'title', label: 'Titel' }, { field: 'date', label: '' }], columns: '3', empty: '' } }
+    const page = await createPage('Nieuws', 'nieuws', [cards])
+    const shown = (page.data.content as BlockNode[])[0]!.props.show as { id: string, label: string }[]
+    expect(shown[0]!.id).toMatch(/^[\w-]+$/)
+    const en = await saveEntry(admin(), 'pages', page.id, {
+      data: { content: { c1: { show: [{ id: shown[0]!.id, label: 'Title' }] } } },
+      baseVersionId: page.meta.latestVersionId,
+      locale: 'en'
+    })
+    expect(((en.data.content as BlockNode[])[0]!.props.show as { label: string }[]).map(item => item.label)).toEqual(['Title', ''])
+    // The Dutch label stays.
+    expect((((await getEntry(admin(), 'pages', page.id)).data.content as BlockNode[])[0]!.props.show as { label: string }[])[0]!.label).toBe('Titel')
   })
 
   it('translates the items in a block repeater by item id, also after they move', async () => {

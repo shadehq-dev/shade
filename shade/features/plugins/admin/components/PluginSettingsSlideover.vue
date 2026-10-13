@@ -11,7 +11,7 @@ import type { PluginInfo } from '../../shared/plugins'
 const props = defineProps<{ plugin: PluginInfo, title: string }>()
 const emit = defineEmits<{ close: [], saved: [] }>()
 
-const { t, te } = useI18n()
+const { t } = useI18n()
 const toast = useToast()
 const open = ref(true)
 watch(open, (value) => {
@@ -20,7 +20,9 @@ watch(open, (value) => {
 
 const settings = computed(() => props.plugin.settings!)
 const secretNames = computed(() => new Set(Object.keys(settings.value.secrets)))
-const translate = (text: string | undefined) => (text && te(text) ? t(text) : text)
+// Translation keys and plain definition texts alike (known issue 3.3).
+const toLabel = useLabel()
+const translate = (text: string | undefined) => (text ? toLabel(text) : text)
 const translated = (field: FieldDescriptor): FieldDescriptor => ({ ...field, label: translate(field.label) ?? field.name, help: translate(field.help) })
 const plainFields = computed(() => settings.value.fields.filter(field => !secretNames.value.has(field.name)).map(translated))
 const secretFields = computed(() => settings.value.fields.filter(field => secretNames.value.has(field.name)).map(translated))

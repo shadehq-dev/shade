@@ -36,6 +36,16 @@ describe('Mollie', () => {
     })
   })
 
+  it('cancels a payment that is not paid yet', async () => {
+    const mollie = fakeMollie({ 'DELETE /payments/tr_abc123': { body: { status: 'canceled', amount: { currency: 'EUR', value: '25.50' } } } })
+    expect(await createMollieProvider({ apiKey: 'test_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', fetch: mollie.fetch }).cancel!('tr_abc123')).toEqual({ status: 'canceled' })
+  })
+
+  it('reads how much Mollie has refunded', async () => {
+    const mollie = fakeMollie({ 'GET /payments/tr_abc123': { body: { status: 'paid', amount: { currency: 'EUR', value: '25.50' }, amountRefunded: { currency: 'EUR', value: '10.00' } } } })
+    expect(await createMollieProvider({ apiKey: 'test_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', fetch: mollie.fetch }).getPayment('tr_abc123')).toMatchObject({ status: 'paid', refundedCents: 1000 })
+  })
+
   it('reads a payment\'s status and amount, and refunds', async () => {
     const mollie = fakeMollie({
       'GET /payments/tr_abc123': { body: { status: 'authorized', amount: { currency: 'EUR', value: '25.50' } } },
@@ -43,7 +53,7 @@ describe('Mollie', () => {
     })
     const provider = createMollieProvider({ apiKey: 'live_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', fetch: mollie.fetch })
     expect(provider.mode).toBe('live')
-    expect(await provider.getPayment('tr_abc123')).toEqual({ status: 'pending', amountCents: 2550, currency: 'EUR' })
+    expect(await provider.getPayment('tr_abc123')).toEqual({ status: 'pending', amountCents: 2550, currency: 'EUR', refundedCents: 0 })
     expect(await provider.refund('tr_abc123', 500, 'Kapot')).toEqual({ providerRefundId: 're_1' })
     expect(mollie.requests[1]!.body).toEqual({ amount: { currency: 'EUR', value: '5.00' }, description: 'Kapot' })
     await expect(provider.getPayment('tr_missing')).rejects.toThrow(/Mollie answered 404: Not found/)

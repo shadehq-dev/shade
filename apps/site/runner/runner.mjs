@@ -6,13 +6,17 @@
  *   then switches `current` to it in one step: visitors never see a half-built site. Builds run one at a time; a
  *   rebuild asked for during a build runs once after it, however often it was asked.
  * - Caddy serves `current/client` (pages, assets, media) and passes islands and visitor routes on (Caddyfile.runner).
- * - The site's Node server of the current build (islands, /preview) is restarted after each switch.
- * - `GET /health` reports the last build. The control port is internal; `/rebuild` needs SITE_REBUILD_TOKEN.
+ * - The site's Node server of the current build (islands, /preview) starts at once with the previous build when the
+ *   volume has one, and is restarted after each switch.
+ * - `GET /health` reports the last build, with status 503 after a failed one (so the container shows unhealthy).
+ *   The control port is internal; `/rebuild` needs SITE_REBUILD_TOKEN.
+ * - After each build it reports the outcome to the CMS (`POST /api/public/deploys/report`, with the site's read
+ *   token), so the admin only says "Site up to date" once the new build is live.
  * Plain Node, no dependencies, so the image needs nothing extra.
  */
 import { spawn } from 'node:child_process'
 import { timingSafeEqual } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { mkdir, readdir, rename, rm, symlink } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { join } from 'node:path'
@@ -63,6 +67,35 @@ export function createBuildQueue(options) {
 }
 
 /**
+ * The `/health` answer: 200 while the last build succeeded (or none ran yet), 503 after a failed one.
+ * @param {{ builds: number, lastError: string | null }} state
+ * @param {boolean} busy
+ */
+export function healthOf(state, busy) {
+  return { status: state.lastError ? 503 : 200, body: { ok: state.builds > 0 && !state.lastError, busy, ...state } }
+}
+
+/**
+ * Tells the CMS how a build went. Never throws: a CMS that can't be reached only means the admin keeps waiting.
+ * @param {{ apiUrl?: string, token?: string, fetch?: typeof fetch }} options
+ * @param {{ ok: boolean, error?: string, startedAt: string }} report
+ */
+export async function reportBuild(options, report) {
+  if (!options.apiUrl || !options.token) return false
+  try {
+    const response = await (options.fetch ?? fetch)(`${options.apiUrl.replace(/\/+$/, '')}/api/public/deploys/report`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'authorization': `Bearer ${options.token}` },
+      body: JSON.stringify(report.error ? { ...report, error: report.error.slice(0, 2000) } : report),
+      signal: AbortSignal.timeout(10_000)
+    })
+    return response.ok
+  } catch {
+    return false
+  }
+}
+
+/**
  * Constant-time comparison of the given token with the expected one.
  * @param {string | null | undefined} given
  * @param {string} expected
@@ -82,6 +115,15 @@ export function astroCli(siteDir) {
   const folder = join(siteDir, 'node_modules', 'astro')
   const { bin } = JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8'))
   return join(folder, typeof bin === 'string' ? bin : bin.astro)
+}
+
+/**
+ * The Node server of the build `current` points to, if there is one (the volume keeps builds across restarts).
+ * @param {string} current
+ */
+export function serverOf(current) {
+  const entry = join(current, 'server', 'entry.mjs')
+  return existsSync(entry) ? entry : null
 }
 
 /**
@@ -115,19 +157,35 @@ async function main() {
   let server = null
   const startServer = () => {
     server?.kill('SIGTERM')
-    server = spawn(process.execPath, [join(current, 'server', 'entry.mjs')], { stdio: 'inherit', env: { ...env, HOST: '127.0.0.1', PORT: serverPort } })
+    server = spawn(process.execPath, [serverOf(current) ?? join(current, 'server', 'entry.mjs')], { stdio: 'inherit', env: { ...env, HOST: '127.0.0.1', PORT: serverPort } })
   }
 
+  const report = { apiUrl: env.SHADE_API_URL, token: env.SHADE_API_TOKEN }
+
   async function build() {
+    const startedAt = new Date().toISOString()
+    try {
+      await buildAndSwitch()
+    } catch (error) {
+      await reportBuild(report, { ok: false, error: error instanceof Error ? error.message : String(error), startedAt })
+      throw error
+    }
+    if (!(await reportBuild(report, { ok: true, startedAt }))) console.warn('[runner] could not report the build to the CMS')
+  }
+
+  async function buildAndSwitch() {
     const target = join(buildsDir, `build-${Date.now()}`)
     console.info(`[runner] building into ${target}`)
-    await run(process.execPath, [astroCli(siteDir), 'build'], { cwd: siteDir, env: { ...env, SITE_OUT_DIR: target } })
+    await run(process.execPath, [astroCli(siteDir), 'build'], { cwd: siteDir, env: { SITE_MEDIA_CACHE: join(buildsDir, 'media-cache'), ...env, SITE_OUT_DIR: target } })
     // Switch in one step: a new link next to the old one, then renamed over it.
     const next = `${current}-next`
     await rm(next, { force: true })
     await symlink(target, next, 'dir')
     await rename(next, current)
     startServer()
+    // Caddy reads the new build's redirects (`redirects.caddy`) on reload; a failed reload keeps the old ones.
+    await run('caddy', ['reload', '--config', join(siteDir, 'Caddyfile.runner'), '--adapter', 'caddyfile'], {})
+      .catch(error => console.error('[runner] could not reload Caddy for the new redirects', error))
     // Keep the newest few builds (a rollback is a link away), remove older ones.
     const builds = (await readdir(buildsDir)).filter(name => name.startsWith('build-')).sort().reverse()
     await Promise.all(builds.slice(keep).map(name => rm(join(buildsDir, name), { recursive: true, force: true })))
@@ -139,8 +197,9 @@ async function main() {
   createServer((request, response) => {
     const url = new URL(request.url ?? '/', 'http://runner')
     if (request.method === 'GET' && url.pathname === '/health') {
-      response.writeHead(200, { 'content-type': 'application/json' })
-      response.end(JSON.stringify({ ok: queue.state.builds > 0 && !queue.state.lastError, busy: queue.busy, ...queue.state }))
+      const health = healthOf(queue.state, queue.busy)
+      response.writeHead(health.status, { 'content-type': 'application/json' })
+      response.end(JSON.stringify(health.body))
       return
     }
     if (request.method === 'POST' && url.pathname === '/rebuild') {
@@ -159,7 +218,9 @@ async function main() {
     response.end()
   }).listen(controlPort, () => console.info(`[runner] control on :${controlPort}`))
 
-  // Caddy serves the builds; it starts at once (showing the previous build, if the volume has one).
+  // Caddy serves the builds; it starts at once (showing the previous build, if the volume has one), and so does that
+  // build's Node server (islands, /preview), instead of waiting for the new build.
+  if (serverOf(current)) startServer()
   const caddy = spawn('caddy', ['run', '--config', join(siteDir, 'Caddyfile.runner'), '--adapter', 'caddyfile'], { stdio: 'inherit' })
   caddy.on('exit', code => process.exit(code ?? 1))
   const stop = () => {

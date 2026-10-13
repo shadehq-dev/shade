@@ -29,8 +29,13 @@ export type EmailSettings = z.infer<typeof EmailSettings>
 export interface EmailSettingsView {
   settings: EmailSettings | null
   secrets: { smtpPassword: boolean, brevoApiKey: boolean }
-  /** All settings the chosen driver needs are present. */
+  /** All settings the chosen driver needs are present, and the stored secret can be read. */
   configured: boolean
+  /**
+   * A secret is stored but cannot be opened (the server's `APP_SECRET` changed since it was saved): it must be
+   * entered again. `configured` is then false.
+   */
+  secretUnreadable: boolean
 }
 
 /** Secrets: a string replaces the stored one, `null` removes it, absent keeps it. */
@@ -56,12 +61,20 @@ export const EmailLogEntry = z.object({
   id: Id,
   to: z.array(z.string()),
   subject: z.string(),
-  /** What sent it: `contact-form`, `test`. */
+  /** What sent it: `forms`, `test`. */
   source: z.string(),
-  status: z.enum(['sent', 'failed']),
+  /** `retrying`: it failed and is tried again later; `failed`: every attempt failed. */
+  status: z.enum(['sent', 'failed', 'retrying']),
   error: z.string().nullable(),
+  /** How often it was tried. */
+  attempts: z.number().int(),
+  /** When a `retrying` email is tried next; null otherwise. */
+  nextAttemptAt: Timestamp.nullable(),
   createdAt: Timestamp
 })
 export type EmailLogEntry = z.infer<typeof EmailLogEntry>
 
-export const EmailLogQuery = ListQuery.pick({ page: true, perPage: true })
+export const EmailLogQuery = ListQuery.pick({ page: true, perPage: true }).extend({
+  /** Only entries with this status. */
+  status: z.enum(['sent', 'failed', 'retrying']).optional()
+})

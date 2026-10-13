@@ -27,6 +27,12 @@ export interface RenderContext {
   pageId?: string
   /** The page's language (`nl`, `en`): blocks with built-in text (form labels) use it. */
   locale?: string
+  /** The page in every visible language, by code (`PublicPage.alternates`): the language switcher uses it. */
+  alternates?: Record<string, string>
+  /** Whether visitors can have accounts: when false, personal blocks render nothing (decision 22). */
+  visitorAccounts?: boolean
+  /** The account page in the page's language (`/account`, `/en/account`): the Account block links there. */
+  accountPath?: string
 }
 
 type VariantOf<D> = D extends BlockDefinition<infer _P, infer V> ? V : string

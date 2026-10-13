@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { FieldOf } from '../../../features/entries/shared/fields'
+import { fieldShown, type FieldOf } from '../../../features/entries/shared/fields'
 
 type Item = Record<string, unknown>
 
@@ -7,7 +7,8 @@ type Item = Record<string, unknown>
  * List of items, each edited with the nested `field.fields` via FieldRenderer.
  * - Collapsible items titled by `item[field.itemLabel]` (fallback "Item N"); new items open expanded.
  * - Add (each field's empty value), remove, move up/down (drag and drop arrives with the visual editor).
- * - Add is disabled at `field.max`, remove at `field.min`.
+ * - Add is disabled at `field.max`. Remove works below `field.min` too (a draft may be incomplete; `min` is enforced
+ *   when publishing), with a hint while there are fewer items.
  * - Every change emits a new array; the model is never mutated in place.
  * - In another language than the default the items are fixed: only their text changes (decision 0015).
  */
@@ -18,7 +19,8 @@ const fixed = computed(() => !!useFieldTranslating().value)
 
 const items = computed<Item[]>(() => model.value ?? [])
 const atMax = computed(() => props.field.max !== undefined && items.value.length >= props.field.max)
-const atMin = computed(() => props.field.min !== undefined && items.value.length <= props.field.min)
+/** Fewer items than publishing needs. */
+const belowMin = computed(() => props.field.min !== undefined && items.value.length < props.field.min)
 
 // Open/closed per item, kept by index (moves swap them along).
 const open = ref<boolean[]>(items.value.map(() => false))
@@ -39,7 +41,6 @@ function add() {
 }
 
 function remove(index: number) {
-  if (atMin.value) return
   model.value = items.value.filter((_, i) => i !== index)
   open.value = open.value.filter((_, i) => i !== index)
 }
@@ -102,14 +103,13 @@ const childPath = (index: number, name: string) => `${props.path ?? props.field.
             variant="ghost"
             size="sm"
             :aria-label="t('common.actions.remove')"
-            :disabled="atMin"
             @click="remove(index)"
           />
         </template>
       </div>
       <div v-if="open[index]" class="flex flex-col gap-3 border-t border-default p-3">
         <FieldRenderer
-          v-for="child in field.fields"
+          v-for="child in field.fields.filter(candidate => fieldShown(candidate, item))"
           :key="child.name"
           :field="child"
           :path="childPath(index, child.name)"
@@ -130,6 +130,9 @@ const childPath = (index: number, name: string) => `${props.path ?? props.field.
     />
     <p v-if="atMax && !fixed" class="text-xs text-muted">
       {{ t('app.fields.repeater.max', { max: field.max }) }}
+    </p>
+    <p v-if="belowMin && !fixed" class="text-xs text-warning">
+      {{ t('app.fields.repeater.min', { min: field.min }) }}
     </p>
   </div>
 </template>

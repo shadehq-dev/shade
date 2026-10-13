@@ -4,9 +4,12 @@ import type { Paginated } from '../../../../platform/common'
 
 /**
  * The site's deploy status in the sidebar, with the recent deploys and "Deploy now".
- * - Loads the last deploys on mount; polls every 10 s while the latest is `pending`, and for two minutes after a
- *   publish or "Deploy now" (deploys are debounced on the server, so one may still be on its way).
+ * - Loads the last deploys on mount; polls every 10 s while the latest is `pending` or sent and not yet reported
+ *   (for 15 minutes after it was sent: a builder such as a Coolify webhook never reports), and for two minutes
+ *   after a publish or "Deploy now" (deploys are debounced on the server, so one may still be on its way).
  * - The popover lists the recent deploys with their reasons, time and error.
+ * - "Site up to date" only once the builder reported a successful build (`buildStatus`, the site runner does); a
+ *   deploy that was sent but not reported shows "Sent to the builder", and a failed build "Build failed".
  */
 defineProps<{ collapsed?: boolean }>()
 
@@ -18,6 +21,8 @@ const deploys = ref<Deploy[]>([])
 const latest = computed(() => deploys.value[0] ?? null)
 const busy = ref(false)
 let watchUntil = 0
+/** How long a sent deploy is watched for the builder's report; a builder that never reports is not polled forever. */
+const REPORT_WAIT_MS = 15 * 60_000
 let timer: ReturnType<typeof setTimeout> | undefined
 
 async function load() {
@@ -32,7 +37,10 @@ async function load() {
 
 function schedule() {
   if (timer) clearTimeout(timer)
-  if (latest.value?.status === 'pending' || Date.now() < watchUntil) timer = setTimeout(() => void load(), 10_000)
+  const deploy = latest.value
+  const unreported = deploy?.status === 'sent' && !deploy.buildStatus && Date.now() - new Date(deploy.createdAt).getTime() < REPORT_WAIT_MS
+  const waiting = deploy?.status === 'pending' || unreported
+  if (waiting || Date.now() < watchUntil) timer = setTimeout(() => void load(), 10_000)
 }
 
 /** Called after something that rebuilds the site: watch for the deploy for two minutes. */
@@ -46,13 +54,24 @@ onBeforeUnmount(() => timer && clearTimeout(timer))
 // Publishing anywhere in the admin passes through the router; watching the route keeps this simple.
 watch(() => useRoute().fullPath, () => expectDeploy())
 
+/** A deploy's state: its webhook call, then the builder's report of the build (when the builder reports). */
+function stateOf(deploy: Deploy): 'pending' | 'failed' | 'sent' | 'built' | 'buildFailed' {
+  if (deploy.status !== 'sent') return deploy.status
+  return deploy.buildStatus === 'succeeded' ? 'built' : deploy.buildStatus === 'failed' ? 'buildFailed' : 'sent'
+}
+
+const STYLE = {
+  pending: { class: 'text-warning', icon: 'i-lucide-loader-circle' },
+  sent: { class: 'text-muted', icon: 'i-lucide-send' },
+  built: { class: 'text-success', icon: 'i-lucide-circle-check' },
+  failed: { class: 'text-error', icon: 'i-lucide-circle-alert' },
+  buildFailed: { class: 'text-error', icon: 'i-lucide-circle-alert' }
+} as const
+
 const status = computed(() => {
-  switch (latest.value?.status) {
-    case 'pending': return { label: t('publishing.deployStatus.pending'), class: 'text-warning', icon: 'i-lucide-loader-circle' }
-    case 'sent': return { label: t('publishing.deployStatus.sent'), class: 'text-success', icon: 'i-lucide-circle-check' }
-    case 'failed': return { label: t('publishing.deployStatus.failed'), class: 'text-error', icon: 'i-lucide-circle-alert' }
-    default: return { label: t('publishing.deployStatus.none'), class: 'text-muted', icon: 'i-lucide-circle-dashed' }
-  }
+  if (!latest.value) return { label: t('publishing.deployStatus.none'), class: 'text-muted', icon: 'i-lucide-circle-dashed' }
+  const state = stateOf(latest.value)
+  return { label: t(`publishing.deployStatus.${state}`), ...STYLE[state] }
 })
 
 async function deployNow() {
@@ -87,13 +106,14 @@ async function deployNow() {
           </p>
           <div v-for="deploy in deploys" :key="deploy.id" class="flex flex-col gap-0.5 border-t border-default pt-2 first:border-0 first:pt-0">
             <div class="flex items-center justify-between gap-2">
-              <span :class="deploy.status === 'failed' ? 'text-error' : deploy.status === 'pending' ? 'text-warning' : 'text-success'">
-                {{ t(`publishing.deployStatus.${deploy.status}`) }}
+              <span :class="STYLE[stateOf(deploy)].class">
+                {{ t(`publishing.deployStatus.${stateOf(deploy)}`) }}
               </span>
               <span class="text-xs text-dimmed">{{ timeAgo(deploy.createdAt) }}</span>
             </div>
             <span class="truncate text-xs text-muted">{{ deploy.reasons.join(', ') }}</span>
             <span v-if="deploy.error" class="text-xs text-error">{{ deploy.error }}</span>
+            <span v-if="deploy.buildError" class="text-xs text-error">{{ deploy.buildError }}</span>
           </div>
         </div>
       </template>

@@ -1,4 +1,6 @@
 import { inArray } from 'drizzle-orm'
+import { textLists } from '../../../blocks/define'
+import { linesOf } from '../../../fields/textarea/shared'
 import type { PgTable } from 'drizzle-orm/pg-core'
 import * as z from 'zod'
 import { getBlock } from '../../../blocks/registry'
@@ -214,7 +216,8 @@ export function applyTranslation(fields: readonly FieldDescriptor[], data: Data,
  * (the items' translations are matched by item id, see `withItemIds` in shade/blocks/tree/utils.ts).
  */
 function blockText(type: string): { props: string[], repeaters: { name: string, members: string[] }[] } {
-  const fields = getBlock(type)?.fields ?? []
+  const definition = getBlock(type)
+  const fields = definition?.fields ?? []
   return {
     props: fields.filter(field => !fieldType(field).nested && isTranslatable(field)).map(field => field.name),
     repeaters: fields.flatMap((field) => {
@@ -222,7 +225,7 @@ function blockText(type: string): { props: string[], repeaters: { name: string, 
       if (!nested || nested.table === 'same') return []
       const members = nested.fields.filter(member => !fieldType(member).nested && isTranslatable(member)).map(member => member.name)
       return members.length ? [{ name: field.name, members }] : []
-    })
+    }).concat(textLists(definition))
   }
 }
 
@@ -342,4 +345,31 @@ export function cleanTranslation(fields: readonly FieldDescriptor[], data: Data,
     }
   }
   return out
+}
+
+/**
+ * VALIDATION issues for `lines` textareas (choice lists) translated with another number of lines than the default
+ * language has: the lines are matched by position, so each must be translated in its place (decision 7). Paths are
+ * relative to `data`, under `base`.
+ */
+export function lineCountIssues(fields: readonly FieldDescriptor[], data: Data, translation: Translation, base = ''): { path: string, message: string }[] {
+  const issues: { path: string, message: string }[] = []
+  const at = (name: string) => (base ? `${base}.${name}` : name)
+  for (const field of fields) {
+    const value = translation[field.name]
+    if (value === undefined || value === null) continue
+    const nested = fieldType(field).nested?.(field)
+    if (nested?.table === 'same') {
+      issues.push(...lineCountIssues(nested.fields, (data[field.name] as Data | null) ?? {}, value as Translation, at(field.name)))
+    } else if (nested) {
+      const items = (data[field.name] as Data[] | null) ?? []
+      for (const item of value as Data[]) {
+        const index = items.findIndex(candidate => candidate.id === item.id)
+        if (index >= 0) issues.push(...lineCountIssues(nested.fields, items[index]!, item, at(`${field.name}.${index}`)))
+      }
+    } else if (field.kind === 'textarea' && (field as { lines?: boolean }).lines && linesOf(value).length && linesOf(value).length !== linesOf(data[field.name]).length) {
+      issues.push({ path: at(field.name), message: 'Translate each line in its place: as many lines as the default language' })
+    }
+  }
+  return issues
 }

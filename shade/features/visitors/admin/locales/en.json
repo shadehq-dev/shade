@@ -17,7 +17,8 @@
       "name": "Name",
       "email": "Email",
       "status": "Email address",
-      "since": "Since"
+      "since": "Since",
+      "sessions": "Signed in"
     },
     "delete": {
       "label": "Delete the account of {name}",
@@ -26,6 +27,19 @@
       "confirm": "Delete account",
       "done": "Account deleted",
       "failed": "Could not delete the account"
+    },
+    "sessions": "Not signed in | On 1 device | On {count} devices",
+    "help": {
+      "menu": "Actions for {name}",
+      "resend": "Send confirmation email again",
+      "resent": "Confirmation email sent again",
+      "confirm": "Confirm address by hand",
+      "confirmed": "Address confirmed",
+      "rename": "Change name",
+      "renamed": "Name changed",
+      "signOut": "Sign out everywhere",
+      "signedOut": "Signed out everywhere",
+      "failed": "That did not work"
     }
   }
 }

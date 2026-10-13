@@ -9,7 +9,8 @@
       "seoTitle": "SEO title",
       "metaDescription": "Meta description",
       "socialImage": "Social image",
-      "noindex": "Hide from search engines"
+      "noindex": "Hide from search engines",
+      "canonical": "Canonical URL"
     },
     "list": {
       "newPage": "New page",
@@ -18,7 +19,8 @@
       "filter": {
         "all": "All",
         "published": "Published",
-        "draft": "Draft"
+        "draft": "Draft",
+        "changed": "Changed since publishing"
       },
       "status": {
         "published": "published",
@@ -58,7 +60,7 @@
         "noneSelectedPublished": "None of the selected pages are published",
         "unpublishTitle": "Unpublish {count} page? | Unpublish {count} pages?",
         "deleteTitle": "Delete {count} page? | Delete {count} pages?",
-        "deleteDescription": "Pages that are still linked from other pages, the navigation or the footer are skipped. This cannot be undone."
+        "deleteDescription": "Pages that are still linked from other pages, the navigation or the footer cannot be deleted; each one is reported. This cannot be undone."
       },
       "empty": {
         "filteredTitle": "No pages match",
@@ -93,33 +95,8 @@
         "help": "The page is built once for every published item, showing that item's fields. The page itself is not on the site.",
         "path": "Address of the items",
         "pathHelp": "Items live at {example}."
-      }
-    },
-    "history": {
-      "title": "Version history",
-      "latest": "· latest",
-      "unknownAuthor": "Unknown",
-      "published": "Published",
-      "restore": "Restore",
-      "loading": "Loading…",
-      "savedVersion": "Saved version",
-      "noBlocks": "No blocks",
-      "loadOlder": "Load older versions",
-      "empty": "No versions yet.",
-      "loadFailed": "Could not load the history",
-      "versionLoadFailed": "Could not load this version",
-      "restoreConfirm": {
-        "title": "Restore this version?",
-        "description": "A copy of the version from {date} becomes the newest draft. Nothing is published, and no history is lost."
       },
-      "restored": "Version restored",
-      "restoredDescription": "It is now the latest draft.",
-      "conflict": "Someone else saved in the meantime",
-      "conflictDescription": "Reload the page to see their changes, then try again.",
-      "restoreFailed": "Could not restore this version",
-      "compare": "Changes since this version",
-      "compareNone": "Same as the latest version.",
-      "blocksInVersion": "Blocks in this version"
+      "canonicalHelp": "Only when this content has its main address elsewhere; search engines then list that address. Usually empty."
     },
     "editor": {
       "seoTitle": "Edit page",
@@ -212,6 +189,16 @@
       "languageText": {
         "title": "Page title and SEO in {language}",
         "help": "Empty fields show the {language} text."
+      },
+      "textView": {
+        "open": "Text view",
+        "title": "All text in {language}",
+        "description": "The default language on the left, the translation on the right. {count} not translated yet.",
+        "page": "Page",
+        "pageTitle": "Title",
+        "seoTitle": "SEO title",
+        "seoDescription": "Meta description",
+        "untranslated": "Not translated"
       }
     },
     "changes": {

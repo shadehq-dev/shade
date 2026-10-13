@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, inArray, sql } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { ServiceContext } from '../../../platform/context'
 import { tables, type DbOrTx } from '../../../platform/db'
@@ -14,7 +14,7 @@ import type { FieldDescriptor } from '../../entries/shared/fields'
 import { SetPluginEnabledInput, UpdatePluginSettingsInput, type PluginInfo } from '../shared/plugins'
 import { turnOffPlugin } from './turn-off'
 import { isEmailConfigured } from '../../email/server/email'
-import { isPaymentsConfigured } from '../../payments/server/payments'
+import { deliverMissedPaymentStatuses, isPaymentsConfigured } from '../../payments/server/payments'
 
 /*
  * Switching plugins on and off, and their settings (decision 0011). Every plugin of the catalog is loaded at
@@ -123,13 +123,18 @@ export async function setPluginEnabled(ctx: ServiceContext, name: string, input:
  * Switches a plugin, after the caller checked permissions (and, for off, the turn-off steps).
  * - On: CONFLICT while it needs setup, or while a plugin it requires is off.
  * - Off: CONFLICT while a plugin that is on requires it.
- * - Audit `plugins.enable` / `plugins.disable` (with `meta`); then the switch is refreshed, `onEnable`/`onDisable`
- *   run, and the site rebuilds when the plugin shows anything there (blocks, collections, visitor routes).
+ * - Audit `plugins.enable` / `plugins.disable` (with `meta`); `alsoInTransaction` runs in the same transaction
+ *   (the turn-off's redirects). Switching on removes the redirects its switch-off made, audited, in the same
+ *   transaction too. Then the switch is refreshed, `onEnable`/`onDisable` run, and the site rebuilds when the plugin
+ *   shows anything there (blocks, collections, visitor routes).
  */
-/** The note on redirects a plugin's switch-off made (its item pages), so switching it on removes exactly those. */
-export const pluginRedirectNote = (name: string) => `Plugin ${name} is off`
-
-export async function switchPlugin(ctx: ServiceContext, name: string, enabled: boolean, meta?: Record<string, unknown>): Promise<void> {
+export async function switchPlugin(
+  ctx: ServiceContext,
+  name: string,
+  enabled: boolean,
+  meta?: Record<string, unknown>,
+  alsoInTransaction?: (tx: DbOrTx) => Promise<void>
+): Promise<void> {
   assertCan(ctx.actor, 'plugins.manage')
   const plugin = pluginNamed(name)
   const changed = await ctx.db.transaction(async (tx) => {
@@ -158,22 +163,39 @@ export async function switchPlugin(ctx: ServiceContext, name: string, enabled: b
       summary: `Switched the ${name} plugin ${enabled ? 'on' : 'off'}`,
       ...(meta ? { meta } : {})
     })
+    if (enabled) {
+      // Its item pages are back: the redirects made when it was switched off go (decision 0011).
+      const removed = await tx.delete(tables.redirects)
+        .where(and(eq(tables.redirects.source, 'plugin'), eq(tables.redirects.note, pluginRedirectNote(name))))
+        .returning({ id: tables.redirects.id, fromPath: tables.redirects.fromPath })
+      // Redirects that pointed at those item pages before (re-pointed to keep the set chain-free) point there again.
+      const restored = removed.length
+        ? await tx.update(tables.redirects).set({ toPath: sql`${tables.redirects.repointedFrom}`, repointedFrom: null })
+            .where(inArray(tables.redirects.repointedFrom, removed.map(row => row.fromPath)))
+            .returning({ id: tables.redirects.id })
+        : []
+      if (removed.length) await recordAudit(tx, ctx, { action: 'redirects.manage', targetType: 'redirect', summary: `Removed ${removed.length} redirect(s) of the ${name} plugin's item pages`, meta: { plugin: name, redirectIds: removed.map(row => row.id), restoredIds: restored.map(row => row.id) } })
+    }
+    await alsoInTransaction?.(tx)
     return true
   })
 
   if (changed) {
     await refreshPluginSwitch(ctx.db)
-    // Its item pages are back: the redirects made when it was switched off go (decision 0011).
-    if (enabled) await ctx.db.delete(tables.redirects).where(and(eq(tables.redirects.source, 'plugin'), eq(tables.redirects.note, pluginRedirectNote(name))))
     try {
       await (enabled ? plugin.onEnable : plugin.onDisable)?.(ctx)
     } catch (error) {
       console.error(`[plugins] ${name} ${enabled ? 'onEnable' : 'onDisable'} failed`, error)
     }
+    // Payments that changed while it was off: the provider does not repeat its webhooks.
+    if (enabled) await deliverMissedPaymentStatuses(ctx, name)
     const onSite = !!plugin.blocks?.definitions.length || !!plugin.collections?.length || (plugin.server?.routes ?? []).some(route => route.auth === 'public')
     if (onSite) ctx.deploy.request(`Plugin ${name} switched ${enabled ? 'on' : 'off'}`, ctx.actor.id)
   }
 }
+
+/** The note on redirects a plugin's switch-off made (its item pages), so switching it on removes exactly those. */
+export const pluginRedirectNote = (name: string) => `Plugin ${name} is off`
 
 /** True when the plugin's tables or collections hold rows ("Off, data kept"; uninstall would delete them). */
 async function holdsData(db: DbOrTx, plugin: ShadePlugin): Promise<boolean> {

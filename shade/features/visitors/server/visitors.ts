@@ -1,4 +1,4 @@
-import { count, desc, eq, ilike, or } from 'drizzle-orm'
+import { and, count, desc, eq, gt, ilike, inArray, or } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { Paginated } from '../../../platform/common'
 import type { ServiceContext } from '../../../platform/context'
@@ -10,7 +10,8 @@ import { recordAudit } from '../../audit/server/audit'
 import { isEmailConfigured, sendEmail } from '../../email/server/email'
 import { readServiceSettings, writeServiceSettings } from '../../services/server/settings'
 import { readSiteSettings } from '../../settings/server/settings'
-import { VisitorAccountSettings, VisitorListQuery, type Visitor, type VisitorAccountSettingsView } from '../shared/visitors'
+import { settingsIn } from '../../settings/shared/settings'
+import { UpdateVisitorInput, VisitorAccountSettings, VisitorListQuery, type Visitor, type VisitorAccountSettingsView } from '../shared/visitors'
 import type { VisitorMail } from './auth'
 
 /*
@@ -46,13 +47,30 @@ export async function updateVisitorAccountSettings(ctx: ServiceContext, input: z
   return getVisitorAccountSettings(ctx)
 }
 
-const toVisitor = (row: typeof tables.visitors.$inferSelect): Visitor => ({
+const toVisitor = (row: typeof tables.visitors.$inferSelect, sessions = 0): Visitor => ({
   id: row.id,
   name: row.name,
   email: row.email,
   emailVerified: row.emailVerified,
+  sessions,
   createdAt: toIso(row.createdAt)
 })
+
+/** Active sessions per visitor. */
+async function sessionCounts(db: DbOrTx, ids: string[], now = new Date()): Promise<Map<string, number>> {
+  if (!ids.length) return new Map()
+  const rows = await db.select({ id: tables.visitorSessions.userId, value: count() }).from(tables.visitorSessions)
+    .where(and(inArray(tables.visitorSessions.userId, ids), gt(tables.visitorSessions.expiresAt, now)))
+    .groupBy(tables.visitorSessions.userId)
+  return new Map(rows.map(row => [row.id, row.value]))
+}
+
+async function visitorRow(db: DbOrTx, id: string) {
+  const key = normalizeUuid(id)
+  const [row] = key ? await db.select().from(tables.visitors).where(eq(tables.visitors.id, key)) : []
+  if (!row) throw notFound('Visitor not found')
+  return row
+}
 
 /** Visitors, newest first, by name or email. Permission `settings.read`. */
 export async function listVisitors(ctx: ServiceContext, query: z.input<typeof VisitorListQuery>): Promise<Paginated<Visitor>> {
@@ -64,7 +82,47 @@ export async function listVisitors(ctx: ServiceContext, query: z.input<typeof Vi
     ctx.db.select().from(tables.visitors).where(where).orderBy(desc(tables.visitors.createdAt), desc(tables.visitors.id)).limit(limit).offset(offset),
     ctx.db.select({ value: count() }).from(tables.visitors).where(where)
   ])
-  return { items: rows.map(toVisitor), total: total?.value ?? 0, page: parsed.page, perPage: parsed.perPage }
+  const sessions = await sessionCounts(ctx.db, rows.map(row => row.id))
+  return { items: rows.map(row => toVisitor(row, sessions.get(row.id) ?? 0)), total: total?.value ?? 0, page: parsed.page, perPage: parsed.perPage }
+}
+
+/**
+ * Helps a visitor: corrects their name, or confirms their address by hand (when they can't find the email).
+ * Permission `settings.update`. NOT_FOUND. Audited as `visitors.update`, without the name or address.
+ */
+export async function updateVisitor(ctx: ServiceContext, id: string, input: z.input<typeof UpdateVisitorInput>): Promise<Visitor> {
+  assertCan(ctx.actor, 'settings.update')
+  const changes = parseInput(UpdateVisitorInput, input)
+  const row = await visitorRow(ctx.db, id)
+  const updated = await ctx.db.transaction(async (tx) => {
+    const [after] = await tx.update(tables.visitors).set({ ...changes, updatedAt: new Date() }).where(eq(tables.visitors.id, row.id)).returning()
+    await recordAudit(tx, ctx, { action: 'visitors.update', targetType: 'visitor', targetId: row.id, summary: changes.emailVerified && !row.emailVerified ? 'Confirmed the address of a visitor by hand' : 'Changed a visitor account', meta: { fields: Object.keys(changes) } })
+    return after!
+  })
+  return toVisitor(updated, (await sessionCounts(ctx.db, [row.id])).get(row.id) ?? 0)
+}
+
+/**
+ * Sends a visitor the confirmation email again. Permission `settings.update`. NOT_FOUND; CONFLICT when the address
+ * is confirmed already. `send` is Better Auth's (the route passes it in: the link is signed by the visitor auth).
+ */
+export async function resendVisitorConfirmation(ctx: ServiceContext, id: string, send: (email: string) => Promise<void>): Promise<void> {
+  assertCan(ctx.actor, 'settings.update')
+  const row = await visitorRow(ctx.db, id)
+  if (row.emailVerified) throw conflict('This address is confirmed already')
+  await send(row.email)
+  await recordAudit(ctx.db, ctx, { action: 'visitors.confirmation', targetType: 'visitor', targetId: row.id, summary: 'Sent a visitor the confirmation email again' })
+}
+
+/** Ends every session of a visitor (signed in on a shared computer). Permission `settings.update`. NOT_FOUND. */
+export async function signOutVisitor(ctx: ServiceContext, id: string): Promise<{ ended: number }> {
+  assertCan(ctx.actor, 'settings.update')
+  const row = await visitorRow(ctx.db, id)
+  return ctx.db.transaction(async (tx) => {
+    const ended = await tx.delete(tables.visitorSessions).where(eq(tables.visitorSessions.userId, row.id)).returning({ id: tables.visitorSessions.id })
+    await recordAudit(tx, ctx, { action: 'visitors.sign-out', targetType: 'visitor', targetId: row.id, summary: `Signed a visitor out everywhere (${ended.length} session(s))` })
+    return { ended: ended.length }
+  })
 }
 
 /** Deletes a visitor's account with its sessions (a GDPR request). Permission `settings.update`. NOT_FOUND. */
@@ -75,7 +133,7 @@ export async function deleteVisitor(ctx: ServiceContext, id: string): Promise<vo
     const [deleted] = key ? await tx.delete(tables.visitors).where(eq(tables.visitors.id, key)).returning({ id: tables.visitors.id }) : []
     if (!deleted) throw notFound('Visitor not found')
     // No name or address in the audit log: the account is gone, its personal data should be too.
-    await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'visitor', targetId: deleted.id, summary: 'Deleted a visitor account' })
+    await recordAudit(tx, ctx, { action: 'visitors.delete', targetType: 'visitor', targetId: deleted.id, summary: 'Deleted a visitor account' })
   })
 }
 
@@ -91,16 +149,34 @@ const WORDS = {
 }
 
 /**
- * Sends a visitor's confirmation or reset email, in the site's default language, through the email service. A
+ * The language a visitor email is written in (known issue 3.7): the language of the page the visitor came from. The
+ * account page asks Better Auth to send them back to itself (`callbackURL`, `/en/account`), and that address is in
+ * the link; its first path segment is the language when it is one of the site's other languages. Otherwise the
+ * default language.
+ */
+export function linkLanguage(link: string, languages: { default: string, others: readonly { code: string }[] }): string {
+  try {
+    const back = new URL(link).searchParams.get('callbackURL')
+    const first = back ? new URL(back, 'http://site').pathname.split('/')[1] ?? '' : ''
+    return languages.others.some(other => other.code === first) ? first : languages.default
+  } catch {
+    return languages.default
+  }
+}
+
+/**
+ * Sends a visitor's confirmation or reset email, in the language of the page they came from (`linkLanguage`), through the email service. A
  * failure is logged and not passed on: Better Auth would otherwise tell the visitor more than it should.
  */
 export async function sendVisitorMail(ctx: ServiceContext, mail: VisitorMail): Promise<void> {
   try {
     const site = await readSiteSettings(ctx.db)
-    const words = site.languages.default.startsWith('nl') ? WORDS.nl : WORDS.en
+    const language = linkLanguage(mail.url, site.languages)
+    const words = language.startsWith('nl') ? WORDS.nl : WORDS.en
+    const siteName = settingsIn(site, language).siteName
     const text = words[mail.kind]
     const name = mail.name.replace(/[\r\n]+/g, ' ').trim()
-    await sendEmail(ctx, { to: [mail.to], subject: text.subject(site.siteName).replace(/[\r\n]+/g, ' ').slice(0, 200), text: text.body(name, site.siteName, mail.url).join('\n') }, 'visitor-accounts')
+    await sendEmail(ctx, { to: [mail.to], subject: text.subject(siteName).replace(/[\r\n]+/g, ' ').slice(0, 200), text: text.body(name, siteName, mail.url).join('\n') }, 'visitor-accounts')
   } catch (error) {
     console.error(`[visitors] the ${mail.kind} email could not be sent`, error)
   }

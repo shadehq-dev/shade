@@ -61,3 +61,23 @@ export function themeToCss(theme: ThemeTokens, selector = ':root'): string {
     .join(';')
   return `${selector}{${declarations}}`
 }
+
+/** A self-hosted web font as the site writes it: its family and where its WOFF2 file is. */
+export interface FontFace {
+  family: string
+  url: string
+  weight: 'variable' | 'normal' | 'bold'
+  style: 'normal' | 'italic'
+}
+
+/**
+ * `@font-face` rules for the theme's web fonts. A variable font covers weights 100–900. `font-display: swap` shows
+ * text at once in a fallback font. URLs with a quote, parenthesis or backslash are left out (they would end the rule).
+ */
+export function fontFacesCss(faces: readonly FontFace[]): string {
+  const weights = { variable: '100 900', normal: '400', bold: '700' } as const
+  return faces
+    .filter(face => /^[\w -]+$/.test(face.family) && !/["'()\\\s]/.test(face.url))
+    .map(face => `@font-face{font-family:"${face.family}";src:url("${face.url}") format("woff2");font-weight:${weights[face.weight]};font-style:${face.style};font-display:swap}`)
+    .join('')
+}

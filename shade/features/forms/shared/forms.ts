@@ -1,5 +1,6 @@
 import * as z from 'zod'
 import { Id, ListQuery, Timestamp } from '../../../platform/common'
+import { ConsentText, GivenConsent } from '../../consent/shared/consent'
 
 /*
  * The form builder (decision 0012): editors build forms in the `forms` collection; the Form block shows one; what
@@ -27,6 +28,8 @@ export interface PublicForm {
   fields: PublicFormField[]
   submitLabel: string
   successMessage: string
+  /** The consent checkbox's text; null: no checkbox. Visitors must tick it (decision 9). */
+  consent: string | null
 }
 
 /** What the Form block posts. Untrusted: from anonymous visitors. */
@@ -37,7 +40,9 @@ export const FormSubmitInput = z.object({
   /** Honeypot: people leave it empty; filled-in submissions are dropped quietly. */
   website: z.string().max(500).optional(),
   /** Milliseconds the form was open; very fast submissions are bots. */
-  elapsedMs: z.number().int().min(0).optional()
+  elapsedMs: z.number().int().min(0).optional(),
+  /** The consent checkbox's text, when the visitor ticked it (kept with the submission). */
+  consent: ConsentText.optional()
 })
 export type FormSubmitInput = z.infer<typeof FormSubmitInput>
 
@@ -46,14 +51,36 @@ export const FormSubmission = z.object({
   formId: Id,
   answers: z.array(z.object({ id: z.string(), label: z.string(), value: z.string() })),
   pageId: Id.nullable(),
+  /** The title of the page it was sent from, when that page still exists. */
+  pageTitle: z.string().nullable(),
+  /** The consent the visitor gave with it, if the form asked. */
+  consent: GivenConsent.nullable(),
+  /** Opened in the admin. */
+  read: z.boolean(),
   createdAt: Timestamp
 })
 export type FormSubmission = z.infer<typeof FormSubmission>
 
-export const FormSubmissionQuery = ListQuery.pick({ page: true, perPage: true })
+export const FormSubmissionQuery = ListQuery.pick({ page: true, perPage: true }).extend({
+  /** Only submissions not opened yet. */
+  unreadOnly: z.union([z.boolean(), z.stringbool()]).optional()
+})
+
+/** A form in the submissions screen's selector: existing forms, and deleted ones that still have submissions. */
+export interface SubmissionForm {
+  id: string
+  /** Null for a deleted form. */
+  title: string | null
+  deleted: boolean
+  total: number
+  unread: number
+}
+
+/** Marks a submission read or unread. */
+export const MarkSubmissionInput = z.object({ read: z.boolean() })
 
 /** A form entry's data, as stored. */
-export type FormData = { title?: string, fields?: { label?: string, type?: string, required?: boolean, options?: string | null, help?: string | null }[], submitLabel?: string, successMessage?: string, notify?: string | null }
+export type FormData = { title?: string, fields?: { label?: string, type?: string, required?: boolean, options?: string | null, help?: string | null }[], submitLabel?: string, successMessage?: string, consent?: string | null, notify?: string | null }
 
 /**
  * A form's data as the site shows it. Fields are keyed by position (`f0`, `f1`…): the site and the service both read
@@ -72,6 +99,7 @@ export function toPublicForm(id: string, data: FormData): PublicForm {
       help: field.help ?? ''
     })),
     submitLabel: data.submitLabel ?? '',
-    successMessage: data.successMessage ?? ''
+    successMessage: data.successMessage ?? '',
+    consent: data.consent?.trim() || null
   }
 }

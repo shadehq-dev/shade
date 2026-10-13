@@ -1,15 +1,16 @@
 import '../../../blocks'
+import { eq } from 'drizzle-orm'
+import { listAudit, listAuditActions, recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
+import { tables } from '../../../platform/db'
 import { builtinCollections, clearCollections, registerCollections } from '../../entries/shared'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../platform/db/testing'
 import type { BlockNode } from '../../../blocks/types'
-import { DEFAULT_SETTINGS } from '../../settings/shared/settings'
-import { DEFAULT_THEME } from '../../settings/shared/theme'
 import type { User } from '../../users/shared/auth'
 import type { ErrorCode } from '../../../platform/common'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../platform/context'
 import { registerCollectionActions, resetPermissions } from '../../../platform/permissions'
-import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
+
 import { getSingleton, publishEntry, saveEntry } from '../../entries/server/collections'
 import { getPublishedLayout } from '../../layout/server/layout'
 import {
@@ -26,7 +27,6 @@ import {
   unpublishPage,
   updatePageMeta
 } from './pages'
-import { getSettings, getTheme, updateSettings, updateTheme } from '../../settings/server/settings'
 import { createUser } from '../../users/server/users'
 
 // Integration tests against Postgres: skipped unless SHADE_TEST_DATABASE_URL is set (see @shadecms/db/testing).
@@ -134,6 +134,58 @@ describe.skipIf(!TEST_DATABASE_URL)('pages, layout and site facades', () => {
     expect(await listPublishedSlugs(admin())).toEqual([])
   })
 
+  it('keeps the publish note in the audit log (decision 18)', async () => {
+    const page = await createPage(admin(), { title: 'Prijzen', slug: 'prijzen' })
+    await publishPage(admin(), page.id, { note: 'Prijzen voor 2027' })
+    const [entry] = (await listAudit(admin(), { action: 'collections.pages.publish' })).items
+    expect(entry).toMatchObject({ summary: 'Published page "Prijzen": Prijzen voor 2027', meta: { note: 'Prijzen voor 2027' } })
+  })
+
+  it('records unpublishing, restoring and rename redirects under their own action and target', async () => {
+    const page = await createPage(admin(), { title: 'Oud', slug: 'oud', content: [hero('h1', 'One')] })
+    const two = await saveDraft(admin(), page.id, { content: [hero('h1', 'Two')], baseVersionId: page.draft!.id })
+    await restorePageVersion(admin(), page.id, page.draft!.id, { baseVersionId: two.id })
+    await publishPage(admin(), page.id, {})
+    await updatePageMeta(admin(), page.id, { slug: 'nieuw' })
+    await publishPage(admin(), page.id, {})
+    await unpublishPage(admin(), page.id)
+
+    const one = async (action: string) => (await listAudit(admin(), { action })).items
+    expect(await one('collections.pages.restore')).toMatchObject([{ targetId: page.id, summary: 'Restored an earlier version of page "Oud"' }])
+    expect(await one('collections.pages.unpublish')).toMatchObject([{ targetId: page.id, summary: 'Unpublished page "Oud"' }])
+    // Twice by hand, once by the address change (page settings on a live page go live with it).
+    expect((await one('collections.pages.publish')).map(entry => entry.summary)).toEqual(Array(3).fill('Published page "Oud"'))
+    // The rename redirect's entry points at the redirect itself; the page is in its details.
+    const [redirect] = await test.db.select().from(tables.redirects)
+    expect(await one('redirects.manage')).toMatchObject([{ targetType: 'redirect', targetId: redirect!.id, meta: { pageId: page.id } }])
+  })
+
+  it('filters the audit log by day, lists the recorded actions and refuses a malformed action', async () => {
+    await createPage(admin(), { title: 'Vandaag', slug: 'vandaag' })
+    const [entry] = (await listAudit(admin(), {})).items
+    await test.db.update(tables.auditLog).set({ createdAt: new Date('2026-03-01T12:00:00Z') }).where(eq(tables.auditLog.id, entry!.id))
+    await createPage(admin(), { title: 'Later', slug: 'later' })
+
+    const titles = async (query: { from?: string, to?: string }) => (await listAudit(admin(), query)).items.map(item => item.summary)
+    expect(await titles({ from: '2026-03-01', to: '2026-03-01' })).toEqual(['Created page "Vandaag"'])
+    expect(await titles({ to: '2026-02-28' })).toEqual([])
+    expect(await titles({ from: '2026-03-02' })).toEqual(['Created page "Later"'])
+    await expectCode(listAudit(admin(), { from: '1 maart' }), 'VALIDATION')
+
+    expect(await listAuditActions(admin())).toEqual(['collections.pages.create'])
+    await expectCode(listAuditActions(context({ id: SYSTEM_ACTOR_ID, role: 'editor', name: 'Editor' })), 'FORBIDDEN')
+    await expect(recordAudit(test.db, admin(), { action: 'Pages publish', targetType: 'page', summary: 'x' })).rejects.toThrow(/Invalid audit action/)
+  })
+
+  it('changes only the SEO fields that were sent', async () => {
+    const [image] = await test.db.insert(tables.media).values({ filename: 'deel.jpg', storageKey: 'media/2026/10/deel.jpg', mime: 'image/jpeg', size: 1, width: 10, height: 10, alt: 'Delen' }).returning()
+    const page = await createPage(admin(), { title: 'Over', slug: 'over', seo: { image: { mediaId: image!.id }, noindex: true } })
+    // An API or AI call that only sets the SEO title keeps the social image and noindex.
+    const updated = await updatePageMeta(admin(), page.id, { seo: { title: 'Over ons' } })
+    expect(updated.seo).toMatchObject({ title: 'Over ons', image: { mediaId: image!.id }, noindex: true })
+    expect((await updatePageMeta(admin(), page.id, { seo: { noindex: false, image: null } })).seo).toMatchObject({ title: 'Over ons', image: null, noindex: false })
+  })
+
   it('restores versions and refuses to delete linked pages', async () => {
     const target = await createPage(admin(), { title: 'Target', slug: 'target', content: [hero('h1', 'One')] })
     const two = await saveDraft(admin(), target.id, { content: [hero('h1', 'Two')], baseVersionId: target.draft!.id })
@@ -166,24 +218,21 @@ describe.skipIf(!TEST_DATABASE_URL)('pages, layout and site facades', () => {
     const navigation = await saveEntry(admin(), 'navigation', '1', { data: { items: [] }, baseVersionId: null })
     await publishEntry(admin(), 'navigation', '1', { versionId: navigation.meta.latestVersionId! })
     expect(await getPublishedLayout(admin(), 'navigation')).toEqual({ items: [], cta: null })
+
+    // The whole shape, dropdown items and the button included: the collection definition still matches the public
+    // `NavigationContent` the site reads (decision 0008).
+    const link = (url: string) => ({ kind: 'url', url, newTab: false })
+    const menu = {
+      items: [
+        { label: 'Diensten', link: link('/diensten'), children: [{ label: 'Advies', link: link('/diensten/advies') }, { label: 'Bouw', link: link('/diensten/bouw') }] },
+        { label: 'Contact', link: link('/contact'), children: [] }
+      ],
+      cta: { label: 'Afspraak maken', link: link('/afspraak') }
+    }
+    const full = await saveEntry(admin(), 'navigation', '1', { data: menu, baseVersionId: navigation.meta.latestVersionId })
+    await publishEntry(admin(), 'navigation', '1', { versionId: full.meta.latestVersionId! })
+    expect(await getPublishedLayout(admin(), 'navigation')).toEqual(menu)
     await expectCode(getPublishedLayout(admin(), 'sidebar' as 'footer'), 'VALIDATION')
-  })
-
-  it('keeps theme and settings with defaults, audits and deploys only on change', async () => {
-    expect(await getTheme(admin())).toEqual(DEFAULT_THEME)
-    const theme = { ...DEFAULT_THEME, colors: { ...DEFAULT_THEME.colors, primary: '#ff5500' } }
-    await updateTheme(admin(), theme)
-    await updateTheme(admin(), theme)
-    expect((await getTheme(admin())).colors.primary).toBe('#ff5500')
-    await expectCode(updateTheme(admin(), { ...theme, colors: { ...theme.colors, primary: 'red;}body{' } }), 'VALIDATION')
-
-    expect(await getSettings(admin())).toEqual(DEFAULT_SETTINGS)
-    await updateSettings(admin(), { deployWebhookUrl: 'https://coolify.example.com/hook?secret=1' })
-    const updated = await updateSettings(admin(), { siteName: 'Acme', defaultSeo: { titleTemplate: '%s | Acme' } as never })
-    expect(updated).toMatchObject({ siteName: 'Acme', defaultSeo: { titleTemplate: '%s | Acme', description: '' }, deployWebhookUrl: 'https://coolify.example.com/hook?secret=1' })
-    await expectCode(updateSettings(admin(), { defaultSeo: { titleTemplate: 'no placeholder' } as never }), 'VALIDATION')
-    // The webhook change alone does not rebuild the site.
-    expect(deploys).toEqual(['update theme', 'update site settings'])
   })
 
   it('lets AI users edit drafts but never publish, and runs hooks with the caller\'s own role', async () => {

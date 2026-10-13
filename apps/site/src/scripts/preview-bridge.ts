@@ -10,8 +10,10 @@
  * - `update`: the unsaved content is rendered by `POST /preview/fragment` and swapped into `<main>`, one
  *   request at a time (the latest content wins), keeping the scroll position.
  * - `theme`: the theme editor's tokens as CSS variables.
+ * - `css`: the theme editor's unsaved custom CSS, in place of the site's own.
+ * - `layout`: the layout editor's unsaved header or footer, rendered by `POST /preview/layout` and swapped in.
  */
-import { themeToCss } from '@shadecms/shade/blocks'
+import { fontFacesCss, themeToCss } from '@shadecms/shade/blocks'
 import {
   AdminToPreviewMessage,
   BRIDGE_PROTOCOL_VERSION,
@@ -166,7 +168,17 @@ function handleMessage(event: MessageEvent): void {
       blockElement(message.id)?.firstElementChild?.scrollIntoView({ block: 'center', behavior: message.behavior === 'instant' ? 'instant' : 'smooth' })
       break
     case 'theme':
-      applyTheme(themeToCss(message.theme))
+      // Web fonts added since the page loaded come with the message, with their files' addresses.
+      applyTheme(fontFacesCss(message.fontFaces ?? []) + themeToCss(message.theme))
+      break
+    case 'css':
+      applyClientCss(message.css)
+      break
+    case 'token':
+      token = message.token
+      break
+    case 'layout':
+      void renderLayout({ navigation: message.navigation, footer: message.footer })
       break
   }
 }
@@ -175,6 +187,8 @@ function handleMessage(event: MessageEvent): void {
 
 let inFlight = false
 let queued: { content: unknown, media: unknown } | null = null
+/** The preview token: from the page's URL, then renewed by the editor (`token` message) before it expires. */
+let token = new URL(location.href).searchParams.get('token')
 
 /** Renders unsaved content on the server and swaps it in; the newest content wins, one request at a time. */
 async function render(content: unknown, media: unknown): Promise<void> {
@@ -185,7 +199,6 @@ async function render(content: unknown, media: unknown): Promise<void> {
     while (queued) {
       const next = queued
       queued = null
-      const token = new URL(location.href).searchParams.get('token')
       const response = await fetch('/preview/fragment', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -205,6 +218,40 @@ async function render(content: unknown, media: unknown): Promise<void> {
   }
 }
 
+let layoutInFlight = false
+let layoutQueued: { navigation?: unknown, footer?: unknown } | null = null
+
+/**
+ * The layout editor's unsaved header or footer (decision 0008): rendered on the server and swapped in for the page's
+ * own header and footer; the newest wins, one request at a time.
+ */
+async function renderLayout(layout: { navigation?: unknown, footer?: unknown }): Promise<void> {
+  layoutQueued = layout
+  if (layoutInFlight) return
+  layoutInFlight = true
+  try {
+    while (layoutQueued) {
+      const next = layoutQueued
+      layoutQueued = null
+      const response = await fetch('/preview/layout', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ token, ...next })
+      })
+      if (!response.ok) continue
+      const template = document.createElement('template')
+      template.innerHTML = await response.text()
+      const header = template.content.querySelector('[data-layout-header] > *')
+      const footer = template.content.querySelector('[data-layout-footer] > *')
+      if (next.navigation && header) document.querySelector('header.site-header')?.replaceWith(header)
+      if (next.footer && footer) document.querySelector('footer.site-footer')?.replaceWith(footer)
+      redraw()
+    }
+  } finally {
+    layoutInFlight = false
+  }
+}
+
 /** The theme editor's tokens, as one rule after the page's own theme rule (later rules win). */
 function applyTheme(css: string): void {
   let style = document.getElementById('shade-theme-preview')
@@ -212,6 +259,21 @@ function applyTheme(css: string): void {
     style = document.createElement('style')
     style.id = 'shade-theme-preview'
     document.head.append(style)
+  }
+  style.textContent = css
+  redraw()
+}
+
+/**
+ * The Theme screen's unsaved custom CSS, in place of the site's own (`style[data-client-css]`, last in the body, so it
+ * wins over the theme and the blocks as on the built site).
+ */
+function applyClientCss(css: string): void {
+  let style = document.querySelector<HTMLStyleElement>('style[data-client-css]')
+  if (!style) {
+    style = document.createElement('style')
+    style.dataset.clientCss = ''
+    document.body.append(style)
   }
   style.textContent = css
   redraw()

@@ -6,7 +6,7 @@
       "upcoming": "Upcoming",
       "hours": "Opening hours"
     },
-    "empty": "No upcoming appointments.",
+    "empty": "No appointments from today on.",
     "hoursIntro": "Visitors can book the times in these hours. Changing them leaves existing appointments as they are.",
     "hoursSaved": "Opening hours saved",
     "hoursFailed": "Could not save the opening hours",
@@ -20,11 +20,23 @@
     },
     "settings": {
       "recipients": "Send new appointments to",
-      "recipientsHelp": "Email addresses, separated by commas. Empty: only the visitor gets an email."
+      "recipientsHelp": "Email addresses, separated by commas, spaces or new lines. Empty: only the visitor gets an email.",
+      "requireConsent": "Require consent",
+      "requireConsentHelp": "Visitors must tick that they agree to how their details are used before booking; bookings without it are refused. The booking block shows its own consent text, or \"I agree to my details being used for this appointment.\""
     },
     "plugin": {
       "title": "Appointments",
       "description": "Visitors book a free time on your site; you keep the opening hours and see the bookings here."
-    }
+    },
+    "retention": {
+      "appointments": "Appointments",
+      "appointmentsHelp": "Counted from the end of each appointment."
+    },
+    "consent": "Consent given: “{text}”, {date}",
+    "privacy": {
+      "appointments": "Appointments"
+    },
+    "showCanceled": "Show canceled appointments",
+    "canceled": "Canceled"
   }
 }

@@ -70,6 +70,17 @@ test('translates a page in the visual editor', async ({ page }) => {
   expect(english.data.content[0]!.props.headline).toBe('Welcome aboard')
   const dutch = await (await page.request.get(`/api/pages/${id}`)).json() as { draft: { content: { props: { headline: string } }[] } }
   expect(dutch.draft.content[0]!.props.headline).toBe('Welkom aan boord')
+
+  // The text view (decision 0015): every text next to the default language's.
+  await page.getByRole('button', { name: 'Text view' }).click()
+  const view = page.getByRole('dialog')
+  await expect(view.getByText('Welkom aan boord')).toBeVisible()
+  await expect(view.getByText('Taaltest').first()).toBeVisible()
+  await view.getByRole('textbox', { name: 'Title', exact: true }).fill('Language test')
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('autosave-status')).toHaveText(/Saved/, { timeout: 10_000 })
+  const titled = await (await page.request.get(`/api/collections/pages/${id}?locale=en`)).json() as { data: { title: string } }
+  expect(titled.data.title).toBe('Language test')
 })
 
 test('translates the questions of an FAQ block, and keeps them with their question', async ({ page }) => {
@@ -93,4 +104,54 @@ test('translates the questions of an FAQ block, and keeps them with their questi
   expect(english.data.content[0]!.props.items.map(item => item.question)).toEqual(['What does it cost?', 'Waar zijn jullie?'])
   const dutch = await (await page.request.get(`/api/pages/${id}`)).json() as { draft: Faq }
   expect(dutch.draft.content[0]!.props.items.map(item => item.question)).toEqual(['Wat kost het?', 'Waar zijn jullie?'])
+})
+
+test('translates the choices of a form line by line (decision 7)', async ({ page }) => {
+  const created = await (await page.request.post('/api/collections/forms', { data: { data: {
+    title: `Keuzes ${Date.now()}`, fields: [{ label: 'Dag', type: 'select', options: ['Zaterdag', 'Zondag'].join('\n') }], submitLabel: 'Verstuur', successMessage: 'Dank je!'
+  } } })).json() as { id: string }
+  await page.goto(`/collections/forms/${created.id}?language=en`)
+  await page.getByRole('button', { name: 'Dag', exact: true }).click()
+  // One input per Dutch choice, with the choice next to it: the number and order cannot drift.
+  const lines = page.getByTestId('lines-translation')
+  await expect(lines).toContainText('Zaterdag')
+  await expect(lines).toContainText('Zondag')
+  await lines.getByLabel('Translation of Zaterdag').fill('Saturday')
+  await lines.getByLabel('Translation of Zondag').fill('Sunday')
+  await page.getByRole('button', { name: 'Save draft' }).click()
+  await expect.poll(async () => {
+    const english = await (await page.request.get(`/api/collections/forms/${created.id}`, { params: { locale: 'en' } })).json() as { data: { fields: { options: string }[] } }
+    return english.data.fields[0]!.options
+  }).toBe(['Saturday', 'Sunday'].join('\n'))
+})
+
+test('translates the labels a Cards block shows', async ({ page }) => {
+  const created = await page.request.post('/api/pages', { data: { title: 'Kaartentaal', slug: `kaartentaal-${Date.now()}` } })
+  const { id } = await created.json() as { id: string }
+  await page.goto(`/pages/${id}`)
+  const outline = page.getByTestId('outline')
+  await outline.getByRole('button', { name: 'Add block' }).click()
+  const picker = page.getByRole('dialog', { name: 'Add block' })
+  await picker.getByPlaceholder(/Search/).fill('cards')
+  await picker.getByPlaceholder(/Search/).press('Enter')
+  await page.getByTestId('data-block-settings').getByRole('combobox').first().click()
+  await page.getByRole('option', { name: 'Pages' }).click()
+  await page.getByTestId('data-show').getByRole('textbox', { name: 'Label for Title' }).fill('Naam')
+  await expect(page.getByTestId('autosave-status')).toHaveText(/Saved/, { timeout: 10_000 })
+
+  // English: the source is fixed, but each label can be translated.
+  await page.getByRole('combobox', { name: 'Language' }).click()
+  await page.getByRole('option', { name: /^English/ }).click()
+  await outline.getByRole('button', { name: /^Cards/ }).click()
+  await expect(page.getByTestId('data-block-settings')).toHaveCount(0)
+  const labels = page.getByTestId('show-labels')
+  await expect(labels.getByRole('textbox').first()).toHaveValue('Naam')
+  await labels.getByRole('textbox').first().fill('Name')
+  await expect(page.getByTestId('autosave-status')).toHaveText(/Saved/, { timeout: 10_000 })
+
+  type Shown = { data: { content: { props: { show: { field: string, label: string }[] } }[] } }
+  const english = await (await page.request.get(`/api/collections/pages/${id}?locale=en`)).json() as Shown
+  expect(english.data.content[0]!.props.show.find(item => item.field === 'title')!.label).toBe('Name')
+  const dutch = await (await page.request.get(`/api/collections/pages/${id}`)).json() as Shown
+  expect(dutch.data.content[0]!.props.show.find(item => item.field === 'title')!.label).toBe('Naam')
 })

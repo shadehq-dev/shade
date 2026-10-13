@@ -33,6 +33,9 @@ import {
   registerCollectionActions,
   SYSTEM_ACTOR_ID,
   updateMedia,
+  updateClientCss,
+  getTheme,
+  updateTheme,
   updateSettings,
   uploadMedia,
   type ServiceContext
@@ -43,6 +46,7 @@ import { createDb, runMigrations, tables } from '@shadecms/shade/db'
 import { PLUGINS } from '@shadecms/shade/plugins/catalog'
 import { PREVIEW_FILE } from './site-paths'
 import { startFakeMollie } from './fake-mollie'
+import { startSiteImages } from './site-images'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const serverEntry = `${root}apps/admin/.output/server/index.mjs`
@@ -104,24 +108,44 @@ async function seed(databaseUrl: string): Promise<string> {
       siteName: 'Voorbeeld',
       siteUrl,
       languages: { default: 'nl', others: [{ code: 'en', visible: true }] },
-      defaultSeo: { titleTemplate: '%s · Voorbeeld', description: 'Het voorbeeld van SHADE', image: null }
+      defaultSeo: { titleTemplate: '%s · Voorbeeld', description: 'Het voorbeeld van SHADE', image: null },
+      // English pages get their own site name and title template (known issue 3.7).
+      translations: { en: { siteName: 'Example', titleTemplate: '%s · Example' } }
     })
     const image = await uploadMedia(ctx, { filename: 'sky.png', data: new Uint8Array(readFileSync(`${root}e2e/fixtures/sky.png`)) })
     await updateMedia(ctx, image.id, { alt: 'Een blauwe lucht', translations: { en: { alt: 'A blue sky' } } })
     const picture = { mediaId: image.id }
+    // The default social image: shared links show it (absolute URL in og:image).
+    await updateSettings(ctx, { defaultSeo: { titleTemplate: '%s · Voorbeeld', description: 'Het voorbeeld van SHADE', image: picture } })
+    // The client's own CSS (decision 0018): a harmless custom property the tests can read.
+    await updateClientCss(ctx, { css: ':root { --client-check: yes; }' })
+    // A self-hosted web font (a stand-in file with the WOFF2 signature): the build copies it into the site.
+    const font = await uploadMedia(ctx, { filename: 'test-font.woff2', data: new Uint8Array(readFileSync(`${root}e2e/fixtures/test-font.woff2`)) })
+    await updateTheme(ctx, { ...(await getTheme(ctx)), webFonts: [{ family: 'Voorbeeld Sans', mediaId: font.id, weight: 'variable', style: 'normal' }] })
     const priceList = await uploadMedia(ctx, { filename: 'prijslijst.pdf', data: new Uint8Array(readFileSync(`${root}e2e/fixtures/prijslijst.pdf`)) })
 
-    // The contact form: email set up (to a host that does not exist: messages are kept, the notification fails),
-    // a recipient, switched on, and a form on the about page.
+    // A contact form from the form builder (decision 0025): email set up (to a host that does not exist: submissions
+    // are kept, the notification waits for a retry), and the form on the about page.
     await updateEmailSettings(ctx, { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'site@voorbeeld.test', smtp: { host: 'smtp.mail.invalid', port: 587, secure: false, username: '' } })
-    await db.insert(tables.plugins).values({ name: 'contact-form', enabled: true, settings: { recipients: 'info@voorbeeld.test' } })
-    const form = { id: 'contact', type: 'contact-form.form', variant: 'card', props: { headline: 'Mail ons', intro: '', submitLabel: 'Verstuur', successMessage: 'Bedankt, we antwoorden snel.', consentLabel: '' } }
-    const about = await createEntry(ctx, 'pages', { data: { title: 'Over ons', slug: 'over-ons', content: [form] } })
+    const contactForm = await createEntry(ctx, 'forms', { data: {
+      title: 'Contact',
+      fields: [{ label: 'Naam', type: 'text', required: true }, { label: 'E-mail', type: 'email', required: true }, { label: 'Bericht', type: 'textarea', required: true }],
+      submitLabel: 'Verstuur',
+      successMessage: 'Bedankt, we antwoorden snel.',
+      consent: 'Ik ga akkoord met de privacyverklaring.',
+      notify: 'info@voorbeeld.test'
+    } })
+    await publishEntry(ctx, 'forms', contactForm.id, {})
+    const form = { id: 'contact', type: 'form', variant: 'card', props: { form: contactForm.id, headline: 'Mail ons', intro: '' } }
+    const switcher = { id: 'languages', type: 'language-switcher', variant: 'inline', props: { label: 'Lees dit in' } }
+    const about = await createEntry(ctx, 'pages', { data: { title: 'Over ons', slug: 'over-ons', content: [switcher, form] } })
     const aboutEn = await saveEntry(ctx, 'pages', about.id, { data: { title: 'About us', slug: 'about-us' }, baseVersionId: about.meta.latestVersionId, locale: 'en' })
     await publishEntry(ctx, 'pages', about.id, { versionId: aboutEn.meta.latestVersionId! } as never)
     const toAbout = { kind: 'page', pageId: about.id, newTab: false }
 
     // Appointments: switched on, open every day 08:00–20:00 in half hours, and a booking block on /afspraak.
+    // On, with one consent category: the banner shows (switched on here, loaded by SHADE_TEST_PLUGINS below).
+    await db.insert(tables.plugins).values({ name: 'test-consent', enabled: true, settings: {} })
     await db.insert(tables.plugins).values({ name: 'appointments', enabled: true, settings: { recipients: 'kapper@voorbeeld.test' } })
     const calendar = await ensureCalendar(ctx, 'appointments', 'default', 'Appointments')
     const day = [{ from: '08:00', to: '20:00' }]
@@ -170,6 +194,8 @@ async function seed(databaseUrl: string): Promise<string> {
     await publishEntry(ctx, 'pages', notFound.id, {})
 
     await createRedirect(ctx, { from: '/team', to: '/over-ons' })
+    // A path with a non-ASCII character (redirects.md).
+    await createRedirect(ctx, { from: '/café', to: '/over-ons' })
     // Hidden from search engines, so the cards (only indexable pages) leave it out.
     const searchPage = await createEntry(ctx, 'pages', { data: { title: 'Zoeken', slug: 'zoeken', seo: { noindex: true }, content: [
       { id: 'search', type: 'search', variant: 'default', props: { headline: 'Zoek op de site', placeholder: 'Waar ben je naar op zoek?' } },
@@ -194,8 +220,13 @@ async function seed(databaseUrl: string): Promise<string> {
     await saveEntry(ctx, 'posts', post.id, { data: { title: 'New bike rack', slug: 'new-bike-rack', excerpt: 'The sky has a new rack.' }, baseVersionId: post.meta.latestVersionId, locale: 'en' })
     await publishEntry(ctx, 'posts', post.id, {})
     const news = await createEntry(ctx, 'pages', { data: { title: 'Nieuws', slug: 'nieuws', content: [
-      { id: 'post-cards', type: 'cards', variant: 'cards', props: { source: 'collection:posts', parameters: { sort: '-date', limit: 10 }, show: [{ field: 'title', label: '' }, { field: 'date', label: '' }], columns: '3', empty: '' } },
-      { id: 'price-list', type: 'download', variant: 'card', props: { file: { mediaId: priceList.id }, title: 'Prijslijst', description: 'Alle prijzen op een rij.', label: 'Download' } }
+      // Always up to date (decision 0014): a server island loads the posts on each visit.
+      { id: 'post-cards', type: 'cards', variant: 'cards', props: { source: 'collection:posts', parameters: { sort: '-date', limit: 10 }, live: true, show: [{ field: 'title', label: '' }, { field: 'date', label: '' }], columns: '3', empty: '' } },
+      { id: 'price-list', type: 'download', variant: 'card', props: { file: { mediaId: priceList.id }, title: 'Prijslijst', description: 'Alle prijzen op een rij.', label: 'Download' } },
+      // A data block inside a List's item template gets its own items (known issue 1.11).
+      { id: 'outer-list', type: 'list', variant: 'cards', props: { source: 'collection:posts', parameters: { sort: '-date', limit: 1 }, columns: '1', empty: '' }, children: [
+        { id: 'inner-cards', type: 'cards', variant: 'cards', props: { source: 'collection:pages', parameters: { sort: 'title', limit: 10, filterSeoNoindex: 'no' }, show: [{ field: 'title', label: '' }], columns: '3', empty: 'Geen kaarten' } }
+      ] }
     ] } })
     await publishEntry(ctx, 'pages', news.id, {})
 
@@ -217,17 +248,17 @@ async function seed(databaseUrl: string): Promise<string> {
     await publishEntry(ctx, 'forms', signUpForm.id, {})
     const signUpPage = await createEntry(ctx, 'pages', { data: { title: 'Aanmelden', slug: 'aanmelden', content: [
       { id: 'who', type: 'account', variant: 'bar', props: { signedIn: 'Hallo {name}.', signedOut: 'Heb je een account?', accountLabel: 'Mijn account', signInLabel: 'Inloggen' } },
-      { id: 'signup', type: 'form', variant: 'card', props: { form: signUpForm.id, headline: 'Meld je aan', intro: '', consentLabel: '' } }
+      { id: 'signup', type: 'form', variant: 'card', props: { form: signUpForm.id, headline: 'Meld je aan', intro: '' } }
     ] } })
     await publishEntry(ctx, 'pages', signUpPage.id, {})
 
     // The shop: payments with a test key (Mollie is the local stand-in), two products, product pages at /winkel/<slug>,
     // the shop page, the cart and the order page.
     await updatePaymentSettings(ctx, { provider: 'mollie', mollieApiKey: `test_${'e2e'.repeat(10)}` })
-    await db.insert(tables.plugins).values({ name: 'commerce', enabled: true, settings: { shippingCents: 495, reservationMinutes: 30, confirmationPath: 'bestelling', notify: '' } })
+    await db.insert(tables.plugins).values({ name: 'commerce', enabled: true, settings: { shippingCents: 495, reservationMinutes: 30, confirmationPath: 'bestelling', notify: '', shippingWeights: [{ fromGrams: 5000, cents: 300 }] } })
     const mug = await createEntry(ctx, 'commerce-products', { data: { title: 'Mok', slug: 'mok', description: text('Een stevige mok.'), variants: [{ sku: 'MOK', label: '', priceCents: 1250, trackStock: true }] } })
     await publishEntry(ctx, 'commerce-products', mug.id, {})
-    const poster = await createEntry(ctx, 'commerce-products', { data: { title: 'Poster', slug: 'poster', variants: [{ sku: 'POS-S', label: 'Klein', priceCents: 1500 }, { sku: 'POS-L', label: 'Groot', priceCents: 2500 }] } })
+    const poster = await createEntry(ctx, 'commerce-products', { data: { title: 'Poster', slug: 'poster', variants: [{ sku: 'POS-S', label: 'Klein', priceCents: 1500 }, { sku: 'POS-L', label: 'Groot', priceCents: 2500, weightGrams: 2000 }] } })
     await publishEntry(ctx, 'commerce-products', poster.id, {})
     const productTemplate = await createEntry(ctx, 'pages', { data: { title: 'Product', slug: 'sjabloon-product', templateFor: 'commerce-products', itemPath: 'winkel', content: [
       { id: 'product-title', type: 'hero', variant: 'centered', props: { eyebrow: '', headline: { bind: 'title' }, subheadline: '', image: null, primaryLabel: '', primaryLink: null, secondaryLabel: '', secondaryLink: null } },
@@ -236,7 +267,7 @@ async function seed(databaseUrl: string): Promise<string> {
     await publishEntry(ctx, 'pages', productTemplate.id, {})
     const shopPages = [
       { title: 'Winkel', slug: 'winkel', noindex: false, block: { id: 'products', type: 'commerce.product-grid', variant: 'cards', props: { source: 'commerce.products', parameters: { sort: 'price', limit: 12, category: null }, show: [{ field: 'title', label: '' }, { field: 'price', label: '' }], columns: '3', buttonLabel: 'In winkelwagen', viewLabel: 'Bekijken', empty: '' } } },
-      { title: 'Winkelwagen', slug: 'winkelwagen', noindex: true, block: { id: 'cart', type: 'commerce.cart', variant: 'default', props: { headline: 'Je winkelwagen', emptyText: 'Je winkelwagen is leeg.', checkoutLabel: 'Afrekenen', termsLabel: '' } } },
+      { title: 'Winkelwagen', slug: 'winkelwagen', noindex: true, block: { id: 'cart', type: 'commerce.cart', variant: 'default', props: { headline: 'Je winkelwagen', emptyText: 'Je winkelwagen is leeg.', checkoutLabel: 'Afrekenen', termsLabel: 'Ik ga akkoord met de algemene voorwaarden.' } } },
       { title: 'Bestelling', slug: 'bestelling', noindex: true, block: { id: 'status', type: 'commerce.order-status', variant: 'default', props: { paidText: 'Bedankt, je bestelling is betaald.', pendingText: 'We wachten op je betaling…', failedText: 'De betaling is niet gelukt.' } } }
     ]
     for (const shopPage of shopPages) {
@@ -250,7 +281,7 @@ async function seed(databaseUrl: string): Promise<string> {
     // Visitor accounts on, with one confirmed visitor (a generated password, like the admin's).
     await updateVisitorAccountSettings(ctx, { enabled: true })
     const visitorPassword = randomBytes(12).toString('base64url')
-    const visitorAuth = createVisitorAuth({ db, secret: appSecret, baseURL: apiUrl, siteOrigin: siteUrl, sendMail: async () => {}, rateLimit: false })
+    const visitorAuth = createVisitorAuth({ db, secret: appSecret, baseURL: apiUrl, siteOrigin: siteUrl, sendMail: async () => {} })
     await visitorAuth.api.signUpEmail({ body: { name: 'Ann de Vries', email: 'ann@voorbeeld.test', password: visitorPassword } })
     await db.update(tables.visitors).set({ emailVerified: true })
 
@@ -293,29 +324,32 @@ async function main(): Promise<void> {
   const token = await seed(databaseUrl)
   await startFakeMollie(molliePort)
 
-  const api = spawn(process.execPath, [serverEntry], {
-    cwd: `${root}apps/admin`,
-    stdio: 'inherit',
-    env: {
-      ...process.env,
-      SHADE_API_ROLE: 'all',
-      HOST: '127.0.0.1',
-      PORT: apiPort,
-      MIGRATIONS_DIR: `${root}shade/platform/db/migrations`,
-      PUBLIC_URL: apiUrl,
-      DATABASE_URL: databaseUrl,
-      APP_SECRET: appSecret,
-      STORAGE_DRIVER: 'local',
-      STORAGE_LOCAL_ROOT: uploads,
-      MIGRATE_ON_START: 'true',
-      PLUGINS_DIR: `${root}shade/plugins`,
-      // The site may post forms to the visitor routes (CORS).
-      SITE_URL: siteUrl,
-      MOLLIE_API_URL: `http://localhost:${molliePort}/v2`,
-      LOG_LEVEL: 'warn'
-    }
-  })
-  children.push(api)
+  const startApi = (overrides: NodeJS.ProcessEnv = {}) => {
+    const child = spawn(process.execPath, [serverEntry], { cwd: `${root}apps/admin`, stdio: 'inherit', env: { ...apiEnv, ...overrides } })
+    children.push(child)
+    return child
+  }
+  const apiEnv: NodeJS.ProcessEnv = {
+    ...process.env,
+    SHADE_API_ROLE: 'all',
+    HOST: '127.0.0.1',
+    PORT: apiPort,
+    MIGRATIONS_DIR: `${root}shade/platform/db/migrations`,
+    PUBLIC_URL: apiUrl,
+    DATABASE_URL: databaseUrl,
+    APP_SECRET: appSecret,
+    STORAGE_DRIVER: 'local',
+    STORAGE_LOCAL_ROOT: uploads,
+    MIGRATE_ON_START: 'true',
+    PLUGINS_DIR: `${root}shade/plugins`,
+    // The test-consent plugin: a consent category, so the site shows its consent banner.
+    SHADE_TEST_PLUGINS: 'true',
+    // The site may post forms to the visitor routes (CORS).
+    SITE_URL: siteUrl,
+    MOLLIE_API_URL: `http://localhost:${molliePort}/v2`,
+    LOG_LEVEL: 'warn'
+  }
+  startApi()
   await waitFor(`${apiUrl}/health`)
   // Plugin tables exist once the API has migrated them: the mug's stock goes in now.
   const db = createDb(databaseUrl, { max: 1 })
@@ -325,6 +359,10 @@ async function main(): Promise<void> {
   const siteEnv = { ...process.env, SHADE_API_URL: apiUrl, SHADE_API_TOKEN: token, SITE_URL: siteUrl, SHADE_MEDIA_BASE_URL: `${apiUrl}/uploads` }
   const build = spawnSync('pnpm', ['--filter', '@shadecms/site', 'build'], { cwd: root, stdio: 'inherit', env: siteEnv, shell: true })
   if (build.status !== 0) throw new Error('The site build failed')
+  // The Docker images of the site, for caddy.spec.ts (CI; locally with SITE_IMAGES=1).
+  if (process.env.SITE_IMAGES === '1') {
+    await startSiteImages({ root, startApi, token, waitFor })
+  }
 
   const preview = spawn('pnpm', ['--filter', '@shadecms/site', 'exec', 'astro', 'preview', '--port', sitePort, '--host', '127.0.0.1'], { cwd: root, stdio: 'inherit', env: siteEnv, shell: true })
   children.push(preview)

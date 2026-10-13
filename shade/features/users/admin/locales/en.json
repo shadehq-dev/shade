@@ -27,7 +27,8 @@
       "trustDevice": "Trust this browser for 30 days",
       "verify": "Verify",
       "useApp": "Use the app instead",
-      "useBackup": "Use a backup code"
+      "useBackup": "Use a backup code",
+      "forgot": "Forgot your password?"
     },
     "account": {
       "title": "Account",
@@ -36,7 +37,16 @@
       "changePassword": "Change password",
       "passwordChanged": "Password changed",
       "passwordChangedDescription": "Your other sessions have been signed out.",
-      "passwordChangeFailed": "Could not change the password"
+      "passwordChangeFailed": "Could not change the password",
+      "saveName": "Save name",
+      "nameSaved": "Name saved",
+      "saveFailed": "Could not save",
+      "changeEmail": "Email address",
+      "changeEmailHelp": "A link goes to the new address; the address changes once you open it. Your current address gets a notice.",
+      "newEmail": "New email address",
+      "sendEmailLink": "Send confirmation link",
+      "emailSent": "Link sent to {email}",
+      "emailSentDescription": "Open it within a day to start using the new address."
     },
     "list": {
       "title": "Users",
@@ -67,7 +77,9 @@
         "setPassword": "Set password",
         "deactivate": "Deactivate",
         "reactivate": "Reactivate",
-        "resetTwoFactor": "Reset two-factor"
+        "resetTwoFactor": "Reset two-factor",
+        "delete": "Delete",
+        "invite": "Send invitation"
       },
       "columns": {
         "status": "Status",
@@ -80,7 +92,12 @@
       "never": "Never",
       "resetTwoFactorTitle": "Reset two-factor for {name}?",
       "resetTwoFactorDescription": "They sign in with only their password next time and can set it up again.",
-      "twoFactorReset": "Two-factor reset for {name}"
+      "twoFactorReset": "Two-factor reset for {name}",
+      "deleteTitle": "Delete {name}?",
+      "deleteDescription": "The account is deleted for good: they can no longer sign in, and their API tokens stop working. What they made stays; the audit log keeps their name with what they did.",
+      "deleted": "{name} deleted",
+      "invited": "Invitation sent to {email}",
+      "inviteFailed": "Could not send the invitation"
     },
     "form": {
       "createTitle": "New user",
@@ -90,7 +107,10 @@
         "admin": "Everything, including users and settings",
         "editor": "Content and media",
         "ai": "MCP access only, no password"
-      }
+      },
+      "invite": "Send an invitation",
+      "inviteHelp": "An email with a link to choose a password, valid for seven days.",
+      "ownRole": "You cannot change your own role."
     },
     "passwordModal": {
       "title": "Set password for {name}",
@@ -133,7 +153,9 @@
         "never": "Never",
         "days": "In {days} days",
         "year": "In a year"
-      }
+      },
+      "userInactive": "User deactivated",
+      "expired": "Expired"
     },
     "security": {
       "title": "Security",
@@ -165,7 +187,35 @@
       "removePasskey": "Remove passkey",
       "removePasskeyTitle": "Remove \"{name}\"?",
       "removePasskeyDescription": "You can no longer sign in with it.",
-      "passkeyRemoveFailed": "Could not remove the passkey"
+      "passkeyRemoveFailed": "Could not remove the passkey",
+      "renamePasskey": "Rename {name}",
+      "passkeyName": "Passkey name",
+      "passkeyRenameFailed": "Could not rename the passkey"
+    },
+    "forgot": {
+      "title": "Forgot your password",
+      "intro": "Enter the email address of your account. We send you a link to choose a new password.",
+      "submit": "Send the link",
+      "sent": "If an account has this address, a link to choose a new password is on its way. It works for an hour.",
+      "back": "Back to sign in"
+    },
+    "reset": {
+      "title": "Choose a password",
+      "newPassword": "New password",
+      "help": "At least 12 characters.",
+      "repeat": "Repeat the password",
+      "mismatch": "The passwords are not the same",
+      "submit": "Save the password",
+      "done": "Your password is saved. Sign in with it.",
+      "signIn": "Sign in",
+      "invalidLink": "This link is invalid or has expired. Ask for a new one on the sign-in page."
+    },
+    "confirmEmail": {
+      "title": "Confirm your email address",
+      "busy": "Confirming…",
+      "done": "Your email address is now {email}. Sign in with it from now on.",
+      "invalid": "This link is invalid or has expired. Ask for a new one on your Account page.",
+      "toAdmin": "Go to the admin"
     }
   }
 }

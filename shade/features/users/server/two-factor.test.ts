@@ -65,6 +65,8 @@ describe.skipIf(!TEST_DATABASE_URL)('two-factor', () => {
     await expect(confirmTwoFactor(as(ann), auth, { code: '000000' }, cookie)).rejects.toMatchObject({ code: 'VALIDATION' })
     const confirmed = await confirmTwoFactor(as(ann), auth, { code: totp(setup.totpURI) }, cookie)
     expect(confirmed.value.twoFactorEnabled).toBe(true)
+    // Confirming re-issues the session, but that is not a sign-in: still one `users.login`.
+    expect((await listAudit(as(ann), { action: 'users.login' })).items).toHaveLength(1)
 
     // Signing in now stops after the password, with no session yet.
     const step = await signIn(context(null), auth, { email: 'ann@example.com', password: PASSWORD }, new Headers())
@@ -76,6 +78,9 @@ describe.skipIf(!TEST_DATABASE_URL)('two-factor', () => {
     const done = await verifyTwoFactor(context(null), auth, { code: totp(setup.totpURI, Date.now() + 30_000) }, pending)
     expect(done.value.id).toBe(ann.id)
     expect((await resolveSession(context(null), auth, cookiesOf(done.headers))).value).toMatchObject({ id: ann.id })
+    // Signing in with the code is a sign-in.
+    expect((await listAudit(as(ann), { action: 'users.login' })).items[0]).toMatchObject({ meta: { method: 'two-factor' } })
+    expect((await listAudit(as(ann), { action: 'users.login' })).items).toHaveLength(2)
 
     // A backup code works once.
     const again = cookiesOf((await signIn(context(null), auth, { email: 'ann@example.com', password: PASSWORD }, new Headers())).headers)

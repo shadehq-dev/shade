@@ -17,7 +17,8 @@ privacy, accessibility and the providers behind foundation services (0012).
 **Privacy (GDPR) by default.**
 - Each client's data stays on their own server (0005), chosen in an EU region.
 - Analytics (0012) is privacy-friendly by default; anything that needs consent goes through a consent banner
-  provided by core, never by individual plugins.
+  provided by core, never by individual plugins (built in decision 0027: plugins declare categories, core shows
+  the banner).
 - Visitor data can be exported and deleted across core and every plugin, including plugins that are switched off
   (0011).
 
@@ -32,7 +33,7 @@ service that moves visitor data outside the EU without the client choosing it.
 
 ## Consequences
 - An admin translation dependency (Nuxt's i18n module) is added when the admin screens move; confirmed then.
-- Commerce has to handle EU VAT rules when it is built.
+- Commerce has to handle EU VAT rules when it is built (Dutch VAT built in decision 0028).
 - Accessibility checks join the browser tests.
 
 ## Implemented (October 2026, accessibility checks)

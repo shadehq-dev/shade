@@ -30,6 +30,9 @@
     "removeClosed": "Weer open op {date}",
     "closedDate": "Gesloten dag",
     "addClosed": "Gesloten dag toevoegen",
-    "save": "Openingstijden opslaan"
+    "save": "Openingstijden opslaan",
+    "timeZone": "Tijden staan in de tijdzone van de site, {zone}: die wijzig je onder Instellingen.",
+    "buffer": "Vrije tijd rond elke afspraak (minuten)",
+    "bufferHelp": "Voor en na elke afspraak vrij gehouden, om op te ruimen of te reizen. 0: direct achter elkaar."
   }
 }

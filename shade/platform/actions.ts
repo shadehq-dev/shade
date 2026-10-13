@@ -56,12 +56,12 @@ export const ACTIONS = CORE_ACTIONS
  * ```ts
  * declare module '@shadecms/shade/schema' {
  *   interface ActionRegistry {
- *     'contact-form.submissions.read': true
+ *     'appointments.read': true
  *   }
  * }
  * ```
  *
- * `can(actor, 'contact-form.submissions.raed')` then fails to compile anywhere the module is imported.
+ * `can(actor, 'appointments.raed')` then fails to compile anywhere the module is imported.
  */
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface ActionRegistry extends Record<CoreAction, true> {}

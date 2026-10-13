@@ -42,5 +42,9 @@ https://docs.astro.build/en/guides/server-islands/
 - The island asks the API who the visitor is (`/api/visitor/auth/get-session`, decision 0016), forwarding their cookie, and passes them as `context.visitor`. Its answer is never cached.
 - The first personal block is core's **Account** block: a greeting and a link to /account, or an invitation to sign in.
 - Deployment: Caddy proxies `/_server-islands/*` to the Node server and `/api/visitor/*` to the API, so the visitor cookie belongs to the site's domain. `ASTRO_KEY` is fixed. See docs/deployment.md.
-- On-demand routes (whole pages per request) wait for a plugin that needs one (checkout, member pages).
+- On-demand routes (whole pages per request) wait for a plugin that needs one (checkout, member pages), and so do
+  plugins' personal blocks (order history, "my bookings").
+- **Live data blocks** (October 2026): a List or Cards block with *Always up to date* renders as a server island
+  too (`LiveDataBlock.astro`), with the items of the moment from the API; the same for everyone, cached for a
+  minute. So data that changes without a publish (stock, prices, new posts) is current without rebuilding.
 

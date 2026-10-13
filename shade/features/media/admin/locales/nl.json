@@ -10,18 +10,30 @@
         "all": "Alle typen",
         "images": "Afbeeldingen",
         "gifs": "GIF's",
-        "documents": "Documenten (pdf)"
+        "documents": "Documenten (pdf)",
+        "fonts": "Weblettertypen (WOFF2)"
       },
       "missingAlt": "Zonder alt-tekst",
       "uploading": "Bezig met uploaden…",
-      "dropzone": "Sleep afbeeldingen hierheen of klik om te kiezen",
-      "dropzoneDescription": "JPEG, PNG, WebP, AVIF of GIF · max. 20 MB per bestand · locatiegegevens worden verwijderd",
+      "dropzone": "Sleep bestanden hierheen of klik om te kiezen",
+      "dropzoneDescription": "Afbeeldingen (JPEG, PNG, WebP, AVIF of GIF), pdf of weblettertypen (WOFF2) · max. 20 MB per bestand · locatiegegevens worden uit afbeeldingen verwijderd",
       "itemLabelNoAlt": "{name}, geen alt-tekst",
       "empty": {
         "filteredTitle": "Niets gevonden",
         "filteredDescription": "Probeer een andere zoekterm of wis de filters.",
         "title": "Nog geen media",
-        "description": "Upload afbeeldingen om ze in pagina's te gebruiken."
+        "description": "Upload afbeeldingen en documenten om ze in pagina's te gebruiken."
+      },
+      "sortLabel": "Sorteren",
+      "gridView": "Als raster tonen",
+      "listView": "Als lijst tonen",
+      "sort": {
+        "-createdAt": "Nieuwste eerst",
+        "createdAt": "Oudste eerst",
+        "filename": "Naam A–Z",
+        "-filename": "Naam Z–A",
+        "-size": "Grootste eerst",
+        "size": "Kleinste eerst"
       }
     },
     "detail": {
@@ -37,8 +49,10 @@
       },
       "size": "Formaat",
       "sizeValue": "{width} × {height} · {kb} KB",
+      "fileSizeValue": "{kb} KB",
       "type": "Type",
       "typeValue": "{mime} · {count} gegenereerde formaten",
+      "fileTypeValue": "{mime}",
       "uploaded": "Geüpload",
       "original": "Origineel",
       "openInNewTab": "Openen in nieuw tabblad",
@@ -57,7 +71,10 @@
         "title": "\"{name}\" verwijderen?",
         "description": "Het bestand en alle formaten worden verwijderd. Dit kan niet ongedaan worden gemaakt."
       },
-      "openDocument": "Document openen"
+      "openDocument": "Document openen",
+      "replace": "Bestand vervangen",
+      "replaced": "Bestand vervangen: alles wat het gebruikt, toont het nieuwe",
+      "replaceFailed": "Kon het bestand niet vervangen"
     },
     "focal": {
       "label": "Focuspunt",
@@ -76,13 +93,27 @@
       "altPlaceholder": "Beschrijf de afbeelding",
       "nothingSelected": "Niets geselecteerd",
       "useImage": "Afbeelding gebruiken",
-      "useFile": "Bestand gebruiken"
+      "useFile": "Bestand gebruiken",
+      "titleFile": "Bestand kiezen",
+      "noFileMatches": "Geen bestanden gevonden.",
+      "emptyFiles": "Nog geen bestanden. Upload er een om te beginnen."
     },
     "upload": {
       "failed": "{name} uploaden mislukt",
       "uploadedOne": "{name} geüpload",
-      "uploadedMany": "{count} afbeeldingen geüpload",
+      "uploadedMany": "{count} bestanden geüpload",
       "altReminder": "Voeg alt-tekst toe voordat je pagina's publiceert die ze gebruiken."
+    },
+    "crop": {
+      "open": "Bijsnijden",
+      "left": "Links (%)",
+      "top": "Boven (%)",
+      "width": "Breedte (%)",
+      "height": "Hoogte (%)",
+      "help": "Sleep over de afbeelding om het deel te kiezen dat blijft. Alles wat deze afbeelding gebruikt, toont de bijgesneden versie; het focuspunt wordt teruggezet.",
+      "apply": "Afbeelding bijsnijden",
+      "done": "Afbeelding bijgesneden",
+      "failed": "Kon de afbeelding niet bijsnijden"
     }
   }
 }

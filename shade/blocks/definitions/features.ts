@@ -45,7 +45,8 @@ export const features = defineBlock({
       itemLabel: 'title',
       addLabel: 'Add feature',
       fields: [
-        { kind: 'text', name: 'icon', label: 'Icon', help: 'Lucide icon name, e.g. i-lucide-rocket.' },
+        // An icon name is the same in every language (decision 0015): not translated.
+        { kind: 'text', name: 'icon', label: 'Icon', help: 'Lucide icon name, e.g. i-lucide-rocket.', translatable: false },
         { kind: 'text', name: 'title', label: 'Title', required: true, maxLength: 80 },
         { kind: 'textarea', name: 'description', label: 'Description', rows: 3, maxLength: 300 },
         { kind: 'link', name: 'link', label: 'Link' }

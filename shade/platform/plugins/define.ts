@@ -3,6 +3,11 @@ import type { CollectionConfig } from '../../features/entries/shared'
 import type { FieldDescriptor } from '../../features/entries/shared/fields'
 import type { DataSource } from '../../features/data/server/sources'
 import type { Payment } from '../../features/payments/shared/payments'
+import type { RetentionTarget } from '../../features/retention/server/retention'
+import type { ConsentCategory } from '../../features/consent/shared/consent'
+import type { ContentSources } from '../content-sources'
+import type { PublishCheck } from '../../features/entries/server/publish-checks'
+import type { PersonalDataSource } from '../../features/privacy/server/privacy'
 import type { ServiceContext } from '../context'
 import type { HookHandlers } from '../hooks'
 import type { McpToolSpec } from '../../features/ai/server/mcp'
@@ -52,6 +57,7 @@ export interface PluginRoute {
   /** Keep the raw request body in `request.rawBody` (form-encoded webhooks, signature checks). */
   rawBody?: boolean
   /** Parse input with a schema, call the plugin's service, return JSON. Same rules as core routes. */
+  /** Its answer is sent as JSON; a `Response` is sent as it is (a small HTML page, a file). */
   handler: (ctx: ServiceContext, request: PluginRequest) => Promise<unknown>
 }
 
@@ -65,7 +71,7 @@ export interface PluginMcpTool {
 }
 
 export interface PluginSidebarEntry<N extends string = string> {
-  /** Translation key from the plugin's admin texts (`contactForm.sidebar.inbox`); plain text also works. */
+  /** Translation key from the plugin's admin texts (`appointments.sidebar`); plain text also works. */
   label: string
   /** Iconify name, e.g. `i-lucide-inbox`. */
   icon: string
@@ -79,7 +85,7 @@ export interface PluginSidebarEntry<N extends string = string> {
 
 /**
  * Manifest of an extension plugin. Everything a plugin adds to SHADE is declared here; the loader
- * wires it up. See docs/3.developers/3.plugins.md and plugins/contact-form.
+ * wires it up. See docs/3.developers/3.plugins.md and plugins/appointments.
  */
 export interface ShadePlugin<N extends string = string> {
   /** kebab-case, unique. Prefix of its tables (snake_case), actions, block types, routes and admin paths. */
@@ -118,6 +124,13 @@ export interface ShadePlugin<N extends string = string> {
   onEnable?: (ctx: ServiceContext) => Promise<void>
   /** Runs after the plugin was switched off. */
   onDisable?: (ctx: ServiceContext) => Promise<void>
+
+  /**
+   * Called when an admin uninstalls the plugin (decision 0011): after the backup, before its data and settings are
+   * removed, inside the same transaction (`ctx.db` is it). For cleaning up what core doesn't know about (a webhook
+   * at an outside service, files). Throwing stops the uninstall; nothing is removed then.
+   */
+  onUninstall?: (ctx: ServiceContext) => Promise<void>
   /**
    * Checks before the plugin is switched off (decision 0011): open business it knows about. `block` stops the
    * switch (bookings in the next 24 hours), `warn` is shown in the impact report (unpaid orders).
@@ -168,6 +181,12 @@ export interface ShadePlugin<N extends string = string> {
   /** Data sources for data blocks (decision 0013); names are `<plugin>.<name>`. */
   dataSources?: DataSource[]
 
+  /**
+   * Checks before an entry of one of the plugin's collections is published, by collection slug: rules across
+   * entries (the shop: a SKU belongs to one product). Issues refuse the publish with VALIDATION.
+   */
+  publishChecks?: Record<string, PublishCheck>
+
   blocks?: {
     /** Block definitions; types must be `<name>.<block>`. */
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -186,6 +205,35 @@ export interface ShadePlugin<N extends string = string> {
    * system actor.
    */
   jobs?: { name: string, intervalMs: number, run: (ctx: ServiceContext) => Promise<void> }[]
+
+  /**
+   * Personal data the plugin keeps, and how long (decision 0026). Each kind gets a period in Settings (its default,
+   * never below `minDays`); the core retention job calls `purge` with the cut-off, also while the plugin is off.
+   * Keys are prefixed with the plugin name (`messages` → `appointments.appointments`); labels are admin translation keys.
+   */
+  retention?: RetentionTarget[]
+
+  /**
+   * What the plugin's site parts need the visitor's consent for (decision 0027): an embedded map, a video, a
+   * tracking pixel. While a plugin with categories is on, the site shows its consent banner; the plugin's scripts
+   * check `window.shadeConsent.has('<plugin>.<key>')` and listen for the `shade:consent` event before loading
+   * anything. Texts in Dutch and English.
+   */
+  consent?: { categories: ConsentCategory[] }
+
+  /**
+   * Outside hosts the plugin's site parts (`site`) or admin screens (`admin`) load from, by kind: an embedded map's
+   * `frame`, a video's `media`, an API's `connect`. Added to that side's Content-Security-Policy, the site's only
+   * while the plugin is on. Each source is `https://` plus a host name (`https://*.example.com` for its subdomains).
+   */
+  contentSecurity?: { site?: ContentSources, admin?: ContentSources }
+
+  /**
+   * Personal data the plugin keeps about people, by email address (decision 0019): what to show and export when
+   * someone asks, and how to erase it, or why the law keeps it (`keepReason`). Used also while the plugin is off.
+   * Keys are prefixed with the plugin name; labels are admin translation keys.
+   */
+  personalData?: PersonalDataSource[]
 }
 
 /** One finding of a plugin's `guards`. `message` is shown to the admin as is (a translation key also works). */

@@ -21,6 +21,12 @@ const Env = z.object({
   PUBLIC_URL: z.url().default('http://localhost:3000'),
   /** Public URL of the site; the only origin allowed to call public routes from a browser. */
   SITE_URL: z.url().default('http://localhost:4321'),
+  /**
+   * Where visitors' browsers reach `/api/visitor` (forms, accounts), the same value the site is built with. In the
+   * documented deployment that is the site's own domain (its Caddy passes `/api/visitor` on), so visitor email
+   * links, and the sign-in cookie they set, land on the site. Empty = PUBLIC_URL.
+   */
+  SHADE_VISITOR_URL: z.union([z.url(), z.literal('')]).default(''),
 
   STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
   STORAGE_LOCAL_ROOT: z.string().default('.data/uploads'),
@@ -38,7 +44,11 @@ const Env = z.object({
   MIGRATIONS_DIR: z.string().default('../../shade/platform/db/migrations'),
   /** One folder per plugin (`<PLUGINS_DIR>/<name>/migrations`). The image copies their migrations to /app/plugins. */
   PLUGINS_DIR: z.string().default('../../shade/plugins'),
+  /** SHADE's own browser tests only: also load `TEST_PLUGINS` (a consent category for the site's banner test). */
+  SHADE_TEST_PLUGINS: bool.default(false),
   DEPLOY_DEBOUNCE_MS: z.coerce.number().int().min(0).default(30_000),
+  /** A steady stream of changes still deploys this long after the first one (at least the debounce). */
+  DEPLOY_MAX_WAIT_MS: z.coerce.number().int().min(0).default(120_000),
 
   /** JSON body limit for ordinary requests. Uploads have their own limit (MAX_UPLOAD_BYTES). */
   BODY_LIMIT_BYTES: z.coerce.number().int().min(1024).default(1024 * 1024),
@@ -60,6 +70,8 @@ export interface Config extends Env {
   /** Whether this process serves the visitor-facing routes. */
   servePublic: boolean
   siteOrigin: string
+  /** Where visitors reach `/api/visitor`, without trailing slash: SHADE_VISITOR_URL, else PUBLIC_URL. */
+  visitorUrl: string
   storageBaseUrl: string
 }
 
@@ -71,6 +83,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     process.exit(1)
   }
   const value = parsed.data
+  const visitorUrl = (value.SHADE_VISITOR_URL || value.PUBLIC_URL).replace(/\/+$/, '')
+  // Visitor emails link to `visitorUrl`, and the sign-in cookie is set there: it must be the site's host (decisions
+  // 0014, 0016). Said at start, since visitor accounts are switched on in the CMS, not here. Ports may differ (local).
+  const siteHost = new URL(value.SITE_URL).hostname
+  if (new URL(visitorUrl).hostname !== siteHost) {
+    console.warn(`[config] Visitor accounts: links and the sign-in cookie go to ${new URL(visitorUrl).host}, not the site (${siteHost}). Set SHADE_VISITOR_URL to SITE_URL when visitors have accounts.`)
+  }
   return {
     ...value,
     STORAGE_LOCAL_ROOT: resolve(value.STORAGE_LOCAL_ROOT),
@@ -79,6 +98,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     serveAdmin: value.SHADE_API_ROLE !== 'public',
     servePublic: value.SHADE_API_ROLE !== 'admin',
     siteOrigin: new URL(value.SITE_URL).origin,
+    visitorUrl,
     storageBaseUrl: value.STORAGE_PUBLIC_BASE_URL || `${value.PUBLIC_URL.replace(/\/+$/, '')}/uploads`
   }
 }

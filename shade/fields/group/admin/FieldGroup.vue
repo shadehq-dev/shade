@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { FieldOf } from '../../../features/entries/shared/fields'
+import { fieldShown, type FieldOf } from '../../../features/entries/shared/fields'
 
 /** A set of related fields stored together (e.g. SEO, address). Emits a new object on every change. */
 const props = defineProps<{ field: FieldOf<'group'>, path?: string }>()
@@ -15,7 +15,7 @@ const childPath = (name: string) => `${props.path ?? props.field.name}.${name}`
 <template>
   <UCard :ui="{ body: 'flex flex-col gap-4' }">
     <FieldRenderer
-      v-for="child in field.fields"
+      v-for="child in field.fields.filter(candidate => fieldShown(candidate, model))"
       :key="child.name"
       :field="child"
       :path="childPath(child.name)"

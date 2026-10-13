@@ -29,6 +29,7 @@ describe.skipIf(!TEST_DATABASE_URL)('analytics', () => {
     await test.db.delete(tables.analyticsDaily)
     await test.db.delete(tables.analyticsSeen)
     await test.db.delete(tables.analyticsReferrers)
+    await test.db.delete(tables.publicPaths)
     await test.db.delete(tables.serviceSettings)
   })
 
@@ -87,5 +88,15 @@ describe.skipIf(!TEST_DATABASE_URL)('analytics', () => {
     await hit('not-a-path', '203.0.113.3', FIREFOX, day1)
     expect((await getAnalytics(ctx(), { days: 7 }, day1)).totals).toEqual({ views: 0, visitors: 0 })
     await expect(getAnalytics(ctx(), { days: 12 })).rejects.toMatchObject({ code: 'VALIDATION' })
+  })
+
+  it('counts only addresses the site has, once it knows them', async () => {
+    await updateAnalyticsSettings(ctx(), { enabled: true })
+    await test.db.insert(tables.publicPaths).values([{ key: 'home:nl', path: '/' }, { key: 'about:nl', path: '/over-ons' }])
+    await hit('/over-ons/', '203.0.113.1', FIREFOX, day1)
+    await hit('/made-up-by-a-script', '203.0.113.1', FIREFOX, day1)
+    const report = await getAnalytics(ctx(), { days: 7 }, day1)
+    expect(report.totals).toEqual({ views: 1, visitors: 1 })
+    expect(report.pages.map(page => page.path)).toEqual(['/over-ons'])
   })
 })

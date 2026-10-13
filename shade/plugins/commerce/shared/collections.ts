@@ -31,6 +31,17 @@ export const products = defineCollection({
     { kind: 'slug', name: 'slug', label: 'Slug', required: true, unique: true, from: 'title' },
     { kind: 'richtext', name: 'description', label: 'Description' },
     { kind: 'relation', name: 'category', label: 'Category', to: 'commerce-categories' },
+    // Prices include VAT; the rate says how much of it is VAT (decision 0028).
+    {
+      kind: 'select',
+      name: 'vatRate',
+      label: 'VAT rate',
+      help: 'Prices include VAT. 9% for food, books and other reduced-rate goods.',
+      required: true,
+      translatable: false,
+      defaultValue: '21',
+      options: [{ label: '21% (standard)', value: '21' }, { label: '9% (reduced)', value: '9' }, { label: '0%', value: '0' }]
+    },
     {
       kind: 'repeater',
       name: 'images',
@@ -47,11 +58,12 @@ export const products = defineCollection({
       itemLabel: 'label',
       addLabel: 'Add variant',
       fields: [
-        { kind: 'text', name: 'sku', label: 'SKU', required: true, translatable: false, help: 'Unique stock-keeping code; stock is tracked per SKU.' },
+        { kind: 'text', name: 'sku', label: 'SKU', required: true, translatable: false, help: 'Unique across all products (checked when publishing); stock is tracked per SKU.' },
         { kind: 'text', name: 'label', label: 'Label', help: 'e.g. "Large / Blue". Empty for single-variant products.' },
         { kind: 'number', name: 'priceCents', label: 'Price (cents)', required: true, min: 0 },
         { kind: 'number', name: 'compareAtCents', label: 'Compare-at price (cents)', min: 0 },
-        { kind: 'toggle', name: 'trackStock', label: 'Track stock' }
+        { kind: 'toggle', name: 'trackStock', label: 'Track stock' },
+        { kind: 'number', name: 'weightGrams', label: 'Weight (grams)', min: 0, max: 1_000_000, help: 'With the packaging, for shipping by weight. Empty: weighs nothing.' }
       ]
     },
     {

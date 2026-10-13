@@ -98,6 +98,9 @@ function backToPassword() {
           block
           :loading="loading"
         />
+        <ULink to="/forgot-password" class="text-center text-sm text-muted hover:text-default">
+          {{ t('users.login.forgot') }}
+        </ULink>
 
         <template v-if="passkeys.supported">
           <USeparator :label="t('users.login.or')" />

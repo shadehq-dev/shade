@@ -27,7 +27,7 @@ const { data: backups, refresh: refreshBackups } = await useFetch<PluginBackupSu
   immediate: can('plugins.manage')
 })
 
-/** Plugin texts are translation keys under the plugin's camelCase name (`contactForm.plugin.title`). */
+/** Plugin texts are translation keys under the plugin's camelCase name (`appointments.plugin.title`). */
 const key = (plugin: PluginInfo, path: string) => `${plugin.name.replace(/-(\w)/g, (_, letter: string) => letter.toUpperCase())}.plugin.${path}`
 const titleOf = (plugin: PluginInfo) => (te(key(plugin, 'title')) ? t(key(plugin, 'title')) : plugin.name)
 const descriptionOf = (plugin: PluginInfo) => (te(key(plugin, 'description')) ? t(key(plugin, 'description')) : plugin.description)
@@ -122,16 +122,17 @@ async function deleteBackup(backup: PluginBackupSummary) {
                   :label="t('plugins.status.offDataKept')"
                 />
                 <UBadge
-                  v-else-if="plugin.needsSetup"
-                  color="warning"
-                  variant="subtle"
-                  :label="t('plugins.status.needsSetup')"
-                />
-                <UBadge
-                  v-else
+                  v-else-if="!plugin.needsSetup"
                   color="neutral"
                   variant="subtle"
                   :label="t('plugins.status.off')"
+                />
+                <!-- Also next to "Off, data kept": it says why the switch is disabled. -->
+                <UBadge
+                  v-if="!plugin.enabled && plugin.needsSetup"
+                  color="warning"
+                  variant="subtle"
+                  :label="t('plugins.status.needsSetup')"
                 />
                 <span class="text-xs text-dimmed">{{ plugin.version }}</span>
               </div>

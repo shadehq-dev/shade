@@ -17,6 +17,7 @@
       "search": "Number, name or email…",
       "empty": "No orders yet.",
       "shipping": "Shipping",
+      "includingVat": "including VAT {rate}%",
       "refunded": "Refunded",
       "oversold": "Paid after the reservation lapsed while stock ran out. Check the stock before shipping.",
       "markShipped": "Mark shipped",
@@ -35,7 +36,13 @@
         "status": "Status",
         "total": "Total",
         "placed": "Placed"
-      }
+      },
+      "terms": "Terms accepted: “{text}”, {date}",
+      "paidAt": "Paid",
+      "payment": "Mollie payment",
+      "refundReason": "Reason (optional, the customer sees it)",
+      "reverseCharge": "VAT reverse-charged: {company}, VAT number {vatNumber}",
+      "vatCountry": "VAT of {country} (One-Stop-Shop)"
     },
     "stock": {
       "intro": "How many of each product are in stock. Only products with “Track stock” on a variant are listed; reserved units are held for orders being paid.",
@@ -67,12 +74,56 @@
     "settings": {
       "shippingCents": "Shipping (cents)",
       "shippingCentsHelp": "Added to every order, e.g. 495 for €4.95. 0 for free shipping.",
+      "freeShippingFromCents": "Free shipping from (cents)",
+      "freeShippingFromCentsHelp": "Orders of at least this amount ship for free, e.g. 5000 for €50. 0 for never.",
       "reservationMinutes": "Hold stock while paying (minutes)",
       "reservationMinutesHelp": "How long items stay reserved for someone on Mollie's payment page.",
       "confirmationPath": "Order page",
       "confirmationPathHelp": "Slug of the page with the Order status block, where customers land after paying. Default: bestelling.",
       "notify": "Email new orders to",
-      "notifyHelp": "Email addresses, separated by commas."
+      "notifyHelp": "Email addresses, separated by commas.",
+      "requireTerms": "Require accepting the terms",
+      "requireTermsHelp": "Customers must tick that they accept the terms before paying; orders without it are refused. The Cart block shows its own terms text, or \"I accept the terms and conditions.\"",
+      "shippingCountries": "Shipping per country",
+      "shippingCountriesHelp": "Countries with a shipping amount of their own (in cents, e.g. 995 for € 9.95). Other countries pay the shipping above; free shipping from the amount below applies everywhere.",
+      "addShippingCountry": "Add a country",
+      "country": "Country",
+      "countryCents": "Shipping (cents)",
+      "oss": "Charge the customer's country VAT (One-Stop-Shop)",
+      "ossHelp": "For shops above €10,000 a year in sales to consumers in other EU countries, registered for OSS: the VAT in the price follows the delivery country's rate. The price stays the same.",
+      "businessCustomers": "Sell to businesses (reverse charge)",
+      "businessCustomersHelp": "Customers can order for a business with its VAT number. A business in another EU country pays the price without VAT, with VAT reverse-charged. Check the numbers in VIES.",
+      "shippingWeights": "Shipping by weight",
+      "shippingWeightsHelp": "Extra shipping for heavier parcels: from this weight (in grams, e.g. 5000 for 5 kg) this much is added (in cents). The heaviest band the parcel reaches counts. Weights are set per product variant. Free shipping still applies.",
+      "addShippingWeight": "Add a weight band",
+      "fromGrams": "From (grams)",
+      "weightCents": "Extra (cents)"
+    },
+    "retention": {
+      "orders": "Orders",
+      "ordersHelp": "Orders are bookkeeping records: the law requires keeping them for seven years.",
+      "unpaidOrders": "Orders never paid",
+      "unpaidOrdersHelp": "Failed, expired or cancelled before payment. Orders still waiting for their payment are kept."
+    },
+    "privacy": {
+      "orders": "Orders",
+      "ordersKept": "Kept: orders are bookkeeping records, which the law requires keeping for seven years. They are deleted after that."
+    },
+    "countries": {
+      "NL": "Netherlands",
+      "BE": "Belgium",
+      "DE": "Germany",
+      "FR": "France",
+      "LU": "Luxembourg",
+      "AT": "Austria",
+      "ES": "Spain",
+      "IT": "Italy",
+      "DK": "Denmark",
+      "SE": "Sweden",
+      "FI": "Finland",
+      "IE": "Ireland",
+      "PT": "Portugal",
+      "PL": "Poland"
     }
   }
 }

@@ -1,5 +1,5 @@
-import { deleteMedia, getMedia, getMediaUsage, listMedia, updateMedia, uploadMedia, validation } from '@shadecms/shade/core'
-import { MAX_UPLOAD_BYTES, MediaListQuery, UpdateMediaInput } from '@shadecms/shade/schema'
+import { cropMedia, deleteMedia, getMedia, getMediaUsage, listMedia, replaceMedia, updateMedia, uploadMedia, validation } from '@shadecms/shade/core'
+import { CropMediaInput, MAX_UPLOAD_BYTES, MediaListQuery, UpdateMediaInput } from '@shadecms/shade/schema'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import type { AppEnv } from '../../http/env'
@@ -32,9 +32,17 @@ export const mediaRoutes = new Hono<AppEnv>()
   })
   .get('/:id', async c => c.json(await getMedia(c.var.ctx, param(c, 'id'))))
   .patch('/:id', async c => c.json(await updateMedia(c.var.ctx, param(c, 'id'), await body(c, UpdateMediaInput))))
-  /** 409 when the item is still used by a page, global or the settings. */
+  /** 409 when the item is still used by a page, an entry (navigation, footer, posts…) or the settings. */
   .delete('/:id', async (c) => {
     await deleteMedia(c.var.ctx, param(c, 'id'))
     return c.body(null, 204)
   })
   .get('/:id/usage', async c => c.json(await getMediaUsage(c.var.ctx, param(c, 'id'))))
+  .post('/:id/crop', async c => c.json(await cropMedia(c.var.ctx, param(c, 'id'), await body(c, CropMediaInput))))
+  /** Multipart with one part named `file`: replaces the item's file in place (same kind: image or PDF). */
+  .post('/:id/replace', bodyLimit({ maxSize: MAX_UPLOAD_BYTES + 64 * 1024, onError: () => { throw validation('Upload too large') } }), async (c) => {
+    const form = await c.req.parseBody()
+    const file = form.file
+    if (!(file instanceof File)) throw validation('No file received (expected multipart field "file")')
+    return c.json(await replaceMedia(c.var.ctx, param(c, 'id'), { filename: file.name, claimedMime: file.type, data: new Uint8Array(await file.arrayBuffer()) }))
+  })

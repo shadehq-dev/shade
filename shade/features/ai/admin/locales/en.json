@@ -10,7 +10,7 @@
         "label": "Actions for {title}"
       },
       "columns": {
-        "page": "Page",
+        "page": "Changed",
         "aiUser": "AI user",
         "note": "Note",
         "when": "When",
@@ -24,7 +24,7 @@
       "diffTitle": "Changes",
       "comparing": "{title}: comparing with the previous version.",
       "empty": "No AI changes.",
-      "createdByAi": "The AI made this page.",
+      "createdByAi": "The AI made this.",
       "revert": {
         "title": "Revert the AI change to {title}?",
         "description": "The version before it is restored as a new version; the AI change stays in the history.",
@@ -32,7 +32,7 @@
         "failed": "Could not revert"
       },
       "diff": {
-        "none": "No block changes (the page text or settings may have changed)."
+        "none": "Nothing changed compared with the version before."
       }
     }
   }

@@ -65,14 +65,25 @@ export interface BlockDefinition<
   itemTemplate?: boolean
   /**
    * A data block that shows the item fields editors choose (decision 0013, level 2 "what to show"): `props.source`,
-   * `props.parameters` and `props.show` (`[{ field, label }]`). No children.
+   * `props.parameters` and `props.show` (`[{ id?, field, label }]`). No children. The labels are text: translated per
+   * language like a repeater's items, by item id.
    */
   showsFields?: boolean
+  /** The one data source this block shows (the product grid: `commerce.products`, decision 20): not chosen by editors. */
+  dataSource?: string
   /**
    * Differs per visitor (decision 0014): on the site it renders as a server island, on the site's server for each
    * request, with the signed-in visitor in `context.visitor`. Static pages stay static around it.
    */
   personal?: boolean
+}
+
+/**
+ * A block's repeater props whose items carry text, beyond its `fields`: a block showing chosen fields has its
+ * `show` list (labels), edited in the inspector's Data section.
+ */
+export function textLists(definition: Pick<BlockDefinition, 'showsFields'> | undefined): { name: string, members: string[] }[] {
+  return definition?.showsFields ? [{ name: 'show', members: ['label'] }] : []
 }
 
 /** Blocks that show a data source's items: a List (item template) or a block showing chosen fields. */

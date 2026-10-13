@@ -25,6 +25,28 @@ export type Languages = z.infer<typeof Languages>
 /** Every language code of the site, the default first. */
 export const languageCodes = (languages: Languages): LanguageCode[] => [languages.default, ...languages.others.map(other => other.code)]
 
+/**
+ * What differs for one of the other languages (known issue 3.7). Empty or missing fields use the default language's
+ * value (`settingsIn`).
+ */
+export const LanguageSettings = z.object({
+  siteName: z.string().trim().max(120).optional(),
+  /** `%s` is replaced with the page title; empty uses the default template. */
+  titleTemplate: z.union([z.literal(''), z.string().max(120).includes('%s')]).optional(),
+  description: z.string().max(320).optional()
+})
+export type LanguageSettings = z.infer<typeof LanguageSettings>
+
+/** An IANA time zone this runtime knows: `Europe/Amsterdam`. */
+export const TimeZone = z.string().max(64).refine((zone) => {
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: zone })
+    return true
+  } catch {
+    return false
+  }
+}, { message: 'Unknown time zone' })
+
 export const SiteSettings = z.object({
   siteName: z.string().trim().min(1).max(120),
   /** Public URL of the static site, without trailing slash. Used for canonical URLs and the sitemap. */
@@ -37,9 +59,26 @@ export const SiteSettings = z.object({
     image: ImageValue.nullable().default(null)
   }),
   /** Coolify (or any) deploy webhook called after publishing. `null` disables automatic deploys. */
-  deployWebhookUrl: z.url().nullable().default(null)
+  deployWebhookUrl: z.url().nullable().default(null),
+  /** Site name and SEO defaults for the other languages, by language code. */
+  translations: z.record(LanguageCode, LanguageSettings).default({}),
+  /**
+   * The business's time zone (decision 2 of section 5): calendars' opening hours and bookings, and the days
+   * analytics and retention count in.
+   */
+  timeZone: TimeZone.default('Europe/Amsterdam')
 })
 export type SiteSettings = z.infer<typeof SiteSettings>
+
+/** The site name and SEO defaults in one language: its own where set, else the default language's. */
+export function settingsIn(settings: Pick<SiteSettings, 'siteName' | 'defaultSeo' | 'translations' | 'languages'>, locale: string | undefined) {
+  const own = locale && locale !== settings.languages.default ? settings.translations?.[locale] : undefined
+  return {
+    siteName: own?.siteName || settings.siteName,
+    titleTemplate: own?.titleTemplate || settings.defaultSeo.titleTemplate,
+    description: own?.description || settings.defaultSeo.description
+  }
+}
 
 export const UpdateSiteSettingsInput = SiteSettings.partial()
 export type UpdateSiteSettingsInput = z.infer<typeof UpdateSiteSettingsInput>
@@ -49,11 +88,17 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   siteUrl: 'http://localhost:4321',
   languages: { default: 'nl', others: [] },
   defaultSeo: { titleTemplate: '%s · My site', description: '', image: null },
-  deployWebhookUrl: null
+  deployWebhookUrl: null,
+  translations: {},
+  timeZone: 'Europe/Amsterdam'
 }
 
 export const DeployStatus = z.enum(['pending', 'sent', 'failed'])
 export type DeployStatus = z.infer<typeof DeployStatus>
+
+/** A build's outcome, as the builder reports it. */
+export const BuildStatus = z.enum(['succeeded', 'failed'])
+export type BuildStatus = z.infer<typeof BuildStatus>
 
 /** One webhook call in the deploy log. */
 export const Deploy = z.object({
@@ -65,6 +110,21 @@ export const Deploy = z.object({
   error: z.string().nullable(),
   requestedById: Id.nullable(),
   createdAt: Timestamp,
-  finishedAt: Timestamp.nullable()
+  finishedAt: Timestamp.nullable(),
+  /**
+   * What the builder reported back after building (the site runner does, `POST /api/public/deploys/report`); null
+   * while it has not, or for builders that never report. Only `succeeded` means the site is up to date.
+   */
+  buildStatus: BuildStatus.nullable(),
+  buildError: z.string().nullable(),
+  builtAt: Timestamp.nullable()
 })
 export type Deploy = z.infer<typeof Deploy>
+
+/** The builder's report of one build: whether it succeeded, and when it started (deploys sent before it count). */
+export const ReportBuildInput = z.object({
+  ok: z.boolean(),
+  error: z.string().max(2000).optional(),
+  startedAt: Timestamp
+})
+export type ReportBuildInput = z.infer<typeof ReportBuildInput>

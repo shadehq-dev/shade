@@ -46,6 +46,10 @@ const templateCollection = computed({
   }
 })
 watch(() => props.page, () => Object.assign(state, initial()))
+/** An emptied canonical URL is sent as `null`, which clears it (leaving it out would keep the old one). */
+function setCanonical(value: string) {
+  (state.seo as { canonical?: string | null }).canonical = value || null
+}
 
 async function onSubmit(event: FormSubmitEvent<UpdatePageMetaInput>) {
   const slugChanged = event.data.slug !== undefined && event.data.slug !== props.page.slug
@@ -101,10 +105,22 @@ async function onSubmit(event: FormSubmitEvent<UpdatePageMetaInput>) {
         </template>
       </UInput>
     </UFormField>
-    <UFormField :label="t('pages.fields.seoTitle')">
+    <!-- An item template's items live at a translated address too (`itemPath`, decision 0015). -->
+    <UFormField
+      v-if="page.template"
+      :label="t('pages.settings.template.path')"
+      :hint="untranslated('itemPath') ? t('app.fields.notTranslated', { language: nameOf(languages?.default ?? '') }) : undefined"
+    >
+      <UInput :model-value="String(text.itemPath ?? '')" class="w-full" @update:model-value="editor.updateText({ itemPath: $event })">
+        <template #leading>
+          <span class="text-muted">/{{ language }}/</span>
+        </template>
+      </UInput>
+    </UFormField>
+    <UFormField :label="t('pages.fields.seoTitle')" :hint="untranslated('seo.title') ? t('app.fields.notTranslated', { language: nameOf(languages?.default ?? '') }) : undefined">
       <UInput :model-value="String(seoText.title ?? '')" class="w-full" @update:model-value="editor.updateText({ seo: { ...seoText, title: $event } })" />
     </UFormField>
-    <UFormField :label="t('pages.fields.metaDescription')">
+    <UFormField :label="t('pages.fields.metaDescription')" :hint="untranslated('seo.description') ? t('app.fields.notTranslated', { language: nameOf(languages?.default ?? '') }) : undefined">
       <UTextarea
         :model-value="String(seoText.description ?? '')"
         :rows="3"
@@ -146,6 +162,15 @@ async function onSubmit(event: FormSubmitEvent<UpdatePageMetaInput>) {
     </UFormField>
     <UFormField :label="t('pages.fields.noindex')" name="seo.noindex">
       <USwitch v-model="state.seo.noindex" />
+    </UFormField>
+    <UFormField :label="t('pages.fields.canonical')" name="seo.canonical" :help="t('pages.settings.canonicalHelp')">
+      <UInput
+        :model-value="state.seo.canonical ?? ''"
+        type="url"
+        placeholder="https://…"
+        class="w-full"
+        @update:model-value="setCanonical(String($event))"
+      />
     </UFormField>
 
     <USeparator :label="t('pages.settings.template.title')" />

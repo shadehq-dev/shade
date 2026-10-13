@@ -8,6 +8,7 @@ import type { Paginated } from '../../../../platform/common'
  * value is shown once; revoking stops whatever uses it at once.
  */
 
+definePageMeta({ can: 'tokens.read' })
 const { t } = useI18n()
 useSeoMeta({ title: () => t('users.tokens.title') })
 
@@ -19,17 +20,24 @@ const toast = useToast()
 const confirm = useConfirm()
 
 const { data: tokens, refresh } = await useFetch<ApiToken[]>('/api/tokens', { default: () => [] })
-const { data: userPage } = await useFetch<Paginated<User>>('/api/users', { query: { perPage: 100 }, default: () => ({ items: [], total: 0, page: 1, perPage: 100 }) })
-const users = computed(() => userPage.value.items)
-const ownerName = (id: string) => users.value.find(user => user.id === id)?.name ?? '—'
+/** Every user, page by page (the API pages by 100), for the owner names and the **Acts as** list. */
+const { data: users } = await useAsyncData('token-users', async () => {
+  const all: User[] = []
+  for (let page = 1; ; page++) {
+    const result = await $fetch<Paginated<User>>('/api/users', { query: { page, perPage: 100 } })
+    all.push(...result.items)
+    if (all.length >= result.total || !result.items.length) return all
+  }
+}, { default: () => [] })
+const ownerOf = (id: string) => users.value.find(user => user.id === id)
 
 const createOpen = ref(false)
 const state = reactive<Partial<CreateApiTokenInput>>({ name: undefined, scope: 'read', userId: undefined, expiresAt: null })
 /** The raw token, shown once after creation. Cleared when the modal closes. */
 const created = ref<CreatedApiToken | null>(null)
 
-/** MCP tokens act as an AI user; read tokens as anyone with read access. */
-const owners = computed(() => users.value.filter(user => state.scope !== 'mcp' || user.role === 'ai'))
+/** MCP tokens act as an AI user; read tokens as anyone with read access. Deactivated users are not offered. */
+const owners = computed(() => users.value.filter(user => user.active && (state.scope !== 'mcp' || user.role === 'ai')))
 watch(() => state.scope, () => {
   if (state.userId && !owners.value.some(user => user.id === state.userId)) state.userId = undefined
 })
@@ -93,9 +101,31 @@ const columns = computed<TableColumn<ApiToken>[]>(() => [
     cell: ({ row }) => h(UBadge, { variant: 'subtle', color: row.original.scope === 'mcp' ? 'info' : 'neutral' }, () => row.original.scope)
   },
   { accessorKey: 'prefix', header: t('users.tokens.columns.token'), cell: ({ row }) => h('code', { class: 'text-muted' }, `${row.original.prefix}…`) },
-  { accessorKey: 'userId', header: t('users.tokens.actsAs'), cell: ({ row }) => ownerName(row.original.userId) },
+  {
+    accessorKey: 'userId',
+    header: t('users.tokens.actsAs'),
+    cell: ({ row }) => {
+      const owner = ownerOf(row.original.userId)
+      // A deactivated user's tokens are refused: say so where the token is listed.
+      return h('div', { class: 'flex items-center gap-2' }, [
+        h('span', owner?.name ?? '—'),
+        owner && !owner.active ? h(UBadge, { color: 'warning', variant: 'subtle' }, () => t('users.tokens.userInactive')) : null
+      ])
+    }
+  },
   { accessorKey: 'lastUsedAt', header: t('users.tokens.columns.lastUsed'), cell: ({ row }) => row.original.lastUsedAt ? timeAgo(row.original.lastUsedAt) : t('users.tokens.never') },
-  { accessorKey: 'expiresAt', header: t('users.tokens.columns.expires'), cell: ({ row }) => row.original.expiresAt ? new Date(row.original.expiresAt).toLocaleDateString() : t('users.tokens.never') },
+  {
+    accessorKey: 'expiresAt',
+    header: t('users.tokens.columns.expires'),
+    cell: ({ row }) => {
+      const at = row.original.expiresAt
+      if (!at) return t('users.tokens.never')
+      return h('div', { class: 'flex items-center gap-2' }, [
+        h('span', new Date(at).toLocaleDateString()),
+        new Date(at).getTime() < Date.now() ? h(UBadge, { color: 'error', variant: 'subtle' }, () => t('users.tokens.expired')) : null
+      ])
+    }
+  },
   {
     id: 'actions',
     cell: ({ row }) => can('tokens.manage')

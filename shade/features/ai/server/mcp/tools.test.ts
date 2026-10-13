@@ -17,8 +17,8 @@ import { SYSTEM_ACTOR_ID } from '../../../audit/server/audit'
 import { builtinCollections, clearCollections, COLLECTION_VERBS, footerCollection, navigationCollection, formsCollection, pagesCollection, postsCollection, registerCollections, type CollectionConfig } from '../../../entries/shared'
 import { getEntry } from '../../../entries/server/collections'
 import { createLocalStorage } from '../../../media/server/storage'
-import { getMedia, uploadMedia } from '../../../media/server/media'
-import { createPage, getPage, listPageVersions, publishPage } from '../../../pages/server/pages'
+import { getMedia, updateMedia, uploadMedia } from '../../../media/server/media'
+import { createPage, getPage, listPageVersions, publishPage, saveDraft } from '../../../pages/server/pages'
 import { createUser } from '../../../users/server/users'
 import type { User } from '../../../users/shared/auth'
 import { createDraftEntryTool, getEntryTool, listCollectionsTool, listEntriesTool, updateDraftEntryTool } from './collection-tools'
@@ -30,6 +30,7 @@ import {
   createDraftPageTool,
   getLayoutTool,
   getPageTool,
+  translateBlockTool,
   listBlockTypesTool,
   listMediaWithoutAltTextTool,
   listPagesTool,
@@ -41,8 +42,10 @@ import {
   removeBlockFromDraftTool,
   searchMediaTool,
   setAltTextTool,
+  listDataSourcesTool,
   updateBlockPropsTool
 } from './tools'
+import { updateSettings } from '../../../settings/server/settings'
 
 describe('MCP tool surface (static)', () => {
   it('registers exactly the documented tools', () => {
@@ -55,12 +58,14 @@ describe('MCP tool surface (static)', () => {
       'list_pages',
       'get_page',
       'list_block_types',
+      'list_data_sources',
       'get_layout',
       'search_media',
       'list_media_without_alt_text',
       'create_draft_page',
       'add_block',
       'update_block_props',
+      'translate_block',
       'move_block',
       'remove_block_from_draft',
       'set_alt_text'
@@ -134,15 +139,17 @@ const photo = async () => new Uint8Array(await sharp({ create: { width: 40, heig
 
 /*
  * The collection gates under test, on the built-in collections (the only ones with tables in a test database):
- * - pages: ai read + write, and the ai role has read/create/update.
+ * - pages: ai read + write with read/create/update for the ai role (only in this test, see below).
+ * - posts: as shipped (ai read + write; the ai role has read/create/update through `access.ai`).
  * - navigation: ai read only, although the ai role may update.
  * - footer: ai off, although the ai role may read (and it may not update).
  */
 const collections: CollectionConfig[] = [
+  // Pages as a collection with tables to test the generic tools on (as shipped, AI reaches pages through the page tools).
   { ...pagesCollection, ai: { read: true, write: true }, access: { editor: COLLECTION_VERBS, ai: ['read', 'create', 'update'] } },
   { ...navigationCollection, ai: { read: true, write: false }, access: { editor: COLLECTION_VERBS, ai: ['read', 'update'] } },
   { ...footerCollection, ai: false, access: { editor: COLLECTION_VERBS, ai: ['read'] } },
-  { ...postsCollection, ai: false },
+  postsCollection,
   { ...formsCollection, ai: false }
 ]
 
@@ -208,6 +215,13 @@ describe.skipIf(!TEST_DATABASE_URL)('MCP tools (runtime)', () => {
       expect(got.content.map(block => block.id)).toEqual(['h1', 'h2'])
     })
 
+    it('lists the data sources with their settings and item fields', async () => {
+      const sources = await call(listDataSourcesTool, {}) as { name: string, item: { name: string, kind: string }[], parameters: { name: string }[] }[]
+      const posts = sources.find(source => source.name === 'collection:posts')
+      expect(posts?.item).toEqual(expect.arrayContaining([expect.objectContaining({ name: 'title', kind: 'text' })]))
+      expect(posts?.parameters.map(parameter => parameter.name)).toContain('limit')
+    })
+
     it('lists block types with fields and a props JSON schema, and the published layout', async () => {
       const blocks = await call(listBlockTypesTool, {}) as { type: string, fields: unknown[], propsSchema?: { type?: string } }[]
       const heroType = blocks.find(block => block.type === 'hero')!
@@ -255,6 +269,35 @@ describe.skipIf(!TEST_DATABASE_URL)('MCP tools (runtime)', () => {
       expect(audit.every(row => row.via === 'mcp')).toBe(true)
     })
 
+    it('reads and translates a page in another language, block by block (decision 0015)', async () => {
+      await updateSettings(admin(), { languages: { default: 'nl', others: [{ code: 'en', visible: true }] } })
+      const page = await pageWithBlocks()
+      const before = await call(getPageTool, { pageId: page.id, locale: 'en' }) as { content: { id: string, props: { headline: string } }[], untranslated: string[] }
+      expect(before.content.map(block => block.props.headline)).toEqual(['One', 'Two'])
+      expect(before.untranslated).toEqual(expect.arrayContaining(['content.0.props.headline', 'content.1.props.headline']))
+
+      await call(translateBlockTool, { pageId: page.id, locale: 'en', blockId: 'h1', props: { headline: 'First' } })
+      await call(translateBlockTool, { pageId: page.id, locale: 'en', blockId: 'h2', props: { headline: 'Second' } })
+      const after = await call(getPageTool, { pageId: page.id, locale: 'en' }) as typeof before
+      // The second translation kept the first; the default language is untouched.
+      expect(after.content.map(block => block.props.headline)).toEqual(['First', 'Second'])
+      expect(after.untranslated).not.toContain('content.0.props.headline')
+      expect((await getPage(admin(), page.id)).draft!.content.map(block => block.props.headline)).toEqual(['One', 'Two'])
+
+      await expect(call(translateBlockTool, { pageId: page.id, locale: 'nl', blockId: 'h1', props: { headline: 'x' } })).rejects.toMatchObject({ code: 'VALIDATION' })
+      await expect(call(translateBlockTool, { pageId: page.id, locale: 'en', blockId: 'nope', props: { headline: 'x' } })).rejects.toMatchObject({ code: 'VALIDATION' })
+    })
+
+    it('refuses a block edit on a draft that changed since get_page, when given its version', async () => {
+      const page = await pageWithBlocks()
+      const read = await call(getPageTool, { pageId: page.id }) as { draftVersionId: string }
+      // A person saves in between.
+      await saveDraft(admin(), page.id, { content: [], baseVersionId: read.draftVersionId })
+      await expectError(call(updateBlockPropsTool, { pageId: page.id, blockId: 'h2', props: { headline: 'Late' }, baseVersionId: read.draftVersionId }), 'CONFLICT', /call get_page again/)
+      const fresh = await call(getPageTool, { pageId: page.id }) as { draftVersionId: string }
+      await call(addBlockTool, { pageId: page.id, type: 'hero', props: { headline: 'Now' }, position: { parentId: null, index: 0 }, baseVersionId: fresh.draftVersionId })
+    })
+
     it('creates an unpublished page', async () => {
       const created = await call(createDraftPageTool, { title: 'Contact', slug: 'contact' }) as { pageId: string, status: string, draftVersionId: string }
       expect(created.status).toBe('draft')
@@ -285,12 +328,23 @@ describe.skipIf(!TEST_DATABASE_URL)('MCP tools (runtime)', () => {
       expect(result).toMatchObject({ id: media.id, alt: 'The team on the beach', filename: 'team.jpg' })
       expect((await getMedia(admin(), media.id)).focal).toBeNull()
     })
+
+    it('leaves the alt text of images on the live site to a person', async () => {
+      const media = await uploadMedia(admin(), { filename: 'sky.jpg', claimedMime: 'image/jpeg', data: await photo() })
+      await updateMedia(admin(), media.id, { alt: 'The sky' })
+      const block = hero('h9', 'Live')
+      const page = await createPage(admin(), { title: 'Live', slug: 'live', content: [{ ...block, props: { ...block.props, image: { mediaId: media.id } } }] })
+      await publishPage(admin(), page.id, {})
+      // Published content uses it: the AI's change would go live without anyone publishing.
+      await expectError(call(setAltTextTool, { mediaId: media.id, alt: 'Bikes at sunset' }), 'CONFLICT', /on the live site/)
+      expect((await getMedia(admin(), media.id)).alt).toBe('The sky')
+    })
   })
 
   describe('collections', () => {
     it('lists only collections with ai.read that the ai user may read', async () => {
       const list = await call(listCollectionsTool, {}) as { slug: string, canWrite: boolean, fields: { name: string, fields?: unknown[] }[] }[]
-      expect(list.map(c => [c.slug, c.canWrite])).toEqual([['pages', true], ['navigation', false]])
+      expect(list.map(c => [c.slug, c.canWrite])).toEqual([['pages', true], ['navigation', false], ['posts', true]])
       expect(list[0]!.fields.find(field => field.name === 'seo')?.fields).toHaveLength(5)
     })
 
@@ -309,6 +363,31 @@ describe.skipIf(!TEST_DATABASE_URL)('MCP tools (runtime)', () => {
 
       const created = await call(createDraftEntryTool, { collection: 'pages', data: { title: 'Jobs', slug: 'jobs', content: [] } }) as { id: string }
       expect((await getEntry(admin(), 'pages', created.id)).meta).toMatchObject({ status: 'draft', publishedVersionId: null })
+    })
+
+    it('reads and writes the text of an entry and the alt text of an image in another language (decision 0015)', async () => {
+      await updateSettings(admin(), { languages: { default: 'nl', others: [{ code: 'en', visible: true }] } })
+      const created = await call(createDraftEntryTool, { collection: 'posts', data: { title: 'Nieuws', slug: 'nieuws' } }) as { id: string }
+      const english = await call(getEntryTool, { collection: 'posts', id: created.id, locale: 'en' }) as { data: { title: string }, meta: { latestVersionId: string, missing: string[] } }
+      expect(english.data.title).toBe('Nieuws')
+      expect(english.meta.missing).toContain('title')
+      await call(updateDraftEntryTool, { collection: 'posts', id: created.id, data: { title: 'News' }, baseVersionId: english.meta.latestVersionId, locale: 'en' })
+      expect((await getEntry(admin(), 'posts', created.id, { locale: 'en' })).data.title).toBe('News')
+      // The default language is untouched, and the slug that was not sent keeps falling back.
+      expect((await getEntry(admin(), 'posts', created.id)).data.title).toBe('Nieuws')
+      expect((await getEntry(admin(), 'posts', created.id, { locale: 'en' })).meta.missing).toContain('slug')
+
+      const media = await uploadMedia(admin(), { filename: 'voorbeeld.jpg', claimedMime: 'image/jpeg', data: await photo() })
+      await call(setAltTextTool, { mediaId: media.id, alt: 'The sky at dusk', locale: 'en' })
+      expect((await getMedia(admin(), media.id)).translations).toEqual({ en: { alt: 'The sky at dusk' } })
+      await updateSettings(admin(), { languages: { default: 'nl', others: [] } })
+    })
+
+    it('drafts posts, the built-in definition as shipped (never published by AI)', async () => {
+      const created = await call(createDraftEntryTool, { collection: 'posts', data: { title: 'Nieuws', slug: 'nieuws' } }) as { id: string }
+      expect((await getEntry(admin(), 'posts', created.id)).meta).toMatchObject({ status: 'draft', publishedVersionId: null })
+      const listed = await call(listEntriesTool, { collection: 'posts' }) as { total: number }
+      expect(listed.total).toBe(1)
     })
 
     it('refuses writes without ai.write and every tool without ai, even when the permission exists', async () => {
@@ -404,8 +483,4 @@ describe.skipIf(!TEST_DATABASE_URL)('MCP tools (runtime)', () => {
   })
 })
 
-// Belong to the admin app's route tests: token scopes are resolved there, before this server is reached.
-describe('MCP HTTP route', () => {
-  it.todo('an mcp token of a non-ai user is rejected by the HTTP route (401)')
-  it.todo('a read-scope token cannot reach the MCP endpoint (401)')
-})
+// The token checks of the HTTP route are tested with the admin app: apps/admin/server/app/routes/admin/mcp.test.ts.

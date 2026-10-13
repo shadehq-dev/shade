@@ -147,6 +147,10 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
     expect(versions.items.find(v => v.id === page.meta.latestVersionId)?.isPublished).toBe(true)
     const old = await getEntryVersion(admin(), 'pages', page.id, page.meta.latestVersionId!)
     expect(old.data.title).toBe('Pricing')
+    // Restoring what is already the newest version adds nothing.
+    const again = await restoreEntryVersion(admin(), 'pages', page.id, page.meta.latestVersionId!, { baseVersionId: restored.meta.latestVersionId })
+    expect(again.meta.latestVersionId).toBe(restored.meta.latestVersionId)
+    expect((await listEntryVersions(admin(), 'pages', page.id, {})).total).toBe(versions.total)
 
     await unpublishEntry(admin(), 'pages', page.id)
     await unpublishEntry(admin(), 'pages', page.id)
@@ -171,6 +175,9 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
     expect(await titles({ sort: '-title', perPage: 1, page: 2 })).toEqual(['Beta'])
     expect(await titles({ status: 'published' })).toEqual(['Alpha'])
     expect(await titles({ search: '50%', sort: 'title' })).toEqual(['Gamma 50%'])
+    // Not only the title: every top-level text field, the slug among them.
+    await createPage('Over ons', 'team')
+    expect(await titles({ search: 'team', sort: 'title' })).toEqual(['Over ons'])
     expect(await titles({ where: { slug: { in: ['alpha', 'gamma'] } }, sort: 'title' })).toEqual(['Alpha', 'Gamma 50%'])
     expect(await titles({ where: { 'seo.noindex': { eq: false }, 'title': { contains: 'ET' } } })).toEqual(['Beta'])
 
@@ -249,6 +256,24 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
     await publishEntry(admin(), 'pages', page.id, {})
     // The database backstop: media in use cannot be deleted.
     await expect(test.db.delete(tables.media).where(eq(tables.media.id, image!.id))).rejects.toThrow()
+  })
+
+  it('checks that media is the kind its field takes, in fields and in blocks', async () => {
+    const [pdf, photo] = await test.db.insert(tables.media).values([
+      { filename: 'menu.pdf', storageKey: 'media/2026/10/menu.pdf', mime: 'application/pdf', size: 1, width: 0, height: 0 },
+      { filename: 'team.jpg', storageKey: 'media/2026/10/team2.jpg', mime: 'image/jpeg', size: 1, width: 10, height: 10, alt: 'Team' }
+    ]).returning()
+    const download = (mediaId: string): BlockNode => ({ id: 'd1', type: 'download', variant: 'card', props: { file: { mediaId }, title: '', description: '', label: 'Download' } })
+
+    const inHero = await expectCode(createPage('A', 'a', [hero('h1', 'Hi', { image: { mediaId: pdf!.id } })]), 'VALIDATION')
+    expect(inHero.issues).toEqual([{ path: 'data.content.0.props.image', message: 'This file is not an image' }])
+    const inSeo = await expectCode(createEntry(admin(), 'pages', { data: { title: 'B', slug: 'b', seo: { image: { mediaId: pdf!.id } } } }), 'VALIDATION')
+    expect(inSeo.issues).toEqual([{ path: 'data.seo.image', message: 'This file is not an image' }])
+    // The Download block takes PDFs only.
+    const inDownload = await expectCode(createPage('C', 'c', [download(photo!.id)]), 'VALIDATION')
+    expect(inDownload.issues).toEqual([{ path: 'data.content.0.props.file', message: 'This type of file is not allowed here' }])
+
+    await createPage('D', 'd', [hero('h1', 'Hi', { image: { mediaId: photo!.id } }), { ...download(pdf!.id), id: 'd2' }])
   })
 
   it('validates select options and enforces collection permissions', async () => {

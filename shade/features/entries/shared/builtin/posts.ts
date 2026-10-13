@@ -30,5 +30,10 @@ export const postsCollection = defineCollection({
   admin: { group: 'Content', icon: 'i-lucide-newspaper', listColumns: ['title', 'date', 'status', 'updatedAt'], defaultSort: '-date' },
   publicApi: {},
   itemPages: true,
-  ai: { read: true, write: true }
+  // AI clients may draft posts (MCP); a person publishes. `access.ai` grants the permissions the `ai` option needs.
+  ai: { read: true, write: true },
+  access: {
+    editor: ['read', 'create', 'update', 'publish', 'delete'],
+    ai: ['read', 'create', 'update']
+  }
 })

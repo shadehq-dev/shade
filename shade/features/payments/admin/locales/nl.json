@@ -30,6 +30,22 @@
       "failed": "Mislukt",
       "canceled": "Geannuleerd",
       "expired": "Verlopen"
+    },
+    "keyRemoved": "De API-sleutel is verwijderd: betalingen staan uit",
+    "remove": {
+      "button": "Sleutel verwijderen",
+      "title": "De API-sleutel verwijderen?",
+      "description": "Plugins kunnen geen betalingen meer ontvangen tot er weer een sleutel is ingevuld.",
+      "confirm": "Sleutel verwijderen"
+    },
+    "needKey": {
+      "title": "Betalingen hebben deze sleutel nog nodig",
+      "description": "Geen betaling heeft deze sleutel nog nodig. | 1 betaling staat nog open of kan nog worden terugbetaald. Mollie kent die alleen onder de sleutel die nu is opgeslagen: met een andere sleutel (een ander account, of live in plaats van test) werken de updates en terugbetalingen niet meer. | {count} betalingen staan nog open of kunnen nog worden terugbetaald. Mollie kent die alleen onder de sleutel die nu is opgeslagen: met een andere sleutel (een ander account, of live in plaats van test) werken de updates en terugbetalingen niet meer.",
+      "confirm": "Toch wijzigen"
+    },
+    "filters": {
+      "allStatuses": "Elke status",
+      "plugin": "Plugin, bijv. commerce"
     }
   }
 }

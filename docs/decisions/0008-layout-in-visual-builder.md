@@ -24,6 +24,15 @@ What stays: the tables, their version history, and the public shapes `Navigation
   definitions must keep matching `NavigationContent` / `FooterContent`.
 - Open for stage 3: whether layout changes publish together with the page being edited or separately.
 
+## Update (October 2026): live preview
+The header and footer editors (`/collections/navigation/singleton`, `/collections/footer/singleton`) now sit next to
+a live preview of the site's home page in the language being edited. Every change (debounced 300 ms) is sent over
+the preview bridge (message `layout`); the site renders the unsaved header or footer on the server
+(`POST /preview/layout`, same signed preview token as `/preview`) and swaps it in. This settles the open point:
+**layout changes are saved and published on their own**, with the editor's own *Save draft* / *Publish*, not with a
+page. The form stays the generic entry editor; editing by clicking in the preview was not built, since the form
+already shows every field and the preview shows the result at once.
+
 ## Revisit when
 - A site needs layout content that varies per page section (e.g. several menus): then it becomes regular
   collections or blocks, not more singletons.

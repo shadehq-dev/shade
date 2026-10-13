@@ -186,7 +186,23 @@ export function orderSql(model: Model, table: PgTable, systemTable: PgTable, sor
 }
 
 /** `search` on the title field (ILIKE, wildcards escaped); undefined when there is nothing to search. */
+/** Field kinds whose text the list search looks in, besides the title. */
+const SEARCHED_KINDS = new Set(['text', 'textarea', 'slug', 'email', 'url'])
+
+/**
+ * The list search: the title field and every other top-level text field (text, textarea, slug, email, url) of the
+ * entry, case-insensitive, in the default language. Fields inside groups and repeaters are not searched.
+ */
 export function searchSql(model: Model, table: PgTable, search: string | undefined): SQL | undefined {
-  if (!search || !model.titleField) return undefined
-  return ilike(column(table, columnName(model.titleField)), likePattern(search))
+  if (!search) return undefined
+  const names = [...new Set([...(model.titleField ? [model.titleField] : []), ...model.fields.filter(field => SEARCHED_KINDS.has(field.kind)).map(field => field.name)])]
+  const pattern = likePattern(search)
+  const columns = names.flatMap((name) => {
+    try {
+      return [column(table, columnName(name))]
+    } catch {
+      return []
+    }
+  })
+  return columns.length ? or(...columns.map(found => ilike(found, pattern))) : undefined
 }

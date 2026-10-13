@@ -1,6 +1,33 @@
 import { readFileSync } from 'node:fs'
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { PREVIEW_FILE } from '../site-paths'
+
+// Every page carries a Content-Security-Policy; nothing a test does on the site may break it. Chromium logs each
+// blocked script, style, image or call as "Refused to …".
+const refused = new WeakMap<object, string[]>()
+test.beforeEach(async ({ page }, testInfo) => {
+  // The test-consent plugin is on, so the consent banner asks on every page. Visitors in the other tests have
+  // chosen already, so it covers nothing they click.
+  if (!testInfo.title.startsWith('consent banner')) {
+    await page.addInitScript(() => localStorage.setItem('shade-consent', JSON.stringify({ asked: ['test-consent.embed'], granted: [], at: new Date().toISOString() })))
+  }
+  const list: string[] = []
+  refused.set(page, list)
+  page.on('console', (message) => {
+    if (message.text().includes('Content Security Policy')) list.push(`${page.url()}: ${message.text()}`)
+  })
+})
+test.afterEach(({ page }) => {
+  expect(refused.get(page)).toEqual([])
+})
+
+test('every built page has a Content-Security-Policy without unsafe inline scripts', async ({ page }) => {
+  await page.goto('/')
+  const policy = await page.locator('meta[http-equiv="content-security-policy"]').getAttribute('content')
+  expect(policy).toMatch(/script-src 'self' 'wasm-unsafe-eval'/)
+  expect(policy).not.toMatch(/script-src[^;]*unsafe-inline/)
+  expect(policy).toContain('object-src \'none\'')
+})
 
 test('renders the home page with every block, in Dutch', async ({ page }) => {
   await page.goto('/')
@@ -41,7 +68,7 @@ test('renders the home page with every block, in Dutch', async ({ page }) => {
   expect(titles.map(text => text.trim())).toEqual(['Aanmelden', 'Afspraak maken', 'Bestelling', 'Niet gevonden', 'Nieuws', 'Over ons', 'Welkom', 'Winkel', 'Winkelwagen', 'Zoeken'])
 
   // Header and footer from the layout.
-  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Over ons' })).toHaveAttribute('href', '/over-ons')
+  await expect(page.getByRole('navigation', { name: 'Hoofdmenu' }).getByRole('link', { name: 'Over ons' })).toHaveAttribute('href', '/over-ons')
   await expect(page.getByText(`© ${new Date().getFullYear()} Voorbeeld`)).toBeVisible()
 
   // Icons are inlined at build time: the feature's anchor, and GitHub's logo named for screen readers.
@@ -58,27 +85,129 @@ test('serves every language at its own path', async ({ page }) => {
   // Untranslated text falls back to Dutch.
   await expect(page.getByRole('heading', { name: 'Wat we doen' })).toBeVisible()
   await expect(page.locator('link[rel="alternate"][hreflang="nl"]')).toHaveAttribute('href', 'http://localhost:4322')
+  // Shared links need an absolute image URL; the image is copied into the build.
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', /^http:\/\/localhost:4322\/media\/.+/)
 
   await page.goto('/en/about-us')
-  await expect(page).toHaveTitle('About us · Voorbeeld')
+  // The English title template (settings per language).
+  await expect(page).toHaveTitle('About us · Example')
 
-  const sitemap = await (await page.request.get('/sitemap.xml')).text()
-  for (const path of ['', '/over-ons', '/en', '/en/about-us']) expect(sitemap).toContain(`<loc>http://localhost:4322${path}</loc>`)
+  // One sitemap per language, with the translations as alternates (decision 0015).
+  const index = await (await page.request.get('/sitemap.xml')).text()
+  expect(index).toContain('<loc>http://localhost:4322/sitemap-nl.xml</loc>')
+  expect(index).toContain('<loc>http://localhost:4322/sitemap-en.xml</loc>')
+  const dutch = await (await page.request.get('/sitemap-nl.xml')).text()
+  const english = await (await page.request.get('/sitemap-en.xml')).text()
+  for (const path of ['', '/over-ons']) expect(dutch).toContain(`<loc>http://localhost:4322${path}</loc>`)
+  for (const path of ['/en', '/en/about-us']) expect(english).toContain(`<loc>http://localhost:4322${path}</loc>`)
+  expect(english).not.toContain('<loc>http://localhost:4322/over-ons</loc>')
+  expect(dutch).toContain('hreflang="en" href="http://localhost:4322/en/about-us"')
+  expect(english).toContain('hreflang="x-default" href="http://localhost:4322/over-ons"')
+})
+
+test('the first Tab offers a skip link in the page language, which jumps to the content', async ({ page }) => {
+  await page.goto('/')
+  await page.keyboard.press('Tab')
+  const skip = page.getByRole('link', { name: 'Naar de inhoud' })
+  await expect(skip).toBeFocused()
+  await expect(skip).toBeInViewport()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('main')).toBeFocused()
+
+  await page.goto('/en')
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused()
+  await expect(page.getByRole('navigation', { name: 'Language' })).toHaveCount(0) // a list, named, not a navigation
+  await expect(page.getByRole('list', { name: 'Language' })).toBeVisible()
 })
 
 test('works on a phone: the menu opens', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 })
   await page.goto('/')
-  const link = page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Over ons' })
+  const link = page.getByRole('navigation', { name: 'Hoofdmenu' }).getByRole('link', { name: 'Over ons' })
   await expect(link).toBeHidden()
   await page.getByRole('button', { name: 'Menu' }).click()
   await expect(link).toBeVisible()
 })
 
+/**
+ * Hosts the preview like the page editor does: an iframe on a page of the admin (its sign-in page, a real admin
+ * page with the admin's Content-Security-Policy, which must allow framing the site's preview).
+ */
+async function openEditorStandIn(page: Page, api: string) {
+  await page.goto(`${api}/login`)
+  await page.waitForLoadState('networkidle')
+}
+
+test('renders live updates with the token the editor renews', async ({ page }) => {
+  const { api, preview } = JSON.parse(readFileSync(PREVIEW_FILE, 'utf8')) as { api: string, preview: string }
+  await openEditorStandIn(page, api)
+  const send = (message: Record<string, unknown>) => page.evaluate(({ message, origin }) => {
+    document.querySelector('iframe')!.contentWindow!.postMessage({ source: 'shade', v: 1, ...message }, origin)
+  }, { message, origin: new URL(preview).origin })
+  await page.evaluate(async (src) => {
+    const ready = new Promise<void>(resolve => window.addEventListener('message', (event) => {
+      if (event.data?.type === 'ready') resolve()
+    }))
+    const frame = document.createElement('iframe')
+    frame.src = src
+    frame.style.width = '1000px'
+    frame.style.height = '600px'
+    document.body.append(frame)
+    await ready
+  }, preview)
+  const frame = page.frames().find(candidate => candidate.url().includes('/preview'))!
+  const paragraph = (text: string) => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] })
+  const update = (text: string) => send({ type: 'update', content: [{ id: 'live', type: 'rich-text', variant: 'plain', props: { width: 'normal', content: paragraph(text) } }], media: {} })
+
+  // A token the server refuses: the update is not shown.
+  await send({ type: 'token', token: 'not-a-valid-token' })
+  await update('Met een verlopen token')
+  await page.waitForTimeout(500)
+  expect(await frame.locator('main').textContent()).not.toContain('Met een verlopen token')
+  // A renewed token (here the original, still valid): live updates work again, without reloading.
+  await send({ type: 'token', token: new URL(preview).searchParams.get('token')! })
+  await update('Met een vernieuwd token')
+  await expect(frame.locator('main')).toContainText('Met een vernieuwd token')
+})
+
+test('shows the unsaved header and footer of the layout editor in the preview (decision 0008)', async ({ page }) => {
+  const { api, preview } = JSON.parse(readFileSync(PREVIEW_FILE, 'utf8')) as { api: string, preview: string }
+  await openEditorStandIn(page, api)
+  await page.evaluate(async (src) => {
+    const ready = new Promise<void>(resolve => window.addEventListener('message', (event) => {
+      if (event.data?.type === 'ready') resolve()
+    }))
+    const frame = document.createElement('iframe')
+    frame.src = src
+    frame.style.width = '1000px'
+    frame.style.height = '600px'
+    document.body.append(frame)
+    await ready
+  }, preview)
+  const frame = page.frames().find(candidate => candidate.url().includes('/preview'))!
+  const send = (message: Record<string, unknown>) => page.evaluate(({ message, origin }) => {
+    document.querySelector('iframe')!.contentWindow!.postMessage({ source: 'shade', v: 1, ...message }, origin)
+  }, { message, origin: new URL(preview).origin })
+
+  await send({ type: 'layout', footer: { columns: [], social: [], copyright: '© {year} Live voettekst' } })
+  await expect(frame.locator('footer.site-footer')).toContainText('Live voettekst')
+  await send({ type: 'layout', navigation: { items: [{ label: 'Nieuw menu-item', link: { kind: 'url', url: '/nieuws', newTab: false }, children: [] }], cta: null } })
+  await expect(frame.locator('header.site-header')).toContainText('Nieuw menu-item')
+  // The page itself is untouched.
+  await expect(frame.locator('main')).not.toBeEmpty()
+})
+
+test('shows the current year in the footer, also when the site was built last year', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2031-01-02T10:00:00Z'))
+  await page.goto('/')
+  await expect(page.locator('footer.site-footer')).toContainText('© 2031 Voorbeeld')
+})
+
 test('follows the theme editor in the preview', async ({ page }) => {
   const { api, preview } = JSON.parse(readFileSync(PREVIEW_FILE, 'utf8')) as { api: string, preview: string }
   // Host the preview like the admin does: an iframe on the CMS origin, talking through the bridge.
-  await page.goto(`${api}/health`)
+  await openEditorStandIn(page, api)
   await page.evaluate(async (src) => {
     const ready = new Promise<void>(resolve => window.addEventListener('message', (event) => {
       if (event.data?.type === 'ready') resolve()
@@ -107,28 +236,45 @@ test('follows the theme editor in the preview', async ({ page }) => {
   const frame = page.frames().find(candidate => candidate.url().includes('/preview'))!
   await expect.poll(() => frame.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--color-primary').trim())).toBe('#dc2626')
   expect(await frame.evaluate(() => getComputedStyle(document.querySelector('h1')!).fontFamily)).toContain('Georgia')
+
+  // The unsaved custom CSS (decision 14) is shown too, last, so it wins over the theme.
+  await page.evaluate((src) => {
+    document.querySelector('iframe')!.contentWindow!.postMessage({ source: 'shade', v: 1, type: 'css', css: 'h1 { letter-spacing: 7px; }' }, new URL(src).origin)
+  }, preview)
+  await expect.poll(() => frame.evaluate(() => getComputedStyle(document.querySelector('h1')!).letterSpacing)).toBe('7px')
+  // CSS that could not be saved is ignored.
+  await page.evaluate((src) => {
+    document.querySelector('iframe')!.contentWindow!.postMessage({ source: 'shade', v: 1, type: 'css', css: '</style><script>alert(1)</script>' }, new URL(src).origin)
+  }, preview)
+  await page.waitForTimeout(300)
+  expect(await frame.evaluate(() => getComputedStyle(document.querySelector('h1')!).letterSpacing)).toBe('7px')
 })
 
 test('a visitor sends a message with the contact form', async ({ page }) => {
   const { api, admin } = JSON.parse(readFileSync(PREVIEW_FILE, 'utf8')) as { api: string, admin: { email: string, password: string } }
   await page.goto('/over-ons')
-  const form = page.locator('form[data-contact-form]')
+  // A form from the form builder (decision 0025: the contact form plugin merged into forms).
+  const form = page.locator('form[data-shade-form]')
   await form.getByLabel('Naam').fill('Ann de Vries')
   await form.getByLabel('E-mail').fill('ann@example.test')
   await form.getByLabel('Bericht').fill('Zijn jullie zaterdag open?')
+  await form.getByLabel('Ik ga akkoord met de privacyverklaring.').check()
   // People take a moment to fill in a form; faster is treated as a bot.
   await page.waitForTimeout(3100)
   await form.getByRole('button', { name: 'Verstuur' }).click()
   await expect(form.getByRole('status')).toHaveText('Bedankt, we antwoorden snel.')
 
-  // It arrived: sign in to the admin and read the inbox.
+  // It arrived: sign in to the admin and read the form's submissions, new and with the consent given.
   await page.goto(`${api}/login`)
   await page.getByLabel('Email').fill(admin.email)
   await page.getByLabel('Password').fill(admin.password)
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   await expect(page).not.toHaveURL(/\/login/)
-  const inbox = await (await page.request.get(`${api}/api/plugins/contact-form/submissions`)).json() as { items: { name: string, pageId: string | null }[] }
-  expect(inbox.items).toMatchObject([{ name: 'Ann de Vries' }])
+  const forms = await (await page.request.get(`${api}/api/collections/forms`)).json() as { items: { id: string, data: { title: string } }[] }
+  const contact = forms.items.find(item => item.data.title === 'Contact')!
+  const inbox = await (await page.request.get(`${api}/api/forms/${contact.id}/submissions`)).json() as { items: { answers: { value: string }[], pageId: string | null, read: boolean }[] }
+  expect(inbox.items[0]!.answers.map(answer => answer.value)).toEqual(['Ann de Vries', 'ann@example.test', 'Zijn jullie zaterdag open?'])
+  expect(inbox.items[0]).toMatchObject({ read: false, consent: { text: 'Ik ga akkoord met de privacyverklaring.', at: expect.any(String) } })
   expect(inbox.items[0]!.pageId).not.toBeNull()
 })
 
@@ -182,6 +328,15 @@ test('a visitor signs up, signs in and out on the account page', async ({ page }
   await expect(page.getByText('Ingelogd als')).toContainText('Ann de Vries')
   await page.reload()
   await expect(page.getByText('Ingelogd als')).toContainText('Ann de Vries')
+
+  // Their own data, as a file: their account, and nobody else's.
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Mijn gegevens downloaden' }).click()
+  const file = await download
+  expect(file.suggestedFilename()).toBe('my-data.json')
+  const data = JSON.parse(readFileSync(await file.path(), 'utf8')) as { email: string, kinds: { key: string }[] }
+  expect(data.email).toBe(visitor.email.toLowerCase())
+  expect(data.kinds.map(kind => kind.key)).toContain('visitor-account')
 
   // A personal block on a static page knows who is signed in (a server island); the page itself does not.
   await page.goto('/aanmelden')
@@ -259,7 +414,7 @@ test('a customer buys from the shop and pays', async ({ page }) => {
   await expect(page).toHaveURL(/\/winkel\/poster$/)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Poster')
   await page.getByLabel('Kies').selectOption('POS-L')
-  await expect(page.locator('.add-to-cart__price')).toHaveText('€ 25,00')
+  await expect(page.locator('.add-to-cart__price')).toHaveText('€ 25,00 incl. btw')
   await page.getByRole('button', { name: 'In winkelwagen' }).click()
   await expect(page.getByRole('status')).toHaveText('Toegevoegd.')
 
@@ -268,11 +423,14 @@ test('a customer buys from the shop and pays', async ({ page }) => {
   const cart = page.locator('[data-cart]')
   await expect(cart.locator('tr[data-sku]')).toHaveCount(2)
   await expect(cart).toContainText('€ 42,45')
-  await cart.getByLabel('Naam').fill('Ann de Vries')
+  // Prices include VAT: everything here is at 21%, shipping too (decision 0028): 4245 × 21 / 121 = 737.
+  await expect(cart.getByRole('row', { name: /Waarvan btw 21%/ })).toContainText('€ 7,37')
+  await cart.getByLabel('Naam', { exact: true }).fill('Ann de Vries')
   await cart.getByLabel('E-mail').fill('ann@example.test')
   await cart.getByLabel('Straat en huisnummer').fill('Voorbeeldstraat 1')
   await cart.getByLabel('Postcode').fill('1011 AB')
   await cart.getByLabel('Plaats').fill('Amsterdam')
+  await cart.getByLabel('Ik ga akkoord met de algemene voorwaarden.').check()
   await cart.getByRole('button', { name: 'Afrekenen' }).click()
   await expect(page.getByText('Te betalen: € 42.45')).toBeVisible()
   await page.getByRole('button', { name: 'Betalen' }).click()
@@ -289,9 +447,22 @@ test('a customer buys from the shop and pays', async ({ page }) => {
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   await expect(page).not.toHaveURL(/\/login/)
   const orders = await (await page.request.get(`${api}/api/plugins/commerce/orders`)).json() as { items: { status: string, totalCents: number }[] }
-  expect(orders.items).toMatchObject([{ status: 'paid', totalCents: 4245 }])
+  expect(orders.items).toMatchObject([{ status: 'paid', totalCents: 4245, terms: { text: 'Ik ga akkoord met de algemene voorwaarden.' } }])
   const stock = await (await page.request.get(`${api}/api/plugins/commerce/stock-levels`)).json() as { sku: string, onHand: number }[]
   expect(stock.find(row => row.sku === 'MOK')?.onHand).toBe(4)
+})
+
+test('the cart adds the weight surcharge once the parcel is heavy enough (decision 0030)', async ({ page }) => {
+  // A large poster weighs 2 kg; from 5 kg the shop adds € 3,00 to the € 4,95 shipping.
+  await page.goto('/winkelwagen')
+  await page.evaluate(() => localStorage.setItem('shade-cart', JSON.stringify([{ sku: 'POS-L', quantity: 2 }])))
+  await page.reload()
+  const shipping = page.locator('[data-cart]').getByRole('row', { name: /Verzending/ })
+  await expect(shipping).toContainText('€ 4,95')
+  await page.locator('[data-cart]').getByLabel('Aantal van Poster — Groot').fill('3')
+  await page.locator('[data-cart]').getByLabel('Aantal van Poster — Groot').press('Tab')
+  await expect(shipping).toContainText('€ 7,95')
+  await page.evaluate(() => localStorage.removeItem('shade-cart'))
 })
 
 test('offers a PDF from the site itself', async ({ page }) => {
@@ -340,15 +511,33 @@ test('gives every post its own page from the template', async ({ page }) => {
   await page.goto('/en/news/new-bike-rack')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('New bike rack')
   expect((await page.request.get('/sjabloon-bericht')).status()).toBe(404)
-  const sitemap = await (await page.request.get('/sitemap.xml')).text()
+  const sitemap = await (await page.request.get('/sitemap-nl.xml')).text()
   expect(sitemap).toContain('/nieuws/nieuw-fietsenrek</loc>')
   expect(sitemap).not.toContain('sjabloon')
+})
+
+test('fills a data block inside a List with its own items', async ({ page }) => {
+  await page.goto('/nieuws')
+  await expect(page.getByText('Geen kaarten')).toHaveCount(0)
+  await expect(page.locator('main').getByRole('heading', { name: 'Over ons', level: 3 })).toBeVisible()
 })
 
 test('sends old addresses on', async ({ page }) => {
   await page.goto('/team')
   await expect(page).toHaveURL(/\/over-ons$/)
   await expect(page).toHaveTitle('Over ons · Voorbeeld')
+  // The build also writes the redirect for Caddy, which answers it with a real 301 (astro preview here has no Caddy).
+  const rules = await (await page.request.get('/redirects.caddy')).text()
+  const name = /(@redirect\d+) path \/team \/team\//.exec(rules)?.[1]
+  expect(name).toBeTruthy()
+  expect(rules).toContain(`redir ${name} /over-ons 301`)
+})
+
+test('sends old addresses with unusual characters on', async ({ page }) => {
+  await page.goto('/caf%C3%A9')
+  await expect(page).toHaveURL(/\/over-ons$/)
+  const rules = await (await page.request.get('/redirects.caddy')).text()
+  expect(rules).toContain(' path /café /café/')
 })
 
 test('shows the editable not-found page for unknown paths', async ({ page }) => {
@@ -356,7 +545,104 @@ test('shows the editable not-found page for unknown paths', async ({ page }) => 
   expect(response?.status()).toBe(404)
   await expect(page.getByText('Deze pagina is verhuisd of bestaat niet meer.')).toBeVisible()
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)
-  expect(await (await page.request.get('/sitemap.xml')).text()).not.toContain('/404')
+  for (const file of ['/sitemap-nl.xml', '/sitemap-en.xml']) expect(await (await page.request.get(file)).text()).not.toContain('/404')
+})
+
+test('the language switcher block links to the page in every language', async ({ page }) => {
+  await page.goto('/over-ons')
+  const switcher = page.getByRole('navigation', { name: 'Lees dit in' })
+  await expect(switcher.getByRole('link', { name: 'Nederlands' })).toHaveAttribute('aria-current', 'page')
+  await switcher.getByRole('link', { name: 'English' }).click()
+  await expect(page).toHaveURL(/\/en\/about-us$/)
+})
+
+test('a data block that is always up to date shows a post published after the build', async ({ page, browser }) => {
+  const { api, admin } = JSON.parse(readFileSync(PREVIEW_FILE, 'utf8')) as { api: string, admin: { email: string, password: string } }
+  // The cards come from a server island, not from the built page.
+  const island = page.waitForResponse(response => response.url().includes('/_server-islands/'))
+  await page.goto('/nieuws')
+  expect((await island).headers()['cache-control']).toBe('public, max-age=60')
+  const cards = page.locator('.shade-cards').first()
+  await expect(cards).toContainText('Nieuw fietsenrek')
+  await expect(cards).not.toContainText('Late voorbeeld news')
+
+  // Publish a post through the API; the site is not rebuilt.
+  await page.goto(`${api}/login`)
+  await page.getByLabel('Email').fill(admin.email)
+  await page.getByLabel('Password').fill(admin.password)
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await expect(page).not.toHaveURL(/\/login/)
+  const created = await (await page.request.post(`${api}/api/collections/posts`, { data: { data: { title: 'Late voorbeeld news', slug: `late-${Date.now()}`, date: '2026-12-01', excerpt: 'After the build.' } } })).json() as { id: string }
+  expect((await page.request.post(`${api}/api/collections/posts/${created.id}/publish`, { data: {} })).ok()).toBe(true)
+
+  // A visitor who comes now (the island is cached for a minute per browser) sees it.
+  const visitor = await browser.newPage()
+  await visitor.goto('/nieuws')
+  await expect(visitor.locator('.shade-cards').first()).toContainText('Late voorbeeld news')
+  await visitor.close()
+})
+
+test('consent banner: asks before anything that needs consent, and keeps the choice in the browser', async ({ page }) => {
+  await page.goto('/')
+  const banner = page.getByRole('region', { name: 'Jouw privacy' })
+  await expect(banner).toBeVisible()
+  const box = banner.getByRole('checkbox', { name: /Testinsluitingen/ })
+  await expect(box).not.toBeChecked()
+  expect(await page.evaluate(() => (window as unknown as { shadeConsent: { has: (key: string) => boolean } }).shadeConsent.has('test-consent.embed'))).toBe(false)
+
+  // Allowing it tells the page's scripts at once, and is kept in the browser only.
+  const granted = page.evaluate(() => new Promise<string[]>(resolve => document.addEventListener('shade:consent', event => resolve((event as CustomEvent<{ granted: string[] }>).detail.granted), { once: true })))
+  await box.check()
+  await banner.getByRole('button', { name: 'Keuze opslaan' }).click()
+  expect(await granted).toEqual(['test-consent.embed'])
+  await expect(banner).toBeHidden()
+  expect(JSON.parse((await page.evaluate(() => localStorage.getItem('shade-consent')))!)).toMatchObject({ asked: ['test-consent.embed'], granted: ['test-consent.embed'] })
+
+  // The next page does not ask again; Privacy settings reopens it with the choice, and Only necessary takes it back.
+  await page.reload()
+  await expect(banner).toBeHidden()
+  expect(await page.evaluate(() => (window as unknown as { shadeConsent: { has: (key: string) => boolean } }).shadeConsent.has('test-consent.embed'))).toBe(true)
+  await page.getByRole('button', { name: 'Privacy-instellingen' }).click()
+  await expect(box).toBeChecked()
+  await banner.getByRole('button', { name: 'Alleen noodzakelijk' }).click()
+  expect(JSON.parse((await page.evaluate(() => localStorage.getItem('shade-consent')))!).granted).toEqual([])
+
+  // In English on English pages.
+  await page.evaluate(() => localStorage.removeItem('shade-consent'))
+  await page.goto('/en')
+  const english = page.getByRole('region', { name: 'Your privacy' })
+  await expect(english.getByRole('checkbox', { name: /Test embeds/ })).toBeVisible()
+  await expect(english.getByRole('button', { name: 'Allow all' })).toBeVisible()
+})
+
+test('serves the web fonts of the theme from the site itself', async ({ page }) => {
+  await page.goto('/')
+  const css = await page.evaluate(() => [...document.querySelectorAll('style')].map(style => style.textContent).join(''))
+  const url = /@font-face\{font-family:"Voorbeeld Sans";src:url\("([^"]+)"\) format\("woff2"\);font-weight:100 900/.exec(css)?.[1]
+  expect(url).toMatch(/^\/media\/.+\.woff2$/)
+  const file = await page.request.get(url!)
+  expect(file.ok()).toBe(true)
+  expect((await file.body()).subarray(0, 4).toString()).toBe('wOF2')
+})
+
+test('applies the client CSS last, on top of the theme and the blocks', async ({ page }) => {
+  await page.goto('/')
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--client-check').trim())).toBe('yes')
+  // The last stylesheet of the page, so it wins.
+  expect(await page.evaluate(() => [...document.styleSheets].at(-1)?.ownerNode instanceof HTMLStyleElement && (document.styleSheets[document.styleSheets.length - 1]!.ownerNode as HTMLElement).hasAttribute('data-client-css'))).toBe(true)
+})
+
+test('builds the not-found and account pages in every language', async ({ page }) => {
+  // Caddy serves /en/404/ for missing English paths (caddy.spec.ts); here it is opened directly.
+  await page.goto('/en/404')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)
+
+  await page.goto('/en/account')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+  await expect(page.getByRole('heading', { level: 1, name: 'My account' })).toBeVisible()
+  await expect(page).toHaveTitle('My account · Example')
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
 })
 
 test('the page editor previews unsaved changes live', async ({ page }) => {

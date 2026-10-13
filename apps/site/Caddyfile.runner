@@ -6,8 +6,14 @@
 # - /_server-islands/* — personal blocks, rendered by the site's Node server (`SITE_SERVER_URL`);
 # - /api/visitor/*     — forms, bookings, accounts: the API's public role (`VISITOR_API_URL`).
 {
-	admin off
+	# Local only: the runner reloads Caddy after switching builds, so the new build's redirects apply.
+	admin 127.0.0.1:2019
 	auto_https off
+	# Coolify's proxy in front of this Caddy is on the internal network: keep the visitor's address in
+	# X-Forwarded-For (otherwise every visitor looks like the proxy, and shares one rate-limit bucket).
+	servers {
+		trusted_proxies static private_ranges
+	}
 }
 
 :8080 {
@@ -28,6 +34,11 @@
 	# HTML must revalidate so a publish shows up immediately (also behind a CDN).
 	@html path / *.html */
 	header @html Cache-Control "public, max-age=0, must-revalidate"
+
+	# Redirects as real 301/302 answers, from the current build (src/pages/redirects.caddy.ts); reloaded by the runner
+	# after each switch. A glob, so Caddy starts before the first build exists.
+	import /app/apps/site/builds/current/client/redirects*.caddy
+	respond /redirects.caddy 404
 
 	# Drafts: the site's Node server of the current build (editors only; signed preview links).
 	handle /preview* {
@@ -52,8 +63,17 @@
 		file_server
 	}
 
+	# The not-found page in the visitor's language: /en/… gets the build's /en/404/index.html (or /en/404.html), else
+	# /404.html.
 	handle_errors {
-		rewrite * /404.html
-		file_server
+		@language path_regexp language ^/([a-z]{2,3}(?:-[A-Z]{2})?)/
+		handle @language {
+			try_files /{re.language.1}/404/index.html /{re.language.1}/404.html /404.html
+			file_server
+		}
+		handle {
+			rewrite * /404.html
+			file_server
+		}
 	}
 }

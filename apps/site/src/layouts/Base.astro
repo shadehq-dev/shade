@@ -2,9 +2,9 @@
 /**
  * Page shell: SEO tags, theme CSS variables, header, footer.
  */
-import { themeToCss } from '@shadecms/shade/blocks'
+import { fontFacesCss, themeToCss } from '@shadecms/shade/blocks'
 import type { PublicSeo, PublicSiteData } from '@shadecms/shade/schema'
-import { Footer, Header } from '@shadecms/shade/site'
+import { ConsentBanner, Footer, Header, siteWords } from '@shadecms/shade/site'
 import '../styles/base.css'
 import { SHADE_API_URL, SHADE_VISITOR_URL } from 'astro:env/server'
 
@@ -30,6 +30,8 @@ const ogImage = seo.image
 <html lang={locale}>
   <head>
     <meta charset="utf-8" />
+    {/* Outside hosts switched-on plugins load from: the build adds them to this page's Content-Security-Policy. */}
+    {Object.keys(site.contentSources).length > 0 && <meta name="shade-content-sources" content={JSON.stringify(site.contentSources)} />}
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <!-- Where forms post (the API's public role). -->
     <meta name="shade-visitor-api" content={(SHADE_VISITOR_URL || SHADE_API_URL).replace(/\/+$/, '')} />
@@ -64,14 +66,22 @@ const ogImage = seo.image
     <link rel="icon" href="/favicon.ico" />
     <link rel="sitemap" href="/sitemap.xml" />
     <!-- Theme tokens; values are schema-validated in the CMS (hex colours, font stacks). -->
-    <style is:inline set:html={themeToCss(site.theme)} />
+    <style is:inline set:html={fontFacesCss(site.fontFaces) + themeToCss(site.theme)} />
     <slot name="head" />
   </head>
   <body>
+    <a class="skip-link" href="#content">{siteWords(locale).skipToContent}</a>
     <Header site={site} alternates={alternates} />
-    <main data-pagefind-body={noindex ? undefined : true}>
+    <main id="content" tabindex="-1" data-pagefind-body={noindex ? undefined : true}>
       <slot />
     </main>
     <Footer site={site} />
+    {/*
+      The client's own CSS (decision 0018): last, so it wins over the theme and the blocks' styles. `</` is escaped
+      so the text can never close this element (the CMS also refuses `</style`).
+    */}
+    {site.clientCss && <style is:inline data-client-css set:html={site.clientCss.replace(/<\//g, '<\\/')} />}
+    {/* Only while a switched-on plugin needs consent (decision 0027); never in the editor's preview. */}
+    {!preview && site.consent.length > 0 && <ConsentBanner categories={site.consent} locale={locale} />}
   </body>
 </html>

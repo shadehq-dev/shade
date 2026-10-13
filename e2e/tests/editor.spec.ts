@@ -159,11 +159,95 @@ test('builds a list from a collection and binds a block to the item', async ({ p
   await outline(page).locator('[data-block-type="list"]').getByRole('button', { name: 'Add' }).click()
   await picker.getByPlaceholder(/Search/).fill('hero')
   await picker.getByPlaceholder(/Search/).press('Enter')
+  // Only item fields that fit: no page field is an image, and the page's blocks never read as a headline.
+  await expect(page.getByRole('button', { name: 'Show an item field: Image' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Show an item field: Headline' }).click()
+  await expect(page.getByRole('menuitem', { name: 'Content' })).toHaveCount(0)
   await page.getByRole('menuitem', { name: 'Title' }).click()
   await expect(page.getByTestId('bound-field')).toContainText('Title')
 
   await expect(page.getByTestId('autosave-status')).toHaveText(/Saved/, { timeout: 10_000 })
   const draft = await (await page.request.get(`/api/pages/${id}`)).json() as { draft: { content: { type: string, props: Record<string, unknown>, children: { props: Record<string, unknown> }[] }[] } }
   expect(draft.draft.content[0]).toMatchObject({ type: 'list', props: { source: 'collection:pages', parameters: { limit: 12 } }, children: [{ props: { headline: { bind: 'title' } } }] })
+})
+
+test('asks before removing a block with children, from the keyboard too', async ({ page }) => {
+  await newPage(page, 'Remove test')
+  await outline(page).getByRole('button', { name: 'Add block' }).click()
+  const picker = page.getByRole('dialog', { name: 'Add block' })
+  await picker.getByPlaceholder(/Search/).fill('columns')
+  await picker.getByPlaceholder(/Search/).press('Enter')
+  const row = outline(page).locator('[data-block-type="columns"]').first()
+  await expect(row).toBeVisible()
+
+  // Delete on the selected container asks; cancelling keeps it.
+  await row.getByRole('button', { name: /^Columns/ }).first().click()
+  await page.keyboard.press('Delete')
+  const dialog = page.getByRole('dialog', { name: /Remove this .* with its blocks\?/ })
+  await expect(dialog).toBeVisible()
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(row).toBeVisible()
+
+  // The row menu asks too; confirming removes it.
+  await outline(page).getByRole('button', { name: 'Actions for Columns' }).first().click()
+  await page.getByRole('menuitem', { name: 'Remove' }).click()
+  await page.getByRole('dialog', { name: /Remove this .* with its blocks\?/ }).getByRole('button', { name: 'Remove' }).click()
+  await expect(outline(page).locator('[data-block-type="columns"]')).toHaveCount(0)
+})
+
+test('shows a conflict when someone else saved the page meanwhile', async ({ page, context }) => {
+  const id = await newPage(page, 'Conflict test')
+  const other = await context.newPage()
+  await other.goto(`/pages/${id}`)
+
+  // Someone else adds a block and it saves.
+  await outline(other).getByRole('button', { name: 'Add block' }).click()
+  await other.getByRole('dialog', { name: 'Add block' }).getByPlaceholder(/Search/).fill('spacer')
+  await other.getByRole('dialog', { name: 'Add block' }).getByPlaceholder(/Search/).press('Enter')
+  await expect(other.getByTestId('autosave-status')).toHaveText(/Saved/, { timeout: 10_000 })
+
+  // This tab still has the old version: its save is refused, and the dialog offers the ways out.
+  await outline(page).getByRole('button', { name: 'Add block' }).click()
+  await page.getByRole('dialog', { name: 'Add block' }).getByPlaceholder(/Search/).fill('hero')
+  await page.getByRole('dialog', { name: 'Add block' }).getByPlaceholder(/Search/).press('Enter')
+  const conflict = page.getByRole('dialog', { name: 'Someone else saved this page' })
+  await expect(conflict).toBeVisible({ timeout: 10_000 })
+  await expect(conflict.getByRole('button', { name: 'Reload their version' })).toBeVisible()
+  await conflict.getByRole('button', { name: 'Overwrite with mine' }).click()
+  await expect(page.getByTestId('autosave-status')).toHaveText(/Saved/, { timeout: 10_000 })
+  const draft = await (await page.request.get(`/api/pages/${id}`)).json() as { draft: { content: { type: string }[] } }
+  expect(draft.draft.content.map(block => block.type)).toEqual(['hero'])
+  await other.close()
+})
+
+test('saves the canonical URL and finds pages changed since publishing', async ({ page }) => {
+  const id = await newPage(page, `Canoniek ${Date.now()}`)
+  expect((await page.request.post(`/api/pages/${id}/publish`, { data: {} })).ok()).toBe(true)
+  expect((await page.request.patch(`/api/pages/${id}`, { data: { seo: { canonical: 'https://elders.example/origineel' } } })).ok()).toBe(true)
+  const saved = await (await page.request.get(`/api/pages/${id}`)).json() as { seo: { canonical?: string }, latestVersionId: string }
+  expect(saved.seo.canonical).toBe('https://elders.example/origineel')
+  // A draft that is not live yet: the page is "changed since publishing".
+  expect((await page.request.put(`/api/pages/${id}/draft`, { data: { content: [{ id: 'ruimte', type: 'spacer', variant: 'space', props: { size: 'md' } }], baseVersionId: saved.latestVersionId, note: 'Nog niet live' } })).ok()).toBe(true)
+
+  await page.goto('/pages')
+  await page.getByRole('combobox').filter({ hasText: /All/ }).first().click()
+  await page.getByRole('option', { name: 'Changed since publishing' }).click()
+  await expect(page).toHaveURL(/\/pages/)
+  await expect(page.getByRole('row').filter({ hasText: 'Canoniek' }).first()).toContainText('Changes')
+})
+
+test('reorders blocks by dragging them in the outline', async ({ page }) => {
+  const hero = (id: string, headline: string) => ({ id, type: 'hero', variant: 'centered', props: { eyebrow: '', headline, subheadline: '', image: null, primaryLabel: '', primaryLink: null, secondaryLabel: '', secondaryLink: null } })
+  const created = await page.request.post('/api/pages', { data: { title: 'Slepen', slug: `slepen-${Date.now()}`, content: [hero('drag-a', 'Eerste'), hero('drag-b', 'Tweede')] } })
+  expect(created.ok()).toBe(true)
+  const { id } = await created.json() as { id: string }
+  await page.goto(`/pages/${id}`)
+
+  // The second block's handle, dropped on the top half of the first: it goes first.
+  const second = outline(page).locator('[data-block-id="drag-b"] .outline-handle').first()
+  const first = outline(page).locator('[data-block-id="drag-a"]').first()
+  await second.dragTo(first, { targetPosition: { x: 20, y: 4 } })
+  await expect(page.getByTestId('autosave-status')).toHaveText(/Saved/, { timeout: 10_000 })
+  const draft = await (await page.request.get(`/api/pages/${id}`)).json() as { draft: { content: { id: string }[] } }
+  expect(draft.draft.content.map(block => block.id)).toEqual(['drag-b', 'drag-a'])
 })

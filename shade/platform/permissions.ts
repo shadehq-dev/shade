@@ -83,10 +83,12 @@ export function listActions(): string[] {
 
 /**
  * True when `actor` may perform `action`. Anonymous (`null`) actors, unregistered actions and actions of plugins
- * that are off (decision 0011): false.
+ * that are off (decision 0011): false. A read token's actor (`readOnly`) gets only the `….read` actions of its
+ * owner's role, so an admin's read token is not an admin on plugin token routes.
  */
-export function can(actor: Pick<Actor, 'role'> | null | undefined, action: Action): boolean {
+export function can(actor: Pick<Actor, 'role' | 'readOnly'> | null | undefined, action: Action): boolean {
   if (!actor || !isAvailable(action)) return false
+  if (actor.readOnly && !action.endsWith('.read')) return false
   return grants.get(actor.role)?.has(action) ?? false
 }
 

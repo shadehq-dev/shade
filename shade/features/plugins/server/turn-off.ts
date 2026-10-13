@@ -1,4 +1,4 @@
-import { count, desc, eq, getTableName, sql } from 'drizzle-orm'
+import { and, count, desc, eq, getTableName, inArray, sql } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { BlockNode } from '../../../blocks/types'
 import type { ServiceContext } from '../../../platform/context'
@@ -10,6 +10,7 @@ import type { PluginGuard, ShadePlugin } from '../../../platform/plugins/define'
 import { normalizeUuid, toIso } from '../../../platform/service-helpers'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { getCollection } from '../../entries/shared'
+import { isEmailConfigured, languageGroups, sendEmail } from '../../email/server/email'
 import { getEntry, saveEntry, uncheckedEntries } from '../../entries/server/collections'
 import { findBlockUsers } from '../../entries/server/refs'
 import { resolveModel } from '../../entries/server/model'
@@ -121,6 +122,8 @@ function withoutBlocks(tree: BlockNode[], prefix: string): BlockNode[] {
  * - `redirectItemsTo`: every public item page of its collections redirects there (302) while it is off; switching it
  *   on again removes those redirects. A path that redirects to itself is left alone.
  * - Audit `plugins.disable` with the choices.
+ * - Afterwards the other active admins get an email saying who switched it off and what was chosen (decision 0011,
+ *   step 6), in their own admin language. Best effort: without email, or when it fails, the switch still stands.
  */
 export async function turnOffPlugin(ctx: ServiceContext, name: string, input: z.input<typeof TurnOffPluginInput>): Promise<PluginImpact> {
   assertCan(ctx.actor, 'plugins.manage')
@@ -148,17 +151,55 @@ export async function turnOffPlugin(ctx: ServiceContext, name: string, input: z.
   }
   // The item pages' paths, while they still exist.
   const paths = choices.redirectItemsTo ? await itemPagePaths(ctx, pluginNamed(name)) : []
-  await switchPlugin(ctx, name, false, { blocks: choices.blocks, removedFrom, exported: choices.exported ?? false, redirectItemsTo: choices.redirectItemsTo ?? null, redirected: paths.length })
-  if (paths.length) {
-    await ctx.db.transaction(async (tx) => {
-      for (const path of paths) {
-        if (path === choices.redirectItemsTo) continue
-        await putRedirect(tx, ctx, { from: path, to: choices.redirectItemsTo!, status: 302, source: 'plugin', note: pluginRedirectNote(name) })
-      }
-      await recordAudit(tx, ctx, { action: 'redirects.manage', targetType: 'plugin', targetId: name, summary: `Redirected ${paths.length} item page(s) of the ${name} plugin to ${choices.redirectItemsTo}` })
-    })
-  }
+  // The redirects are written in the switch's transaction: switched off with them, or not at all.
+  await switchPlugin(ctx, name, false, { blocks: choices.blocks, removedFrom, exported: choices.exported ?? false, redirectItemsTo: choices.redirectItemsTo ?? null, redirected: paths.length }, async (tx) => {
+    if (!paths.length) return
+    const redirectIds: string[] = []
+    for (const path of paths) {
+      if (path === choices.redirectItemsTo) continue
+      redirectIds.push((await putRedirect(tx, ctx, { from: path, to: choices.redirectItemsTo!, status: 302, source: 'plugin', note: pluginRedirectNote(name) })).id)
+    }
+    await recordAudit(tx, ctx, { action: 'redirects.manage', targetType: 'redirect', summary: `Redirected ${paths.length} item page(s) of the ${name} plugin to ${choices.redirectItemsTo}`, meta: { plugin: name, redirectIds } })
+  })
+  await notifyAdmins(ctx, name, { blocks: choices.blocks, removedFrom, redirectItemsTo: choices.redirectItemsTo ?? null, redirected: paths.length })
   return getPluginImpact(ctx, name)
+}
+
+const OFF_WORDS = {
+  nl: {
+    subject: (plugin: string) => `De plug-in ${plugin} is uitgezet`,
+    body: (who: string, plugin: string, choices: string[]) => [`${who} heeft de plug-in ${plugin} uitgezet.`, '', ...choices, '', 'De gegevens van de plug-in zijn bewaard. Je kunt hem weer aanzetten, exporteren of verwijderen op de pagina Plug-ins in je SHADE-beheer.'],
+    hidden: 'Blokken van de plug-in zijn verborgen; ze komen terug als hij weer aangaat.',
+    removed: (count: number) => `Blokken van de plug-in zijn verwijderd uit ${count} pagina('s) of item(s) (terug te halen uit de geschiedenis).`,
+    redirected: (count: number, to: string) => `${count} itempagina('s) verwijzen door naar ${to}.`
+  },
+  en: {
+    subject: (plugin: string) => `The ${plugin} plugin was switched off`,
+    body: (who: string, plugin: string, choices: string[]) => [`${who} switched off the ${plugin} plugin.`, '', ...choices, '', 'The plugin\'s data is kept. You can switch it on again, export or uninstall it on the Plugins page of your SHADE admin.'],
+    hidden: 'Its blocks are hidden; they come back when it is switched on again.',
+    removed: (count: number) => `Its blocks were removed from ${count} page(s) or item(s) (restorable from history).`,
+    redirected: (count: number, to: string) => `${count} item page(s) redirect to ${to}.`
+  }
+}
+
+/** Tells the other active admins that a plugin was switched off (decision 0011, step 6). Never throws. */
+async function notifyAdmins(ctx: ServiceContext, name: string, done: { blocks: 'hide' | 'remove', removedFrom: number, redirectItemsTo: string | null, redirected: number }): Promise<void> {
+  try {
+    if (!await isEmailConfigured(ctx.db)) return
+    const admins = await ctx.db.select({ id: tables.users.id, email: tables.users.email }).from(tables.users)
+      .where(and(eq(tables.users.role, 'admin'), eq(tables.users.active, true)))
+    const others = admins.filter(admin => admin.id !== ctx.actor?.id).map(admin => admin.email)
+    for (const { language, to } of await languageGroups(ctx.db, others)) {
+      const words = language === 'nl' ? OFF_WORDS.nl : OFF_WORDS.en
+      const choices = [
+        done.blocks === 'remove' ? words.removed(done.removedFrom) : words.hidden,
+        ...(done.redirectItemsTo && done.redirected ? [words.redirected(done.redirected, done.redirectItemsTo)] : [])
+      ]
+      await sendEmail(ctx, { to, subject: words.subject(name), text: words.body(ctx.actor?.name ?? 'SHADE', name, choices).join('\n') }, 'plugins')
+    }
+  } catch (error) {
+    console.error(`[plugins] could not tell the other admins that ${name} was switched off`, error)
+  }
 }
 
 /**
@@ -195,6 +236,16 @@ async function collectPluginData(ctx: ServiceContext, plugin: ShadePlugin): Prom
     collections[collection.slug] = entries
     rows += entries.length
   }
+  // Calendars the plugin owns in the scheduling service (core tables), with their bookings.
+  const calendarRows = await ctx.db.select().from(tables.calendars).where(eq(tables.calendars.source, plugin.name))
+  const bookingRows = calendarRows.length
+    ? await ctx.db.select().from(tables.calendarBookings).where(inArray(tables.calendarBookings.calendarId, calendarRows.map(calendar => calendar.id)))
+    : []
+  if (calendarRows.length) {
+    tablesData[getTableName(tables.calendars)] = calendarRows
+    tablesData[getTableName(tables.calendarBookings)] = bookingRows
+    rows += calendarRows.length + bookingRows.length
+  }
   return {
     rows,
     data: {
@@ -214,6 +265,7 @@ async function collectPluginData(ctx: ServiceContext, plugin: ShadePlugin): Prom
  * - Its tables stay (empty), so switching it on again starts fresh. Its collections' entries are deleted too (with
  *   their versions and translations); their item pages were already gone when it was switched off, redirected
  *   if the admin chose so.
+ * - The plugin's `onUninstall` runs after the backup, before anything is removed; if it throws, nothing is.
  * - Audit `plugins.uninstall` with the backup id.
  */
 export async function uninstallPlugin(ctx: ServiceContext, name: string, input: z.input<typeof UninstallPluginInput>): Promise<PluginBackupSummary> {
@@ -228,9 +280,14 @@ export async function uninstallPlugin(ctx: ServiceContext, name: string, input: 
     const [row] = await tx.select().from(tables.plugins).where(eq(tables.plugins.name, name))
     if (row?.enabled) throw conflict(`Switch the ${name} plugin off before uninstalling it`)
     const [saved] = await tx.insert(tables.pluginBackups).values({ plugin: name, version: plugin.version, rows: backup.rows, data: backup.data, createdBy: userIdOf(ctx) }).returning()
+    // The plugin's own clean-up (decision 0011), with the backup safe; if it fails, nothing is removed.
+    if (plugin.onUninstall) await plugin.onUninstall(Object.create(ctx, { db: { value: tx } }) as ServiceContext)
     const pluginTables = Object.values(plugin.db?.tables ?? {})
     // Together, so references between the plugin's own tables do not get in the way.
     if (pluginTables.length) await tx.execute(sql`truncate ${sql.join(pluginTables.map(table => sql.identifier(getTableName(table))), sql`, `)}`)
+    // Its calendars in the scheduling service; their bookings go with them (cascade). Otherwise a reinstall would find
+    // those times still taken, with no appointment to cancel.
+    await tx.delete(tables.calendars).where(eq(tables.calendars.source, name))
     // Collections: deleting the main rows deletes their versions, items and translations (cascade).
     for (const collection of plugin.collections ?? []) {
       if (getCollection(collection.slug)) await tx.delete(resolveModel(collection.slug).main.table)

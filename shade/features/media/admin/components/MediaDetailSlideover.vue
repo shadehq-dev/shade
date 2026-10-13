@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import type { FocalPoint, Media, MediaUsage } from '../../shared/media'
-import { isImageMime } from '../../shared/media'
+import type { CropMediaInput, FocalPoint, Media, MediaUsage } from '../../shared/media'
+import { ALLOWED_IMAGE_MIME, isImageMime } from '../../shared/media'
 
 /**
  * Media details: preview with focal point, alt text (also in the site's other languages), display name, usage, delete.
@@ -82,6 +82,50 @@ async function save() {
   }
 }
 
+/** Cropping: the cropper replaces the focal point picker until it is done. */
+const cropping = ref(false)
+const cropBusy = ref(false)
+watch(() => props.media?.id, () => {
+  cropping.value = false
+})
+async function crop(rect: CropMediaInput) {
+  const media = props.media
+  if (!media) return
+  cropBusy.value = true
+  try {
+    const updated = await $fetch<Media>(`/api/media/${media.id}/crop`, { method: 'POST', body: rect })
+    toast.add({ title: t('media.crop.done'), color: 'success' })
+    cropping.value = false
+    emit('updated', updated)
+  } catch (error) {
+    toast.add({ title: t('media.crop.failed'), description: apiErrorMessage(error), color: 'error' })
+  } finally {
+    cropBusy.value = false
+  }
+}
+
+/** Replaces the file in place: everything that uses this item shows the new file, with the same alt text. */
+const replaceInput = useTemplateRef<HTMLInputElement>('replaceInput')
+const replacing = ref(false)
+async function replace(files: FileList | null) {
+  const media = props.media
+  const file = files?.[0]
+  if (!media || !file) return
+  replacing.value = true
+  try {
+    const body = new FormData()
+    body.append('file', file)
+    const updated = await $fetch<Media>(`/api/media/${media.id}/replace`, { method: 'POST', body })
+    toast.add({ title: t('media.detail.replaced'), color: 'success' })
+    emit('updated', updated)
+  } catch (error) {
+    toast.add({ title: t('media.detail.replaceFailed'), description: apiErrorMessage(error), color: 'error' })
+  } finally {
+    replacing.value = false
+    if (replaceInput.value) replaceInput.value.value = ''
+  }
+}
+
 async function remove() {
   const media = props.media
   if (!media) return
@@ -136,6 +180,14 @@ defineShortcuts({
             icon="i-lucide-external-link"
           />
         </div>
+        <MediaCropper
+          v-else-if="cropping"
+          :src="media.url"
+          :alt="alt"
+          :busy="cropBusy"
+          @crop="crop"
+          @cancel="cropping = false"
+        />
         <div v-else class="flex flex-col gap-2">
           <MediaFocalPointPicker
             v-model="focal"
@@ -146,6 +198,15 @@ defineShortcuts({
           <p class="text-xs text-muted">
             {{ t('media.detail.focalHelp') }}
           </p>
+          <UButton
+            v-if="can('media.update') && !altOnly && media.mime !== 'image/gif'"
+            :label="t('media.crop.open')"
+            icon="i-lucide-crop"
+            color="neutral"
+            variant="outline"
+            class="self-start"
+            @click="cropping = true"
+          />
         </div>
 
         <UFormField
@@ -192,11 +253,17 @@ defineShortcuts({
           <dt class="text-muted">
             {{ t('media.detail.size') }}
           </dt>
-          <dd>{{ t('media.detail.sizeValue', { width: media.width, height: media.height, kb: Math.round(media.size / 1024) }) }}</dd>
+          <!-- A document has no pixels or generated sizes: only its file size and type. -->
+          <dd v-if="isImageMime(media.mime)">
+            {{ t('media.detail.sizeValue', { width: media.width, height: media.height, kb: Math.round(media.size / 1024) }) }}
+          </dd>
+          <dd v-else>
+            {{ t('media.detail.fileSizeValue', { kb: Math.round(media.size / 1024) }) }}
+          </dd>
           <dt class="text-muted">
             {{ t('media.detail.type') }}
           </dt>
-          <dd>{{ t('media.detail.typeValue', { mime: media.mime, count: media.variants.length }) }}</dd>
+          <dd>{{ isImageMime(media.mime) ? t('media.detail.typeValue', { mime: media.mime, count: media.variants.length }) : t('media.detail.fileTypeValue', { mime: media.mime }) }}</dd>
           <dt class="text-muted">
             {{ t('media.detail.uploaded') }}
           </dt>
@@ -241,10 +308,30 @@ defineShortcuts({
           :label="t('common.actions.delete')"
           @click="remove"
         />
+        <template v-if="can('media.update') && can('media.upload')">
+          <input
+            ref="replaceInput"
+            type="file"
+            class="sr-only"
+            :accept="media && isImageMime(media.mime) ? ALLOWED_IMAGE_MIME.join(',') : 'application/pdf'"
+            :aria-label="t('media.detail.replace')"
+            data-testid="media-replace-input"
+            @change="replace(($event.target as HTMLInputElement).files)"
+          >
+          <UButton
+            color="neutral"
+            variant="outline"
+            icon="i-lucide-replace"
+            :label="t('media.detail.replace')"
+            :loading="replacing"
+            class="ms-auto"
+            @click="replaceInput?.click()"
+          />
+        </template>
         <UButton
           v-if="can('media.update')"
           :label="t('common.actions.save')"
-          class="ms-auto"
+          class="ms-2"
           :loading="saving"
           :disabled="!dirty"
           @click="save"
