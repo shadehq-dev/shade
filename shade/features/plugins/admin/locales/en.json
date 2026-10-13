@@ -45,7 +45,7 @@
       "dataKeptHelp": "Nothing is deleted. | 1 record stays in the database. | {count} records stay in the database.",
       "confirm": "Type {name} to confirm",
       "redirect": "Send visitors of its page there instead | Send visitors of its {count} pages there instead",
-      "redirectHelp": "A page of the site, e.g. / or /shop. Temporary: switching the plugin on again removes these redirects. Empty: no redirects."
+      "redirectHelp": "Prefilled with the home page. A page of the site, e.g. / or /shop, or a full web address. Temporary: switching the plugin on again removes these redirects. Empty: its pages show the not-found page."
     },
     "uninstall": {
       "open": "Uninstall",

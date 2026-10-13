@@ -6,9 +6,12 @@ import { Id, ListQuery, Timestamp } from '../../../platform/common'
  * item pages keep working links. The site build turns them into redirect pages.
  */
 
-/** A site path: starts with `/`, no host, no query or fragment, no `..`. Stored without a trailing slash. */
+/**
+ * A site path: starts with `/`, no host, no query or fragment, no `..`. Stored without a trailing slash. Written as
+ * visitors see it (`/café`), so no `%` codes: the site build decodes paths and could not match an encoded one.
+ */
 export const RedirectPath = z.string().trim().min(1).max(500)
-  .regex(/^\/[^\s?#]*$/, 'A path starting with /, without spaces, ? or #')
+  .regex(/^\/[^\s?#%]*$/, 'A path starting with /, without spaces, ?, # or %')
   .refine(path => !path.split('/').includes('..'), 'No .. in paths')
   .transform(path => (path.length > 1 ? path.replace(/\/+$/, '') : path))
 
@@ -28,6 +31,11 @@ export const Redirect = z.object({
   /** Who made it: an editor, a page rename, or a plugin that was switched off. */
   source: RedirectSource,
   note: z.string().nullable(),
+  /**
+   * The target is a path of this site where no page is published (unpublished, deleted or mistyped), so visitors end
+   * on the not-found page. The redirect is kept; the editor decides (decision 0012). Always false for a web address.
+   */
+  targetOffline: z.boolean(),
   createdAt: Timestamp
 })
 export type Redirect = z.infer<typeof Redirect>

@@ -21,7 +21,8 @@ describe('caddyRedirects', () => {
       { from: '/contact', to: '/elders', status: 301 },
       { from: '/', to: '/home', status: 301 },
       { from: '/a b', to: '/c', status: 301 },
-      { from: '/x', to: '/{path}', status: 301 }
+      { from: '/x', to: '/{path}', status: 301 },
+      { from: '/50%25', to: '/c', status: 301 }
     ], new Set(['/contact']))
     expect(out.split('\n').filter(line => line && !line.startsWith('#'))).toEqual([])
   })

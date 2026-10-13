@@ -40,20 +40,21 @@ UI wording, missing filters, test gaps, stale comments and edge cases. They are 
 
 | Feature | Points | Feature | Points |
 | --- | --- | --- | --- |
-| [AI assistants](features/ai.md#open-points) | 10 | [Media](features/media.md#open-points) | 10 |
-| [Analytics](features/analytics.md#open-points) | 8 | [Pages](features/pages.md#open-points) | 11 |
-| [API tokens](features/api-tokens.md#open-points) | 6 | [Payments](features/payments.md#open-points) | 10 |
-| [Appointments](features/appointments.md#open-points) | 12 | [Plugins](features/plugins.md#open-points) | 9 |
-| [Audit log](features/audit.md#open-points) | 7 | [Publishing](features/publishing.md#open-points) | 8 |
-| [Collections](features/collections.md#open-points) | 8 | [Redirects](features/redirects.md#open-points) | 8 |
-| — | — | [Request protection](features/protection.md#open-points) | 11 |
-| [Data sources](features/data-sources.md#open-points) | 11 | [Scheduling](features/scheduling.md#open-points) | 9 |
-| [Drafts and history](features/versions.md#open-points) | 12 | [Shop](features/shop.md#open-points) | 14 |
-| [Email](features/email.md#open-points) | 12 | [Signing in](features/sign-in.md#open-points) | 8 |
-| [Field types](features/fields.md#open-points) | 10 | [Theme and settings](features/theme.md#open-points) | 10 |
-| [Forms](features/forms.md#open-points) | 8 | [Users and roles](features/users.md#open-points) | 9 |
-| [Header and footer](features/layout.md#open-points) | 7 | [Visitor accounts](features/visitors.md#open-points) | 9 |
-| [Languages](features/languages.md#open-points) | 9 | [The website](features/website.md#open-points) | 11 |
+| [AI assistants](features/ai.md#open-points) | 8 | [Pages](features/pages.md#open-points) | 10 |
+| [Analytics](features/analytics.md#open-points) | 3 | [Payments](features/payments.md#open-points) | 9 |
+| [API tokens](features/api-tokens.md#open-points) | 5 | [Personal data](features/privacy.md#open-points) | 4 |
+| [Appointments](features/appointments.md#open-points) | 11 | [Plugins](features/plugins.md#open-points) | 7 |
+| [Audit log](features/audit.md#open-points) | 6 | [Redirects](features/redirects.md#open-points) | 1 |
+| [Collections](features/collections.md#open-points) | 7 | [Request protection](features/protection.md#open-points) | 11 |
+| [Consent banner](features/consent.md#open-points) | 2 | [Retention](features/retention.md#open-points) | 3 |
+| [Data sources](features/data-sources.md#open-points) | 10 | [Scheduling](features/scheduling.md#open-points) | 9 |
+| [Drafts and history](features/versions.md#open-points) | 12 | [Shop](features/shop.md#open-points) | 13 |
+| [Email](features/email.md#open-points) | 11 | [Signing in](features/sign-in.md#open-points) | 6 |
+| [Field types](features/fields.md#open-points) | 9 | [The website](features/website.md#open-points) | 6 |
+| [Forms](features/forms.md#open-points) | 6 | [Theme and settings](features/theme.md#open-points) | 10 |
+| [Header and footer](features/layout.md#open-points) | 7 | [Users and roles](features/users.md#open-points) | 7 |
+| [Languages](features/languages.md#open-points) | 9 | [Visitor accounts](features/visitors.md#open-points) | 8 |
+| [Media](features/media.md#open-points) | 10 | — | — |
 
 ## Fixed
 
@@ -148,3 +149,7 @@ Items keep their numbers when they are fixed, so references to them stay valid.
 - 0008 (section 4) The layout was edited without seeing it: the header and footer editors now have a live preview of
   the site with the unsaved changes; layout publishes on its own (decision 0008, updated).
 - 0019 (section 4) Out of step through the section 3 gaps (language, VAT): all of section 3 is fixed.
+- Section 5, Redirects and Publishing: edit button, translated type, note, a refused redirect from a live page's path,
+  **No page here** for targets without a page (decision: keep and flag), `%` paths refused (they broke the build),
+  deleted pages' paths forgotten, plugin redirects atomic and audited; interrupted deploys read as failed,
+  `DEPLOY_MAX_WAIT_MS`, polling capped, and a Playwright test for the deploy status.

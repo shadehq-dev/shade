@@ -45,7 +45,7 @@
       "dataKeptHelp": "Er wordt niets verwijderd. | 1 record blijft in de database. | {count} records blijven in de database.",
       "confirm": "Typ {name} om te bevestigen",
       "redirect": "Stuur bezoekers van de pagina hierheen | Stuur bezoekers van de {count} pagina's hierheen",
-      "redirectHelp": "Een pagina van de site, bijvoorbeeld / of /winkel. Tijdelijk: als je de plugin weer aanzet, verdwijnen deze doorverwijzingen. Leeg: geen doorverwijzingen."
+      "redirectHelp": "Standaard de homepage. Een pagina van de site, bijvoorbeeld / of /winkel, of een volledig webadres. Tijdelijk: als je de plugin weer aanzet, verdwijnen deze doorverwijzingen. Leeg: de pagina's tonen de pagina niet gevonden."
     },
     "uninstall": {
       "open": "Verwijderen",

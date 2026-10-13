@@ -1,5 +1,6 @@
 {
   "A path cannot redirect to itself": "Een adres kan niet naar zichzelf doorverwijzen",
+  "A published page lives at this path: change or unpublish the page first": "Op dit pad staat een gepubliceerde pagina: wijzig of depubliceer die pagina eerst",
   "A request with this Idempotency-Key is still running": "Een verzoek met deze Idempotency-Key loopt nog",
   "A user with this email already exists": "Er is al een gebruiker met dit e-mailadres",
   "A valid API token is required": "Een geldig API-token is nodig",

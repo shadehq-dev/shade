@@ -11,6 +11,11 @@
     "removeTitle": "De doorverwijzing van {from} verwijderen?",
     "removeLabel": "Doorverwijzing van {from} verwijderen",
     "removeFailed": "De doorverwijzing kon niet worden verwijderd",
+    "editTitle": "Doorverwijzing van {from} bewerken",
+    "editLabel": "Doorverwijzing van {from} bewerken",
+    "noteHelp": "Optioneel: waarom hij bestaat, voor andere redacteuren.",
+    "offline": "Geen pagina",
+    "offlineHelp": "Op dit adres staat geen gepubliceerde pagina, dus bezoekers komen op de pagina niet gevonden. Publiceer de pagina opnieuw of wijzig het doel.",
     "fromHelp": "Het oude adres, een pad op deze site.",
     "toHelp": "Een pad op deze site of een volledig webadres.",
     "columns": {
@@ -18,7 +23,8 @@
       "to": "Naar",
       "status": "Soort",
       "source": "Gemaakt door",
-      "created": "Gemaakt"
+      "created": "Gemaakt",
+      "note": "Notitie"
     },
     "status": {
       "301": "Blijvend verhuisd (301)",

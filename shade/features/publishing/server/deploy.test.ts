@@ -116,4 +116,26 @@ describe.skipIf(!TEST_DATABASE_URL)('deploy trigger', () => {
     const after = (await listDeploys(ctx('admin'), { page: 1, perPage: 5 } as never)).items
     expect(after.map(item => item.buildStatus)).toEqual(['succeeded', null, 'failed'])
   })
+
+  it('reads a deploy cut off during its webhook call as failed', async () => {
+    const ctx: ServiceContext = {
+      db: test.db,
+      actor: { id: SYSTEM_ACTOR_ID, role: 'editor', name: 'Editor' },
+      via: 'admin',
+      get storage(): never {
+        throw new Error('unused')
+      },
+      deploy: { request: () => {}, flush: async () => {} },
+      hooks: noopHooks
+    }
+    await test.db.insert(tables.deploys).values([
+      { status: 'pending', reasons: ['before a restart'], createdAt: new Date(Date.now() - 5 * 60_000) },
+      { status: 'pending', reasons: ['under way'], createdAt: new Date() }
+    ])
+    const items = (await listDeploys(ctx, { page: 1, perPage: 5 } as never)).items
+    expect(items.map(item => [item.reasons[0], item.status, item.error])).toEqual([
+      ['under way', 'pending', null],
+      ['before a restart', 'failed', 'Interrupted: the CMS stopped during the webhook call']
+    ])
+  })
 })

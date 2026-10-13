@@ -151,16 +151,15 @@ export async function turnOffPlugin(ctx: ServiceContext, name: string, input: z.
   }
   // The item pages' paths, while they still exist.
   const paths = choices.redirectItemsTo ? await itemPagePaths(ctx, pluginNamed(name)) : []
-  await switchPlugin(ctx, name, false, { blocks: choices.blocks, removedFrom, exported: choices.exported ?? false, redirectItemsTo: choices.redirectItemsTo ?? null, redirected: paths.length })
-  if (paths.length) {
-    await ctx.db.transaction(async (tx) => {
-      for (const path of paths) {
-        if (path === choices.redirectItemsTo) continue
-        await putRedirect(tx, ctx, { from: path, to: choices.redirectItemsTo!, status: 302, source: 'plugin', note: pluginRedirectNote(name) })
-      }
-      await recordAudit(tx, ctx, { action: 'redirects.manage', targetType: 'plugin', targetId: name, summary: `Redirected ${paths.length} item page(s) of the ${name} plugin to ${choices.redirectItemsTo}` })
-    })
-  }
+  // The redirects are written in the switch's transaction: switched off with them, or not at all.
+  await switchPlugin(ctx, name, false, { blocks: choices.blocks, removedFrom, exported: choices.exported ?? false, redirectItemsTo: choices.redirectItemsTo ?? null, redirected: paths.length }, async (tx) => {
+    if (!paths.length) return
+    for (const path of paths) {
+      if (path === choices.redirectItemsTo) continue
+      await putRedirect(tx, ctx, { from: path, to: choices.redirectItemsTo!, status: 302, source: 'plugin', note: pluginRedirectNote(name) })
+    }
+    await recordAudit(tx, ctx, { action: 'redirects.manage', targetType: 'plugin', targetId: name, summary: `Redirected ${paths.length} item page(s) of the ${name} plugin to ${choices.redirectItemsTo}` })
+  })
   await notifyAdmins(ctx, name, { blocks: choices.blocks, removedFrom, redirectItemsTo: choices.redirectItemsTo ?? null, redirected: paths.length })
   return getPluginImpact(ctx, name)
 }

@@ -10,7 +10,13 @@ import { pageOf, toIso, toIsoOrNull } from '../../../platform/service-helpers'
 import { recordAudit } from '../../audit/server/audit'
 import { readSiteSettings } from '../../settings/server/settings'
 
-/** Deploy log, newest first. Permission: `deploy.read`. */
+/**
+ * A webhook call takes at most 10 seconds; a deploy still `pending` a minute after it started was cut off (the CMS
+ * stopped during the call). It is shown as failed, so the admin stops waiting for it.
+ */
+const INTERRUPTED_AFTER_MS = 60_000
+
+/** Deploy log, newest first; an interrupted deploy reads as failed. Permission: `deploy.read`. */
 export async function listDeploys(ctx: ServiceContext, query: ListQuery): Promise<Paginated<Deploy>> {
   assertCan(ctx.actor, 'deploy.read')
   const parsed = parseInput(ListQuery, query)
@@ -19,13 +25,14 @@ export async function listDeploys(ctx: ServiceContext, query: ListQuery): Promis
     ctx.db.select().from(tables.deploys).orderBy(desc(tables.deploys.createdAt)).limit(limit).offset(offset),
     ctx.db.select({ value: count() }).from(tables.deploys)
   ])
+  const interrupted = (row: typeof rows[number]) => row.status === 'pending' && Date.now() - row.createdAt.getTime() > INTERRUPTED_AFTER_MS
   return {
     items: rows.map(row => ({
       id: row.id,
-      status: row.status,
+      status: interrupted(row) ? 'failed' : row.status,
       reasons: row.reasons,
       responseStatus: row.responseStatus,
-      error: row.error,
+      error: interrupted(row) ? 'Interrupted: the CMS stopped during the webhook call' : row.error,
       requestedById: row.requestedById,
       createdAt: toIso(row.createdAt),
       finishedAt: toIsoOrNull(row.finishedAt),

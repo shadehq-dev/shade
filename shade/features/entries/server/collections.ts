@@ -7,7 +7,7 @@ import type { FieldDescriptor } from '../shared/fields'
 import type { PublicMedia } from '../../publishing/shared/public'
 import type { Action } from '../../../platform/actions'
 import { ListQuery, type Paginated, type ValidationIssue } from '../../../platform/common'
-import { and, asc, count, desc, eq, getTableColumns, inArray, type SQL } from 'drizzle-orm'
+import { and, asc, count, desc, eq, getTableColumns, inArray, like, type SQL } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { ServiceContext } from '../../../platform/context'
 import { conflict, notFound, parseInput, validation } from '../../../platform/errors'
@@ -651,6 +651,8 @@ async function remove(ctx: ServiceContext, model: Model, id: string, hooks: bool
     title = titleOf(model, data!)
     wasLive = model.drafts ? !!row.publishedVersionId : true
     await tx.delete(model.main.table).where(eq(idColumn(model), key))
+    // Where it was last public is no longer needed: nothing can move it any more (decision 0012).
+    await tx.delete(tables.publicPaths).where(like(tables.publicPaths.key, `${key}:%`))
     await recordAudit(tx, ctx, {
       action: `collections.${slug}.delete`,
       targetType: slug,

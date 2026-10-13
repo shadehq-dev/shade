@@ -4,8 +4,9 @@ import type { Paginated } from '../../../../platform/common'
 
 /**
  * The site's deploy status in the sidebar, with the recent deploys and "Deploy now".
- * - Loads the last deploys on mount; polls every 10 s while the latest is `pending`, and for two minutes after a
- *   publish or "Deploy now" (deploys are debounced on the server, so one may still be on its way).
+ * - Loads the last deploys on mount; polls every 10 s while the latest is `pending` or sent and not yet reported
+ *   (for 15 minutes after it was sent: a builder such as a Coolify webhook never reports), and for two minutes
+ *   after a publish or "Deploy now" (deploys are debounced on the server, so one may still be on its way).
  * - The popover lists the recent deploys with their reasons, time and error.
  * - "Site up to date" only once the builder reported a successful build (`buildStatus`, the site runner does); a
  *   deploy that was sent but not reported shows "Sent to the builder", and a failed build "Build failed".
@@ -20,6 +21,8 @@ const deploys = ref<Deploy[]>([])
 const latest = computed(() => deploys.value[0] ?? null)
 const busy = ref(false)
 let watchUntil = 0
+/** How long a sent deploy is watched for the builder's report; a builder that never reports is not polled forever. */
+const REPORT_WAIT_MS = 15 * 60_000
 let timer: ReturnType<typeof setTimeout> | undefined
 
 async function load() {
@@ -34,7 +37,9 @@ async function load() {
 
 function schedule() {
   if (timer) clearTimeout(timer)
-  const waiting = latest.value?.status === 'pending' || (latest.value?.status === 'sent' && !latest.value.buildStatus)
+  const deploy = latest.value
+  const unreported = deploy?.status === 'sent' && !deploy.buildStatus && Date.now() - new Date(deploy.createdAt).getTime() < REPORT_WAIT_MS
+  const waiting = deploy?.status === 'pending' || unreported
   if (waiting || Date.now() < watchUntil) timer = setTimeout(() => void load(), 10_000)
 }
 
