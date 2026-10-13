@@ -41,7 +41,7 @@ UI wording, missing filters, test gaps, stale comments and edge cases. They are 
 | Feature | Points | Feature | Points |
 | --- | --- | --- | --- |
 | [AI assistants](features/ai.md#open-points) | 1 | [Pages](features/pages.md#open-points) | 2 |
-| [Appointments](features/appointments.md#open-points) | 2 | [Payments](features/payments.md#open-points) | 8 |
+| [Appointments](features/appointments.md#open-points) | 2 | [Payments](features/payments.md#open-points) | 1 |
 | [Collections](features/collections.md#open-points) | 3 | [Plugins](features/plugins.md#open-points) | 1 |
 | [Consent banner](features/consent.md#open-points) | 1 | [Redirects](features/redirects.md#open-points) | 1 |
 | [Data sources](features/data-sources.md#open-points) | 2 | [Scheduling](features/scheduling.md#open-points) | 1 |
@@ -210,3 +210,7 @@ Items keep their numbers when they are fixed, so references to them stay valid.
   the last bookable one; slot and appointment written in one transaction; overlapping periods refused, past closed
   days dropped, no 23:59–23:59 period; a plugin keeps to its own calendar; the recipients help text and the
   business emails' language corrected.
+- Section 5, Payments: *Remove key* on the screen; status and plugin filters; a refund Mollie made without a record
+  is taken over from Mollie (on refunds and webhooks); two checkouts with one key at once give one payment; the shop's
+  refund reason fits the service's 255 characters; replacing or removing the key warns while payments still need it
+  (decision 3).
