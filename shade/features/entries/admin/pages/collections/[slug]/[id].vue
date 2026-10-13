@@ -124,21 +124,34 @@ function onChange(value: Record<string, unknown>) {
 
 useUnsavedGuard(dirty)
 
+/**
+ * Someone else saved meanwhile: the same three ways out as in the page editor. Reload their version (yours is lost),
+ * overwrite theirs with yours (a save on top of their version: theirs stays in the history), or copy yours first.
+ */
+const conflictOpen = ref(false)
+async function reloadTheirs() {
+  conflictOpen.value = false
+  dirty.value = false
+  await load()
+}
+async function overwriteWithMine() {
+  conflictOpen.value = false
+  const path = isSingleton.value ? `/api/collections/${slug}/singleton` : entryPath.value
+  const theirs = await $fetch<Entry>(path, { query: language.value ? { locale: language.value } : {} })
+  if (entry.value) entry.value = { ...entry.value, meta: { ...entry.value.meta, latestVersionId: theirs.meta.latestVersionId } }
+  await save()
+}
+async function copyMine() {
+  await navigator.clipboard.writeText(JSON.stringify(data.value, null, 2))
+  toast.add({ title: t('entries.edit.conflict.copied'), color: 'success' })
+}
+
 /** Shows issues next to their fields, or a toast for everything else. Returns true when it was a conflict. */
 async function handleSaveError(error: unknown, action: 'save' | 'publish'): Promise<void> {
   const failed = action === 'save' ? t('entries.edit.saveFailed') : t('entries.edit.publishFailed')
   const api = apiErrorOf(error)
   if (api?.code === 'CONFLICT' && /changed by someone else/.test(api.message)) {
-    const reload = await confirm({
-      title: t('entries.edit.conflict.title'),
-      description: t('entries.edit.conflict.description'),
-      confirmLabel: t('entries.edit.conflict.reload'),
-      danger: true
-    })
-    if (reload) {
-      dirty.value = false
-      await load()
-    }
+    conflictOpen.value = true
     return
   }
   if (api?.issues?.length) {
@@ -223,6 +236,12 @@ async function remove() {
 async function onRestored() {
   dirty.value = false
   await load()
+}
+
+/** Before a restore: unsaved changes would be replaced by the restored version, so ask first. */
+async function confirmBeforeRestore(): Promise<boolean> {
+  if (!dirty.value) return true
+  return confirm({ title: t('app.unsaved.title'), description: t('entries.edit.restoreUnsaved'), confirmLabel: t('entries.edit.restoreAnyway'), danger: true })
 }
 
 defineShortcuts({
@@ -348,8 +367,28 @@ const moreActions = computed<DropdownMenuItem[]>(() => [
         :can-restore="verb('update')"
         :fields="collection?.fields"
         :language="language"
+        :before-restore="confirmBeforeRestore"
         @restored="onRestored"
       />
+      <UModal v-model:open="conflictOpen" :title="t('entries.edit.conflict.title')" :description="t('entries.edit.conflict.description')">
+        <template #footer>
+          <div class="flex w-full flex-wrap justify-end gap-2">
+            <UButton
+              color="neutral"
+              variant="ghost"
+              :label="t('entries.edit.conflict.copy')"
+              @click="copyMine"
+            />
+            <UButton
+              color="neutral"
+              variant="outline"
+              :label="t('entries.edit.conflict.reload')"
+              @click="reloadTheirs"
+            />
+            <UButton :label="t('entries.edit.conflict.overwrite')" @click="overwriteWithMine" />
+          </div>
+        </template>
+      </UModal>
     </template>
   </UDashboardPanel>
 

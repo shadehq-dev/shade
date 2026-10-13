@@ -17,6 +17,15 @@ describe('diffBlocks', () => {
     ])
   })
 
+  it('does not call blocks moved when only a block before them was added or removed', () => {
+    const before = [block('a'), block('b'), block('c')]
+    const after = [block('new'), block('a'), block('c')]
+    expect(diffBlocks(before, after).map(change => `${change.kind} ${change.block.id}`)).toEqual(['added new', 'removed b'])
+    // Into another parent is a move.
+    const nested = [block('s', {}, [block('a')]), block('c')]
+    expect(diffBlocks([block('s'), block('a'), block('c')], nested).map(change => `${change.kind} ${change.block.id}`)).toEqual(['moved a'])
+  })
+
   it('sees nested changes and style changes, and nothing when equal', () => {
     const before = [block('s', {}, [block('x', { size: 'sm' })])]
     const after = [block('s', {}, [{ ...block('x', { size: 'sm' }), variant: 'split' }])]

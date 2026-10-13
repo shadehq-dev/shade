@@ -98,32 +98,6 @@
       },
       "canonicalHelp": "Only when this content has its main address elsewhere; search engines then list that address. Usually empty."
     },
-    "history": {
-      "title": "Version history",
-      "latest": "· latest",
-      "unknownAuthor": "Unknown",
-      "published": "Published",
-      "restore": "Restore",
-      "loading": "Loading…",
-      "savedVersion": "Saved version",
-      "noBlocks": "No blocks",
-      "loadOlder": "Load older versions",
-      "empty": "No versions yet.",
-      "loadFailed": "Could not load the history",
-      "versionLoadFailed": "Could not load this version",
-      "restoreConfirm": {
-        "title": "Restore this version?",
-        "description": "A copy of the version from {date} becomes the newest draft. Nothing is published, and no history is lost."
-      },
-      "restored": "Version restored",
-      "restoredDescription": "It is now the latest draft.",
-      "conflict": "Someone else saved in the meantime",
-      "conflictDescription": "Reload the page to see their changes, then try again.",
-      "restoreFailed": "Could not restore this version",
-      "compare": "Changes since this version",
-      "compareNone": "Same as the latest version.",
-      "blocksInVersion": "Blocks in this version"
-    },
     "editor": {
       "seoTitle": "Edit page",
       "pageFallback": "Page",

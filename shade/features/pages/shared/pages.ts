@@ -72,6 +72,8 @@ export const PageVersion = z.object({
   id: Id,
   pageId: Id,
   content: BlockTree,
+  /** The whole page as this version has it (title, slug, SEO, item template, content): the history compares it. */
+  data: z.record(z.string(), z.unknown()),
   authorId: Id.nullable(),
   authorName: z.string().nullable(),
   note: z.string().nullable(),
@@ -80,7 +82,7 @@ export const PageVersion = z.object({
 export type PageVersion = z.infer<typeof PageVersion>
 
 /** Version without content, for history lists. */
-export const PageVersionSummary = PageVersion.omit({ content: true }).extend({
+export const PageVersionSummary = PageVersion.omit({ content: true, data: true }).extend({
   isPublished: z.boolean()
 })
 export type PageVersionSummary = z.infer<typeof PageVersionSummary>

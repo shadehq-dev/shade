@@ -14,7 +14,9 @@
       "analyticsVisitors": "Statistieken: een bezoeker herkennen",
       "analyticsVisitorsHelp": "Bezoekers worden maar één dag herkend; de dag erna is er niets meer dat bezoeken aan hen koppelt.",
       "expiredTokens": "Verlopen API-tokens",
-      "expiredTokensHelp": "Geteld vanaf de dag dat de token verliep; tot dan staat hij als verlopen in de lijst."
+      "expiredTokensHelp": "Geteld vanaf de dag dat de token verliep; tot dan staat hij als verlopen in de lijst.",
+      "versions": "Oude versies van pagina's en items",
+      "versionsHelp": "Geteld vanaf het moment dat de versie werd opgeslagen. De nieuwste en de gepubliceerde versie blijven altijd bewaard."
     }
   }
 }

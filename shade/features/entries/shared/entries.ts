@@ -107,7 +107,9 @@ export type SaveEntryInput = z.infer<typeof SaveEntryInput>
 
 export const PublishEntryInput = z.object({
   /** Version to publish; default the latest. */
-  versionId: Id.optional()
+  versionId: Id.optional(),
+  /** Why it is published ("Prices for 2027"): kept with the publish entry in the audit log (decision 18). */
+  note: z.string().trim().max(200).optional()
 })
 export type PublishEntryInput = z.infer<typeof PublishEntryInput>
 

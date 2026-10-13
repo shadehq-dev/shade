@@ -88,13 +88,44 @@
       "deleteFailed": "Verwijderen is mislukt",
       "conflict": {
         "title": "Iemand anders heeft dit item opgeslagen",
-        "description": "Laad hun versie opnieuw (je niet-opgeslagen wijzigingen gaan verloren), of bewerk verder en neem je wijzigingen eerst over.",
-        "reload": "Hun versie laden"
+        "description": "Je wijzigingen zijn niet opgeslagen. Laad hun versie (je wijzigingen gaan verloren), overschrijf die met de jouwe (die van hen blijft in de geschiedenis) of kopieer de jouwe eerst.",
+        "reload": "Hun versie laden",
+        "overwrite": "Overschrijven met de mijne",
+        "copy": "Mijn inhoud kopiëren",
+        "copied": "Je inhoud staat op het klembord"
       },
       "language": "Taal",
       "hiddenLanguage": "{language} (verborgen)",
       "missingTitle": "Alle tekst is vertaald naar het {language} | 1 tekst is nog niet vertaald naar het {language} | {count} teksten zijn nog niet vertaald naar het {language}",
-      "missingDescription": "Op de site staat daar de tekst in het {language} tot je ze vertaalt."
+      "missingDescription": "Op de site staat daar de tekst in het {language} tot je ze vertaalt.",
+      "restoreUnsaved": "Je niet-opgeslagen wijzigingen worden vervangen door de teruggezette versie. Sla eerst op om ze in de geschiedenis te houden.",
+      "restoreAnyway": "Toch terugzetten"
+    },
+    "history": {
+      "title": "Versiegeschiedenis",
+      "latest": "· nieuwste",
+      "unknownAuthor": "Onbekend",
+      "published": "Gepubliceerd",
+      "restore": "Terugzetten",
+      "loading": "Laden…",
+      "savedVersion": "Opgeslagen versie",
+      "noBlocks": "Geen blokken",
+      "loadOlder": "Oudere versies laden",
+      "empty": "Nog geen versies.",
+      "loadFailed": "Kan de geschiedenis niet laden",
+      "versionLoadFailed": "Kan deze versie niet laden",
+      "restoreConfirm": {
+        "title": "Deze versie terugzetten?",
+        "description": "Een kopie van de versie van {date} wordt het nieuwste concept. Er wordt niets gepubliceerd en er gaat geen geschiedenis verloren."
+      },
+      "restored": "Versie teruggezet",
+      "restoredDescription": "Dit is nu het nieuwste concept.",
+      "conflict": "Iemand anders heeft intussen opgeslagen",
+      "conflictDescription": "Laad de pagina opnieuw om de wijzigingen te zien en probeer het daarna nog eens.",
+      "restoreFailed": "Kan deze versie niet terugzetten",
+      "compare": "Wijzigingen sinds deze versie",
+      "compareNone": "Gelijk aan de nieuwste versie.",
+      "blocksInVersion": "Blokken in deze versie"
     }
   }
 }
