@@ -75,7 +75,8 @@ The **Contact form** block (type `contact-form.form`, category form) renders:
 - The field labels and status texts follow the page's language: Dutch for `nl…` pages, English for every other
   language. The headline, intro, button label, success message and consent label are the editor's own text.
 - An optional consent checkbox (shown only when **Consent checkbox label** is filled in). The browser requires it to
-  be ticked, but its value is not sent to the server.
+  be ticked and sends its text; the server refuses a message from that block without it (VALIDATION) and keeps
+  the text and time with the message, shown under it in the inbox ("Consent given: …").
 - Variants: **Stacked** (default) and **Card** (the form in a bordered surface). Styling uses theme CSS variables
   only (see [theme](theme.md)).
 
@@ -208,7 +209,7 @@ Code in `shade/plugins/contact-form/`:
 - **No export from the inbox.** The only export is the plugin-level JSON export on the Plugins screen (admins only).
 - **MCP tool not reachable.** `contact_form_list_submissions` is `admin-only` and so not registered anywhere today.
   It only serves as an example of the manifest (`docs/plugins.md` uses its name in the naming table).
-- **Consent is not recorded.** The consent checkbox is enforced only in the browser; nothing is sent or stored.
+- **The consent text is kept as sent**, not compared with the block's label (a translated page shows another text).
 - **Recipients setting is not checked for valid addresses.** Any non-empty text completes the setup. Invalid
   addresses are skipped silently when mailing, so a typo can mean no email goes out at all. The help text says
   "separated by commas", but semicolons, spaces and new lines also work.

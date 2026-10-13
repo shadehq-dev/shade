@@ -16,7 +16,8 @@
         "confirm": "Verwijderen",
         "done": "Inzending verwijderd",
         "failed": "De inzending kon niet worden verwijderd"
-      }
+      },
+      "consent": "Toestemming"
     }
   }
 }

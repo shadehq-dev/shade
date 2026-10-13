@@ -197,6 +197,7 @@ test('a visitor sends a message with the contact form', async ({ page }) => {
   await form.getByLabel('Naam').fill('Ann de Vries')
   await form.getByLabel('E-mail').fill('ann@example.test')
   await form.getByLabel('Bericht').fill('Zijn jullie zaterdag open?')
+  await form.getByLabel('Ik ga akkoord met de privacyverklaring.').check()
   // People take a moment to fill in a form; faster is treated as a bot.
   await page.waitForTimeout(3100)
   await form.getByRole('button', { name: 'Verstuur' }).click()
@@ -211,6 +212,8 @@ test('a visitor sends a message with the contact form', async ({ page }) => {
   const inbox = await (await page.request.get(`${api}/api/plugins/contact-form/submissions`)).json() as { items: { name: string, pageId: string | null }[] }
   expect(inbox.items).toMatchObject([{ name: 'Ann de Vries' }])
   expect(inbox.items[0]!.pageId).not.toBeNull()
+  // The consent is kept with the message: the text the visitor ticked, and when (known issue 2.8).
+  expect(inbox.items[0]).toMatchObject({ consent: { text: 'Ik ga akkoord met de privacyverklaring.', at: expect.any(String) } })
 })
 
 test('a visitor books an appointment at a free time', async ({ page }) => {
@@ -356,6 +359,7 @@ test('a customer buys from the shop and pays', async ({ page }) => {
   await cart.getByLabel('Straat en huisnummer').fill('Voorbeeldstraat 1')
   await cart.getByLabel('Postcode').fill('1011 AB')
   await cart.getByLabel('Plaats').fill('Amsterdam')
+  await cart.getByLabel('Ik ga akkoord met de algemene voorwaarden.').check()
   await cart.getByRole('button', { name: 'Afrekenen' }).click()
   await expect(page.getByText('Te betalen: € 42.45')).toBeVisible()
   await page.getByRole('button', { name: 'Betalen' }).click()
@@ -372,7 +376,7 @@ test('a customer buys from the shop and pays', async ({ page }) => {
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   await expect(page).not.toHaveURL(/\/login/)
   const orders = await (await page.request.get(`${api}/api/plugins/commerce/orders`)).json() as { items: { status: string, totalCents: number }[] }
-  expect(orders.items).toMatchObject([{ status: 'paid', totalCents: 4245 }])
+  expect(orders.items).toMatchObject([{ status: 'paid', totalCents: 4245, terms: { text: 'Ik ga akkoord met de algemene voorwaarden.' } }])
   const stock = await (await page.request.get(`${api}/api/plugins/commerce/stock-levels`)).json() as { sku: string, onHand: number }[]
   expect(stock.find(row => row.sku === 'MOK')?.onHand).toBe(4)
 })

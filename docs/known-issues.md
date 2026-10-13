@@ -22,7 +22,6 @@ None known: all fifteen are fixed (see *Fixed* below).
 | # | Issue | Details |
 | --- | --- | --- |
 | 2.7 | **No data export or deletion per person**: visitors can't be exported; editors can't be deleted; one customer's orders or appointments can't be removed. | [Visitor accounts](features/visitors.md#open-points), [Users](features/users.md#open-points), [Shop](features/shop.md#open-points) |
-| 2.8 | **Consent is never stored**: form, contact form and appointment consent checkboxes, and the shop's terms acceptance, exist in the browser only. | [Forms](features/forms.md#open-points), [Shop](features/shop.md#open-points) |
 
 ## 3. Gaps for the Dutch and European market, and for launch
 
@@ -126,3 +125,5 @@ Items keep their numbers when they are fixed, so references to them stay valid.
   language or else the site's. (The visitor side, account page and visitor emails per language, moved to 3.7.)
 - 3.1 The shop had no VAT and only flat shipping: prices include VAT at a rate per product (21/9/0%), orders,
   cart, emails and the admin show the VAT per rate, and shipping can be free from an amount (decision 0028).
+- 2.8 Consent was never stored: the text of a ticked consent or terms checkbox is now kept with the form
+  submission, message, appointment or order, with the time, and shown in the admin.

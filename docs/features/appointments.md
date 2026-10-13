@@ -157,8 +157,8 @@ confirmed only, unless `?all=true` (canceled too; the admin screen does not use 
 **Personal data**: `appointments_bookings` holds name, email, phone, note, the booking language and a keyed hash
 (HMAC-SHA256 via the vault) of the visitor's IP, never the IP itself; without a vault the hash is empty. Rows are
 deleted automatically a year after the appointment ended (admins can change it; see
-[Data retention](retention.md)), canceled ones included. The consent checkbox is checked in the browser only; its value is not
-sent or stored.
+[Data retention](retention.md)), canceled ones included. The consent checkbox's text is sent when
+ticked and kept with the appointment with the time, shown under it in the admin.
 
 ## For developers
 
@@ -214,7 +214,7 @@ sent or stored.
   IP hash) can't be deleted. The cancel audit summary keeps the visitor's name until the audit log's own period
   ends.
 - **Visitors cannot cancel or reschedule** themselves; they reply to the email and the business cancels.
-- **Consent is not recorded**: the consent checkbox is enforced in the browser only and not sent to the server.
+- **Consent is not checked on the server**: a booking without it is still stored (without a consent record).
 - **No sidebar badge** for upcoming or new appointments (the plugin system supports one); `upcomingCount` is only
   used by the turn-off guard.
 - **Canceled appointments are invisible in the admin**; the API's `?all=true` is not used by the screen.

@@ -1,3 +1,4 @@
+import type { GivenConsent } from '../../consent/shared/consent'
 import { index, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core'
 import { createdAt, id } from '../../../platform/db/columns'
 
@@ -14,6 +15,8 @@ export const formSubmissions = pgTable('form_submissions', {
   pageId: uuid('page_id'),
   /** Keyed hash of the visitor's IP (never the IP itself). */
   ipHash: text('ip_hash'),
+  /** Consent the visitor gave (the checkbox's text and when), if asked (known issue 2.8). */
+  consent: jsonb('consent').$type<GivenConsent>(),
   createdAt: createdAt()
 }, t => [
   index('form_submissions_form_created_idx').on(t.formId, t.createdAt)

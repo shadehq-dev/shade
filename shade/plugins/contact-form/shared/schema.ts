@@ -1,5 +1,6 @@
 import { Id, ListQuery, Timestamp } from '../../../platform/common'
 import * as z from 'zod'
+import { ConsentText, GivenConsent } from '../../../features/consent/shared/consent'
 
 export const ContactSubmission = z.object({
   id: Id,
@@ -11,6 +12,8 @@ export const ContactSubmission = z.object({
   email: z.string(),
   message: z.string(),
   read: z.boolean(),
+  /** The consent the visitor gave with it, if the form asked. */
+  consent: GivenConsent.nullable(),
   createdAt: Timestamp
 })
 export type ContactSubmission = z.infer<typeof ContactSubmission>
@@ -28,7 +31,9 @@ export const SubmitInput = z.object({
    */
   website: z.string().max(500).optional(),
   /** Milliseconds the form was open before submit; very fast submissions are bots. */
-  elapsedMs: z.number().int().min(0).optional()
+  elapsedMs: z.number().int().min(0).optional(),
+  /** The consent checkbox's text, when the visitor ticked it. */
+  consent: ConsentText.optional()
 })
 export type SubmitInput = z.infer<typeof SubmitInput>
 

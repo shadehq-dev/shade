@@ -10,7 +10,8 @@
       "markUnread": "Markeer als ongelezen",
       "reply": "Beantwoorden",
       "replySubject": "Je bericht",
-      "updateFailed": "Het bericht kon niet worden bijgewerkt"
+      "updateFailed": "Het bericht kon niet worden bijgewerkt",
+      "consent": "Toestemming gegeven: “{text}”, {date}"
     },
     "sidebar": {
       "inbox": "Inbox"

@@ -16,7 +16,8 @@
         "confirm": "Delete",
         "done": "Submission deleted",
         "failed": "Could not delete the submission"
-      }
+      },
+      "consent": "Consent"
     }
   }
 }

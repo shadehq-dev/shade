@@ -1,5 +1,6 @@
 import * as z from 'zod'
 import { Id, ListQuery, Timestamp } from '../../../platform/common'
+import { ConsentText, GivenConsent } from '../../consent/shared/consent'
 
 /*
  * The form builder (decision 0012): editors build forms in the `forms` collection; the Form block shows one; what
@@ -37,7 +38,9 @@ export const FormSubmitInput = z.object({
   /** Honeypot: people leave it empty; filled-in submissions are dropped quietly. */
   website: z.string().max(500).optional(),
   /** Milliseconds the form was open; very fast submissions are bots. */
-  elapsedMs: z.number().int().min(0).optional()
+  elapsedMs: z.number().int().min(0).optional(),
+  /** The consent checkbox's text, when the visitor ticked it (kept with the submission). */
+  consent: ConsentText.optional()
 })
 export type FormSubmitInput = z.infer<typeof FormSubmitInput>
 
@@ -46,6 +49,8 @@ export const FormSubmission = z.object({
   formId: Id,
   answers: z.array(z.object({ id: z.string(), label: z.string(), value: z.string() })),
   pageId: Id.nullable(),
+  /** The consent the visitor gave with it, if the form asked. */
+  consent: GivenConsent.nullable(),
   createdAt: Timestamp
 })
 export type FormSubmission = z.infer<typeof FormSubmission>

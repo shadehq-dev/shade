@@ -32,3 +32,13 @@ export type PublicConsentCategory = z.infer<typeof PublicConsentCategory>
 export function siteText(text: SiteText, locale: string): string {
   return locale.toLowerCase().startsWith('nl') ? text.nl : text.en
 }
+
+/**
+ * Consent given on a form (a consent checkbox, the shop's terms): what the visitor ticked, as the text the box said,
+ * sent by the site when the box is ticked (known issue 2.8).
+ */
+export const ConsentText = z.string().trim().min(1).max(300)
+
+/** Consent as kept on a record (a form submission, a message, an appointment, an order): the text and when. */
+export const GivenConsent = z.object({ text: z.string(), at: z.string() })
+export type GivenConsent = z.infer<typeof GivenConsent>

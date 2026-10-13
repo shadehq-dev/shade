@@ -110,7 +110,7 @@ The admin texts are in English and Dutch.
 - **CSV.** All submissions of the form, oldest first, UTF-8 with BOM (for spreadsheets), comma-separated. Columns:
   "Sent" plus every label that ever appeared, matched by label. Values starting with `= + - @`, tab or CR are
   prefixed with `'` so spreadsheets do not run them as formulas.
-- **Consent checkbox.** Required in the browser only; its value is not sent or stored.
+- **Consent checkbox.** Required in the browser; the browser sends the checkbox's text when it is ticked, and it is kept with the submission with the time (`consent`: `{ text, at }`), shown in a *Consent* column on Form submissions.
 - **Personal data and retention.** Submissions are deleted automatically after a year (at least 30 days; admins
   can change it, see [Data retention](retention.md)), or earlier by an editor one by one. There is no bulk delete,
   and deleting a form does not delete its submissions.
@@ -175,6 +175,7 @@ The admin texts are in English and Dutch.
   no longer be reached in the admin (the selector lists existing forms only).
 - **Form selector limit.** The Form submissions screen loads at most 100 forms.
 - **No read state or count.** Unlike the contact form inbox, there is no unread marker or sidebar badge.
-- **Consent is not recorded.** The consent checkbox is enforced only in the browser; nothing proves consent later.
+- **Consent is not checked on the server**: the service doesn't know which Form block a submission came from, so a
+  submission without consent is still stored (without a consent record).
 - **`pageId` is not checked.** It is taken from the request as any valid id and not shown in the admin.
 - Unverified: whether the Form block's relation picker hides unpublished forms (the site renders nothing for them).

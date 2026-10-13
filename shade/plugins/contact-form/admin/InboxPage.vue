@@ -125,6 +125,9 @@ const replyHref = (submission: ContactSubmission) => `mailto:${encodeURIComponen
         <p class="whitespace-pre-wrap">
           {{ selected.message }}
         </p>
+        <p v-if="selected.consent" class="text-sm text-muted">
+          {{ t('contactForm.inbox.consent', { text: selected.consent.text, date: new Date(selected.consent.at).toLocaleString() }) }}
+        </p>
       </article>
       <UEmpty v-else icon="i-lucide-mail" :description="t('contactForm.inbox.selectMessage')" />
     </template>
