@@ -1,6 +1,6 @@
 /**
  * Field descriptors: how the admin renders a form (block props, collection entries) and, for collections,
- * how values are stored (see docs/collections.md). Validation comes from Zod schemas — the block's props
+ * how values are stored (see docs/3.developers/2.collections.md). Validation comes from Zod schemas — the block's props
  * schema, or the one built from a collection's fields. Plain data (no functions) so definitions serialize.
  */
 

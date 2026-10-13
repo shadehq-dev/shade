@@ -27,7 +27,7 @@ import { followPublicPaths } from '../../redirects/server/paths'
 import { dataBlockIssues, dataSourceFields } from '../../data/server/sources'
 
 /*
- * Generic entry service for every collection (docs/collections.md).
+ * Generic entry service for every collection (docs/3.developers/2.collections.md).
  *
  * Shared rules for every function:
  * - Resolve the collection and its generated tables (`entries/model.ts`); unknown slug → NOT_FOUND.
