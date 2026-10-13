@@ -1,4 +1,4 @@
-import { BlockTree, isBinding, type BlockNode } from './types'
+import { bindingFits, BlockTree, isBinding, type BlockNode } from './types'
 import type { FieldDescriptor } from '../features/entries/shared/fields'
 import type { ValidationIssue } from '../platform/common'
 import type { BlockDefinition } from './define'
@@ -19,7 +19,7 @@ export interface ValidateBlockTreeOptions {
    * Field names of a data source's items, for checking bindings inside data blocks (decision 0013). Returns
    * undefined for an unknown source (reported as an issue). Without it, bindings are only checked for placement.
    */
-  sourceFields?: (source: string) => readonly string[] | undefined
+  sourceFields?: (source: string) => readonly { name: string, kind: string }[] | undefined
   /**
    * The data source of the whole tree: an item template page (decision 0013) binds its blocks to the item it is
    * built for, so bindings are allowed outside Lists too.
@@ -131,8 +131,12 @@ export function validateBlockTree(input: unknown, options: ValidateBlockTreeOpti
           continue
         }
         const fields = options.sourceFields?.(template.source)
+        const shown = fields?.find(candidate => candidate.name === value.bind)
+        const target = definition.fields.find(candidate => candidate.name === name)
         if (options.sourceFields && fields === undefined) issues.push({ path: `${path}.props.${name}`, message: `${label}: the list's data source "${template.source}" does not exist` })
-        else if (fields && !fields.includes(value.bind)) issues.push({ path: `${path}.props.${name}`, message: `${label}: ${field} shows "${value.bind}", which the list's items do not have` })
+        else if (fields && !shown) issues.push({ path: `${path}.props.${name}`, message: `${label}: ${field} shows "${value.bind}", which the list's items do not have` })
+        // The item field must fit the block field (an image shows an image, a text field anything that reads as text).
+        else if (shown && target && !bindingFits(target.kind, shown.kind)) issues.push({ path: `${path}.props.${name}`, message: `${label}: ${field} cannot show "${value.bind}", a field of kind ${shown.kind}` })
       }
 
       // 5. Props.

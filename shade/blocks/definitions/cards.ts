@@ -22,6 +22,8 @@ export const cards = defineBlock({
     live: z.boolean().default(false),
     /** The item fields shown, in order; an empty label shows the value alone. Checked against the source on save. */
     show: z.array(z.strictObject({
+      /** Stable id, so the label's translations stay with it (decision 0015). Given on save. */
+      id: z.string().max(40).optional(),
       field: z.string().regex(/^[a-zA-Z]\w*$/).max(64),
       label: shortText(80)
     })).max(12),

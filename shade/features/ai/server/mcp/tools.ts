@@ -1,4 +1,5 @@
 import type { Action } from '../../../../platform/actions'
+import { listDataSources } from '../../../data/server/sources'
 import { BlockId, BlockType, type BlockTree } from '../../../../blocks/types'
 import { createBlockNode, getBlock, insertBlock, moveBlock, removeBlock, TreeOperationError, updateBlock } from '../../../../blocks'
 import { listBlockTypes } from '../../../../blocks/service'
@@ -123,6 +124,27 @@ export const getPageTool = defineTool({
       draftVersionId: page.draft?.id ?? null,
       content: page.draft?.content ?? []
     }
+  }
+})
+
+/** A field as the model needs it: name, kind, label and, for a choice, its options. */
+const fieldInfo = (field: { name: string, kind: string, label: string, options?: unknown }) => ({ name: field.name, kind: field.kind, label: field.label, ...(field.options !== undefined ? { options: field.options } : {}) })
+
+export const listDataSourcesTool = defineTool({
+  name: 'list_data_sources',
+  description: 'List the data sources a List or Cards block can show (decision 0013): the name of each source (for `props.source`), its settings (for `props.parameters`) and the fields of its items (for `props.show` and bindings like `{ "bind": "title" }`).',
+  action: 'pages.read',
+  readOnly: true,
+  input: z.object({}),
+  handler: async (ctx) => {
+    const sources = await listDataSources(ctx)
+    return sources.map(source => ({
+      name: source.name,
+      label: source.label,
+      ...(source.description ? { description: source.description } : {}),
+      parameters: source.parameters.map(fieldInfo),
+      item: source.item.map(fieldInfo)
+    }))
   }
 })
 
@@ -300,6 +322,7 @@ export const MCP_TOOLS: readonly McpToolSpec[] = [
   listPagesTool,
   getPageTool,
   listBlockTypesTool,
+  listDataSourcesTool,
   getLayoutTool,
   searchMediaTool,
   listMediaWithoutAltTextTool,

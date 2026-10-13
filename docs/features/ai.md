@@ -50,6 +50,7 @@ only when the plugin is on and marks them `safe-for-ai`.
 | `list_pages` | Pages with title, slug, status and "has unpublished changes"; search and status filter | `pages.read` |
 | `get_page` | One page with SEO, its draft version id and the draft block tree; with `locale`, the text in that language and the paths still untranslated (`untranslated`) | `pages.read` |
 | `list_block_types` | Block types with fields, variants, defaults, nesting rules and a JSON schema of their props | `pages.read` |
+| `list_data_sources` | Data sources for List and Cards blocks: name, settings and item fields (decision 0013) | `pages.read` |
 | `get_layout` | The published navigation and footer (read only) | `pages.read` |
 | `search_media` | Images by filename or alt text (id, filename, alt, size, URL) | `media.read` |
 | `list_media_without_alt_text` | Images whose alt text is empty | `media.read` |

@@ -144,8 +144,9 @@ Everything you filter, sort, relate or report on is a real column.
 | Collection | Tables | Edited in |
 | --- | --- | --- |
 | `pages` | `pages`, `pages_versions` | the visual editor (`/pages`) |
-| `navigation` (singleton) | `navigation`, `navigation_items`, `navigation_items_children` (+ versions) | the visual builder (ADR 0008) |
-| `footer` (singleton) | `footer`, `footer_columns`, `footer_columns_links`, `footer_social` (+ versions) | the visual builder (ADR 0008) |
+| `navigation` (singleton) | `navigation`, `navigation_items`, `navigation_items_children` (+ versions) | the entry editor with a live layout preview (ADR 0008) |
+| `footer` (singleton) | `footer`, `footer_columns`, `footer_columns_links`, `footer_social` (+ versions) | the entry editor with a live layout preview (ADR 0008) |
+| `forms` | `forms`, `forms_fields` (+ locales and versions) | the collection screens; the Form block shows one on a page |
 | `posts` | `posts`, `posts_versions` (+ locales) | the collection screens; each post gets a page from its item template (ADR 0021) |
 
 A collection with `itemPages: true` (and a slug field and `publicApi`) gets a page per published item, built from

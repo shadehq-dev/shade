@@ -60,7 +60,7 @@
         },
         "delete": {
           "confirm": "{label} verwijderen?",
-          "description": "Items waarnaar elders nog wordt verwezen, worden overgeslagen. Dit kan niet ongedaan worden gemaakt.",
+          "description": "Items waar elders nog naar verwezen wordt, kunnen niet worden verwijderd; elk daarvan wordt gemeld. Dit kan niet ongedaan worden gemaakt.",
           "done": "{label} verwijderd",
           "failed": "Eén item kon niet worden verwijderd"
         }

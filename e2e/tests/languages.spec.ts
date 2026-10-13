@@ -124,3 +124,34 @@ test('translates the choices of a form line by line (decision 7)', async ({ page
     return english.data.fields[0]!.options
   }).toBe(['Saturday', 'Sunday'].join('\n'))
 })
+
+test('translates the labels a Cards block shows', async ({ page }) => {
+  const created = await page.request.post('/api/pages', { data: { title: 'Kaartentaal', slug: `kaartentaal-${Date.now()}` } })
+  const { id } = await created.json() as { id: string }
+  await page.goto(`/pages/${id}`)
+  const outline = page.getByTestId('outline')
+  await outline.getByRole('button', { name: 'Add block' }).click()
+  const picker = page.getByRole('dialog', { name: 'Add block' })
+  await picker.getByPlaceholder(/Search/).fill('cards')
+  await picker.getByPlaceholder(/Search/).press('Enter')
+  await page.getByTestId('data-block-settings').getByRole('combobox').first().click()
+  await page.getByRole('option', { name: 'Pages' }).click()
+  await page.getByTestId('data-show').getByRole('textbox', { name: 'Label for Title' }).fill('Naam')
+  await expect(page.getByTestId('autosave-status')).toHaveText(/Saved/, { timeout: 10_000 })
+
+  // English: the source is fixed, but each label can be translated.
+  await page.getByRole('combobox', { name: 'Language' }).click()
+  await page.getByRole('option', { name: /^English/ }).click()
+  await outline.getByRole('button', { name: /^Cards/ }).click()
+  await expect(page.getByTestId('data-block-settings')).toHaveCount(0)
+  const labels = page.getByTestId('show-labels')
+  await expect(labels.getByRole('textbox').first()).toHaveValue('Naam')
+  await labels.getByRole('textbox').first().fill('Name')
+  await expect(page.getByTestId('autosave-status')).toHaveText(/Saved/, { timeout: 10_000 })
+
+  type Shown = { data: { content: { props: { show: { field: string, label: string }[] } }[] } }
+  const english = await (await page.request.get(`/api/collections/pages/${id}?locale=en`)).json() as Shown
+  expect(english.data.content[0]!.props.show.find(item => item.field === 'title')!.label).toBe('Name')
+  const dutch = await (await page.request.get(`/api/collections/pages/${id}`)).json() as Shown
+  expect(dutch.data.content[0]!.props.show.find(item => item.field === 'title')!.label).toBe('Naam')
+})

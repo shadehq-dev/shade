@@ -284,13 +284,6 @@ Decisions [0013](../decisions/0013-data-sources-and-data-blocks.md) and
 
 ## Open points
 
-- **Navigation and footer in the visual builder:** decision 0008 puts layout editing there; today the generic
-  entry editor does it (from the sidebar's **Layout** group).
-- `hidden` only removes a collection from the sidebar. `/collections/pages` still opens the generic list and
-  editor for pages.
-- `docs/collections.md`'s built-in table lists pages, navigation, footer and posts, but not `forms`.
-- The bulk delete confirmation says referenced items "are skipped". In fact each one fails with its own error
-  toast, which is close but not silent.
 - **Labels of plugins outside the catalog** stay English on a Dutch admin unless the plugin uses translation keys:
   only core and catalog definitions are in the Dutch dictionary (see below).
 - Search covers only the title field, and filters only cover choice and yes/no list columns. There is no

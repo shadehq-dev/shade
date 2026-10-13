@@ -53,7 +53,9 @@ There are no permissions specific to data sources. Plugin sources disappear whil
 
 Everything happens in the page editor's inspector (**Inspector**, tab **Block**) with a data block selected.
 
-- **Data** section (shown for List, Cards and Product grid, only while editing the default language):
+- **Data** section (shown for List, Cards and Product grid, only while editing the default language; while
+  translating, Cards and Product grid show a **What to show** section with each row's label to translate):
+  - The Product grid always shows the shop's products: its source is shown as text, not as a select.
   - **Data** select with placeholder *Choose what to show*, listing every available source with its
     description. Help text: "What this list shows. The blocks inside repeat for every item." (List) or "What
     these cards show. Choose the fields below." (Cards, Product grid).
@@ -63,9 +65,11 @@ Everything happens in the page editor's inspector (**Inspector**, tab **Block**)
     filters (labelled with the field's label, for a group field `Group: Field`).
   - **What to show** (Cards, Product grid): one row per field with an optional label (placeholder: the field's
     label), up/down buttons, and a remove button; **Show another field** adds one. Help: labels are optional,
-    and the first text field is the card's heading.
+    and the first field shown that is not an image or rich text is the card's heading.
 - **Bindings** (blocks inside a List, or any block on an item template page): every field in the block's form
-  gets a link button (*Show an item field*) with a menu of the item fields. A bound field shows a badge
+  gets a link button (*Show an item field*) with a menu of the item fields that fit it: a text field offers the
+  items' text, number, date and choice fields; an image field their images; rich text their rich text and text. A field with nothing that fits
+  has no link button. A bound field shows a badge
   *Shows the item's {field}* and a *Use fixed text instead* button, which puts back the block's default value.
   The bind button is hidden while editing a translation.
 - The block's own fields: **Items per row** and **Text when there are no items** (Product grid also has
@@ -81,13 +85,14 @@ The admin is also in Dutch; the settings' own labels are translation keys (`data
 - **List** (`List.astro`): a grid of items (`.shade-list`), each the List's child blocks with bound props filled
   in from the item, and the item's media and links added to the render context. No items: the *Text when there
   are no items*, or nothing. In the preview, a List without a source shows "Choose the list's data in the
-  editor."
+  editor." (in Dutch on a Dutch page).
 - **Cards** (`Cards.astro`): one card per item with the chosen fields in order. Images and rich text render as
   such; other values as text in the page's language (option labels, formatted numbers and dates, Ja/Nee or
   Yes/No). The heading is the first shown field that is not an image or rich text, linked to the item's own page
   when it has one.
 - **Product grid** (`ProductGrid.astro`): like Cards, plus an *Add to cart* button for a product with one variant
-  (its SKU comes with the item), otherwise a *View* link to the product's page.
+  (its SKU comes with the item), otherwise a *View* link to the product's page. A product's *Description* (rich
+  text) renders as rich text.
 
 **How the site gets the data.** For every page (static build, `/preview`, the preview's live fragment and the
 404 page) `resolveData` in `apps/site/src/lib/shade.ts` finds the data blocks in the block tree, at any depth
@@ -123,14 +128,21 @@ one). A date filter's *Upcoming* / *Past* is compared with the moment of the bui
 - **Checked on save** (`dataBlockIssues`), so the build never meets a block it cannot resolve: the source must
   exist, its settings must pass, and every field in "What to show" must exist on the items.
 - **Bindings** (`{ "bind": "<field>" }`) replace a whole prop. They are accepted only inside a List (or anywhere
-  on an item template page), only after the List has a source, and only to a field the source's items have.
+  on an item template page), only after the List has a source, and only to a field the source's items have
+  whose kind fits the prop (`bindingFits`): an image prop takes an image field, rich text takes rich text or text, a
+  text prop takes text, number, date, choice or yes/no fields. Another kind is refused on save.
   The prop is validated with the block's default value in its place.
-- **Nesting.** A List may hold at most 20 blocks and never contains another List, at any depth.
+- **Nesting.** A List may hold at most 20 blocks and never contains another List, at any depth. Data blocks go
+  only on pages: a List, Cards or Product grid in another collection's blocks field is refused on save.
+- **Product grid**: its source is always `commerce.products` (anything else is refused). The products source
+  sorts by price over every published product, not just the first hundred, and formats prices in the page's
+  language (`nl-NL` for Dutch, `en-GB` for English, otherwise the language itself).
 - **What to show**: at most 12 fields, of kinds text, textarea, slug, email, url, number, select, toggle, date,
   image and rich text. Relations, repeaters and links need a List.
 - **Languages.** Items, option labels, dates and numbers come in the page's language. The source and settings are
   shared by all languages (the Data section is hidden while translating). The labels typed in "What to show" are
-  not translated per language.
+  translated per language like a repeater's items (by item id); a missing translation falls back to the default
+  language's label.
 - **Item pages.** When a collection has `itemPages` and a published template, each item carries its page
   address (`path`), which Cards and Product grid use for links.
 
@@ -173,13 +185,16 @@ one). A date filter's *Upcoming* / *Past* is compared with the moment of the bui
   and without time, relations); the item shape for the site and the "What to show" check; plugin sources capped
   at 100 and gone while their plugin is off.
 - `shade/blocks/validate.test.ts`: bindings accepted inside a List, refused outside one, to unknown fields, before
-  a source is chosen, or to a source that does not exist.
+  a source is chosen, or to a source that does not exist; a field of a kind that does not fit the prop.
 - `shade/features/publishing/server/items.test.ts`: items get their page address, template pages are not in the
   Pages source, bindings outside Lists only on template pages.
 - `shade/plugins/commerce/server/service.test.ts`: the products source sorted by price, with formatted prices and
-  SKUs.
+  SKUs, also beyond the first hundred products.
+- `shade/features/entries/server/translations.test.ts`: the labels a Cards block shows, translated by item id.
+- `shade/features/ai/server/mcp/tools.test.ts`: `list_data_sources`.
 - `e2e/tests/editor.spec.ts`: adding Cards with a source, a filter and "What to show"; a List from a collection
-  with a Hero bound to the item's title; a template page showing the posts' fields.
+  with a Hero bound to the item's title (the bind menu offers only fitting fields); a template page showing the
+  posts' fields. `e2e/tests/languages.spec.ts`: translating the labels a Cards block shows.
 - `e2e/site-tests/site.spec.ts`: the List on the home page with bound titles, Cards with chosen fields and a
   filter, post cards linking to their page, the product grid with prices and buttons.
 
@@ -187,24 +202,5 @@ one). A date filter's *Upcoming* / *Past* is compared with the moment of the bui
 
 - **Live is per block, not per source**: an editor switches *Always up to date* on where freshness matters.
   Item pages (one page per item) are still built at publish.
-- **Labels in "What to show"** are not translated per language (noted in the decision).
-- **Bindings are not type-checked**: the bind menu offers every item field for every block field, and validation
-  only checks that the field exists. Binding an image or number field to a text prop passes save and reaches the
-  block as is.
-- **Product grid and rich text**: "What to show" offers the products' *Description* (rich text), but
-  `ProductGrid.astro` renders only text values and images, so it never shows. Cards does render rich text.
-- **Product grid source is changeable**: the Data section lists every source for the Product grid too; with
-  another source the grid shows cards without buttons. Not verified whether this is intended.
-- **Products source limits**: it reads at most the 100 newest (or A–Z first) products and sorts by price
-  afterwards, so with more than 100 products the price order covers only those. Prices are always in euros and
-  formatted in Dutch for every language that is not English. Its filter setting is `category`, not
-  `filterCategory` like collection sources.
-- **Cards heading**: the help text says "the first text field", but the code uses the first shown field that is
-  not an image or rich text (a number or date can become the heading).
-- **Hard-coded texts on the site**: the preview hint "Choose the list's data in the editor." is English only; the
-  products' "vanaf"/"from" is picked by language in code.
-- **AI (MCP)**: there is no MCP tool to list data sources or their settings, so an AI client can only set
-  `source`, `parameters` and bindings if it already knows the names (validation still applies).
-- **Data blocks in other block fields**: the Data section exists only in the page editor's inspector. A List or
-  Cards in a blocks field of another collection's entry form has no way to choose a source (not verified whether
-  any collection allows them there).
+- **Prices are always in euros** in the products source; its filter setting is `category`, not `filterCategory`
+  like collection sources.

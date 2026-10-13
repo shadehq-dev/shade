@@ -1,5 +1,5 @@
-import { validateBlockTree, withoutUnavailableBlocks } from '../../../blocks'
-import type { BlockTree } from '../../../blocks/types'
+import { getBlock, isDataBlock, validateBlockTree, withoutUnavailableBlocks } from '../../../blocks'
+import type { BlockNode, BlockTree } from '../../../blocks/types'
 import { buildEntrySchema, columnName, propertyName } from '../shared'
 import { tables, type DbOrTx } from '../../../platform/db'
 import { CreateEntryInput, EntryFilter, EntryListQuery, PublicEntryListQuery, PublishEntryInput, SaveEntryInput, type Entry, type EntryVersion, type EntryVersionSummary, type PublicEntry } from '../shared/entries'
@@ -161,12 +161,16 @@ function validateData(model: Model, data: unknown, mode: 'draft' | 'publish'): D
   const value = parsed.data as Data
   // A page that is an item template (decision 0013) binds its content to the items of its collection.
   const rootSource = model.slug === 'pages' && typeof value.templateFor === 'string' && value.templateFor ? `collection:${value.templateFor}` : undefined
-  const issues = validateBlocks(model.fields, value, 'data', rootSource)
+  const issues = validateBlocks(model.fields, value, 'data', rootSource, model.slug === 'pages')
   if (issues.length) throw validation('Invalid content', issues)
   return value
 }
 
-function validateBlocks(fields: readonly FieldDescriptor[], data: Data, base: string, rootSource?: string): ValidationIssue[] {
+/**
+ * Block trees of the entry's blocks fields: validated, allowed types, data blocks resolvable. Lists and Cards only go
+ * on pages (`onPage`): their data is chosen in the page editor, which other collections' forms do not have.
+ */
+function validateBlocks(fields: readonly FieldDescriptor[], data: Data, base: string, rootSource?: string, onPage = false): ValidationIssue[] {
   const issues: ValidationIssue[] = []
   for (const field of fields) {
     const value = data[field.name]
@@ -180,12 +184,20 @@ function validateBlocks(fields: readonly FieldDescriptor[], data: Data, base: st
       for (const [index, node] of result.tree.entries()) {
         if (field.allowed && !field.allowed.includes(node.type)) issues.push({ path: `${at}.${index}.type`, message: `"${node.type}" blocks are not allowed here` })
       }
+      if (!onPage) {
+        const visit = (nodes: readonly BlockNode[], path: string) => nodes.forEach((node, index) => {
+          const definition = getBlock(node.type)
+          if (definition && isDataBlock(definition)) issues.push({ path: `${path}.${index}.type`, message: 'Lists and Cards only go on pages' })
+          if (node.children) visit(node.children, `${path}.${index}.children`)
+        })
+        visit(result.tree, at)
+      }
       issues.push(...dataBlockIssues(result.tree, at))
       data[field.name] = result.tree
     } else if (field.kind === 'group' && value) {
-      issues.push(...validateBlocks(field.fields, value as Data, at))
+      issues.push(...validateBlocks(field.fields, value as Data, at, undefined, onPage))
     } else if (field.kind === 'repeater' && Array.isArray(value)) {
-      value.forEach((item, index) => issues.push(...validateBlocks(field.fields, item as Data, `${at}.${index}`)))
+      value.forEach((item, index) => issues.push(...validateBlocks(field.fields, item as Data, `${at}.${index}`, undefined, onPage)))
     }
   }
   return issues

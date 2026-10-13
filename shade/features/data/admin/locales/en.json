@@ -29,7 +29,8 @@
       "down": "Move {field} down",
       "remove": "Stop showing {field}",
       "add": "Show another field",
-      "help": "Labels are optional: an empty label shows the value alone. The first text field is the card's heading."
+      "help": "Labels are optional: an empty label shows the value alone. The first field shown that is not an image or rich text is the card's heading.",
+      "translateLabels": "Labels of the fields shown"
     },
     "bind": {
       "label": "Show an item field",

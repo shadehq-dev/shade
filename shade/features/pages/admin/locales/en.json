@@ -60,7 +60,7 @@
         "noneSelectedPublished": "None of the selected pages are published",
         "unpublishTitle": "Unpublish {count} page? | Unpublish {count} pages?",
         "deleteTitle": "Delete {count} page? | Delete {count} pages?",
-        "deleteDescription": "Pages that are still linked from other pages, the navigation or the footer are skipped. This cannot be undone."
+        "deleteDescription": "Pages that are still linked from other pages, the navigation or the footer cannot be deleted; each one is reported. This cannot be undone."
       },
       "empty": {
         "filteredTitle": "No pages match",

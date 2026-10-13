@@ -1,5 +1,6 @@
 import type { BlockNode, BlockTree } from '../types'
 import { getBlock } from '../registry'
+import { textLists } from '../define'
 import { isAvailable } from '../../platform/plugins/switch'
 
 /** Random block id: 12 url-safe characters (~71 bits). */
@@ -20,8 +21,10 @@ const isItem = (value: unknown): value is Record<string, unknown> => !!value && 
  */
 export function withItemIds(type: string, props: Record<string, unknown>): Record<string, unknown> {
   let out = props
-  for (const field of getBlock(type)?.fields ?? []) {
-    if (field.kind !== 'repeater') continue
+  const definition = getBlock(type)
+  const lists = [...(definition?.fields ?? []).filter(field => field.kind === 'repeater').map(field => field.name), ...textLists(definition).map(list => list.name)]
+  for (const name of lists) {
+    const field = { name }
     const items = props[field.name]
     if (!Array.isArray(items)) continue
     const seen = new Set<string>()

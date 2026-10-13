@@ -60,7 +60,7 @@
         "noneSelectedPublished": "Geen van de geselecteerde pagina's is gepubliceerd",
         "unpublishTitle": "{count} pagina offline halen? | {count} pagina's offline halen?",
         "deleteTitle": "{count} pagina verwijderen? | {count} pagina's verwijderen?",
-        "deleteDescription": "Pagina's waarnaar nog gelinkt wordt vanuit andere pagina's, de navigatie of de footer worden overgeslagen. Dit kan niet ongedaan worden gemaakt."
+        "deleteDescription": "Pagina's waar andere pagina's, de navigatie of de voettekst nog naar linken, kunnen niet worden verwijderd; elk daarvan wordt gemeld. Dit kan niet ongedaan worden gemaakt."
       },
       "empty": {
         "filteredTitle": "Geen pagina's gevonden",

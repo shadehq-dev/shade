@@ -60,7 +60,7 @@
         },
         "delete": {
           "confirm": "Delete {label}?",
-          "description": "Items that are still referenced elsewhere are skipped. This cannot be undone.",
+          "description": "Items that are still referenced elsewhere cannot be deleted; each one is reported. This cannot be undone.",
           "done": "Deleted {label}",
           "failed": "Could not delete one item"
         }
