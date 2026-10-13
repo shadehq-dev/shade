@@ -347,6 +347,12 @@ test('gives every post its own page from the template', async ({ page }) => {
   expect(sitemap).not.toContain('sjabloon')
 })
 
+test('fills a data block inside a List with its own items', async ({ page }) => {
+  await page.goto('/nieuws')
+  await expect(page.getByText('Geen kaarten')).toHaveCount(0)
+  await expect(page.locator('main').getByRole('heading', { name: 'Over ons', level: 3 })).toBeVisible()
+})
+
 test('sends old addresses on', async ({ page }) => {
   await page.goto('/team')
   await expect(page).toHaveURL(/\/over-ons$/)

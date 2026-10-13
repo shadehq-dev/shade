@@ -17,7 +17,6 @@ Wrong behaviour that users or visitors can run into.
 
 | # | Issue | Effect | Details |
 | --- | --- | --- | --- |
-| 1.11 | A data block (Cards) inside a List gets no items | `resolveData` stops at the first data block | [Data sources](features/data-sources.md#open-points) |
 | 1.12 | The editor's live preview stops following edits after 10 minutes | The preview token is not renewed; failures are silent | [Pages](features/pages.md#open-points), [Publishing](features/publishing.md#open-points) |
 | 1.13 | "Site up to date" and the runner's health check pass when a build failed | A broken site build goes unnoticed | [Publishing](features/publishing.md#open-points) |
 | 1.14 | An AI user's alt-text change can reach the live site without anyone publishing | Contradicts "the live site never changes until a human publishes" | [AI assistants](features/ai.md#open-points) |
@@ -110,3 +109,5 @@ Items keep their numbers when they are fixed, so references to them stay valid.
   it owns in the scheduling service (in the backup, like its own tables).
 - 1.10 Redirects were meta-refresh pages with status 200: the build writes Caddy rules (`redirects.caddy`) and both
   Caddyfiles answer old addresses with a real 301/302.
+- 1.11 A data block inside a List got no items: the site now resolves data blocks at every depth
+  (`dataBlocksIn`), so a Cards in a List's item template gets its own items.
