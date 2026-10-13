@@ -121,6 +121,8 @@ and note).
   `/a → /c` in place, adding `/z → /a` stores `/z → /c`).
 - All redirects that pointed at the newly redirected path are pointed further: after `/a → /b` and `/b → /c`, the
   list holds `/a → /c` and `/b → /c`.
+- When that happens because a plugin is switched off (its item pages redirected), each redirect pointed further
+  remembers where it pointed (`repointed_from`); switching the plugin on again points it back at the item page.
 - A redirect whose target already redirects back to its old path is refused (CONFLICT, "… already redirects to …").
 - Renaming a page back to its old slug turns the redirect around: `/wie-we-zijn → /over-ons` replaces
   `/over-ons → /wie-we-zijn`.
@@ -193,7 +195,8 @@ transaction (switched off with them, or not at all); switching on removes them i
   item address moves every post and re-points earlier redirects; a post taken offline and republished under
   another slug redirects.
 - `shade/plugins/commerce/server/turn-off.test.ts` (Postgres): a switched-off shop's product pages redirect (302,
-  both languages) and the redirects disappear when it is switched on, audited; no redirects without
+  both languages) and the redirects disappear when it is switched on, audited; a redirect that pointed at a product
+  page leads home while the shop is off and to the product page again once it is on; no redirects without
   `redirectItemsTo`; a target that is not a redirect target is refused, and a trailing slash is normalised.
 - `e2e/tests/redirects.spec.ts` (Playwright): add a redirect through the dialog (trailing slash stripped, "An
   editor", the translated type, **No page here**), edit its target and note, and remove it.
@@ -206,5 +209,4 @@ transaction (switched off with them, or not at all); switching on removes them i
 
 ## Open points
 
-- Switching a plugin on does not point back the redirects that were re-pointed to its target when it was switched
-  off (to keep the set chain-free); that would mean storing their original targets.
+None known.

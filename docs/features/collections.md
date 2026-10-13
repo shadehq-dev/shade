@@ -9,7 +9,8 @@ collection is covered in the developer guide, [Collections](../collections.md).
 ## What users can do
 
 **Editors and admins**
-- Browse a collection's entries in a table. They can search by title, filter by status and by choice or yes/no
+- Browse a collection's entries in a table. They can search (the title and every other top-level text field, such
+  as the slug), filter by status and by choice or yes/no
   columns, sort by clicking column headers and page through the results.
 - Create an entry, save it as a draft (an incomplete draft is fine) and publish it when it is complete.
 - Unpublish a published entry. It goes off the site, and its content and history are kept.
@@ -97,7 +98,8 @@ collection's name.
 - Header: the plural name and a **New {name}** button (for example "New post"). The button only shows with
   create permission.
 - Toolbar:
-  - **Search…** looks in the title field. When there is none it is disabled ("Search is unavailable").
+  - **Search…** looks in the title field and every other top-level text field (text, textarea, slug, email, URL).
+    Without a text field it is disabled ("Search is unavailable").
   - A status filter offers **Any status**, **Published** and **Draft** (only for collections with drafts).
   - Each choice or yes/no field among the list columns gets its own filter ("Any {field}", the options or Yes/No).
 - Columns come from `admin.listColumns`. Without that setting they are the title, the status and **Updated**.
@@ -200,7 +202,8 @@ Decisions [0013](../decisions/0013-data-sources-and-data-blocks.md) and
   - Up to 100 per page (the admin uses 20).
   - `where` is JSON of up to 4000 characters, with the operators `eq`, `ne`, `in`, `nin`, `gt`, `gte`, `lt`,
     `lte`, `contains` (case-insensitive) and `exists`. Unknown fields or mismatched types are refused.
-  - Search is limited to 200 characters and only looks in the title field.
+  - Search is limited to 200 characters and looks in the title and the other top-level text fields, in the default
+    language.
   - `depth` 0–2 fills in related entries.
 - **Rebuilds:** publishing, unpublishing and deleting a published entry in a collection with `publicApi`
   request a deploy.
@@ -286,7 +289,7 @@ Decisions [0013](../decisions/0013-data-sources-and-data-blocks.md) and
 
 - **Labels of plugins outside the catalog** stay English on a Dutch admin unless the plugin uses translation keys:
   only core and catalog definitions are in the Dutch dictionary (see below).
-- Search covers only the title field, and filters only cover choice and yes/no list columns. There is no
-  free-form filtering in the admin.
+- Search covers top-level text fields only (not text in groups, repeaters or rich text), and filters only cover
+  choice and yes/no list columns. There is no free-form filtering in the admin.
 - Planned in [the roadmap](../roadmap.md), step 14: scheduled publish/unpublish, custom roles (per-collection
   roles such as "Blog editor"), review workflows and releases.

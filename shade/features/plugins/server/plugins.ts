@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, inArray, sql } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { ServiceContext } from '../../../platform/context'
 import { tables, type DbOrTx } from '../../../platform/db'
@@ -167,8 +167,14 @@ export async function switchPlugin(
       // Its item pages are back: the redirects made when it was switched off go (decision 0011).
       const removed = await tx.delete(tables.redirects)
         .where(and(eq(tables.redirects.source, 'plugin'), eq(tables.redirects.note, pluginRedirectNote(name))))
-        .returning({ id: tables.redirects.id })
-      if (removed.length) await recordAudit(tx, ctx, { action: 'redirects.manage', targetType: 'redirect', summary: `Removed ${removed.length} redirect(s) of the ${name} plugin's item pages`, meta: { plugin: name, redirectIds: removed.map(row => row.id) } })
+        .returning({ id: tables.redirects.id, fromPath: tables.redirects.fromPath })
+      // Redirects that pointed at those item pages before (re-pointed to keep the set chain-free) point there again.
+      const restored = removed.length
+        ? await tx.update(tables.redirects).set({ toPath: sql`${tables.redirects.repointedFrom}`, repointedFrom: null })
+            .where(inArray(tables.redirects.repointedFrom, removed.map(row => row.fromPath)))
+            .returning({ id: tables.redirects.id })
+        : []
+      if (removed.length) await recordAudit(tx, ctx, { action: 'redirects.manage', targetType: 'redirect', summary: `Removed ${removed.length} redirect(s) of the ${name} plugin's item pages`, meta: { plugin: name, redirectIds: removed.map(row => row.id), restoredIds: restored.map(row => row.id) } })
     }
     await alsoInTransaction?.(tx)
     return true

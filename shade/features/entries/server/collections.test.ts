@@ -175,6 +175,9 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
     expect(await titles({ sort: '-title', perPage: 1, page: 2 })).toEqual(['Beta'])
     expect(await titles({ status: 'published' })).toEqual(['Alpha'])
     expect(await titles({ search: '50%', sort: 'title' })).toEqual(['Gamma 50%'])
+    // Not only the title: every top-level text field, the slug among them.
+    await createPage('Over ons', 'team')
+    expect(await titles({ search: 'team', sort: 'title' })).toEqual(['Over ons'])
     expect(await titles({ where: { slug: { in: ['alpha', 'gamma'] } }, sort: 'title' })).toEqual(['Alpha', 'Gamma 50%'])
     expect(await titles({ where: { 'seo.noindex': { eq: false }, 'title': { contains: 'ET' } } })).toEqual(['Beta'])
 

@@ -11,6 +11,11 @@ export const redirects = pgTable('redirects', {
   /** `manual`, `page` (a renamed page), `item` (a moved item page), `plugin` (item pages of a switched-off plugin). */
   source: text('source').notNull().default('manual'),
   note: text('note'),
+  /**
+   * Where this redirect pointed before a plugin was switched off and its item page (this path) was redirected too:
+   * re-pointed to keep redirects chain-free, and put back when the plugin is switched on again.
+   */
+  repointedFrom: text('repointed_from'),
   createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
   createdAt: createdAt()
 }, t => [
