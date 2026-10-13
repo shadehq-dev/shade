@@ -1,4 +1,5 @@
 import { useShade } from '../app/instance'
+import { pluginContentSources } from '@shadecms/shade/plugins'
 import { adminPolicy } from '../app/http/csp'
 
 /**
@@ -12,7 +13,7 @@ export default defineNitroPlugin((nitroApp) => {
     const { config } = useShade()
     response.headers = {
       ...response.headers,
-      'content-security-policy': adminPolicy({ html: response.body, mediaBaseUrl: config.storageBaseUrl, siteOrigin: config.siteOrigin }),
+      'content-security-policy': adminPolicy({ html: response.body, mediaBaseUrl: config.storageBaseUrl, siteOrigin: config.siteOrigin, sources: pluginContentSources('admin') }),
       'x-content-type-options': 'nosniff',
       'x-frame-options': 'DENY',
       'referrer-policy': 'no-referrer'

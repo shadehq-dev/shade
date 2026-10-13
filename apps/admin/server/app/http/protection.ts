@@ -4,6 +4,7 @@ import {
   clientKey,
   finishIdempotent,
   hitRateLimit,
+  recordAudit,
   startIdempotent,
   validation,
   verifyHmacSignature
@@ -11,6 +12,7 @@ import {
 import type { Context, MiddlewareHandler } from 'hono'
 import { requestMeta } from './auth'
 import type { AppEnv } from './env'
+import type { Via } from '@shadecms/shade/schema'
 
 /*
  * Request protection around routes: rate limits, idempotency keys and webhook signatures. The decisions and the
@@ -27,6 +29,11 @@ export interface RateLimitOptions {
   key: 'ip' | 'token'
   /** Namespace so different routes have separate budgets, e.g. `appointments.book`. */
   name: string
+  /**
+   * Record refusals in the audit log (sign-ins), through this channel: the first refused request of a client per
+   * window adds a `protection.rate-limited` entry, with the client's key (a hash, never the IP).
+   */
+  audit?: Via
 }
 
 /**
@@ -45,6 +52,19 @@ export async function applyRateLimit(c: Context<AppEnv>, options: RateLimitOptio
   c.header('RateLimit-Remaining', String(result.remaining))
   c.header('RateLimit-Reset', String(resetSeconds))
   if (result.allowed) return null
+  if (options.audit) {
+    // Once per client and window: the marker's own limit of one says whether this is the first refusal.
+    const client = clientKey(config.APP_SECRET, options.key === 'token' ? c.req.header('authorization') ?? '' : requestMeta(c).ip ?? 'unknown')
+    if ((await hitRateLimit(db, `${options.name}:${client}:audited`, 1, options.windowMs)).allowed) {
+      await recordAudit(db, { actor: null, via: options.audit }, {
+        action: 'protection.rate-limited',
+        targetType: 'route',
+        targetId: options.name,
+        summary: `Refused requests to ${options.name}: more than ${options.limit} from one address`,
+        meta: { client, limit: options.limit, windowMs: options.windowMs }
+      })
+    }
+  }
   c.header('Retry-After', String(resetSeconds))
   return c.json({ error: { code: 'RATE_LIMITED', message: 'Too many requests. Try again later.' } }, 429)
 }

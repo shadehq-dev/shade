@@ -31,8 +31,6 @@ export interface VisitorAuthOptions {
   siteOrigin: string
   /** Sends a confirmation or reset email. Failures are the sender's to log. */
   sendMail: (mail: VisitorMail) => Promise<void>
-  /** Better Auth's rate limits (sign-up and sign-in a few times per 10 seconds). Default on; tests switch them off. */
-  rateLimit?: boolean
 }
 
 /** How recent a visitor's sign-in must be to delete their account without the password. */
@@ -84,7 +82,10 @@ export function createVisitorAuth(options: VisitorAuthOptions) {
       autoSignInAfterVerification: true,
       sendVerificationEmail: async ({ user, url: link }) => options.sendMail({ kind: 'verify', to: user.email, name: user.name, url: link })
     },
-    rateLimit: { enabled: options.rateLimit ?? true, window: 60, max: 30 },
+    // Off: Better Auth's limiter keeps its counts in each process's memory and cannot see the client's IP behind
+    // the proxy. The API limits these routes with SHADE's own limiter instead (Postgres, shared by every process;
+    // `visitor.auth.*` in apps/admin/server/app/app.ts).
+    rateLimit: { enabled: false },
     databaseHooks: {
       user: {
         delete: {

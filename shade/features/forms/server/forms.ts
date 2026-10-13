@@ -99,7 +99,8 @@ function checkValue(field: PublicFormField, raw: unknown, issues: { path: string
 export async function submitForm(ctx: ServiceContext, id: string, input: z.input<typeof FormSubmitInput>, meta: { ip: string | null }): Promise<{ ok: true }> {
   const parsed = parseInput(FormSubmitInput, input)
   const { form, translated, notify } = await publishedForm(ctx, id)
-  if (parsed.website || (parsed.elapsedMs !== undefined && parsed.elapsedMs < MIN_FILL_MS)) return { ok: true }
+  // A bot fills the hidden field, is too fast, or leaves out the time the form was open (the site always sends it).
+  if (parsed.website || parsed.elapsedMs === undefined || parsed.elapsedMs < MIN_FILL_MS) return { ok: true }
 
   const issues: { path: string, message: string }[] = []
   // A form with a consent checkbox needs it ticked (decision 9): the text sent must be the form's, in one of its

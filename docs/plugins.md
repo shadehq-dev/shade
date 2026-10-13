@@ -146,6 +146,14 @@ A plugin whose site parts need the visitor's consent (an embedded map, a video, 
 plugin is on; the plugin's script checks `window.shadeConsent?.has('<plugin>.<key>')` and listens for
 `shade:consent` before loading anything (decision 0027, [features/consent.md](features/consent.md)).
 
+## Outside hosts
+
+The admin and the site only load from SHADE's own origins (Content-Security-Policy). A plugin that embeds something
+from elsewhere declares the hosts, by kind: `contentSecurity: { site: { frame: ['https://maps.example.com'] },
+admin: { img: ['https://tiles.example.com'] } }` (kinds `img`, `media`, `frame`, `connect`, `script`, `style`,
+`font`; `https://` host names only, `*.` for subdomains). The site allows them while the plugin is on; see
+[features/protection.md](features/protection.md).
+
 ## Personal data
 
 A plugin that keeps data about people declares where (decision 0019): `personalData: [{ key, label, find(ctx, email),

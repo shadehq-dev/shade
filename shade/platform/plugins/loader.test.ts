@@ -11,7 +11,7 @@ import { createHookRunner } from '../hooks'
 import type { ServiceContext } from '../context'
 import { can, listActions, resetPermissions } from '../permissions'
 import type { ShadePlugin } from './define'
-import { loadPlugins, matchPluginRoute, startPluginJobs, validatePlugin } from './loader'
+import { loadPlugins, matchPluginRoute, pluginContentSources, startPluginJobs, validatePlugin } from './loader'
 import { setPluginSwitch } from './switch'
 import { publicConsentCategories } from '../../features/consent/server/consent'
 
@@ -229,6 +229,30 @@ describe('consent categories', () => {
     setPluginSwitch(['consent-maps'], [])
     try {
       expect(publicConsentCategories('nl')).toEqual([])
+    } finally {
+      setPluginSwitch([], [])
+    }
+  })
+})
+
+describe('content security sources', () => {
+  it('refuses sources that are not https host names', () => {
+    for (const source of ['http://maps.example.com', 'https://maps.example.com/embed', '*', `'unsafe-inline'`, 'https://*']) {
+      expect(() => validatePlugin(testPlugin('csp-bad', { contentSecurity: { site: { frame: [source] } } }))).toThrow(/https:\/\/ host names/)
+    }
+    expect(() => validatePlugin(testPlugin('csp-good', { contentSecurity: { site: { frame: ['https://*.maps.example.com'] }, admin: { img: ['https://tiles.example.com:8443'] } } }))).not.toThrow()
+  })
+
+  it('adds the sources of plugins that are on to the site, and of every plugin to the admin', async () => {
+    await loadPlugins([
+      testPlugin('csp-maps', { contentSecurity: { site: { frame: ['https://maps.example.com'], img: ['https://tiles.example.com'] }, admin: { img: ['https://tiles.example.com'] } } }),
+      testPlugin('csp-video', { contentSecurity: { site: { frame: ['https://video.example.com', 'https://maps.example.com'] } } })
+    ], { db: unusedDb, migrate: false, pluginsDir })
+    expect(pluginContentSources('site')).toEqual({ img: ['https://tiles.example.com'], frame: ['https://maps.example.com', 'https://video.example.com'] })
+    setPluginSwitch(['csp-maps'], [])
+    try {
+      expect(pluginContentSources('site')).toEqual({ frame: ['https://video.example.com', 'https://maps.example.com'] })
+      expect(pluginContentSources('admin')).toEqual({ img: ['https://tiles.example.com'] })
     } finally {
       setPluginSwitch([], [])
     }

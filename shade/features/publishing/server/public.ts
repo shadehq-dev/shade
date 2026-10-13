@@ -20,6 +20,7 @@ import type { PreviewLink, PublicMedia, PublicPage, PublicPageSummary, PublicSit
 import { itemTemplates, languagesOf, pathOf, type ItemTemplate, type Languages } from './items'
 import { isAnalyticsOn } from '../../analytics/server/analytics'
 import { publicConsentCategories } from '../../consent/server/consent'
+import { pluginContentSources } from '../../../platform/plugins/loader'
 import { signPreviewToken, verifyPreviewToken } from './preview'
 
 export { pathOf } from './items'
@@ -189,6 +190,7 @@ export async function getPublicSite(ctx: ServiceContext, locale?: string): Promi
     links: linksIn(index, [navigation, footer], code),
     analytics,
     consent: publicConsentCategories(code),
+    contentSources: pluginContentSources('site'),
     clientCss,
     visitorAccounts
   }

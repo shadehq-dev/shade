@@ -40,17 +40,16 @@ UI wording, missing filters, test gaps, stale comments and edge cases. They are 
 
 | Feature | Points | Feature | Points |
 | --- | --- | --- | --- |
-| [AI assistants](features/ai.md#open-points) | 1 | [Payments](features/payments.md#open-points) | 8 |
-| [Appointments](features/appointments.md#open-points) | 11 | [Plugins](features/plugins.md#open-points) | 1 |
-| [Collections](features/collections.md#open-points) | 3 | [Redirects](features/redirects.md#open-points) | 1 |
-| [Consent banner](features/consent.md#open-points) | 1 | [Request protection](features/protection.md#open-points) | 10 |
+| [AI assistants](features/ai.md#open-points) | 1 | [Pages](features/pages.md#open-points) | 2 |
+| [Appointments](features/appointments.md#open-points) | 11 | [Payments](features/payments.md#open-points) | 8 |
+| [Collections](features/collections.md#open-points) | 3 | [Plugins](features/plugins.md#open-points) | 1 |
+| [Consent banner](features/consent.md#open-points) | 1 | [Redirects](features/redirects.md#open-points) | 1 |
 | [Data sources](features/data-sources.md#open-points) | 2 | [Scheduling](features/scheduling.md#open-points) | 9 |
 | [Drafts and history](features/versions.md#open-points) | 1 | [Shop](features/shop.md#open-points) | 13 |
 | [Field types](features/fields.md#open-points) | 1 | [The website](features/website.md#open-points) | 6 |
 | [Header and footer](features/layout.md#open-points) | 1 | [Theme and settings](features/theme.md#open-points) | 1 |
 | [Languages](features/languages.md#open-points) | 1 | [Users and roles](features/users.md#open-points) | 2 |
 | [Media](features/media.md#open-points) | 2 | [Visitor accounts](features/visitors.md#open-points) | 2 |
-| [Pages](features/pages.md#open-points) | 2 | — | — |
 
 ## Fixed
 
@@ -201,3 +200,7 @@ Items keep their numbers when they are fixed, so references to them stay valid.
   protection; *Check what goes* and *Clean up now*; analytics counts only paths the site has and explains summed
   visitors; uninstall backups searched for personal data; visitors download their own data; audit summaries no
   longer name visitors.
+- Section 5, Request protection: a sliding-window rate limit (no double burst at a window's edge); a form without
+  `elapsedMs` counts as too fast; visitor accounts limited by SHADE's Postgres limiter instead of Better Auth's
+  in-memory one; the payment webhook rate-limited; refused sign-in bursts in the audit log; the `/preview` page gets
+  the site's full policy; plugins can add outside hosts to the policies (`contentSecurity`).

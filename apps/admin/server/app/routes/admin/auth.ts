@@ -23,7 +23,7 @@ import { body } from '../../http/input'
 import { applyRateLimit } from '../../http/protection'
 
 /** Ten attempts per IP per quarter hour: enough for typos, too few for guessing. */
-const signInLimit = (c: Context<AppEnv>, name: string) => applyRateLimit(c, { name, key: 'ip', limit: 10, windowMs: 15 * 60_000 })
+const signInLimit = (c: Context<AppEnv>, name: string) => applyRateLimit(c, { name, key: 'ip', limit: 10, windowMs: 15 * 60_000, audit: 'admin' })
 
 /**
  * Better Auth's passkey endpoints that work without a session, i.e. signing in. Each gets the same budget as password

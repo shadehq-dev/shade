@@ -30,6 +30,8 @@ const ogImage = seo.image
 <html lang={locale}>
   <head>
     <meta charset="utf-8" />
+    {/* Outside hosts switched-on plugins load from: the build adds them to this page's Content-Security-Policy. */}
+    {Object.keys(site.contentSources).length > 0 && <meta name="shade-content-sources" content={JSON.stringify(site.contentSources)} />}
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <!-- Where forms post (the API's public role). -->
     <meta name="shade-visitor-api" content={(SHADE_VISITOR_URL || SHADE_API_URL).replace(/\/+$/, '')} />

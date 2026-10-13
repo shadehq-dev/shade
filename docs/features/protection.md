@@ -16,8 +16,8 @@ Visitors:
 - After too many form submissions, bookings, checkouts or sign-in attempts in a short time, they get a "try again
   later" message instead of the normal result (see [What visitors and editors see](#what-visitors-and-editors-see)).
 - Pressing "pay" twice, or a network retry during checkout, does not start two orders or payments.
-- Bots that fill in the hidden "Website" field of a form, or send it within 3 seconds of loading the page, get a
-  normal "sent" answer, but nothing is stored or emailed.
+- Bots that fill in the hidden "Website" field of a form, send it within 3 seconds of loading the page, or leave out
+  how long it was open, get a normal "sent" answer, but nothing is stored or emailed.
 
 Editors and admins:
 
@@ -29,7 +29,12 @@ Developers and the people running the instance:
 - Set the request size limit (`BODY_LIMIT_BYTES`), the site's address (`SITE_URL`) and the role of each API process
   (`SHADE_API_ROLE`) through environment variables (see [../deployment.md](../deployment.md)).
 - Give a plugin route a rate limit, an idempotency requirement or a webhook signature check with one option each
-  (see [For developers](#for-developers)).
+  (see [For developers](#for-developers)), and let a plugin's screens or site parts load from an outside host
+  (`contentSecurity` in its manifest).
+
+Admins:
+
+- See refused sign-in bursts in the audit log (`protection.rate-limited`), once per address and window.
 
 ## Who may do it
 
@@ -60,8 +65,8 @@ Nothing directly: there is no screen or setting. The only place editors meet it 
 
 | Situation | HTTP answer | What is shown |
 | --- | --- | --- |
-| Over a rate limit | 429, `{ error: { code: 'RATE_LIMITED', message: 'Too many requests. Try again later.' } }`, `Retry-After` header | Form block: "You just sent this a few times. Please try again in a few minutes." Booking: "You just booked a few times. Please try again in a few minutes." Cart and account page: "Too many attempts. Try again in a minute." Admin sign-in: the API message itself, "Too many requests. Try again later." |
-| Honeypot filled or form sent within 3 s | 200 `{ ok: true }` | The form's normal success message (nothing is stored) |
+| Over a rate limit | 429, `{ error: { code: 'RATE_LIMITED', message: 'Too many requests. Try again later.' } }`, `Retry-After` header | Form block: "You just sent this a few times. Please try again in a few minutes." Booking: "You just booked a few times. Please try again in a few minutes." Cart and account page: "Too many attempts. Try again in a minute." Admin sign-in: "Too many requests. Try again later." (Dutch: "Te veel verzoeken. Probeer het later opnieuw.", from the admin's message dictionary). |
+| Honeypot filled, form sent within 3 s, or `elapsedMs` left out | 200 `{ ok: true }` | The form's normal success message (nothing is stored) |
 | Request body too large | 413, plain text "Payload Too Large" | The form's generic "did not work" text |
 | Media upload request too large | 422 `VALIDATION`, "Upload too large" | The admin's error message |
 | Idempotency key missing or malformed | 422 `VALIDATION`, issue on `Idempotency-Key` | — |
@@ -78,8 +83,11 @@ opnieuw."); the site picks them by the page's language.
 
 ### Rate limits
 
-A **rate limit** allows a client a number of requests per time window. SHADE uses fixed windows: the clock is cut
-into blocks of the window length (e.g. 12:00–12:10), and the count starts again at each block.
+A **rate limit** allows a client a number of requests per time window. SHADE uses a sliding window, estimated from
+two fixed ones: the clock is cut into blocks of the window length (e.g. 12:00–12:10), and a request counts this
+block's requests plus the previous block's, weighted by how much of the previous block still lies within the last
+window length. So a client cannot send the full limit at the end of one block and again at the start of the next.
+Refused requests count too.
 
 | Route | Limit | Window | Keyed by |
 | --- | --- | --- | --- |
@@ -95,7 +103,10 @@ into blocks of the window length (e.g. 12:00–12:10), and the count starts agai
 | `GET /api/visitor/commerce/stock` | 120 | 1 min | IP |
 | `GET /api/visitor/commerce/cart` | 120 | 1 min | IP |
 | `GET /api/visitor/commerce/orders/:id/status` | 60 | 1 min | IP |
-| `/api/visitor/auth/*` (visitor accounts, Better Auth) | 30 | 60 s | Better Auth's own limiter, not SHADE's (see Open points) |
+| `POST /api/visitor/auth/*` (visitor accounts: sign-in, sign-up, reset …) | 10 | 1 min | IP, a budget per action (`visitor.auth.sign-in`, …) |
+| `GET /api/visitor/auth/*` (reading the session) | 120 | 1 min | IP |
+| `GET /api/visitor/account/data` (a visitor's own data) | 10 | 1 h | IP |
+| `POST /api/visitor/payments/webhook` (Mollie) | 300 | 1 min | IP |
 
 - Each route has its own budget (a name such as `forms.submit` or `commerce:POST /checkout`), so filling one form
   does not use up another's.
@@ -112,6 +123,11 @@ into blocks of the window length (e.g. 12:00–12:10), and the count starts agai
 - Sign-in is counted after the input is parsed: malformed requests are refused (422) without counting.
 - The MCP limit is applied after the token check, so requests with an invalid token get 401 and are not counted.
 - Every other route (the editors' API, the read API for the site build, uploads) has no rate limit.
+- Visitor accounts use SHADE's limiter too: Better Auth's own is off, because it keeps its counts in each process's
+  memory and cannot see the visitor's address behind the proxy.
+- **Audited refusals**: editor and visitor sign-ins record the first refused request of an address per window as
+  `protection.rate-limited` (target type `route`, the limit's name; meta: the client's hashed key, never the IP).
+  Other limits are not audited: a flood of page views is no event.
 
 ### Idempotency keys
 
@@ -131,14 +147,15 @@ it again.
 
 ### Webhook signatures
 
-- **Payments (Mollie)**: `POST /api/visitor/payments/webhook` has **no** signature check and no rate limit. The
-  body only names a payment (`id=tr_…`, checked against a strict pattern); SHADE then fetches that payment from
+- **Payments (Mollie)**: `POST /api/visitor/payments/webhook` has **no** signature check, because Mollie does not
+  sign its webhooks; it is limited to 300 calls a minute per IP, so nobody can make the API call Mollie endlessly.
+  The body only names a payment (`id=tr_…`, checked against a strict pattern); SHADE then fetches that payment from
   Mollie and trusts only Mollie's answer. Unknown payments are ignored, and a paid amount or currency that differs
   from what was asked counts as failed. See decision [0006](../decisions/0006-hosted-payments.md).
 - **Plugin webhooks**: a plugin route can declare `webhook: { header, secret }`. The dispatcher then checks an
   HMAC-SHA256 signature of the raw body (hex, base64 or `sha256=`-prefixed, compared in constant time) using the
-  plugin's secret setting. While that setting is empty, every call is refused with 401. No plugin in the catalog
-  uses this yet.
+  plugin's secret setting. While that setting is empty, every call is refused with 401. It is there for plugins
+  that receive webhooks; none in the catalog does yet, so it is tested through a test route.
 
 ### Request size
 
@@ -153,7 +170,7 @@ it again.
 
 - Visitor routes (`/api/visitor/*`) allow only the site's origin, taken from `SITE_URL`; methods GET and POST;
   preflight answers cached for 10 minutes. No cookies are sent, except to visitor accounts
-  (`/api/visitor/auth/*`), which allow credentials for that same origin. Better Auth for visitors also only trusts
+  (`/api/visitor/auth/*` and `/api/visitor/account/*`), which allow credentials for that same origin. Better Auth for visitors also only trusts
   that origin.
 - Admin routes have no CORS headers at all, so other websites' scripts cannot call them. The editors' session
   cookie is httpOnly and `SameSite=Lax`, which blocks cross-site POSTs (CSRF). Editor auth (passkeys) is bound to
@@ -204,13 +221,26 @@ nosniff`, `X-DNS-Prefetch-Control: off`, `X-Download-Options: noopen`, `X-Frame-
   (the theme), calls to the site and the CMS's visitor API (`SHADE_VISITOR_URL`, else `SHADE_API_URL`), and
   images also from the CMS's media origin (live data blocks, decision 0014), and everything else from the site
   only. A meta policy can't limit framing; Caddy's `X-Frame-Options: SAMEORIGIN`
-  does that. The server-rendered `/preview` keeps its own header (`frame-ancestors` the CMS).
+  does that.
+- **The site's `/preview`** (server-rendered, so the build cannot add a meta tag): the site's middleware
+  (`apps/site/src/middleware.ts`) sends the same policy as a header, with the hashes of the inline scripts it
+  rendered, plus `frame-ancestors 'self'` and the CMS (only the visual editor may frame drafts). Not in
+  `astro dev`.
+- **Inline styles** are allowed on both (`style-src 'unsafe-inline'`): Nuxt UI writes its theme colors at runtime,
+  and the site's theme variables and Pagefind are inline. CSS cannot run script; injected CSS could change how a
+  page looks, which escaping and the HTML sanitizer prevent. This is the usual trade-off, by design.
+- **Plugins' outside hosts**: a plugin's manifest may declare `contentSecurity: { site?, admin? }`, each by kind
+  (`img`, `media`, `frame`, `connect`, `script`, `style`, `font`) with `https://` host names only (optionally a port,
+  or `*.` for subdomains; the loader refuses anything else, `shade/platform/content-sources.ts`). The admin adds
+  every catalog plugin's `admin` hosts (the admin is one app). The site adds the `site` hosts of the plugins that
+  are on: the layout writes them into the page's `<head>` (`<meta name="shade-content-sources">`), and the policy
+  reads them only from there, so content in the page body can never widen it.
 
 ### Form spam
 
 The form builder and appointment booking share three measures: the honeypot field
-`website`, a minimum fill time of 3 seconds (`MIN_FILL_MS`, each has its own copy of the constant) and the route's
-per-IP rate limit. The form builder also accepts only published forms and only their own fields, and stores only a
+`website`, a minimum fill time of 3 seconds (`MIN_FILL_MS`, each has its own copy of the constant; a request without
+`elapsedMs` counts as too fast, since the site always sends it) and the route's per-IP rate limit. The form builder also accepts only published forms and only their own fields, and stores only a
 keyed hash of the IP.
 
 ### Cleanup
@@ -253,15 +283,22 @@ indexes. Old rows also go away as a side effect:
 ## Tests
 
 - `shade/platform/protection/protection.test.ts` (unit + Postgres): HMAC signatures in hex, prefixed hex and
-  base64, and refusal of wrong bodies, secrets, garbage and empty secrets; fixed-window counting per client and a
-  fresh count in the next window; 20 concurrent hits never pass a limit of 5; idempotency claim, replay, mismatch,
+  base64, and refusal of wrong bodies, secrets, garbage and empty secrets; counting per client and a fresh count
+  once the previous window has passed; no double burst at a window's edge; 20 concurrent hits never pass a limit of 5; idempotency claim, replay, mismatch,
   per-route keys, freeing after failure and expiry after a day.
 - `apps/admin/server/app/http/protection.test.ts` (Postgres): 429 with `RateLimit-*` and `Retry-After` headers and
   a separate budget per IP; replay with `Idempotent-Replayed`, 422 for another body, a missing or short key; retry
   after a 5xx; only correctly signed webhooks pass.
 - `apps/admin/server/app/http/csp.test.ts`, `apps/site/src/integrations/content-security.test.ts`: inline
   scripts allowed by hash (JSON data left out), no `unsafe-inline` scripts, the media, preview and visitor API
-  origins; the site's policy goes right after `<meta charset>`, once.
+  origins; the site's policy goes right after `<meta charset>`, once; the preview's header policy with
+  `frame-ancestors`; plugins' outside hosts added, on the site read only from the head.
+- `shade/platform/content-sources.test.ts` and `shade/platform/plugins/loader.test.ts`: only `https://` host names
+  are accepted; the site gets the hosts of plugins that are on, the admin those of every plugin.
+- `apps/admin/server/app/visitor-routes.test.ts` (Postgres): visitor sign-ins limited per IP across two app
+  instances, the burst audited once without the address; a visitor's own data only with a session.
+- `shade/features/forms/server/forms.test.ts`, `shade/plugins/appointments/server/service.test.ts`: a submission
+  or booking without `elapsedMs` is dropped quietly.
 - `apps/admin/server/app/app.test.ts`: the policy on API answers; 413 over `BODY_LIMIT_BYTES`; the `public` role does not serve admin routes
   and the `admin` role does not serve visitor routes; CORS preflight allowed only for the site origin.
 - `shade/features/payments/server/providers/mollie.test.ts`: the webhook body parser accepts only `tr_…` ids.
@@ -273,21 +310,4 @@ indexes. Old rows also go away as a side effect:
 
 ## Open points
 
-- **Fixed windows allow bursts at the edge**: a client can send the full limit at the end of one window and again
-  at the start of the next (for example 10 sign-in attempts at 12:14 and 10 at 12:15).
-- **Minimum fill time is skipped when `elapsedMs` is missing**: the field is optional, so a bot that leaves it out
-  passes that check (the honeypot and rate limit still apply).
-- **Visitor accounts use Better Auth's limiter** (30 requests per 60 s), not SHADE's Postgres one. Which storage it
-  uses (likely per-process memory, so not shared across several `public` processes) was not verified.
-- **The payment webhook has no rate limit or signature.** Re-fetching from Mollie protects the data, but every call
-  costs an outgoing request to Mollie.
-- **The `webhook` route option is unused** by any plugin in the catalog; it is tested only through a test route.
-- **The admin shows the English API message** "Too many requests. Try again later." on the sign-in page, also when
-  the admin is in Dutch (the message comes from the server, not from a translation key).
-- **Inline styles are allowed** on the admin and the site (`style-src 'unsafe-inline'`). CSS cannot run script,
-  but injected CSS could still change how a page looks.
-- **The site's `/preview` has no full policy**, only `frame-ancestors`; it shows drafts to editors only.
-- **Plugin screens and blocks that load from other hosts** (a map, a video) would be blocked by these policies;
-  there is no way yet for a plugin to add a source.
-- The rate limit, idempotency and signature checks are infrastructure, so they have no audit entries; a refused
-  sign-in burst is not visible in the audit log ([audit.md](audit.md)).
+None known.

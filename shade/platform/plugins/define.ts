@@ -5,6 +5,7 @@ import type { DataSource } from '../../features/data/server/sources'
 import type { Payment } from '../../features/payments/shared/payments'
 import type { RetentionTarget } from '../../features/retention/server/retention'
 import type { ConsentCategory } from '../../features/consent/shared/consent'
+import type { ContentSources } from '../content-sources'
 import type { PersonalDataSource } from '../../features/privacy/server/privacy'
 import type { ServiceContext } from '../context'
 import type { HookHandlers } from '../hooks'
@@ -211,6 +212,13 @@ export interface ShadePlugin<N extends string = string> {
    * anything. Texts in Dutch and English.
    */
   consent?: { categories: ConsentCategory[] }
+
+  /**
+   * Outside hosts the plugin's site parts (`site`) or admin screens (`admin`) load from, by kind: an embedded map's
+   * `frame`, a video's `media`, an API's `connect`. Added to that side's Content-Security-Policy, the site's only
+   * while the plugin is on. Each source is `https://` plus a host name (`https://*.example.com` for its subdomains).
+   */
+  contentSecurity?: { site?: ContentSources, admin?: ContentSources }
 
   /**
    * Personal data the plugin keeps about people, by email address (decision 0019): what to show and export when

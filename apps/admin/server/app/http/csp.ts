@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { withContentSources, type ContentSources } from '@shadecms/shade/schema'
 
 /*
  * Content-Security-Policy for the admin screens (known issue 2.5). The admin is a single-page app: its scripts are
@@ -26,6 +27,8 @@ export interface AdminPolicyOptions {
   mediaBaseUrl: string
   /** The site (SITE_URL), whose /preview the page editor frames. */
   siteOrigin: string
+  /** Outside hosts plugins' admin screens load from (`contentSecurity.admin` in their manifests). */
+  sources?: ContentSources
 }
 
 /**
@@ -36,6 +39,7 @@ export interface AdminPolicyOptions {
  * - Frames: the site's preview. `https:` too, because the preview link uses the Site URL setting, which an admin
  *   can change without restarting the CMS.
  * - Nothing may frame the admin, forms only post here, and `<base>` and plugins (`<object>`) are off.
+ * - Plus the outside hosts the catalog's plugins declare for their admin screens.
  */
 export function adminPolicy(options: AdminPolicyOptions): string {
   const media = new URL(options.mediaBaseUrl, 'http://localhost').origin
@@ -53,5 +57,5 @@ export function adminPolicy(options: AdminPolicyOptions): string {
     ['base-uri', '\'self\''],
     ['object-src', '\'none\'']
   ]
-  return directives.map(([name, ...sources]) => [name, ...new Set(sources)].join(' ')).join('; ')
+  return withContentSources(directives, options.sources ?? {}).map(([name, ...sources]) => [name, ...new Set(sources)].join(' ')).join('; ')
 }
