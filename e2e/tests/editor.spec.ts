@@ -235,3 +235,19 @@ test('saves the canonical URL and finds pages changed since publishing', async (
   await expect(page).toHaveURL(/\/pages/)
   await expect(page.getByRole('row').filter({ hasText: 'Canoniek' }).first()).toContainText('Changes')
 })
+
+test('reorders blocks by dragging them in the outline', async ({ page }) => {
+  const hero = (id: string, headline: string) => ({ id, type: 'hero', variant: 'centered', props: { eyebrow: '', headline, subheadline: '', image: null, primaryLabel: '', primaryLink: null, secondaryLabel: '', secondaryLink: null } })
+  const created = await page.request.post('/api/pages', { data: { title: 'Slepen', slug: `slepen-${Date.now()}`, content: [hero('drag-a', 'Eerste'), hero('drag-b', 'Tweede')] } })
+  expect(created.ok()).toBe(true)
+  const { id } = await created.json() as { id: string }
+  await page.goto(`/pages/${id}`)
+
+  // The second block's handle, dropped on the top half of the first: it goes first.
+  const second = outline(page).locator('[data-block-id="drag-b"] .outline-handle').first()
+  const first = outline(page).locator('[data-block-id="drag-a"]').first()
+  await second.dragTo(first, { targetPosition: { x: 20, y: 4 } })
+  await expect(page.getByTestId('autosave-status')).toHaveText(/Saved/, { timeout: 10_000 })
+  const draft = await (await page.request.get(`/api/pages/${id}`)).json() as { draft: { content: { id: string }[] } }
+  expect(draft.draft.content.map(block => block.id)).toEqual(['drag-b', 'drag-a'])
+})

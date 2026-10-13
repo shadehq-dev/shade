@@ -60,6 +60,20 @@ test('two-factor: set up with a QR code, then asked for at sign-in', async ({ pa
   await second.getByRole('button', { name: 'Verify' }).click()
   await expect(second).not.toHaveURL(/\/login/)
   await fresh.close()
+
+  // Lost the phone: an admin resets their two-factor on the Users screen, and the password is enough again.
+  await page.goto('/users?role=editor')
+  await page.getByRole('textbox', { name: /Search/ }).fill(editor.email)
+  const row = page.getByRole('row').filter({ hasText: editor.email })
+  await row.getByRole('button', { name: 'Actions' }).click()
+  await page.getByRole('menuitem', { name: 'Reset two-factor' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Reset two-factor' }).click()
+  await expect(page.getByText(/two-factor/i).first()).toBeVisible()
+  const third = await (await browser.newContext({ locale: 'en-GB', storageState: SIGNED_OUT })).newPage()
+  await signIn(third, editor.email, editor.password)
+  await expect(third).not.toHaveURL(/\/login/)
+  await expect(third.getByLabel('Code', { exact: true })).toHaveCount(0)
+  await third.context().close()
   await editor.context.close()
 })
 

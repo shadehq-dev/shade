@@ -265,4 +265,4 @@ are marked, with a count at the top. Edits go through the editor like any other,
 
 ## Open points
 
-- The AI's collection tools have no language yet (pages have one: `get_page` with `locale`, `translate_block`).
+None known.

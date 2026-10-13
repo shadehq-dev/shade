@@ -121,7 +121,7 @@ or `#…`; others render as plain text. New-tab links get `rel="noopener norefer
   `--radius`, `--container`. `src/styles/base.css` and every block use only these variables (see
   [theme.md](theme.md)).
 - Header and footer come from `shade/features/layout/site` (see [layout.md](layout.md)). The footer's `{year}` is
-  filled in at build time.
+  the year of the build in the HTML, and a small script puts in the visitor's current year.
 - The words the site's frame says itself are in the page's language, Dutch or English
   (`shade/features/layout/site/words.ts`): the skip link (*Naar de inhoud* / *Skip to content*, the first thing
   Tab reaches; it moves focus to `<main id="content">`) and the header's accessible names (*Menu*, *Hoofdmenu* /
@@ -149,7 +149,11 @@ or `#…`; others render as plain text. New-tab links get `rel="noopener norefer
 - Pagefind groups pages by `<html lang>`, so each language searches its own pages; its interface texts follow
   the page language too.
 - The Search block loads `/pagefind/pagefind-ui.js` and its CSS in the browser and mounts a box per block, styled
-  with Pagefind's variables mapped to the theme. Options: **Headline** and **Placeholder**.
+  with Pagefind's variables mapped to the theme. Options: **Headline** and **Placeholder**. In the editor's preview
+  it shows "Search works on the published site." / "Zoeken werkt op de gepubliceerde site." instead: the index
+  belongs to the build, and a block swapped in by the live preview would never load it.
+- Search also works on the `preview` target and the runner's Node server: Astro's standalone server serves
+  `dist/client`, where the index is written (the browser tests search on that same server).
 
 ### SEO, sitemap and robots
 
@@ -225,11 +229,16 @@ See [publishing.md](publishing.md) and [pages.md](pages.md).
 - `runner`: one image for every client (decision [0017](../decisions/0017-one-image-every-client.md)).
   `runner/runner.mjs` builds the site from the client's CMS on start and on every `POST :8081/rebuild`, into a
   new `builds/build-<time>` folder, switches the `current` link in one step, restarts the Node server and keeps
-  the newest two builds (`SITE_KEEP_BUILDS`). Builds run one at a time; requests during a build cause one more.
+  the newest two builds (`SITE_KEEP_BUILDS`). After a restart, the previous build's Node server starts at once
+  (with Caddy), so `/preview` and islands work while the new build runs. Builds run one at a time; requests during a build cause one more.
   `GET :8081/health` reports the last build. Caddy (`Caddyfile.runner`) serves `current/client` and proxies
   `/preview*` and islands to the Node server in the same container.
 
 ## Rules and limits
+
+- **The site's address** comes from `SITE_URL` (Astro's `site`, for asset and island URLs) and the Site URL setting
+  (canonical links, sitemap, robots, `hreflang`). The build logs a warning when they differ ("SITE_URL (…) differs
+  from the Site URL in the CMS settings (…)"); make them the same.
 
 - Only published content is built. A change shows on the live site after the next build (see
   [publishing.md](publishing.md)); HTML is served with `must-revalidate` so it shows at once after that.
@@ -274,7 +283,8 @@ See [publishing.md](publishing.md) and [pages.md](pages.md).
   fails the build when a file is missing.
 - `apps/site/runner/runner.test.ts`: one build at a time and one more for any number of requests during a build;
   a failed build is recorded and the next one still runs; only the right rebuild token is accepted; the Astro
-  CLI is found.
+  CLI is found; the previous build's server is found after a restart.
+- `apps/site/src/lib/site-url.test.ts`: the build warns when `SITE_URL` and the Site URL setting differ.
 - `shade/sdk/index.test.ts`: bearer token and query, `ShadeApiError`, empty media lists, collection pagination.
 - `shade/blocks/theme.test.ts`: every theme variable is emitted as one rule.
 - `shade/features/publishing/server/public.test.ts` (Postgres): pages in every language, SEO, media alt, links,
@@ -290,12 +300,4 @@ See [publishing.md](publishing.md) and [pages.md](pages.md).
 
 ## Open points
 
-- The footer's `{year}` is the year of the last build.
-- The runner starts the Node server only after its first build finishes: after a restart, Caddy serves the
-  previous build at once, but `/preview` and islands wait for the new build.
-- The site URL comes from two places: `SITE_URL` (Astro `site`) and the settings' site URL (canonical, sitemap,
-  robots, `hreflang`). They are not checked against each other.
 - The Caddy configurations are not covered by the browser tests, which serve the build with `astro preview`.
-- The Search block does not work in the editor's live fragments (the index belongs to the build).
-- Unverified: whether search works on the `preview` Docker target, which has no copy of the static `/pagefind`
-  files behind Caddy.

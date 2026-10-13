@@ -6,7 +6,8 @@
  *   then switches `current` to it in one step: visitors never see a half-built site. Builds run one at a time; a
  *   rebuild asked for during a build runs once after it, however often it was asked.
  * - Caddy serves `current/client` (pages, assets, media) and passes islands and visitor routes on (Caddyfile.runner).
- * - The site's Node server of the current build (islands, /preview) is restarted after each switch.
+ * - The site's Node server of the current build (islands, /preview) starts at once with the previous build when the
+ *   volume has one, and is restarted after each switch.
  * - `GET /health` reports the last build, with status 503 after a failed one (so the container shows unhealthy).
  *   The control port is internal; `/rebuild` needs SITE_REBUILD_TOKEN.
  * - After each build it reports the outcome to the CMS (`POST /api/public/deploys/report`, with the site's read
@@ -15,7 +16,7 @@
  */
 import { spawn } from 'node:child_process'
 import { timingSafeEqual } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { mkdir, readdir, rename, rm, symlink } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { join } from 'node:path'
@@ -117,6 +118,15 @@ export function astroCli(siteDir) {
 }
 
 /**
+ * The Node server of the build `current` points to, if there is one (the volume keeps builds across restarts).
+ * @param {string} current
+ */
+export function serverOf(current) {
+  const entry = join(current, 'server', 'entry.mjs')
+  return existsSync(entry) ? entry : null
+}
+
+/**
  * Runs a command, resolving on exit code 0.
  * @param {string} command
  * @param {string[]} args
@@ -147,7 +157,7 @@ async function main() {
   let server = null
   const startServer = () => {
     server?.kill('SIGTERM')
-    server = spawn(process.execPath, [join(current, 'server', 'entry.mjs')], { stdio: 'inherit', env: { ...env, HOST: '127.0.0.1', PORT: serverPort } })
+    server = spawn(process.execPath, [serverOf(current) ?? join(current, 'server', 'entry.mjs')], { stdio: 'inherit', env: { ...env, HOST: '127.0.0.1', PORT: serverPort } })
   }
 
   const report = { apiUrl: env.SHADE_API_URL, token: env.SHADE_API_TOKEN }
@@ -208,7 +218,9 @@ async function main() {
     response.end()
   }).listen(controlPort, () => console.info(`[runner] control on :${controlPort}`))
 
-  // Caddy serves the builds; it starts at once (showing the previous build, if the volume has one).
+  // Caddy serves the builds; it starts at once (showing the previous build, if the volume has one), and so does that
+  // build's Node server (islands, /preview), instead of waiting for the new build.
+  if (serverOf(current)) startServer()
   const caddy = spawn('caddy', ['run', '--config', join(siteDir, 'Caddyfile.runner'), '--adapter', 'caddyfile'], { stdio: 'inherit' })
   caddy.on('exit', code => process.exit(code ?? 1))
   const stop = () => {

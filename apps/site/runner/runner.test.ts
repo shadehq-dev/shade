@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { astroCli, createBuildQueue, healthOf, reportBuild, tokenMatches } from './runner.mjs'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { astroCli, createBuildQueue, healthOf, reportBuild, serverOf, tokenMatches } from './runner.mjs'
 
 describe('the site runner', () => {
   it('builds one at a time, and once more for any number of requests during a build', async () => {
@@ -80,5 +82,17 @@ describe('the site runner', () => {
       throw new Error('ECONNREFUSED')
     }) as unknown as typeof globalThis.fetch
     expect(await reportBuild({ apiUrl: 'https://cms.example.org', token: 'shd_x', fetch: down }, { ok: true, startedAt: '2026-10-11T10:00:00.000Z' })).toBe(false)
+  })
+
+  it('finds the server of the previous build after a restart, so it starts without waiting for a new one', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'runner-'))
+    try {
+      expect(serverOf(join(dir, 'current'))).toBeNull()
+      await mkdir(join(dir, 'current', 'server'), { recursive: true })
+      await writeFile(join(dir, 'current', 'server', 'entry.mjs'), '')
+      expect(serverOf(join(dir, 'current'))).toBe(join(dir, 'current', 'server', 'entry.mjs'))
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
   })
 })
