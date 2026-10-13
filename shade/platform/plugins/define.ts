@@ -6,6 +6,7 @@ import type { Payment } from '../../features/payments/shared/payments'
 import type { RetentionTarget } from '../../features/retention/server/retention'
 import type { ConsentCategory } from '../../features/consent/shared/consent'
 import type { ContentSources } from '../content-sources'
+import type { PublishCheck } from '../../features/entries/server/publish-checks'
 import type { PersonalDataSource } from '../../features/privacy/server/privacy'
 import type { ServiceContext } from '../context'
 import type { HookHandlers } from '../hooks'
@@ -178,6 +179,12 @@ export interface ShadePlugin<N extends string = string> {
 
   /** Data sources for data blocks (decision 0013); names are `<plugin>.<name>`. */
   dataSources?: DataSource[]
+
+  /**
+   * Checks before an entry of one of the plugin's collections is published, by collection slug: rules across
+   * entries (the shop: a SKU belongs to one product). Issues refuse the publish with VALIDATION.
+   */
+  publishChecks?: Record<string, PublishCheck>
 
   blocks?: {
     /** Block definitions; types must be `<name>.<block>`. */

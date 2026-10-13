@@ -63,9 +63,12 @@ Admins get every registered action automatically. The grants are in `shade/plugi
     ("Number, name or email…") and a status filter (All, Pending, Paid, Shipped, Failed, Expired, Cancelled,
     Refunded). Each status is a coloured badge. Clicking a row opens the order in a side panel: a warning when the
     order is oversold, the customer's name, email (mailto link) and address, the lines, shipping, total and refunded
-    amount. With `commerce.orders.manage` it shows **Mark shipped** (paid orders), **Cancel order** (pending
-    orders), and for paid or shipped orders an amount field ("Amount to refund (euros)", empty = the rest) and
-    **Refund**, which asks for confirmation ("…goes back to the customer through Mollie. This cannot be undone.").
+    amount, above them the status, when it was placed and paid, and the Mollie payment id (`tr_…`). With
+    `commerce.orders.manage` it shows **Mark shipped** (paid orders; the customer gets a "shipped" email),
+    **Cancel order** (pending orders), and for paid or shipped orders an amount field ("Amount to refund (euros)",
+    empty = the rest), a reason ("Reason (optional, the customer sees it)", max 255) and **Refund**, which asks for
+    confirmation ("…goes back to the customer through Mollie. This cannot be undone.").
+  - The sidebar's **Orders** entry shows how many paid orders are not marked shipped yet (decision 12).
   - **Stock**: every tracked SKU of the published products, with its title, "N reserved" and an "In stock" number;
     a **Save** button appears once the number changes. Disabled without `commerce.stock.manage`.
 - **Plugin settings** (Plugins screen, Shop):
@@ -92,19 +95,23 @@ the page's language.
   per row, the button label (default "Add to cart"), the link label (default "View") and a text for no products.
   Source parameters: sort (newest, price low–high, price high–low, name A–Z), category, limit (1–100, default 12).
   The source gives each product its title, first image, a formatted price (the lowest variant price, with "from"/
-  "vanaf" when variants differ), its SKU when it has exactly one variant, its description and its page path. Products
+  "vanaf" when variants differ), the compare-at price of the cheapest variant when it is higher (`compareAt`), its
+  SKU when it has exactly one variant, its description and its page path. The product grid shows the compare-at
+  price struck through before the price. Products
   with one variant get an add-to-cart button; others link to their page.
 - **Add to cart** (`commerce.add-to-cart`): for the product template page; bind its `variants` to the product's
   variants. Shows the price, a variant choice when there are several, a quantity (1–99), a stock hint ("Only a few
   left", "Sold out", which disables the button) and the button. Props: button label, text after adding.
 - **Cart and checkout** (`commerce.cart`): the cart at today's prices (lines the shop no longer sells are
   dropped), subtotal, shipping and total, quantity fields and remove buttons; then a delivery form (name, email,
-  street, optional addition, postal code, city, country from a list of 14 EU countries) and an optional terms
+  street, optional addition, postal code, city, country from the shop's list of 14 EU countries) and an optional terms
   checkbox. The pay button posts the checkout and sends the visitor to Mollie. Errors shown: items short on stock
   (with what is left), too many attempts, generic failure. Props: headline, empty text, button label, terms label.
 - **Order status** (`commerce.order-status`): on the order page that Mollie returns to (`/<order page>?order=<id>`).
-  Shows the order number and the paid, pending or failed text (all editable). While pending it asks again every
-  1.5 seconds, up to 20 times. When paid (or shipped) it empties the cart.
+  Shows the order number and the paid, pending or failed text (all editable); a refunded or cancelled order says so
+  ("Deze bestelling is terugbetaald." / "This order has been refunded.", "…geannuleerd." / "…cancelled."). While
+  pending it asks again every 1.5 seconds, up to 20 times. When paid (or shipped) it empties the cart. Mollie
+  returns customers to the order page in the language they ordered in (`/en/<order page>` for English).
 
 Product pages: products have `itemPages: true`, so every published product gets its own page built from the page
 marked as the products' template (decision [0021](../decisions/0021-posts-and-item-pages.md)).
@@ -126,7 +133,8 @@ blocks update on the `shade:cart` window event. There is no cart on the server u
   *including VAT N%* per rate. The same calculation (`shared/vat.ts`) runs in the cart and at checkout.
 - Shipping is one amount per order from the settings, the same for every country; free from the *Free shipping
   from* amount when that is set. The cart and emails say *Gratis* / *free*.
-- Compare-at price is stored but not used anywhere on the site.
+- Compare-at price: shown struck through before the price in the product grid, and available to other blocks as the
+  products source's `compareAt` field. The product's SEO group is used by its item page.
 
 **Stock and reservations**
 
@@ -150,8 +158,9 @@ blocks update on the `shade:cart` window event. There is no cart on the server u
   attempt in `sessionStorage`, so a double click or a retry gives one order and one payment. A retry with the
   same key returns the same order and payment page; if that attempt had failed, it is refused.
 - Lines: 1–50, quantity 1–99 per line (and per SKU after merging duplicates). Unknown or unpublished SKUs are
-  refused with VALIDATION. Name max 120, email max 254, address fields as in the form; country is any two-letter
-  code (the server does not limit it to the 14 offered).
+  refused with VALIDATION. Name max 120, email max 254, address fields as in the form; country one of the shop's 14
+  (`SHIPPING_COUNTRIES` in `shared/schema.ts`, the same list the cart offers; another is refused: "The shop does not
+  ship to this country").
 - Order numbers are `<year>-<six digits>` (e.g. `2026-000123`), a sequence per UTC year taken inside the checkout
   transaction. Failed checkouts keep their number.
 - The payment goes through the payments service ([payments](payments.md)): Mollie's hosted checkout, in the
@@ -160,6 +169,11 @@ blocks update on the `shade:cart` window event. There is no cart on the server u
   released.
 - The terms checkbox is required in the browser; its text and the time are stored with the order (`terms`) and
   shown in the admin's order view ("Terms accepted: …").
+- **Require accepting the terms** (shop setting, decision 11): checkout refuses an order without accepted terms
+  (VALIDATION on `terms`, "Accept the terms to order"). The cart then always shows the checkbox: the block's own
+  text, or "I accept the terms and conditions." / "Ik ga akkoord met de algemene voorwaarden."
+- **SKUs are unique**: publishing a product is refused when one of its SKUs is used twice in it, or sold by another
+  published product ("Another product already sells this SKU: …"), since stock is kept per SKU.
 
 **After payment** (`onPaymentStatus`, called by the payments service for each new status)
 
@@ -174,7 +188,9 @@ blocks update on the `shade:cart` window event. There is no cart on the server u
 - Statuses: Pending, Paid, Failed, Expired, Shipped (`fulfilled`), Cancelled, Refunded.
 - Manual changes: Paid → Shipped; Pending → Cancelled (stock released). A paid order is cancelled by refunding it.
   Anything else is refused (CONFLICT).
-- Cancelling does not cancel the Mollie payment. If the customer still pays, the order becomes Paid like a late
+- Cancelling also cancels the Mollie payment where Mollie allows it (bank transfer and some other methods; a card or
+  iDEAL payment that is still open cannot be cancelled and simply expires). If the customer still pays, the order
+  becomes Paid like a late
   payment (taking the stock if there is some, otherwise marked oversold), the customer gets the usual confirmation,
   and the shop's email starts with "PAID AFTER IT WAS CANCELLED: … Ship it, or refund it under Orders."
 - Refunds: paid or shipped orders only, any amount up to what is left. A full refund (of what is left) makes the
@@ -188,7 +204,10 @@ blocks update on the `shade:cart` window event. There is no cart on the server u
   greeting, the lines, shipping, total and the VAT in it per rate. Reply-to is the first notification address.
 - To the shop (each "Email new orders to" address): English, with the customer, the lines and totals, and an
   OVERSOLD warning when relevant. Reply-to is the customer.
-- No emails on failure, shipping, cancellation or refund.
+- To the customer when the order is marked shipped (decision 12): "Je bestelling … is onderweg" / "Your order … is on
+  its way", with the delivery address and the lines.
+- No emails on failure, cancellation or refund: the business tells the customer itself (a refund's reason goes to
+  Mollie, which shows it to the customer).
 
 **Switching off and uninstalling** ([plugins](../plugins.md))
 
@@ -206,22 +225,24 @@ blocks update on the `shade:cart` window event. There is no cart on the server u
   a visitor account ([visitors](visitors.md)).
 - Orders are kept seven years, the Dutch bookkeeping term, and then deleted with their lines (see
   [Data retention](retention.md)); a customer's orders are shown and exported on the [Personal data](privacy.md) screen but kept
-  when they ask for deletion (bookkeeping law).
+  when they ask for deletion (bookkeeping law). The legal duty to keep them wins over a request to erase them
+  within those seven years (decision 10): they are not anonymised early. Orders never paid go after 90 days
+  (`commerce.unpaid-orders`, decision 27).
 - The public status route reveals only the number and status, and only to someone with the order's random id.
-- The MCP order tool leaves out addresses, and is not exposed to AI at all (see below).
+- There is no MCP tool for orders: AI clients never see customers (decision 13).
 
 ## For developers
 
 - Plugin: `shade/plugins/commerce/plugin.ts` (manifest: services, settings, collections, data source, tables,
-  routes, payment handler, admin page, permissions, guards, blocks, MCP tool, job). See [plugins](../plugins.md).
+  routes, payment handler, admin page with its badge, permissions, guards, blocks, publish check, job). See
+  [plugins](../plugins.md).
 - Shared: `shared/schema.ts` (Zod: `CheckoutInput`, `Order`, `OrderStatus`, `RefundInput`, `SetStockInput`,
   `StockQuery`…), `shared/collections.ts`, `shared/blocks.ts`, `shared/actions.ts`.
 - Services: `server/service.ts` — `checkout`, `cartLines`, `shippingCents`, `orderStatus`, `getStockLevels`
   (public); `onPaymentStatus`, `releaseExpiredReservations`; `listOrders`, `getOrder`, `updateOrderStatus`,
   `refundOrder`, `listStock`, `setStock`; `publishedVariants` reads the published product versions' variants.
 - Data source: `server/products.ts` (`commerce.products`, reads public entries as the system actor).
-- MCP: `server/mcp.ts` — `commerce_list_orders` (action `commerce.orders.read`, read-only, no addresses), exposure
-  `admin-only`, so it is not registered on the MCP server ([MCP](../mcp.md)).
+- Publish check: `uniqueSkus` (manifest `publishChecks`, `shade/features/entries/server/publish-checks.ts`).
 - Tables (`server/commerce.sql.ts`, migrations `migrations/0000_tough_gideon.sql` and `0001_vat.sql`, which adds
   `vat_cents` and `vat` to orders and `vat_rate` to lines): `commerce_orders`,
   `commerce_order_lines`, `commerce_stock`, `commerce_reservations`, `commerce_order_numbers`. Database checks keep
@@ -244,6 +265,7 @@ API routes (`server/routes.ts`):
 | `GET /api/plugins/commerce/orders/:id` | session | One order |
 | `PATCH /api/plugins/commerce/orders/:id/status` | session | Shipped or cancelled, optional note |
 | `POST /api/plugins/commerce/orders/:id/refund` | session | Refund (amount, reason) |
+| `GET /api/plugins/commerce/orders/to-ship-count` | session | Paid orders not shipped yet: the sidebar badge |
 | `GET /api/plugins/commerce/stock-levels` | session | Tracked SKUs with stock |
 | `PUT /api/plugins/commerce/stock/:sku` | session | Set on-hand count |
 
@@ -254,11 +276,14 @@ API routes (`server/routes.ts`):
   merging lines, reservations and idempotent retry; unknown, unpublished and sold-out items refused; the last item
   never sold twice under concurrency; stock taken once on payment and both emails sent; release on failed payment
   and on expiry; late payment taken when stock is there, oversold when not; ship, cancel and refund with
-  permissions (AI refused); stock never below reserved and rough public signals; cart pricing; the data source.
+  permissions (AI refused); stock never below reserved and rough public signals; cart pricing; the data source;
+  required terms and the shipping countries; the order page in the customer's language; SKUs unique on publish;
+  cancelling cancels the payment at Mollie, shipping emails the customer, the to-ship count; the compare-at price.
 - `shade/plugins/commerce/server/turn-off.test.ts` (Postgres): product pages redirected while off and restored when
   on; uninstall backs up and deletes the products.
-- `e2e/tests/plugins-commerce.spec.ts` (Playwright): switching the shop on and setting stock on the Stock tab;
-  switching it off with redirects for product pages.
+- `e2e/tests/plugins-commerce.spec.ts` (Playwright): switching the shop on and setting stock on the Stock tab; a
+  duplicate SKU refused on publish; the *Require accepting the terms* setting; switching it off with redirects for
+  product pages.
 - `e2e/site-tests/site.spec.ts` ("a customer buys from the shop and pays"): product grid prices, variant choice on
   the product page, cart total with shipping, checkout through a fake Mollie, the order page shows paid and the cart
   is empty, the order and stock in the admin API.
@@ -266,24 +291,7 @@ API routes (`server/routes.ts`):
 
 ## Open points
 
-- **Cancelling leaves the Mollie payment open.** A payment that still comes in makes the order Paid again (see
-  Rules); cancelling the payment at Mollie as well would avoid that, but the payment provider has no cancel call yet.
 - **VAT for businesses and other EU countries**: no prices excluding VAT, no reverse charge for EU businesses, no
   One-Stop-Shop rates for consumers in other EU countries (decision 0028). No invoices.
-- **Shipping per country or weight** isn't possible (one amount, free above a threshold); the country list (14 EU
-  countries) is only in the cart block and not checked on the server.
-- Orders from before VAT was recorded show no VAT breakdown.
-- **Orders can't be anonymised** before the seven years end. Terms acceptance is not checked on the server.
-- **SKU uniqueness is not enforced** across products (the help text says it should be unique). Two published
-  variants with the same SKU share stock, and checkout picks one of them.
-- **Order page and languages.** The return address is always `<site URL>/<order page>` without a language prefix,
-  so customers on an English page land on the default-language page.
-- **Order status page**: refunded, cancelled or expired orders show the "payment did not go through" text.
-- **Product grid price sort** only sorts the 100 newest products before applying the limit.
-- **Unused fields**: Compare-at price and the product's SEO group are not used by the shop's own code (whether the
-  item-page SEO uses the `seo` group is unverified).
-- **No sidebar badge** for new orders (the plugin sidebar supports `badge`, the shop does not use it), and no
-  emails for shipping, cancellation or refund.
-- **Order detail** does not show the order's status, date, paid date or payment id, and refunds from the admin send
-  no reason.
-- **The MCP tool** `commerce_list_orders` is `admin-only` and therefore not available to any client yet.
+- **Shipping per country or weight** isn't possible: one amount, free above a threshold.
+- Orders from before VAT was recorded show no VAT breakdown (nothing to show it from).

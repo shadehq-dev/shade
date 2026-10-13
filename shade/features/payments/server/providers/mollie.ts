@@ -39,7 +39,7 @@ export function createMollieProvider(options: MollieOptions): PaymentProvider {
   const base = (options.baseUrl ?? 'https://api.mollie.com/v2').replace(/\/+$/, '')
   const http = options.fetch ?? fetch
 
-  async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown, headers: Record<string, string> = {}): Promise<T> {
+  async function call<T>(method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown, headers: Record<string, string> = {}): Promise<T> {
     const response = await http(`${base}${path}`, {
       method,
       headers: { authorization: `Bearer ${options.apiKey}`, accept: 'application/json', ...(body ? { 'content-type': 'application/json' } : {}), ...headers },
@@ -75,6 +75,13 @@ export function createMollieProvider(options: MollieOptions): PaymentProvider {
       const status = STATUSES[payment.status]
       if (!status) throw new Error(`Unknown Mollie payment status: ${payment.status}`)
       return { status, amountCents: fromMollieAmount(payment.amount.value), currency: payment.amount.currency, refundedCents: payment.amountRefunded ? fromMollieAmount(payment.amountRefunded.value) : 0 }
+    },
+
+    // Mollie cancels only payments that are `isCancelable` (bank transfer and some others); a card or iDEAL payment
+    // that is still open answers 422 and stays payable.
+    async cancel(providerPaymentId) {
+      const payment = await call<{ status: string }>('DELETE', `/payments/${encodeURIComponent(providerPaymentId)}`)
+      return { status: STATUSES[payment.status] ?? 'canceled' }
     },
 
     async refund(providerPaymentId, amountCents, reason) {

@@ -13,6 +13,7 @@ import { listActions, registerActions } from '../permissions'
 import type { AnyPlugin, PluginRoute, ShadePlugin } from './define'
 import { isPluginOn } from './switch'
 import { registerDataSource } from '../../features/data/server/sources'
+import { registerPublishCheck } from '../../features/entries/server/publish-checks'
 import { registerPaymentHandler } from '../../features/payments/server/payments'
 import { registerRetention } from '../../features/retention/server/retention'
 import { ConsentCategory } from '../../features/consent/shared/consent'
@@ -286,6 +287,7 @@ export async function loadPlugins(all: readonly AnyPlugin[], options: LoadPlugin
     if (plugin.permissions) registerActions(plugin.name, plugin.permissions.actions as never[], plugin.permissions.grants as never)
     for (const block of plugin.blocks?.definitions ?? []) registerBlock(block)
     for (const source of plugin.dataSources ?? []) registerDataSource(source)
+    for (const [collection, check] of Object.entries(plugin.publishChecks ?? {})) registerPublishCheck(collection, check)
     if (plugin.payments) registerPaymentHandler(plugin.name, plugin.payments.onStatus)
     for (const route of plugin.server?.routes ?? []) routes.set(`${route.method} /${plugin.name}${route.path}`, { plugin: plugin.name, route })
     for (const tool of plugin.mcp?.tools ?? []) {

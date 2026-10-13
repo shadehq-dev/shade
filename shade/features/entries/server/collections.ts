@@ -21,6 +21,7 @@ import { readLanguages } from '../../settings/server/settings'
 import { column, resolveModel, type Model, type Side } from './model'
 import { orderSql, searchSql, whereSql } from './filters'
 import { altTextIssues, collectReferences, findPageLinks, findReferrers, missingReferenceIssues, titleOf } from './refs'
+import { publishCheckIssues } from './publish-checks'
 import { getPublicMedia, publicLanguage, publicPagePaths } from '../../publishing/server/public'
 import { followPublicPaths } from '../../redirects/server/paths'
 import { dataBlockIssues, dataSourceFields } from '../../data/server/sources'
@@ -574,7 +575,7 @@ async function publish(ctx: ServiceContext, model: Model, id: string, input: z.i
 
     const data = validateData(model, snapshot, 'publish')
     const refs = collectReferences(model.fields, data)
-    const issues = [...await missingReferenceIssues(tx, refs), ...await altTextIssues(tx, refs)]
+    const issues = [...await missingReferenceIssues(tx, refs), ...await altTextIssues(tx, refs), ...await publishCheckIssues(tx, slug, { id: String(key), data })]
     if (issues.length) throw validation('This version cannot be published yet', issues)
 
     await tx.update(model.main.table)

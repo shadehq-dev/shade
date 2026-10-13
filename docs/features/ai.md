@@ -74,13 +74,8 @@ only when the plugin is on and marks them `safe-for-ai`.
 | `create_draft_entry` | New unpublished entry (note "Created by AI") | `ai.write` + drafts on + `collections.<slug>.create` |
 | `update_draft_entry` | New draft version with the given fields changed; needs the `baseVersionId` from `get_entry` | `ai.write` + drafts on + `collections.<slug>.update` |
 
-**Plugins** (`shade/plugins/*/server/mcp.ts`)
-
-| Tool | Plugin | What it does | Exposure |
-| --- | --- | --- | --- |
-| `commerce_list_orders` | [Shop](shop.md) | Recent orders with status and totals, without shipping address | `admin-only`: not on the MCP server |
-
-Both hold personal data, so neither is reachable by AI today. Shop products are reachable through the collection
+**Plugins** can add tools (`mcp.tools` in their manifest); none in the catalog does. The shop's order tool was
+removed (decision 13): orders hold personal data, and AI clients never see customers. Shop products are reachable through the collection
 tools: `commerce-products` has `ai: { read: true, write: true }` and grants the ai role read, create and update.
 
 ## Hard limits

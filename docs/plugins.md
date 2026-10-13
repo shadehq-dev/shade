@@ -59,7 +59,7 @@ bundle. The admin build resolves page files against `plugins/`; the server resol
 | Block types | `<name>.<block>` | `appointments.booking` |
 | Routes | `/api/plugins/<name>/` (session/token), `/api/visitor/<name>/` (public) | `/api/visitor/appointments/book` |
 | Admin pages | under `/plugins/<name>/` | `/plugins/appointments/appointments` |
-| MCP tools | `<snake_name>_…` | `commerce_list_orders` |
+| MCP tools | `<snake_name>_…` | `shop_list_products` (made up: no catalog plugin has one) |
 
 ## Permissions
 

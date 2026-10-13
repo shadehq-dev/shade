@@ -45,7 +45,7 @@ UI wording, missing filters, test gaps, stale comments and edge cases. They are 
 | [Collections](features/collections.md#open-points) | 3 | [Plugins](features/plugins.md#open-points) | 1 |
 | [Consent banner](features/consent.md#open-points) | 1 | [Redirects](features/redirects.md#open-points) | 1 |
 | [Data sources](features/data-sources.md#open-points) | 2 | [Scheduling](features/scheduling.md#open-points) | 1 |
-| [Drafts and history](features/versions.md#open-points) | 1 | [Shop](features/shop.md#open-points) | 13 |
+| [Drafts and history](features/versions.md#open-points) | 1 | [Shop](features/shop.md#open-points) | 3 |
 | [Field types](features/fields.md#open-points) | 1 | [The website](features/website.md#open-points) | 6 |
 | [Header and footer](features/layout.md#open-points) | 1 | [Theme and settings](features/theme.md#open-points) | 1 |
 | [Languages](features/languages.md#open-points) | 1 | [Users and roles](features/users.md#open-points) | 2 |
@@ -214,3 +214,9 @@ Items keep their numbers when they are fixed, so references to them stay valid.
   is taken over from Mollie (on refunds and webhooks); two checkouts with one key at once give one payment; the shop's
   refund reason fits the service's 255 characters; replacing or removing the key warns while payments still need it
   (decision 3).
+- Section 5, Shop: cancelling an order cancels its Mollie payment where Mollie allows it; checkout accepts only the
+  shop's countries; *Require accepting the terms* enforced at checkout (decision 11); SKUs unique on publish; the
+  order page in the customer's language; refunded and cancelled texts on the order page; the compare-at price shown;
+  a sidebar count of orders to ship and a "shipped" email (decision 12); status, dates and payment id in the order
+  view, and a refund reason; the MCP order tool removed (decision 13); erasure within the seven years documented
+  (decision 10).
