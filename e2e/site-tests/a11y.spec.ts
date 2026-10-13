@@ -16,6 +16,6 @@ test('the phone menu, opened, meets WCAG 2.1 AA', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 })
   await page.goto('/')
   await page.getByRole('button', { name: 'Menu' }).click()
-  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Over ons' })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Hoofdmenu' }).getByRole('link', { name: 'Over ons' })).toBeVisible()
   await expectAccessible(page)
 })

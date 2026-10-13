@@ -63,7 +63,7 @@ test('renders the home page with every block, in Dutch', async ({ page }) => {
   expect(titles.map(text => text.trim())).toEqual(['Aanmelden', 'Afspraak maken', 'Bestelling', 'Niet gevonden', 'Nieuws', 'Over ons', 'Welkom', 'Winkel', 'Winkelwagen', 'Zoeken'])
 
   // Header and footer from the layout.
-  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Over ons' })).toHaveAttribute('href', '/over-ons')
+  await expect(page.getByRole('navigation', { name: 'Hoofdmenu' }).getByRole('link', { name: 'Over ons' })).toHaveAttribute('href', '/over-ons')
   await expect(page.getByText(`© ${new Date().getFullYear()} Voorbeeld`)).toBeVisible()
 
   // Icons are inlined at build time: the feature's anchor, and GitHub's logo named for screen readers.
@@ -90,10 +90,26 @@ test('serves every language at its own path', async ({ page }) => {
   for (const path of ['', '/over-ons', '/en', '/en/about-us']) expect(sitemap).toContain(`<loc>http://localhost:4322${path}</loc>`)
 })
 
+test('the first Tab offers a skip link in the page language, which jumps to the content', async ({ page }) => {
+  await page.goto('/')
+  await page.keyboard.press('Tab')
+  const skip = page.getByRole('link', { name: 'Naar de inhoud' })
+  await expect(skip).toBeFocused()
+  await expect(skip).toBeInViewport()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('main')).toBeFocused()
+
+  await page.goto('/en')
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused()
+  await expect(page.getByRole('navigation', { name: 'Language' })).toHaveCount(0) // a list, named, not a navigation
+  await expect(page.getByRole('list', { name: 'Language' })).toBeVisible()
+})
+
 test('works on a phone: the menu opens', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 })
   await page.goto('/')
-  const link = page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Over ons' })
+  const link = page.getByRole('navigation', { name: 'Hoofdmenu' }).getByRole('link', { name: 'Over ons' })
   await expect(link).toBeHidden()
   await page.getByRole('button', { name: 'Menu' }).click()
   await expect(link).toBeVisible()

@@ -56,6 +56,28 @@ a {
   outline-offset: 2px;
 }
 
+/* Skip link: the first thing keyboard users reach; hidden until it has focus. */
+.skip-link {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  z-index: 100;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius);
+  background: var(--color-background);
+  color: var(--color-primary);
+  transform: translateY(-200%);
+}
+
+.skip-link:focus {
+  transform: none;
+}
+
+/* The skip link's target takes focus without an outline around the whole page. */
+#content:focus {
+  outline: none;
+}
+
 .container {
   width: 100%;
   max-width: var(--container);
