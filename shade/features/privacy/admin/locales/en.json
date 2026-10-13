@@ -1,0 +1,25 @@
+{
+  "privacy": {
+    "title": "Personal data",
+    "intro": "When someone asks what you keep about them, or asks you to delete it, look them up by email address. You can hand them everything as a file, and delete what the law allows. Lookups and deletions are recorded in the audit log, without the address.",
+    "email": "Email address",
+    "search": "Look up",
+    "searchFailed": "Could not look up the data",
+    "nothing": "Nothing is kept about {email}.",
+    "download": "Download (JSON)",
+    "kinds": {
+      "visitorAccount": "Website account",
+      "formSubmissions": "Form submissions",
+      "emailLog": "Emails sent to them"
+    },
+    "erase": {
+      "button": "Delete everything that may go",
+      "title": "Delete the data of {email}?",
+      "description": "Their website account, form submissions, messages, appointments and the log of emails sent to them are deleted for good. Orders stay: the law requires keeping them.",
+      "confirm": "Delete",
+      "done": "Nothing deleted | Deleted {deleted} record | Deleted {deleted} records",
+      "kept": "{kept} record was kept because the law requires it. | {kept} records were kept because the law requires it.",
+      "failed": "Could not delete the data"
+    }
+  }
+}

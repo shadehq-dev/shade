@@ -146,6 +146,12 @@ A plugin whose site parts need the visitor's consent (an embedded map, a video, 
 plugin is on; the plugin's script checks `window.shadeConsent?.has('<plugin>.<key>')` and listens for
 `shade:consent` before loading anything (decision 0027, [features/consent.md](features/consent.md)).
 
+## Personal data
+
+A plugin that keeps data about people declares where (decision 0019): `personalData: [{ key, label, find(ctx, email),
+erase?(ctx, email) | keepReason }]`. Admins then see, export and delete it per email address on the *Personal
+data* screen, also while the plugin is off ([features/privacy.md](features/privacy.md)).
+
 ## Raw bodies and webhooks
 
 Routes that need the unparsed body (form-encoded webhooks, signature checks) set `rawBody: true` or `webhook`;

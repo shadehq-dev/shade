@@ -5,6 +5,7 @@ import type { DataSource } from '../../features/data/server/sources'
 import type { Payment } from '../../features/payments/shared/payments'
 import type { RetentionTarget } from '../../features/retention/server/retention'
 import type { ConsentCategory } from '../../features/consent/shared/consent'
+import type { PersonalDataSource } from '../../features/privacy/server/privacy'
 import type { ServiceContext } from '../context'
 import type { HookHandlers } from '../hooks'
 import type { McpToolSpec } from '../../features/ai/server/mcp'
@@ -203,6 +204,13 @@ export interface ShadePlugin<N extends string = string> {
    * anything. Texts in Dutch and English.
    */
   consent?: { categories: ConsentCategory[] }
+
+  /**
+   * Personal data the plugin keeps about people, by email address (decision 0019): what to show and export when
+   * someone asks, and how to erase it, or why the law keeps it (`keepReason`). Used also while the plugin is off.
+   * Keys are prefixed with the plugin name; labels are admin translation keys.
+   */
+  personalData?: PersonalDataSource[]
 }
 
 /** One finding of a plugin's `guards`. `message` is shown to the admin as is (a translation key also works). */

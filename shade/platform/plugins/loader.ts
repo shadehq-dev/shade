@@ -16,6 +16,7 @@ import { registerDataSource } from '../../features/data/server/sources'
 import { registerPaymentHandler } from '../../features/payments/server/payments'
 import { registerRetention } from '../../features/retention/server/retention'
 import { ConsentCategory } from '../../features/consent/shared/consent'
+import { registerPersonalData } from '../../features/privacy/server/privacy'
 
 export interface LoadedPlugins {
   plugins: readonly ShadePlugin[]
@@ -226,6 +227,7 @@ export function validatePlugin(plugin: ShadePlugin): void {
  * 8. Hooks: `createHookRunner(plugins, onHookError)`.
  * 9. Jobs: collected into `jobs`; the API's admin role starts them (`startPluginJobs`) — never the public role.
  * 10. Retention: `registerRetention` for each kind, the key prefixed with the plugin name (decision 0026).
+ * 11. Personal data: `registerPersonalData` for each source, the key prefixed likewise (decision 0019).
  *
  * Admin pages and sidebar entries are wired at build time by the admin's Nuxt module
  * (`apps/admin/modules/shade-plugins.ts`), not here.
@@ -288,6 +290,7 @@ export async function loadPlugins(all: readonly AnyPlugin[], options: LoadPlugin
     }
     for (const job of plugin.jobs ?? []) jobs.push({ ...job, name: `${plugin.name}.${job.name}`, plugin: plugin.name })
     for (const target of plugin.retention ?? []) registerRetention({ ...target, key: `${plugin.name}.${target.key}` })
+    for (const source of plugin.personalData ?? []) registerPersonalData({ ...source, key: `${plugin.name}.${source.key}` })
   }
   catalog = plugins
 

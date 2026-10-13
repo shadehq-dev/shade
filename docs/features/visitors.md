@@ -188,9 +188,8 @@ belongs to the site's own domain and reaches the island renderer.
 
 ## Open points
 
-- **No export of a visitor's data.** Admins can delete an account but not export what is stored about a visitor
-  (GDPR access request). There is also nothing to export or delete in plugins yet, since no plugin links data to a
-  visitor account; when one does (order history, bookings), deletion and export need to cover it.
+- **Export and deletion per person** go by email address on the admin's *Personal data* screen (account, form
+  submissions, emails, and the plugins' data). Visitors can't download their own data on the site. See [Personal data](privacy.md).
 - **No plugin uses visitor accounts yet.** Order history, "my bookings" and member pages are not built; on-demand
   routes (whole pages per visitor, decision 0014) wait for a plugin that needs one.
 - **Admins cannot help a visitor** beyond deleting: no resending the confirmation email, no confirming an address by

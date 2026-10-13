@@ -210,9 +210,9 @@ ticked and kept with the appointment with the time, shown under it in the admin.
 
 ## Open points
 
-- **No erasure of one appointment**: before its retention period ends, an appointment (name, email, phone, note,
-  IP hash) can't be deleted. The cancel audit summary keeps the visitor's name until the audit log's own period
-  ends.
+- **One person's appointments** are exported and deleted by email address on the
+  [Personal data](privacy.md) screen (upcoming ones free their time). There is no delete per appointment in the
+  Appointments screen. The cancel audit summary keeps the visitor's name until the audit log's own period ends.
 - **Visitors cannot cancel or reschedule** themselves; they reply to the email and the business cancels.
 - **Consent is not checked on the server**: a booking without it is still stored (without a consent record).
 - **No sidebar badge** for upcoming or new appointments (the plugin system supports one); `upcomingCount` is only

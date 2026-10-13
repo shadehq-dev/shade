@@ -204,9 +204,8 @@ Code in `shade/plugins/contact-form/`:
   has editor-defined fields, per-form recipients, CSV export and delete. The contact form has fixed fields, a
   read/unread inbox with a sidebar badge, and one recipient list. Both use the same spam protection. Whether to keep
   both, or fold the inbox features into the form builder, is an open product decision.
-- **No delete.** Messages hold personal data (name, email, message, IP hash). They cannot be deleted one by one
-  before their retention period ends, other than by uninstalling the whole plugin, which keeps a backup.
-- **No export from the inbox.** The only export is the plugin-level JSON export on the Plugins screen (admins only).
+- **No delete or export in the inbox.** One person's messages are exported and deleted by email address on the
+  [Personal data](privacy.md) screen.
 - **MCP tool not reachable.** `contact_form_list_submissions` is `admin-only` and so not registered anywhere today.
   It only serves as an example of the manifest (`docs/plugins.md` uses its name in the naming table).
 - **The consent text is kept as sent**, not compared with the block's label (a translated page shows another text).
