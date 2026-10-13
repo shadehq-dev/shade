@@ -1,7 +1,7 @@
 # SHADE
 
-SHADE (Self-Hosted Adaptive Data Engine) is a self-hosted, block-based CMS: a Nuxt admin app (admin screens and the API in one app) and a static
-Astro site for visitors. One server per client.
+SHADE (Self-Hosted Adaptive Data Engine) is a self-hosted, block-based CMS: a Nuxt admin app (admin screens and the
+API in one app) and a static Astro site for visitors. One server per client.
 
 ```sh
 cp .env.example .env
@@ -25,7 +25,8 @@ migrations, the first admin if there is none, then the admin (:3000) and the sit
 - `CLAUDE.md` — working rules and stack.
 - `docs/1.getting-started/` — introduction and Coolify setup.
 - `docs/2.guide/` — every feature: what users can do, who may do it, the rules, code and tests.
-- `docs/3.developers/` — architecture, defining collections, writing plugins, the docs site.
+- `docs/3.developers/` — architecture, defining collections, writing plugins, the docs site, and per feature its
+  code and tests (`5.features/`).
 - `docs/4.project/` — the roadmap to launch and the known issues.
 - `docs/decisions/` — why it is built this way and where it is going (`docs/decisions/index.md` lists them; not
   published on the docs site).

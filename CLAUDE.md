@@ -6,7 +6,7 @@ SHADE (Self-Hosted Adaptive Data Engine) is a self-hosted, block-based CMS. Cont
 Claude implements features end to end: logic, admin UI, tests and docs. Dimitri reviews the PRs and makes the product decisions.
 - Read docs/decisions before proposing a change of direction; record new decisions there.
 - docs/4.project/1.roadmap.md lists the remaining steps in order; tick them off there as they land.
-- `docs/` is published as the docs site (shade-docs.rg-digital.dev, `apps/docs`, docs/3.developers/4.docs-site.md; `docs/decisions` is not published). A change to what users can do updates its feature page in `docs/2.guide` in the same PR.
+- `docs/` is published as the docs site (shade-docs.rg-digital.dev, `apps/docs`, docs/3.developers/4.docs-site.md; `docs/decisions` is not published). A change to what users can do updates its feature page in `docs/2.guide` in the same PR; a change to its code or tests updates the matching page in `docs/3.developers/5.features`.
 - Ask before adding a dependency.
 - Commit, push and merge only when asked. One PR per step, each leaving typecheck and tests green.
 - `pnpm lint` checks style and the folder rules (no server code in shared/admin/site parts); CI runs it.
