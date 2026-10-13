@@ -141,7 +141,9 @@
         "never": "Never",
         "days": "In {days} days",
         "year": "In a year"
-      }
+      },
+      "userInactive": "User deactivated",
+      "expired": "Expired"
     },
     "security": {
       "title": "Security",

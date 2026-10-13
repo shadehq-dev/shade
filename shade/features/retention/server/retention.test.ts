@@ -84,6 +84,14 @@ describe.skipIf(!TEST_DATABASE_URL)('retention', () => {
     expect(await purgeExpired(ctx('admin', 'retention.purge'), NOW)).toEqual({})
   })
 
+  it('deletes API tokens 90 days after they expired, never tokens without an expiry', async () => {
+    const [user] = await test.db.insert(tables.users).values({ email: 'build@example.org', name: 'Build', role: 'editor' }).returning()
+    const token = (name: string, expiresAt: Date | null) => ({ userId: user!.id, name, tokenHash: name, prefix: name, scope: 'read' as const, expiresAt })
+    await test.db.insert(tables.apiTokens).values([token('long-gone', daysAgo(91)), token('just-expired', daysAgo(10)), token('forever', null)])
+    expect(await purgeExpired(ctx('admin', 'retention.purge'), NOW)).toEqual({ 'expired-tokens': 1 })
+    expect((await test.db.select().from(tables.apiTokens)).map(row => row.name).sort()).toEqual(['forever', 'just-expired'])
+  })
+
   it('follows a changed period, and keeps going when one kind fails', async () => {
     await email(daysAgo(40))
     await updateRetention(ctx(), { days: { 'email-log': 30 } })
