@@ -26,6 +26,7 @@ import { AnalyticsHit, FormSubmitInput } from '@shadecms/shade/schema'
 import { analyticsRoutes } from './routes/admin/analytics'
 import { formRoutes } from './routes/admin/forms'
 import { rateLimit } from './http/protection'
+import { sameOrigin } from './http/origin'
 import { body } from './http/input'
 import { visitorRoutes } from './routes/admin/visitors'
 import { baseContext } from './http/context'
@@ -98,6 +99,9 @@ export function createApp(runtime: Runtime): Hono<AppEnv> {
   }
 
   if (config.serveAdmin) {
+    // Changes from another site are refused before anything else (CSRF, login CSRF); token and visitor routes have
+    // their own rules.
+    api.use('*', sameOrigin({ origin: config.PUBLIC_URL, except: ['/api/public', '/api/mcp', '/api/visitor'] }))
     api.use('*', withSession({ except: ['/api/public', '/api/mcp', '/api/plugins', '/api/visitor'] }))
     api.use('/public/*', withToken('read'))
     api.use('/mcp', withToken('mcp'))

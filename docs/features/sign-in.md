@@ -90,6 +90,10 @@ separate Better Auth instance, see [Visitors](visitors.md).
 
 ## Rules and limits
 
+**Other sites.** Sign-in and every other change sent from another website are refused (403, `sameOrigin`, see
+[Request protection](protection.md)), so another site cannot sign a visitor's browser in to an account here (login
+CSRF).
+
 **Passwords**
 - 12 to 256 characters, no composition rules (following NIST 800-63B). On the login form any non-empty password
   up to 256 characters is accepted for checking.
@@ -192,11 +196,6 @@ A password change re-issues the session but is not recorded as a sign-in.
 
 ## Open points
 
-- **No origin check on SHADE's own sign-in routes.** Better Auth checks the `Origin` header only on requests that
-  reach its own handler (the passkey endpoints). `POST /api/auth/login` and `/api/auth/two-factor` call
-  `auth.api` directly, so that check is skipped, and the JSON body is parsed whatever the `Content-Type`. The
-  SameSite=Lax cookie protects signed-in actions from cross-site requests, but nothing refuses a cross-site
-  sign-in attempt (login CSRF). Unverified whether this matters in practice; worth a decision.
 - **Passkey sign-in is not covered by SHADE's rate limit**; it goes to Better Auth's handler. Better Auth's own
   rate limiting is not configured for editors (the visitors' instance sets it explicitly), so it falls back to
   Better Auth's defaults, which were not checked.
