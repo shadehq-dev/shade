@@ -248,7 +248,7 @@ export async function refundPayment(ctx: ServiceContext, id: string, input: z.in
     const provider = await providerFor(ctx)
     await provider.refund(payment.providerPaymentId, amountCents, reason)
     await tx.update(tables.payments).set({ refundedCents: sql`${tables.payments.refundedCents} + ${amountCents}` }).where(eq(tables.payments.id, key))
-    await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'payment', targetId: key, summary: `Refunded ${amountCents} cents of "${payment.description}"` })
+    await recordAudit(tx, ctx, { action: 'payments.refund', targetType: 'payment', targetId: key, summary: `Refunded ${amountCents} cents of "${payment.description}"` })
   })
   return getPaymentById(ctx, key)
 }

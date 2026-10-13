@@ -63,7 +63,7 @@ export async function updateCalendar(ctx: ServiceContext, id: string, input: z.i
   const row = await calendarRow(ctx.db, id)
   const [saved] = await ctx.db.transaction(async (tx) => {
     const result = await tx.update(tables.calendars).set({ settings }).where(eq(tables.calendars.id, row.id)).returning()
-    await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'calendar', targetId: row.id, summary: `Changed the opening hours of "${row.name}"` })
+    await recordAudit(tx, ctx, { action: 'scheduling.hours.update', targetType: 'calendar', targetId: row.id, summary: `Changed the opening hours of "${row.name}"` })
     return result
   })
   return toCalendar(saved!)

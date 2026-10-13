@@ -159,7 +159,7 @@ form with name, email and message fields, placed with the Form block.
   - `GET /api/forms/:id/submissions`, `GET /api/forms/:id/submissions.csv`,
     `DELETE /api/forms/:id/submissions/:submission`, in `apps/admin/server/app/routes/admin/forms.ts`.
   - Building forms uses the generic collection routes (`/api/collections/forms…`), see [collections](collections.md).
-- Audit actions: `forms.submit`, `collections.forms.delete` (target `form-submission`).
+- Audit actions: `forms.submit`, `forms.submissions.delete` (target `form-submission`, or `form` for all of a form's).
 
 ## Tests
 

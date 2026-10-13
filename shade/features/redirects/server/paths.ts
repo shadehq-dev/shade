@@ -32,8 +32,8 @@ export async function followPublicPaths(ctx: ServiceContext): Promise<void> {
       const [existing] = await tx.select().from(tables.redirects).where(and(eq(tables.redirects.fromPath, before), eq(tables.redirects.toPath, page.path)))
       if (existing) continue
       const isPage = !!(await tx.select({ id: tables.pages.id }).from(tables.pages).where(eq(tables.pages.id, page.id))).length
-      await putRedirect(tx, ctx, { from: before, to: page.path, status: 301, source: isPage ? 'page' : 'item', note: page.title })
-      await recordAudit(tx, ctx, { action: 'redirects.manage', targetType: 'redirect', targetId: page.id, summary: `Redirected ${before} to ${page.path} (${isPage ? 'page' : 'item'} moved)` })
+      const redirect = await putRedirect(tx, ctx, { from: before, to: page.path, status: 301, source: isPage ? 'page' : 'item', note: page.title })
+      await recordAudit(tx, ctx, { action: 'redirects.manage', targetType: 'redirect', targetId: redirect.id, summary: `Redirected ${before} to ${page.path} (${isPage ? 'page' : 'item'} moved)`, meta: { [isPage ? 'pageId' : 'itemId']: page.id } })
       changed = true
     }
     if (current.length) {

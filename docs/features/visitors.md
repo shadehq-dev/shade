@@ -134,7 +134,7 @@ belongs to the site's own domain and reaches the island renderer.
   name in that language. A failed send is logged
   on the server and never shown to the visitor. The reset email says the link works for an hour.
 - **Deleting an account** (by an admin or by the visitor) removes the visitor row; sessions and sign-in records go
-  with it (`on delete cascade`). The admin's delete is audited as `settings.update` on target type `visitor` with
+  with it (`on delete cascade`). The admin's delete is audited as `visitors.delete` on target type `visitor` with
   only the id: the summary "Deleted a visitor account" holds no name or address.
 - **Reserved slugs**: `account`, `preview`, `pagefind`, `_astro` and `_server-islands` cannot be page slugs
   (`shade/features/pages/server/pages.ts`). Analytics does not count `/account` (`analytics.ts`).

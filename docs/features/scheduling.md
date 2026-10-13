@@ -124,7 +124,7 @@ unknown booking is NOT_FOUND. Canceled bookings are kept.
 (`source`) and the plugin's own id for the record (`reference`). Who booked and why (name, email, note) lives in the
 plugin's own tables; the appointments plugin keeps it in `appointments_bookings`, linked through `booking_id`.
 
-**Audit:** changing a calendar's settings records a `settings.update` entry on target type `calendar` ("Changed the
+**Audit:** changing a calendar's settings records a `scheduling.hours.update` entry on target type `calendar` ("Changed the
 opening hours of …"); see [Audit](audit.md). Reserving and cancelling are not audited by the service; the plugin
 records its own entries (the appointments plugin: `appointments.book`, `appointments.manage`).
 

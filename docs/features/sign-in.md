@@ -166,7 +166,7 @@ CSRF).
 
 | Action | When | Summary |
 | --- | --- | --- |
-| `users.login` | every new session: password, two-factor or passkey (meta: IP and `method`) | Signed in |
+| `users.login` | every new session: password, two-factor or passkey (meta: a hash of the IP and `method`) | Signed in |
 | `users.logout` | a session was ended by signing out | Signed out |
 | `users.password` | own password changed / admin set someone's | Changed own password / Set password of … |
 | `users.security` | two-factor on, off or reset; passkey added or removed | Turned on two-factor, Turned off two-factor, Reset two-factor of …, Added a passkey, Removed a passkey |

@@ -76,7 +76,7 @@ export async function deleteVisitor(ctx: ServiceContext, id: string): Promise<vo
     const [deleted] = key ? await tx.delete(tables.visitors).where(eq(tables.visitors.id, key)).returning({ id: tables.visitors.id }) : []
     if (!deleted) throw notFound('Visitor not found')
     // No name or address in the audit log: the account is gone, its personal data should be too.
-    await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'visitor', targetId: deleted.id, summary: 'Deleted a visitor account' })
+    await recordAudit(tx, ctx, { action: 'visitors.delete', targetType: 'visitor', targetId: deleted.id, summary: 'Deleted a visitor account' })
   })
 }
 

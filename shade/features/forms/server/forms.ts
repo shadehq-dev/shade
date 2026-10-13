@@ -222,7 +222,7 @@ export async function deleteFormSubmissions(ctx: ServiceContext, formId: string)
   if (!key) throw notFound('Form not found')
   return ctx.db.transaction(async (tx) => {
     const rows = await tx.delete(tables.formSubmissions).where(eq(tables.formSubmissions.formId, key)).returning({ id: tables.formSubmissions.id })
-    await recordAudit(tx, ctx, { action: 'collections.forms.delete', targetType: 'form', targetId: key, summary: `Deleted all ${rows.length} submission(s) of a form`, meta: { count: rows.length } })
+    await recordAudit(tx, ctx, { action: 'forms.submissions.delete', targetType: 'form', targetId: key, summary: `Deleted all ${rows.length} submission(s) of a form`, meta: { count: rows.length } })
     return { deleted: rows.length }
   })
 }
@@ -277,6 +277,6 @@ export async function deleteFormSubmission(ctx: ServiceContext, formId: string, 
   await ctx.db.transaction(async (tx) => {
     const [deleted] = form && key ? await tx.delete(tables.formSubmissions).where(and(eq(tables.formSubmissions.id, key), eq(tables.formSubmissions.formId, form))).returning() : []
     if (!deleted) throw notFound('Submission not found')
-    await recordAudit(tx, ctx, { action: 'collections.forms.delete', targetType: 'form-submission', targetId: deleted.id, summary: 'Deleted a form submission' })
+    await recordAudit(tx, ctx, { action: 'forms.submissions.delete', targetType: 'form-submission', targetId: deleted.id, summary: 'Deleted a form submission' })
   })
 }

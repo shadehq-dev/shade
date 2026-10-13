@@ -22,6 +22,16 @@ export const AuditQuery = ListQuery.extend({
   action: z.string().max(100).optional(),
   targetType: z.string().optional(),
   targetId: z.string().optional(),
-  via: Via.optional()
+  via: Via.optional(),
+  /** Entries from this day on (`2026-10-01`, the start of that day UTC). */
+  from: z.iso.date().optional(),
+  /** Entries up to and including this day. */
+  to: z.iso.date().optional()
 })
 export type AuditQuery = z.infer<typeof AuditQuery>
+
+/**
+ * An audit action: `<area>.<verb>` or longer, lowercase with dashes (`pages.publish`, `collections.posts.unpublish`,
+ * `forms.submissions.delete`). Checked when an entry is recorded, so the action filter stays clean.
+ */
+export const AuditAction = z.string().max(100).regex(/^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$/)

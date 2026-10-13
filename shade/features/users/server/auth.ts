@@ -6,6 +6,7 @@ import { twoFactor } from 'better-auth/plugins'
 import { eq } from 'drizzle-orm'
 import type { Database } from '../../../platform/db'
 import { recordAudit } from '../../audit/server/audit'
+import { createVault } from '../../../platform/vault'
 import { hashPassword, verifyPassword } from './crypto'
 import { authAccounts, authPasskeys, authSessions, authTwoFactors, authVerifications, users } from './users.sql'
 import { INTERNAL_NETWORKS } from '../../../platform/internal-networks'
@@ -38,7 +39,8 @@ export interface EditorAuthOptions {
  * - Sign-up is off: admins create editors (users service).
  * - Passwords keep SHADE's scrypt format (crypto.ts), so existing hashes still verify.
  * - Inactive users and AI users never get a session: refused with the same error as a wrong password.
- * - Every sign-in (password, two-factor code, passkey) sets `last_login_at` and is audited once as `users.login`.
+ * - Every sign-in (password, two-factor code, passkey) sets `last_login_at` and is audited once as `users.login`,
+ *   with the IP hashed (`meta.ipHash`) and `via: admin` (editors only sign in through the admin).
  *   A password sign-in is recorded after the two-factor plugin had its say (the `shade-sign-in` plugin below): when
  *   a code is still needed there is no sign-in yet, and the code step records it. Sessions re-issued for someone
  *   already signed in (a password change, confirming two-factor) are not sign-ins.
@@ -56,9 +58,12 @@ export function createEditorAuth(options: EditorAuthOptions) {
     const [user] = await db.select({ id: users.id, role: users.role, name: users.name }).from(users).where(eq(users.id, userId))
     if (user) await recordAudit(db, { actor: user, via: 'admin' }, { action, targetType: 'user', targetId: userId, summary, meta })
   }
+  // The sign-in's IP is stored hashed, like a form submission's: the same address gives the same hash (to spot a
+  // pattern), but the address itself is not kept (the same vault as the runtime's).
+  const vault = createVault(options.secret, 'shade:plugin-settings')
   const signedIn = async (userId: string, ip: string | null | undefined, method: string) => {
     await db.update(users).set({ lastLoginAt: new Date() }).where(eq(users.id, userId))
-    await audit(userId, 'users.login', 'Signed in', { ip: ip ?? null, method })
+    await audit(userId, 'users.login', 'Signed in', { ipHash: ip ? vault.hash(ip) : null, method })
   }
 
   return betterAuth({

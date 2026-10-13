@@ -40,19 +40,18 @@ UI wording, missing filters, test gaps, stale comments and edge cases. They are 
 
 | Feature | Points | Feature | Points |
 | --- | --- | --- | --- |
-| [AI assistants](features/ai.md#open-points) | 1 | [Payments](features/payments.md#open-points) | 9 |
+| [AI assistants](features/ai.md#open-points) | 1 | [Payments](features/payments.md#open-points) | 8 |
 | [Analytics](features/analytics.md#open-points) | 3 | [Personal data](features/privacy.md#open-points) | 4 |
 | [Appointments](features/appointments.md#open-points) | 11 | [Plugins](features/plugins.md#open-points) | 1 |
-| [Audit log](features/audit.md#open-points) | 6 | [Redirects](features/redirects.md#open-points) | 1 |
-| [Collections](features/collections.md#open-points) | 3 | [Request protection](features/protection.md#open-points) | 11 |
-| [Consent banner](features/consent.md#open-points) | 2 | [Retention](features/retention.md#open-points) | 3 |
-| [Data sources](features/data-sources.md#open-points) | 2 | [Scheduling](features/scheduling.md#open-points) | 9 |
-| [Drafts and history](features/versions.md#open-points) | 2 | [Shop](features/shop.md#open-points) | 13 |
-| [Field types](features/fields.md#open-points) | 1 | [The website](features/website.md#open-points) | 6 |
-| [Header and footer](features/layout.md#open-points) | 1 | [Theme and settings](features/theme.md#open-points) | 1 |
-| [Languages](features/languages.md#open-points) | 1 | [Users and roles](features/users.md#open-points) | 2 |
-| [Media](features/media.md#open-points) | 2 | [Visitor accounts](features/visitors.md#open-points) | 2 |
-| [Pages](features/pages.md#open-points) | 2 | — | — |
+| [Collections](features/collections.md#open-points) | 3 | [Redirects](features/redirects.md#open-points) | 1 |
+| [Consent banner](features/consent.md#open-points) | 2 | [Request protection](features/protection.md#open-points) | 11 |
+| [Data sources](features/data-sources.md#open-points) | 2 | [Retention](features/retention.md#open-points) | 3 |
+| [Drafts and history](features/versions.md#open-points) | 1 | [Scheduling](features/scheduling.md#open-points) | 9 |
+| [Field types](features/fields.md#open-points) | 1 | [Shop](features/shop.md#open-points) | 13 |
+| [Header and footer](features/layout.md#open-points) | 1 | [The website](features/website.md#open-points) | 6 |
+| [Languages](features/languages.md#open-points) | 1 | [Theme and settings](features/theme.md#open-points) | 1 |
+| [Media](features/media.md#open-points) | 2 | [Users and roles](features/users.md#open-points) | 2 |
+| [Pages](features/pages.md#open-points) | 2 | [Visitor accounts](features/visitors.md#open-points) | 2 |
 
 ## Fixed
 
@@ -194,3 +193,7 @@ Items keep their numbers when they are fixed, so references to them stay valid.
   the products source sorts every product by price and formats prices per language; `list_data_sources` for AI
   clients; data blocks only on pages; `/collections/pages` opens the Pages screen; the bulk delete text and the
   built-in collections table corrected.
+- Section 5, Audit log: filters by person, action and day on the screen (`GET /api/audit/actions`); distinct action
+  names for unpublish, restore, form submission deletes, refunds, visitor deletes and opening hours; redirect
+  entries point at the redirect; sign-in IPs hashed; actions checked for their format; expired orders recorded;
+  summaries stay English (decision 25).

@@ -1,7 +1,7 @@
 import { tables, type DbOrTx } from '../../../platform/db'
-import { AuditQuery, type AuditEntry } from '../shared/audit'
+import { AuditAction, AuditQuery, type AuditEntry } from '../shared/audit'
 import type { Paginated } from '../../../platform/common'
-import { and, asc, count, desc, eq, ilike, type SQL } from 'drizzle-orm'
+import { and, asc, count, desc, eq, gte, ilike, lt, type SQL } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { ServiceContext } from '../../../platform/context'
 import { parseInput } from '../../../platform/errors'
@@ -35,6 +35,8 @@ export async function recordAudit(
   ctx: Pick<ServiceContext, 'actor' | 'via'>,
   entry: AuditInput
 ): Promise<void> {
+  // A malformed action is a bug in the caller: fail loudly instead of writing an entry no filter finds.
+  if (!AuditAction.safeParse(entry.action).success) throw new Error(`Invalid audit action "${entry.action}"`)
   await tx.insert(tables.auditLog).values({
     actorId: ctx.actor && ctx.actor.id !== SYSTEM_ACTOR_ID ? ctx.actor.id : null,
     actorName: ctx.actor?.name ?? null,
@@ -51,7 +53,7 @@ export async function recordAudit(
  * Lists audit entries, newest first (oldest first with `order: 'asc'`).
  *
  * - Permission: `audit.read`.
- * - Validated with `AuditQuery`; filters by actorId, action, targetType/targetId, via;
+ * - Validated with `AuditQuery`; filters by actorId, action, targetType/targetId, via, and days (`from`/`to`, UTC);
  *   `search` matches `summary` (ILIKE, wildcards escaped).
  * - Paginated; `total` comes from a count query with the same filters.
  */
@@ -66,6 +68,8 @@ export async function listAudit(ctx: ServiceContext, query: z.input<typeof Audit
   if (parsed.targetId) filters.push(eq(log.targetId, parsed.targetId))
   if (parsed.via) filters.push(eq(log.via, parsed.via))
   if (parsed.search) filters.push(ilike(log.summary, likePattern(parsed.search)))
+  if (parsed.from) filters.push(gte(log.createdAt, new Date(`${parsed.from}T00:00:00Z`)))
+  if (parsed.to) filters.push(lt(log.createdAt, new Date(new Date(`${parsed.to}T00:00:00Z`).getTime() + 86_400_000)))
   const where = filters.length ? and(...filters) : undefined
   const direction = parsed.order === 'asc' ? asc : desc
   const { limit, offset } = pageOf(parsed)
@@ -87,4 +91,11 @@ export async function listAudit(ctx: ServiceContext, query: z.input<typeof Audit
     createdAt: toIso(row.createdAt)
   }))
   return { items, total: total?.value ?? 0, page: parsed.page, perPage: parsed.perPage }
+}
+
+/** The actions recorded so far, A–Z: what the audit screen's action filter offers. Permission: `audit.read`. */
+export async function listAuditActions(ctx: ServiceContext): Promise<string[]> {
+  assertCan(ctx.actor, 'audit.read')
+  const rows = await ctx.db.selectDistinct({ action: tables.auditLog.action }).from(tables.auditLog).orderBy(asc(tables.auditLog.action))
+  return rows.map(row => row.action)
 }
