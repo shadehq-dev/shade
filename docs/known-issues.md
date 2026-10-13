@@ -34,7 +34,6 @@ Each needs either building or an update of the decision.
 | Decision | What does not match | Details |
 | --- | --- | --- |
 | [0008](decisions/0008-layout-in-visual-builder.md) | Layout is edited in the generic entry editor, not the visual editor. | [Header and footer](features/layout.md#open-points) |
-| [0011](decisions/0011-switchable-plugins.md) | Admins aren't notified after a turn-off; no separate uninstall hook. | [Plugins](features/plugins.md#open-points) |
 | [0014](decisions/0014-personal-pages-astro.md) | Live data sources and on-demand routes are not built; no plugin uses visitor accounts. | [Data sources](features/data-sources.md#open-points), [Visitor accounts](features/visitors.md#open-points) |
 | [0015](decisions/0015-multi-language.md) | No text view, no sitemap per language, no language-switcher block, AI tools have no language. | [Languages](features/languages.md#open-points) |
 | [0018](decisions/0018-layered-design.md) | Client CSS doesn't exist; only the theme layer. 0017 and 0023 assume it does. | [Theme](features/theme.md#open-points) |
@@ -135,3 +134,5 @@ Items keep their numbers when they are fixed, so references to them stay valid.
   messages are shown in Dutch from dictionaries that tests keep complete.
 - 0012 (section 4) Out of step with the code: the decision now says why the Payments, Email and Analytics screens are
   always there, the analytics hit route answers 204 also for a malformed body, and the stale "not yet" line is gone.
+- 0011 (section 4) Admins weren't notified after a turn-off and there was no uninstall hook: the other active admins
+  get an email in their language, and plugins can declare `onUninstall`.

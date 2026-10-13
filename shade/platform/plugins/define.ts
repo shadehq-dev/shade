@@ -121,6 +121,13 @@ export interface ShadePlugin<N extends string = string> {
   onEnable?: (ctx: ServiceContext) => Promise<void>
   /** Runs after the plugin was switched off. */
   onDisable?: (ctx: ServiceContext) => Promise<void>
+
+  /**
+   * Called when an admin uninstalls the plugin (decision 0011): after the backup, before its data and settings are
+   * removed, inside the same transaction (`ctx.db` is it). For cleaning up what core doesn't know about (a webhook
+   * at an outside service, files). Throwing stops the uninstall; nothing is removed then.
+   */
+  onUninstall?: (ctx: ServiceContext) => Promise<void>
   /**
    * Checks before the plugin is switched off (decision 0011): open business it knows about. `block` stops the
    * switch (bookings in the next 24 hours), `warn` is shown in the impact report (unpaid orders).

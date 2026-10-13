@@ -154,4 +154,42 @@ describe.skipIf(!TEST_DATABASE_URL)('turning the contact form plugin off', () =>
       contactForm.guards = guards
     }
   })
+
+  it('tells the other admins in their language, and runs the uninstall hook after the backup', async () => {
+    const sent: { to: string[], subject: string, text: string }[] = []
+    const withMail = (): ServiceContext => Object.assign(Object.create(admin()), { mail: { send: async (message: { to: string[], subject: string, text: string }) => void sent.push(message) } })
+    await test.db.insert(tables.users).values([
+      { email: 'bea@example.org', name: 'Bea', role: 'admin', locale: 'nl' },
+      { email: 'cas@example.org', name: 'Cas', role: 'admin', active: false },
+      { email: 'dirk@example.org', name: 'Dirk', role: 'editor' }
+    ])
+    try {
+      await setPluginEnabled(admin(), 'contact-form', { enabled: true })
+      await turnOffPlugin(withMail(), 'contact-form', {})
+      // Only the other active admins: Bea, in Dutch.
+      expect(sent).toMatchObject([{ to: ['bea@example.org'], subject: 'De plug-in contact-form is uitgezet' }])
+      expect(sent[0]!.text).toContain('CLI heeft de plug-in contact-form uitgezet.')
+
+      const calls: string[] = []
+      contactForm.onUninstall = async (ctx) => {
+        calls.push(`backups: ${(await ctx.db.select().from(tables.pluginBackups)).length}`)
+        throw new Error('the outside service is down')
+      }
+      await submission()
+      await expect(uninstallPlugin(admin(), 'contact-form', { confirm: 'contact-form' })).rejects.toThrow('the outside service is down')
+      expect(calls).toEqual(['backups: 1']) // the backup was there when the hook ran
+      // It failed, so nothing was removed: not the data, not the backup.
+      expect(await test.db.$count(contactFormSubmissions)).toBe(1)
+      expect(await test.db.$count(tables.pluginBackups)).toBe(0)
+
+      contactForm.onUninstall = async () => void calls.push('cleaned up')
+      await uninstallPlugin(admin(), 'contact-form', { confirm: 'contact-form' })
+      expect(calls).toContain('cleaned up')
+      expect(await test.db.$count(contactFormSubmissions)).toBe(0)
+    } finally {
+      delete contactForm.onUninstall
+      await test.db.delete(tables.pluginBackups)
+      await test.db.delete(tables.users)
+    }
+  })
 })
