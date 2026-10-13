@@ -282,7 +282,6 @@ See [publishing.md](publishing.md) and [pages.md](pages.md).
 
 ## Open points
 
-- Redirect pages are served with status 200, not 301/302 (see [redirects.md](redirects.md)).
 - The 404 page is only built from the default-language page; a page whose slug is `404` only in another
   language, or a translated slug of the `404` page, is built as an ordinary page and may appear in the sitemap.
 - Hard-coded English accessible names in the header ("Menu", "Main", "Language") on Dutch sites; no skip link

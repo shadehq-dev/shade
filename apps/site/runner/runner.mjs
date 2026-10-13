@@ -128,6 +128,9 @@ async function main() {
     await symlink(target, next, 'dir')
     await rename(next, current)
     startServer()
+    // Caddy reads the new build's redirects (`redirects.caddy`) on reload; a failed reload keeps the old ones.
+    await run('caddy', ['reload', '--config', join(siteDir, 'Caddyfile.runner'), '--adapter', 'caddyfile'], {})
+      .catch(error => console.error('[runner] could not reload Caddy for the new redirects', error))
     // Keep the newest few builds (a rollback is a link away), remove older ones.
     const builds = (await readdir(buildsDir)).filter(name => name.startsWith('build-')).sort().reverse()
     await Promise.all(builds.slice(keep).map(name => rm(join(buildsDir, name), { recursive: true, force: true })))
