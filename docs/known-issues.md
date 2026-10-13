@@ -40,7 +40,7 @@ UI wording, missing filters, test gaps, stale comments and edge cases. They are 
 
 | Feature | Points | Feature | Points |
 | --- | --- | --- | --- |
-| [Shop](features/shop.md#open-points) | 1 | [The website](features/website.md#open-points) | 1 |
+| [Shop](features/shop.md#open-points) | 1 | — | — |
 
 ## Fixed
 
@@ -233,3 +233,4 @@ Items keep their numbers when they are fixed, so references to them stay valid.
 - Section 5, Shop: EU VAT, One-Stop-Shop and reverse charge for businesses (decision 0029).
 - Section 5, Theme and settings: self-hosted web fonts (WOFF2 in the media library, `@font-face` on the site, copied into the build).
 - Section 5, Consent banner: a browser test of the banner, with a consent category from `test-consent`, a plugin the CMS loads only for SHADE's own tests (`SHADE_TEST_PLUGINS`).
+- Section 5, The website: the Caddy configurations are tested: CI builds the site's `static` and `runner` images and checks their answers (headers, caching, redirects, not-found pages, proxies).

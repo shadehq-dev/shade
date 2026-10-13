@@ -17,12 +17,14 @@ export default defineConfig({
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure'
   },
+  globalTeardown: './site-teardown.ts',
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {
     command: 'node --import tsx site-server.ts',
     url: `http://localhost:${process.env.SITE_PORT}/`,
     reuseExistingServer: false,
-    timeout: 300_000,
+    // Building the site's Docker images (SITE_IMAGES=1) takes minutes more.
+    timeout: process.env.SITE_IMAGES === '1' ? 1_500_000 : 300_000,
     stdout: 'pipe'
   }
 })

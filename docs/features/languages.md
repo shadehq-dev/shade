@@ -155,7 +155,7 @@ only that language's text. The list screens always show the default language.
 - **Settings changes** to languages trigger a site rebuild, like other settings changes.
 - **Per language** (known issue 3.7): *Settings* has a card per other language for its site name, SEO title
   template and default description (`translations`; empty fields use the default language's, `settingsIn`). The
-  404 and account pages are built per visible language (`/en/404.html`, `/en/account`), and visitor emails follow
+  404 and account pages are built per visible language (`/en/404/`, `/en/account`), and visitor emails follow
   the language of the page the visitor came from. The default social image is the same in every language.
 - **In another language** the page settings offer the title, slug, item address (`itemPath`, for an item
   template), SEO title and meta description, each with "not translated" when it still shows the default text.

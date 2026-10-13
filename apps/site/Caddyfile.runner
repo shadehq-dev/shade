@@ -63,11 +63,12 @@
 		file_server
 	}
 
-	# The not-found page in the visitor's language: /en/… gets /en/404.html when the build has one, else /404.html.
+	# The not-found page in the visitor's language: /en/… gets the build's /en/404/index.html (or /en/404.html), else
+	# /404.html.
 	handle_errors {
 		@language path_regexp language ^/([a-z]{2,3}(?:-[A-Z]{2})?)/
 		handle @language {
-			try_files /{re.language.1}/404.html /404.html
+			try_files /{re.language.1}/404/index.html /{re.language.1}/404.html /404.html
 			file_server
 		}
 		handle {

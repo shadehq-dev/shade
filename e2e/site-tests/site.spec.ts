@@ -620,7 +620,7 @@ test('applies the client CSS last, on top of the theme and the blocks', async ({
 })
 
 test('builds the not-found and account pages in every language', async ({ page }) => {
-  // Caddy serves /en/404.html for missing English paths; here it is opened directly.
+  // Caddy serves /en/404/ for missing English paths (caddy.spec.ts); here it is opened directly.
   await page.goto('/en/404')
   await expect(page.locator('html')).toHaveAttribute('lang', 'en')
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)

@@ -57,7 +57,7 @@ jobs:
   e2e:
     name: Browser tests
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     # e2e/server.ts creates a fresh `shade_e2e` database on this server for the run.
     services:
       postgres:
@@ -91,8 +91,12 @@ jobs:
 
       - run: pnpm test:e2e
 
-      # The public site: seeded content in two languages, built with Astro against the API, then tested.
+      # The public site: seeded content in two languages, built with Astro against the API, then tested. SITE_IMAGES
+      # also builds the site's Docker images (static and runner targets) and checks what their Caddy answers
+      # (site-tests/caddy.spec.ts). It adds a few minutes to the run.
       - run: pnpm --filter @shadecms/e2e test:site
+        env:
+          SITE_IMAGES: '1'
 
       - uses: actions/upload-artifact@v4
         if: failure()

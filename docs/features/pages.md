@@ -200,7 +200,7 @@ The header and footer are not blocks on a page; they are edited separately ([lay
 - **Scroll sync.** The preview reports the block at its top (`scroll-sync`); the outline marks that row and keeps it
   in view. Dragging blocks inside the preview (`reorder`) is not offered: blocks move in the outline.
 - **The pages list** filters on *Changed since publishing* (published pages with newer edits).
-- **The 404 page** is built in every visible language (`/en/404.html`), from its translation.
+- **The 404 page** is built in every visible language (`/en/404/`; Caddy answers a missing `/en/…` address with it), from its translation.
 
 ## For developers
 
