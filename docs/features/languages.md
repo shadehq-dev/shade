@@ -106,7 +106,8 @@ only that language's text. The list screens always show the default language.
   language's home page if the page is not public there.
 - **Search engines.** `<html lang>` is the page's language. Pages with more than one language carry
   `<link rel="alternate" hreflang>` for each visible language plus `x-default` (the default language's path).
-  `sitemap.xml` lists every indexable page in every visible language.
+  `sitemap.xml` is an index of one sitemap per visible language (`sitemap-nl.xml`, `sitemap-en.xml`); each lists
+  that language's indexable pages with `hreflang` alternates to their translations and `x-default`.
 - **Search.** Pagefind groups pages by `<html lang>`, so the Search block only searches the visitor's language.
 - **Data blocks and forms** are read in the page's language: item text, item paths and form labels.
 - **Hidden languages** are not built and not served by the public API. Preview links can still show them, with
@@ -255,7 +256,7 @@ languages.
 - **Some text fields are not really text.** A Features item's `icon` field is a text field, so it is translatable
   by default.
 - **Not built yet, compared with decision 0015**: the text view (every text on the page next to the default
-  language), a sitemap per language (there is one sitemap for all), a language switcher block (the switch is
+  language), a language switcher block (the switch is
   part of the header), and AI tools in the page's language (the MCP tools have no `locale`). Plugin emails per
   language were not checked.
 - The header's language list has a fixed English `aria-label="Language"`.

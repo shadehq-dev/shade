@@ -162,8 +162,9 @@ or `#…`; others render as plain text. New-tab links get `rel="noopener norefer
 - `<meta name="robots" content="noindex, nofollow">` for pages with **Hide from search engines**, previews, the
   not-found page and `/account`. Item pages take SEO from the item (its own SEO group, else its title, first long
   text and first image).
-- `/sitemap.xml`: every published page and item page in every visible language with `<lastmod>`, except noindex
-  pages and the `404` page. `/robots.txt`: allows everything except `/preview` and points to the sitemap. Both
+- `/sitemap.xml`: a sitemap index of one sitemap per visible language (`/sitemap-<code>.xml`, decision 0015), each
+  with that language's published pages and item pages, `<lastmod>`, and `hreflang` alternates (`xhtml:link`) to
+  their translations and `x-default`; never noindex pages or the not-found page. Built by `src/lib/sitemap.ts`. `/robots.txt`: allows everything except `/preview` and points to the sitemap. Both
   use the site URL from the settings.
 
 ### Not-found page
@@ -249,7 +250,7 @@ See [publishing.md](publishing.md) and [pages.md](pages.md).
   `SITE_URL`, `SITE_OUT_DIR` for the runner, env schema `SHADE_API_URL`, `SHADE_API_TOKEN`, `SHADE_VISITOR_URL`;
   `@shadecms/shade` compiled by Vite).
 - **Pages**: `src/pages/[...slug].astro`, `404.astro`, `account.astro`, `preview.astro`,
-  `preview/fragment.astro`, `sitemap.xml.ts`, `robots.txt.ts`. **Layout**: `src/layouts/Base.astro`.
+  `preview/fragment.astro`, `sitemap.xml.ts`, `sitemap-[lang].xml.ts`, `robots.txt.ts`. **Layout**: `src/layouts/Base.astro`.
 - **Helpers**: `src/lib/shade.ts` (`shade` client, `getSiteData`, `resolveData`, `resolveForms`,
   `renderContext`); `src/plugins.ts` (plugin block components and definitions from `shade/plugins/site.ts`).
 - **Integrations**: `src/integrations/static-media.ts` (`staticMedia`, `copyMediaIntoBuild`),
