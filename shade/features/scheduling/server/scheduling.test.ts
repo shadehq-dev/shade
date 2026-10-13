@@ -3,7 +3,10 @@ import type { ServiceContext } from '../../../platform/context'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../platform/db/testing'
 import { noopHooks } from '../../../platform/hooks'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
+import { eq } from 'drizzle-orm'
+import { tables } from '../../../platform/db'
 import { createLocalStorage } from '../../media/server/storage'
+import { updateSettings } from '../../settings/server/settings'
 import { availableSlots, cancelBooking, ensureCalendar, listCalendarBookings, reserveSlot, updateCalendar } from './scheduling'
 
 describe.skipIf(!TEST_DATABASE_URL)('scheduling', () => {
@@ -32,14 +35,13 @@ describe.skipIf(!TEST_DATABASE_URL)('scheduling', () => {
   async function calendar(capacity = 2) {
     const created = await ensureCalendar(ctx(), 'appointments', 'default', 'Afspraken')
     return updateCalendar(ctx(), created.id, {
-      timeZone: 'Europe/Amsterdam',
       slotMinutes: 60,
       capacity,
       week: [[{ from: '09:00', to: '11:00' }], [{ from: '09:00', to: '11:00' }], [], [], [], [], []],
       closed: [{ date: '2026-10-13', note: 'Studiedag' }],
       noticeMinutes: 120,
       daysAhead: 14
-    })
+    }, now)
   }
 
   it('creates a plugin\'s calendar once, closed until it gets hours', async () => {
@@ -77,7 +79,7 @@ describe.skipIf(!TEST_DATABASE_URL)('scheduling', () => {
     await expect(reserveSlot(ctx(), { calendarId: id, start, source: 'appointments', reference: 'a3' }, now)).rejects.toMatchObject({ code: 'CONFLICT' })
     expect((await availableSlots(ctx(), id, { from: '2026-10-19', to: '2026-10-19' }, now)).map(slot => slot.start)).toEqual(['2026-10-19T08:00:00.000Z'])
 
-    await cancelBooking(ctx(), first.id)
+    await cancelBooking(ctx(), first.id, 'appointments')
     expect((await listCalendarBookings(ctx(), id, { from: now })).map(booking => booking.reference)).toEqual(['a2'])
     await reserveSlot(ctx(), { calendarId: id, start, source: 'appointments', reference: 'a3' }, now)
   })
@@ -97,5 +99,41 @@ describe.skipIf(!TEST_DATABASE_URL)('scheduling', () => {
     await refuse('2026-10-12T07:00:00.000Z') // within the notice
     await refuse('2026-11-02T08:00:00.000Z') // more than 14 days ahead
     await refuse('2026-10-21T07:00:00.000Z') // Wednesday: closed by the week
+  })
+
+  it('keeps its hours in the site\'s time zone (decision 2 of section 5)', async () => {
+    const { id, timeZone } = await calendar()
+    expect(timeZone).toBe('Europe/Amsterdam')
+    // The same 09:00 opening in London is an hour later in UTC than in Amsterdam.
+    await updateSettings(ctx(), { timeZone: 'Europe/London' })
+    const slots = await availableSlots(ctx(), id, { from: '2026-10-19', to: '2026-10-19' }, now)
+    expect(slots.map(slot => slot.start)).toEqual(['2026-10-19T08:00:00.000Z', '2026-10-19T09:00:00.000Z'])
+    await expect(updateSettings(ctx(), { timeZone: 'Mars/Olympus' })).rejects.toMatchObject({ code: 'VALIDATION' })
+  })
+
+  it('refuses overlapping periods, gives stored overlaps each time once, and drops closed days that have passed', async () => {
+    const { id } = await calendar()
+    await expect(updateCalendar(ctx(), id, { week: [[{ from: '09:00', to: '11:00' }, { from: '10:00', to: '12:00' }], [], [], [], [], [], []] }, now)).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'week.0' }] })
+    // Saved by an older version: 10:00 lies in both periods, but is one slot.
+    await test.db.update(tables.calendars).set({ settings: { slotMinutes: 60, capacity: 1, week: [[{ from: '09:00', to: '11:00' }, { from: '10:00', to: '12:00' }], [], [], [], [], [], []], closed: [], noticeMinutes: 0, daysAhead: 14 } }).where(eq(tables.calendars.id, id))
+    expect((await availableSlots(ctx(), id, { from: '2026-10-19', to: '2026-10-19' }, now)).map(slot => slot.start)).toEqual(['2026-10-19T07:00:00.000Z', '2026-10-19T08:00:00.000Z', '2026-10-19T09:00:00.000Z'])
+
+    const saved = await updateCalendar(ctx(), id, { closed: [{ date: '2026-10-01', note: 'Voorbij' }, { date: '2026-10-12', note: 'Vandaag' }, { date: '2026-12-25', note: 'Kerst' }] }, now)
+    expect(saved.settings.closed.map(day => day.date)).toEqual(['2026-10-12', '2026-12-25'])
+  })
+
+  it('keeps a plugin to its own calendar and bookings, and writes in its transaction', async () => {
+    const { id } = await calendar()
+    const start = '2026-10-19T07:00:00.000Z'
+    await expect(reserveSlot(ctx(), { calendarId: id, start, source: 'rentals', reference: 'x' }, now)).rejects.toMatchObject({ code: 'VALIDATION' })
+    const booking = await reserveSlot(ctx(), { calendarId: id, start, source: 'appointments', reference: 'a1' }, now)
+    await expect(cancelBooking(ctx(), booking.id, 'rentals')).rejects.toMatchObject({ code: 'NOT_FOUND' })
+
+    // A plugin's transaction that fails takes the reservation with it.
+    await expect(test.db.transaction(async (tx) => {
+      await reserveSlot(Object.create(ctx(), { db: { value: tx } }) as ServiceContext, { calendarId: id, start, source: 'appointments', reference: 'a2' }, now)
+      throw new Error('the plugin could not store its record')
+    })).rejects.toThrow(/could not store/)
+    expect((await listCalendarBookings(ctx(), id, { from: now })).map(item => item.reference)).toEqual(['a1'])
   })
 })

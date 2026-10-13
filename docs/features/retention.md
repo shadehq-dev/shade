@@ -37,7 +37,7 @@ says how many records went.
 | Email log | `email-log` | 90 | 7 | sending |
 | Form submissions | `form-submissions` | 365 | 30 | sending |
 | Audit log | `audit-log` | 730 | 180 | the entry |
-| Analytics: recognising a visitor | `analytics-visitors` | 1 (fixed) | — | the day (Amsterdam) |
+| Analytics: recognising a visitor | `analytics-visitors` | 1 (fixed) | — | the day (in the site's time zone) |
 | Analytics: page views and referrers per day | `analytics` | 730 | 90 | the day (decision 24) |
 | Appointments | `appointments.appointments` | 365 | 1 | the end of the appointment |
 | Orders | `commerce.orders` | 2557 (7 years) | 2557 | the order (lines and reservations go with it) |

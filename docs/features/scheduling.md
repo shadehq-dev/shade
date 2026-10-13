@@ -53,24 +53,29 @@ appointments as they are."
 The editor has three parts:
 - **Opening hours**: one row per weekday (Monday to Sunday). A closed day shows "Closed" and an **Open** button,
   which adds 09:00–17:00. Each period has two time inputs ("Monday opens", "Monday closes") and a remove button. The
-  add button (labelled "Add opening hours on {day}" for screen readers) disappears once a day has four periods; a
-  new period starts where the previous one ends.
+  add button (labelled "Add opening hours on {day}" for screen readers) disappears once a day has four periods, or
+  when its last period ends at 23:59; a new period starts where the previous one ends. Above the rows: "Times are
+  in the site's time zone, {zone}: change it under Settings."
 - Four number fields: **Length of an appointment (minutes)** (step 5), **Bookings per slot**, **Book at least …
   minutes ahead** (step 30, up to 43,200 = 30 days) and **Book at most … days ahead** (up to 365).
 - **Closed days**: a date input with **Add closed day**, then a list of dates, each with a "Why (optional)" text and
   a remove button ("Open again on {date}"). The list is kept sorted; the same date cannot be added twice.
 
-**Save opening hours** sends everything at once. Success shows "Opening hours saved"; a refusal (for example a
-period that ends before it starts) shows "Could not save the opening hours" with the server's message. The texts are
+**Save opening hours** sends everything at once. Success shows "Opening hours saved"; a refusal shows "Could not
+save the opening hours" with the reason ("Ends before it starts", "Periods on one day may not overlap"). The texts are
 in English and Dutch (`admin/locales/{en,nl}.json`).
 
-The time zone is part of the settings but has no field in the editor; it stays at its default, `Europe/Amsterdam`.
+**The time zone** is the site's (decision 2): **Settings → Site → Time zone** (`timeZone`, default
+`Europe/Amsterdam`, every IANA zone the server knows). One business, one time zone: all calendars use it, and
+analytics and retention count their days in it. A `timeZone` stored in a calendar by an older version is ignored.
 
 ## On the website
 
 Nothing directly. The appointments plugin's booking block loads free slots from
-`GET /api/visitor/appointments/slots`, which returns the slots and the calendar's time zone, and shows them per day
-in that time zone and the page's language. Booking goes through `POST /api/visitor/appointments/book`.
+`GET /api/visitor/appointments/slots?offset=…&days=…`, which counts days from the business's today (the site's time
+zone, not the visitor's clock) and returns the slots, the time zone, the dates it covered and the last bookable
+date; the block shows the slots per day in that time zone and the page's language, and hides **Later** once the last
+bookable date is shown. Booking goes through `POST /api/visitor/appointments/book`.
 
 ## Rules and limits
 
@@ -78,11 +83,10 @@ in that time zone and the page's language. Booking goes through `POST /api/visit
 
 | Setting | Meaning | Limits | Default |
 |---|---|---|---|
-| `timeZone` | IANA time zone the hours are in | known to `Intl`, max 64 characters | `Europe/Amsterdam` |
 | `slotMinutes` | length of one slot | whole minutes, 5–480 | 30 |
 | `capacity` | bookings that fit in one slot | 1–100 | 1 |
-| `week` | opening periods per weekday, Monday first | exactly 7 days, max 4 periods per day; times `HH:MM`, `from` before `to` | all days closed |
-| `closed` | closed dates with a note | max 366 dates; note max 100 characters | none |
+| `week` | opening periods per weekday, Monday first | exactly 7 days, max 4 periods per day; times `HH:MM`, `from` before `to`; periods of one day may not overlap | all days closed |
+| `closed` | closed dates with a note | max 366 dates; note max 100 characters; dates that have passed are dropped on save | none |
 | `noticeMinutes` | minimum time between now and a slot's start | 0–43,200 (30 days) | 120 |
 | `daysAhead` | how many days ahead slots can be booked | 1–365 | 60 |
 
@@ -90,12 +94,13 @@ Settings that break these rules are refused with a VALIDATION error. There are n
 other settings.
 
 **How free slots are computed** (`availableSlots`):
-- The query is two local dates (`from`, `to`, in the calendar's time zone); `to` may not be before `from`. The
-  range is quietly cut to at most 62 days, and to `daysAhead` days after today (today in the calendar's time zone;
-  the last day counts).
+- The query is two local dates (`from`, `to`, in the site's time zone); `to` may not be before `from`. The range is
+  cut, not refused, to at most 62 days, and to `daysAhead` days after today (today in the site's time zone; the
+  last day counts).
 - Each open date is cut into slots of `slotMinutes`, from each period's start; a slot that would run past the
   period's end is left out (09:00–10:45 in 30-minute slots gives 09:00, 09:30 and 10:00).
-- Closed dates and weekdays without periods give no slots.
+- Closed dates and weekdays without periods give no slots. Overlapping periods saved by an older version give each
+  time once.
 - Slots that start sooner than now plus `noticeMinutes` are left out.
 - Each remaining slot counts the non-canceled bookings that overlap it in time; if `capacity` minus that count is
   above zero, the slot is returned with `left` (places still free), otherwise it is left out.
@@ -115,10 +120,13 @@ a change.
 - If the slot is full: CONFLICT ("This time is fully booked"). The visitor picks another time.
 - The calendar row is locked for the duration of the check and insert, so concurrent requests for the last place
   cannot both succeed.
+- The calendar must belong to the plugin reserving (`source`); another plugin gets VALIDATION.
 - A booking is confirmed at once. There are no temporary holds and nothing expires.
+- It runs in `ctx.db`'s transaction when that is one: a plugin reserves the slot and stores its record together,
+  so a failure leaves neither.
 
-**Cancelling** (`cancelBooking`): marks the booking `canceled`, which frees its place. Cancelling twice is fine; an
-unknown booking is NOT_FOUND. Canceled bookings are kept.
+**Cancelling** (`cancelBooking(ctx, id, source)`): marks the booking `canceled`, which frees its place. Cancelling
+twice is fine; an unknown booking, or one of another plugin, is NOT_FOUND. Also in the caller's transaction. Canceled bookings are kept.
 
 **What the service stores, and what plugins keep:** the calendar only holds time: start, end, the plugin's name
 (`source`) and the plugin's own id for the record (`reference`). Who booked and why (name, email, note) lives in the
@@ -128,8 +136,8 @@ plugin's own tables; the appointments plugin keeps it in `appointments_bookings`
 opening hours of …"); see [Audit](audit.md). Reserving and cancelling are not audited by the service; the plugin
 records its own entries (the appointments plugin: `appointments.book`, `appointments.manage`).
 
-**Across languages:** calendars are not translated. Times are shown in the calendar's time zone and formatted in
-the reader's language by the plugin.
+**Across languages:** calendars are not translated. Times are shown in the site's time zone and formatted in the
+reader's language by the plugin.
 
 ## For developers
 
@@ -147,11 +155,13 @@ the reader's language by the plugin.
 |---|---|
 | `ensureCalendar(ctx, source, key, name)` | The plugin's calendar by `source` + `key`; created closed (default settings) the first time. Safe when two calls race. |
 | `getCalendar(ctx, id)` | One calendar; NOT_FOUND. |
-| `updateCalendar(ctx, id, settings)` | Replaces the settings in a transaction, audited. VALIDATION, NOT_FOUND. |
+| `updateCalendar(ctx, id, settings, now?)` | Replaces the settings in a transaction, audited; drops closed days that have passed. VALIDATION, NOT_FOUND. |
 | `availableSlots(ctx, calendarId, { from, to }, now?)` | Free slots with `left`. |
-| `reserveSlot(ctx, { calendarId, start, source, reference }, now?)` | Takes one place; CONFLICT when not bookable. |
-| `cancelBooking(ctx, bookingId)` | Frees a place; NOT_FOUND. |
-| `listCalendarBookings(ctx, calendarId, { from?, includeCanceled? })` | Bookings from an instant (default now), earliest first, at most 500. |
+| `reserveSlot(ctx, { calendarId, start, source, reference }, now?)` | Takes one place; CONFLICT when not bookable, VALIDATION for another plugin's calendar. |
+| `cancelBooking(ctx, bookingId, source)` | Frees a place; NOT_FOUND (also for another plugin's booking). |
+| `listCalendarBookings(ctx, calendarId, { from?, includeCanceled? })` | Bookings from an instant (default now), earliest first, at most 500. For plugins that keep no list of their own (the appointments plugin keeps its own). |
+
+`getCalendar` and `listCalendarBookings` are there for plugins; the appointments plugin needs neither.
 
 - Tables:
   - `calendars`: `id`, `source`, `key`, `name`, `settings` (jsonb), `created_at`, `updated_at`; unique on
@@ -161,9 +171,10 @@ the reader's language by the plugin.
 - API routes: none of its own. The appointments plugin (`shade/plugins/appointments/server/routes.ts`) exposes
   `GET /api/visitor/appointments/slots` (public, 120 per 10 minutes per IP), `POST /api/visitor/appointments/book`
   (public, 5 per 10 minutes per IP), and `GET`/`PUT /api/plugins/appointments/opening-hours`.
-- Using it from a plugin: call `ensureCalendar` with your plugin name as `source`, check your own permissions, call
-  `reserveSlot` with your record's id as `reference`, store your record with the returned booking id, and call
-  `cancelBooking` if storing your record fails or when the record is canceled. The appointments plugin
+- Using it from a plugin: call `ensureCalendar` with your plugin name as `source`, check your own permissions, then
+  in one transaction call `reserveSlot` (with a context whose `db` is the transaction, and your record's id as
+  `reference`) and store your record with the returned booking id. Cancel the same way: update your record and call
+  `cancelBooking` in one transaction. The appointments plugin
   (`shade/plugins/appointments/server/service.ts`) is the example. See [Plugins](../plugins.md).
 - No hooks or events are emitted.
 
@@ -173,13 +184,16 @@ the reader's language by the plugin.
   closed until it gets hours; impossible hours are refused; slots follow the week minus closed days, notice and
   horizon, across the October clock change; places are reserved until a slot is full and freed when canceled; five
   concurrent requests for the last place give exactly one booking; closed, off-grid, too-soon and too-far times are
-  refused with CONFLICT.
+  refused with CONFLICT; hours follow the site's time zone; overlapping periods are refused, stored overlaps give
+  each time once, past closed days are dropped; another plugin's calendar or booking is refused; a reservation in a
+  plugin's failed transaction is gone.
 - `shade/features/scheduling/server/time.test.ts` (unit): Amsterdam times in summer and winter, both clock changes,
   weekdays and adding days across months.
 - `shade/plugins/appointments/server/service.test.ts`: booking takes the time (a second booking of a full slot is
   CONFLICT), cancelling frees it.
 - `e2e/tests/plugins-appointments.spec.ts` (Playwright): opens every day in the **Opening hours** editor, sets the
-  notice to 0, saves, books through the public route and cancels the booking in the admin.
+  notice to 0, saves, books through the public route and cancels the booking in the admin; overlapping periods are
+  refused. `e2e/tests/theme.spec.ts`: setting the site's time zone.
 - `e2e/site-tests/site.spec.ts`: a visitor books a free time with the booking block on the site (calendar seeded in
   `e2e/site-server.ts`).
 
@@ -187,17 +201,3 @@ the reader's language by the plugin.
 
 - **Not built:** buffers between slots and temporary holds (a slot held while a visitor fills in the form, expiring
   later). Bookings are confirmed immediately.
-- **Time zone not editable:** `timeZone` is in the settings and validated, but the editor has no field for it, so
-  every calendar uses `Europe/Amsterdam` in practice.
-- **Overlapping periods on one day are accepted** (only "ends before it starts" is checked). Overlapping periods
-  give duplicate slots in `availableSlots`.
-- **The 62-day limit is silent:** a longer `from`–`to` range is cut, not refused, although the schema comment says
-  "at most 62 days".
-- **Adding a period after one ending at 23:59** creates 23:59–23:59, which the server refuses on save.
-- **Not atomic across tables:** the appointments plugin reserves the slot, then stores its record in a separate
-  transaction (cancelling the slot if that fails); when the business cancels, the record is updated before the slot
-  is freed, outside one transaction. A crash between the two steps could leave a slot taken or a record out of step.
-- `reserveSlot` does not check that `source` matches the calendar's plugin; `cancelBooking` accepts any booking id.
-  Plugins are trusted to pass their own.
-- `getCalendar` is not used anywhere yet, and `listCalendarBookings` only in tests.
-- Closed days in the past stay in the list until removed, and count toward the 366 maximum.

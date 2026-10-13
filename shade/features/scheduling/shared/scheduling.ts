@@ -14,17 +14,15 @@ const LocalDate = z.iso.date()
 export const OpeningPeriod = z.object({ from: Time, to: Time }).refine(period => period.from < period.to, { message: 'Ends before it starts', path: ['to'] })
 export type OpeningPeriod = z.infer<typeof OpeningPeriod>
 
-/** How a calendar is open. */
-export const CalendarSettings = z.object({
-  /** IANA time zone the hours are in. */
-  timeZone: z.string().max(64).refine((zone) => {
-    try {
-      new Intl.DateTimeFormat('en', { timeZone: zone })
-      return true
-    } catch {
-      return false
-    }
-  }, 'Unknown time zone').default('Europe/Amsterdam'),
+/** Periods of one day that overlap (sorted by start): they would offer the same times twice. */
+const overlaps = (periods: OpeningPeriod[]) => [...periods].sort((a, b) => a.from.localeCompare(b.from)).some((period, index, sorted) => index > 0 && period.from < sorted[index - 1]!.to)
+
+/**
+ * How a calendar is open, as stored. Times are in the site's time zone (the `timeZone` site setting, decision 2 of
+ * section 5): one business, one time zone. A `timeZone` stored by an older version is ignored. Reading is lenient
+ * about overlapping periods (an older version accepted them); saving goes through `CalendarSettings`.
+ */
+export const StoredCalendarSettings = z.object({
   /** Length of one slot, in minutes. */
   slotMinutes: z.number().int().min(5).max(480).default(30),
   /** Bookings that fit in one slot. */
@@ -38,6 +36,11 @@ export const CalendarSettings = z.object({
   /** How many days ahead slots can be booked. */
   daysAhead: z.number().int().min(1).max(365).default(60)
 })
+
+/** How a calendar is open, as saved: the periods of one day may not overlap. */
+export const CalendarSettings = StoredCalendarSettings.extend({
+  week: z.array(z.array(OpeningPeriod).max(4).refine(periods => !overlaps(periods), { message: 'Periods on one day may not overlap' })).length(7).default([[], [], [], [], [], [], []])
+})
 export type CalendarSettings = z.infer<typeof CalendarSettings>
 
 export const Calendar = z.object({
@@ -48,6 +51,8 @@ export const Calendar = z.object({
   key: z.string(),
   name: z.string(),
   settings: CalendarSettings,
+  /** The site's time zone, which the settings are in. */
+  timeZone: z.string(),
   updatedAt: Timestamp
 })
 export type Calendar = z.infer<typeof Calendar>
@@ -63,7 +68,7 @@ export interface Slot {
 export const SlotQuery = z.object({
   /** First local date (in the calendar's time zone). */
   from: LocalDate,
-  /** Last local date; at most 62 days after `from`. */
+  /** Last local date. Slots are given for at most 62 days from `from`: a longer range is cut, not refused. */
   to: LocalDate
 }).refine(query => query.from <= query.to, { message: 'Ends before it starts', path: ['to'] })
 export type SlotQuery = z.infer<typeof SlotQuery>

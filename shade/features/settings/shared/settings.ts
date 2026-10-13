@@ -37,6 +37,16 @@ export const LanguageSettings = z.object({
 })
 export type LanguageSettings = z.infer<typeof LanguageSettings>
 
+/** An IANA time zone this runtime knows: `Europe/Amsterdam`. */
+export const TimeZone = z.string().max(64).refine((zone) => {
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: zone })
+    return true
+  } catch {
+    return false
+  }
+}, { message: 'Unknown time zone' })
+
 export const SiteSettings = z.object({
   siteName: z.string().trim().min(1).max(120),
   /** Public URL of the static site, without trailing slash. Used for canonical URLs and the sitemap. */
@@ -51,7 +61,12 @@ export const SiteSettings = z.object({
   /** Coolify (or any) deploy webhook called after publishing. `null` disables automatic deploys. */
   deployWebhookUrl: z.url().nullable().default(null),
   /** Site name and SEO defaults for the other languages, by language code. */
-  translations: z.record(LanguageCode, LanguageSettings).default({})
+  translations: z.record(LanguageCode, LanguageSettings).default({}),
+  /**
+   * The business's time zone (decision 2 of section 5): calendars' opening hours and bookings, and the days
+   * analytics and retention count in.
+   */
+  timeZone: TimeZone.default('Europe/Amsterdam')
 })
 export type SiteSettings = z.infer<typeof SiteSettings>
 
@@ -74,7 +89,8 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   languages: { default: 'nl', others: [] },
   defaultSeo: { titleTemplate: '%s · My site', description: '', image: null },
   deployWebhookUrl: null,
-  translations: {}
+  translations: {},
+  timeZone: 'Europe/Amsterdam'
 }
 
 export const DeployStatus = z.enum(['pending', 'sent', 'failed'])

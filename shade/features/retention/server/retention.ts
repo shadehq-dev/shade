@@ -7,6 +7,7 @@ import { parseInput, validation } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
 import { recordAudit } from '../../audit/server/audit'
 import { localParts } from '../../scheduling/server/time'
+import { readSiteSettings } from '../../settings/server/settings'
 import { readServiceSettings, writeServiceSettings } from '../../services/server/settings'
 import { UpdateRetentionInput, type RetentionOverview } from '../shared/retention'
 
@@ -215,7 +216,7 @@ registerRetention({
   minDays: 1,
   fixed: true,
   purge: async (db, _before, now) => {
-    const today = localParts(now, 'Europe/Amsterdam').date
+    const today = localParts(now, (await readSiteSettings(db)).timeZone).date
     return (await db.delete(tables.analyticsSeen).where(lt(tables.analyticsSeen.day, today)).returning({ day: tables.analyticsSeen.day })).length
   }
 })
@@ -265,7 +266,7 @@ registerRetention({
   defaultDays: 730,
   minDays: 90,
   purge: async (db, before) => {
-    const day = localParts(before, 'Europe/Amsterdam').date
+    const day = localParts(before, (await readSiteSettings(db)).timeZone).date
     const daily = await db.delete(tables.analyticsDaily).where(lt(tables.analyticsDaily.day, day)).returning({ day: tables.analyticsDaily.day })
     const referrers = await db.delete(tables.analyticsReferrers).where(lt(tables.analyticsReferrers.day, day)).returning({ day: tables.analyticsReferrers.day })
     return daily.length + referrers.length

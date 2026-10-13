@@ -77,7 +77,7 @@ decisions say; it is not legal advice.
 - A visitor is recognised by a keyed hash (HMAC-SHA256 with a key derived from the instance's `APP_SECRET`, via
   the vault in `shade/platform/vault.ts`) of `analytics | day | IP | user agent`. The hash changes every day, so the
   same person on two days counts as two visitors: visitor totals over a period are the sum of the daily counts.
-- Days are calendar days in Amsterdam (`Europe/Amsterdam`, [decision 0019](../decisions/0019-dutch-and-european-market.md)).
+- Days are calendar days in the site's time zone (Settings → Site → Time zone, `Europe/Amsterdam` by default).
 - The path is cut at `?` or `#` and loses its trailing slash (`/over-ons/?utm=x#team` counts as `/over-ons`).
 - The referrer is kept as a host name only, lower case, without a leading `www.`, at most 253 characters. Links
   from the site's own host (from **Site URL** in settings) are not referrers. A referrer that is not a URL is

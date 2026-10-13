@@ -51,3 +51,17 @@ test('saves the site name, and shows the deploy webhook only masked', async ({ p
   expect((await (await page.request.get('/api/settings')).json()).deployWebhookUrl).toBe('https://coolify.example.test/••••••••')
   expect((await page.request.patch('/api/settings', { data: { deployWebhookUrl: null } })).ok()).toBe(true)
 })
+
+test('sets the site time zone that calendars and analytics use', async ({ page }) => {
+  await page.goto('/settings')
+  await page.getByRole('button', { name: 'Time zone' }).click()
+  await page.getByPlaceholder(/Search/).fill('London')
+  await page.getByRole('option', { name: 'Europe/London' }).click()
+  await page.getByRole('button', { name: 'Save', exact: true }).first().click()
+  await expect(page.getByText('Settings saved').first()).toBeVisible()
+  expect((await (await page.request.get('/api/settings')).json()).timeZone).toBe('Europe/London')
+
+  // Not a time zone: refused. Then back to the default for the other tests.
+  expect((await page.request.patch('/api/settings', { data: { timeZone: 'Mars/Olympus' } })).status()).toBe(422)
+  expect((await page.request.patch('/api/settings', { data: { timeZone: 'Europe/Amsterdam' } })).ok()).toBe(true)
+})

@@ -82,7 +82,9 @@ Sidebar entry **Settings** (gear icon), shown to users with `settings.read`. One
 **Save** button. Only the top-level sections that changed are sent; if nothing changed, the toast says "Nothing
 changed". After saving: "Settings saved", plus "The site will rebuild." unless only the webhook changed.
 
-- **Site**: Site name, Site URL ("Public URL of the website, without trailing slash."). Both required.
+- **Site**: Site name, Site URL ("Public URL of the website, without trailing slash."), both required, and **Time
+  zone** (a searchable list of every time zone the browser knows; "Opening hours and bookings are in this time zone,
+  and analytics count days in it."; decision 2).
 - **Languages**: Default language ("Fixed once there is content"), Other languages with a code field, the
   language's name next to it, a **Visible** / **Being prepared** switch and a remove button; **Add language**.
   Details in [Languages](languages.md).
@@ -142,7 +144,8 @@ Theme (`ThemeTokens` in `shade/features/settings/shared/theme.ts`):
   the default theme.
 
 Settings (`SiteSettings` in `shade/features/settings/shared/settings.ts`):
-- Site name: 1–120 characters, trimmed. Site URL: a valid URL without trailing slash.
+- Site name: 1–120 characters, trimmed. Site URL: a valid URL without trailing slash. Time zone: an IANA name the
+  server knows (`Europe/Amsterdam` by default), else VALIDATION "Unknown time zone".
 - Title template: at most 120 characters and must contain `%s`. Description: at most 320 characters. Image:
   optional.
 - Webhook: a valid URL or empty.
