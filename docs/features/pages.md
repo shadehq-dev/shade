@@ -248,7 +248,8 @@ The header and footer are not blocks on a page; they are edited separately ([lay
   children), `createBlockNode` and default props of every built-in block, `diffBlocks`.
 - `shade/features/pages/admin/utils/history.test.ts`: undo/redo, coalescing, the 100-step limit.
 - `e2e/tests/pages.spec.ts`: create a page and find it in the list; a taken slug is refused.
-- `e2e/tests/editor.spec.ts`: insert, edit, autosave, undo/redo, reorder, picker filtering and columns per style;
+- `e2e/tests/editor.spec.ts`: insert, edit, autosave, undo/redo, reorder (also by dragging a block's handle in the
+  outline), picker filtering and columns per style;
   publish and pointing at the block with a problem; Cards; item templates; List with bindings.
 - `e2e/tests/languages.spec.ts` (translating a page in the editor), `e2e/tests/history.spec.ts` (page comparison).
 - `e2e/site-tests/site.spec.ts`: the editable not-found page; the editor's live preview of unsaved changes and
@@ -261,5 +262,4 @@ The header and footer are not blocks on a page; they are edited separately ([lay
 
 ## Open points
 
-- No e2e test drags blocks in the outline (reordering is tested with the row menu).
 - Planned: scheduled publishing, review workflows and releases ([../roadmap.md](../roadmap.md), section 14).

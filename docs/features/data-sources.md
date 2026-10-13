@@ -144,7 +144,11 @@ one). A date filter's *Upcoming* / *Past* is compared with the moment of the bui
   translated per language like a repeater's items (by item id); a missing translation falls back to the default
   language's label.
 - **Item pages.** When a collection has `itemPages` and a published template, each item carries its page
-  address (`path`), which Cards and Product grid use for links.
+  address (`path`), which Cards and Product grid use for links. Item pages themselves are built at publish.
+- **Always up to date is per block** (decision 0014): an editor switches it on where freshness matters; a source has
+  no setting of its own.
+- **The products source** (shop): prices in euros, like the shop (decision 0006); its category setting is named
+  `category`, not `filterCategory` like collection sources, and stays so because saved blocks use that name.
 
 ## For developers
 
@@ -200,7 +204,4 @@ one). A date filter's *Upcoming* / *Past* is compared with the moment of the bui
 
 ## Open points
 
-- **Live is per block, not per source**: an editor switches *Always up to date* on where freshness matters.
-  Item pages (one page per item) are still built at publish.
-- **Prices are always in euros** in the products source; its filter setting is `category`, not `filterCategory`
-  like collection sources.
+None known.

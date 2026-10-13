@@ -225,11 +225,10 @@ Nothing directly: users work in the admin. Website accounts are [visitors](visit
   Editors tab; the invitation ticked by default (and gone once a password is typed); your own role locked; *Set
   password*, then that editor refused the Users and API tokens screens; deactivation ends their session.
   `e2e/tests/users-account.spec.ts`: changing your own name; an email change refused with a wrong password, then sent;
-  an invalid confirmation link. `e2e/tests/security.spec.ts`: two-factor and passkeys on the Account page.
+  an invalid confirmation link. `e2e/tests/security.spec.ts`: two-factor and passkeys on the Account page; an admin resetting
+  someone's two-factor on the Users screen, after which the password is enough.
 
 ## Open points
 
 - Custom roles (roles stored in the database, a Roles screen) are planned as roadmap step 14.2; see
   [../roadmap.md](../roadmap.md). Today the three roles and their grants are fixed in code.
-- No e2e test resets another user's two-factor (setting it up needs an authenticator in the browser); the
-  Postgres tests cover it.
