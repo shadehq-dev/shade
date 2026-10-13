@@ -1,4 +1,4 @@
-import { and, count, desc, eq, ilike, ne, or } from 'drizzle-orm'
+import { and, count, desc, eq, ilike, ne, or, sql } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { Paginated } from '../../../platform/common'
 import type { ServiceContext } from '../../../platform/context'
@@ -83,8 +83,11 @@ export async function putRedirect(
     .values({ fromPath: input.from, toPath: to, status: input.status, source: input.source, note: input.note ?? null, createdBy: userIdOf(ctx) })
     .onConflictDoUpdate({ target: tables.redirects.fromPath, set: { toPath: to, status: input.status, source: input.source, note: input.note ?? null, createdBy: userIdOf(ctx), createdAt: new Date() } })
     .returning()
-  // No chains: what pointed at `from` now points where `from` goes.
-  await tx.update(tables.redirects).set({ toPath: to }).where(and(eq(tables.redirects.toPath, input.from), ne(tables.redirects.id, row!.id)))
+  // No chains: what pointed at `from` now points where `from` goes. For a plugin being switched off, the old target
+  // (its item page) is remembered, so switching it on again can put it back.
+  await tx.update(tables.redirects)
+    .set({ toPath: to, ...(input.source === 'plugin' ? { repointedFrom: sql`coalesce(${tables.redirects.repointedFrom}, ${input.from})` } : {}) })
+    .where(and(eq(tables.redirects.toPath, input.from), ne(tables.redirects.id, row!.id)))
   return row!
 }
 

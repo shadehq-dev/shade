@@ -102,7 +102,10 @@ How it works for a visitor (`shade/plugins/appointments/site/Booking.astro`):
    reader), in the site's time zone and the page's language. **Earlier** / **Later** page by the number of days
    shown; **Earlier** is hidden on the first page, **Later** once the last bookable day (`daysAhead`) is shown. With no free times: "There are no free times coming up."
 3. The form asks **Name** and **Email** (required), **Phone (optional)** and **Note (optional)**, plus the consent
-   checkbox when a label is set (required in the browser).
+   checkbox when a label is set (required in the browser). With the plugin's **Require consent** setting on, the
+   checkbox always shows (the block's text, or "I agree to my details being used for this appointment." / "Ik ga
+   akkoord met het gebruik van mijn gegevens voor deze afspraak.") and the server refuses a booking without it
+   (VALIDATION on `consent`), like a form's consent setting (decision 9) and the shop's terms (decision 11).
 4. Submitting without a time shows "Choose a time first." The booking is posted as JSON to
    `POST /api/visitor/appointments/book`, with the page's language, a hidden honeypot field and the time the form
    was open.
@@ -212,7 +215,7 @@ ticked and kept with the appointment with the time, shown under it in the admin.
   again), `ai` is FORBIDDEN; editors read the opening hours, `ai` cannot change them; switching off with an
   appointment in the next 24 hours is CONFLICT (only when such a slot exists at test time); the badge counts today
   and tomorrow, the list starts at the start of today in the site's time zone, and paging counts from the
-  business's today.
+  business's today; with *Require consent* on, a booking without consent is refused.
 - `e2e/tests/plugins-appointments.spec.ts` (Playwright): switches the plugin on, opens every day in **Opening hours**
   and saves (with the site's time zone shown), books through the public route, cancels the booking on **Upcoming**
   and finds it again with *Show canceled appointments*; the sidebar count; overlapping periods refused.
@@ -224,6 +227,3 @@ ticked and kept with the appointment with the time, shown under it in the admin.
 ## Open points
 
 - **Visitors cannot cancel or reschedule** themselves; they reply to the email and the business cancels.
-- **Consent is not required by the server**: the booking block's checkbox is a block setting the server does not
-  know, so a booking sent without it is stored (without a consent record). Forms have a form setting the server
-  enforces (decision 9); bookings have none yet.
