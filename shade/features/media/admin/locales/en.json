@@ -22,6 +22,17 @@
         "filteredDescription": "Try another search or clear the filters.",
         "title": "No media yet",
         "description": "Upload images and documents to use them in pages."
+      },
+      "sortLabel": "Sort",
+      "gridView": "Show as a grid",
+      "listView": "Show as a list",
+      "sort": {
+        "-createdAt": "Newest first",
+        "createdAt": "Oldest first",
+        "filename": "Name A–Z",
+        "-filename": "Name Z–A",
+        "-size": "Largest first",
+        "size": "Smallest first"
       }
     },
     "detail": {
@@ -59,7 +70,10 @@
         "title": "Delete \"{name}\"?",
         "description": "The file and all its sizes are removed. This cannot be undone."
       },
-      "openDocument": "Open the document"
+      "openDocument": "Open the document",
+      "replace": "Replace file",
+      "replaced": "File replaced: everything that uses it shows the new one",
+      "replaceFailed": "Could not replace the file"
     },
     "focal": {
       "label": "Focal point",
@@ -85,6 +99,17 @@
       "uploadedOne": "Uploaded {name}",
       "uploadedMany": "Uploaded {count} files",
       "altReminder": "Add alt text before publishing pages that use them."
+    },
+    "crop": {
+      "open": "Crop",
+      "left": "Left (%)",
+      "top": "Top (%)",
+      "width": "Width (%)",
+      "height": "Height (%)",
+      "help": "Drag over the image to choose the part to keep. Everything that uses this image shows the cropped one; the focal point is reset.",
+      "apply": "Crop image",
+      "done": "Image cropped",
+      "failed": "Could not crop the image"
     }
   }
 }

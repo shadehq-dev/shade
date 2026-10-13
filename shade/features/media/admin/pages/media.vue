@@ -14,8 +14,25 @@ const search = ref('')
 const debouncedSearch = refDebounced(search, 300)
 const type = ref<'all' | 'image/*' | 'image/gif' | 'application/pdf'>('all')
 const missingAlt = ref(false)
+const sort = ref<'-createdAt' | 'createdAt' | 'filename' | '-filename' | '-size' | 'size'>('-createdAt')
+// Grid or list, remembered in this browser.
+const view = ref<'grid' | 'list'>('grid')
+onMounted(() => {
+  try {
+    if (localStorage.getItem('shade-media-view') === 'list') view.value = 'list'
+  } catch {
+    // Storage blocked: the grid it is.
+  }
+})
+watch(view, (value) => {
+  try {
+    localStorage.setItem('shade-media-view', value)
+  } catch {
+    // Storage blocked: not remembered.
+  }
+})
 const page = ref(1)
-watch([debouncedSearch, type, missingAlt], () => {
+watch([debouncedSearch, type, missingAlt, sort], () => {
   page.value = 1
 })
 
@@ -25,7 +42,8 @@ const { data, status, refresh } = await useFetch<Paginated<Media>>('/api/media',
     perPage: 48,
     ...(debouncedSearch.value ? { search: debouncedSearch.value } : {}),
     ...(type.value !== 'all' ? { mime: type.value } : {}),
-    ...(missingAlt.value ? { missingAlt: 'true' } : {})
+    ...(missingAlt.value ? { missingAlt: 'true' } : {}),
+    sort: sort.value
   })),
   default: () => ({ items: [], total: 0, page: 1, perPage: 48 })
 })
@@ -37,6 +55,9 @@ const typeFilter = computed(() => [
   { label: t('media.library.types.gifs'), value: 'image/gif' },
   { label: t('media.library.types.documents'), value: 'application/pdf' }
 ])
+
+const sortItems = computed(() => (['-createdAt', 'createdAt', 'filename', '-filename', '-size', 'size'] as const).map(value => ({ label: t(`media.library.sort.${value}`), value })))
+const fileSize = (bytes: number) => new Intl.NumberFormat(undefined, { style: 'unit', unit: bytes >= 1_048_576 ? 'megabyte' : 'kilobyte', maximumFractionDigits: 1 }).format(bytes / (bytes >= 1_048_576 ? 1_048_576 : 1024))
 
 const filtered = computed(() => !!debouncedSearch.value || type.value !== 'all' || missingAlt.value)
 
@@ -111,6 +132,33 @@ async function onDeleted(id: string) {
           />
           <UCheckbox v-model="missingAlt" :label="t('media.library.missingAlt')" />
         </template>
+        <template #right>
+          <USelect
+            v-model="sort"
+            :items="sortItems"
+            value-key="value"
+            :aria-label="t('media.library.sortLabel')"
+            class="min-w-44"
+          />
+          <UFieldGroup>
+            <UButton
+              icon="i-lucide-layout-grid"
+              :color="view === 'grid' ? 'primary' : 'neutral'"
+              variant="subtle"
+              :aria-label="t('media.library.gridView')"
+              :aria-pressed="view === 'grid'"
+              @click="view = 'grid'"
+            />
+            <UButton
+              icon="i-lucide-list"
+              :color="view === 'list' ? 'primary' : 'neutral'"
+              variant="subtle"
+              :aria-label="t('media.library.listView')"
+              :aria-pressed="view === 'list'"
+              @click="view = 'list'"
+            />
+          </UFieldGroup>
+        </template>
       </UDashboardToolbar>
     </template>
 
@@ -128,7 +176,33 @@ async function onDeleted(id: string) {
         class="min-h-28 w-full"
       />
 
-      <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+      <ul v-if="view === 'list'" class="flex flex-col divide-y divide-default rounded-md border border-default" data-testid="media-list">
+        <li v-for="item in data.items" :key="item.id">
+          <button type="button" class="flex w-full items-center gap-3 p-2 text-left text-sm hover:bg-elevated" @click="selected = item">
+            <img
+              v-if="isImageMime(item.mime)"
+              :src="thumbnailUrl(item)"
+              :alt="item.alt"
+              loading="lazy"
+              class="size-10 shrink-0 rounded object-cover"
+            >
+            <UIcon v-else name="i-lucide-file-text" class="size-10 shrink-0 text-muted" />
+            <span class="flex-1 truncate font-medium">{{ item.filename }}</span>
+            <UBadge
+              v-if="!item.alt && isImageMime(item.mime)"
+              color="warning"
+              variant="subtle"
+              size="sm"
+              :label="t('media.noAlt')"
+            />
+            <span class="w-24 shrink-0 text-right text-muted">{{ isImageMime(item.mime) ? `${item.width} × ${item.height}` : 'PDF' }}</span>
+            <span class="w-20 shrink-0 text-right text-muted">{{ fileSize(item.size) }}</span>
+            <span class="w-28 shrink-0 text-right text-muted">{{ new Date(item.createdAt).toLocaleDateString() }}</span>
+          </button>
+        </li>
+      </ul>
+
+      <div v-else class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
         <button
           v-for="item in data.items"
           :key="item.id"

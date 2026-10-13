@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto'
 import { tables, type DbOrTx } from '../../../platform/db'
-import { ALLOWED_IMAGE_MIME, IMAGE_VARIANT_WIDTHS, MAX_UPLOAD_BYTES, MediaListQuery, UpdateMediaInput, type Media, type MediaUsage, type MediaVariant, type VariantFormat } from '../shared/media'
+import { ALLOWED_IMAGE_MIME, CropMediaInput, IMAGE_VARIANT_WIDTHS, MAX_UPLOAD_BYTES, MediaListQuery, UpdateMediaInput, type Media, type MediaUsage, type MediaVariant, type VariantFormat } from '../shared/media'
 import type { Paginated } from '../../../platform/common'
-import { and, count, desc, eq, ilike, inArray, like, or, sql, type SQL } from 'drizzle-orm'
+import { and, asc, count, desc, eq, ilike, inArray, like, or, sql, type SQL } from 'drizzle-orm'
 import * as z from 'zod'
 import type { ServiceContext } from '../../../platform/context'
 import { conflict, forbidden, notFound, parseInput, validation } from '../../../platform/errors'
-import { createVariants, readImageInfo, stripMetadata } from './images'
+import { createVariants, cropImage, readImageInfo, stripMetadata, type ImageInfo } from './images'
 import { assertCan } from '../../../platform/permissions'
 import type { StorageDriver } from './storage'
 import { likePattern, normalizeUuid, pageOf, toIso } from '../../../platform/service-helpers'
@@ -25,6 +25,16 @@ export interface UploadedFile {
 type MediaRow = typeof tables.media.$inferSelect
 
 /** Routes pass the query already parsed (`missingAlt` a boolean); MCP and tests may pass the raw string. */
+/** The library's orders: newest (default) or oldest first, name A–Z or Z–A, largest or smallest first. */
+const MEDIA_SORTS: Record<string, SQL[]> = {
+  '-createdAt': [desc(tables.media.createdAt)],
+  'createdAt': [asc(tables.media.createdAt)],
+  'filename': [asc(sql`lower(${tables.media.filename})`)],
+  '-filename': [desc(sql`lower(${tables.media.filename})`)],
+  '-size': [desc(tables.media.size)],
+  'size': [asc(tables.media.size)]
+}
+
 const ParsedMediaListQuery = MediaListQuery.extend({ missingAlt: z.union([z.boolean(), z.stringbool()]).optional() })
 
 /** File extension per stored format (never taken from the client's filename). */
@@ -140,8 +150,10 @@ export async function listMedia(ctx: ServiceContext, query: z.input<typeof Parse
   }
   const where = and(...conditions)
   const { limit, offset } = pageOf(parsed)
+  const order = MEDIA_SORTS[parsed.sort ?? '-createdAt']
+  if (!order) throw validation('Invalid input', [{ path: 'sort', message: `Sort by one of: ${Object.keys(MEDIA_SORTS).join(', ')}` }])
   const [rows, [total]] = await Promise.all([
-    ctx.db.select().from(tables.media).where(where).orderBy(desc(tables.media.createdAt), desc(tables.media.id)).limit(limit).offset(offset),
+    ctx.db.select().from(tables.media).where(where).orderBy(...order, desc(tables.media.id)).limit(limit).offset(offset),
     ctx.db.select({ value: count() }).from(tables.media).where(where)
   ])
   const storage = ctx.storage
@@ -355,6 +367,118 @@ export async function updateMedia(ctx: ServiceContext, id: string, input: z.inpu
     ctx.deploy.request(`Media "${row.filename}" updated`, ctx.actor.id)
   }
   const [media] = await withTranslations(ctx.db, ctx.storage, [row])
+  return media!
+}
+
+/**
+ * Replaces a media item's file in place: every page, entry and setting that uses it shows the new file, with the
+ * same alt texts and focal point. Permission `media.update` (not for the ai role: FORBIDDEN).
+ * - The new file must be of the same kind (an image for an image, a PDF for a PDF): fields that take only images or
+ *   only documents keep fitting. VALIDATION otherwise, and the same checks as an upload (size, sniffed type, metadata
+ *   stripped, variants made).
+ * - New storage keys (so caches never serve the old file), the old files deleted after the commit.
+ * - Audited as `media.update` ("Replaced the file of …"); a deploy is requested when published content uses it.
+ */
+export async function replaceMedia(ctx: ServiceContext, id: string, file: UploadedFile): Promise<Media> {
+  assertCan(ctx.actor, 'media.update')
+  if (ctx.actor.role === 'ai') throw forbidden('AI clients may only change alt text')
+  const row = await findRow(ctx.db, id)
+  const filename = sanitizeFilename(file.filename)
+  if (file.data.byteLength > MAX_UPLOAD_BYTES) throw validation(`"${filename}" is larger than ${MAX_UPLOAD_BYTES / 1024 / 1024} MB`)
+  const sniffed = await readImageInfo(file.data)
+  const document = !sniffed && isPdf(file.data)
+  const wasDocument = row.mime === 'application/pdf'
+  if (wasDocument && !document) throw validation('Replace a PDF with a PDF')
+  if (!wasDocument && document) throw validation('Replace an image with an image')
+  if (!document && (!sniffed || !(ALLOWED_IMAGE_MIME as readonly string[]).includes(sniffed.mime))) {
+    throw validation(`Unsupported file type for "${filename}": use JPEG, PNG, WebP, AVIF, GIF or PDF`)
+  }
+
+  return swapFile(ctx, row, { filename, data: file.data, image: document ? null : sniffed!, summary: `Replaced the file of "${row.filename}"`, deploy: `Media "${filename}" replaced` })
+}
+
+/**
+ * Crops an image to a rectangle of it (`x`, `y`, `width`, `height` as fractions of the image, 0–1): the stored
+ * original is cut and its variants made again, in place like a replacement. The focal point is reset (it was a point
+ * of the old picture). Permission `media.update` (not for the ai role). VALIDATION for a PDF, an animated GIF, or a
+ * rectangle outside the image or under 10 pixels a side.
+ */
+export async function cropMedia(ctx: ServiceContext, id: string, input: z.input<typeof CropMediaInput>): Promise<Media> {
+  assertCan(ctx.actor, 'media.update')
+  if (ctx.actor.role === 'ai') throw forbidden('AI clients may only change alt text')
+  const crop = parseInput(CropMediaInput, input)
+  const row = await findRow(ctx.db, id)
+  if (!row.mime.startsWith('image/') || row.mime === 'image/gif') throw validation('Only photos and pictures can be cropped (not PDFs or GIFs)')
+  const rect = {
+    left: Math.round(crop.x * row.width),
+    top: Math.round(crop.y * row.height),
+    width: Math.round(crop.width * row.width),
+    height: Math.round(crop.height * row.height)
+  }
+  if (rect.width < 10 || rect.height < 10 || rect.left + rect.width > row.width || rect.top + rect.height > row.height) {
+    throw validation('Invalid input', [{ path: 'width', message: 'Choose a part of the image of at least 10 pixels a side' }])
+  }
+  const original = await ctx.storage.get(row.storageKey)
+  if (!original) throw notFound('The stored file is missing')
+  const data = await cropImage(original, row.mime, rect)
+  const info = await readImageInfo(data)
+  if (!info) throw validation('The image could not be cropped')
+  return swapFile(ctx, row, { filename: row.filename, data, image: info, summary: `Cropped "${row.filename}" to ${rect.width} × ${rect.height}`, deploy: `Media "${row.filename}" cropped`, resetFocal: true })
+}
+
+/**
+ * Puts a new file under an existing media item: stored under new keys (an image with metadata stripped and variants
+ * made), the row updated and audited in one transaction, the old files deleted after it, and a deploy requested when
+ * published content uses the item.
+ */
+async function swapFile(
+  ctx: ServiceContext,
+  row: MediaRow,
+  file: { filename: string, data: Uint8Array, image: ImageInfo | null, summary: string, deploy: string, resetFocal?: boolean }
+): Promise<Media> {
+  const now = new Date()
+  const base = `media/${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, '0')}/${row.id}-${now.getTime().toString(36)}`
+  const storage = ctx.storage
+  const stored: string[] = []
+  let set: Partial<MediaRow>
+  try {
+    if (!file.image) {
+      await storage.put(`${base}.pdf`, file.data, { contentType: 'application/pdf' })
+      stored.push(`${base}.pdf`)
+      set = { storageKey: `${base}.pdf`, mime: 'application/pdf', size: file.data.byteLength, width: 0, height: 0, variants: [] }
+    } else {
+      const data = await stripMetadata(file.data, file.image.mime)
+      const info = (await readImageInfo(data)) ?? file.image
+      const generated = await createVariants(data, info, IMAGE_VARIANT_WIDTHS)
+      const variants: MediaVariant[] = generated.map(variant => ({ width: variant.width, height: variant.height, format: variant.format, storageKey: `${base}-${variant.width}.${VARIANT_EXTENSION[variant.format]}`, size: variant.data.byteLength }))
+      await storage.put(`${base}.${EXTENSION[info.mime]}`, data, { contentType: info.mime })
+      stored.push(`${base}.${EXTENSION[info.mime]}`)
+      for (const [index, variant] of variants.entries()) {
+        await storage.put(variant.storageKey, generated[index]!.data, { contentType: `image/${variant.format}` })
+        stored.push(variant.storageKey)
+      }
+      set = { storageKey: `${base}.${EXTENSION[info.mime]}`, mime: info.mime, size: data.byteLength, width: info.width, height: info.height, variants }
+    }
+  } catch (error) {
+    await Promise.allSettled(stored.map(key => storage.delete(key)))
+    throw error
+  }
+
+  let updated: MediaRow
+  try {
+    updated = await ctx.db.transaction(async (tx) => {
+      const [after] = await tx.update(tables.media).set({ ...set, filename: file.filename, ...(file.resetFocal ? { focal: null } : {}) }).where(eq(tables.media.id, row.id)).returning()
+      await recordAudit(tx, ctx, { action: 'media.update', targetType: 'media', targetId: row.id, summary: file.summary, meta: { filenameBefore: row.filename, filenameAfter: file.filename, mime: set.mime, size: set.size, width: set.width, height: set.height } })
+      return after!
+    })
+  } catch (error) {
+    await Promise.allSettled(stored.map(key => storage.delete(key)))
+    throw error
+  }
+  // The old files go once the new ones are in use.
+  await Promise.allSettled([row.storageKey, ...(row.variants as MediaVariant[]).map(variant => variant.storageKey)].map(key => storage.delete(key)))
+  if ((await usageOf(ctx.db, row.id)).some(use => use.in.includes('published'))) ctx.deploy.request(file.deploy, ctx.actor?.id)
+  const [media] = await withTranslations(ctx.db, storage, [updated])
   return media!
 }
 

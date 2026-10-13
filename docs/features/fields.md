@@ -145,7 +145,9 @@ be filled in. "Empty" means null, an empty list or, for text kinds, an empty str
   `<name>_new_tab`. Page links keep working when the page's slug changes; a linked page cannot be deleted.
 
 ### image
-- **Editor**: a thumbnail (framed in `aspectRatio`), "Choose image" / "Change" opening the media library, "Remove
+- **Editor**: a thumbnail (framed in `aspectRatio`: a hint of how the block shows it, not a crop; an image is
+  cropped in the media library, and the site crops around the focal point), "Choose image" / "Change" opening the
+  media library, "Remove
   image", the filename, and the badges "No alt text" or "Image no longer exists" (`FieldImage`).
 - **Validation**: `{ mediaId }`; the media item must exist and be an image (*This file is not an image*). Publishing
   also requires the image to have alt text.
@@ -274,4 +276,4 @@ Rich text is rendered through a whitelist (`shade/blocks/astro/parts/RichTextNod
 
 ## Open points
 
-- `image.aspectRatio` only shapes the thumbnail frame in the form; there is no cropper.
+None known.

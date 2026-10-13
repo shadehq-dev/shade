@@ -11,11 +11,16 @@ in an S3-compatible bucket, whichever the instance is set up for.
 - Upload one or more files by dropping them on the library or choosing them: JPEG, PNG, WebP, AVIF, GIF and PDF,
   up to 20 MB each.
 - Browse the library as a grid of tiles, newest first, 48 per page. Search by name or alt text. Filter by type
-  (*All types*, *Images*, *GIFs*, *Documents (PDF)*) and by *Missing alt text*.
+  (*All types*, *Images*, *GIFs*, *Documents (PDF)*) and by *Missing alt text*; sort it (newest or oldest first,
+  name A–Z or Z–A, largest or smallest first) and show it as a grid or a list (remembered in the browser).
 - Open an item in a side panel to:
   - write its **alt text** (the description for people who can't see the image), and alt text for each of the
     site's other languages;
   - set the **focal point**: the part of the image that stays visible when the site crops it;
+  - **replace its file** with a new one of the same kind (an image for an image, a PDF for a PDF): everything that
+    uses it shows the new file, with the same alt texts and focal point;
+  - **crop** an image to a part of it (not GIFs): everything that uses it shows the cropped image, and the focal
+    point is reset;
   - rename it (the name is only shown in the library);
   - see its size, type, number of generated sizes and upload time, and open the original;
   - see **where it is used**, with links to that content;
@@ -61,10 +66,14 @@ Shown to users with `media.read`.
   pages that use them.*
 - Grid of tiles. Images show a thumbnail positioned on the focal point and a *No alt* badge when alt text is
   missing. Documents show a file icon and their name. Empty states: *No media yet* or *Nothing matches*.
+- Or a list (*Show as a list* / *Show as a grid* in the toolbar, remembered in the browser): a small thumbnail, the
+  name, a *No alt* badge, the dimensions (or *PDF*), the file size and the upload date. A *Sort* select next to it.
 
 **Detail panel** (click a tile). The title is the file name.
 - Images: the focal point picker. Click or drag on the image; arrow keys move the point by 1% (Shift: 10%);
   Escape or *Reset to centre* clears it. Three small previews show 1:1, 16:9 and 4:5 crops. Disabled for AI users.
+- Images (not GIFs): **Crop** swaps the focal point picker for the cropper: drag over the image to draw the part to
+  keep, or type it as *Left*, *Top*, *Width* and *Height* in percent; **Crop image** applies it ("Image cropped").
 - Documents: an *Open the document* button instead of the image; no alt text fields.
 - *Alt text* (max 300 characters), and *Alt text (&lt;language&gt;)* for every other site language. An empty
   translation means the default language's alt text is used.
@@ -72,7 +81,9 @@ Shown to users with `media.read`.
 - Facts: *Size*, *Type* (with the number of generated sizes), *Uploaded*, *Original* (*Open in new tab*).
 - *Used in*: each entry or the site settings, the field path (`seo.image`, `content`), and whether it is used
   in the *draft*, *live only*, or *live and draft*. Each title links to where it can be edited.
-- Footer: *Delete* (with a confirm dialog: *The file and all its sizes are removed. This cannot be undone.*) and
+- Footer: *Delete* (with a confirm dialog: *The file and all its sizes are removed. This cannot be undone.*),
+  *Replace file* (a file chooser for the same kind of file; "File replaced: everything that uses it shows the new
+  one") and
   *Save* (only enabled when something changed; Ctrl/Cmd+S also saves). Only changed fields are sent.
 
 **Media picker** (`MediaPicker.vue`), opened from fields:
@@ -127,6 +138,15 @@ All texts are in `shade/features/media/admin/locales/{en,nl}.json`; the admin is
   also refused.
 - Changing alt text (any language) or the focal point of an item used in published content requests a site
   rebuild. Renaming does not.
+- **Replacing and cropping** (`replaceMedia`, `cropMedia`, `POST /api/media/:id/replace` and `/crop`; `media.update`,
+  never the ai role): the new file goes through the same checks as an upload (size, sniffed type, metadata
+  stripped, variants made) and is stored under new keys, so no cache serves the old one; the old files are deleted
+  after the change is saved. An image can only be replaced by an image and a PDF by a PDF ("Replace an image with an
+  image"), so fields that take only one kind keep fitting. A crop is given as fractions of the image and must be
+  inside it, at least 10 pixels a side. Both are audited (`media.update`, "Replaced the file of …" / "Cropped … to
+  W × H") and request a rebuild when published content uses the item.
+- **Sorting** (`sort`): `-createdAt` (default), `createdAt`, `filename`, `-filename`, `-size`, `size`; anything
+  else is VALIDATION.
 
 **Documents (PDF)**
 - Stored as uploaded: no variants, no dimensions (stored as 0 × 0), no alt text, no focal point. The details panel
@@ -228,9 +248,11 @@ and a rebuild downloads only new files.
   refused.
 - `apps/site/src/integrations/static-media.test.ts`: files kept from an earlier build (`cacheDir`) are copied, not
   downloaded again.
-- `e2e/tests/media.spec.ts` also: the upload text, and a PDF's details without image facts.
+- `e2e/tests/media.spec.ts` also: the upload text, and a PDF's details without image facts; the list view and sort
+  (remembered after a reload), replacing a file (same id and alt text, new storage key) and cropping it.
+- `media.test.ts` also: replacing in place (same id, alt and focal point, old files gone; no PDF for an image, not
+  for AI users), cropping (focal point reset, refused outside the image or too small), sorting.
 
 ## Open points
 
-- **No list view**: the library is a grid only; there is no grid/list toggle or sorting other than newest first.
-- **No replace or crop**: a file cannot be replaced in place, and there is no manual crop; only the focal point.
+None known.
