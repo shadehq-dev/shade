@@ -21,7 +21,6 @@ None known: all fifteen are fixed (see *Fixed* below).
 
 | # | Issue | Details |
 | --- | --- | --- |
-| 2.4 | **A read token acts with its owner's full role** on plugin routes with `auth: 'token'`; an admin-owned read token is an admin there. | [API tokens](features/api-tokens.md#open-points) |
 | 2.5 | **No Content-Security-Policy**; security headers cover the API only. | [Request protection](features/protection.md#open-points) |
 | 2.6 | **Nothing is ever deleted** that holds personal data: email log, audit log, form submissions, contact messages, appointments, orders, visitor hashes of analytics days without hits. A retention decision is needed (GDPR). | [Audit](features/audit.md#open-points), [Email](features/email.md#open-points), [Forms](features/forms.md#open-points), [Contact form](features/contact-form.md#open-points), [Appointments](features/appointments.md#open-points), [Shop](features/shop.md#open-points) |
 | 2.7 | **No data export or deletion per person**: visitors can't be exported; editors can't be deleted; one customer's orders or appointments can't be removed. | [Visitor accounts](features/visitors.md#open-points), [Users](features/users.md#open-points), [Shop](features/shop.md#open-points) |
@@ -118,3 +117,5 @@ Items keep their numbers when they are fixed, so references to them stay valid.
   and Better Auth), and the site's Caddy keeps it in the header.
 - 2.3 Passkey sign-in had no rate limit of SHADE's own: its two sign-in endpoints now get the same limit as
   password sign-in, before Better Auth's handler runs.
+- 2.4 A read token acted with its owner's full role on plugin routes with `auth: 'token'`: a read token now gets
+  only the read actions of its owner's role.

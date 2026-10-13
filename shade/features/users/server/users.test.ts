@@ -8,6 +8,7 @@ import type { ServiceContext } from '../../../platform/context'
 import { createEditorAuth, SESSION_TTL_SECONDS, type EditorAuth } from './auth'
 import { verifyPassword } from './crypto'
 import { noopHooks } from '../../../platform/hooks'
+import { can } from '../../../platform/permissions'
 import { listAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import {
   changePassword,
@@ -256,7 +257,12 @@ describe.skipIf(!TEST_DATABASE_URL)('users service', () => {
     const read = await createApiToken(as(ann), { name: 'site build', scope: 'read' })
     expect(read.token.prefix).toBe(read.raw.slice(0, 10))
     expect(read.token.userId).toBe(ann.id)
-    expect(await resolveApiToken(anonymous(), read.raw, 'read')).toMatchObject({ id: ann.id })
+    const reader = await resolveApiToken(anonymous(), read.raw, 'read')
+    expect(reader).toMatchObject({ id: ann.id, role: 'admin', readOnly: true })
+    // An admin's read token is not an admin: it reads, and nothing else.
+    expect(can(reader, 'pages.read')).toBe(true)
+    expect(can(reader, 'users.manage')).toBe(false)
+    await expectCode(createApiToken(context(reader), { name: 'escalate', scope: 'read' }), 'FORBIDDEN')
     expect(await resolveApiToken(anonymous(), read.raw, 'mcp')).toBeNull()
 
     // AI never gets a human's permissions.
