@@ -593,6 +593,7 @@ export const commerceProducts = pgTable('commerce_products', {
   slug: text('slug').unique(),
   description: jsonb('description').$type<RichTextValue>(),
   categoryId: uuid('category_id').references((): AnyPgColumn => commerceCategories.id, { onDelete: 'restrict' }),
+  vatRate: text('vat_rate'),
   seoTitle: text('seo_title'),
   seoDescription: text('seo_description'),
   ...publishingColumns((): AnyPgColumn => commerceProductsVersions.id),
@@ -600,7 +601,8 @@ export const commerceProducts = pgTable('commerce_products', {
 }, t => [
   index('commerce_products_title_idx').on(t.title),
   index('commerce_products_status_idx').on(t.status),
-  index('commerce_products_updated_at_idx').on(t.updatedAt)
+  index('commerce_products_updated_at_idx').on(t.updatedAt),
+  check('commerce_products_vat_rate_check', sql`${t.vatRate} in ('21', '9', '0')`)
 ])
 
 export const commerceProductsLocales = pgTable('commerce_products_locales', {
@@ -655,6 +657,7 @@ export const commerceProductsVersions = pgTable('commerce_products_versions', {
   slug: text('slug'),
   description: jsonb('description').$type<RichTextValue>(),
   categoryId: uuid('category_id').references((): AnyPgColumn => commerceCategories.id, { onDelete: 'set null' }),
+  vatRate: text('vat_rate'),
   seoTitle: text('seo_title'),
   seoDescription: text('seo_description')
 }, t => [

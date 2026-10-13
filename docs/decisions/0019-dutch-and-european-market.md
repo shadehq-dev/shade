@@ -33,7 +33,7 @@ service that moves visitor data outside the EU without the client choosing it.
 
 ## Consequences
 - An admin translation dependency (Nuxt's i18n module) is added when the admin screens move; confirmed then.
-- Commerce has to handle EU VAT rules when it is built.
+- Commerce has to handle EU VAT rules when it is built (Dutch VAT built in decision 0028).
 - Accessibility checks join the browser tests.
 
 ## Implemented (October 2026, accessibility checks)

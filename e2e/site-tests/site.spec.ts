@@ -340,7 +340,7 @@ test('a customer buys from the shop and pays', async ({ page }) => {
   await expect(page).toHaveURL(/\/winkel\/poster$/)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Poster')
   await page.getByLabel('Kies').selectOption('POS-L')
-  await expect(page.locator('.add-to-cart__price')).toHaveText('€ 25,00')
+  await expect(page.locator('.add-to-cart__price')).toHaveText('€ 25,00 incl. btw')
   await page.getByRole('button', { name: 'In winkelwagen' }).click()
   await expect(page.getByRole('status')).toHaveText('Toegevoegd.')
 
@@ -349,6 +349,8 @@ test('a customer buys from the shop and pays', async ({ page }) => {
   const cart = page.locator('[data-cart]')
   await expect(cart.locator('tr[data-sku]')).toHaveCount(2)
   await expect(cart).toContainText('€ 42,45')
+  // Prices include VAT: everything here is at 21%, shipping too (decision 0028): 4245 × 21 / 121 = 737.
+  await expect(cart.getByRole('row', { name: /Waarvan btw 21%/ })).toContainText('€ 7,37')
   await cart.getByLabel('Naam').fill('Ann de Vries')
   await cart.getByLabel('E-mail').fill('ann@example.test')
   await cart.getByLabel('Straat en huisnummer').fill('Voorbeeldstraat 1')
