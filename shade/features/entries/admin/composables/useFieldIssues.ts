@@ -16,6 +16,13 @@ export interface FieldTranslating {
   defaultLanguage: string
   /** Paths of text that is not translated yet and shows the default language. */
   missing: ReadonlySet<string>
+  /** The default language's value at a path (`fields.2.options`), for fields translated line by line. */
+  defaultAt?: (path: string) => unknown
+}
+
+/** The value at a dotted path (`items.2.label`) in plain data. */
+export function valueAt(data: unknown, path: string): unknown {
+  return path.split('.').reduce<unknown>((value, segment) => (value && typeof value === 'object' ? (value as Record<string, unknown>)[segment] : undefined), data)
 }
 
 interface FieldContext {

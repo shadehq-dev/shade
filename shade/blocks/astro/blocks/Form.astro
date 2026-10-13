@@ -78,10 +78,10 @@ const autocomplete = { email: 'email', phone: 'tel' } as Record<string, string>
             <label for={field('website')}>Website</label>
             <input id={field('website')} name="website" tabindex="-1" autocomplete="off" />
           </div>
-          {props.consentLabel && (
+          {form.consent && (
             <div class="shade-form__check">
               <input id={field('consent')} type="checkbox" name="consent" required />
-              <label for={field('consent')}>{props.consentLabel}</label>
+              <label for={field('consent')}>{form.consent}</label>
             </div>
           )}
           <button type="submit" class="shade-form__submit">{form.submitLabel}</button>

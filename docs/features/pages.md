@@ -133,7 +133,7 @@ switched off are hidden from the picker but stay on pages. How they look on the 
 | Call to action (`cta`) | Marketing | Headline, text and one (required) or two buttons | Banner, Card, Inline |
 | Features (`features`) | Marketing | Headline, intro and a list of features with Lucide icon, title, text and link; 2–4 columns | Grid, List, Cards |
 | FAQ (`faq`) | Content | Questions and answers, optionally with FAQPage structured data | Accordion, List, Two columns |
-| Form (`form`) | Forms | A form built under Forms, with headline, intro and optional consent checkbox | Stacked, Card |
+| Form (`form`) | Forms | A form built under Forms, with headline and intro (the consent checkbox is a setting of the form) | Stacked, Card |
 | Search (`search`) | Content | A search box over the site's pages | Default |
 | Section (`section`) | Layout | Groups blocks with a background (none, surface, primary, image), padding, width and anchor. Top level only, up to 50 blocks | Default |
 | Columns (`columns`) | Layout | 2–4 columns side by side, stacked on small screens; gap, alignment, stack breakpoint, reverse order | 2, 3, 4 columns |

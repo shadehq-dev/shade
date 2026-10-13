@@ -16,7 +16,7 @@ import { normalizeUuid, pageOf, toIso, toIsoOrNull } from '../../../platform/ser
 import { recordAudit } from '../../audit/server/audit'
 import { loadData, toColumns, writeLists, type Data, type ItemIds, type Row } from './mapping'
 import { hasTranslatable } from '../../../fields/shared'
-import { applyTranslation, cleanTranslation, loadTranslations, translationSchema, writeTranslations, type Translations } from './translations'
+import { applyTranslation, cleanTranslation, lineCountIssues, loadTranslations, translationSchema, writeTranslations, type Translations } from './translations'
 import { readLanguages } from '../../settings/server/settings'
 import { column, resolveModel, type Model, type Side } from './model'
 import { orderSql, searchSql, whereSql } from './filters'
@@ -455,6 +455,8 @@ async function saveLanguage(ctx: ServiceContext, model: Model, key: Key, locale:
     const [data] = await loadData(tx, model.main, model.fields, [row])
     const [translations] = await loadTranslations(tx, model.main, model.fields, [row])
     const translation = cleanTranslation(model.fields, data!, parsed.data as Data)
+    const lineIssues = lineCountIssues(model.fields, data!, translation)
+    if (lineIssues.length) throw validation('Invalid input', lineIssues.map(issue => ({ path: `data.${issue.path}`, message: issue.message })))
     if (stable(translation) !== stable(translations![locale] ?? {})) {
       const next: Translations = Object.fromEntries(Object.entries(translations!).filter(([code]) => code !== locale))
       if (Object.keys(translation).length) next[locale] = translation

@@ -24,7 +24,16 @@
       "markRead": "Mark as read",
       "markUnread": "Mark as unread",
       "markFailed": "Could not change the status",
-      "reply": "Reply by email"
+      "reply": "Reply by email",
+      "deletedForm": "Deleted form ({count} submissions)",
+      "sentFrom": "Sent from",
+      "deleteAll": {
+        "label": "Delete all",
+        "title": "Delete all {count} submissions of this form?",
+        "description": "They are removed for good. Download them first if you need them.",
+        "confirm": "Delete all",
+        "done": "Submissions deleted"
+      }
     }
   }
 }

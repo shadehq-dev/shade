@@ -446,6 +446,7 @@ export const forms = pgTable('forms', {
   title: text('title'),
   submitLabel: text('submit_label'),
   successMessage: text('success_message'),
+  consent: text('consent'),
   notify: text('notify'),
   ...publishingColumns((): AnyPgColumn => formsVersions.id),
   ...auditColumns()
@@ -459,7 +460,8 @@ export const formsLocales = pgTable('forms_locales', {
   parentId: uuid('parent_id').notNull(),
   title: text('title'),
   submitLabel: text('submit_label'),
-  successMessage: text('success_message')
+  successMessage: text('success_message'),
+  consent: text('consent')
 }, t => [
   foreignKey({ name: 'forms_locales_parent_fk', columns: [t.parentId], foreignColumns: [forms.id] }).onDelete('cascade'),
   uniqueIndex('forms_locales_parent_locale_unique').on(t.parentId, t.locale)
@@ -496,6 +498,7 @@ export const formsVersions = pgTable('forms_versions', {
   title: text('title'),
   submitLabel: text('submit_label'),
   successMessage: text('success_message'),
+  consent: text('consent'),
   notify: text('notify')
 }, t => [
   index('forms_versions_parent_idx').on(t.parentId, t.versionCreatedAt)
@@ -506,7 +509,8 @@ export const formsVersionsLocales = pgTable('forms_versions_locales', {
   parentId: uuid('parent_id').notNull(),
   title: text('title'),
   submitLabel: text('submit_label'),
-  successMessage: text('success_message')
+  successMessage: text('success_message'),
+  consent: text('consent')
 }, t => [
   foreignKey({ name: 'forms_versions_locales_parent_fk', columns: [t.parentId], foreignColumns: [formsVersions.id] }).onDelete('cascade'),
   uniqueIndex('forms_versions_locales_parent_locale_unique').on(t.parentId, t.locale)

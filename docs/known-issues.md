@@ -40,19 +40,19 @@ UI wording, missing filters, test gaps, stale comments and edge cases. They are 
 
 | Feature | Points | Feature | Points |
 | --- | --- | --- | --- |
-| [AI assistants](features/ai.md#open-points) | 8 | [Pages](features/pages.md#open-points) | 2 |
-| [Analytics](features/analytics.md#open-points) | 3 | [Payments](features/payments.md#open-points) | 9 |
-| [Appointments](features/appointments.md#open-points) | 11 | [Personal data](features/privacy.md#open-points) | 4 |
-| [Audit log](features/audit.md#open-points) | 6 | [Plugins](features/plugins.md#open-points) | 1 |
-| [Collections](features/collections.md#open-points) | 7 | [Redirects](features/redirects.md#open-points) | 1 |
-| [Consent banner](features/consent.md#open-points) | 2 | [Request protection](features/protection.md#open-points) | 11 |
-| [Data sources](features/data-sources.md#open-points) | 10 | [Retention](features/retention.md#open-points) | 3 |
-| [Drafts and history](features/versions.md#open-points) | 12 | [Scheduling](features/scheduling.md#open-points) | 9 |
-| [Field types](features/fields.md#open-points) | 1 | [Shop](features/shop.md#open-points) | 13 |
-| [Forms](features/forms.md#open-points) | 6 | [The website](features/website.md#open-points) | 6 |
+| [AI assistants](features/ai.md#open-points) | 8 | [Payments](features/payments.md#open-points) | 9 |
+| [Analytics](features/analytics.md#open-points) | 3 | [Personal data](features/privacy.md#open-points) | 4 |
+| [Appointments](features/appointments.md#open-points) | 11 | [Plugins](features/plugins.md#open-points) | 1 |
+| [Audit log](features/audit.md#open-points) | 6 | [Redirects](features/redirects.md#open-points) | 1 |
+| [Collections](features/collections.md#open-points) | 7 | [Request protection](features/protection.md#open-points) | 11 |
+| [Consent banner](features/consent.md#open-points) | 2 | [Retention](features/retention.md#open-points) | 3 |
+| [Data sources](features/data-sources.md#open-points) | 10 | [Scheduling](features/scheduling.md#open-points) | 9 |
+| [Drafts and history](features/versions.md#open-points) | 12 | [Shop](features/shop.md#open-points) | 13 |
+| [Field types](features/fields.md#open-points) | 1 | [The website](features/website.md#open-points) | 6 |
 | [Header and footer](features/layout.md#open-points) | 1 | [Theme and settings](features/theme.md#open-points) | 1 |
 | [Languages](features/languages.md#open-points) | 1 | [Users and roles](features/users.md#open-points) | 2 |
 | [Media](features/media.md#open-points) | 2 | [Visitor accounts](features/visitors.md#open-points) | 2 |
+| [Pages](features/pages.md#open-points) | 2 | — | — |
 
 ## Fixed
 
@@ -178,3 +178,7 @@ Items keep their numbers when they are fixed, so references to them stay valid.
   source; refusals are logged; capped shop subjects; *Ready* checks the secret opens; email cannot be switched off
   while needed (decision 6); the test email in the admin's language; self-deletion audited with an explicit
   `freshAge`; a start-up warning for a visitor URL off the site.
+- Section 5, Forms: choices translated line by line, another number of lines refused (decision 7); a deleted form's
+  submissions stay reachable and can be deleted all at once, and the selector lists every form (decision 8); the
+  consent checkbox is a setting of the form, required by the server (decision 9); the page a submission came from
+  is kept only when published and shown as *Sent from*.

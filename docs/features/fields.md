@@ -87,6 +87,8 @@ be filled in. "Empty" means null, an empty list or, for text kinds, an empty str
 ### textarea
 - **Editor**: auto-growing multi-line input, `rows` (default 3), `placeholder`, `maxLength` (`FieldTextarea`).
 - **Validation and storage**: as text.
+- `lines`: one value per line (a choice list). In another language it is translated line by line, as many lines as
+  the default language, in the same order; another number of lines is refused (decision 7).
 
 ### email
 - **Editor**: input of type email (`FieldText`); clearing it gives null.
