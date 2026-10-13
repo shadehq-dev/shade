@@ -33,7 +33,7 @@ None known: all are fixed (see *Fixed* below).
 
 UI wording, missing filters, test gaps, stale comments and edge cases, kept on each page's Open points. None known:
 every feature page's Open points say *None known*. Points that wait on the roadmap or a recorded decision are in
-*Planned*, *By design* or *Kept open by decision* notes on their pages.
+*Planned* or *By design* notes on their pages.
 
 ## Fixed
 
@@ -227,4 +227,4 @@ Items keep their numbers when they are fixed, so references to them stay valid.
 - Section 5, Theme and settings: self-hosted web fonts (WOFF2 in the media library, `@font-face` on the site, copied into the build).
 - Section 5, Consent banner: a browser test of the banner, with a consent category from `test-consent`, a plugin the CMS loads only for SHADE's own tests (`SHADE_TEST_PLUGINS`).
 - Section 5, The website: the Caddy configurations are tested: CI builds the site's `static` and `runner` images and checks their answers (headers, caching, redirects, not-found pages, proxies).
-- Section 5, Shop: shipping by weight moved out of the Open points into a *Kept open by decision* note (decision 0028, October 2026), as this page's rule says for recorded decisions.
+- Section 5, Shop: shipping by weight: a weight per variant and weight bands that add to the shipping (decision 0030).

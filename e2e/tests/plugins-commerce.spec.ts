@@ -33,6 +33,9 @@ test('switches the shop on and keeps stock', async ({ page }) => {
   await page.goto('/plugins')
   await page.getByTestId('plugin-commerce').getByRole('button', { name: /Settings/ }).click()
   await expect(page.getByText('Require accepting the terms', { exact: true })).toBeVisible()
+  // Shipping by weight (decision 0030): bands of a surcharge from a parcel weight.
+  await expect(page.getByText('Shipping by weight', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Add a weight band' })).toBeVisible()
   await page.keyboard.press('Escape')
 
   await page.goto('/plugins/commerce/orders')

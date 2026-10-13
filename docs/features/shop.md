@@ -13,7 +13,7 @@ Editors and admins:
 
 - Write **Products** and **Categories** in the admin's **Shop** group, like any collection, with drafts, versions
   and publishing ([collections](collections.md), [versions](versions.md)). Only published products can be sold.
-- Give a product up to 50 **variants** (each with its own SKU, label, price and "Track stock" switch) and up to
+- Give a product up to 50 **variants** (each with its own SKU, label, price, weight and "Track stock" switch) and up to
   12 images.
 - Show products on any page with the **Product grid** block, and build the product pages from one page marked as
   the products' template ([pages](pages.md)).
@@ -79,6 +79,7 @@ Admins get every registered action automatically. The grants are in `shade/plugi
   | Charge the customer's country VAT (One-Stop-Shop) | VAT at the delivery country's rate for consumers abroad (decision 0029) | off |
   | Sell to businesses (reverse charge) | EU businesses abroad with a VAT number buy without VAT (decision 0029) | off |
   | Shipping per country | Countries with their own shipping, each a country from the shop's list and an amount in cents (up to 14) | none |
+  | Shipping by weight | Weight bands, each "from (grams)" and an extra amount in cents; the heaviest band the parcel reaches is added to the shipping (up to 10) | none |
   | Free shipping from (cents) | Orders of at least this amount ship free; 0 = never (0–10,000,000) | 0 |
   | Hold stock while paying (minutes) | How long stock is reserved during payment (5–1440) | 30 |
   | Order page | Slug of the page with the Order status block | `bestelling` |
@@ -145,8 +146,10 @@ blocks update on the `shade:cart` window event. There is no cart on the server u
     Dutch VAT. A number that doesn't fit the country is refused ("This is not a VAT number of the delivery
     country"). Only the format is checked: check numbers in VIES yourself.
 - Shipping is one amount per order from the settings, or the amount of the delivery country when *Shipping per
-  country* sets one (a list of countries, each with its own amount in cents); free from the *Free shipping from*
-  amount, in every country, when that is set. The cart recalculates when the country changes, and checkout uses the
+  country* sets one (a list of countries, each with its own amount in cents), plus the surcharge of *Shipping by
+  weight* (decision [0030](../decisions/0030-shipping-by-weight.md)): the heaviest band the parcel reaches, by the
+  sum of each line's variant weight (*Weight (grams)*, with packaging; empty = 0) × quantity. Free from the *Free
+  shipping from* amount, in every country and at any weight, when that is set. The cart recalculates when the country changes, and checkout uses the
   same rule (`shippingFor`). The cart and emails say *Gratis* / *free*.
 - Compare-at price: shown struck through before the price in the product grid, and available to other blocks as the
   products source's `compareAt` field. The product's SEO group is used by its item page.
@@ -275,7 +278,7 @@ API routes (`server/routes.ts`):
 | --- | --- | --- |
 | `POST /api/visitor/commerce/checkout` | public, idempotent, 10/min/IP | Cart to order, start payment |
 | `GET /api/visitor/commerce/stock?skus=` | public, 120/min/IP | Stock signals (1–100 SKUs) |
-| `GET /api/visitor/commerce/cart?skus=` | public, 120/min/IP | Titles, prices and VAT rates, plus shipping and the free-shipping amount |
+| `GET /api/visitor/commerce/cart?skus=` | public, 120/min/IP | Titles, prices, VAT rates and weights, plus shipping (per country and weight band) and the free-shipping amount |
 | `GET /api/visitor/commerce/orders/:id/status` | public, 60/min/IP | Number and status |
 | `GET /api/plugins/commerce/orders` | session | List (page, perPage, search, status) |
 | `GET /api/plugins/commerce/orders/:id` | session | One order |
@@ -296,24 +299,23 @@ API routes (`server/routes.ts`):
   required terms and the shipping countries; the order page in the customer's language; SKUs unique on publish;
   cancelling cancels the payment at Mollie, shipping emails the customer, the to-ship count; the compare-at price;
   One-Stop-Shop VAT for a consumer in Germany, reverse charge for a German business (and its email), a VAT number
-  of another country refused.
+  of another country refused; the weight surcharge once the parcel reaches a band, and the cart's weights.
+- `shade/plugins/commerce/shared/vat.test.ts`: `shippingFor` per country, free shipping, and the heaviest weight band
+  reached (decision 0030).
 - `shade/plugins/commerce/shared/eu-vat.test.ts`: rates per country and category, VAT number formats, the same price
   with another country's VAT, a business abroad charged without VAT.
 - `shade/plugins/commerce/server/turn-off.test.ts` (Postgres): product pages redirected while off and restored when
   on; uninstall backs up and deletes the products.
 - `e2e/tests/plugins-commerce.spec.ts` (Playwright): switching the shop on and setting stock on the Stock tab; a
-  duplicate SKU refused on publish; the *Require accepting the terms* setting; switching it off with redirects for
+  duplicate SKU refused on publish; the *Require accepting the terms* and *Shipping by weight* settings; switching it off with redirects for
   product pages.
 - `e2e/site-tests/site.spec.ts` ("a customer buys from the shop and pays"): product grid prices, variant choice on
   the product page, cart total with shipping, checkout through a fake Mollie, the order page shows paid and the cart
-  is empty, the order and stock in the admin API.
+  is empty, the order and stock in the admin API. "The cart adds the weight surcharge …": two large posters (2 kg
+  each) ship for € 4,95, three for € 7,95.
 - `e2e/tests/zz-a11y.spec.ts` includes `/plugins/commerce/orders` in the accessibility check.
 
 **By design**: orders from before VAT was recorded show no VAT breakdown; there is nothing to show it from.
-
-**Kept open by decision** ([0028](../decisions/0028-vat-in-the-shop.md), update of October 2026): shipping by
-weight. Shipping is an amount per order or per country, free above a threshold. Weight would need a weight per
-variant and a choice of how weight and country amounts combine; Dimitri chose to leave it until a client needs it.
 
 ## Open points
 

@@ -452,6 +452,19 @@ test('a customer buys from the shop and pays', async ({ page }) => {
   expect(stock.find(row => row.sku === 'MOK')?.onHand).toBe(4)
 })
 
+test('the cart adds the weight surcharge once the parcel is heavy enough (decision 0030)', async ({ page }) => {
+  // A large poster weighs 2 kg; from 5 kg the shop adds € 3,00 to the € 4,95 shipping.
+  await page.goto('/winkelwagen')
+  await page.evaluate(() => localStorage.setItem('shade-cart', JSON.stringify([{ sku: 'POS-L', quantity: 2 }])))
+  await page.reload()
+  const shipping = page.locator('[data-cart]').getByRole('row', { name: /Verzending/ })
+  await expect(shipping).toContainText('€ 4,95')
+  await page.locator('[data-cart]').getByLabel('Aantal van Poster — Groot').fill('3')
+  await page.locator('[data-cart]').getByLabel('Aantal van Poster — Groot').press('Tab')
+  await expect(shipping).toContainText('€ 7,95')
+  await page.evaluate(() => localStorage.removeItem('shade-cart'))
+})
+
 test('offers a PDF from the site itself', async ({ page }) => {
   await page.goto('/nieuws')
   const link = page.locator('.shade-download__link')

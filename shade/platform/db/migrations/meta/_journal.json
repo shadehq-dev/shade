@@ -204,6 +204,13 @@
       "when": 1791861153714,
       "tag": "0028_redirect_repointed",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1791897583996,
+      "tag": "0029_shipping_weight",
+      "breakpoints": true
     }
   ]
 }
