@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
-import { inlineScriptHashes, withContentSecurity } from './content-security'
+import { ContentSource } from '@shadecms/shade/schema'
+import { CONTENT_SOURCE, inlineScriptHashes, pageContentSources, previewPolicy, sitePolicy, withContentSecurity } from './content-security'
 
 const sha = (text: string) => `'sha256-${createHash('sha256').update(text).digest('base64')}'`
 const options = { visitorApiUrl: 'https://cms.example/' }
@@ -20,5 +21,31 @@ describe('content security policy', () => {
     expect(policy).toContain('connect-src \'self\' https://cms.example;')
     expect(policy).not.toMatch(/script-src[^;]*unsafe-inline/)
     expect(withContentSecurity(out, options)).toBe(out)
+  })
+
+  it('gives the preview the same policy as a header, framed only by the CMS', () => {
+    const policy = previewPolicy('<script>bridge()</script>', { ...options, mediaBaseUrl: 'https://cms.example/uploads', cmsOrigin: 'https://cms.example/admin' })
+    expect(policy).toContain(`script-src 'self' 'wasm-unsafe-eval' ${sha('bridge()')}`)
+    expect(policy).toContain(`img-src 'self' data: https://cms.example`)
+    expect(policy).toMatch(/; frame-ancestors 'self' https:\/\/cms\.example$/)
+  })
+
+  it('adds the outside hosts of switched-on plugins, read only from the head', () => {
+    const sources = '{&quot;frame&quot;:[&quot;https://maps.example.com&quot;],&quot;img&quot;:[&quot;https://tiles.example.com&quot;]}'
+    const page = `<html><head><meta charset="utf-8"><meta name="shade-content-sources" content="${sources}"></head><body></body></html>`
+    expect(pageContentSources(page)).toEqual({ frame: ['https://maps.example.com'], img: ['https://tiles.example.com'] })
+    const policy = sitePolicy(page, options)
+    expect(policy).toContain(`img-src 'self' data: https://tiles.example.com`)
+    expect(policy).toContain(`frame-src 'self' https://maps.example.com`)
+
+    // In the body (content that slipped through), or not https host names: ignored.
+    expect(pageContentSources(`<html><head></head><body><meta name="shade-content-sources" content="${sources}"></body></html>`)).toEqual({})
+    expect(pageContentSources('<html><head><meta name="shade-content-sources" content="{&quot;script&quot;:[&quot;*&quot;]}"></head></html>')).toEqual({})
+  })
+
+  it('accepts the same outside hosts as the plugin loader', () => {
+    for (const source of ['https://maps.example.com', 'https://*.example.com', 'https://a.example.com:8443', 'http://a.example.com', 'https://a.example.com/x', 'https://*', '*', 'https://localhost']) {
+      expect(CONTENT_SOURCE.test(source)).toBe(ContentSource.safeParse(source).success)
+    }
   })
 })

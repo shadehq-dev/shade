@@ -26,4 +26,11 @@ describe('admin content security policy', () => {
     expect(directives['frame-ancestors']).toEqual(['\'none\''])
     expect(directives['object-src']).toEqual(['\'none\''])
   })
+
+  it('adds the outside hosts plugins declare for their admin screens', () => {
+    const policy = adminPolicy({ html: '', mediaBaseUrl: '/uploads', siteOrigin: 'https://www.example.test', sources: { img: ['https://tiles.example.com'], frame: ['https://maps.example.com'], connect: ['not a host'] } })
+    expect(policy).toContain(`img-src 'self' data: blob: http://localhost https://tiles.example.com`)
+    expect(policy).toContain(`frame-src 'self' https://www.example.test https: https://maps.example.com`)
+    expect(policy).toContain(`connect-src 'self';`)
+  })
 })

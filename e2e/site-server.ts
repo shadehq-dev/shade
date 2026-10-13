@@ -273,7 +273,7 @@ async function seed(databaseUrl: string): Promise<string> {
     // Visitor accounts on, with one confirmed visitor (a generated password, like the admin's).
     await updateVisitorAccountSettings(ctx, { enabled: true })
     const visitorPassword = randomBytes(12).toString('base64url')
-    const visitorAuth = createVisitorAuth({ db, secret: appSecret, baseURL: apiUrl, siteOrigin: siteUrl, sendMail: async () => {}, rateLimit: false })
+    const visitorAuth = createVisitorAuth({ db, secret: appSecret, baseURL: apiUrl, siteOrigin: siteUrl, sendMail: async () => {} })
     await visitorAuth.api.signUpEmail({ body: { name: 'Ann de Vries', email: 'ann@voorbeeld.test', password: visitorPassword } })
     await db.update(tables.visitors).set({ emailVerified: true })
 

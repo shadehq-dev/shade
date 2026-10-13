@@ -27,7 +27,7 @@ import { analyticsRoutes } from './routes/admin/analytics'
 import { retentionRoutes } from './routes/admin/retention'
 import { privacyRoutes } from './routes/admin/privacy'
 import { formRoutes } from './routes/admin/forms'
-import { rateLimit } from './http/protection'
+import { applyRateLimit, rateLimit } from './http/protection'
 import { sameOrigin } from './http/origin'
 import { body } from './http/input'
 import { visitorRoutes } from './routes/admin/visitors'
@@ -97,9 +97,17 @@ export function createApp(runtime: Runtime): Hono<AppEnv> {
       if (parsed.success) await recordHit(baseContext(runtime, 'api'), parsed.data, { ip: requestMeta(c).ip, userAgent: requestMeta(c).userAgent })
       return c.body(null, 204)
     })
-    // Visitor accounts (decision 0016): Better Auth's own endpoints, while an admin has switched them on.
+    // Visitor accounts (decision 0016): Better Auth's own endpoints, while an admin has switched them on. Rate-limited
+    // here, in Postgres for every process: each action (sign-in, sign-up, reset …) 10 times a minute per IP, reading
+    // the session 120 times.
     api.on(['GET', 'POST'], '/visitor/auth/*', async (c) => {
       if (!await isVisitorAccountsOn(runtime.db)) return c.json({ error: { code: 'NOT_FOUND', message: 'Not found' } }, 404)
+      const segment = c.req.path.slice(`${VISITOR_AUTH_PATH}/`.length).split('/')[0] ?? ''
+      const action = /^[a-z-]{1,40}$/.test(segment) ? segment : 'other'
+      const limited = await applyRateLimit(c, c.req.method === 'GET'
+        ? { limit: 120, windowMs: 60_000, key: 'ip', name: 'visitor.auth.read' }
+        : { limit: 10, windowMs: 60_000, key: 'ip', name: `visitor.auth.${action}`, audit: 'api' })
+      if (limited) return limited
       return runtime.visitorAuth.handler(c.req.raw)
     })
     // A signed-in visitor's own data, to download from the account page (GDPR articles 15 and 20).
@@ -110,8 +118,10 @@ export function createApp(runtime: Runtime): Hono<AppEnv> {
       c.header('cache-control', 'no-store')
       return c.json(data)
     })
-    // The payment provider's webhook (decision 0006): it only names a payment, which is then re-fetched.
-    api.post('/visitor/payments/webhook', async (c) => {
+    // The payment provider's webhook (decision 0006): it only names a payment, which is then re-fetched. Mollie does
+    // not sign it; the re-fetch is the check. Limited per IP so nobody can make the API call Mollie endlessly: 300 a
+    // minute is far above what a shop's payments need.
+    api.post('/visitor/payments/webhook', rateLimit({ limit: 300, windowMs: 60_000, key: 'ip', name: 'payments.webhook' }), async (c) => {
       await handlePaymentWebhook(baseContext(runtime, 'api'), { rawBody: await c.req.text(), headers: Object.fromEntries(c.req.raw.headers) })
       return c.text('OK')
     })

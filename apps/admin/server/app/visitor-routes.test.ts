@@ -1,0 +1,54 @@
+import { tables } from '@shadecms/shade/db'
+import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadecms/shade/db/testing'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { createApp } from './app'
+import { loadConfig } from './config'
+import { createRuntime } from './runtime'
+
+describe.skipIf(!TEST_DATABASE_URL)('visitor routes', () => {
+  let test: TestDatabase
+  beforeEach(async () => {
+    test = await createTestDatabase()
+    await test.db.insert(tables.serviceSettings).values({ name: 'visitor-accounts', settings: { enabled: true } })
+  })
+  afterEach(async () => {
+    await test.drop()
+  })
+
+  /** The real app, on the test database (the rate limiter and the visitor accounts use it). */
+  function app() {
+    const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), SITE_URL: 'https://www.example.test' }))
+    Object.assign(runtime, { db: test.db })
+    return createApp(runtime)
+  }
+  const signIn = (api: ReturnType<typeof app>, ip: string) => api.request('/api/visitor/auth/sign-in/email', {
+    method: 'POST',
+    body: JSON.stringify({ email: 'nobody@example.test', password: 'not-the-password' }),
+    headers: { 'content-type': 'application/json', 'origin': 'https://www.example.test', 'x-forwarded-for': ip }
+  })
+
+  it('limits visitor sign-ins per IP in Postgres, shared by every process', async () => {
+    // Two app instances stand for two API processes: the count is shared.
+    const one = app()
+    const two = app()
+    const statuses = []
+    for (let i = 0; i < 10; i++) statuses.push((await signIn(i % 2 ? one : two, '203.0.113.7')).status)
+    expect(statuses).not.toContain(429)
+    const refused = await signIn(one, '203.0.113.7')
+    expect(refused.status).toBe(429)
+    expect(refused.headers.get('retry-after')).toBeTruthy()
+    // The burst is in the audit log once, without the address, however long it goes on.
+    await signIn(one, '203.0.113.7')
+    const entries = await test.db.select().from(tables.auditLog)
+    expect(entries).toMatchObject([{ action: 'protection.rate-limited', targetId: 'visitor.auth.sign-in', via: 'api', actorId: null }])
+    expect(JSON.stringify(entries)).not.toContain('203.0.113.7')
+    // Another visitor is not affected.
+    expect((await signIn(two, '198.51.100.4')).status).not.toBe(429)
+  })
+
+  it('hands their own data only to a signed-in visitor', async () => {
+    const res = await app().request('/api/visitor/account/data', { headers: { 'origin': 'https://www.example.test', 'x-forwarded-for': '203.0.113.8' } })
+    expect(res.status).toBe(401)
+    expect(res.headers.get('access-control-allow-credentials')).toBe('true')
+  })
+})

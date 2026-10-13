@@ -16,6 +16,7 @@ import { registerDataSource } from '../../features/data/server/sources'
 import { registerPaymentHandler } from '../../features/payments/server/payments'
 import { registerRetention } from '../../features/retention/server/retention'
 import { ConsentCategory } from '../../features/consent/shared/consent'
+import { ContentSources, mergeContentSources } from '../content-sources'
 import { registerPersonalData } from '../../features/privacy/server/privacy'
 
 export interface LoadedPlugins {
@@ -148,6 +149,10 @@ export function validatePlugin(plugin: ShadePlugin): void {
     if (!ConsentCategory.safeParse(category).success) problems.push(`consent category "${category.key}" needs a lowercase key and Dutch and English texts`)
     if (consentKeys.has(category.key)) problems.push(`consent category "${category.key}" is declared twice`)
     consentKeys.add(category.key)
+  }
+  for (const side of ['site', 'admin'] as const) {
+    const sources = plugin.contentSecurity?.[side]
+    if (sources && !ContentSources.safeParse(sources).success) problems.push(`content security sources for the ${side} must be https:// host names, by kind (img, media, frame, connect, script, style, font)`)
   }
 
   const actions = new Set<string>(plugin.permissions?.actions ?? [])
@@ -325,4 +330,12 @@ export function matchPluginRoute(
     if (matches) return { plugin: entry.plugin, route: entry.route, params }
   }
   return null
+}
+
+/**
+ * The outside hosts plugins add to a Content-Security-Policy: for the site, those of the plugins that are on; for the
+ * admin, those of every plugin in the catalog (the admin is one app, loaded before a plugin is switched on).
+ */
+export function pluginContentSources(side: 'site' | 'admin'): ContentSources {
+  return mergeContentSources(catalogPlugins().filter(plugin => side === 'admin' || isPluginOn(plugin.name)).map(plugin => plugin.contentSecurity?.[side]))
 }

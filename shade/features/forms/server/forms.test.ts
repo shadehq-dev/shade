@@ -135,6 +135,8 @@ describe.skipIf(!TEST_DATABASE_URL)('form builder', () => {
 
     await submitForm(ctx(null), id, { values: {}, website: 'spam.example', elapsedMs: 9000 }, { ip: null })
     await submitForm(ctx(null), id, { values: {}, elapsedMs: 100 }, { ip: null })
+    // A client that leaves out the time the form was open is treated as too fast (the site always sends it).
+    expect(await submitForm(ctx(null), id, { values: { [ids.Naam!]: 'Ann', [ids['E-mail']!]: 'ann@example.org', [ids.Dag!]: 'Zondag', [ids.Akkoord!]: true } }, { ip: null })).toEqual({ ok: true })
     expect(await test.db.select().from(tables.formSubmissions)).toHaveLength(0)
 
     const draft = await form(false)

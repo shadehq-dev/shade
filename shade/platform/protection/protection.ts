@@ -17,18 +17,25 @@ export interface RateLimitResult {
 }
 
 /**
- * Counts one request against `key` in the current fixed window and says whether it is allowed. Atomic (one upsert),
- * so concurrent requests never slip past the limit. The first request of a window also deletes the key's old windows.
+ * Counts one request against `key` and says whether it is allowed. A sliding window, estimated from two fixed ones:
+ * this window's count plus the previous window's, weighted by how much of it still lies within the last `windowMs`.
+ * So a client cannot send the full limit at the end of one window and again at the start of the next. Refused
+ * requests count too. The increment is atomic (one upsert) and the previous window no longer changes, so concurrent
+ * requests never slip past the limit. The first request of a window deletes the key's windows before the previous.
  */
 export async function hitRateLimit(db: DbOrTx, key: string, limit: number, windowMs: number, now = new Date()): Promise<RateLimitResult> {
   const windowStart = new Date(Math.floor(now.getTime() / windowMs) * windowMs)
+  const previousStart = new Date(windowStart.getTime() - windowMs)
   const [row] = await db.insert(rateLimits)
     .values({ key, windowStart, count: 1 })
     .onConflictDoUpdate({ target: [rateLimits.key, rateLimits.windowStart], set: { count: sql`${rateLimits.count} + 1` } })
     .returning({ count: rateLimits.count })
   const count = row!.count
-  if (count === 1) await db.delete(rateLimits).where(and(eq(rateLimits.key, key), lt(rateLimits.windowStart, windowStart)))
-  return { allowed: count <= limit, limit, remaining: Math.max(0, limit - count), resetAt: new Date(windowStart.getTime() + windowMs) }
+  if (count === 1) await db.delete(rateLimits).where(and(eq(rateLimits.key, key), lt(rateLimits.windowStart, previousStart)))
+  const [previous] = await db.select({ count: rateLimits.count }).from(rateLimits).where(and(eq(rateLimits.key, key), eq(rateLimits.windowStart, previousStart)))
+  const weight = 1 - (now.getTime() - windowStart.getTime()) / windowMs
+  const estimate = count + (previous?.count ?? 0) * weight
+  return { allowed: estimate <= limit, limit, remaining: Math.max(0, Math.floor(limit - estimate)), resetAt: new Date(windowStart.getTime() + windowMs) }
 }
 
 /** Idempotency keys are kept this long. */

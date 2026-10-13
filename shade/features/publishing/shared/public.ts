@@ -2,6 +2,7 @@ import * as z from 'zod'
 import { BlockTree } from '../../../blocks/types'
 import { PublicConsentCategory } from '../../consent/shared/consent'
 import { Id, Slug, Timestamp } from '../../../platform/common'
+import { ContentSources } from '../../../platform/content-sources'
 import { FooterContent, NavigationContent } from '../../layout/shared/layout'
 import { FocalPoint, VariantFormat } from '../../media/shared/media'
 import { SiteSettings } from '../../settings/shared/settings'
@@ -103,6 +104,8 @@ export const PublicSiteData = z.object({
   analytics: z.boolean(),
   /** What switched-on plugins need consent for (decision 0027); the layout shows the banner only when not empty. */
   consent: z.array(PublicConsentCategory).default([]),
+  /** Outside hosts switched-on plugins' site parts load from, for the page's Content-Security-Policy. */
+  contentSources: ContentSources.default({}),
   /** The client's own CSS (decision 0018), written after the theme and the blocks' styles; empty when there is none. */
   clientCss: z.string().default(''),
   /** Whether visitors can have accounts (decision 0016): without them personal blocks (the Account block) render nothing. */
