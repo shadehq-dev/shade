@@ -215,8 +215,6 @@ sent or stored.
   visitor's name. Worth a GDPR decision (see also [Audit](audit.md)).
 - **Visitors cannot cancel or reschedule** themselves; they reply to the email and the business cancels.
 - **Consent is not recorded**: the consent checkbox is enforced in the browser only and not sent to the server.
-- **Uninstall leaves the calendar**: uninstalling empties `appointments_bookings` but not `calendar_bookings`, whose
-  rows stay `confirmed`. If the plugin is installed again, those times stay taken with no appointment to cancel.
 - **No sidebar badge** for upcoming or new appointments (the plugin system supports one); `upcomingCount` is only
   used by the turn-off guard.
 - **Canceled appointments are invisible in the admin**; the API's `?all=true` is not used by the screen.

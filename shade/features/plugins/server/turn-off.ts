@@ -1,4 +1,4 @@
-import { count, desc, eq, getTableName, sql } from 'drizzle-orm'
+import { count, desc, eq, getTableName, inArray, sql } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { BlockNode } from '../../../blocks/types'
 import type { ServiceContext } from '../../../platform/context'
@@ -195,6 +195,16 @@ async function collectPluginData(ctx: ServiceContext, plugin: ShadePlugin): Prom
     collections[collection.slug] = entries
     rows += entries.length
   }
+  // Calendars the plugin owns in the scheduling service (core tables), with their bookings.
+  const calendarRows = await ctx.db.select().from(tables.calendars).where(eq(tables.calendars.source, plugin.name))
+  const bookingRows = calendarRows.length
+    ? await ctx.db.select().from(tables.calendarBookings).where(inArray(tables.calendarBookings.calendarId, calendarRows.map(calendar => calendar.id)))
+    : []
+  if (calendarRows.length) {
+    tablesData[getTableName(tables.calendars)] = calendarRows
+    tablesData[getTableName(tables.calendarBookings)] = bookingRows
+    rows += calendarRows.length + bookingRows.length
+  }
   return {
     rows,
     data: {
@@ -231,6 +241,9 @@ export async function uninstallPlugin(ctx: ServiceContext, name: string, input: 
     const pluginTables = Object.values(plugin.db?.tables ?? {})
     // Together, so references between the plugin's own tables do not get in the way.
     if (pluginTables.length) await tx.execute(sql`truncate ${sql.join(pluginTables.map(table => sql.identifier(getTableName(table))), sql`, `)}`)
+    // Its calendars in the scheduling service; their bookings go with them (cascade). Otherwise a reinstall would find
+    // those times still taken, with no appointment to cancel.
+    await tx.delete(tables.calendars).where(eq(tables.calendars.source, name))
     // Collections: deleting the main rows deletes their versions, items and translations (cascade).
     for (const collection of plugin.collections ?? []) {
       if (getCollection(collection.slug)) await tx.delete(resolveModel(collection.slug).main.table)

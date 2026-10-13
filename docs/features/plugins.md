@@ -127,10 +127,11 @@ away and the site rebuilds. Its data is kept…"). Step by step:
 **Uninstall** (only for a plugin that is off and holds data) opens **"Uninstall <name>?"**: "Its data and settings
 are deleted. A backup of the data is kept first…". The plugin's name must be typed. Then:
 
-- a backup is stored in `plugin_backups`: its settings without secrets, every row of its tables and every entry of
-  its collections, as JSON;
+- a backup is stored in `plugin_backups`: its settings without secrets, every row of its tables, every entry of
+  its collections, and the calendars it owns in the scheduling service with their bookings, as JSON;
 - its tables are emptied (they stay, so switching it on later starts fresh), its collections' entries are deleted
-  with their versions and translations, and its settings and secrets are deleted.
+  with their versions and translations, its calendars and their bookings are deleted, and its settings and
+  secrets are deleted.
 
 Backups stay until an admin deletes them. They may contain personal data (form messages, bookings, orders).
 
