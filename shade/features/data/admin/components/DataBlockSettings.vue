@@ -16,14 +16,16 @@ const emit = defineEmits<{ update: [props: Record<string, unknown>] }>()
 
 interface Shown { field: string, label: string }
 
-const { t, te } = useI18n()
+const { t } = useI18n()
 const { sources, byName, load } = useDataSources()
 await load().catch(() => null)
 
 const source = computed(() => byName.value.get(String(props.block.props.source ?? '')))
 const items = computed(() => (sources.value ?? []).map(entry => ({ label: entry.label, value: entry.name, description: entry.description })))
 const parameters = computed(() => (props.block.props.parameters ?? {}) as Record<string, unknown>)
-const translate = (text: string | undefined) => (text && te(text) ? t(text) : text)
+// Translation keys and plain definition texts alike (known issue 3.3).
+const toLabel = useLabel()
+const translate = (text: string | undefined) => (text ? toLabel(text) : text)
 const translated = (field: FieldDescriptor): FieldDescriptor => ({
   ...field,
   label: translate(field.label) ?? field.name,

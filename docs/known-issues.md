@@ -26,7 +26,6 @@ None known: all fifteen are fixed (see *Fixed* below).
 
 | # | Gap | Details |
 | --- | --- | --- |
-| 3.3 | **Parts of the admin are English in Dutch**: collection names, field labels (including navigation and footer), block field labels, API error messages. | [Collections](features/collections.md#open-points), [Header and footer](features/layout.md#open-points) |
 
 ## 4. Decisions out of step with the code
 
@@ -133,3 +132,5 @@ Items keep their numbers when they are fixed, so references to them stay valid.
   admins send seven-day invitations from the Users screen; both let the editor choose their own password.
 - 3.7 Not per language: the site name, SEO title template and description have a value per language; the 404 and
   account pages are built per visible language; visitor emails follow the page the visitor came from.
+- 3.3 Parts of the admin were English on a Dutch admin: collection, block and field texts and the fixed API error
+  messages are shown in Dutch from dictionaries that tests keep complete.

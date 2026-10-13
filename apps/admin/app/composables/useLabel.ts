@@ -1,0 +1,35 @@
+import dutch from '../../i18n/labels/nl.json'
+
+const DUTCH: Record<string, string> = dutch
+
+/**
+ * Shows a text from a content definition (a block, collection or field label, help, choice or variant) in the admin's
+ * language (known issue 3.3). Definitions are written in English; a translation key (`commerce.settings.…`) goes
+ * through i18n, and plain English text is looked up in `i18n/labels/nl.json` on a Dutch admin. Unknown texts stay as
+ * they are, so a plugin's own labels still show. Uses the app's i18n instance, so it also works inside computed values
+ * outside a component's setup, and follows a language switch there.
+ */
+export function useLabel() {
+  const i18n = useNuxtApp().$i18n
+  return (text: string | null | undefined): string => {
+    if (!text) return ''
+    if (i18n.te(text)) return i18n.t(text)
+    return i18n.locale.value === 'nl' ? DUTCH[text] ?? text : text
+  }
+}
+
+/** A field descriptor with its shown texts (label, help, choices, add button, placeholder) in the admin's language. */
+export function useLabelledField() {
+  const label = useLabel()
+  return <F extends { label: string }>(field: F): F => {
+    const source = field as F & { help?: string, addLabel?: string, placeholder?: string, options?: readonly { label: string, value: string }[] }
+    return {
+      ...field,
+      label: label(field.label),
+      ...(source.help ? { help: label(source.help) } : {}),
+      ...(source.addLabel ? { addLabel: label(source.addLabel) } : {}),
+      ...(source.placeholder ? { placeholder: label(source.placeholder) } : {}),
+      ...(Array.isArray(source.options) ? { options: source.options.map(option => ({ ...option, label: label(option.label) })) } : {})
+    }
+  }
+}

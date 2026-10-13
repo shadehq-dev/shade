@@ -138,6 +138,14 @@ collection's name.
   (see [Languages](languages.md)).
 
 The admin is in English and Dutch. The texts are in `shade/features/entries/admin/locales/{en,nl}.json`.
+Collection names, groups, field labels, help texts and choices are written in English in the definitions; on a
+Dutch admin they are shown from the dictionary `apps/admin/i18n/labels/nl.json` (`useLabel`, `useLabelledField`;
+known issue 3.3). The same goes for block names, descriptions, variants and field labels, and for data sources. A
+label that is a translation key (`commerce.settings.…`) goes through the locale files instead.
+`apps/admin/scripts/labels.test.ts` fails when a core or catalog definition has a text without a Dutch entry, or
+the dictionary has one that is no longer used. Fixed API error messages are translated the same way
+(`apps/admin/i18n/labels/errors.nl.json`, `apps/admin/scripts/messages.test.ts`); messages with values filled in
+stay English.
 Collection names and field labels come from the definitions and are not translated.
 
 ## On the website
@@ -283,8 +291,8 @@ Decisions [0013](../decisions/0013-data-sources-and-data-blocks.md) and
 - `docs/collections.md`'s built-in table lists pages, navigation, footer and posts, but not `forms`.
 - The bulk delete confirmation says referenced items "are skipped". In fact each one fails with its own error
   toast, which is close but not silent.
-- Collection names and field labels in the admin come from the definitions in English. They are not translated
-  into Dutch, unlike the rest of the admin (0019).
+- **Labels of plugins outside the catalog** stay English on a Dutch admin unless the plugin uses translation keys:
+  only core and catalog definitions are in the Dutch dictionary (see below).
 - Search covers only the title field, and filters only cover choice and yes/no list columns. There is no
   free-form filtering in the admin.
 - Planned in [the roadmap](../roadmap.md), step 14: scheduled publish/unpublish, custom roles (per-collection

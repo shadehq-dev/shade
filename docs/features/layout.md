@@ -135,7 +135,7 @@ Both style themselves only with theme CSS variables. Header and footer are not i
 - Languages: labels, column titles and the copyright are translated per language; the structure (which items,
   their order, links, social links) is shared. Translated text is matched to items by id, so reordering keeps
   translations; untranslated text falls back to the default language.
-- The site's own words in the header ("Menu", "Main", "Language") are fixed English accessible names.
+- The header's accessible names follow the page's language (*Menu*, *Hoofdmenu* / *Main*, *Taal* / *Language*).
 
 ## For developers
 
@@ -189,10 +189,6 @@ Both style themselves only with theme CSS variables. Header and footer are not i
   entry editor does it, reached from **Layout → Navigation / Footer** in the sidebar. Whether layout changes
   publish with the page or separately is still open (0008).
 - The page editor's preview always shows the published layout, so a draft layout cannot be previewed.
-- Field labels of the two collections ("Menu items", "Dropdown items", "Call-to-action button", "Columns",
-  "Social links", the copyright help text) are hard-coded English in the collection definition, not translation
-  keys, so the Dutch admin shows them in English.
-- The header's accessible names ("Menu", "Main", "Language") are English on every site, including Dutch ones.
 - As 0008 notes, nothing checks at save time that the collection definitions still match
   `NavigationContent` / `FooterContent`; a mismatch would only fail when the site data is read.
 - The site's `{year}` is the year of the build; a site not rebuilt after New Year shows the old year.
