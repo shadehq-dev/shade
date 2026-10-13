@@ -52,10 +52,14 @@ One checkbox per category, with the plugin's label and description in the page's
   is ignored; grants for categories that are gone are dropped.
 - `shade/platform/plugins/loader.test.ts`: invalid and duplicate categories are refused; the site gets the
   categories of plugins that are on, in the page's language, and none when the plugin is off.
-- The banner in a browser (showing, the axe check, saving, the event, reloading, reopening, English) was checked
-  by hand with a temporary category. No shipped plugin has one, so no automated browser test exists yet.
+- `e2e/site-tests/site.spec.ts`, "consent banner: …": the banner asks with nothing ticked; saving a choice sends
+  `shade:consent` and stores it in the browser only; the next page does not ask again and `shadeConsent.has` is
+  true; *Privacy-instellingen* reopens it with the choice; *Alleen noodzakelijk* takes it back; English on
+  English pages. The category comes from `shade/plugins/test-consent`, a plugin for the tests that the CMS loads
+  only with `SHADE_TEST_PLUGINS=true` (see [plugins.md](../plugins.md#consent)). The other site tests start with a
+  choice already made, so the banner covers nothing they click.
+- `e2e/site-tests/a11y.spec.ts`: every page is checked with axe while the banner is open.
 
 ## Open points
 
-- No automated browser test until a plugin uses the banner: no shipped plugin declares a category, and a test-only
-  plugin would mean test code in the image. The banner was checked by hand (see Tests).
+None known.

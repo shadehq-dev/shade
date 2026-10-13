@@ -146,6 +146,10 @@ A plugin whose site parts need the visitor's consent (an embedded map, a video, 
 plugin is on; the plugin's script checks `window.shadeConsent?.has('<plugin>.<key>')` and listens for
 `shade:consent` before loading anything (decision 0027, [features/consent.md](features/consent.md)).
 
+`shade/plugins/test-consent` declares one category and nothing else, for SHADE's own browser tests. It is in
+`TEST_PLUGINS`, not `PLUGINS`: the CMS loads it only when started with `SHADE_TEST_PLUGINS=true`, which the site
+tests (`e2e/site-server.ts`) do. A client's instance never loads it.
+
 ## Outside hosts
 
 The admin and the site only load from SHADE's own origins (Content-Security-Policy). A plugin that embeds something

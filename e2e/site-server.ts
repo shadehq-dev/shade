@@ -143,6 +143,8 @@ async function seed(databaseUrl: string): Promise<string> {
     const toAbout = { kind: 'page', pageId: about.id, newTab: false }
 
     // Appointments: switched on, open every day 08:00–20:00 in half hours, and a booking block on /afspraak.
+    // On, with one consent category: the banner shows (switched on here, loaded by SHADE_TEST_PLUGINS below).
+    await db.insert(tables.plugins).values({ name: 'test-consent', enabled: true, settings: {} })
     await db.insert(tables.plugins).values({ name: 'appointments', enabled: true, settings: { recipients: 'kapper@voorbeeld.test' } })
     const calendar = await ensureCalendar(ctx, 'appointments', 'default', 'Appointments')
     const day = [{ from: '08:00', to: '20:00' }]
@@ -337,6 +339,8 @@ async function main(): Promise<void> {
       STORAGE_LOCAL_ROOT: uploads,
       MIGRATE_ON_START: 'true',
       PLUGINS_DIR: `${root}shade/plugins`,
+      // The test-consent plugin: a consent category, so the site shows its consent banner.
+      SHADE_TEST_PLUGINS: 'true',
       // The site may post forms to the visitor routes (CORS).
       SITE_URL: siteUrl,
       MOLLIE_API_URL: `http://localhost:${molliePort}/v2`,

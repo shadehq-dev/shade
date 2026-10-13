@@ -5,7 +5,12 @@ import { PREVIEW_FILE } from '../site-paths'
 // Every page carries a Content-Security-Policy; nothing a test does on the site may break it. Chromium logs each
 // blocked script, style, image or call as "Refused to …".
 const refused = new WeakMap<object, string[]>()
-test.beforeEach(({ page }) => {
+test.beforeEach(async ({ page }, testInfo) => {
+  // The test-consent plugin is on, so the consent banner asks on every page. Visitors in the other tests have
+  // chosen already, so it covers nothing they click.
+  if (!testInfo.title.startsWith('consent banner')) {
+    await page.addInitScript(() => localStorage.setItem('shade-consent', JSON.stringify({ asked: ['test-consent.embed'], granted: [], at: new Date().toISOString() })))
+  }
   const list: string[] = []
   refused.set(page, list)
   page.on('console', (message) => {
@@ -562,6 +567,39 @@ test('a data block that is always up to date shows a post published after the bu
   await visitor.goto('/nieuws')
   await expect(visitor.locator('.shade-cards').first()).toContainText('Late voorbeeld news')
   await visitor.close()
+})
+
+test('consent banner: asks before anything that needs consent, and keeps the choice in the browser', async ({ page }) => {
+  await page.goto('/')
+  const banner = page.getByRole('region', { name: 'Jouw privacy' })
+  await expect(banner).toBeVisible()
+  const box = banner.getByRole('checkbox', { name: /Testinsluitingen/ })
+  await expect(box).not.toBeChecked()
+  expect(await page.evaluate(() => (window as unknown as { shadeConsent: { has: (key: string) => boolean } }).shadeConsent.has('test-consent.embed'))).toBe(false)
+
+  // Allowing it tells the page's scripts at once, and is kept in the browser only.
+  const granted = page.evaluate(() => new Promise<string[]>(resolve => document.addEventListener('shade:consent', event => resolve((event as CustomEvent<{ granted: string[] }>).detail.granted), { once: true })))
+  await box.check()
+  await banner.getByRole('button', { name: 'Keuze opslaan' }).click()
+  expect(await granted).toEqual(['test-consent.embed'])
+  await expect(banner).toBeHidden()
+  expect(JSON.parse((await page.evaluate(() => localStorage.getItem('shade-consent')))!)).toMatchObject({ asked: ['test-consent.embed'], granted: ['test-consent.embed'] })
+
+  // The next page does not ask again; Privacy settings reopens it with the choice, and Only necessary takes it back.
+  await page.reload()
+  await expect(banner).toBeHidden()
+  expect(await page.evaluate(() => (window as unknown as { shadeConsent: { has: (key: string) => boolean } }).shadeConsent.has('test-consent.embed'))).toBe(true)
+  await page.getByRole('button', { name: 'Privacy-instellingen' }).click()
+  await expect(box).toBeChecked()
+  await banner.getByRole('button', { name: 'Alleen noodzakelijk' }).click()
+  expect(JSON.parse((await page.evaluate(() => localStorage.getItem('shade-consent')))!).granted).toEqual([])
+
+  // In English on English pages.
+  await page.evaluate(() => localStorage.removeItem('shade-consent'))
+  await page.goto('/en')
+  const english = page.getByRole('region', { name: 'Your privacy' })
+  await expect(english.getByRole('checkbox', { name: /Test embeds/ })).toBeVisible()
+  await expect(english.getByRole('button', { name: 'Allow all' })).toBeVisible()
 })
 
 test('serves the web fonts of the theme from the site itself', async ({ page }) => {
