@@ -25,6 +25,18 @@ export type Languages = z.infer<typeof Languages>
 /** Every language code of the site, the default first. */
 export const languageCodes = (languages: Languages): LanguageCode[] => [languages.default, ...languages.others.map(other => other.code)]
 
+/**
+ * What differs for one of the other languages (known issue 3.7). Empty or missing fields use the default language's
+ * value (`settingsIn`).
+ */
+export const LanguageSettings = z.object({
+  siteName: z.string().trim().max(120).optional(),
+  /** `%s` is replaced with the page title; empty uses the default template. */
+  titleTemplate: z.union([z.literal(''), z.string().max(120).includes('%s')]).optional(),
+  description: z.string().max(320).optional()
+})
+export type LanguageSettings = z.infer<typeof LanguageSettings>
+
 export const SiteSettings = z.object({
   siteName: z.string().trim().min(1).max(120),
   /** Public URL of the static site, without trailing slash. Used for canonical URLs and the sitemap. */
@@ -37,9 +49,21 @@ export const SiteSettings = z.object({
     image: ImageValue.nullable().default(null)
   }),
   /** Coolify (or any) deploy webhook called after publishing. `null` disables automatic deploys. */
-  deployWebhookUrl: z.url().nullable().default(null)
+  deployWebhookUrl: z.url().nullable().default(null),
+  /** Site name and SEO defaults for the other languages, by language code. */
+  translations: z.record(LanguageCode, LanguageSettings).default({})
 })
 export type SiteSettings = z.infer<typeof SiteSettings>
+
+/** The site name and SEO defaults in one language: its own where set, else the default language's. */
+export function settingsIn(settings: Pick<SiteSettings, 'siteName' | 'defaultSeo' | 'translations' | 'languages'>, locale: string | undefined) {
+  const own = locale && locale !== settings.languages.default ? settings.translations?.[locale] : undefined
+  return {
+    siteName: own?.siteName || settings.siteName,
+    titleTemplate: own?.titleTemplate || settings.defaultSeo.titleTemplate,
+    description: own?.description || settings.defaultSeo.description
+  }
+}
 
 export const UpdateSiteSettingsInput = SiteSettings.partial()
 export type UpdateSiteSettingsInput = z.infer<typeof UpdateSiteSettingsInput>
@@ -49,7 +73,8 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   siteUrl: 'http://localhost:4321',
   languages: { default: 'nl', others: [] },
   defaultSeo: { titleTemplate: '%s · My site', description: '', image: null },
-  deployWebhookUrl: null
+  deployWebhookUrl: null,
+  translations: {}
 }
 
 export const DeployStatus = z.enum(['pending', 'sent', 'failed'])

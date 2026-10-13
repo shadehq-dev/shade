@@ -7,7 +7,7 @@ import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { updateEmailSettings } from '../../email/server/email'
 import { createEditorAuth } from '../../users/server/auth'
 import { createVisitorAuth, type VisitorMail } from './auth'
-import { deleteVisitor, getVisitorAccountSettings, isVisitorAccountsOn, listVisitors, updateVisitorAccountSettings } from './visitors'
+import { deleteVisitor, getVisitorAccountSettings, isVisitorAccountsOn, linkLanguage, listVisitors, updateVisitorAccountSettings } from './visitors'
 
 const SECRET = 'a-test-secret-that-is-long-enough-to-use'
 const SITE = 'http://localhost:4321'
@@ -50,6 +50,8 @@ describe.skipIf(!TEST_DATABASE_URL)('visitor accounts', () => {
   it('signs up, confirms by email, then signs in; an unconfirmed visitor cannot', async () => {
     expect((await post('/sign-up/email', { name: 'Ann de Vries', email: 'Ann@Example.org', password: 'een-lang-wachtwoord', callbackURL: `${SITE}/account` })).ok).toBe(true)
     expect(mails).toMatchObject([{ kind: 'verify', to: 'ann@example.org', name: 'Ann de Vries' }])
+    // The way back is in the link: the email's language comes from it (linkLanguage).
+    expect(new URL(mails[0]!.url).searchParams.get('callbackURL')).toBe(`${SITE}/account`)
 
     const refused = await post('/sign-in/email', { email: 'ann@example.org', password: 'een-lang-wachtwoord' })
     expect(refused.status).toBe(403)
@@ -71,6 +73,7 @@ describe.skipIf(!TEST_DATABASE_URL)('visitor accounts', () => {
     await test.db.update(tables.visitors).set({ emailVerified: true })
     expect((await post('/request-password-reset', { email: 'ann@example.org', redirectTo: `${SITE}/account` })).ok).toBe(true)
     const reset = mails.find(mail => mail.kind === 'reset')!
+    expect(new URL(reset.url).searchParams.get('callbackURL')).toBe(`${SITE}/account`)
     // The link leads to the site with a token; the site posts the new password with it.
     const landing = await get(new URL(reset.url).pathname.replace('/api/visitor/auth', '') + new URL(reset.url).search)
     const token = new URL(landing.headers.get('location')!).searchParams.get('token')!
@@ -105,5 +108,15 @@ describe.skipIf(!TEST_DATABASE_URL)('visitor accounts', () => {
     await deleteVisitor(ctx(), bob.id)
     expect((await listVisitors(ctx(), {})).total).toBe(1)
     await expect(deleteVisitor(ctx(), bob.id)).rejects.toMatchObject({ code: 'NOT_FOUND' })
+  })
+})
+
+describe('linkLanguage', () => {
+  const languages = { default: 'nl', others: [{ code: 'en' }] }
+  it('writes visitor emails in the language of the page they came from', () => {
+    expect(linkLanguage('https://www.example.org/api/visitor/auth/verify-email?token=x&callbackURL=https%3A%2F%2Fwww.example.org%2Fen%2Faccount', languages)).toBe('en')
+    expect(linkLanguage('https://www.example.org/api/visitor/auth/verify-email?token=x&callbackURL=https%3A%2F%2Fwww.example.org%2Faccount', languages)).toBe('nl')
+    expect(linkLanguage('https://www.example.org/api/visitor/auth/reset-password/x?callbackURL=%2Fde%2Faccount', languages)).toBe('nl')
+    expect(linkLanguage('not a url', languages)).toBe('nl')
   })
 })

@@ -104,7 +104,9 @@ async function seed(databaseUrl: string): Promise<string> {
       siteName: 'Voorbeeld',
       siteUrl,
       languages: { default: 'nl', others: [{ code: 'en', visible: true }] },
-      defaultSeo: { titleTemplate: '%s · Voorbeeld', description: 'Het voorbeeld van SHADE', image: null }
+      defaultSeo: { titleTemplate: '%s · Voorbeeld', description: 'Het voorbeeld van SHADE', image: null },
+      // English pages get their own site name and title template (known issue 3.7).
+      translations: { en: { siteName: 'Example', titleTemplate: '%s · Example' } }
     })
     const image = await uploadMedia(ctx, { filename: 'sky.png', data: new Uint8Array(readFileSync(`${root}e2e/fixtures/sky.png`)) })
     await updateMedia(ctx, image.id, { alt: 'Een blauwe lucht', translations: { en: { alt: 'A blue sky' } } })

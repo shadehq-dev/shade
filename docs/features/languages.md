@@ -244,9 +244,10 @@ languages.
   title and meta description.
 - **SEO fields have no "not translated" hint** in the page settings in another language. Title and slug do, and the
   SEO texts are counted in the warning.
-- **Not per language**: site name, the SEO title template and default description (`defaultSeo`), and the
-  built-in text of the 404 and account pages (Dutch or English, depending on the default language). There is one
-  404 page, in the default language.
+- **Per language now** (known issue 3.7): *Settings* has a card per other language for its site name, SEO title
+  template and default description (`translations`, empty fields use the default language's; `settingsIn`). The
+  404 and account pages are built per visible language (`/en/404.html`, `/en/account`), and visitor emails follow
+  the language of the page the visitor came from. Not per language: the default social image.
 - **Filtering, sorting and search** in the admin lists and the public collections API use the default language's
   columns. The `missingAlt` media filter checks only the default alt text.
 - **Removing a language** does not delete its stored text. It is unverified whether re-adding the language

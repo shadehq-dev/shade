@@ -10,6 +10,7 @@ import { recordAudit } from '../../audit/server/audit'
 import { isEmailConfigured, sendEmail } from '../../email/server/email'
 import { readServiceSettings, writeServiceSettings } from '../../services/server/settings'
 import { readSiteSettings } from '../../settings/server/settings'
+import { settingsIn } from '../../settings/shared/settings'
 import { VisitorAccountSettings, VisitorListQuery, type Visitor, type VisitorAccountSettingsView } from '../shared/visitors'
 import type { VisitorMail } from './auth'
 
@@ -91,16 +92,34 @@ const WORDS = {
 }
 
 /**
- * Sends a visitor's confirmation or reset email, in the site's default language, through the email service. A
+ * The language a visitor email is written in (known issue 3.7): the language of the page the visitor came from. The
+ * account page asks Better Auth to send them back to itself (`callbackURL`, `/en/account`), and that address is in
+ * the link; its first path segment is the language when it is one of the site's other languages. Otherwise the
+ * default language.
+ */
+export function linkLanguage(link: string, languages: { default: string, others: readonly { code: string }[] }): string {
+  try {
+    const back = new URL(link).searchParams.get('callbackURL')
+    const first = back ? new URL(back, 'http://site').pathname.split('/')[1] ?? '' : ''
+    return languages.others.some(other => other.code === first) ? first : languages.default
+  } catch {
+    return languages.default
+  }
+}
+
+/**
+ * Sends a visitor's confirmation or reset email, in the language of the page they came from (`linkLanguage`), through the email service. A
  * failure is logged and not passed on: Better Auth would otherwise tell the visitor more than it should.
  */
 export async function sendVisitorMail(ctx: ServiceContext, mail: VisitorMail): Promise<void> {
   try {
     const site = await readSiteSettings(ctx.db)
-    const words = site.languages.default.startsWith('nl') ? WORDS.nl : WORDS.en
+    const language = linkLanguage(mail.url, site.languages)
+    const words = language.startsWith('nl') ? WORDS.nl : WORDS.en
+    const siteName = settingsIn(site, language).siteName
     const text = words[mail.kind]
     const name = mail.name.replace(/[\r\n]+/g, ' ').trim()
-    await sendEmail(ctx, { to: [mail.to], subject: text.subject(site.siteName).replace(/[\r\n]+/g, ' ').slice(0, 200), text: text.body(name, site.siteName, mail.url).join('\n') }, 'visitor-accounts')
+    await sendEmail(ctx, { to: [mail.to], subject: text.subject(siteName).replace(/[\r\n]+/g, ' ').slice(0, 200), text: text.body(name, siteName, mail.url).join('\n') }, 'visitor-accounts')
   } catch (error) {
     console.error(`[visitors] the ${mail.kind} email could not be sent`, error)
   }
