@@ -41,10 +41,10 @@ UI wording, missing filters, test gaps, stale comments and edge cases. They are 
 | Feature | Points | Feature | Points |
 | --- | --- | --- | --- |
 | [AI assistants](features/ai.md#open-points) | 1 | [Pages](features/pages.md#open-points) | 2 |
-| [Appointments](features/appointments.md#open-points) | 11 | [Payments](features/payments.md#open-points) | 8 |
+| [Appointments](features/appointments.md#open-points) | 2 | [Payments](features/payments.md#open-points) | 8 |
 | [Collections](features/collections.md#open-points) | 3 | [Plugins](features/plugins.md#open-points) | 1 |
 | [Consent banner](features/consent.md#open-points) | 1 | [Redirects](features/redirects.md#open-points) | 1 |
-| [Data sources](features/data-sources.md#open-points) | 2 | [Scheduling](features/scheduling.md#open-points) | 9 |
+| [Data sources](features/data-sources.md#open-points) | 2 | [Scheduling](features/scheduling.md#open-points) | 1 |
 | [Drafts and history](features/versions.md#open-points) | 1 | [Shop](features/shop.md#open-points) | 13 |
 | [Field types](features/fields.md#open-points) | 1 | [The website](features/website.md#open-points) | 6 |
 | [Header and footer](features/layout.md#open-points) | 1 | [Theme and settings](features/theme.md#open-points) | 1 |
@@ -204,3 +204,9 @@ Items keep their numbers when they are fixed, so references to them stay valid.
   `elapsedMs` counts as too fast; visitor accounts limited by SHADE's Postgres limiter instead of Better Auth's
   in-memory one; the payment webhook rate-limited; refused sign-in bursts in the audit log; the `/preview` page gets
   the site's full policy; plugins can add outside hosts to the policies (`contentSecurity`).
+- Section 5, Appointments and Scheduling: the site's time zone is a setting, used by calendars, analytics and
+  retention (decision 2); a sidebar count of today's and tomorrow's appointments (decision 1); canceled appointments
+  can be shown; the list starts at the start of today; the booking block pages by the business's days and stops at
+  the last bookable one; slot and appointment written in one transaction; overlapping periods refused, past closed
+  days dropped, no 23:59–23:59 period; a plugin keeps to its own calendar; the recipients help text and the
+  business emails' language corrected.

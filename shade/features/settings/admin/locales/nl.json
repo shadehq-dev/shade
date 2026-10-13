@@ -60,7 +60,9 @@
         "title": "Site",
         "siteName": "Sitenaam",
         "siteUrl": "Site-URL",
-        "siteUrlHelp": "Openbare URL van de website, zonder slash aan het eind."
+        "siteUrlHelp": "Openbare URL van de website, zonder slash aan het eind.",
+        "timeZone": "Tijdzone",
+        "timeZoneHelp": "Openingstijden en afspraken staan in deze tijdzone, en de statistieken tellen dagen erin."
       },
       "seo": {
         "title": "Standaard-SEO",

@@ -14,7 +14,10 @@ times and prevents double bookings ([decision 0012](../decisions/0012-foundation
   the visitor gets an email.
 
 **Admins and editors**
-- See upcoming appointments, grouped per day: time, name, email (a `mailto:` link), phone and note.
+- See the appointments from today on, grouped per day: time, name, email (a `mailto:` link), phone and note; with
+  *Show canceled appointments* the canceled ones too, marked *Canceled*.
+- See at a glance how many appointments there are today and tomorrow: the count on the sidebar's **Appointments**
+  entry (decision 1).
 - Cancel an appointment. The visitor gets an email, and the time becomes free again.
 - Set the opening hours: periods per weekday, slot length, bookings per slot, notice, horizon and closed days
   (see [Scheduling](scheduling.md) for the rules).
@@ -51,18 +54,20 @@ characters. The setting is optional, so the only setup needed is email.
 **Appointments** in the sidebar (calendar-check icon, `/plugins/appointments/appointments`), shown with
 `appointments.read`. Two tabs:
 
-- **Upcoming**: the confirmed appointments, earliest first, grouped under a day heading ("Monday 19 October").
-  Days and times are shown in the calendar's time zone and the admin's language. Each row has the time range, name,
+- **Upcoming**: the confirmed appointments from the start of today (in the site's time zone), earliest first, grouped
+  under a day heading ("Monday 19 October"). A switch **Show canceled appointments** adds the canceled ones, with a
+  *Canceled* badge and no cancel button. Days and times are shown in the site's time zone and the admin's language. Each row has the time range, name,
   email, phone and note, and a **Cancel** button. Cancel opens a confirmation: "Cancel the appointment of {name}?",
   "{when}. They get an email that it is canceled, and the time is free again.", button **Cancel appointment**.
   Success shows "Appointment canceled"; a failure "Could not cancel the appointment" with the server's message.
-  With nothing booked: "No upcoming appointments." Canceled appointments are not shown.
+  With nothing booked: "No appointments from today on."
 - **Opening hours**: the line "Visitors can book the times in these hours. Changing them leaves existing
   appointments as they are." and the scheduling service's `CalendarEditor` (described in
   [Scheduling](scheduling.md#in-the-admin)). **Save opening hours** shows "Opening hours saved" or "Could not save
   the opening hours".
 
-There is no count badge on the sidebar entry and no dashboard widget. The screen texts are in English and Dutch
+The sidebar entry shows a count: the confirmed appointments today and tomorrow, still to come
+(`GET /api/plugins/appointments/appointments/soon-count`, decision 1). There is no dashboard widget. The screen texts are in English and Dutch
 (`admin/locales/{en,nl}.json`).
 
 **Switching off** goes through the guided turn-off of the Plugins page ([Plugins](plugins.md)). The plugin's guard:
@@ -89,12 +94,13 @@ Variants: **Stacked** (default) and **Card** (the form in a bordered surface). S
 ([Theme](theme.md)).
 
 How it works for a visitor (`shade/plugins/appointments/site/Booking.astro`):
-1. The page is static; the free times load in the browser from `GET /api/visitor/appointments/slots?from=…&to=…`
+1. The page is static; the free times load in the browser from `GET /api/visitor/appointments/slots?offset=…&days=…`
+   (days counted from the business's today, in the site's time zone, not the visitor's clock)
    (the API address comes from the page's `shade-visitor-api` meta tag), so they are always current without a
    rebuild. While loading: "Loading free times…".
 2. The times appear as radio buttons grouped per day (no calendar widget, so it works with keyboard and screen
-   reader), in the calendar's time zone and the page's language. **Earlier** / **Later** page by the number of days
-   shown; **Earlier** is hidden on the first page. With no free times: "There are no free times coming up."
+   reader), in the site's time zone and the page's language. **Earlier** / **Later** page by the number of days
+   shown; **Earlier** is hidden on the first page, **Later** once the last bookable day (`daysAhead`) is shown. With no free times: "There are no free times coming up."
 3. The form asks **Name** and **Email** (required), **Phone (optional)** and **Note (optional)**, plus the consent
    checkbox when a label is set (required in the browser).
 4. Submitting without a time shows "Choose a time first." The booking is posted as JSON to
@@ -137,22 +143,26 @@ hours leaves existing appointments in place.
 | When | To | Language | Reply-to |
 |---|---|---|---|
 | Booked | the visitor: "Your appointment at {site}" with the date and time | the language they booked in, else the site's default; Dutch for `nl*`, English otherwise | the first recipient, if any |
-| Booked | the recipients: "New appointment: {name}, {when}" with email, phone and note | English | the visitor |
+| Booked | the recipients: "New appointment: {name}, {when}" with email, phone and note | each recipient's own admin language (a user with that address), else the site's default | the visitor |
 | Canceled by the business | the visitor: "Your appointment at {site} is canceled" | as above | the first recipient, if any |
 
-Date and time are written in the calendar's time zone ("maandag 19 oktober 2026, 09:00–09:30" /
+Date and time are written in the site's time zone ("maandag 19 oktober 2026, 09:00–09:30" /
 "Monday, 19 October 2026, 09:00–09:30"). Line breaks are removed from values that end up in headers. An email
 failure is logged and never shown to the visitor; the booking stands. The business gets no email when it cancels.
 
-**Recipients**: split on commas, semicolons and whitespace; invalid addresses are silently skipped.
+**Recipients**: split on commas, semicolons, spaces and new lines (the help text says so); invalid addresses are
+skipped.
 
 **Cancelling** (`cancelAppointment`): sets the status to `canceled` with `canceled_at`, audits `appointments.manage`
-("Canceled an appointment", without the visitor's name), frees the calendar slot, then emails the visitor. Cancelling an already
+("Canceled an appointment", without the visitor's name) and frees the calendar slot in one transaction, then emails
+the visitor. Cancelling an already
 canceled appointment returns it unchanged without an email. An unknown id is NOT_FOUND. Past appointments can be
 cancelled too (through the API).
 
-**The list** (`listAppointments`): appointments starting from 24 hours before now, earliest first, at most 500;
-confirmed only, unless `?all=true` (canceled too; the admin screen does not use it).
+**The list** (`listAppointments`): appointments starting from the start of today (in the site's time zone), earliest
+first, at most 500; confirmed only, unless `?all=true` (canceled too: the screen's *Show canceled appointments*).
+
+**Booking** stores the slot and the appointment in one transaction: a failure leaves neither.
 
 **Personal data**: `appointments_bookings` holds name, email, phone, note, the booking language and a keyed hash
 (HMAC-SHA256 via the vault) of the visitor's IP, never the IP itself; without a vault the hash is empty. Rows are
@@ -200,9 +210,12 @@ ticked and kept with the appointment with the time, shown under it in the admin.
   (reply-to the visitor) and takes the time, a second booking of it is CONFLICT; honeypot and too-fast bookings
   store and send nothing; editors list and cancel (the visitor gets the English cancellation, the time is free
   again), `ai` is FORBIDDEN; editors read the opening hours, `ai` cannot change them; switching off with an
-  appointment in the next 24 hours is CONFLICT (only when such a slot exists at test time).
+  appointment in the next 24 hours is CONFLICT (only when such a slot exists at test time); the badge counts today
+  and tomorrow, the list starts at the start of today in the site's time zone, and paging counts from the
+  business's today.
 - `e2e/tests/plugins-appointments.spec.ts` (Playwright): switches the plugin on, opens every day in **Opening hours**
-  and saves, books through the public route, then cancels the booking on **Upcoming**.
+  and saves (with the site's time zone shown), books through the public route, cancels the booking on **Upcoming**
+  and finds it again with *Show canceled appointments*; the sidebar count; overlapping periods refused.
 - `e2e/site-tests/site.spec.ts` ("a visitor books an appointment at a free time"): on the seeded `/afspraak` page
   (`e2e/site-server.ts`), picks the first free time, fills in name and email, books, sees the success message and
   the time disappear, and finds the appointment through the admin API.
@@ -210,23 +223,7 @@ ticked and kept with the appointment with the time, shown under it in the admin.
 
 ## Open points
 
-- **One person's appointments** are exported and deleted by email address on the
-  [Personal data](privacy.md) screen (upcoming ones free their time). There is no delete per appointment in the
-  Appointments screen. The cancel audit summary keeps the visitor's name until the audit log's own period ends.
 - **Visitors cannot cancel or reschedule** themselves; they reply to the email and the business cancels.
-- **Consent is not checked on the server**: a booking without it is still stored (without a consent record).
-- **No sidebar badge** for upcoming or new appointments (the plugin system supports one); `upcomingCount` is only
-  used by the turn-off guard.
-- **Canceled appointments are invisible in the admin**; the API's `?all=true` is not used by the screen.
-- **"Upcoming" includes the last 24 hours**: the list starts 24 hours before now (the code comment says "from today
-  on"), so appointments that already happened today or yesterday evening still show.
-- **Recipients help text** says "separated by commas", but semicolons, spaces and line breaks also work; invalid
-  addresses are dropped without a message.
-- **Business emails are English only**, whatever the site's language (same as the other plugins, see
-  [Email](email.md)).
-- **Paging uses the visitor's local dates**, not the calendar's time zone, for the `from`/`to` range; **Later**
-  stays visible past the booking horizon (showing "There are no free times coming up.").
-- **Not atomic across tables**: slot and record are written in separate steps (see
-  [Scheduling](scheduling.md#open-points)).
-- The time zone of the calendar cannot be changed in the editor (`Europe/Amsterdam`, see
-  [Scheduling](scheduling.md#open-points)).
+- **Consent is not required by the server**: the booking block's checkbox is a block setting the server does not
+  know, so a booking sent without it is stored (without a consent record). Forms have a form setting the server
+  enforces (decision 9); bookings have none yet.

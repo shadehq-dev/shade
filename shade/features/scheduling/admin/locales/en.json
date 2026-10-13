@@ -30,6 +30,7 @@
     "removeClosed": "Open again on {date}",
     "closedDate": "Closed day",
     "addClosed": "Add closed day",
-    "save": "Save opening hours"
+    "save": "Save opening hours",
+    "timeZone": "Times are in the site's time zone, {zone}: change it under Settings."
   }
 }

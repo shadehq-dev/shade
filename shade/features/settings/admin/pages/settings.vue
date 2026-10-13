@@ -25,6 +25,12 @@ const maskedWebhook = computed(() => saved.value.deployWebhookUrl ?? '')
 
 const saving = ref(false)
 
+/** Every time zone the browser knows, the stored one first if it is not among them. */
+const timeZones = computed(() => {
+  const known = Intl.supportedValuesOf('timeZone')
+  return known.includes(state.timeZone) ? known : [state.timeZone, ...known]
+})
+
 /** One other language's own site name and SEO defaults (known issue 3.7); empty fields use the default language's. */
 function translation(code: string) {
   state.translations ??= {}
@@ -109,6 +115,19 @@ async function onSubmit(event: FormSubmitEvent<SiteSettings>) {
               required
             >
               <UInput v-model="state.siteUrl" type="url" class="w-full" />
+            </UFormField>
+            <UFormField
+              :label="t('settings.settings.site.timeZone')"
+              name="timeZone"
+              :help="t('settings.settings.site.timeZoneHelp')"
+              required
+            >
+              <USelectMenu
+                v-model="state.timeZone"
+                :items="timeZones"
+                :aria-label="t('settings.settings.site.timeZone')"
+                class="w-full sm:w-80"
+              />
             </UFormField>
           </UPageCard>
 

@@ -102,3 +102,10 @@ again, differently.
   - **Order status**: for the page Mollie sends customers back to (`confirmationPath`). It polls the order's status and empties the cart once paid.
   - Tests: `MOLLIE_API_URL` points the API at a local stand-in for Mollie (`e2e/fake-mollie.ts`), so a whole purchase is tested end to end.
 
+## Update (October 2026): one time zone per site
+
+Calendars held their own time zone, but nothing could change it and every calendar used `Europe/Amsterdam`. Decided
+with Dimitri (2026-10-12, decision 2 of the section 5 known issues): the time zone is a **site setting**
+(`timeZone`, Settings → Site), used by every calendar, and by analytics and retention for their days. One instance is
+one business, so one time zone. A time zone stored in a calendar is ignored.
+

@@ -17,11 +17,10 @@ import { AnalyticsHit, AnalyticsQuery, AnalyticsSettings, type AnalyticsReport }
  * - a visitor is recognised for one day by a keyed hash of IP, browser and the date, so not across days; those
  *   hashes are deleted the next day;
  * - bots are not counted; browsers that ask not to be tracked are not counted (the script checks).
- * Days are days in Amsterdam (the Dutch and European market, decision 0019).
+ * Days are days in the site's time zone (site setting `timeZone`, Europe/Amsterdam by default).
  */
 
 const SERVICE = 'analytics'
-const TIME_ZONE = 'Europe/Amsterdam'
 
 /** True when the site counts page views. */
 export async function isAnalyticsOn(db: DbOrTx): Promise<boolean> {
@@ -60,9 +59,9 @@ export async function recordHit(ctx: ServiceContext, input: z.input<typeof Analy
   const [paths] = await ctx.db.select({ total: count(), known: count(sql`case when ${tables.publicPaths.path} = ${path} then 1 end`) }).from(tables.publicPaths)
   if (paths && paths.total > 0 && paths.known === 0) return
 
-  const day = localParts(now, TIME_ZONE).date
-  const hash = ctx.vault.hash(`analytics|${day}|${client.ip ?? ''}|${client.userAgent}`)
   const site = await readSiteSettings(ctx.db)
+  const day = localParts(now, site.timeZone).date
+  const hash = ctx.vault.hash(`analytics|${day}|${client.ip ?? ''}|${client.userAgent}`)
   let referrer: string | null = null
   try {
     const host = hit.referrer ? new URL(hit.referrer).hostname.toLowerCase() : ''
@@ -94,7 +93,7 @@ export async function recordHit(ctx: ServiceContext, input: z.input<typeof Analy
 export async function getAnalytics(ctx: ServiceContext, query: z.input<typeof AnalyticsQuery>, now = new Date()): Promise<AnalyticsReport> {
   assertCan(ctx.actor, 'pages.read')
   const { days } = parseInput(AnalyticsQuery, query)
-  const today = localParts(now, TIME_ZONE).date
+  const today = localParts(now, (await readSiteSettings(ctx.db)).timeZone).date
   const from = addDays(today, -(days - 1))
   const inPeriod = gte(tables.analyticsDaily.day, from)
 
