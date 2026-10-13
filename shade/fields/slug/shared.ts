@@ -1,5 +1,5 @@
 import { Slug } from '../../platform/common'
-import type { BaseField } from '../base'
+import { REQUIRED, type BaseField } from '../base'
 import { textLike } from '../text/shared'
 import type { SharedFieldType } from '../types'
 
@@ -7,6 +7,8 @@ export interface SlugField<N extends string = string> extends BaseField<N> {
   kind: 'slug'
   /** Field the admin derives the slug from until it is edited by hand, e.g. `title`. */
   from?: string
+  /** A required slug may still be empty (the pages' home page). Otherwise a required slug must not be empty. */
+  allowEmpty?: boolean
 }
 
 export const slugField: SharedFieldType<SlugField> = {
@@ -15,6 +17,6 @@ export const slugField: SharedFieldType<SlugField> = {
   ...textLike,
   slugSource: true,
   translatable: true,
-  schema: () => ({ value: Slug }),
+  schema: (field, { required }) => ({ value: required && !field.allowEmpty ? Slug.min(1, REQUIRED) : Slug }),
   emptyValue: () => ''
 }

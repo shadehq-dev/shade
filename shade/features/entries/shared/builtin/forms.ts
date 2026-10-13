@@ -38,7 +38,7 @@ export const formsCollection = defineCollection({
           ]
         },
         { kind: 'toggle', name: 'required', label: 'Required' },
-        { kind: 'textarea', name: 'options', label: 'Choices', maxLength: 2000, help: 'For a choice: one per line.' },
+        { kind: 'textarea', name: 'options', label: 'Choices', maxLength: 2000, help: 'One per line.', showIf: { field: 'type', equals: 'select' } },
         { kind: 'text', name: 'help', label: 'Help text', maxLength: 200 }
       ]
     },

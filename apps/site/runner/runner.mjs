@@ -166,7 +166,7 @@ async function main() {
   async function buildAndSwitch() {
     const target = join(buildsDir, `build-${Date.now()}`)
     console.info(`[runner] building into ${target}`)
-    await run(process.execPath, [astroCli(siteDir), 'build'], { cwd: siteDir, env: { ...env, SITE_OUT_DIR: target } })
+    await run(process.execPath, [astroCli(siteDir), 'build'], { cwd: siteDir, env: { SITE_MEDIA_CACHE: join(buildsDir, 'media-cache'), ...env, SITE_OUT_DIR: target } })
     // Switch in one step: a new link next to the old one, then renamed over it.
     const next = `${current}-next`
     await rm(next, { force: true })

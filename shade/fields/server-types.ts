@@ -5,7 +5,11 @@ export type FilterValueType = 'text' | 'number' | 'boolean' | 'date' | 'datetime
 
 /** References found in entry data (see features/entries/server/refs.ts). */
 export interface FoundReferences {
-  media: { id: string, path: string, image: boolean }[]
+  /**
+   * `image`: the alt-text rule applies. `accept`: the media types the field takes (an image field `image/*`, a file
+   * field its `accept`); checked on save. Absent: any.
+   */
+  media: { id: string, path: string, image: boolean, accept?: readonly string[] }[]
   entries: { collection: string, id: string, path: string }[]
   pages: { id: string, path: string }[]
 }

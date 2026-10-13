@@ -25,7 +25,9 @@ export default defineConfig({
   integrations: [
     // Copies every image the published pages use into the build (visitors never hit the CMS).
     staticMedia({
-      mediaBaseUrl: process.env.SHADE_MEDIA_BASE_URL || `${process.env.SHADE_API_URL || 'http://localhost:3000'}/uploads`
+      mediaBaseUrl: process.env.SHADE_MEDIA_BASE_URL || `${process.env.SHADE_API_URL || 'http://localhost:3000'}/uploads`,
+      // The runner keeps downloaded media between builds, so a rebuild only downloads new files.
+      ...(process.env.SITE_MEDIA_CACHE ? { cacheDir: process.env.SITE_MEDIA_CACHE } : {})
     }),
     // Indexes the built pages for the Search block (Pagefind, decision 0020).
     searchIndex(),

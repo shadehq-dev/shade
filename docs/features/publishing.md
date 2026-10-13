@@ -196,7 +196,8 @@ Not deploying: saving drafts, media uploads and deletions, renaming a media file
   `apps/site/src/scripts/preview-bridge.ts`, `apps/site/src/lib/shade.ts` (sdk client with `SHADE_API_TOKEN`).
 - **Runner:** `apps/site/runner/runner.mjs` (`createBuildQueue`, `tokenMatches`, `astroCli`; env `SITE_DIR`,
   `SITE_BUILDS_DIR`, `SITE_REBUILD_TOKEN`, `SITE_CONTROL_PORT` (8081), `SITE_SERVER_PORT` (4321),
-  `SITE_KEEP_BUILDS` (2)), `apps/site/Caddyfile.runner`, `apps/site/Dockerfile` (target `runner`).
+  `SITE_KEEP_BUILDS` (2), `SITE_MEDIA_CACHE` (`<builds>/media-cache`, media kept between builds)),
+  `apps/site/Caddyfile.runner`, `apps/site/Dockerfile` (target `runner`).
 - To make a new change deploy: call `ctx.deploy.request(reason, ctx.actor.id)` after the transaction commits.
 
 ## Tests

@@ -8,7 +8,7 @@ export const pagesCollection = defineCollection({
   slugField: 'slug',
   fields: [
     { kind: 'text', name: 'title', label: 'Title', required: true, maxLength: 200, index: true },
-    { kind: 'slug', name: 'slug', label: 'Slug', required: true, unique: true, from: 'title', help: 'Empty for the home page.' },
+    { kind: 'slug', name: 'slug', label: 'Slug', required: true, allowEmpty: true, unique: true, from: 'title', help: 'Empty for the home page.' },
     {
       kind: 'group',
       name: 'seo',

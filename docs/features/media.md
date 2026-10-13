@@ -51,9 +51,12 @@ token used by site builds also reads media (`getPublicMedia` needs `media.read`)
 Shown to users with `media.read`.
 
 - Top bar: the item count, a search box (*Search filename or alt text…*), a type select and a *Missing alt text*
-  checkbox.
-- Upload area (only with `media.upload`): *Drop images here or click to choose*, with the hint *JPEG, PNG, WebP,
-  AVIF or GIF · up to 20 MB each · location data is removed*. Each file is sent separately, so one bad file gets
+  checkbox. *Missing alt text* finds images without alt text in the default language or in any of the site's other
+  languages (decision 0015: on the site a missing translation falls back to the default alt silently, so this is
+  where editors find them).
+- Upload area (only with `media.upload`): *Drop files here or click to choose*, with the hint *Images (JPEG, PNG,
+  WebP, AVIF or GIF) or PDF · up to 20 MB each · location data is removed from images*. Several uploads end with
+  *Uploaded {count} files*. Each file is sent separately, so one bad file gets
   its own error toast and the others still upload. Afterwards a toast reminds: *Add alt text before publishing
   pages that use them.*
 - Grid of tiles. Images show a thumbnail positioned on the focal point and a *No alt* badge when alt text is
@@ -126,7 +129,9 @@ All texts are in `shade/features/media/admin/locales/{en,nl}.json`; the admin is
   rebuild. Renaming does not.
 
 **Documents (PDF)**
-- Stored as uploaded: no variants, no dimensions (stored as 0 × 0), no alt text, no focal point.
+- Stored as uploaded: no variants, no dimensions (stored as 0 × 0), no alt text, no focal point. The details panel
+  shows only the file size (*… KB*) and the type (*application/pdf*).
+- SVG is not accepted until it can be sanitised (`shared/media.ts`).
 - The *Missing alt text* filter and the publishing alt text check skip documents.
 
 **Deleting**
@@ -134,8 +139,13 @@ All texts are in `shade/features/media/admin/locales/{en,nl}.json`; the admin is
   "Used" means: in an image or file field or inside a block tree of any collection's working copy or published
   version, or as the default social image in the site settings.
 - Older versions in the history do not count; their reference becomes empty when the item is deleted.
-- The database row goes first; then the original and all variants are removed from storage. A failed file
-  delete leaves an orphan file, never a broken reference.
+- The database row goes first; then the original and all variants are removed from storage. A file the storage
+  would not delete (unreachable) is remembered in `media_orphans` and retried hourly by the core job
+  `media.orphans` (`deleteOrphanedFiles`) until it is gone: never a broken reference, and no file left for good.
+
+**Kinds per field.** An image field (and a block's image setting) takes images only, a file field the types in its
+`accept` (the Download block: PDF). The picker shows that kind, and the server refuses another on save: *This file
+is not an image* / *This type of file is not allowed here*.
 
 **Storage**
 - `STORAGE_DRIVER=local` (default): files on disk under `STORAGE_LOCAL_ROOT` (a Docker volume in production),
@@ -153,6 +163,11 @@ All texts are in `shade/features/media/admin/locales/{en,nl}.json`; the admin is
   so `/preview` can load them. With S3, `/uploads` serves nothing. The `public` API role answers 404 on `/uploads`.
 - The site build downloads from `SHADE_MEDIA_BASE_URL`, or `${SHADE_API_URL}/uploads` when empty. With S3 this
   must be set to the bucket's public URL.
+
+**The site build** copies every referenced file into the static output (`copyMediaIntoBuild`,
+`apps/site/src/integrations/static-media.ts`). Keys are random and never rewritten, so a file already copied is
+never fetched again: the site runner keeps a media cache between builds (`<builds>/media-cache`, `SITE_MEDIA_CACHE`),
+and a rebuild downloads only new files.
 
 ## For developers
 
@@ -177,7 +192,7 @@ All texts are in `shade/features/media/admin/locales/{en,nl}.json`; the admin is
   column referencing `media`. Download block: `shade/blocks/definitions/download.ts`,
   `shade/blocks/astro/blocks/Download.astro`.
 - **API** (`apps/admin/server/app/routes/admin/media.ts`, mounted at `/api/media`):
-  - `GET /api/media` (`page`, `perPage`, `search`, `mime` exact or `image/*`, `missingAlt`)
+  - `GET /api/media` (`page`, `perPage`, `search`, `mime` exact or `image/*`, `missingAlt`: in any site language)
   - `POST /api/media` multipart, one or more parts named `file`; returns the created items (201)
   - `GET /api/media/:id`, `PATCH /api/media/:id`, `DELETE /api/media/:id` (204, 409 when used)
   - `GET /api/media/:id/usage`
@@ -207,25 +222,15 @@ All texts are in `shade/features/media/admin/locales/{en,nl}.json`; the admin is
 - `shade/features/publishing/server/public.test.ts`: `getPublicMedia` returns alt text per language.
 - `e2e/tests/media.spec.ts` (Playwright): upload an image and set alt text in two languages; upload a PDF,
   filter on *Documents (PDF)*, and choose it in a Download block's file field.
+- `media.test.ts` also: *Missing alt text* counts a missing translation; a file the storage would not delete is
+  remembered and deleted by `deleteOrphanedFiles` once the storage works again.
+- `collections.test.ts` (Postgres): a PDF in an image field or a hero image, and an image in a Download block, are
+  refused.
+- `apps/site/src/integrations/static-media.test.ts`: files kept from an earlier build (`cacheDir`) are copied, not
+  downloaded again.
+- `e2e/tests/media.spec.ts` also: the upload text, and a PDF's details without image facts.
 
 ## Open points
 
 - **No list view**: the library is a grid only; there is no grid/list toggle or sorting other than newest first.
-- **Upload texts mention images only**: the dropzone says *Drop images here* and its hint lists JPEG–GIF, but PDFs
-  are accepted too. The toast for several uploads says *Uploaded {count} images*, also for PDFs.
-- **Document details show image facts**: for a PDF the panel shows *Size* as "0 × 0 · … KB" and *Type* with
-  "0 generated sizes".
-- **The file field's `accept` option is not used**: `FileField.accept` exists (the Download block sets
-  `['application/pdf']`), but `FieldFile` always opens the picker with PDFs only, and the server does not check
-  it. Likewise the server does not check that an image field holds an image or a file field a document; only the
-  picker's filter does.
-- **Comment drift**: the delete route says it refuses when used by "a page, global or the settings" (globals are
-  now collections); the S3 driver calls keys "content-addressed", but keys are random UUIDs (never rewritten, so
-  the long cache is still safe).
-- **Build re-downloads every file**: `copyMediaIntoBuild` skips writing a file that exists with the same size,
-  but only after downloading it, so incremental builds still download everything.
-- **Orphans**: a failed storage delete leaves a file behind; there is no cleanup job for orphaned files.
 - **No replace or crop**: a file cannot be replaced in place, and there is no manual crop; only the focal point.
-- **SVG** stays excluded until there is sanitisation (`shared/media.ts`).
-- Alt text for the media library is required only in the default language; missing translations fall back
-  silently (see [Languages](languages.md)).

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { tables, type DbOrTx } from '../../../platform/db'
 import { ALLOWED_IMAGE_MIME, IMAGE_VARIANT_WIDTHS, MAX_UPLOAD_BYTES, MediaListQuery, UpdateMediaInput, type Media, type MediaUsage, type MediaVariant, type VariantFormat } from '../shared/media'
 import type { Paginated } from '../../../platform/common'
-import { and, count, desc, eq, ilike, inArray, like, or, type SQL } from 'drizzle-orm'
+import { and, count, desc, eq, ilike, inArray, like, or, sql, type SQL } from 'drizzle-orm'
 import * as z from 'zod'
 import type { ServiceContext } from '../../../platform/context'
 import { conflict, forbidden, notFound, parseInput, validation } from '../../../platform/errors'
@@ -111,7 +111,8 @@ async function usageOf(db: DbOrTx, id: string): Promise<MediaUsage[]> {
  * Lists media, newest first.
  * - Permission: `media.read`.
  * - `search` matches filename and alt (ILIKE). `mime`: exact, or `image/*` → `LIKE 'image/%'`.
- * - `missingAlt` → images with `alt = ''`. Paginate.
+ * - `missingAlt` → images without alt text in the default language or in any other site language (decision 0015:
+ *   on the site a missing translation falls back to the default alt, so this is where editors find them). Paginate.
  * - Map rows to `Media` adding `url`/variant urls via `ctx.storage.url(key)`.
  */
 export async function listMedia(ctx: ServiceContext, query: z.input<typeof ParsedMediaListQuery>): Promise<Paginated<Media>> {
@@ -128,7 +129,15 @@ export async function listMedia(ctx: ServiceContext, query: z.input<typeof Parse
       : eq(tables.media.mime, parsed.mime))
   }
   // Only images need alt text; documents are linked by their name.
-  if (parsed.missingAlt) conditions.push(eq(tables.media.alt, ''), like(tables.media.mime, 'image/%'))
+  if (parsed.missingAlt) {
+    const others = (await readLanguages(ctx.db)).others
+    const untranslated = others.length
+      ? sql`exists (select 1 from unnest(array[${sql.join(others.map(language => sql`${language.code}`), sql`, `)}]::text[]) as wanted(locale)
+          where not exists (select 1 from ${tables.mediaLocales} where ${tables.mediaLocales.parentId} = ${tables.media.id}
+            and ${tables.mediaLocales.locale} = wanted.locale and ${tables.mediaLocales.alt} <> ''))`
+      : undefined
+    conditions.push(like(tables.media.mime, 'image/%'), untranslated ? or(eq(tables.media.alt, ''), untranslated) : eq(tables.media.alt, ''))
+  }
   const where = and(...conditions)
   const { limit, offset } = pageOf(parsed)
   const [rows, [total]] = await Promise.all([
@@ -368,7 +377,8 @@ export async function getMediaUsage(ctx: ServiceContext, id: string): Promise<Me
  * - CONFLICT when `getMediaUsage` is non-empty (list where it is used). Old, non-latest,
  *   non-published versions do not count — their reference becomes null (`on delete set null`).
  * - Delete the row in a transaction, then the original and every variant from storage after commit
- *   (a failed file delete leaves an orphan, never a broken reference).
+ *   (a failed file delete never leaves a broken reference: the file is kept in `media_orphans` and retried by the
+ *   `media.orphans` job).
  * - Audit `media.delete` with filename in meta.
  */
 export async function deleteMedia(ctx: ServiceContext, id: string): Promise<void> {
@@ -390,7 +400,40 @@ export async function deleteMedia(ctx: ServiceContext, id: string): Promise<void
     return current
   })
   const storage = ctx.storage
-  await Promise.allSettled([row.storageKey, ...row.variants.map(variant => variant.storageKey)].map(key => storage.delete(key)))
+  const keys = [row.storageKey, ...row.variants.map(variant => variant.storageKey)]
+  const results = await Promise.allSettled(keys.map(key => storage.delete(key)))
+  // A file the storage would not delete is remembered and retried by the `media.orphans` job.
+  const failed = keys.filter((_, index) => results[index]!.status === 'rejected')
+  if (failed.length) await ctx.db.insert(tables.mediaOrphans).values(failed.map(storageKey => ({ storageKey }))).onConflictDoNothing()
+}
+
+/**
+ * Retries deleting the storage files whose delete failed (`media_orphans`): a file that is gone now is forgotten,
+ * one that still fails counts an attempt and waits for the next run. Runs as the system.
+ */
+export async function deleteOrphanedFiles(ctx: ServiceContext): Promise<{ deleted: number, failed: number }> {
+  const rows = await ctx.db.select().from(tables.mediaOrphans).limit(500)
+  const storage = ctx.storage
+  let deleted = 0
+  for (const row of rows) {
+    try {
+      await storage.delete(row.storageKey)
+      await ctx.db.delete(tables.mediaOrphans).where(eq(tables.mediaOrphans.storageKey, row.storageKey))
+      deleted++
+    } catch {
+      await ctx.db.update(tables.mediaOrphans).set({ attempts: row.attempts + 1 }).where(eq(tables.mediaOrphans.storageKey, row.storageKey))
+    }
+  }
+  return { deleted, failed: rows.length - deleted }
+}
+
+/** The job that removes left-behind files: hourly, on the API's admin role only, with the other core jobs. */
+export const MEDIA_ORPHANS_JOB = {
+  name: 'media.orphans',
+  intervalMs: 60 * 60_000,
+  run: async (ctx: ServiceContext): Promise<void> => {
+    await deleteOrphanedFiles(ctx)
+  }
 }
 
 // Re-exported for the media service's callers; the scanner lives with the blocks field type, which needs it too.

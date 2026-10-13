@@ -50,11 +50,11 @@ UI wording, missing filters, test gaps, stale comments and edge cases. They are 
 | [Data sources](features/data-sources.md#open-points) | 10 | [Scheduling](features/scheduling.md#open-points) | 9 |
 | [Drafts and history](features/versions.md#open-points) | 12 | [Shop](features/shop.md#open-points) | 13 |
 | [Email](features/email.md#open-points) | 11 | [Signing in](features/sign-in.md#open-points) | 6 |
-| [Field types](features/fields.md#open-points) | 9 | [The website](features/website.md#open-points) | 6 |
+| [Field types](features/fields.md#open-points) | 1 | [The website](features/website.md#open-points) | 6 |
 | [Forms](features/forms.md#open-points) | 6 | [Theme and settings](features/theme.md#open-points) | 10 |
 | [Header and footer](features/layout.md#open-points) | 7 | [Users and roles](features/users.md#open-points) | 7 |
 | [Languages](features/languages.md#open-points) | 9 | [Visitor accounts](features/visitors.md#open-points) | 8 |
-| [Media](features/media.md#open-points) | 10 | — | — |
+| [Media](features/media.md#open-points) | 2 | — | — |
 
 ## Fixed
 
@@ -153,3 +153,8 @@ Items keep their numbers when they are fixed, so references to them stay valid.
   **No page here** for targets without a page (decision: keep and flag), `%` paths refused (they broke the build),
   deleted pages' paths forgotten, plugin redirects atomic and audited; interrupted deploys read as failed,
   `DEPLOY_MAX_WAIT_MS`, polling capped, and a Playwright test for the deploy status.
+- Section 5, Media and Field types: upload and document texts; image and file fields (and block settings) take only
+  their kind, checked on save; *Missing alt text* covers every language (decision 21); the site build keeps a media
+  cache; files a failed delete left behind are retried (`media.orphans`); `showIf` in entry forms, groups and
+  repeaters; required rich text and slugs; invalid defaults and `required` on groups/toggles refused; heading levels
+  2–4; a clearable select; removing repeater items below `min` in drafts.

@@ -32,7 +32,7 @@ export const mediaRoutes = new Hono<AppEnv>()
   })
   .get('/:id', async c => c.json(await getMedia(c.var.ctx, param(c, 'id'))))
   .patch('/:id', async c => c.json(await updateMedia(c.var.ctx, param(c, 'id'), await body(c, UpdateMediaInput))))
-  /** 409 when the item is still used by a page, global or the settings. */
+  /** 409 when the item is still used by a page, an entry (navigation, footer, posts…) or the settings. */
   .delete('/:id', async (c) => {
     await deleteMedia(c.var.ctx, param(c, 'id'))
     return c.body(null, 204)

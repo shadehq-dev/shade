@@ -1,5 +1,5 @@
 import type { AstroIntegration } from 'astro'
-import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -8,6 +8,11 @@ export interface StaticMediaOptions {
   mediaBaseUrl: string
   /** Path inside the build output the files are copied to. Default `/media`. */
   publicPath?: string
+  /**
+   * A folder kept between builds (the runner's `<builds>/media-cache`): files found there are copied, not
+   * downloaded again. Media keys are random and never rewritten, so a cached file never goes stale.
+   */
+  cacheDir?: string
 }
 
 /** Tags whose media URLs must be absolute: Open Graph and Twitter images, and structured data (JSON-LD). */
@@ -34,6 +39,7 @@ export function staticMedia(options: StaticMediaOptions): AstroIntegration {
           mediaBaseUrl: options.mediaBaseUrl.replace(/\/+$/, ''),
           publicPath: options.publicPath ?? '/media',
           ...(siteUrl ? { siteUrl } : {}),
+          ...(options.cacheDir ? { cacheDir: options.cacheDir } : {}),
           log: message => logger.info(message)
         })
       }
@@ -49,8 +55,9 @@ const CONCURRENCY = 6
  * - Walks every `.html`, `.xml`, `.json`, `.css` and `.txt` file under `outDir` and collects every URL starting
  *   with `mediaBaseUrl` (attributes, `srcset`, JSON-LD, inline styles: anything in the text).
  * - Downloads each unique file once (6 at a time, two retries) to `outDir + publicPath + <key>`, keeping the key
- *   path so names stay content-addressed and cacheable. A missing file fails the build: a published page must
- *   not reference missing media. Files already there with the same size are skipped (incremental builds).
+ *   path so names stay stable and cacheable. A missing file fails the build: a published page must not reference
+ *   missing media. Keys are random and never rewritten, so a file already in the output, or in `cacheDir` (kept
+ *   between builds), is not downloaded again; downloads are added to `cacheDir`.
  * - Rewrites each occurrence to `publicPath + <key>` (root-relative, so a CDN or another domain works), except in
  *   `<meta>` tags and JSON-LD, which need absolute URLs (`og:image`, `twitter:image`, structured data): there it
  *   is `siteUrl + publicPath + <key>`. Logs the number of files and bytes copied.
@@ -61,6 +68,8 @@ export async function copyMediaIntoBuild(options: {
   publicPath: string
   /** The site's public URL (Astro's `site`), for the absolute URLs in `<meta>` tags and JSON-LD. */
   siteUrl?: string
+  /** Kept between builds: files there are copied instead of downloaded. */
+  cacheDir?: string
   log: (message: string) => void
   /** Injected for tests. */
   fetch?: typeof fetch
@@ -87,16 +96,30 @@ export async function copyMediaIntoBuild(options: {
 
   let bytes = 0
   let copied = 0
+  let cached = 0
   const queue = [...keys]
+  const inside = (root: string, key: string) => {
+    const path = join(root, ...decodeURIComponent(key).split('/'))
+    if (!path.startsWith(root)) throw new Error(`Refusing media key outside the media folder: ${key}`)
+    return path
+  }
   async function worker() {
     for (let key = queue.shift(); key !== undefined; key = queue.shift()) {
-      const target = join(options.outDir, publicPath, ...decodeURIComponent(key).split('/'))
-      if (!target.startsWith(join(options.outDir, publicPath))) throw new Error(`Refusing media key outside the media folder: ${key}`)
-      const data = await download(fetchImpl, `${base}/${key}`)
-      const existing = await stat(target).catch(() => null)
-      if (existing?.size === data.byteLength) continue
+      const target = inside(join(options.outDir, publicPath), key)
+      if (await stat(target).catch(() => null)) continue
       await mkdir(dirname(target), { recursive: true })
+      const fromCache = options.cacheDir ? inside(options.cacheDir, key) : null
+      if (fromCache && await stat(fromCache).catch(() => null)) {
+        await copyFile(fromCache, target)
+        cached++
+        continue
+      }
+      const data = await download(fetchImpl, `${base}/${key}`)
       await writeFile(target, data)
+      if (fromCache) {
+        await mkdir(dirname(fromCache), { recursive: true })
+        await writeFile(fromCache, data)
+      }
       bytes += data.byteLength
       copied++
     }
@@ -108,7 +131,7 @@ export async function copyMediaIntoBuild(options: {
   for (const [file, text] of texts) {
     await writeFile(file, rewrite(text.replace(ABSOLUTE, tag => rewrite(tag, absolute)), publicPath))
   }
-  options.log(`[media] ${keys.size} files referenced, ${copied} copied (${Math.round(bytes / 1024)} KB)`)
+  options.log(`[media] ${keys.size} files referenced, ${copied} downloaded (${Math.round(bytes / 1024)} KB), ${cached} from the cache`)
   return { files: keys.size, bytes }
 }
 
