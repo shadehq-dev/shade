@@ -62,8 +62,14 @@ A full-page editor: the form on the left, the site's home page on the right.
 
 - **Colours**: Primary, Text on primary, Secondary, Accent, Background, Surface, Text, Muted text, Border. Each is
   a hex text field with a swatch that opens a colour picker.
-- **Fonts**: Headings, Body, Monospace, as CSS font stacks (for example `Georgia, serif`). The card says
-  "Self-hosted web fonts come later": fonts are not uploaded or loaded, only named.
+- **Fonts**: Headings, Body, Monospace, as CSS font stacks (for example `Georgia, serif`). To use a web font,
+  put its family name first: `"Inter", system-ui, sans-serif`.
+- **Web fonts** (`data-testid="web-fonts"`): the theme's self-hosted fonts, at most 12. *Add a web font* opens the
+  media library with WOFF2 files only (upload one there). Each row has a **Family** (letters, digits, spaces and
+  dashes; it starts as the file's name), a **Weight** (*Every weight (variable)* = 100–900, *Regular* = 400,
+  *Bold* = 700), a **Style** (*Upright*, *Italic*), the file name and a remove button. Add a font twice under one
+  family for its bold or italic file. The card reminds editors to check that the font's licence allows use on a
+  website.
 - **Sizing**: Base font size (px), Type scale ratio, Spacing unit (px), Corner radius (px), Container width (px),
   as number fields with the limits below.
 - Header buttons: **Reset to defaults** (asks "Reset the theme to its defaults?") and **Save**, which is disabled
@@ -223,6 +229,24 @@ See [../architecture.md](../architecture.md) for the feature layout.
 - `e2e/tests/languages.spec.ts`: adding a language on the Settings page.
 - `e2e/tests/zz-a11y.spec.ts`: accessibility checks on `/theme` and `/settings`.
 
+## Web fonts on the site
+
+- Saving checks that every web font is a WOFF2 file in the media library ("Choose a WOFF2 font file from the media
+  library"). `ThemeTokens.webFonts`: `{ family, mediaId, weight, style }`.
+- The public site data (`getPublicSite`) carries `fontFaces`: each font's family, weight, style and file address.
+  The layout writes them as `@font-face` rules (`fontFacesCss` in `shade/blocks/theme.ts`) before the theme's
+  variables, with `font-display: swap` (text shows at once in the fallback font). Families and addresses that could
+  end the rule are left out.
+- The build copies the font files into the site (`/media/…`) like images, so visitors never load anything from the
+  CMS or from a font service: no third-party requests, nothing to mention in a cookie or privacy notice.
+- The preview gets the fonts with the bridge's `theme` message (`fontFaces`), so a font added on the screen shows
+  before saving. It loads them from the CMS's `/uploads` (CORS, see the media page); the Content-Security-Policy
+  allows fonts from the site and from the media address (`font-src`).
+- Tests: `media.test.ts` (WOFF2 uploads, the theme refusing an image, usage and delete), `public.test.ts`
+  (`fontFaces`), `shade/blocks/theme.test.ts` (`fontFacesCss`), `e2e/tests/theme.spec.ts` (adding, saving and
+  removing a font; CORS on the file) and `e2e/site-tests/site.spec.ts` (the built site serves the font itself).
+
 ## Open points
 
-- **No web fonts.** Fonts are CSS stacks only; the editor says self-hosted web fonts come later.
+None known.
+

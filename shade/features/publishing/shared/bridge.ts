@@ -58,7 +58,13 @@ export const AdminToPreviewMessage = z.discriminatedUnion('type', [
    * The theme editor's unsaved tokens: the preview applies them as CSS variables on top of the saved theme.
    * Validated with `ThemeTokens`, whose hex and font patterns keep the generated CSS injection-safe.
    */
-  z.object({ ...envelope, type: z.literal('theme'), theme: ThemeTokens }),
+  z.object({
+    ...envelope,
+    type: z.literal('theme'),
+    theme: ThemeTokens,
+    /** The theme's web fonts with their files' addresses, so fonts added since the page loaded show too. */
+    fontFaces: z.array(z.object({ family: z.string().max(60), url: z.string().max(2000), weight: z.enum(['variable', 'normal', 'bold']), style: z.enum(['normal', 'italic']) })).max(12).optional()
+  }),
   /**
    * The Theme screen's unsaved custom CSS (decision 0018; previewed, decision 14): the preview puts it where the
    * site's own custom CSS goes, last. Checked like saving it (`ClientCss`). An older bridge ignores it.

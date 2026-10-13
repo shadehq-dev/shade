@@ -26,7 +26,7 @@
       },
       "fonts": {
         "title": "Lettertypen",
-        "description": "CSS-lettertypestacks. Zelf gehoste webfonts komen later.",
+        "description": "CSS-lettertypestacks. Zet voor een weblettertype de familienaam vooraan, bijv. \"Inter\", system-ui, sans-serif.",
         "heading": "Koppen",
         "body": "Hoofdtekst",
         "mono": "Monospace"
@@ -49,6 +49,24 @@
         "help": "Gebruik de themavariabelen, zoals var(--color-primary). De opbouw van blokken kan veranderen met updates; alleen bestanden en lettertypen van de site zelf.",
         "save": "CSS opslaan",
         "saved": "Eigen CSS opgeslagen"
+      },
+      "webFonts": {
+        "title": "Weblettertypen",
+        "description": "Upload .woff2-bestanden in de mediabibliotheek en geef elk een familienaam; gebruik die naam daarna in de lettertypen hierboven, bijv. \"Inter\", system-ui, sans-serif. De site levert de bestanden zelf. Controleer of de licentie van het lettertype gebruik op een website toestaat.",
+        "family": "Familie",
+        "weight": "Gewicht",
+        "style": "Stijl",
+        "add": "Weblettertype toevoegen",
+        "remove": "{family} verwijderen",
+        "weights": {
+          "variable": "Elk gewicht (variabel)",
+          "normal": "Normaal",
+          "bold": "Vet"
+        },
+        "styles": {
+          "normal": "Rechtop",
+          "italic": "Cursief"
+        }
       }
     },
     "settings": {

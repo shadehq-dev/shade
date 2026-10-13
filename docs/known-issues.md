@@ -41,7 +41,7 @@ UI wording, missing filters, test gaps, stale comments and edge cases. They are 
 | Feature | Points | Feature | Points |
 | --- | --- | --- | --- |
 | [Consent banner](features/consent.md#open-points) | 1 | [The website](features/website.md#open-points) | 1 |
-| [Shop](features/shop.md#open-points) | 1 | [Theme and settings](features/theme.md#open-points) | 1 |
+| [Shop](features/shop.md#open-points) | 1 | — | — |
 
 ## Fixed
 
@@ -232,3 +232,4 @@ Items keep their numbers when they are fixed, so references to them stay valid.
   their pages, as this page's rule says.
 - Section 5, Shop: shipping per country (a shop setting; the cart follows the chosen country).
 - Section 5, Shop: EU VAT, One-Stop-Shop and reverse charge for businesses (decision 0029).
+- Section 5, Theme and settings: self-hosted web fonts (WOFF2 in the media library, `@font-face` on the site, copied into the build).

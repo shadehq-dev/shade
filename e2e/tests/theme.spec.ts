@@ -65,3 +65,38 @@ test('sets the site time zone that calendars and analytics use', async ({ page }
   expect((await page.request.patch('/api/settings', { data: { timeZone: 'Mars/Olympus' } })).status()).toBe(422)
   expect((await page.request.patch('/api/settings', { data: { timeZone: 'Europe/Amsterdam' } })).ok()).toBe(true)
 })
+
+test('adds a self-hosted web font to the theme', async ({ page }) => {
+  await page.goto('/theme')
+  const fonts = page.getByTestId('web-fonts')
+  await fonts.getByRole('button', { name: 'Add a web font' }).click()
+  const library = page.getByRole('dialog', { name: 'Choose file' })
+  await library.locator('input[type="file"]').setInputFiles('fixtures/test-font.woff2')
+  await library.getByRole('button', { name: 'test-font.woff2' }).first().click()
+  await library.getByRole('button', { name: 'Use file' }).click()
+
+  // The family comes from the file name; the editor names it and uses it in a font stack.
+  await expect(fonts.getByLabel('Family')).toHaveValue('test-font')
+  await fonts.getByLabel('Family').fill('Voorbeeld Sans')
+  await page.getByLabel('Body', { exact: true }).fill('"Voorbeeld Sans", system-ui, sans-serif')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByText('Theme saved').first()).toBeVisible()
+  const theme = await (await page.request.get('/api/theme')).json() as { webFonts: { family: string, mediaId: string }[] }
+  expect(theme.webFonts).toEqual([expect.objectContaining({ family: 'Voorbeeld Sans', weight: 'variable', style: 'normal' })])
+  const mediaId = theme.webFonts[0]!.mediaId
+  const media = await (await page.request.get(`/api/media/${mediaId}`)).json() as { mime: string, url: string }
+  expect(media.mime).toBe('font/woff2')
+  // Served to the site's /preview, another origin: fonts need CORS.
+  const file = await page.request.get(media.url)
+  expect(file.ok()).toBe(true)
+  expect(file.headers()['access-control-allow-origin']).toBe('*')
+
+  // In use by the theme: the library will not delete it. Removed from the theme, it can go.
+  expect((await page.request.delete(`/api/media/${mediaId}`)).status()).toBe(409)
+  await fonts.getByRole('button', { name: 'Remove Voorbeeld Sans' }).click()
+  await page.getByRole('button', { name: 'Reset to defaults' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Reset', exact: true }).click()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect.poll(async () => ((await (await page.request.get('/api/theme')).json()) as { webFonts: unknown[] }).webFonts).toEqual([])
+  expect((await page.request.delete(`/api/media/${mediaId}`)).ok()).toBe(true)
+})

@@ -2,7 +2,7 @@
 /**
  * Page shell: SEO tags, theme CSS variables, header, footer.
  */
-import { themeToCss } from '@shadecms/shade/blocks'
+import { fontFacesCss, themeToCss } from '@shadecms/shade/blocks'
 import type { PublicSeo, PublicSiteData } from '@shadecms/shade/schema'
 import { ConsentBanner, Footer, Header, siteWords } from '@shadecms/shade/site'
 import '../styles/base.css'
@@ -66,7 +66,7 @@ const ogImage = seo.image
     <link rel="icon" href="/favicon.ico" />
     <link rel="sitemap" href="/sitemap.xml" />
     <!-- Theme tokens; values are schema-validated in the CMS (hex colours, font stacks). -->
-    <style is:inline set:html={themeToCss(site.theme)} />
+    <style is:inline set:html={fontFacesCss(site.fontFaces) + themeToCss(site.theme)} />
     <slot name="head" />
   </head>
   <body>

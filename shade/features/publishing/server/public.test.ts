@@ -11,7 +11,7 @@ import { builtinCollections, clearCollections, registerCollections } from '../..
 import { createEntry, getPublicEntry, listPublicEntries, publishEntry, saveEntry } from '../../entries/server/collections'
 import { createLocalStorage } from '../../media/server/storage'
 import { createPreviewLink, createThemePreviewLink, getPreviewPage, getPublicMedia, getPublicPage, getPublicSite, listPublicPages } from './public'
-import { updateSettings } from '../../settings/server/settings'
+import { getTheme, updateSettings, updateTheme } from '../../settings/server/settings'
 
 const SECRET = 'a-preview-secret-that-is-long-enough'
 
@@ -142,6 +142,13 @@ describe.skipIf(!TEST_DATABASE_URL)('public read models', () => {
     expect((await getPublicSite(admin())).navigation.items[0]!.label).toBe('Over ons')
 
     expect((await getPublicMedia(admin(), [imageId, '00000000-0000-4000-8000-000000000000'], 'en')).map(media => media.alt)).toEqual(['The sky'])
+  })
+
+  it('serves the theme\'s web fonts with the address of their files', async () => {
+    expect((await getPublicSite(admin())).fontFaces).toEqual([])
+    const [font] = await test.db.insert(tables.media).values({ filename: 'Inter.woff2', storageKey: 'media/inter.woff2', mime: 'font/woff2', size: 64, width: 0, height: 0 }).returning()
+    await updateTheme(admin(), { ...(await getTheme(admin())), webFonts: [{ family: 'Inter', mediaId: font!.id, weight: 'variable', style: 'italic' }] })
+    expect((await getPublicSite(admin())).fontFaces).toEqual([{ family: 'Inter', url: 'https://cms.example.org/uploads/media/inter.woff2', weight: 'variable', style: 'italic' }])
   })
 
   it('uses the site name and SEO defaults of each language, falling back to the default language', async () => {

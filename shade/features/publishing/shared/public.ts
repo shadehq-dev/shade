@@ -96,6 +96,8 @@ export const PublicSiteData = z.object({
   /** Settings; `languages.others` lists only the visible languages. */
   settings: PublicSettings,
   theme: ThemeTokens,
+  /** The theme's web fonts with the address of each file (`fontFacesCss`). */
+  fontFaces: z.array(z.object({ family: z.string(), url: z.string(), weight: z.enum(['variable', 'normal', 'bold']), style: z.enum(['normal', 'italic']) })).default([]),
   navigation: NavigationContent,
   footer: FooterContent,
   /** Paths of pages linked from navigation/footer, keyed by page id. */

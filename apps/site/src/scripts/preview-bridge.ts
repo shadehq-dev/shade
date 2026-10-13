@@ -13,7 +13,7 @@
  * - `css`: the theme editor's unsaved custom CSS, in place of the site's own.
  * - `layout`: the layout editor's unsaved header or footer, rendered by `POST /preview/layout` and swapped in.
  */
-import { themeToCss } from '@shadecms/shade/blocks'
+import { fontFacesCss, themeToCss } from '@shadecms/shade/blocks'
 import {
   AdminToPreviewMessage,
   BRIDGE_PROTOCOL_VERSION,
@@ -168,7 +168,8 @@ function handleMessage(event: MessageEvent): void {
       blockElement(message.id)?.firstElementChild?.scrollIntoView({ block: 'center', behavior: message.behavior === 'instant' ? 'instant' : 'smooth' })
       break
     case 'theme':
-      applyTheme(themeToCss(message.theme))
+      // Web fonts added since the page loaded come with the message, with their files' addresses.
+      applyTheme(fontFacesCss(message.fontFaces ?? []) + themeToCss(message.theme))
       break
     case 'css':
       applyClientCss(message.css)

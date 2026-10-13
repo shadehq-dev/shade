@@ -27,6 +27,7 @@ describe('content security policy', () => {
     const policy = previewPolicy('<script>bridge()</script>', { ...options, mediaBaseUrl: 'https://cms.example/uploads', cmsOrigin: 'https://cms.example/admin' })
     expect(policy).toContain(`script-src 'self' 'wasm-unsafe-eval' ${sha('bridge()')}`)
     expect(policy).toContain(`img-src 'self' data: https://cms.example`)
+    expect(policy).toContain(`font-src 'self' data: https://cms.example`)
     expect(policy).toMatch(/; frame-ancestors 'self' https:\/\/cms\.example$/)
   })
 

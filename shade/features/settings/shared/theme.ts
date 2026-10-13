@@ -6,6 +6,19 @@ export const HexColor = z.string().regex(/^#(?:[0-9a-fA-F]{3}){1,2}$/, 'Hex colo
 export const FontStack = z.string().min(1).max(200).regex(/^[\w\s,'"-]+$/, 'Font family names only')
 
 /**
+ * A self-hosted web font: a `.woff2` file from the media library under a family name, which the font stacks can then
+ * name (`"Inter", system-ui, sans-serif`). `variable` covers every weight (a variable font); otherwise the file is one
+ * weight. The client checks the font's licence allows web use.
+ */
+export const WebFont = z.object({
+  family: z.string().trim().min(1).max(60).regex(/^[\w -]+$/, { message: 'Letters, digits, spaces and dashes only' }),
+  mediaId: z.uuid(),
+  weight: z.enum(['variable', 'normal', 'bold']).default('variable'),
+  style: z.enum(['normal', 'italic']).default('normal')
+})
+export type WebFont = z.infer<typeof WebFont>
+
+/**
  * Design tokens for the client site. Turned into CSS custom properties by `themeToCssVariables`
  * (`shade/blocks/theme.ts`); blocks style themselves only with those variables.
  */
@@ -37,7 +50,9 @@ export const ThemeTokens = z.object({
   /** Border radius in px for buttons, cards, images. */
   radius: z.number().min(0).max(48),
   /** Max content width in px. */
-  containerWidth: z.number().int().min(640).max(1920)
+  containerWidth: z.number().int().min(640).max(1920),
+  /** Self-hosted web fonts, by family (at most 12 files). */
+  webFonts: z.array(WebFont).max(12).default([])
 })
 export type ThemeTokens = z.infer<typeof ThemeTokens>
 
@@ -71,5 +86,6 @@ export const DEFAULT_THEME: ThemeTokens = {
   typeScale: { base: 16, ratio: 1.25 },
   spacingUnit: 4,
   radius: 8,
-  containerWidth: 1200
+  containerWidth: 1200,
+  webFonts: []
 }

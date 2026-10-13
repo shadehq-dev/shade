@@ -10,12 +10,13 @@
         "all": "Alle typen",
         "images": "Afbeeldingen",
         "gifs": "GIF's",
-        "documents": "Documenten (pdf)"
+        "documents": "Documenten (pdf)",
+        "fonts": "Weblettertypen (WOFF2)"
       },
       "missingAlt": "Zonder alt-tekst",
       "uploading": "Bezig met uploaden…",
       "dropzone": "Sleep bestanden hierheen of klik om te kiezen",
-      "dropzoneDescription": "Afbeeldingen (JPEG, PNG, WebP, AVIF of GIF) of pdf · max. 20 MB per bestand · locatiegegevens worden uit afbeeldingen verwijderd",
+      "dropzoneDescription": "Afbeeldingen (JPEG, PNG, WebP, AVIF of GIF), pdf of weblettertypen (WOFF2) · max. 20 MB per bestand · locatiegegevens worden uit afbeeldingen verwijderd",
       "itemLabelNoAlt": "{name}, geen alt-tekst",
       "empty": {
         "filteredTitle": "Niets gevonden",
@@ -92,7 +93,10 @@
       "altPlaceholder": "Beschrijf de afbeelding",
       "nothingSelected": "Niets geselecteerd",
       "useImage": "Afbeelding gebruiken",
-      "useFile": "Bestand gebruiken"
+      "useFile": "Bestand gebruiken",
+      "titleFile": "Bestand kiezen",
+      "noFileMatches": "Geen bestanden gevonden.",
+      "emptyFiles": "Nog geen bestanden. Upload er een om te beginnen."
     },
     "upload": {
       "failed": "{name} uploaden mislukt",

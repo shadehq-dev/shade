@@ -179,12 +179,21 @@ export async function getPublicSite(ctx: ServiceContext, locale?: string): Promi
     isVisitorAccountsOn(ctx.db)
   ])
   const clientCss = await readClientCss(ctx.db)
+  // The web fonts' files, where the site loads them from (the build copies them into the site).
+  const fontRows = theme.webFonts.length
+    ? await ctx.db.select({ id: tables.media.id, storageKey: tables.media.storageKey, mime: tables.media.mime }).from(tables.media).where(inArray(tables.media.id, theme.webFonts.map(font => font.mediaId)))
+    : []
+  const fontFaces = theme.webFonts.flatMap((font) => {
+    const row = fontRows.find(candidate => candidate.id === font.mediaId && candidate.mime === 'font/woff2')
+    return row ? [{ family: font.family, url: ctx.storage.url(row.storageKey), weight: font.weight, style: font.style }] : []
+  })
   const { deployWebhookUrl: _webhook, defaultSeo: _seo, translations: _translations, ...rest } = settings
   return {
     locale: code,
     // The site name in this language (known issue 3.7).
     settings: { ...rest, siteName: settingsIn(settings, code).siteName, languages: { default: languages.default, others: settings.languages.others.filter(entry => entry.visible) } },
     theme,
+    fontFaces,
     navigation,
     footer,
     links: linksIn(index, [navigation, footer], code),

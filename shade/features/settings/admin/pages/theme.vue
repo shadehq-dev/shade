@@ -2,6 +2,7 @@
 import type { FormSubmitEvent } from '@nuxt/ui'
 import { DEFAULT_THEME, ThemeTokens, ClientCss } from '../../shared/theme'
 import type { PreviewLink } from '../../../publishing/shared/public'
+import type { Media } from '../../../media/shared/media'
 import { PreviewToAdminMessage } from '../../../publishing/shared/bridge'
 
 /**
@@ -81,10 +82,31 @@ onMounted(async () => {
   }
 })
 
+// ─── web fonts ───────────────────────────────────────────────────────────────────────────────────
+/** The fonts' files, by media id: their names and addresses (for the list and the preview). */
+const fontFiles = ref<Record<string, Media>>({})
+watch(() => state.webFonts.map(font => font.mediaId), async (ids) => {
+  for (const id of ids.filter(id => !fontFiles.value[id])) {
+    const media = await $fetch<Media>(`/api/media/${id}` as string).catch(() => null)
+    if (media) fontFiles.value = { ...fontFiles.value, [id]: media }
+  }
+}, { immediate: true })
+const fontPickerOpen = ref(false)
+function addFont(media: Media) {
+  fontFiles.value = { ...fontFiles.value, [media.id]: media }
+  // A family name from the file name to start with: "Inter-Variable.woff2" → "Inter Variable".
+  const family = media.filename.replace(/\.woff2$/i, '').replace(/[^\w -]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Web font'
+  state.webFonts.push({ family, mediaId: media.id, weight: 'variable', style: 'normal' })
+}
+const weightItems = computed(() => (['variable', 'normal', 'bold'] as const).map(value => ({ label: t(`settings.theme.webFonts.weights.${value}`), value })))
+const styleItems = computed(() => (['normal', 'italic'] as const).map(value => ({ label: t(`settings.theme.webFonts.styles.${value}`), value })))
+
 /** Sends the tokens as they are in the form; invalid ones (half-typed colours) wait until they are valid. */
 function sendTheme() {
   const parsed = ThemeTokens.safeParse(toRaw(state))
-  if (parsed.success) preview.value?.send({ type: 'theme', theme: parsed.data })
+  if (!parsed.success) return
+  const fontFaces = parsed.data.webFonts.flatMap(font => (fontFiles.value[font.mediaId] ? [{ family: font.family, url: fontFiles.value[font.mediaId]!.url, weight: font.weight, style: font.style }] : []))
+  preview.value?.send({ type: 'theme', theme: parsed.data, fontFaces })
 }
 
 /** The custom CSS as typed (decision 14): previewed before saving; CSS that could not be saved is not sent. */
@@ -186,6 +208,53 @@ useEventListener(window, 'message', (event: MessageEvent) => {
             <UFormField :label="t('settings.theme.fonts.mono')" name="fonts.mono">
               <UInput v-model="state.fonts.mono" class="w-full" />
             </UFormField>
+          </UPageCard>
+
+          <UPageCard
+            :title="t('settings.theme.webFonts.title')"
+            :description="t('settings.theme.webFonts.description')"
+            variant="subtle"
+            data-testid="web-fonts"
+          >
+            <div v-for="(font, index) in state.webFonts" :key="font.mediaId + index" class="flex flex-wrap items-end gap-2">
+              <UFormField :label="t('settings.theme.webFonts.family')" :name="`webFonts.${index}.family`" class="min-w-48 flex-1">
+                <UInput v-model="font.family" class="w-full" />
+              </UFormField>
+              <UFormField :label="t('settings.theme.webFonts.weight')">
+                <USelect
+                  v-model="font.weight"
+                  :items="weightItems"
+                  value-key="value"
+                  class="w-36"
+                />
+              </UFormField>
+              <UFormField :label="t('settings.theme.webFonts.style')">
+                <USelect
+                  v-model="font.style"
+                  :items="styleItems"
+                  value-key="value"
+                  class="w-28"
+                />
+              </UFormField>
+              <span class="pb-2 text-xs text-muted">{{ fontFiles[font.mediaId]?.filename }}</span>
+              <UButton
+                icon="i-lucide-x"
+                color="neutral"
+                variant="ghost"
+                :aria-label="t('settings.theme.webFonts.remove', { family: font.family })"
+                @click="state.webFonts.splice(index, 1)"
+              />
+            </div>
+            <UButton
+              v-if="state.webFonts.length < 12"
+              :label="t('settings.theme.webFonts.add')"
+              icon="i-lucide-type"
+              color="neutral"
+              variant="outline"
+              class="self-start"
+              @click="fontPickerOpen = true"
+            />
+            <MediaPicker v-model:open="fontPickerOpen" fonts @select="addFont" />
           </UPageCard>
 
           <UPageCard :title="t('settings.theme.sizing.title')" variant="subtle">

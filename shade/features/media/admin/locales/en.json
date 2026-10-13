@@ -10,12 +10,13 @@
         "all": "All types",
         "images": "Images",
         "gifs": "GIFs",
-        "documents": "Documents (PDF)"
+        "documents": "Documents (PDF)",
+        "fonts": "Web fonts (WOFF2)"
       },
       "missingAlt": "Missing alt text",
       "uploading": "Uploading…",
       "dropzone": "Drop files here or click to choose",
-      "dropzoneDescription": "Images (JPEG, PNG, WebP, AVIF or GIF) or PDF · up to 20 MB each · location data is removed from images",
+      "dropzoneDescription": "Images (JPEG, PNG, WebP, AVIF or GIF), PDF or web fonts (WOFF2) · up to 20 MB each · location data is removed from images",
       "itemLabelNoAlt": "{name}, no alt text",
       "empty": {
         "filteredTitle": "Nothing matches",
@@ -92,7 +93,10 @@
       "altPlaceholder": "Describe the image",
       "nothingSelected": "Nothing selected",
       "useImage": "Use image",
-      "useFile": "Use file"
+      "useFile": "Use file",
+      "titleFile": "Choose file",
+      "noFileMatches": "No files match.",
+      "emptyFiles": "No files yet. Upload one to get started."
     },
     "upload": {
       "failed": "Could not upload {name}",

@@ -95,7 +95,8 @@ export function sitePolicy(html: string, options: ContentSecurityOptions): strin
     ['script-src', '\'self\'', '\'wasm-unsafe-eval\'', ...inlineScriptHashes(html)],
     ['style-src', '\'self\'', '\'unsafe-inline\''],
     ['img-src', '\'self\'', 'data:', ...media],
-    ['font-src', '\'self\'', 'data:'],
+    // Web fonts: copied into the site by the build; the preview loads them from the CMS's media.
+    ['font-src', '\'self\'', 'data:', ...media],
     ['connect-src', '\'self\'', api],
     ['form-action', '\'self\'', api],
     ['base-uri', '\'self\''],

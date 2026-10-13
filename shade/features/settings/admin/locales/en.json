@@ -26,7 +26,7 @@
       },
       "fonts": {
         "title": "Fonts",
-        "description": "CSS font stacks. Self-hosted web fonts come later.",
+        "description": "CSS font stacks. To use a web font, put its family name first, e.g. \"Inter\", system-ui, sans-serif.",
         "heading": "Headings",
         "body": "Body",
         "mono": "Monospace"
@@ -49,6 +49,24 @@
         "help": "Use the theme variables, such as var(--color-primary). Block markup can change with updates; the site's own files and fonts only.",
         "save": "Save CSS",
         "saved": "Custom CSS saved"
+      },
+      "webFonts": {
+        "title": "Web fonts",
+        "description": "Upload .woff2 files in the media library and give each a family name; then use that name in the fonts above, e.g. \"Inter\", system-ui, sans-serif. The site serves the files itself. Check that the font's licence allows use on a website.",
+        "family": "Family",
+        "weight": "Weight",
+        "style": "Style",
+        "add": "Add a web font",
+        "remove": "Remove {family}",
+        "weights": {
+          "variable": "Every weight (variable)",
+          "normal": "Regular",
+          "bold": "Bold"
+        },
+        "styles": {
+          "normal": "Upright",
+          "italic": "Italic"
+        }
       }
     },
     "settings": {

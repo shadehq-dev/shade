@@ -3,7 +3,7 @@ import { collectionTables } from '../../entries/server/collections.generated.sql
 import { DEFAULT_SETTINGS, SiteSettings, UpdateSiteSettingsInput, type Languages } from '../shared/settings'
 import { ClientCss, DEFAULT_THEME, ThemeTokens } from '../shared/theme'
 import { PublicSettings } from '../../publishing/shared/public'
-import { eq, sql } from 'drizzle-orm'
+import { eq, inArray, sql } from 'drizzle-orm'
 import type { ServiceContext } from '../../../platform/context'
 import { conflict, parseInput, validation } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
@@ -62,6 +62,13 @@ export async function getTheme(ctx: ServiceContext): Promise<ThemeTokens> {
 export async function updateTheme(ctx: ServiceContext, input: ThemeTokens): Promise<ThemeTokens> {
   assertCan(ctx.actor, 'theme.update')
   const tokens = parseInput(ThemeTokens, input)
+  // Every web font must be a WOFF2 file in the media library.
+  if (tokens.webFonts.length) {
+    const ids = tokens.webFonts.map(font => font.mediaId)
+    const found = new Map((await ctx.db.select({ id: tables.media.id, mime: tables.media.mime }).from(tables.media).where(inArray(tables.media.id, ids))).map(row => [row.id, row.mime]))
+    const issues = tokens.webFonts.flatMap((font, index) => (found.get(font.mediaId) === 'font/woff2' ? [] : [{ path: `webFonts.${index}.mediaId`, message: 'Choose a WOFF2 font file from the media library' }]))
+    if (issues.length) throw validation('Invalid input', issues)
+  }
   let changed: string[] = []
   await ctx.db.transaction(async (tx) => {
     const [row] = await tx.select().from(tables.theme).where(eq(tables.theme.id, ROW_ID)).for('update')
