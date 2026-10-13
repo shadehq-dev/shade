@@ -14,6 +14,7 @@ import type { AnyPlugin, PluginRoute, ShadePlugin } from './define'
 import { isPluginOn } from './switch'
 import { registerDataSource } from '../../features/data/server/sources'
 import { registerPaymentHandler } from '../../features/payments/server/payments'
+import { registerRetention } from '../../features/retention/server/retention'
 
 export interface LoadedPlugins {
   plugins: readonly ShadePlugin[]
@@ -25,7 +26,15 @@ export interface LoadedPlugins {
   /** Plugin tool name → plugin name. */
   toolPlugins: ReadonlyMap<string, string>
   /** Background jobs of every plugin, prefixed with the plugin name (`commerce.release-reservations`). */
-  jobs: readonly { name: string, plugin: string, intervalMs: number, run: NonNullable<ShadePlugin['jobs']>[number]['run'] }[]
+  jobs: readonly BackgroundJob[]
+}
+
+/** A periodic job. Plugin jobs name their plugin and skip their ticks while it is off; core jobs have none. */
+export interface BackgroundJob {
+  name: string
+  plugin?: string
+  intervalMs: number
+  run: (ctx: ServiceContext) => Promise<void>
 }
 
 /** The catalog as loaded (every plugin, on or off), for the plugins service. Empty until `loadPlugins` ran. */
@@ -43,7 +52,7 @@ export function activeMcpTools(loaded: LoadedPlugins): McpToolSpec[] {
 }
 
 /**
- * Runs plugin jobs on their intervals (admin role only).
+ * Runs plugin jobs, and core jobs such as retention, on their intervals (admin role only).
  * - One timer per job (`setInterval(...).unref()`); a tick is skipped while the previous run is still going.
  * - Each run gets a fresh ServiceContext from `contextFactory(jobName)` (the caller uses `via: 'cli'` and the
  *   system actor).
@@ -54,14 +63,14 @@ export function activeMcpTools(loaded: LoadedPlugins): McpToolSpec[] {
  * @returns a stop function for graceful shutdown.
  */
 export function startPluginJobs(
-  jobs: LoadedPlugins['jobs'],
+  jobs: readonly BackgroundJob[],
   contextFactory: (jobName: string) => ServiceContext,
   onError: (jobName: string, error: unknown) => void = (name, error) => console.error(`[plugins] job ${name} failed`, error)
 ): () => void {
   const timers = jobs.map((job) => {
     let running = false
     const tick = async () => {
-      if (running || !isPluginOn(job.plugin)) return
+      if (running || (job.plugin && !isPluginOn(job.plugin))) return
       running = true
       const ctx = contextFactory(job.name)
       // A transaction pins one connection, so the session lock and its release happen on the same one.
@@ -209,6 +218,7 @@ export function validatePlugin(plugin: ShadePlugin): void {
  * 7. MCP: `[...MCP_TOOLS, ...safe-for-ai plugin tools]`.
  * 8. Hooks: `createHookRunner(plugins, onHookError)`.
  * 9. Jobs: collected into `jobs`; the API's admin role starts them (`startPluginJobs`) — never the public role.
+ * 10. Retention: `registerRetention` for each kind, the key prefixed with the plugin name (decision 0026).
  *
  * Admin pages and sidebar entries are wired at build time by the admin's Nuxt module
  * (`apps/admin/modules/shade-plugins.ts`), not here.
@@ -257,7 +267,7 @@ export async function loadPlugins(all: readonly AnyPlugin[], options: LoadPlugin
   const routes = new Map<string, { plugin: string, route: PluginRoute }>()
   const mcpTools: McpToolSpec[] = [...MCP_TOOLS]
   const toolPlugins = new Map<string, string>()
-  const jobs: LoadedPlugins['jobs'][number][] = []
+  const jobs: BackgroundJob[] = []
   for (const plugin of plugins) {
     if (plugin.permissions) registerActions(plugin.name, plugin.permissions.actions as never[], plugin.permissions.grants as never)
     for (const block of plugin.blocks?.definitions ?? []) registerBlock(block)
@@ -270,6 +280,7 @@ export async function loadPlugins(all: readonly AnyPlugin[], options: LoadPlugin
       toolPlugins.set(tool.spec.name, plugin.name)
     }
     for (const job of plugin.jobs ?? []) jobs.push({ ...job, name: `${plugin.name}.${job.name}`, plugin: plugin.name })
+    for (const target of plugin.retention ?? []) registerRetention({ ...target, key: `${plugin.name}.${target.key}` })
   }
   catalog = plugins
 

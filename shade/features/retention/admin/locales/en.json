@@ -1,0 +1,18 @@
+{
+  "retention": {
+    "title": "Data retention",
+    "description": "Personal data is deleted automatically once it is older than this. Changes apply from the next clean-up, within the hour.",
+    "days": "day | days",
+    "defaultAndMinimum": "Default {default} days, at least {minimum}.",
+    "save": "Update retention",
+    "saved": "Retention saved",
+    "saveFailed": "Could not save the retention",
+    "kinds": {
+      "emailLog": "Email log",
+      "formSubmissions": "Form submissions",
+      "auditLog": "Audit log",
+      "analyticsVisitors": "Analytics: recognising a visitor",
+      "analyticsVisitorsHelp": "Visitors are recognised for one day only; the next day nothing is left that links visits to them."
+    }
+  }
+}

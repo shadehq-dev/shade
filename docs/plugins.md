@@ -132,6 +132,13 @@ hand-written `db.tables` instead: they are not content, are never versioned and 
 `jobs: [{ name, intervalMs, run }]` run periodically on the API's admin role (never on the public role),
 one run at a time, with a system context. Commerce uses one to release expired stock reservations.
 
+## Retention
+
+A plugin that keeps personal data declares how long (decision 0026): `retention: [{ key, label, help?,
+defaultDays, minDays, purge(db, before, now) }]`. Each kind appears in **Settings → Data retention** (key prefixed
+with the plugin name, label an admin translation key), and the core's hourly job calls `purge` with the cut-off,
+also while the plugin is off. See [features/retention.md](features/retention.md).
+
 ## Raw bodies and webhooks
 
 Routes that need the unparsed body (form-encoded webhooks, signature checks) set `rawBody: true` or `webhook`;

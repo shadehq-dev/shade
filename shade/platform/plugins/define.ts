@@ -3,6 +3,7 @@ import type { CollectionConfig } from '../../features/entries/shared'
 import type { FieldDescriptor } from '../../features/entries/shared/fields'
 import type { DataSource } from '../../features/data/server/sources'
 import type { Payment } from '../../features/payments/shared/payments'
+import type { RetentionTarget } from '../../features/retention/server/retention'
 import type { ServiceContext } from '../context'
 import type { HookHandlers } from '../hooks'
 import type { McpToolSpec } from '../../features/ai/server/mcp'
@@ -186,6 +187,13 @@ export interface ShadePlugin<N extends string = string> {
    * system actor.
    */
   jobs?: { name: string, intervalMs: number, run: (ctx: ServiceContext) => Promise<void> }[]
+
+  /**
+   * Personal data the plugin keeps, and how long (decision 0026). Each kind gets a period in Settings (its default,
+   * never below `minDays`); the core retention job calls `purge` with the cut-off, also while the plugin is off.
+   * Keys are prefixed with the plugin name (`messages` → `contact-form.messages`); labels are admin translation keys.
+   */
+  retention?: RetentionTarget[]
 }
 
 /** One finding of a plugin's `guards`. `message` is shown to the admin as is (a translation key also works). */

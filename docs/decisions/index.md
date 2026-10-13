@@ -29,3 +29,4 @@ Read these before proposing a change of direction; add a new record instead of e
 | [0022](0022-s3-with-the-aws-sdk.md) | S3 storage with the official AWS SDK | Accepted |
 | [0023](0023-licence-and-ownership.md) | Licence and ownership of SHADE's code | Proposed |
 | [0024](0024-rename-to-shade.md) | The project is renamed SHADE | Accepted |
+| [0026](0026-retention.md) | Personal data is deleted after a period per kind | Accepted |

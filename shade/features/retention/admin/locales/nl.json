@@ -1,0 +1,18 @@
+{
+  "retention": {
+    "title": "Bewaartermijnen",
+    "description": "Persoonsgegevens worden automatisch verwijderd zodra ze ouder zijn dan dit. Een wijziging geldt vanaf de volgende opschoning, binnen het uur.",
+    "days": "dag | dagen",
+    "defaultAndMinimum": "Standaard {default} dagen, minimaal {minimum}.",
+    "save": "Bewaartermijnen bijwerken",
+    "saved": "Bewaartermijnen opgeslagen",
+    "saveFailed": "De bewaartermijnen konden niet worden opgeslagen",
+    "kinds": {
+      "emailLog": "E-maillog",
+      "formSubmissions": "Formulierinzendingen",
+      "auditLog": "Auditlog",
+      "analyticsVisitors": "Statistieken: een bezoeker herkennen",
+      "analyticsVisitorsHelp": "Bezoekers worden maar één dag herkend; de dag erna is er niets meer dat bezoeken aan hen koppelt."
+    }
+  }
+}

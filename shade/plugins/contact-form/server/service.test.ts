@@ -17,6 +17,7 @@ import { updateEmailSettings } from '../../../features/email/server/email'
 import type { EmailDriver } from '../../../features/email/server/drivers/types'
 import { listPlugins, refreshPluginSwitch, setPluginEnabled, updatePluginSettings } from '../../../features/plugins/server/plugins'
 import { recipientsOf } from './notify'
+import { getRetention, purgeExpired } from '../../../features/retention/server/retention'
 import { countUnread, listSubmissions, markRead, submit } from './service'
 
 const pluginsDir = fileURLToPath(new URL('../..', import.meta.url))
@@ -145,5 +146,18 @@ describe.skipIf(!TEST_DATABASE_URL)('contact form', () => {
     const ai = context({ id: SYSTEM_ACTOR_ID, role: 'ai', name: 'Bot' })
     await expect(listSubmissions(ai, {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(markRead(admin(), '00000000-0000-4000-8000-000000000000', { read: true })).rejects.toMatchObject({ code: 'NOT_FOUND' })
+  })
+
+  it('deletes messages older than their retention period, also while the plugin is off', async () => {
+    const { kinds } = await getRetention(admin())
+    expect(kinds.find(kind => kind.key === 'contact-form.messages')).toMatchObject({ days: 365, minDays: 30, label: 'contactForm.retention.messages' })
+    const now = new Date()
+    const old = new Date(now.getTime() - 366 * 24 * 60 * 60 * 1000)
+    await test.db.insert(contactFormSubmissions).values([
+      { name: 'Oud', email: 'oud@example.org', message: 'Lang geleden', createdAt: old },
+      { name: 'Nieuw', email: 'nieuw@example.org', message: 'Net', createdAt: now }
+    ])
+    expect(await purgeExpired(admin(), now)).toMatchObject({ 'contact-form.messages': 1 })
+    expect((await test.db.select().from(contactFormSubmissions)).map(row => row.name)).toEqual(['Nieuw'])
   })
 })

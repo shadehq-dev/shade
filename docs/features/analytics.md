@@ -92,7 +92,8 @@ decisions say; it is not legal advice.
 
 **Privacy by construction**
 - No cookies, no IP address and no user agent stored. The only per-visitor data is the daily hash in
-  `analytics_seen`; rows from earlier days are deleted on each new hit.
+  `analytics_seen`; rows from earlier days are deleted on each new hit and by the hourly retention job
+  ([Data retention](retention.md)).
 - Counts are stored per day: views and visitors per day and path, and views per day and referring host.
 
 **Limits**
@@ -147,8 +148,6 @@ decisions say; it is not legal advice.
 - Decision 0012 says the hit route "always answers 204". It answers 429 when rate-limited, and a body that is not
   valid JSON makes `JSON.parse` throw in `apps/admin/server/app/app.ts`, which would give a 500 (from reading the
   code; not covered by a test).
-- Yesterday's visitor hashes are deleted only when the next hit arrives, not on a schedule: on a day without hits
-  they stay until the next one.
 - No retention limit or delete for the daily counts and referrers; they grow by one row per page per day.
 - Decision 0012 says services stay dormant and appear in the admin once switched on; the Analytics sidebar entry is
   always shown to users with `pages.read`, also while analytics is off.

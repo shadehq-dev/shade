@@ -76,7 +76,7 @@ check when they fill `updated_by` / `created_by` columns.
 `%` and `_` taken literally. Paginated: `page`, `perPage` 1–100 (default 20); the answer carries `total`.
 `sort` from the shared list query is accepted but ignored.
 
-**Retention.** None. Entries are kept forever; there is no cleanup job, age limit or delete function.
+**Retention.** Entries older than two years are deleted automatically (at least 180 days; admins can change it). See [Data retention](retention.md).
 
 **Personal data in entries.**
 - Deleting a visitor account (GDPR request) records only `Deleted a visitor account` and the visitor's id, no name
@@ -211,8 +211,6 @@ Most other actions in the tables above have no test asserting their audit entry.
 ## Open points
 
 - **No Audit screen** in the admin. Admins can only read the log through `GET /api/audit` or in the database.
-- **No retention or cleanup.** The table grows forever, and personal data in it (emails, a customer's name on a
-  canceled appointment, refund reasons, sign-in IP addresses) is never removed. Worth a decision for GDPR.
 - **Action names are inconsistent:**
   - unpublish is recorded as `collections.<slug>.publish` (only the summary says "Unpublished");
   - restoring a version is recorded as `update` (only `meta.restoredFrom` tells);

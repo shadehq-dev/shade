@@ -129,7 +129,7 @@ example the visitor's name ("New message from Ann via …") or an order number.
 **Rate and size limits.** The email service has none of its own beyond the message limits above. Rate limits on
 public forms, if any, belong to those features.
 
-**Retention.** The log is never pruned: there is no retention period or cleanup job.
+**Retention.** Log entries older than 90 days are deleted automatically (at least 7; admins can change it). See [Data retention](retention.md).
 
 ## For developers
 
@@ -176,8 +176,6 @@ Wrap it in `try/catch` when the visitor's action must succeed regardless (as eve
 
 ## Open points
 
-- **No log retention.** `email_log` grows forever and holds recipient addresses (and sometimes names in subjects).
-  For GDPR a retention period or cleanup job would be expected; none exists.
 - **The log screen shows only the 20 newest entries.** The API pages (`page`, `perPage`), but the screen has no
   pagination or filter.
 - **Error text is only a tooltip** on the status badge, which is hard to find and not reachable by touch.

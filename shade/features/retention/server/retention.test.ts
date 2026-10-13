@@ -1,0 +1,106 @@
+import { randomUUID } from 'node:crypto'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ServiceContext } from '../../../platform/context'
+import { tables } from '../../../platform/db'
+import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../platform/db/testing'
+import { noopHooks } from '../../../platform/hooks'
+import { listAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
+import { getRetention, purgeExpired, registerRetention, updateRetention } from './retention'
+
+const DAY = 24 * 60 * 60 * 1000
+const NOW = new Date('2026-10-12T10:00:00Z')
+const daysAgo = (days: number) => new Date(NOW.getTime() - days * DAY)
+
+describe.skipIf(!TEST_DATABASE_URL)('retention', () => {
+  let test: TestDatabase
+
+  beforeAll(async () => {
+    test = await createTestDatabase()
+  })
+  afterAll(async () => {
+    await test.drop()
+  })
+  beforeEach(async () => {
+    for (const table of [tables.emailLog, tables.formSubmissions, tables.auditLog, tables.analyticsSeen, tables.serviceSettings]) await test.db.delete(table)
+  })
+
+  const ctx = (role: 'admin' | 'editor' = 'admin', name = 'Admin'): ServiceContext => ({
+    db: test.db,
+    actor: { id: SYSTEM_ACTOR_ID, role, name },
+    via: 'cli',
+    get storage(): never {
+      throw new Error('unused')
+    },
+    deploy: { request: () => {}, flush: async () => {} },
+    hooks: noopHooks
+  })
+
+  const email = (createdAt: Date) => test.db.insert(tables.emailLog).values({ to: ['ann@example.org'], subject: 'Hallo Ann', source: 'test', status: 'sent', createdAt })
+  const submission = (createdAt: Date) => test.db.insert(tables.formSubmissions).values({ formId: randomUUID(), answers: [{ id: 'name', label: 'Naam', value: 'Ann' }], createdAt })
+  const audit = (createdAt: Date) => test.db.insert(tables.auditLog).values({ action: 'users.login', targetType: 'user', summary: 'Signed in', via: 'admin', createdAt })
+
+  it('lists every kind with its period, default and minimum', async () => {
+    const { kinds } = await getRetention(ctx())
+    expect(kinds.map(kind => kind.key)).toEqual(expect.arrayContaining(['email-log', 'form-submissions', 'audit-log', 'analytics-visitors']))
+    expect(kinds.find(kind => kind.key === 'email-log')).toMatchObject({ days: 90, defaultDays: 90, minDays: 7, fixed: false })
+    expect(kinds.find(kind => kind.key === 'analytics-visitors')).toMatchObject({ days: 1, fixed: true })
+  })
+
+  it('lets admins change periods, never below the minimum, and audits the change', async () => {
+    await expect(updateRetention(ctx('editor'), { days: { 'email-log': 30 } })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(updateRetention(ctx(), { days: { 'email-log': 3 } })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'days.email-log' }] })
+    await expect(updateRetention(ctx(), { days: { nope: 30 } })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(updateRetention(ctx(), { days: { 'analytics-visitors': 30 } })).rejects.toMatchObject({ code: 'VALIDATION' })
+
+    const { kinds } = await updateRetention(ctx(), { days: { 'email-log': 30 } })
+    expect(kinds.find(kind => kind.key === 'email-log')).toMatchObject({ days: 30, defaultDays: 90 })
+    const [entry] = (await listAudit(ctx(), { action: 'settings.update' })).items
+    expect(entry).toMatchObject({ targetId: 'retention', meta: { changed: { 'email-log': { from: 90, to: 30 } } } })
+  })
+
+  it('deletes what is older than its period, keeps the rest, and audits the count', async () => {
+    await email(daysAgo(91))
+    await email(daysAgo(89))
+    await submission(daysAgo(400))
+    await submission(daysAgo(300))
+    await audit(daysAgo(800))
+    await audit(daysAgo(10))
+    await test.db.insert(tables.analyticsSeen).values([
+      { day: '2026-10-11', hash: 'yesterday', path: '' },
+      { day: '2026-10-12', hash: 'today', path: '' }
+    ])
+
+    const deleted = await purgeExpired(ctx('admin', 'retention.purge'), NOW)
+    expect(deleted).toEqual({ 'email-log': 1, 'form-submissions': 1, 'audit-log': 1, 'analytics-visitors': 1 })
+    expect(await test.db.$count(tables.emailLog)).toBe(1)
+    expect(await test.db.$count(tables.formSubmissions)).toBe(1)
+    expect((await test.db.select().from(tables.analyticsSeen)).map(row => row.hash)).toEqual(['today'])
+
+    const purges = (await listAudit(ctx(), { action: 'retention.purge' })).items
+    expect(purges.map(item => item.targetId).sort()).toEqual(['analytics-visitors', 'audit-log', 'email-log', 'form-submissions'])
+    expect(purges.find(item => item.targetId === 'email-log')).toMatchObject({ actorName: 'retention.purge', via: 'cli', meta: { count: 1, days: 90 } })
+
+    // A second run finds nothing more.
+    expect(await purgeExpired(ctx('admin', 'retention.purge'), NOW)).toEqual({})
+  })
+
+  it('follows a changed period, and keeps going when one kind fails', async () => {
+    await email(daysAgo(40))
+    await updateRetention(ctx(), { days: { 'email-log': 30 } })
+    const broken = async (): Promise<number> => {
+      throw new Error('boom')
+    }
+    registerRetention({ key: 'test.broken', label: 'x', defaultDays: 1, minDays: 1, purge: broken })
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      expect(await purgeExpired(ctx(), NOW)).toEqual({ 'email-log': 1 })
+      expect(error).toHaveBeenCalledTimes(1)
+    } finally {
+      error.mockRestore()
+    }
+  })
+
+  it('is only for admins and the system', async () => {
+    await expect(purgeExpired(ctx('editor'), NOW)).rejects.toMatchObject({ code: 'FORBIDDEN' })
+  })
+})

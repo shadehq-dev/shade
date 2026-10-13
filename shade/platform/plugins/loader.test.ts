@@ -12,6 +12,7 @@ import type { ServiceContext } from '../context'
 import { can, listActions, resetPermissions } from '../permissions'
 import type { ShadePlugin } from './define'
 import { loadPlugins, matchPluginRoute, startPluginJobs, validatePlugin } from './loader'
+import { setPluginSwitch } from './switch'
 
 const pluginsDir = fileURLToPath(new URL('./fixtures', import.meta.url))
 const unusedDb = {} as never
@@ -253,6 +254,27 @@ describe('startPluginJobs', () => {
       await vi.advanceTimersByTimeAsync(500)
       expect(runs).toBe(2)
     } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('runs core jobs, which belong to no plugin, while the jobs of a switched-off plugin wait', async () => {
+    vi.useFakeTimers()
+    setPluginSwitch(['demo'], [])
+    try {
+      const fakeDb = { transaction: async (work: (tx: unknown) => Promise<void>) => work({ execute: async () => [{ locked: true }] }) }
+      const core = vi.fn(async () => {})
+      const plugin = vi.fn(async () => {})
+      const stop = startPluginJobs([
+        { name: 'retention.purge', intervalMs: 100, run: core },
+        { name: 'demo.job', plugin: 'demo', intervalMs: 100, run: plugin }
+      ], () => ({ db: fakeDb }) as unknown as ServiceContext)
+      await vi.advanceTimersByTimeAsync(100)
+      expect(core).toHaveBeenCalledTimes(1)
+      expect(plugin).not.toHaveBeenCalled()
+      stop()
+    } finally {
+      setPluginSwitch([], [])
       vi.useRealTimers()
     }
   })
