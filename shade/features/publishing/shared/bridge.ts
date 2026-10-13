@@ -58,7 +58,12 @@ export const AdminToPreviewMessage = z.discriminatedUnion('type', [
    * The theme editor's unsaved tokens: the preview applies them as CSS variables on top of the saved theme.
    * Validated with `ThemeTokens`, whose hex and font patterns keep the generated CSS injection-safe.
    */
-  z.object({ ...envelope, type: z.literal('theme'), theme: ThemeTokens })
+  z.object({ ...envelope, type: z.literal('theme'), theme: ThemeTokens }),
+  /**
+   * A renewed preview token (the link's lasts 10 minutes): the preview renders its next fragments with it, without
+   * reloading. An older bridge ignores this message, so it needs no new protocol version.
+   */
+  z.object({ ...envelope, type: z.literal('token'), token: z.string().min(1).max(2000) })
 ])
 export type AdminToPreviewMessage = z.infer<typeof AdminToPreviewMessage>
 

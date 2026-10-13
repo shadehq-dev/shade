@@ -6,14 +6,13 @@ type Device = 'desktop' | 'tablet' | 'mobile'
 /**
  * Center panel: the site's /preview page in an iframe, with a device-width toggle.
  *
- * TODO(05-visual-editor):
- * - `src` is a preview link from POST /api/pages/:id/preview. Tokens last 10 minutes: refresh the link
- *   before expiry (the iframe keeps working after load; only reloads need a fresh token).
- * - Listen to `message` events: accept only `event.origin === siteOrigin` and
- *   `event.source === iframe.contentWindow`, parse with `PreviewToAdminMessage`, then:
- *   ready → send select + update (unsaved content); select → editor.select; hover → editor.hover;
- *   reorder → editor.move; scroll-sync → highlight in the outline.
- * - Watch editor selection/hover/tree → `send(...)` (debounce `update` ~150 ms).
+ * - `src` is a preview link from POST /api/pages/:id/preview. Its token lasts 10 minutes; the page editor sends a
+ *   renewed one over the bridge (`token`) a minute before it expires, so live updates keep working without a reload
+ *   (pages/[id].vue).
+ * - Messages from the preview are handled in useEditorPreview: only `event.origin === siteOrigin` and
+ *   `event.source === iframe.contentWindow`, parsed with `PreviewToAdminMessage` (ready, select, hover; reorder and
+ *   scroll-sync are not used yet).
+ * - Editor selection/hover/tree → `send(...)` (`update` debounced ~150 ms).
  */
 const props = defineProps<{
   /** Preview URL including the token; `null` while loading. */

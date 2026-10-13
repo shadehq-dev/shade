@@ -148,7 +148,9 @@ Not deploying: saving drafts, media uploads and deletions, renaming a media file
 - The system actor (CLI, jobs) is not stored as the requester; the first real user of the burst is.
 - On shutdown the CMS fires a pending burst before closing. Requesting a deploy never fails the change that caused it.
 - **Preview links** last 10 minutes. They are signed with `APP_SECRET` (HMAC-SHA256, at least 32 characters) and name
-  one page version and optionally a language. A tampered, foreign, malformed or expired token is refused.
+  one page version and optionally a language. A tampered, foreign, malformed or expired token is refused. The page
+  editor gets a new link a minute before its link expires and passes the token to the preview over the bridge
+  (`token`), so live updates keep working without reloading it.
 - A preview link is made for a given version or the latest one ("Save a draft first" when there is none). The language
   must be one of the site's languages; hidden languages can be previewed.
 - An item template's preview shows the newest published item of its collection, or empty bindings when there is none.
@@ -209,8 +211,5 @@ Not deploying: saving drafts, media uploads and deletions, renaming a media file
 - A deploy row stays `pending` if the CMS process stops during the webhook call; the sidebar would keep polling.
 - Requests made while no webhook is set are dropped, not remembered.
 - The 2-minute cap (`maxWaitMs`) has no environment variable; only the debounce does (`DEPLOY_DEBOUNCE_MS`).
-- A preview link expires after 10 minutes and the editor only fetches a new one on load or language change. After
-  that, live updates fail silently (`/preview/fragment` answers `401`, the bridge skips it) until the editor is
-  reopened. Unverified in a browser.
 - No Playwright test covers the sidebar deploy status or **Deploy now**.
 - Stale comment in `apps/admin/server/app/runtime.ts`: the logging fallback says deploys are "phase 04".

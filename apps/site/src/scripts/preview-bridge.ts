@@ -168,6 +168,9 @@ function handleMessage(event: MessageEvent): void {
     case 'theme':
       applyTheme(themeToCss(message.theme))
       break
+    case 'token':
+      token = message.token
+      break
   }
 }
 
@@ -175,6 +178,8 @@ function handleMessage(event: MessageEvent): void {
 
 let inFlight = false
 let queued: { content: unknown, media: unknown } | null = null
+/** The preview token: from the page's URL, then renewed by the editor (`token` message) before it expires. */
+let token = new URL(location.href).searchParams.get('token')
 
 /** Renders unsaved content on the server and swaps it in; the newest content wins, one request at a time. */
 async function render(content: unknown, media: unknown): Promise<void> {
@@ -185,7 +190,6 @@ async function render(content: unknown, media: unknown): Promise<void> {
     while (queued) {
       const next = queued
       queued = null
-      const token = new URL(location.href).searchParams.get('token')
       const response = await fetch('/preview/fragment', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },

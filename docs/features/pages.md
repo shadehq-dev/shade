@@ -245,10 +245,6 @@ The header and footer are not blocks on a page; they are edited separately ([lay
 
 ## Open points
 
-- **Preview token expiry**: the iframe's token lasts 10 minutes and is only renewed on load and on a language switch.
-  After that, live updates are refused by `/preview/fragment` (401) and the bridge drops them silently, so the
-  preview stops following edits until the editor is reloaded. A stale TODO in `VisualPreview.vue` still mentions
-  refreshing the link.
 - **Unused bridge messages**: the site sends `reorder` and `scroll-sync`, but the admin ignores both (no drag and
   drop in the preview, no outline highlight on scroll).
 - **Removing containers**: the inspector's Remove asks before removing a block with children; the outline menu's
