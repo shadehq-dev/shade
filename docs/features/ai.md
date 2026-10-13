@@ -58,7 +58,7 @@ only when the plugin is on and marks them `safe-for-ai`.
 | `update_block_props` | Changes some props of a block in a draft (shallow merge) | `pages.update` |
 | `move_block` | Moves a block (with its children) within the same draft | `pages.update` |
 | `remove_block_from_draft` | Removes a block (with its children) from the draft; marked destructive for the client | `pages.update` |
-| `set_alt_text` | Sets an image's alt text (1–300 characters), nothing else | `media.update` |
+| `set_alt_text` | Sets an image's alt text (1–300 characters), nothing else; not for images on the live site | `media.update` |
 
 **Collections** (`shade/features/ai/server/mcp/collection-tools.ts`): only for collections with the `ai` option
 (`ai: { read, write }`, see [Collections and entries](collections.md)) **and** the matching
@@ -96,7 +96,10 @@ So the AI:
 - cannot upload files;
 - cannot change the navigation, footer, theme or settings;
 - may change only the alt text of an image: the media service refuses focal point or filename changes from an
-  AI user with FORBIDDEN.
+  AI user with FORBIDDEN;
+- may only describe images that published content does not use yet. Alt text has no drafts, so a change on a live
+  image would reach the site with the next deploy without a person publishing it; those are refused with CONFLICT
+  ("This image is on the live site…") and a person sets their alt text.
 
 ## In the admin
 
@@ -185,9 +188,6 @@ Nothing directly: AI changes are drafts and reach the site only when a person pu
 
 ## Open points
 
-- **Alt text can change the live site.** `updateMedia` requests a deploy when an image used by published content
-  gets new alt text, so `set_alt_text` can change the website without a person publishing. This contradicts
-  "the live site never changes until a human publishes" in [../mcp.md](../mcp.md).
 - **AI changes covers pages only.** Entries an AI created or updated (e.g. products) do not appear on the AI
   changes screen; they are only visible in the entry history and the audit log.
 - `get_page`'s comment says to pass `draftVersionId` back through the write tools, but the write tools take no

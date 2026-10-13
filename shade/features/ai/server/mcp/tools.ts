@@ -241,7 +241,7 @@ export const removeBlockFromDraftTool = defineTool({
 
 export const setAltTextTool = defineTool({
   name: 'set_alt_text',
-  description: 'Set the alt text of an image: a concise description of what it shows (not "image of"), max 300 characters.',
+  description: 'Set the alt text of an image that is not on the live site yet: a concise description of what it shows (not "image of"), max 300 characters. Images used by published content are refused (CONFLICT): a person sets theirs.',
   action: 'media.update',
   readOnly: false,
   input: z.object({ mediaId: Id, alt: z.string().trim().min(1).max(300) }),

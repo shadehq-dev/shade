@@ -36,7 +36,7 @@ in an S3-compatible bucket, whichever the instance is set up for.
 | --- | --- | --- |
 | See the library, usage, pick media | `media.read` | admin, editor, ai |
 | Upload | `media.upload` | admin, editor |
-| Change alt text | `media.update` | admin, editor, ai |
+| Change alt text | `media.update` | admin, editor, ai (only images not used by published content) |
 | Change focal point or name | `media.update` | admin, editor (ai: refused, alt text only) |
 | Delete | `media.delete` | admin, editor |
 
