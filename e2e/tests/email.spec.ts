@@ -18,5 +18,17 @@ test('sets up email, and a failed test shows in the log', async ({ page }) => {
   await page.getByLabel('Send a test to').fill('admin@voorbeeld.test')
   await page.getByRole('button', { name: 'Send test' }).click()
   await expect(page.getByText('The test email could not be sent').first()).toBeVisible({ timeout: 30_000 })
-  await expect(page.getByRole('row', { name: /SHADE test email/ })).toContainText('Failed')
+  const row = page.getByRole('row', { name: /SHADE test email/ })
+  await expect(row).toContainText('Failed')
+  // What went wrong is shown as text, and the source is named.
+  await expect(row).toContainText('Test email')
+  await expect(row.getByTestId('email-error')).not.toBeEmpty()
+
+  // The log filters by status.
+  await page.getByRole('combobox', { name: 'Status' }).click()
+  await page.getByRole('option', { name: 'Sent' }).click()
+  await expect(page.getByRole('row', { name: /SHADE test email/ })).toHaveCount(0)
+  await page.getByRole('combobox', { name: 'Status' }).click()
+  await page.getByRole('option', { name: 'Failed' }).click()
+  await expect(page.getByRole('row', { name: /SHADE test email/ })).toBeVisible()
 })

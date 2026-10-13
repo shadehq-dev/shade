@@ -9,6 +9,7 @@ import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { createBrevoDriver } from './drivers/brevo'
 import type { EmailDriver } from './drivers/types'
 import { getEmailSettings, isEmailConfigured, listEmailLog, retryEmails, sendEmail, sendTestEmail, updateEmailSettings } from './email'
+import { updateVisitorAccountSettings } from '../../visitors/server/visitors'
 
 describe('Brevo driver', () => {
   it('posts the message to the API with the key, and reports refusals', async () => {
@@ -140,5 +141,46 @@ describe.skipIf(!TEST_DATABASE_URL)('email service', () => {
     expect(gaveUp).toMatchObject({ status: 'failed', attempts: 6, message: null, nextAttemptAt: null })
     expect((await listEmailLog(context(), {})).items.find(item => item.subject === 'Je bestelling')).toMatchObject({ status: 'failed', attempts: 6 })
     await expect(retryEmails(context('editor'))).rejects.toMatchObject({ code: 'FORBIDDEN' })
+  })
+
+  it('logs mails refused before sending, and filters the log by status', async () => {
+    await expect(sendEmail(context(), { to: ['ann@example.org'], subject: 'Nieuw bericht', text: 'y' }, 'forms')).rejects.toMatchObject({ code: 'CONFLICT' })
+    await updateEmailSettings(context(), { ...settings, smtpPassword: 'geheim123' })
+    await expect(sendEmail(context(), { to: ['geen adres'], subject: 'Kapot', text: 'y' }, 'forms')).rejects.toMatchObject({ code: 'VALIDATION' })
+    failWith = 'Connection refused'
+    await sendEmail(context(), { to: ['bob@example.org'], subject: 'Later', text: 'y' }, 'forms')
+
+    const failed = (await listEmailLog(context(), { status: 'failed' })).items
+    expect(failed.map(entry => [entry.subject, entry.error])).toEqual([
+      ['Kapot', expect.stringContaining('Invalid input')],
+      ['Nieuw bericht', 'Email is not set up']
+    ])
+    const waiting = (await listEmailLog(context(), { status: 'retrying' })).items
+    expect(waiting).toMatchObject([{ subject: 'Later', nextAttemptAt: expect.any(String) }])
+    expect((await listEmailLog(context(), { status: 'sent' })).items).toEqual([])
+  })
+
+  it('refuses to switch email off while visitor accounts or a plugin need it (decision 6)', async () => {
+    await updateEmailSettings(context(), { ...settings, smtpPassword: 'geheim123' })
+    await updateVisitorAccountSettings(context(), { enabled: true })
+    // Brevo without a key cannot send: refused, and the settings stay as they were.
+    await expect(updateEmailSettings(context(), { ...settings, driver: 'brevo' })).rejects.toMatchObject({ code: 'CONFLICT', message: 'Email is still needed by visitor accounts: switch them off first' })
+    expect((await getEmailSettings(context())).configured).toBe(true)
+    // Other changes that keep it working are fine.
+    expect((await updateEmailSettings(context(), { ...settings, fromName: 'Voorbeeld Fietsenstalling' })).configured).toBe(true)
+  })
+
+  it('says when a stored secret can no longer be opened', async () => {
+    await updateEmailSettings(context(), { ...settings, driver: 'brevo', brevoApiKey: 'xkeysib' })
+    // The server's APP_SECRET changed: the vault cannot open the stored key any more.
+    const otherVault = Object.create(context(), { vault: { value: createVault('another-secret-that-is-long-enough-to-use') } }) as ServiceContext
+    expect(await getEmailSettings(otherVault)).toMatchObject({ configured: false, secretUnreadable: true, secrets: { brevoApiKey: true } })
+  })
+
+  it('writes the test email in the language of the admin who sends it', async () => {
+    await updateEmailSettings(context(), { ...settings, smtpPassword: 'geheim123' })
+    const [dutch] = await test.db.insert(tables.users).values({ email: 'anna@example.org', name: 'Anna', role: 'admin', locale: 'nl' }).returning()
+    await sendTestEmail(Object.create(context(), { actor: { value: { id: dutch!.id, role: 'admin', name: 'Anna' } } }) as ServiceContext, { to: 'anna@example.org' })
+    expect(sent[0]).toMatchObject({ subject: 'SHADE-testmail', text: 'Dit is een testmail van je SHADE-site. E-mail werkt.' })
   })
 })

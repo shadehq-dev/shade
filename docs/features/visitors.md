@@ -140,6 +140,17 @@ belongs to the site's own domain and reaches the island renderer.
   (`shade/features/pages/server/pages.ts`). Analytics does not count `/account` (`analytics.ts`).
 - **Languages**: the account page is built per visible language, and emails use the language of the page the
   visitor came from (known issue 3.7).
+- **Export and deletion per person** go by email address on the admin's *Personal data* screen (account, form
+  submissions, emails, and the plugins' data); see [Personal data](privacy.md). Visitors delete their own account
+  on the site (*Delete account*); that needs a sign-in younger than an hour or the password (`freshAge`), and is
+  audited like an admin's delete, without the address.
+- **No plugin uses visitor accounts yet** (order history, "my bookings"): decision 0014 keeps them, and on-demand
+  routes, for when one needs them. Core's Account block is the personal block today; it is offered and rendered
+  only while accounts are on (decision 22).
+- **Personal blocks get no media or links** (`PersonalBlock.astro` renders with empty maps). Fine for the Account
+  block; a personal block with images or internal links would need them.
+- **The visitor URL.** Visitor emails link to `SHADE_VISITOR_URL` (else `PUBLIC_URL`), and the sign-in cookie is
+  set there, so it must be on the site's host. The CMS warns at start when it is not.
 
 ## For developers
 
@@ -187,23 +198,13 @@ belongs to the site's own domain and reaches the island renderer.
 - `e2e/site-tests/a11y.spec.ts`: `/account` meets WCAG 2.1 AA.
 - `apps/admin/server/app/app.test.ts`: the admin role does not serve visitor routes; CORS preflight for visitor
   routes only from the site origin.
+- `visitors.test.ts` also: a visitor deletes their own account (with the password once the sign-in is older than an
+  hour), audited without the address.
+- `apps/admin/server/app/app.test.ts`: the start-up warning when visitor links would not go to the site.
 
 ## Open points
 
-- **Export and deletion per person** go by email address on the admin's *Personal data* screen (account, form
-  submissions, emails, and the plugins' data). Visitors can't download their own data on the site. See [Personal data](privacy.md).
-- **No plugin uses visitor accounts yet** (order history, "my bookings", member pages): decision 0014 keeps
-  them, and on-demand routes, for when a plugin needs them. Core's Account block is the personal block today.
 - **Admins cannot help a visitor** beyond deleting: no resending the confirmation email, no confirming an address by
   hand, no seeing or ending sessions, no editing a name or address.
-- **Self-deletion is not audited**, unlike an admin's delete (Better Auth's `delete-user` runs outside SHADE's
-  services). Whether Better Auth also asks for a recent session on that endpoint is not checked here.
-- **Account block when accounts are off**: the block still invites visitors to sign in, and `/account` then says
-  accounts are not available. Nothing warns the editor.
-- **Email links follow `SHADE_VISITOR_URL`**, which must be set on the API to the same value as the site's (the
-  site's domain in the documented deployment). Left empty on the API while the site uses its own domain, the
-  links go to the CMS address again. The full path (link → site's Caddy → API → cookie on the site) has not been
-  tried on a real Coolify deployment yet.
-- **Personal blocks get no media or links**: `PersonalBlock.astro` renders with empty `media` and `links` maps. Fine
-  for Account; a future personal block with images or internal links would need them.
-- **Coolify routing** for `/api/visitor/*` is still to do ([../roadmap.md](../roadmap.md)).
+- **Coolify routing** for `/api/visitor/*` is still to do ([../roadmap.md](../roadmap.md)); the full path (link →
+  site's Caddy → API → cookie on the site) has not been tried on a real Coolify deployment yet.

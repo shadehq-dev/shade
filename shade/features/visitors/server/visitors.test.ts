@@ -1,3 +1,4 @@
+import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../platform/context'
 import { tables } from '../../../platform/db'
@@ -66,6 +67,23 @@ describe.skipIf(!TEST_DATABASE_URL)('visitor accounts', () => {
     const signedIn = await post('/sign-in/email', { email: 'ann@example.org', password: 'een-lang-wachtwoord' })
     expect(signedIn.ok).toBe(true)
     expect(cookiesOf(signedIn)).toMatch(/^shade_visitor\.session_token=/)
+  })
+
+  it('lets visitors delete their own account, audited; a stale session needs the password', async () => {
+    await post('/sign-up/email', { name: 'Ann', email: 'ann@example.org', password: 'een-lang-wachtwoord' })
+    await get(new URL(mails[0]!.url).pathname.replace('/api/visitor/auth', '') + new URL(mails[0]!.url).search)
+    const cookie = cookiesOf(await post('/sign-in/email', { email: 'ann@example.org', password: 'een-lang-wachtwoord' }))
+
+    // A session signed in two hours ago is not fresh: deleting needs the password then.
+    await test.db.update(tables.visitorSessions).set({ createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000) })
+    expect((await post('/delete-user', {}, { cookie })).ok).toBe(false)
+    expect(await test.db.$count(tables.visitors)).toBe(1)
+    expect((await post('/delete-user', { password: 'een-lang-wachtwoord' }, { cookie })).ok).toBe(true)
+    expect(await test.db.$count(tables.visitors)).toBe(0)
+
+    const [entry] = await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.targetType, 'visitor'))
+    expect(entry).toMatchObject({ summary: 'A visitor deleted their own account', via: 'api', actorId: null })
+    expect(JSON.stringify(entry)).not.toContain('ann@example.org')
   })
 
   it('resets a forgotten password by email', async () => {
