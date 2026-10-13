@@ -71,10 +71,10 @@ export function createMollieProvider(options: MollieOptions): PaymentProvider {
     },
 
     async getPayment(providerPaymentId) {
-      const payment = await call<{ status: string, amount: { currency: string, value: string } }>('GET', `/payments/${encodeURIComponent(providerPaymentId)}`)
+      const payment = await call<{ status: string, amount: { currency: string, value: string }, amountRefunded?: { value: string } }>('GET', `/payments/${encodeURIComponent(providerPaymentId)}`)
       const status = STATUSES[payment.status]
       if (!status) throw new Error(`Unknown Mollie payment status: ${payment.status}`)
-      return { status, amountCents: fromMollieAmount(payment.amount.value), currency: payment.amount.currency }
+      return { status, amountCents: fromMollieAmount(payment.amount.value), currency: payment.amount.currency, refundedCents: payment.amountRefunded ? fromMollieAmount(payment.amountRefunded.value) : 0 }
     },
 
     async refund(providerPaymentId, amountCents, reason) {

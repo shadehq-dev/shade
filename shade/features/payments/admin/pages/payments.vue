@@ -5,37 +5,65 @@ import type { Paginated } from '../../../../platform/common'
 
 /**
  * The payments service (decisions 0006, 0012): the Mollie API key plugins take payments with, whether payments
- * run in test mode, and the payments taken. The key is never shown: the field says whether one is stored;
- * typing replaces it.
+ * run in test mode, and the payments taken (filtered by status and plugin). The key is never shown: the field says
+ * whether one is stored; typing replaces it, *Remove key* removes it. Replacing or removing the key while payments
+ * still need it (open ones, paid ones not fully refunded: `needKey`) warns first (decision 3).
  */
 const { t, locale } = useI18n()
 const can = useCan()
 const toast = useToast()
+const confirm = useConfirm()
 useSeoMeta({ title: () => t('payments.title') })
 
 const { data: view, refresh } = await useFetch<PaymentSettingsView>('/api/payments/settings')
 const page = ref(1)
-const { data: list } = await useFetch<Paginated<Payment>>('/api/payments', {
-  query: { page, perPage: 20 },
+const status = ref<'all' | Payment['status']>('all')
+const source = ref('')
+watch([status, source], () => {
+  page.value = 1
+})
+const { data: list, refresh: refreshList } = await useFetch<Paginated<Payment>>('/api/payments', {
+  query: computed(() => ({ page: page.value, perPage: 20, ...(status.value === 'all' ? {} : { status: status.value }), ...(source.value.trim() ? { source: source.value.trim() } : {}) })),
   default: () => ({ items: [], total: 0, page: 1, perPage: 20 })
 })
+const statusItems = computed(() => [{ label: t('payments.filters.allStatuses'), value: 'all' }, ...(['open', 'pending', 'paid', 'failed', 'canceled', 'expired'] as const).map(value => ({ label: t(`payments.status.${value}`), value }))])
 
 const apiKey = ref('')
 const saving = ref(false)
 const readonly = computed(() => !can('settings.update'))
 
-async function save() {
+/** Payments that still need the stored key: replacing or removing it asks first (decision 3). */
+const needKey = computed(() => (view.value?.secrets.mollieApiKey ? view.value.needKey : 0))
+const keyRisky = () => !needKey.value || confirm({
+  title: t('payments.needKey.title'),
+  description: t('payments.needKey.description', { count: needKey.value }, needKey.value),
+  confirmLabel: t('payments.needKey.confirm'),
+  danger: true
+})
+
+async function send(mollieApiKey: string | null | undefined) {
   saving.value = true
   try {
-    await $fetch('/api/payments/settings', { method: 'PUT', body: { provider: 'mollie', ...(apiKey.value ? { mollieApiKey: apiKey.value } : {}) } })
+    await $fetch('/api/payments/settings', { method: 'PUT', body: { provider: 'mollie', ...(mollieApiKey !== undefined ? { mollieApiKey } : {}) } })
     apiKey.value = ''
-    await refresh()
-    toast.add({ title: t('payments.saved'), color: 'success' })
+    await Promise.all([refresh(), refreshList()])
+    toast.add({ title: mollieApiKey === null ? t('payments.keyRemoved') : t('payments.saved'), color: 'success' })
   } catch (error) {
     toast.add({ title: t('payments.saveFailed'), description: apiErrorMessage(error), color: 'error' })
   } finally {
     saving.value = false
   }
+}
+
+async function save() {
+  if (apiKey.value && !(await keyRisky())) return
+  await send(apiKey.value || undefined)
+}
+
+async function removeKey() {
+  if (!(await confirm({ title: t('payments.remove.title'), description: t('payments.remove.description'), confirmLabel: t('payments.remove.confirm'), danger: true }))) return
+  if (!(await keyRisky())) return
+  await send(null)
 }
 
 const euros = (cents: number) => new Intl.NumberFormat(locale.value, { style: 'currency', currency: 'EUR' }).format(cents / 100)
@@ -98,14 +126,34 @@ const columns = computed<TableColumn<Payment>[]>(() => [
         <UPageCard :title="t('payments.mollie')" :description="t('payments.mollieHelp')" variant="subtle">
           <fieldset :disabled="readonly">
             <UFormField :label="t('payments.apiKey')" :help="view?.secrets.mollieApiKey ? t('payments.keySaved') : t('payments.keyHelp')">
-              <UInput
-                v-model="apiKey"
-                type="password"
-                autocomplete="off"
-                :placeholder="view?.secrets.mollieApiKey ? '••••••••' : 'test_…'"
-                class="w-full font-mono"
-              />
+              <div class="flex gap-2">
+                <UInput
+                  v-model="apiKey"
+                  type="password"
+                  autocomplete="off"
+                  :placeholder="view?.secrets.mollieApiKey ? '••••••••' : 'test_…'"
+                  class="w-full font-mono"
+                />
+                <UButton
+                  v-if="view?.secrets.mollieApiKey"
+                  :label="t('payments.remove.button')"
+                  color="neutral"
+                  variant="outline"
+                  :disabled="saving"
+                  @click="removeKey"
+                />
+              </div>
             </UFormField>
+            <UAlert
+              v-if="apiKey && needKey"
+              class="mt-3"
+              color="warning"
+              variant="subtle"
+              icon="i-lucide-triangle-alert"
+              :title="t('payments.needKey.title')"
+              :description="t('payments.needKey.description', { count: needKey }, needKey)"
+              data-testid="payments-need-key"
+            />
           </fieldset>
         </UPageCard>
 
@@ -113,6 +161,20 @@ const columns = computed<TableColumn<Payment>[]>(() => [
           <h2 class="font-semibold text-highlighted">
             {{ t('payments.list.title') }}
           </h2>
+          <div class="flex flex-wrap gap-2">
+            <USelect
+              v-model="status"
+              :items="statusItems"
+              :aria-label="t('payments.list.status')"
+              class="w-48"
+            />
+            <UInput
+              v-model="source"
+              :placeholder="t('payments.filters.plugin')"
+              :aria-label="t('payments.list.source')"
+              class="w-48"
+            />
+          </div>
           <UTable :data="list.items" :columns="columns" :empty="t('payments.list.empty')" />
           <UPagination
             v-if="list.total > list.perPage"

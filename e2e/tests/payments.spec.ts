@@ -19,3 +19,18 @@ test('sets up payments with a Mollie test key', async ({ page }) => {
   expect(JSON.stringify(settings)).not.toContain(key)
   await expect(page.getByRole('link', { name: 'Payments' }).first()).toBeVisible()
 })
+
+test('filters payments, and removes the key', async ({ page }) => {
+  await page.goto('/payments')
+  await page.getByRole('combobox', { name: 'Status' }).click()
+  await page.getByRole('option', { name: 'Paid' }).click()
+  await expect(page.getByText('No payments yet.')).toBeVisible()
+  await page.getByRole('textbox', { name: 'Plugin' }).fill('commerce')
+
+  // Removing asks first; afterwards payments are off until a key is entered again.
+  await page.getByRole('button', { name: 'Remove key' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Remove key' }).click()
+  await expect(page.getByText('The API key is removed').first()).toBeVisible()
+  await expect(page.getByTestId('payments-mode')).toHaveText('Not set up')
+  expect((await (await page.request.get('/api/payments/settings')).json()).secrets).toEqual({ mollieApiKey: false })
+})
