@@ -260,6 +260,8 @@ The header and footer are not blocks on a page; they are edited separately ([lay
   conflict when another tab saved first, resolved with *Overwrite with mine*; the canonical URL and the *Changed
   since publishing* filter.
 
+**Planned** ([roadmap](../roadmap.md), step 14): scheduled publishing, review workflows and releases.
+
 ## Open points
 
-- Planned: scheduled publishing, review workflows and releases ([../roadmap.md](../roadmap.md), section 14).
+None known.

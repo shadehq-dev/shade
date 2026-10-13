@@ -205,6 +205,9 @@ Both style themselves only with theme CSS variables. Header and footer are not i
 - `shade/features/pages/server/pages.test.ts`: a navigation with dropdown items and a button is published in the
   public shape, so the collection definitions still match `NavigationContent` / `FooterContent`.
 
+**By design** ([decision 0008](../decisions/0008-layout-in-visual-builder.md), "Revisit when"): one menu and one
+footer per site.
+
 ## Open points
 
-- Only one menu and one footer per site (0008's "Revisit when").
+None known.

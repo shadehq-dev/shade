@@ -264,8 +264,10 @@ architecture is in [Architecture](../architecture.md). Map of the switching side
   **Off, data kept**, the route answers 404 again).
 - `e2e/tests/plugins.spec.ts` also: a switched-off plugin's admin page says it is switched off.
 
+**To decide** ([roadmap](../roadmap.md): "Decide how clients personalise plugins and collections"): how clients get
+plugins (for example installed separately per client, with code clients can change), revisiting 0011 and
+[0017](../decisions/0017-one-image-every-client.md). Dimitri's call.
+
 ## Open points
 
-- **Plugin model.** How clients get plugins is being discussed (for example plugins installed separately per
-  client, with code clients can change), revisiting 0011 and [0017](../decisions/0017-one-image-every-client.md);
-  see the [roadmap](../roadmap.md) ("Decide how clients personalise plugins and collections").
+None known.

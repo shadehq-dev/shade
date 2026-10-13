@@ -215,7 +215,9 @@ belongs to the site's own domain and reaches the island renderer.
   hour), audited without the address.
 - `apps/admin/server/app/app.test.ts`: the start-up warning when visitor links would not go to the site.
 
+**Planned** ([roadmap](../roadmap.md), deployment): the Coolify routing for `/api/visitor/*`. The full path (link →
+site's Caddy → API → cookie on the site) has been rehearsed locally in Docker, not yet on a real Coolify server.
+
 ## Open points
 
-- **Coolify routing** for `/api/visitor/*` is still to do ([../roadmap.md](../roadmap.md)); the full path (link →
-  site's Caddy → API → cookie on the site) has not been tried on a real Coolify deployment yet.
+None known.

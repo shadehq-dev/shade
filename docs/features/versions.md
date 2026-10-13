@@ -262,6 +262,8 @@ items they mention: their references are set to null instead.
 - `retention.test.ts`: old versions go, the latest and the published one stay.
 - `e2e/tests/entries.spec.ts`: "offers to overwrite when someone else saved the entry meanwhile".
 
+**Planned** ([roadmap](../roadmap.md), step 14): scheduled publish and unpublish, review workflows and releases.
+
 ## Open points
 
-- Planned: scheduled publish and unpublish, review workflows and releases ([roadmap §14](../roadmap.md)).
+None known.
