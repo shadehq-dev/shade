@@ -212,6 +212,16 @@
       "languageText": {
         "title": "Paginatitel en SEO in het {language}",
         "help": "Lege velden tonen de tekst in het {language}."
+      },
+      "textView": {
+        "open": "Tekstweergave",
+        "title": "Alle tekst in het {language}",
+        "description": "De standaardtaal links, de vertaling rechts. {count} nog niet vertaald.",
+        "page": "Pagina",
+        "pageTitle": "Titel",
+        "seoTitle": "SEO-titel",
+        "seoDescription": "Metabeschrijving",
+        "untranslated": "Niet vertaald"
       }
     },
     "changes": {

@@ -70,6 +70,17 @@ test('translates a page in the visual editor', async ({ page }) => {
   expect(english.data.content[0]!.props.headline).toBe('Welcome aboard')
   const dutch = await (await page.request.get(`/api/pages/${id}`)).json() as { draft: { content: { props: { headline: string } }[] } }
   expect(dutch.draft.content[0]!.props.headline).toBe('Welkom aan boord')
+
+  // The text view (decision 0015): every text next to the default language's.
+  await page.getByRole('button', { name: 'Text view' }).click()
+  const view = page.getByRole('dialog')
+  await expect(view.getByText('Welkom aan boord')).toBeVisible()
+  await expect(view.getByText('Taaltest').first()).toBeVisible()
+  await view.getByRole('textbox', { name: 'Title', exact: true }).fill('Language test')
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('autosave-status')).toHaveText(/Saved/, { timeout: 10_000 })
+  const titled = await (await page.request.get(`/api/collections/pages/${id}?locale=en`)).json() as { data: { title: string } }
+  expect(titled.data.title).toBe('Language test')
 })
 
 test('translates the questions of an FAQ block, and keeps them with their question', async ({ page }) => {

@@ -212,6 +212,16 @@
       "languageText": {
         "title": "Page title and SEO in {language}",
         "help": "Empty fields show the {language} text."
+      },
+      "textView": {
+        "open": "Text view",
+        "title": "All text in {language}",
+        "description": "The default language on the left, the translation on the right. {count} not translated yet.",
+        "page": "Page",
+        "pageTitle": "Title",
+        "seoTitle": "SEO title",
+        "seoDescription": "Meta description",
+        "untranslated": "Not translated"
       }
     },
     "changes": {
