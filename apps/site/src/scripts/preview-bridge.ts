@@ -10,6 +10,7 @@
  * - `update`: the unsaved content is rendered by `POST /preview/fragment` and swapped into `<main>`, one
  *   request at a time (the latest content wins), keeping the scroll position.
  * - `theme`: the theme editor's tokens as CSS variables.
+ * - `layout`: the layout editor's unsaved header or footer, rendered by `POST /preview/layout` and swapped in.
  */
 import { themeToCss } from '@shadecms/shade/blocks'
 import {
@@ -171,6 +172,9 @@ function handleMessage(event: MessageEvent): void {
     case 'token':
       token = message.token
       break
+    case 'layout':
+      void renderLayout({ navigation: message.navigation, footer: message.footer })
+      break
   }
 }
 
@@ -206,6 +210,40 @@ async function render(content: unknown, media: unknown): Promise<void> {
     }
   } finally {
     inFlight = false
+  }
+}
+
+let layoutInFlight = false
+let layoutQueued: { navigation?: unknown, footer?: unknown } | null = null
+
+/**
+ * The layout editor's unsaved header or footer (decision 0008): rendered on the server and swapped in for the page's
+ * own header and footer; the newest wins, one request at a time.
+ */
+async function renderLayout(layout: { navigation?: unknown, footer?: unknown }): Promise<void> {
+  layoutQueued = layout
+  if (layoutInFlight) return
+  layoutInFlight = true
+  try {
+    while (layoutQueued) {
+      const next = layoutQueued
+      layoutQueued = null
+      const response = await fetch('/preview/layout', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ token, ...next })
+      })
+      if (!response.ok) continue
+      const template = document.createElement('template')
+      template.innerHTML = await response.text()
+      const header = template.content.querySelector('[data-layout-header] > *')
+      const footer = template.content.querySelector('[data-layout-footer] > *')
+      if (next.navigation && header) document.querySelector('header.site-header')?.replaceWith(header)
+      if (next.footer && footer) document.querySelector('footer.site-footer')?.replaceWith(footer)
+      redraw()
+    }
+  } finally {
+    layoutInFlight = false
   }
 }
 

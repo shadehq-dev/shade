@@ -349,4 +349,12 @@ const moreActions = computed<DropdownMenuItem[]>(() => [
       />
     </template>
   </UDashboardPanel>
+
+  <!-- Header and footer are edited next to a live preview of the site (decision 0008). -->
+  <LayoutPreview
+    v-if="collection?.slug === 'navigation' || collection?.slug === 'footer'"
+    :slug="collection.slug"
+    :data="data"
+    :language="language"
+  />
 </template>

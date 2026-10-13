@@ -63,7 +63,12 @@ export const AdminToPreviewMessage = z.discriminatedUnion('type', [
    * A renewed preview token (the link's lasts 10 minutes): the preview renders its next fragments with it, without
    * reloading. An older bridge ignores this message, so it needs no new protocol version.
    */
-  z.object({ ...envelope, type: z.literal('token'), token: z.string().min(1).max(2000) })
+  z.object({ ...envelope, type: z.literal('token'), token: z.string().min(1).max(2000) }),
+  /**
+   * The header or footer editor's unsaved content (decision 0008): the preview re-renders its header and footer
+   * from it (`POST /preview/layout`). An older bridge ignores it.
+   */
+  z.object({ ...envelope, type: z.literal('layout'), navigation: z.unknown().optional(), footer: z.unknown().optional() })
 ])
 export type AdminToPreviewMessage = z.infer<typeof AdminToPreviewMessage>
 

@@ -74,8 +74,17 @@ The screen is the generic entry editor (`shade/features/entries/admin/pages/coll
   Links, URLs and platforms are the same in every language and are locked while translating.
 - A save that collides with someone else's save shows the usual conflict dialog with a reload option.
 
-The page editor does not show or edit the layout: its preview (`/preview`) renders the *published* header and
-footer around the draft page, and the live fragment that updates while typing replaces only `<main>`.
+**Live preview** (decision 0008). On screens from `lg` up, the editor has a resizable **Preview** pane beside it
+(`LayoutPreview.vue`): the home page in the language being edited, with the *unsaved* header or footer swapped in
+300 ms after each change. The admin sends bridge message `layout` (`{ navigation }` or `{ footer }`); the site's
+preview script POSTs it with its preview token to `/preview/layout` (`apps/site/src/pages/preview/layout.astro`),
+which checks the body against `NavigationContent` / `FooterContent`, renders `Header` and `Footer` with it and
+answers the HTML; the script replaces `header.site-header` / `footer.site-footer`. Links resolve against every
+published page in that language. The preview link is renewed a minute before it expires. Without a home page it
+says so. Layout changes are saved and published on their own, not with a page.
+
+The page editor does not edit the layout: its preview (`/preview`) renders the *published* header and footer
+around the draft page, and the live fragment that updates while typing replaces only `<main>`.
 
 Deleting a page that the navigation or footer links to (in its working copy or published version) is refused;
 the message names "Navigation" or "Footer" (`findReferrers` in `shade/features/entries/server/refs.ts`). The
@@ -185,10 +194,9 @@ Both style themselves only with theme CSS variables. Header and footer are not i
 
 ## Open points
 
-- **Not yet in the visual editor.** Decision 0008 puts layout editing in the visual builder; today the generic
-  entry editor does it, reached from **Layout → Navigation / Footer** in the sidebar. Whether layout changes
-  publish with the page or separately is still open (0008).
-- The page editor's preview always shows the published layout, so a draft layout cannot be previewed.
+- The page editor's preview shows the published layout; a draft layout is previewed in the layout editor, on the
+  home page only.
+- The layout preview is hidden below the `lg` breakpoint.
 - As 0008 notes, nothing checks at save time that the collection definitions still match
   `NavigationContent` / `FooterContent`; a mismatch would only fail when the site data is read.
 - The site's `{year}` is the year of the build; a site not rebuilt after New Year shows the old year.
