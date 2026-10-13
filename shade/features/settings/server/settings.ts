@@ -2,6 +2,7 @@ import { tables, type DbOrTx } from '../../../platform/db'
 import { collectionTables } from '../../entries/server/collections.generated.sql'
 import { DEFAULT_SETTINGS, SiteSettings, UpdateSiteSettingsInput, type Languages } from '../shared/settings'
 import { ClientCss, DEFAULT_THEME, ThemeTokens } from '../shared/theme'
+import { PublicSettings } from '../../publishing/shared/public'
 import { eq, sql } from 'drizzle-orm'
 import type { ServiceContext } from '../../../platform/context'
 import { conflict, parseInput, validation } from '../../../platform/errors'
@@ -124,14 +125,39 @@ function readSettings(stored: unknown): SiteSettings {
 }
 
 /**
- * Site settings.
+ * The deploy webhook as the admin shows it: its origin and a mask (`https://host/••••••••`), because the rest usually
+ * holds a secret token. Sending this value back keeps the stored URL.
+ */
+export function maskWebhook(url: string | null): string | null {
+  if (!url) return null
+  try {
+    return `${new URL(url).origin}/••••••••`
+  } catch {
+    return '••••••••'
+  }
+}
+
+const masked = (settings: SiteSettings): SiteSettings => ({ ...settings, deployWebhookUrl: maskWebhook(settings.deployWebhookUrl) })
+
+/**
+ * Site settings, for the Settings screen.
  * - Permission: `settings.read`. No row → `DEFAULT_SETTINGS`.
- * - For the public API use a separate projection without `deployWebhookUrl` (phase 04).
+ * - The deploy webhook comes back masked (`maskWebhook`): the full URL never leaves the server. The site gets
+ *   `PublicSettings` (without the webhook) through the read API, and editors through `getPublicSettings`.
  */
 export async function getSettings(ctx: ServiceContext): Promise<SiteSettings> {
   assertCan(ctx.actor, 'settings.read')
   const [row] = await ctx.db.select().from(tables.settings).where(eq(tables.settings.id, ROW_ID))
-  return row ? readSettings(row.values) : DEFAULT_SETTINGS
+  return masked(row ? readSettings(row.values) : DEFAULT_SETTINGS)
+}
+
+/**
+ * What every editor may know of the settings (decision 15): the site's name, URL and languages (`PublicSettings`,
+ * no webhook, no SEO defaults), for "View on site" and the like. Permission `pages.read`.
+ */
+export async function getPublicSettings(ctx: ServiceContext): Promise<PublicSettings> {
+  assertCan(ctx.actor, 'pages.read')
+  return PublicSettings.parse(await readSiteSettings(ctx.db))
 }
 
 /**
@@ -152,6 +178,8 @@ export async function updateSettings(ctx: ServiceContext, input: UpdateSiteSetti
   for (const key of Object.keys(parsed) as (keyof SiteSettings)[]) {
     if (key in sent) (patch as Record<string, unknown>)[key] = parsed[key]
   }
+  // The masked webhook sent back unchanged keeps the stored one.
+  if (typeof sent.deployWebhookUrl === 'string' && sent.deployWebhookUrl.endsWith('/••••••••')) delete patch.deployWebhookUrl
   if (patch.defaultSeo && sent.defaultSeo && typeof sent.defaultSeo === 'object') {
     const sentSeo = sent.defaultSeo as Record<string, unknown>
     patch.defaultSeo = Object.fromEntries(Object.entries(patch.defaultSeo).filter(([key]) => key in sentSeo)) as SiteSettings['defaultSeo']
@@ -183,7 +211,7 @@ export async function updateSettings(ctx: ServiceContext, input: UpdateSiteSetti
     })
   })
   if (changed.some(path => path !== 'deployWebhookUrl')) ctx.deploy.request('update site settings', ctx.actor?.id)
-  return next
+  return masked(next)
 }
 
 /** True when any collection has an entry (the default language is then fixed). */
@@ -195,13 +223,13 @@ async function hasContent(tx: DbOrTx): Promise<boolean> {
   return false
 }
 
-/** The site's languages without a permission check, for other services (entries read and save per language). */
 /** The site settings without a permission check, for other services (public read models). */
 export async function readSiteSettings(db: DbOrTx): Promise<SiteSettings> {
   const [row] = await db.select().from(tables.settings).where(eq(tables.settings.id, ROW_ID))
   return row ? readSettings(row.values) : DEFAULT_SETTINGS
 }
 
+/** The site's languages without a permission check, for other services (entries read and save per language). */
 export async function readLanguages(db: DbOrTx): Promise<Languages> {
   const [row] = await db.select().from(tables.settings).where(eq(tables.settings.id, ROW_ID))
   return (row ? readSettings(row.values) : DEFAULT_SETTINGS).languages

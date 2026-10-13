@@ -3,8 +3,10 @@ import type { ClientCss } from '../../shared/theme'
 
 /**
  * The client's own CSS (decision 0018), on the Theme screen: written on the site after the theme and the blocks'
- * styles, saved on its own. Admins only (`theme.update`). The site rebuilds after saving.
+ * styles, saved on its own. Admins only (`theme.update`). The site rebuilds after saving. Every change is passed up
+ * (`preview`, debounced) so the screen's preview shows it before saving (decision 14).
  */
+const emit = defineEmits<{ preview: [css: string] }>()
 const { t } = useI18n()
 const can = useCan()
 const toast = useToast()
@@ -13,6 +15,7 @@ const readonly = computed(() => !can('theme.update'))
 const { data, refresh } = await useFetch<ClientCss>('/api/theme/css', { default: () => ({ css: '' }) })
 const css = ref(data.value.css)
 watch(data, value => (css.value = value.css))
+watchDebounced(css, value => emit('preview', value), { debounce: 300, immediate: true })
 const saving = ref(false)
 const error = ref<string>()
 

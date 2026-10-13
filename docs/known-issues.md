@@ -40,7 +40,7 @@ UI wording, missing filters, test gaps, stale comments and edge cases. They are 
 
 | Feature | Points | Feature | Points |
 | --- | --- | --- | --- |
-| [AI assistants](features/ai.md#open-points) | 8 | [Pages](features/pages.md#open-points) | 10 |
+| [AI assistants](features/ai.md#open-points) | 8 | [Pages](features/pages.md#open-points) | 9 |
 | [Analytics](features/analytics.md#open-points) | 3 | [Payments](features/payments.md#open-points) | 9 |
 | [Appointments](features/appointments.md#open-points) | 11 | [Personal data](features/privacy.md#open-points) | 4 |
 | [Audit log](features/audit.md#open-points) | 6 | [Plugins](features/plugins.md#open-points) | 1 |
@@ -50,7 +50,7 @@ UI wording, missing filters, test gaps, stale comments and edge cases. They are 
 | [Drafts and history](features/versions.md#open-points) | 12 | [Scheduling](features/scheduling.md#open-points) | 9 |
 | [Email](features/email.md#open-points) | 11 | [Shop](features/shop.md#open-points) | 13 |
 | [Field types](features/fields.md#open-points) | 1 | [The website](features/website.md#open-points) | 6 |
-| [Forms](features/forms.md#open-points) | 6 | [Theme and settings](features/theme.md#open-points) | 10 |
+| [Forms](features/forms.md#open-points) | 6 | [Theme and settings](features/theme.md#open-points) | 1 |
 | [Header and footer](features/layout.md#open-points) | 7 | [Users and roles](features/users.md#open-points) | 2 |
 | [Languages](features/languages.md#open-points) | 9 | [Visitor accounts](features/visitors.md#open-points) | 8 |
 | [Media](features/media.md#open-points) | 2 | — | — |
@@ -165,3 +165,8 @@ Items keep their numbers when they are fixed, so references to them stay valid.
   the new address (decision 17); Users and API tokens screens refused without the permission (`meta.can`); own role
   locked; no resetting your own two-factor; two-factor sign-ins were audited twice (fixed: one `users.login` per
   sign-in); explicit two-factor timings; rate-limit route tests; passkey rename; *Sign out* wording.
+- Section 5, Theme and settings: saving any setting on the Settings screen wiped the deploy webhook and the other
+  languages' site texts (the route parsed the body with defaults; fixed, with a route test); the webhook is masked
+  by the API; custom CSS is previewed while typing (decision 14); editors read the public settings and get *View on
+  site* (decision 15); the Theme screen refuses those who cannot change it; settings tests moved to the settings
+  feature; Playwright tests for the Theme and Settings screens; stale comments.

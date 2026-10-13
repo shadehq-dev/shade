@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import type { FormSubmitEvent } from '@nuxt/ui'
-import { DEFAULT_THEME, ThemeTokens } from '../../shared/theme'
+import { DEFAULT_THEME, ThemeTokens, ClientCss } from '../../shared/theme'
 import type { PreviewLink } from '../../../publishing/shared/public'
 import { PreviewToAdminMessage } from '../../../publishing/shared/bridge'
 
 /**
  * The theme as a full-page editor (decisions 0008, 0018): the tokens on the left, the site's home page on the
- * right in its /preview, following every change before it is saved (the bridge's `theme` message). Saving
- * stores the tokens and rebuilds the site.
+ * right in its /preview, following every change before it is saved (the bridge's `theme` and `css` messages).
+ * Saving stores the tokens and rebuilds the site. For those who may change the theme (`theme.update`, admins): the
+ * route refuses others, like the sidebar hides it; the read-only state is only a fallback.
  */
+definePageMeta({ can: 'theme.update' })
 
 const { t } = useI18n()
 
@@ -84,13 +86,28 @@ function sendTheme() {
   const parsed = ThemeTokens.safeParse(toRaw(state))
   if (parsed.success) preview.value?.send({ type: 'theme', theme: parsed.data })
 }
+
+/** The custom CSS as typed (decision 14): previewed before saving; CSS that could not be saved is not sent. */
+const clientCss = ref<string | null>(null)
+function sendCss() {
+  if (clientCss.value === null) return
+  const parsed = ClientCss.safeParse({ css: clientCss.value })
+  if (parsed.success) preview.value?.send({ type: 'css', css: parsed.data.css })
+}
+function previewCss(css: string) {
+  clientCss.value = css
+  sendCss()
+}
 watchDebounced(() => JSON.stringify(state), sendTheme, { debounce: 150 })
 
 // The preview says it is ready after each (re)load: send it the unsaved tokens.
 useEventListener(window, 'message', (event: MessageEvent) => {
   if (!siteOrigin.value || event.origin !== siteOrigin.value || event.source !== preview.value?.frame()) return
   const message = PreviewToAdminMessage.safeParse(event.data)
-  if (message.success && message.data.type === 'ready') sendTheme()
+  if (message.success && message.data.type === 'ready') {
+    sendTheme()
+    sendCss()
+  }
 })
 </script>
 
@@ -202,7 +219,7 @@ useEventListener(window, 'message', (event: MessageEvent) => {
           </UPageCard>
 
           <!-- Saved on its own: the client's CSS on top of the theme (decision 0018). -->
-          <ClientCssCard />
+          <ClientCssCard @preview="previewCss" />
         </UForm>
         <div class="hidden min-w-0 flex-1 lg:block" data-testid="theme-preview">
           <UEmpty

@@ -225,6 +225,18 @@ test('follows the theme editor in the preview', async ({ page }) => {
   const frame = page.frames().find(candidate => candidate.url().includes('/preview'))!
   await expect.poll(() => frame.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--color-primary').trim())).toBe('#dc2626')
   expect(await frame.evaluate(() => getComputedStyle(document.querySelector('h1')!).fontFamily)).toContain('Georgia')
+
+  // The unsaved custom CSS (decision 14) is shown too, last, so it wins over the theme.
+  await page.evaluate((src) => {
+    document.querySelector('iframe')!.contentWindow!.postMessage({ source: 'shade', v: 1, type: 'css', css: 'h1 { letter-spacing: 7px; }' }, new URL(src).origin)
+  }, preview)
+  await expect.poll(() => frame.evaluate(() => getComputedStyle(document.querySelector('h1')!).letterSpacing)).toBe('7px')
+  // CSS that could not be saved is ignored.
+  await page.evaluate((src) => {
+    document.querySelector('iframe')!.contentWindow!.postMessage({ source: 'shade', v: 1, type: 'css', css: '</style><script>alert(1)</script>' }, new URL(src).origin)
+  }, preview)
+  await page.waitForTimeout(300)
+  expect(await frame.evaluate(() => getComputedStyle(document.querySelector('h1')!).letterSpacing)).toBe('7px')
 })
 
 test('a visitor sends a message with the contact form', async ({ page }) => {

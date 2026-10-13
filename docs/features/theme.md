@@ -13,7 +13,10 @@ Decision [0018](../decisions/0018-layered-design.md) layers the design: the them
 `</` is escaped on output, so it can never close its element. The site's Content-Security-Policy lets it use only
 the site's own files and fonts. Saving rebuilds the site. Stored in `theme.custom_css` (migration
 `0024_client_css.sql`); `GET`/`PUT /api/theme/css`; `PublicSiteData.clientCss`. Audited as `theme.update`
-"Changed the custom CSS".
+"Changed the custom CSS". **Previewed while typing** (decision 14): the Theme screen's preview gets the unsaved CSS
+over the bridge (message `css`, checked like saving it) and puts it where the site's own goes. The promise to CSS
+authors: the theme variables are stable, block markup and class names are not; the help text says to check custom
+CSS after an update.
 
 ## What users can do
 
@@ -38,7 +41,8 @@ Editors and AI users:
 | Read the theme | `theme.read` | admin, editor, ai |
 | Change the theme | `theme.update` | admin |
 | Get the theme editor's preview link | `theme.read` + `pages.read` | admin, editor, ai (only admins see the screen) |
-| Read the site settings | `settings.read` | admin |
+| Read the site settings (the webhook masked) | `settings.read` | admin |
+| Read the site's name, URL and languages (`GET /api/settings/public`, decision 15) | `pages.read` | admin, editor, ai |
 | Change the site settings | `settings.update` | admin |
 | Read the languages | `pages.read` | admin, editor, ai |
 
@@ -84,9 +88,13 @@ changed". After saving: "Settings saved", plus "The site will rebuild." unless o
   Details in [Languages](languages.md).
 - **Default SEO**: Title template ("%s is replaced by the page title."), Default description, Default social image
   (an image field, cropped 1200/630).
-- **Deployment** ("Called after publishing to rebuild the site."): Deploy webhook URL. Once saved it shows masked
-  as `https://host/••••••••` with a **Replace** button; replacing clears it and opens an empty field. An empty
-  field means no automatic deploys.
+- **Deployment** ("Called after publishing to rebuild the site."): Deploy webhook URL. The API only ever sends it
+  masked, as `https://host/••••••••` (`maskWebhook`), with a **Replace** button; replacing clears it and opens an
+  empty field. Sending the mask back keeps the stored URL. An empty field means no automatic deploys.
+
+The **Theme** screen is for those who may change the theme (`theme.update`, admins): its route refuses others
+("You do not have access to this page."), like the sidebar hides it. Its live preview is hidden below the `lg`
+breakpoint, so on small screens the theme is edited without it.
 
 The admin texts are in English and Dutch (`shade/features/settings/admin/locales`).
 
@@ -141,8 +149,10 @@ Settings (`SiteSettings` in `shade/features/settings/shared/settings.ts`):
 - Languages: codes like `nl`, `en` or `nl-BE`; each only once; at most 20 others. The default language cannot
   change once any collection has an entry (CONFLICT: "every stored text is in it").
 - Saving is a partial update (`PATCH`): only the sections sent change; `defaultSeo` is merged one level deep, then
-  the whole result is validated again. Fields not sent are never reset (a missing webhook does not wipe it).
-- Settings are one set for the whole site: site name and default SEO are not per language.
+  the whole result is validated again. Fields not sent are never reset (a missing webhook does not wipe it). The route
+  hands the body to the service as sent (`rawBody`): parsing it there with the partial schema filled in defaults, so
+  until October 2026 saving any setting on the Settings screen wiped the webhook and the other languages' texts.
+- Site name and default SEO can differ per language (`translations`, known issue 3.7).
 - A stored settings row from before multi-language (a single `locale`) is read as that default language.
 
 Rebuilds:
@@ -191,42 +201,25 @@ See [../architecture.md](../architecture.md) for the feature layout.
 
 - `shade/blocks/theme.test.ts` (unit): every variable is emitted (33 in total) with the right values, large
   headings use `clamp()`, and `themeToCss` produces one rule.
-- `shade/features/pages/server/pages.test.ts` (Postgres), "keeps theme and settings with defaults, audits and
-  deploys only on change": defaults without a row, a repeat save does not deploy twice, a CSS-injecting colour is
-  refused, partial settings keep the webhook, a title template without `%s` is refused, and a webhook-only
-  change does not rebuild.
+- `shade/features/settings/server/settings.test.ts` (Postgres): defaults without a row, a repeat save does not
+  deploy twice, a CSS-injecting colour is refused, a title template without `%s` is refused, a webhook-only change
+  does not rebuild; the webhook only ever masked, and the mask sent back keeps it; editors and AI read the public
+  settings, not the rest.
+- `apps/admin/server/app/routes/admin/content.test.ts`: `PATCH /api/settings` with only the site name keeps the
+  webhook and the other languages' texts (failed before the fix).
 - `shade/features/settings/server/languages.test.ts` (Postgres): languages start as Dutch only and editors can
   read them; adding hidden languages, each once; reading an old `locale`; the default language is fixed once there
   is content.
 - `shade/features/publishing/server/public.test.ts` (Postgres): the theme preview link is NOT_FOUND without
   pages, uses the most recent page without a home page, and the home page when there is one.
 - `e2e/site-tests/site.spec.ts`, "follows the theme editor in the preview": a `theme` message sent to the
-  `/preview` iframe changes `--color-primary` and the heading font.
+  `/preview` iframe changes `--color-primary` and the heading font; a `css` message applies custom CSS, and CSS
+  that could not be saved is ignored.
+- `e2e/tests/theme.spec.ts`: editing, resetting and saving the theme; editors refused the screen but able to read
+  the public settings; saving the site name with the webhook shown masked and kept.
 - `e2e/tests/languages.spec.ts`: adding a language on the Settings page.
 - `e2e/tests/zz-a11y.spec.ts`: accessibility checks on `/theme` and `/settings`.
 
 ## Open points
 
-- **Custom CSS has no preview** in the Theme screen's preview pane (it shows after the rebuild), and block markup
-  has no promise of stable class names yet, so custom CSS can break after an update (decision 0018).
 - **No web fonts.** Fonts are CSS stacks only; the editor says self-hosted web fonts come later.
-- **No Playwright test of the Theme screen itself** (editing, reset, save, the live preview inside the admin) and
-  none for saving site name, SEO or the webhook; the theme and settings service tests live in `pages.test.ts`
-  rather than in `shade/features/settings/server`.
-- **Theme access is uneven.** The sidebar entry needs `theme.update`, but the `/theme` route itself is not guarded,
-  so an editor who types the address (or presses `g t`) sees the form read-only. Harmless, but not deliberate as
-  far as the code says.
-- **Editors cannot read the settings.** Screens that need the site URL (the Pages list's "View on site") show
-  nothing for them, as the code comments say.
-- **The webhook URL is only masked in the browser.** `GET /api/settings` returns the full URL to admins; the
-  screen masks it.
-- **Site name and default SEO are not translatable**, unlike page content; a multi-language site has one title
-  template and description for every language. Unverified whether this is intended (decision
-  [0015](../decisions/0015-multi-language.md)).
-- **The live preview is hidden below the `lg` breakpoint**, so on small screens the theme is edited without it.
-- **Stale comments**: `theme.ts` says tokens are turned into variables "(phase 04)"; `getSettings` says a public
-  projection is still to come, but `PublicSettings` exists; in `settings.ts` the doc comment for `readLanguages`
-  sits above `readSiteSettings`.
-- The sidebar comment in `apps/admin/app/layouts/default.vue` still says the theme "moves into the visual builder
-  as its own full-page editor (stage 3)", while the roadmap lists the full-page editor as done; it remains a
-  separate screen, not part of the page editor.

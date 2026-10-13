@@ -129,7 +129,7 @@ export const RestoreVersionInput = z.object({
 })
 export type RestoreVersionInput = z.infer<typeof RestoreVersionInput>
 
-/** A published page as the public API needs it (resolved further in phase 04). */
+/** A published page as the public API serves it to the site. */
 export const PublishedPage = z.object({
   id: Id,
   slug: Slug,

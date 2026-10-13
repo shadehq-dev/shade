@@ -15,7 +15,8 @@ On the Pages list (editors and admins):
 - Search by title or slug, filter on **All / Published / Draft**, sort by title or **Updated**.
 - Create a page with **New page**: a title and a slug. The slug follows the title until you type in it; leave it
   empty for the home page. The editor opens on the new page.
-- Per row: **Edit**, **View on site**, **Unpublish** (asks first), **Delete** (asks first; deletes the whole
+- Per row: **Edit**, **View on site** (published pages with an address of their own: not the not-found page or an
+  item template), **Unpublish** (asks first), **Delete** (asks first; deletes the whole
   history).
 - Select rows and **Publish**, **Unpublish** or **Delete** them together. Each page is handled on its own; the
   toast reports how many succeeded ("Published 2 of 3 pages").
@@ -51,7 +52,7 @@ Special pages:
 | Save drafts, change page settings, restore a version | `pages.update` | admin, editor, ai |
 | Publish and unpublish | `pages.publish` | admin, editor |
 | Delete a page | `pages.delete` | admin, editor |
-| **View on site** in the list (needs the site URL) | `settings.read` | admin |
+| **View on site** in the list (needs the site URL, `GET /api/settings/public`) | `pages.read` | admin, editor |
 
 The `ai` role works through MCP (see [../mcp.md](../mcp.md)) and only ever writes drafts. Changing the settings of a
 live page without other pending changes also publishes them, so that path additionally needs `pages.publish`
@@ -249,8 +250,6 @@ The header and footer are not blocks on a page; they are edited separately ([lay
   drop in the preview, no outline highlight on scroll).
 - **Removing containers**: the inspector's Remove asks before removing a block with children; the outline menu's
   Remove and the Delete/Backspace keys do not (undo restores it).
-- **View on site** needs `settings.read`, which editors do not have, so for editors it is always disabled. It also
-  ignores languages and links to `/<slug>` even for a `404` or item template page, which are not served there.
 - The **canonical URL** is in the data model and the API but not in the page settings form.
 - The API filter "only pages with unpublished changes" (`hasUnpublishedChanges`) is not offered in the list.
 - The **404 page** is read only in the default language (`shade.page('404')` without a locale), so other languages

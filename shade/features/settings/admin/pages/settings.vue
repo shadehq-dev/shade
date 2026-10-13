@@ -16,17 +16,12 @@ const { data: saved, refresh } = await useFetch<SiteSettings>('/api/settings', {
 const state = reactive<SiteSettings>(structuredClone(toRaw(saved.value)))
 watch(saved, value => Object.assign(state, structuredClone(toRaw(value))))
 
-/** The webhook URL is a secret: shown masked once saved, until the user chooses to replace it. */
+/**
+ * The webhook URL is a secret: the API only ever sends it masked (`https://host/••••••••`), and it stays so until the
+ * user chooses to replace it. Sending the mask back keeps the stored URL.
+ */
 const editingWebhook = ref(false)
-const maskedWebhook = computed(() => {
-  const url = saved.value.deployWebhookUrl
-  if (!url) return ''
-  try {
-    return `${new URL(url).origin}/••••••••`
-  } catch {
-    return '••••••••'
-  }
-})
+const maskedWebhook = computed(() => saved.value.deployWebhookUrl ?? '')
 
 const saving = ref(false)
 

@@ -56,12 +56,12 @@ const statusFilter = computed(() => [
   { label: t('pages.list.filter.draft'), value: 'draft' }
 ])
 
-// The live URL needs the site URL; editors without `settings.read` simply get no "View on site".
-const { data: settings } = useFetch<{ siteUrl: string }>('/api/settings', {
-  default: () => ({ siteUrl: '' }),
-  immediate: can('settings.read')
-})
-const liveUrl = (summary: PageSummary) => `${settings.value.siteUrl}/${summary.slug}`
+// The live URL needs the site URL, which every editor may read (decision 15). The list is in the default language,
+// which has no prefix.
+const { data: settings } = useFetch<{ siteUrl: string }>('/api/settings/public', { default: () => ({ siteUrl: '' }) })
+const liveUrl = (summary: PageSummary) => `${settings.value.siteUrl.replace(/\/+$/, '')}/${summary.slug}`
+/** The not-found page and item templates have no address of their own on the site. */
+const hasOwnAddress = (summary: PageSummary) => !summary.template && summary.slug !== '404'
 
 async function publish(summary: PageSummary): Promise<boolean> {
   try {
@@ -101,7 +101,7 @@ function rowActions(summary: PageSummary): DropdownMenuItem[] {
     {
       label: t('pages.list.actions.viewOnSite'),
       icon: 'i-lucide-external-link',
-      disabled: summary.status !== 'published' || !settings.value.siteUrl,
+      disabled: summary.status !== 'published' || !settings.value.siteUrl || !hasOwnAddress(summary),
       onSelect: () => void window.open(liveUrl(summary), '_blank', 'noopener')
     },
     {

@@ -27,8 +27,8 @@ const content = (): SidebarLink[] => [
 ]
 
 /**
- * Running the site: only shown to roles that may manage it (admins by default).
- * The theme moves into the visual builder as its own full-page editor (stage 3); until then it lives here.
+ * Running the site: only shown to roles that may manage it (admins by default). The theme is a full-page editor of
+ * its own (with the site's preview), not part of the page editor.
  */
 const admin = (): SidebarLink[] => [
   { label: t('app.nav.theme'), icon: 'i-lucide-palette', to: '/theme', requires: 'theme.update' },
