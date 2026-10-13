@@ -141,8 +141,8 @@ switched off are hidden from the picker but stay on pages. How they look on the 
 | Grid (`grid`) | Layout | Blocks in an evenly sized, wrapping grid (2/3/4/6 columns), up to 24 blocks | Plain, Cards |
 | List (`list`) | Layout | Repeats the blocks inside it for every item of a data source ([data-sources.md](data-sources.md)), up to 20 blocks | Grid, Cards |
 | Cards (`cards`) | Content | Items of a data source as cards, showing the fields chosen | Cards, Plain |
-| Download (`download`) | Content | A PDF from the media library with title, description and link label | Card, Link |
-| Account (`account`) | Content | Greets signed-in visitors and links to their account, or invites others to sign in; rendered per visitor | Bar, Card |
+| Download (`download`) | Media | A PDF from the media library with title, description and link label | Card, Link |
+| Account (`account`) | Content | Greets signed-in visitors and links to their account (in the page's language), or invites others to sign in; rendered per visitor. Offered, and rendered, only while visitor accounts are on (decision 22) | Bar, Card |
 | Spacer (`spacer`) | Layout | Vertical space (XS–XL), optionally with a divider line | Space, Divider |
 
 The header and footer are not blocks on a page; they are edited separately ([layout.md](layout.md)).
@@ -191,6 +191,16 @@ The header and footer are not blocks on a page; they are edited separately ([lay
   refused while other pages, the navigation or the footer link to it.
 - **Languages**: structure is shared by all languages and changes only in the default language
   (decision [0015](../decisions/0015-multi-language.md)).
+- **SEO changes are partial.** `PATCH /api/pages/:id` changes only the SEO fields sent (`PageSeoPatch`; `null`
+  clears one). Until October 2026 a change of only the SEO title also cleared the social image and `noindex`,
+  because the schema's defaults made them look sent (API and AI calls; the editor always sent the whole form).
+- **Canonical URL** in the page settings ("Only when this content has its main address elsewhere"); empty clears it.
+- **Removing a block with children** asks first, however it is removed: the inspector, the outline menu, or
+  Delete/Backspace (`editor.remove`). Undo brings it back.
+- **Scroll sync.** The preview reports the block at its top (`scroll-sync`); the outline marks that row and keeps it
+  in view. Dragging blocks inside the preview (`reorder`) is not offered: blocks move in the outline.
+- **The pages list** filters on *Changed since publishing* (published pages with newer edits).
+- **The 404 page** is built in every visible language (`/en/404.html`), from its translation.
 
 ## For developers
 
@@ -243,20 +253,13 @@ The header and footer are not blocks on a page; they are edited separately ([lay
 - `e2e/tests/languages.spec.ts` (translating a page in the editor), `e2e/tests/history.spec.ts` (page comparison).
 - `e2e/site-tests/site.spec.ts`: the editable not-found page; the editor's live preview of unsaved changes and
   selecting by clicking in the preview.
+- `shade/features/pages/server/pages.test.ts` also: only the SEO fields sent change; the full navigation shape
+  (dropdown items, the button) still matches `NavigationContent`.
+- `e2e/tests/editor.spec.ts` also: Delete on a container asks and Cancel keeps it, the row menu asks too; a
+  conflict when another tab saved first, resolved with *Overwrite with mine*; the canonical URL and the *Changed
+  since publishing* filter.
 
 ## Open points
 
-- **Unused bridge messages**: the site sends `reorder` and `scroll-sync`, but the admin ignores both (no drag and
-  drop in the preview, no outline highlight on scroll).
-- **Removing containers**: the inspector's Remove asks before removing a block with children; the outline menu's
-  Remove and the Delete/Backspace keys do not (undo restores it).
-- The **canonical URL** is in the data model and the API but not in the page settings form.
-- The API filter "only pages with unpublished changes" (`hasUnpublishedChanges`) is not offered in the list.
-- The **404 page** is read only in the default language (`shade.page('404')` without a locale), so other languages
-  show default-language text. Unverified whether that is intended.
-- **Account block** says it needs visitor accounts, but it is core and always offered in the picker; unverified what
-  it shows when visitor accounts are off.
-- The **Media** picker category has no core blocks (Download is under Content).
-- The editor and the conflict dialog are tested in e2e only partly: there is no test for the conflict dialog,
-  keyboard shortcuts or drag and drop in the outline (the reorder test uses the row menu).
+- No e2e test drags blocks in the outline (reordering is tested with the row menu).
 - Planned: scheduled publishing, review workflows and releases ([../roadmap.md](../roadmap.md), section 14).

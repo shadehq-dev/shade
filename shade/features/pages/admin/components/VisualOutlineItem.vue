@@ -32,6 +32,12 @@ const isContainer = computed(() => {
 const open = computed(() => !collapsed.value[props.block.id])
 const selected = computed(() => editor.state.value.selectedId === props.block.id)
 const hovered = computed(() => editor.state.value.hoveredId === props.block.id)
+/** At the top of the preview right now (its `scroll-sync`): marked, and scrolled into the outline's view. */
+const inView = useState<string | null>('editor:in-view', () => null)
+const row = useTemplateRef('row')
+watch(() => inView.value === props.block.id, (now) => {
+  if (now) row.value?.scrollIntoView({ block: 'nearest' })
+})
 /** Columns get their children from the variant; other containers take new blocks. */
 const fixedChildren = computed(() => !!definition.value?.nesting?.childrenPerVariant)
 /** In another language the structure is fixed. */
@@ -47,7 +53,7 @@ const menu = computed<DropdownMenuItem[][]>(() => [[
   { label: t('pages.editor.moveUp'), icon: 'i-lucide-arrow-up', kbds: ['alt', 'arrowup'], onSelect: () => editor.moveBy(props.block.id, -1) },
   { label: t('pages.editor.moveDown'), icon: 'i-lucide-arrow-down', kbds: ['alt', 'arrowdown'], onSelect: () => editor.moveBy(props.block.id, 1) }
 ], [
-  { label: t('common.actions.remove'), icon: 'i-lucide-trash', color: 'error', onSelect: () => editor.remove(props.block.id) }
+  { label: t('common.actions.remove'), icon: 'i-lucide-trash', color: 'error', onSelect: () => void editor.remove(props.block.id) }
 ]])
 
 function onEnd(event: OutlineDropEvent) {
@@ -59,8 +65,10 @@ function onEnd(event: OutlineDropEvent) {
 <template>
   <div :data-block-id="block.id" :data-block-type="block.type">
     <div
+      ref="row"
       class="group flex items-center gap-1 rounded-md px-1 py-1 text-sm hover:bg-elevated"
-      :class="{ 'bg-elevated ring ring-primary/40': selected, 'bg-elevated/60': hovered && !selected }"
+      :class="{ 'bg-elevated ring ring-primary/40': selected, 'bg-elevated/60': hovered && !selected, 'shadow-[inset_2px_0_0_var(--ui-primary)]': inView === block.id }"
+      :data-in-view="inView === block.id || undefined"
       @mouseenter="editor.hover(block.id)"
       @mouseleave="editor.hover(null)"
     >

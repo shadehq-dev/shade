@@ -27,20 +27,14 @@ let renew: ReturnType<typeof setTimeout> | undefined
 async function load() {
   unavailable.value = null
   try {
-    const pages = await $fetch<{ items: { id: string, slug: string }[] }>('/api/pages', { query: { perPage: 100 } })
-    const home = pages.items.find(page => page.slug === '')
-    if (!home) {
-      unavailable.value = t('layout.preview.noHome')
-      return
-    }
-    const link = await $fetch<PreviewLink>(`/api/pages/${home.id}/preview`, { method: 'POST', body: props.language ? { locale: props.language } : {} })
+    const link = await $fetch<PreviewLink>('/api/layout/preview', { method: 'POST', body: props.language ? { locale: props.language } : {} })
     siteOrigin.value = new URL(link.url).origin
     src.value = link.url
     // A minute before the link's token expires, the preview gets a new one (as in the page editor).
     clearTimeout(renew)
     renew = setTimeout(() => void load(), Math.max(new Date(link.expiresAt).getTime() - Date.now() - 60_000, 10_000))
   } catch (error) {
-    unavailable.value = apiErrorMessage(error)
+    unavailable.value = apiErrorOf(error)?.code === 'NOT_FOUND' ? t('layout.preview.noHome') : apiErrorMessage(error)
   }
 }
 

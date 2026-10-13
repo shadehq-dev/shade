@@ -145,6 +145,15 @@ Both style themselves only with theme CSS variables. Header and footer are not i
   their order, links, social links) is shared. Translated text is matched to items by id, so reordering keeps
   translations; untranslated text falls back to the default language.
 - The header's accessible names follow the page's language (*Menu*, *Hoofdmenu* / *Main*, *Taal* / *Language*).
+- **Previews.** The page editor's preview shows the published layout; a draft layout is previewed in the layout
+  editor, on the home page in the language being edited (`POST /api/layout/preview`), shown from the `lg` breakpoint
+  up.
+- **The year.** `{year}` in the copyright is the build's year, and a small script sets the visitor's current year,
+  so a site not rebuilt since New Year stays right (without JavaScript the build year shows).
+- **Icons.** TikTok and Mastodon show their name instead of an icon (Lucide has none, as decision 0020 expects); X
+  uses Lucide's `twitter` bird.
+- **Dropdowns** are `<details>` elements: the parent's label opens the dropdown (with the keyboard too, without
+  JavaScript) rather than following its link, so the parent's own link is the dropdown's first entry.
 
 ## For developers
 
@@ -191,17 +200,11 @@ Both style themselves only with theme CSS variables. Header and footer are not i
 - `e2e/site-tests/site.spec.ts`: menu link and `{year}` copyright on the built site, GitHub icon link named
   "GitHub", English menu labels and paths under `/en`, the phone menu opening.
 - `e2e/site-tests/a11y.spec.ts`: the opened phone menu meets WCAG 2.1 AA.
+- `e2e/site-tests/site.spec.ts`: "shows the current year in the footer, also when the site was built last year"
+  (the browser's clock set to 2031).
+- `shade/features/pages/server/pages.test.ts`: a navigation with dropdown items and a button is published in the
+  public shape, so the collection definitions still match `NavigationContent` / `FooterContent`.
 
 ## Open points
 
-- The page editor's preview shows the published layout; a draft layout is previewed in the layout editor, on the
-  home page only.
-- The layout preview is hidden below the `lg` breakpoint.
-- As 0008 notes, nothing checks at save time that the collection definitions still match
-  `NavigationContent` / `FooterContent`; a mismatch would only fail when the site data is read.
-- The site's `{year}` is the year of the build; a site not rebuilt after New Year shows the old year.
-- TikTok and Mastodon show text instead of an icon (Lucide has none, as 0020 expects). X uses Lucide's `twitter`
-  bird icon.
-- A dropdown's parent label opens the dropdown rather than following its link; the parent's own link is repeated
-  as the first dropdown entry.
 - Only one menu and one footer per site (0008's "Revisit when").

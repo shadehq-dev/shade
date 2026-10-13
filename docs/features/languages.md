@@ -153,6 +153,22 @@ only that language's text. The list screens always show the default language.
 - **Alt text**: max 300 characters per language. An empty value removes that language's alt text. Unknown codes
   are refused. Changing alt text in any language rebuilds the site when the image is used by published content.
 - **Settings changes** to languages trigger a site rebuild, like other settings changes.
+- **Per language** (known issue 3.7): *Settings* has a card per other language for its site name, SEO title
+  template and default description (`translations`; empty fields use the default language's, `settingsIn`). The
+  404 and account pages are built per visible language (`/en/404.html`, `/en/account`), and visitor emails follow
+  the language of the page the visitor came from. The default social image is the same in every language.
+- **In another language** the page settings offer the title, slug, item address (`itemPath`, for an item
+  template), SEO title and meta description, each with "not translated" when it still shows the default text.
+- **Lists use the default language.** Filtering, sorting and search in the admin lists and the public collections
+  API use the default language's columns. *Missing alt text* in the media library counts every language (decision
+  21).
+- **Removing a language keeps its text.** Re-adding the language brings it back, also after the page was edited in
+  the default language meanwhile (tested).
+- **Not text:** a Features item's icon name is the same in every language (`translatable: false`).
+- **The text view** covers text and long-text fields and repeater item texts; rich text is translated in the
+  inspector, block by block.
+- **Item ids.** FAQ and Features items get stable ids on save; content from before item ids existed got them on its
+  next save in the default language (nothing in production predates them).
 
 ## For developers
 
@@ -244,28 +260,9 @@ While another language is edited in the page editor, the inspector has a **Text 
 list: the page's title and SEO text, then each block's text fields and the texts of its repeater items, in page
 order. The default language's text is on the left and the translation on the right, and texts not translated yet
 are marked, with a count at the top. Edits go through the editor like any other, so they autosave and can be undone.
+- `shade/features/entries/server/translations.test.ts` also: a removed language's text comes back with the
+  language, after an edit in the default language.
 
 ## Open points
 
-- **Older content gets item ids on its next save.** FAQ and Features items saved before item ids existed have none
-  until the page is saved in the default language (opening it in the editor and changing anything is enough);
-  until then their text cannot be translated.
-- **Translated item address has no screen.** `itemPath` (the address of an item template's items) is translatable
-  and the site uses the translated value, but the page settings in another language only offer title, slug, SEO
-  title and meta description.
-- **SEO fields have no "not translated" hint** in the page settings in another language. Title and slug do, and the
-  SEO texts are counted in the warning.
-- **Per language now** (known issue 3.7): *Settings* has a card per other language for its site name, SEO title
-  template and default description (`translations`, empty fields use the default language's; `settingsIn`). The
-  404 and account pages are built per visible language (`/en/404.html`, `/en/account`), and visitor emails follow
-  the language of the page the visitor came from. Not per language: the default social image.
-- **Filtering, sorting and search** in the admin lists and the public collections API use the default language's
-  columns. The `missingAlt` media filter checks only the default alt text.
-- **Removing a language** does not delete its stored text. It is unverified whether re-adding the language
-  brings that text back.
-- **Some text fields are not really text.** A Features item's `icon` field is a text field, so it is translatable
-  by default.
-- The AI translates pages with `get_page` (with `locale`) and `translate_block`; its collection tools have no
-  language yet. Plugin emails per language were not checked.
-- The text view covers text and long-text fields and repeater item texts; rich text is translated in the
-  inspector, block by block.
+- The AI's collection tools have no language yet (pages have one: `get_page` with `locale`, `translate_block`).

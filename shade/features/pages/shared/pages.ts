@@ -22,6 +22,19 @@ export const PageSeo = z.object({
 export type PageSeo = z.infer<typeof PageSeo>
 
 /**
+ * Changing some SEO fields: only the keys sent change, `null` clears one. No defaults, unlike `PageSeo`: a default
+ * would make a missing key look sent (an update of the title alone cleared the image and `noindex`).
+ */
+export const PageSeoPatch = z.object({
+  title: z.string().max(120).nullable().optional(),
+  description: z.string().max(320).nullable().optional(),
+  image: ImageValue.nullable().optional(),
+  noindex: z.boolean().optional(),
+  canonical: z.url().nullable().optional()
+})
+export type PageSeoPatch = z.infer<typeof PageSeoPatch>
+
+/**
  * An item template (decision 0013): the page is built once per published item of `collection`, at
  * `/<path>/<item slug>`, with its blocks showing that item's fields. The page itself is not on the site.
  */
@@ -98,7 +111,7 @@ export type CreatePageInput = z.infer<typeof CreatePageInput>
 export const UpdatePageMetaInput = z.object({
   title: z.string().trim().min(1).max(200).optional(),
   slug: Slug.optional(),
-  seo: PageSeo.partial().optional(),
+  seo: PageSeoPatch.optional(),
   /** Make the page an item template, or a normal page again (`null`). */
   template: PageTemplate.nullable().optional()
 })

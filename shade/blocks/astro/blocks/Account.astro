@@ -1,7 +1,8 @@
 ---
 /**
  * The Account block (decisions 0014, 0016): a personal block, so `context.visitor` is the signed-in visitor (in
- * its server island) or null. Links go to the site's /account page.
+ * its server island) or null. Links go to the site's account page in the page's language (`/account`, `/en/account`).
+ * Without visitor accounts the renderer leaves it out altogether (decision 22).
  */
 import type { accountBlock } from '../../definitions/account'
 import type { BlockComponentProps } from '../../render'
@@ -10,6 +11,7 @@ type Props = BlockComponentProps<typeof accountBlock>
 
 const { variant, props, context } = Astro.props
 const visitor = context.visitor ?? null
+const accountPath = context.accountPath ?? '/account'
 ---
 
 <section class="shade-account container" data-variant={variant} data-signed-in={visitor ? '' : undefined}>
@@ -17,13 +19,13 @@ const visitor = context.visitor ?? null
     ? (
         <p class="shade-account__text">
           {props.signedIn.replace('{name}', visitor.name)}
-          {props.accountLabel && <a class="shade-account__link" href="/account">{props.accountLabel}</a>}
+          {props.accountLabel && <a class="shade-account__link" href={accountPath}>{props.accountLabel}</a>}
         </p>
       )
     : (
         <p class="shade-account__text">
           {props.signedOut}
-          {props.signInLabel && <a class="shade-account__link" href="/account">{props.signInLabel}</a>}
+          {props.signInLabel && <a class="shade-account__link" href={accountPath}>{props.signInLabel}</a>}
         </p>
       )}
 </section>

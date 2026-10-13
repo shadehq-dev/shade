@@ -9,7 +9,8 @@
       "seoTitle": "SEO-titel",
       "metaDescription": "Metabeschrijving",
       "socialImage": "Afbeelding voor social media",
-      "noindex": "Verbergen voor zoekmachines"
+      "noindex": "Verbergen voor zoekmachines",
+      "canonical": "Canonieke URL"
     },
     "list": {
       "newPage": "Nieuwe pagina",
@@ -18,7 +19,8 @@
       "filter": {
         "all": "Alle",
         "published": "Gepubliceerd",
-        "draft": "Concept"
+        "draft": "Concept",
+        "changed": "Gewijzigd sinds publiceren"
       },
       "status": {
         "published": "gepubliceerd",
@@ -93,7 +95,8 @@
         "help": "De pagina wordt voor elk gepubliceerd item gebouwd en toont de velden van dat item. De pagina zelf staat niet op de site.",
         "path": "Adres van de items",
         "pathHelp": "Items staan op {example}."
-      }
+      },
+      "canonicalHelp": "Alleen als deze inhoud elders zijn hoofdadres heeft; zoekmachines tonen dan dat adres. Meestal leeg."
     },
     "history": {
       "title": "Versiegeschiedenis",

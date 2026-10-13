@@ -76,6 +76,7 @@
   "Submission not found": "Inzending niet gevonden",
   "The default language cannot change once there is content: every stored text is in it": "De standaardtaal kan niet meer veranderen als er inhoud is: alle opgeslagen tekst is in die taal",
   "The linked page no longer exists": "De gekoppelde pagina bestaat niet meer",
+  "There is no home page yet to show the header and footer on": "Er is nog geen homepage om de kop en voettekst op te tonen",
   "This Idempotency-Key was used for a different request": "Deze Idempotency-Key is al gebruikt voor een ander verzoek",
   "This checkout did not go through. Please start again.": "Dit afrekenen is niet gelukt. Begin opnieuw.",
   "This collection is not available to AI": "Deze collectie is niet beschikbaar voor AI",

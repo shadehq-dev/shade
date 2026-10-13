@@ -1,7 +1,7 @@
 import { tables } from '../../../platform/db'
 import type { BlockTree } from '../../../blocks/types'
 import type { Entry, EntryVersion } from '../../entries/shared/entries'
-import { CreatePageInput, PageListQuery, PublishInput, RestoreVersionInput, SaveDraftInput, UpdatePageMetaInput, type Page, type PageSeo, type PageSummary, type PageVersion, type PageVersionSummary, type PageWithDraft, type PublishedPage, type PublishedSlug } from '../shared/pages'
+import { CreatePageInput, PageListQuery, PublishInput, RestoreVersionInput, SaveDraftInput, UpdatePageMetaInput, type Page, type PageSeo, type PageSummary, type PageVersion, type PageVersionSummary, type PageWithDraft, type PublishedPage, type PublishedSlug, type PageSeoPatch } from '../shared/pages'
 import type { ListQuery, Paginated } from '../../../platform/common'
 import { and, asc, count, desc, eq, ilike, isNotNull, or, sql, type SQL } from 'drizzle-orm'
 import * as z from 'zod'
@@ -56,7 +56,7 @@ function toSeo(seo: PageData['seo']): PageSeo {
   }
 }
 
-function fromSeo(seo: Partial<PageSeo> | undefined, base?: PageData['seo']): PageData['seo'] {
+function fromSeo(seo: PageSeoPatch | Partial<PageSeo> | undefined, base?: PageData['seo']): PageData['seo'] {
   const current = base ?? { title: null, description: null, image: null, noindex: false, canonical: null }
   if (!seo) return current
   return {

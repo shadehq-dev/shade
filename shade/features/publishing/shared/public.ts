@@ -104,7 +104,9 @@ export const PublicSiteData = z.object({
   /** What switched-on plugins need consent for (decision 0027); the layout shows the banner only when not empty. */
   consent: z.array(PublicConsentCategory).default([]),
   /** The client's own CSS (decision 0018), written after the theme and the blocks' styles; empty when there is none. */
-  clientCss: z.string().default('')
+  clientCss: z.string().default(''),
+  /** Whether visitors can have accounts (decision 0016): without them personal blocks (the Account block) render nothing. */
+  visitorAccounts: z.boolean().default(false)
 })
 export type PublicSiteData = z.infer<typeof PublicSiteData>
 

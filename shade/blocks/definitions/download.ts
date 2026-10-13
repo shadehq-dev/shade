@@ -7,7 +7,7 @@ export const downloadBlock = defineBlock({
   type: 'download',
   label: 'Download',
   icon: 'i-lucide-file-down',
-  category: 'content',
+  category: 'media',
   description: 'A PDF from the media library, to open or download.',
   props: z.strictObject({
     /** A document; stored like an image reference (`{ mediaId }`). */
