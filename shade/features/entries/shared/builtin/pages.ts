@@ -36,5 +36,7 @@ export const pagesCollection = defineCollection({
   },
   // Whether a page is an item template is the CMS's business, not the site's.
   publicApi: { fields: ['title', 'slug', 'seo', 'content'] },
-  ai: { read: true, write: true }
+  // AI clients edit pages through the page tools (`pages.*` permissions), never the generic collection tools:
+  // the ai role has no `collections.pages.*` permission, so the collection's `ai` option is off.
+  ai: false
 })

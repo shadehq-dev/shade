@@ -185,11 +185,6 @@ Nothing directly: AI changes are drafts and reach the site only when a person pu
 
 ## Open points
 
-- **Posts and pages are not reachable through the collection tools.** `posts` and `pages` set
-  `ai: { read: true, write: true }` but have no `access.ai`, and `registerCollectionActions` gives the ai role no
-  collection permission by default, so `list_collections` omits them and `list_entries`/`get_entry` etc. return
-  FORBIDDEN. Pages are still editable through the page tools; posts are not reachable by AI at all. The tests
-  hide this by overriding `access` for `pages` (`tools.test.ts`). In production only `commerce-products` works.
 - **Alt text can change the live site.** `updateMedia` requests a deploy when an image used by published content
   gets new alt text, so `set_alt_text` can change the website without a person publishing. This contradicts
   "the live site never changes until a human publishes" in [../mcp.md](../mcp.md).

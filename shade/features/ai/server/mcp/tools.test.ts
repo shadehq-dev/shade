@@ -134,15 +134,17 @@ const photo = async () => new Uint8Array(await sharp({ create: { width: 40, heig
 
 /*
  * The collection gates under test, on the built-in collections (the only ones with tables in a test database):
- * - pages: ai read + write, and the ai role has read/create/update.
+ * - pages: ai read + write with read/create/update for the ai role (only in this test, see below).
+ * - posts: as shipped (ai read + write; the ai role has read/create/update through `access.ai`).
  * - navigation: ai read only, although the ai role may update.
  * - footer: ai off, although the ai role may read (and it may not update).
  */
 const collections: CollectionConfig[] = [
+  // Pages as a collection with tables to test the generic tools on (as shipped, AI reaches pages through the page tools).
   { ...pagesCollection, ai: { read: true, write: true }, access: { editor: COLLECTION_VERBS, ai: ['read', 'create', 'update'] } },
   { ...navigationCollection, ai: { read: true, write: false }, access: { editor: COLLECTION_VERBS, ai: ['read', 'update'] } },
   { ...footerCollection, ai: false, access: { editor: COLLECTION_VERBS, ai: ['read'] } },
-  { ...postsCollection, ai: false },
+  postsCollection,
   { ...formsCollection, ai: false }
 ]
 
@@ -290,7 +292,7 @@ describe.skipIf(!TEST_DATABASE_URL)('MCP tools (runtime)', () => {
   describe('collections', () => {
     it('lists only collections with ai.read that the ai user may read', async () => {
       const list = await call(listCollectionsTool, {}) as { slug: string, canWrite: boolean, fields: { name: string, fields?: unknown[] }[] }[]
-      expect(list.map(c => [c.slug, c.canWrite])).toEqual([['pages', true], ['navigation', false]])
+      expect(list.map(c => [c.slug, c.canWrite])).toEqual([['pages', true], ['navigation', false], ['posts', true]])
       expect(list[0]!.fields.find(field => field.name === 'seo')?.fields).toHaveLength(5)
     })
 
@@ -309,6 +311,13 @@ describe.skipIf(!TEST_DATABASE_URL)('MCP tools (runtime)', () => {
 
       const created = await call(createDraftEntryTool, { collection: 'pages', data: { title: 'Jobs', slug: 'jobs', content: [] } }) as { id: string }
       expect((await getEntry(admin(), 'pages', created.id)).meta).toMatchObject({ status: 'draft', publishedVersionId: null })
+    })
+
+    it('drafts posts, the built-in definition as shipped (never published by AI)', async () => {
+      const created = await call(createDraftEntryTool, { collection: 'posts', data: { title: 'Nieuws', slug: 'nieuws' } }) as { id: string }
+      expect((await getEntry(admin(), 'posts', created.id)).meta).toMatchObject({ status: 'draft', publishedVersionId: null })
+      const listed = await call(listEntriesTool, { collection: 'posts' }) as { total: number }
+      expect(listed.total).toBe(1)
     })
 
     it('refuses writes without ai.write and every tool without ai, even when the permission exists', async () => {

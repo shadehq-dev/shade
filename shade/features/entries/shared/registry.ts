@@ -56,6 +56,8 @@ export interface ValidateCollectionsOptions {
  * - `index`/`unique` only on scalar kinds; `listColumns`, `indexes` and `publicApi.fields` reference real fields.
  * - `blocks` fields: `allowed` types exist in the block registry; `editor: 'visual'` requires a blocks field.
  * - `ai.write` requires `drafts` (AI only ever writes drafts).
+ * - The `ai` option needs the matching grants in `access.ai` (read; create and update for `ai.write`): without them
+ *   the ai role has no permission on the collection, and the MCP tools refuse it whatever the option says.
  */
 export function validateCollections(collections: readonly CollectionConfig[], options: ValidateCollectionsOptions = {}): void {
   const problems: string[] = []
@@ -133,6 +135,12 @@ export function validateCollections(collections: readonly CollectionConfig[], op
     }
     if (collection.ai && collection.ai.write && collection.drafts === false) {
       problems.push(`${where}: ai.write requires drafts (AI only ever writes drafts)`)
+    }
+    if (collection.ai) {
+      const granted = new Set<string>(collection.access?.ai ?? [])
+      const needed = [...(collection.ai.read ? ['read'] : []), ...(collection.ai.write ? ['create', 'update'] : [])]
+      const missing = needed.filter(verb => !granted.has(verb))
+      if (missing.length) problems.push(`${where}: the ai option needs access.ai to grant ${missing.join(', ')}`)
     }
 
     // Table names: unique across the whole model (a child table may not shadow another collection's table).
