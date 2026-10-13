@@ -230,3 +230,4 @@ Items keep their numbers when they are fixed, so references to them stay valid.
   plans (review workflows, scheduled publishing, custom roles, the Coolify routing, the plugin model) or recorded
   decisions (one menu, 0008; Mollie and EUR, 0006) moved out of the Open points into *Planned* / *By design* notes on
   their pages, as this page's rule says.
+- Section 5, Shop: shipping per country (a shop setting; the cart follows the chosen country).
