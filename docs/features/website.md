@@ -94,6 +94,7 @@ Each core block (`shade/blocks/astro/blocks/*`; the editor side is in [pages.md]
 | Download | A PDF from the media library with title, description, "PDF" and size, linked with `download`. |
 | Search | Pagefind's search box and results (below). |
 | Account | Personal block: greeting with the visitor's name, or an invitation to sign in; links to `/account`. |
+| Language switcher | The current page in each visible language, each named in its own language ("Nederlands", "English"), the current one marked; an optional label; variants inline or list. Nothing on a one-language site (decision 0015). |
 | Spacer | Empty space (xs–xl) or a divider line; `aria-hidden`. |
 
 Shared parts (`shade/blocks/astro/parts/`): `Button` (theme-styled link; renders nothing without a label or a
