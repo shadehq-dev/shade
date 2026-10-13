@@ -67,7 +67,8 @@
         "setPassword": "Set password",
         "deactivate": "Deactivate",
         "reactivate": "Reactivate",
-        "resetTwoFactor": "Reset two-factor"
+        "resetTwoFactor": "Reset two-factor",
+        "delete": "Delete"
       },
       "columns": {
         "status": "Status",
@@ -80,7 +81,10 @@
       "never": "Never",
       "resetTwoFactorTitle": "Reset two-factor for {name}?",
       "resetTwoFactorDescription": "They sign in with only their password next time and can set it up again.",
-      "twoFactorReset": "Two-factor reset for {name}"
+      "twoFactorReset": "Two-factor reset for {name}",
+      "deleteTitle": "Delete {name}?",
+      "deleteDescription": "The account is deleted for good: they can no longer sign in, and their API tokens stop working. What they made stays; the audit log keeps their name with what they did.",
+      "deleted": "{name} deleted"
     },
     "form": {
       "createTitle": "New user",

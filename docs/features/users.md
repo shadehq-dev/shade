@@ -39,7 +39,7 @@ There is no way to delete a user and no email invitation; see [Open points](#ope
 | Action | Permission | Roles |
 | --- | --- | --- |
 | List and search users | `users.read` | admin |
-| Create, edit, deactivate, reactivate a user; set another user's password; reset two-factor | `users.manage` | admin |
+| Create, edit, deactivate, reactivate, delete a user; set another user's password; reset two-factor | `users.manage` | admin |
 | See your own account, change your own password, two-factor and passkeys | none (signed in) | admin, editor |
 
 ### What each role may do
@@ -138,6 +138,11 @@ Nothing directly: users work in the admin. Website accounts are [visitors](visit
 - **Admin language.** The language an editor picks in the user menu is also saved on their account (`locale`,
   `PUT /api/account/locale`, audited once per change); until they pick one, the language the admin first opened in
   is saved. Emails to the business reach them in it ([Email](email.md)).
+- **Deleting** (row menu *Delete*, after a confirmation; `DELETE /api/users/:id`, `deleteUser`) removes the
+  account for good, for example on a GDPR request. Not yourself, and never the last active admin (CONFLICT).
+  Sessions, sign-in records, two-factor, passkeys and API tokens go with it; content, media and audit entries
+  stay, pointing at no one, and audit entries keep the name they had as the record of who did what. The audit
+  entry for the deletion holds the role, not the name or address.
 - **Deactivating** ends all of the user's sessions; inactive users cannot sign in and their API tokens stop
   working.
 - **Changing a role to ai** ends the user's sessions and removes their password. **Changing a role away from ai**
@@ -200,8 +205,6 @@ Nothing directly: users work in the admin. Website accounts are [visitors](visit
 
 ## Open points
 
-- **No delete.** There is no service, API route or button to delete a user; users are deactivated instead.
-  Whether deletion (for example for GDPR requests) is needed is undecided.
 - **No invitation.** Creating a user sends no email; an admin shares the password or sets it later with
   *Set password*. The `auth_verifications` table (Better Auth's one-time values, for example reset links) exists
   but no SHADE screen or route for users uses it (unverified whether Better Auth writes to it internally).

@@ -65,7 +65,7 @@ Plugin kinds apply also while the plugin is switched off.
 
 ## Open points
 
-- **Editors can't be deleted** yet (known issue 2.7).
+- Editor accounts are deleted on the Users screen, not here ([Users](users.md)).
 - **Audit summaries can still name a person** (for example a canceled appointment); they go with the audit log's
   own retention period.
 - **Plugin uninstall backups** are not searched.
