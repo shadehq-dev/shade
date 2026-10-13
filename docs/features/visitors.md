@@ -118,7 +118,7 @@ belongs to the site's own domain and reaches the island renderer.
   (`shade/features/users/server/crypto.ts`).
 - **Email addresses** are unique and stored lowercase.
 - **Sessions** last 30 days and are extended once a day of use. Cookie prefix `shade_visitor`; `Secure` cookies when
-  `PUBLIC_URL` is https.
+  `SHADE_VISITOR_URL` (else `PUBLIC_URL`) is https.
 - **Separate from editors**: its own Better Auth instance, own tables (`visitors`, `visitor_sessions`,
   `visitor_accounts`, `visitor_verifications`), own cookie, and its own signing key derived from `APP_SECRET`
   (`sha256("shade:visitor-auth:" + APP_SECRET)`). A visitor's session never verifies as an editor's, also not with the
@@ -151,8 +151,8 @@ belongs to the site's own domain and reaches the island renderer.
     `VISITOR_SESSION_TTL_SECONDS`.
   - `server/visitors.sql.ts`: the four tables; migration `shade/platform/db/migrations/0015_visitor_accounts.sql`.
   - `admin/pages/visitors.vue`, `admin/locales/{en,nl}.json`.
-- **Runtime**: `apps/admin/server/app/runtime.ts` creates the visitor auth lazily with `APP_SECRET`, `PUBLIC_URL`
-  as base URL, the site origin and `sendVisitorMail`.
+- **Runtime**: `apps/admin/server/app/runtime.ts` creates the visitor auth lazily with `APP_SECRET`,
+  `SHADE_VISITOR_URL` (else `PUBLIC_URL`) as base URL, the site origin and `sendVisitorMail`.
 - **API routes** (`apps/admin/server/app/app.ts`):
   - Public role: `GET|POST /api/visitor/auth/*` → Better Auth's handler (the account page uses `get-session`,
     `sign-up/email`, `sign-in/email`, `sign-out`, `request-password-reset`, `reset-password`, `delete-user`; email
@@ -201,9 +201,10 @@ belongs to the site's own domain and reaches the island renderer.
   accounts are not available. Nothing warns the editor.
 - **Default language only**: the account page and emails ignore the visitor's language on multi-language sites
   ([languages.md](languages.md)).
-- **Email links point at `PUBLIC_URL`** (the CMS address, Better Auth's base URL), not the site's domain. The
-  confirmation link signs the visitor in, so in a deployment where `PUBLIC_URL` is not on the site's domain that
-  session cookie may be set for the CMS host rather than the site. Not verified in a real deployment.
+- **Email links follow `SHADE_VISITOR_URL`**, which must be set on the API to the same value as the site's (the
+  site's domain in the documented deployment). Left empty on the API while the site uses its own domain, the
+  links go to the CMS address again. The full path (link → site's Caddy → API → cookie on the site) has not been
+  tried on a real Coolify deployment yet.
 - **Personal blocks get no media or links**: `PersonalBlock.astro` renders with empty `media` and `links` maps. Fine
   for Account; a future personal block with images or internal links would need them.
 - **Coolify routing** for `/api/visitor/*` is still to do ([../roadmap.md](../roadmap.md)).

@@ -37,6 +37,7 @@ Small sites can skip the separate public container: run one API container with `
    | `APP_SECRET` | `openssl rand -base64 48` — keep it stable (sessions, preview links) |
    | `PUBLIC_URL` | `https://cms.example.com` |
    | `SITE_URL` | `https://www.example.com` |
+   | `SHADE_VISITOR_URL` | `https://www.example.com`, the same as the site's (visitor email links point here) |
    | `MIGRATE_ON_START` | `true` |
    | `STORAGE_DRIVER` | `local` (or `s3` + `STORAGE_S3_*` and `STORAGE_PUBLIC_BASE_URL`; examples per provider in `.env.example`) |
 

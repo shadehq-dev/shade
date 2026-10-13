@@ -24,7 +24,7 @@ export interface VisitorAuthOptions {
   db: Database
   /** APP_SECRET; the visitor instance derives its own key from it, so its cookies never verify as an editor's. */
   secret: string
-  /** PUBLIC_URL of the API that serves the visitor routes. */
+  /** Where visitors reach the visitor routes (SHADE_VISITOR_URL): email links point here, and the cookie belongs to it. */
   baseURL: string
   /** The site's origin: links in emails lead back there, and only it may call these endpoints. */
   siteOrigin: string

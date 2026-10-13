@@ -25,7 +25,6 @@ None known: all fifteen are fixed (see *Fixed* below).
 | 2.7 | **No data export or deletion per person**: visitors can't be exported; editors can't be deleted; one customer's orders or appointments can't be removed. | [Visitor accounts](features/visitors.md#open-points), [Users](features/users.md#open-points), [Shop](features/shop.md#open-points) |
 | 2.8 | **Consent is never stored**: form, contact form and appointment consent checkboxes, and the shop's terms acceptance, exist in the browser only. | [Forms](features/forms.md#open-points), [Shop](features/shop.md#open-points) |
 | 2.9 | **No consent banner**, although decision 0019 says core provides one. | [Analytics](features/analytics.md#open-points) |
-| 2.10 | **Visitor email links use the CMS address** (`PUBLIC_URL`); the sign-in cookie may land on the wrong domain. To check in a real deployment. | [Visitor accounts](features/visitors.md#open-points) |
 
 ## 3. Gaps for the Dutch and European market, and for launch
 
@@ -120,3 +119,5 @@ Items keep their numbers when they are fixed, so references to them stay valid.
   only the read actions of its owner's role.
 - 2.5 There was no Content-Security-Policy: the admin screens, the API's answers and every page of the site now
   have one, with inline scripts allowed only by hash. The admin's icons no longer come from the Iconify API.
+- 2.10 Visitor email links used the CMS address (`PUBLIC_URL`): they now use `SHADE_VISITOR_URL`, the address
+  visitors reach the visitor API at, set on the API the same as on the site.

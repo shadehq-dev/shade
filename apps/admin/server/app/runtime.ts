@@ -73,7 +73,7 @@ export function createRuntime(config: Config): Runtime {
       visitorAuth ??= createVisitorAuth({
         db,
         secret: config.APP_SECRET,
-        baseURL: config.PUBLIC_URL,
+        baseURL: config.visitorUrl,
         siteOrigin: config.siteOrigin,
         sendMail: mail => sendVisitorMail(baseContext(runtime, 'api'), mail)
       })
