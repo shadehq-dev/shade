@@ -139,8 +139,6 @@ async function toggle(version: VersionSummary) {
   }
 }
 
-const changeLabel = (change: FieldChange) => change.labels.join(' › ')
-
 function summaryOf(props: Record<string, unknown>): string {
   for (const key of ['headline', 'title', 'heading', 'label']) {
     const value = props[key]
@@ -228,25 +226,7 @@ async function restore(version: VersionSummary) {
                 <p v-if="!comparisons[version.id]!.length" class="text-muted">
                   {{ t('entries.history.compareNone') }}
                 </p>
-                <ul v-else class="flex flex-col gap-2">
-                  <li v-for="change in comparisons[version.id]" :key="change.path.join('.')">
-                    <span v-if="change.kind === 'field'" class="flex items-start gap-2">
-                      <UBadge
-                        color="warning"
-                        variant="subtle"
-                        :label="t('pages.changes.changed')"
-                        class="shrink-0"
-                      />
-                      <span class="font-medium">{{ changeLabel(change) }}</span>
-                    </span>
-                    <template v-else>
-                      <p v-if="change.labels.length" class="mb-1 font-medium">
-                        {{ changeLabel(change) }}
-                      </p>
-                      <BlockChangeList :changes="change.changes" />
-                    </template>
-                  </li>
-                </ul>
+                <FieldChangeList v-else :changes="comparisons[version.id]!" />
               </section>
               <section>
                 <p v-if="comparisons[version.id] && previews[version.id]" class="mb-1 font-medium text-highlighted">

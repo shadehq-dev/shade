@@ -9,7 +9,7 @@ import { listMedia, updateMedia } from '../../../media/server/media'
 import type { Media } from '../../../media/shared/media'
 import { Id, ListQuery } from '../../../../platform/common'
 import type { ServiceContext } from '../../../../platform/context'
-import { validation } from '../../../../platform/errors'
+import { conflict, validation } from '../../../../platform/errors'
 import { isAvailable } from '../../../../platform/plugins/switch'
 import * as z from 'zod'
 import { COLLECTION_TOOLS } from './collection-tools'
@@ -38,16 +38,22 @@ const mediaSummary = (media: Media) => ({
 
 /**
  * Loads the page's draft, applies `edit` and saves the result as a new draft version based on the draft it
- * started from (so a concurrent human edit gives CONFLICT instead of being overwritten). An impossible tree
- * operation becomes a VALIDATION error with the operation's message, which the model can act on.
+ * started from (so a concurrent human edit gives CONFLICT instead of being overwritten). With `baseVersionId` (the
+ * `draftVersionId` the model read with `get_page`), a draft that changed since is refused too (CONFLICT): the model
+ * would otherwise edit a tree it has not seen. An impossible tree operation becomes a VALIDATION error with the
+ * operation's message, which the model can act on.
  */
 async function editDraft(
   ctx: ServiceContext,
   pageId: string,
   note: string,
-  edit: (tree: BlockTree) => BlockTree
+  edit: (tree: BlockTree) => BlockTree,
+  baseVersionId?: string
 ): Promise<{ pageId: string, draftVersionId: string }> {
   const page = await getPage(ctx, pageId)
+  if (baseVersionId && baseVersionId.toLowerCase() !== (page.draft?.id ?? null)) {
+    throw conflict('The page changed since you read it: call get_page again and redo the edit on the current draft')
+  }
   let content: BlockTree
   try {
     content = edit(page.draft?.content ?? [])
@@ -113,7 +119,7 @@ export const getPageTool = defineTool({
       status: page.status,
       seo: page.seo,
       hasUnpublishedChanges: page.hasUnpublishedChanges,
-      // Pass this back as-is through the write tools; they use it as the save's base version.
+      // Pass this back as `baseVersionId` to the write tools: they refuse when the draft changed since.
       draftVersionId: page.draft?.id ?? null,
       content: page.draft?.content ?? []
     }
@@ -193,14 +199,15 @@ export const addBlockTool = defineTool({
     type: BlockType,
     variant: z.string().optional(),
     props: z.record(z.string(), z.unknown()).default({}),
-    position
+    position,
+    baseVersionId: Id.optional().describe('The draftVersionId from get_page: refused when the draft changed since')
   }),
   handler: async (ctx, input) => {
     // Unknown types and blocks of plugins that are off: a readable error instead of createBlockNode's crash.
     const definition = getBlock(input.type)
     if (!definition || !isAvailable(input.type)) throw validation(`Unknown block type "${input.type}". Call list_block_types for the available types.`)
     const node = createBlockNode(input.type, { ...(input.variant !== undefined ? { variant: input.variant } : {}), props: input.props })
-    const saved = await editDraft(ctx, input.pageId, `AI added a ${definition.label} block`, tree => insertBlock(tree, node, input.position))
+    const saved = await editDraft(ctx, input.pageId, `AI added a ${definition.label} block`, tree => insertBlock(tree, node, input.position), input.baseVersionId)
     return { ...saved, blockId: node.id }
   }
 })
@@ -213,10 +220,11 @@ export const updateBlockPropsTool = defineTool({
   input: z.object({
     pageId: Id,
     blockId: BlockId,
-    props: z.record(z.string(), z.unknown())
+    props: z.record(z.string(), z.unknown()),
+    baseVersionId: Id.optional().describe('The draftVersionId from get_page: refused when the draft changed since')
   }),
   handler: async (ctx, input) => {
-    const saved = await editDraft(ctx, input.pageId, 'AI changed a block', tree => updateBlock(tree, input.blockId, { props: input.props }))
+    const saved = await editDraft(ctx, input.pageId, 'AI changed a block', tree => updateBlock(tree, input.blockId, { props: input.props }), input.baseVersionId)
     return { ...saved, blockId: input.blockId }
   }
 })
@@ -226,9 +234,14 @@ export const moveBlockTool = defineTool({
   description: 'Move a block (with its children) to another position in the same page draft.',
   action: 'pages.update',
   readOnly: false,
-  input: z.object({ pageId: Id, blockId: BlockId, position }),
+  input: z.object({
+    pageId: Id,
+    blockId: BlockId,
+    position,
+    baseVersionId: Id.optional().describe('The draftVersionId from get_page: refused when the draft changed since')
+  }),
   handler: async (ctx, input) => {
-    const saved = await editDraft(ctx, input.pageId, 'AI moved a block', tree => moveBlock(tree, input.blockId, input.position))
+    const saved = await editDraft(ctx, input.pageId, 'AI moved a block', tree => moveBlock(tree, input.blockId, input.position), input.baseVersionId)
     return { ...saved, blockId: input.blockId }
   }
 })
@@ -238,20 +251,28 @@ export const removeBlockFromDraftTool = defineTool({
   description: 'Remove a block (and its children) from a page draft. The published page is unaffected, and history keeps the old version.',
   action: 'pages.update',
   readOnly: false,
-  input: z.object({ pageId: Id, blockId: BlockId }),
+  input: z.object({
+    pageId: Id,
+    blockId: BlockId,
+    baseVersionId: Id.optional().describe('The draftVersionId from get_page: refused when the draft changed since')
+  }),
   handler: async (ctx, input) => {
-    return editDraft(ctx, input.pageId, 'AI removed a block', tree => removeBlock(tree, input.blockId))
+    return editDraft(ctx, input.pageId, 'AI removed a block', tree => removeBlock(tree, input.blockId), input.baseVersionId)
   }
 })
 
 export const setAltTextTool = defineTool({
   name: 'set_alt_text',
-  description: 'Set the alt text of an image that is not on the live site yet: a concise description of what it shows (not "image of"), max 300 characters. Images used by published content are refused (CONFLICT): a person sets theirs.',
+  description: 'Set the alt text of an image that is not on the live site yet: a concise description of what it shows (not "image of"), max 300 characters. With `locale`, the alt text in that language. Images used by published content are refused (CONFLICT): a person sets theirs.',
   action: 'media.update',
   readOnly: false,
-  input: z.object({ mediaId: Id, alt: z.string().trim().min(1).max(300) }),
+  input: z.object({
+    mediaId: Id,
+    alt: z.string().trim().min(1).max(300),
+    locale: z.string().max(10).optional().describe('One of the site\'s other languages: set the alt text in that language')
+  }),
   handler: async (ctx, input) => {
-    const media = await updateMedia(ctx, input.mediaId, { alt: input.alt })
+    const media = await updateMedia(ctx, input.mediaId, input.locale ? { translations: { [input.locale]: { alt: input.alt } } } : { alt: input.alt })
     return mediaSummary(media)
   }
 })

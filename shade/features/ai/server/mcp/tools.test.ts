@@ -18,7 +18,7 @@ import { builtinCollections, clearCollections, COLLECTION_VERBS, footerCollectio
 import { getEntry } from '../../../entries/server/collections'
 import { createLocalStorage } from '../../../media/server/storage'
 import { getMedia, updateMedia, uploadMedia } from '../../../media/server/media'
-import { createPage, getPage, listPageVersions, publishPage } from '../../../pages/server/pages'
+import { createPage, getPage, listPageVersions, publishPage, saveDraft } from '../../../pages/server/pages'
 import { createUser } from '../../../users/server/users'
 import type { User } from '../../../users/shared/auth'
 import { createDraftEntryTool, getEntryTool, listCollectionsTool, listEntriesTool, updateDraftEntryTool } from './collection-tools'
@@ -279,6 +279,16 @@ describe.skipIf(!TEST_DATABASE_URL)('MCP tools (runtime)', () => {
       await expect(call(translateBlockTool, { pageId: page.id, locale: 'en', blockId: 'nope', props: { headline: 'x' } })).rejects.toMatchObject({ code: 'VALIDATION' })
     })
 
+    it('refuses a block edit on a draft that changed since get_page, when given its version', async () => {
+      const page = await pageWithBlocks()
+      const read = await call(getPageTool, { pageId: page.id }) as { draftVersionId: string }
+      // A person saves in between.
+      await saveDraft(admin(), page.id, { content: [], baseVersionId: read.draftVersionId })
+      await expectError(call(updateBlockPropsTool, { pageId: page.id, blockId: 'h2', props: { headline: 'Late' }, baseVersionId: read.draftVersionId }), 'CONFLICT', /call get_page again/)
+      const fresh = await call(getPageTool, { pageId: page.id }) as { draftVersionId: string }
+      await call(addBlockTool, { pageId: page.id, type: 'hero', props: { headline: 'Now' }, position: { parentId: null, index: 0 }, baseVersionId: fresh.draftVersionId })
+    })
+
     it('creates an unpublished page', async () => {
       const created = await call(createDraftPageTool, { title: 'Contact', slug: 'contact' }) as { pageId: string, status: string, draftVersionId: string }
       expect(created.status).toBe('draft')
@@ -344,6 +354,24 @@ describe.skipIf(!TEST_DATABASE_URL)('MCP tools (runtime)', () => {
 
       const created = await call(createDraftEntryTool, { collection: 'pages', data: { title: 'Jobs', slug: 'jobs', content: [] } }) as { id: string }
       expect((await getEntry(admin(), 'pages', created.id)).meta).toMatchObject({ status: 'draft', publishedVersionId: null })
+    })
+
+    it('reads and writes the text of an entry and the alt text of an image in another language (decision 0015)', async () => {
+      await updateSettings(admin(), { languages: { default: 'nl', others: [{ code: 'en', visible: true }] } })
+      const created = await call(createDraftEntryTool, { collection: 'posts', data: { title: 'Nieuws', slug: 'nieuws' } }) as { id: string }
+      const english = await call(getEntryTool, { collection: 'posts', id: created.id, locale: 'en' }) as { data: { title: string }, meta: { latestVersionId: string, missing: string[] } }
+      expect(english.data.title).toBe('Nieuws')
+      expect(english.meta.missing).toContain('title')
+      await call(updateDraftEntryTool, { collection: 'posts', id: created.id, data: { title: 'News' }, baseVersionId: english.meta.latestVersionId, locale: 'en' })
+      expect((await getEntry(admin(), 'posts', created.id, { locale: 'en' })).data.title).toBe('News')
+      // The default language is untouched, and the slug that was not sent keeps falling back.
+      expect((await getEntry(admin(), 'posts', created.id)).data.title).toBe('Nieuws')
+      expect((await getEntry(admin(), 'posts', created.id, { locale: 'en' })).meta.missing).toContain('slug')
+
+      const media = await uploadMedia(admin(), { filename: 'voorbeeld.jpg', claimedMime: 'image/jpeg', data: await photo() })
+      await call(setAltTextTool, { mediaId: media.id, alt: 'The sky at dusk', locale: 'en' })
+      expect((await getMedia(admin(), media.id)).translations).toEqual({ en: { alt: 'The sky at dusk' } })
+      await updateSettings(admin(), { languages: { default: 'nl', others: [] } })
     })
 
     it('drafts posts, the built-in definition as shipped (never published by AI)', async () => {
@@ -446,8 +474,4 @@ describe.skipIf(!TEST_DATABASE_URL)('MCP tools (runtime)', () => {
   })
 })
 
-// Belong to the admin app's route tests: token scopes are resolved there, before this server is reached.
-describe('MCP HTTP route', () => {
-  it.todo('an mcp token of a non-ai user is rejected by the HTTP route (401)')
-  it.todo('a read-scope token cannot reach the MCP endpoint (401)')
-})
+// The token checks of the HTTP route are tested with the admin app: apps/admin/server/app/routes/admin/mcp.test.ts.

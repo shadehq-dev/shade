@@ -1,4 +1,5 @@
 import { getCollection, listCollections, type CollectionConfig, type CollectionVerb } from '../../../entries/shared'
+import { toTranslation } from '../../../entries/shared/translation'
 import type { FieldDescriptor } from '../../../entries/shared/fields'
 import type { Action } from '../../../../platform/actions'
 import { EntryFilter, type Entry } from '../../../entries/shared/entries'
@@ -34,12 +35,17 @@ function aiCollection(slug: string, need: 'read' | 'write'): CollectionConfig {
   return config
 }
 
-/** The working copy; singletons have the single id "1". */
-async function readEntry(ctx: ServiceContext, config: CollectionConfig, id: string): Promise<Entry> {
-  if (!config.singleton) return getEntry(ctx, config.slug, id)
+/**
+ * The working copy; singletons have the single id "1". With `locale` (one of the site's other languages, decision
+ * 0015): the text in that language, the default language's where there is none (listed in `meta.missing`).
+ */
+async function readEntry(ctx: ServiceContext, config: CollectionConfig, id: string, locale?: string): Promise<Entry> {
+  if (!config.singleton) return getEntry(ctx, config.slug, id, locale ? { locale } : {})
   if (id !== '1') throw validation(`${config.labels.singular} is a single entry: use id "1"`)
-  return getSingleton(ctx, config.slug)
+  return getSingleton(ctx, config.slug, locale ? { locale } : {})
 }
+
+const Locale = z.string().max(10).optional().describe('One of the site\'s other languages: read or write the text in that language')
 
 interface FieldSummary {
   kind: string
@@ -110,11 +116,11 @@ export const listEntriesTool = defineTool({
 
 export const getEntryTool = defineTool({
   name: 'get_entry',
-  description: 'Get one entry of a collection with all its fields and its current version id (needed to save a draft).',
+  description: 'Get one entry of a collection with all its fields and its current version id (needed to save a draft). With `locale`, the text is in that language and `meta.missing` lists the paths that still show the default language\'s text.',
   action: collectionAction('read'),
   readOnly: true,
-  input: z.object({ collection: CollectionSlug, id: z.string().min(1).max(64) }),
-  handler: async (ctx, input) => readEntry(ctx, aiCollection(input.collection, 'read'), input.id)
+  input: z.object({ collection: CollectionSlug, id: z.string().min(1).max(64), locale: Locale }),
+  handler: async (ctx, input) => readEntry(ctx, aiCollection(input.collection, 'read'), input.id, input.locale)
 })
 
 export const createDraftEntryTool = defineTool({
@@ -131,18 +137,29 @@ export const createDraftEntryTool = defineTool({
 
 export const updateDraftEntryTool = defineTool({
   name: 'update_draft_entry',
-  description: 'Change fields of an entry as a new draft version (only the given fields change). The published version is untouched.',
+  description: 'Change fields of an entry as a new draft version (only the given fields change). The published version is untouched. With `locale`, only text that can be translated changes, in that language (read it with get_entry and the same `locale` first).',
   action: collectionAction('update'),
   readOnly: false,
   input: z.object({
     collection: CollectionSlug,
     id: z.string().min(1).max(64),
     data: z.record(z.string(), z.unknown()),
-    baseVersionId: Id.nullable().describe('The latestVersionId from get_entry; the save fails if someone changed the entry since.')
+    baseVersionId: Id.nullable().describe('The latestVersionId from get_entry; the save fails if someone changed the entry since.'),
+    locale: Locale
   }),
   handler: async (ctx, input) => {
     const config = aiCollection(input.collection, 'write')
-    const current = await readEntry(ctx, config, input.id)
+    const current = await readEntry(ctx, config, input.id, input.locale)
+    if (input.locale) {
+      // A save replaces the language's text: what the AI did not change keeps its translation (or keeps falling back).
+      const merged = { ...current.data, ...input.data }
+      return saveEntry(ctx, input.collection, current.id, {
+        data: toTranslation(config.fields, merged, current.data, new Set(current.meta.missing ?? [])),
+        baseVersionId: input.baseVersionId,
+        locale: input.locale,
+        note: `Translated by AI (${input.locale})`
+      })
+    }
     return saveEntry(ctx, input.collection, current.id, {
       data: { ...current.data, ...input.data },
       baseVersionId: input.baseVersionId,

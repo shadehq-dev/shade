@@ -40,7 +40,7 @@ UI wording, missing filters, test gaps, stale comments and edge cases. They are 
 
 | Feature | Points | Feature | Points |
 | --- | --- | --- | --- |
-| [AI assistants](features/ai.md#open-points) | 8 | [Payments](features/payments.md#open-points) | 9 |
+| [AI assistants](features/ai.md#open-points) | 1 | [Payments](features/payments.md#open-points) | 9 |
 | [Analytics](features/analytics.md#open-points) | 3 | [Personal data](features/privacy.md#open-points) | 4 |
 | [Appointments](features/appointments.md#open-points) | 11 | [Plugins](features/plugins.md#open-points) | 1 |
 | [Audit log](features/audit.md#open-points) | 6 | [Redirects](features/redirects.md#open-points) | 1 |
@@ -186,3 +186,6 @@ Items keep their numbers when they are fixed, so references to them stay valid.
   saved or asked about before a restore; an unchanged restore adds nothing; the entry editor's conflict dialog
   offers overwrite and copy; publish notes in the audit log (decision 18); old versions thinned out by retention
   (decision 19); the history panel moved to the entries feature.
+- Section 5, AI assistants: *AI changes* covers every versioned collection, compared field by field (decision 23); a
+  published AI change is reviewed; the block tools take the `baseVersionId` `get_page` gave; the entry tools and
+  `set_alt_text` take a language; the MCP token route tests.
