@@ -4,6 +4,7 @@ import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import type { Database } from '../../../platform/db'
 import { hashPassword, verifyPassword } from '../../users/server/crypto'
 import { visitorAccounts, visitors, visitorSessions, visitorVerifications } from './visitors.sql'
+import { INTERNAL_NETWORKS } from '../../../platform/internal-networks'
 
 /** How long a visitor stays signed in without activity. */
 export const VISITOR_SESSION_TTL_SECONDS = 60 * 60 * 24 * 30
@@ -80,6 +81,8 @@ export function createVisitorAuth(options: VisitorAuthOptions) {
     advanced: {
       cookiePrefix: 'shade_visitor',
       useSecureCookies: url.protocol === 'https:',
+      // The visitor's IP is read from the right of X-Forwarded-For, past our own proxies (the site's Caddy, Traefik).
+      ipAddress: { trustedProxies: [...INTERNAL_NETWORKS] },
       database: { generateId: 'uuid' }
     }
   })

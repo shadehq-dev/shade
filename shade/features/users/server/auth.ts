@@ -8,6 +8,7 @@ import type { Database } from '../../../platform/db'
 import { recordAudit } from '../../audit/server/audit'
 import { hashPassword, verifyPassword } from './crypto'
 import { authAccounts, authPasskeys, authSessions, authTwoFactors, authVerifications, users } from './users.sql'
+import { INTERNAL_NETWORKS } from '../../../platform/internal-networks'
 
 /** How long an editor's session lasts without activity. */
 export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 14
@@ -85,6 +86,8 @@ export function createEditorAuth(options: EditorAuthOptions) {
     advanced: {
       cookiePrefix: 'shade',
       useSecureCookies: url.protocol === 'https:',
+      // The visitor's IP is read from the right of X-Forwarded-For, past our own proxies (not the spoofable left).
+      ipAddress: { trustedProxies: [...INTERNAL_NETWORKS] },
       database: { generateId: 'uuid' }
     },
     databaseHooks: {

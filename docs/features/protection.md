@@ -99,8 +99,12 @@ into blocks of the window length (e.g. 12:00–12:10), and the count starts agai
 
 - Each route has its own budget (a name such as `forms.submit` or `commerce:POST /checkout`), so filling one form
   does not use up another's.
-- **IP** is the first entry of the `X-Forwarded-For` header (set by Coolify's proxy), otherwise the connection's
-  address. **Token** is the bearer token from the `Authorization` header.
+- **IP** is the visitor's address (`clientIp`, `apps/admin/server/app/http/client-ip.ts`): `X-Forwarded-For` plus
+  the connection's address, read from the right, past our own proxies on the internal network (10/8, 172.16/12,
+  192.168/16, loopback, link-local, IPv6 ULA; `shade/platform/internal-networks.ts`). What a visitor writes in the
+  header itself ends up further left and is ignored. Better Auth reads it the same way (`trustedProxies`), and the
+  site's Caddy keeps the visitor's address in the header (`trusted_proxies static private_ranges`). **Token** is the
+  bearer token from the `Authorization` header.
 - The IP or token is never stored: the key is an HMAC (a keyed hash) of it with `APP_SECRET`, cut to 32 characters.
 - Every limited response carries `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset` (seconds until the
   window ends); a refused one also carries `Retry-After`.
@@ -249,13 +253,6 @@ There is no scheduled cleanup job. Old rows go away as a side effect:
   not used by any delete yet. Likewise, expired idempotency keys are only removed when another checkout happens.
 - **Fixed windows allow bursts at the edge**: a client can send the full limit at the end of one window and again
   at the start of the next (for example 10 sign-in attempts at 12:14 and 10 at 12:15).
-- **`X-Forwarded-For` is trusted unconditionally** (`clientInfo` in `apps/admin/server/app/http/auth.ts` takes the
-  first entry). Two things to check on the Coolify test server:
-  - Does Coolify's proxy overwrite a value the client sends? If it appends instead, a client can choose its own
-    "IP" and get around every per-IP limit.
-  - Visitor routes reach the API through the site's Caddy (`/api/visitor/*`). Caddy only passes on forwarded
-    headers from proxies it trusts (`trusted_proxies`, not set in the Caddyfiles). Otherwise it may report the
-    proxy in front of it as the client, so every visitor would share one rate-limit bucket.
 - **Minimum fill time is skipped when `elapsedMs` is missing**: the field is optional, so a bot that leaves it out
   passes that check (the honeypot and rate limit still apply).
 - **Visitor accounts use Better Auth's limiter** (30 requests per 60 s), not SHADE's Postgres one. Which storage it

@@ -3,6 +3,7 @@ import type { ApiTokenScope, Via } from '@shadecms/shade/schema'
 import type { Context, MiddlewareHandler } from 'hono'
 import { getConnInfo } from '@hono/node-server/conninfo'
 import { baseContext } from './context'
+import { clientIp } from './client-ip'
 import type { AppEnv } from './env'
 
 /**
@@ -13,14 +14,19 @@ export function forwardAuthHeaders(c: Context<AppEnv>, headers: Headers): void {
   for (const cookie of headers.getSetCookie()) c.header('set-cookie', cookie, { append: true })
 }
 
-/**
- * Client IP and user agent. Behind Coolify's proxy the client IP is the first `x-forwarded-for` entry;
- * only trust it because the API is never exposed without that proxy.
- */
+/** The connection's address; unknown outside a Node server (tests that call the app directly). */
+function remoteAddress(c: Context<AppEnv>): string | undefined {
+  try {
+    return getConnInfo(c).remote.address
+  } catch {
+    return undefined
+  }
+}
+
+/** Client IP (see `clientIp`: read from the right of `X-Forwarded-For`, past our own proxies) and user agent. */
 export function requestMeta(c: Context<AppEnv>): { ip: string | null, userAgent: string | null } {
-  const forwarded = c.req.header('x-forwarded-for')?.split(',')[0]?.trim()
   return {
-    ip: forwarded || getConnInfo(c).remote.address || null,
+    ip: clientIp(c.req.header('x-forwarded-for'), remoteAddress(c)),
     userAgent: c.req.header('user-agent') ?? null
   }
 }
