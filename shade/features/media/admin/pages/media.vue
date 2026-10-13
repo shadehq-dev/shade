@@ -12,7 +12,7 @@ const { upload: uploadFiles, remember, forget } = useMedia()
 
 const search = ref('')
 const debouncedSearch = refDebounced(search, 300)
-const type = ref<'all' | 'image/*' | 'image/gif' | 'application/pdf'>('all')
+const type = ref<'all' | 'image/*' | 'image/gif' | 'application/pdf' | 'font/woff2'>('all')
 const missingAlt = ref(false)
 const sort = ref<'-createdAt' | 'createdAt' | 'filename' | '-filename' | '-size' | 'size'>('-createdAt')
 // Grid or list, remembered in this browser.
@@ -53,7 +53,8 @@ const typeFilter = computed(() => [
   { label: t('media.library.types.all'), value: 'all' },
   { label: t('media.library.types.images'), value: 'image/*' },
   { label: t('media.library.types.gifs'), value: 'image/gif' },
-  { label: t('media.library.types.documents'), value: 'application/pdf' }
+  { label: t('media.library.types.documents'), value: 'application/pdf' },
+  { label: t('media.library.types.fonts'), value: 'font/woff2' }
 ])
 
 const sortItems = computed(() => (['-createdAt', 'createdAt', 'filename', '-filename', '-size', 'size'] as const).map(value => ({ label: t(`media.library.sort.${value}`), value })))

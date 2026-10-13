@@ -564,6 +564,16 @@ test('a data block that is always up to date shows a post published after the bu
   await visitor.close()
 })
 
+test('serves the web fonts of the theme from the site itself', async ({ page }) => {
+  await page.goto('/')
+  const css = await page.evaluate(() => [...document.querySelectorAll('style')].map(style => style.textContent).join(''))
+  const url = /@font-face\{font-family:"Voorbeeld Sans";src:url\("([^"]+)"\) format\("woff2"\);font-weight:100 900/.exec(css)?.[1]
+  expect(url).toMatch(/^\/media\/.+\.woff2$/)
+  const file = await page.request.get(url!)
+  expect(file.ok()).toBe(true)
+  expect((await file.body()).subarray(0, 4).toString()).toBe('wOF2')
+})
+
 test('applies the client CSS last, on top of the theme and the blocks', async ({ page }) => {
   await page.goto('/')
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--client-check').trim())).toBe('yes')

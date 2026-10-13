@@ -1,15 +1,17 @@
 <script setup lang="ts">
 import type { Media } from '../../shared/media'
 import type { Paginated } from '../../../../platform/common'
-import { ALLOWED_DOCUMENT_MIME, ALLOWED_IMAGE_MIME, isImageMime } from '../../shared/media'
+import { ALLOWED_DOCUMENT_MIME, ALLOWED_FONT_MIME, ALLOWED_IMAGE_MIME, isImageMime } from '../../shared/media'
 
 /**
  * Modal to choose (or upload) one image, or a document for a file field (`documents`). Clicking an item selects
  * it; "Use" emits it and closes. A selected image without alt text gets an inline alt field (a warning, not a
  * block: publishing enforces it).
  */
-const props = defineProps<{ selectedId?: string | null, documents?: boolean }>()
-const accept = computed(() => (props.documents ? ALLOWED_DOCUMENT_MIME : ALLOWED_IMAGE_MIME).join(','))
+const props = defineProps<{ selectedId?: string | null, documents?: boolean, fonts?: boolean }>()
+/** Documents and fonts are files, not images: the texts say so. */
+const files = computed(() => props.documents || props.fonts)
+const accept = computed(() => (props.fonts ? ALLOWED_FONT_MIME : props.documents ? ALLOWED_DOCUMENT_MIME : ALLOWED_IMAGE_MIME).join(','))
 
 const open = defineModel<boolean>('open', { default: false })
 
@@ -36,7 +38,7 @@ async function load() {
   loading.value = true
   try {
     data.value = await $fetch<Paginated<Media>>('/api/media', {
-      query: { page: page.value, perPage: 24, mime: props.documents ? 'application/pdf' : 'image/*', ...(debouncedSearch.value ? { search: debouncedSearch.value } : {}) }
+      query: { page: page.value, perPage: 24, mime: props.fonts ? 'font/woff2' : props.documents ? 'application/pdf' : 'image/*', ...(debouncedSearch.value ? { search: debouncedSearch.value } : {}) }
     })
     remember(data.value.items)
   } catch (error) {
@@ -107,7 +109,7 @@ async function choose() {
 </script>
 
 <template>
-  <UModal v-model:open="open" :title="t('media.picker.title')" :ui="{ content: 'max-w-4xl' }">
+  <UModal v-model:open="open" :title="files ? t('media.picker.titleFile') : t('media.picker.title')" :ui="{ content: 'max-w-4xl' }">
     <template #body>
       <div class="flex flex-col gap-4">
         <div class="flex flex-wrap items-center gap-2">
@@ -175,7 +177,7 @@ async function choose() {
         <UEmpty
           v-if="!loading && !data.items.length"
           icon="i-lucide-images"
-          :description="search ? t('media.picker.noMatches') : t('media.picker.empty')"
+          :description="search ? t(files ? 'media.picker.noFileMatches' : 'media.picker.noMatches') : t(files ? 'media.picker.emptyFiles' : 'media.picker.empty')"
         />
         <div v-if="data.total > data.perPage" class="flex justify-end">
           <UPagination v-model:page="page" :items-per-page="data.perPage" :total="data.total" />
@@ -200,7 +202,7 @@ async function choose() {
       <div class="flex w-full items-center justify-between gap-2">
         <span class="truncate text-sm text-muted">{{ current?.filename ?? t('media.picker.nothingSelected') }}</span>
         <UButton
-          :label="documents ? t('media.picker.useFile') : t('media.picker.useImage')"
+          :label="files ? t('media.picker.useFile') : t('media.picker.useImage')"
           :disabled="!current"
           :loading="savingAlt"
           @click="choose"

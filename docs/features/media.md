@@ -1,6 +1,6 @@
 # Media
 
-The media library holds every image and document (PDF) the website uses. Editors upload files once and pick
+The media library holds every image, document (PDF) and web font (WOFF2) the website uses. Editors upload files once and pick
 them in pages, collections and settings. The CMS makes resized copies of images and removes hidden location data.
 When the site is built, the files are copied into the static website. Files are stored on the server's disk or
 in an S3-compatible bucket, whichever the instance is set up for.
@@ -60,7 +60,7 @@ Shown to users with `media.read`.
   languages (decision 0015: on the site a missing translation falls back to the default alt silently, so this is
   where editors find them).
 - Upload area (only with `media.upload`): *Drop files here or click to choose*, with the hint *Images (JPEG, PNG,
-  WebP, AVIF or GIF) or PDF · up to 20 MB each · location data is removed from images*. Several uploads end with
+  WebP, AVIF or GIF), PDF or web fonts (WOFF2) · up to 20 MB each · location data is removed from images*. Several uploads end with
   *Uploaded {count} files*. Each file is sent separately, so one bad file gets
   its own error toast and the others still upload. Afterwards a toast reminds: *Add alt text before publishing
   pages that use them.*
@@ -117,8 +117,8 @@ All texts are in `shade/features/media/admin/locales/{en,nl}.json`; the admin is
 **Uploads**
 - Maximum 20 MB per file (`MAX_UPLOAD_BYTES`). A request may hold several files, up to 200 MB in total.
 - The type is recognised from the file's content, never from its name or the type the browser claims. Accepted:
-  JPEG, PNG, WebP, AVIF, GIF, and PDF (a file whose first 1024 bytes contain `%PDF-`). Anything else is refused
-  with *Unsupported file type … use JPEG, PNG, WebP, AVIF, GIF or PDF*.
+  JPEG, PNG, WebP, AVIF, GIF, PDF (a file whose first 1024 bytes contain `%PDF-`) and WOFF2 (a file starting with
+  `wOF2`). Anything else is refused with *Unsupported file type … use JPEG, PNG, WebP, AVIF, GIF, PDF or WOFF2*.
 - SVG is deliberately not accepted: it can carry scripts and would be served from the CMS origin. HEIC is
   recognised but refused.
 - Images above about 100 megapixels are refused (protection against "decompression bombs").
@@ -154,10 +154,17 @@ All texts are in `shade/features/media/admin/locales/{en,nl}.json`; the admin is
 - SVG is not accepted until it can be sanitised (`shared/media.ts`).
 - The *Missing alt text* filter and the publishing alt text check skip documents.
 
+**Web fonts (WOFF2)**
+- Stored like documents: no variants, no dimensions, no alt text. The type filter has *Web fonts (WOFF2)*; the
+  Theme screen's *Add a web font* opens the picker with fonts only (*Choose file*, *Use file*). A font is replaced
+  only by a font ("Replace a font with a WOFF2 font").
+- Only WOFF2: every current browser reads it and it is the smallest. Convert TTF or OTF files first.
+- A font the theme uses counts as used (*Theme*, location `webFonts.<family>`), so it cannot be deleted.
+
 **Deleting**
 - An item that is used cannot be deleted (CONFLICT): *"…" is still used in About, … Remove it there first.*
   "Used" means: in an image or file field or inside a block tree of any collection's working copy or published
-  version, or as the default social image in the site settings.
+  version, as the default social image in the site settings, or as one of the theme's web fonts.
 - Older versions in the history do not count; their reference becomes empty when the item is deleted.
 - The database row goes first; then the original and all variants are removed from storage. A file the storage
   would not delete (unreachable) is remembered in `media_orphans` and retried hourly by the core job
@@ -178,9 +185,12 @@ is not an image* / *This type of file is not allowed here*.
   `STORAGE_PUBLIC_BASE_URL` are missing. Objects get `Cache-Control: public, max-age=31536000, immutable`. Each
   call times out after 30 seconds; errors never contain credentials.
 - **Public URLs**: `STORAGE_PUBLIC_BASE_URL`, or `${PUBLIC_URL}/uploads` when empty (local only). With the local
-  driver the admin serves `/uploads/*` itself: only `jpg`, `jpeg`, `png`, `webp`, `avif`, `gif` and `pdf`, cached
-  for a year, `nosniff`, a `default-src 'none'` CSP for images, and `Cross-Origin-Resource-Policy: cross-origin`
-  so `/preview` can load them. With S3, `/uploads` serves nothing. The `public` API role answers 404 on `/uploads`.
+  driver the admin serves `/uploads/*` itself: only `jpg`, `jpeg`, `png`, `webp`, `avif`, `gif`, `pdf` and
+  `woff2`, cached for a year, `nosniff`, a `default-src 'none'` CSP for images and fonts, and
+  `Cross-Origin-Resource-Policy: cross-origin` so `/preview` can load them. Fonts also get
+  `Access-Control-Allow-Origin: *`: browsers load a font from another origin only with CORS. With S3, give the
+  bucket a CORS rule allowing `GET` from the site's origin, or the preview shows the fallback font (the published
+  site serves its own copy and needs nothing). With S3, `/uploads` serves nothing. The `public` API role answers 404 on `/uploads`.
 - The site build downloads from `SHADE_MEDIA_BASE_URL`, or `${SHADE_API_URL}/uploads` when empty. With S3 this
   must be set to the bucket's public URL.
 

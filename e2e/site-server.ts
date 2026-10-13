@@ -34,6 +34,8 @@ import {
   SYSTEM_ACTOR_ID,
   updateMedia,
   updateClientCss,
+  getTheme,
+  updateTheme,
   updateSettings,
   uploadMedia,
   type ServiceContext
@@ -116,6 +118,9 @@ async function seed(databaseUrl: string): Promise<string> {
     await updateSettings(ctx, { defaultSeo: { titleTemplate: '%s · Voorbeeld', description: 'Het voorbeeld van SHADE', image: picture } })
     // The client's own CSS (decision 0018): a harmless custom property the tests can read.
     await updateClientCss(ctx, { css: ':root { --client-check: yes; }' })
+    // A self-hosted web font (a stand-in file with the WOFF2 signature): the build copies it into the site.
+    const font = await uploadMedia(ctx, { filename: 'test-font.woff2', data: new Uint8Array(readFileSync(`${root}e2e/fixtures/test-font.woff2`)) })
+    await updateTheme(ctx, { ...(await getTheme(ctx)), webFonts: [{ family: 'Voorbeeld Sans', mediaId: font.id, weight: 'variable', style: 'normal' }] })
     const priceList = await uploadMedia(ctx, { filename: 'prijslijst.pdf', data: new Uint8Array(readFileSync(`${root}e2e/fixtures/prijslijst.pdf`)) })
 
     // A contact form from the form builder (decision 0025): email set up (to a host that does not exist: submissions

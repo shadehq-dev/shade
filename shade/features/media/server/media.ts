@@ -114,6 +114,10 @@ async function usageOf(db: DbOrTx, id: string): Promise<MediaUsage[]> {
   if (seoImage?.mediaId === id) {
     usage.push({ kind: 'settings', collection: null, id: 'settings', title: 'Site settings', in: ['latest', 'published'], locations: ['defaultSeo.image'] })
   }
+  // A web font of the theme.
+  const [theme] = await db.select({ tokens: tables.theme.tokens }).from(tables.theme)
+  const fonts = ((theme?.tokens as { webFonts?: { mediaId?: string, family?: string }[] } | undefined)?.webFonts ?? []).filter(font => font.mediaId === id)
+  if (fonts.length) usage.push({ kind: 'settings', collection: null, id: 'theme', title: 'Theme', in: ['latest', 'published'], locations: fonts.map(font => `webFonts.${font.family ?? ''}`) })
   return usage
 }
 
@@ -173,23 +177,31 @@ function isPdf(data: Uint8Array): boolean {
   return head.includes('%PDF-')
 }
 
+/** A WOFF2 web font by its content: the file starts with the signature `wOF2`. */
+function isWoff2(data: Uint8Array): boolean {
+  return data.byteLength > 48 && data[0] === 0x77 && data[1] === 0x4F && data[2] === 0x46 && data[3] === 0x32
+}
+
+/** The stored kinds without dimensions: their type and file extension. */
+const FILE_KINDS = { 'application/pdf': 'pdf', 'font/woff2': 'woff2' } as const
+
 /**
- * Stores an uploaded document (a PDF): as it is, recognised by its content; no variants, no dimensions, no alt
- * text (documents are linked, not shown). Same storage keys, audit and hook as images.
+ * Stores an uploaded document (a PDF) or web font (WOFF2): as it is, recognised by its content; no variants, no
+ * dimensions, no alt text (documents are linked, fonts used by the theme). Same storage keys, audit and hook as images.
  */
-async function uploadDocument(ctx: ServiceContext & { actor: NonNullable<ServiceContext['actor']> }, file: UploadedFile, filename: string): Promise<Media> {
+async function uploadDocument(ctx: ServiceContext & { actor: NonNullable<ServiceContext['actor']> }, file: UploadedFile, filename: string, mime: keyof typeof FILE_KINDS = 'application/pdf'): Promise<Media> {
   const createdBy = ctx.actor.id === SYSTEM_ACTOR_ID ? null : ctx.actor.id
   const id = randomUUID()
   const now = new Date()
-  const storageKey = `media/${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, '0')}/${id}.pdf`
-  await ctx.storage.put(storageKey, file.data, { contentType: 'application/pdf' })
+  const storageKey = `media/${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, '0')}/${id}.${FILE_KINDS[mime]}`
+  await ctx.storage.put(storageKey, file.data, { contentType: mime })
   let row: MediaRow
   try {
     row = await ctx.db.transaction(async (tx) => {
       const [inserted] = await tx.insert(tables.media).values({
-        id, filename, storageKey, mime: 'application/pdf', size: file.data.byteLength, width: 0, height: 0, alt: '', focal: null, variants: [], createdBy, createdAt: now
+        id, filename, storageKey, mime, size: file.data.byteLength, width: 0, height: 0, alt: '', focal: null, variants: [], createdBy, createdAt: now
       }).returning()
-      await recordAudit(tx, ctx, { action: 'media.upload', targetType: 'media', targetId: id, summary: `Uploaded "${filename}"`, meta: { mime: 'application/pdf', size: file.data.byteLength } })
+      await recordAudit(tx, ctx, { action: 'media.upload', targetType: 'media', targetId: id, summary: `Uploaded "${filename}"`, meta: { mime, size: file.data.byteLength } })
       return inserted!
     })
   } catch (error) {
@@ -225,8 +237,9 @@ export async function uploadMedia(ctx: ServiceContext, file: UploadedFile): Prom
   }
   const sniffed = await readImageInfo(file.data)
   if (!sniffed && isPdf(file.data)) return uploadDocument(ctx as never, file, filename)
+  if (!sniffed && isWoff2(file.data)) return uploadDocument(ctx as never, file, filename, 'font/woff2')
   if (!sniffed || !(ALLOWED_IMAGE_MIME as readonly string[]).includes(sniffed.mime)) {
-    throw validation(`Unsupported file type for "${filename}": use JPEG, PNG, WebP, AVIF, GIF or PDF`)
+    throw validation(`Unsupported file type for "${filename}": use JPEG, PNG, WebP, AVIF, GIF, PDF or WOFF2`)
   }
 
   const data = await stripMetadata(file.data, sniffed.mime)
@@ -387,14 +400,17 @@ export async function replaceMedia(ctx: ServiceContext, id: string, file: Upload
   if (file.data.byteLength > MAX_UPLOAD_BYTES) throw validation(`"${filename}" is larger than ${MAX_UPLOAD_BYTES / 1024 / 1024} MB`)
   const sniffed = await readImageInfo(file.data)
   const document = !sniffed && isPdf(file.data)
+  const font = !sniffed && !document && isWoff2(file.data)
   const wasDocument = row.mime === 'application/pdf'
+  const wasFont = row.mime === 'font/woff2'
   if (wasDocument && !document) throw validation('Replace a PDF with a PDF')
-  if (!wasDocument && document) throw validation('Replace an image with an image')
-  if (!document && (!sniffed || !(ALLOWED_IMAGE_MIME as readonly string[]).includes(sniffed.mime))) {
+  if (wasFont && !font) throw validation('Replace a font with a WOFF2 font')
+  if (!wasDocument && !wasFont && (document || font)) throw validation('Replace an image with an image')
+  if (!document && !font && (!sniffed || !(ALLOWED_IMAGE_MIME as readonly string[]).includes(sniffed.mime))) {
     throw validation(`Unsupported file type for "${filename}": use JPEG, PNG, WebP, AVIF, GIF or PDF`)
   }
 
-  return swapFile(ctx, row, { filename, data: file.data, image: document ? null : sniffed!, summary: `Replaced the file of "${row.filename}"`, deploy: `Media "${filename}" replaced` })
+  return swapFile(ctx, row, { filename, data: file.data, image: document || font ? null : sniffed!, fileMime: font ? 'font/woff2' : 'application/pdf', summary: `Replaced the file of "${row.filename}"`, deploy: `Media "${filename}" replaced` })
 }
 
 /**
@@ -434,7 +450,7 @@ export async function cropMedia(ctx: ServiceContext, id: string, input: z.input<
 async function swapFile(
   ctx: ServiceContext,
   row: MediaRow,
-  file: { filename: string, data: Uint8Array, image: ImageInfo | null, summary: string, deploy: string, resetFocal?: boolean }
+  file: { filename: string, data: Uint8Array, image: ImageInfo | null, fileMime?: keyof typeof FILE_KINDS, summary: string, deploy: string, resetFocal?: boolean }
 ): Promise<Media> {
   const now = new Date()
   const base = `media/${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, '0')}/${row.id}-${now.getTime().toString(36)}`
@@ -443,9 +459,11 @@ async function swapFile(
   let set: Partial<MediaRow>
   try {
     if (!file.image) {
-      await storage.put(`${base}.pdf`, file.data, { contentType: 'application/pdf' })
-      stored.push(`${base}.pdf`)
-      set = { storageKey: `${base}.pdf`, mime: 'application/pdf', size: file.data.byteLength, width: 0, height: 0, variants: [] }
+      const mime = file.fileMime ?? 'application/pdf'
+      const key = `${base}.${FILE_KINDS[mime]}`
+      await storage.put(key, file.data, { contentType: mime })
+      stored.push(key)
+      set = { storageKey: key, mime, size: file.data.byteLength, width: 0, height: 0, variants: [] }
     } else {
       const data = await stripMetadata(file.data, file.image.mime)
       const info = (await readImageInfo(data)) ?? file.image

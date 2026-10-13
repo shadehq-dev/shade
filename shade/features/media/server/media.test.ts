@@ -15,7 +15,7 @@ import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { deleteMedia, deleteOrphanedFiles, getMedia, getMediaUsage, listMedia, cropMedia, replaceMedia, updateMedia, uploadMedia } from './media'
 import { tables } from '../../../platform/db'
 import { createPage, getPage, publishPage, saveDraft, updatePageMeta } from '../../pages/server/pages'
-import { updateSettings } from '../../settings/server/settings'
+import { getTheme, updateSettings, updateTheme } from '../../settings/server/settings'
 import { createUser } from '../../users/server/users'
 
 // Integration tests against Postgres: skipped unless SHADE_TEST_DATABASE_URL is set (see @shadecms/db/testing).
@@ -137,6 +137,27 @@ describe.skipIf(!TEST_DATABASE_URL)('media service', () => {
     expect(cropped.variants.map(variant => variant.width)).toContain(320)
     await expectCode(cropMedia(admin(), media.id, { x: 0.9, y: 0, width: 0.5, height: 1 }), 'VALIDATION')
     await expectCode(cropMedia(admin(), media.id, { x: 0, y: 0, width: 0.001, height: 1 }), 'VALIDATION')
+  })
+
+  it('keeps WOFF2 web fonts for the theme, which then may not be deleted', async () => {
+    // A stand-in with the WOFF2 signature: the library recognises fonts by it, like PDFs by theirs.
+    const woff2 = new Uint8Array(64)
+    woff2.set([0x77, 0x4F, 0x46, 0x32])
+    const font = await uploadMedia(admin(), { filename: 'Inter-Variable.woff2', claimedMime: 'image/png', data: woff2 })
+    expect(font).toMatchObject({ mime: 'font/woff2', width: 0, height: 0, variants: [] })
+    expect(font.storageKey).toMatch(/\.woff2$/)
+    expect((await listMedia(admin(), { mime: 'font/woff2' })).items.map(item => item.id)).toEqual([font.id])
+
+    // The theme takes only WOFF2 files.
+    const image = await uploadMedia(admin(), { filename: 'logo.png', data: await photo(20, 20, 'png') })
+    const theme = await getTheme(admin())
+    await expectCode(updateTheme(admin(), { ...theme, webFonts: [{ family: 'Inter', mediaId: image.id, weight: 'variable', style: 'normal' }] }), 'VALIDATION')
+    await updateTheme(admin(), { ...theme, webFonts: [{ family: 'Inter', mediaId: font.id, weight: 'variable', style: 'normal' }], fonts: { ...theme.fonts, body: '"Inter", system-ui, sans-serif' } })
+    expect(await getMediaUsage(admin(), font.id)).toMatchObject([{ kind: 'settings', id: 'theme', locations: ['webFonts.Inter'] }])
+    await expectCode(deleteMedia(admin(), font.id), 'CONFLICT')
+    // A font is replaced by a font, never by an image.
+    await expectCode(replaceMedia(admin(), font.id, { filename: 'x.png', data: await photo(20, 20, 'png') }), 'VALIDATION')
+    expect((await replaceMedia(admin(), font.id, { filename: 'Inter-2.woff2', data: woff2 })).mime).toBe('font/woff2')
   })
 
   it('sorts the library by date, name or size', async () => {

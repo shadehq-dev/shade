@@ -119,7 +119,8 @@ or `#…`; others render as plain text. New-tab links get `rel="noopener norefer
 
 - `Base.astro` puts the theme as one inline `:root{…}` rule (`themeToCss`): colours, fonts, type scale, spacing,
   `--radius`, `--container`. `src/styles/base.css` and every block use only these variables (see
-  [theme.md](theme.md)).
+  [theme.md](theme.md)). The theme's web fonts come first, as `@font-face` rules (`fontFacesCss`); the build
+  copies their files into `/media/` like images.
 - Header and footer come from `shade/features/layout/site` (see [layout.md](layout.md)). The footer's `{year}` is
   the year of the build in the HTML, and a small script puts in the visitor's current year.
 - The words the site's frame says itself are in the page's language, Dutch or English
