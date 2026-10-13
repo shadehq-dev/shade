@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { astroCli, createBuildQueue, tokenMatches } from './runner.mjs'
+import { astroCli, createBuildQueue, healthOf, reportBuild, tokenMatches } from './runner.mjs'
 
 describe('the site runner', () => {
   it('builds one at a time, and once more for any number of requests during a build', async () => {
@@ -56,5 +56,29 @@ describe('the site runner', () => {
   it('finds the Astro CLI of the site', () => {
     const site = fileURLToPath(new URL('..', import.meta.url))
     expect(astroCli(site)).toBe(join(site, 'node_modules', 'astro', 'bin', 'astro.mjs'))
+  })
+
+  it('answers /health with 503 after a failed build, so the container shows unhealthy', () => {
+    expect(healthOf({ builds: 0, lastError: null }, true).status).toBe(200)
+    expect(healthOf({ builds: 3, lastError: null }, false)).toMatchObject({ status: 200, body: { ok: true } })
+    expect(healthOf({ builds: 3, lastError: 'astro build exited with 1' }, false)).toMatchObject({ status: 503, body: { ok: false } })
+  })
+
+  it('reports each build to the CMS with the read token, and never throws', async () => {
+    const calls: { url: string, init: RequestInit }[] = []
+    const fetch = (async (url: string, init: RequestInit) => {
+      calls.push({ url, init })
+      return new Response('{}', { status: 200 })
+    }) as unknown as typeof globalThis.fetch
+    expect(await reportBuild({ apiUrl: 'https://cms.example.org/', token: 'shd_x', fetch }, { ok: false, error: 'boom', startedAt: '2026-10-11T10:00:00.000Z' })).toBe(true)
+    expect(calls[0]!.url).toBe('https://cms.example.org/api/public/deploys/report')
+    expect((calls[0]!.init.headers as Record<string, string>).authorization).toBe('Bearer shd_x')
+    expect(JSON.parse(calls[0]!.init.body as string)).toEqual({ ok: false, error: 'boom', startedAt: '2026-10-11T10:00:00.000Z' })
+    // Without an API address or token there is nothing to report; a CMS that is down is not an error.
+    expect(await reportBuild({ token: 'shd_x', fetch }, { ok: true, startedAt: '2026-10-11T10:00:00.000Z' })).toBe(false)
+    const down = (async () => {
+      throw new Error('ECONNREFUSED')
+    }) as unknown as typeof globalThis.fetch
+    expect(await reportBuild({ apiUrl: 'https://cms.example.org', token: 'shd_x', fetch: down }, { ok: true, startedAt: '2026-10-11T10:00:00.000Z' })).toBe(false)
   })
 })

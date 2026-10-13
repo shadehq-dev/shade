@@ -1,5 +1,6 @@
-import { count, desc } from 'drizzle-orm'
-import type { Deploy } from '../../settings/shared/settings'
+import { and, count, desc, eq, isNull, lte } from 'drizzle-orm'
+import type * as z from 'zod'
+import { ReportBuildInput, type Deploy } from '../../settings/shared/settings'
 import { ListQuery, type Paginated } from '../../../platform/common'
 import type { ServiceContext } from '../../../platform/context'
 import { tables } from '../../../platform/db'
@@ -27,12 +28,31 @@ export async function listDeploys(ctx: ServiceContext, query: ListQuery): Promis
       error: row.error,
       requestedById: row.requestedById,
       createdAt: toIso(row.createdAt),
-      finishedAt: toIsoOrNull(row.finishedAt)
+      finishedAt: toIsoOrNull(row.finishedAt),
+      buildStatus: row.buildStatus ?? null,
+      buildError: row.buildError,
+      builtAt: toIsoOrNull(row.builtAt)
     })),
     total: total?.value ?? 0,
     page: parsed.page,
     perPage: parsed.perPage
   }
+}
+
+/**
+ * The builder reports how a build went (the site runner, with the site's read token): every sent deploy from before
+ * the build started, not yet reported, gets the outcome. That is what "Site up to date" in the admin waits for.
+ * - Permission: `deploy.trigger` (the read token's user; the site build user is an editor).
+ * - No audit entry: builds are frequent, and the deploy log itself is the record.
+ */
+export async function reportBuild(ctx: ServiceContext, input: z.input<typeof ReportBuildInput>): Promise<{ deploys: number }> {
+  assertCan(ctx.actor, 'deploy.trigger')
+  const { ok, error, startedAt } = parseInput(ReportBuildInput, input)
+  const rows = await ctx.db.update(tables.deploys)
+    .set({ buildStatus: ok ? 'succeeded' : 'failed', buildError: ok ? null : (error ?? 'The build failed'), builtAt: new Date() })
+    .where(and(eq(tables.deploys.status, 'sent'), isNull(tables.deploys.buildStatus), lte(tables.deploys.createdAt, new Date(startedAt))))
+    .returning({ id: tables.deploys.id })
+  return { deploys: rows.length }
 }
 
 /**

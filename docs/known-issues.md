@@ -17,7 +17,6 @@ Wrong behaviour that users or visitors can run into.
 
 | # | Issue | Effect | Details |
 | --- | --- | --- | --- |
-| 1.13 | "Site up to date" and the runner's health check pass when a build failed | A broken site build goes unnoticed | [Publishing](features/publishing.md#open-points) |
 | 1.14 | An AI user's alt-text change can reach the live site without anyone publishing | Contradicts "the live site never changes until a human publishes" | [AI assistants](features/ai.md#open-points) |
 | 1.15 | Paid orders while the shop plugin is off stay Pending, their stock reserved | The payment status is not passed on, and the webhook is not repeated | [Shop](features/shop.md#open-points) · unverified whether a later webhook catches up |
 
@@ -112,3 +111,6 @@ Items keep their numbers when they are fixed, so references to them stay valid.
   (`dataBlocksIn`), so a Cards in a List's item template gets its own items.
 - 1.12 The editor's live preview stopped following edits after 10 minutes: the editor renews the preview token a
   minute before it expires and sends it over the bridge (`token`), without reloading the preview.
+- 1.13 "Site up to date" and the runner's health check passed when a build failed: the runner reports each build
+  to the CMS (`POST /api/public/deploys/report`), the sidebar only says "Site up to date" after a successful build,
+  and `/health` answers 503 after a failed one.

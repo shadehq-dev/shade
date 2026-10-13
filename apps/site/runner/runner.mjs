@@ -7,7 +7,10 @@
  *   rebuild asked for during a build runs once after it, however often it was asked.
  * - Caddy serves `current/client` (pages, assets, media) and passes islands and visitor routes on (Caddyfile.runner).
  * - The site's Node server of the current build (islands, /preview) is restarted after each switch.
- * - `GET /health` reports the last build. The control port is internal; `/rebuild` needs SITE_REBUILD_TOKEN.
+ * - `GET /health` reports the last build, with status 503 after a failed one (so the container shows unhealthy).
+ *   The control port is internal; `/rebuild` needs SITE_REBUILD_TOKEN.
+ * - After each build it reports the outcome to the CMS (`POST /api/public/deploys/report`, with the site's read
+ *   token), so the admin only says "Site up to date" once the new build is live.
  * Plain Node, no dependencies, so the image needs nothing extra.
  */
 import { spawn } from 'node:child_process'
@@ -59,6 +62,35 @@ export function createBuildQueue(options) {
       return running !== null
     },
     state
+  }
+}
+
+/**
+ * The `/health` answer: 200 while the last build succeeded (or none ran yet), 503 after a failed one.
+ * @param {{ builds: number, lastError: string | null }} state
+ * @param {boolean} busy
+ */
+export function healthOf(state, busy) {
+  return { status: state.lastError ? 503 : 200, body: { ok: state.builds > 0 && !state.lastError, busy, ...state } }
+}
+
+/**
+ * Tells the CMS how a build went. Never throws: a CMS that can't be reached only means the admin keeps waiting.
+ * @param {{ apiUrl?: string, token?: string, fetch?: typeof fetch }} options
+ * @param {{ ok: boolean, error?: string, startedAt: string }} report
+ */
+export async function reportBuild(options, report) {
+  if (!options.apiUrl || !options.token) return false
+  try {
+    const response = await (options.fetch ?? fetch)(`${options.apiUrl.replace(/\/+$/, '')}/api/public/deploys/report`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'authorization': `Bearer ${options.token}` },
+      body: JSON.stringify(report.error ? { ...report, error: report.error.slice(0, 2000) } : report),
+      signal: AbortSignal.timeout(10_000)
+    })
+    return response.ok
+  } catch {
+    return false
   }
 }
 
@@ -118,7 +150,20 @@ async function main() {
     server = spawn(process.execPath, [join(current, 'server', 'entry.mjs')], { stdio: 'inherit', env: { ...env, HOST: '127.0.0.1', PORT: serverPort } })
   }
 
+  const report = { apiUrl: env.SHADE_API_URL, token: env.SHADE_API_TOKEN }
+
   async function build() {
+    const startedAt = new Date().toISOString()
+    try {
+      await buildAndSwitch()
+    } catch (error) {
+      await reportBuild(report, { ok: false, error: error instanceof Error ? error.message : String(error), startedAt })
+      throw error
+    }
+    if (!(await reportBuild(report, { ok: true, startedAt }))) console.warn('[runner] could not report the build to the CMS')
+  }
+
+  async function buildAndSwitch() {
     const target = join(buildsDir, `build-${Date.now()}`)
     console.info(`[runner] building into ${target}`)
     await run(process.execPath, [astroCli(siteDir), 'build'], { cwd: siteDir, env: { ...env, SITE_OUT_DIR: target } })
@@ -142,8 +187,9 @@ async function main() {
   createServer((request, response) => {
     const url = new URL(request.url ?? '/', 'http://runner')
     if (request.method === 'GET' && url.pathname === '/health') {
-      response.writeHead(200, { 'content-type': 'application/json' })
-      response.end(JSON.stringify({ ok: queue.state.builds > 0 && !queue.state.lastError, busy: queue.busy, ...queue.state }))
+      const health = healthOf(queue.state, queue.busy)
+      response.writeHead(health.status, { 'content-type': 'application/json' })
+      response.end(JSON.stringify(health.body))
       return
     }
     if (request.method === 'POST' && url.pathname === '/rebuild') {
