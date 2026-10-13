@@ -21,7 +21,6 @@ None known: all fifteen are fixed (see *Fixed* below).
 
 | # | Issue | Details |
 | --- | --- | --- |
-| 2.5 | **No Content-Security-Policy**; security headers cover the API only. | [Request protection](features/protection.md#open-points) |
 | 2.6 | **Nothing is ever deleted** that holds personal data: email log, audit log, form submissions, contact messages, appointments, orders, visitor hashes of analytics days without hits. A retention decision is needed (GDPR). | [Audit](features/audit.md#open-points), [Email](features/email.md#open-points), [Forms](features/forms.md#open-points), [Contact form](features/contact-form.md#open-points), [Appointments](features/appointments.md#open-points), [Shop](features/shop.md#open-points) |
 | 2.7 | **No data export or deletion per person**: visitors can't be exported; editors can't be deleted; one customer's orders or appointments can't be removed. | [Visitor accounts](features/visitors.md#open-points), [Users](features/users.md#open-points), [Shop](features/shop.md#open-points) |
 | 2.8 | **Consent is never stored**: form, contact form and appointment consent checkboxes, and the shop's terms acceptance, exist in the browser only. | [Forms](features/forms.md#open-points), [Shop](features/shop.md#open-points) |
@@ -119,3 +118,5 @@ Items keep their numbers when they are fixed, so references to them stay valid.
   password sign-in, before Better Auth's handler runs.
 - 2.4 A read token acted with its owner's full role on plugin routes with `auth: 'token'`: a read token now gets
   only the read actions of its owner's role.
+- 2.5 There was no Content-Security-Policy: the admin screens, the API's answers and every page of the site now
+  have one, with inline scripts allowed only by hash. The admin's icons no longer come from the Iconify API.

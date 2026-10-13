@@ -92,3 +92,30 @@ test('refuses a sign-in sent from another site', async ({ request }) => {
   expect(response.status()).toBe(403)
   expect(await response.json()).toMatchObject({ error: { code: 'FORBIDDEN' } })
 })
+
+test('the admin screens run under a Content-Security-Policy without breaking it', async ({ page }) => {
+  // Chromium logs every blocked script, style, image or frame as "Refused to …".
+  const refused: string[] = []
+  page.on('console', (message) => {
+    if (message.text().includes('Content Security Policy')) refused.push(`${page.url()}: ${message.text()}`)
+  })
+  const response = await page.goto('/')
+  const policy = response?.headers()['content-security-policy'] ?? ''
+  expect(policy).toContain('script-src \'self\' \'sha256-')
+  expect(policy).not.toMatch(/script-src[^;]*unsafe-inline/)
+  expect(policy).toContain('frame-ancestors \'none\'')
+  await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
+  // Icons come from the admin itself, not from the Iconify API.
+  const icons = await page.request.get('/_nuxt_icon/lucide.json?icons=house')
+  expect(await icons.json()).toMatchObject({ prefix: 'lucide', icons: { house: {} } })
+
+  const created = await page.request.post('/api/pages', { data: { title: 'CSP check', slug: `csp-${Date.now()}` } })
+  const { id } = await created.json() as { id: string }
+  for (const path of [`/pages/${id}`, '/media', '/theme', '/settings', '/users', '/tokens', '/account', '/plugins', '/analytics']) {
+    await page.goto(path)
+    await page.waitForLoadState('networkidle')
+  }
+  await page.goto('/login')
+  await page.waitForLoadState('networkidle')
+  expect(refused).toEqual([])
+})

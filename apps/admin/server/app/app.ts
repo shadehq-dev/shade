@@ -49,7 +49,9 @@ export function createApp(runtime: Runtime): Hono<AppEnv> {
   app.use(requestId())
   app.use(logger())
   // Media may be loaded by the site's /preview, which runs on the site's origin; everything else is same-origin.
-  const secure = secureHeaders()
+  // API answers are data, so their policy loads nothing (uploads set their own). The admin screens' policy is
+  // set where Nuxt renders them (server/plugins/security-headers.ts).
+  const secure = secureHeaders({ contentSecurityPolicy: { defaultSrc: ['\'none\''], frameAncestors: ['\'none\''] } })
   const secureMedia = secureHeaders({ crossOriginResourcePolicy: 'cross-origin' })
   app.use((c, next) => (c.req.path.startsWith('/uploads/') ? secureMedia : secure)(c, next))
   app.use(async (c, next) => {

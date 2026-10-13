@@ -58,5 +58,15 @@ export default defineNuxtConfig({
     ],
     // Chosen by app/plugins/admin-locale.ts: the editor's saved choice, else the browser's language.
     detectBrowserLanguage: false
+  },
+
+  // Icons come from the installed collections (@iconify-json/*), served by this app. Never from the Iconify API: a
+  // client's admin must not depend on an outside service (CLAUDE.md), and the Content-Security-Policy blocks it.
+  // The default endpoint is under /api, which the Hono app owns, so the icons get their own path.
+  icon: {
+    provider: 'server',
+    serverBundle: 'local',
+    localApiEndpoint: '/_nuxt_icon',
+    fallbackToApi: false
   }
 })

@@ -5,6 +5,7 @@ import { defineConfig, envField } from 'astro/config'
 import node from '@astrojs/node'
 import { staticMedia } from './src/integrations/static-media.ts'
 import { searchIndex } from './src/integrations/search-index.ts'
+import { contentSecurity } from './src/integrations/content-security.ts'
 
 // Load the repo-root .env for local builds (Coolify injects real env vars in production). Variables that are
 // already set win, so a build can be pointed elsewhere from the command line.
@@ -27,7 +28,12 @@ export default defineConfig({
       mediaBaseUrl: process.env.SHADE_MEDIA_BASE_URL || `${process.env.SHADE_API_URL || 'http://localhost:3000'}/uploads`
     }),
     // Indexes the built pages for the Search block (Pagefind, decision 0020).
-    searchIndex()
+    searchIndex(),
+    // A Content-Security-Policy in every page, with the hashes of its inline scripts. Last, so nothing changes the
+    // pages after it.
+    contentSecurity({
+      visitorApiUrl: process.env.SHADE_VISITOR_URL || process.env.SHADE_API_URL || 'http://localhost:3000'
+    })
   ],
   env: {
     schema: {

@@ -1,6 +1,28 @@
 import { readFileSync } from 'node:fs'
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { PREVIEW_FILE } from '../site-paths'
+
+// Every page carries a Content-Security-Policy; nothing a test does on the site may break it. Chromium logs each
+// blocked script, style, image or call as "Refused to …".
+const refused = new WeakMap<object, string[]>()
+test.beforeEach(({ page }) => {
+  const list: string[] = []
+  refused.set(page, list)
+  page.on('console', (message) => {
+    if (message.text().includes('Content Security Policy')) list.push(`${page.url()}: ${message.text()}`)
+  })
+})
+test.afterEach(({ page }) => {
+  expect(refused.get(page)).toEqual([])
+})
+
+test('every built page has a Content-Security-Policy without unsafe inline scripts', async ({ page }) => {
+  await page.goto('/')
+  const policy = await page.locator('meta[http-equiv="content-security-policy"]').getAttribute('content')
+  expect(policy).toMatch(/script-src 'self' 'wasm-unsafe-eval'/)
+  expect(policy).not.toMatch(/script-src[^;]*unsafe-inline/)
+  expect(policy).toContain('object-src \'none\'')
+})
 
 test('renders the home page with every block, in Dutch', async ({ page }) => {
   await page.goto('/')
@@ -77,9 +99,18 @@ test('works on a phone: the menu opens', async ({ page }) => {
   await expect(link).toBeVisible()
 })
 
+/**
+ * Hosts the preview like the page editor does: an iframe on a page of the admin (its sign-in page, a real admin
+ * page with the admin's Content-Security-Policy, which must allow framing the site's preview).
+ */
+async function openEditorStandIn(page: Page, api: string) {
+  await page.goto(`${api}/login`)
+  await page.waitForLoadState('networkidle')
+}
+
 test('renders live updates with the token the editor renews', async ({ page }) => {
   const { api, preview } = JSON.parse(readFileSync(PREVIEW_FILE, 'utf8')) as { api: string, preview: string }
-  await page.goto(`${api}/health`)
+  await openEditorStandIn(page, api)
   const send = (message: Record<string, unknown>) => page.evaluate(({ message, origin }) => {
     document.querySelector('iframe')!.contentWindow!.postMessage({ source: 'shade', v: 1, ...message }, origin)
   }, { message, origin: new URL(preview).origin })
@@ -112,7 +143,7 @@ test('renders live updates with the token the editor renews', async ({ page }) =
 test('follows the theme editor in the preview', async ({ page }) => {
   const { api, preview } = JSON.parse(readFileSync(PREVIEW_FILE, 'utf8')) as { api: string, preview: string }
   // Host the preview like the admin does: an iframe on the CMS origin, talking through the bridge.
-  await page.goto(`${api}/health`)
+  await openEditorStandIn(page, api)
   await page.evaluate(async (src) => {
     const ready = new Promise<void>(resolve => window.addEventListener('message', (event) => {
       if (event.data?.type === 'ready') resolve()
