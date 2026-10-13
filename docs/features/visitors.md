@@ -17,6 +17,8 @@ Admins:
 - Switch visitor accounts on or off on the Visitors screen. Switching on needs email to be set up first.
 - See all visitors, newest first, 25 per page, with name, email, whether the address is confirmed, and since when.
 - Search visitors by name or email.
+- Help a visitor: send the confirmation email again, confirm their address by hand, correct their name, or sign
+  them out on every device (see how many devices they are signed in on).
 - Delete a visitor's account with its sessions, for example when someone asks for their data to be erased.
 
 Editors:
@@ -54,10 +56,17 @@ Editors and AI users do not see the Visitors entry in the sidebar (it requires `
   - Switching shows "Visitor accounts are on" / "Visitor accounts are off", or "Could not switch visitor accounts"
     with the reason.
 - A search field ("Search name or email…") and a table with the columns **Name**, **Email**, **Email address**
-  (badge **Confirmed** or **Not confirmed**) and **Since** (relative time). Pagination appears above 25 visitors.
+  (badge **Confirmed** or **Not confirmed**), **Signed in** ("Not signed in", "On 2 devices": sessions that have
+  not expired) and **Since** (relative time). Pagination appears above 25 visitors.
   With none: "No visitors yet."
-- A delete button (trash icon) per row, only for those with `settings.update`. It asks "Delete the account of
-  {name}?" ("The account and its sessions are removed for good, for example when someone asks for their data to be
+- An actions menu per row ("Actions for {name}"), only for those with `settings.update` (`PATCH /api/visitors/:id`,
+  `POST /api/visitors/:id/resend-confirmation`, `POST /api/visitors/:id/sign-out`; all audited without the name or
+  address: `visitors.update`, `visitors.confirmation`, `visitors.sign-out`):
+  - **Send confirmation email again** and **Confirm address by hand** (unconfirmed visitors only; the email is
+    Better Auth's own, leading back to the site's `/account`; a confirmed address answers CONFLICT);
+  - **Change name** (a dialog; 1–120 characters);
+  - **Sign out everywhere** (when signed in somewhere): ends every session;
+  - **Delete the account of {name}**, which asks "Delete the account of {name}?" ("The account and its sessions are removed for good, for example when someone asks for their data to be
   erased.") with the button **Delete account**.
 
 The screen is also in Dutch (`admin/locales/nl.json`).
@@ -192,7 +201,10 @@ belongs to the site's own domain and reaches the island renderer.
   - switching on is refused without email (CONFLICT) and for editors (FORBIDDEN); listing with search; deleting,
     and NOT_FOUND on a second delete.
 - `e2e/tests/visitors.spec.ts` (Playwright, admin): switches accounts on, a visitor signs up through the API, the
-  admin finds them ("Not confirmed") and deletes the account.
+  admin finds them ("Not confirmed", "Not signed in"), sends the confirmation again, confirms by hand, changes the
+  name and deletes the account.
+- `visitors.test.ts` also: an admin resends the confirmation (refused once confirmed), confirms by hand, corrects the
+  name and signs the visitor out everywhere; audited without the address; editors are refused.
 - `e2e/site-tests/site.spec.ts` (Playwright, site): sign-up asks to confirm, a wrong password is refused, sign-in
   survives a reload, the Account block on a static page greets the visitor while the page's HTML does not contain
   their name, and sign-out. `e2e/site-server.ts` seeds accounts on and one confirmed visitor.
@@ -205,7 +217,5 @@ belongs to the site's own domain and reaches the island renderer.
 
 ## Open points
 
-- **Admins cannot help a visitor** beyond deleting: no resending the confirmation email, no confirming an address by
-  hand, no seeing or ending sessions, no editing a name or address.
 - **Coolify routing** for `/api/visitor/*` is still to do ([../roadmap.md](../roadmap.md)); the full path (link →
   site's Caddy → API → cookie on the site) has not been tried on a real Coolify deployment yet.

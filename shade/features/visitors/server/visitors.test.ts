@@ -8,7 +8,7 @@ import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { updateEmailSettings } from '../../email/server/email'
 import { createEditorAuth } from '../../users/server/auth'
 import { createVisitorAuth, type VisitorMail } from './auth'
-import { deleteVisitor, getVisitorAccountSettings, isVisitorAccountsOn, linkLanguage, listVisitors, updateVisitorAccountSettings } from './visitors'
+import { deleteVisitor, getVisitorAccountSettings, isVisitorAccountsOn, linkLanguage, listVisitors, resendVisitorConfirmation, signOutVisitor, updateVisitor, updateVisitorAccountSettings } from './visitors'
 
 const SECRET = 'a-test-secret-that-is-long-enough-to-use'
 const SITE = 'http://localhost:4321'
@@ -126,6 +126,32 @@ describe.skipIf(!TEST_DATABASE_URL)('visitor accounts', () => {
     await deleteVisitor(ctx(), bob.id)
     expect((await listVisitors(ctx(), {})).total).toBe(1)
     await expect(deleteVisitor(ctx(), bob.id)).rejects.toMatchObject({ code: 'NOT_FOUND' })
+  })
+
+  it('lets admins help a visitor: resend the confirmation, confirm by hand, correct the name, sign them out', async () => {
+    await post('/sign-up/email', { name: 'Ann de Vris', email: 'ann@example.org', password: 'een-lang-wachtwoord', callbackURL: `${SITE}/account` })
+    const ann = (await listVisitors(ctx(), {})).items[0]!
+    expect(ann).toMatchObject({ emailVerified: false, sessions: 0 })
+
+    // The email never arrived: send it again (the route passes Better Auth's sender in).
+    const sent: string[] = []
+    await resendVisitorConfirmation(ctx(), ann.id, async email => void sent.push(email))
+    expect(sent).toEqual(['ann@example.org'])
+    await expect(resendVisitorConfirmation(ctx('editor'), ann.id, async () => {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
+
+    // Or confirmed by hand, and the typo in the name corrected.
+    expect(await updateVisitor(ctx(), ann.id, { name: 'Ann de Vries', emailVerified: true })).toMatchObject({ name: 'Ann de Vries', emailVerified: true })
+    await expect(resendVisitorConfirmation(ctx(), ann.id, async () => {})).rejects.toMatchObject({ code: 'CONFLICT' })
+
+    // Signed in on a shared computer: end every session.
+    expect((await post('/sign-in/email', { email: 'ann@example.org', password: 'een-lang-wachtwoord' })).ok).toBe(true)
+    expect((await listVisitors(ctx(), {})).items[0]!.sessions).toBe(1)
+    expect(await signOutVisitor(ctx(), ann.id)).toEqual({ ended: 1 })
+    expect((await listVisitors(ctx(), {})).items[0]!.sessions).toBe(0)
+
+    const audit = await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.targetId, ann.id))
+    expect(audit.map(entry => entry.action).sort()).toEqual(['visitors.confirmation', 'visitors.sign-out', 'visitors.update'])
+    expect(JSON.stringify(audit)).not.toContain('ann@example.org')
   })
 })
 

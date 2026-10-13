@@ -46,7 +46,7 @@ UI wording, missing filters, test gaps, stale comments and edge cases. They are 
 | [Consent banner](features/consent.md#open-points) | 1 | [The website](features/website.md#open-points) | 1 |
 | [Drafts and history](features/versions.md#open-points) | 1 | [Theme and settings](features/theme.md#open-points) | 1 |
 | [Header and footer](features/layout.md#open-points) | 1 | [Users and roles](features/users.md#open-points) | 1 |
-| [Pages](features/pages.md#open-points) | 1 | [Visitor accounts](features/visitors.md#open-points) | 2 |
+| [Pages](features/pages.md#open-points) | 1 | [Visitor accounts](features/visitors.md#open-points) | 1 |
 | [Payments](features/payments.md#open-points) | 1 | — | — |
 
 ## Fixed
@@ -227,3 +227,5 @@ Items keep their numbers when they are fixed, so references to them stay valid.
   while a plugin was off point at its item page again when it is back; the collection list search looks in every
   top-level text field.
 - Section 5, Media: a list view and sorting in the library; replacing a file in place; cropping an image.
+- Section 5, Visitor accounts: admins can resend the confirmation, confirm an address by hand, correct a name and
+  sign a visitor out everywhere; the list shows where they are signed in.

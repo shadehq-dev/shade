@@ -4,8 +4,10 @@ import type { Paginated } from '../../../../platform/common'
 import type { Visitor, VisitorAccountSettingsView } from '../../shared/visitors'
 
 /**
- * Visitor accounts (decisions 0012, 0016): switching them on (needs email), and the people who signed up, with
- * deleting an account when someone asks (GDPR). Visitors sign up and in on the site's /account page.
+ * Visitor accounts (decisions 0012, 0016): switching them on (needs email), and the people who signed up. Per
+ * visitor an admin can help: send the confirmation email again, confirm the address by hand, correct the name, sign
+ * them out everywhere, or delete the account when someone asks (GDPR). Visitors sign up and in on the site's /account
+ * page.
  */
 const { t } = useI18n()
 const can = useCan()
@@ -51,8 +53,49 @@ async function remove(visitor: Visitor) {
   }
 }
 
+/** Runs a helping action and refreshes the list; toasts what happened. */
+async function help(run: () => Promise<unknown>, done: string) {
+  try {
+    await run()
+    toast.add({ title: done, color: 'success' })
+    await refresh()
+  } catch (error) {
+    toast.add({ title: t('visitors.help.failed'), description: apiErrorMessage(error), color: 'error' })
+  }
+}
+
+const renaming = ref<Visitor | null>(null)
+const newName = ref('')
+function rename(visitor: Visitor) {
+  renaming.value = visitor
+  newName.value = visitor.name
+}
+async function saveName() {
+  const visitor = renaming.value
+  if (!visitor || !newName.value.trim()) return
+  renaming.value = null
+  await help(() => $fetch(`/api/visitors/${visitor.id}` as string, { method: 'PATCH', body: { name: newName.value.trim() } }), t('visitors.help.renamed'))
+}
+
+function actionsOf(visitor: Visitor) {
+  return [
+    ...(visitor.emailVerified
+      ? []
+      : [
+          { label: t('visitors.help.resend'), icon: 'i-lucide-send', onSelect: () => help(() => $fetch(`/api/visitors/${visitor.id}/resend-confirmation` as string, { method: 'POST' }), t('visitors.help.resent')) },
+          { label: t('visitors.help.confirm'), icon: 'i-lucide-badge-check', onSelect: () => help(() => $fetch(`/api/visitors/${visitor.id}` as string, { method: 'PATCH', body: { emailVerified: true } }), t('visitors.help.confirmed')) }
+        ]),
+    { label: t('visitors.help.rename'), icon: 'i-lucide-pencil', onSelect: () => rename(visitor) },
+    ...(visitor.sessions
+      ? [{ label: t('visitors.help.signOut'), icon: 'i-lucide-log-out', onSelect: () => help(() => $fetch(`/api/visitors/${visitor.id}/sign-out` as string, { method: 'POST' }), t('visitors.help.signedOut')) }]
+      : []),
+    { label: t('visitors.delete.label', { name: visitor.name }), icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: () => remove(visitor) }
+  ]
+}
+
 const UBadge = resolveComponent('UBadge')
 const UButton = resolveComponent('UButton')
+const UDropdownMenu = resolveComponent('UDropdownMenu')
 const columns = computed<TableColumn<Visitor>[]>(() => [
   { accessorKey: 'name', header: t('visitors.columns.name') },
   { accessorKey: 'email', header: t('visitors.columns.email') },
@@ -61,12 +104,14 @@ const columns = computed<TableColumn<Visitor>[]>(() => [
     header: t('visitors.columns.status'),
     cell: ({ row }) => h(UBadge, { variant: 'subtle', color: row.original.emailVerified ? 'success' : 'neutral' }, () => row.original.emailVerified ? t('visitors.confirmed') : t('visitors.unconfirmed'))
   },
+  { accessorKey: 'sessions', header: t('visitors.columns.sessions'), cell: ({ row }) => t('visitors.sessions', row.original.sessions) },
   { accessorKey: 'createdAt', header: t('visitors.columns.since'), cell: ({ row }) => timeAgo(row.original.createdAt) },
   {
     id: 'actions',
     header: '',
     cell: ({ row }) => can('settings.update')
-      ? h(UButton, { 'icon': 'i-lucide-trash-2', 'color': 'neutral', 'variant': 'ghost', 'size': 'sm', 'aria-label': t('visitors.delete.label', { name: row.original.name }), 'onClick': () => remove(row.original) })
+      ? h(UDropdownMenu, { items: actionsOf(row.original), content: { align: 'end' } }, () =>
+          h(UButton, { 'icon': 'i-lucide-ellipsis-vertical', 'color': 'neutral', 'variant': 'ghost', 'size': 'sm', 'aria-label': t('visitors.help.menu', { name: row.original.name }) }))
       : null
   }
 ])
@@ -107,6 +152,23 @@ const columns = computed<TableColumn<Visitor>[]>(() => [
             class="max-w-sm"
           />
           <UTable :data="list.items" :columns="columns" :empty="t('visitors.empty')" />
+          <UModal :open="!!renaming" :title="t('visitors.help.rename')" @update:open="(open: boolean) => !open && (renaming = null)">
+            <template #body>
+              <form class="flex flex-col gap-3" @submit.prevent="saveName">
+                <UFormField :label="t('visitors.columns.name')">
+                  <UInput
+                    v-model="newName"
+                    :maxlength="120"
+                    class="w-full"
+                    autofocus
+                  />
+                </UFormField>
+                <div class="flex justify-end">
+                  <UButton type="submit" :label="t('common.actions.save')" :disabled="!newName.trim()" />
+                </div>
+              </form>
+            </template>
+          </UModal>
           <UPagination
             v-if="list.total > list.perPage"
             v-model:page="page"
