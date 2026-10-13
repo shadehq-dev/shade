@@ -298,7 +298,16 @@ See [publishing.md](publishing.md) and [pages.md](pages.md).
   pages; redirects; the editable 404 page (status 404, noindex, not in the sitemap); live preview of unsaved
   changes.
 - `e2e/site-tests/a11y.spec.ts`: axe WCAG 2.1 A/AA checks on every kind of page and on the opened phone menu.
+- `e2e/site-tests/caddy.spec.ts`: the Docker images and their Caddy configurations. With `SITE_IMAGES=1` (CI sets
+  it), `e2e/site-images.ts` runs `docker build` of the `static` and `runner` targets against a second test CMS (same
+  database, reachable from containers as `host.docker.internal`) and starts both. For each image: the security
+  headers and no `Server` header; HTML revalidated and `/_astro` and `/media` cached for a year; pages without
+  `.html`; old addresses answered with a real 301; `redirects.caddy` not served; not-found pages per language with
+  status 404; `/api/visitor/*` passed to the CMS. `/preview` is 404 on the static image and goes to the Node server
+  on the runner. Without `SITE_IMAGES` the spec is skipped. Locally it needs Docker:
+  `SITE_IMAGES=1 pnpm --filter @shadecms/e2e test:site`. Only the `shade-e2e-site-*` containers are removed
+  afterwards; the images stay, as a build cache.
 
 ## Open points
 
-- The Caddy configurations are not covered by the browser tests, which serve the build with `astro preview`.
+None known.

@@ -46,6 +46,7 @@ import { createDb, runMigrations, tables } from '@shadecms/shade/db'
 import { PLUGINS } from '@shadecms/shade/plugins/catalog'
 import { PREVIEW_FILE } from './site-paths'
 import { startFakeMollie } from './fake-mollie'
+import { startSiteImages } from './site-images'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const serverEntry = `${root}apps/admin/.output/server/index.mjs`
@@ -323,31 +324,32 @@ async function main(): Promise<void> {
   const token = await seed(databaseUrl)
   await startFakeMollie(molliePort)
 
-  const api = spawn(process.execPath, [serverEntry], {
-    cwd: `${root}apps/admin`,
-    stdio: 'inherit',
-    env: {
-      ...process.env,
-      SHADE_API_ROLE: 'all',
-      HOST: '127.0.0.1',
-      PORT: apiPort,
-      MIGRATIONS_DIR: `${root}shade/platform/db/migrations`,
-      PUBLIC_URL: apiUrl,
-      DATABASE_URL: databaseUrl,
-      APP_SECRET: appSecret,
-      STORAGE_DRIVER: 'local',
-      STORAGE_LOCAL_ROOT: uploads,
-      MIGRATE_ON_START: 'true',
-      PLUGINS_DIR: `${root}shade/plugins`,
-      // The test-consent plugin: a consent category, so the site shows its consent banner.
-      SHADE_TEST_PLUGINS: 'true',
-      // The site may post forms to the visitor routes (CORS).
-      SITE_URL: siteUrl,
-      MOLLIE_API_URL: `http://localhost:${molliePort}/v2`,
-      LOG_LEVEL: 'warn'
-    }
-  })
-  children.push(api)
+  const startApi = (overrides: NodeJS.ProcessEnv = {}) => {
+    const child = spawn(process.execPath, [serverEntry], { cwd: `${root}apps/admin`, stdio: 'inherit', env: { ...apiEnv, ...overrides } })
+    children.push(child)
+    return child
+  }
+  const apiEnv: NodeJS.ProcessEnv = {
+    ...process.env,
+    SHADE_API_ROLE: 'all',
+    HOST: '127.0.0.1',
+    PORT: apiPort,
+    MIGRATIONS_DIR: `${root}shade/platform/db/migrations`,
+    PUBLIC_URL: apiUrl,
+    DATABASE_URL: databaseUrl,
+    APP_SECRET: appSecret,
+    STORAGE_DRIVER: 'local',
+    STORAGE_LOCAL_ROOT: uploads,
+    MIGRATE_ON_START: 'true',
+    PLUGINS_DIR: `${root}shade/plugins`,
+    // The test-consent plugin: a consent category, so the site shows its consent banner.
+    SHADE_TEST_PLUGINS: 'true',
+    // The site may post forms to the visitor routes (CORS).
+    SITE_URL: siteUrl,
+    MOLLIE_API_URL: `http://localhost:${molliePort}/v2`,
+    LOG_LEVEL: 'warn'
+  }
+  startApi()
   await waitFor(`${apiUrl}/health`)
   // Plugin tables exist once the API has migrated them: the mug's stock goes in now.
   const db = createDb(databaseUrl, { max: 1 })
@@ -357,6 +359,10 @@ async function main(): Promise<void> {
   const siteEnv = { ...process.env, SHADE_API_URL: apiUrl, SHADE_API_TOKEN: token, SITE_URL: siteUrl, SHADE_MEDIA_BASE_URL: `${apiUrl}/uploads` }
   const build = spawnSync('pnpm', ['--filter', '@shadecms/site', 'build'], { cwd: root, stdio: 'inherit', env: siteEnv, shell: true })
   if (build.status !== 0) throw new Error('The site build failed')
+  // The Docker images of the site, for caddy.spec.ts (CI; locally with SITE_IMAGES=1).
+  if (process.env.SITE_IMAGES === '1') {
+    await startSiteImages({ root, startApi, token, waitFor })
+  }
 
   const preview = spawn('pnpm', ['--filter', '@shadecms/site', 'exec', 'astro', 'preview', '--port', sitePort, '--host', '127.0.0.1'], { cwd: root, stdio: 'inherit', env: siteEnv, shell: true })
   children.push(preview)
