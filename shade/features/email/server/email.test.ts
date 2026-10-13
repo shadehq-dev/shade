@@ -1,3 +1,4 @@
+import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../platform/context'
 import { tables } from '../../../platform/db'
@@ -7,7 +8,7 @@ import { createVault } from '../../../platform/vault'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { createBrevoDriver } from './drivers/brevo'
 import type { EmailDriver } from './drivers/types'
-import { getEmailSettings, isEmailConfigured, listEmailLog, sendEmail, sendTestEmail, updateEmailSettings } from './email'
+import { getEmailSettings, isEmailConfigured, listEmailLog, retryEmails, sendEmail, sendTestEmail, updateEmailSettings } from './email'
 
 describe('Brevo driver', () => {
   it('posts the message to the API with the key, and reports refusals', async () => {
@@ -106,5 +107,38 @@ describe.skipIf(!TEST_DATABASE_URL)('email service', () => {
       { subject: 'Nieuw bericht', source: 'contact-form', status: 'sent', to: ['ann@example.org'] }
     ])
     expect(JSON.stringify(await test.db.select().from(tables.emailLog))).not.toContain('Persoonlijke tekst')
+  })
+
+  it('does not lose an email when the provider is down: it tries again later, then gives up', async () => {
+    await updateEmailSettings(context(), { ...settings, smtpPassword: 'geheim123' })
+    const minute = 60_000
+    failWith = 'Connection refused'
+    // The caller is not told: the message waits in the log.
+    await sendEmail(context(), { to: ['ann@example.org'], subject: 'Je afspraak', text: 'Persoonlijke tekst' }, 'appointments')
+    const [waiting] = await test.db.select().from(tables.emailLog)
+    expect(waiting).toMatchObject({ status: 'retrying', attempts: 1, error: 'Connection refused', message: { text: 'Persoonlijke tekst' } })
+
+    // Not due yet: nothing happens. Due and the provider is back: it goes out and the body is cleared.
+    const start = waiting!.createdAt.getTime()
+    expect(await retryEmails(context(), new Date(start + 30_000))).toEqual({ sent: 0, failed: 0 })
+    failWith = null
+    expect(await retryEmails(context(), new Date(start + 2 * minute))).toEqual({ sent: 1, failed: 0 })
+    expect(sent).toMatchObject([{ to: ['ann@example.org'], subject: 'Je afspraak' }])
+    expect(await test.db.select().from(tables.emailLog)).toMatchObject([{ status: 'sent', attempts: 2, message: null, error: null }])
+
+    // Down for good: five more tries over about fifteen hours, then it is marked failed and the body goes.
+    failWith = 'Connection refused'
+    await sendEmail(context(), { to: ['bob@example.org'], subject: 'Je bestelling', text: 'Nog een tekst' }, 'commerce')
+    let at = Date.now()
+    let result = { sent: 0, failed: 0 }
+    for (let attempt = 0; attempt < 5; attempt++) {
+      at += 13 * 60 * minute
+      result = await retryEmails(context(), new Date(at))
+    }
+    expect(result).toEqual({ sent: 0, failed: 1 })
+    const [gaveUp] = await test.db.select().from(tables.emailLog).where(eq(tables.emailLog.subject, 'Je bestelling'))
+    expect(gaveUp).toMatchObject({ status: 'failed', attempts: 6, message: null, nextAttemptAt: null })
+    expect((await listEmailLog(context(), {})).items.find(item => item.subject === 'Je bestelling')).toMatchObject({ status: 'failed', attempts: 6 })
+    await expect(retryEmails(context('editor'))).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
 })

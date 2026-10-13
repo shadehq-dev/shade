@@ -117,9 +117,12 @@ name; for Brevo a stored API key. An SMTP password is not required (servers with
 called over HTTPS (`https://api.brevo.com/v3/smtp/email`).
 
 **Timeouts, failures and retries.** SMTP: 10 s to connect, 10 s for the greeting, 20 s socket timeout. Brevo: 15 s.
-A failed delivery is logged as **Failed** with the error (cut to 500 characters) and thrown to the caller. There
-are no retries and no queue: a failed mail is not sent again. All callers except the test email catch the error
-and write it to the server console. The test email turns it into "Sending failed: …".
+A failed delivery is not lost (known issue 3.8): it is logged as **Retrying** with the error (cut to 500
+characters) and the message, and the `email.retry` job (every minute, on the admin role, at most 20 per run) tries
+again after 1 and 5 minutes, half an hour, and 2 and 12 hours. A success marks it **Sent**; after the sixth attempt
+it is **Failed**. Either way the message (which holds personal data) is cleared once it stops waiting. The caller
+isn't told and carries on. The test email is never retried: it fails at once with "Sending failed: …", so a wrong
+setting shows straight away. Columns: `message`, `attempts`, `next_attempt_at` (migration `0023_email_retries.sql`).
 
 **Secrets.** The SMTP password and Brevo key are sealed with the vault (derived from `APP_SECRET`) in the shared
 `service_settings` table, like plugin secrets (decision [0011](../decisions/0011-switchable-plugins.md)). They are never
@@ -194,7 +197,8 @@ Wrap it in `try/catch` when the visitor's action must succeed regardless (as eve
   **Ready**; SMTP then tries without a password and Brevo fails with "the Brevo API key is missing".
 - **Switching email off later** is not guarded: visitor accounts and email-dependent plugins stay on, and their
   mails fail (logged to the console only).
-- **No retries or queue**: a temporary provider outage loses those mails.
+- **Retries run only on the admin role**, so a `public`-only process queues but never retries; and a mail that is
+  waiting is not shown with its next attempt time in the log.
 - **The test email is always English.**
 - **Intro text is stale**: it says order mails come "later", but the commerce plugin sends them now.
 - Another mail API is another driver, to be written when a client needs one (decision

@@ -1,4 +1,4 @@
-import { count, desc, inArray } from 'drizzle-orm'
+import { and, asc, count, desc, eq, inArray, lte } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { Paginated } from '../../../platform/common'
 import type { ServiceContext } from '../../../platform/context'
@@ -92,24 +92,83 @@ export async function languageGroups(db: DbOrTx, recipients: readonly string[]):
   return [...groups].map(([language, to]) => ({ language, to }))
 }
 
+/** Waits before each next attempt of a failed email (known issue 3.8): 1 and 5 minutes, half an hour, 2 and 12 hours. */
+export const EMAIL_RETRY_DELAYS_MS = [60_000, 5 * 60_000, 30 * 60_000, 2 * 60 * 60_000, 12 * 60 * 60_000] as const
+
+const reasonOf = (error: unknown) => (error instanceof Error ? error.message : String(error)).slice(0, 500)
+
 /**
  * Sends one plain-text email for `source` (`contact-form`, `test`). No permission check: callers are services
- * that checked their own. CONFLICT when email is not set up; a delivery failure is logged and thrown.
+ * that checked their own. CONFLICT when email is not set up.
+ * - A delivery failure (the provider is down, a time-out) is not lost: the email waits in the log as `retrying`,
+ *   with its message, and `retryEmails` tries again on the schedule of `EMAIL_RETRY_DELAYS_MS`. The caller is not
+ *   told; it carries on as if the email went out later.
+ * - The test email is never retried: its failure is thrown, so the admin sees what is wrong with the settings.
  */
 export async function sendEmail(ctx: ServiceContext, input: z.input<typeof EmailMessage>, source: string): Promise<void> {
   const message = parseInput(EmailMessage, input)
   const { settings, secrets } = await stored(ctx.db)
   if (!settings || (!ctx.mail && !isConfigured(settings, secrets))) throw conflict('Email is not set up')
-  const log = (status: 'sent' | 'failed', error: string | null) =>
-    ctx.db.insert(tables.emailLog).values({ to: message.to, subject: message.subject, source, status, error })
   try {
     await (await driverFor(ctx, settings)).send({ ...message, from: { name: settings.fromName, address: settings.fromAddress } })
   } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error)
-    await log('failed', reason.slice(0, 500))
-    throw error
+    const retry = source !== 'test'
+    await ctx.db.insert(tables.emailLog).values({
+      to: message.to,
+      subject: message.subject,
+      source,
+      status: retry ? 'retrying' : 'failed',
+      error: reasonOf(error),
+      ...(retry ? { message, nextAttemptAt: new Date(Date.now() + EMAIL_RETRY_DELAYS_MS[0]) } : {})
+    })
+    if (!retry) throw error
+    console.warn(`[email] ${source} email could not be sent, will try again: ${reasonOf(error)}`)
+    return
   }
-  await log('sent', null)
+  await ctx.db.insert(tables.emailLog).values({ to: message.to, subject: message.subject, source, status: 'sent', error: null })
+}
+
+/**
+ * Tries the emails that are due again (the `email.retry` job, every minute; at most 20 per run). A success marks the
+ * entry `sent`; a failure waits for the next delay, and after the last one the entry is `failed`. Either way the
+ * message is cleared once it is no longer waiting. Needs `settings.update` (the system runs it). Nothing happens
+ * while email is not set up.
+ */
+export async function retryEmails(ctx: ServiceContext, now = new Date()): Promise<{ sent: number, failed: number }> {
+  assertCan(ctx.actor, 'settings.update')
+  const { settings, secrets } = await stored(ctx.db)
+  if (!settings || (!ctx.mail && !isConfigured(settings, secrets))) return { sent: 0, failed: 0 }
+  const due = await ctx.db.select().from(tables.emailLog)
+    .where(and(eq(tables.emailLog.status, 'retrying'), lte(tables.emailLog.nextAttemptAt, now)))
+    .orderBy(asc(tables.emailLog.nextAttemptAt))
+    .limit(20)
+  const result = { sent: 0, failed: 0 }
+  for (const entry of due) {
+    if (!entry.message) continue
+    try {
+      await (await driverFor(ctx, settings)).send({ ...entry.message, from: { name: settings.fromName, address: settings.fromAddress } })
+      await ctx.db.update(tables.emailLog).set({ status: 'sent', error: null, message: null, nextAttemptAt: null, attempts: entry.attempts + 1 }).where(eq(tables.emailLog.id, entry.id))
+      result.sent++
+    } catch (error) {
+      const delay = EMAIL_RETRY_DELAYS_MS[entry.attempts]
+      await ctx.db.update(tables.emailLog).set({
+        attempts: entry.attempts + 1,
+        error: reasonOf(error),
+        ...(delay === undefined ? { status: 'failed', message: null, nextAttemptAt: null } : { nextAttemptAt: new Date(now.getTime() + delay) })
+      }).where(eq(tables.emailLog.id, entry.id))
+      if (delay === undefined) result.failed++
+    }
+  }
+  return result
+}
+
+/** The job that retries failed emails: started with the other jobs, on the API's admin role only. */
+export const EMAIL_RETRY_JOB = {
+  name: 'email.retry',
+  intervalMs: 60_000,
+  run: async (ctx: ServiceContext): Promise<void> => {
+    await retryEmails(ctx)
+  }
 }
 
 /** Sends a test email to check the settings. Permission: `settings.update`. Errors come back readable. */
@@ -135,7 +194,7 @@ export async function listEmailLog(ctx: ServiceContext, query: z.input<typeof Em
     ctx.db.select({ value: count() }).from(tables.emailLog)
   ])
   return {
-    items: rows.map(row => ({ id: row.id, to: row.to, subject: row.subject, source: row.source, status: row.status as 'sent' | 'failed', error: row.error, createdAt: toIso(row.createdAt) })),
+    items: rows.map(row => ({ id: row.id, to: row.to, subject: row.subject, source: row.source, status: row.status as 'sent' | 'failed' | 'retrying', error: row.error, attempts: row.attempts, createdAt: toIso(row.createdAt) })),
     total: total?.value ?? 0,
     page: parsed.page,
     perPage: parsed.perPage
