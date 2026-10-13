@@ -79,6 +79,8 @@ const entryPath = computed(() => `/api/collections/${slug}/${entry.value?.id ?? 
 const titleField = computed(() => collection.value?.titleField ?? collection.value?.fields.find(field => field.kind === 'text')?.name)
 const title = computed(() => {
   if (isNew.value) return t('entries.list.new', { name: collection.value?.labels.singular.toLowerCase() })
+  // A singleton (navigation, footer) is named after its collection, not after its first text field.
+  if (isSingleton.value) return collection.value?.labels.singular ?? t('entries.edit.fallbackTitle')
   const value = titleField.value ? data.value[titleField.value] : null
   return typeof value === 'string' && value.trim() ? value : collection.value?.labels.singular ?? t('entries.edit.fallbackTitle')
 })
