@@ -311,7 +311,10 @@ API routes (`server/routes.ts`):
 
 **By design**: orders from before VAT was recorded show no VAT breakdown; there is nothing to show it from.
 
+**Kept open by decision** ([0028](../decisions/0028-vat-in-the-shop.md), update of October 2026): shipping by
+weight. Shipping is an amount per order or per country, free above a threshold. Weight would need a weight per
+variant and a choice of how weight and country amounts combine; Dimitri chose to leave it until a client needs it.
+
 ## Open points
 
-- **Shipping by weight** isn't possible: an amount per order (or per country), free above a threshold. It needs a
-  weight per variant and a choice of how weight and country amounts combine (decision 0028 left it to come).
+None known.

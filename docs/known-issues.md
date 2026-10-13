@@ -19,28 +19,21 @@ None known: all fifteen are fixed (see *Fixed* below).
 
 ## 2. Security and privacy
 
-| # | Issue | Details |
-| --- | --- | --- |
+None known: all are fixed (see *Fixed* below).
 
 ## 3. Gaps for the Dutch and European market, and for launch
 
-| # | Gap | Details |
-| --- | --- | --- |
+None known: all are fixed (see *Fixed* below).
 
 ## 4. Decisions out of step with the code
 
-Each needs either building or an update of the decision.
-
-| Decision | What does not match | Details |
-| --- | --- | --- |
+None known: all are fixed (see *Fixed* below).
 
 ## 5. Smaller points, per feature
 
-UI wording, missing filters, test gaps, stale comments and edge cases. They are on each page's Open points:
-
-| Feature | Points | Feature | Points |
-| --- | --- | --- | --- |
-| [Shop](features/shop.md#open-points) | 1 | — | — |
+UI wording, missing filters, test gaps, stale comments and edge cases, kept on each page's Open points. None known:
+every feature page's Open points say *None known*. Points that wait on the roadmap or a recorded decision are in
+*Planned*, *By design* or *Kept open by decision* notes on their pages.
 
 ## Fixed
 
@@ -234,3 +227,4 @@ Items keep their numbers when they are fixed, so references to them stay valid.
 - Section 5, Theme and settings: self-hosted web fonts (WOFF2 in the media library, `@font-face` on the site, copied into the build).
 - Section 5, Consent banner: a browser test of the banner, with a consent category from `test-consent`, a plugin the CMS loads only for SHADE's own tests (`SHADE_TEST_PLUGINS`).
 - Section 5, The website: the Caddy configurations are tested: CI builds the site's `static` and `runner` images and checks their answers (headers, caching, redirects, not-found pages, proxies).
+- Section 5, Shop: shipping by weight moved out of the Open points into a *Kept open by decision* note (decision 0028, October 2026), as this page's rule says for recorded decisions.
