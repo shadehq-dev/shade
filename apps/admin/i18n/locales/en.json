@@ -51,7 +51,8 @@
       "visitors": "Visitors",
       "formSubmissions": "Form submissions",
       "analytics": "Analytics",
-      "privacy": "Personal data"
+      "privacy": "Personal data",
+      "audit": "Audit log"
     },
     "dashboard": {
       "title": "Dashboard",
