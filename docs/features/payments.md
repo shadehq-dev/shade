@@ -179,8 +179,6 @@ audited by the service; the shop audits its own order changes.
 
 ## Open points
 
-- The Payments screen is always in the admin sidebar for admins. Decision 0012 says a service appears once a
-  plugin that requires it is switched on.
 - There is no way in the admin to remove a stored key: the API accepts `mollieApiKey: null`, but the screen has no
   button for it.
 - The list API supports filters by status and plugin; the screen does not offer them.

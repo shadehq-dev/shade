@@ -146,12 +146,7 @@ decisions say; it is not legal advice.
 
 ## Open points
 
-- Decision 0012 says the hit route "always answers 204". It answers 429 when rate-limited, and a body that is not
-  valid JSON makes `JSON.parse` throw in `apps/admin/server/app/app.ts`, which would give a 500 (from reading the
-  code; not covered by a test).
 - No retention limit or delete for the daily counts and referrers; they grow by one row per page per day.
-- Decision 0012 says services stay dormant and appear in the admin once switched on; the Analytics sidebar entry is
-  always shown to users with `pages.read`, also while analytics is off.
 - The feature index calls analytics "a plugin candidate"; decision 0012 lists it as a foundation service in core.
   No decision records a move to a plugin.
 - Visitors per page are summed over days, so on the top-pages table they are daily visitors added up, like the

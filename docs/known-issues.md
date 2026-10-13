@@ -35,7 +35,6 @@ Each needs either building or an update of the decision.
 | --- | --- | --- |
 | [0008](decisions/0008-layout-in-visual-builder.md) | Layout is edited in the generic entry editor, not the visual editor. | [Header and footer](features/layout.md#open-points) |
 | [0011](decisions/0011-switchable-plugins.md) | Admins aren't notified after a turn-off; no separate uninstall hook. | [Plugins](features/plugins.md#open-points) |
-| [0012](decisions/0012-foundation-services.md) | Payments, Email and Analytics are always in the sidebar; the analytics hit route doesn't always answer 204; "not yet: plugin item-page redirects" is done. | [Payments](features/payments.md#open-points), [Analytics](features/analytics.md#open-points), [Redirects](features/redirects.md#open-points) |
 | [0014](decisions/0014-personal-pages-astro.md) | Live data sources and on-demand routes are not built; no plugin uses visitor accounts. | [Data sources](features/data-sources.md#open-points), [Visitor accounts](features/visitors.md#open-points) |
 | [0015](decisions/0015-multi-language.md) | No text view, no sitemap per language, no language-switcher block, AI tools have no language. | [Languages](features/languages.md#open-points) |
 | [0018](decisions/0018-layered-design.md) | Client CSS doesn't exist; only the theme layer. 0017 and 0023 assume it does. | [Theme](features/theme.md#open-points) |
@@ -134,3 +133,5 @@ Items keep their numbers when they are fixed, so references to them stay valid.
   account pages are built per visible language; visitor emails follow the page the visitor came from.
 - 3.3 Parts of the admin were English on a Dutch admin: collection, block and field texts and the fixed API error
   messages are shown in Dutch from dictionaries that tests keep complete.
+- 0012 (section 4) Out of step with the code: the decision now says why the Payments, Email and Analytics screens are
+  always there, the analytics hit route answers 204 also for a malformed body, and the stale "not yet" line is gone.
