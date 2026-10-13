@@ -22,6 +22,7 @@ import {
   ClientCss,
   LayoutPreviewInput,
   ListQuery,
+  RevertAiChangeQuery,
   ThemeTokens
 } from '@shadecms/shade/schema'
 import { Hono } from 'hono'
@@ -56,4 +57,4 @@ export const contentRoutes = new Hono<AppEnv>()
     return c.json({ ok: true }, 202)
   })
   .get('/ai-changes', async c => c.json(await listAiChanges(c.var.ctx, query(c, AiChangeQuery))))
-  .post('/ai-changes/:versionId/revert', async c => c.json(await revertAiChange(c.var.ctx, param(c, 'versionId'))))
+  .post('/ai-changes/:versionId/revert', async c => c.json(await revertAiChange(c.var.ctx, param(c, 'versionId'), query(c, RevertAiChangeQuery))))

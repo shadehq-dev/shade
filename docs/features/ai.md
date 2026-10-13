@@ -103,19 +103,20 @@ So the AI:
 
 ## In the admin
 
-**AI changes** (sidebar, under content; route `/ai-changes`; shown with `pages.read`). A table of page versions
-whose author is an AI user, newest first, 20 per page.
-- Columns: **Page** (links to the editor), **AI user**, **Note** (e.g. "AI added a Hero block", "AI changed a
-  block"), **When**, **State**.
-- **State**: **Published** (this version is live), **Awaiting review** (still the page's latest version, nobody
-  saved after it), **Superseded** (a later version exists).
-- **Awaiting review only** switch (on by default): only versions that are still the page's latest.
-- Row menu: **Open in editor**; **View changes** (a side panel comparing the version with the one before it,
-  block by block, the same comparison as the page history; "The AI made this page." when there is none);
-  **Revert**.
+**AI changes** (sidebar, under content; route `/ai-changes`; shown with `pages.read`). A table of versions whose
+author is an AI user, of pages and of the entries of every other collection the reader may read (posts, a plugin's
+products; decision 23), newest first, 20 per page.
+- Columns: **Changed** (the title, linking to its editor, with its collection under it), **AI user**, **Note** (e.g.
+  "AI added a Hero block", "Updated by AI"), **When**, **State**.
+- **State**: **Published** (this version is live), **Awaiting review** (still the latest version, nobody saved
+  after it), **Superseded** (a later version exists).
+- **Awaiting review only** switch (on by default): only versions nobody reviewed yet: still the latest, and not
+  published (a person publishing it counts as a review).
+- Row menu: **Open in editor**; **View changes** (a side panel comparing the version with the one before it, field by
+  field, title, slug, SEO and blocks; "The AI made this." when there is none); **Revert**.
 - **Revert** asks "Revert the AI change to {title}?" and restores the version before the change as a new version;
-  the AI change stays in the history. Disabled when the AI created the page (delete the page instead) or the user
-  lacks `pages.update`.
+  the AI change stays in the history. Disabled when the AI created it (delete it instead) or the user may not update
+  it (`pages.update`, or the collection's own update action). `POST /api/ai-changes/:versionId/revert?collection=…`.
 
 AI users and MCP tokens are made on the **Users** and **API tokens** screens ([users.md](users.md),
 [api-tokens.md](api-tokens.md)). The admin is also in Dutch (`shade/features/ai/admin/locales/nl.json`).
@@ -146,8 +147,13 @@ Nothing directly: AI changes are drafts and reach the site only when a person pu
   Page saves carry a note, so the version history shows what the AI did.
 - **Languages** (decision 0015): `get_page` reads a draft in another language, and `translate_block` translates
   one block's text (`translatePageBlock` in `shade/features/pages/server/pages.ts`; the default language and
-  unknown languages are refused). Collection entries and alt texts are still read and written in the default
-  language only.
+  unknown languages are refused). `get_entry` and `update_draft_entry` take a `locale` too (only text that can be
+  translated changes; what is not sent keeps its translation or keeps falling back), and so does `set_alt_text`.
+- **Editing a draft that changed.** `get_page` returns the `draftVersionId`; passed back to `add_block`,
+  `update_block_props`, `move_block` or `remove_block_from_draft` as `baseVersionId`, a draft that changed since is
+  refused ("The page changed since you read it: call get_page again…"). Without it the edit applies to the current
+  draft.
+- **Plugin tools** that are `admin-only` are never offered (only `safe-for-ai` tools reach the AI).
 - **Revert** is not allowed for AI users. Reverting a *superseded* change restores the version just before it, so
   later edits by people are undone too (as a new version; they stay in the history).
 
@@ -187,21 +193,13 @@ Nothing directly: AI changes are drafts and reach the site only when a person pu
   reverts as a new version; cannot revert a page the AI created.
 - `e2e/tests/ai-changes.spec.ts` (Playwright): an AI user and MCP token call `update_block_props` over
   `/api/mcp`; the change shows as Awaiting review, View changes shows the block diff, Revert restores the old prop.
+- `ai-changes.test.ts` also: changes to posts listed and reverted; a published AI change is not awaiting review.
+- `tools.test.ts` also: a block edit refused on a draft that changed since `get_page`; an entry's text and an image's
+  alt text read and written in English.
+- `apps/admin/server/app/routes/admin/mcp.test.ts`: an mcp token of a user who is not an AI user, and a read token,
+  are refused at `/api/mcp` (401).
 
 ## Open points
 
-- **AI changes covers pages only.** Entries an AI created or updated (e.g. products) do not appear on the AI
-  changes screen; they are only visible in the entry history and the audit log.
-- `get_page`'s comment says to pass `draftVersionId` back through the write tools, but the write tools take no
-  version id: they apply the edit to whatever draft is current at call time. A person's save between the AI's
-  `get_page` and its edit is not overwritten, but the AI edits a tree it has not seen.
-- The **Awaiting review only** filter means "still the latest version", so a latest AI version that has already
-  been published also shows there, with the state Published.
-- **View changes** compares blocks only; changes to title, slug or SEO show "No block changes".
-- The collection tools and `set_alt_text` take no language yet (see Rules and limits).
-- Plugin tools `commerce_list_orders` and `contact_form_list_submissions` exist but are `admin-only`, kept for a
-  future admin MCP surface that does not exist yet.
-- Route-level tests are `it.todo` in `tools.test.ts`: an mcp token of a non-ai user and a read-scope token at
-  `/api/mcp` (both 401) are not tested.
 - Future: review workflows will make the AI change review one case of a general review step
   ([../roadmap.md](../roadmap.md), section 14).
