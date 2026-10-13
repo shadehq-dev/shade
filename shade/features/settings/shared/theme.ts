@@ -41,6 +41,16 @@ export const ThemeTokens = z.object({
 })
 export type ThemeTokens = z.infer<typeof ThemeTokens>
 
+/**
+ * The client's own CSS (decision 0018), written on the site after the theme and the blocks' styles. CSS cannot run
+ * script, and the site's Content-Security-Policy keeps it from loading anything from elsewhere; `</style` is refused
+ * so it can never close the element it is written in.
+ */
+export const ClientCss = z.object({
+  css: z.string().max(100_000).refine(css => !/<\/style/i.test(css), 'Must not contain </style')
+})
+export type ClientCss = z.infer<typeof ClientCss>
+
 export const DEFAULT_THEME: ThemeTokens = {
   colors: {
     primary: '#2563eb',

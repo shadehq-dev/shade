@@ -1,7 +1,7 @@
 import { tables, type DbOrTx } from '../../../platform/db'
 import { collectionTables } from '../../entries/server/collections.generated.sql'
 import { DEFAULT_SETTINGS, SiteSettings, UpdateSiteSettingsInput, type Languages } from '../shared/settings'
-import { DEFAULT_THEME, ThemeTokens } from '../shared/theme'
+import { ClientCss, DEFAULT_THEME, ThemeTokens } from '../shared/theme'
 import { eq, sql } from 'drizzle-orm'
 import type { ServiceContext } from '../../../platform/context'
 import { conflict, parseInput, validation } from '../../../platform/errors'
@@ -78,6 +78,39 @@ export async function updateTheme(ctx: ServiceContext, input: ThemeTokens): Prom
   })
   if (changed.length) ctx.deploy.request('update theme', ctx.actor?.id)
   return tokens
+}
+
+/** The client's own CSS (decision 0018). Permission `theme.read`. Empty when there is none. */
+export async function getClientCss(ctx: ServiceContext): Promise<ClientCss> {
+  assertCan(ctx.actor, 'theme.read')
+  return { css: await readClientCss(ctx.db) }
+}
+
+/** The client's CSS for the public site data; no permission check. */
+export async function readClientCss(db: DbOrTx): Promise<string> {
+  const [row] = await db.select({ css: tables.theme.customCss }).from(tables.theme).where(eq(tables.theme.id, ROW_ID))
+  return row?.css ?? ''
+}
+
+/**
+ * Saves the client's own CSS (decision 0018). Permission `theme.update` (admins). VALIDATION over 100,000
+ * characters or with `</style`. Audited as `theme.update`; the site rebuilds. No change → no write.
+ */
+export async function updateClientCss(ctx: ServiceContext, input: ClientCss): Promise<ClientCss> {
+  assertCan(ctx.actor, 'theme.update')
+  const { css } = parseInput(ClientCss, input)
+  let changed = false
+  await ctx.db.transaction(async (tx) => {
+    const [row] = await tx.select().from(tables.theme).where(eq(tables.theme.id, ROW_ID)).for('update')
+    if ((row?.customCss ?? '') === css) return
+    changed = true
+    await tx.insert(tables.theme)
+      .values({ id: ROW_ID, tokens: row ? row.tokens : DEFAULT_THEME, customCss: css, updatedBy: userIdOf(ctx) })
+      .onConflictDoUpdate({ target: tables.theme.id, set: { customCss: css, updatedBy: userIdOf(ctx), updatedAt: new Date() } })
+    await recordAudit(tx, ctx, { action: 'theme.update', targetType: 'theme', summary: 'Changed the custom CSS', meta: { characters: css.length } })
+  })
+  if (changed) ctx.deploy.request('update custom CSS', ctx.actor?.id)
+  return { css }
 }
 
 /** Stored settings merged onto the defaults (older rows may lack newer keys; a single `locale` became `languages`). */

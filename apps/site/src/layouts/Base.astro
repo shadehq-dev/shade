@@ -74,6 +74,11 @@ const ogImage = seo.image
       <slot />
     </main>
     <Footer site={site} />
+    {/*
+      The client's own CSS (decision 0018): last, so it wins over the theme and the blocks' styles. `</` is escaped
+      so the text can never close this element (the CMS also refuses `</style`).
+    */}
+    {site.clientCss && <style is:inline data-client-css set:html={site.clientCss.replace(/<\//g, '<\\/')} />}
     {/* Only while a switched-on plugin needs consent (decision 0027); never in the editor's preview. */}
     {!preview && site.consent.length > 0 && <ConsentBanner categories={site.consent} locale={locale} />}
   </body>

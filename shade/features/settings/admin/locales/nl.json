@@ -41,6 +41,14 @@
       },
       "preview": {
         "unavailable": "Geen voorbeeld"
+      },
+      "css": {
+        "title": "Eigen CSS",
+        "description": "Je eigen CSS, bovenop het thema en de blokken op elke pagina.",
+        "label": "CSS",
+        "help": "Gebruik de themavariabelen, zoals var(--color-primary). De opbouw van blokken kan veranderen met updates; alleen bestanden en lettertypen van de site zelf.",
+        "save": "CSS opslaan",
+        "saved": "Eigen CSS opgeslagen"
       }
     },
     "settings": {

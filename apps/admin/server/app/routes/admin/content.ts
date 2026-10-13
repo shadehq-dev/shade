@@ -2,6 +2,7 @@ import {
   createThemePreviewLink,
   listDataSources,
   getLanguages, getSettings,
+  getClientCss,
   getTheme,
   listAiChanges,
   listBlockTypes,
@@ -9,10 +10,12 @@ import {
   requestDeploy,
   revertAiChange,
   updateSettings,
+  updateClientCss,
   updateTheme
 } from '@shadecms/shade/core'
 import {
   AiChangeQuery,
+  ClientCss,
   ListQuery,
   ThemeTokens,
   UpdateSiteSettingsInput
@@ -25,6 +28,9 @@ import { body, param, query } from '../../http/input'
 export const contentRoutes = new Hono<AppEnv>()
   .get('/theme', async c => c.json(await getTheme(c.var.ctx)))
   .put('/theme', async c => c.json(await updateTheme(c.var.ctx, await body(c, ThemeTokens))))
+  // The client's own CSS on top of the theme (decision 0018).
+  .get('/theme/css', async c => c.json(await getClientCss(c.var.ctx)))
+  .put('/theme/css', async c => c.json(await updateClientCss(c.var.ctx, await body(c, ClientCss))))
   /** `{ token, url, expiresAt }`: the home page on the site's /preview, for the theme editor's live preview. */
   .post('/theme/preview', async c => c.json(await createThemePreviewLink(c.var.ctx, c.var.runtime.config.APP_SECRET)))
   .get('/settings', async c => c.json(await getSettings(c.var.ctx)))

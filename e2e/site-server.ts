@@ -33,6 +33,7 @@ import {
   registerCollectionActions,
   SYSTEM_ACTOR_ID,
   updateMedia,
+  updateClientCss,
   updateSettings,
   uploadMedia,
   type ServiceContext
@@ -113,6 +114,8 @@ async function seed(databaseUrl: string): Promise<string> {
     const picture = { mediaId: image.id }
     // The default social image: shared links show it (absolute URL in og:image).
     await updateSettings(ctx, { defaultSeo: { titleTemplate: '%s · Voorbeeld', description: 'Het voorbeeld van SHADE', image: picture } })
+    // The client's own CSS (decision 0018): a harmless custom property the tests can read.
+    await updateClientCss(ctx, { css: ':root { --client-check: yes; }' })
     const priceList = await uploadMedia(ctx, { filename: 'prijslijst.pdf', data: new Uint8Array(readFileSync(`${root}e2e/fixtures/prijslijst.pdf`)) })
 
     // The contact form: email set up (to a host that does not exist: messages are kept, the notification fails),
