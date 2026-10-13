@@ -97,8 +97,9 @@ actions recorded so far, A–Z, for the screen's action filter.
   or address (decision [0016](../decisions/0016-better-auth.md)).
 - Form submissions and appointment bookings are recorded without the visitor's details.
 - But some summaries do hold personal data: user emails (`Created user ann@example.com (editor)`,
-  `Reset two-factor of …`, `Set password of …`, `Created … token … for <email>`), the customer's name when an
-  appointment is canceled (`Canceled the appointment of <name>`), and a free-text refund reason on orders.
+  `Reset two-factor of …`, `Set password of …`, `Created … token … for <email>`): these are editors, whose
+  entries go with the audit log's retention. Visitors are never named: a canceled appointment is `Canceled an
+  appointment`, and an order refund's free-text reason is in `meta.reason`, typed by the admin.
   `users.login` stores only a hash of the IP address (`meta.ipHash`), like form submissions and appointments.
 - Passwords, token values and secret settings are never written: `users.manage` tests check the password is absent,
   and service settings record only the names of changed secrets.

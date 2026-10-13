@@ -1,9 +1,9 @@
-import { eq, sql } from 'drizzle-orm'
+import { eq, ilike, sql } from 'drizzle-orm'
 import type { ServiceContext } from '../../../platform/context'
 import { tables } from '../../../platform/db'
-import { parseInput } from '../../../platform/errors'
+import { parseInput, unauthorized } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
-import { toIso } from '../../../platform/service-helpers'
+import { likePattern, toIso } from '../../../platform/service-helpers'
 import { recordAudit } from '../../audit/server/audit'
 import { PersonQuery, type ErasedPersonalData, type PersonalData } from '../shared/privacy'
 
@@ -45,15 +45,39 @@ export function personalDataSources(): PersonalDataSource[] {
 export async function findPersonalData(ctx: ServiceContext, input: PersonQuery): Promise<PersonalData> {
   assertCan(ctx.actor, 'settings.update')
   const { email } = parseInput(PersonQuery, input)
+  const kinds = await collect(ctx, email)
+  await recordAudit(ctx.db, ctx, {
+    action: 'privacy.find',
+    targetType: 'person',
+    summary: 'Looked up the personal data of a person',
+    meta: { found: Object.fromEntries(kinds.filter(kind => kind.records.length).map(kind => [kind.key, kind.records.length])) }
+  })
+  return { email, kinds: kinds.filter(kind => kind.records.length) }
+}
+
+async function collect(ctx: ServiceContext, email: string) {
   const kinds = []
   for (const source of personalDataSources()) {
     const records = await source.find(ctx, email)
     kinds.push({ key: source.key, label: source.label, records, erasable: !!source.erase, ...(source.keepReason ? { keepReason: source.keepReason } : {}) })
   }
+  return kinds
+}
+
+/**
+ * A visitor's own data, for them to download from their account page (GDPR article 15 and 20): the same as an admin
+ * finds for their address. No permission of SHADE's: the caller passes the signed-in visitor's account, and only an
+ * address Better Auth has verified is accepted (UNAUTHORIZED otherwise), so nobody gets someone else's data by
+ * signing up with their address. Audited without the address.
+ */
+export async function exportOwnPersonalData(ctx: ServiceContext, visitor: { email: string, emailVerified: boolean } | null): Promise<PersonalData> {
+  if (!visitor?.emailVerified) throw unauthorized('Sign in to download your data')
+  const { email } = parseInput(PersonQuery, { email: visitor.email })
+  const kinds = await collect(ctx, email)
   await recordAudit(ctx.db, ctx, {
-    action: 'privacy.find',
+    action: 'privacy.export-own',
     targetType: 'person',
-    summary: 'Looked up the personal data of a person',
+    summary: 'A visitor downloaded their own data',
     meta: { found: Object.fromEntries(kinds.filter(kind => kind.records.length).map(kind => [kind.key, kind.records.length])) }
   })
   return { email, kinds: kinds.filter(kind => kind.records.length) }
@@ -126,4 +150,15 @@ registerPersonalData({
     .from(tables.emailLog).where(sentTo(email)))
     .map(row => ({ ...row, createdAt: toIso(row.createdAt) })),
   erase: async (ctx, email) => (await ctx.db.delete(tables.emailLog).where(sentTo(email)).returning({ id: tables.emailLog.id })).length
+})
+
+// The backup of an uninstalled plugin holds its rows as they were. Searched as text; never edited (a backup is a
+// copy to restore from, and holds other people's data too): it goes as a whole with its retention (decision 26).
+registerPersonalData({
+  key: 'plugin-backups',
+  label: 'privacy.kinds.pluginBackups',
+  keepReason: 'privacy.kinds.pluginBackupsKept',
+  find: async (ctx, email) => (await ctx.db.select({ plugin: tables.pluginBackups.plugin, version: tables.pluginBackups.version, createdAt: tables.pluginBackups.createdAt })
+    .from(tables.pluginBackups).where(ilike(sql`${tables.pluginBackups.data}::text`, likePattern(email))))
+    .map(row => ({ ...row, createdAt: toIso(row.createdAt) }))
 })

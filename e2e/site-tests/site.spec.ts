@@ -324,6 +324,15 @@ test('a visitor signs up, signs in and out on the account page', async ({ page }
   await page.reload()
   await expect(page.getByText('Ingelogd als')).toContainText('Ann de Vries')
 
+  // Their own data, as a file: their account, and nobody else's.
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Mijn gegevens downloaden' }).click()
+  const file = await download
+  expect(file.suggestedFilename()).toBe('my-data.json')
+  const data = JSON.parse(readFileSync(await file.path(), 'utf8')) as { email: string, kinds: { key: string }[] }
+  expect(data.email).toBe(visitor.email.toLowerCase())
+  expect(data.kinds.map(kind => kind.key)).toContain('visitor-account')
+
   // A personal block on a static page knows who is signed in (a server island); the page itself does not.
   await page.goto('/aanmelden')
   await expect(page.locator('.shade-account')).toContainText('Hallo Ann de Vries.')

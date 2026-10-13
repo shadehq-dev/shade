@@ -16,7 +16,28 @@
       "expiredTokens": "Expired API tokens",
       "expiredTokensHelp": "Counted from the day the token expired; until then it is listed as expired.",
       "versions": "Old versions of pages and entries",
-      "versionsHelp": "Counted from when the version was saved. The latest and the published version are always kept."
+      "versionsHelp": "Counted from when the version was saved. The latest and the published version are always kept.",
+      "analytics": "Analytics: page views and referrers per day",
+      "analyticsHelp": "Counts only, no visitors. Counted from the day itself.",
+      "pluginBackups": "Backups of uninstalled plugins",
+      "pluginBackupsHelp": "Counted from the uninstall. Until then the plugin's data can be restored or downloaded.",
+      "payments": "Payments",
+      "paymentsHelp": "Paid payments are bookkeeping records: the law keeps them seven years.",
+      "unpaidPayments": "Payments never paid",
+      "unpaidPaymentsHelp": "Checkouts that were abandoned, failed or expired.",
+      "requestProtection": "Request protection: counters and stored answers",
+      "requestProtectionHelp": "Only needed for minutes; kept for a day."
+    },
+    "check": "Check what goes",
+    "checkFailed": "Could not check the next clean-up",
+    "due": "Nothing to delete | 1 to delete | {count} to delete",
+    "run": {
+      "button": "Clean up now",
+      "title": "Clean up now?",
+      "description": "Everything older than its period is deleted now, instead of in the next hourly clean-up. This cannot be undone.",
+      "confirm": "Clean up",
+      "done": "Nothing was deleted | Deleted 1 record | Deleted {count} records",
+      "failed": "Could not clean up"
     }
   }
 }

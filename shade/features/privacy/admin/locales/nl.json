@@ -10,7 +10,9 @@
     "kinds": {
       "visitorAccount": "Account op de website",
       "formSubmissions": "Formulierinzendingen",
-      "emailLog": "E-mails aan deze persoon"
+      "emailLog": "E-mails aan deze persoon",
+      "pluginBackups": "Back-ups van verwijderde plugins",
+      "pluginBackupsKept": "Als geheel bewaard tot de back-up wordt verwijderd (90 dagen na het verwijderen, zie Bewaartermijnen); een back-up bevat ook gegevens van anderen en wordt niet aangepast."
     },
     "erase": {
       "button": "Alles verwijderen wat mag",

@@ -215,7 +215,9 @@ keyed hash of the IP.
 
 ### Cleanup
 
-There is no scheduled cleanup job. Old rows go away as a side effect:
+The hourly retention job removes rate-limit windows and idempotency keys older than a day (retention kind
+`request-protection`, fixed; see [Data retention](retention.md)), using the `window_start` and `created_at`
+indexes. Old rows also go away as a side effect:
 
 - `rate_limits`: when a client's first request of a new window arrives, that client's older windows for the same
   route are deleted.
@@ -271,9 +273,6 @@ There is no scheduled cleanup job. Old rows go away as a side effect:
 
 ## Open points
 
-- **Old rate-limit rows linger.** A client's old windows are only deleted when that same client comes back to the
-  same route, so one-off visitors leave a row each. There is no periodic cleanup, and the `window_start` index is
-  not used by any delete yet. Likewise, expired idempotency keys are only removed when another checkout happens.
 - **Fixed windows allow bursts at the edge**: a client can send the full limit at the end of one window and again
   at the start of the next (for example 10 sign-in attempts at 12:14 and 10 at 12:15).
 - **Minimum fill time is skipped when `elapsedMs` is missing**: the field is optional, so a bot that leaves it out

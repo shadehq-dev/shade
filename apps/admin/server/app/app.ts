@@ -21,7 +21,7 @@ import { pluginCatalogRoutes } from './routes/admin/plugin-catalog'
 import { redirectRoutes } from './routes/admin/redirects'
 import { emailRoutes } from './routes/admin/email'
 import { paymentRoutes } from './routes/admin/payments'
-import { handlePaymentWebhook, isVisitorAccountsOn, recordHit, submitForm, VISITOR_AUTH_PATH } from '@shadecms/shade/core'
+import { exportOwnPersonalData, handlePaymentWebhook, isVisitorAccountsOn, recordHit, submitForm, VISITOR_AUTH_PATH } from '@shadecms/shade/core'
 import { AnalyticsHit, FormSubmitInput } from '@shadecms/shade/schema'
 import { analyticsRoutes } from './routes/admin/analytics'
 import { retentionRoutes } from './routes/admin/retention'
@@ -79,7 +79,8 @@ export function createApp(runtime: Runtime): Hono<AppEnv> {
     // Visitor accounts send their session cookie; every other visitor route works without credentials.
     const visitorCors = cors({ origin: config.siteOrigin, allowMethods: ['GET', 'POST'], maxAge: 600 })
     const accountCors = cors({ origin: config.siteOrigin, allowMethods: ['GET', 'POST'], allowHeaders: ['content-type'], credentials: true, maxAge: 600 })
-    api.use('/visitor/*', (c, next) => (c.req.path.startsWith(`${VISITOR_AUTH_PATH}/`) ? accountCors : visitorCors)(c, next))
+    // The visitor's own routes send their cookie (sign-in, their data); the others need none.
+    api.use('/visitor/*', (c, next) => (c.req.path.startsWith(`${VISITOR_AUTH_PATH}/`) || c.req.path.startsWith('/api/visitor/account/') ? accountCors : visitorCors)(c, next))
     // The form builder's forms (decision 0012): five submissions per visitor per ten minutes.
     api.post('/visitor/forms/:id/submit', rateLimit({ limit: 5, windowMs: 10 * 60_000, key: 'ip', name: 'forms.submit' }), async c =>
       c.json(await submitForm(baseContext(runtime, 'api'), c.req.param('id'), await body(c, FormSubmitInput), { ip: requestMeta(c).ip })))
@@ -100,6 +101,14 @@ export function createApp(runtime: Runtime): Hono<AppEnv> {
     api.on(['GET', 'POST'], '/visitor/auth/*', async (c) => {
       if (!await isVisitorAccountsOn(runtime.db)) return c.json({ error: { code: 'NOT_FOUND', message: 'Not found' } }, 404)
       return runtime.visitorAuth.handler(c.req.raw)
+    })
+    // A signed-in visitor's own data, to download from the account page (GDPR articles 15 and 20).
+    api.get('/visitor/account/data', rateLimit({ limit: 10, windowMs: 60 * 60_000, key: 'ip', name: 'visitor.data' }), async (c) => {
+      if (!await isVisitorAccountsOn(runtime.db)) return c.json({ error: { code: 'NOT_FOUND', message: 'Not found' } }, 404)
+      const session = await runtime.visitorAuth.api.getSession({ headers: c.req.raw.headers })
+      const data = await exportOwnPersonalData(baseContext(runtime, 'api'), session?.user ?? null)
+      c.header('cache-control', 'no-store')
+      return c.json(data)
     })
     // The payment provider's webhook (decision 0006): it only names a payment, which is then re-fetched.
     api.post('/visitor/payments/webhook', async (c) => {

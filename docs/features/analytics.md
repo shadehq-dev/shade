@@ -40,7 +40,8 @@ admin is in English and Dutch; the labels below are the English ones.
   companies, visitors recognised within one day only, browsers that ask not to be tracked are not counted) and the
   **Count page views** switch. After switching, a toast says **Analytics are on** / **Analytics are off** with "The
   site is rebuilt to include or leave out the counting."; on failure, **Could not switch analytics** with the reason.
-- Two totals: **Page views** and **Visitors** for the period.
+- Two totals: **Page views** and **Visitors** for the period. Under *Visitors*: "Counted per day and added up:
+  someone who comes back on another day counts again." (also the hint on the pages table's *visitors* column).
 - **Per day**: a bar chart of page views for every day of the period (days without views show a minimal bar).
   Hovering a bar shows the date, its views and visitors. The first and last date are shown under the chart.
 - **Most visited pages**: a table with **Page** (the path), **views** and **visitors**, top 20 by views. Empty
@@ -89,6 +90,9 @@ decisions say; it is not legal advice.
   Headless browsers count as bots.
 - Paths not starting with `/`, and the site's own technical paths: `/preview`, `/account`, `/pagefind`, `/_astro`,
   `/_server-islands` (and anything under them).
+- Paths the site does not have: a hit counts only when its path is a published page or item page (`public_paths`,
+  kept up to date on publish). So a script cannot fill the report with made-up paths, and the not-found page is not
+  counted. Before the first publish fills that list, every path counts.
 - Hits with an invalid body: `path` over 500 characters, `referrer` over 2000.
 
 **Privacy by construction**
@@ -101,8 +105,8 @@ decisions say; it is not legal advice.
 - Rate limit on the hit route: 120 requests per minute per IP (keyed by an HMAC of the IP; see
   [protection](protection.md)). Over the limit it answers 429.
 - Periods are only 7, 30 or 90 days; other values are refused with VALIDATION.
-- Counts are kept indefinitely: there is no retention period or clean-up for `analytics_daily` and
-  `analytics_referrers`. Switching analytics off keeps the counts.
+- The daily counts and referrers are kept two years by default (at least 90 days; retention kind `analytics`,
+  decision 24), see [Data retention](retention.md). Switching analytics off keeps the counts.
 - Switching on or off always requests a site rebuild and writes an audit entry ("Switched analytics on/off", target
   type `service`; see [audit](audit.md)). The deploy reason is "Analytics switched on/off" (see
   [publishing](publishing.md)).
@@ -136,7 +140,8 @@ decisions say; it is not legal advice.
 - `shade/features/analytics/server/analytics.test.ts` (Postgres integration): only admins can switch it on and the
   switch requests a rebuild; views and daily visitors are counted, query and fragment are stripped, a visitor is new
   again the next day, older hashes are deleted, no IP is stored, links from the site itself are not referrers; bots,
-  `/preview`, `/account`, non-paths and hits while off are ignored; a 12-day period is refused.
+  `/preview`, `/account`, non-paths and hits while off are ignored; a 12-day period is refused; only paths the site
+  has are counted once it knows them.
 - `e2e/tests/analytics.spec.ts` (Playwright, admin): switches analytics on, posts a hit to the public route
   (expects 204), and finds the page and referrer on the screen over 90 days.
 - `e2e/site-tests/site.spec.ts` ("analytics"): the built site sends the beacon, sets no cookies, and the page shows
@@ -145,8 +150,4 @@ decisions say; it is not legal advice.
 
 ## Open points
 
-- No retention limit or delete for the daily counts and referrers; they grow by one row per page per day.
-- Visitors per page are summed over days, so on the top-pages table they are daily visitors added up, like the
-  totals.
-- A path is counted even if no such page exists (any path starting with `/` outside the excluded prefixes), so
-  scripted hits can add made-up paths, within the rate limit.
+None known.

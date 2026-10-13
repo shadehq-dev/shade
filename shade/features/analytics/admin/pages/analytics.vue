@@ -76,6 +76,9 @@ const periods = computed(() => [7, 30, 90].map(value => ({ label: t('analytics.d
             <p class="text-3xl font-semibold text-highlighted" data-testid="analytics-visitors">
               {{ number(report.totals.visitors) }}
             </p>
+            <p class="text-xs text-muted">
+              {{ t('analytics.visitorsHelp') }}
+            </p>
           </UPageCard>
         </div>
 
@@ -112,7 +115,7 @@ const periods = computed(() => [7, 30, 90].map(value => ({ label: t('analytics.d
                   <th class="py-1 text-right font-normal">
                     {{ t('analytics.viewsShort') }}
                   </th>
-                  <th class="py-1 text-right font-normal">
+                  <th class="py-1 text-right font-normal" :title="t('analytics.visitorsHelp')">
                     {{ t('analytics.visitorsShort') }}
                   </th>
                 </tr>

@@ -16,7 +16,28 @@
       "expiredTokens": "Verlopen API-tokens",
       "expiredTokensHelp": "Geteld vanaf de dag dat de token verliep; tot dan staat hij als verlopen in de lijst.",
       "versions": "Oude versies van pagina's en items",
-      "versionsHelp": "Geteld vanaf het moment dat de versie werd opgeslagen. De nieuwste en de gepubliceerde versie blijven altijd bewaard."
+      "versionsHelp": "Geteld vanaf het moment dat de versie werd opgeslagen. De nieuwste en de gepubliceerde versie blijven altijd bewaard.",
+      "analytics": "Statistieken: paginaweergaven en verwijzers per dag",
+      "analyticsHelp": "Alleen tellingen, geen bezoekers. Gerekend vanaf de dag zelf.",
+      "pluginBackups": "Back-ups van verwijderde plugins",
+      "pluginBackupsHelp": "Gerekend vanaf het verwijderen. Tot dan kunnen de gegevens van de plugin worden teruggezet of gedownload.",
+      "payments": "Betalingen",
+      "paymentsHelp": "Betaalde betalingen horen bij de boekhouding: de wet bewaart ze zeven jaar.",
+      "unpaidPayments": "Nooit betaalde betalingen",
+      "unpaidPaymentsHelp": "Betalingen die zijn afgebroken, mislukt of verlopen.",
+      "requestProtection": "Beveiliging van verzoeken: tellers en bewaarde antwoorden",
+      "requestProtectionHelp": "Alleen een paar minuten nodig; een dag bewaard."
+    },
+    "check": "Bekijk wat verdwijnt",
+    "checkFailed": "Kon de volgende opschoning niet bekijken",
+    "due": "Niets te verwijderen | 1 te verwijderen | {count} te verwijderen",
+    "run": {
+      "button": "Nu opschonen",
+      "title": "Nu opschonen?",
+      "description": "Alles wat ouder is dan de bewaartermijn wordt nu verwijderd, in plaats van bij de volgende opschoning (elk uur). Dit kan niet ongedaan worden gemaakt.",
+      "confirm": "Opschonen",
+      "done": "Er is niets verwijderd | 1 record verwijderd | {count} records verwijderd",
+      "failed": "Kon niet opschonen"
     }
   }
 }

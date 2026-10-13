@@ -12,6 +12,7 @@
     "switchFailed": "Could not switch analytics",
     "views": "Page views",
     "visitors": "Visitors",
+    "visitorsHelp": "Counted per day and added up: someone who comes back on another day counts again.",
     "viewsShort": "views",
     "visitorsShort": "visitors",
     "perDay": "Per day",
