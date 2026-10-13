@@ -121,8 +121,8 @@ data, and no visitor details. The API key is sealed with the vault (`APP_SECRET`
 returned to the browser; if `APP_SECRET` changes, the key has to be entered again.
 
 **Audit entries** (see [Audit](audit.md)): saving the settings (`settings.update`, "Updated the payment settings
-(mollie, test)", with the names of changed secrets, never their values) and each refund (also logged as
-`settings.update`, target type `payment`, "Refunded N cents of …"). Starting a checkout and webhook updates are not
+(mollie, test)", with the names of changed secrets, never their values) and each refund (`payments.refund`,
+target type `payment`, "Refunded N cents of …"). Starting a checkout and webhook updates are not
 audited by the service; the shop audits its own order changes.
 
 **Failures.**
@@ -182,7 +182,6 @@ audited by the service; the shop audits its own order changes.
 - There is no way in the admin to remove a stored key: the API accepts `mollieApiKey: null`, but the screen has no
   button for it.
 - The list API supports filters by status and plugin; the screen does not offer them.
-- Refunds are audited with the action `settings.update`, not a payments-specific action.
 - A refund Mollie made is lost from the record if the database update right after it fails (the call to Mollie
   cannot be rolled back).
 - Two checkouts with the same key at the same moment would both try to insert a row; the second hits the unique

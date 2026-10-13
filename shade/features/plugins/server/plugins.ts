@@ -168,7 +168,7 @@ export async function switchPlugin(
       const removed = await tx.delete(tables.redirects)
         .where(and(eq(tables.redirects.source, 'plugin'), eq(tables.redirects.note, pluginRedirectNote(name))))
         .returning({ id: tables.redirects.id })
-      if (removed.length) await recordAudit(tx, ctx, { action: 'redirects.manage', targetType: 'plugin', targetId: name, summary: `Removed ${removed.length} redirect(s) of the ${name} plugin's item pages` })
+      if (removed.length) await recordAudit(tx, ctx, { action: 'redirects.manage', targetType: 'redirect', summary: `Removed ${removed.length} redirect(s) of the ${name} plugin's item pages`, meta: { plugin: name, redirectIds: removed.map(row => row.id) } })
     }
     await alsoInTransaction?.(tx)
     return true

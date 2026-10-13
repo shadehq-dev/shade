@@ -1,5 +1,6 @@
 import '../../../blocks'
-import { listAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
+import { eq } from 'drizzle-orm'
+import { listAudit, listAuditActions, recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { tables } from '../../../platform/db'
 import { builtinCollections, clearCollections, registerCollections } from '../../entries/shared'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../platform/db/testing'
@@ -138,6 +139,42 @@ describe.skipIf(!TEST_DATABASE_URL)('pages, layout and site facades', () => {
     await publishPage(admin(), page.id, { note: 'Prijzen voor 2027' })
     const [entry] = (await listAudit(admin(), { action: 'collections.pages.publish' })).items
     expect(entry).toMatchObject({ summary: 'Published page "Prijzen": Prijzen voor 2027', meta: { note: 'Prijzen voor 2027' } })
+  })
+
+  it('records unpublishing, restoring and rename redirects under their own action and target', async () => {
+    const page = await createPage(admin(), { title: 'Oud', slug: 'oud', content: [hero('h1', 'One')] })
+    const two = await saveDraft(admin(), page.id, { content: [hero('h1', 'Two')], baseVersionId: page.draft!.id })
+    await restorePageVersion(admin(), page.id, page.draft!.id, { baseVersionId: two.id })
+    await publishPage(admin(), page.id, {})
+    await updatePageMeta(admin(), page.id, { slug: 'nieuw' })
+    await publishPage(admin(), page.id, {})
+    await unpublishPage(admin(), page.id)
+
+    const one = async (action: string) => (await listAudit(admin(), { action })).items
+    expect(await one('collections.pages.restore')).toMatchObject([{ targetId: page.id, summary: 'Restored an earlier version of page "Oud"' }])
+    expect(await one('collections.pages.unpublish')).toMatchObject([{ targetId: page.id, summary: 'Unpublished page "Oud"' }])
+    // Twice by hand, once by the address change (page settings on a live page go live with it).
+    expect((await one('collections.pages.publish')).map(entry => entry.summary)).toEqual(Array(3).fill('Published page "Oud"'))
+    // The rename redirect's entry points at the redirect itself; the page is in its details.
+    const [redirect] = await test.db.select().from(tables.redirects)
+    expect(await one('redirects.manage')).toMatchObject([{ targetType: 'redirect', targetId: redirect!.id, meta: { pageId: page.id } }])
+  })
+
+  it('filters the audit log by day, lists the recorded actions and refuses a malformed action', async () => {
+    await createPage(admin(), { title: 'Vandaag', slug: 'vandaag' })
+    const [entry] = (await listAudit(admin(), {})).items
+    await test.db.update(tables.auditLog).set({ createdAt: new Date('2026-03-01T12:00:00Z') }).where(eq(tables.auditLog.id, entry!.id))
+    await createPage(admin(), { title: 'Later', slug: 'later' })
+
+    const titles = async (query: { from?: string, to?: string }) => (await listAudit(admin(), query)).items.map(item => item.summary)
+    expect(await titles({ from: '2026-03-01', to: '2026-03-01' })).toEqual(['Created page "Vandaag"'])
+    expect(await titles({ to: '2026-02-28' })).toEqual([])
+    expect(await titles({ from: '2026-03-02' })).toEqual(['Created page "Later"'])
+    await expectCode(listAudit(admin(), { from: '1 maart' }), 'VALIDATION')
+
+    expect(await listAuditActions(admin())).toEqual(['collections.pages.create'])
+    await expectCode(listAuditActions(context({ id: SYSTEM_ACTOR_ID, role: 'editor', name: 'Editor' })), 'FORBIDDEN')
+    await expect(recordAudit(test.db, admin(), { action: 'Pages publish', targetType: 'page', summary: 'x' })).rejects.toThrow(/Invalid audit action/)
   })
 
   it('changes only the SEO fields that were sent', async () => {

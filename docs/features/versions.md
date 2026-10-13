@@ -228,8 +228,9 @@ items they mention: their references are set to null instead.
   with mirrored child, join and translation tables. Pages: `pages`, `pages_versions`. See
   [../collections.md](../collections.md).
 - **Audit entries** (in the same transaction): `collections.<slug>.create` / `.update` with the `versionId`
-  (plus `locale` for a language save, `restoredFrom` for a restore), `collections.<slug>.publish` with the
-  `versionId` for publish, and the same action with summary "Unpublished …" for unpublish. Pages are audited as
+  (plus `locale` for a language save), `collections.<slug>.restore` with `restoredFrom` for a restore,
+  `collections.<slug>.publish` with the `versionId` (and the note) for publish, and `collections.<slug>.unpublish`
+  for unpublish. Pages are audited as
   `collections.pages.*`.
 - **Hooks** after commit: `onEntrySave`, `onEntryPublish`, `onEntryUnpublish`; pages also `onPageSave`, `onPublish`,
   `onUnpublish`. Only when something changed.
@@ -263,6 +264,4 @@ items they mention: their references are set to null instead.
 
 ## Open points
 
-- **Unpublish has no audit action of its own**: it is recorded as `collections.<slug>.publish` with an
-  "Unpublished" summary (to be settled with the other audit action names).
 - Planned: scheduled publish and unpublish, review workflows and releases ([roadmap §14](../roadmap.md)).

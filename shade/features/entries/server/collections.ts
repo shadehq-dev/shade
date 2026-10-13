@@ -501,7 +501,7 @@ async function saveData(
   data: Data,
   baseVersionId: string | null,
   note: string | null,
-  verb: 'update',
+  verb: 'update' | 'restore',
   auditMeta: Record<string, unknown>,
   hooks: boolean,
   /** Restores: every language's text of the restored snapshot. */
@@ -528,7 +528,7 @@ async function saveData(
       action: `collections.${model.slug}.${verb}`,
       targetType: model.slug,
       targetId: String(key),
-      summary: `Saved ${model.config.labels.singular.toLowerCase()} "${titleOf(model, data)}"`,
+      summary: `${verb === 'restore' ? 'Restored an earlier version of' : 'Saved'} ${model.config.labels.singular.toLowerCase()} "${titleOf(model, data)}"`,
       meta: { versionId, ...auditMeta }
     })
     return (await readEntry(tx, model, key))!
@@ -622,7 +622,7 @@ async function unpublish(ctx: ServiceContext, model: Model, id: string, hooks: b
     const current = (await readEntry(tx, model, key))!
     if (changed) {
       await recordAudit(tx, ctx, {
-        action: `collections.${slug}.publish`,
+        action: `collections.${slug}.unpublish`,
         targetType: slug,
         targetId: String(key),
         summary: `Unpublished ${model.config.labels.singular.toLowerCase()} "${titleOf(model, current.data)}"`
@@ -804,7 +804,7 @@ async function restore(ctx: ServiceContext, model: Model, id: string, versionId:
   const data = validateData(model, version.data, 'draft')
   const when = version.createdAt.slice(0, 16).replace('T', ' ')
   const note = `Restored from ${when}${version.authorName ? ` (${version.authorName})` : ''}`
-  return saveData(ctx, model, key, data, input.baseVersionId, note, 'update', { restoredFrom: version.id }, hooks, version.translations)
+  return saveData(ctx, model, key, data, input.baseVersionId, note, 'restore', { restoredFrom: version.id }, hooks, version.translations)
 }
 
 // ─── for facades ─────────────────────────────────────────────────────────────────────────────────

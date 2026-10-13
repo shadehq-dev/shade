@@ -1,4 +1,4 @@
-import { createApiToken, createUser, listApiTokens, listAudit, listUsers, revokeApiToken, updateUser, resetTwoFactor, deleteUser, sendInvitation } from '@shadecms/shade/core'
+import { createApiToken, createUser, listApiTokens, listAudit, listAuditActions, listUsers, revokeApiToken, updateUser, resetTwoFactor, deleteUser, sendInvitation } from '@shadecms/shade/core'
 import { AuditQuery, CreateApiTokenInput, CreateUserInput, UpdateUserInput, UserListQuery } from '@shadecms/shade/schema'
 import { Hono } from 'hono'
 import type { AppEnv } from '../../http/env'
@@ -23,3 +23,4 @@ export const userRoutes = new Hono<AppEnv>()
     return c.body(null, 204)
   })
   .get('/audit', async c => c.json(await listAudit(c.var.ctx, query(c, AuditQuery))))
+  .get('/audit/actions', async c => c.json(await listAuditActions(c.var.ctx)))

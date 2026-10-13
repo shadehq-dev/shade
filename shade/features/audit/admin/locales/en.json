@@ -19,6 +19,15 @@
       "api": "API",
       "mcp": "AI (MCP)",
       "cli": "System"
+    },
+    "filters": {
+      "person": "Person",
+      "everyone": "Everyone",
+      "allActions": "Every action",
+      "from": "From",
+      "to": "Up to and including",
+      "clear": "Clear filters",
+      "englishNote": "Summaries are recorded in English."
     }
   }
 }

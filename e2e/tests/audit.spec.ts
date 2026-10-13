@@ -24,3 +24,33 @@ test('an admin reads the audit log: search, filter and details', async ({ page }
   await page.getByRole('option', { name: 'System' }).click()
   await expect(page.getByRole('row').filter({ hasText: from })).toHaveCount(0)
 })
+
+test('filters the audit log by person, action and day', async ({ page }) => {
+  const from = `/filter-${Date.now()}`
+  expect((await page.request.post('/api/redirects', { data: { from, to: '/elders', status: 301 } })).ok()).toBe(true)
+  await page.goto('/audit')
+  const row = page.getByRole('row').filter({ hasText: from })
+  await expect(page.getByText('Summaries are recorded in English.')).toBeVisible()
+
+  // The action: only what was recorded so far is offered.
+  await page.getByRole('button', { name: 'Action' }).click()
+  await page.getByRole('option', { name: 'redirects.manage', exact: true }).click()
+  await expect(row).toHaveCount(1)
+  await expect(page.getByRole('row').filter({ hasText: 'Signed in' })).toHaveCount(0)
+
+  // The person who made it.
+  await page.getByRole('combobox', { name: 'Person' }).click()
+  await page.getByRole('option', { name: 'Test Admin' }).click()
+  await expect(row).toHaveCount(1)
+
+  // Days: today finds it, a day long ago does not.
+  const today = new Date().toISOString().slice(0, 10)
+  await page.getByLabel('From').fill(today)
+  await expect(row).toHaveCount(1)
+  await page.getByLabel('Up to and including').fill('2020-01-01')
+  await expect(row).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Clear filters' }).click()
+  await expect(row).toHaveCount(1)
+  await expect(page.getByRole('button', { name: 'Clear filters' })).toHaveCount(0)
+})

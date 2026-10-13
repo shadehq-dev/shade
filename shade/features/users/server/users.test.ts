@@ -92,6 +92,9 @@ describe.skipIf(!TEST_DATABASE_URL)('users service', () => {
     const audit = await listAudit(as(user), { action: 'users.login' })
     expect(audit.total).toBe(1)
     expect(audit.items[0]!.actorId).toBe(user.id)
+    // The IP is kept hashed, never as is (like form submissions and bookings).
+    expect(audit.items[0]!.meta).toHaveProperty('ipHash')
+    expect(audit.items[0]!.meta).not.toHaveProperty('ip')
   })
 
   it('fails every bad sign-in identically, without revealing accounts by timing', async () => {

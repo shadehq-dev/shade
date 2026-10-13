@@ -90,7 +90,7 @@ export function createVisitorAuth(options: VisitorAuthOptions) {
         delete: {
           // A visitor deleting their own account: in the audit log like an admin's delete (no address: it is gone).
           after: async (visitor) => {
-            await recordAudit(options.db, { actor: null, via: 'api' }, { action: 'settings.update', targetType: 'visitor', targetId: visitor.id, summary: 'A visitor deleted their own account' })
+            await recordAudit(options.db, { actor: null, via: 'api' }, { action: 'visitors.delete', targetType: 'visitor', targetId: visitor.id, summary: 'A visitor deleted their own account' })
           }
         }
       }

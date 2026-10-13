@@ -263,8 +263,8 @@ async function followRename(ctx: ServiceContext, page: Page, previousSlug: strin
     await clearRedirect(tx, path)
     if (previousSlug === null || previousSlug === page.slug) return
     const from = pagePath(previousSlug)
-    await putRedirect(tx, ctx, { from, to: path, status: 301, source: 'page', note: page.title })
-    await recordAudit(tx, ctx, { action: 'redirects.manage', targetType: 'redirect', targetId: page.id, summary: `Redirected ${from} to ${path} (page renamed)` })
+    const redirect = await putRedirect(tx, ctx, { from, to: path, status: 301, source: 'page', note: page.title })
+    await recordAudit(tx, ctx, { action: 'redirects.manage', targetType: 'redirect', targetId: redirect.id, summary: `Redirected ${from} to ${path} (page renamed)`, meta: { pageId: page.id } })
   })
 }
 

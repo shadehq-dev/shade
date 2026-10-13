@@ -19,6 +19,15 @@
       "api": "API",
       "mcp": "AI (MCP)",
       "cli": "Systeem"
+    },
+    "filters": {
+      "person": "Persoon",
+      "everyone": "Iedereen",
+      "allActions": "Elke actie",
+      "from": "Vanaf",
+      "to": "Tot en met",
+      "clear": "Filters wissen",
+      "englishNote": "Samenvattingen worden in het Engels vastgelegd."
     }
   }
 }
