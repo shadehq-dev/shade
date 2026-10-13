@@ -23,6 +23,18 @@ test('switches the shop on and keeps stock', async ({ page }) => {
   await page.goto(`/collections/commerce-products/${product.id}`)
   await expect(page.getByText('VAT rate')).toBeVisible()
 
+  // A SKU belongs to one product: a second product selling it is refused on publish.
+  const copy = await (await page.request.post('/api/collections/commerce-products', { data: { data: { title: `Kopie ${sku}`, slug: `kopie-${sku.toLowerCase()}`, variants: [{ sku, priceCents: 999 }] } } })).json() as { id: string }
+  const refused = await page.request.post(`/api/collections/commerce-products/${copy.id}/publish`, { data: {} })
+  expect(refused.status()).toBe(422)
+  expect(JSON.stringify(await refused.json())).toContain('Another product already sells this SKU')
+
+  // The shop can require the terms (decision 11): a setting on the Plugins page.
+  await page.goto('/plugins')
+  await page.getByTestId('plugin-commerce').getByRole('button', { name: /Settings/ }).click()
+  await expect(page.getByText('Require accepting the terms', { exact: true })).toBeVisible()
+  await page.keyboard.press('Escape')
+
   await page.goto('/plugins/commerce/orders')
   await expect(page.getByRole('table')).toBeVisible()
   await page.getByRole('tab', { name: 'Stock' }).click()

@@ -242,6 +242,28 @@ export async function getPaymentById(ctx: ServiceContext, id: string): Promise<P
 }
 
 /**
+ * Cancels a payment that is not paid yet, for its plugin (the shop cancelling an order), so it can no longer be paid.
+ * No permission check: the plugin checks its own. Returns whether the provider cancelled it: many payment methods
+ * (cards, iDEAL) cannot be cancelled while open, and then the payment simply expires; if it is paid after all, the
+ * plugin hears so as usual. A paid or already closed payment is left alone (false).
+ */
+export async function cancelPayment(ctx: ServiceContext, id: string): Promise<boolean> {
+  const payment = await getPaymentById(ctx, id)
+  if (!['open', 'pending'].includes(payment.status) || !payment.providerPaymentId) return false
+  const provider = await providerFor(ctx)
+  if (!provider.cancel) return false
+  try {
+    const { status } = await provider.cancel(payment.providerPaymentId)
+    if (status !== 'canceled') return false
+    await ctx.db.update(tables.payments).set({ status: 'canceled' }).where(and(eq(tables.payments.id, payment.id), inArray(tables.payments.status, ['open', 'pending'])))
+    return true
+  } catch (error) {
+    console.warn(`[payments] payment ${payment.id} could not be cancelled at the provider`, error instanceof Error ? error.message : error)
+    return false
+  }
+}
+
+/**
  * Refunds (part of) a paid payment, for its plugin (an order refund). No permission check: the plugin checks its
  * own. CONFLICT unless it is paid, or when the amount is more than what is left. Audited.
  * The payment row stays locked from the check until the refund is recorded, so a second refund of the same payment

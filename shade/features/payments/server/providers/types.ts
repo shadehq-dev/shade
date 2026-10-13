@@ -28,6 +28,12 @@ export interface PaymentProvider {
   /** The payment's current state at the provider. Webhooks call this instead of trusting the request. */
   getPayment(providerPaymentId: string): Promise<{ status: PaymentStatus, amountCents: number, currency: string, refundedCents?: number }>
 
+  /**
+   * Cancels a payment that is not paid yet, so it can no longer be paid. Providers allow this only for some payment
+   * methods and states; a refusal throws.
+   */
+  cancel?(providerPaymentId: string): Promise<{ status: PaymentStatus }>
+
   /** Refunds (part of) a paid payment. */
   refund(providerPaymentId: string, amountCents: number, reason?: string): Promise<{ providerRefundId: string }>
 

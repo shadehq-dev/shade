@@ -215,7 +215,7 @@
   "Two to four columns side by side, stacked on small screens.": "Twee tot vier kolommen naast elkaar, onder elkaar op kleine schermen.",
   "Type": "Soort",
   "URL": "URL",
-  "Unique stock-keeping code; stock is tracked per SKU.": "Unieke artikelcode; de voorraad wordt per SKU bijgehouden.",
+  "Unique across all products (checked when publishing); stock is tracked per SKU.": "Uniek over alle producten (gecontroleerd bij publiceren); de voorraad wordt per SKU bijgehouden.",
   "VAT rate": "Btw-tarief",
   "Variants": "Varianten",
   "Vertical alignment": "Verticale uitlijning",
