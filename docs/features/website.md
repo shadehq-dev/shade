@@ -89,8 +89,8 @@ Each core block (`shade/blocks/astro/blocks/*`; the editor side is in [pages.md]
 | Section | Wrapper with background (surface, primary or image with focal point and scrim), padding, width and an optional anchor `id`. |
 | Columns / Column | 2–4 equal columns that stack below a chosen breakpoint, optionally reversed. |
 | Grid | Children in 1 → 2 → 2/3/4/6 columns (phones, tablets, large screens); variant plain or cards. |
-| List | Its child blocks repeated for every item of a data source ([data-sources.md](data-sources.md)); empty text when none. |
-| Cards | Items of a data source as cards with the chosen fields; the first text field is the heading, linked to the item's page. |
+| List | Its child blocks repeated for every item of a data source ([data-sources.md](data-sources.md)); empty text when none.  *Always up to date* loads the items on each visit (decision 0014). |
+| Cards | Items of a data source as cards with the chosen fields; the first text field is the heading, linked to the item's page.  *Always up to date* loads the items on each visit (decision 0014). |
 | Download | A PDF from the media library with title, description, "PDF" and size, linked with `download`. |
 | Search | Pagefind's search box and results (below). |
 | Account | Personal block: greeting with the visitor's name, or an invitation to sign in; links to `/account`. |

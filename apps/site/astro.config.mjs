@@ -32,7 +32,9 @@ export default defineConfig({
     // A Content-Security-Policy in every page, with the hashes of its inline scripts. Last, so nothing changes the
     // pages after it.
     contentSecurity({
-      visitorApiUrl: process.env.SHADE_VISITOR_URL || process.env.SHADE_API_URL || 'http://localhost:3000'
+      visitorApiUrl: process.env.SHADE_VISITOR_URL || process.env.SHADE_API_URL || 'http://localhost:3000',
+      // Live data blocks (decision 0014) show items' images straight from the CMS.
+      mediaBaseUrl: process.env.SHADE_MEDIA_BASE_URL || `${process.env.SHADE_API_URL || 'http://localhost:3000'}/uploads`
     })
   ],
   env: {

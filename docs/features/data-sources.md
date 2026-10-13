@@ -96,6 +96,15 @@ The admin is also in Dutch; the settings' own labels are translation keys (`data
 answer `{ items, fields }` goes into the render context by block id. A source that no longer exists (404, such as
 a switched-off plugin) renders no items; any other error fails the build.
 
+**Always up to date** (decision 0014). A List or Cards block with *Always up to date* on (`live: true`) does not
+use the items of the build on the site: `BlockRenderer` renders it through `LiveDataBlock.astro` as a server island
+(`server:defer`), and the site's server asks the API for the items on each visit (`shade.data`, with the build's
+token) and renders the block with them. The answer is the same for everyone and cached for a minute
+(`public, max-age=60`); the API away or the source gone show the block's empty text. In the editor's preview the
+block renders at once, like any other. Live blocks need the site's Node server (as personal blocks do, see
+[deployment](../deployment.md)); their items' images come straight from the CMS, which the site's
+Content-Security-Policy allows (`img-src` the media origin).
+
 Because the data is baked in at build, the items change on the site only after a rebuild (publishing triggers
 one). A date filter's *Upcoming* / *Past* is compared with the moment of the build.
 
@@ -176,8 +185,8 @@ one). A date filter's *Upcoming* / *Past* is compared with the moment of the bui
 
 ## Open points
 
-- **Live sources** (fetched per visitor, [0014](../decisions/0014-personal-pages-astro.md)) are not built; all
-  sources resolve at build. The `mode` field the decision describes does not exist in the code.
+- **Live is per block, not per source**: an editor switches *Always up to date* on where freshness matters.
+  Item pages (one page per item) are still built at publish.
 - **Labels in "What to show"** are not translated per language (noted in the decision).
 - **Bindings are not type-checked**: the bind menu offers every item field for every block field, and validation
   only checks that the field exists. Binding an image or number field to a text prop passes save and reaches the

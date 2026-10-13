@@ -202,7 +202,8 @@ async function seed(databaseUrl: string): Promise<string> {
     await saveEntry(ctx, 'posts', post.id, { data: { title: 'New bike rack', slug: 'new-bike-rack', excerpt: 'The sky has a new rack.' }, baseVersionId: post.meta.latestVersionId, locale: 'en' })
     await publishEntry(ctx, 'posts', post.id, {})
     const news = await createEntry(ctx, 'pages', { data: { title: 'Nieuws', slug: 'nieuws', content: [
-      { id: 'post-cards', type: 'cards', variant: 'cards', props: { source: 'collection:posts', parameters: { sort: '-date', limit: 10 }, show: [{ field: 'title', label: '' }, { field: 'date', label: '' }], columns: '3', empty: '' } },
+      // Always up to date (decision 0014): a server island loads the posts on each visit.
+      { id: 'post-cards', type: 'cards', variant: 'cards', props: { source: 'collection:posts', parameters: { sort: '-date', limit: 10 }, live: true, show: [{ field: 'title', label: '' }, { field: 'date', label: '' }], columns: '3', empty: '' } },
       { id: 'price-list', type: 'download', variant: 'card', props: { file: { mediaId: priceList.id }, title: 'Prijslijst', description: 'Alle prijzen op een rij.', label: 'Download' } },
       // A data block inside a List's item template gets its own items (known issue 1.11).
       { id: 'outer-list', type: 'list', variant: 'cards', props: { source: 'collection:posts', parameters: { sort: '-date', limit: 1 }, columns: '1', empty: '' }, children: [

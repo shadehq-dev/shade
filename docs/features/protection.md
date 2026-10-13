@@ -203,7 +203,8 @@ nosniff`, `X-DNS-Prefetch-Control: off`, `X-Download-Options: noopen`, `X-Frame-
   `<meta http-equiv="content-security-policy">` with the hashes of its own inline scripts (analytics, small
   module scripts; structured data is not run), `wasm-unsafe-eval` for the Search block's Pagefind, inline styles
   (the theme), calls to the site and the CMS's visitor API (`SHADE_VISITOR_URL`, else `SHADE_API_URL`), and
-  everything else from the site only. A meta policy can't limit framing; Caddy's `X-Frame-Options: SAMEORIGIN`
+  images also from the CMS's media origin (live data blocks, decision 0014), and everything else from the site
+  only. A meta policy can't limit framing; Caddy's `X-Frame-Options: SAMEORIGIN`
   does that. The server-rendered `/preview` keeps its own header (`frame-ancestors` the CMS).
 
 ### Form spam

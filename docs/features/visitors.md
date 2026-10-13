@@ -192,8 +192,8 @@ belongs to the site's own domain and reaches the island renderer.
 
 - **Export and deletion per person** go by email address on the admin's *Personal data* screen (account, form
   submissions, emails, and the plugins' data). Visitors can't download their own data on the site. See [Personal data](privacy.md).
-- **No plugin uses visitor accounts yet.** Order history, "my bookings" and member pages are not built; on-demand
-  routes (whole pages per visitor, decision 0014) wait for a plugin that needs one.
+- **No plugin uses visitor accounts yet** (order history, "my bookings", member pages): decision 0014 keeps
+  them, and on-demand routes, for when a plugin needs them. Core's Account block is the personal block today.
 - **Admins cannot help a visitor** beyond deleting: no resending the confirmation email, no confirming an address by
   hand, no seeing or ending sessions, no editing a name or address.
 - **Self-deletion is not audited**, unlike an admin's delete (Better Auth's `delete-user` runs outside SHADE's

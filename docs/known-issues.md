@@ -34,7 +34,6 @@ Each needs either building or an update of the decision.
 | Decision | What does not match | Details |
 | --- | --- | --- |
 | [0008](decisions/0008-layout-in-visual-builder.md) | Layout is edited in the generic entry editor, not the visual editor. | [Header and footer](features/layout.md#open-points) |
-| [0014](decisions/0014-personal-pages-astro.md) | Live data sources and on-demand routes are not built; no plugin uses visitor accounts. | [Data sources](features/data-sources.md#open-points), [Visitor accounts](features/visitors.md#open-points) |
 | [0019](decisions/0019-dutch-and-european-market.md) | See section 3 (language gaps, VAT). | [Analytics](features/analytics.md#open-points) |
 | — | The form builder and the contact form plugin overlap almost completely; analytics is a "plugin candidate" without a decision. Both belong in decision 0025 (the plugin model). | [Forms](features/forms.md#open-points), [Analytics](features/analytics.md#open-points) |
 
@@ -144,3 +143,6 @@ Items keep their numbers when they are fixed, so references to them stay valid.
   translates a block's text.
 - 0015 (section 4, last part) No text view: while translating a page, the *Text view* lists every text next to the
   default language's. Decision 0015 now matches the code.
+- 0014 (section 4) Live data sources weren't built: List and Cards blocks can be *Always up to date*, rendered per
+  visit as server islands. On-demand routes and plugins' personal pages stay deferred until a plugin needs them, as
+  the decision now says.
