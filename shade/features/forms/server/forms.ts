@@ -12,7 +12,7 @@ import { uncheckedEntries } from '../../entries/server/collections'
 import { applyTranslation } from '../../entries/server/translations'
 import { getCollection } from '../../entries/shared'
 import { readSiteSettings } from '../../settings/server/settings'
-import { FormSubmissionQuery, FormSubmitInput, toPublicForm, type FormData, type FormSubmission, type PublicForm, type PublicFormField } from '../shared/forms'
+import { FormSubmissionQuery, FormSubmitInput, MarkSubmissionInput, toPublicForm, type FormData, type FormSubmission, type PublicForm, type PublicFormField } from '../shared/forms'
 
 /*
  * The form builder (decision 0012). Editors build forms in the `forms` collection; visitors send them through
@@ -154,6 +154,7 @@ const toSubmission = (row: typeof tables.formSubmissions.$inferSelect): FormSubm
   answers: row.answers,
   pageId: row.pageId,
   consent: row.consent ?? null,
+  read: row.read,
   createdAt: toIso(row.createdAt)
 })
 
@@ -164,7 +165,7 @@ export async function listFormSubmissions(ctx: ServiceContext, formId: string, q
   const key = normalizeUuid(formId)
   if (!key) throw notFound('Form not found')
   const { limit, offset } = pageOf(parsed)
-  const where = eq(tables.formSubmissions.formId, key)
+  const where = parsed.unreadOnly ? and(eq(tables.formSubmissions.formId, key), eq(tables.formSubmissions.read, false)) : eq(tables.formSubmissions.formId, key)
   const [rows, [total]] = await Promise.all([
     ctx.db.select().from(tables.formSubmissions).where(where).orderBy(desc(tables.formSubmissions.createdAt), desc(tables.formSubmissions.id)).limit(limit).offset(offset),
     ctx.db.select({ value: count() }).from(tables.formSubmissions).where(where)
@@ -191,6 +192,27 @@ export async function exportFormSubmissions(ctx: ServiceContext, formId: string)
     ...rows.map(row => [toIso(row.createdAt), ...[...columns].map(label => row.answers.find(answer => answer.label === label)?.value ?? '')].map(cell).join(','))
   ]
   return `\uFEFF${lines.join('\r\n')}\r\n`
+}
+
+/**
+ * Marks a submission read or unread (the inbox, decision 0025). Permission `collections.forms.read`: reading is what
+ * it records. NOT_FOUND for another form's or an unknown submission. Not audited: it changes nothing a visitor sent.
+ */
+export async function markFormSubmission(ctx: ServiceContext, formId: string, id: string, input: z.input<typeof MarkSubmissionInput>): Promise<FormSubmission> {
+  assertCan(ctx.actor, 'collections.forms.read')
+  const { read } = parseInput(MarkSubmissionInput, input)
+  const form = normalizeUuid(formId)
+  const key = normalizeUuid(id)
+  const [row] = form && key ? await ctx.db.update(tables.formSubmissions).set({ read }).where(and(eq(tables.formSubmissions.id, key), eq(tables.formSubmissions.formId, form))).returning() : []
+  if (!row) throw notFound('Submission not found')
+  return toSubmission(row)
+}
+
+/** Submissions not opened yet, over every form: the sidebar's badge. Permission `collections.forms.read`. */
+export async function countUnreadFormSubmissions(ctx: ServiceContext): Promise<{ count: number }> {
+  assertCan(ctx.actor, 'collections.forms.read')
+  const [row] = await ctx.db.select({ value: count() }).from(tables.formSubmissions).where(eq(tables.formSubmissions.read, false))
+  return { count: row?.value ?? 0 }
 }
 
 /** Deletes one submission (a visitor's request). Permission `collections.forms.delete`. NOT_FOUND. */

@@ -98,7 +98,7 @@ export const EMAIL_RETRY_DELAYS_MS = [60_000, 5 * 60_000, 30 * 60_000, 2 * 60 * 
 const reasonOf = (error: unknown) => (error instanceof Error ? error.message : String(error)).slice(0, 500)
 
 /**
- * Sends one plain-text email for `source` (`contact-form`, `test`). No permission check: callers are services
+ * Sends one plain-text email for `source` (`forms`, `test`). No permission check: callers are services
  * that checked their own. CONFLICT when email is not set up.
  * - A delivery failure (the provider is down, a time-out) is not lost: the email waits in the log as `retrying`,
  *   with its message, and `retryEmails` tries again on the schedule of `EMAIL_RETRY_DELAYS_MS`. The caller is not

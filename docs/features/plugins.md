@@ -1,6 +1,6 @@
 # Plugins
 
-Plugins are optional features, such as a contact form, appointment booking or a shop, that an admin switches on
+Plugins are optional features, such as appointment booking or a shop, that an admin switches on
 and off on the **Plugins** screen without a new deploy. Every SHADE instance ships the same catalog of plugins
 (decision [0011](../decisions/0011-switchable-plugins.md)); a `plugins` table records which ones are on and holds
 their settings. Switching one off stops it everywhere but keeps its data, so switching it on again brings
@@ -34,7 +34,7 @@ admin pages and collections) as far as the plugin's own permissions allow.
 | See the Plugins screen and the catalog | `plugins.read` | admin |
 | Switch on or off, change settings, impact report, export, uninstall, list/download/delete backups | `plugins.manage` | admin |
 | Know which plugins are on (the admin hides the rest) | signed in | admin, editor, ai |
-| Use a plugin's own features | the plugin's actions (e.g. `contact-form.submissions.read`) | admin; editors per the plugin's grants |
+| Use a plugin's own features | the plugin's actions (e.g. `appointments.read`) | admin; editors per the plugin's grants |
 
 - `plugins.read` and `plugins.manage` are never available over MCP (they are in `MCP_FORBIDDEN_ACTIONS`).
 - While a plugin is off, **its actions are refused for everyone, admins included**.
@@ -116,7 +116,7 @@ away and the site rebuilds. Its data is kept…"). Step by step:
 4. **Export** (when it holds data): **Export data** downloads a JSON file; the audit entry records that it was
    used.
 5. **Typed confirmation** (when it holds data): "Type <name> to confirm", with the plugin's technical name
-   (e.g. `contact-form`).
+   (e.g. `appointments`).
 6. **Switch off.** Disabled while the report is loading, something blocks, or the name is not typed. The plugin
    stops, redirects are created, the site rebuilds, and an audit entry records the choices.
 7. **Afterwards** the card shows **Off, data kept** with **Export data**, **Uninstall** and the switch to turn it on
@@ -152,7 +152,6 @@ follows:
 
 | Plugin (name) | What it brings | Needs | Page |
 | --- | --- | --- | --- |
-| Contact form (`contact-form`) | A contact form block and an **Inbox** for the messages, with email notifications to the recipients set in its settings. | email; setting **recipients** required | [Contact form](contact-form.md) |
 | Appointments (`appointments`) | Visitors book a free time on the site; opening hours and bookings in the admin. Guard: blocks switching off with appointments in the next 24 hours, warns about later ones. | email | [Appointments](appointments.md) |
 | Shop (`commerce`) | Products and categories (collections, with product item pages), a cart and hosted checkout, **Orders** and stock, a background job releasing expired stock reservations. Guard: warns about unpaid and unshipped orders. | payments, email | [Shop](shop.md) |
 
@@ -250,11 +249,11 @@ architecture is in [Architecture](../architecture.md). Map of the switching side
   collections), duplicate names, registration of actions and blocks, safe-for-ai tools only, job names,
   all-or-nothing loading, refusing a plugin without migrations, route matching, the hook runner, and jobs
   (intervals, no overlap, the cross-process lock, error reporting).
-- `shade/plugins/contact-form/server/turn-off.test.ts` (Postgres): the impact report; the typed confirmation and
+- `shade/plugins/appointments/server/turn-off.test.ts` (Postgres): the impact report; the typed confirmation and
   removing blocks; hidden blocks kept in pages by default; export, then uninstall with a backup; a blocking guard.
 - `shade/plugins/commerce/server/turn-off.test.ts` (Postgres): item-page redirects while off, removed when back on;
   uninstall with its collections, backed up first.
-- `e2e/tests/plugins.spec.ts` (Playwright): switching the contact form on (sidebar **Inbox** appears, its route
+- `e2e/tests/plugins.spec.ts` (Playwright): switching appointments on (sidebar **Appointments** appears, its route
   answers 200) and off through the dialog (impact report, **Switch off** disabled until the name is typed,
   **Off, data kept**, the route answers 404 again).
 
@@ -268,7 +267,7 @@ architecture is in [Architecture](../architecture.md). Map of the switching side
 - **Redirect target prefilled.** The turn-off dialog prefills `/`, so item pages are redirected unless the admin
   clears the field.
 - **Raw names in two places.** "Switch these off first: …" in the turn-off dialog and "Type <name> to confirm" use
-  the technical name (`contact-form`), not the translated title.
+  the technical name (`appointments`), not the translated title.
 - **Status precedence.** A plugin that holds data and also needs setup shows **Off, data kept**; only the
   **Set up first** line hints at why the switch is disabled (and nothing does when a required setting is empty).
 - **Requirements and secrets unused by the catalog.** No catalog plugin declares `requires` or secret settings yet;

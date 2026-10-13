@@ -203,7 +203,8 @@ test('follows the theme editor in the preview', async ({ page }) => {
 test('a visitor sends a message with the contact form', async ({ page }) => {
   const { api, admin } = JSON.parse(readFileSync(PREVIEW_FILE, 'utf8')) as { api: string, admin: { email: string, password: string } }
   await page.goto('/over-ons')
-  const form = page.locator('form[data-contact-form]')
+  // A form from the form builder (decision 0025: the contact form plugin merged into forms).
+  const form = page.locator('form[data-shade-form]')
   await form.getByLabel('Naam').fill('Ann de Vries')
   await form.getByLabel('E-mail').fill('ann@example.test')
   await form.getByLabel('Bericht').fill('Zijn jullie zaterdag open?')
@@ -213,17 +214,18 @@ test('a visitor sends a message with the contact form', async ({ page }) => {
   await form.getByRole('button', { name: 'Verstuur' }).click()
   await expect(form.getByRole('status')).toHaveText('Bedankt, we antwoorden snel.')
 
-  // It arrived: sign in to the admin and read the inbox.
+  // It arrived: sign in to the admin and read the form's submissions, new and with the consent given.
   await page.goto(`${api}/login`)
   await page.getByLabel('Email').fill(admin.email)
   await page.getByLabel('Password').fill(admin.password)
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   await expect(page).not.toHaveURL(/\/login/)
-  const inbox = await (await page.request.get(`${api}/api/plugins/contact-form/submissions`)).json() as { items: { name: string, pageId: string | null }[] }
-  expect(inbox.items).toMatchObject([{ name: 'Ann de Vries' }])
+  const forms = await (await page.request.get(`${api}/api/collections/forms`)).json() as { items: { id: string, data: { title: string } }[] }
+  const contact = forms.items.find(item => item.data.title === 'Contact')!
+  const inbox = await (await page.request.get(`${api}/api/forms/${contact.id}/submissions`)).json() as { items: { answers: { value: string }[], pageId: string | null, read: boolean }[] }
+  expect(inbox.items[0]!.answers.map(answer => answer.value)).toEqual(['Ann de Vries', 'ann@example.test', 'Zijn jullie zaterdag open?'])
+  expect(inbox.items[0]).toMatchObject({ read: false, consent: { text: 'Ik ga akkoord met de privacyverklaring.', at: expect.any(String) } })
   expect(inbox.items[0]!.pageId).not.toBeNull()
-  // The consent is kept with the message: the text the visitor ticked, and when (known issue 2.8).
-  expect(inbox.items[0]).toMatchObject({ consent: { text: 'Ik ga akkoord met de privacyverklaring.', at: expect.any(String) } })
 })
 
 test('a visitor books an appointment at a free time', async ({ page }) => {

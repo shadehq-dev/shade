@@ -12,7 +12,7 @@ import { updateEmailSettings } from '../../email/server/email'
 import { builtinCollections, clearCollections, registerCollections } from '../../entries/shared'
 import { createEntry, getEntry, publishEntry, saveEntry } from '../../entries/server/collections'
 import { eq } from 'drizzle-orm'
-import { deleteFormSubmission, exportFormSubmissions, listFormSubmissions, submitForm } from './forms'
+import { countUnreadFormSubmissions, deleteFormSubmission, exportFormSubmissions, listFormSubmissions, markFormSubmission, submitForm } from './forms'
 
 describe.skipIf(!TEST_DATABASE_URL)('form builder', () => {
   let test: TestDatabase
@@ -153,5 +153,35 @@ describe.skipIf(!TEST_DATABASE_URL)('form builder', () => {
     await deleteFormSubmission(ctx('editor'), id, list.items[0]!.id)
     expect((await listFormSubmissions(ctx(), id, {})).total).toBe(1)
     await expect(deleteFormSubmission(ctx(), id, list.items[0]!.id)).rejects.toMatchObject({ code: 'NOT_FOUND' })
+  })
+
+  it('is an inbox: new submissions are marked, counted and can be read or unread (decision 0025)', async () => {
+    const { id, ids } = await form()
+    const values = (name: string) => ({ [ids.Naam!]: name, [ids['E-mail']!]: 'ann@example.org', [ids.Akkoord!]: true })
+    await submitForm(ctx(null), id, { values: values('Ann'), elapsedMs: 9000 }, { ip: null })
+    await submitForm(ctx(null), id, { values: values('Bob'), elapsedMs: 9000 }, { ip: null })
+    expect(await countUnreadFormSubmissions(ctx('editor'))).toEqual({ count: 2 })
+
+    const [newest] = (await listFormSubmissions(ctx('editor'), id, {})).items
+    expect(newest).toMatchObject({ read: false })
+    expect(await markFormSubmission(ctx('editor'), id, newest!.id, { read: true })).toMatchObject({ read: true })
+    expect(await countUnreadFormSubmissions(ctx('editor'))).toEqual({ count: 1 })
+    expect((await listFormSubmissions(ctx('editor'), id, { unreadOnly: true })).items.map(item => item.answers[0]!.value)).toEqual(['Ann'])
+    await markFormSubmission(ctx('editor'), id, newest!.id, { read: false })
+    expect(await countUnreadFormSubmissions(ctx('editor'))).toEqual({ count: 2 })
+
+    await expect(markFormSubmission(ctx('ai'), id, newest!.id, { read: true })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(markFormSubmission(ctx('editor'), crypto.randomUUID(), newest!.id, { read: true })).rejects.toMatchObject({ code: 'NOT_FOUND' })
+  })
+
+  it('emails each recipient in their own language: the choice of an editor, else the site language', async () => {
+    const { id, ids } = await form()
+    await test.db.insert(tables.users).values({ email: 'info@voorbeeld.test', name: 'Info', role: 'editor', locale: 'en' })
+    try {
+      await submitForm(ctx(null), id, { values: { [ids.Naam!]: 'Ann', [ids['E-mail']!]: 'ann@example.org', [ids.Akkoord!]: true }, elapsedMs: 9000 }, { ip: null })
+      expect(sent[0]!.text).toContain('A new submission of "Aanmelden"')
+    } finally {
+      await test.db.delete(tables.users)
+    }
   })
 })

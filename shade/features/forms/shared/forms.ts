@@ -51,11 +51,19 @@ export const FormSubmission = z.object({
   pageId: Id.nullable(),
   /** The consent the visitor gave with it, if the form asked. */
   consent: GivenConsent.nullable(),
+  /** Opened in the admin. */
+  read: z.boolean(),
   createdAt: Timestamp
 })
 export type FormSubmission = z.infer<typeof FormSubmission>
 
-export const FormSubmissionQuery = ListQuery.pick({ page: true, perPage: true })
+export const FormSubmissionQuery = ListQuery.pick({ page: true, perPage: true }).extend({
+  /** Only submissions not opened yet. */
+  unreadOnly: z.union([z.boolean(), z.stringbool()]).optional()
+})
+
+/** Marks a submission read or unread. */
+export const MarkSubmissionInput = z.object({ read: z.boolean() })
 
 /** A form entry's data, as stored. */
 export type FormData = { title?: string, fields?: { label?: string, type?: string, required?: boolean, options?: string | null, help?: string | null }[], submitLabel?: string, successMessage?: string, notify?: string | null }

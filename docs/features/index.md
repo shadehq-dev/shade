@@ -62,7 +62,7 @@ and limits*, *For developers*, *Tests* and *Open points*. Open points collect kn
 | [Forms](forms.md) | The form builder and its submissions | Foundation service |
 | [Payments](payments.md) | Mollie checkout and refunds | Foundation service |
 | [Scheduling](scheduling.md) | Calendars and free time slots | Foundation service |
-| [Analytics](analytics.md) | Cookie-free page view counts | Core (a plugin candidate) |
+| [Analytics](analytics.md) | Cookie-free page view counts | Core (decision 0025) |
 | [Data retention](retention.md) | Personal data deleted after a period per kind | Core |
 | [Consent banner](consent.md) | Asks visitors before plugins load what needs consent | Core |
 | [Personal data](privacy.md) | One person's data: look up, export, delete | Core |
@@ -72,7 +72,6 @@ and limits*, *For developers*, *Tests* and *Open points*. Open points collect kn
 | Feature | What | Layer |
 | --- | --- | --- |
 | [Plugins](plugins.md) | Switching plugins on and off, settings, the guided turn-off, uninstall | Core |
-| [Contact form](contact-form.md) | A form block with an inbox | Plugin |
 | [Appointments](appointments.md) | Visitors book a time | Plugin |
 | [Shop](shop.md) | Products, cart, checkout, orders | Plugin |
 

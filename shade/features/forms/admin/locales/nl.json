@@ -17,7 +17,14 @@
         "done": "Inzending verwijderd",
         "failed": "De inzending kon niet worden verwijderd"
       },
-      "consent": "Toestemming"
+      "consent": "Toestemming",
+      "status": "Status",
+      "new": "Nieuw",
+      "unreadOnly": "Alleen nieuwe",
+      "markRead": "Markeren als gelezen",
+      "markUnread": "Markeren als ongelezen",
+      "markFailed": "De status kon niet worden gewijzigd",
+      "reply": "Beantwoorden per e-mail"
     }
   }
 }

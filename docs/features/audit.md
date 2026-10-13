@@ -85,7 +85,7 @@ check when they fill `updated_by` / `created_by` columns.
 **Personal data in entries.**
 - Deleting a visitor account (GDPR request) records only `Deleted a visitor account` and the visitor's id, no name
   or address (decision [0016](../decisions/0016-better-auth.md)).
-- Form and contact-form submissions and appointment bookings are recorded without the visitor's details.
+- Form submissions and appointment bookings are recorded without the visitor's details.
 - But some summaries do hold personal data: user emails (`Created user ann@example.com (editor)`,
   `Reset two-factor of …`, `Set password of …`, `Created … token … for <email>`), the customer's name when an
   appointment is canceled (`Canceled the appointment of <name>`), and a free-text refund reason on orders.
@@ -173,8 +173,6 @@ off) or target `visitor` (account deleted by an admin).
 | commerce | `commerce.payment` | `commerce-order` | Order paid (notes oversold stock) or another payment status. |
 | commerce | `commerce.orders.manage` | `commerce-order` | Order status changed, or refunded. |
 | commerce | `commerce.stock.manage` | `commerce-stock` | Stock changed (`target_id` = SKU). |
-| contact-form | `contact-form.submit` | `contact-form-submission` | A message received. |
-| contact-form | `contact-form.submissions.manage` | `contact-form-submission` | Marked read or unread. |
 
 **Not recorded:** reads of any kind, use of an API token, failed sign-ins and refused requests (see
 [protection.md](protection.md)), visitor sign-up, sign-in and self-deletion, page-view hits, scheduling slot
@@ -207,7 +205,7 @@ Postgres integration tests (no Playwright test touches the audit log):
 - `shade/features/ai/server/mcp/tools.test.ts` — four AI page edits give four entries with the ai user as actor and
   `via: 'mcp'`.
 - `shade/features/plugins/server/plugins.test.ts` — `plugins.enable` / `plugins.disable` entries in order.
-- `shade/plugins/contact-form/server/turn-off.test.ts` — `plugins.export`, `plugins.uninstall`,
+- `shade/plugins/appointments/server/turn-off.test.ts` — `plugins.export`, `plugins.uninstall`,
   `plugins.backup.download` and `plugins.backup.delete` are recorded.
 
 Most other actions in the tables above have no test asserting their audit entry.

@@ -25,7 +25,7 @@ export interface RateLimitOptions {
   windowMs: number
   /** What a "client" is: the IP (anonymous visitors, sign-in) or the API token. */
   key: 'ip' | 'token'
-  /** Namespace so different routes have separate budgets, e.g. `contact-form.submit`. */
+  /** Namespace so different routes have separate budgets, e.g. `appointments.book`. */
   name: string
 }
 

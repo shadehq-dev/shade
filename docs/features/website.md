@@ -104,7 +104,7 @@ resolvable link), `Icon` (Lucide SVG inlined at build time, decision
 Page links that point at an unpublished page (or one not public in that language) resolve to nothing: buttons
 disappear, features titles lose their link, menu and footer items are hidden.
 
-**Plugin blocks** (contact form, booking, shop blocks) are registered by `apps/site/src/plugins.ts` and render
+**Plugin blocks** (booking, shop blocks) are registered by `apps/site/src/plugins.ts` and render
 through the same `BlockRenderer`. Blocks of switched-off plugins never reach a page, because the API only serves
 enabled plugins' blocks.
 
@@ -195,7 +195,7 @@ the components:
 Pages are HTML and CSS. Script runs only where needed:
 
 - the header's phone-menu toggle (a few lines);
-- the Form block's submit script, the `/account` page's script, and plugin scripts (contact form, booking,
+- the Form block's submit script, the `/account` page's script, and plugin scripts (booking,
   product grid, add to cart, cart with `localStorage`, order status), only on pages with those blocks;
 - the Search block's Pagefind UI, loaded from `/pagefind` on pages with a Search block;
 - the analytics beacon, when analytics is on (not in previews); see the analytics page;
@@ -282,7 +282,7 @@ See [publishing.md](publishing.md) and [pages.md](pages.md).
 - `e2e/site-tests/site.spec.ts` (Playwright, `pnpm test:site`; `e2e/site-server.ts` seeds a database, starts the
   API, runs `astro build` and `astro preview`): every block on the home page in Dutch (theme variable, copied
   responsive image, unsafe rich-text link, FAQ JSON-LD, list, header, footer, icons); languages, `hreflang`,
-  sitemap; phone menu; theme preview through the bridge; contact form, booking, account page, form builder form,
+  sitemap; phone menu; theme preview through the bridge; contact form (a form-builder form), booking, account page, form builder form,
   analytics beacon without cookies, shop checkout; PDF download from `/media`; search per language; cards; item
   pages; redirects; the editable 404 page (status 404, noindex, not in the sitemap); live preview of unsaved
   changes.

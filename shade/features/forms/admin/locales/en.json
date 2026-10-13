@@ -17,7 +17,14 @@
         "done": "Submission deleted",
         "failed": "Could not delete the submission"
       },
-      "consent": "Consent"
+      "consent": "Consent",
+      "status": "Status",
+      "new": "New",
+      "unreadOnly": "New only",
+      "markRead": "Mark as read",
+      "markUnread": "Mark as unread",
+      "markFailed": "Could not change the status",
+      "reply": "Reply by email"
     }
   }
 }

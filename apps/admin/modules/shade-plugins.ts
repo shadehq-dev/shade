@@ -9,7 +9,7 @@ export interface ClientPluginSidebarEntry {
   icon: string
   to: string
   requires: string
-  /** Full API path of the badge endpoint, e.g. `/api/plugins/contact-form/submissions/unread-count`. */
+  /** Full API path of the badge endpoint, e.g. `/api/plugins/my-plugin/messages/unread-count`. */
   badge?: string
 }
 

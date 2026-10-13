@@ -159,7 +159,7 @@ audited by the service; the shop audits its own order changes.
   `payments: { onStatus }` in the manifest (`shade/platform/plugins/define.ts`); the loader registers the handler
   (`shade/platform/plugins/loader.ts`). See [../plugins.md](../plugins.md).
 - Users today: `shade/plugins/commerce` (`checkout`, `onPaymentStatus`, `refundOrder` in `server/service.ts`). The
-  `appointments` and `contact-form` plugins use email only.
+  `appointments` plugin uses email only.
 - Tests and local development: `ServiceContext.payments` replaces the provider, `ServiceContext.mollieApiUrl`
   points Mollie elsewhere, and `ServiceContext.publicUrl` gives the webhook address.
 

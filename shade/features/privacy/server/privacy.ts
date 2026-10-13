@@ -14,7 +14,7 @@ import { PersonQuery, type ErasedPersonalData, type PersonalData } from '../shar
  */
 
 export interface PersonalDataSource {
-  /** Unique key; plugin sources are prefixed with the plugin name (`contact-form.messages`). */
+  /** Unique key; plugin sources are prefixed with the plugin name (`appointments.appointments`). */
   key: string
   /** Admin translation key of the kind's name. */
   label: string

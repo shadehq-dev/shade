@@ -15,7 +15,6 @@ In October 2026 Dimitri chose fixed defaults that an admin can change.
   | Email log | 90 | 7 | sending |
   | Form submissions | 365 | 30 | sending |
   | Audit log | 730 | 180 | the entry |
-  | Contact form messages (plugin) | 365 | 30 | sending |
   | Appointments (plugin) | 365 | 1 | the end of the appointment |
   | Orders (plugin) | 2557 (7 years) | 2557 | the order; lines and reservations go with it |
   | Analytics: recognising a visitor | 1 (fixed) | — | the day |

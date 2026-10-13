@@ -48,7 +48,7 @@ Nothing directly: there is no screen or setting. The only place editors meet it 
 
 ## On the website
 
-- Forms (the form builder's **Form** block, the contact-form plugin, the appointments booking block) carry a hidden
+- Forms (the form builder's **Form** block and the appointments booking block) carry a hidden
   honeypot field named `website` (labelled "Website", hidden from screen readers and skipped by Tab) and send how
   long the page was open (`elapsedMs`). See [website.md](website.md) and, for visitor accounts,
   [visitors.md](visitors.md). Forms get their own page later.
@@ -60,7 +60,7 @@ Nothing directly: there is no screen or setting. The only place editors meet it 
 
 | Situation | HTTP answer | What is shown |
 | --- | --- | --- |
-| Over a rate limit | 429, `{ error: { code: 'RATE_LIMITED', message: 'Too many requests. Try again later.' } }`, `Retry-After` header | Form block: "You just sent this a few times. Please try again in a few minutes." Contact form: "You just sent a few messages. Please try again in a few minutes." Booking: "You just booked a few times. Please try again in a few minutes." Cart and account page: "Too many attempts. Try again in a minute." Admin sign-in: the API message itself, "Too many requests. Try again later." |
+| Over a rate limit | 429, `{ error: { code: 'RATE_LIMITED', message: 'Too many requests. Try again later.' } }`, `Retry-After` header | Form block: "You just sent this a few times. Please try again in a few minutes." Booking: "You just booked a few times. Please try again in a few minutes." Cart and account page: "Too many attempts. Try again in a minute." Admin sign-in: the API message itself, "Too many requests. Try again later." |
 | Honeypot filled or form sent within 3 s | 200 `{ ok: true }` | The form's normal success message (nothing is stored) |
 | Request body too large | 413, plain text "Payload Too Large" | The form's generic "did not work" text |
 | Media upload request too large | 422 `VALIDATION`, "Upload too large" | The admin's error message |
@@ -89,7 +89,6 @@ into blocks of the window length (e.g. 12:00–12:10), and the count starts agai
 | `POST/GET /api/mcp` (MCP server) | 120 | 1 min | API token |
 | `POST /api/visitor/forms/:id/submit` (form builder) | 5 | 10 min | IP |
 | `POST /api/visitor/analytics/hit` (page views) | 120 | 1 min | IP |
-| `POST /api/visitor/contact-form/submit` | 5 | 10 min | IP |
 | `GET /api/visitor/appointments/slots` | 120 | 10 min | IP |
 | `POST /api/visitor/appointments/book` | 5 | 10 min | IP |
 | `POST /api/visitor/commerce/checkout` | 10 | 1 min | IP |
@@ -209,7 +208,7 @@ nosniff`, `X-DNS-Prefetch-Control: off`, `X-Download-Options: noopen`, `X-Frame-
 
 ### Form spam
 
-The form builder, the contact-form plugin and appointment booking share three measures: the honeypot field
+The form builder and appointment booking share three measures: the honeypot field
 `website`, a minimum fill time of 3 seconds (`MIN_FILL_MS`, each has its own copy of the constant) and the route's
 per-IP rate limit. The form builder also accepts only published forms and only their own fields, and stores only a
 keyed hash of the IP.
@@ -247,7 +246,7 @@ There is no scheduled cleanup job. Old rows go away as a side effect:
 - **Payment webhook**: `handlePaymentWebhook` in `shade/features/payments/server/payments.ts`;
   `parseWebhook` in `shade/features/payments/server/providers/mollie.ts`.
 - **Spam checks**: `submitForm` in `shade/features/forms/server/forms.ts`, `submit` in
-  `shade/plugins/contact-form/server/service.ts`, `book` in `shade/plugins/appointments/server/service.ts`.
+  `book` in `shade/plugins/appointments/server/service.ts`.
 
 ## Tests
 

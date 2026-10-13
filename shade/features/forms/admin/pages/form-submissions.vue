@@ -6,6 +6,8 @@ import type { FormSubmission } from '../../shared/forms'
 /**
  * What visitors sent through the forms of the form builder (decision 0012): pick a form, read its submissions
  * (newest first, one column per field), download them as CSV, or delete one when someone asks.
+ * It is also the inbox (decision 0025, since the contact form plugin merged into forms): new submissions are marked,
+ * can be shown alone, marked read or unread, and answered by email (the first answer that is an address).
  */
 const { t } = useI18n()
 const can = useCan()
@@ -24,11 +26,12 @@ const formId = computed({
   set: id => router.replace({ query: { form: id } })
 })
 const page = ref(1)
-watch(formId, () => {
+const unreadOnly = ref(false)
+watch([formId, unreadOnly], () => {
   page.value = 1
 })
 const { data: submissions, refresh } = await useFetch<Paginated<FormSubmission>>(() => `/api/forms/${formId.value}/submissions`, {
-  query: { page, perPage: 25 },
+  query: { page, perPage: 25, unreadOnly },
   immediate: !!formId.value,
   watch: [formId],
   default: () => ({ items: [], total: 0, page: 1, perPage: 25 })
@@ -55,8 +58,32 @@ async function remove(submission: FormSubmission) {
   }
 }
 
+/** Marks a submission read or unread. */
+async function mark(submission: FormSubmission, read: boolean) {
+  try {
+    await $fetch(`/api/forms/${formId.value}/submissions/${submission.id}/read`, { method: 'PUT', body: { read } })
+    await refresh()
+  } catch (error) {
+    toast.add({ title: t('forms.submissions.markFailed'), description: apiErrorMessage(error), color: 'error' })
+  }
+}
+
+/** A reply by email: to the first answer that is an address, about the form. */
+function replyTo(submission: FormSubmission): string | null {
+  const address = submission.answers.find(answer => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(answer.value))?.value
+  if (!address) return null
+  const title = items.value.find(item => item.value === formId.value)?.label ?? ''
+  return `mailto:${encodeURIComponent(address)}?subject=${encodeURIComponent(`Re: ${title}`)}`
+}
+
+const UBadge = resolveComponent('UBadge')
 const UButton = resolveComponent('UButton')
 const columns = computed<TableColumn<FormSubmission>[]>(() => [
+  {
+    id: 'read',
+    header: t('forms.submissions.status'),
+    cell: ({ row }) => row.original.read ? '' : h(UBadge, { variant: 'subtle', color: 'primary' }, () => t('forms.submissions.new'))
+  },
   { accessorKey: 'createdAt', header: t('forms.submissions.sent'), cell: ({ row }) => new Date(row.original.createdAt).toLocaleString() },
   ...fieldColumns.value.map((label, index): TableColumn<FormSubmission> => ({
     id: `field-${index}`,
@@ -73,9 +100,15 @@ const columns = computed<TableColumn<FormSubmission>[]>(() => [
   {
     id: 'actions',
     header: '',
-    cell: ({ row }) => can('collections.forms.delete')
-      ? h(UButton, { 'icon': 'i-lucide-trash-2', 'color': 'neutral', 'variant': 'ghost', 'size': 'sm', 'aria-label': t('forms.submissions.delete.label'), 'onClick': () => remove(row.original) })
-      : null
+    cell: ({ row }) => h('div', { class: 'flex justify-end gap-1' }, [
+      replyTo(row.original)
+        ? h(UButton, { 'icon': 'i-lucide-reply', 'color': 'neutral', 'variant': 'ghost', 'size': 'sm', 'aria-label': t('forms.submissions.reply'), 'to': replyTo(row.original)!, 'external': true, 'onClick': () => void (row.original.read || mark(row.original, true)) })
+        : null,
+      h(UButton, { 'icon': row.original.read ? 'i-lucide-mail' : 'i-lucide-mail-open', 'color': 'neutral', 'variant': 'ghost', 'size': 'sm', 'aria-label': row.original.read ? t('forms.submissions.markUnread') : t('forms.submissions.markRead'), 'onClick': () => mark(row.original, !row.original.read) }),
+      can('collections.forms.delete')
+        ? h(UButton, { 'icon': 'i-lucide-trash-2', 'color': 'neutral', 'variant': 'ghost', 'size': 'sm', 'aria-label': t('forms.submissions.delete.label'), 'onClick': () => remove(row.original) })
+        : null
+    ])
   }
 ])
 </script>
@@ -108,6 +141,7 @@ const columns = computed<TableColumn<FormSubmission>[]>(() => [
           :aria-label="t('forms.submissions.form')"
           class="w-64"
         />
+        <USwitch v-model="unreadOnly" :label="t('forms.submissions.unreadOnly')" />
       </UDashboardToolbar>
     </template>
 

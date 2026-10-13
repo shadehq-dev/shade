@@ -82,7 +82,6 @@ The layout (navigation and footer) is edited through `collections.navigation.*` 
 
 | Plugin | Actions | Granted to editor |
 | --- | --- | --- |
-| contact-form | `contact-form.submissions.read`, `.manage` | both |
 | appointments | `appointments.read`, `appointments.manage` | both |
 | commerce | `commerce.orders.read`, `commerce.orders.manage`, `commerce.stock.manage` | all three |
 

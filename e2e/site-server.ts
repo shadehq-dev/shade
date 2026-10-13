@@ -118,11 +118,18 @@ async function seed(databaseUrl: string): Promise<string> {
     await updateClientCss(ctx, { css: ':root { --client-check: yes; }' })
     const priceList = await uploadMedia(ctx, { filename: 'prijslijst.pdf', data: new Uint8Array(readFileSync(`${root}e2e/fixtures/prijslijst.pdf`)) })
 
-    // The contact form: email set up (to a host that does not exist: messages are kept, the notification fails),
-    // a recipient, switched on, and a form on the about page.
+    // A contact form from the form builder (decision 0025): email set up (to a host that does not exist: submissions
+    // are kept, the notification waits for a retry), and the form on the about page.
     await updateEmailSettings(ctx, { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'site@voorbeeld.test', smtp: { host: 'smtp.mail.invalid', port: 587, secure: false, username: '' } })
-    await db.insert(tables.plugins).values({ name: 'contact-form', enabled: true, settings: { recipients: 'info@voorbeeld.test' } })
-    const form = { id: 'contact', type: 'contact-form.form', variant: 'card', props: { headline: 'Mail ons', intro: '', submitLabel: 'Verstuur', successMessage: 'Bedankt, we antwoorden snel.', consentLabel: 'Ik ga akkoord met de privacyverklaring.' } }
+    const contactForm = await createEntry(ctx, 'forms', { data: {
+      title: 'Contact',
+      fields: [{ label: 'Naam', type: 'text', required: true }, { label: 'E-mail', type: 'email', required: true }, { label: 'Bericht', type: 'textarea', required: true }],
+      submitLabel: 'Verstuur',
+      successMessage: 'Bedankt, we antwoorden snel.',
+      notify: 'info@voorbeeld.test'
+    } })
+    await publishEntry(ctx, 'forms', contactForm.id, {})
+    const form = { id: 'contact', type: 'form', variant: 'card', props: { form: contactForm.id, headline: 'Mail ons', intro: '', consentLabel: 'Ik ga akkoord met de privacyverklaring.' } }
     const switcher = { id: 'languages', type: 'language-switcher', variant: 'inline', props: { label: 'Lees dit in' } }
     const about = await createEntry(ctx, 'pages', { data: { title: 'Over ons', slug: 'over-ons', content: [switcher, form] } })
     const aboutEn = await saveEntry(ctx, 'pages', about.id, { data: { title: 'About us', slug: 'about-us' }, baseVersionId: about.meta.latestVersionId, locale: 'en' })

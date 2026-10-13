@@ -78,7 +78,6 @@ only when the plugin is on and marks them `safe-for-ai`.
 | Tool | Plugin | What it does | Exposure |
 | --- | --- | --- | --- |
 | `commerce_list_orders` | [Shop](shop.md) | Recent orders with status and totals, without shipping address | `admin-only`: not on the MCP server |
-| `contact_form_list_submissions` | [Contact form](contact-form.md) | Recent submissions (name, email, message) | `admin-only`: not on the MCP server |
 
 Both hold personal data, so neither is reachable by AI today. Shop products are reachable through the collection
 tools: `commerce-products` has `ai: { read: true, write: true }` and grants the ai role read, create and update.

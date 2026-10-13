@@ -56,7 +56,7 @@ export const EmailLogEntry = z.object({
   id: Id,
   to: z.array(z.string()),
   subject: z.string(),
-  /** What sent it: `contact-form`, `test`. */
+  /** What sent it: `forms`, `test`. */
   source: z.string(),
   /** `retrying`: it failed and is tried again later; `failed`: every attempt failed. */
   status: z.enum(['sent', 'failed', 'retrying']),

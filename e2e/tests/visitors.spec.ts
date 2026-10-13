@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test'
-import { setUpContactForm } from '../helpers'
+import { setUpEmail } from '../helpers'
 
 test('switches visitor accounts on and deletes an account', async ({ page }) => {
   // Visitors confirm their address by email: email first.
-  await setUpContactForm(page.request)
+  await setUpEmail(page.request)
   await page.goto('/visitors')
   const accounts = page.getByRole('switch', { name: 'Visitor accounts on' })
   if (!await accounts.isChecked()) {

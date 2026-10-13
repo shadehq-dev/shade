@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test'
-import { setUpContactForm } from '../helpers'
+import { setUpEmail } from '../helpers'
 
 test('sets opening hours, and sees and cancels a booking', async ({ page }) => {
   // Email must be set up before the plugin can be switched on.
-  await setUpContactForm(page.request)
+  await setUpEmail(page.request)
   expect((await page.request.put('/api/plugin-catalog/appointments/enabled', { data: { enabled: true } })).ok()).toBe(true)
 
   await page.goto('/plugins/appointments/appointments')

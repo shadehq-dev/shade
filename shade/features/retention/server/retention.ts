@@ -16,7 +16,7 @@ import { UpdateRetentionInput, type RetentionOverview } from '../shared/retentio
  */
 
 export interface RetentionTarget {
-  /** Unique key; plugin kinds are prefixed with the plugin name (`contact-form.messages`). */
+  /** Unique key; plugin kinds are prefixed with the plugin name (`appointments.appointments`). */
   key: string
   /** Admin translation key of the kind's name. */
   label: string

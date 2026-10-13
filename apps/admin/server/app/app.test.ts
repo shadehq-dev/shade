@@ -91,12 +91,12 @@ describe('api app', () => {
     })
 
     it('admin role does not serve visitor routes', async () => {
-      const res = await app({ SHADE_API_ROLE: 'admin' }).request('/api/visitor/contact-form/submit', { method: 'POST' })
+      const res = await app({ SHADE_API_ROLE: 'admin' }).request('/api/visitor/appointments/book', { method: 'POST' })
       expect(res.status).toBe(404)
     })
 
     it('answers CORS preflight for visitor routes from the site origin only', async () => {
-      const preflight = (origin: string) => app({ SHADE_API_ROLE: 'public' }).request('/api/visitor/contact-form/submit', {
+      const preflight = (origin: string) => app({ SHADE_API_ROLE: 'public' }).request('/api/visitor/appointments/book', {
         method: 'OPTIONS',
         headers: { 'origin': origin, 'access-control-request-method': 'POST' }
       })

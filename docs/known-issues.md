@@ -35,7 +35,6 @@ Each needs either building or an update of the decision.
 | --- | --- | --- |
 | [0008](decisions/0008-layout-in-visual-builder.md) | Layout is edited in the generic entry editor, not the visual editor. | [Header and footer](features/layout.md#open-points) |
 | [0019](decisions/0019-dutch-and-european-market.md) | See section 3 (language gaps, VAT). | [Analytics](features/analytics.md#open-points) |
-| — | The form builder and the contact form plugin overlap almost completely; analytics is a "plugin candidate" without a decision. Both belong in decision 0025 (the plugin model). | [Forms](features/forms.md#open-points), [Analytics](features/analytics.md#open-points) |
 
 ## 5. Smaller points, per feature
 
@@ -49,7 +48,7 @@ UI wording, missing filters, test gaps, stale comments and edge cases. They are 
 | [Appointments](features/appointments.md#open-points) | 12 | [Plugins](features/plugins.md#open-points) | 9 |
 | [Audit log](features/audit.md#open-points) | 7 | [Publishing](features/publishing.md#open-points) | 8 |
 | [Collections](features/collections.md#open-points) | 8 | [Redirects](features/redirects.md#open-points) | 8 |
-| [Contact form](features/contact-form.md#open-points) | 10 | [Request protection](features/protection.md#open-points) | 11 |
+| — | — | [Request protection](features/protection.md#open-points) | 11 |
 | [Data sources](features/data-sources.md#open-points) | 11 | [Scheduling](features/scheduling.md#open-points) | 9 |
 | [Drafts and history](features/versions.md#open-points) | 12 | [Shop](features/shop.md#open-points) | 14 |
 | [Email](features/email.md#open-points) | 12 | [Signing in](features/sign-in.md#open-points) | 8 |
@@ -146,3 +145,5 @@ Items keep their numbers when they are fixed, so references to them stay valid.
 - 0014 (section 4) Live data sources weren't built: List and Cards blocks can be *Always up to date*, rendered per
   visit as server islands. On-demand routes and plugins' personal pages stay deferred until a plugin needs them, as
   the decision now says.
+- 0025 (section 4) The form builder and the contact form plugin overlapped, and analytics had no decision: the contact
+  form merged into the form builder (which got an inbox), and analytics stays in core (decision 0025).
