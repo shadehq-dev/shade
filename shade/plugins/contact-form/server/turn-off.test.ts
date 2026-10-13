@@ -12,7 +12,8 @@ import { registerCollectionActions, resetPermissions } from '../../../platform/p
 import { isPluginOn, loadPlugins, setPluginSwitch } from '../../../platform/plugins'
 import { SYSTEM_ACTOR_ID } from '../../../features/audit/server/audit'
 import { builtinCollections, clearCollections, registerCollections } from '../../../features/entries/shared'
-import { createEntry, getEntry } from '../../../features/entries/server/collections'
+import { createEntry, getEntry, publishEntry } from '../../../features/entries/server/collections'
+import { getPublicPage } from '../../../features/publishing/server/public'
 import { getPluginBackup, getPluginImpact, listPluginBackups, deletePluginBackup, exportPluginData, turnOffPlugin, uninstallPlugin } from '../../../features/plugins/server/turn-off'
 import { listPlugins, refreshPluginSwitch, setPluginEnabled, updatePluginSettings } from '../../../features/plugins/server/plugins'
 import { updateEmailSettings } from '../../../features/email/server/email'
@@ -100,11 +101,23 @@ describe.skipIf(!TEST_DATABASE_URL)('turning the contact form plugin off', () =>
     expect((await listPlugins(admin()))[0]).toMatchObject({ enabled: false, holdsData: true })
   })
 
-  it('keeps hidden blocks in pages by default', async () => {
+  it('keeps hidden blocks in pages by default, but off the site', async () => {
+    await test.db.insert(tables.settings).values({
+      id: 1,
+      values: { siteName: 'Voorbeeld', siteUrl: 'https://example.org', languages: { default: 'nl', others: [] }, defaultSeo: { titleTemplate: '%s' } } as never
+    }).onConflictDoNothing()
     await setPluginEnabled(admin(), 'contact-form', { enabled: true })
     const page = await createEntry(admin(), 'pages', { data: { title: 'Contact', slug: 'contact-3', content: [form('f1')] } })
+    await publishEntry(admin(), 'pages', page.id, {})
+    expect((await getPublicPage(admin(), 'contact-3')).content).toHaveLength(1)
+
     await setPluginEnabled(admin(), 'contact-form', { enabled: false })
     expect((await getEntry(admin(), 'pages', page.id)).data.content).toHaveLength(1)
+    // The site never gets a block whose plugin is off; it comes back when the plugin does.
+    expect((await getPublicPage(admin(), 'contact-3')).content).toEqual([])
+    await setPluginEnabled(admin(), 'contact-form', { enabled: true })
+    expect((await getPublicPage(admin(), 'contact-3')).content).toHaveLength(1)
+    await setPluginEnabled(admin(), 'contact-form', { enabled: false })
   })
 
   it('exports, then uninstalls with a backup', async () => {
