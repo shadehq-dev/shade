@@ -147,7 +147,7 @@ failure is logged and never shown to the visitor; the booking stands. The busine
 **Recipients**: split on commas, semicolons and whitespace; invalid addresses are silently skipped.
 
 **Cancelling** (`cancelAppointment`): sets the status to `canceled` with `canceled_at`, audits `appointments.manage`
-("Canceled the appointment of {name}"), frees the calendar slot, then emails the visitor. Cancelling an already
+("Canceled an appointment", without the visitor's name), frees the calendar slot, then emails the visitor. Cancelling an already
 canceled appointment returns it unchanged without an email. An unknown id is NOT_FOUND. Past appointments can be
 cancelled too (through the API).
 

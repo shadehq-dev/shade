@@ -35,3 +35,19 @@ In October 2026 Dimitri chose fixed defaults that an admin can change.
 - Payment records (core `payments`), page versions, analytics counts and plugin uninstall backups are not
   covered yet: payments hold no customer details, and the others are listed as open points.
 - Per-person export and deletion (known issue 2.7) is a separate piece of work.
+
+## Update (October 2026): more kinds, a preview and cleaning up by hand
+
+Section 5 of the known issues found data without a period. Decided with Dimitri (2026-10-12):
+
+- **Analytics counts** (`analytics`): the daily page views and referrers hold no visitor, but grow by a row per page
+  per day. Default two years, at least 90 days.
+- **Backups of uninstalled plugins** (`plugin-backups`): 90 days, enough to change your mind. They are found by the
+  personal data search but kept whole, since a backup also holds other people's data.
+- **Unpaid orders and payments** (`commerce.unpaid-orders`, `unpaid-payments`): an order or payment that was never paid
+  is no bookkeeping record, so it does not need seven years. 90 days by default, at least 30. Paid ones keep the
+  seven years (`payments`, like `commerce.orders`).
+- **Request protection** (`request-protection`, fixed at a day): rate-limit counters and stored checkout answers
+  are only needed for minutes.
+- Admins can see what the next clean-up deletes (every kind's purge run in a transaction that is rolled back), and
+  run it at once.

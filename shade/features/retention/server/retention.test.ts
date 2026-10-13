@@ -5,7 +5,7 @@ import { tables } from '../../../platform/db'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../platform/db/testing'
 import { noopHooks } from '../../../platform/hooks'
 import { listAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
-import { getRetention, purgeExpired, registerRetention, updateRetention } from './retention'
+import { getRetention, previewPurge, purgeExpired, registerRetention, updateRetention } from './retention'
 import { builtinCollections, clearCollections, registerCollections } from '../../entries/shared'
 import { registerCollectionActions, resetPermissions } from '../../../platform/permissions'
 import { createEntry, listEntryVersions, publishEntry, saveEntry } from '../../entries/server/collections'
@@ -134,5 +134,35 @@ describe.skipIf(!TEST_DATABASE_URL)('retention', () => {
 
   it('is only for admins and the system', async () => {
     await expect(purgeExpired(ctx('editor'), NOW)).rejects.toMatchObject({ code: 'FORBIDDEN' })
+  })
+
+  it('cleans up analytics counts, uninstall backups, payments and request protection', async () => {
+    await test.db.insert(tables.analyticsDaily).values([{ day: '2024-09-01', path: '/', views: 3, visitors: 2 }, { day: '2026-10-01', path: '/', views: 1, visitors: 1 }])
+    await test.db.insert(tables.analyticsReferrers).values([{ day: '2024-09-01', host: 'oud.nl', views: 1 }, { day: '2026-10-01', host: 'nieuw.nl', views: 1 }])
+    await test.db.insert(tables.pluginBackups).values([
+      { plugin: 'appointments', version: '1', rows: 1, data: {}, createdAt: daysAgo(91) },
+      { plugin: 'commerce', version: '1', rows: 1, data: {}, createdAt: daysAgo(10) }
+    ])
+    const payment = (reference: string, createdAt: Date, paidAt: Date | null) => ({ source: 'commerce', reference, amountCents: 100, description: reference, provider: 'mollie', mode: 'test', idempotencyKey: reference, createdAt, paidAt })
+    await test.db.insert(tables.payments).values([
+      payment('paid-long-ago', daysAgo(2600), daysAgo(2600)),
+      payment('paid-recently', daysAgo(100), daysAgo(100)),
+      payment('never-paid', daysAgo(100), null),
+      payment('still-open', daysAgo(10), null)
+    ])
+    await test.db.insert(tables.rateLimits).values([{ key: 'old', windowStart: daysAgo(2), count: 1 }, { key: 'new', windowStart: NOW, count: 1 }])
+    await test.db.insert(tables.idempotencyKeys).values([{ key: 'old', route: 'POST /x', requestHash: 'h', status: 'done', createdAt: daysAgo(2) }])
+
+    // Counted first, nothing deleted.
+    const due = { 'analytics': 2, 'plugin-backups': 1, 'payments': 1, 'unpaid-payments': 1, 'request-protection': 2 }
+    expect(await previewPurge(ctx(), NOW)).toEqual(due)
+    expect(await test.db.$count(tables.payments)).toBe(4)
+    expect(await purgeExpired(ctx('admin', 'retention.purge'), NOW)).toEqual(due)
+    expect((await test.db.select().from(tables.payments)).map(row => row.reference).sort()).toEqual(['paid-recently', 'still-open'])
+    expect((await test.db.select().from(tables.analyticsReferrers)).map(row => row.host)).toEqual(['nieuw.nl'])
+    expect((await test.db.select().from(tables.pluginBackups)).map(row => row.plugin)).toEqual(['commerce'])
+    expect((await test.db.select().from(tables.rateLimits)).map(row => row.key)).toEqual(['new'])
+    expect(await previewPurge(ctx(), NOW)).toEqual({})
+    await expect(previewPurge(ctx('editor'), NOW)).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
 })

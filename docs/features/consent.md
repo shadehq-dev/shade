@@ -30,7 +30,9 @@ One checkbox per category, with the plugin's label and description in the page's
 - The choice is kept in the visitor's browser only (localStorage `shade-consent`: the categories asked about,
   the ones allowed, and when). A new category asks again; a category that is gone is dropped. If storage is
   blocked, the choice holds for the current page.
-- Nothing is sent to the CMS and no cookie is set.
+- Nothing is sent to the CMS and no cookie is set. So there is no proof of consent on the server, by design
+  (decision 0027): what the banner guards loads in the visitor's own browser. Consent given in a form is stored
+  with the submission (the form's consent setting, see [Forms](forms.md)).
 
 ## For developers
 
@@ -55,5 +57,5 @@ One checkbox per category, with the plugin's label and description in the page's
 
 ## Open points
 
-- No automated browser test until a plugin uses the banner.
-- No proof of consent on the server (by design, see the decision); consent given in forms is known issue 2.8.
+- No automated browser test until a plugin uses the banner: no shipped plugin declares a category, and a test-only
+  plugin would mean test code in the image. The banner was checked by hand (see Tests).

@@ -1,7 +1,7 @@
 ---
 /**
- * Visitor accounts (decision 0016), in the page's language (`/account` and `/<language>/account`): sign up, confirm by email, sign in, reset a forgotten password, sign out and
- * delete one's account. A static page; its script talks to the visitor auth endpoints of the API with the
+ * Visitor accounts (decision 0016), in the page's language (`/account` and `/<language>/account`): sign up, confirm by email, sign in, reset a forgotten password, sign out,
+ * download one's data (`/api/visitor/account/data`, a JSON file) and delete one's account. A static page; its script talks to the visitor auth endpoints of the API with the
  * visitor's cookie (`credentials: 'include'`), so nothing personal is ever built into the page. Never indexed.
  * When an admin has not switched accounts on, the API answers 404 and the page says accounts are not available.
  */
@@ -30,7 +30,8 @@ const WORDS = {
     exists: 'Er is al een account met dit e-mailadres. Log in, of vraag een nieuw wachtwoord aan.', tooShort: 'Kies een wachtwoord van minstens 10 tekens.',
     linkSent: 'Als er een account met dit adres is, staat er een link in je mailbox.', resetDone: 'Je wachtwoord is gewijzigd. Je kunt nu inloggen.',
     linkExpired: 'Deze link werkt niet meer. Vraag een nieuwe aan.', deleted: 'Je account is verwijderd.', tooMany: 'Te veel pogingen. Probeer het over een minuut opnieuw.',
-    failed: 'Dat is niet gelukt. Probeer het opnieuw.'
+    failed: 'Dat is niet gelukt. Probeer het opnieuw.', download: 'Mijn gegevens downloaden',
+    downloadHelp: 'Alles wat deze site over je e-mailadres bewaart, als bestand.'
   },
   en: {
     title: 'My account', loading: 'Loading…', unavailable: 'Accounts are not available on this site.',
@@ -43,7 +44,8 @@ const WORDS = {
     exists: 'There is already an account with this email address. Sign in, or ask for a new password.', tooShort: 'Choose a password of at least 10 characters.',
     linkSent: 'If there is an account with this address, a link is in your inbox.', resetDone: 'Your password is changed. You can sign in now.',
     linkExpired: 'This link no longer works. Ask for a new one.', deleted: 'Your account is deleted.', tooMany: 'Too many attempts. Try again in a minute.',
-    failed: 'That did not work. Please try again.'
+    failed: 'That did not work. Please try again.', download: 'Download my data',
+    downloadHelp: 'Everything this site keeps about your email address, as a file.'
   }
 }
 const words = dutch ? WORDS.nl : WORDS.en
@@ -60,6 +62,10 @@ const words = dutch ? WORDS.nl : WORDS.en
     <div data-view="signed-in" hidden>
       <p>{words.signedInAs} <strong data-name></strong> (<span data-email></span>)</p>
       <button type="button" data-sign-out>{words.signOut}</button>
+      <p class="account__data">
+        <button type="button" data-download aria-describedby="account-download-help">{words.download}</button>
+        <small id="account-download-help">{words.downloadHelp}</small>
+      </p>
       <details class="account__danger">
         <summary>{words.deleteTitle}</summary>
         <form data-form="delete" class="account__form">
@@ -218,6 +224,17 @@ const words = dutch ? WORDS.nl : WORDS.en
     await refresh()
   })
 
+  // The visitor's own data as a JSON file (GDPR articles 15 and 20), straight from the API with their cookie.
+  root.querySelector('[data-download]')!.addEventListener('click', async () => {
+    const response = await fetch(`${api.replace(/\/auth$/, '')}/account/data`, { credentials: 'include' }).catch(() => null)
+    if (!response?.ok) return say(response?.status === 429 ? words.tooMany! : words.failed!, 'error')
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(await response.json(), null, 2)], { type: 'application/json' }))
+    link.download = 'my-data.json'
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+  })
+
   // Arriving from a reset link (`?token=`) or a link that no longer works (`?error=`).
   const params = new URLSearchParams(location.search)
   if (params.get('token')) {
@@ -232,6 +249,12 @@ const words = dutch ? WORDS.nl : WORDS.en
 </script>
 
 <style>
+  .account__data {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-1);
+  }
   .account {
     max-width: 32rem;
     margin-inline: auto;

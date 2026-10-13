@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, lt, ne, sql } from 'drizzle-orm'
+import { and, count, desc, eq, gte, lt, ne, sql } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { ServiceContext } from '../../../platform/context'
 import { tables, type DbOrTx } from '../../../platform/db'
@@ -55,6 +55,10 @@ export async function recordHit(ctx: ServiceContext, input: z.input<typeof Analy
   const path = hit.path.split(/[?#]/)[0]!.replace(/\/+$/, '') || '/'
   if (!path.startsWith('/') || /^\/(preview|account|pagefind|_astro|_server-islands)(\/|$)/.test(path)) return
   if (!await isAnalyticsOn(ctx.db)) return
+  // Only addresses the site has (its published pages and item pages, `public_paths`): scripted hits cannot add
+  // made-up paths. Until the first publish fills that list, every path counts.
+  const [paths] = await ctx.db.select({ total: count(), known: count(sql`case when ${tables.publicPaths.path} = ${path} then 1 end`) }).from(tables.publicPaths)
+  if (paths && paths.total > 0 && paths.known === 0) return
 
   const day = localParts(now, TIME_ZONE).date
   const hash = ctx.vault.hash(`analytics|${day}|${client.ip ?? ''}|${client.userAgent}`)

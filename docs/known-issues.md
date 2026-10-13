@@ -41,17 +41,16 @@ UI wording, missing filters, test gaps, stale comments and edge cases. They are 
 | Feature | Points | Feature | Points |
 | --- | --- | --- | --- |
 | [AI assistants](features/ai.md#open-points) | 1 | [Payments](features/payments.md#open-points) | 8 |
-| [Analytics](features/analytics.md#open-points) | 3 | [Personal data](features/privacy.md#open-points) | 4 |
 | [Appointments](features/appointments.md#open-points) | 11 | [Plugins](features/plugins.md#open-points) | 1 |
 | [Collections](features/collections.md#open-points) | 3 | [Redirects](features/redirects.md#open-points) | 1 |
-| [Consent banner](features/consent.md#open-points) | 2 | [Request protection](features/protection.md#open-points) | 11 |
-| [Data sources](features/data-sources.md#open-points) | 2 | [Retention](features/retention.md#open-points) | 3 |
-| [Drafts and history](features/versions.md#open-points) | 1 | [Scheduling](features/scheduling.md#open-points) | 9 |
-| [Field types](features/fields.md#open-points) | 1 | [Shop](features/shop.md#open-points) | 13 |
-| [Header and footer](features/layout.md#open-points) | 1 | [The website](features/website.md#open-points) | 6 |
-| [Languages](features/languages.md#open-points) | 1 | [Theme and settings](features/theme.md#open-points) | 1 |
-| [Media](features/media.md#open-points) | 2 | [Users and roles](features/users.md#open-points) | 2 |
-| [Pages](features/pages.md#open-points) | 2 | [Visitor accounts](features/visitors.md#open-points) | 2 |
+| [Consent banner](features/consent.md#open-points) | 1 | [Request protection](features/protection.md#open-points) | 10 |
+| [Data sources](features/data-sources.md#open-points) | 2 | [Scheduling](features/scheduling.md#open-points) | 9 |
+| [Drafts and history](features/versions.md#open-points) | 1 | [Shop](features/shop.md#open-points) | 13 |
+| [Field types](features/fields.md#open-points) | 1 | [The website](features/website.md#open-points) | 6 |
+| [Header and footer](features/layout.md#open-points) | 1 | [Theme and settings](features/theme.md#open-points) | 1 |
+| [Languages](features/languages.md#open-points) | 1 | [Users and roles](features/users.md#open-points) | 2 |
+| [Media](features/media.md#open-points) | 2 | [Visitor accounts](features/visitors.md#open-points) | 2 |
+| [Pages](features/pages.md#open-points) | 2 | — | — |
 
 ## Fixed
 
@@ -197,3 +196,8 @@ Items keep their numbers when they are fixed, so references to them stay valid.
   names for unpublish, restore, form submission deletes, refunds, visitor deletes and opening hours; redirect
   entries point at the redirect; sign-in IPs hashed; actions checked for their format; expired orders recorded;
   summaries stay English (decision 25).
+- Section 5, Retention, analytics, personal data and consent: new retention kinds for analytics counts (decision
+  24), uninstall backups (decision 26), unpaid orders and payments (decision 27), paid payments and request
+  protection; *Check what goes* and *Clean up now*; analytics counts only paths the site has and explains summed
+  visitors; uninstall backups searched for personal data; visitors download their own data; audit summaries no
+  longer name visitors.

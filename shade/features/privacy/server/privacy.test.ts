@@ -5,7 +5,7 @@ import { tables } from '../../../platform/db'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../platform/db/testing'
 import { noopHooks } from '../../../platform/hooks'
 import { listAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
-import { erasePersonalData, findPersonalData, registerPersonalData } from './privacy'
+import { erasePersonalData, exportOwnPersonalData, findPersonalData, registerPersonalData } from './privacy'
 
 describe.skipIf(!TEST_DATABASE_URL)('personal data per person', () => {
   let test: TestDatabase
@@ -79,5 +79,29 @@ describe.skipIf(!TEST_DATABASE_URL)('personal data per person', () => {
     await expect(findPersonalData(ctx('editor'), { email: 'ann@example.org' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(erasePersonalData(ctx('editor'), { email: 'ann@example.org' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(findPersonalData(ctx(), { email: 'not an address' })).rejects.toMatchObject({ code: 'VALIDATION' })
+  })
+
+  it('finds a person in uninstalled plugins\' backups, and keeps the backup whole', async () => {
+    await test.db.insert(tables.pluginBackups).values([
+      { plugin: 'appointments', version: '1', rows: 2, data: { appointments: [{ name: 'Cas', email: 'Cas@Example.org' }, { name: 'Dirk', email: 'dirk@example.org' }] } },
+      { plugin: 'commerce', version: '1', rows: 1, data: { orders: [{ email: 'dirk@example.org' }] } }
+    ])
+    const found = await findPersonalData(ctx(), { email: 'cas@example.org' })
+    expect(found.kinds).toEqual([{ key: 'plugin-backups', label: 'privacy.kinds.pluginBackups', records: [expect.objectContaining({ plugin: 'appointments' })], erasable: false, keepReason: 'privacy.kinds.pluginBackupsKept' }])
+    expect(await erasePersonalData(ctx(), { email: 'cas@example.org' })).toEqual({ deleted: {}, kept: { 'plugin-backups': 1 } })
+    expect(await test.db.$count(tables.pluginBackups)).toBe(2)
+  })
+
+  it('hands a signed-in visitor their own data, only for a verified address', async () => {
+    await seed()
+    await expect(exportOwnPersonalData(ctx(), null)).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+    await expect(exportOwnPersonalData(ctx(), { email: 'ann@example.org', emailVerified: false })).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+    const own = await exportOwnPersonalData(Object.create(ctx(), { actor: { value: null } }) as ServiceContext, { email: 'Ann@example.org', emailVerified: true })
+    expect(own.email).toBe('ann@example.org')
+    expect(own.kinds.map(kind => kind.key)).toEqual(expect.arrayContaining(['visitor-account', 'form-submissions', 'email-log']))
+    expect(JSON.stringify(own)).not.toContain('bob@')
+    const [entry] = (await listAudit(ctx(), { action: 'privacy.export-own' })).items
+    expect(entry).toMatchObject({ actorId: null, summary: 'A visitor downloaded their own data' })
+    expect(JSON.stringify(entry)).not.toContain('ann@')
   })
 })

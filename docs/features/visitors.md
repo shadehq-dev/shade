@@ -68,8 +68,9 @@ The screen is also in Dutch (`admin/locales/nl.json`).
 endpoints with the visitor's cookie, so nothing personal is ever built into the page.
 
 - Views: loading, signed out (sign-in form and sign-up form side by side), forgot password, reset password (when
-  opened with `?token=` from a reset link) and signed in (name, email, **Sign out**, and a folded **Delete account**
-  section asking for the password).
+  opened with `?token=` from a reset link) and signed in (name, email, **Sign out**, **Download my data** (a
+  `my-data.json` with everything the site keeps about their address, see [Personal data](privacy.md)), and a
+  folded **Delete account** section asking for the password).
 - When accounts are off, the API answers 404 and the page says "Accounts are not available on this site."
 - Messages for common cases: address not confirmed yet, wrong email or password, an account with that address
   already exists, password too short, too many attempts (HTTP 429), and an expired link (`?error=` in the URL).

@@ -1,4 +1,4 @@
-import { and, isNotNull, lt, sql } from 'drizzle-orm'
+import { and, isNotNull, isNull, lt, sql } from 'drizzle-orm'
 import { listCollections } from '../../entries/shared'
 import { column, resolveModel } from '../../entries/server/model'
 import type { ServiceContext } from '../../../platform/context'
@@ -145,6 +145,31 @@ export async function purgeExpired(ctx: ServiceContext, now = new Date()): Promi
   return deleted
 }
 
+/** Thrown to roll a preview back: the purge ran, its count is known, nothing is deleted. */
+const PREVIEW = Symbol('retention preview')
+
+/**
+ * What the next clean-up would delete, per kind (kinds with nothing to delete are left out). Every kind's purge runs
+ * in a transaction that is rolled back, so the counts are exact and nothing changes. Permission `settings.read`.
+ */
+export async function previewPurge(ctx: ServiceContext, now = new Date()): Promise<Record<string, number>> {
+  assertCan(ctx.actor, 'settings.read')
+  const stored = await storedDays(ctx.db)
+  const due: Record<string, number> = {}
+  for (const target of retentionTargets()) {
+    try {
+      await ctx.db.transaction(async (tx) => {
+        const count = await target.purge(tx, new Date(now.getTime() - daysOf(target, stored) * DAY_MS), now)
+        if (count) due[target.key] = count
+        throw PREVIEW
+      })
+    } catch (error) {
+      if (error !== PREVIEW) console.error(`[retention] could not count ${target.key}`, error)
+    }
+  }
+  return due
+}
+
 /** The job that applies retention: started with the plugin jobs, on the API's admin role only. */
 export const RETENTION_JOB = {
   name: 'retention.purge',
@@ -229,5 +254,65 @@ registerRetention({
       deleted += (await db.delete(versions).where(and(lt(column(versions, 'version_created_at'), before), sql`${id} not in (${kept})`)).returning({ id })).length
     }
     return deleted
+  }
+})
+
+// Page views and referrers per day (decision 24): counts, no visitors, but they grow by a row per page per day.
+registerRetention({
+  key: 'analytics',
+  label: 'retention.kinds.analytics',
+  help: 'retention.kinds.analyticsHelp',
+  defaultDays: 730,
+  minDays: 90,
+  purge: async (db, before) => {
+    const day = localParts(before, 'Europe/Amsterdam').date
+    const daily = await db.delete(tables.analyticsDaily).where(lt(tables.analyticsDaily.day, day)).returning({ day: tables.analyticsDaily.day })
+    const referrers = await db.delete(tables.analyticsReferrers).where(lt(tables.analyticsReferrers.day, day)).returning({ day: tables.analyticsReferrers.day })
+    return daily.length + referrers.length
+  }
+})
+
+// The backup made when a plugin is uninstalled (decision 26): long enough to change your mind, then it goes.
+registerRetention({
+  key: 'plugin-backups',
+  label: 'retention.kinds.pluginBackups',
+  help: 'retention.kinds.pluginBackupsHelp',
+  defaultDays: 90,
+  minDays: 7,
+  purge: async (db, before) => (await db.delete(tables.pluginBackups).where(lt(tables.pluginBackups.createdAt, before)).returning({ id: tables.pluginBackups.id })).length
+})
+
+// Payments are bookkeeping records once paid: Dutch law keeps them seven years (like the shop's orders). A payment
+// that was never paid is no record of anything and goes much sooner (decision 27).
+registerRetention({
+  key: 'payments',
+  label: 'retention.kinds.payments',
+  help: 'retention.kinds.paymentsHelp',
+  defaultDays: 2557,
+  minDays: 2557,
+  purge: async (db, before) => (await db.delete(tables.payments).where(and(isNotNull(tables.payments.paidAt), lt(tables.payments.createdAt, before))).returning({ id: tables.payments.id })).length
+})
+
+registerRetention({
+  key: 'unpaid-payments',
+  label: 'retention.kinds.unpaidPayments',
+  help: 'retention.kinds.unpaidPaymentsHelp',
+  defaultDays: 90,
+  minDays: 30,
+  purge: async (db, before) => (await db.delete(tables.payments).where(and(isNull(tables.payments.paidAt), lt(tables.payments.createdAt, before))).returning({ id: tables.payments.id })).length
+})
+
+// Request counters and stored checkout answers (request protection): only useful for minutes, kept for a day.
+registerRetention({
+  key: 'request-protection',
+  label: 'retention.kinds.requestProtection',
+  help: 'retention.kinds.requestProtectionHelp',
+  defaultDays: 1,
+  minDays: 1,
+  fixed: true,
+  purge: async (db, before) => {
+    const windows = await db.delete(tables.rateLimits).where(lt(tables.rateLimits.windowStart, before)).returning({ key: tables.rateLimits.key })
+    const keys = await db.delete(tables.idempotencyKeys).where(lt(tables.idempotencyKeys.createdAt, before)).returning({ key: tables.idempotencyKeys.key })
+    return windows.length + keys.length
   }
 })
