@@ -76,6 +76,15 @@ export const MediaListQuery = ListQuery.extend({
 })
 export type MediaListQuery = z.infer<typeof MediaListQuery>
 
+/** A part of an image to keep, as fractions of its width and height (0–1). */
+export const CropMediaInput = z.object({
+  x: z.number().min(0).max(1),
+  y: z.number().min(0).max(1),
+  width: z.number().gt(0).max(1),
+  height: z.number().gt(0).max(1)
+})
+export type CropMediaInput = z.infer<typeof CropMediaInput>
+
 export const UpdateMediaInput = z.object({
   alt: z.string().trim().max(300).optional(),
   /**

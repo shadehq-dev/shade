@@ -12,7 +12,7 @@ import type { ServiceContext } from '../../../platform/context'
 import { registerCollectionActions, resetPermissions } from '../../../platform/permissions'
 import { createLocalStorage } from './storage'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
-import { deleteMedia, deleteOrphanedFiles, getMedia, getMediaUsage, listMedia, updateMedia, uploadMedia } from './media'
+import { deleteMedia, deleteOrphanedFiles, getMedia, getMediaUsage, listMedia, cropMedia, replaceMedia, updateMedia, uploadMedia } from './media'
 import { tables } from '../../../platform/db'
 import { createPage, getPage, publishPage, saveDraft, updatePageMeta } from '../../pages/server/pages'
 import { updateSettings } from '../../settings/server/settings'
@@ -111,6 +111,43 @@ describe.skipIf(!TEST_DATABASE_URL)('media service', () => {
     const block = { id: 'download', type: 'download', variant: 'card', props: { file: { mediaId: document.id }, title: 'Prijslijst', description: '', label: 'Download' } }
     await saveDraft(admin(), page.id, { content: [block], baseVersionId: page.draft!.id })
     expect((await publishPage(admin(), page.id, {})).status).toBe('published')
+  })
+
+  it('replaces a file in place: same id, alt and focal point, new files, the old ones gone', async () => {
+    const media = await uploadMedia(admin(), { filename: 'team.jpg', data: await photo(700, 350) })
+    await updateMedia(admin(), media.id, { alt: 'Het team', focal: { x: 0.2, y: 0.3 } })
+    const replaced = await replaceMedia(admin(), media.id, { filename: 'team-2026.png', data: await photo(400, 400, 'png') })
+    expect(replaced).toMatchObject({ id: media.id, filename: 'team-2026.png', mime: 'image/png', width: 400, height: 400, alt: 'Het team', focal: { x: 0.2, y: 0.3 } })
+    expect(replaced.storageKey).not.toBe(media.storageKey)
+    expect(await context().storage.get(media.storageKey)).toBeNull()
+    expect(await files()).toBe(1 + replaced.variants.length)
+
+    // An image stays an image (and a PDF a PDF); AI clients may not replace files.
+    const pdf = new Uint8Array(await readFile(new URL('../../../../e2e/fixtures/prijslijst.pdf', import.meta.url)))
+    await expectCode(replaceMedia(admin(), media.id, { filename: 'prijslijst.pdf', data: pdf }), 'VALIDATION')
+    const ai = await createUser(admin(), { email: 'ai-replace@example.com', name: 'AI', role: 'ai' })
+    await expectCode(replaceMedia(as(ai), media.id, { filename: 'x.jpg', data: await photo(20, 20) }), 'FORBIDDEN')
+  })
+
+  it('crops an image in place, and resets its focal point', async () => {
+    const media = await uploadMedia(admin(), { filename: 'voorbeeld.jpg', data: await photo(800, 400) })
+    await updateMedia(admin(), media.id, { alt: 'De voorbeeld', focal: { x: 0.9, y: 0.9 } })
+    const cropped = await cropMedia(admin(), media.id, { x: 0.25, y: 0, width: 0.5, height: 1 })
+    expect(cropped).toMatchObject({ id: media.id, width: 400, height: 400, alt: 'De voorbeeld', focal: null })
+    expect(cropped.variants.map(variant => variant.width)).toContain(320)
+    await expectCode(cropMedia(admin(), media.id, { x: 0.9, y: 0, width: 0.5, height: 1 }), 'VALIDATION')
+    await expectCode(cropMedia(admin(), media.id, { x: 0, y: 0, width: 0.001, height: 1 }), 'VALIDATION')
+  })
+
+  it('sorts the library by date, name or size', async () => {
+    await uploadMedia(admin(), { filename: 'b-groot.jpg', data: await photo(600, 600) })
+    await uploadMedia(admin(), { filename: 'A-klein.jpg', data: await photo(20, 20) })
+    const names = async (sort?: string) => (await listMedia(admin(), sort ? { sort } : {})).items.map(item => item.filename)
+    expect(await names()).toEqual(['A-klein.jpg', 'b-groot.jpg'])
+    expect(await names('createdAt')).toEqual(['b-groot.jpg', 'A-klein.jpg'])
+    expect(await names('filename')).toEqual(['A-klein.jpg', 'b-groot.jpg'])
+    expect(await names('-size')).toEqual(['b-groot.jpg', 'A-klein.jpg'])
+    await expectCode(listMedia(admin(), { sort: 'nope' }), 'VALIDATION')
   })
 
   it('lists with search, type and missing-alt filters', async () => {

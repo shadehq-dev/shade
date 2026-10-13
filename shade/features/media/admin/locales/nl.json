@@ -22,6 +22,17 @@
         "filteredDescription": "Probeer een andere zoekterm of wis de filters.",
         "title": "Nog geen media",
         "description": "Upload afbeeldingen en documenten om ze in pagina's te gebruiken."
+      },
+      "sortLabel": "Sorteren",
+      "gridView": "Als raster tonen",
+      "listView": "Als lijst tonen",
+      "sort": {
+        "-createdAt": "Nieuwste eerst",
+        "createdAt": "Oudste eerst",
+        "filename": "Naam A–Z",
+        "-filename": "Naam Z–A",
+        "-size": "Grootste eerst",
+        "size": "Kleinste eerst"
       }
     },
     "detail": {
@@ -59,7 +70,10 @@
         "title": "\"{name}\" verwijderen?",
         "description": "Het bestand en alle formaten worden verwijderd. Dit kan niet ongedaan worden gemaakt."
       },
-      "openDocument": "Document openen"
+      "openDocument": "Document openen",
+      "replace": "Bestand vervangen",
+      "replaced": "Bestand vervangen: alles wat het gebruikt, toont het nieuwe",
+      "replaceFailed": "Kon het bestand niet vervangen"
     },
     "focal": {
       "label": "Focuspunt",
@@ -85,6 +99,17 @@
       "uploadedOne": "{name} geüpload",
       "uploadedMany": "{count} bestanden geüpload",
       "altReminder": "Voeg alt-tekst toe voordat je pagina's publiceert die ze gebruiken."
+    },
+    "crop": {
+      "open": "Bijsnijden",
+      "left": "Links (%)",
+      "top": "Boven (%)",
+      "width": "Breedte (%)",
+      "height": "Hoogte (%)",
+      "help": "Sleep over de afbeelding om het deel te kiezen dat blijft. Alles wat deze afbeelding gebruikt, toont de bijgesneden versie; het focuspunt wordt teruggezet.",
+      "apply": "Afbeelding bijsnijden",
+      "done": "Afbeelding bijgesneden",
+      "failed": "Kon de afbeelding niet bijsnijden"
     }
   }
 }
