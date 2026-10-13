@@ -12,6 +12,14 @@ const Email = z.email().max(254).transform(value => value.trim().toLowerCase())
 /** Minimum 12 characters; no composition rules (NIST 800-63B). */
 export const Password = z.string().min(12, 'At least 12 characters').max(256)
 
+/** "Forgot your password": the address to send a reset link to. */
+export const ForgotPasswordInput = z.object({ email: Email })
+export type ForgotPasswordInput = z.infer<typeof ForgotPasswordInput>
+
+/** Setting a password with an emailed link (reset or invitation). */
+export const ResetPasswordInput = z.object({ token: z.string().min(20).max(200), newPassword: Password })
+export type ResetPasswordInput = z.infer<typeof ResetPasswordInput>
+
 /** The admin's languages (decision 0019). */
 export const AdminLocale = z.enum(['en', 'nl'])
 export type AdminLocale = z.infer<typeof AdminLocale>

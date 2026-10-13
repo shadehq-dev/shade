@@ -27,7 +27,8 @@
       "trustDevice": "Deze browser 30 dagen vertrouwen",
       "verify": "Controleren",
       "useApp": "Toch de app gebruiken",
-      "useBackup": "Een back-upcode gebruiken"
+      "useBackup": "Een back-upcode gebruiken",
+      "forgot": "Wachtwoord vergeten?"
     },
     "account": {
       "title": "Account",
@@ -68,7 +69,8 @@
         "deactivate": "Deactiveren",
         "reactivate": "Weer activeren",
         "resetTwoFactor": "Tweestapsverificatie resetten",
-        "delete": "Verwijderen"
+        "delete": "Verwijderen",
+        "invite": "Uitnodiging sturen"
       },
       "columns": {
         "status": "Status",
@@ -84,7 +86,9 @@
       "twoFactorReset": "Tweestapsverificatie van {name} gereset",
       "deleteTitle": "{name} verwijderen?",
       "deleteDescription": "Het account wordt definitief verwijderd: inloggen kan niet meer en hun API-tokens werken niet meer. Wat ze gemaakt hebben blijft; het auditlog houdt hun naam bij wat ze deden.",
-      "deleted": "{name} verwijderd"
+      "deleted": "{name} verwijderd",
+      "invited": "Uitnodiging gestuurd naar {email}",
+      "inviteFailed": "De uitnodiging kon niet worden verstuurd"
     },
     "form": {
       "createTitle": "Nieuwe gebruiker",
@@ -170,6 +174,24 @@
       "removePasskeyTitle": "\"{name}\" verwijderen?",
       "removePasskeyDescription": "Je kunt er daarna niet meer mee inloggen.",
       "passkeyRemoveFailed": "Passkey verwijderen is niet gelukt"
+    },
+    "forgot": {
+      "title": "Wachtwoord vergeten",
+      "intro": "Vul het e-mailadres van je account in. We sturen je een link om een nieuw wachtwoord te kiezen.",
+      "submit": "Stuur de link",
+      "sent": "Als er een account met dit adres is, is een link om een nieuw wachtwoord te kiezen onderweg. Hij werkt een uur.",
+      "back": "Terug naar inloggen"
+    },
+    "reset": {
+      "title": "Kies een wachtwoord",
+      "newPassword": "Nieuw wachtwoord",
+      "help": "Minstens 12 tekens.",
+      "repeat": "Herhaal het wachtwoord",
+      "mismatch": "De wachtwoorden zijn niet hetzelfde",
+      "submit": "Wachtwoord opslaan",
+      "done": "Je wachtwoord is opgeslagen. Log er nu mee in.",
+      "signIn": "Inloggen",
+      "invalidLink": "Deze link klopt niet of is verlopen. Vraag een nieuwe aan via de inlogpagina."
     }
   }
 }

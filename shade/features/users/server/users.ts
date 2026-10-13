@@ -1,4 +1,4 @@
-import { tables } from '../../../platform/db'
+import { tables, type DbOrTx } from '../../../platform/db'
 import { AdminLocale, ChangePasswordInput, CreateApiTokenInput, SetOwnLocaleInput, CreateUserInput, LoginInput, PasswordConfirmInput, TwoFactorCodeInput, UpdateUserInput, UserListQuery, type Actor, type ApiToken, type ApiTokenScope, type CreatedApiToken, type LoginResponse, type TwoFactorSetup, type User } from '../shared/auth'
 import type { Paginated } from '../../../platform/common'
 import { APIError } from 'better-auth/api'
@@ -451,6 +451,17 @@ export async function updateUser(ctx: ServiceContext, id: string, input: UpdateU
 }
 
 /**
+ * Sets a user's password without asking for the current one (an admin's "Set password", an emailed link): stores
+ * the hash as Better Auth's credential and ends every session of the user. Callers check who may do this.
+ */
+export async function setPasswordOf(tx: DbOrTx, userId: string, newPassword: string): Promise<void> {
+  const passwordHash = await hashPassword(newPassword)
+  const updated = await tx.update(tables.authAccounts).set({ password: passwordHash, updatedAt: new Date() }).where(credential(userId)).returning({ id: tables.authAccounts.id })
+  if (!updated.length) await tx.insert(tables.authAccounts).values({ accountId: userId, providerId: 'credential', userId, password: passwordHash })
+  await tx.delete(tables.authSessions).where(eq(tables.authSessions.userId, userId))
+}
+
+/**
  * Deletes a user account for good (GDPR erasure; known issue 2.7).
  * - Permission: `users.manage`. NOT_FOUND for unknown id. You cannot delete yourself (CONFLICT).
  * - **Never removes the last admin**: the active admins are locked as in `updateUser`; deleting the last one is a
@@ -519,12 +530,7 @@ export async function changePassword(
       throw error
     }
   } else {
-    const passwordHash = await hashPassword(newPassword)
-    await ctx.db.transaction(async (tx) => {
-      const updated = await tx.update(tables.authAccounts).set({ password: passwordHash, updatedAt: new Date() }).where(credential(targetId)).returning({ id: tables.authAccounts.id })
-      if (!updated.length) await tx.insert(tables.authAccounts).values({ accountId: targetId, providerId: 'credential', userId: targetId, password: passwordHash })
-      await tx.delete(tables.authSessions).where(eq(tables.authSessions.userId, targetId))
-    })
+    await ctx.db.transaction(tx => setPasswordOf(tx, targetId, newPassword))
   }
   await recordAudit(ctx.db, ctx, {
     action: 'users.password',

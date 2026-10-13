@@ -81,6 +81,16 @@ async function resetTwoFactor(user: User) {
   }
 }
 
+/** Emails a link to choose a password, valid for seven days (known issue 3.5). */
+async function invite(user: User) {
+  try {
+    await $fetch(`/api/users/${user.id}/invite`, { method: 'POST' })
+    toast.add({ title: t('users.list.invited', { email: user.email }), color: 'success' })
+  } catch (error) {
+    toast.add({ title: t('users.list.inviteFailed'), description: apiErrorMessage(error), color: 'error' })
+  }
+}
+
 /** Deletes the account for good (GDPR erasure). Their work stays; the API refuses yourself and the last admin. */
 async function remove(user: User) {
   const ok = await confirm({
@@ -120,6 +130,9 @@ function rowActions(user: User): DropdownMenuItem[] {
         passwordOpen.value = true
       }
     },
+    ...(user.role !== 'ai' && user.active && !isMe
+      ? [{ label: t('users.list.actions.invite'), icon: 'i-lucide-send', onSelect: () => invite(user) }]
+      : []),
     ...(user.twoFactorEnabled && !isMe
       ? [{ label: t('users.list.actions.resetTwoFactor'), icon: 'i-lucide-shield-off', onSelect: () => resetTwoFactor(user) }]
       : []),

@@ -136,6 +136,18 @@ CSRF).
 - Users without a password cannot sign in until an admin sets one (or they add a passkey, which needs a session
   first).
 
+**Forgot your password** (known issue 3.5)
+- The sign-in page links to *Forgot your password?* (`/forgot-password`): the editor enters their address and
+  always sees the same answer ("If an account has this address, a link … is on its way"), so the page never tells
+  whether an account exists. Active editors and admins (not AI users, not inactive ones) get an email, in their
+  admin language, with a link to `/reset-password?token=…` that works once, for an hour.
+- On `/reset-password` they choose a new password (twice, at least 12 characters). Saving ends every session of
+  the account and removes all its links; a used, expired or made-up link shows "This link is invalid or has
+  expired".
+- The token is random; only its SHA-256 is stored, in `auth_verifications` under `shade-password:`.
+- Both routes (`POST /api/auth/forgot-password`, `POST /api/auth/reset-password`) have the sign-in rate limit.
+  Audit: `users.password` "Asked for a password reset link" and "Set own password with an emailed link".
+
 **Rate limits**
 - Password sign-in, the code step and passkey sign-in each allow 10 attempts per IP address per 15 minutes
   (separate budgets; a passkey sign-in counts once for its options step and once for its check).
@@ -198,8 +210,8 @@ A password change re-issues the session but is not recorded as a sign-in.
 
 ## Open points
 
-- **No forgot-password flow** for editors; recovery depends on another admin. A sole admin who loses their
-  password needs server access (`create-admin` makes a new admin; it does not reset a password).
+- **Password links need email.** Without email set up, *Forgot your password?* sends nothing, and a sole admin
+  who loses their password still needs server access (`create-admin`).
 - Possibly an extra `users.login` entry when turning two-factor on: confirming the first code makes Better Auth
   issue a fresh session (the test notes this), and the session hook audits every new session except after a
   password change. Not verified.
