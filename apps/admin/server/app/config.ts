@@ -44,6 +44,8 @@ const Env = z.object({
   MIGRATIONS_DIR: z.string().default('../../shade/platform/db/migrations'),
   /** One folder per plugin (`<PLUGINS_DIR>/<name>/migrations`). The image copies their migrations to /app/plugins. */
   PLUGINS_DIR: z.string().default('../../shade/plugins'),
+  /** SHADE's own browser tests only: also load `TEST_PLUGINS` (a consent category for the site's banner test). */
+  SHADE_TEST_PLUGINS: bool.default(false),
   DEPLOY_DEBOUNCE_MS: z.coerce.number().int().min(0).default(30_000),
   /** A steady stream of changes still deploys this long after the first one (at least the debounce). */
   DEPLOY_MAX_WAIT_MS: z.coerce.number().int().min(0).default(120_000),

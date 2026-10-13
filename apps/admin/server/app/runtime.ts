@@ -20,7 +20,7 @@ import {
 } from '@shadecms/shade/core'
 import { createDb, type Database } from '@shadecms/shade/db'
 import { loadPlugins, startPluginJobs, type LoadedPlugins } from '@shadecms/shade/plugins'
-import { PLUGINS } from '@shadecms/shade/plugins/catalog'
+import { PLUGINS, TEST_PLUGINS } from '@shadecms/shade/plugins/catalog'
 import type { Config } from './config'
 import { baseContext } from './http/context'
 
@@ -103,7 +103,7 @@ export function createRuntime(config: Config): Runtime {
       return deploy
     },
     plugins() {
-      plugins ??= loadPlugins(PLUGINS, {
+      plugins ??= loadPlugins(config.SHADE_TEST_PLUGINS ? [...PLUGINS, ...TEST_PLUGINS] : PLUGINS, {
         db,
         // Only the admin role migrates, like core.
         migrate: config.MIGRATE_ON_START && config.serveAdmin,
