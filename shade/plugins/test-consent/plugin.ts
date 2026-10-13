@@ -1,4 +1,4 @@
-import { definePlugin } from '../../platform/plugins'
+import { definePlugin } from '../../plugin-sdk/server'
 
 /**
  * For SHADE's own browser tests only: one consent category, nothing else, so the site's consent banner can be tested

@@ -114,6 +114,8 @@ shape.
 
 ## Consequences
 - Plugins depend on one entry; what it exports is a promise to plugin authors and changes deliberately.
+  `shade/plugin-sdk/sdk.test.ts` lists every exported name. Plugins inside this repository import it by relative
+  path (`plugin-sdk/`), like all code inside `shade/`; the package entries are for code outside it.
 - `apps/admin/server/app/routes/admin/*.ts` disappears into the features; their tests move with them.
 - The developer docs (`docs/3.developers/1.architecture.md`, `3.plugins.md`) describe the SDK and the new shape.
 

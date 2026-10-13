@@ -15,6 +15,7 @@
     "plugins/*/site",
     "plugins/site.ts",
     "features/*/site",
-    "exports/site.ts"
+    "exports/site.ts",
+    "plugin-sdk/site.ts"
   ]
 }

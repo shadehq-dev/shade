@@ -1,0 +1,45 @@
+/*
+ * The plugin SDK (`@shadecms/shade/plugin`, decision 0031): everything a plugin's manifest and `server/` part may
+ * use from core. Plugins import this and their own folder, nothing else of core; lint and `sdk.test.ts` check it.
+ * What is exported here is a promise to plugin authors: add or remove names deliberately, with the plugins guide.
+ */
+export * from './shared'
+
+// The manifest.
+export {
+  definePlugin,
+  type HttpMethod,
+  type PluginAction,
+  type PluginGuard,
+  type PluginMcpTool,
+  type PluginRequest,
+  type PluginRoute,
+  type PluginSidebarEntry,
+  type ShadePlugin
+} from '../platform/plugins/define'
+
+// Services: context, permissions, errors, audit, hooks.
+export type { ServiceContext } from '../platform/context'
+export { assertCan } from '../platform/permissions'
+export { ShadeError, conflict, forbidden, isShadeError, notFound, parseInput, unauthorized, validation } from '../platform/errors'
+export { recordAudit, SYSTEM_ACTOR_ID } from '../features/audit/server/audit'
+export type { HookHandler, HookName, HookPayloads } from '../platform/hooks'
+export { likePattern, normalizeUuid, pageOf, toIso, toIsoOrNull } from '../platform/service-helpers'
+
+// The database: the plugin's own tables use these columns; `tables` holds core's and the collections' tables.
+export { tables, type DbOrTx } from '../platform/db'
+export { createdAt, id } from '../platform/db/columns'
+
+// Content and publishing.
+export { listPublicEntries } from '../features/entries/server/collections'
+export type { PublishCheck } from '../features/entries/server/publish-checks'
+export type { DataSource } from '../features/data/server/sources'
+export { itemPathsOf } from '../features/publishing/server/items'
+export { readSiteSettings } from '../features/settings/server/settings'
+export { getPluginSettings } from '../features/plugins/server/plugins'
+
+// Foundation services (decision 0012).
+export { languageGroups, sendEmail } from '../features/email/server/email'
+export { cancelPayment, createCheckout, getPaymentById, refundPayment } from '../features/payments/server/payments'
+export { availableSlots, cancelBooking, ensureCalendar, reserveSlot, updateCalendar } from '../features/scheduling/server/scheduling'
+export { addDays, localParts, zonedInstant } from '../features/scheduling/server/time'

@@ -1,0 +1,16 @@
+/*
+ * The plugin SDK's test harness (`@shadecms/shade/plugin/testing`, decision 0031): a test database and the switches
+ * a plugin's tests set up core with. Tests drive core's services through the public core entry
+ * (`@shadecms/shade/core`); the rest of core stays out of reach for them too.
+ */
+// Core's blocks register themselves, as in the running server: pages built in tests can use them.
+import '../blocks'
+
+export { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../platform/db/testing'
+export { noopHooks } from '../platform/hooks'
+export { createVault } from '../platform/vault'
+export { registerCollectionActions, resetPermissions } from '../platform/permissions'
+export { builtinCollections, clearCollections, registerCollections } from '../features/entries/shared'
+export { isPluginOn, loadPlugins, setPluginSwitch, validatePlugin } from '../platform/plugins'
+export type { EmailDriver } from '../features/email/server/drivers/types'
+export type { PaymentProvider } from '../features/payments/server/providers/types'
