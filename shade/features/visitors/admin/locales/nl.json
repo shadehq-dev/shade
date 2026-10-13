@@ -17,7 +17,8 @@
       "name": "Naam",
       "email": "E-mail",
       "status": "E-mailadres",
-      "since": "Sinds"
+      "since": "Sinds",
+      "sessions": "Ingelogd"
     },
     "delete": {
       "label": "Account van {name} verwijderen",
@@ -26,6 +27,19 @@
       "confirm": "Account verwijderen",
       "done": "Account verwijderd",
       "failed": "Het account kon niet worden verwijderd"
+    },
+    "sessions": "Niet ingelogd | Op 1 apparaat | Op {count} apparaten",
+    "help": {
+      "menu": "Acties voor {name}",
+      "resend": "Bevestigingsmail opnieuw sturen",
+      "resent": "Bevestigingsmail opnieuw gestuurd",
+      "confirm": "Adres met de hand bevestigen",
+      "confirmed": "Adres bevestigd",
+      "rename": "Naam wijzigen",
+      "renamed": "Naam gewijzigd",
+      "signOut": "Overal uitloggen",
+      "signedOut": "Overal uitgelogd",
+      "failed": "Dat is niet gelukt"
     }
   }
 }

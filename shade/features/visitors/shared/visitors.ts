@@ -11,6 +11,8 @@ export const Visitor = z.object({
   name: z.string(),
   email: z.string(),
   emailVerified: z.boolean(),
+  /** Sessions that have not expired: where they are signed in. */
+  sessions: z.number().int(),
   createdAt: Timestamp
 })
 export type Visitor = z.infer<typeof Visitor>
@@ -24,6 +26,13 @@ export type VisitorAccountSettings = z.infer<typeof VisitorAccountSettings>
 export interface VisitorAccountSettingsView extends VisitorAccountSettings {
   emailReady: boolean
 }
+
+/** What an admin may change for a visitor: a typo in the name, or confirming the address by hand. */
+export const UpdateVisitorInput = z.object({
+  name: z.string().trim().min(1).max(120).optional(),
+  emailVerified: z.literal(true).optional()
+})
+export type UpdateVisitorInput = z.infer<typeof UpdateVisitorInput>
 
 export const VisitorListQuery = ListQuery.pick({ page: true, perPage: true, search: true })
 export type VisitorListQuery = z.infer<typeof VisitorListQuery>
