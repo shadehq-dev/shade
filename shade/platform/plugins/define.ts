@@ -57,6 +57,7 @@ export interface PluginRoute {
   /** Keep the raw request body in `request.rawBody` (form-encoded webhooks, signature checks). */
   rawBody?: boolean
   /** Parse input with a schema, call the plugin's service, return JSON. Same rules as core routes. */
+  /** Its answer is sent as JSON; a `Response` is sent as it is (a small HTML page, a file). */
   handler: (ctx: ServiceContext, request: PluginRequest) => Promise<unknown>
 }
 

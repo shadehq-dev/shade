@@ -119,14 +119,16 @@ export async function availableSlots(ctx: ServiceContext, calendarId: string, qu
   const open = candidates.filter(slot => slot.start.getTime() >= earliest)
   if (!open.length) return []
 
+  // A booking keeps its buffer free on both sides: it blocks the slots that start or end within it.
+  const buffer = settings.bufferMinutes * 60_000
   const taken = await ctx.db.select().from(tables.calendarBookings).where(and(
     eq(tables.calendarBookings.calendarId, calendar.id),
     ne(tables.calendarBookings.status, 'canceled'),
-    lt(tables.calendarBookings.startsAt, open[open.length - 1]!.end),
-    gt(tables.calendarBookings.endsAt, open[0]!.start)
+    lt(tables.calendarBookings.startsAt, new Date(open[open.length - 1]!.end.getTime() + buffer)),
+    gt(tables.calendarBookings.endsAt, new Date(open[0]!.start.getTime() - buffer))
   ))
   return open.flatMap((slot) => {
-    const overlapping = taken.filter(booking => booking.startsAt < slot.end && booking.endsAt > slot.start).length
+    const overlapping = taken.filter(booking => booking.startsAt.getTime() < slot.end.getTime() + buffer && booking.endsAt.getTime() > slot.start.getTime() - buffer).length
     const left = settings.capacity - overlapping
     return left > 0 ? [{ start: slot.start.toISOString(), end: slot.end.toISOString(), left }] : []
   })
@@ -155,11 +157,12 @@ export async function reserveSlot(
     if (!slot || start.getTime() < now.getTime() + settings.noticeMinutes * 60_000 || date > addDays(today, settings.daysAhead)) {
       throw conflict('This time cannot be booked')
     }
+    const buffer = settings.bufferMinutes * 60_000
     const [taken] = await tx.select({ value: count() }).from(tables.calendarBookings).where(and(
       eq(tables.calendarBookings.calendarId, row!.id),
       ne(tables.calendarBookings.status, 'canceled'),
-      lt(tables.calendarBookings.startsAt, slot.end),
-      gt(tables.calendarBookings.endsAt, slot.start)
+      lt(tables.calendarBookings.startsAt, new Date(slot.end.getTime() + buffer)),
+      gt(tables.calendarBookings.endsAt, new Date(slot.start.getTime() - buffer))
     ))
     if ((taken?.value ?? 0) >= settings.capacity) throw conflict('This time is fully booked')
     const [booking] = await tx.insert(tables.calendarBookings)

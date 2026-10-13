@@ -41,7 +41,6 @@ UI wording, missing filters, test gaps, stale comments and edge cases. They are 
 | Feature | Points | Feature | Points |
 | --- | --- | --- | --- |
 | [AI assistants](features/ai.md#open-points) | 1 | [Plugins](features/plugins.md#open-points) | 1 |
-| [Appointments](features/appointments.md#open-points) | 1 | [Scheduling](features/scheduling.md#open-points) | 1 |
 | [Collections](features/collections.md#open-points) | 3 | [Shop](features/shop.md#open-points) | 3 |
 | [Consent banner](features/consent.md#open-points) | 1 | [The website](features/website.md#open-points) | 1 |
 | [Drafts and history](features/versions.md#open-points) | 1 | [Theme and settings](features/theme.md#open-points) | 1 |
@@ -229,3 +228,6 @@ Items keep their numbers when they are fixed, so references to them stay valid.
 - Section 5, Media: a list view and sorting in the library; replacing a file in place; cropping an image.
 - Section 5, Visitor accounts: admins can resend the confirmation, confirm an address by hand, correct a name and
   sign a visitor out everywhere; the list shows where they are signed in.
+- Section 5, Appointments and Scheduling: visitors cancel their own appointment with a signed link from their
+  confirmation email; free time (a buffer) around every booking; holds documented as not needed (a booking is
+  atomic at sending).

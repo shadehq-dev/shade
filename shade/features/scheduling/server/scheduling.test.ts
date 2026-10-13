@@ -115,11 +115,20 @@ describe.skipIf(!TEST_DATABASE_URL)('scheduling', () => {
     const { id } = await calendar()
     await expect(updateCalendar(ctx(), id, { week: [[{ from: '09:00', to: '11:00' }, { from: '10:00', to: '12:00' }], [], [], [], [], [], []] }, now)).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'week.0' }] })
     // Saved by an older version: 10:00 lies in both periods, but is one slot.
-    await test.db.update(tables.calendars).set({ settings: { slotMinutes: 60, capacity: 1, week: [[{ from: '09:00', to: '11:00' }, { from: '10:00', to: '12:00' }], [], [], [], [], [], []], closed: [], noticeMinutes: 0, daysAhead: 14 } }).where(eq(tables.calendars.id, id))
+    await test.db.update(tables.calendars).set({ settings: { slotMinutes: 60, capacity: 1, bufferMinutes: 0, week: [[{ from: '09:00', to: '11:00' }, { from: '10:00', to: '12:00' }], [], [], [], [], [], []], closed: [], noticeMinutes: 0, daysAhead: 14 } }).where(eq(tables.calendars.id, id))
     expect((await availableSlots(ctx(), id, { from: '2026-10-19', to: '2026-10-19' }, now)).map(slot => slot.start)).toEqual(['2026-10-19T07:00:00.000Z', '2026-10-19T08:00:00.000Z', '2026-10-19T09:00:00.000Z'])
 
     const saved = await updateCalendar(ctx(), id, { closed: [{ date: '2026-10-01', note: 'Voorbij' }, { date: '2026-10-12', note: 'Vandaag' }, { date: '2026-12-25', note: 'Kerst' }] }, now)
     expect(saved.settings.closed.map(day => day.date)).toEqual(['2026-10-12', '2026-12-25'])
+  })
+
+  it('keeps the buffer free around every booking', async () => {
+    const { id } = await calendar(1)
+    await updateCalendar(ctx(), id, { slotMinutes: 30, capacity: 1, bufferMinutes: 30, week: [[{ from: '09:00', to: '12:00' }], [], [], [], [], [], []], noticeMinutes: 0, daysAhead: 14 }, now)
+    // 10:00 booked: 09:30 and 10:30 are inside its half-hour buffer; 09:00 and 11:00 are free.
+    await reserveSlot(ctx(), { calendarId: id, start: '2026-10-19T08:00:00.000Z', source: 'appointments', reference: 'b1' }, now)
+    expect((await availableSlots(ctx(), id, { from: '2026-10-19', to: '2026-10-19' }, now)).map(slot => slot.start)).toEqual(['2026-10-19T07:00:00.000Z', '2026-10-19T09:00:00.000Z', '2026-10-19T09:30:00.000Z'])
+    await expect(reserveSlot(ctx(), { calendarId: id, start: '2026-10-19T08:30:00.000Z', source: 'appointments', reference: 'b2' }, now)).rejects.toMatchObject({ code: 'CONFLICT' })
   })
 
   it('keeps a plugin to its own calendar and bookings, and writes in its transaction', async () => {

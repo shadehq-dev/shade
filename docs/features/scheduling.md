@@ -85,13 +85,13 @@ bookable date is shown. Booking goes through `POST /api/visitor/appointments/boo
 |---|---|---|---|
 | `slotMinutes` | length of one slot | whole minutes, 5–480 | 30 |
 | `capacity` | bookings that fit in one slot | 1–100 | 1 |
+| `bufferMinutes` | time kept free before and after every booking ("Free time around each booking (minutes)") | 0–240 | 0 |
 | `week` | opening periods per weekday, Monday first | exactly 7 days, max 4 periods per day; times `HH:MM`, `from` before `to`; periods of one day may not overlap | all days closed |
 | `closed` | closed dates with a note | max 366 dates; note max 100 characters; dates that have passed are dropped on save | none |
 | `noticeMinutes` | minimum time between now and a slot's start | 0–43,200 (30 days) | 120 |
 | `daysAhead` | how many days ahead slots can be booked | 1–365 | 60 |
 
-Settings that break these rules are refused with a VALIDATION error. There are no buffers between slots and no
-other settings.
+Settings that break these rules are refused with a VALIDATION error. There are no other settings.
 
 **How free slots are computed** (`availableSlots`):
 - The query is two local dates (`from`, `to`, in the site's time zone); `to` may not be before `from`. The range is
@@ -121,7 +121,10 @@ a change.
 - The calendar row is locked for the duration of the check and insert, so concurrent requests for the last place
   cannot both succeed.
 - The calendar must belong to the plugin reserving (`source`); another plugin gets VALIDATION.
-- A booking is confirmed at once. There are no temporary holds and nothing expires.
+- A booking is confirmed at once, so there are no temporary holds: a time taken while someone else fills in the form
+  is refused when they send it ("That time was just booked. Please choose another."), and nothing expires.
+- With `bufferMinutes`, a booking also blocks the slots that start or end within its buffer, in the free slots and
+  when reserving.
 - It runs in `ctx.db`'s transaction when that is one: a plugin reserves the slot and stores its record together,
   so a failure leaves neither.
 
@@ -199,5 +202,4 @@ reader's language by the plugin.
 
 ## Open points
 
-- **Not built:** buffers between slots and temporary holds (a slot held while a visitor fills in the form, expiring
-  later). Bookings are confirmed immediately.
+None known.

@@ -27,6 +27,8 @@ export const StoredCalendarSettings = z.object({
   slotMinutes: z.number().int().min(5).max(480).default(30),
   /** Bookings that fit in one slot. */
   capacity: z.number().int().min(1).max(100).default(1),
+  /** Minutes kept free before and after every booking (cleaning up, travel): slots that close in are not offered. */
+  bufferMinutes: z.number().int().min(0).max(240).default(0),
   /** Opening periods per weekday, Monday first. */
   week: z.array(z.array(OpeningPeriod).max(4)).length(7).default([[], [], [], [], [], [], []]),
   /** Days it is closed although the week says open (holidays). */
