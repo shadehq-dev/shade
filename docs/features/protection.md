@@ -85,6 +85,7 @@ into blocks of the window length (e.g. 12:00–12:10), and the count starts agai
 | --- | --- | --- | --- |
 | `POST /api/auth/login` (editor sign-in) | 10 | 15 min | IP |
 | `POST /api/auth/two-factor` (editor two-factor code) | 10 | 15 min | IP (separate budget from login) |
+| `/api/auth/passkey/generate-authenticate-options`, `/api/auth/passkey/verify-authentication` (editor passkey sign-in) | 10 | 15 min | IP (a budget each) |
 | `POST/GET /api/mcp` (MCP server) | 120 | 1 min | API token |
 | `POST /api/visitor/forms/:id/submit` (form builder) | 5 | 10 min | IP |
 | `POST /api/visitor/analytics/hit` (page views) | 120 | 1 min | IP |
@@ -257,8 +258,6 @@ There is no scheduled cleanup job. Old rows go away as a side effect:
   passes that check (the honeypot and rate limit still apply).
 - **Visitor accounts use Better Auth's limiter** (30 requests per 60 s), not SHADE's Postgres one. Which storage it
   uses (likely per-process memory, so not shared across several `public` processes) was not verified.
-- **Editor auth endpoints reached directly** (`/api/auth/passkey/*`, via `PUBLIC_AUTH_PATHS`) have no SHADE rate
-  limit; Better Auth's own rate limit is not configured for editors, and its default behaviour was not verified.
 - **The payment webhook has no rate limit or signature.** Re-fetching from Mollie protects the data, but every call
   costs an outgoing request to Mollie.
 - **The `webhook` route option is unused** by any plugin in the catalog; it is tested only through a test route.

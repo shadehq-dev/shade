@@ -137,7 +137,8 @@ CSRF).
   first).
 
 **Rate limits**
-- Password sign-in and the code step each allow 10 attempts per IP address per 15 minutes (separate budgets).
+- Password sign-in, the code step and passkey sign-in each allow 10 attempts per IP address per 15 minutes
+  (separate budgets; a passkey sign-in counts once for its options step and once for its check).
   Over the limit the API answers 429 *Too many requests. Try again later.* with `Retry-After`. Malformed requests
   are refused before they count. See [Request protection](protection.md).
 
@@ -167,7 +168,8 @@ A password change re-issues the session but is not recorded as a sign-in.
 - HTTP: `apps/admin/server/app/routes/admin/auth.ts` and `apps/admin/server/app/http/auth.ts`
   (`contextFromSession`, `forwardAuthHeaders`, `withSession`). Routes (admin role only):
   - `POST /api/auth/login`, `POST /api/auth/two-factor` (rate limited), `POST /api/auth/logout`, `GET /api/auth/me`
-  - `GET|POST /api/auth/passkey/*` (Better Auth's handler)
+  - `GET|POST /api/auth/passkey/*` (Better Auth's handler; `generate-authenticate-options` and
+    `verify-authentication` rate limited first)
   - `POST /api/account/password`, `POST /api/account/two-factor/start|confirm|disable`
   - `POST /api/users/:id/reset-two-factor` (`apps/admin/server/app/routes/admin/users.ts`)
 - Tables (`shade/features/users/server/users.sql.ts`): `users` (`two_factor_enabled`, `last_login_at`),
@@ -196,16 +198,14 @@ A password change re-issues the session but is not recorded as a sign-in.
 
 ## Open points
 
-- **Passkey sign-in is not covered by SHADE's rate limit**; it goes to Better Auth's handler. Better Auth's own
-  rate limiting is not configured for editors (the visitors' instance sets it explicitly), so it falls back to
-  Better Auth's defaults, which were not checked.
 - **No forgot-password flow** for editors; recovery depends on another admin. A sole admin who loses their
   password needs server access (`create-admin` makes a new admin; it does not reset a password).
 - Possibly an extra `users.login` entry when turning two-factor on: confirming the first code makes Better Auth
   issue a fresh session (the test notes this), and the session hook audits every new session except after a
   password change. Not verified.
-- The sign-in rate limit itself has no route-level test (only the generic limiter in
-  `apps/admin/server/app/http/protection.test.ts`). Admin password reset and two-factor reset have no e2e test.
+- The password and code sign-in rate limits have no route-level test (only the generic limiter in
+  `apps/admin/server/app/http/protection.test.ts`); passkey sign-in's has one
+  (`apps/admin/server/app/routes/admin/auth.test.ts`). Admin password reset and two-factor reset have no e2e test.
 - Passkeys can't be renamed after adding them (Better Auth has an endpoint for it, but there is no UI).
 - Wording: the login page says *Sign in*, the user menu says *Log out*.
 - How long the "pending two-factor" cookie lives and how long the code-step lock lasts are Better Auth defaults,
