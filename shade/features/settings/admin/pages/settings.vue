@@ -250,6 +250,9 @@ async function onSubmit(event: FormSubmitEvent<SiteSettings>) {
           </UPageCard>
         </UForm>
 
+        <!-- Saved on its own: other sites showing this content (decision 0041). -->
+        <FrontendsCard />
+
         <!-- Saved on its own: how long personal data is kept (decision 0026). -->
         <RetentionSettings />
       </div>

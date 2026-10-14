@@ -1,0 +1,27 @@
+import * as z from 'zod'
+
+/*
+ * More than one frontend (decision 0041): sites besides SHADE's own (`SITE_URL`) that show its content. Their visitors
+ * may use the visitor routes (forms, page views, accounts), and publishing calls their deploy webhooks too.
+ */
+
+export interface Frontend {
+  id: string
+  name: string
+  /** `https://app.example.com`: visitor routes accept browsers from here. */
+  origin: string
+  /** Called (POST) when the site rebuilds; null when this frontend reads the API live. */
+  deployWebhookUrl: string | null
+  lastDeploy: { at: string, ok: boolean, error: string | null } | null
+  createdAt: string
+}
+
+const message = 'Use an address such as https://www.example.com'
+
+export const FrontendInput = z.object({
+  name: z.string().trim().min(1, 'Required').max(80),
+  /** The frontend's address; only its origin is kept. */
+  address: z.url({ protocol: /^https?$/, message }).max(500),
+  deployWebhookUrl: z.url({ protocol: /^https?$/, message }).max(2000).nullable().default(null)
+})
+export type FrontendInput = z.infer<typeof FrontendInput>

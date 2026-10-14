@@ -1,3 +1,4 @@
+import { deployFrontends } from './frontends'
 import { eq } from 'drizzle-orm'
 import { tables, type Database } from '../../../platform/db'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
@@ -63,6 +64,8 @@ export function createDeployTrigger(options: DeployTriggerOptions): DeployTrigge
   let running: Promise<void> = Promise.resolve()
 
   async function call(burst: string[], requestedById: string | null): Promise<void> {
+    // Other frontends rebuild too (decision 0041); their outcome is kept on each frontend.
+    await deployFrontends(db, fetchImpl)
     const url = (await readSiteSettings(db)).deployWebhookUrl
     if (!url) return
     const [row] = await db.insert(tables.deploys).values({ reasons: burst, requestedById }).returning({ id: tables.deploys.id })

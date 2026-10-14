@@ -122,6 +122,25 @@
       "memberUnpublish": "It is taken off the site when the release goes live.",
       "openRelease": "Open the release",
       "removeFromRelease": "Remove from release"
+    },
+    "frontends": {
+      "title": "Other frontends",
+      "description": "Other sites that show this content, for example an app built in another framework. Their visitors can use forms, page views and accounts, and each rebuild of the site also calls their deploy webhook.",
+      "none": "Only this website.",
+      "add": "Add a frontend",
+      "name": "Name",
+      "address": "Address",
+      "webhook": "Deploy webhook",
+      "webhookHelp": "Optional: called when content changes, like the website's own. Leave empty for a site that reads the API live.",
+      "saved": "Saved",
+      "saveFailed": "Could not save the frontend",
+      "edit": "Change {name}",
+      "remove": "Remove {name}",
+      "removeTitle": "Remove {name}?",
+      "removeDescription": "Its visitors can no longer use forms, page views or accounts, and it is no longer rebuilt.",
+      "deployed": "Rebuilt {when}",
+      "deployFailed": "Rebuild failed {when}",
+      "noWebhook": "No deploy webhook"
     }
   }
 }

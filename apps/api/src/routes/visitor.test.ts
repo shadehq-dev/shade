@@ -51,4 +51,15 @@ describe.skipIf(!TEST_DATABASE_URL)('visitor routes', () => {
     expect(res.status).toBe(401)
     expect(res.headers.get('access-control-allow-credentials')).toBe('true')
   })
+
+  it('lets browsers on the site and on the listed frontends call the visitor routes, and no others (decision 0041)', async () => {
+    await test.db.insert(tables.frontends).values({ name: 'App', origin: 'https://app.example.test' })
+    const preflight = (origin: string) => app().request('/api/v1/visitor/forms/x/submit', {
+      method: 'OPTIONS',
+      headers: { 'origin': origin, 'access-control-request-method': 'POST', 'x-forwarded-for': '203.0.113.20' }
+    })
+    expect((await preflight('https://www.example.test')).headers.get('access-control-allow-origin')).toBe('https://www.example.test')
+    expect((await preflight('https://app.example.test')).headers.get('access-control-allow-origin')).toBe('https://app.example.test')
+    expect((await preflight('https://evil.example')).headers.get('access-control-allow-origin')).toBeNull()
+  })
 })
