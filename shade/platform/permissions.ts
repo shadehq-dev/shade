@@ -82,13 +82,38 @@ export function listActions(): string[] {
 }
 
 /**
+ * Custom roles by key (decision 0036): the actions each allows. Set from the database by the API, and by the admin
+ * for the signed-in user's own role.
+ */
+const customGrants = new Map<string, Set<string>>()
+const customNames = new Map<string, string>()
+
+/** Replaces the custom roles. Actions that are not registered (a removed plugin) are simply never granted. */
+export function setCustomRoles(roles: readonly { key: string, name?: string, actions: readonly string[] }[]): void {
+  customGrants.clear()
+  customNames.clear()
+  for (const role of roles) {
+    customGrants.set(role.key, new Set(role.actions))
+    customNames.set(role.key, role.name ?? role.key)
+  }
+}
+
+/** A custom role as last set (`setCustomRoles`), or null when unknown. */
+export function customRoleOf(key: string): { key: string, name: string, actions: string[] } | null {
+  const actions = customGrants.get(key)
+  return actions ? { key, name: customNames.get(key) ?? key, actions: [...actions] } : null
+}
+
+/**
  * True when `actor` may perform `action`. Anonymous (`null`) actors, unregistered actions and actions of plugins
  * that are off (decision 0011): false. A read token's actor (`readOnly`) gets only the `….read` actions of its
  * owner's role, so an admin's read token is not an admin on plugin token routes.
  */
-export function can(actor: Pick<Actor, 'role' | 'readOnly'> | null | undefined, action: Action): boolean {
+export function can(actor: Pick<Actor, 'role' | 'readOnly' | 'customRole'> | null | undefined, action: Action): boolean {
   if (!actor || !isAvailable(action)) return false
   if (actor.readOnly && !action.endsWith('.read')) return false
+  // An editor with a custom role has exactly its actions (decision 0036); an unknown role grants nothing.
+  if (actor.customRole && actor.role === 'editor') return registered.has(action) && (customGrants.get(actor.customRole)?.has(action) ?? false)
   return grants.get(actor.role)?.has(action) ?? false
 }
 
@@ -98,7 +123,7 @@ export function can(actor: Pick<Actor, 'role' | 'readOnly'> | null | undefined, 
  */
 export function assertCan(actor: Actor | null | undefined, action: Action): asserts actor is Actor {
   if (!actor) throw unauthorized()
-  if (!can(actor, action)) throw forbidden(`Your role (${actor.role}) may not perform "${action}"`)
+  if (!can(actor, action)) throw forbidden(`Your role (${actor.customRole && actor.role === 'editor' ? actor.customRole : actor.role}) may not perform "${action}"`)
 }
 
 /** Test helper: restores the core-only permission state. */
@@ -106,6 +131,8 @@ export function resetPermissions(): void {
   registered.clear()
   for (const action of CORE_ACTIONS) registered.add(action)
   for (const [role, actions] of Object.entries(ROLE_PERMISSIONS)) grants.set(role as Role, new Set(actions))
+  customGrants.clear()
+  customNames.clear()
 }
 
 /**

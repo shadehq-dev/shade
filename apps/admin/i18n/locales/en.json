@@ -38,6 +38,7 @@
       "media": "Media",
       "theme": "Theme",
       "users": "Users",
+      "roles": "Roles",
       "tokens": "API tokens",
       "settings": "Settings",
       "aiChanges": "AI changes",

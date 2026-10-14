@@ -110,7 +110,10 @@
       },
       "invite": "Uitnodiging sturen",
       "inviteHelp": "Een e-mail met een link om een wachtwoord te kiezen, zeven dagen geldig.",
-      "ownRole": "Je kunt je eigen rol niet wijzigen."
+      "ownRole": "Je kunt je eigen rol niet wijzigen.",
+      "customRole": "Eigen rol",
+      "customRoleHelp": "De acties ervan vervangen de standaardrechten van een redacteur. Beheer rollen op de pagina Rollen.",
+      "editorDefaults": "Standaard redacteur"
     },
     "passwordModal": {
       "title": "Wachtwoord instellen voor {name}",
@@ -216,6 +219,43 @@
       "done": "Je e-mailadres is nu {email}. Log voortaan daarmee in.",
       "invalid": "Deze link is ongeldig of verlopen. Vraag een nieuwe aan op je Account-pagina.",
       "toAdmin": "Naar het beheer"
+    },
+    "customRoles": {
+      "pageTitle": "Rollen",
+      "intro": "Eigen rollen geven redacteuren precies de acties die jij kiest, bijvoorbeeld \"Blogredacteur: alleen berichten\". Geef er een aan een redacteur op de pagina Gebruikers; die vervangt de standaardrechten van een redacteur.",
+      "none": "Nog geen eigen rollen. Redacteuren zonder rol hebben de standaardrechten.",
+      "new": "Nieuwe rol",
+      "editTitle": "{name} bewerken",
+      "name": "Naam",
+      "key": "Sleutel",
+      "keyHelp": "Gebruikt in het auditlog; kan later niet meer wijzigen.",
+      "description": "Omschrijving",
+      "actions": "Wat deze rol mag",
+      "adminOnly": "Gebruikers, rollen, API-tokens, het auditlog, site-instellingen en plugins blijven bij beheerders.",
+      "summary": "{actions} acties · {users} gebruikers",
+      "saved": "{name} is opgeslagen",
+      "saveFailed": "Kon de rol niet opslaan",
+      "deleteTitle": "{name} verwijderen?",
+      "deleteDescription": "Alleen een rol die niemand heeft kan weg.",
+      "deleteFailed": "Kon de rol niet verwijderen",
+      "areas": {
+        "pages": "Pagina's",
+        "media": "Media",
+        "theme": "Thema",
+        "settings": "Instellingen",
+        "deploy": "Deploys",
+        "redirects": "Doorverwijzingen"
+      },
+      "verbs": {
+        "read": "Bekijken",
+        "create": "Aanmaken",
+        "update": "Bewerken",
+        "publish": "Publiceren",
+        "delete": "Verwijderen",
+        "upload": "Uploaden",
+        "trigger": "Nu deployen",
+        "manage": "Beheren"
+      }
     }
   }
 }

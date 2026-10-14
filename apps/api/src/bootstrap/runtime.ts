@@ -7,6 +7,7 @@ import {
   createS3Storage,
   createVault,
   refreshPluginSwitch,
+  loadCustomRoles,
   listUploadedPluginRows,
   uploadedPluginOf,
   uploadedPluginsVersion,
@@ -154,6 +155,8 @@ export function createRuntime(config: Config): Runtime {
         uploadedVersion = version
       }
       await refreshPluginSwitch(db)
+      // Custom roles (decision 0036) follow the same rhythm: changes made by another process apply within seconds.
+      await loadCustomRoles(db)
       try {
         await sandbox.sync(uploadedRows.filter(row => isPluginOn(row.name)).map(row => ({ name: row.name, code: row.code })))
       } catch (error) {

@@ -41,11 +41,19 @@ export const SetOwnLocaleInput = z.object({ locale: AdminLocale })
 export type SetOwnLocaleInput = z.infer<typeof SetOwnLocaleInput>
 
 /** A user as returned by the API. Never includes the password hash. */
+/** A custom role's key (decision 0036): `blog-editor`. */
+export const RoleKey = z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/, 'Use lowercase letters, digits and dashes').min(2).max(40)
+
 export const User = z.object({
   id: Id,
   email: z.string(),
   name: z.string(),
   role: Role,
+  /**
+   * Editors only: their custom role (decision 0036), whose actions replace the editor defaults. `actions` lets the
+   * admin check permissions for the signed-in user (`useCan`).
+   */
+  customRole: z.object({ key: RoleKey, name: z.string(), actions: z.array(z.string()) }).nullable(),
   active: z.boolean(),
   /** Signs in with a code from an authenticator app after the password. */
   twoFactorEnabled: z.boolean(),
@@ -62,6 +70,8 @@ export const Actor = z.object({
   id: Id,
   role: Role,
   name: z.string(),
+  /** An editor's custom role key (decision 0036): `can` then checks that role's actions instead of the editor's. */
+  customRole: RoleKey.nullish(),
   /** Set for a read API token: only `….read` actions are allowed, whatever the owner's role (`can`). */
   readOnly: z.literal(true).optional()
 })
@@ -74,7 +84,9 @@ export const CreateUserInput = z.object({
   /** Optional: ai users and invite-style accounts have no password (API tokens only). */
   password: Password.optional(),
   /** Email an invitation to choose a password right away (decision 16). Only without a password, not for AI users. */
-  invite: z.boolean().optional()
+  invite: z.boolean().optional(),
+  /** Editors only: a custom role (decision 0036). */
+  customRole: RoleKey.nullable().optional()
 })
 export type CreateUserInput = z.infer<typeof CreateUserInput>
 
@@ -82,6 +94,8 @@ export const UpdateUserInput = z.object({
   email: Email.optional(),
   name: z.string().trim().min(1).max(120).optional(),
   role: Role.optional(),
+  /** Editors only: a custom role, or `null` for the editor defaults (decision 0036). */
+  customRole: RoleKey.nullable().optional(),
   active: z.boolean().optional()
 })
 export type UpdateUserInput = z.infer<typeof UpdateUserInput>

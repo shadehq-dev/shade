@@ -80,6 +80,8 @@ export function createEditorAuth(options: EditorAuthOptions) {
       modelName: 'users',
       additionalFields: {
         role: { type: 'string', required: true, input: false },
+        // Decision 0036: an editor's custom role, read into the session's actor.
+        customRole: { type: 'string', required: false, input: false },
         active: { type: 'boolean', required: true, defaultValue: true, input: false },
         lastLoginAt: { type: 'date', required: false, input: false }
       }
