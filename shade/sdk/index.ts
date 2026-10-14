@@ -1,3 +1,4 @@
+import type { PublicBlockType } from '../blocks/define'
 import type { DataResult } from '../features/data/shared/sources'
 import type { EntryFilter, PublicEntry } from '../features/entries/shared/entries'
 import type { PublicMedia, PublicPage, PublicPageSummary, PublicSiteData } from '../features/publishing/shared/public'
@@ -37,6 +38,8 @@ export interface ShadeClient {
   pages(): Promise<PublicPageSummary[]>
   /** Every redirect of the site (the build makes a redirect page for each). */
   redirects(): Promise<{ from: string, to: string, status: 301 | 302 }[]>
+  /** Every block type with its props as JSON Schema, to render block trees in another framework (decision 0041). */
+  blocks(): Promise<PublicBlockType[]>
   /** One published page by its slug in a language (`""` = home). Throws ShadeApiError 404 when missing. */
   page(slug: string, locale?: string): Promise<PublicPage>
   /** Media items by id (unknown ids are omitted), alt text in a language. */
@@ -106,6 +109,7 @@ export function createShadeClient(options: ShadeClientOptions): ShadeClient {
     site: locale => get<PublicSiteData>('/site', locale ? { locale } : {}),
     pages: () => get<PublicPageSummary[]>('/pages'),
     redirects: () => get<{ from: string, to: string, status: 301 | 302 }[]>('/redirects'),
+    blocks: () => get<PublicBlockType[]>('/blocks'),
     page: (slug, locale) => get<PublicPage>('/pages/by-slug', { slug, ...(locale ? { locale } : {}) }),
     media: (ids, locale) => ids.length ? get<PublicMedia[]>('/media', { ids: ids.join(','), ...(locale ? { locale } : {}) }) : Promise.resolve([]),
     preview: token => get<PublicPage>('/preview', { token }),
