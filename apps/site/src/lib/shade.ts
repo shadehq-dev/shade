@@ -1,6 +1,7 @@
 import '../plugins'
 import { SHADE_API_TOKEN, SHADE_API_URL } from 'astro:env/server'
 import type { RenderContext } from '@shadecms/shade/blocks'
+import { renderContext as shadeRenderContext } from '@shadecms/astro'
 import { toPublicForm, type BlockNode, type DataResult, type FormData, type PublicForm, type PublicPage, type PublicSiteData } from '@shadecms/shade/schema'
 import { createShadeClient, ShadeApiError } from '@shadecms/shade/sdk'
 import { dataBlocksIn } from './data-blocks'
@@ -69,21 +70,9 @@ export async function resolveForms(blocks: readonly BlockNode[], locale?: string
   return Object.fromEntries(entries.flat())
 }
 
-/** Render context for BlockRenderer: page media, page + global links, the items of its data blocks. */
+/** Render context for BlockRenderer (`renderContext` of `@shadecms/astro`): page media, links, the items of its data blocks. */
 export function renderContext(page: PublicPage, site: PublicSiteData, preview = false, data: Record<string, DataResult> = {}, forms: Record<string, PublicForm> = {}): RenderContext {
-  return {
-    forms,
-    media: page.media,
-    links: { ...site.links, ...page.links },
-    preview,
-    data,
-    pageId: page.id,
-    locale: page.locale,
-    alternates: page.alternates,
-    visitorAccounts: site.visitorAccounts,
-    blockTemplates: site.blockTemplates,
-    accountPath: page.locale === site.settings.languages.default ? '/account' : `/${page.locale}/account`
-  }
+  return shadeRenderContext(page, site, { preview, data, forms })
 }
 
 /**

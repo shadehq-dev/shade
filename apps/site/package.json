@@ -10,10 +10,10 @@
   },
   "dependencies": {
     "@astrojs/node": "^11.1.6",
+    "@shadecms/astro": "workspace:*",
     "@shadecms/client": "workspace:*",
     "@shadecms/shade": "workspace:*",
-    "astro": "^7.3.5",
-    "pagefind": "1.5.2"
+    "astro": "^7.3.5"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.10",

@@ -1,6 +1,8 @@
 import type { AstroIntegration } from 'astro'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
+// Loaded with the config: when the build is done Vite's module runner (which loaded this file) is closed.
+import { close, createIndex } from 'pagefind'
 
 /**
  * Site search (decisions 0012, 0020): after the build, Pagefind indexes the built pages into static files under
@@ -13,7 +15,6 @@ export function searchIndex(): AstroIntegration {
     name: 'shade-search-index',
     hooks: {
       'astro:build:done': async ({ dir, logger }) => {
-        const { createIndex, close } = await import('pagefind')
         const { index, errors } = await createIndex({})
         if (!index) throw new Error(`Pagefind could not start: ${errors.join(', ')}`)
         const outDir = fileURLToPath(dir)

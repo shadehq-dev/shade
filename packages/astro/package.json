@@ -1,0 +1,26 @@
+{
+  "name": "@shadecms/astro",
+  "private": true,
+  "type": "module",
+  "description": "SHADE for an Astro site: the shade() integration, the block components and the render helpers (decision 0042).",
+  "exports": {
+    ".": "./src/index.ts",
+    "./integration": "./src/integration.ts",
+    "./content-security": "./src/integrations/content-security.ts",
+    "./components": "./src/components.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@shadecms/client": "workspace:*",
+    "@shadecms/shade": "workspace:*",
+    "pagefind": "1.5.2"
+  },
+  "peerDependencies": {
+    "astro": "^7.3.5"
+  },
+  "devDependencies": {
+    "astro": "^7.3.5"
+  }
+}
