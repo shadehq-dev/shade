@@ -33,7 +33,9 @@ test('compares an older version of a page with the newest one, block by block', 
   expect(saved.ok()).toBe(true)
 
   await page.goto(`/pages/${id}`)
-  await page.getByRole('button', { name: 'History' }).click()
+  // Below 2xl (the tests run at 1280px) History is in the toolbar's menu.
+  await page.getByRole('button', { name: 'More actions' }).click()
+  await page.getByRole('menuitem', { name: 'History' }).click()
   const versions = page.getByTestId('version')
   await expect(versions).toHaveCount(2)
   // The newest version has nothing to compare with.
