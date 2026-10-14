@@ -1,0 +1,70 @@
+import { expect, test } from '@playwright/test'
+
+/** A day and time in the site's time zone (Europe/Amsterdam by default), `minutes` from now. */
+function inAmsterdam(minutes: number): { date: string, time: string } {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/Amsterdam', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+  }).formatToParts(new Date(Date.now() + minutes * 60_000)).map(part => [part.type, part.value]))
+  return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` }
+}
+
+/*
+ * Scheduled publishing (decision 0035): an editor schedules a page in the page editor's Inspector; the core job
+ * publishes it at that time (within about a minute), as them. A second schedule is canceled before it runs. Entries
+ * get the same form behind a button in the entry editor's bar.
+ */
+test('schedules a page to be published, and the job publishes it', async ({ page }) => {
+  test.setTimeout(240_000)
+  const created = await page.request.post('/api/pages', { data: { title: 'Winter sale', slug: `winter-sale-${Date.now()}` } })
+  const { id } = await created.json() as { id: string }
+
+  // In the Inspector's Page tab, next to the page's settings.
+  await page.goto(`/pages/${id}`)
+  await page.getByRole('tab', { name: 'Page' }).click()
+  const dialog = page.getByTestId('publish-schedule-section')
+  await expect(dialog.getByText('Nothing is scheduled.')).toBeVisible()
+
+  // An unpublish far ahead, canceled again.
+  const later = inAmsterdam(60 * 24 * 7)
+  await dialog.getByLabel('What').click()
+  await page.getByRole('option', { name: 'Unpublish' }).click()
+  await dialog.getByLabel('Day').fill(later.date)
+  await dialog.getByLabel('Time').fill(later.time)
+  await dialog.getByRole('button', { name: 'Schedule' }).click()
+  const pending = dialog.getByTestId('publish-schedule-pending')
+  await expect(pending.getByText(/^Unpublish on /)).toBeVisible()
+  await pending.getByRole('button', { name: 'Cancel' }).click()
+  await expect(dialog.getByText('Nothing is scheduled.')).toBeVisible()
+
+  // A publish in a minute or two.
+  const soon = inAmsterdam(1)
+  await dialog.getByLabel('What').click()
+  await page.getByRole('option', { name: 'Publish', exact: true }).click()
+  await dialog.getByLabel('Day').fill(soon.date)
+  await dialog.getByLabel('Time').fill(soon.time)
+  await dialog.getByRole('button', { name: 'Schedule' }).click()
+  await expect(pending.getByText(/^Publish on /)).toBeVisible()
+
+  await expect.poll(async () => {
+    const current = await (await page.request.get(`/api/pages/${id}`)).json() as { status: string }
+    return current.status
+  }, { timeout: 200_000, intervals: [5000] }).toBe('published')
+
+  const schedules = await (await page.request.get(`/api/schedules?type=page&id=${id}`)).json() as { action: string, status: string }[]
+  expect(schedules.map(schedule => [schedule.action, schedule.status])).toEqual([['publish', 'done'], ['unpublish', 'canceled']])
+})
+
+test('schedules an entry from the entry editor', async ({ page }) => {
+  const created = await page.request.post('/api/collections/posts', { data: { data: { title: 'Holiday hours', slug: `holiday-hours-${Date.now()}`, date: '2026-12-20' } } })
+  const { id } = await created.json() as { id: string }
+  await page.goto(`/collections/posts/${id}`)
+  await page.getByTestId('publish-schedule').click()
+  const dialog = page.getByRole('dialog', { name: 'Schedule publishing' })
+  const later = inAmsterdam(60 * 24 * 3)
+  await dialog.getByLabel('Day').fill(later.date)
+  await dialog.getByLabel('Time').fill(later.time)
+  await dialog.getByRole('button', { name: 'Schedule' }).click()
+  await expect(dialog.getByTestId('publish-schedule-pending').getByText(/^Publish on /)).toBeVisible()
+  await dialog.getByTestId('publish-schedule-pending').getByRole('button', { name: 'Cancel' }).click()
+  await expect(dialog.getByText('Nothing is scheduled.')).toBeVisible()
+})

@@ -39,3 +39,4 @@ Read these before proposing a change of direction; add a new record instead of e
 | [0032](0032-headless-use.md) | Headless use: any framework, and without a site | Proposed |
 | [0033](0033-api-app.md) | The API as its own app, laid out like Laravel | Accepted |
 | [0034](0034-uploaded-plugins.md) | Uploaded plugins: the sandbox, the file and the consent | Proposed |
+| [0035](0035-scheduled-publishing.md) | Scheduled publishing | Proposed |

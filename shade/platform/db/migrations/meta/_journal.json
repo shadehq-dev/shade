@@ -218,6 +218,13 @@
       "when": 1791991629435,
       "tag": "0030_uploaded_plugins",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1791995100419,
+      "tag": "0031_scheduled_publications",
+      "breakpoints": true
     }
   ]
 }

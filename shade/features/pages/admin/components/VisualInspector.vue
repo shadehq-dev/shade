@@ -13,6 +13,7 @@ const props = defineProps<{
 }>()
 
 const { t } = useI18n()
+const can = useCan()
 const editor = useEditor()
 const tab = ref<'block' | 'page'>('block')
 
@@ -159,6 +160,10 @@ async function remove() {
       />
     </template>
 
-    <EditorPageSettings v-else-if="page" :page="page" />
+    <template v-else-if="page">
+      <EditorPageSettings :page="page" />
+      <!-- Scheduled publishing (decision 0035): here, because the editor's top bar has no room left. -->
+      <PublishSchedule v-if="can('pages.publish')" inline :target="{ type: 'page', id: page.id }" />
+    </template>
   </div>
 </template>

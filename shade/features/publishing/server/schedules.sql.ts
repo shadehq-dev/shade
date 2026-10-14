@@ -1,0 +1,29 @@
+import { sql } from 'drizzle-orm'
+import { index, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import { createdAt, id } from '../../../platform/db/columns'
+import { users } from '../../users/server/users.sql'
+
+/**
+ * Scheduled publishing (decision 0035): a page or entry published or unpublished at `run_at` by the core job, as the
+ * editor who scheduled it. At most one pending publish and one pending unpublish per item.
+ */
+export const scheduledPublications = pgTable('scheduled_publications', {
+  id: id(),
+  /** `page` or `entry`. */
+  targetType: text('target_type').notNull(),
+  /** The entry's collection; empty for pages. */
+  collection: text('collection').notNull().default(''),
+  targetId: text('target_id').notNull(),
+  /** `publish` or `unpublish`. */
+  action: text('action').notNull(),
+  runAt: timestamp('run_at', { withTimezone: true }).notNull(),
+  /** `pending`, `done`, `failed` or `canceled`. */
+  status: text('status').notNull().default('pending'),
+  createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: createdAt(),
+  ranAt: timestamp('ran_at', { withTimezone: true }),
+  error: text('error')
+}, t => [
+  uniqueIndex('scheduled_publications_pending_idx').on(t.targetType, t.collection, t.targetId, t.action).where(sql`${t.status} = 'pending'`),
+  index('scheduled_publications_due_idx').on(t.runAt).where(sql`${t.status} = 'pending'`)
+])

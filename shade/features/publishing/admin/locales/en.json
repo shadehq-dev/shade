@@ -12,6 +12,32 @@
       "empty": "No deploys yet.",
       "built": "Site up to date",
       "buildFailed": "Build failed"
+    },
+    "schedule": {
+      "open": "Schedule",
+      "title": "Schedule publishing",
+      "none": "Nothing is scheduled.",
+      "action": "What",
+      "publish": "Publish",
+      "unpublish": "Unpublish",
+      "date": "Day",
+      "time": "Time",
+      "timeZone": "In the site's time zone ({zone}).",
+      "siteTimeZone": "In the site's time zone.",
+      "latest": "What is published is the latest version at that moment.",
+      "submit": "Schedule",
+      "scheduled": "Scheduled",
+      "failed": "Could not schedule",
+      "cancelFailed": "Could not cancel the schedule",
+      "publishOn": "Publish on {when}",
+      "unpublishOn": "Unpublish on {when}",
+      "past": "Earlier",
+      "status": {
+        "done": "done",
+        "failed": "failed",
+        "canceled": "canceled",
+        "pending": "pending"
+      }
     }
   }
 }

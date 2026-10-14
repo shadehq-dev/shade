@@ -12,6 +12,32 @@
       "empty": "De site is nog niet bijgewerkt.",
       "built": "Site is bijgewerkt",
       "buildFailed": "Bouwen mislukt"
+    },
+    "schedule": {
+      "open": "Inplannen",
+      "title": "Publicatie inplannen",
+      "none": "Er is niets ingepland.",
+      "action": "Wat",
+      "publish": "Publiceren",
+      "unpublish": "Depubliceren",
+      "date": "Dag",
+      "time": "Tijd",
+      "timeZone": "In de tijdzone van de site ({zone}).",
+      "siteTimeZone": "In de tijdzone van de site.",
+      "latest": "Gepubliceerd wordt de nieuwste versie op dat moment.",
+      "submit": "Inplannen",
+      "scheduled": "Ingepland",
+      "failed": "Kon niet inplannen",
+      "cancelFailed": "Kon de planning niet annuleren",
+      "publishOn": "Publiceren op {when}",
+      "unpublishOn": "Depubliceren op {when}",
+      "past": "Eerder",
+      "status": {
+        "done": "gedaan",
+        "failed": "mislukt",
+        "canceled": "geannuleerd",
+        "pending": "gepland"
+      }
     }
   }
 }

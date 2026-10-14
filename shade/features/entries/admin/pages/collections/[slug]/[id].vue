@@ -321,6 +321,7 @@ const moreActions = computed<DropdownMenuItem[]>(() => [
             :disabled="!dirty || !verb(isNew ? 'create' : 'update')"
             @click="save"
           />
+          <PublishSchedule v-if="drafts && !isNew && entry && verb('publish')" :target="{ type: 'entry', collection: slug, id: entry.id }" />
           <UButton
             v-if="drafts && verb('publish')"
             :label="t('entries.actions.publish')"
