@@ -1,3 +1,4 @@
+import { PublicEntryListQuery, ReportBuildInput } from '@shadecms/shade/schema'
 import type { Hono } from 'hono'
 import type { Config } from '../config'
 import * as deploys from '../http/controllers/deploys'
@@ -5,22 +6,29 @@ import * as read from '../http/controllers/public'
 import type { AppEnv } from '../http/env'
 import { withToken } from '../http/middleware/auth'
 import { defaultBodyLimit } from '../http/middleware/body-limit'
-import { routes } from '../http/router'
+import { doc, routes, type DescribedRoute, type RouteGroup } from '../http/router'
 
 /**
  * The read API for the site build and the /preview server (admin role: build traffic, not visitor traffic). Every
- * route needs a read-scope API token; no cookies are read.
+ * route needs a read-scope API token; no cookies are read. Served at `/api/v1/public` (described in the OpenAPI
+ * document, decision 0039) and at `/api/public`, kept for sites built before.
  */
-export function publicRoutes(app: Hono<AppEnv>, config: Config): void {
-  routes(app, { prefix: '/api/public', middleware: [defaultBodyLimit(config), withToken('read')] })
-    .get('/site', read.site)
-    .get('/pages', read.pages)
-    .get('/pages/by-slug', read.page)
-    .get('/redirects', read.redirects)
-    .get('/media', read.media)
-    .get('/preview', read.preview)
-    .get('/data/:name', read.data)
-    .get('/collections/:slug', read.entries)
-    .get('/collections/:slug/:idOrSlug', read.entry)
-    .post('/deploys/report', deploys.report)
+export function publicRoutes(app: Hono<AppEnv>, config: Config, document?: DescribedRoute[]): void {
+  const middleware = [defaultBodyLimit(config), withToken('read')]
+  define(routes(app, { prefix: '/api/v1/public', middleware, ...(document ? { document: { routes: document, tag: 'Public', auth: 'readToken' } } : {}) }))
+  define(routes(app, { prefix: '/api/public', middleware }))
+}
+
+function define(group: RouteGroup): void {
+  group
+    .get('/site', doc({ summary: 'The site: name, languages, navigation, footer, theme and settings', query: read.Locale }), read.site)
+    .get('/pages', doc({ summary: 'Every published page: id, slug, path and when it changed' }), read.pages)
+    .get('/pages/by-slug', doc({ summary: 'One published page with its blocks; no slug for the home page', query: read.BySlug }), read.page)
+    .get('/redirects', doc({ summary: 'Every redirect' }), read.redirects)
+    .get('/media', doc({ summary: 'Media items by id, with their sizes and alt text', query: read.MediaIds }), read.media)
+    .get('/preview', doc({ summary: 'A draft page for the preview, with a signed preview token', query: read.PreviewQuery }), read.preview)
+    .get('/data/:name', doc({ summary: 'Items of a data source for a data block, and how to show their fields', query: read.DataQuery }), read.data)
+    .get('/collections/:slug', doc({ summary: 'Published entries of a collection with a public API', query: PublicEntryListQuery }), read.entries)
+    .get('/collections/:slug/:idOrSlug', doc({ summary: 'One published entry by id or slug', query: read.Locale }), read.entry)
+    .post('/deploys/report', doc({ summary: 'The site builder reports the outcome of a build', body: ReportBuildInput }), deploys.report)
 }

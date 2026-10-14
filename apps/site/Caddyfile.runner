@@ -4,7 +4,7 @@
 # Static site. Pages, assets and media are plain files. Two paths go elsewhere
 # (decision 0014), so visitors only ever talk to the site's own domain and its cookies:
 # - /_server-islands/* — personal blocks, rendered by the site's Node server (`SITE_SERVER_URL`);
-# - /api/visitor/*     — forms, bookings, accounts: the API's public role (`VISITOR_API_URL`).
+# - /api/v1/visitor/*, /api/visitor/* — forms, bookings, accounts: the API's public role (`VISITOR_API_URL`).
 {
 	# Local only: the runner reloads Caddy after switching builds, so the new build's redirects apply.
 	admin 127.0.0.1:2019
@@ -52,7 +52,9 @@
 	}
 
 	# Visitor routes under the site's own domain, so the visitor's account cookie belongs to the site.
-	handle /api/visitor/* {
+	# /api/v1/visitor is the versioned path (decision 0039); /api/visitor stays for sign-in and older sites.
+	@visitor path /api/visitor/* /api/v1/visitor/*
+	handle @visitor {
 		reverse_proxy {$VISITOR_API_URL:http://shade-api:4000} {
 			header_up Host {upstream_hostport}
 		}

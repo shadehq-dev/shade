@@ -43,7 +43,7 @@ const ogImage = seo.image
           if (navigator.doNotTrack === '1' || navigator.globalPrivacyControl) return
           const api = document.querySelector('meta[name="shade-visitor-api"]')?.content ?? ''
           const body = JSON.stringify({ path: location.pathname, referrer: document.referrer || undefined })
-          navigator.sendBeacon?.(`${api}/api/visitor/analytics/hit`, new Blob([body], { type: 'text/plain' }))
+          navigator.sendBeacon?.(`${api}/api/v1/visitor/analytics/hit`, new Blob([body], { type: 'text/plain' }))
         })()
       </script>
     )}

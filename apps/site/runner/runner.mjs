@@ -10,7 +10,7 @@
  *   volume has one, and is restarted after each switch.
  * - `GET /health` reports the last build, with status 503 after a failed one (so the container shows unhealthy).
  *   The control port is internal; `/rebuild` needs SITE_REBUILD_TOKEN.
- * - After each build it reports the outcome to the CMS (`POST /api/public/deploys/report`, with the site's read
+ * - After each build it reports the outcome to the CMS (`POST /api/v1/public/deploys/report`, with the site's read
  *   token), so the admin only says "Site up to date" once the new build is live.
  * Plain Node, no dependencies, so the image needs nothing extra.
  */
@@ -83,7 +83,7 @@ export function healthOf(state, busy) {
 export async function reportBuild(options, report) {
   if (!options.apiUrl || !options.token) return false
   try {
-    const response = await (options.fetch ?? fetch)(`${options.apiUrl.replace(/\/+$/, '')}/api/public/deploys/report`, {
+    const response = await (options.fetch ?? fetch)(`${options.apiUrl.replace(/\/+$/, '')}/api/v1/public/deploys/report`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'authorization': `Bearer ${options.token}` },
       body: JSON.stringify(report.error ? { ...report, error: report.error.slice(0, 2000) } : report),

@@ -79,7 +79,7 @@ export function createShadeClient(options: ShadeClientOptions): ShadeClient {
   const fetchImpl = options.fetch ?? globalThis.fetch
 
   async function get<T>(path: string, query: Record<string, string> = {}): Promise<T> {
-    const url = new URL(`${baseUrl}/api/public${path}`)
+    const url = new URL(`${baseUrl}/api/v1/public${path}`)
     for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value)
 
     const response = await fetchImpl(url, {

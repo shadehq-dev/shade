@@ -4,15 +4,18 @@ import * as admin from '../http/controllers/admin'
 import * as icons from '../http/controllers/icons'
 import * as uploads from '../http/controllers/uploads'
 import type { AppEnv } from '../http/env'
+import { apiDocument } from '../http/openapi'
 import { routes } from '../http/router'
 
 /**
  * Outside /api: the health check (every role); the uploaded files (local storage only) and the admin's icons
- * (admin role).
+ * (admin role). And the versioned API's OpenAPI document (every role; decision 0039).
  */
 export function webRoutes(app: Hono<AppEnv>, config: Config): void {
   /** Liveness probe for Docker/Coolify. Does not touch the database. */
   app.get('/health', c => c.json({ ok: true, role: config.SHADE_API_ROLE }))
+  /** What the public and visitor routes take, for clients in any framework. Public, like the routes it describes. */
+  app.get('/api/v1/openapi.json', c => c.json(apiDocument(config)))
 
   if (!config.serveAdmin) return
   if (config.STORAGE_DRIVER === 'local') {
