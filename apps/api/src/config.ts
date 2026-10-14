@@ -43,6 +43,9 @@ const Env = z.object({
   STORAGE_S3_FORCE_PATH_STYLE: bool.default(false),
   STORAGE_S3_PREFIX: z.string().default(''),
 
+  /** The admin's built files (`nuxt generate`), served by the admin role (decision 0033). The image puts them in /app/admin. */
+  ADMIN_DIST: z.string().default('../admin/.output/public'),
+
   MIGRATE_ON_START: bool.default(false),
   MIGRATIONS_DIR: z.string().default('../../shade/platform/db/migrations'),
   /** One folder per plugin (`<PLUGINS_DIR>/<name>/migrations`). The image copies their migrations to /app/plugins. */
@@ -96,6 +99,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   return {
     ...value,
     STORAGE_LOCAL_ROOT: resolve(value.STORAGE_LOCAL_ROOT),
+    ADMIN_DIST: resolve(value.ADMIN_DIST),
     MIGRATIONS_DIR: resolve(value.MIGRATIONS_DIR),
     PLUGINS_DIR: resolve(value.PLUGINS_DIR),
     serveAdmin: value.SHADE_API_ROLE !== 'public',

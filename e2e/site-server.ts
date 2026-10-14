@@ -2,7 +2,7 @@
  * Builds and serves the public site for the site browser tests (site.config.ts):
  * 1. A fresh database `<db>_site` with an admin, a read token, an image, and published content in Dutch and
  *    English: a home page with every block type, an about page, navigation and footer.
- * 2. The built admin app as the API (`pnpm --filter @shadecms/admin build` first).
+ * 2. The built API (`pnpm --filter @shadecms/api build` first; it serves the built admin too).
  * 3. `astro build` of apps/site against that API, then `astro preview` on SITE_PORT.
  */
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
@@ -49,7 +49,7 @@ import { startFakeMollie } from './fake-mollie'
 import { startSiteImages } from './site-images'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
-const serverEntry = `${root}apps/admin/.output/server/index.mjs`
+const serverEntry = `${root}apps/api/dist/server.mjs`
 const uploads = `${root}e2e/.data/site-uploads`
 const apiPort = process.env.SITE_API_PORT ?? '4311'
 const sitePort = process.env.SITE_PORT ?? '4322'
@@ -318,14 +318,14 @@ async function waitFor(url: string, timeoutMs = 60_000): Promise<void> {
 }
 
 async function main(): Promise<void> {
-  if (!existsSync(serverEntry)) throw new Error('The admin is not built: run `pnpm --filter @shadecms/admin build` first')
+  if (!existsSync(serverEntry)) throw new Error('The API is not built: run `pnpm --filter @shadecms/admin build && pnpm --filter @shadecms/api build` first')
   const databaseUrl = await prepareDatabase(process.env.E2E_DATABASE_URL ?? process.env.SHADE_TEST_DATABASE_URL ?? 'postgres://shade:shade@localhost:5432/shade')
   rmSync(uploads, { recursive: true, force: true })
   const token = await seed(databaseUrl)
   await startFakeMollie(molliePort)
 
   const startApi = (overrides: NodeJS.ProcessEnv = {}) => {
-    const child = spawn(process.execPath, [serverEntry], { cwd: `${root}apps/admin`, stdio: 'inherit', env: { ...apiEnv, ...overrides } })
+    const child = spawn(process.execPath, [serverEntry], { cwd: `${root}apps/api`, stdio: 'inherit', env: { ...apiEnv, ...overrides } })
     children.push(child)
     return child
   }

@@ -26,7 +26,7 @@ function serverFiles(dir: string): string[] {
 /** Every fixed error message in the server code of core, plugins and the API. */
 export function serverMessages(): string[] {
   const out = new Set<string>()
-  for (const file of [...serverFiles(join(root, 'shade')), ...serverFiles(join(root, 'apps/api/src')), ...serverFiles(join(root, 'apps/admin/server'))]) {
+  for (const file of [...serverFiles(join(root, 'shade')), ...serverFiles(join(root, 'apps/api/src'))]) {
     const text = readFileSync(file, 'utf8')
     for (const pattern of PATTERNS) for (const match of text.matchAll(pattern)) out.add(match[1]!.replace(/\\'/g, '\''))
   }

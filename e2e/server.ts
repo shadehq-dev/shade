@@ -1,6 +1,7 @@
 /**
- * Starts the admin app for the browser tests: a fresh database with migrations and one admin, empty uploads, and
- * the built app (`pnpm --filter @shadecms/admin build`). Started by Playwright's `webServer` (playwright.config.ts),
+ * Starts the API for the browser tests, serving the admin's built files as in production (decision 0033): a fresh
+ * database with migrations and one admin, empty uploads, the built admin (`pnpm --filter @shadecms/admin build`) and
+ * the built API (`pnpm --filter @shadecms/api build`). Started by Playwright's `webServer` (playwright.config.ts),
  * which passes the test admin's credentials in E2E_ADMIN_EMAIL / E2E_ADMIN_PASSWORD.
  *
  * The database is `<E2E_DATABASE_URL's database>_e2e` on the same server, dropped and recreated on every run.
@@ -13,7 +14,7 @@ import { createUser, noopHooks, SYSTEM_ACTOR_ID, type ServiceContext } from '@sh
 import { createDb, runMigrations } from '@shadecms/shade/db'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
-const serverEntry = `${root}apps/admin/.output/server/index.mjs`
+const serverEntry = `${root}apps/api/dist/server.mjs`
 const uploads = `${root}e2e/.data/uploads`
 
 function required(name: string): string {
@@ -68,7 +69,7 @@ async function seed(databaseUrl: string): Promise<void> {
 
 async function main(): Promise<void> {
   if (!existsSync(serverEntry)) {
-    throw new Error('The admin is not built: run `pnpm --filter @shadecms/admin build` first (pnpm test:e2e does)')
+    throw new Error('The API is not built: run `pnpm --filter @shadecms/admin build && pnpm --filter @shadecms/api build` first (pnpm test:e2e does)')
   }
   const databaseUrl = await prepareDatabase(
     process.env.E2E_DATABASE_URL ?? process.env.SHADE_TEST_DATABASE_URL ?? 'postgres://shade:shade@localhost:5432/shade'
@@ -78,7 +79,7 @@ async function main(): Promise<void> {
 
   const port = required('E2E_PORT')
   const api = spawn(process.execPath, [serverEntry], {
-    cwd: `${root}apps/admin`,
+    cwd: `${root}apps/api`,
     stdio: 'inherit',
     env: {
       ...process.env,
@@ -86,6 +87,7 @@ async function main(): Promise<void> {
       HOST: '127.0.0.1',
       PORT: port,
       MIGRATIONS_DIR: `${root}shade/platform/db/migrations`,
+      ADMIN_DIST: `${root}apps/admin/.output/public`,
       PUBLIC_URL: `http://localhost:${port}`,
       DATABASE_URL: databaseUrl,
       APP_SECRET: randomBytes(48).toString('base64'),

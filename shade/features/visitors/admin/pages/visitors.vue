@@ -74,7 +74,10 @@ async function saveName() {
   const visitor = renaming.value
   if (!visitor || !newName.value.trim()) return
   renaming.value = null
-  await help(() => $fetch(`/api/visitors/${visitor.id}` as string, { method: 'PATCH', body: { name: newName.value.trim() } }), t('visitors.help.renamed'))
+  const name = newName.value.trim()
+  await help(async () => {
+    await $fetch(`/api/visitors/${visitor.id}`, { method: 'PATCH', body: { name } })
+  }, t('visitors.help.renamed'))
 }
 
 function actionsOf(visitor: Visitor) {
@@ -82,12 +85,12 @@ function actionsOf(visitor: Visitor) {
     ...(visitor.emailVerified
       ? []
       : [
-          { label: t('visitors.help.resend'), icon: 'i-lucide-send', onSelect: () => help(() => $fetch(`/api/visitors/${visitor.id}/resend-confirmation` as string, { method: 'POST' }), t('visitors.help.resent')) },
-          { label: t('visitors.help.confirm'), icon: 'i-lucide-badge-check', onSelect: () => help(() => $fetch(`/api/visitors/${visitor.id}` as string, { method: 'PATCH', body: { emailVerified: true } }), t('visitors.help.confirmed')) }
+          { label: t('visitors.help.resend'), icon: 'i-lucide-send', onSelect: () => help(async () => { await $fetch(`/api/visitors/${visitor.id}/resend-confirmation`, { method: 'POST' }) }, t('visitors.help.resent')) },
+          { label: t('visitors.help.confirm'), icon: 'i-lucide-badge-check', onSelect: () => help(async () => { await $fetch(`/api/visitors/${visitor.id}`, { method: 'PATCH', body: { emailVerified: true } }) }, t('visitors.help.confirmed')) }
         ]),
     { label: t('visitors.help.rename'), icon: 'i-lucide-pencil', onSelect: () => rename(visitor) },
     ...(visitor.sessions
-      ? [{ label: t('visitors.help.signOut'), icon: 'i-lucide-log-out', onSelect: () => help(() => $fetch(`/api/visitors/${visitor.id}/sign-out` as string, { method: 'POST' }), t('visitors.help.signedOut')) }]
+      ? [{ label: t('visitors.help.signOut'), icon: 'i-lucide-log-out', onSelect: () => help(async () => { await $fetch(`/api/visitors/${visitor.id}/sign-out`, { method: 'POST' }) }, t('visitors.help.signedOut')) }]
       : []),
     { label: t('visitors.delete.label', { name: visitor.name }), icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: () => remove(visitor) }
   ]

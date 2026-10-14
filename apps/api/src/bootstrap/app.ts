@@ -8,7 +8,7 @@ import { apiRoutes } from '../routes/api'
 import { mcpRoutes } from '../routes/mcp'
 import { publicRoutes } from '../routes/public'
 import { visitorRoutes } from '../routes/visitor'
-import { webRoutes } from '../routes/web'
+import { adminRoutes, webRoutes } from '../routes/web'
 import type { Runtime } from './runtime'
 
 /**
@@ -16,7 +16,8 @@ import type { Runtime } from './runtime'
  * role serves. Each group brings its own middleware (routes/*.ts).
  *
  * admin role  — routes/api.ts (editors, session cookie; plus the plugins' editor routes), routes/public.ts (read
- *               API, read token), routes/mcp.ts (mcp token) and the uploads (routes/web.ts).
+ *               API, read token), routes/mcp.ts (mcp token), and routes/web.ts: the uploads, the admin's icons and
+ *               the admin screens' files.
  * public role — routes/visitor.ts (visitors, CORS for the site origin; plus the plugins' visitor routes).
  * all         — both, for development and small sites.
  */
@@ -26,12 +27,17 @@ export function createApp(runtime: Runtime): Hono<AppEnv> {
 
   app.use(requestId())
   app.use(logger())
-  // Media may be loaded by the site's /preview, which runs on the site's origin; everything else is same-origin.
-  // API answers are data, so their policy loads nothing (uploads set their own). The admin screens' policy is
-  // set where Nuxt renders them (apps/admin/server/plugins/security-headers.ts).
+  // API answers are data, so their policy loads nothing. Media may be loaded by the site's /preview, which runs on
+  // the site's origin (uploads set their own policy); everything else is same-origin. The admin's pages get their
+  // policy, with the hashes of their inline scripts, from the action that serves them (http/controllers/admin.ts).
   const secure = secureHeaders({ contentSecurityPolicy: { defaultSrc: ['\'none\''], frameAncestors: ['\'none\''] } })
   const secureMedia = secureHeaders({ crossOriginResourcePolicy: 'cross-origin' })
-  app.use((c, next) => (c.req.path.startsWith('/uploads/') ? secureMedia : secure)(c, next))
+  const secureAdmin = secureHeaders({ xFrameOptions: 'DENY' })
+  app.use((c, next) => {
+    const path = c.req.path
+    if (path.startsWith('/uploads/')) return secureMedia(c, next)
+    return (path === '/health' || path === '/api' || path.startsWith('/api/') ? secure : secureAdmin)(c, next)
+  })
   app.use(async (c, next) => {
     c.set('runtime', runtime)
     await next()
@@ -46,6 +52,8 @@ export function createApp(runtime: Runtime): Hono<AppEnv> {
     publicRoutes(app, config)
     mcpRoutes(app, config)
   }
+  // Last: every GET no route answered is the admin's (its files, or its page).
+  adminRoutes(app, config)
 
   return app
 }

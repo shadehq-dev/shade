@@ -4,8 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "nuxt dev --dotenv ../../.env",
-    "build": "nuxt build && node ../api/scripts/build.mjs --console .output/server/cli",
-    "start": "node .output/server/index.mjs",
+    "build": "nuxt generate",
     "postinstall": "nuxt prepare",
     "lint": "eslint .",
     "typecheck": "nuxt typecheck && tsc -p scripts/tsconfig.json"
@@ -14,13 +13,10 @@
     "@iconify-json/lucide": "^1.2.137",
     "@nuxt/ui": "^4.11.2",
     "@nuxtjs/i18n": "^10.6.0",
-    "@shadecms/api": "workspace:*",
     "@shadecms/shade": "workspace:*",
     "@vueuse/core": "^14.4.0",
     "@vueuse/nuxt": "^14.4.0",
-    "hono": "^4.13.13",
     "nuxt": "^4.5.2",
-    "sharp": "^0.35.5",
     "tailwindcss": "^4.3.3",
     "vue": "^3.5.43",
     "zod": "^4.6.5"
