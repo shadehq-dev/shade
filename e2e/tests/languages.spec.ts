@@ -1,4 +1,12 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type APIRequestContext } from '@playwright/test'
+
+/** English as a hidden language next to Dutch, as the first test adds it: each test can run on its own. */
+async function withHiddenEnglish(request: APIRequestContext) {
+  const languages = await (await request.get('/api/languages')).json() as { default: string, others: { code: string, visible: boolean }[] }
+  if (languages.others.some(other => other.code === 'en')) return
+  const others = [...languages.others, { code: 'en', visible: false }]
+  expect((await request.patch('/api/settings', { data: { languages: { default: languages.default, others } } })).ok()).toBe(true)
+}
 
 test('adds a language that is being prepared', async ({ page }) => {
   await page.goto('/settings')
@@ -16,9 +24,16 @@ test('adds a language that is being prepared', async ({ page }) => {
 })
 
 test('translates the footer into another language', async ({ page }) => {
+  await withHiddenEnglish(page.request)
+  // Dutch text to translate: empty text is not missing, so a fresh footer shows no warning.
+  const dutch = `© {year} Voorbeeld ${Date.now()}`
+  const footer = await (await page.request.get('/api/collections/footer/singleton')).json() as { id: string, data: Record<string, unknown>, meta: { latestVersionId: string | null } }
+  const saved = await page.request.put(`/api/collections/footer/${footer.id}`, { data: { data: { ...footer.data, copyright: dutch }, baseVersionId: footer.meta.latestVersionId } })
+  expect(saved.ok()).toBe(true)
+
   await page.goto('/collections/footer')
   const copyright = page.getByRole('textbox', { name: 'Copyright' })
-  const dutch = await copyright.inputValue()
+  await expect(copyright).toHaveValue(dutch)
 
   await page.getByRole('combobox', { name: 'Language' }).click()
   await page.getByRole('option', { name: 'English (hidden)' }).click()
@@ -42,6 +57,7 @@ test('translates the footer into another language', async ({ page }) => {
 })
 
 test('translates a page in the visual editor', async ({ page }) => {
+  await withHiddenEnglish(page.request)
   const created = await page.request.post('/api/pages', { data: { title: 'Taaltest', slug: `taaltest-${Date.now()}` } })
   const { id } = await created.json() as { id: string }
   await page.goto(`/pages/${id}`)
@@ -84,6 +100,7 @@ test('translates a page in the visual editor', async ({ page }) => {
 })
 
 test('translates the questions of an FAQ block, and keeps them with their question', async ({ page }) => {
+  await withHiddenEnglish(page.request)
   const answer = (text: string) => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] })
   const faq = { id: 'faq1', type: 'faq', variant: 'accordion', props: { headline: 'Vragen', intro: '', structuredData: false, items: [{ question: 'Wat kost het?', answer: answer('Niets.') }, { question: 'Waar zijn jullie?', answer: answer('In Delft.') }] } }
   const created = await page.request.post('/api/pages', { data: { title: 'FAQ-taaltest', slug: `faq-taaltest-${Date.now()}`, content: [faq] } })
@@ -107,6 +124,7 @@ test('translates the questions of an FAQ block, and keeps them with their questi
 })
 
 test('translates the choices of a form line by line (decision 7)', async ({ page }) => {
+  await withHiddenEnglish(page.request)
   const created = await (await page.request.post('/api/collections/forms', { data: { data: {
     title: `Keuzes ${Date.now()}`, fields: [{ label: 'Dag', type: 'select', options: ['Zaterdag', 'Zondag'].join('\n') }], submitLabel: 'Verstuur', successMessage: 'Dank je!'
   } } })).json() as { id: string }
@@ -126,6 +144,7 @@ test('translates the choices of a form line by line (decision 7)', async ({ page
 })
 
 test('translates the labels a Cards block shows', async ({ page }) => {
+  await withHiddenEnglish(page.request)
   const created = await page.request.post('/api/pages', { data: { title: 'Kaartentaal', slug: `kaartentaal-${Date.now()}` } })
   const { id } = await created.json() as { id: string }
   await page.goto(`/pages/${id}`)
