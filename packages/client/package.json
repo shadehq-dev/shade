@@ -1,0 +1,16 @@
+{
+  "name": "@shadecms/client",
+  "private": true,
+  "type": "module",
+  "description": "SHADE for any framework: the typed read client, block templates, the theme as CSS and the preview bridge (decision 0042).",
+  "exports": {
+    ".": "./src/index.ts",
+    "./preview": "./src/preview.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@shadecms/shade": "workspace:*"
+  }
+}
