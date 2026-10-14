@@ -36,7 +36,7 @@ export type { PublishCheck } from '../features/entries/server/publish-checks'
 export type { DataSource } from '../features/data/server/sources'
 export { itemPathsOf } from '../features/publishing/server/items'
 export { readSiteSettings } from '../features/settings/server/settings'
-export { getPluginSettings } from '../features/plugins/server/plugins'
+export { getPluginSettings } from '../features/plugin-manager/server/plugins'
 
 // Foundation services (decision 0012).
 export { languageGroups, sendEmail } from '../features/email/server/email'
