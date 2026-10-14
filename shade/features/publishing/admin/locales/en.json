@@ -38,6 +38,40 @@
         "canceled": "canceled",
         "pending": "pending"
       }
+    },
+    "reviews": {
+      "title": "Reviews",
+      "empty": "Nothing waits for your review.",
+      "requests": "Review requests",
+      "aiChanges": "Changes by AI",
+      "by": "{name}, {when}",
+      "changedSince": "Changed since",
+      "compare": "Compare",
+      "compareTitle": "Changes in {title}",
+      "approve": "Approve and publish",
+      "sendBack": "Send back",
+      "publish": "Publish",
+      "approveTitle": "Approve {title}?",
+      "approveHelp": "The version that was submitted is published now, as you. A comment is optional.",
+      "sendBackTitle": "Send {title} back?",
+      "sendBackHelp": "Nothing is published. Say what should change: the writer sees it in the editor.",
+      "comment": "Comment",
+      "approved": "{title} is published",
+      "sentBack": "{title} is sent back",
+      "decideFailed": "Could not do that",
+      "submit": "Submit for review",
+      "submitTitle": "Submit for review",
+      "submitHelp": "Someone who may publish reviews the latest version and publishes it, or sends it back with a comment. You can keep editing.",
+      "note": "Note for the reviewer",
+      "submitted": "Submitted for review",
+      "submitFailed": "Could not submit for review",
+      "withdraw": "Withdraw",
+      "withdrawFailed": "Could not withdraw the request",
+      "status": {
+        "pending": "Waiting for review",
+        "sentBack": "Sent back by {name}",
+        "approved": "Approved by {name}"
+      }
     }
   }
 }

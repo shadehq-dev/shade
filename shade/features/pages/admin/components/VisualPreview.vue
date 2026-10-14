@@ -55,17 +55,23 @@ defineExpose({ send, frame })
 
 <template>
   <div class="flex h-full flex-col">
-    <div class="flex justify-center gap-1 border-b border-default p-2">
-      <UButton
-        v-for="option in devices"
-        :key="option.value"
-        :icon="option.icon"
-        :aria-label="option.label"
-        size="sm"
-        :color="device === option.value ? 'primary' : 'neutral'"
-        :variant="device === option.value ? 'soft' : 'ghost'"
-        @click="device = option.value"
-      />
+    <!-- The `controls` slot on the left (the page editor's language), the devices centred. -->
+    <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-2 border-b border-default p-2">
+      <div class="min-w-0">
+        <slot name="controls" />
+      </div>
+      <div class="flex gap-1">
+        <UButton
+          v-for="option in devices"
+          :key="option.value"
+          :icon="option.icon"
+          :aria-label="option.label"
+          size="sm"
+          :color="device === option.value ? 'primary' : 'neutral'"
+          :variant="device === option.value ? 'soft' : 'ghost'"
+          @click="device = option.value"
+        />
+      </div>
     </div>
     <div class="flex flex-1 justify-center overflow-auto bg-muted p-4">
       <iframe

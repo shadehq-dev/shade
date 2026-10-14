@@ -23,7 +23,8 @@ const content = (): SidebarLink[] => [
   { label: t('app.nav.media'), icon: 'i-lucide-image', to: '/media', requires: 'media.read' },
   { label: t('app.nav.redirects'), icon: 'i-lucide-signpost', to: '/redirects', requires: 'redirects.read' },
   { label: t('app.nav.formSubmissions'), icon: 'i-lucide-inbox', to: '/form-submissions', requires: 'collections.forms.read' },
-  { label: t('app.nav.analytics'), icon: 'i-lucide-chart-column', to: '/analytics', requires: 'pages.read' }
+  { label: t('app.nav.analytics'), icon: 'i-lucide-chart-column', to: '/analytics', requires: 'pages.read' },
+  { label: t('app.nav.reviews'), icon: 'i-lucide-list-checks', to: '/reviews', requires: 'pages.read' }
 ]
 
 /**
@@ -63,7 +64,9 @@ const pluginSidebar = useRuntimeConfig().public.pluginSidebar as ClientPluginSid
 const badges = ref<Record<string, number>>({})
 /** Core screens with a count of new items (the forms inbox, decision 0025), next to the plugins' own. */
 const coreBadges: { to: string, badge: string, requires: Action }[] = [
-  { to: '/form-submissions', badge: '/api/forms/submissions/unread-count', requires: 'collections.forms.read' as Action }
+  { to: '/form-submissions', badge: '/api/forms/submissions/unread-count', requires: 'collections.forms.read' as Action },
+  // What waits for the reviewer (decision 0037).
+  { to: '/reviews', badge: '/api/reviews/count', requires: 'pages.read' as Action }
 ]
 async function loadBadges() {
   const entries = [...coreBadges, ...pluginSidebar.filter(entry => entry.badge).map(entry => ({ to: entry.to, badge: entry.badge!, requires: entry.requires as Action }))]

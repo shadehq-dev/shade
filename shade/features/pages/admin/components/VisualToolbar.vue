@@ -5,6 +5,8 @@ import type { AutosaveStatus } from '../composables/useEditor'
 defineProps<{
   title: string
   hasUnpublishedChanges: boolean
+  /** The page, for submitting it for review (decision 0037). */
+  pageId?: string
 }>()
 
 const emit = defineEmits<{
@@ -15,17 +17,8 @@ const emit = defineEmits<{
 
 const editor = useEditor()
 const can = useCan()
-const { languages, load: loadLanguages, nameOf } = useLanguages()
-await loadLanguages().catch(() => null)
-/** The site's languages, when it has more than one (decision 0015); hidden ones are marked. */
-const languageItems = computed(() => {
-  const site = languages.value
-  if (!site?.others.length) return []
-  return [
-    { label: nameOf(site.default), value: site.default },
-    ...site.others.map(other => ({ label: other.visible ? nameOf(other.code) : t('entries.edit.hiddenLanguage', { language: nameOf(other.code) }), value: other.code }))
-  ]
-})
+/** Pending changes are saved before a review request; false when saving failed. */
+const saveFirst = async () => !editor.state.value.dirty || await editor.save()
 
 const { t } = useI18n()
 
@@ -73,15 +66,6 @@ async function copyMine() {
     </template>
 
     <template #right>
-      <USelect
-        v-if="languageItems.length"
-        :model-value="editor.state.value.language ?? languages?.default"
-        :items="languageItems"
-        icon="i-lucide-languages"
-        :aria-label="t('entries.edit.language')"
-        class="w-36"
-        @update:model-value="editor.setLanguage($event === languages?.default ? null : String($event))"
-      />
       <UTooltip :text="t('pages.editor.toolbar.undo')" :kbds="['meta', 'z']">
         <UButton
           icon="i-lucide-undo-2"
@@ -144,6 +128,13 @@ async function copyMine() {
         :label="t('pages.editor.toolbar.publish')"
         icon="i-lucide-upload"
         @click="emit('publish')"
+      />
+      <!-- Writers who may not publish submit for review instead (decision 0037). -->
+      <ReviewSubmit
+        v-else-if="pageId && can('pages.update')"
+        :id="pageId"
+        collection="pages"
+        :save="saveFirst"
       />
     </template>
   </UDashboardNavbar>

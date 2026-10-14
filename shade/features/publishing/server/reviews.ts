@@ -1,0 +1,180 @@
+import { and, desc, eq, inArray } from 'drizzle-orm'
+import type * as z from 'zod'
+import type { Action } from '../../../platform/actions'
+import type { ServiceContext } from '../../../platform/context'
+import { tables } from '../../../platform/db'
+import { conflict, notFound, parseInput, unauthorized, validation } from '../../../platform/errors'
+import { assertCan, can } from '../../../platform/permissions'
+import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
+import { listAiChanges } from '../../ai/server/ai-changes'
+import { getEntry, publishEntry } from '../../entries/server/collections'
+import { resolveModel } from '../../entries/server/model'
+import { titleOf } from '../../entries/server/refs'
+import { getCollection } from '../../entries/shared'
+import { getPage, publishPage } from '../../pages/server/pages'
+import { ApproveReviewInput, ReviewTargetQuery, SendBackReviewInput, SubmitReviewInput, type ReviewQueue, type ReviewRequest, type ReviewStatus } from '../shared/reviews'
+
+/*
+ * Review workflows (decision 0037): a writer who may update but not publish submits the latest version of a page or
+ * entry; those who may publish it approve (which publishes that version) or send it back with a comment. The AI's
+ * unreviewed changes are reviewed in the same queue.
+ */
+
+type Row = typeof tables.reviewRequests.$inferSelect
+
+const userIdOf = (ctx: ServiceContext) => (ctx.actor && ctx.actor.id !== SYSTEM_ACTOR_ID ? ctx.actor.id : null)
+const actionOn = (collection: string, verb: 'read' | 'update' | 'publish') =>
+  (collection === 'pages' ? `pages.${verb}` : `collections.${collection}.${verb}`) as Action
+
+/** The item's title and versions now. NOT_FOUND when it is gone; VALIDATION for a collection without drafts. */
+async function stateOf(ctx: ServiceContext, collection: string, id: string): Promise<{ title: string, latest: string | null, published: string | null }> {
+  if (collection === 'pages') {
+    const page = await getPage(ctx, id)
+    return { title: page.title, latest: page.draft?.id ?? null, published: page.publishedVersionId }
+  }
+  const config = getCollection(collection)
+  if (!config) throw notFound('Collection not found')
+  if (config.drafts === false) throw validation('Entries of this collection are live when saved: there is nothing to review')
+  const entry = await getEntry(ctx, collection, id)
+  return { title: titleOf(resolveModel(collection), entry.data), latest: entry.meta.latestVersionId, published: entry.meta.publishedVersionId }
+}
+
+async function namesOf(ctx: ServiceContext, rows: readonly Row[]): Promise<Map<string, string>> {
+  const ids = [...new Set(rows.flatMap(row => [row.submittedBy, row.reviewedBy]).filter((id): id is string => !!id))]
+  if (!ids.length) return new Map()
+  const users = await ctx.db.select({ id: tables.users.id, name: tables.users.name }).from(tables.users).where(inArray(tables.users.id, ids))
+  return new Map(users.map(user => [user.id, user.name]))
+}
+
+async function requestOf(ctx: ServiceContext, row: Row, names: ReadonlyMap<string, string>): Promise<ReviewRequest> {
+  const state = await stateOf(ctx, row.collection, row.entryId).catch(() => ({ title: '', latest: null, published: null }))
+  const person = (id: string | null) => (id ? { id, name: names.get(id) ?? '' } : null)
+  return {
+    id: row.id,
+    collection: row.collection,
+    entryId: row.entryId,
+    title: state.title,
+    versionId: row.versionId,
+    publishedVersionId: state.published,
+    changedSince: row.status === 'pending' && !!state.latest && state.latest !== row.versionId,
+    status: row.status as ReviewStatus,
+    note: row.note,
+    comment: row.comment,
+    submittedBy: person(row.submittedBy),
+    reviewedBy: person(row.reviewedBy),
+    createdAt: row.createdAt.toISOString(),
+    decidedAt: row.decidedAt?.toISOString() ?? null
+  }
+}
+
+/**
+ * Submits the latest version of a page or entry for review.
+ * - Permission: updating it (`pages.update`, `collections.<slug>.update`). NOT_FOUND; VALIDATION for a collection
+ *   without drafts; CONFLICT when the latest version is already live (nothing to review).
+ * - Replaces a pending request for the same item (superseded). Audit `reviews.submit`.
+ */
+export async function submitForReview(ctx: ServiceContext, input: z.input<typeof SubmitReviewInput>): Promise<ReviewRequest> {
+  const { collection, id, note } = parseInput(SubmitReviewInput, input)
+  assertCan(ctx.actor, actionOn(collection, 'update'))
+  const state = await stateOf(ctx, collection, id)
+  if (!state.latest) throw validation('Save the page or entry first')
+  if (state.latest === state.published) throw conflict('Nothing new to review: the latest version is already live')
+  const t = tables.reviewRequests
+  const row = await ctx.db.transaction(async (tx) => {
+    await tx.update(t).set({ status: 'superseded', decidedAt: new Date() })
+      .where(and(eq(t.collection, collection), eq(t.entryId, id), eq(t.status, 'pending')))
+    const [created] = await tx.insert(t).values({ collection, entryId: id, versionId: state.latest!, note: note || null, submittedBy: userIdOf(ctx) }).returning()
+    await recordAudit(tx, ctx, { action: 'reviews.submit', targetType: collection, targetId: id, summary: `Submitted "${state.title}" for review`, meta: { reviewId: created!.id, versionId: state.latest, ...(note ? { note } : {}) } })
+    return created!
+  })
+  return requestOf(ctx, row, await namesOf(ctx, [row]))
+}
+
+/** The review requests of one page or entry, newest first (the last ten). Permission: reading it. */
+export async function listReviewRequests(ctx: ServiceContext, query: z.input<typeof ReviewTargetQuery>): Promise<ReviewRequest[]> {
+  const { collection, id } = parseInput(ReviewTargetQuery, query)
+  assertCan(ctx.actor, actionOn(collection, 'read'))
+  const t = tables.reviewRequests
+  const rows = await ctx.db.select().from(t).where(and(eq(t.collection, collection), eq(t.entryId, id))).orderBy(desc(t.createdAt)).limit(10)
+  const names = await namesOf(ctx, rows)
+  return Promise.all(rows.map(row => requestOf(ctx, row, names)))
+}
+
+/**
+ * What waits for this reviewer: pending review requests and unreviewed AI changes of what they may publish, oldest
+ * request first. Any signed-in user; an empty queue for those who may publish nothing.
+ */
+export async function getReviewQueue(ctx: ServiceContext): Promise<ReviewQueue> {
+  if (!ctx.actor) throw unauthorized()
+  const t = tables.reviewRequests
+  const rows = (await ctx.db.select().from(t).where(eq(t.status, 'pending')).orderBy(t.createdAt).limit(200))
+    .filter(row => can(ctx.actor, actionOn(row.collection, 'publish')))
+  const names = await namesOf(ctx, rows)
+  const requests = await Promise.all(rows.map(row => requestOf(ctx, row, names)))
+  // The AI change list needs `pages.read`; a role that reviews only posts sees its requests without it.
+  const ai = can(ctx.actor, 'pages.read') ? (await listAiChanges(ctx, { pendingOnly: true, perPage: 100 })).items : []
+  return { requests, aiChanges: ai.filter(change => can(ctx.actor, actionOn(change.collection, 'publish'))) }
+}
+
+/** For the sidebar badge: how much waits for this reviewer. */
+export async function countReviewQueue(ctx: ServiceContext): Promise<{ count: number }> {
+  const queue = await getReviewQueue(ctx)
+  return { count: queue.requests.length + queue.aiChanges.length }
+}
+
+async function pendingRow(ctx: ServiceContext, id: string): Promise<Row> {
+  const [row] = await ctx.db.select().from(tables.reviewRequests).where(eq(tables.reviewRequests.id, id))
+  if (!row) throw notFound('Review request not found')
+  if (row.status !== 'pending') throw conflict('This review request was already decided')
+  return row
+}
+
+/**
+ * Approves a review request: publishes the submitted version as the reviewer.
+ * - Permission: publishing the item. NOT_FOUND; CONFLICT when already decided; the publish's own checks apply
+ *   (VALIDATION with the issues, e.g. required fields).
+ * - Audit `reviews.approve` (with the comment); the publish is audited as the reviewer's.
+ */
+export async function approveReview(ctx: ServiceContext, id: string, input: z.input<typeof ApproveReviewInput> = {}): Promise<ReviewRequest> {
+  const { comment } = parseInput(ApproveReviewInput, input)
+  const row = await pendingRow(ctx, id)
+  assertCan(ctx.actor, actionOn(row.collection, 'publish'))
+  const note = 'Approved review'
+  if (row.collection === 'pages') await publishPage(ctx, row.entryId, { versionId: row.versionId, note })
+  else await publishEntry(ctx, row.collection, row.entryId, { versionId: row.versionId, note })
+  const [updated] = await ctx.db.transaction(async (tx) => {
+    const changed = await tx.update(tables.reviewRequests).set({ status: 'approved', comment: comment || null, reviewedBy: userIdOf(ctx), decidedAt: new Date() })
+      .where(and(eq(tables.reviewRequests.id, id), eq(tables.reviewRequests.status, 'pending'))).returning()
+    await recordAudit(tx, ctx, { action: 'reviews.approve', targetType: row.collection, targetId: row.entryId, summary: 'Approved and published a review request', meta: { reviewId: id, versionId: row.versionId, ...(comment ? { comment } : {}) } })
+    return changed
+  })
+  return requestOf(ctx, updated ?? row, await namesOf(ctx, [updated ?? row]))
+}
+
+/** Sends a review request back with a comment; nothing is published. Permission: publishing the item. Audit `reviews.send-back`. */
+export async function sendBackReview(ctx: ServiceContext, id: string, input: z.input<typeof SendBackReviewInput>): Promise<ReviewRequest> {
+  const { comment } = parseInput(SendBackReviewInput, input)
+  const row = await pendingRow(ctx, id)
+  assertCan(ctx.actor, actionOn(row.collection, 'publish'))
+  const [updated] = await ctx.db.transaction(async (tx) => {
+    const changed = await tx.update(tables.reviewRequests).set({ status: 'sent-back', comment, reviewedBy: userIdOf(ctx), decidedAt: new Date() })
+      .where(and(eq(tables.reviewRequests.id, id), eq(tables.reviewRequests.status, 'pending'))).returning()
+    if (!changed.length) throw conflict('This review request was already decided')
+    await recordAudit(tx, ctx, { action: 'reviews.send-back', targetType: row.collection, targetId: row.entryId, summary: 'Sent a review request back', meta: { reviewId: id, comment } })
+    return changed
+  })
+  return requestOf(ctx, updated!, await namesOf(ctx, [updated!]))
+}
+
+/** Withdraws a pending request: the writer who submitted it, or a reviewer. Audit `reviews.withdraw`. */
+export async function withdrawReview(ctx: ServiceContext, id: string): Promise<ReviewRequest> {
+  const row = await pendingRow(ctx, id)
+  if (!(ctx.actor && row.submittedBy === ctx.actor.id)) assertCan(ctx.actor, actionOn(row.collection, 'publish'))
+  const [updated] = await ctx.db.transaction(async (tx) => {
+    const changed = await tx.update(tables.reviewRequests).set({ status: 'withdrawn', decidedAt: new Date() })
+      .where(and(eq(tables.reviewRequests.id, id), eq(tables.reviewRequests.status, 'pending'))).returning()
+    await recordAudit(tx, ctx, { action: 'reviews.withdraw', targetType: row.collection, targetId: row.entryId, summary: 'Withdrew a review request', meta: { reviewId: id } })
+    return changed
+  })
+  return requestOf(ctx, updated ?? row, await namesOf(ctx, [updated ?? row]))
+}

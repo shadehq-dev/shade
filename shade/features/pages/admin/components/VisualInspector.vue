@@ -161,6 +161,8 @@ async function remove() {
     </template>
 
     <template v-else-if="page">
+      <!-- The latest review request, for the writer (decision 0037). -->
+      <ReviewStatus :id="page.id" collection="pages" />
       <EditorPageSettings :page="page" />
       <!-- Scheduled publishing (decision 0035): here, because the editor's top bar has no room left. -->
       <PublishSchedule v-if="can('pages.publish')" inline :target="{ type: 'page', id: page.id }" />

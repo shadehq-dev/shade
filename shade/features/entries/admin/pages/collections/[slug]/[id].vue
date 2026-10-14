@@ -164,6 +164,9 @@ async function handleSaveError(error: unknown, action: 'save' | 'publish'): Prom
   toast.add({ title: failed, description: apiErrorMessage(error), color: 'error' })
 }
 
+/** Pending changes are saved before a review request (decision 0037); false when saving failed. */
+const saveFirst = async () => !dirty.value || await save()
+
 async function save(): Promise<boolean> {
   if (saving.value) return false
   saving.value = true
@@ -329,6 +332,13 @@ const moreActions = computed<DropdownMenuItem[]>(() => [
             :disabled="isNew && !dirty"
             @click="publish"
           />
+          <!-- Writers who may not publish submit for review instead (decision 0037). -->
+          <ReviewSubmit
+            v-else-if="drafts && !isNew && entry && verb('update')"
+            :id="entry.id"
+            :collection="slug"
+            :save="saveFirst"
+          />
           <UDropdownMenu v-if="moreActions.length" :items="moreActions" :content="{ align: 'end' }">
             <UButton
               icon="i-lucide-ellipsis-vertical"
@@ -343,6 +353,8 @@ const moreActions = computed<DropdownMenuItem[]>(() => [
 
     <template #body>
       <div class="mx-auto flex w-full max-w-2xl flex-col gap-4">
+        <!-- The latest review request, for the writer (decision 0037). -->
+        <ReviewStatus v-if="drafts && entry && !isNew" :id="entry.id" :collection="slug" />
         <UAlert
           v-if="translating && missing.size"
           color="warning"

@@ -38,6 +38,40 @@
         "canceled": "geannuleerd",
         "pending": "gepland"
       }
+    },
+    "reviews": {
+      "title": "Beoordelen",
+      "empty": "Er wacht niets op jouw beoordeling.",
+      "requests": "Beoordelingsverzoeken",
+      "aiChanges": "Wijzigingen door AI",
+      "by": "{name}, {when}",
+      "changedSince": "Sindsdien gewijzigd",
+      "compare": "Vergelijken",
+      "compareTitle": "Wijzigingen in {title}",
+      "approve": "Goedkeuren en publiceren",
+      "sendBack": "Terugsturen",
+      "publish": "Publiceren",
+      "approveTitle": "{title} goedkeuren?",
+      "approveHelp": "De ingediende versie wordt nu gepubliceerd, door jou. Een opmerking is niet verplicht.",
+      "sendBackTitle": "{title} terugsturen?",
+      "sendBackHelp": "Er wordt niets gepubliceerd. Zeg wat er moet veranderen: de schrijver ziet het in de editor.",
+      "comment": "Opmerking",
+      "approved": "{title} is gepubliceerd",
+      "sentBack": "{title} is teruggestuurd",
+      "decideFailed": "Dat lukte niet",
+      "submit": "Ter beoordeling aanbieden",
+      "submitTitle": "Ter beoordeling aanbieden",
+      "submitHelp": "Iemand die mag publiceren beoordeelt de nieuwste versie en publiceert die, of stuurt hem terug met een opmerking. Je kunt verder werken.",
+      "note": "Opmerking voor de beoordelaar",
+      "submitted": "Ter beoordeling aangeboden",
+      "submitFailed": "Kon niet ter beoordeling aanbieden",
+      "withdraw": "Intrekken",
+      "withdrawFailed": "Kon het verzoek niet intrekken",
+      "status": {
+        "pending": "Wacht op beoordeling",
+        "sentBack": "Teruggestuurd door {name}",
+        "approved": "Goedgekeurd door {name}"
+      }
     }
   }
 }
