@@ -15,6 +15,7 @@ import * as privacy from '../http/controllers/privacy'
 import * as redirects from '../http/controllers/redirects'
 import * as uploadedPlugins from '../http/controllers/uploaded-plugins'
 import * as retention from '../http/controllers/retention'
+import * as roles from '../http/controllers/roles'
 import * as schedules from '../http/controllers/schedules'
 import * as settings from '../http/controllers/settings'
 import * as analytics from '../http/controllers/analytics'
@@ -65,6 +66,13 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .delete('/tokens/:id', users.revokeToken)
     .get('/audit', users.audit)
     .get('/audit/actions', users.auditActions)
+
+  // Custom roles (decision 0036).
+  api.get('/roles', roles.index)
+    .get('/roles/actions', roles.actions)
+    .post('/roles', roles.store)
+    .put('/roles/:key', roles.update)
+    .delete('/roles/:key', roles.destroy)
 
   // Theme, settings, languages, previews of the theme and the layout, data sources, block types.
   api.get('/theme', settings.theme)

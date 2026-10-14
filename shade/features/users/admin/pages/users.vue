@@ -150,7 +150,11 @@ const columns = computed<TableColumn<User>[]>(() => [
     accessorKey: 'name',
     header: t('users.fields.name'),
     cell: ({ row }) => h('div', undefined, [
-      h('p', { class: 'font-medium text-highlighted' }, row.original.name),
+      h('p', { class: 'flex items-center gap-2 font-medium text-highlighted' }, [
+        row.original.name,
+        // An editor's custom role (decision 0036).
+        row.original.customRole ? h(UBadge, { variant: 'subtle', color: 'info', size: 'sm' }, () => row.original.customRole!.name) : null
+      ]),
       h('p', { class: 'text-muted' }, row.original.email)
     ])
   },

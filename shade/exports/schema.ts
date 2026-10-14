@@ -1,6 +1,7 @@
 export * from '../platform/actions'
 export * from '../features/audit/shared/audit'
 export * from '../features/users/shared/auth'
+export * from '../features/users/shared/roles'
 export * from '../blocks/types'
 export * from '../features/publishing/shared/bridge'
 export * from '../platform/common'

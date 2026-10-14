@@ -225,6 +225,13 @@
       "when": 1791995100419,
       "tag": "0031_scheduled_publications",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1791999036797,
+      "tag": "0032_custom_roles",
+      "breakpoints": true
     }
   ]
 }

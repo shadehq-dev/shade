@@ -110,7 +110,10 @@
       },
       "invite": "Send an invitation",
       "inviteHelp": "An email with a link to choose a password, valid for seven days.",
-      "ownRole": "You cannot change your own role."
+      "ownRole": "You cannot change your own role.",
+      "customRole": "Custom role",
+      "customRoleHelp": "Its actions replace the editor defaults. Manage roles on the Roles page.",
+      "editorDefaults": "Editor defaults"
     },
     "passwordModal": {
       "title": "Set password for {name}",
@@ -216,6 +219,43 @@
       "done": "Your email address is now {email}. Sign in with it from now on.",
       "invalid": "This link is invalid or has expired. Ask for a new one on your Account page.",
       "toAdmin": "Go to the admin"
+    },
+    "customRoles": {
+      "pageTitle": "Roles",
+      "intro": "Custom roles give editors exactly the actions you choose, for example \"Blog editor: only posts\". Give one to an editor on the Users page; it replaces the editor defaults.",
+      "none": "No custom roles yet. Editors without one have the editor defaults.",
+      "new": "New role",
+      "editTitle": "Edit {name}",
+      "name": "Name",
+      "key": "Key",
+      "keyHelp": "Used in the audit log; cannot be changed later.",
+      "description": "Description",
+      "actions": "What this role may do",
+      "adminOnly": "Users, roles, API tokens, the audit log, site settings and plugins stay with admins.",
+      "summary": "{actions} actions · {users} users",
+      "saved": "{name} is saved",
+      "saveFailed": "Could not save the role",
+      "deleteTitle": "Delete {name}?",
+      "deleteDescription": "Only a role nobody has can be deleted.",
+      "deleteFailed": "Could not delete the role",
+      "areas": {
+        "pages": "Pages",
+        "media": "Media",
+        "theme": "Theme",
+        "settings": "Settings",
+        "deploy": "Deploys",
+        "redirects": "Redirects"
+      },
+      "verbs": {
+        "read": "View",
+        "create": "Create",
+        "update": "Edit",
+        "publish": "Publish",
+        "delete": "Delete",
+        "upload": "Upload",
+        "trigger": "Deploy now",
+        "manage": "Manage"
+      }
     }
   }
 }

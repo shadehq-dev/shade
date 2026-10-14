@@ -1,10 +1,24 @@
 import { ApiTokenScope, Role, Via } from '../shared/auth'
-import { boolean, index, integer, pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
+import { boolean, index, integer, jsonb, pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 import { createdAt, enumValues, id, updatedAt } from '../../../platform/db/columns'
 
 export const roleEnum = pgEnum('role', enumValues(Role))
 export const apiTokenScopeEnum = pgEnum('api_token_scope', enumValues(ApiTokenScope))
 export const viaEnum = pgEnum('via', enumValues(Via))
+
+/**
+ * Custom roles (decision 0036): a named set of actions an admin chose on the Roles screen. An editor with one has
+ * exactly these actions instead of the editor defaults.
+ */
+export const customRoles = pgTable('custom_roles', {
+  /** `blog-editor`. */
+  key: text('key').primaryKey(),
+  name: text('name').notNull(),
+  description: text('description').notNull().default(''),
+  actions: jsonb('actions').$type<string[]>().notNull().default([]),
+  createdAt: createdAt(),
+  updatedAt: updatedAt()
+})
 
 export const users = pgTable('users', {
   id: id(),
@@ -12,6 +26,8 @@ export const users = pgTable('users', {
   email: text('email').notNull().unique(),
   name: text('name').notNull(),
   role: roleEnum('role').notNull(),
+  /** Editors only: a custom role whose actions replace the editor defaults (decision 0036). */
+  customRole: text('custom_role').references(() => customRoles.key, { onDelete: 'restrict', onUpdate: 'cascade' }),
   active: boolean('active').notNull().default(true),
   /** Better Auth: verified email address. Editors are created by admins, so this starts false and is informational. */
   emailVerified: boolean('email_verified').notNull().default(false),

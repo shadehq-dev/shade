@@ -8,7 +8,7 @@ import type { ServiceContext } from '../../../platform/context'
 import type { EditorAuth } from './auth'
 import { generateToken, hashPassword, hashToken } from './crypto'
 import { conflict, notFound, parseInput, unauthorized, validation } from '../../../platform/errors'
-import { assertCan } from '../../../platform/permissions'
+import { assertCan, customRoleOf } from '../../../platform/permissions'
 import { isUniqueViolation, likePattern, normalizeUuid, pageOf, toIso, toIsoOrNull } from '../../../platform/service-helpers'
 import { recordAudit } from '../../audit/server/audit'
 import { isEmailConfigured } from '../../email/server/email'
@@ -35,6 +35,7 @@ const publicUserColumns = {
   email: tables.users.email,
   name: tables.users.name,
   role: tables.users.role,
+  customRole: tables.users.customRole,
   active: tables.users.active,
   twoFactorEnabled: tables.users.twoFactorEnabled,
   lastLoginAt: tables.users.lastLoginAt,
@@ -61,6 +62,8 @@ function toUser(row: Pick<UserRow, keyof typeof publicUserColumns>): User {
     email: row.email,
     name: row.name,
     role: row.role,
+    // The role's name and actions from the roles the API loaded (decision 0036).
+    customRole: row.customRole && row.role === 'editor' ? customRoleOf(row.customRole) ?? { key: row.customRole, name: row.customRole, actions: [] } : null,
     active: row.active,
     twoFactorEnabled: row.twoFactorEnabled,
     lastLoginAt: toIsoOrNull(row.lastLoginAt),
@@ -83,7 +86,15 @@ function toApiToken(row: Omit<typeof tables.apiTokens.$inferSelect, 'tokenHash'>
   }
 }
 
-const actorOf = (user: Pick<UserRow, 'id' | 'role' | 'name'>): Actor => ({ id: user.id, role: user.role, name: user.name })
+const actorOf = (user: Pick<UserRow, 'id' | 'role' | 'name'> & { customRole?: string | null }): Actor =>
+  ({ id: user.id, role: user.role, name: user.name, ...(user.role === 'editor' && user.customRole ? { customRole: user.customRole } : {}) })
+
+/** A custom role may be given to editors only, and must exist (decision 0036). */
+async function checkCustomRole(db: DbOrTx, role: string, key: string): Promise<void> {
+  if (role !== 'editor') throw validation('Invalid input', [{ path: 'customRole', message: 'Only editors can have a custom role' }])
+  const [found] = await db.select({ key: tables.customRoles.key }).from(tables.customRoles).where(eq(tables.customRoles.key, key))
+  if (!found) throw validation('Invalid input', [{ path: 'customRole', message: 'This role does not exist' }])
+}
 
 /** The password sign-in account of a user (Better Auth's `credential` provider). */
 const credential = (userId: string) => and(eq(tables.authAccounts.userId, userId), eq(tables.authAccounts.providerId, 'credential'))
@@ -238,7 +249,7 @@ export async function signOut(ctx: ServiceContext, auth: EditorAuth, headers: He
  */
 export async function resolveSession(ctx: ServiceContext, auth: EditorAuth, headers: Headers): Promise<AuthResult<Actor | null>> {
   const result = await auth.api.getSession({ headers, returnHeaders: true })
-  const user = result.response?.user as unknown as Pick<UserRow, 'id' | 'role' | 'name' | 'active'> | undefined
+  const user = result.response?.user as unknown as Pick<UserRow, 'id' | 'role' | 'name' | 'active' | 'customRole'> | undefined
   const actor = user && user.active && user.role !== 'ai' ? actorOf(user) : null
   return { value: actor, headers: result.headers }
 }
@@ -262,7 +273,7 @@ export async function resolveApiToken(
       id: tables.apiTokens.id,
       scope: tables.apiTokens.scope,
       expiresAt: tables.apiTokens.expiresAt,
-      user: { id: tables.users.id, role: tables.users.role, name: tables.users.name, active: tables.users.active }
+      user: { id: tables.users.id, role: tables.users.role, name: tables.users.name, active: tables.users.active, customRole: tables.users.customRole }
     })
     .from(tables.apiTokens)
     .innerJoin(tables.users, eq(tables.users.id, tables.apiTokens.userId))
@@ -370,7 +381,8 @@ export async function listUsers(ctx: ServiceContext, query: z.input<typeof UserL
  */
 export async function createUser(ctx: ServiceContext, input: CreateUserInput): Promise<User> {
   assertCan(ctx.actor, 'users.manage')
-  const { email, name, role, password, invite } = parseInput(CreateUserInput, input)
+  const { email, name, role, password, invite, customRole } = parseInput(CreateUserInput, input)
+  if (customRole) await checkCustomRole(ctx.db, role, customRole)
   if (role === 'ai' && password !== undefined) {
     throw validation('Invalid input', [{ path: 'password', message: 'AI users cannot have a password' }])
   }
@@ -383,7 +395,7 @@ export async function createUser(ctx: ServiceContext, input: CreateUserInput): P
   let user: User
   try {
     user = await ctx.db.transaction(async (tx) => {
-      const [created] = await tx.insert(tables.users).values({ email, name, role }).returning(publicUserColumns)
+      const [created] = await tx.insert(tables.users).values({ email, name, role, customRole: customRole ?? null }).returning(publicUserColumns)
       if (passwordHash) {
         await tx.insert(tables.authAccounts).values({ accountId: created!.id, providerId: 'credential', userId: created!.id, password: passwordHash })
       }
@@ -391,8 +403,8 @@ export async function createUser(ctx: ServiceContext, input: CreateUserInput): P
         action: 'users.manage',
         targetType: 'user',
         targetId: created!.id,
-        summary: `Created user ${email} (${role})`,
-        meta: { email, role, hasPassword: passwordHash !== null }
+        summary: `Created user ${email} (${customRole ?? role})`,
+        meta: { email, role, ...(customRole ? { customRole } : {}), hasPassword: passwordHash !== null }
       })
       return toUser(created!)
     })
@@ -434,20 +446,24 @@ export async function updateUser(ctx: ServiceContext, id: string, input: UpdateU
       const [before] = await tx.select().from(tables.users).where(eq(tables.users.id, userId)).for('update')
       if (!before) throw notFound('User not found')
 
+      const role = changes.role ?? before.role
       const after = {
         email: changes.email ?? before.email,
         name: changes.name ?? before.name,
-        role: changes.role ?? before.role,
+        role,
+        // Custom roles are for editors only (decision 0036): another role clears it.
+        customRole: role === 'editor' ? (changes.customRole !== undefined ? changes.customRole : before.customRole) : null,
         active: changes.active ?? before.active
       }
+      if (after.customRole && after.customRole !== before.customRole) await checkCustomRole(tx, role, after.customRole)
       const diff: Record<string, { from: unknown, to: unknown }> = {}
-      for (const key of ['email', 'name', 'role', 'active'] as const) {
+      for (const key of ['email', 'name', 'role', 'customRole', 'active'] as const) {
         if (after[key] !== before[key]) diff[key] = { from: before[key], to: after[key] }
       }
       if (Object.keys(diff).length === 0) return toUser(before)
 
       const deactivated = before.active && !after.active
-      if (actor.id === userId && (deactivated || after.role !== before.role)) {
+      if (actor.id === userId && (deactivated || after.role !== before.role || after.customRole !== before.customRole)) {
         throw conflict('You cannot deactivate or change the role of your own account')
       }
       const wasActiveAdmin = before.role === 'admin' && before.active
