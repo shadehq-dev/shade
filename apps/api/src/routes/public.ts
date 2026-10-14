@@ -22,6 +22,8 @@ export function publicRoutes(app: Hono<AppEnv>, config: Config, document?: Descr
 function define(group: RouteGroup): void {
   group
     .get('/site', doc({ summary: 'The site: name, languages, navigation, footer, theme and settings', query: read.Locale }), read.site)
+    .get('/blocks', doc({ summary: 'Every block type with its fields, variants and its props as JSON Schema, for rendering block trees in other frameworks' }), read.blocks)
+    .get('/theme.css', doc({ summary: 'The theme as CSS variables, with the web fonts (text/css)' }), read.themeCss)
     .get('/pages', doc({ summary: 'Every published page: id, slug, path and when it changed' }), read.pages)
     .get('/pages/by-slug', doc({ summary: 'One published page with its blocks; no slug for the home page', query: read.BySlug }), read.page)
     .get('/redirects', doc({ summary: 'Every redirect' }), read.redirects)

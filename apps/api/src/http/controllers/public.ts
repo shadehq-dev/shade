@@ -1,5 +1,6 @@
-import { dataSourceShape, getPreviewPage, getPublicEntry, listPublicRedirects, resolveDataSource, getPublicMedia, getPublicPage, getPublicSite, listPublicEntries, listPublicPages } from '@shadecms/shade/core'
+import { listPublicBlockTypes, dataSourceShape, getPreviewPage, getPublicEntry, listPublicRedirects, resolveDataSource, getPublicMedia, getPublicPage, getPublicSite, listPublicEntries, listPublicPages } from '@shadecms/shade/core'
 import { Id, PublicEntryListQuery, Slug } from '@shadecms/shade/schema'
+import { fontFacesCss, themeToCss } from '@shadecms/shade/blocks'
 import * as z from 'zod'
 import type { Ctx } from '../env'
 import { param, query } from '../input'
@@ -28,6 +29,13 @@ export const DataQuery = Locale.extend({
  * Served by the admin role: it is build traffic, not visitor traffic.
  */
 export const site = async (c: Ctx) => c.json(await getPublicSite(c.var.ctx, query(c, Locale).locale))
+/** Every block type with its props as JSON Schema, for other frameworks (decision 0041). */
+export const blocks = async (c: Ctx) => c.json(await listPublicBlockTypes(c.var.ctx))
+/** The theme as CSS variables, with the web fonts, as the Astro site uses it (decision 0041). */
+export async function themeCss(c: Ctx) {
+  const data = await getPublicSite(c.var.ctx)
+  return c.body(fontFacesCss(data.fontFaces) + themeToCss(data.theme), 200, { 'content-type': 'text/css; charset=utf-8', 'cache-control': 'no-store' })
+}
 export const pages = async (c: Ctx) => c.json(await listPublicPages(c.var.ctx))
 /** Every redirect, for the build's redirect pages. */
 export const redirects = async (c: Ctx) => c.json(await listPublicRedirects(c.var.ctx))
