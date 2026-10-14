@@ -15,6 +15,7 @@ import * as privacy from '../http/controllers/privacy'
 import * as redirects from '../http/controllers/redirects'
 import * as uploadedPlugins from '../http/controllers/uploaded-plugins'
 import * as retention from '../http/controllers/retention'
+import * as schedules from '../http/controllers/schedules'
 import * as settings from '../http/controllers/settings'
 import * as analytics from '../http/controllers/analytics'
 import * as users from '../http/controllers/users'
@@ -78,6 +79,12 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .get('/languages', settings.languages)
     .get('/data-sources', settings.dataSources)
     .get('/blocks', pages.blockTypes)
+
+  // Scheduled publishing (decision 0035).
+  api.get('/schedules', schedules.index)
+    .get('/schedules/upcoming', schedules.upcoming)
+    .post('/schedules', schedules.store)
+    .post('/schedules/:id/cancel', schedules.cancel)
 
   // Deploys and AI changes.
   api.get('/deploys', deploys.index)
