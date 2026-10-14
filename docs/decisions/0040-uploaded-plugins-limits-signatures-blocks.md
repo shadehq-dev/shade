@@ -41,7 +41,8 @@ What 0031 sketched: no uploaded code reaches visitors or runs in the admin.
   and English), an icon and fields (SHADE's field format, as in its settings). SHADE renders the page as a form in
   the admin, under the plugin's own sidebar group, and stores what is saved in the plugin's own storage under the
   page's slug, where the plugin's code reads it. Only admins see these pages for now.
-- New capabilities to consent to: `blocks` and `admin:pages`, in the consent screen's plain words.
+- The consent screen lists the blocks and admin pages a plugin adds, in plain words; new ones in an update count as
+  asking for more. (They are listed from the file itself rather than as capabilities.)
 
 ## Consequences
 - The sandbox host spawns a process per plugin; new settings `SANDBOX_MEMORY_MB`, `SANDBOX_CPU_PERCENT`,

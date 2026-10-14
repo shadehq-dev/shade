@@ -77,6 +77,25 @@ export const UploadBlock = z.object({
 }).strict()
 export type UploadBlock = z.infer<typeof UploadBlock>
 
+/** A text in the admin's languages: English always, Dutch when given (English otherwise). */
+const AdminText = (max: number) => z.object({ en: Text(max), nl: Text(max).optional() }).strict()
+
+/**
+ * An admin page described with fields (decision 0040): a form SHADE renders in the admin, for admins. What is saved
+ * is kept in the plugin's own storage under `admin:<slug>`, where its code reads it.
+ */
+export const UploadAdminPage = z.object({
+  slug: Name,
+  title: AdminText(60),
+  description: AdminText(300).optional(),
+  icon: z.string().regex(/^i-lucide-[a-z0-9-]+$/, 'Use a Lucide icon such as i-lucide-star').optional(),
+  fields: z.array(UploadSettingField).min(1).max(30)
+}).strict()
+export type UploadAdminPage = z.infer<typeof UploadAdminPage>
+
+/** The storage key an admin page's values are kept under. */
+export const adminPageKey = (slug: string) => `admin:${slug}`
+
 export const UploadRoute = z.object({
   method: z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']),
   path: z.string().regex(/^\/(?:[a-z0-9_-]+|:[a-zA-Z][a-zA-Z0-9]*)(?:\/(?:[a-z0-9_-]+|:[a-zA-Z][a-zA-Z0-9]*))*$|^\/$/, 'Use a path such as /forecast or /items/:id').max(200),
@@ -103,6 +122,8 @@ export const PluginFile = z.object({
   hooks: z.array(SandboxHook).max(SANDBOX_HOOKS.length).default([]),
   /** Blocks built from existing blocks, registered as `<name>.<block>` (decision 0040). */
   blocks: z.array(UploadBlock).max(10).default([]),
+  /** Admin pages described with fields (decision 0040). */
+  adminPages: z.array(UploadAdminPage).max(5).default([]),
   code: z.string().min(1).max(MAX_PLUGIN_FILE_BYTES),
   /** Ed25519 over the file without this field, as canonical JSON, with the key named here (decision 0040). */
   signature: z.object({
@@ -127,6 +148,8 @@ export const PluginFile = z.object({
     if (fields.find(field => field.name === secret)?.kind !== 'text') issue.addIssue({ code: 'custom', path: ['settings', 'secrets'], message: `"${secret}" must be a text setting` })
   }
   unique(file.blocks.map(block => block.name), 'blocks')
+  unique(file.adminPages.map(page => page.slug), 'adminPages')
+  file.adminPages.forEach((page, index) => unique(page.fields.map(field => field.name), `adminPages.${index}.fields`))
   file.blocks.forEach((block, index) => unique(block.fields.map(field => field.name), `blocks.${index}.fields`))
   const routes = file.routes.map(route => `${route.method} ${route.auth} ${route.path}`)
   unique(routes, 'routes')
@@ -157,8 +180,10 @@ export interface PluginConsent {
   hooks: SandboxHook[]
   /** Blocks it adds for editors (built from existing blocks), by label. */
   blocks: string[]
+  /** Admin pages it adds, by their English title. */
+  adminPages: string[]
   /** The version installed now, if any. */
-  installed: { version: string, capabilities: UploadCapability[], hosts: string[], blocks: string[] } | null
+  installed: { version: string, capabilities: UploadCapability[], hosts: string[], blocks: string[], adminPages: string[] } | null
   /** Asks for more than the installed version: the admin consents again. */
   asksForMore: boolean
   signature: PluginSignatureStatus
@@ -187,6 +212,24 @@ export type InstallPluginInput = z.infer<typeof InstallPluginInput>
 
 export const RemoveUploadedPluginInput = z.object({ confirmName: z.string().max(40) })
 export type RemoveUploadedPluginInput = z.infer<typeof RemoveUploadedPluginInput>
+
+/** An uploaded plugin's admin page in the sidebar (plugins that are on). */
+export interface UploadedPluginPageLink {
+  plugin: string
+  slug: string
+  title: { en: string, nl?: string }
+  icon: string
+}
+
+/** An admin page with its fields and what was saved. */
+export interface UploadedPluginPage extends UploadedPluginPageLink {
+  description: { en: string, nl?: string } | null
+  fields: UploadSettingField[]
+  values: Record<string, unknown>
+}
+
+export const SaveUploadedPluginPageInput = z.object({ values: z.record(z.string(), z.unknown()) })
+export type SaveUploadedPluginPageInput = z.infer<typeof SaveUploadedPluginPageInput>
 
 export const UploadSettings = z.object({ allowUploads: z.boolean() })
 export type UploadSettings = z.infer<typeof UploadSettings>

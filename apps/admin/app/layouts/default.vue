@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import type { CommandPaletteGroup, NavigationMenuItem } from '@nuxt/ui'
-import type { Action } from '@shadecms/shade/schema'
+import type { Action, UploadedPluginPageLink } from '@shadecms/shade/schema'
 import type { ClientPluginSidebarEntry } from '~~/modules/shade-plugins'
 
 const open = ref(false)
 const can = useCan()
-const { t, te } = useI18n()
+const { t, te, locale } = useI18n()
 // Which plugins are on decides which plugin entries, collections and blocks appear.
 await usePluginSwitch().load().catch(() => null)
 
@@ -45,6 +45,22 @@ const admin = (): SidebarLink[] => [
   { label: t('app.nav.audit'), icon: 'i-lucide-scroll-text', to: '/audit', requires: 'audit.read' },
   { label: t('app.nav.settings'), icon: 'i-lucide-settings', to: '/settings', requires: 'settings.read' }
 ]
+
+/** Admin pages of uploaded plugins that are on (decision 0040), after the Plugins link; admins only. */
+const pluginPages = ref<UploadedPluginPageLink[]>([])
+async function loadPluginPages() {
+  if (!can('plugins.manage')) return
+  pluginPages.value = await $fetch<UploadedPluginPageLink[]>('/api/plugin-catalog/uploads/pages').catch(() => [])
+}
+onMounted(() => void loadPluginPages())
+// Switching a plugin on or off shows or hides its pages once the admin moves on.
+watch(() => useRoute().path, () => void loadPluginPages())
+const pluginPageLinks = (): SidebarLink[] => pluginPages.value.map(page => ({
+  label: (locale.value === 'nl' ? page.title.nl : undefined) ?? page.title.en,
+  icon: page.icon,
+  to: `/plugin-pages/${page.plugin}/${page.slug}`,
+  requires: 'plugins.manage'
+}))
 
 const aiChanges = (): SidebarLink => ({ label: t('app.nav.aiChanges'), icon: 'i-lucide-sparkles', to: '/ai-changes', requires: 'pages.read' })
 
@@ -107,7 +123,11 @@ const contentLinks = computed(() => visible([
   aiChanges(),
   ...moduleLinks.value
 ]))
-const adminLinks = computed(() => visible(admin()))
+const adminLinks = computed(() => {
+  const links = admin()
+  const at = links.findIndex(link => link.to === '/plugins') + 1
+  return visible([...links.slice(0, at), ...pluginPageLinks(), ...links.slice(at)])
+})
 
 const groups = computed<CommandPaletteGroup[]>(() => [
   { id: 'content', label: t('app.nav.content'), items: contentLinks.value.map(({ label, icon, to }) => ({ label, icon, to })) },

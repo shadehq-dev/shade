@@ -60,7 +60,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the sandbox', () => {
       name: 'counter',
       version: '1.0.0',
       code: CODE,
-      manifest: { format: 1, name: 'counter', version: '1.0.0', description: 'Counts', capabilities: ['network:request'], network: { hosts: ['api.example.test'] }, routes: [], hooks: [], blocks: [], settings: { fields: [{ kind: 'text', name: 'greeting', label: 'Greeting' }], secrets: [] } }
+      manifest: { format: 1, name: 'counter', version: '1.0.0', description: 'Counts', capabilities: ['network:request'], network: { hosts: ['api.example.test'] }, routes: [], hooks: [], blocks: [], adminPages: [], settings: { fields: [{ kind: 'text', name: 'greeting', label: 'Greeting' }], secrets: [] } }
     })
     await test.db.insert(tables.plugins).values({ name: 'counter', enabled: true, settings: { greeting: 'Hallo' } })
     host = new SandboxHost({ db: test.db, hooks: noopHooks } as never, {

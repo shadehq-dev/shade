@@ -162,7 +162,7 @@ async function seed(databaseUrl: string): Promise<string> {
     await db.insert(tables.uploadedPlugins).values({
       name: 'offer-kit',
       version: '1.0.0',
-      manifest: { format: 1, name: 'offer-kit', version: '1.0.0', description: 'Offer blocks', capabilities: [], routes: [], hooks: [], blocks: [offerBlock] },
+      manifest: { format: 1, name: 'offer-kit', version: '1.0.0', description: 'Offer blocks', capabilities: [], routes: [], hooks: [], blocks: [offerBlock], adminPages: [] },
       code: 'export default { fetch() { return new Response("{}") } }'
     })
     await db.insert(tables.plugins).values({ name: 'offer-kit', enabled: true, settings: {} })

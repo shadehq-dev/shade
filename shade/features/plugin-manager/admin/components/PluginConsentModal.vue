@@ -101,6 +101,17 @@ async function install() {
             <li v-if="consent.hooks.length">
               {{ t('plugins.uploads.consent.hooks') }}
             </li>
+            <!-- Admin pages described with fields (decision 0040): forms SHADE renders, for admins. -->
+            <li v-if="consent.adminPages.length">
+              {{ t('plugins.uploads.consent.adminPages', { names: consent.adminPages.join(', ') }) }}
+              <UBadge
+                v-if="consent.installed && consent.adminPages.some(page => !consent.installed!.adminPages.includes(page))"
+                color="warning"
+                variant="subtle"
+                size="sm"
+                :label="t('plugins.uploads.consent.new')"
+              />
+            </li>
             <!-- Blocks built from existing blocks (decision 0040): no code reaches visitors. -->
             <li v-if="consent.blocks.length">
               {{ t('plugins.uploads.consent.blocks', { names: consent.blocks.join(', ') }) }}

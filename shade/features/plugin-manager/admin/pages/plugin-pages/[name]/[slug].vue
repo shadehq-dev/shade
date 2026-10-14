@@ -1,0 +1,83 @@
+<script setup lang="ts">
+import type { FieldDescriptor } from '../../../../../entries/shared/fields'
+import type { ValidationIssue } from '../../../../../../platform/common'
+import type { UploadedPluginPage } from '../../../../shared/uploads'
+
+/**
+ * An admin page of an uploaded plugin (decision 0040): a form described with fields in the plugin file, rendered with
+ * the standard field components. What is saved goes to the plugin's own storage; no plugin code runs here.
+ */
+const route = useRoute()
+const { t, locale } = useI18n()
+const toast = useToast()
+
+const path = computed(() => `/api/plugin-catalog/uploads/${String(route.params.name)}/pages/${String(route.params.slug)}`)
+const { data: page } = await useFetch<UploadedPluginPage>(path)
+const text = (value: { en: string, nl?: string } | null | undefined) => (value ? (locale.value === 'nl' ? value.nl : undefined) ?? value.en : '')
+useSeoMeta({ title: () => text(page.value?.title) })
+
+const fields = computed(() => (page.value?.fields ?? []) as unknown as FieldDescriptor[])
+const values = ref<Record<string, unknown>>({})
+watch(page, (value) => {
+  values.value = structuredClone(toRaw(value?.values ?? {}))
+}, { immediate: true })
+const issues = ref<ValidationIssue[]>([])
+const saving = ref(false)
+provideFieldContext(issues, values)
+
+async function save() {
+  saving.value = true
+  issues.value = []
+  try {
+    page.value = await $fetch<UploadedPluginPage>(path.value, { method: 'PUT', body: { values: values.value } })
+    toast.add({ title: t('plugins.uploads.page.saved'), color: 'success' })
+  } catch (error) {
+    const api = apiErrorOf(error)
+    if (api?.issues?.length) issues.value = [...api.issues]
+    toast.add({ title: t('plugins.uploads.page.saveFailed'), description: apiErrorMessage(error), color: 'error' })
+  } finally {
+    saving.value = false
+  }
+}
+</script>
+
+<template>
+  <UDashboardPanel id="plugin-page">
+    <template #header>
+      <UDashboardNavbar :title="text(page?.title)">
+        <template #leading>
+          <UDashboardSidebarCollapse />
+        </template>
+      </UDashboardNavbar>
+    </template>
+
+    <template #body>
+      <form
+        v-if="page"
+        class="mx-auto flex w-full max-w-2xl flex-col gap-4"
+        data-testid="plugin-page"
+        @submit.prevent="save"
+      >
+        <p v-if="page.description" class="text-sm">
+          {{ text(page.description) }}
+        </p>
+        <p class="text-xs text-muted">
+          {{ t('plugins.uploads.page.note', { plugin: page.plugin }) }}
+        </p>
+        <FieldRenderer
+          v-for="field in fields"
+          :key="field.name"
+          :field="field"
+          :model-value="values[field.name]"
+          @update:model-value="values = { ...values, [field.name]: $event }"
+        />
+        <UButton
+          type="submit"
+          class="self-start"
+          :label="t('plugins.uploads.page.save')"
+          :loading="saving"
+        />
+      </form>
+    </template>
+  </UDashboardPanel>
+</template>
