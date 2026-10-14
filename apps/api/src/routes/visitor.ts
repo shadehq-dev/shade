@@ -1,5 +1,6 @@
 import { AnalyticsHit, FormSubmitInput } from '@shadecms/shade/schema'
-import type { Hono } from 'hono'
+import { frontendOrigins } from '@shadecms/shade/core'
+import type { Context, Hono } from 'hono'
 import { cors } from 'hono/cors'
 import type { Config } from '../config'
 import * as analytics from '../http/controllers/analytics'
@@ -24,8 +25,17 @@ import { doc, routes, type DescribedRoute, type RouteGroup } from '../http/route
  * Better Auth's protocol, not SHADE's API.
  */
 export function visitorRoutes(app: Hono<AppEnv>, config: Config, document?: DescribedRoute[]): void {
-  const visitor = cors({ origin: config.siteOrigin, allowMethods: ['GET', 'POST'], maxAge: 600 })
-  const account = cors({ origin: config.siteOrigin, allowMethods: ['GET', 'POST'], allowHeaders: ['content-type'], credentials: true, maxAge: 600 })
+  // The site's own origin, and those of the other frontends (decision 0041), read again at most every 10 seconds.
+  let known: { origins: Set<string>, at: number } = { origins: new Set(), at: 0 }
+  const origin = async (requested: string, c: Context<AppEnv>): Promise<string | null> => {
+    if (requested === config.siteOrigin) return requested
+    if (Date.now() - known.at > 10_000) {
+      known = { origins: new Set(await frontendOrigins(c.var.runtime.db).catch(() => [])), at: Date.now() }
+    }
+    return known.origins.has(requested) ? requested : null
+  }
+  const visitor = cors({ origin, allowMethods: ['GET', 'POST'], maxAge: 600 })
+  const account = cors({ origin, allowMethods: ['GET', 'POST'], allowHeaders: ['content-type'], credentials: true, maxAge: 600 })
 
   // CORS also answers the browser's preflight (OPTIONS), which matches no route, so it is mounted on the prefixes.
   for (const prefix of ['/api/v1/visitor', '/api/visitor']) {

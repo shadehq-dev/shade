@@ -15,6 +15,7 @@ import * as privacy from '../http/controllers/privacy'
 import * as redirects from '../http/controllers/redirects'
 import * as uploadedPlugins from '../http/controllers/uploaded-plugins'
 import * as retention from '../http/controllers/retention'
+import * as frontends from '../http/controllers/frontends'
 import * as releases from '../http/controllers/releases'
 import * as reviews from '../http/controllers/reviews'
 import * as roles from '../http/controllers/roles'
@@ -104,6 +105,12 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('/reviews/:id/approve', reviews.approve)
     .post('/reviews/:id/send-back', reviews.sendBack)
     .post('/reviews/:id/withdraw', reviews.withdraw)
+
+  // Frontends besides SHADE's own site (decision 0041).
+  api.get('/frontends', frontends.index)
+    .post('/frontends', frontends.store)
+    .put('/frontends/:id', frontends.update)
+    .delete('/frontends/:id', frontends.destroy)
 
   // Releases (decision 0038).
   api.get('/releases', releases.index)
