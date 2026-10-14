@@ -6,6 +6,8 @@ import type { AutosaveStatus } from '../composables/useEditor'
 defineProps<{
   title: string
   hasUnpublishedChanges: boolean
+  /** The page, for submitting it for review (decision 0037). */
+  pageId?: string
 }>()
 
 const emit = defineEmits<{
@@ -16,6 +18,8 @@ const emit = defineEmits<{
 
 const editor = useEditor()
 const can = useCan()
+/** Pending changes are saved before a review request; false when saving failed. */
+const saveFirst = async () => !editor.state.value.dirty || await editor.save()
 const { t } = useI18n()
 
 /** Below 2xl the middle panel is too narrow for every button (1280px wide with a language select): these go in a menu. */
@@ -132,6 +136,13 @@ async function copyMine() {
         :label="t('pages.editor.toolbar.publish')"
         icon="i-lucide-upload"
         @click="emit('publish')"
+      />
+      <!-- Writers who may not publish submit for review instead (decision 0037). -->
+      <ReviewSubmit
+        v-else-if="pageId && can('pages.update')"
+        :id="pageId"
+        collection="pages"
+        :save="saveFirst"
       />
       <UDropdownMenu :items="moreActions" :content="{ align: 'end' }">
         <UButton

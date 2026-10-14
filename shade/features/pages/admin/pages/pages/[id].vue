@@ -159,6 +159,7 @@ async function saveBeforeRestore(): Promise<boolean> {
       <VisualToolbar
         :title="editor.state.value.page?.title ?? t('pages.editor.pageFallback')"
         :has-unpublished-changes="editor.state.value.page?.hasUnpublishedChanges ?? false"
+        :page-id="pageId"
         @preview="openPreview"
         @publish="publish"
         @history="historyOpen = true"
