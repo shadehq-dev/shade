@@ -73,6 +73,7 @@ the site side. A framework needs:
 - Starters: Astro (today), Next.js and SvelteKit; Nuxt later.
 - It can come after the first client launch, but the implementation should stay simple.
 - The visual editor for other frameworks: depends on its size (above); still open.
+- Point 2 (versioned API and OpenAPI) first: started in October 2026, recorded as [0039](0039-versioned-api.md).
 
 ## Consequences if accepted
 - The API's public routes become a promise: breaking changes need `/api/v2`.

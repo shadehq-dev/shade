@@ -5,14 +5,14 @@ import type { Ctx } from '../env'
 import { param, query } from '../input'
 
 /** `locale`: one of the site's visible languages; the default language when missing. */
-const Locale = z.object({ locale: z.string().max(10).optional() })
-const BySlug = Locale.extend({ slug: Slug.default('') })
-const MediaIds = Locale.extend({
+export const Locale = z.object({ locale: z.string().max(10).optional() })
+export const BySlug = Locale.extend({ slug: Slug.default('') })
+export const MediaIds = Locale.extend({
   ids: z.string().transform(value => value.split(',').filter(Boolean)).pipe(z.array(Id).max(100))
 })
-const PreviewQuery = z.object({ token: z.string().min(1).max(2000) })
+export const PreviewQuery = z.object({ token: z.string().min(1).max(2000) })
 /** `parameters` is the block's settings as JSON. */
-const DataQuery = Locale.extend({
+export const DataQuery = Locale.extend({
   parameters: z.string().max(4000).default('{}').transform((text, issue) => {
     try {
       return JSON.parse(text) as unknown

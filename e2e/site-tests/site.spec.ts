@@ -382,7 +382,7 @@ test.describe('analytics', () => {
 
   test('counts a page view without cookies', async ({ page, context }) => {
     const { api, admin } = JSON.parse(readFileSync(PREVIEW_FILE, 'utf8')) as { api: string, admin: { email: string, password: string } }
-    const hit = page.waitForRequest(request => request.url().endsWith('/api/visitor/analytics/hit'))
+    const hit = page.waitForRequest(request => request.url().endsWith('/api/v1/visitor/analytics/hit'))
     await page.goto('/nieuws')
     // A beacon's body is not visible to the test; what it counted is checked below.
     await hit

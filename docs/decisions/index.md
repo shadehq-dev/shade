@@ -43,3 +43,4 @@ Read these before proposing a change of direction; add a new record instead of e
 | [0036](0036-custom-roles.md) | Custom roles | Proposed |
 | [0037](0037-review-workflows.md) | Review workflows | Proposed |
 | [0038](0038-releases.md) | Releases | Proposed |
+| [0039](0039-versioned-api.md) | The versioned API and its OpenAPI document | Proposed |

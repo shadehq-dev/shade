@@ -1,7 +1,7 @@
 ---
 /**
  * Visitor accounts (decision 0016), in the page's language (`/account` and `/<language>/account`): sign up, confirm by email, sign in, reset a forgotten password, sign out,
- * download one's data (`/api/visitor/account/data`, a JSON file) and delete one's account. A static page; its script talks to the visitor auth endpoints of the API with the
+ * download one's data (`/api/v1/visitor/account/data`, a JSON file) and delete one's account. A static page; its script talks to the visitor auth endpoints of the API with the
  * visitor's cookie (`credentials: 'include'`), so nothing personal is ever built into the page. Never indexed.
  * When an admin has not switched accounts on, the API answers 404 and the page says accounts are not available.
  */
@@ -226,7 +226,7 @@ const words = dutch ? WORDS.nl : WORDS.en
 
   // The visitor's own data as a JSON file (GDPR articles 15 and 20), straight from the API with their cookie.
   root.querySelector('[data-download]')!.addEventListener('click', async () => {
-    const response = await fetch(`${api.replace(/\/auth$/, '')}/account/data`, { credentials: 'include' }).catch(() => null)
+    const response = await fetch(`${api.replace(/\/api\/visitor\/auth$/, '')}/api/v1/visitor/account/data`, { credentials: 'include' }).catch(() => null)
     if (!response?.ok) return say(response?.status === 429 ? words.tooMany! : words.failed!, 'error')
     const link = document.createElement('a')
     link.href = URL.createObjectURL(new Blob([JSON.stringify(await response.json(), null, 2)], { type: 'application/json' }))

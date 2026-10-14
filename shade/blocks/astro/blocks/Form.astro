@@ -111,7 +111,7 @@ const autocomplete = { email: 'email', phone: 'tel' } as Record<string, string>
       status.dataset.state = ''
       status.textContent = words.sending ?? ''
       try {
-        const response = await fetch(`${api}/api/visitor/forms/${form.dataset.shadeForm}/submit`, {
+        const response = await fetch(`${api}/api/v1/visitor/forms/${form.dataset.shadeForm}/submit`, {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({
