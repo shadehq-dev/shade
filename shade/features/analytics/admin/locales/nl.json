@@ -21,6 +21,25 @@
     "page": "Pagina",
     "empty": "Geen paginaweergaven geteld in deze periode.",
     "referrers": "Kwamen van",
-    "noReferrers": "Geen andere sites hebben in deze periode hierheen gelinkt."
+    "noReferrers": "Geen andere sites hebben in deze periode hierheen gelinkt.",
+    "sites": {
+      "own": "Deze website",
+      "pick": "Site",
+      "title": "Andere sites",
+      "intro": "Tel hier ook de paginaweergaven van je andere websites, zonder cookies. Voeg een site toe en plak de scripttag in elke pagina ervan. Alleen weergaven vanaf dat adres tellen mee.",
+      "new": "Site toevoegen",
+      "name": "Naam",
+      "address": "Adres",
+      "add": "Toevoegen",
+      "added": "{name} wordt geteld",
+      "addFailed": "Kon de site niet toevoegen",
+      "copy": "Kopiëren",
+      "copied": "Gekopieerd",
+      "remove": "Stoppen met tellen van {name}",
+      "removeTitle": "Stoppen met tellen van {name}?",
+      "removeDescription": "De tellingen worden verwijderd. De scripttag op die site doet daarna niets meer.",
+      "lastHit": "Laatste weergave: {when}",
+      "noHits": "Nog geen weergaven"
+    }
   }
 }

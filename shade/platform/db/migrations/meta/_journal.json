@@ -267,6 +267,13 @@
       "when": 1792014566475,
       "tag": "0037_data_tokens",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1792016253687,
+      "tag": "0038_analytics_sites",
+      "breakpoints": true
     }
   ]
 }

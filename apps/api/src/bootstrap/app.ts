@@ -36,7 +36,8 @@ export function createApp(runtime: Runtime): Hono<AppEnv> {
   const secureAdmin = secureHeaders({ xFrameOptions: 'DENY' })
   app.use((c, next) => {
     const path = c.req.path
-    if (path.startsWith('/uploads/')) return secureMedia(c, next)
+    // Media, and the analytics script other sites load (decision 0041), may be used by other origins.
+    if (path.startsWith('/uploads/') || path.endsWith('/visitor/analytics/script.js')) return secureMedia(c, next)
     return (path === '/health' || path === '/api' || path.startsWith('/api/') ? secure : secureAdmin)(c, next)
   })
   app.use(async (c, next) => {

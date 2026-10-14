@@ -21,6 +21,25 @@
     "page": "Page",
     "empty": "No page views counted in this period.",
     "referrers": "Came from",
-    "noReferrers": "No other sites linked here in this period."
+    "noReferrers": "No other sites linked here in this period.",
+    "sites": {
+      "own": "This website",
+      "pick": "Site",
+      "title": "Other sites",
+      "intro": "Count the page views of your other websites here too, without cookies. Add a site, then paste its script tag into every page of it. Only views sent from that address count.",
+      "new": "Add a site",
+      "name": "Name",
+      "address": "Address",
+      "add": "Add",
+      "added": "Counting {name}",
+      "addFailed": "Could not add the site",
+      "copy": "Copy",
+      "copied": "Copied",
+      "remove": "Stop counting {name}",
+      "removeTitle": "Stop counting {name}?",
+      "removeDescription": "Its counts are deleted. The script tag on that site then does nothing.",
+      "lastHit": "Last page view: {when}",
+      "noHits": "No page views yet"
+    }
   }
 }

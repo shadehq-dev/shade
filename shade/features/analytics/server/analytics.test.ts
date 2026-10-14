@@ -5,7 +5,7 @@ import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../
 import { noopHooks } from '../../../platform/hooks'
 import { createVault } from '../../../platform/vault'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
-import { getAnalytics, isAnalyticsOn, recordHit, updateAnalyticsSettings } from './analytics'
+import { createAnalyticsSite, deleteAnalyticsSite, getAnalytics, isAnalyticsOn, listAnalyticsSites, recordHit, updateAnalyticsSettings } from './analytics'
 
 const FIREFOX = 'Mozilla/5.0 (Windows NT 10.0; rv:131.0) Gecko/20100101 Firefox/131.0'
 const SAFARI = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile Safari/604.1'
@@ -31,6 +31,7 @@ describe.skipIf(!TEST_DATABASE_URL)('analytics', () => {
     await test.db.delete(tables.analyticsReferrers)
     await test.db.delete(tables.publicPaths)
     await test.db.delete(tables.serviceSettings)
+    await test.db.delete(tables.analyticsSites)
   })
 
   const ctx = (role: 'admin' | 'editor' | 'ai' | null = 'admin'): ServiceContext => ({
@@ -42,7 +43,8 @@ describe.skipIf(!TEST_DATABASE_URL)('analytics', () => {
     },
     deploy: { request: reason => void deploys.push(reason), flush: async () => {} },
     hooks: noopHooks,
-    vault: createVault('a-test-secret-that-is-long-enough-to-use')
+    vault: createVault('a-test-secret-that-is-long-enough-to-use'),
+    publicUrl: 'https://cms.example.org'
   })
 
   const day1 = new Date('2026-10-12T10:00:00Z')
@@ -98,5 +100,34 @@ describe.skipIf(!TEST_DATABASE_URL)('analytics', () => {
     const report = await getAnalytics(ctx(), { days: 7 }, day1)
     expect(report.totals).toEqual({ views: 1, visitors: 1 })
     expect(report.pages.map(page => page.path)).toEqual(['/over-ons'])
+  })
+
+  it('counts another site registered with a key, only from its own address (decision 0041)', async () => {
+    await expect(createAnalyticsSite(ctx('editor'), { name: 'Shop', address: 'https://shop.example.org/' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    const shop = await createAnalyticsSite(ctx(), { name: 'Shop', address: 'https://shop.example.org/products?x=1' })
+    expect(shop).toMatchObject({ name: 'Shop', origin: 'https://shop.example.org', lastHitAt: null })
+    expect(shop.snippet).toBe(`<script defer src="https://cms.example.org/api/v1/visitor/analytics/script.js" data-site="${shop.key}"></script>`)
+    await expect(createAnalyticsSite(ctx(), { name: 'Again', address: 'https://shop.example.org' })).rejects.toMatchObject({ code: 'CONFLICT' })
+    expect((await listAnalyticsSites(ctx('editor'))).map(site => site.name)).toEqual(['Shop'])
+
+    // Own analytics are off: the other site counts anyway, from its own origin only, any path.
+    const send = (origin: string | null, path = '/products/lamp', key = shop.key) =>
+      recordHit(ctx(null), { path, site: key, referrer: 'https://www.google.com/' }, { ip: '203.0.113.1', userAgent: FIREFOX, origin }, day1)
+    await send('https://shop.example.org')
+    await send('https://shop.example.org', '/cart')
+    await send('https://evil.example')
+    await send(null)
+    await send('https://shop.example.org', '/x', 'site_unknown')
+
+    const report = await getAnalytics(ctx('editor'), { days: 7, site: shop.id }, day1)
+    expect(report).toMatchObject({ site: { id: shop.id, name: 'Shop' }, totals: { views: 2, visitors: 1 }, referrers: [{ host: 'google.com', views: 2 }] })
+    expect(report.pages.map(page => page.path).sort()).toEqual(['/cart', '/products/lamp'])
+    // SHADE's own site has none of it.
+    expect((await getAnalytics(ctx('editor'), { days: 7 }, day1)).totals.views).toBe(0)
+    expect((await listAnalyticsSites(ctx()))[0]!.lastHitAt).toBe(day1.toISOString())
+
+    await deleteAnalyticsSite(ctx(), shop.id)
+    await expect(getAnalytics(ctx(), { days: 7, site: shop.id }, day1)).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    expect(await test.db.select().from(tables.analyticsDaily)).toEqual([])
   })
 })
