@@ -12,6 +12,8 @@ type AnyBlockDefinition = BlockDefinition<any, any>
  */
 const builtins = (): [string, BlockDefinition][] => builtinBlocks.map(block => [block.type, block as unknown as BlockDefinition])
 const registry = new Map<string, BlockDefinition>(builtins())
+/** Blocks registered while the API runs: those of uploaded plugins, replaced as a whole when they change (0040). */
+let runtime = new Map<string, BlockDefinition>()
 
 /** Adds a block type. Throws when the type name is already registered (modules must namespace). */
 export function registerBlock(definition: AnyBlockDefinition): void {
@@ -21,17 +23,31 @@ export function registerBlock(definition: AnyBlockDefinition): void {
   registry.set(definition.type, definition as BlockDefinition)
 }
 
-export function getBlock(type: string): BlockDefinition | undefined {
-  return registry.get(type)
+/**
+ * Replaces the blocks registered at runtime (uploaded plugins' blocks built from existing blocks, decision 0040).
+ * Throws when a type is already registered by a built-in block or a native plugin.
+ */
+export function setRuntimeBlocks(definitions: readonly AnyBlockDefinition[]): void {
+  const next = new Map<string, BlockDefinition>()
+  for (const definition of definitions) {
+    if (registry.has(definition.type) || next.has(definition.type)) throw new Error(`Block type "${definition.type}" is already registered`)
+    next.set(definition.type, definition as BlockDefinition)
+  }
+  runtime = next
 }
 
-/** All registered definitions in registration order. */
+export function getBlock(type: string): BlockDefinition | undefined {
+  return registry.get(type) ?? runtime.get(type)
+}
+
+/** All registered definitions in registration order, runtime blocks last. */
 export function listBlocks(): BlockDefinition[] {
-  return [...registry.values()]
+  return [...registry.values(), ...runtime.values()]
 }
 
 /** Test helper: back to the built-in blocks only. */
 export function clearBlocks(): void {
   registry.clear()
+  runtime = new Map()
   for (const [type, block] of builtins()) registry.set(type, block)
 }

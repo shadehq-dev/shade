@@ -9,6 +9,8 @@ import { normalizeUuid, toIso } from '../../../platform/service-helpers'
 import { findMediaReferences, findPageLinks } from '../../../fields/blocks/server'
 import { bindTemplate } from '../../../blocks/render'
 import { withoutUnavailableBlocks } from '../../../blocks/tree/utils'
+import { listBlocks } from '../../../blocks/registry'
+import { isAvailable } from '../../../platform/plugins/switch'
 import type { PublicEntry } from '../../entries/shared/entries'
 import { getPublicEntry, listPublicEntries, uncheckedEntries } from '../../entries/server/collections'
 import { applyTranslation } from '../../entries/server/translations'
@@ -201,8 +203,14 @@ export async function getPublicSite(ctx: ServiceContext, locale?: string): Promi
     consent: publicConsentCategories(code),
     contentSources: pluginContentSources('site'),
     clientCss,
-    visitorAccounts
+    visitorAccounts,
+    blockTemplates: publicBlockTemplates()
   }
+}
+
+/** The templates of blocks built from existing blocks whose plugin is on (decision 0040), by type, for the site. */
+export function publicBlockTemplates(): Record<string, BlockTree> {
+  return Object.fromEntries(listBlocks().filter(block => block.template && isAvailable(block.type)).map(block => [block.type, block.template as BlockTree]))
 }
 
 function linksIn(index: PathIndex, values: unknown[], locale: string): Record<string, string> {

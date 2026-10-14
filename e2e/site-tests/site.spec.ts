@@ -29,6 +29,12 @@ test('every built page has a Content-Security-Policy without unsafe inline scrip
   expect(policy).toContain('object-src \'none\'')
 })
 
+test('renders a block an uploaded plugin built from existing blocks, with its values (decision 0040)', async ({ page }) => {
+  await page.goto('/afspraak')
+  await expect(page.getByRole('heading', { name: 'Nu: Zeilcursus' })).toBeVisible()
+  await expect(page.getByText('Voor maar € 99')).toBeVisible()
+})
+
 test('renders the home page with every block, in Dutch', async ({ page }) => {
   await page.goto('/')
   await expect(page).toHaveTitle('Welkom · Voorbeeld')

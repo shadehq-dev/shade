@@ -111,7 +111,12 @@ export const PublicSiteData = z.object({
   /** The client's own CSS (decision 0018), written after the theme and the blocks' styles; empty when there is none. */
   clientCss: z.string().default(''),
   /** Whether visitors can have accounts (decision 0016): without them personal blocks (the Account block) render nothing. */
-  visitorAccounts: z.boolean().default(false)
+  visitorAccounts: z.boolean().default(false),
+  /**
+   * Blocks built from existing blocks (uploaded plugins that are on, decision 0040), by type: the built-in blocks the
+   * site renders instead, with the block's values filled in (`expandTemplate`).
+   */
+  blockTemplates: z.record(z.string(), BlockTree).default({})
 })
 export type PublicSiteData = z.infer<typeof PublicSiteData>
 

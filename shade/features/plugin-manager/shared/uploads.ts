@@ -45,6 +45,38 @@ export const UploadSettingField = z.discriminatedUnion('kind', [
 ])
 export type UploadSettingField = z.infer<typeof UploadSettingField>
 
+/**
+ * A field of a block built from existing blocks (decision 0040): what editors fill in. Text-like values can go into
+ * the template's text as `{{name}}`; any value as a whole with `{ "$field": "name" }`.
+ */
+const BlockFieldBase = { ...SettingBase }
+export const UploadBlockField = z.discriminatedUnion('kind', [
+  z.object({ ...BlockFieldBase, kind: z.literal('text'), maxLength: z.number().int().min(1).max(500).optional(), defaultValue: z.string().max(500).optional() }).strict(),
+  z.object({ ...BlockFieldBase, kind: z.literal('textarea'), maxLength: z.number().int().min(1).max(5000).optional(), defaultValue: z.string().max(5000).optional() }).strict(),
+  z.object({ ...BlockFieldBase, kind: z.literal('number'), min: z.number().optional(), max: z.number().optional(), defaultValue: z.number().optional() }).strict(),
+  z.object({ ...BlockFieldBase, kind: z.literal('toggle'), defaultValue: z.boolean().optional() }).strict(),
+  z.object({
+    ...BlockFieldBase,
+    kind: z.literal('select'),
+    options: z.array(z.object({ label: Text(80), value: Text(80) }).strict()).min(1).max(50),
+    defaultValue: z.string().optional()
+  }).strict(),
+  z.object({ ...BlockFieldBase, kind: z.literal('image') }).strict(),
+  z.object({ ...BlockFieldBase, kind: z.literal('link') }).strict()
+])
+export type UploadBlockField = z.infer<typeof UploadBlockField>
+
+/** A block built from existing blocks: its fields and its template, a tree of built-in blocks (checked on upload). */
+export const UploadBlock = z.object({
+  name: Name,
+  label: Text(60),
+  description: Text(200).optional(),
+  icon: z.string().regex(/^i-lucide-[a-z0-9-]+$/, 'Use a Lucide icon such as i-lucide-star').optional(),
+  fields: z.array(UploadBlockField).max(20).default([]),
+  template: z.array(z.unknown()).min(1).max(20)
+}).strict()
+export type UploadBlock = z.infer<typeof UploadBlock>
+
 export const UploadRoute = z.object({
   method: z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']),
   path: z.string().regex(/^\/(?:[a-z0-9_-]+|:[a-zA-Z][a-zA-Z0-9]*)(?:\/(?:[a-z0-9_-]+|:[a-zA-Z][a-zA-Z0-9]*))*$|^\/$/, 'Use a path such as /forecast or /items/:id').max(200),
@@ -69,6 +101,8 @@ export const PluginFile = z.object({
   }).strict().optional(),
   routes: z.array(UploadRoute).max(30).default([]),
   hooks: z.array(SandboxHook).max(SANDBOX_HOOKS.length).default([]),
+  /** Blocks built from existing blocks, registered as `<name>.<block>` (decision 0040). */
+  blocks: z.array(UploadBlock).max(10).default([]),
   code: z.string().min(1).max(MAX_PLUGIN_FILE_BYTES),
   /** Ed25519 over the file without this field, as canonical JSON, with the key named here (decision 0040). */
   signature: z.object({
@@ -92,6 +126,8 @@ export const PluginFile = z.object({
   for (const secret of file.settings?.secrets ?? []) {
     if (fields.find(field => field.name === secret)?.kind !== 'text') issue.addIssue({ code: 'custom', path: ['settings', 'secrets'], message: `"${secret}" must be a text setting` })
   }
+  unique(file.blocks.map(block => block.name), 'blocks')
+  file.blocks.forEach((block, index) => unique(block.fields.map(field => field.name), `blocks.${index}.fields`))
   const routes = file.routes.map(route => `${route.method} ${route.auth} ${route.path}`)
   unique(routes, 'routes')
   file.routes.forEach((route, index) => {
@@ -119,8 +155,10 @@ export interface PluginConsent {
   hosts: string[]
   routes: { method: string, path: string, auth: 'public' | 'session' }[]
   hooks: SandboxHook[]
+  /** Blocks it adds for editors (built from existing blocks), by label. */
+  blocks: string[]
   /** The version installed now, if any. */
-  installed: { version: string, capabilities: UploadCapability[], hosts: string[] } | null
+  installed: { version: string, capabilities: UploadCapability[], hosts: string[], blocks: string[] } | null
   /** Asks for more than the installed version: the admin consents again. */
   asksForMore: boolean
   signature: PluginSignatureStatus

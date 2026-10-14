@@ -81,6 +81,7 @@ export function renderContext(page: PublicPage, site: PublicSiteData, preview = 
     locale: page.locale,
     alternates: page.alternates,
     visitorAccounts: site.visitorAccounts,
+    blockTemplates: site.blockTemplates,
     accountPath: page.locale === site.settings.languages.default ? '/account' : `/${page.locale}/account`
   }
 }

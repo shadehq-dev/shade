@@ -5,6 +5,7 @@ import type { DataItem, DataResult, ItemField } from '../features/data/shared/so
 import type { PublicForm } from '../features/forms/shared/forms'
 import type { BlockDefinition, BlockProps } from './define'
 import { getBlock } from './registry'
+import type { BlockTemplates } from './templates'
 
 /** Data every block component needs besides its own props. Built by the site per page. */
 export interface RenderContext {
@@ -33,6 +34,13 @@ export interface RenderContext {
   visitorAccounts?: boolean
   /** The account page in the page's language (`/account`, `/en/account`): the Account block links there. */
   accountPath?: string
+  /** Blocks built from existing blocks (decision 0040), by type: rendered as these built-in blocks instead. */
+  blockTemplates?: BlockTemplates
+  /**
+   * False inside such a block in the preview: its built-in blocks get no `data-block-id` of their own, so a click
+   * selects the block they make up.
+   */
+  wrap?: boolean
 }
 
 type VariantOf<D> = D extends BlockDefinition<infer _P, infer V> ? V : string

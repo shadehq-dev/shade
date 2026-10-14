@@ -10,7 +10,7 @@ import { randomBytes } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { getBlock, registerBlock } from '@shadecms/shade/blocks'
+import { getBlock, registerBlock, setRuntimeBlocks } from '@shadecms/shade/blocks'
 import {
   createApiToken,
   createLocalStorage,
@@ -27,6 +27,7 @@ import {
   registerDataSource,
   createUser,
   noopHooks,
+  pluginBlockDefinition,
   publishEntry,
   saveEntry,
   createEntry,
@@ -150,8 +151,25 @@ async function seed(databaseUrl: string): Promise<string> {
     const calendar = await ensureCalendar(ctx, 'appointments', 'default', 'Appointments')
     const day = [{ from: '08:00', to: '20:00' }]
     await updateCalendar(ctx, calendar.id, { slotMinutes: 30, capacity: 1, week: [day, day, day, day, day, day, day], noticeMinutes: 0, daysAhead: 30 })
+    // An uploaded plugin with a block built from existing blocks (decision 0040), switched on, on /afspraak. The API
+    // loads it from the database at start; here its block is registered so the page can be saved.
+    const offerBlock = {
+      name: 'offer',
+      label: 'Offer',
+      fields: [{ kind: 'text' as const, name: 'product', label: 'Product', required: true }, { kind: 'number' as const, name: 'price', label: 'Price' }],
+      template: [{ id: 'cta', type: 'cta', variant: 'card', props: { headline: 'Nu: {{product}}', body: 'Voor maar € {{price}}', primaryLabel: 'Bekijk', primaryLink: null, secondaryLabel: '', secondaryLink: null } }]
+    }
+    await db.insert(tables.uploadedPlugins).values({
+      name: 'offer-kit',
+      version: '1.0.0',
+      manifest: { format: 1, name: 'offer-kit', version: '1.0.0', description: 'Offer blocks', capabilities: [], routes: [], hooks: [], blocks: [offerBlock] },
+      code: 'export default { fetch() { return new Response("{}") } }'
+    })
+    await db.insert(tables.plugins).values({ name: 'offer-kit', enabled: true, settings: {} })
+    setRuntimeBlocks([pluginBlockDefinition('offer-kit', offerBlock)])
     const booking = await createEntry(ctx, 'pages', { data: { title: 'Afspraak maken', slug: 'afspraak', content: [
-      { id: 'booking', type: 'appointments.booking', variant: 'card', props: { headline: 'Maak een afspraak', intro: '', days: '7', submitLabel: 'Boek', successMessage: 'Je afspraak staat vast.', consentLabel: '' } }
+      { id: 'booking', type: 'appointments.booking', variant: 'card', props: { headline: 'Maak een afspraak', intro: '', days: '7', submitLabel: 'Boek', successMessage: 'Je afspraak staat vast.', consentLabel: '' } },
+      { id: 'offer', type: 'offer-kit.offer', props: { product: 'Zeilcursus', price: 99 } }
     ] } })
     await publishEntry(ctx, 'pages', booking.id, {})
 
