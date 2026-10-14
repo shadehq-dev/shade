@@ -84,7 +84,7 @@ export function createVisitorAuth(options: VisitorAuthOptions) {
     },
     // Off: Better Auth's limiter keeps its counts in each process's memory and cannot see the client's IP behind
     // the proxy. The API limits these routes with SHADE's own limiter instead (Postgres, shared by every process;
-    // `visitor.auth.*` in apps/admin/server/app/app.ts).
+    // `visitor.auth.*` in apps/api/src/http/controllers/visitors.ts).
     rateLimit: { enabled: false },
     databaseHooks: {
       user: {

@@ -24,7 +24,8 @@ Decisions 0009–0019 describe where the codebase is going. The stack below desc
 
 ## Stack
 - pnpm workspaces monorepo, TypeScript strict. Packages use the @shadecms scope.
-- apps/admin: Nuxt 4 + Nuxt UI v4, based on the official Nuxt UI dashboard template. The admin screens are a single-page app (`app/`); the API is a Hono app in `server/app`, mounted by Nitro routes for `/api`, `/uploads` and `/health`. One image, roles `admin` (editors, build, MCP) and `public` (visitor-facing routes).
+- apps/api: the API, a Hono server laid out like Laravel (decision 0033): `routes/` (one file per route group with its middleware), `http/controllers/` (thin actions), `http/middleware/`, `bootstrap/`, `console/` (create-admin), `config.ts` (the only place that reads the environment). One image, roles `admin` (editors, build, MCP) and `public` (visitor-facing routes).
+- apps/admin: Nuxt 4 + Nuxt UI v4, based on the official Nuxt UI dashboard template. The admin screens are a single-page app (`app/`). Until 0033's step 2 its Nuxt server still mounts apps/api for `/api`, `/uploads` and `/health`.
 - apps/site: Astro, static output; only /preview is server-rendered.
 - apps/docs: the docs site, Docus over the Markdown in `docs/`; a static build on Cloudflare Pages behind Cloudflare Access.
 - shade/ (`@shadecms/shade`): everything shared, organised by feature (see docs/3.developers/1.architecture.md):
@@ -40,7 +41,7 @@ Decisions 0009–0019 describe where the codebase is going. The stack below desc
 - API routes stay thin: parse input with a schema, call a core service, return.
 - Services take a `ServiceContext` ({ db, actor, via, storage, deploy, hooks }) as first argument. No globals or env reads inside core.
 - Every service starts with a permission check, validates input, writes in a transaction, records an audit entry.
-- Core throws its own `ShadeError` (NOT_FOUND, FORBIDDEN, UNAUTHORIZED, VALIDATION, CONFLICT); the API maps it to HTTP (`apps/admin/server/app/http/errors.ts`).
+- Core throws its own `ShadeError` (NOT_FOUND, FORBIDDEN, UNAUTHORIZED, VALIDATION, CONFLICT); the API maps it to HTTP (`apps/api/src/http/errors.ts`).
 - The site never imports core or db — only the sdk over HTTP.
 - Client sites never use Nuxt UI; blocks style themselves only with theme CSS variables.
 - Deny by default. Never trust the client or the AI.

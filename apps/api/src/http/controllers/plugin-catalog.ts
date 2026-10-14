@@ -1,0 +1,55 @@
+import {
+  deletePluginBackup,
+  exportPluginData,
+  getPluginBackup,
+  getPluginImpact,
+  listEnabledPlugins,
+  listPluginBackups,
+  listPlugins,
+  setPluginEnabled,
+  turnOffPlugin,
+  uninstallPlugin,
+  updatePluginSettings
+} from '@shadecms/shade/core'
+import { SetPluginEnabledInput, TurnOffPluginInput, UninstallPluginInput, UpdatePluginSettingsInput } from '@shadecms/shade/schema'
+import type { Ctx } from '../env'
+import { body, param } from '../input'
+
+/** A JSON file to save, never cached (it may hold personal data). */
+function download(c: Ctx, filename: string, data: unknown): Response {
+  c.header('Content-Disposition', `attachment; filename="${filename}"`)
+  c.header('Cache-Control', 'no-store')
+  return c.json(data)
+}
+
+const stamp = () => new Date().toISOString().slice(0, 10)
+
+/*
+ * The Plugins page (routes/api.ts: /api/plugin-catalog; decision 0011). Separate from /api/plugins/<name>/*, where
+ * the plugins' own routes live (controllers/plugins.ts).
+ */
+export const index = async (c: Ctx) => c.json(await listPlugins(c.var.ctx))
+/** Names of the plugins that are on: the admin hides what belongs to the others. Any signed-in user. */
+export const enabled = async (c: Ctx) => c.json(await listEnabledPlugins(c.var.ctx))
+export const backups = async (c: Ctx) => c.json(await listPluginBackups(c.var.ctx))
+export const backup = async (c: Ctx) =>
+  download(c, `plugin-backup-${param(c, 'id')}.json`, await getPluginBackup(c.var.ctx, param(c, 'id')))
+
+export async function destroyBackup(c: Ctx) {
+  await deletePluginBackup(c.var.ctx, param(c, 'id'))
+  return c.body(null, 204)
+}
+
+export const setEnabled = async (c: Ctx) => c.json(await setPluginEnabled(c.var.ctx, param(c, 'name'), await body(c, SetPluginEnabledInput)))
+export const updateSettings = async (c: Ctx) =>
+  c.json(await updatePluginSettings(c.var.ctx, param(c, 'name'), await body(c, UpdatePluginSettingsInput)))
+/** The impact report shown before turning a plugin off. */
+export const impact = async (c: Ctx) => c.json(await getPluginImpact(c.var.ctx, param(c, 'name')))
+export const turnOff = async (c: Ctx) => c.json(await turnOffPlugin(c.var.ctx, param(c, 'name'), await body(c, TurnOffPluginInput)))
+
+export async function exportData(c: Ctx) {
+  const name = param(c, 'name')
+  return download(c, `${name}-${stamp()}.json`, (await exportPluginData(c.var.ctx, name)).data)
+}
+
+export const uninstall = async (c: Ctx) => c.json(await uninstallPlugin(c.var.ctx, param(c, 'name'), await body(c, UninstallPluginInput)))

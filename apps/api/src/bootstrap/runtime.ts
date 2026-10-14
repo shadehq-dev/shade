@@ -1,0 +1,184 @@
+import {
+  createDeployTrigger,
+  createEditorAuth,
+  createLocalStorage,
+  createVisitorAuth,
+  sendVisitorMail,
+  createS3Storage,
+  createVault,
+  refreshPluginSwitch,
+  RETENTION_JOB,
+  EMAIL_RETRY_JOB,
+  MEDIA_ORPHANS_JOB,
+  type DeployTrigger,
+  type EditorAuth,
+  type HookRunner,
+  type StorageDriver,
+  SYSTEM_ACTOR_ID,
+  type Vault,
+  type VisitorAuth
+} from '@shadecms/shade/core'
+import { createDb, type Database } from '@shadecms/shade/db'
+import { loadPlugins, startPluginJobs, type LoadedPlugins } from '@shadecms/shade/plugins'
+import { PLUGINS, TEST_PLUGINS } from '@shadecms/shade/plugins/catalog'
+import type { Config } from '../config'
+import { baseContext } from '../http/context'
+
+/**
+ * Process-wide services, created once in server.ts and shared by every request.
+ * Expensive or not-yet-implemented pieces are created lazily so the server can start (and serve
+ * health checks) before every stub is implemented.
+ */
+export interface Runtime {
+  config: Config
+  db: Database
+  readonly storage: StorageDriver
+  /** Better Auth for editors (sessions, passwords), created on first use. */
+  readonly auth: EditorAuth
+  /** Better Auth for visitors (decision 0016): a separate instance, served on the public role. Created on first use. */
+  readonly visitorAuth: VisitorAuth
+  readonly deploy: DeployTrigger
+  /** Encrypts stored secrets (plugin settings), keyed from APP_SECRET. */
+  readonly vault: Vault
+  /**
+   * Loads every plugin of the catalog on first call (see loadPlugins) and reads which are on; start-up calls it
+   * before serving. Afterwards the plugin switch is re-read every few seconds, so a switch made by another
+   * process (the public role, a second replica) is followed.
+   */
+  plugins(): Promise<LoadedPlugins>
+  /** Starts the plugins' background jobs (admin role only). Stopped by `close()`. */
+  startJobs(): Promise<void>
+  /** Hook runner that waits for the plugins to load. */
+  hooks: HookRunner
+  /** Flushes pending work and closes connections (graceful shutdown). */
+  close(): Promise<void>
+}
+
+export function createRuntime(config: Config): Runtime {
+  const { db, close: closeDb } = createDbWithClose(config)
+  let storage: StorageDriver | undefined
+  let auth: EditorAuth | undefined
+  let visitorAuth: VisitorAuth | undefined
+  let deploy: DeployTrigger | undefined
+  let plugins: Promise<LoadedPlugins> | undefined
+  let stopJobs: (() => void) | undefined
+  let switchTimer: ReturnType<typeof setInterval> | undefined
+  const vault = createVault(config.APP_SECRET, 'shade:plugin-settings')
+
+  const runtime: Runtime = {
+    config,
+    db,
+    get auth() {
+      auth ??= createEditorAuth({ db, secret: config.APP_SECRET, baseURL: config.PUBLIC_URL })
+      return auth
+    },
+    get visitorAuth() {
+      visitorAuth ??= createVisitorAuth({
+        db,
+        secret: config.APP_SECRET,
+        baseURL: config.visitorUrl,
+        siteOrigin: config.siteOrigin,
+        sendMail: mail => sendVisitorMail(baseContext(runtime, 'api'), mail)
+      })
+      return visitorAuth
+    },
+    get storage() {
+      storage ??= config.STORAGE_DRIVER === 's3'
+        ? createS3Storage({
+            bucket: config.STORAGE_S3_BUCKET,
+            region: config.STORAGE_S3_REGION,
+            endpoint: config.STORAGE_S3_ENDPOINT || undefined,
+            accessKeyId: config.STORAGE_S3_ACCESS_KEY_ID,
+            secretAccessKey: config.STORAGE_S3_SECRET_ACCESS_KEY,
+            forcePathStyle: config.STORAGE_S3_FORCE_PATH_STYLE,
+            prefix: config.STORAGE_S3_PREFIX || undefined,
+            publicBaseUrl: config.storageBaseUrl
+          })
+        : createLocalStorage({ root: config.STORAGE_LOCAL_ROOT, publicBaseUrl: config.storageBaseUrl })
+      return storage
+    },
+    vault,
+    get deploy() {
+      deploy ??= deployTriggerOrLog(() => createDeployTrigger({ db, debounceMs: config.DEPLOY_DEBOUNCE_MS, maxWaitMs: config.DEPLOY_MAX_WAIT_MS }))
+      return deploy
+    },
+    plugins() {
+      plugins ??= loadPlugins(config.SHADE_TEST_PLUGINS ? [...PLUGINS, ...TEST_PLUGINS] : PLUGINS, {
+        db,
+        // Only the admin role migrates, like core.
+        migrate: config.MIGRATE_ON_START && config.serveAdmin,
+        pluginsDir: config.PLUGINS_DIR,
+        onHookError: (plugin, hook, error) => console.error(`[plugins] ${plugin} hook ${hook} failed`, error)
+      }).then(async (loaded) => {
+        await refreshPluginSwitch(db)
+        switchTimer = setInterval(() => {
+          refreshPluginSwitch(db).catch(error => reportOnce('plugin-switch', '[plugins] could not re-read which plugins are on', error))
+        }, PLUGIN_SWITCH_REFRESH_MS)
+        switchTimer.unref()
+        return loaded
+      })
+      return plugins
+    },
+    async startJobs() {
+      if (stopJobs || !config.serveAdmin) return
+      const { jobs } = await runtime.plugins()
+      // Core jobs (retention, decision 0026; email retries, known issue 3.8; left-behind media files) run next to the plugins' jobs, with the same single-runner lock.
+      stopJobs = startPluginJobs([RETENTION_JOB, EMAIL_RETRY_JOB, MEDIA_ORPHANS_JOB, ...jobs], name => ({
+        ...baseContext(runtime, 'cli'),
+        actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name }
+      }))
+    },
+    hooks: {
+      // Hooks run after the change committed: a failure (including plugins that cannot load) is logged and never
+      // turns a successful save into an error for the user.
+      run: async (ctx, name, payload) => {
+        try {
+          await (await runtime.plugins()).hooks.run(ctx, name, payload)
+        } catch (error) {
+          reportOnce(`hooks:${name}`, `[plugins] ${name} hooks did not run`, error)
+        }
+      }
+    },
+    async close() {
+      stopJobs?.()
+      if (switchTimer) clearInterval(switchTimer)
+      if (deploy) await deploy.flush()
+      await closeDb()
+    }
+  }
+  return runtime
+}
+
+function createDbWithClose(config: Config): { db: Database, close: () => Promise<void> } {
+  const db = createDb(config.DATABASE_URL, { max: config.DATABASE_POOL_MAX })
+  // drizzle's postgres-js client exposes the underlying pool as `$client`.
+  return { db, close: () => db.$client.end({ timeout: 5 }) }
+}
+
+/** How often each process re-reads which plugins are on (switches made elsewhere take at most this long). */
+const PLUGIN_SWITCH_REFRESH_MS = 5000
+
+const reported = new Set<string>()
+
+/** Logs a recurring failure once per process instead of on every request. */
+function reportOnce(key: string, message: string, error: unknown): void {
+  if (reported.has(key)) return
+  reported.add(key)
+  console.error(message, error)
+}
+
+/**
+ * The deploy trigger, or — when it cannot be created (a misconfiguration) — one that only logs what would have been
+ * rebuilt, so publishing keeps working.
+ */
+function deployTriggerOrLog(create: () => DeployTrigger): DeployTrigger {
+  try {
+    return create()
+  } catch (error) {
+    reportOnce('deploy', '[deploy] automatic deploys are unavailable; publishing continues without rebuilding the site', error)
+    return {
+      request: reason => console.info(`[deploy] rebuild requested (not sent): ${reason}`),
+      flush: async () => {}
+    }
+  }
+}

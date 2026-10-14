@@ -1,0 +1,23 @@
+import type { ServiceContext } from '@shadecms/shade/core'
+import type { Via } from '@shadecms/shade/schema'
+import type { Runtime } from '../bootstrap/runtime'
+
+/** ServiceContext without an actor; auth middleware fills `actor`. Storage, deploy and hooks resolve lazily. */
+export function baseContext(runtime: Runtime, via: Via): ServiceContext {
+  return {
+    db: runtime.db,
+    actor: null,
+    via,
+    get storage() {
+      return runtime.storage
+    },
+    get deploy() {
+      return runtime.deploy
+    },
+    hooks: runtime.hooks,
+    vault: runtime.vault,
+    publicUrl: runtime.config.PUBLIC_URL,
+    visitorUrl: runtime.config.visitorUrl,
+    mollieApiUrl: runtime.config.MOLLIE_API_URL
+  }
+}

@@ -483,4 +483,4 @@ describe.skipIf(!TEST_DATABASE_URL)('MCP tools (runtime)', () => {
   })
 })
 
-// The token checks of the HTTP route are tested with the admin app: apps/admin/server/app/routes/admin/mcp.test.ts.
+// The token checks of the HTTP route are tested with the admin app: apps/api/src/http/middleware/auth.test.ts.
