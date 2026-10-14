@@ -124,6 +124,7 @@
   "The plugin is not running": "De plugin draait niet",
   "The plugin sent an answer SHADE does not pass on": "De plugin stuurde een antwoord dat SHADE niet doorgeeft",
   "The shop does not ship to this country": "De winkel verzendt niet naar dit land",
+  "The signature does not match: the file was changed after it was signed": "De handtekening klopt niet: het bestand is na het ondertekenen gewijzigd",
   "The stored file is missing": "Het opgeslagen bestand ontbreekt",
   "The value is larger than 256 KB": "De waarde is groter dan 256 KB",
   "There is no home page yet to show the header and footer on": "Er is nog geen homepage om de kop en voettekst op te tonen",

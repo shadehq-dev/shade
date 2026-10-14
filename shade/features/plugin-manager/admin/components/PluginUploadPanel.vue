@@ -1,16 +1,18 @@
 <script setup lang="ts">
-import { MAX_PLUGIN_FILE_BYTES, type PluginConsent, type UploadSettings } from '../../shared/uploads'
+import { MAX_PLUGIN_FILE_BYTES, type PluginConsent, type UploadSettingsInfo } from '../../shared/uploads'
 
 /**
  * Uploaded plugins (decision 0034): the admin's switch that allows them (off by default, with a warning) and the
  * upload. A chosen file is checked by the API first; what it asks for is shown in the consent dialog
- * (PluginConsentModal), where the admin installs it by typing its name.
+ * (PluginConsentModal), where the admin installs it by typing its name. With uploads off, plugins signed with a key
+ * this instance trusts can still be uploaded (decision 0040).
  */
 const emit = defineEmits<{ installed: [] }>()
 
 const { t } = useI18n()
 const toast = useToast()
-const { data: settings, refresh } = await useFetch<UploadSettings>('/api/plugin-catalog/uploads/settings', { default: () => ({ allowUploads: false }) })
+const { data: settings, refresh } = await useFetch<UploadSettingsInfo>('/api/plugin-catalog/uploads/settings', { default: () => ({ allowUploads: false, trustedKeys: [] }) })
+const canUpload = computed(() => settings.value.allowUploads || settings.value.trustedKeys.length > 0)
 
 const saving = ref(false)
 const checking = ref(false)
@@ -88,7 +90,10 @@ function onInstalled() {
       :title="t('plugins.uploads.warningTitle')"
       :description="t('plugins.uploads.warning')"
     />
-    <div v-if="settings.allowUploads">
+    <p v-if="!settings.allowUploads && settings.trustedKeys.length" class="text-sm text-muted" data-testid="plugin-uploads-signed">
+      {{ t('plugins.uploads.signedOnly', { keys: settings.trustedKeys.join(', ') }) }}
+    </p>
+    <div v-if="canUpload">
       <input
         ref="input"
         type="file"
@@ -99,7 +104,7 @@ function onInstalled() {
       >
       <UButton
         icon="i-lucide-upload"
-        :label="t('plugins.uploads.upload')"
+        :label="settings.allowUploads ? t('plugins.uploads.upload') : t('plugins.uploads.uploadSigned')"
         :loading="checking"
         @click="input?.click()"
       />

@@ -108,10 +108,16 @@
         "hosts": "Internetadressen waarmee hij verbinding mag maken:",
         "never": "Hij ziet nooit concepten, gebruikers, bezoekers, formulierinzendingen of bestellingen, en kan geen inhoud wijzigen.",
         "install": "Installeren",
-        "update": "Bijwerken"
+        "update": "Bijwerken",
+        "signed": "Ondertekend door {key}, een sleutel die deze installatie vertrouwt. Dat zegt wie hem maakte, niet wat hij mag: bekijk hieronder wat hij vraagt.",
+        "unknownKey": "Ondertekend met een sleutel die deze installatie niet vertrouwt ({key}), dus hij telt als niet ondertekend. Niemand heeft de code van deze plugin gecontroleerd. Installeer hem alleen als je de herkomst vertrouwt.",
+        "losesSignature": "De geïnstalleerde versie was ondertekend met een vertrouwde sleutel, dit bestand niet. Installeer het alleen als je weet waarom."
       },
       "confirmName": "Typ {name} om te bevestigen",
-      "stopped": "Gestopt door SHADE omdat de plugin te veel processorkracht of geheugen gebruikte. Zet hem weer aan als het is opgelost."
+      "stopped": "Gestopt door SHADE omdat de plugin te veel processorkracht of geheugen gebruikte. Zet hem weer aan als het is opgelost.",
+      "signedOnly": "Uploaden staat uit, maar plugins die ondertekend zijn met een sleutel die deze installatie vertrouwt, kunnen worden geïnstalleerd ({keys}).",
+      "uploadSigned": "Ondertekende plugin uploaden",
+      "signedBy": "Ondertekend door {key}"
     }
   }
 }

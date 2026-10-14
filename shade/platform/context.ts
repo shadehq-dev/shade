@@ -33,4 +33,6 @@ export interface ServiceContext {
   visitorUrl?: string
   /** Mollie's API address (`MOLLIE_API_URL`); its default otherwise. Changed for tests (a local stand-in). */
   mollieApiUrl?: string
+  /** Keys uploaded plugins may be signed with (`SHADE_TRUSTED_PLUGIN_KEYS`, decision 0040); none when not set. */
+  trustedPluginKeys?: readonly { name: string, publicKey: string }[]
 }

@@ -14,6 +14,8 @@ export const uploadedPlugins = pgTable('uploaded_plugins', {
   manifest: jsonb('manifest').$type<Omit<PluginFile, 'code'>>().notNull(),
   code: text('code').notNull(),
   installedBy: uuid('installed_by').references(() => users.id, { onDelete: 'set null' }),
+  /** The trusted key its file was signed with when it was installed (decision 0040); null when unsigned. */
+  signedBy: text('signed_by'),
   /** Why the sandbox's watchdog stopped it and switched it off (decision 0040); cleared when it is switched on. */
   stoppedReason: text('stopped_reason'),
   createdAt: createdAt(),

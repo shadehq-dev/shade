@@ -108,10 +108,16 @@
         "hosts": "Internet addresses it may connect to:",
         "never": "It can never see drafts, users, visitors, form submissions or orders, and cannot change content.",
         "install": "Install",
-        "update": "Update"
+        "update": "Update",
+        "signed": "Signed by {key}, a key this instance trusts. That says who made it, not what it may do: check what it asks for below.",
+        "unknownKey": "Signed with a key this instance does not trust ({key}), so it counts as unsigned. Nobody has checked this plugin's code. Install it only if you trust where it comes from.",
+        "losesSignature": "The installed version was signed with a trusted key, and this file is not. Install it only if you know why."
       },
       "confirmName": "Type {name} to confirm",
-      "stopped": "Stopped by SHADE because it used too much CPU or memory. Switch it on again once it is fixed."
+      "stopped": "Stopped by SHADE because it used too much CPU or memory. Switch it on again once it is fixed.",
+      "signedOnly": "Uploads are off, but plugins signed with a key this instance trusts can be installed ({keys}).",
+      "uploadSigned": "Upload a signed plugin",
+      "signedBy": "Signed by {key}"
     }
   }
 }

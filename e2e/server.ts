@@ -96,6 +96,10 @@ async function main(): Promise<void> {
       // Core migrations already ran in seed(); this applies the plugins' own migrations on start.
       MIGRATE_ON_START: 'true',
       PLUGINS_DIR: `${root}shade/plugins`,
+      // The public key `e2e/fixtures/greeter-signed.shade-plugin.json` is signed with (decision 0040). Its private key
+      // is not kept: to re-sign, make a new pair (`pnpm --filter @shadecms/api plugin:keys shade-tests`) and put its
+      // public key here.
+      SHADE_TRUSTED_PLUGIN_KEYS: 'shade-tests=ewK7EicMmCHhfa/PIZ80zEKB9/sxDEp3kjr7c3pgrbo=',
       LOG_LEVEL: 'warn'
     }
   })

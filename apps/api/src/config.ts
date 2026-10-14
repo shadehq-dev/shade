@@ -1,4 +1,5 @@
 import { resolve } from 'node:path'
+import { parseTrustedKeys, type TrustedPluginKey } from '@shadecms/shade/core'
 import * as z from 'zod'
 
 const bool = z.enum(['true', 'false', '1', '0', '']).transform(value => value === 'true' || value === '1')
@@ -53,6 +54,11 @@ const Env = z.object({
   /** Uploaded plugins (decision 0040): the V8 heap per plugin process in MB, and its CPU cap in percent of one core. */
   SANDBOX_MEMORY_MB: z.coerce.number().int().min(16).max(4096).default(128),
   SANDBOX_CPU_PERCENT: z.coerce.number().int().min(1).max(400).default(50),
+  /**
+   * Keys uploaded plugins may be signed with (decision 0040): `name=<Ed25519 public key, base64>`, comma-separated.
+   * A plugin signed with one installs even while uploads are not allowed. `pnpm --filter @shadecms/api plugin:keys`.
+   */
+  SHADE_TRUSTED_PLUGIN_KEYS: z.string().default(''),
   /** SHADE's own browser tests only: also load `TEST_PLUGINS` (a consent category for the site's banner test). */
   SHADE_TEST_PLUGINS: bool.default(false),
   DEPLOY_DEBOUNCE_MS: z.coerce.number().int().min(0).default(30_000),
@@ -81,6 +87,8 @@ export interface Config extends Env {
   siteOrigin: string
   /** Where visitors reach `/api/visitor`, without trailing slash: SHADE_VISITOR_URL, else PUBLIC_URL. */
   visitorUrl: string
+  /** `SHADE_TRUSTED_PLUGIN_KEYS`, parsed (decision 0040). */
+  trustedPluginKeys: TrustedPluginKey[]
   storageBaseUrl: string
 }
 
@@ -109,6 +117,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     servePublic: value.SHADE_API_ROLE !== 'admin',
     siteOrigin: new URL(value.SITE_URL).origin,
     visitorUrl,
+    trustedPluginKeys: parseTrustedKeys(value.SHADE_TRUSTED_PLUGIN_KEYS),
     storageBaseUrl: value.STORAGE_PUBLIC_BASE_URL || `${value.PUBLIC_URL.replace(/\/+$/, '')}/uploads`
   }
 }

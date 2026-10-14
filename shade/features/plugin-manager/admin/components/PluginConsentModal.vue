@@ -52,11 +52,29 @@ async function install() {
             {{ consent.author ? t('plugins.uploads.consent.author', { author: consent.author }) : t('plugins.uploads.consent.noAuthor') }}
           </p>
         </div>
+        <!-- Who signed it (decision 0040): a signature says who made it, not what it may do. -->
         <UAlert
+          v-if="consent.signature.status === 'trusted'"
+          color="success"
+          variant="subtle"
+          icon="i-lucide-badge-check"
+          :description="t('plugins.uploads.consent.signed', { key: consent.signature.key ?? '' })"
+          data-testid="plugin-consent-signature"
+        />
+        <UAlert
+          v-else
           color="warning"
           variant="subtle"
           icon="i-lucide-shield-alert"
-          :description="t('plugins.uploads.consent.unchecked')"
+          :description="consent.signature.status === 'unknown' ? t('plugins.uploads.consent.unknownKey', { key: consent.signature.key ?? '' }) : t('plugins.uploads.consent.unchecked')"
+          data-testid="plugin-consent-signature"
+        />
+        <UAlert
+          v-if="consent.losesSignature"
+          color="error"
+          variant="subtle"
+          icon="i-lucide-badge-alert"
+          :description="t('plugins.uploads.consent.losesSignature')"
         />
         <div>
           <p class="font-medium text-highlighted">

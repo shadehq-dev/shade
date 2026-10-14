@@ -88,7 +88,7 @@ function infoOf(plugin: ShadePlugin, all: Map<string, PluginRow>, data: boolean,
         }
       : null,
     uploaded: plugin.sandbox
-      ? { author: plugin.sandbox.author, capabilities: [...plugin.sandbox.capabilities] as UploadedPluginInfo['capabilities'], hosts: [...plugin.sandbox.hosts], installedAt: plugin.sandbox.installedAt, stoppedReason: plugin.sandbox.stoppedReason ?? null }
+      ? { author: plugin.sandbox.author, capabilities: [...plugin.sandbox.capabilities] as UploadedPluginInfo['capabilities'], hosts: [...plugin.sandbox.hosts], installedAt: plugin.sandbox.installedAt, stoppedReason: plugin.sandbox.stoppedReason ?? null, signedBy: plugin.sandbox.signedBy ?? null }
       : null
   }
 }
