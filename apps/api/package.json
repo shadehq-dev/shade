@@ -17,6 +17,7 @@
     "@shadecms/shade": "workspace:*",
     "hono": "^4.13.13",
     "sharp": "^0.35.5",
+    "workerd": "^1.20261014.1",
     "zod": "^4.6.5"
   },
   "devDependencies": {

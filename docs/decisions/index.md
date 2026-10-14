@@ -38,3 +38,4 @@ Read these before proposing a change of direction; add a new record instead of e
 | [0031](0031-plugin-sdk-and-one-shape.md) | A plugin SDK, and core features in the same shape as plugins | Proposed; point 3 dropped, point 6 changed by 0033 |
 | [0032](0032-headless-use.md) | Headless use: any framework, and without a site | Proposed |
 | [0033](0033-api-app.md) | The API as its own app, laid out like Laravel | Accepted |
+| [0034](0034-uploaded-plugins.md) | Uploaded plugins: the sandbox, the file and the consent | Proposed |
