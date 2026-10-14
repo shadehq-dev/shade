@@ -18,7 +18,11 @@ test('adds a language that is being prepared', async ({ page }) => {
 test('translates the footer into another language', async ({ page }) => {
   await page.goto('/collections/footer')
   const copyright = page.getByRole('textbox', { name: 'Copyright' })
-  const dutch = await copyright.inputValue()
+  // A Dutch text of its own, so the test does not depend on others having filled in the footer.
+  const dutch = '© {year} Voorbeeld'
+  await copyright.fill(dutch)
+  await page.getByRole('button', { name: 'Save draft' }).click()
+  await expect(page.getByRole('button', { name: 'Save draft' })).toBeDisabled()
 
   await page.getByRole('combobox', { name: 'Language' }).click()
   await page.getByRole('option', { name: 'English (hidden)' }).click()
