@@ -7,8 +7,9 @@ export default defineNuxtConfig({
     '@vueuse/nuxt'
   ],
 
-  // The admin screens are a single-page app. The API (server/app, Hono) runs in this app's server:
-  // server/routes passes /api, /uploads and /health to it, so admin and API share one origin (session cookie, no CORS).
+  // The admin screens are a single-page app, built to static files (`nuxt generate`) that the API (apps/api) serves
+  // on its own origin (decision 0033): one origin for the session cookie and passkeys, no CORS. This app has no
+  // server code; in development its dev server forwards the API's paths to the API (`pnpm dev` starts both).
   ssr: false,
 
   devtools: {
@@ -27,6 +28,14 @@ export default defineNuxtConfig({
   },
 
   compatibilityDate: '2026-06-30',
+
+  nitro: {
+    devProxy: Object.fromEntries(['/api', '/uploads', '/health'].map(path => [path, {
+      target: `${process.env.SHADE_API_DEV_URL ?? 'http://localhost:4000'}${path}`,
+      // The API checks the Origin of changes against PUBLIC_URL, this dev server's address: pass it on unchanged.
+      changeOrigin: false
+    }]))
+  },
 
   typescript: {
     strict: true,
@@ -60,9 +69,10 @@ export default defineNuxtConfig({
     detectBrowserLanguage: false
   },
 
-  // Icons come from the installed collections (@iconify-json/*), served by this app. Never from the Iconify API: a
-  // client's admin must not depend on an outside service (CLAUDE.md), and the Content-Security-Policy blocks it.
-  // The default endpoint is under /api, which the Hono app owns, so the icons get their own path.
+  // Icons come from the installed collections (@iconify-json/*). Never from the Iconify API: a client's admin must
+  // not depend on an outside service (CLAUDE.md), and the Content-Security-Policy blocks it. The endpoint for icons
+  // that are not bundled is served by this dev server in development and by the API in production
+  // (apps/api/src/http/controllers/icons.ts); the default one is under /api, which the API owns.
   icon: {
     provider: 'server',
     serverBundle: 'local',
