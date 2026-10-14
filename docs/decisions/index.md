@@ -6,7 +6,7 @@ Read these before proposing a change of direction; add a new record instead of e
 | # | Decision | Status |
 | --- | --- | --- |
 | [0001](0001-typescript-backend.md) | The backend stays TypeScript (Node) | Accepted |
-| [0002](0002-standalone-api.md) | Standalone API with `admin` and `public` roles | Partly superseded by 0010 (roles kept) |
+| [0002](0002-standalone-api.md) | Standalone API with `admin` and `public` roles | Partly superseded by 0010 (roles kept); its standalone API returns in 0033 |
 | [0003](0003-collections-as-tables.md) | Collections compile to real SQL tables | Accepted |
 | [0004](0004-static-site-and-media.md) | Visitors only ever get static files | Amended by 0014 |
 | [0005](0005-one-server-per-client.md) | One server per client | Accepted |
@@ -14,7 +14,7 @@ Read these before proposing a change of direction; add a new record instead of e
 | [0007](0007-go-backend-rejected.md) | A Go backend was tried and rejected | Rejected |
 | [0008](0008-layout-in-visual-builder.md) | No separate Globals: the layout is edited in the visual builder | Accepted |
 | [0009](0009-feature-folders.md) | One `shade` package, organised by feature | Accepted |
-| [0010](0010-admin-and-api-one-app.md) | Admin and API in one app | Accepted |
+| [0010](0010-admin-and-api-one-app.md) | Admin and API in one app | Superseded by 0033 (roles kept) |
 | [0011](0011-switchable-plugins.md) | Plugins: one catalog, switched on and off by client admins | Accepted |
 | [0012](0012-foundation-services.md) | Foundation services in core | Accepted |
 | [0013](0013-data-sources-and-data-blocks.md) | Data sources, data blocks and item templates | Accepted |
@@ -35,5 +35,6 @@ Read these before proposing a change of direction; add a new record instead of e
 | [0028](0028-vat-in-the-shop.md) | VAT in the shop: prices include VAT, a rate per product | Accepted |
 | [0029](0029-eu-vat.md) | EU VAT in the shop: One-Stop-Shop and reverse charge | Accepted |
 | [0030](0030-shipping-by-weight.md) | Shipping by weight in the shop | Accepted |
-| [0031](0031-plugin-sdk-and-one-shape.md) | A plugin SDK, and core features in the same shape as plugins | Proposed |
+| [0031](0031-plugin-sdk-and-one-shape.md) | A plugin SDK, and core features in the same shape as plugins | Proposed; point 3 dropped, point 6 changed by 0033 |
 | [0032](0032-headless-use.md) | Headless use: any framework, and without a site | Proposed |
+| [0033](0033-api-app.md) | The API as its own app, laid out like Laravel | Accepted |

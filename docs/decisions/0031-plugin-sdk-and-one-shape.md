@@ -88,36 +88,30 @@ What we found:
    **Chosen (Dimitri, October 2026):** this native and sandboxed split. Uploads may be unsigned (C), behind the
    consent screen; signatures can be added later. The sandbox runtime (`workerd`) is asked for as a dependency when
    the work starts, after the plugin SDK.
-3. **Core features take the same shape as plugins.** Each feature registers its own routes (and later its MCP tools)
-   from `features/<name>/server/`, mounted by the loader that already mounts plugin routes. A core feature is a
-   built-in plugin that cannot be switched off; moving something between core and the catalog becomes easy. The Hono
-   app is assembled in the package; `apps/admin` shrinks to a shell (config, auth, middleware, mounting).
+3. ~~**Core features take the same shape as plugins.**~~ Dropped by [0033](0033-api-app.md): the routes live in
+   `apps/api` as controllers, laid out like Laravel; the services stay in the features. (The idea was that each
+   feature registers its own routes from `features/<name>/server/`, with the Hono app assembled in the package.)
 4. **`features/plugins` becomes `features/plugin-manager`**, so "plugins" means the catalog again.
 5. **The name `apps/admin` stays.** "Studio" fits the editing side (visual editor, theme editor, live preview, AI
-   review) but not the API, MCP and the `public` role the same app runs. Clients never see the folder; a developer
-   who takes over understands "admin" at once. "Studio" may be used as wording in the UI and the docs.
-6. **The API stays in the Nuxt app (0010 holds), and so does MCP.**
-   - A split would buy separate processes for editors and visitors; the `admin` and `public` roles already give
-     that. It would cost two dev servers, a proxy, extra config and two loaders per plugin (screens in one app,
-     routes in the other). Staying together costs 7–12 MB (measured, 0010) and Nuxt upgrades touching the server.
-   - The API is a plain Hono app, never Nuxt code; it stays TypeScript either way (0001, 0007). After point 3 a split
-     is a day's work if a real reason comes (0010's "revisit when").
+   review). Clients never see the folder; a developer who takes over understands "admin" at once, and with the API in
+   its own app (0033) the admin app is exactly that. "Studio" may be used as wording in the UI and the docs.
+6. **MCP stays in the API.** (This point first kept the API inside the Nuxt app; [0033](0033-api-app.md) moves it to
+   its own app, `apps/api`, and MCP goes with it as a route group.)
    - MCP is another way into the same services, with its own token, actor and rate limit. Its safety comes from
      core's permission checks (deny by default, drafts only, the `ai` role's hard limits), not from a process
      boundary. A separate MCP server would need its own database connection, auth and plugin loader (plugins add MCP
      tools). If AI traffic ever needs isolating, it becomes a third role of the same image (`mcp`).
 
 ## Order
-Before roadmap step 14.1, as three PRs: (1) the plugin SDK and the lint rule, (2) core features in the plugin shape
-with the Hono app in the package, (3) the rename. Scheduled publishing adds routes; they go straight into the new
+Before roadmap step 14.1: (1) the plugin SDK and the lint rule, then the API app of
+[0033](0033-api-app.md), then (3) the rename. Scheduled publishing adds routes; they go straight into the new
 shape.
 
 ## Consequences
 - Plugins depend on one entry; what it exports is a promise to plugin authors and changes deliberately.
   `shade/plugin-sdk/sdk.test.ts` lists every exported name. Plugins inside this repository import it by relative
   path (`plugin-sdk/`), like all code inside `shade/`; the package entries are for code outside it.
-- `apps/admin/server/app/routes/admin/*.ts` disappears into the features; their tests move with them.
-- The developer docs (`docs/3.developers/1.architecture.md`, `3.plugins.md`) describe the SDK and the new shape.
+- The developer docs (`docs/3.developers/1.architecture.md`, `3.plugins.md`) describe the SDK.
 
 ## Revisit when
-Dimitri chooses signed plugin uploads (point 2, B), or the API or MCP traffic needs its own process.
+Dimitri chooses signed plugin uploads (point 2, B), or MCP traffic needs its own process.

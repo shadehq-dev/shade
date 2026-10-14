@@ -18,9 +18,9 @@ Today:
 
 ## Where the process runs is not the point
 A framework talks to SHADE over HTTP; it cannot tell whether the API runs in Nuxt or on its own. What makes SHADE
-usable from any framework is the **API as a contract**: stable, versioned, described and documented. So 0031 stands
-(the API stays in the app). Its point 3, the Hono app assembled in the package, also makes an `api` role possible
-(the API without the admin screens), which is what a separate API would give.
+usable from any framework is the **API as a contract**: stable, versioned, described and documented. The API does
+become its own app, `apps/api` ([0033](0033-api-app.md)), for its own reasons (one kind of server code, a Laravel-like
+layout); an "API only" instance is then the same image without the admin's files.
 
 ## Proposal
 1. **The HTTP API is the product; the Astro site is one consumer of it**, SHADE's reference site.
@@ -34,7 +34,7 @@ usable from any framework is the **API as a contract**: stable, versioned, descr
 5. **More than one frontend.** A list of allowed site origins instead of one `SITE_URL`; per site its deploy webhook
    and preview address.
 6. **No site at all.** The Astro site becomes optional. Features that only serve SHADE's own site (the visual page
-   editor, theme, layout, redirects, search) can be switched off like plugins, which 0031 point 3 makes possible.
+   editor, theme, layout, redirects, search) can be switched off, with a switch per feature still to be designed.
    Collections, media, forms, visitors, analytics and plugins keep working.
 7. **Analytics for a client's own sites.** A site key per registered site, a small tracking script, and the hits
    endpoint accepting those origins; still cookieless and privacy-friendly by construction (0012). Statistics stay
