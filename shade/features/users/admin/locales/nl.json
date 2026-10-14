@@ -140,7 +140,8 @@
       "nameHelp": "Waar het wordt gebruikt, bijv. “Websitebuild” of “Claude Desktop – Anna”.",
       "scopes": {
         "read": "Lezen (websitebuild)",
-        "mcp": "MCP (AI-assistent)"
+        "mcp": "MCP (AI-assistent)",
+        "data": "Data (andere systemen)"
       },
       "actsAs": "Werkt als gebruiker",
       "actsAsHelp": "MCP-tokens moeten bij een AI-gebruiker horen.",
@@ -158,7 +159,14 @@
         "year": "Over een jaar"
       },
       "userInactive": "Gebruiker gedeactiveerd",
-      "expired": "Verlopen"
+      "expired": "Verlopen",
+      "collections": "Collecties",
+      "collectionsHelp": "Wat het andere systeem mag, via /api/v1/data. Binnen de rechten van de gebruiker namens wie het werkt.",
+      "access": {
+        "none": "Geen toegang",
+        "read": "Lezen",
+        "write": "Lezen en schrijven"
+      }
     },
     "security": {
       "title": "Beveiliging",

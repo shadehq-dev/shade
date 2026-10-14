@@ -35,13 +35,14 @@ Read these before proposing a change of direction; add a new record instead of e
 | [0028](0028-vat-in-the-shop.md) | VAT in the shop: prices include VAT, a rate per product | Accepted |
 | [0029](0029-eu-vat.md) | EU VAT in the shop: One-Stop-Shop and reverse charge | Accepted |
 | [0030](0030-shipping-by-weight.md) | Shipping by weight in the shop | Accepted |
-| [0031](0031-plugin-sdk-and-one-shape.md) | A plugin SDK, and core features in the same shape as plugins | Proposed; point 3 dropped, point 6 changed by 0033 |
+| [0031](0031-plugin-sdk-and-one-shape.md) | A plugin SDK, and core features in the same shape as plugins | Accepted; point 3 dropped, point 6 changed by 0033 |
 | [0032](0032-headless-use.md) | Headless use: any framework, and without a site | Proposed |
 | [0033](0033-api-app.md) | The API as its own app, laid out like Laravel | Accepted |
-| [0034](0034-uploaded-plugins.md) | Uploaded plugins: the sandbox, the file and the consent | Proposed |
-| [0035](0035-scheduled-publishing.md) | Scheduled publishing | Proposed |
-| [0036](0036-custom-roles.md) | Custom roles | Proposed |
-| [0037](0037-review-workflows.md) | Review workflows | Proposed |
-| [0038](0038-releases.md) | Releases | Proposed |
-| [0039](0039-versioned-api.md) | The versioned API and its OpenAPI document | Proposed |
-| [0040](0040-uploaded-plugins-limits-signatures-blocks.md) | Uploaded plugins: resource caps, signatures, blocks and admin pages | Proposed |
+| [0034](0034-uploaded-plugins.md) | Uploaded plugins: the sandbox, the file and the consent | Accepted |
+| [0035](0035-scheduled-publishing.md) | Scheduled publishing | Accepted |
+| [0036](0036-custom-roles.md) | Custom roles | Accepted |
+| [0037](0037-review-workflows.md) | Review workflows | Accepted |
+| [0038](0038-releases.md) | Releases | Accepted |
+| [0039](0039-versioned-api.md) | The versioned API and its OpenAPI document | Accepted |
+| [0040](0040-uploaded-plugins-limits-signatures-blocks.md) | Uploaded plugins: resource caps, signatures, blocks and admin pages | Accepted |
+| [0041](0041-headless-tokens-analytics-frontends.md) | Headless use: data tokens, analytics for other sites, blocks as data, more frontends | Proposed |

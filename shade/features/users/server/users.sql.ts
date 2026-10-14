@@ -134,6 +134,8 @@ export const apiTokens = pgTable('api_tokens', {
   /** First characters of the raw token, for display. */
   prefix: text('prefix').notNull(),
   scope: apiTokenScopeEnum('scope').notNull(),
+  /** A data token's collections and access (decision 0041); `{}` for other scopes. */
+  grants: jsonb('grants').$type<Record<string, 'read' | 'write'>>().notNull().default({}),
   lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
   expiresAt: timestamp('expires_at', { withTimezone: true }),
   createdAt: createdAt()

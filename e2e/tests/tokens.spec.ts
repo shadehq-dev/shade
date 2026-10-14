@@ -41,3 +41,28 @@ test('marks the tokens of a deactivated user, and does not offer that user', asy
   await page.getByRole('dialog').getByRole('combobox', { name: 'Acts as' }).click()
   await expect(page.getByRole('option', { name: new RegExp(`Bouw ${stamp}`) })).toHaveCount(0)
 })
+
+/*
+ * Data tokens (decision 0041): another system gets the collections it may read or write, and nothing else.
+ */
+test('creates a data token for the posts that another system can write with', async ({ page }) => {
+  const name = `CRM ${Date.now()}`
+  await page.goto('/tokens')
+  await page.getByRole('button', { name: 'New token' }).click()
+  const modal = page.getByRole('dialog')
+  await modal.getByLabel('Name').fill(name)
+  await modal.getByRole('combobox', { name: 'Scope' }).click()
+  await page.getByRole('option', { name: 'Data (other systems)' }).click()
+  await modal.getByRole('combobox', { name: 'Posts: Collections' }).click()
+  await page.getByRole('option', { name: 'Read and write' }).click()
+  await modal.getByRole('button', { name: 'Create token' }).click()
+
+  await expect(modal.getByRole('button', { name: 'Done' })).toBeVisible()
+  const value = await modal.getByRole('textbox').inputValue()
+  const headers = { authorization: `Bearer ${value}` }
+  const created = await page.request.post('/api/v1/data/collections/posts', { headers, data: { data: { title: `Uit de CRM ${Date.now()}`, slug: `crm-${Date.now()}`, date: '2026-12-01' } } })
+  expect(created.status()).toBe(201)
+  expect((await page.request.get('/api/v1/data/collections/forms', { headers })).status()).toBe(403)
+  await modal.getByRole('button', { name: 'Done' }).click()
+  await expect(page.getByRole('row', { name: new RegExp(name) })).toContainText('posts: Read and write')
+})
