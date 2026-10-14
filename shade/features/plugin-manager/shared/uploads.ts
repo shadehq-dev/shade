@@ -1,0 +1,133 @@
+import * as z from 'zod'
+
+/*
+ * Uploaded plugins (decision 0034): one JSON file with the manifest and the code, run in a sandbox. Browser-safe:
+ * the Plugins screen checks a file with the same schema before it is sent.
+ */
+
+/** What an uploaded plugin may ask for. Its own storage and settings need no capability. */
+export const UPLOAD_CAPABILITIES = ['content:read', 'email:send', 'network:request'] as const
+export const UploadCapability = z.enum(UPLOAD_CAPABILITIES)
+export type UploadCapability = z.infer<typeof UploadCapability>
+
+/** Core events an uploaded plugin may hear: only about content that is public. */
+export const SANDBOX_HOOKS = ['onEntryPublish', 'onEntryUnpublish', 'onPublish', 'onUnpublish'] as const
+export const SandboxHook = z.enum(SANDBOX_HOOKS)
+export type SandboxHook = z.infer<typeof SandboxHook>
+
+/** The largest plugin file SHADE accepts (manifest and code). */
+export const MAX_PLUGIN_FILE_BYTES = 1024 * 1024
+
+const Name = z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/, 'Use lowercase letters, digits and dashes').min(2).max(40)
+const Host = z.string().max(253).regex(/^(?=.{1,253}$)(?!-)[a-z0-9-]{1,63}(?:\.(?!-)[a-z0-9-]{1,63})+$/, 'Use a host name such as api.example.com')
+const Text = (max: number) => z.string().trim().min(1).max(max)
+
+/** Settings an uploaded plugin may declare: simple fields, edited on the Plugins screen. */
+const SettingBase = {
+  name: z.string().regex(/^[a-zA-Z][a-zA-Z0-9]{0,39}$/, 'Use letters and digits, starting with a letter'),
+  label: Text(80),
+  help: Text(300).optional(),
+  required: z.boolean().optional()
+}
+export const UploadSettingField = z.discriminatedUnion('kind', [
+  z.object({ ...SettingBase, kind: z.literal('text'), maxLength: z.number().int().min(1).max(2000).optional(), defaultValue: z.string().max(2000).optional() }).strict(),
+  z.object({ ...SettingBase, kind: z.literal('textarea'), maxLength: z.number().int().min(1).max(10_000).optional(), defaultValue: z.string().max(10_000).optional() }).strict(),
+  z.object({ ...SettingBase, kind: z.literal('email'), defaultValue: z.email().optional() }).strict(),
+  z.object({ ...SettingBase, kind: z.literal('url'), defaultValue: z.url().optional() }).strict(),
+  z.object({ ...SettingBase, kind: z.literal('number'), min: z.number().optional(), max: z.number().optional(), defaultValue: z.number().optional() }).strict(),
+  z.object({ ...SettingBase, kind: z.literal('toggle'), defaultValue: z.boolean().optional() }).strict(),
+  z.object({
+    ...SettingBase,
+    kind: z.literal('select'),
+    options: z.array(z.object({ label: Text(80), value: Text(80) }).strict()).min(1).max(50),
+    defaultValue: z.string().optional()
+  }).strict()
+])
+export type UploadSettingField = z.infer<typeof UploadSettingField>
+
+export const UploadRoute = z.object({
+  method: z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']),
+  path: z.string().regex(/^\/(?:[a-z0-9_-]+|:[a-zA-Z][a-zA-Z0-9]*)(?:\/(?:[a-z0-9_-]+|:[a-zA-Z][a-zA-Z0-9]*))*$|^\/$/, 'Use a path such as /forecast or /items/:id').max(200),
+  /** `public`: visitors (public role, /api/visitor/<name>/…). `session`: signed-in editors (/api/plugins/<name>/…). */
+  auth: z.enum(['public', 'session']),
+  rateLimit: z.object({ limit: z.number().int().min(1).max(10_000), windowMs: z.number().int().min(1000).max(24 * 60 * 60_000) }).strict().optional()
+}).strict()
+export type UploadRoute = z.infer<typeof UploadRoute>
+
+/** The plugin file, `<name>.shade-plugin.json`. */
+export const PluginFile = z.object({
+  format: z.literal(1),
+  name: Name,
+  version: z.string().regex(/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/, 'Use a version such as 1.0.0').max(40),
+  description: Text(300),
+  author: Text(100).optional(),
+  capabilities: z.array(UploadCapability).max(UPLOAD_CAPABILITIES.length).default([]),
+  network: z.object({ hosts: z.array(Host).min(1).max(20) }).strict().optional(),
+  settings: z.object({
+    fields: z.array(UploadSettingField).max(30),
+    secrets: z.array(z.string()).max(30).default([])
+  }).strict().optional(),
+  routes: z.array(UploadRoute).max(30).default([]),
+  hooks: z.array(SandboxHook).max(SANDBOX_HOOKS.length).default([]),
+  code: z.string().min(1).max(MAX_PLUGIN_FILE_BYTES)
+}).strict().superRefine((file, issue) => {
+  const unique = (values: readonly string[], path: string) => {
+    if (new Set(values).size !== values.length) issue.addIssue({ code: 'custom', path: [path], message: 'Listed twice' })
+  }
+  unique(file.capabilities, 'capabilities')
+  unique(file.hooks, 'hooks')
+  if (file.capabilities.includes('network:request') && !file.network) {
+    issue.addIssue({ code: 'custom', path: ['network'], message: 'network:request needs the hosts it may call' })
+  }
+  if (file.network && !file.capabilities.includes('network:request')) {
+    issue.addIssue({ code: 'custom', path: ['capabilities'], message: 'Hosts are listed but network:request is not asked for' })
+  }
+  const fields = file.settings?.fields ?? []
+  unique(fields.map(field => field.name), 'settings')
+  for (const secret of file.settings?.secrets ?? []) {
+    if (fields.find(field => field.name === secret)?.kind !== 'text') issue.addIssue({ code: 'custom', path: ['settings', 'secrets'], message: `"${secret}" must be a text setting` })
+  }
+  const routes = file.routes.map(route => `${route.method} ${route.auth} ${route.path}`)
+  unique(routes, 'routes')
+  file.routes.forEach((route, index) => {
+    if (route.auth === 'public' && !route.rateLimit) issue.addIssue({ code: 'custom', path: ['routes', index, 'rateLimit'], message: 'A public route needs a rate limit' })
+  })
+})
+export type PluginFile = z.infer<typeof PluginFile>
+
+/** What the consent screen shows: what the plugin asks for, and what changed since the installed version. */
+export interface PluginConsent {
+  name: string
+  version: string
+  description: string
+  author: string | null
+  capabilities: UploadCapability[]
+  hosts: string[]
+  routes: { method: string, path: string, auth: 'public' | 'session' }[]
+  hooks: SandboxHook[]
+  /** The version installed now, if any. */
+  installed: { version: string, capabilities: UploadCapability[], hosts: string[] } | null
+  /** Asks for more than the installed version: the admin consents again. */
+  asksForMore: boolean
+}
+
+/** An uploaded plugin as the Plugins screen sees it, next to the catalog's `PluginInfo`. */
+export interface UploadedPluginInfo {
+  author: string | null
+  capabilities: UploadCapability[]
+  hosts: string[]
+  installedAt: string
+}
+
+export const InstallPluginInput = z.object({
+  file: z.unknown(),
+  /** The plugin's name, typed by the admin: the consent. */
+  confirmName: z.string().max(40)
+})
+export type InstallPluginInput = z.infer<typeof InstallPluginInput>
+
+export const RemoveUploadedPluginInput = z.object({ confirmName: z.string().max(40) })
+export type RemoveUploadedPluginInput = z.infer<typeof RemoveUploadedPluginInput>
+
+export const UploadSettings = z.object({ allowUploads: z.boolean() })
+export type UploadSettings = z.infer<typeof UploadSettings>

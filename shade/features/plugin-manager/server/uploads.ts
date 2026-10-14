@@ -1,0 +1,387 @@
+import { and, asc, eq, like, sql } from 'drizzle-orm'
+import type * as z from 'zod'
+import type { ServiceContext } from '../../../platform/context'
+import { tables, type DbOrTx } from '../../../platform/db'
+import { conflict, forbidden, fromZodError, notFound, parseInput, validation } from '../../../platform/errors'
+import type { HookHandlers, HookName } from '../../../platform/hooks'
+import { assertCan } from '../../../platform/permissions'
+import type { PluginRequest, PluginRoute, ShadePlugin } from '../../../platform/plugins/define'
+import { catalogPlugins, isUploadedPlugin, validatePlugin } from '../../../platform/plugins/loader'
+import { likePattern } from '../../../platform/service-helpers'
+import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
+import { sendEmail } from '../../email/server/email'
+import { getPublicEntry, listPublicEntries } from '../../entries/server/collections'
+import { getCollection } from '../../entries/shared'
+import type { FieldDescriptor } from '../../entries/shared/fields'
+import { getPublicPage, listPublicPages } from '../../publishing/server/public'
+import {
+  InstallPluginInput,
+  PluginFile,
+  RemoveUploadedPluginInput,
+  UPLOAD_CAPABILITIES,
+  UploadSettings,
+  type PluginConsent,
+  type SandboxHook,
+  type UploadCapability
+} from '../shared/uploads'
+
+/*
+ * Uploaded plugins (decision 0034): checking a plugin file, the admin's consent, installing and removing, and what a
+ * sandboxed plugin may call (the bridge). The sandbox itself (workerd, the bridge's HTTP side) is the API's
+ * (apps/api/src/sandbox); this file holds the rules.
+ */
+
+type UploadedRow = typeof tables.uploadedPlugins.$inferSelect
+
+const userIdOf = (ctx: ServiceContext) => (ctx.actor && ctx.actor.id !== SYSTEM_ACTOR_ID ? ctx.actor.id : null)
+
+// ── The sandbox, as core sees it ────────────────────────────────────────────────────────────────────────────
+
+/** A request the API passes to an uploaded plugin's worker (one of its routes). */
+export interface SandboxRouteRequest {
+  method: string
+  /** The path under the plugin's prefix, parameters filled in (`/items/42`). */
+  path: string
+  query: Record<string, string | string[]>
+  headers: Record<string, string | undefined>
+  body?: string
+  /** Session routes: who is signed in. */
+  actor: { id: string, role: string } | null
+}
+
+/** How core reaches the sandbox; the API provides it (apps/api/src/sandbox/host.ts). */
+export interface SandboxCaller {
+  route(plugin: string, request: SandboxRouteRequest): Promise<Response>
+  hook(plugin: string, hook: SandboxHook, payload: unknown): Promise<void>
+}
+
+/** Answers an uploaded plugin may send: data only, never a page that would run on SHADE's or the site's origin. */
+const ANSWER_TYPES = ['application/json', 'text/plain']
+
+/** Fills a route pattern's `:params` back in: the worker routes on the real path. */
+function pathOf(pattern: string, params: Record<string, string>): string {
+  return pattern.split('/').map(part => (part.startsWith(':') ? encodeURIComponent(params[part.slice(1)] ?? '') : part)).join('/') || '/'
+}
+
+/** What the hooks an uploaded plugin hears carry: names and ids of public content, nothing more. */
+function hookPayload(hook: SandboxHook, payload: unknown): unknown {
+  const value = payload as { collection?: string, entry?: { id?: string }, page?: { id?: string, slug?: string } }
+  if (hook === 'onEntryPublish' || hook === 'onEntryUnpublish') return { collection: value.collection, id: value.entry?.id }
+  return { pageId: value.page?.id, slug: value.page?.slug }
+}
+
+/** Only entries of collections with a public API, the same ones `content:read` may read. */
+const publicCollection = (collection: string | undefined) => !!collection && !!getCollection(collection)?.publicApi
+
+/** The catalog entry for an uploaded plugin: its settings, its routes passed to the sandbox, its hooks. */
+export function uploadedPluginOf(row: Pick<UploadedRow, 'name' | 'version' | 'manifest' | 'createdAt'>, sandbox: SandboxCaller): ShadePlugin {
+  const { manifest } = row
+  const routes: PluginRoute[] = manifest.routes.map(route => ({
+    method: route.method,
+    path: route.path,
+    auth: route.auth,
+    rawBody: true,
+    ...(route.rateLimit ? { rateLimit: { ...route.rateLimit, key: 'ip' as const } } : {}),
+    handler: async (ctx: ServiceContext, request: PluginRequest) => {
+      const answer = await sandbox.route(row.name, {
+        method: route.method,
+        path: pathOf(route.path, request.params),
+        query: request.query,
+        headers: { 'content-type': request.headers['content-type'], 'accept-language': request.headers['accept-language'] },
+        ...(request.rawBody ? { body: request.rawBody } : {}),
+        actor: route.auth === 'session' && ctx.actor ? { id: ctx.actor.id, role: ctx.actor.role } : null
+      })
+      const type = (answer.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase()
+      if (!ANSWER_TYPES.includes(type)) return new Response(JSON.stringify({ error: { code: 'BAD_GATEWAY', message: 'The plugin sent an answer SHADE does not pass on' } }), { status: 502, headers: { 'content-type': 'application/json' } })
+      return new Response(await answer.arrayBuffer(), {
+        status: answer.status >= 200 && answer.status < 600 ? answer.status : 502,
+        // The API's answers already carry a policy that loads and runs nothing (apps/api/src/bootstrap/app.ts).
+        headers: {
+          'content-type': answer.headers.get('content-type') ?? 'application/json',
+          'x-content-type-options': 'nosniff',
+          'cache-control': 'no-store'
+        }
+      })
+    }
+  }))
+  const hooks: HookHandlers = {}
+  for (const hook of manifest.hooks) {
+    (hooks as Record<HookName, unknown>)[hook] = async (_ctx: ServiceContext, payload: unknown) => {
+      const sent = hookPayload(hook, payload)
+      if ((hook === 'onEntryPublish' || hook === 'onEntryUnpublish') && !publicCollection((sent as { collection?: string }).collection)) return
+      await sandbox.hook(row.name, hook, sent)
+    }
+  }
+  return {
+    name: row.name,
+    version: row.version,
+    description: manifest.description,
+    ...(manifest.capabilities.includes('email:send') ? { services: ['email' as const] } : {}),
+    ...(manifest.settings?.fields.length ? { settings: { fields: manifest.settings.fields as unknown as FieldDescriptor[], secrets: manifest.settings.secrets } } : {}),
+    ...(routes.length ? { server: { routes } } : {}),
+    hooks,
+    sandbox: { author: manifest.author ?? null, capabilities: manifest.capabilities, hosts: manifest.network?.hosts ?? [], installedAt: row.createdAt.toISOString() }
+  }
+}
+
+// ── Reading and checking ────────────────────────────────────────────────────────────────────────────────────
+
+/** Every uploaded plugin with its code, for the sandbox and the catalog. No permission check: never sent out. */
+export async function listUploadedPluginRows(db: DbOrTx): Promise<UploadedRow[]> {
+  return db.select().from(tables.uploadedPlugins).orderBy(asc(tables.uploadedPlugins.name))
+}
+
+/** Changes whenever a plugin is installed, updated or removed: other processes compare it to reload. */
+export async function uploadedPluginsVersion(db: DbOrTx): Promise<string> {
+  const [row] = await db.select({ count: sql<number>`count(*)::int`, last: sql<string | null>`max(${tables.uploadedPlugins.updatedAt})::text` }).from(tables.uploadedPlugins)
+  return `${row?.count ?? 0}:${row?.last ?? ''}`
+}
+
+async function uploadsAllowed(db: DbOrTx): Promise<boolean> {
+  const [row] = await db.select().from(tables.pluginUploads).where(eq(tables.pluginUploads.id, 1))
+  return row?.allowed ?? false
+}
+
+/** Whether admins may upload plugins. Permission: `plugins.read`. */
+export async function getUploadSettings(ctx: ServiceContext): Promise<UploadSettings> {
+  assertCan(ctx.actor, 'plugins.read')
+  return { allowUploads: await uploadsAllowed(ctx.db) }
+}
+
+/** Allows or refuses uploads (decision 0034: off by default). Permission: `plugins.manage`. Audit `plugins.uploads`. */
+export async function updateUploadSettings(ctx: ServiceContext, input: z.input<typeof UploadSettings>): Promise<UploadSettings> {
+  assertCan(ctx.actor, 'plugins.manage')
+  const { allowUploads } = parseInput(UploadSettings, input)
+  await ctx.db.transaction(async (tx) => {
+    await tx.insert(tables.pluginUploads).values({ id: 1, allowed: allowUploads, updatedBy: userIdOf(ctx) })
+      .onConflictDoUpdate({ target: tables.pluginUploads.id, set: { allowed: allowUploads, updatedBy: userIdOf(ctx), updatedAt: new Date() } })
+    await recordAudit(tx, ctx, { action: 'plugins.uploads', targetType: 'plugin', summary: allowUploads ? 'Allowed uploaded plugins' : 'Stopped allowing uploaded plugins' })
+  })
+  return { allowUploads }
+}
+
+/** Parses a plugin file; VALIDATION with every problem, including the catalog's own rules. */
+function parsePluginFile(file: unknown): PluginFile {
+  const parsed = PluginFile.safeParse(file)
+  if (!parsed.success) throw fromZodError(parsed.error, 'This is not a valid SHADE plugin file')
+  const plugin = parsed.data
+  if (catalogPlugins().some(other => other.name === plugin.name && !isUploadedPlugin(other.name))) {
+    throw validation(`"${plugin.name}" is the name of a built-in plugin`, [{ path: 'name', message: 'Taken by a built-in plugin' }])
+  }
+  try {
+    validatePlugin(uploadedPluginOf({ name: plugin.name, version: plugin.version, manifest: plugin, createdAt: new Date() }, { route: async () => new Response(), hook: async () => {} }))
+  } catch (error) {
+    throw validation('This is not a valid SHADE plugin file', [{ path: 'name', message: error instanceof Error ? error.message : String(error) }])
+  }
+  return plugin
+}
+
+function consentOf(file: PluginFile, installed: UploadedRow | undefined): PluginConsent {
+  const hosts = file.network?.hosts ?? []
+  const before = installed ? { version: installed.version, capabilities: installed.manifest.capabilities, hosts: installed.manifest.network?.hosts ?? [] } : null
+  return {
+    name: file.name,
+    version: file.version,
+    description: file.description,
+    author: file.author ?? null,
+    capabilities: [...file.capabilities].sort(),
+    hosts,
+    routes: file.routes.map(route => ({ method: route.method, path: route.path, auth: route.auth })),
+    hooks: file.hooks,
+    installed: before,
+    asksForMore: !before || file.capabilities.some(capability => !before.capabilities.includes(capability)) || hosts.some(host => !before.hosts.includes(host))
+  }
+}
+
+/**
+ * What a plugin file asks for, for the consent screen. Nothing is stored.
+ * - Permission: `plugins.manage`. FORBIDDEN while uploads are not allowed.
+ * - VALIDATION when the file is not a valid plugin file (the issues say where).
+ */
+export async function checkPluginFile(ctx: ServiceContext, file: unknown): Promise<PluginConsent> {
+  assertCan(ctx.actor, 'plugins.manage')
+  if (!await uploadsAllowed(ctx.db)) throw forbidden('Uploaded plugins are not allowed on this instance')
+  const plugin = parsePluginFile(file)
+  const [installed] = await ctx.db.select().from(tables.uploadedPlugins).where(eq(tables.uploadedPlugins.name, plugin.name))
+  return consentOf(plugin, installed)
+}
+
+/**
+ * Installs a plugin file, or updates the installed plugin of that name (decision 0034).
+ * - Permission: `plugins.manage`. FORBIDDEN while uploads are not allowed.
+ * - The consent: `confirmName` must be the plugin's name (VALIDATION otherwise).
+ * - A new plugin is installed switched off; an update keeps its switch and settings.
+ * - Audit `plugins.install` with the version, capabilities and hosts consented to.
+ */
+export async function installPluginFile(ctx: ServiceContext, input: z.input<typeof InstallPluginInput>): Promise<PluginConsent> {
+  assertCan(ctx.actor, 'plugins.manage')
+  const { file, confirmName } = parseInput(InstallPluginInput, input)
+  if (!await uploadsAllowed(ctx.db)) throw forbidden('Uploaded plugins are not allowed on this instance')
+  const plugin = parsePluginFile(file)
+  if (confirmName.trim() !== plugin.name) throw validation('Type the plugin\'s name to confirm', [{ path: 'confirmName', message: `Type "${plugin.name}"` }])
+  const { code, ...manifest } = plugin
+  return ctx.db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('shade:plugins'))`)
+    const [installed] = await tx.select().from(tables.uploadedPlugins).where(eq(tables.uploadedPlugins.name, plugin.name))
+    const consent = consentOf(plugin, installed)
+    await tx.insert(tables.uploadedPlugins).values({ name: plugin.name, version: plugin.version, manifest, code, installedBy: userIdOf(ctx) })
+      .onConflictDoUpdate({ target: tables.uploadedPlugins.name, set: { version: plugin.version, manifest, code, installedBy: userIdOf(ctx), updatedAt: new Date() } })
+    await recordAudit(tx, ctx, {
+      action: 'plugins.install',
+      targetType: 'plugin',
+      targetId: plugin.name,
+      summary: installed ? `Updated the uploaded ${plugin.name} plugin to ${plugin.version}` : `Installed the uploaded ${plugin.name} plugin ${plugin.version}`,
+      meta: { version: plugin.version, previous: installed?.version ?? null, capabilities: consent.capabilities, hosts: consent.hosts }
+    })
+    return consent
+  })
+}
+
+/**
+ * Removes an uploaded plugin: its code, its storage and its settings.
+ * - Permission: `plugins.manage`. NOT_FOUND for names that are not uploaded plugins.
+ * - `confirmName` must be the plugin's name (VALIDATION). Audit `plugins.remove`.
+ */
+export async function removeUploadedPlugin(ctx: ServiceContext, name: string, input: z.input<typeof RemoveUploadedPluginInput>): Promise<void> {
+  assertCan(ctx.actor, 'plugins.manage')
+  const { confirmName } = parseInput(RemoveUploadedPluginInput, input)
+  await ctx.db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('shade:plugins'))`)
+    const [row] = await tx.select().from(tables.uploadedPlugins).where(eq(tables.uploadedPlugins.name, name))
+    if (!row) throw notFound('Plugin not found')
+    if (confirmName.trim() !== name) throw validation('Type the plugin\'s name to confirm', [{ path: 'confirmName', message: `Type "${name}"` }])
+    const stored = await tx.select({ count: sql<number>`count(*)::int` }).from(tables.uploadedPluginData).where(eq(tables.uploadedPluginData.plugin, name))
+    await tx.delete(tables.uploadedPlugins).where(eq(tables.uploadedPlugins.name, name))
+    await tx.delete(tables.plugins).where(eq(tables.plugins.name, name))
+    await recordAudit(tx, ctx, { action: 'plugins.remove', targetType: 'plugin', targetId: name, summary: `Removed the uploaded ${name} plugin`, meta: { version: row.version, storedItems: stored[0]?.count ?? 0 } })
+  })
+}
+
+/** An uploaded plugin's storage, to save before removing it. Permission: `plugins.manage`. Audit `plugins.export`. */
+export async function exportUploadedPluginData(ctx: ServiceContext, name: string): Promise<{ plugin: string, version: string, data: Record<string, unknown> }> {
+  assertCan(ctx.actor, 'plugins.manage')
+  const [row] = await ctx.db.select().from(tables.uploadedPlugins).where(eq(tables.uploadedPlugins.name, name))
+  if (!row) throw notFound('Plugin not found')
+  const items = await ctx.db.select().from(tables.uploadedPluginData).where(eq(tables.uploadedPluginData.plugin, name)).orderBy(asc(tables.uploadedPluginData.key))
+  await recordAudit(ctx.db, ctx, { action: 'plugins.export', targetType: 'plugin', targetId: name, summary: `Exported the stored data of the uploaded ${name} plugin`, meta: { items: items.length } })
+  return { plugin: name, version: row.version, data: Object.fromEntries(items.map(item => [item.key, item.value])) }
+}
+
+// ── The bridge: what a sandboxed plugin may call ────────────────────────────────────────────────────────────
+
+/** What the bridge needs from the API: no actor (it acts as the plugin), the database, the vault, deploys. */
+export type BridgeContext = Pick<ServiceContext, 'db' | 'vault' | 'deploy' | 'hooks' | 'storage' | 'publicUrl'>
+
+const MAX_KEY = 200
+const MAX_VALUE_BYTES = 256 * 1024
+const MAX_KEYS = 10_000
+
+/** The plugin's capabilities as installed (what the admin consented to). NOT_FOUND for an unknown plugin. */
+async function capabilitiesOf(db: DbOrTx, plugin: string): Promise<UploadCapability[]> {
+  const [row] = await db.select({ manifest: tables.uploadedPlugins.manifest }).from(tables.uploadedPlugins).where(eq(tables.uploadedPlugins.name, plugin))
+  if (!row) throw notFound('Plugin not found')
+  return row.manifest.capabilities.filter((capability): capability is UploadCapability => (UPLOAD_CAPABILITIES as readonly string[]).includes(capability))
+}
+
+/** The hosts an uploaded plugin may call, when it has `network:request`. */
+export async function allowedHostsOf(db: DbOrTx, plugin: string): Promise<string[]> {
+  const [row] = await db.select({ manifest: tables.uploadedPlugins.manifest }).from(tables.uploadedPlugins).where(eq(tables.uploadedPlugins.name, plugin))
+  if (!row || !row.manifest.capabilities.includes('network:request')) return []
+  return row.manifest.network?.hosts ?? []
+}
+
+/** The plugin's own settings, secrets opened, from its manifest (the catalog need not be loaded). */
+async function settingsOf(ctx: BridgeContext, plugin: string): Promise<Record<string, unknown>> {
+  const [uploaded] = await ctx.db.select({ manifest: tables.uploadedPlugins.manifest }).from(tables.uploadedPlugins).where(eq(tables.uploadedPlugins.name, plugin))
+  if (!uploaded) throw notFound('Plugin not found')
+  const [row] = await ctx.db.select().from(tables.plugins).where(eq(tables.plugins.name, plugin))
+  const values: Record<string, unknown> = { ...row?.settings }
+  for (const key of uploaded.manifest.settings?.secrets ?? []) {
+    const sealed = row?.secrets[key]
+    values[key] = sealed && ctx.vault ? ctx.vault.open(sealed) : null
+  }
+  return values
+}
+
+const keyOf = (params: Record<string, unknown>) => {
+  const key = params.key
+  if (typeof key !== 'string' || !key || key.length > MAX_KEY) throw validation(`A key is a text of 1 to ${MAX_KEY} characters`)
+  return key
+}
+const textOf = (params: Record<string, unknown>, name: string, max: number) => {
+  const value = params[name]
+  if (typeof value !== 'string' || !value.trim() || value.length > max) throw validation(`"${name}" must be a text of at most ${max} characters`)
+  return value.trim()
+}
+
+/**
+ * One call of a sandboxed plugin, checked against what the admin consented to (decision 0034). The plugin acts as
+ * itself: content is read as the most limited role (`ai`), and only what is public.
+ * - `storage.get|set|delete|list`: its own key-value store (values up to 256 KB, 10,000 keys).
+ * - `settings.get`: its own settings, secrets included.
+ * - `content.pages|page|entries|entry` (`content:read`): published pages, and published entries of collections with a
+ *   public API.
+ * - `email.admins` (`email:send`): a notification to the instance's admins, never to other addresses.
+ * FORBIDDEN for a capability it does not have, VALIDATION for bad parameters, NOT_FOUND for an unknown method.
+ */
+export async function sandboxCall(ctx: BridgeContext, plugin: string, method: string, params: Record<string, unknown> = {}): Promise<unknown> {
+  const capabilities = await capabilitiesOf(ctx.db, plugin)
+  const need = (capability: UploadCapability) => {
+    if (!capabilities.includes(capability)) throw forbidden(`The ${plugin} plugin did not ask for ${capability}`)
+  }
+  const data = tables.uploadedPluginData
+  const reader: ServiceContext = { ...ctx, actor: { id: SYSTEM_ACTOR_ID, role: 'ai', name: `Plugin ${plugin}` }, via: 'api' } as ServiceContext
+
+  switch (method) {
+    case 'storage.get': {
+      const [row] = await ctx.db.select({ value: data.value }).from(data).where(and(eq(data.plugin, plugin), eq(data.key, keyOf(params))))
+      return row?.value ?? null
+    }
+    case 'storage.set': {
+      const key = keyOf(params)
+      const value = params.value
+      if (value === undefined) throw validation('A value is required (use storage.delete to remove a key)')
+      if (Buffer.byteLength(JSON.stringify(value)) > MAX_VALUE_BYTES) throw validation('The value is larger than 256 KB')
+      await ctx.db.transaction(async (tx) => {
+        const [count] = await tx.select({ count: sql<number>`count(*)::int` }).from(data).where(eq(data.plugin, plugin))
+        const [exists] = await tx.select({ key: data.key }).from(data).where(and(eq(data.plugin, plugin), eq(data.key, key)))
+        if (!exists && (count?.count ?? 0) >= MAX_KEYS) throw conflict(`The plugin's storage is full (${MAX_KEYS} keys)`)
+        await tx.insert(data).values({ plugin, key, value }).onConflictDoUpdate({ target: [data.plugin, data.key], set: { value, updatedAt: new Date() } })
+      })
+      return null
+    }
+    case 'storage.delete':
+      await ctx.db.delete(data).where(and(eq(data.plugin, plugin), eq(data.key, keyOf(params))))
+      return null
+    case 'storage.list': {
+      const prefix = typeof params.prefix === 'string' ? params.prefix.slice(0, MAX_KEY) : ''
+      const rows = await ctx.db.select({ key: data.key }).from(data).where(and(eq(data.plugin, plugin), like(data.key, `${likePattern(prefix)}%`))).orderBy(asc(data.key)).limit(1000)
+      return rows.map(row => row.key)
+    }
+    case 'settings.get':
+      return settingsOf(ctx, plugin)
+    case 'content.pages':
+      need('content:read')
+      return listPublicPages(reader)
+    case 'content.page':
+      need('content:read')
+      return getPublicPage(reader, typeof params.slug === 'string' ? params.slug : '', typeof params.locale === 'string' ? params.locale : undefined)
+    case 'content.entries':
+      need('content:read')
+      return listPublicEntries(reader, textOf(params, 'collection', 100), (params.query ?? {}) as never)
+    case 'content.entry':
+      need('content:read')
+      return getPublicEntry(reader, textOf(params, 'collection', 100), textOf(params, 'id', 200), typeof params.locale === 'string' ? { locale: params.locale } : {})
+    case 'email.admins': {
+      need('email:send')
+      const subject = textOf(params, 'subject', 200)
+      const text = textOf(params, 'text', 20_000)
+      const admins = await ctx.db.select({ email: tables.users.email }).from(tables.users).where(and(eq(tables.users.role, 'admin'), eq(tables.users.active, true)))
+      if (!admins.length) return null
+      await sendEmail(reader, { to: admins.map(admin => admin.email).slice(0, 50), subject: `[${plugin}] ${subject}`, text }, `plugin:${plugin}`)
+      return null
+    }
+    default:
+      throw notFound(`Unknown call "${method}"`)
+  }
+}

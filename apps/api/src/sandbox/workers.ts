@@ -1,0 +1,62 @@
+/*
+ * The code SHADE adds to the sandbox (decision 0034), as text for workerd.
+ *
+ * - The gate: one per plugin. It is the plugin's `SHADE` binding and its `globalOutbound`, so everything the plugin
+ *   sends out passes it. It adds the plugin's identity, a token the plugin never sees, and hands the request to the
+ *   API's bridge: calls to `shade.bridge` go to `/rpc`, everything else (the plugin's `fetch`) to `/egress`, with the
+ *   address it wanted.
+ * - The `shade` module: what a plugin imports to call SHADE (`connect(env)`).
+ */
+
+export const GATE_SOURCE = `
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url)
+    const headers = new Headers(request.headers)
+    headers.set('x-shade-token', env.TOKEN)
+    if (url.hostname === 'shade.bridge') {
+      return env.BRIDGE.fetch('http://bridge/rpc', { method: 'POST', headers, body: request.body })
+    }
+    headers.set('x-shade-target', request.url)
+    return env.BRIDGE.fetch('http://bridge/egress', { method: request.method, headers, body: request.body, redirect: 'manual' })
+  }
+}
+`
+
+export const SHADE_MODULE_SOURCE = `
+/** Calls SHADE from an uploaded plugin: \`const shade = connect(env)\`. */
+export function connect(env) {
+  async function call(method, params = {}) {
+    const response = await env.SHADE.fetch('http://shade.bridge/rpc', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ method, params })
+    })
+    const answer = await response.json().catch(() => ({}))
+    if (!response.ok) {
+      const error = new Error(answer.error?.message ?? 'The call to SHADE failed')
+      error.code = answer.error?.code ?? 'ERROR'
+      throw error
+    }
+    return answer.result
+  }
+  return {
+    storage: {
+      get: key => call('storage.get', { key }),
+      set: (key, value) => call('storage.set', { key, value }),
+      delete: key => call('storage.delete', { key }),
+      list: (prefix = '') => call('storage.list', { prefix })
+    },
+    settings: () => call('settings.get'),
+    content: {
+      pages: () => call('content.pages'),
+      page: (slug, locale) => call('content.page', { slug, locale }),
+      entries: (collection, query = {}) => call('content.entries', { collection, query }),
+      entry: (collection, id, locale) => call('content.entry', { collection, id, locale })
+    },
+    email: {
+      toAdmins: (subject, text) => call('email.admins', { subject, text })
+    }
+  }
+}
+`

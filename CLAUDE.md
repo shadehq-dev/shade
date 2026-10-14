@@ -24,7 +24,7 @@ Decisions 0009–0019 describe where the codebase is going. The stack below desc
 
 ## Stack
 - pnpm workspaces monorepo, TypeScript strict. Packages use the @shadecms scope.
-- apps/api: the API, a Hono server laid out like Laravel (decision 0033): `routes/` (one file per route group with its middleware), `http/controllers/` (thin actions), `http/middleware/`, `bootstrap/`, `console/` (create-admin), `config.ts` (the only place that reads the environment). It serves the admin's built files too. One image (`apps/api/Dockerfile`), roles `admin` (editors, build, MCP) and `public` (visitor-facing routes).
+- apps/api: the API, a Hono server laid out like Laravel (decision 0033): `routes/` (one file per route group with its middleware), `http/controllers/` (thin actions), `http/middleware/`, `bootstrap/`, `console/` (create-admin), `sandbox/` (uploaded plugins in workerd, decision 0034), `config.ts` (the only place that reads the environment). It serves the admin's built files too. One image (`apps/api/Dockerfile`), roles `admin` (editors, build, MCP) and `public` (visitor-facing routes).
 - apps/admin: Nuxt 4 + Nuxt UI v4, based on the official Nuxt UI dashboard template. The admin screens are a single-page app (`app/`), built to static files that apps/api serves on the same origin; no server code. Its dev server forwards `/api`, `/uploads` and `/health` to the API (`pnpm dev` starts both).
 - apps/site: Astro, static output; only /preview is server-rendered.
 - apps/docs: the docs site, Docus over the Markdown in `docs/`; a static build on Cloudflare Pages behind Cloudflare Access.

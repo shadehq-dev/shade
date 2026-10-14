@@ -1,6 +1,7 @@
 import * as z from 'zod'
 import type { FieldDescriptor } from '../../entries/shared/fields'
 import { RedirectTarget } from '../../redirects/shared/redirects'
+import type { UploadedPluginInfo } from './uploads'
 
 /** A plugin of the catalog as the Plugins page sees it (decision 0011). */
 export interface PluginInfo {
@@ -25,6 +26,8 @@ export interface PluginInfo {
     /** Secret setting name → whether it holds a value (the value itself never leaves the server). */
     secrets: Record<string, boolean>
   } | null
+  /** Set for a plugin an admin uploaded (decision 0034): what it may do. Removed with "Remove", not uninstalled. */
+  uploaded: UploadedPluginInfo | null
 }
 
 export const SetPluginEnabledInput = z.object({ enabled: z.boolean() })

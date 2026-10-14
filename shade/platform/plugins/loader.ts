@@ -43,8 +43,44 @@ export interface BackgroundJob {
 
 /** The catalog as loaded (every plugin, on or off), for the plugins service. Empty until `loadPlugins` ran. */
 let catalog: readonly ShadePlugin[] = []
+/** Plugins admins uploaded (decision 0034), set at start and after every change by `setUploadedPlugins`. */
+let uploaded: readonly ShadePlugin[] = []
+/** The route table of the last `loadPlugins`, which `setUploadedPlugins` adds the uploaded plugins' routes to. */
+let routeTable: Map<string, { plugin: string, route: PluginRoute }> | undefined
+let uploadedHooks: HookRunner = { run: async () => {} }
+
+/** Every plugin: the built-in catalog, then the uploaded ones. */
 export function catalogPlugins(): readonly ShadePlugin[] {
-  return catalog
+  return [...catalog, ...uploaded]
+}
+
+/** True for a plugin an admin uploaded (it runs in the sandbox). */
+export function isUploadedPlugin(name: string): boolean {
+  return uploaded.some(plugin => plugin.name === name)
+}
+
+/**
+ * Replaces the uploaded plugins (decision 0034): they join the catalog (the Plugins screen, the switch, settings),
+ * the route table and the hooks, without a restart. They may only have what an uploaded plugin can have: no
+ * tables, actions, blocks, collections, jobs or MCP tools. A name a built-in plugin has, or one that fails
+ * `validatePlugin`, is refused (Error) and nothing changes.
+ */
+export function setUploadedPlugins(plugins: readonly ShadePlugin[], onHookError: (pluginName: string, hook: string, error: unknown) => void = (pluginName, hook, error) => console.error(`[plugins] ${pluginName} hook ${hook} failed`, error)): void {
+  for (const plugin of plugins) {
+    if (catalog.some(builtIn => builtIn.name === plugin.name)) throw new Error(`Uploaded plugin "${plugin.name}" has the name of a built-in plugin`)
+    if (plugin.db || plugin.permissions || plugin.blocks || plugin.collections || plugin.jobs || plugin.mcp || plugin.dataSources) {
+      throw new Error(`Uploaded plugin "${plugin.name}" may only have settings, routes and hooks`)
+    }
+    validatePlugin(plugin)
+  }
+  if (routeTable) {
+    for (const [key, entry] of routeTable) if (uploaded.some(plugin => plugin.name === entry.plugin)) routeTable.delete(key)
+    for (const plugin of plugins) {
+      for (const route of plugin.server?.routes ?? []) routeTable.set(`${route.method} /${plugin.name}${route.path}`, { plugin: plugin.name, route })
+    }
+  }
+  uploaded = plugins
+  uploadedHooks = createHookRunner(plugins, onHookError)
 }
 
 /** MCP tools right now: core tools and the tools of plugins that are on. */
@@ -300,9 +336,18 @@ export async function loadPlugins(all: readonly AnyPlugin[], options: LoadPlugin
     for (const source of plugin.personalData ?? []) registerPersonalData({ ...source, key: `${plugin.name}.${source.key}` })
   }
   catalog = plugins
+  routeTable = routes
 
   const onHookError = options.onHookError ?? ((pluginName, hook, error) => console.error(`[plugins] ${pluginName} hook ${hook} failed`, error))
-  return { plugins, routes, hooks: createHookRunner(plugins, onHookError), mcpTools, toolPlugins, jobs }
+  const builtInHooks = createHookRunner(plugins, onHookError)
+  // Uploaded plugins hear the same events, after the built-in ones (setUploadedPlugins).
+  const hooks: HookRunner = {
+    async run(ctx, name, payload) {
+      await builtInHooks.run(ctx, name, payload)
+      await uploadedHooks.run(ctx, name, payload)
+    }
+  }
+  return { plugins, routes, hooks, mcpTools, toolPlugins, jobs }
 }
 
 /**

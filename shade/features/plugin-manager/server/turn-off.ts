@@ -272,6 +272,7 @@ export async function uninstallPlugin(ctx: ServiceContext, name: string, input: 
   assertCan(ctx.actor, 'plugins.manage')
   const { confirm } = parseInput(UninstallPluginInput, input)
   const plugin = pluginNamed(name)
+  if (plugin.sandbox) throw conflict(`"${name}" is an uploaded plugin: remove it instead`)
   if (confirm !== name) throw validation('Invalid input', [{ path: 'confirm', message: `Type "${name}" to confirm` }])
 
   const backup = await collectPluginData(ctx, plugin)

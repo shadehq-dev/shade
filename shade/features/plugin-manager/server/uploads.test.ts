@@ -1,0 +1,191 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import type { ServiceContext } from '../../../platform/context'
+import { tables } from '../../../platform/db'
+import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../platform/db/testing'
+import { noopHooks } from '../../../platform/hooks'
+import { resetPermissions } from '../../../platform/permissions'
+import { catalogPlugins, definePlugin, isUploadedPlugin, loadPlugins, setPluginSwitch, setUploadedPlugins } from '../../../platform/plugins'
+import { createVault } from '../../../platform/vault'
+import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
+import { PluginFile } from '../shared/uploads'
+import { listPlugins, refreshPluginSwitch, setPluginEnabled, updatePluginSettings } from './plugins'
+import { uninstallPlugin } from './turn-off'
+import {
+  checkPluginFile,
+  exportUploadedPluginData,
+  installPluginFile,
+  listUploadedPluginRows,
+  removeUploadedPlugin,
+  sandboxCall,
+  updateUploadSettings,
+  uploadedPluginOf,
+  uploadedPluginsVersion
+} from './uploads'
+
+const builtIn = definePlugin({ name: 'billing', version: '1.0.0', description: 'Sends invoices.' })
+
+const file = (changes: Record<string, unknown> = {}) => ({
+  format: 1,
+  name: 'weather',
+  version: '1.0.0',
+  description: 'Shows the forecast.',
+  capabilities: ['network:request'],
+  network: { hosts: ['api.open-meteo.com'] },
+  settings: { fields: [{ kind: 'text', name: 'apiKey', label: 'API key', required: true }, { kind: 'text', name: 'city', label: 'City' }], secrets: ['apiKey'] },
+  routes: [{ method: 'GET', path: '/forecast', auth: 'public', rateLimit: { limit: 60, windowMs: 60_000 } }],
+  hooks: ['onPublish'],
+  code: 'export default { fetch() { return new Response("{}") } }',
+  ...changes
+})
+
+const noSandbox = { route: async () => new Response('{}', { headers: { 'content-type': 'application/json' } }), hook: async () => {} }
+
+describe('the plugin file', () => {
+  it('accepts a complete file', () => {
+    expect(PluginFile.safeParse(file()).success).toBe(true)
+  })
+
+  it('refuses what a sandboxed plugin may not have', () => {
+    const issues = (changes: Record<string, unknown>) => PluginFile.safeParse(file(changes)).error?.issues.map(issue => issue.message) ?? []
+    expect(issues({ routes: [{ method: 'GET', path: '/x', auth: 'public' }] })).toContain('A public route needs a rate limit')
+    expect(issues({ network: undefined })).toContain('network:request needs the hosts it may call')
+    expect(issues({ capabilities: [] })).toContain('Hosts are listed but network:request is not asked for')
+    expect(issues({ capabilities: ['network:request', 'users:read'] }).length).toBeGreaterThan(0)
+    expect(issues({ hooks: ['onEntrySave'] }).length).toBeGreaterThan(0)
+    expect(issues({ settings: { fields: [{ kind: 'image', name: 'logo', label: 'Logo' }], secrets: [] } }).length).toBeGreaterThan(0)
+    expect(issues({ name: 'Weather App' })).toContain('Use lowercase letters, digits and dashes')
+    expect(issues({ extra: true }).length).toBeGreaterThan(0)
+  })
+})
+
+describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
+  let test: TestDatabase
+  const vault = createVault('a-test-secret-that-is-long-enough-to-use')
+
+  beforeAll(async () => {
+    test = await createTestDatabase()
+    await loadPlugins([builtIn], { db: test.db, migrate: false, pluginsDir: '.' })
+  })
+  afterAll(async () => {
+    setUploadedPlugins([])
+    setPluginSwitch([], [])
+    resetPermissions()
+    await test.drop()
+  })
+  beforeEach(async () => {
+    setUploadedPlugins([])
+    await test.db.delete(tables.uploadedPlugins)
+    await test.db.delete(tables.plugins)
+    await test.db.delete(tables.pluginUploads)
+  })
+
+  const as = (role: 'admin' | 'editor' = 'admin'): ServiceContext => ({
+    db: test.db,
+    actor: { id: SYSTEM_ACTOR_ID, role, name: 'CLI' },
+    via: 'admin',
+    get storage(): never {
+      throw new Error('unused')
+    },
+    deploy: { request: () => {}, flush: async () => {} },
+    hooks: noopHooks,
+    vault
+  })
+
+  /** What the API does after a change: the uploaded plugins join the catalog. */
+  async function reload() {
+    setUploadedPlugins((await listUploadedPluginRows(test.db)).map(row => uploadedPluginOf(row, noSandbox)))
+    await refreshPluginSwitch(test.db)
+  }
+
+  it('refuses uploads until an admin allows them', async () => {
+    await expect(checkPluginFile(as(), file())).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(updateUploadSettings(as('editor'), { allowUploads: true })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await updateUploadSettings(as(), { allowUploads: true })
+    expect(await checkPluginFile(as(), file())).toMatchObject({ name: 'weather', capabilities: ['network:request'], hosts: ['api.open-meteo.com'], installed: null, asksForMore: true })
+    const audit = await test.db.select().from(tables.auditLog)
+    expect(audit.map(entry => entry.action)).toContain('plugins.uploads')
+  })
+
+  it('installs after the typed consent, switched off, in the catalog', async () => {
+    await updateUploadSettings(as(), { allowUploads: true })
+    await expect(installPluginFile(as(), { file: file(), confirmName: 'wether' })).rejects.toMatchObject({ code: 'VALIDATION' })
+    const before = await uploadedPluginsVersion(test.db)
+    await installPluginFile(as(), { file: file(), confirmName: 'weather' })
+    expect(await uploadedPluginsVersion(test.db)).not.toBe(before)
+    await reload()
+
+    expect(isUploadedPlugin('weather')).toBe(true)
+    const listed = (await listPlugins(as())).find(plugin => plugin.name === 'weather')
+    expect(listed).toMatchObject({ enabled: false, needsSetup: true, uploaded: { capabilities: ['network:request'], hosts: ['api.open-meteo.com'] } })
+    // It is switched and set up like a built-in plugin.
+    await updatePluginSettings(as(), 'weather', { values: { apiKey: 'k-123', city: 'Utrecht' } })
+    await setPluginEnabled(as(), 'weather', { enabled: true })
+    expect((await listPlugins(as())).find(plugin => plugin.name === 'weather')?.enabled).toBe(true)
+    const audit = await test.db.select().from(tables.auditLog)
+    expect(audit.find(entry => entry.action === 'plugins.install')?.meta).toMatchObject({ version: '1.0.0', capabilities: ['network:request'], hosts: ['api.open-meteo.com'] })
+  })
+
+  it('asks again when an update asks for more, and keeps the switch and settings', async () => {
+    await updateUploadSettings(as(), { allowUploads: true })
+    await installPluginFile(as(), { file: file(), confirmName: 'weather' })
+    const same = await checkPluginFile(as(), file({ version: '1.0.1' }))
+    expect(same).toMatchObject({ installed: { version: '1.0.0' }, asksForMore: false })
+    const more = await checkPluginFile(as(), file({ version: '2.0.0', capabilities: ['network:request', 'content:read'] }))
+    expect(more).toMatchObject({ asksForMore: true, capabilities: ['content:read', 'network:request'] })
+    await installPluginFile(as(), { file: file({ version: '2.0.0', capabilities: ['network:request', 'content:read'] }), confirmName: 'weather' })
+    const [row] = await listUploadedPluginRows(test.db)
+    expect(row).toMatchObject({ version: '2.0.0' })
+  })
+
+  it('refuses the name of a built-in plugin', async () => {
+    await updateUploadSettings(as(), { allowUploads: true })
+    await expect(checkPluginFile(as(), file({ name: 'billing' }))).rejects.toMatchObject({ code: 'VALIDATION' })
+  })
+
+  it('lets the plugin call only what it was given', async () => {
+    await updateUploadSettings(as(), { allowUploads: true })
+    await installPluginFile(as(), { file: file(), confirmName: 'weather' })
+    await reload()
+    await updatePluginSettings(as(), 'weather', { values: { apiKey: 'k-123', city: 'Utrecht' } })
+    const bridge = { db: test.db, vault, hooks: noopHooks } as never
+
+    expect(await sandboxCall(bridge, 'weather', 'storage.get', { key: 'last' })).toBeNull()
+    await sandboxCall(bridge, 'weather', 'storage.set', { key: 'last', value: { temp: 12 } })
+    await sandboxCall(bridge, 'weather', 'storage.set', { key: 'lastCity', value: 'Utrecht' })
+    expect(await sandboxCall(bridge, 'weather', 'storage.get', { key: 'last' })).toEqual({ temp: 12 })
+    expect(await sandboxCall(bridge, 'weather', 'storage.list', { prefix: 'last' })).toEqual(['last', 'lastCity'])
+    expect(await sandboxCall(bridge, 'weather', 'settings.get')).toEqual({ apiKey: 'k-123', city: 'Utrecht' })
+
+    await expect(sandboxCall(bridge, 'weather', 'content.pages')).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(sandboxCall(bridge, 'weather', 'email.admins', { subject: 'Hi', text: 'Hello' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(sandboxCall(bridge, 'weather', 'users.list')).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    await expect(sandboxCall(bridge, 'weather', 'storage.set', { key: '', value: 1 })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(sandboxCall(bridge, 'other', 'storage.get', { key: 'last' })).rejects.toMatchObject({ code: 'NOT_FOUND' })
+
+    const exported = await exportUploadedPluginData(as(), 'weather')
+    expect(exported).toEqual({ plugin: 'weather', version: '1.0.0', data: { last: { temp: 12 }, lastCity: 'Utrecht' } })
+  })
+
+  it('is removed with its storage and settings, after the typed name; never uninstalled like a built-in one', async () => {
+    await updateUploadSettings(as(), { allowUploads: true })
+    await installPluginFile(as(), { file: file(), confirmName: 'weather' })
+    await reload()
+    await sandboxCall({ db: test.db } as never, 'weather', 'storage.set', { key: 'k', value: 1 })
+    await updatePluginSettings(as(), 'weather', { values: { apiKey: 'k-123' } })
+    await expect(uninstallPlugin(as(), 'weather', { confirm: 'weather' })).rejects.toMatchObject({ code: 'CONFLICT' })
+    await expect(removeUploadedPlugin(as(), 'weather', { confirmName: 'nope' })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await removeUploadedPlugin(as(), 'weather', { confirmName: 'weather' })
+    expect(await test.db.select().from(tables.uploadedPluginData)).toEqual([])
+    expect(await test.db.select().from(tables.plugins)).toEqual([])
+    await reload()
+    expect(catalogPlugins().map(plugin => plugin.name)).toEqual(['billing'])
+  })
+
+  it('passes hooks about public content only, with ids rather than content', async () => {
+    const heard: unknown[] = []
+    const plugin = uploadedPluginOf({ name: 'weather', version: '1.0.0', manifest: PluginFile.parse(file({ hooks: ['onPublish', 'onEntryPublish'] })), createdAt: new Date() }, { ...noSandbox, hook: async (_name, hook, payload) => void heard.push({ hook, payload }) })
+    await plugin.hooks!.onPublish!(as(), { page: { id: 'p1', slug: 'about', title: 'About' } as never, version: {} as never })
+    await plugin.hooks!.onEntryPublish!(as(), { collection: 'not-public', entry: { id: 'e1' } as never })
+    expect(heard).toEqual([{ hook: 'onPublish', payload: { pageId: 'p1', slug: 'about' } }])
+  })
+})

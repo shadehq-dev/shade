@@ -7,6 +7,9 @@ import {
   createS3Storage,
   createVault,
   refreshPluginSwitch,
+  listUploadedPluginRows,
+  uploadedPluginOf,
+  uploadedPluginsVersion,
   RETENTION_JOB,
   EMAIL_RETRY_JOB,
   MEDIA_ORPHANS_JOB,
@@ -19,9 +22,10 @@ import {
   type VisitorAuth
 } from '@shadecms/shade/core'
 import { createDb, type Database } from '@shadecms/shade/db'
-import { loadPlugins, startPluginJobs, type LoadedPlugins } from '@shadecms/shade/plugins'
+import { isPluginOn, loadPlugins, setUploadedPlugins, startPluginJobs, type LoadedPlugins, type ShadePlugin } from '@shadecms/shade/plugins'
 import { PLUGINS, TEST_PLUGINS } from '@shadecms/shade/plugins/catalog'
 import type { Config } from '../config'
+import { SandboxHost } from '../sandbox/host'
 import { baseContext } from '../http/context'
 
 /**
@@ -46,6 +50,11 @@ export interface Runtime {
    * process (the public role, a second replica) is followed.
    */
   plugins(): Promise<LoadedPlugins>
+  /**
+   * Re-reads the uploaded plugins and which plugins are on, and brings the sandbox in line (decision 0034). Runs at
+   * start, every few seconds, and right after an admin installs, removes or switches one.
+   */
+  reloadUploadedPlugins(): Promise<void>
   /** Starts the plugins' background jobs (admin role only). Stopped by `close()`. */
   startJobs(): Promise<void>
   /** Hook runner that waits for the plugins to load. */
@@ -64,6 +73,10 @@ export function createRuntime(config: Config): Runtime {
   let stopJobs: (() => void) | undefined
   let switchTimer: ReturnType<typeof setInterval> | undefined
   const vault = createVault(config.APP_SECRET, 'shade:plugin-settings')
+  let sandbox: SandboxHost | undefined
+  let uploadedVersion: string | undefined
+  let uploadedRows: Awaited<ReturnType<typeof listUploadedPluginRows>> = []
+  const onHookError = (plugin: string, hook: string, error: unknown) => console.error(`[plugins] ${plugin} hook ${hook} failed`, error)
 
   const runtime: Runtime = {
     config,
@@ -108,16 +121,43 @@ export function createRuntime(config: Config): Runtime {
         // Only the admin role migrates, like core.
         migrate: config.MIGRATE_ON_START && config.serveAdmin,
         pluginsDir: config.PLUGINS_DIR,
-        onHookError: (plugin, hook, error) => console.error(`[plugins] ${plugin} hook ${hook} failed`, error)
+        onHookError
       }).then(async (loaded) => {
-        await refreshPluginSwitch(db)
+        await runtime.reloadUploadedPlugins()
         switchTimer = setInterval(() => {
-          refreshPluginSwitch(db).catch(error => reportOnce('plugin-switch', '[plugins] could not re-read which plugins are on', error))
+          runtime.reloadUploadedPlugins().catch(error => reportOnce('plugin-switch', '[plugins] could not re-read which plugins are on', error))
         }, PLUGIN_SWITCH_REFRESH_MS)
         switchTimer.unref()
         return loaded
       })
       return plugins
+    },
+    async reloadUploadedPlugins() {
+      sandbox ??= new SandboxHost(baseContext(runtime, 'api'))
+      const version = await uploadedPluginsVersion(db)
+      if (version !== uploadedVersion) {
+        const rows = await listUploadedPluginRows(db)
+        // One plugin that no longer passes the checks (a built-in plugin took its name) is left out, not all of them.
+        const accepted: ShadePlugin[] = []
+        for (const row of rows) {
+          const plugin = uploadedPluginOf(row, sandbox)
+          try {
+            setUploadedPlugins([...accepted, plugin], onHookError)
+            accepted.push(plugin)
+          } catch (error) {
+            reportOnce(`uploaded:${row.name}`, `[plugins] the uploaded ${row.name} plugin cannot be loaded`, error)
+          }
+        }
+        setUploadedPlugins(accepted, onHookError)
+        uploadedRows = rows.filter(row => accepted.some(plugin => plugin.name === row.name))
+        uploadedVersion = version
+      }
+      await refreshPluginSwitch(db)
+      try {
+        await sandbox.sync(uploadedRows.filter(row => isPluginOn(row.name)).map(row => ({ name: row.name, code: row.code })))
+      } catch (error) {
+        reportOnce('sandbox', '[sandbox] uploaded plugins could not start', error)
+      }
     },
     async startJobs() {
       if (stopJobs || !config.serveAdmin) return
@@ -142,6 +182,7 @@ export function createRuntime(config: Config): Runtime {
     async close() {
       stopJobs?.()
       if (switchTimer) clearInterval(switchTimer)
+      await sandbox?.close()
       if (deploy) await deploy.flush()
       await closeDb()
     }

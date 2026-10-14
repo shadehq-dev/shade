@@ -6,7 +6,8 @@ import type { PluginBackupSummary, PluginInfo } from '../../shared/plugins'
  * settings. Admins only (`plugins.read` to see, `plugins.manage` to change). A plugin that needs setup cannot be
  * switched on; requirements are named. Switching off is the guided turn-off (PluginTurnOffModal). A plugin that is
  * off but holds data shows "Off, data kept" with export and uninstall; uninstall backups are listed below.
- * Switching reloads the plugin switch, so the sidebar follows at once.
+ * Switching reloads the plugin switch, so the sidebar follows at once. Uploaded plugins (decision 0034) are marked,
+ * show what they may do, and are removed instead of uninstalled; admins allow and upload them above the list.
  */
 const { t, te } = useI18n()
 const can = useCan()
@@ -21,6 +22,7 @@ const busy = ref<string | null>(null)
 const settingsOf = ref<PluginInfo | null>(null)
 const turningOff = ref<PluginInfo | null>(null)
 const uninstalling = ref<PluginInfo | null>(null)
+const removing = ref<PluginInfo | null>(null)
 
 const { data: backups, refresh: refreshBackups } = await useFetch<PluginBackupSummary[]>('/api/plugin-catalog/backups', {
   default: () => [],
@@ -64,6 +66,11 @@ async function onTurnedOff(plugin: PluginInfo) {
   toast.add({ title: t('plugins.switchedOff', { name: titleOf(plugin) }), color: 'success' })
 }
 
+async function onRemoved() {
+  removing.value = null
+  await Promise.all([refresh(), reloadSwitch()])
+}
+
 async function onUninstalled() {
   uninstalling.value = null
   await Promise.all([refresh(), refreshBackups()])
@@ -102,6 +109,7 @@ async function deleteBackup(backup: PluginBackupSummary) {
         <p class="text-sm text-muted">
           {{ t('plugins.intro') }}
         </p>
+        <PluginUploadPanel v-if="manage" @installed="refresh" />
         <UCard v-for="plugin in plugins" :key="plugin.name" :data-testid="`plugin-${plugin.name}`">
           <div class="flex items-start gap-4">
             <div class="min-w-0 flex-1">
@@ -134,6 +142,12 @@ async function deleteBackup(backup: PluginBackupSummary) {
                   variant="subtle"
                   :label="t('plugins.status.needsSetup')"
                 />
+                <UBadge
+                  v-if="plugin.uploaded"
+                  color="info"
+                  variant="subtle"
+                  :label="t('plugins.uploads.badge')"
+                />
                 <span class="text-xs text-dimmed">{{ plugin.version }}</span>
               </div>
               <p class="mt-1 text-sm text-muted">
@@ -146,6 +160,14 @@ async function deleteBackup(backup: PluginBackupSummary) {
                   <ULink :to="`/${service}`" class="underline">{{ t(`plugins.services.${service}`) }}</ULink>
                 </template>
               </p>
+              <p v-if="plugin.uploaded" class="mt-1 text-xs text-muted">
+                {{ plugin.uploaded.author ? t('plugins.uploads.consent.author', { author: plugin.uploaded.author }) : t('plugins.uploads.consent.noAuthor') }}
+                ·
+                {{ [t('plugins.uploads.capabilities.storage'), ...plugin.uploaded.capabilities.map(capability => t(`plugins.uploads.capabilities.${capability.replace(':', '_')}`))].join(' · ') }}
+                <template v-if="plugin.uploaded.hosts.length">
+                  ({{ plugin.uploaded.hosts.join(', ') }})
+                </template>
+              </p>
               <p v-if="plugin.requires.length" class="mt-1 text-xs text-muted">
                 {{ t('plugins.requires', { names: plugin.requires.map(titleNamed).join(', ') }) }}
               </p>
@@ -154,7 +176,16 @@ async function deleteBackup(backup: PluginBackupSummary) {
               </p>
             </div>
             <div class="flex items-center gap-2">
-              <template v-if="!plugin.enabled && plugin.holdsData && manage">
+              <UButton
+                v-if="plugin.uploaded && !plugin.enabled && manage"
+                color="error"
+                variant="ghost"
+                size="sm"
+                icon="i-lucide-trash"
+                :label="t('plugins.uploads.remove')"
+                @click="removing = plugin"
+              />
+              <template v-if="!plugin.uploaded && !plugin.enabled && plugin.holdsData && manage">
                 <UButton
                   :to="`/api/plugin-catalog/${plugin.name}/export`"
                   external
@@ -241,6 +272,13 @@ async function deleteBackup(backup: PluginBackupSummary) {
         :title="titleOf(turningOff)"
         @close="turningOff = null"
         @done="onTurnedOff(turningOff!)"
+      />
+      <PluginRemoveModal
+        v-if="removing"
+        :name="removing.name"
+        :title="titleOf(removing)"
+        @close="removing = null"
+        @done="onRemoved"
       />
       <PluginUninstallModal
         v-if="uninstalling"

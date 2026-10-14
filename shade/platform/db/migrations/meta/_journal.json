@@ -211,6 +211,13 @@
       "when": 1791897583996,
       "tag": "0029_shipping_weight",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1791991629435,
+      "tag": "0030_uploaded_plugins",
+      "breakpoints": true
     }
   ]
 }
