@@ -27,4 +27,12 @@ describe.skipIf(!TEST_DATABASE_URL)('analytics hit route', () => {
       expect(res.status).toBe(204)
     }
   })
+
+  it('serves the script other sites include, loadable from any origin (decision 0041)', async () => {
+    const response = await app().request('/api/v1/visitor/analytics/script.js')
+    expect(response.status).toBe(200)
+    expect(response.headers.get('content-type')).toContain('text/javascript')
+    expect(response.headers.get('cross-origin-resource-policy')).toBe('cross-origin')
+    expect(await response.text()).toContain('/api/v1/visitor/analytics/hit')
+  })
 })

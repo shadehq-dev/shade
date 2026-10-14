@@ -221,6 +221,9 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
 
   api.get('/analytics', analytics.index)
     .put('/analytics/settings', analytics.updateSettings)
+    .get('/analytics/sites', analytics.sites)
+    .post('/analytics/sites', analytics.storeSite)
+    .delete('/analytics/sites/:id', analytics.destroySite)
 
   api.get('/retention', retention.show)
     .put('/retention', retention.update)

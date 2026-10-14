@@ -54,6 +54,8 @@ function define(group: RouteGroup, prefix: '/api/v1/visitor' | '/api/visitor'): 
       body: AnalyticsHit,
       bodyType: 'text/plain'
     }), rateLimit({ limit: 120, windowMs: 60_000, key: 'ip', name: 'analytics.hit' }), analytics.hit)
+    // The script other sites include to count their page views (decision 0041).
+    .get('/analytics/script.js', doc({ summary: 'The page-view script for other sites: <script defer src="…/script.js" data-site="<key>">' }), analytics.script)
     // A signed-in visitor's own data (GDPR articles 15 and 20).
     .get('/account/data', doc({ summary: 'A signed-in visitor\'s own data, as JSON', auth: 'visitorSession' }), rateLimit({ limit: 10, windowMs: 60 * 60_000, key: 'ip', name: 'visitor.data' }), privacy.ownData)
     // The payment provider's webhook: 300 a minute per IP, far above what a shop needs, so nobody can make the API
