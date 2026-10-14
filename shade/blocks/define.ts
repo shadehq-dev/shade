@@ -1,4 +1,5 @@
 import type { FieldDescriptor } from '../features/entries/shared/fields'
+import type { BlockNode } from './types'
 import type * as z from 'zod'
 
 export type BlockCategory = 'hero' | 'content' | 'marketing' | 'media' | 'layout' | 'form'
@@ -76,6 +77,11 @@ export interface BlockDefinition<
    * request, with the signed-in visitor in `context.visitor`. Static pages stay static around it.
    */
   personal?: boolean
+  /**
+   * A block built from existing blocks (an uploaded plugin's, decision 0040): the site renders these built-in blocks
+   * instead, with this block's field values filled in (`expandTemplate`). It has no component of its own.
+   */
+  template?: readonly BlockNode[]
 }
 
 /**

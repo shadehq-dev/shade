@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { getTableName, sql } from 'drizzle-orm'
-import { getBlock, registerBlock } from '../../blocks/registry'
+import { getBlock, registerBlock, setRuntimeBlocks } from '../../blocks/registry'
 import { MCP_FORBIDDEN_ACTIONS, MCP_TOOLS } from '../../features/ai/server/mcp/tools'
 import type { McpToolSpec } from '../../features/ai/server/mcp'
 import { CORE_ACTIONS } from '../actions'
@@ -68,9 +68,11 @@ export function isUploadedPlugin(name: string): boolean {
 export function setUploadedPlugins(plugins: readonly ShadePlugin[], onHookError: (pluginName: string, hook: string, error: unknown) => void = (pluginName, hook, error) => console.error(`[plugins] ${pluginName} hook ${hook} failed`, error)): void {
   for (const plugin of plugins) {
     if (catalog.some(builtIn => builtIn.name === plugin.name)) throw new Error(`Uploaded plugin "${plugin.name}" has the name of a built-in plugin`)
-    if (plugin.db || plugin.permissions || plugin.blocks || plugin.collections || plugin.jobs || plugin.mcp || plugin.dataSources) {
-      throw new Error(`Uploaded plugin "${plugin.name}" may only have settings, routes and hooks`)
+    if (plugin.db || plugin.permissions || plugin.collections || plugin.jobs || plugin.mcp || plugin.dataSources) {
+      throw new Error(`Uploaded plugin "${plugin.name}" may only have settings, routes, hooks and blocks built from existing blocks`)
     }
+    // Only blocks built from existing blocks (decision 0040): no components of its own.
+    if (plugin.blocks?.definitions.some(block => !block.template)) throw new Error(`Uploaded plugin "${plugin.name}" may only have blocks built from existing blocks`)
     validatePlugin(plugin)
   }
   if (routeTable) {
@@ -79,6 +81,7 @@ export function setUploadedPlugins(plugins: readonly ShadePlugin[], onHookError:
       for (const route of plugin.server?.routes ?? []) routeTable.set(`${route.method} /${plugin.name}${route.path}`, { plugin: plugin.name, route })
     }
   }
+  setRuntimeBlocks(plugins.flatMap(plugin => plugin.blocks?.definitions ?? []))
   uploaded = plugins
   uploadedHooks = createHookRunner(plugins, onHookError)
 }

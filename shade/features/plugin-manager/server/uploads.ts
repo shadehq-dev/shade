@@ -15,6 +15,7 @@ import { getCollection } from '../../entries/shared'
 import type { FieldDescriptor } from '../../entries/shared/fields'
 import { getPublicPage, listPublicPages } from '../../publishing/server/public'
 import { switchPlugin } from './plugins'
+import { pluginBlockDefinition, pluginBlockIssues } from './plugin-blocks'
 import { signatureOf } from './signatures'
 import {
   InstallPluginInput,
@@ -123,6 +124,9 @@ export function uploadedPluginOf(row: Pick<UploadedRow, 'name' | 'version' | 'ma
     ...(manifest.capabilities.includes('email:send') ? { services: ['email' as const] } : {}),
     ...(manifest.settings?.fields.length ? { settings: { fields: manifest.settings.fields as unknown as FieldDescriptor[], secrets: manifest.settings.secrets } } : {}),
     ...(routes.length ? { server: { routes } } : {}),
+    // Blocks built from existing blocks (decision 0040): kept registered while it is off, like a built-in plugin's
+    // blocks, so pages holding them stay valid; hidden on the site and in the editor while it is off.
+    ...(manifest.blocks?.length ? { blocks: { definitions: manifest.blocks.map(block => pluginBlockDefinition(row.name, block)) } } : {}),
     hooks,
     sandbox: { author: manifest.author ?? null, capabilities: manifest.capabilities, hosts: manifest.network?.hosts ?? [], installedAt: row.createdAt.toISOString(), stoppedReason: row.stoppedReason ?? null, signedBy: row.signedBy ?? null }
   }
@@ -197,6 +201,8 @@ function parsePluginFile(file: unknown): PluginFile {
   const parsed = PluginFile.safeParse(file)
   if (!parsed.success) throw fromZodError(parsed.error, 'This is not a valid SHADE plugin file')
   const plugin = parsed.data
+  const blockIssues = pluginBlockIssues(plugin.blocks)
+  if (blockIssues.length) throw validation('This is not a valid SHADE plugin file', blockIssues)
   if (catalogPlugins().some(other => other.name === plugin.name && !isUploadedPlugin(other.name))) {
     throw validation(`"${plugin.name}" is the name of a built-in plugin`, [{ path: 'name', message: 'Taken by a built-in plugin' }])
   }
@@ -210,7 +216,10 @@ function parsePluginFile(file: unknown): PluginFile {
 
 function consentOf(file: PluginFile, installed: UploadedRow | undefined, signature: PluginSignatureStatus): PluginConsent {
   const hosts = file.network?.hosts ?? []
-  const before = installed ? { version: installed.version, capabilities: installed.manifest.capabilities, hosts: installed.manifest.network?.hosts ?? [] } : null
+  const before = installed
+    ? { version: installed.version, capabilities: installed.manifest.capabilities, hosts: installed.manifest.network?.hosts ?? [], blocks: (installed.manifest.blocks ?? []).map(block => block.label) }
+    : null
+  const blocks = file.blocks.map(block => block.label)
   return {
     name: file.name,
     version: file.version,
@@ -220,8 +229,10 @@ function consentOf(file: PluginFile, installed: UploadedRow | undefined, signatu
     hosts,
     routes: file.routes.map(route => ({ method: route.method, path: route.path, auth: route.auth })),
     hooks: file.hooks,
+    blocks,
     installed: before,
-    asksForMore: !before || file.capabilities.some(capability => !before.capabilities.includes(capability)) || hosts.some(host => !before.hosts.includes(host)),
+    asksForMore: !before || file.capabilities.some(capability => !before.capabilities.includes(capability)) || hosts.some(host => !before.hosts.includes(host))
+      || blocks.some(block => !before.blocks.includes(block)),
     signature,
     losesSignature: !!installed?.signedBy && (signature.status !== 'trusted' || signature.key !== installed.signedBy)
   }

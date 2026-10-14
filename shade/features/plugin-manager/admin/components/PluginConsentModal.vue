@@ -101,6 +101,17 @@ async function install() {
             <li v-if="consent.hooks.length">
               {{ t('plugins.uploads.consent.hooks') }}
             </li>
+            <!-- Blocks built from existing blocks (decision 0040): no code reaches visitors. -->
+            <li v-if="consent.blocks.length">
+              {{ t('plugins.uploads.consent.blocks', { names: consent.blocks.join(', ') }) }}
+              <UBadge
+                v-if="consent.installed && consent.blocks.some(block => !consent.installed!.blocks.includes(block))"
+                color="warning"
+                variant="subtle"
+                size="sm"
+                :label="t('plugins.uploads.consent.new')"
+              />
+            </li>
           </ul>
         </div>
         <div v-if="consent.hosts.length">

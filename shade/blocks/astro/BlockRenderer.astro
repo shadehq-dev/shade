@@ -9,10 +9,13 @@
  *   at once, as for a visitor who is not signed in.
  * - Data blocks with *Always up to date* (`live`) render as server islands too, with the items of the moment; in the
  *   preview they render at once with the items resolved for the page.
+ * - Blocks built from existing blocks (uploaded plugins, decision 0040) render as their template's built-in blocks,
+ *   with their values filled in; in the preview the whole is one block for the editor.
  */
 import type { BlockNode } from '../types'
 import type { RenderContext } from '../render'
 import { getBlock } from '../registry'
+import { expandTemplate } from '../templates'
 import { blockComponents } from './components'
 import PersonalBlock from './PersonalBlock.astro'
 import LiveDataBlock from './LiveDataBlock.astro'
@@ -23,9 +26,18 @@ interface Props {
 }
 
 const { blocks, context } = Astro.props
+const wrap = context.preview && context.wrap !== false
 ---
 
 {blocks.map((block) => {
+  const template = context.blockTemplates?.[block.type]
+  if (template) {
+    const expanded = expandTemplate(block, template)
+    return context.preview
+      ? <div data-block-id={block.id} data-block-type={block.type} style="display:contents"><Astro.self blocks={expanded} context={{ ...context, wrap: false }} /></div>
+      : <Astro.self blocks={expanded} context={context} />
+  }
+
   const Component = blockComponents[block.type]
   const props = { id: block.id, variant: block.variant, props: block.props, children: block.children ?? [], context }
 
@@ -53,7 +65,7 @@ const { blocks, context } = Astro.props
     )
   }
 
-  return context.preview
+  return wrap
     ? <div data-block-id={block.id} data-block-type={block.type} style="display:contents"><Component {...props} /></div>
     : <Component {...props} />
 })}
