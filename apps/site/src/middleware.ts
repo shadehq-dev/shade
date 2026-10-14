@@ -1,11 +1,11 @@
 import { defineMiddleware } from 'astro:middleware'
 import { SHADE_API_URL, SHADE_VISITOR_URL } from 'astro:env/server'
-import { previewPolicy } from './integrations/content-security'
+import { previewPolicy } from '@shadecms/astro/content-security'
 
 /**
  * The draft preview (`/preview`) is rendered per request, so the build cannot put a policy in it. It gets the
  * site's Content-Security-Policy as a header here, with the hashes of the inline scripts it rendered, and only the
- * CMS may frame it. Built pages carry theirs as a meta tag (integrations/content-security.ts). Not in `astro dev`,
+ * CMS may frame it. Built pages carry theirs as a meta tag (`@shadecms/astro`'s content-security integration). Not in `astro dev`,
  * whose own inline scripts and websocket the policy would block.
  */
 export const onRequest = defineMiddleware(async (context, next) => {
