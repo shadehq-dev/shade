@@ -110,7 +110,8 @@
         "install": "Install",
         "update": "Update"
       },
-      "confirmName": "Type {name} to confirm"
+      "confirmName": "Type {name} to confirm",
+      "stopped": "Stopped by SHADE because it used too much CPU or memory. Switch it on again once it is fixed."
     }
   }
 }

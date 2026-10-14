@@ -1,6 +1,6 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { createServer, type AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -12,25 +12,76 @@ import { createBridge } from './bridge'
 import { GATE_SOURCE, SHADE_MODULE_SOURCE } from './workers'
 
 /*
- * The sandbox for uploaded plugins (decision 0034): workerd as a child process of this API process, one worker per
- * plugin that is on, each on its own port on 127.0.0.1, each behind its own gate worker that leads only to the bridge.
- * `sync` brings it in line with the installed plugins (restarting workerd when they changed); `route` and `hook` call
- * into a plugin, with a time limit.
+ * The sandbox for uploaded plugins (decisions 0034, 0040): one workerd child process per plugin that is on, its worker
+ * on its own port on 127.0.0.1 behind its own gate worker that leads only to the bridge. Each process has a capped V8
+ * heap, and a watchdog stops a plugin whose process uses too much CPU or memory over time. `sync` brings the
+ * processes in line with the installed plugins (restarting a plugin whose code changed); `route` and `hook` call into
+ * a plugin, with a time limit.
  */
 
 const CALL_TIMEOUT_MS = 10_000
 const START_TIMEOUT_MS = 20_000
+/** How often the watchdog samples, and over how many samples it averages CPU (a minute at the default interval). */
+const WATCH_INTERVAL_MS = 5_000
+const WATCH_WINDOW = 12
 
 export interface SandboxPlugin {
   name: string
   code: string
 }
 
+/** What a process used so far: CPU time in milliseconds, resident memory in bytes. */
+export interface ProcessUsage {
+  cpuMs: number
+  rssBytes: number
+}
+
+/** Reads a process's usage; null where that is not possible (then the watchdog does nothing). */
+export type UsageSampler = (pid: number) => ProcessUsage | null
+
+/** Linux: `/proc/<pid>/stat` (utime and stime, in clock ticks of 1/100 s) and `/proc/<pid>/status` (VmRSS). */
+export const procSampler: UsageSampler = (pid) => {
+  if (process.platform !== 'linux') return null
+  try {
+    // The command name (field 2) may hold spaces: count the fields after its closing parenthesis.
+    const stat = readFileSync(`/proc/${pid}/stat`, 'utf8')
+    const fields = stat.slice(stat.lastIndexOf(')') + 2).split(' ')
+    const ticks = Number(fields[11]) + Number(fields[12])
+    const rss = /VmRSS:\s+(\d+) kB/.exec(readFileSync(`/proc/${pid}/status`, 'utf8'))
+    return { cpuMs: ticks * 10, rssBytes: rss ? Number(rss[1]) * 1024 : 0 }
+  } catch {
+    return null
+  }
+}
+
+export interface SandboxLimits {
+  /** V8 heap per plugin process, in MB. Resident memory over twice this stops the plugin. */
+  memoryMb: number
+  /** Average CPU over the watchdog's window, in percent of one core. */
+  cpuPercent: number
+}
+
+export interface SandboxOptions {
+  /** For tests: the bridge's outgoing fetch. */
+  fetch?: typeof fetch
+  limits?: SandboxLimits
+  /** Called after the watchdog stopped a plugin, with the reason; the runtime switches it off. */
+  onLimit?: (plugin: string, reason: string) => void | Promise<void>
+  sampler?: UsageSampler
+  watchIntervalMs?: number
+}
+
 interface Running {
   name: string
+  code: string
   port: number
   token: string
+  process: ChildProcess
+  dir: string
+  samples: { at: number, cpuMs: number }[]
 }
+
+const DEFAULT_LIMITS: SandboxLimits = { memoryMb: 128, cpuPercent: 50 }
 
 /** A free port on 127.0.0.1 (taken by workerd right after; a clash makes workerd fail to start, and sync retries). */
 async function freePort(): Promise<number> {
@@ -44,60 +95,74 @@ async function freePort(): Promise<number> {
   })
 }
 
-/** workerd's configuration (Cap'n Proto text): per plugin its worker, its gate and its socket; the bridge outside. */
-function configOf(bridgePort: number, running: readonly Running[], compatibilityDate: string): string {
-  // Cap'n Proto names: camelCase, no dashes or underscores, so by position.
-  const services = running.flatMap((plugin, index) => [
-    `(name = "plugin-${plugin.name}", worker = .plugin${index})`,
-    `(name = "gate-${plugin.name}", worker = .gate${index})`
-  ])
-  const workers = running.map((plugin, index) => `
-const plugin${index} :Workerd.Worker = (
+/**
+ * workerd's configuration (Cap'n Proto text) for one plugin: its worker, its gate and its socket; the bridge outside.
+ * `memoryMb` caps the V8 heap of the process.
+ */
+export function configOf(bridgePort: number, plugin: { name: string, port: number, token: string }, compatibilityDate: string, memoryMb: number): string {
+  return `using Workerd = import "/workerd/workerd.capnp";
+const config :Workerd.Config = (
+  services = [
+    (name = "plugin", worker = .plugin),
+    (name = "gate", worker = .gate),
+    (name = "bridge", external = (address = "127.0.0.1:${bridgePort}", http = ())),
+  ],
+  sockets = [
+    (name = "${plugin.name}", address = "127.0.0.1:${plugin.port}", http = (), service = "plugin"),
+  ],
+  v8Flags = [ "--max-old-space-size=${Math.max(16, Math.floor(memoryMb))}" ],
+);
+const plugin :Workerd.Worker = (
   modules = [
-    (name = "plugin.js", esModule = embed "${plugin.name}.js"),
+    (name = "plugin.js", esModule = embed "plugin.js"),
     (name = "shade", esModule = embed "shade.js"),
   ],
   compatibilityDate = "${compatibilityDate}",
-  bindings = [ (name = "SHADE", service = "gate-${plugin.name}") ],
-  globalOutbound = "gate-${plugin.name}",
+  bindings = [ (name = "SHADE", service = "gate") ],
+  globalOutbound = "gate",
 );
-const gate${index} :Workerd.Worker = (
+const gate :Workerd.Worker = (
   modules = [ (name = "gate.js", esModule = embed "gate.js") ],
   compatibilityDate = "${compatibilityDate}",
   bindings = [ (name = "BRIDGE", service = "bridge"), (name = "TOKEN", text = "${plugin.token}") ],
   globalOutbound = "bridge",
-);`).join('\n')
-  return `using Workerd = import "/workerd/workerd.capnp";
-const config :Workerd.Config = (
-  services = [
-    ${[...services, `(name = "bridge", external = (address = "127.0.0.1:${bridgePort}", http = ()))`].join(',\n    ')},
-  ],
-  sockets = [
-    ${running.map(plugin => `(name = "${plugin.name}", address = "127.0.0.1:${plugin.port}", http = (), service = "plugin-${plugin.name}")`).join(',\n    ')}
-  ],
 );
-${workers}
 `
+}
+
+/** Why a process is over its limits, from its samples; null when it is not. */
+export function overLimit(samples: readonly { at: number, cpuMs: number }[], rssBytes: number, limits: SandboxLimits, window = WATCH_WINDOW): string | null {
+  if (rssBytes > limits.memoryMb * 2 * 1024 * 1024) return `it used more than ${limits.memoryMb * 2} MB of memory`
+  if (samples.length < window) return null
+  const first = samples[samples.length - window]!
+  const last = samples[samples.length - 1]!
+  const percent = ((last.cpuMs - first.cpuMs) / Math.max(1, last.at - first.at)) * 100
+  return percent > limits.cpuPercent ? `it used ${Math.round(percent)}% CPU for a minute (the limit is ${limits.cpuPercent}%)` : null
 }
 
 export class SandboxHost implements SandboxCaller {
   private bridge: ServerType | undefined
   private bridgePort = 0
-  private process: ChildProcess | undefined
-  private dir: string | undefined
-  private running: Running[] = []
-  private signature = ''
+  private running = new Map<string, Running>()
   private syncing: Promise<void> = Promise.resolve()
+  private watchdog: NodeJS.Timeout | undefined
+  private readonly limits: SandboxLimits
 
   constructor(
     private readonly ctx: BridgeContext,
-    /** For tests: the bridge's outgoing fetch. */
-    private readonly options: { fetch?: typeof fetch } = {}
-  ) {}
+    private readonly options: SandboxOptions = {}
+  ) {
+    this.limits = options.limits ?? DEFAULT_LIMITS
+  }
 
   /** The plugins running now, by name. */
   get plugins(): string[] {
-    return this.running.map(plugin => plugin.name)
+    return [...this.running.keys()]
+  }
+
+  /** The process id per running plugin. */
+  get pids(): Record<string, number | undefined> {
+    return Object.fromEntries([...this.running.values()].map(plugin => [plugin.name, plugin.process.pid]))
   }
 
   /** Runs exactly these plugins (those that are on); nothing when the list is empty. Calls are queued, one at a time. */
@@ -107,62 +172,62 @@ export class SandboxHost implements SandboxCaller {
   }
 
   private async apply(plugins: readonly SandboxPlugin[]): Promise<void> {
-    const signature = JSON.stringify(plugins.map(plugin => [plugin.name, plugin.code]))
-    if (signature === this.signature && (this.process || !plugins.length)) return
-    await this.stop()
-    this.signature = signature
-    if (!plugins.length) return
-    await this.startBridge()
+    const wanted = new Map(plugins.map(plugin => [plugin.name, plugin.code]))
+    for (const running of [...this.running.values()]) {
+      if (wanted.get(running.name) !== running.code) await this.stopOne(running)
+    }
+    const starting = plugins.filter(plugin => !this.running.has(plugin.name))
+    if (starting.length) await this.startBridge()
+    for (const plugin of starting) await this.startOne(plugin)
+    this.watch()
+  }
 
+  private async startOne(plugin: SandboxPlugin): Promise<void> {
     const require = createRequire(import.meta.url)
     const workerd = require('workerd') as { default: string, compatibilityDate: string }
-    this.dir = mkdtempSync(join(tmpdir(), 'shade-sandbox-'))
-    const running: Running[] = []
-    for (const plugin of plugins) {
-      running.push({ name: plugin.name, port: await freePort(), token: randomBytes(24).toString('base64url') })
-      writeFileSync(join(this.dir, `${plugin.name}.js`), plugin.code)
-    }
-    writeFileSync(join(this.dir, 'gate.js'), GATE_SOURCE)
-    writeFileSync(join(this.dir, 'shade.js'), SHADE_MODULE_SOURCE)
-    writeFileSync(join(this.dir, 'config.capnp'), configOf(this.bridgePort, running, workerd.compatibilityDate))
+    const dir = mkdtempSync(join(tmpdir(), `shade-sandbox-${plugin.name}-`))
+    const port = await freePort()
+    const token = randomBytes(24).toString('base64url')
+    writeFileSync(join(dir, 'plugin.js'), plugin.code)
+    writeFileSync(join(dir, 'gate.js'), GATE_SOURCE)
+    writeFileSync(join(dir, 'shade.js'), SHADE_MODULE_SOURCE)
+    writeFileSync(join(dir, 'config.capnp'), configOf(this.bridgePort, { name: plugin.name, port, token }, workerd.compatibilityDate, this.limits.memoryMb))
 
-    const child = spawn(workerd.default, ['serve', join(this.dir, 'config.capnp')], { stdio: ['ignore', 'pipe', 'pipe'] })
+    const child = spawn(workerd.default, ['serve', join(dir, 'config.capnp')], { stdio: ['ignore', 'pipe', 'pipe'] })
     const log = (chunk: Buffer) => {
-      for (const line of chunk.toString().split('\n')) if (line.trim()) console.info(`[sandbox] ${line}`)
+      for (const line of chunk.toString().split('\n')) if (line.trim()) console.info(`[sandbox:${plugin.name}] ${line}`)
     }
     child.stdout?.on('data', log)
     child.stderr?.on('data', log)
+    const running: Running = { name: plugin.name, code: plugin.code, port, token, process: child, dir, samples: [] }
     child.on('exit', (code) => {
-      if (this.process === child) {
-        console.error(`[sandbox] workerd stopped (${code}); uploaded plugins are unavailable until the next change`)
-        this.process = undefined
-        this.running = []
-        this.signature = ''
+      if (this.running.get(plugin.name) === running) {
+        console.error(`[sandbox] the ${plugin.name} plugin stopped (${code}); it is unavailable until the next change`)
+        this.running.delete(plugin.name)
+        rmSync(dir, { recursive: true, force: true })
       }
     })
-    this.process = child
-    this.running = running
+    this.running.set(plugin.name, running)
     await this.waitUntilUp(running)
   }
 
-  private async waitUntilUp(running: readonly Running[]): Promise<void> {
+  private async waitUntilUp(running: Running): Promise<void> {
     const deadline = Date.now() + START_TIMEOUT_MS
-    for (const plugin of running) {
-      for (;;) {
-        try {
-          await fetch(`http://127.0.0.1:${plugin.port}/__shade/ready`, { signal: AbortSignal.timeout(1000) })
-          break
-        } catch {
-          if (!this.process || Date.now() > deadline) throw new Error(`[sandbox] the ${plugin.name} plugin did not start`)
-          await new Promise(resolve => setTimeout(resolve, 150))
-        }
+    for (;;) {
+      try {
+        await fetch(`http://127.0.0.1:${running.port}/__shade/ready`, { signal: AbortSignal.timeout(1000) })
+        return
+      } catch {
+        if (this.running.get(running.name) !== running || Date.now() > deadline) throw new Error(`[sandbox] the ${running.name} plugin did not start`)
+        await new Promise(resolve => setTimeout(resolve, 150))
       }
     }
   }
 
   private async startBridge(): Promise<void> {
     if (this.bridge) return
-    const app = createBridge({ ctx: this.ctx, tokens: () => new Map(this.running.map(plugin => [plugin.token, plugin.name])), ...(this.options.fetch ? { fetch: this.options.fetch } : {}) })
+    const tokens = () => new Map([...this.running.values()].map(plugin => [plugin.token, plugin.name]))
+    const app = createBridge({ ctx: this.ctx, tokens, ...(this.options.fetch ? { fetch: this.options.fetch } : {}) })
     await new Promise<void>((resolve) => {
       this.bridge = serve({ fetch: app.fetch, port: 0, hostname: '127.0.0.1' }, (info) => {
         this.bridgePort = info.port
@@ -171,32 +236,65 @@ export class SandboxHost implements SandboxCaller {
     })
   }
 
-  private async stop(): Promise<void> {
-    const child = this.process
-    this.process = undefined
-    this.running = []
-    this.signature = ''
-    if (child && child.exitCode === null) {
+  private async stopOne(running: Running): Promise<void> {
+    this.running.delete(running.name)
+    const child = running.process
+    if (child.exitCode === null) {
       await new Promise<void>((resolve) => {
         child.once('exit', () => resolve())
         child.kill()
         setTimeout(resolve, 3000).unref()
       })
     }
-    if (this.dir) rmSync(this.dir, { recursive: true, force: true })
-    this.dir = undefined
+    rmSync(running.dir, { recursive: true, force: true })
   }
 
-  /** Stops workerd and the bridge (graceful shutdown). */
+  /** Starts the watchdog while plugins run, stops it when none do. */
+  private watch(): void {
+    if (!this.running.size) {
+      if (this.watchdog) clearInterval(this.watchdog)
+      this.watchdog = undefined
+      return
+    }
+    if (this.watchdog) return
+    this.watchdog = setInterval(() => void this.check(), this.options.watchIntervalMs ?? WATCH_INTERVAL_MS)
+    this.watchdog.unref()
+  }
+
+  /** One round of the watchdog: a plugin over its limits is stopped, then reported (`onLimit`). */
+  async check(now = Date.now()): Promise<void> {
+    const sampler = this.options.sampler ?? procSampler
+    for (const running of [...this.running.values()]) {
+      const pid = running.process.pid
+      const usage = pid ? sampler(pid) : null
+      if (!usage) continue
+      running.samples.push({ at: now, cpuMs: usage.cpuMs })
+      if (running.samples.length > WATCH_WINDOW) running.samples.shift()
+      const reason = overLimit(running.samples, usage.rssBytes, this.limits)
+      if (!reason) continue
+      console.error(`[sandbox] stopped the ${running.name} plugin: ${reason}`)
+      await this.stopOne(running)
+      try {
+        await this.options.onLimit?.(running.name, reason)
+      } catch (error) {
+        console.error(`[sandbox] could not switch the ${running.name} plugin off`, error)
+      }
+    }
+    this.watch()
+  }
+
+  /** Stops every plugin and the bridge (graceful shutdown). */
   async close(): Promise<void> {
     await this.syncing.catch(() => {})
-    await this.stop()
+    if (this.watchdog) clearInterval(this.watchdog)
+    this.watchdog = undefined
+    for (const running of [...this.running.values()]) await this.stopOne(running)
     await new Promise<void>(resolve => (this.bridge ? this.bridge.close(() => resolve()) : resolve()))
     this.bridge = undefined
   }
 
   private portOf(plugin: string): number | null {
-    return this.running.find(candidate => candidate.name === plugin)?.port ?? null
+    return this.running.get(plugin)?.port ?? null
   }
 
   async route(plugin: string, request: SandboxRouteRequest): Promise<Response> {

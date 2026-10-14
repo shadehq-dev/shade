@@ -14,6 +14,8 @@ export const uploadedPlugins = pgTable('uploaded_plugins', {
   manifest: jsonb('manifest').$type<Omit<PluginFile, 'code'>>().notNull(),
   code: text('code').notNull(),
   installedBy: uuid('installed_by').references(() => users.id, { onDelete: 'set null' }),
+  /** Why the sandbox's watchdog stopped it and switched it off (decision 0040); cleared when it is switched on. */
+  stoppedReason: text('stopped_reason'),
   createdAt: createdAt(),
   updatedAt: updatedAt()
 })

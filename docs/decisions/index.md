@@ -44,3 +44,4 @@ Read these before proposing a change of direction; add a new record instead of e
 | [0037](0037-review-workflows.md) | Review workflows | Proposed |
 | [0038](0038-releases.md) | Releases | Proposed |
 | [0039](0039-versioned-api.md) | The versioned API and its OpenAPI document | Proposed |
+| [0040](0040-uploaded-plugins-limits-signatures-blocks.md) | Uploaded plugins: resource caps, signatures, blocks and admin pages | Proposed |

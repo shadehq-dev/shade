@@ -1,4 +1,21 @@
 import { expect, test } from '@playwright/test'
+import { createDb } from '@shadecms/shade/db'
+
+/**
+ * What the sandbox's watchdog leaves when a plugin used too much CPU (decision 0040): switched off, with the reason.
+ * Written to the e2e database directly; `stopUploadedPlugin` itself is tested in uploads.test.ts.
+ */
+async function stopLikeTheWatchdog(name: string, reason: string): Promise<void> {
+  const url = new URL(process.env.E2E_DATABASE_URL ?? process.env.SHADE_TEST_DATABASE_URL ?? 'postgres://shade:shade@localhost:5432/shade')
+  url.pathname = `/${url.pathname.slice(1) || 'shade'}_e2e`
+  const db = createDb(url.toString(), { max: 1 })
+  try {
+    await db.$client.unsafe('update plugins set enabled = false where name = $1', [name])
+    await db.$client.unsafe('update uploaded_plugins set stopped_reason = $2, updated_at = now() where name = $1', [name, reason])
+  } finally {
+    await db.$client.end()
+  }
+}
 
 /*
  * Uploaded plugins (decision 0034): allowed by an admin, checked, consented to, installed switched off, set up and
@@ -48,6 +65,18 @@ test('uploads a plugin, consents, runs it in the sandbox and removes it', async 
   // Data only, under the API's policy that loads and runs nothing.
   expect(second.headers()['content-type']).toMatch(/^application\/json/)
   expect(second.headers()['content-security-policy']).toContain('default-src \'none\'')
+
+  // Stopped by the sandbox for using too much CPU: switched off, with the reason; switching on clears it.
+  await stopLikeTheWatchdog('greeter', 'it used 95% CPU for a minute (the limit is 50%)')
+  await expect(async () => {
+    await page.reload()
+    await expect(card.getByTestId('plugin-stopped')).toBeVisible({ timeout: 1000 })
+  }).toPass({ timeout: 20_000 })
+  await expect(card.getByTestId('plugin-stopped')).toHaveText('Stopped by SHADE because it used too much CPU or memory. Switch it on again once it is fixed.')
+  await expect(card.getByRole('switch', { name: 'greeter on' })).not.toBeChecked()
+  await card.getByRole('switch', { name: 'greeter on' }).click()
+  await expect(card.getByRole('switch', { name: 'greeter on' })).toBeChecked()
+  await expect(card.getByTestId('plugin-stopped')).toHaveCount(0)
 
   // Off, then removed with everything it stored.
   await card.getByRole('switch', { name: 'greeter on' }).click()

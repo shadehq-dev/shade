@@ -50,6 +50,9 @@ const Env = z.object({
   MIGRATIONS_DIR: z.string().default('../../shade/platform/db/migrations'),
   /** One folder per plugin (`<PLUGINS_DIR>/<name>/migrations`). The image copies their migrations to /app/plugins. */
   PLUGINS_DIR: z.string().default('../../shade/plugins'),
+  /** Uploaded plugins (decision 0040): the V8 heap per plugin process in MB, and its CPU cap in percent of one core. */
+  SANDBOX_MEMORY_MB: z.coerce.number().int().min(16).max(4096).default(128),
+  SANDBOX_CPU_PERCENT: z.coerce.number().int().min(1).max(400).default(50),
   /** SHADE's own browser tests only: also load `TEST_PLUGINS` (a consent category for the site's banner test). */
   SHADE_TEST_PLUGINS: bool.default(false),
   DEPLOY_DEBOUNCE_MS: z.coerce.number().int().min(0).default(30_000),

@@ -9,6 +9,7 @@ import {
   refreshPluginSwitch,
   loadCustomRoles,
   listUploadedPluginRows,
+  stopUploadedPlugin,
   uploadedPluginOf,
   uploadedPluginsVersion,
   RETENTION_JOB,
@@ -135,7 +136,14 @@ export function createRuntime(config: Config): Runtime {
       return plugins
     },
     async reloadUploadedPlugins() {
-      sandbox ??= new SandboxHost(baseContext(runtime, 'api'))
+      // Over its CPU or memory cap, a plugin is stopped and switched off for every process (decision 0040).
+      sandbox ??= new SandboxHost(baseContext(runtime, 'api'), {
+        limits: { memoryMb: config.SANDBOX_MEMORY_MB, cpuPercent: config.SANDBOX_CPU_PERCENT },
+        onLimit: async (name, reason) => {
+          await stopUploadedPlugin(baseContext(runtime, 'cli'), name, reason)
+          await runtime.reloadUploadedPlugins()
+        }
+      })
       const version = await uploadedPluginsVersion(db)
       if (version !== uploadedVersion) {
         const rows = await listUploadedPluginRows(db)

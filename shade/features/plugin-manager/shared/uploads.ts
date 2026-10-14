@@ -117,6 +117,8 @@ export interface UploadedPluginInfo {
   capabilities: UploadCapability[]
   hosts: string[]
   installedAt: string
+  /** Why the sandbox stopped it and switched it off: it used too much CPU or memory (decision 0040). */
+  stoppedReason: string | null
 }
 
 export const InstallPluginInput = z.object({

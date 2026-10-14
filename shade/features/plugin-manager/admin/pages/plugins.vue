@@ -168,6 +168,15 @@ async function deleteBackup(backup: PluginBackupSummary) {
                   ({{ plugin.uploaded.hosts.join(', ') }})
                 </template>
               </p>
+              <!-- The sandbox stopped it for using too much CPU or memory (decision 0040); the detail in the tooltip. -->
+              <p
+                v-if="plugin.uploaded?.stoppedReason"
+                class="mt-1 text-xs text-error"
+                :title="plugin.uploaded.stoppedReason"
+                data-testid="plugin-stopped"
+              >
+                {{ t('plugins.uploads.stopped') }}
+              </p>
               <p v-if="plugin.requires.length" class="mt-1 text-xs text-muted">
                 {{ t('plugins.requires', { names: plugin.requires.map(titleNamed).join(', ') }) }}
               </p>
