@@ -80,7 +80,9 @@
         "siteUrl": "Site-URL",
         "siteUrlHelp": "Openbare URL van de website, zonder slash aan het eind.",
         "timeZone": "Tijdzone",
-        "timeZoneHelp": "Openingstijden en afspraken staan in deze tijdzone, en de statistieken tellen dagen erin."
+        "timeZoneHelp": "Openingstijden en afspraken staan in deze tijdzone, en de statistieken tellen dagen erin.",
+        "ownSite": "Deze installatie heeft een eigen website",
+        "ownSiteHelp": "Zet uit als SHADE alleen andere frontends of data bedient: thema, layout, redirects en paginavoorbeeld verdwijnen, inhoud en de API blijven."
       },
       "seo": {
         "title": "Standaard-SEO",

@@ -80,7 +80,9 @@
         "siteUrl": "Site URL",
         "siteUrlHelp": "Public URL of the website, without trailing slash.",
         "timeZone": "Time zone",
-        "timeZoneHelp": "Opening hours and bookings are in this time zone, and analytics count days in it."
+        "timeZoneHelp": "Opening hours and bookings are in this time zone, and analytics count days in it.",
+        "ownSite": "This instance has its own website",
+        "ownSiteHelp": "Switch off when SHADE only serves other frontends or data: the theme, layout, redirects and page preview go away, content and the API stay."
       },
       "seo": {
         "title": "Default SEO",

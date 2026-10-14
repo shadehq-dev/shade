@@ -46,3 +46,4 @@ Read these before proposing a change of direction; add a new record instead of e
 | [0039](0039-versioned-api.md) | The versioned API and its OpenAPI document | Accepted |
 | [0040](0040-uploaded-plugins-limits-signatures-blocks.md) | Uploaded plugins: resource caps, signatures, blocks and admin pages | Accepted |
 | [0041](0041-headless-tokens-analytics-frontends.md) | Headless use: data tokens, analytics for other sites, blocks as data, more frontends | Proposed |
+| [0042](0042-no-own-site-and-framework-packages.md) | Without an own website, and packages per framework | Proposed |

@@ -6,7 +6,8 @@ import { conflict, fromZodError, notFound, parseInput, unauthorized } from '../.
 import { assertCan } from '../../../platform/permissions'
 import { catalogPlugins } from '../../../platform/plugins/loader'
 import type { ShadePlugin } from '../../../platform/plugins/define'
-import { setPluginSwitch } from '../../../platform/plugins/switch'
+import { setOwnSite, setPluginSwitch } from '../../../platform/plugins/switch'
+import { readSiteSettings } from '../../settings/server/settings'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { buildEntrySchema, getCollection, type CollectionConfig } from '../../entries/shared'
 import { resolveModel } from '../../entries/server/model'
@@ -40,6 +41,13 @@ async function rows(db: DbOrTx): Promise<Map<string, PluginRow>> {
 export async function refreshPluginSwitch(db: DbOrTx): Promise<void> {
   const enabled = [...(await rows(db)).values()].filter(row => row.enabled).map(row => row.name)
   setPluginSwitch(catalogPlugins().map(plugin => plugin.name), enabled)
+  // Whether the instance has its own website switches the site-only features the same way (decision 0042).
+  setOwnSite((await readSiteSettings(db)).ownSite)
+}
+
+/** What the admin switches on and off: the plugins that are on, and whether there is an own website. Any signed-in user. */
+export async function getSwitches(ctx: ServiceContext): Promise<{ plugins: string[], ownSite: boolean }> {
+  return { plugins: await listEnabledPlugins(ctx), ownSite: (await readSiteSettings(ctx.db)).ownSite }
 }
 
 const secretNames = (plugin: ShadePlugin) => new Set(plugin.settings?.secrets ?? [])

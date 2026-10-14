@@ -199,6 +199,10 @@
         "seoTitle": "SEO title",
         "seoDescription": "Meta description",
         "untranslated": "Not translated"
+      },
+      "noOwnSite": {
+        "title": "No preview",
+        "description": "This instance has no website of its own, so there is nothing to preview on. Other frontends show this page."
       }
     },
     "changes": {

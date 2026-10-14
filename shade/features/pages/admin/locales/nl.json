@@ -199,6 +199,10 @@
         "seoTitle": "SEO-titel",
         "seoDescription": "Metabeschrijving",
         "untranslated": "Niet vertaald"
+      },
+      "noOwnSite": {
+        "title": "Geen voorbeeld",
+        "description": "Deze installatie heeft geen eigen website, dus er is niets om een voorbeeld op te tonen. Andere frontends tonen deze pagina."
       }
     },
     "changes": {
