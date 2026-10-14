@@ -1,0 +1,23 @@
+{
+  "name": "@shadecms/sveltekit",
+  "private": true,
+  "type": "module",
+  "description": "SHADE for a SvelteKit site: the block renderer, the preview and the read client (decision 0042).",
+  "exports": {
+    ".": {
+      "svelte": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@shadecms/client": "workspace:*"
+  },
+  "devDependencies": {
+    "@sveltejs/kit": "^3.1.0",
+    "@sveltejs/vite-plugin-svelte": "^7.3.1",
+    "svelte": "^5.57.2"
+  }
+}
