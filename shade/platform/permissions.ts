@@ -106,14 +106,26 @@ export function customRoleOf(key: string): { key: string, name: string, actions:
   return actions ? { key, name: customNames.get(key) ?? key, actions: [...actions] } : null
 }
 
+const GRANT_WRITE_VERBS = new Set(['read', 'create', 'update', 'delete', 'publish'])
+
+/** Whether a data token's grants allow `collections.<slug>.<verb>`; nothing else is allowed. */
+function grantAllows(grants: Readonly<Record<string, 'read' | 'write'>>, action: string): boolean {
+  const match = /^collections\.([^.]+)\.([a-z]+)$/.exec(action)
+  const access = match ? grants[match[1]!] : undefined
+  if (!access) return false
+  return access === 'write' ? GRANT_WRITE_VERBS.has(match![2]!) : match![2] === 'read'
+}
+
 /**
  * True when `actor` may perform `action`. Anonymous (`null`) actors, unregistered actions and actions of plugins
  * that are off (decision 0011): false. A read token's actor (`readOnly`) gets only the `….read` actions of its
  * owner's role, so an admin's read token is not an admin on plugin token routes.
  */
-export function can(actor: Pick<Actor, 'role' | 'readOnly' | 'customRole'> | null | undefined, action: Action): boolean {
+export function can(actor: Pick<Actor, 'role' | 'readOnly' | 'customRole' | 'grants'> | null | undefined, action: Action): boolean {
   if (!actor || !isAvailable(action)) return false
   if (actor.readOnly && !action.endsWith('.read')) return false
+  // A data token (decision 0041): only its collections, `read` or `write`, and still within its owner's role.
+  if (actor.grants && !grantAllows(actor.grants, action)) return false
   // An editor with a custom role has exactly its actions (decision 0036); an unknown role grants nothing.
   if (actor.customRole && actor.role === 'editor') return registered.has(action) && (customGrants.get(actor.customRole)?.has(action) ?? false)
   return grants.get(actor.role)?.has(action) ?? false

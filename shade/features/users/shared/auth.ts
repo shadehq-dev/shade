@@ -66,6 +66,13 @@ export const User = z.object({
 export type User = z.infer<typeof User>
 
 /** The authenticated principal performing a call. Carried in `ServiceContext.actor`. */
+/**
+ * What a data token may do per collection (decision 0041): `read`, or `write` (also create, update, delete and
+ * publish). Keys are collection slugs.
+ */
+export const TokenGrants = z.record(z.string().regex(/^[a-z][a-z0-9-]*$/).max(100), z.enum(['read', 'write']))
+export type TokenGrants = z.infer<typeof TokenGrants>
+
 export const Actor = z.object({
   id: Id,
   role: Role,
@@ -73,7 +80,9 @@ export const Actor = z.object({
   /** An editor's custom role key (decision 0036): `can` then checks that role's actions instead of the editor's. */
   customRole: RoleKey.nullish(),
   /** Set for a read API token: only `….read` actions are allowed, whatever the owner's role (`can`). */
-  readOnly: z.literal(true).optional()
+  readOnly: z.literal(true).optional(),
+  /** Set for a data token (decision 0041): only these collections, with this access, within the owner's role. */
+  grants: TokenGrants.optional()
 })
 export type Actor = z.infer<typeof Actor>
 
@@ -122,7 +131,7 @@ export const ChangePasswordInput = z.object({
 export type ChangePasswordInput = z.infer<typeof ChangePasswordInput>
 
 /** `read`: public read API (site builds). `mcp`: MCP endpoint (ai-role users only). */
-export const ApiTokenScope = z.enum(['read', 'mcp'])
+export const ApiTokenScope = z.enum(['read', 'mcp', 'data'])
 export type ApiTokenScope = z.infer<typeof ApiTokenScope>
 
 export const ApiToken = z.object({
@@ -132,6 +141,8 @@ export const ApiToken = z.object({
   /** First characters of the raw token, shown in the UI to recognise it (e.g. `shd_3fa9c1`). */
   prefix: z.string(),
   scope: ApiTokenScope,
+  /** A data token's collections and access; empty for other scopes. */
+  grants: TokenGrants,
   lastUsedAt: Timestamp.nullable(),
   expiresAt: Timestamp.nullable(),
   createdAt: Timestamp
@@ -144,7 +155,9 @@ export const CreateApiTokenInput = z.object({
   /** User the token acts as. Defaults to the caller. `mcp` tokens must belong to an ai-role user. */
   userId: Id.optional(),
   /** `null` = never expires. */
-  expiresAt: Timestamp.nullable().default(null)
+  expiresAt: Timestamp.nullable().default(null),
+  /** Required for `data` tokens, not allowed for the others. */
+  grants: TokenGrants.default({})
 })
 export type CreateApiTokenInput = z.infer<typeof CreateApiTokenInput>
 

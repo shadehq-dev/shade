@@ -1,7 +1,7 @@
 import type { Actor } from '../features/users/shared/auth'
 import { ACTIONS, type Action } from './actions'
 import { afterEach, describe, expect, it } from 'vitest'
-import { assertCan, can, registerActions, resetPermissions, ROLE_PERMISSIONS } from './permissions'
+import { assertCan, can, registerActions, registerCollectionActions, resetPermissions, ROLE_PERMISSIONS } from './permissions'
 import { ShadeError } from './errors'
 
 const actor = (role: Actor['role']): Actor => ({ id: '00000000-0000-4000-8000-000000000000', role, name: role })
@@ -44,6 +44,29 @@ describe('editor role', () => {
     expect(can(editor, 'pages.publish')).toBe(true)
     expect(can(editor, 'pages.delete')).toBe(true)
     expect(can(editor, 'media.delete')).toBe(true)
+  })
+})
+
+describe('data tokens (decision 0041)', () => {
+  it('reach only their collections, read or write, within the role of their owner', () => {
+    registerCollectionActions([{ slug: 'posts' }, { slug: 'forms' }] as never)
+    try {
+      const writer = { role: 'editor' as const, grants: { posts: 'write' as const } }
+      const reader = { role: 'admin' as const, grants: { posts: 'read' as const } }
+      expect(can(writer, 'collections.posts.update' as Action)).toBe(true)
+      expect(can(writer, 'collections.posts.publish' as Action)).toBe(true)
+      expect(can(writer, 'collections.forms.read' as Action)).toBe(false)
+      expect(can(writer, 'pages.read')).toBe(false)
+      expect(can(writer, 'media.upload')).toBe(false)
+      // An admin's token with a read grant reads that collection and nothing more.
+      expect(can(reader, 'collections.posts.read' as Action)).toBe(true)
+      expect(can(reader, 'collections.posts.create' as Action)).toBe(false)
+      expect(can(reader, 'users.manage')).toBe(false)
+      // Still within the owner's role: an ai user's write grant never publishes.
+      expect(can({ role: 'ai', grants: { posts: 'write' } }, 'collections.posts.publish' as Action)).toBe(false)
+    } finally {
+      resetPermissions()
+    }
   })
 })
 

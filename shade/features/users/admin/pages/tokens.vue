@@ -4,8 +4,9 @@ import { CreateApiTokenInput, type ApiToken, type CreatedApiToken, type User } f
 import type { Paginated } from '../../../../platform/common'
 
 /**
- * API tokens: `read` tokens for the site build, `mcp` tokens for AI clients (owned by an AI user). A new token's
- * value is shown once; revoking stops whatever uses it at once.
+ * API tokens: `read` tokens for the site build, `mcp` tokens for AI clients (owned by an AI user), `data` tokens for
+ * other systems, with the collections they may read or write (decision 0041). A new token's value is shown once;
+ * revoking stops whatever uses it at once.
  */
 
 definePageMeta({ can: 'tokens.read' })
@@ -32,7 +33,18 @@ const { data: users } = await useAsyncData('token-users', async () => {
 const ownerOf = (id: string) => users.value.find(user => user.id === id)
 
 const createOpen = ref(false)
-const state = reactive<Partial<CreateApiTokenInput>>({ name: undefined, scope: 'read', userId: undefined, expiresAt: null })
+const state = reactive<Partial<CreateApiTokenInput>>({ name: undefined, scope: 'read', userId: undefined, expiresAt: null, grants: {} })
+/** Collections a data token may be given (pages are not a collection here). */
+const grantable = computed(() => useCollections().groups.flatMap(group => group.collections).filter(collection => collection.slug !== 'pages'))
+const accessItems = computed(() => [
+  { label: t('users.tokens.access.none'), value: 'none' },
+  { label: t('users.tokens.access.read'), value: 'read' },
+  { label: t('users.tokens.access.write'), value: 'write' }
+])
+function setAccess(slug: string, access: string) {
+  const others = Object.entries(state.grants ?? {}).filter(([name]) => name !== slug)
+  state.grants = Object.fromEntries(access === 'none' ? others : [...others, [slug, access as 'read' | 'write']])
+}
 /** The raw token, shown once after creation. Cleared when the modal closes. */
 const created = ref<CreatedApiToken | null>(null)
 
@@ -53,7 +65,7 @@ const expiries = computed(() => [
 async function onCreate(event: FormSubmitEvent<CreateApiTokenInput>) {
   const expiresAt = expiry.value === 'never' ? null : new Date(Date.now() + Number(expiry.value) * 86_400_000).toISOString()
   try {
-    created.value = await $fetch<CreatedApiToken>('/api/tokens', { method: 'POST', body: { ...event.data, expiresAt } })
+    created.value = await $fetch<CreatedApiToken>('/api/tokens', { method: 'POST', body: { ...event.data, expiresAt, grants: state.scope === 'data' ? state.grants : {} } })
     await refresh()
   } catch (error) {
     toast.add({ title: t('users.tokens.createFailed'), description: apiErrorMessage(error), color: 'error' })
@@ -84,13 +96,14 @@ async function revoke(token: ApiToken) {
 watch(createOpen, (open) => {
   if (open) return
   created.value = null
-  Object.assign(state, { name: undefined, scope: 'read', userId: undefined, expiresAt: null })
+  Object.assign(state, { name: undefined, scope: 'read', userId: undefined, expiresAt: null, grants: {} })
   expiry.value = 'never'
 })
 
 const scopes = computed(() => [
   { label: t('users.tokens.scopes.read'), value: 'read' },
-  { label: t('users.tokens.scopes.mcp'), value: 'mcp' }
+  { label: t('users.tokens.scopes.mcp'), value: 'mcp' },
+  { label: t('users.tokens.scopes.data'), value: 'data' }
 ])
 
 const columns = computed<TableColumn<ApiToken>[]>(() => [
@@ -98,7 +111,11 @@ const columns = computed<TableColumn<ApiToken>[]>(() => [
   {
     accessorKey: 'scope',
     header: t('users.tokens.columns.scope'),
-    cell: ({ row }) => h(UBadge, { variant: 'subtle', color: row.original.scope === 'mcp' ? 'info' : 'neutral' }, () => row.original.scope)
+    cell: ({ row }) => {
+      const grants = Object.entries(row.original.grants ?? {})
+      const badge = h(UBadge, { variant: 'subtle', color: row.original.scope === 'mcp' ? 'info' : row.original.scope === 'data' ? 'primary' : 'neutral' }, () => row.original.scope)
+      return grants.length ? h('div', { class: 'flex flex-col gap-1' }, [badge, h('span', { class: 'text-xs text-muted' }, grants.map(([slug, access]) => `${slug}: ${t(`users.tokens.access.${access}`)}`).join(', '))]) : badge
+    }
   },
   { accessorKey: 'prefix', header: t('users.tokens.columns.token'), cell: ({ row }) => h('code', { class: 'text-muted' }, `${row.original.prefix}…`) },
   {
@@ -209,6 +226,26 @@ const columns = computed<TableColumn<ApiToken>[]>(() => [
                 value-key="value"
                 class="w-full"
               />
+            </UFormField>
+            <UFormField
+              v-if="state.scope === 'data'"
+              :label="t('users.tokens.collections')"
+              name="grants"
+              :help="t('users.tokens.collectionsHelp')"
+            >
+              <div class="flex flex-col gap-2" data-testid="token-grants">
+                <div v-for="collection in grantable" :key="collection.slug" class="flex items-center justify-between gap-3">
+                  <span class="text-sm">{{ collection.labels.plural }}</span>
+                  <USelect
+                    :model-value="state.grants?.[collection.slug] ?? 'none'"
+                    :items="accessItems"
+                    value-key="value"
+                    :aria-label="`${collection.labels.plural}: ${t('users.tokens.collections')}`"
+                    class="w-40"
+                    @update:model-value="setAccess(collection.slug, String($event))"
+                  />
+                </div>
+              </div>
             </UFormField>
             <UFormField :label="t('users.tokens.actsAs')" name="userId" :help="t('users.tokens.actsAsHelp')">
               <USelect

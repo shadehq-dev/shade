@@ -6,6 +6,7 @@ import type { AppEnv } from '../http/env'
 import { onError } from '../http/errors'
 import { apiRoutes } from '../routes/api'
 import { mcpRoutes } from '../routes/mcp'
+import { dataRoutes } from '../routes/data'
 import { publicRoutes } from '../routes/public'
 import { visitorRoutes } from '../routes/visitor'
 import { adminRoutes, webRoutes } from '../routes/web'
@@ -50,6 +51,7 @@ export function createApp(runtime: Runtime): Hono<AppEnv> {
   if (config.serveAdmin) {
     apiRoutes(app, config)
     publicRoutes(app, config)
+    dataRoutes(app, config)
     mcpRoutes(app, config)
   }
   // Last: every GET no route answered is the admin's (its files, or its page).

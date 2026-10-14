@@ -13,6 +13,7 @@ import { isUniqueViolation, likePattern, normalizeUuid, pageOf, toIso, toIsoOrNu
 import { recordAudit } from '../../audit/server/audit'
 import { isEmailConfigured } from '../../email/server/email'
 import { sendInvitation } from './password-links'
+import { getCollection } from '../../entries/shared'
 
 /** API tokens record `last_used_at` at most this often. */
 const TOKEN_TOUCH_INTERVAL_MS = 60_000
@@ -51,6 +52,7 @@ const publicTokenColumns = {
   name: tables.apiTokens.name,
   prefix: tables.apiTokens.prefix,
   scope: tables.apiTokens.scope,
+  grants: tables.apiTokens.grants,
   lastUsedAt: tables.apiTokens.lastUsedAt,
   expiresAt: tables.apiTokens.expiresAt,
   createdAt: tables.apiTokens.createdAt
@@ -80,6 +82,7 @@ function toApiToken(row: Omit<typeof tables.apiTokens.$inferSelect, 'tokenHash'>
     name: row.name,
     prefix: row.prefix,
     scope: row.scope,
+    grants: row.grants ?? {},
     lastUsedAt: toIsoOrNull(row.lastUsedAt),
     expiresAt: toIsoOrNull(row.expiresAt),
     createdAt: toIso(row.createdAt)
@@ -273,6 +276,7 @@ export async function resolveApiToken(
     .select({
       id: tables.apiTokens.id,
       scope: tables.apiTokens.scope,
+      grants: tables.apiTokens.grants,
       expiresAt: tables.apiTokens.expiresAt,
       user: { id: tables.users.id, role: tables.users.role, name: tables.users.name, active: tables.users.active, customRole: tables.users.customRole }
     })
@@ -291,7 +295,10 @@ export async function resolveApiToken(
       or(isNull(tables.apiTokens.lastUsedAt), lt(tables.apiTokens.lastUsedAt, new Date(Date.now() - TOKEN_TOUCH_INTERVAL_MS)))
     ))
   // A read token only reads, whatever its owner may do (see `can`).
-  return row.scope === 'read' ? { ...actorOf(row.user), readOnly: true } : actorOf(row.user)
+  if (row.scope === 'read') return { ...actorOf(row.user), readOnly: true }
+  // A data token only reaches its collections (decision 0041).
+  if (row.scope === 'data') return { ...actorOf(row.user), grants: row.grants ?? {} }
+  return actorOf(row.user)
 }
 
 /**
@@ -613,7 +620,16 @@ export async function listApiTokens(ctx: ServiceContext): Promise<ApiToken[]> {
  */
 export async function createApiToken(ctx: ServiceContext, input: z.input<typeof CreateApiTokenInput>): Promise<CreatedApiToken> {
   assertCan(ctx.actor, 'tokens.manage')
-  const { name, scope, userId, expiresAt } = parseInput(CreateApiTokenInput, input)
+  const { name, scope, userId, expiresAt, grants } = parseInput(CreateApiTokenInput, input)
+  // A data token names its collections (decision 0041); the other scopes have none.
+  if (scope === 'data') {
+    const slugs = Object.keys(grants)
+    if (!slugs.length) throw validation('Invalid input', [{ path: 'grants', message: 'Choose at least one collection' }])
+    const unknown = slugs.filter(slug => !getCollection(slug) || slug === 'pages')
+    if (unknown.length) throw validation('Invalid input', [{ path: 'grants', message: `Not a collection: ${unknown.join(', ')}` }])
+  } else if (Object.keys(grants).length) {
+    throw validation('Invalid input', [{ path: 'grants', message: 'Only data tokens have collections' }])
+  }
   // The CLI's system actor has no row: its id is a valid uuid that finds nothing (NOT_FOUND).
   const ownerId = userId ? userId.toLowerCase() : normalizeUuid(ctx.actor.id)
   const expires = expiresAt === null ? null : new Date(expiresAt)
@@ -630,14 +646,14 @@ export async function createApiToken(ctx: ServiceContext, input: z.input<typeof 
       throw validation('Invalid input', [{ path: 'scope', message: 'MCP tokens must belong to an AI user' }])
     }
     const [created] = await tx.insert(tables.apiTokens)
-      .values({ userId: owner.id, name, scope, tokenHash: hashToken(raw), prefix: raw.slice(0, 10), expiresAt: expires })
+      .values({ userId: owner.id, name, scope, grants, tokenHash: hashToken(raw), prefix: raw.slice(0, 10), expiresAt: expires })
       .returning(publicTokenColumns)
     await recordAudit(tx, ctx, {
       action: 'tokens.manage',
       targetType: 'api_token',
       targetId: created!.id,
       summary: `Created ${scope} token ${name} for ${owner.email}`,
-      meta: { userId: owner.id, scope, prefix: created!.prefix, expiresAt }
+      meta: { userId: owner.id, scope, prefix: created!.prefix, expiresAt, ...(scope === 'data' ? { grants } : {}) }
     })
     return { token: toApiToken(created!), raw }
   })

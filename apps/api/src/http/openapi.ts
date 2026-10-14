@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import * as z from 'zod'
 import type { Config } from '../config'
+import { dataRoutes } from '../routes/data'
 import { publicRoutes } from '../routes/public'
 import { visitorRoutes } from '../routes/visitor'
 import type { AppEnv } from './env'
@@ -31,7 +32,7 @@ function operationOf(route: DescribedRoute): JsonSchema {
     required: !optional(field as z.ZodType),
     schema: schemaOf(field as z.ZodType)
   }))
-  const security = route.auth === 'readToken' ? [{ readToken: [] }] : route.auth === 'visitorSession' ? [{ visitorSession: [] }] : []
+  const security = route.auth === 'readToken' ? [{ readToken: [] }] : route.auth === 'dataToken' ? [{ dataToken: [] }] : route.auth === 'visitorSession' ? [{ visitorSession: [] }] : []
   return {
     summary: doc.summary,
     ...(doc.description ? { description: doc.description } : {}),
@@ -64,12 +65,14 @@ export function buildOpenApi(described: readonly DescribedRoute[]): JsonSchema {
     },
     tags: [
       { name: 'Public', description: 'Read published content. Needs an API token with read scope: `Authorization: Bearer <token>`.' },
-      { name: 'Visitor', description: 'Called by visitors\' browsers on the site; CORS allows the site\'s origin.' }
+      { name: 'Visitor', description: 'Called by visitors\' browsers on the site; CORS allows the site\'s origin.' },
+      { name: 'Data', description: 'Manage collections from other systems (decision 0041). Needs a data token: `Authorization: Bearer <token>`; it reaches only the collections it was given, read or write.' }
     ],
     paths,
     components: {
       securitySchemes: {
         readToken: { type: 'http', scheme: 'bearer', description: 'An API token with read scope (Settings → API tokens).' },
+        dataToken: { type: 'http', scheme: 'bearer', description: 'A data token with its collections (Settings → API tokens).' },
         visitorSession: { type: 'apiKey', in: 'cookie', name: 'shade_visitor.session_token', description: 'A signed-in visitor\'s session (decision 0016).' }
       }
     }
@@ -88,6 +91,7 @@ export function apiDocument(config: Config): JsonSchema {
   const scratch = new Hono<AppEnv>()
   publicRoutes(scratch, config, described)
   visitorRoutes(scratch, config, described)
+  dataRoutes(scratch, config, described)
   cached = buildOpenApi(described)
   return cached
 }

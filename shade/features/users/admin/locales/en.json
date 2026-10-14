@@ -140,7 +140,8 @@
       "nameHelp": "Where it is used, e.g. “Website build” or “Claude Desktop – Anna”.",
       "scopes": {
         "read": "Read (website build)",
-        "mcp": "MCP (AI assistant)"
+        "mcp": "MCP (AI assistant)",
+        "data": "Data (other systems)"
       },
       "actsAs": "Acts as user",
       "actsAsHelp": "MCP tokens must belong to an AI user.",
@@ -158,7 +159,14 @@
         "year": "In a year"
       },
       "userInactive": "User deactivated",
-      "expired": "Expired"
+      "expired": "Expired",
+      "collections": "Collections",
+      "collectionsHelp": "What the other system may do, through /api/v1/data. Within the rights of the user it acts as.",
+      "access": {
+        "none": "No access",
+        "read": "Read",
+        "write": "Read and write"
+      }
     },
     "security": {
       "title": "Security",
