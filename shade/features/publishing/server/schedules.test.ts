@@ -10,6 +10,7 @@ import { createEntry, getEntry, publishEntry } from '../../entries/server/collec
 import { builtinCollections, clearCollections, registerCollections } from '../../entries/shared'
 import { createPage, deletePage, getPage } from '../../pages/server/pages'
 import { localParts } from '../../scheduling/server/time'
+import { createCustomRole, updateCustomRole } from '../../users/server/roles'
 import { createUser, updateUser } from '../../users/server/users'
 import type { User } from '../../users/shared/auth'
 import { cancelSchedule, createSchedule, listSchedules, listUpcomingSchedules, runDueSchedules } from './schedules'
@@ -117,6 +118,20 @@ describe.skipIf(!TEST_DATABASE_URL)('scheduled publishing', () => {
     await runDueSchedules(system(), new Date(Date.now() + 9 * 60_000))
     expect((await listSchedules(admin, { type: 'page', id: kept.id }))[0]).toMatchObject({ status: 'failed', error: 'The editor who scheduled this is no longer active' })
     expect((await getPage(admin, kept.id)).status).toBe('draft')
+  })
+
+  it('runs with the custom role the editor has then (decision 0036)', async () => {
+    const actions = ['pages.read', 'pages.create', 'pages.update', 'pages.publish']
+    await createCustomRole(system(), { key: 'page-publisher', name: 'Page publisher', actions })
+    const pia = await createUser(system(), { email: 'pia@example.test', name: 'Pia', role: 'editor', customRole: 'page-publisher', password: 'a-long-enough-password' })
+    const asPia = context({ id: pia.id, role: 'editor', name: 'Pia', customRole: 'page-publisher' })
+    const page = await createPage(asPia, { title: 'Spring sale', slug: 'spring-sale' })
+    await createSchedule(asPia, { target: { type: 'page', id: page.id }, action: 'publish', ...inMinutes(5) })
+    // The role loses publishing before the time: it fails, though a plain editor could publish.
+    await updateCustomRole(system(), 'page-publisher', { name: 'Page publisher', actions: actions.filter(action => action !== 'pages.publish') })
+    await runDueSchedules(system(), new Date(Date.now() + 6 * 60_000))
+    expect((await listSchedules(system(), { type: 'page', id: page.id }))[0]).toMatchObject({ status: 'failed' })
+    expect((await getPage(system(), page.id)).status).toBe('draft')
   })
 
   it('reports why a publish failed, and can be canceled before it runs', async () => {

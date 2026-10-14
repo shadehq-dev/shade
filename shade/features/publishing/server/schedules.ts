@@ -10,7 +10,9 @@ import { getEntry, publishEntry, unpublishEntry } from '../../entries/server/col
 import { getCollection } from '../../entries/shared'
 import { getPage, publishPage, unpublishPage } from '../../pages/server/pages'
 import { zonedInstant } from '../../scheduling/server/time'
+import { getRelease, publishRelease } from './releases'
 import { readSiteSettings } from '../../settings/server/settings'
+import { actorOf } from '../../users/server/users'
 import { CreateScheduleInput, ScheduleQuery, type Schedule, type ScheduleAction, type ScheduleStatus, type ScheduleTarget } from '../shared/schedules'
 
 /*
@@ -25,11 +27,15 @@ const NOTE = 'Scheduled'
 
 const userIdOf = (ctx: ServiceContext) => (ctx.actor && ctx.actor.id !== SYSTEM_ACTOR_ID ? ctx.actor.id : null)
 
-const actionFor = (target: ScheduleTarget, verb: 'publish' | 'read'): Action =>
-  (target.type === 'page' ? `pages.${verb}` : `collections.${target.collection}.${verb}`) as Action
+const actionFor = (target: ScheduleTarget, verb: 'publish' | 'read'): Action => {
+  if (target.type === 'release') return verb === 'read' ? 'releases.read' : 'releases.manage'
+  return (target.type === 'page' ? `pages.${verb}` : `collections.${target.collection}.${verb}`) as Action
+}
 
-const targetOf = (row: Pick<Row, 'targetType' | 'collection' | 'targetId'>): ScheduleTarget =>
-  row.targetType === 'page' ? { type: 'page', id: row.targetId } : { type: 'entry', collection: row.collection, id: row.targetId }
+const targetOf = (row: Pick<Row, 'targetType' | 'collection' | 'targetId'>): ScheduleTarget => {
+  if (row.targetType === 'entry') return { type: 'entry', collection: row.collection, id: row.targetId }
+  return { type: row.targetType === 'release' ? 'release' : 'page', id: row.targetId }
+}
 
 const where = (target: ScheduleTarget) => and(
   eq(tables.scheduledPublications.targetType, target.type),
@@ -37,8 +43,15 @@ const where = (target: ScheduleTarget) => and(
   eq(tables.scheduledPublications.targetId, target.id)
 )
 
-/** Permission to publish it, and that it exists (entries: of a collection with drafts). */
-async function checkTarget(ctx: ServiceContext, target: ScheduleTarget): Promise<void> {
+/** Permission to publish it, and that it exists (entries: of a collection with drafts; releases: still open). */
+async function checkTarget(ctx: ServiceContext, target: ScheduleTarget, action: ScheduleAction): Promise<void> {
+  if (target.type === 'release') {
+    assertCan(ctx.actor, 'releases.manage')
+    if (action !== 'publish') throw validation('A release can only be scheduled to publish')
+    const release = await getRelease(ctx, target.id)
+    if (release.status !== 'open') throw conflict('This release is already published')
+    return
+  }
   if (target.type === 'page') {
     assertCan(ctx.actor, 'pages.publish')
     await getPage(ctx, target.id)
@@ -83,7 +96,7 @@ function scheduleOf(row: Row, timeZone: string, names: ReadonlyMap<string, strin
  */
 export async function createSchedule(ctx: ServiceContext, input: z.input<typeof CreateScheduleInput>): Promise<Schedule> {
   const { target, action, date, time } = parseInput(CreateScheduleInput, input)
-  await checkTarget(ctx, target)
+  await checkTarget(ctx, target, action)
   const { timeZone } = await readSiteSettings(ctx.db)
   const runAt = zonedInstant(date, time, timeZone)
   const now = Date.now()
@@ -117,7 +130,7 @@ export async function createSchedule(ctx: ServiceContext, input: z.input<typeof 
 /** The schedules of one page or entry: pending first, then the last ten that ran. Permission: read it. */
 export async function listSchedules(ctx: ServiceContext, query: z.input<typeof ScheduleQuery>): Promise<Schedule[]> {
   const parsed = parseInput(ScheduleQuery, query)
-  const target: ScheduleTarget = parsed.type === 'page' ? { type: 'page', id: parsed.id } : { type: 'entry', collection: parsed.collection ?? '', id: parsed.id }
+  const target: ScheduleTarget = parsed.type === 'entry' ? { type: 'entry', collection: parsed.collection ?? '', id: parsed.id } : { type: parsed.type, id: parsed.id }
   assertCan(ctx.actor, actionFor(target, 'read'))
   const t = tables.scheduledPublications
   const pending = await ctx.db.select().from(t).where(and(where(target), eq(t.status, 'pending'))).orderBy(asc(t.runAt))
@@ -183,16 +196,18 @@ export async function runDueSchedules(ctx: ServiceContext, now = new Date()): Pr
     let status: ScheduleStatus = 'done'
     let error: string | null = null
     const [user] = row.createdBy
-      ? await ctx.db.select({ id: tables.users.id, role: tables.users.role, name: tables.users.name, active: tables.users.active }).from(tables.users).where(eq(tables.users.id, row.createdBy))
+      ? await ctx.db.select({ id: tables.users.id, role: tables.users.role, name: tables.users.name, customRole: tables.users.customRole, active: tables.users.active }).from(tables.users).where(eq(tables.users.id, row.createdBy))
       : []
     if (!user?.active) {
       status = 'failed'
       error = 'The editor who scheduled this is no longer active'
     } else {
-      // Without spreading: the context's lazy parts (storage, deploy) stay lazy.
-      const as = Object.create(ctx, { actor: { value: { id: user.id, role: user.role, name: user.name } }, via: { value: 'cli' } }) as ServiceContext
+      // Without spreading: the context's lazy parts (storage, deploy) stay lazy. With their custom role as it is now.
+      const as = Object.create(ctx, { actor: { value: actorOf(user) }, via: { value: 'cli' } }) as ServiceContext
       try {
-        if (target.type === 'page') {
+        if (target.type === 'release') {
+          await publishRelease(as, target.id, { note: NOTE })
+        } else if (target.type === 'page') {
           if (row.action === 'publish') await publishPage(as, target.id, { note: NOTE })
           else await unpublishPage(as, target.id)
         } else if (row.action === 'publish') {
@@ -203,7 +218,7 @@ export async function runDueSchedules(ctx: ServiceContext, now = new Date()): Pr
       } catch (cause) {
         const missing = isShadeError(cause) && cause.code === 'NOT_FOUND'
         status = missing ? 'canceled' : 'failed'
-        error = missing ? 'The page or entry no longer exists' : reasonOf(cause)
+        error = missing ? (target.type === 'release' ? 'The release no longer exists' : 'The page or entry no longer exists') : reasonOf(cause)
       }
     }
     await ctx.db.update(t).set({ status, error, ranAt: new Date() }).where(and(eq(t.id, row.id), eq(t.status, 'pending')))

@@ -41,7 +41,11 @@ export const CORE_ACTIONS = [
 
   'redirects.read',
   /** Add and remove redirects (decision 0012); renamed pages add theirs automatically. */
-  'redirects.manage'
+  'redirects.manage',
+
+  'releases.read',
+  /** Create releases, change what is in them, publish or schedule them (decision 0038). Publishing also needs each item's publish permission. */
+  'releases.manage'
 ] as const
 
 export type CoreAction = (typeof CORE_ACTIONS)[number]

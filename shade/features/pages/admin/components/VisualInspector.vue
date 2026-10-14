@@ -166,6 +166,13 @@ async function remove() {
       <EditorPageSettings :page="page" />
       <!-- Scheduled publishing (decision 0035): here, because the editor's top bar has no room left. -->
       <PublishSchedule v-if="can('pages.publish')" inline :target="{ type: 'page', id: page.id }" />
+      <!-- Going live together with other pages and entries (decision 0038). -->
+      <ReleaseAdd
+        v-if="can('releases.manage')"
+        :id="page.id"
+        collection="pages"
+        block
+      />
     </template>
   </div>
 </template>

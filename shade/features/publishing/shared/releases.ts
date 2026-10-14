@@ -1,0 +1,76 @@
+import * as z from 'zod'
+
+/* Releases (decision 0038): pages and entries that go live together, now or at a set time, all or nothing. */
+
+export const ReleaseStatus = z.enum(['open', 'published'])
+export type ReleaseStatus = z.infer<typeof ReleaseStatus>
+
+export const ReleaseItemAction = z.enum(['publish', 'unpublish'])
+export type ReleaseItemAction = z.infer<typeof ReleaseItemAction>
+
+export const CreateReleaseInput = z.object({
+  name: z.string().trim().min(1, 'Required').max(120),
+  description: z.string().trim().max(1000).default('')
+})
+export type CreateReleaseInput = z.infer<typeof CreateReleaseInput>
+
+export const UpdateReleaseInput = CreateReleaseInput
+export type UpdateReleaseInput = z.infer<typeof UpdateReleaseInput>
+
+export const ReleaseListQuery = z.object({ status: ReleaseStatus.optional() })
+export type ReleaseListQuery = z.infer<typeof ReleaseListQuery>
+
+/** A page (`collection: 'pages'`) or an entry of a collection with drafts. */
+export const ReleaseTarget = z.object({
+  collection: z.string().min(1).max(100),
+  id: z.string().min(1).max(100)
+})
+export type ReleaseTarget = z.infer<typeof ReleaseTarget>
+
+export const AddToReleaseInput = ReleaseTarget.extend({ action: ReleaseItemAction.default('publish') })
+export type AddToReleaseInput = z.infer<typeof AddToReleaseInput>
+
+export const PublishReleaseInput = z.object({ note: z.string().trim().max(500).optional() })
+export type PublishReleaseInput = z.infer<typeof PublishReleaseInput>
+
+export interface ReleaseItem {
+  id: string
+  collection: string
+  entryId: string
+  /** Empty when the page or entry was deleted. */
+  title: string
+  action: ReleaseItemAction
+  /** The item's state now: `draft`, `published`, or `missing` when it was deleted. */
+  status: 'draft' | 'published' | 'missing'
+  /** Whether its latest version differs from the live one (for `publish`: there is something to publish). */
+  hasUnpublishedChanges: boolean
+  addedBy: { id: string, name: string } | null
+  addedAt: string
+}
+
+export interface Release {
+  id: string
+  name: string
+  description: string
+  status: ReleaseStatus
+  itemCount: number
+  /** The pending scheduled publish, if any (decision 0035). */
+  scheduledAt: string | null
+  scheduleId: string | null
+  /** Why the last attempt to publish failed; cleared when it is published. */
+  error: string | null
+  createdBy: { id: string, name: string } | null
+  createdAt: string
+  publishedBy: { id: string, name: string } | null
+  publishedAt: string | null
+}
+
+export interface ReleaseWithItems extends Release {
+  items: ReleaseItem[]
+}
+
+/** The open release a page or entry is in, for its editor. */
+export interface ReleaseMembership {
+  release: { id: string, name: string, scheduledAt: string | null }
+  item: { id: string, action: ReleaseItemAction }
+}

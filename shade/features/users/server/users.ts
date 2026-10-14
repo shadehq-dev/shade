@@ -86,7 +86,8 @@ function toApiToken(row: Omit<typeof tables.apiTokens.$inferSelect, 'tokenHash'>
   }
 }
 
-const actorOf = (user: Pick<UserRow, 'id' | 'role' | 'name'> & { customRole?: string | null }): Actor =>
+/** The actor a user acts as: their role, and their custom role when they are an editor (decision 0036). */
+export const actorOf = (user: Pick<UserRow, 'id' | 'role' | 'name'> & { customRole?: string | null }): Actor =>
   ({ id: user.id, role: user.role, name: user.name, ...(user.role === 'editor' && user.customRole ? { customRole: user.customRole } : {}) })
 
 /** A custom role may be given to editors only, and must exist (decision 0036). */
