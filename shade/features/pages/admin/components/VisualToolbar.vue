@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import type { DropdownMenuItem } from '@nuxt/ui'
 import type { AutosaveStatus } from '../composables/useEditor'
 
-/** Top bar of the visual editor: history, autosave state, page actions. */
+/** Top bar of the visual editor: undo and redo, autosave state, page actions. The language select is in the outline's bar. */
 defineProps<{
   title: string
   hasUnpublishedChanges: boolean
@@ -15,19 +16,13 @@ const emit = defineEmits<{
 
 const editor = useEditor()
 const can = useCan()
-const { languages, load: loadLanguages, nameOf } = useLanguages()
-await loadLanguages().catch(() => null)
-/** The site's languages, when it has more than one (decision 0015); hidden ones are marked. */
-const languageItems = computed(() => {
-  const site = languages.value
-  if (!site?.others.length) return []
-  return [
-    { label: nameOf(site.default), value: site.default },
-    ...site.others.map(other => ({ label: other.visible ? nameOf(other.code) : t('entries.edit.hiddenLanguage', { language: nameOf(other.code) }), value: other.code }))
-  ]
-})
-
 const { t } = useI18n()
+
+/** Below 2xl the middle panel is too narrow for every button (1280px wide with a language select): these go in a menu. */
+const moreActions = computed<DropdownMenuItem[]>(() => [
+  { label: t('pages.editor.toolbar.history'), icon: 'i-lucide-history', onSelect: () => emit('history') },
+  { label: t('pages.editor.toolbar.preview'), icon: 'i-lucide-external-link', onSelect: () => emit('preview') }
+])
 
 const autosaveLabel = computed<Record<AutosaveStatus, { label: string, class: string, icon: string }>>(() => ({
   idle: { label: t('pages.editor.autosave.idle'), class: 'text-muted', icon: 'i-lucide-circle' },
@@ -73,15 +68,6 @@ async function copyMine() {
     </template>
 
     <template #right>
-      <USelect
-        v-if="languageItems.length"
-        :model-value="editor.state.value.language ?? languages?.default"
-        :items="languageItems"
-        icon="i-lucide-languages"
-        :aria-label="t('entries.edit.language')"
-        class="w-36"
-        @update:model-value="editor.setLanguage($event === languages?.default ? null : String($event))"
-      />
       <UTooltip :text="t('pages.editor.toolbar.undo')" :kbds="['meta', 'z']">
         <UButton
           icon="i-lucide-undo-2"
@@ -128,6 +114,7 @@ async function copyMine() {
         color="neutral"
         variant="ghost"
         :aria-label="t('pages.editor.toolbar.history')"
+        class="hidden 2xl:inline-flex"
         @click="emit('history')"
       />
       <UTooltip :text="t('pages.editor.toolbar.preview')">
@@ -136,6 +123,7 @@ async function copyMine() {
           color="neutral"
           variant="ghost"
           :aria-label="t('pages.editor.toolbar.preview')"
+          class="hidden 2xl:inline-flex"
           @click="emit('preview')"
         />
       </UTooltip>
@@ -145,6 +133,15 @@ async function copyMine() {
         icon="i-lucide-upload"
         @click="emit('publish')"
       />
+      <UDropdownMenu :items="moreActions" :content="{ align: 'end' }">
+        <UButton
+          icon="i-lucide-ellipsis-vertical"
+          color="neutral"
+          variant="ghost"
+          :aria-label="t('common.actions.moreActions')"
+          class="2xl:hidden"
+        />
+      </UDropdownMenu>
     </template>
   </UDashboardNavbar>
 

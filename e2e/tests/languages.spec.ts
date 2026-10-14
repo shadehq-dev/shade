@@ -155,3 +155,28 @@ test('translates the labels a Cards block shows', async ({ page }) => {
   const dutch = await (await page.request.get(`/api/collections/pages/${id}`)).json() as Shown
   expect(dutch.data.content[0]!.props.show.find(item => item.field === 'title')!.label).toBe('Naam')
 })
+
+test('fits the editor bar at 1280px with a second language, and publishes from it', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  const created = await page.request.post('/api/pages', {
+    data: { title: 'Smalle balk', slug: `smalle-balk-${Date.now()}`, content: [{ id: 'gap', type: 'spacer', variant: 'space', props: { size: 'md' } }] }
+  })
+  const { id } = await created.json() as { id: string }
+  await page.goto(`/pages/${id}`)
+  await expect(page.getByRole('combobox', { name: 'Language' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Redo' })).toBeVisible()
+
+  // History and Preview are in the menu below 2xl.
+  await page.getByRole('button', { name: 'More actions' }).click()
+  await expect(page.getByRole('menuitem', { name: 'History' })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'Preview' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('menu')).toHaveCount(0)
+
+  // Publish is clickable: nothing (like the inspector's header) lies over it.
+  await page.getByRole('button', { name: 'Publish' }).click()
+  await expect(page.getByText('Published', { exact: true }).first()).toBeVisible()
+  const published = await (await page.request.get(`/api/pages/${id}`)).json() as { publishedVersionId: string | null }
+  expect(published.publishedVersionId).not.toBeNull()
+})

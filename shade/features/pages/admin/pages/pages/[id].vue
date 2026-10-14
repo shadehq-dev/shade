@@ -144,6 +144,9 @@ async function saveBeforeRestore(): Promise<boolean> {
             :aria-label="t('pages.backToPages')"
           />
         </template>
+        <template #right>
+          <EditorLanguageSelect />
+        </template>
       </UDashboardNavbar>
     </template>
     <template #body>

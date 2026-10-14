@@ -381,9 +381,16 @@ export function provideEditor(): Editor {
     meta_d: () => state.value.selectedId && editor.duplicate(state.value.selectedId),
     delete: () => state.value.selectedId && void editor.remove(state.value.selectedId),
     backspace: () => state.value.selectedId && void editor.remove(state.value.selectedId),
-    escape: () => editor.select(null),
     alt_arrowup: () => state.value.selectedId && editor.moveBy(state.value.selectedId, -1),
     alt_arrowdown: () => state.value.selectedId && editor.moveBy(state.value.selectedId, 1)
+  })
+  // Escape deselects, but not through defineShortcuts: that prevents the event's default, and an open menu, popover or
+  // modal only closes on an Escape that is not prevented. While one is open, Escape is theirs.
+  useEventListener(document, 'keydown', (event: KeyboardEvent) => {
+    if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector('[data-dismissable-layer]')) return
+    const target = event.target as HTMLElement | null
+    if (target?.closest('input, textarea, select, [contenteditable="true"], [contenteditable="plaintext-only"]')) return
+    editor.select(null)
   })
 
   // Never lose a pending autosave: flush it when leaving the editor or the tab.
