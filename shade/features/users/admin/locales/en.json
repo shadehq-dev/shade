@@ -244,7 +244,8 @@
         "theme": "Theme",
         "settings": "Settings",
         "deploy": "Deploys",
-        "redirects": "Redirects"
+        "redirects": "Redirects",
+        "releases": "Releases"
       },
       "verbs": {
         "read": "View",

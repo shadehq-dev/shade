@@ -6,7 +6,11 @@ import type { Schedules } from '../composables/useSchedules'
  * The schedules of one page or entry and the form to add one (decision 0035): pending ones with *Cancel*, a publish or
  * unpublish at a day and time in the site's time zone, and the last ones that ran with their outcome.
  */
-const props = defineProps<{ schedules: Schedules }>()
+const props = defineProps<{
+  schedules: Schedules
+  /** Only publishing can be scheduled (a release, decision 0038). */
+  publishOnly?: boolean
+}>()
 
 const { t, locale } = useI18n()
 const action = ref<ScheduleAction>('publish')
@@ -55,7 +59,7 @@ async function submit() {
     </p>
 
     <div class="flex flex-col gap-3">
-      <UFormField :label="t('publishing.schedule.action')" name="action">
+      <UFormField v-if="!publishOnly" :label="t('publishing.schedule.action')" name="action">
         <USelect v-model="action" :items="actions" class="w-full" />
       </UFormField>
       <div class="flex gap-3">

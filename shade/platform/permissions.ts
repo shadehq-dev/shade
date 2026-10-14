@@ -31,7 +31,9 @@ export const ROLE_PERMISSIONS: Readonly<Record<Role, readonly CoreAction[]>> = {
     'deploy.read',
     'deploy.trigger',
     'redirects.read',
-    'redirects.manage'
+    'redirects.manage',
+    'releases.read',
+    'releases.manage'
   ],
   ai: [
     ...read,

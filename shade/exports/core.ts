@@ -32,6 +32,7 @@ export {
 export * from '../features/publishing/server/deploys'
 export * from '../features/publishing/server/schedules'
 export * from '../features/publishing/server/reviews'
+export * from '../features/publishing/server/releases'
 export * from '../features/layout/server/layout'
 export * from '../features/media/server/media'
 export * from '../features/pages/server/pages'

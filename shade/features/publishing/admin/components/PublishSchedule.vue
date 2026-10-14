@@ -20,7 +20,7 @@ watch(open, (value) => {
 <template>
   <section v-if="inline" class="flex flex-col gap-3" data-testid="publish-schedule-section">
     <USeparator :label="t('publishing.schedule.title')" />
-    <PublishScheduleForm :schedules="schedules" />
+    <PublishScheduleForm :schedules="schedules" :publish-only="target.type === 'release'" />
   </section>
   <template v-else>
     <UTooltip :text="t('publishing.schedule.open')">
@@ -37,7 +37,7 @@ watch(open, (value) => {
     </UTooltip>
     <UModal v-model:open="open" :title="t('publishing.schedule.title')">
       <template #body>
-        <PublishScheduleForm :schedules="schedules" />
+        <PublishScheduleForm :schedules="schedules" :publish-only="target.type === 'release'" />
       </template>
     </UModal>
   </template>

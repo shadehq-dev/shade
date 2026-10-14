@@ -1,0 +1,226 @@
+<script setup lang="ts">
+import type { ReleaseItem, ReleaseWithItems } from '../../../shared/releases'
+
+/**
+ * One release (decision 0038): what it publishes and unpublishes, *Publish now* (all or nothing; when an item cannot
+ * go live, nothing does and the reasons are shown), a scheduled time, renaming and deleting. Published releases are
+ * read-only, as a record.
+ */
+const route = useRoute()
+const { t, locale } = useI18n()
+const toast = useToast()
+const confirm = useConfirm()
+const can = useCan()
+const { bySlug } = useCollections()
+
+const id = computed(() => String(route.params.id))
+const { data: release, refresh } = await useFetch<ReleaseWithItems>(() => `/api/releases/${id.value}`)
+useSeoMeta({ title: () => release.value?.name ?? t('publishing.releases.title') })
+
+const manage = computed(() => can('releases.manage') && release.value?.status === 'open')
+const when = (iso: string) => new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso))
+const editorOf = (item: ReleaseItem) => (item.collection === 'pages' ? `/pages/${item.entryId}` : `/collections/${item.collection}/${item.entryId}`)
+const kindOf = (collection: string) => (collection === 'pages' ? t('publishing.releases.page') : bySlug.get(collection)?.labels.singular ?? collection)
+/** Nothing to do for this item now: already in the state the release wants. */
+const settled = (item: ReleaseItem) => (item.action === 'publish' ? item.status === 'published' && !item.hasUnpublishedChanges : item.status !== 'published')
+
+// ── Publishing ──────────────────────────────────────────────────────────────────────────────────────────────
+const publishing = ref(false)
+async function publishNow() {
+  if (!release.value) return
+  const ok = await confirm({
+    title: t('publishing.releases.publishTitle', { name: release.value.name }),
+    description: t('publishing.releases.publishDescription', { count: release.value.items.length }, release.value.items.length),
+    confirmLabel: t('publishing.releases.publishNow')
+  })
+  if (!ok) return
+  publishing.value = true
+  try {
+    await $fetch(`/api/releases/${id.value}/publish`, { method: 'POST', body: {} })
+    toast.add({ title: t('publishing.releases.publishedToast', { name: release.value.name }), color: 'success' })
+  } catch (error) {
+    toast.add({ title: t('publishing.releases.publishFailed'), description: apiErrorMessage(error), color: 'error' })
+  } finally {
+    publishing.value = false
+    await refresh()
+  }
+}
+
+// ── Items ───────────────────────────────────────────────────────────────────────────────────────────────────
+async function remove(item: ReleaseItem) {
+  try {
+    release.value = await $fetch<ReleaseWithItems>(`/api/releases/${id.value}/items/${item.id}`, { method: 'DELETE' })
+  } catch (error) {
+    toast.add({ title: t('publishing.releases.removeFailed'), description: apiErrorMessage(error), color: 'error' })
+  }
+}
+
+// ── Name, description, deleting ─────────────────────────────────────────────────────────────────────────────
+const editing = ref(false)
+const name = ref('')
+const description = ref('')
+function edit() {
+  name.value = release.value?.name ?? ''
+  description.value = release.value?.description ?? ''
+  editing.value = true
+}
+async function saveDetails() {
+  try {
+    await $fetch(`/api/releases/${id.value}`, { method: 'PUT', body: { name: name.value, description: description.value } })
+    editing.value = false
+    await refresh()
+  } catch (error) {
+    toast.add({ title: t('publishing.releases.saveFailed'), description: apiErrorMessage(error), color: 'error' })
+  }
+}
+async function destroy() {
+  if (!release.value) return
+  const ok = await confirm({ title: t('publishing.releases.deleteTitle', { name: release.value.name }), description: t('publishing.releases.deleteDescription'), confirmLabel: t('common.actions.delete'), danger: true })
+  if (!ok) return
+  try {
+    await $fetch(`/api/releases/${id.value}`, { method: 'DELETE' })
+    await navigateTo('/releases')
+  } catch (error) {
+    toast.add({ title: t('publishing.releases.deleteFailed'), description: apiErrorMessage(error), color: 'error' })
+  }
+}
+</script>
+
+<template>
+  <UDashboardPanel id="release">
+    <template #header>
+      <UDashboardNavbar :title="release?.name ?? ''">
+        <template #leading>
+          <UButton
+            icon="i-lucide-arrow-left"
+            color="neutral"
+            variant="ghost"
+            to="/releases"
+            :aria-label="t('publishing.releases.back')"
+          />
+        </template>
+        <template #right>
+          <template v-if="manage">
+            <UButton
+              color="neutral"
+              variant="ghost"
+              icon="i-lucide-pencil"
+              :aria-label="t('publishing.releases.edit')"
+              @click="edit"
+            />
+            <UButton
+              color="neutral"
+              variant="ghost"
+              icon="i-lucide-trash-2"
+              :aria-label="t('common.actions.delete')"
+              @click="destroy"
+            />
+            <UButton
+              icon="i-lucide-rocket"
+              :label="t('publishing.releases.publishNow')"
+              :loading="publishing"
+              :disabled="!release?.items.length"
+              @click="publishNow"
+            />
+          </template>
+        </template>
+      </UDashboardNavbar>
+    </template>
+
+    <template #body>
+      <div v-if="release" class="mx-auto flex w-full max-w-3xl flex-col gap-6">
+        <UAlert
+          v-if="release.status === 'published'"
+          color="success"
+          variant="subtle"
+          icon="i-lucide-check"
+          :title="t('publishing.releases.publishedBy', { name: release.publishedBy?.name ?? '—', when: release.publishedAt ? when(release.publishedAt) : '' })"
+        />
+        <UAlert
+          v-else-if="release.error"
+          color="error"
+          variant="subtle"
+          icon="i-lucide-triangle-alert"
+          :title="t('publishing.releases.failedTitle')"
+          data-testid="release-error"
+        >
+          <template #description>
+            <ul class="list-disc ps-4">
+              <li v-for="line in release.error.split('\n')" :key="line">
+                {{ line }}
+              </li>
+            </ul>
+          </template>
+        </UAlert>
+
+        <p v-if="release.description" class="text-sm">
+          {{ release.description }}
+        </p>
+
+        <section class="flex flex-col gap-3">
+          <h2 class="font-semibold text-highlighted">
+            {{ t('publishing.releases.contents') }}
+          </h2>
+          <p v-if="!release.items.length" class="text-sm text-muted">
+            {{ t('publishing.releases.empty') }}
+          </p>
+          <ul v-else class="flex flex-col divide-y divide-default rounded-md text-sm ring ring-default" data-testid="release-items">
+            <li v-for="item in release.items" :key="item.id" class="flex flex-wrap items-center gap-2 px-3 py-2">
+              <UIcon :name="item.action === 'publish' ? 'i-lucide-upload' : 'i-lucide-eye-off'" class="size-4 shrink-0 text-muted" />
+              <NuxtLink v-if="item.status !== 'missing'" :to="editorOf(item)" class="font-medium text-highlighted hover:underline">
+                {{ item.title || '—' }}
+              </NuxtLink>
+              <span v-else class="font-medium text-error">{{ t('publishing.releases.missing') }}</span>
+              <span class="text-xs text-muted">{{ kindOf(item.collection) }}</span>
+              <UBadge
+                color="neutral"
+                variant="subtle"
+                size="sm"
+                :label="item.action === 'publish' ? t('publishing.releases.willPublish') : t('publishing.releases.willUnpublish')"
+              />
+              <span v-if="item.status !== 'missing' && settled(item) && release.status === 'open'" class="text-xs text-dimmed">
+                {{ t('publishing.releases.nothingToDo') }}
+              </span>
+              <UButton
+                v-if="manage"
+                class="ms-auto"
+                color="neutral"
+                variant="ghost"
+                size="sm"
+                icon="i-lucide-x"
+                :aria-label="t('publishing.releases.remove', { title: item.title })"
+                @click="remove(item)"
+              />
+            </li>
+          </ul>
+        </section>
+
+        <PublishSchedule v-if="manage" inline :target="{ type: 'release', id: release.id }" />
+      </div>
+
+      <UModal v-model:open="editing" :title="t('publishing.releases.edit')">
+        <template #body>
+          <div class="flex flex-col gap-3">
+            <UFormField :label="t('publishing.releases.name')" name="name" required>
+              <UInput v-model="name" class="w-full" />
+            </UFormField>
+            <UFormField :label="t('publishing.releases.description')" name="description">
+              <UTextarea v-model="description" :rows="2" class="w-full" />
+            </UFormField>
+          </div>
+        </template>
+        <template #footer>
+          <div class="flex w-full justify-end gap-2">
+            <UButton
+              color="neutral"
+              variant="ghost"
+              :label="t('common.actions.cancel')"
+              @click="editing = false"
+            />
+            <UButton :label="t('common.actions.save')" :disabled="!name.trim()" @click="saveDetails" />
+          </div>
+        </template>
+      </UModal>
+    </template>
+  </UDashboardPanel>
+</template>

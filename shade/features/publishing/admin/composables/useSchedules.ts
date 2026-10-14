@@ -1,7 +1,7 @@
 import type { Schedule, ScheduleAction, ScheduleTarget } from '../../shared/schedules'
 
 /**
- * The schedules of one page or entry (decision 0035), for the editors: pending and past ones, scheduling and
+ * The schedules of one page, entry or release (decisions 0035, 0038), for the editors: pending and past ones, scheduling and
  * canceling. Failures are shown as toasts; `schedule` resolves to whether it worked.
  */
 export async function useSchedules(target: MaybeRefOrGetter<ScheduleTarget>) {
@@ -9,7 +9,7 @@ export async function useSchedules(target: MaybeRefOrGetter<ScheduleTarget>) {
   const toast = useToast()
   const query = computed(() => {
     const value = toValue(target)
-    return value.type === 'page' ? { type: 'page', id: value.id } : { type: 'entry', collection: value.collection, id: value.id }
+    return value.type === 'entry' ? { type: 'entry', collection: value.collection, id: value.id } : { type: value.type, id: value.id }
   })
   const { data: schedules, refresh } = await useFetch<Schedule[]>('/api/schedules', { query, default: () => [] })
   const pending = computed(() => schedules.value.filter(item => item.status === 'pending'))

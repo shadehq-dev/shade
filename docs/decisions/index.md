@@ -42,3 +42,4 @@ Read these before proposing a change of direction; add a new record instead of e
 | [0035](0035-scheduled-publishing.md) | Scheduled publishing | Proposed |
 | [0036](0036-custom-roles.md) | Custom roles | Proposed |
 | [0037](0037-review-workflows.md) | Review workflows | Proposed |
+| [0038](0038-releases.md) | Releases | Proposed |

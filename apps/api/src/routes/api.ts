@@ -15,6 +15,7 @@ import * as privacy from '../http/controllers/privacy'
 import * as redirects from '../http/controllers/redirects'
 import * as uploadedPlugins from '../http/controllers/uploaded-plugins'
 import * as retention from '../http/controllers/retention'
+import * as releases from '../http/controllers/releases'
 import * as reviews from '../http/controllers/reviews'
 import * as roles from '../http/controllers/roles'
 import * as schedules from '../http/controllers/schedules'
@@ -103,6 +104,17 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('/reviews/:id/approve', reviews.approve)
     .post('/reviews/:id/send-back', reviews.sendBack)
     .post('/reviews/:id/withdraw', reviews.withdraw)
+
+  // Releases (decision 0038).
+  api.get('/releases', releases.index)
+    .get('/releases/for', releases.forItem)
+    .post('/releases', releases.store)
+    .get('/releases/:id', releases.show)
+    .put('/releases/:id', releases.update)
+    .delete('/releases/:id', releases.destroy)
+    .post('/releases/:id/items', releases.addItem)
+    .delete('/releases/:id/items/:itemId', releases.removeItem)
+    .post('/releases/:id/publish', releases.publish)
 
   // Deploys and AI changes.
   api.get('/deploys', deploys.index)
