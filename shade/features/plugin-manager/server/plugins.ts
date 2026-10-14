@@ -12,6 +12,7 @@ import { buildEntrySchema, getCollection, type CollectionConfig } from '../../en
 import { resolveModel } from '../../entries/server/model'
 import type { FieldDescriptor } from '../../entries/shared/fields'
 import { SetPluginEnabledInput, UpdatePluginSettingsInput, type PluginInfo } from '../shared/plugins'
+import type { UploadedPluginInfo } from '../shared/uploads'
 import { turnOffPlugin } from './turn-off'
 import { isEmailConfigured } from '../../email/server/email'
 import { deliverMissedPaymentStatuses, isPaymentsConfigured } from '../../payments/server/payments'
@@ -85,6 +86,9 @@ function infoOf(plugin: ShadePlugin, all: Map<string, PluginRow>, data: boolean,
           values: Object.fromEntries(Object.entries(row?.settings ?? {}).filter(([name]) => !secrets.has(name))),
           secrets: Object.fromEntries([...secrets].map(name => [name, !!row?.secrets[name]]))
         }
+      : null,
+    uploaded: plugin.sandbox
+      ? { author: plugin.sandbox.author, capabilities: [...plugin.sandbox.capabilities] as UploadedPluginInfo['capabilities'], hosts: [...plugin.sandbox.hosts], installedAt: plugin.sandbox.installedAt }
       : null
   }
 }

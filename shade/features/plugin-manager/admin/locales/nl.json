@@ -67,6 +67,50 @@
     "missingServices": "Eerst instellen:",
     "services": {
       "email": "E-mail"
+    },
+    "uploads": {
+      "title": "Geüploade plugins",
+      "help": "Plugins die je zelf toevoegt, als bestand. Ze draaien in een afgeschermde omgeving en kunnen alleen wat je bij het installeren toestaat.",
+      "allow": "Geüploade plugins toestaan",
+      "saveFailed": "Kon de instelling niet wijzigen",
+      "warningTitle": "Upload alleen plugins die je vertrouwt",
+      "warning": "Niemand heeft een geüploade plugin gecontroleerd. Hij kan alleen wat je toestaat, maar draait wel op je server en kan die belasten. Zet hem uit of verwijder hem als hij zich misdraagt.",
+      "upload": "Plugin uploaden",
+      "tooLarge": "Het bestand is groter dan 1 MB",
+      "notAPlugin": "Dit is geen SHADE-pluginbestand",
+      "installed": "{name} is geïnstalleerd. Zet hem aan wanneer je zover bent.",
+      "installFailed": "Kon de plugin niet installeren",
+      "badge": "Geüpload",
+      "remove": "Verwijderen",
+      "removeTitle": "{name} verwijderen?",
+      "removeDescription": "De plugin, de gegevens die hij bewaarde en zijn instellingen worden definitief verwijderd. Download eerst zijn gegevens als je ze wilt houden.",
+      "exportData": "Gegevens downloaden",
+      "removed": "{name} is verwijderd",
+      "removeFailed": "Kon de plugin niet verwijderen",
+      "capabilities": {
+        "storage": "Eigen gegevens bewaren",
+        "content_read": "De gepubliceerde inhoud van de site lezen",
+        "email_send": "De beheerders van deze site mailen",
+        "network_request": "Verbinding maken met de internetadressen hieronder"
+      },
+      "consent": {
+        "title": "{name} installeren?",
+        "updateTitle": "{name} bijwerken?",
+        "from": "(nu {version})",
+        "author": "Door {author}",
+        "noAuthor": "Geen maker opgegeven",
+        "unchecked": "Niemand heeft de code van deze plugin gecontroleerd. Installeer hem alleen als je de herkomst vertrouwt.",
+        "asks": "Deze plugin mag:",
+        "new": "Nieuw",
+        "publicRoutes": "Bezoekers van de website antwoorden ({count} adressen)",
+        "editorRoutes": "Ingelogde redacteuren antwoorden ({count} adressen)",
+        "hooks": "Horen wanneer pagina's of inhoud gepubliceerd worden",
+        "hosts": "Internetadressen waarmee hij verbinding mag maken:",
+        "never": "Hij ziet nooit concepten, gebruikers, bezoekers, formulierinzendingen of bestellingen, en kan geen inhoud wijzigen.",
+        "install": "Installeren",
+        "update": "Bijwerken"
+      },
+      "confirmName": "Typ {name} om te bevestigen"
     }
   }
 }

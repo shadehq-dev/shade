@@ -200,6 +200,12 @@ export interface ShadePlugin<N extends string = string> {
   hooks?: HookHandlers
 
   /**
+   * Set only for plugins an admin uploaded (decision 0034), by the code that builds them from the plugin file:
+   * they run in the sandbox, with what the admin consented to.
+   */
+  sandbox?: { author: string | null, capabilities: readonly string[], hosts: readonly string[], installedAt: string }
+
+  /**
    * Periodic background work (e.g. releasing expired stock reservations). Run by the API's admin role only,
    * one process, never overlapping with itself; each run gets a ServiceContext with `via: 'cli'` and the
    * system actor.

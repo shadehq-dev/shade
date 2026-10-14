@@ -67,6 +67,50 @@
     "missingServices": "Set up first:",
     "services": {
       "email": "Email"
+    },
+    "uploads": {
+      "title": "Uploaded plugins",
+      "help": "Plugins you add yourself, as a file. They run in a sandbox and can only do what you allow when you install them.",
+      "allow": "Allow uploaded plugins",
+      "saveFailed": "Could not change the setting",
+      "warningTitle": "Only upload plugins you trust",
+      "warning": "Nobody has checked an uploaded plugin. It can only do what you allow, but it does run on your server and can use its resources. Switch it off or remove it if it misbehaves.",
+      "upload": "Upload a plugin",
+      "tooLarge": "The file is larger than 1 MB",
+      "notAPlugin": "This is not a SHADE plugin file",
+      "installed": "{name} is installed. Switch it on when you are ready.",
+      "installFailed": "Could not install the plugin",
+      "badge": "Uploaded",
+      "remove": "Remove",
+      "removeTitle": "Remove {name}?",
+      "removeDescription": "The plugin, the data it stored and its settings are deleted for good. Download its data first if you want to keep it.",
+      "exportData": "Download its data",
+      "removed": "{name} is removed",
+      "removeFailed": "Could not remove the plugin",
+      "capabilities": {
+        "storage": "Keep its own data",
+        "content_read": "Read the published content of the site",
+        "email_send": "Email the admins of this site",
+        "network_request": "Connect to the internet addresses below"
+      },
+      "consent": {
+        "title": "Install {name}?",
+        "updateTitle": "Update {name}?",
+        "from": "(now {version})",
+        "author": "By {author}",
+        "noAuthor": "No author given",
+        "unchecked": "Nobody has checked this plugin's code. Install it only if you trust where it comes from.",
+        "asks": "This plugin may:",
+        "new": "New",
+        "publicRoutes": "Answer visitors of the website ({count} addresses)",
+        "editorRoutes": "Answer signed-in editors ({count} addresses)",
+        "hooks": "Hear when pages or content are published",
+        "hosts": "Internet addresses it may connect to:",
+        "never": "It can never see drafts, users, visitors, form submissions or orders, and cannot change content.",
+        "install": "Install",
+        "update": "Update"
+      },
+      "confirmName": "Type {name} to confirm"
     }
   }
 }

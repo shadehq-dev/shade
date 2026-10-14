@@ -1,0 +1,135 @@
+<script setup lang="ts">
+import type { PluginConsent } from '../../shared/uploads'
+
+/**
+ * The consent for an uploaded plugin (decision 0034): what it asks for, in plain words, and what changed since the
+ * installed version. The admin installs it by typing its name. It is installed switched off.
+ */
+const props = defineProps<{ file: unknown, consent: PluginConsent }>()
+const emit = defineEmits<{ close: [], installed: [] }>()
+
+const { t } = useI18n()
+const toast = useToast()
+const open = ref(true)
+watch(open, (value) => {
+  if (!value) emit('close')
+})
+
+const confirmText = ref('')
+const busy = ref(false)
+const isNew = (capability: string) => !!props.consent.installed && !props.consent.installed.capabilities.includes(capability as never)
+const newHost = (host: string) => !!props.consent.installed && !props.consent.installed.hosts.includes(host)
+const publicRoutes = computed(() => props.consent.routes.filter(route => route.auth === 'public').length)
+const editorRoutes = computed(() => props.consent.routes.filter(route => route.auth === 'session').length)
+
+async function install() {
+  busy.value = true
+  try {
+    await $fetch('/api/plugin-catalog/uploads', { method: 'POST', body: { file: props.file, confirmName: confirmText.value.trim() } })
+    toast.add({ title: t('plugins.uploads.installed', { name: props.consent.name }), color: 'success' })
+    emit('installed')
+  } catch (error) {
+    toast.add({ title: t('plugins.uploads.installFailed'), description: apiErrorMessage(error), color: 'error' })
+  } finally {
+    busy.value = false
+  }
+}
+</script>
+
+<template>
+  <UModal v-model:open="open" :title="t(consent.installed ? 'plugins.uploads.consent.updateTitle' : 'plugins.uploads.consent.title', { name: consent.name })">
+    <template #body>
+      <div class="flex flex-col gap-4 text-sm" data-testid="plugin-consent">
+        <div>
+          <p class="font-medium text-highlighted">
+            {{ consent.name }} {{ consent.version }}
+            <span v-if="consent.installed" class="font-normal text-muted">{{ t('plugins.uploads.consent.from', { version: consent.installed.version }) }}</span>
+          </p>
+          <p class="text-muted">
+            {{ consent.description }}
+          </p>
+          <p class="text-xs text-dimmed">
+            {{ consent.author ? t('plugins.uploads.consent.author', { author: consent.author }) : t('plugins.uploads.consent.noAuthor') }}
+          </p>
+        </div>
+        <UAlert
+          color="warning"
+          variant="subtle"
+          icon="i-lucide-shield-alert"
+          :description="t('plugins.uploads.consent.unchecked')"
+        />
+        <div>
+          <p class="font-medium text-highlighted">
+            {{ t('plugins.uploads.consent.asks') }}
+          </p>
+          <ul class="mt-1 flex list-disc flex-col gap-1 pl-5 text-muted">
+            <li>{{ t('plugins.uploads.capabilities.storage') }}</li>
+            <li v-for="capability in consent.capabilities" :key="capability">
+              {{ t(`plugins.uploads.capabilities.${capability.replace(':', '_')}`) }}
+              <UBadge
+                v-if="isNew(capability)"
+                color="warning"
+                variant="subtle"
+                size="sm"
+                :label="t('plugins.uploads.consent.new')"
+              />
+            </li>
+            <li v-if="publicRoutes">
+              {{ t('plugins.uploads.consent.publicRoutes', { count: publicRoutes }) }}
+            </li>
+            <li v-if="editorRoutes">
+              {{ t('plugins.uploads.consent.editorRoutes', { count: editorRoutes }) }}
+            </li>
+            <li v-if="consent.hooks.length">
+              {{ t('plugins.uploads.consent.hooks') }}
+            </li>
+          </ul>
+        </div>
+        <div v-if="consent.hosts.length">
+          <p class="font-medium text-highlighted">
+            {{ t('plugins.uploads.consent.hosts') }}
+          </p>
+          <ul class="mt-1 flex flex-col gap-1 font-mono text-xs text-muted">
+            <li v-for="host in consent.hosts" :key="host">
+              {{ host }}
+              <UBadge
+                v-if="newHost(host)"
+                color="warning"
+                variant="subtle"
+                size="sm"
+                :label="t('plugins.uploads.consent.new')"
+              />
+            </li>
+          </ul>
+        </div>
+        <p class="text-muted">
+          {{ t('plugins.uploads.consent.never') }}
+        </p>
+        <UFormField :label="t('plugins.uploads.confirmName', { name: consent.name })" name="confirmName">
+          <UInput
+            v-model="confirmText"
+            autocomplete="off"
+            class="w-full"
+            data-testid="plugin-consent-name"
+          />
+        </UFormField>
+      </div>
+    </template>
+    <template #footer>
+      <div class="flex w-full justify-end gap-2">
+        <UButton
+          color="neutral"
+          variant="ghost"
+          :label="t('common.actions.cancel')"
+          @click="open = false"
+        />
+        <UButton
+          :label="t(consent.installed ? 'plugins.uploads.consent.update' : 'plugins.uploads.consent.install')"
+          :loading="busy"
+          :disabled="confirmText.trim() !== consent.name"
+          @click="install"
+        />
+      </div>
+    </template>
+  </UModal>
+</template>

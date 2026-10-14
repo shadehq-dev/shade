@@ -13,6 +13,7 @@ import * as pluginCatalog from '../http/controllers/plugin-catalog'
 import { pluginDispatcher } from '../http/controllers/plugins'
 import * as privacy from '../http/controllers/privacy'
 import * as redirects from '../http/controllers/redirects'
+import * as uploadedPlugins from '../http/controllers/uploaded-plugins'
 import * as retention from '../http/controllers/retention'
 import * as settings from '../http/controllers/settings'
 import * as analytics from '../http/controllers/analytics'
@@ -106,6 +107,11 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .get('/:id/usage', media.usage)
     .post('/:id/crop', media.crop))
 
+  // Plugin files (up to 1 MB) to check and install: the same checks, with their own size limit.
+  routes(app, { prefix: '/api/plugin-catalog/uploads', middleware: [browser, withSession()] })
+    .post('/check', uploadedPlugins.fileLimit, uploadedPlugins.check)
+    .post('', uploadedPlugins.fileLimit, uploadedPlugins.install)
+
   // The uploads: the same checks, with their own larger size limits instead of the default one.
   routes(app, { prefix: '/api/media', middleware: [browser, withSession()] })
     .post('', media.uploadLimit, media.store)
@@ -125,6 +131,11 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('/:id/versions/:versionId/restore', collections.restoreVersion))
 
   api.group({ prefix: '/plugin-catalog' }, group => group
+    // Uploaded plugins first: `/uploads/settings` would otherwise read as the settings of a plugin named "uploads".
+    .get('/uploads/settings', uploadedPlugins.settings)
+    .put('/uploads/settings', uploadedPlugins.updateSettings)
+    .post('/uploads/:name/remove', uploadedPlugins.remove)
+    .get('/uploads/:name/export', uploadedPlugins.exportData)
     .get('', pluginCatalog.index)
     .get('/enabled', pluginCatalog.enabled)
     .get('/backups', pluginCatalog.backups)

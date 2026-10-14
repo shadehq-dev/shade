@@ -6,27 +6,35 @@
 #   admin   editors, admin screens, site-build read API, MCP, uploads     (one container)
 #   public  visitor-facing routes: forms, checkout, webhooks              (one or more containers)
 # `all` runs both in one process (development, small sites).
+#
+# Debian slim, not Alpine: workerd, the sandbox for uploaded plugins (decision 0034), needs glibc.
 
-FROM node:22-alpine AS build
+FROM node:22-bookworm-slim AS build
 WORKDIR /repo
 RUN corepack enable
 COPY . .
 RUN pnpm install --frozen-lockfile
 # The admin screens → apps/admin/.output/public (static files); the API → apps/api/dist (one bundle, plus the
-# console commands). sharp is native: it stays outside the bundle and is installed for this platform in /out/app.
+# console commands). sharp and workerd are native: they stay outside the bundle and are installed for this platform
+# in /out/app, at the versions the repository uses.
 RUN pnpm --filter @shadecms/admin build \
  && pnpm --filter @shadecms/api build \
  && mkdir -p /out/app /out/plugins \
  && cp -r apps/api/dist/. /out/app/ \
  && cp -r apps/admin/.output/public /out/app/admin \
  && SHARP=$(node -p "require('./apps/api/node_modules/sharp/package.json').version") \
- && printf '{"private":true,"type":"module","dependencies":{"sharp":"%s"}}\n' "$SHARP" > /out/app/package.json \
+ && WORKERD=$(node -p "require('./apps/api/node_modules/workerd/package.json').version") \
+ && printf '{"private":true,"type":"module","dependencies":{"sharp":"%s","workerd":"%s"}}\n' "$SHARP" "$WORKERD" > /out/app/package.json \
  && (cd /out/app && npm install --omit=dev --no-audit --no-fund) \
  && for dir in shade/plugins/*/; do name=$(basename "$dir"); \
       if [ -d "$dir/migrations" ]; then mkdir -p "/out/plugins/$name" && cp -r "$dir/migrations" "/out/plugins/$name/"; fi; \
     done
 
-FROM node:22-alpine AS runtime
+FROM node:22-bookworm-slim AS runtime
+# workerd will not start without the system's CA certificates, which slim leaves out.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \
@@ -38,7 +46,7 @@ ENV NODE_ENV=production \
     STORAGE_LOCAL_ROOT=/app/data/uploads \
     NODE_OPTIONS=--max-old-space-size=192
 
-# server.mjs, console/ (create-admin), admin/ (the admin screens), node_modules/ (sharp).
+# server.mjs, console/ (create-admin), admin/ (the admin screens), node_modules/ (sharp, workerd).
 COPY --from=build /out/app ./
 COPY --from=build /repo/shade/platform/db/migrations ./migrations
 # Plugin migrations: PLUGINS_DIR/<name>/migrations (plugin manifests give paths relative to their folder).
@@ -50,6 +58,7 @@ VOLUME ["/app/data"]
 
 USER node
 EXPOSE 4000
+# Slim has no wget or curl: Node asks.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s \
-  CMD wget -qO- http://127.0.0.1:4000/health || exit 1
+  CMD ["node", "-e", "fetch('http://127.0.0.1:4000/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
 CMD ["node", "server.mjs"]
