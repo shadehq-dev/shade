@@ -29,7 +29,11 @@ async function previewLink(): Promise<PreviewLink> {
   return $fetch<PreviewLink>(`/api/pages/${pageId.value}/preview`, { method: 'POST', body: locale ? { locale } : {} })
 }
 
+/** Without an own website there is nothing to preview on (decision 0042). */
+const { ownSite } = usePluginSwitch()
+
 function refreshPreview() {
+  if (!ownSite.value) return
   previewLink().then((link) => {
     siteOrigin.value = new URL(link.url).origin
     previewSrc.value = link.url
@@ -166,7 +170,20 @@ async function saveBeforeRestore(): Promise<boolean> {
       />
     </template>
     <template #body>
-      <VisualPreview ref="preview" :src="previewSrc" :site-origin="siteOrigin" />
+      <VisualPreview
+        v-if="ownSite"
+        ref="preview"
+        :src="previewSrc"
+        :site-origin="siteOrigin"
+      />
+      <UEmpty
+        v-else
+        icon="i-lucide-monitor-off"
+        :title="t('pages.editor.noOwnSite.title')"
+        :description="t('pages.editor.noOwnSite.description')"
+        class="m-6"
+        data-testid="editor-no-preview"
+      />
       <EditorVersionHistory
         v-model:open="historyOpen"
         :page-id="pageId"

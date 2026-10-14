@@ -71,4 +71,20 @@ describe.skipIf(!TEST_DATABASE_URL)('frontends', () => {
     expect(listed.find(frontend => frontend.id === broken.id)?.lastDeploy).toMatchObject({ ok: false, error: 'The webhook answered 500 Internal Server Error' })
     expect(listed.find(frontend => frontend.name === 'Live')?.lastDeploy).toBeNull()
   })
+
+  it('does not call the site’s own webhook without an own website, but still the frontends’ (decision 0042)', async () => {
+    await test.db.insert(tables.settings).values({ id: 1, values: { siteName: 'Voorbeeld', siteUrl: 'https://example.org', languages: { default: 'nl', others: [] }, defaultSeo: { titleTemplate: '%s' }, deployWebhookUrl: 'https://deploy.example.test/site', ownSite: false } as never })
+      .onConflictDoUpdate({ target: tables.settings.id, set: { values: { siteName: 'Voorbeeld', siteUrl: 'https://example.org', languages: { default: 'nl', others: [] }, defaultSeo: { titleTemplate: '%s' }, deployWebhookUrl: 'https://deploy.example.test/site', ownSite: false } as never } })
+    await createFrontend(as('admin'), { name: 'App', address: 'https://app.example.org', deployWebhookUrl: 'https://deploy.example.test/app' })
+    const called: string[] = []
+    const fakeFetch = (async (url: string) => {
+      called.push(url)
+      return new Response('', { status: 200 })
+    }) as unknown as typeof fetch
+    const trigger = createDeployTrigger({ db: test.db, debounceMs: 10, fetch: fakeFetch, onError: () => {} })
+    trigger.request('Published a page', null)
+    await trigger.flush()
+    expect(called).toEqual(['https://deploy.example.test/app'])
+    expect(await test.db.select().from(tables.deploys)).toEqual([])
+  })
 })

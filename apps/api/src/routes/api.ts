@@ -185,6 +185,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .put('/uploads/:name/pages/:slug', uploadedPlugins.savePage)
     .get('', pluginCatalog.index)
     .get('/enabled', pluginCatalog.enabled)
+    .get('/switches', pluginCatalog.switches)
     .get('/backups', pluginCatalog.backups)
     .get('/backups/:id', pluginCatalog.backup)
     .delete('/backups/:id', pluginCatalog.destroyBackup)

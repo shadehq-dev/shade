@@ -66,7 +66,12 @@ export const SiteSettings = z.object({
    * The business's time zone (decision 2 of section 5): calendars' opening hours and bookings, and the days
    * analytics and retention count in.
    */
-  timeZone: TimeZone.default('Europe/Amsterdam')
+  timeZone: TimeZone.default('Europe/Amsterdam'),
+  /**
+   * Whether this instance has its own (Astro) website (decision 0042). Off: the theme, the layout, redirects, the
+   * editor's preview and the site's deploy webhook are switched off; content, the API and other frontends stay.
+   */
+  ownSite: z.boolean().default(true)
 })
 export type SiteSettings = z.infer<typeof SiteSettings>
 
@@ -90,7 +95,8 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   defaultSeo: { titleTemplate: '%s · My site', description: '', image: null },
   deployWebhookUrl: null,
   translations: {},
-  timeZone: 'Europe/Amsterdam'
+  timeZone: 'Europe/Amsterdam',
+  ownSite: true
 }
 
 export const DeployStatus = z.enum(['pending', 'sent', 'failed'])

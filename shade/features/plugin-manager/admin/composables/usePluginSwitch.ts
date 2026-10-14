@@ -1,4 +1,4 @@
-import { setPluginSwitch } from '../../../../platform/plugins/switch'
+import { setOwnSite, setPluginSwitch } from '../../../../platform/plugins/switch'
 
 /**
  * Which plugins are on, in the admin (decision 0011): sets the shared plugin switch, so `useCan` refuses the
@@ -7,14 +7,18 @@ import { setPluginSwitch } from '../../../../platform/plugins/switch'
  */
 export function usePluginSwitch() {
   const enabled = useState<string[] | null>('plugin-switch', () => null)
+  const ownSite = useState<boolean>('own-site', () => true)
   const names = (useRuntimeConfig().public.pluginNames as string[] | undefined) ?? []
 
   async function load(force = false): Promise<void> {
     if (enabled.value && !force) return
-    const list = await $fetch<string[]>('/api/plugin-catalog/enabled')
-    setPluginSwitch(names, list)
-    enabled.value = list
+    const switches = await $fetch<{ plugins: string[], ownSite: boolean }>('/api/plugin-catalog/switches')
+    setPluginSwitch(names, switches.plugins)
+    // Without an own website its features are off like a plugin (decision 0042).
+    setOwnSite(switches.ownSite)
+    ownSite.value = switches.ownSite
+    enabled.value = switches.plugins
   }
 
-  return { enabled, load, reload: () => load(true) }
+  return { enabled, ownSite, load, reload: () => load(true) }
 }

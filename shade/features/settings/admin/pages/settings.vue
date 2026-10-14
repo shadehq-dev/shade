@@ -57,6 +57,8 @@ async function onSubmit(event: FormSubmitEvent<SiteSettings>) {
   try {
     await $fetch('/api/settings', { method: 'PATCH', body: patch })
     await refresh()
+    // The theme, layout and redirects appear or go with the own website.
+    if (patch.ownSite !== undefined) await usePluginSwitch().reload()
     if (patch.languages) await reloadLanguages()
     editingWebhook.value = false
     toast.add({
@@ -128,6 +130,10 @@ async function onSubmit(event: FormSubmitEvent<SiteSettings>) {
                 :aria-label="t('settings.settings.site.timeZone')"
                 class="w-full sm:w-80"
               />
+            </UFormField>
+            <!-- Without an own website the site-only features are off (decision 0042). -->
+            <UFormField name="ownSite" :help="t('settings.settings.site.ownSiteHelp')">
+              <USwitch v-model="state.ownSite" :label="t('settings.settings.site.ownSite')" />
             </UFormField>
           </UPageCard>
 

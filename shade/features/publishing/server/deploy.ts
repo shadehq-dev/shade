@@ -66,7 +66,9 @@ export function createDeployTrigger(options: DeployTriggerOptions): DeployTrigge
   async function call(burst: string[], requestedById: string | null): Promise<void> {
     // Other frontends rebuild too (decision 0041); their outcome is kept on each frontend.
     await deployFrontends(db, fetchImpl)
-    const url = (await readSiteSettings(db)).deployWebhookUrl
+    const settings = await readSiteSettings(db)
+    // Without an own website there is nothing of SHADE's own to rebuild (decision 0042).
+    const url = settings.ownSite ? settings.deployWebhookUrl : null
     if (!url) return
     const [row] = await db.insert(tables.deploys).values({ reasons: burst, requestedById }).returning({ id: tables.deploys.id })
     let update: Partial<typeof tables.deploys.$inferInsert>
