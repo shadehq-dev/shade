@@ -1,13 +1,11 @@
 <script setup lang="ts">
-/**
- * Which language the page editor shows and edits (decision 0015), when the site has more than one; hidden languages
- * are marked. It sits above the preview, not in the top bar, which has no room for it at 1280 px.
- */
+/** The language being edited, when the site has more than one (decision 0015); hidden ones are marked. */
 const editor = useEditor()
 const { t } = useI18n()
 const { languages, load: loadLanguages, nameOf } = useLanguages()
 await loadLanguages().catch(() => null)
-const items = computed(() => {
+
+const languageItems = computed(() => {
   const site = languages.value
   if (!site?.others.length) return []
   return [
@@ -19,13 +17,12 @@ const items = computed(() => {
 
 <template>
   <USelect
-    v-if="items.length"
+    v-if="languageItems.length"
     :model-value="editor.state.value.language ?? languages?.default"
-    :items="items"
+    :items="languageItems"
     icon="i-lucide-languages"
-    size="sm"
     :aria-label="t('entries.edit.language')"
-    class="w-full max-w-36"
+    class="w-36"
     @update:model-value="editor.setLanguage($event === languages?.default ? null : String($event))"
   />
 </template>

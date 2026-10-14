@@ -144,6 +144,9 @@ async function saveBeforeRestore(): Promise<boolean> {
             :aria-label="t('pages.backToPages')"
           />
         </template>
+        <template #right>
+          <EditorLanguageSelect />
+        </template>
       </UDashboardNavbar>
     </template>
     <template #body>
@@ -163,11 +166,7 @@ async function saveBeforeRestore(): Promise<boolean> {
       />
     </template>
     <template #body>
-      <VisualPreview ref="preview" :src="previewSrc" :site-origin="siteOrigin">
-        <template #controls>
-          <EditorLanguageSelect />
-        </template>
-      </VisualPreview>
+      <VisualPreview ref="preview" :src="previewSrc" :site-origin="siteOrigin" />
       <EditorVersionHistory
         v-model:open="historyOpen"
         :page-id="pageId"
