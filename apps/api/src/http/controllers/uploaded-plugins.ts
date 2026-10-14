@@ -1,5 +1,5 @@
-import { checkPluginFile, exportUploadedPluginData, getUploadSettings, installPluginFile, removeUploadedPlugin, updateUploadSettings, validation } from '@shadecms/shade/core'
-import { InstallPluginInput, MAX_PLUGIN_FILE_BYTES, RemoveUploadedPluginInput, UploadSettings } from '@shadecms/shade/schema'
+import { checkPluginFile, exportUploadedPluginData, getUploadedPluginPage, getUploadSettings, installPluginFile, listUploadedPluginPages, removeUploadedPlugin, saveUploadedPluginPage, updateUploadSettings, validation } from '@shadecms/shade/core'
+import { InstallPluginInput, MAX_PLUGIN_FILE_BYTES, RemoveUploadedPluginInput, SaveUploadedPluginPageInput, UploadSettings } from '@shadecms/shade/schema'
 import { bodyLimit } from 'hono/body-limit'
 import * as z from 'zod'
 import type { Ctx } from '../env'
@@ -37,6 +37,11 @@ export async function remove(c: Ctx) {
   await c.var.runtime.reloadUploadedPlugins()
   return c.body(null, 204)
 }
+
+/** Admin pages described with fields (decision 0040): the sidebar's list, one page, saving it. */
+export const pages = async (c: Ctx) => c.json(await listUploadedPluginPages(c.var.ctx))
+export const page = async (c: Ctx) => c.json(await getUploadedPluginPage(c.var.ctx, param(c, 'name'), param(c, 'slug')))
+export const savePage = async (c: Ctx) => c.json(await saveUploadedPluginPage(c.var.ctx, param(c, 'name'), param(c, 'slug'), await body(c, SaveUploadedPluginPageInput)))
 
 /** The plugin's stored data as a file to save, never cached. */
 export async function exportData(c: Ctx) {

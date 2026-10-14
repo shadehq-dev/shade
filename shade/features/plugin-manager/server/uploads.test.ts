@@ -27,6 +27,7 @@ import { generatePluginKeys, signPluginFile } from './signatures'
 import { getBlock } from '../../../blocks/registry'
 import { listBlockTypes } from '../../../blocks/service'
 import { publicBlockTemplates } from '../../publishing/server/public'
+import { getUploadedPluginPage, listUploadedPluginPages, saveUploadedPluginPage } from './plugin-pages'
 
 const builtIn = definePlugin({ name: 'billing', version: '1.0.0', description: 'Sends invoices.' })
 
@@ -160,6 +161,43 @@ describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
     await refreshPluginSwitch(test.db)
     expect((await listBlockTypes(as())).find(block => block.type === 'weather.forecast-card')).toMatchObject({ fields: [{ kind: 'text', name: 'city', required: true }] })
     expect(publicBlockTemplates()['weather.forecast-card']).toEqual([expect.objectContaining({ type: 'cta', props: expect.objectContaining({ headline: 'Weather in {{city}}' }) })])
+  })
+
+  it('adds admin pages described with fields, saved into its own storage (decision 0040)', async () => {
+    await updateUploadSettings(as(), { allowUploads: true })
+    const withPage = file({
+      adminPages: [{
+        slug: 'stations',
+        title: { en: 'Weather stations', nl: 'Weerstations' },
+        icon: 'i-lucide-map-pin',
+        fields: [
+          { kind: 'text', name: 'station', label: 'Station', required: true },
+          { kind: 'number', name: 'refreshMinutes', label: 'Refresh every (minutes)', min: 5, max: 120 }
+        ]
+      }]
+    })
+    expect(await checkPluginFile(as(), withPage)).toMatchObject({ adminPages: ['Weather stations'], asksForMore: true })
+    await installPluginFile(as(), { file: withPage, confirmName: 'weather' })
+    await reload()
+
+    // Listed only while the plugin is on.
+    expect(await listUploadedPluginPages(as())).toEqual([])
+    await updatePluginSettings(as(), 'weather', { values: { apiKey: 'k-123', city: 'Utrecht' } })
+    await setPluginEnabled(as(), 'weather', { enabled: true })
+    await refreshPluginSwitch(test.db)
+    expect(await listUploadedPluginPages(as())).toEqual([{ plugin: 'weather', slug: 'stations', title: { en: 'Weather stations', nl: 'Weerstations' }, icon: 'i-lucide-map-pin' }])
+
+    expect(await getUploadedPluginPage(as(), 'weather', 'stations')).toMatchObject({ values: {}, fields: [{ name: 'station' }, { name: 'refreshMinutes' }] })
+    await expect(saveUploadedPluginPage(as(), 'weather', 'stations', { values: { station: '', refreshMinutes: 1 } })).rejects.toMatchObject({ code: 'VALIDATION' })
+    const saved = await saveUploadedPluginPage(as(), 'weather', 'stations', { values: { station: 'De Bilt', refreshMinutes: 15, sneaky: 'dropped' } })
+    expect(saved.values).toEqual({ station: 'De Bilt', refreshMinutes: 15 })
+    // The plugin reads it from its own storage.
+    expect(await sandboxCall({ db: test.db, hooks: noopHooks } as never, 'weather', 'storage.get', { key: 'admin:stations' })).toEqual({ station: 'De Bilt', refreshMinutes: 15 })
+    const audit = await test.db.select().from(tables.auditLog)
+    expect(audit.filter(entry => entry.action === 'plugins.page').at(-1)).toMatchObject({ targetId: 'weather', meta: { page: 'stations' } })
+
+    await expect(getUploadedPluginPage(as(), 'weather', 'nope')).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    await expect(getUploadedPluginPage(as('editor'), 'weather', 'stations')).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
 
   it('installs a plugin signed with a trusted key while uploads are off, and warns when an update loses it (decision 0040)', async () => {

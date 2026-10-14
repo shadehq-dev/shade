@@ -217,9 +217,16 @@ function parsePluginFile(file: unknown): PluginFile {
 function consentOf(file: PluginFile, installed: UploadedRow | undefined, signature: PluginSignatureStatus): PluginConsent {
   const hosts = file.network?.hosts ?? []
   const before = installed
-    ? { version: installed.version, capabilities: installed.manifest.capabilities, hosts: installed.manifest.network?.hosts ?? [], blocks: (installed.manifest.blocks ?? []).map(block => block.label) }
+    ? {
+        version: installed.version,
+        capabilities: installed.manifest.capabilities,
+        hosts: installed.manifest.network?.hosts ?? [],
+        blocks: (installed.manifest.blocks ?? []).map(block => block.label),
+        adminPages: (installed.manifest.adminPages ?? []).map(page => page.title.en)
+      }
     : null
   const blocks = file.blocks.map(block => block.label)
+  const adminPages = file.adminPages.map(page => page.title.en)
   return {
     name: file.name,
     version: file.version,
@@ -230,9 +237,10 @@ function consentOf(file: PluginFile, installed: UploadedRow | undefined, signatu
     routes: file.routes.map(route => ({ method: route.method, path: route.path, auth: route.auth })),
     hooks: file.hooks,
     blocks,
+    adminPages,
     installed: before,
     asksForMore: !before || file.capabilities.some(capability => !before.capabilities.includes(capability)) || hosts.some(host => !before.hosts.includes(host))
-      || blocks.some(block => !before.blocks.includes(block)),
+      || blocks.some(block => !before.blocks.includes(block)) || adminPages.some(page => !before.adminPages.includes(page)),
     signature,
     losesSignature: !!installed?.signedBy && (signature.status !== 'trusted' || signature.key !== installed.signedBy)
   }

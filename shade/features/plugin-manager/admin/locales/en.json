@@ -112,13 +112,20 @@
         "signed": "Signed by {key}, a key this instance trusts. That says who made it, not what it may do: check what it asks for below.",
         "unknownKey": "Signed with a key this instance does not trust ({key}), so it counts as unsigned. Nobody has checked this plugin's code. Install it only if you trust where it comes from.",
         "losesSignature": "The installed version was signed with a trusted key, and this file is not. Install it only if you know why.",
-        "blocks": "Add blocks for editors, made of SHADE's own blocks: {names}"
+        "blocks": "Add blocks for editors, made of SHADE's own blocks: {names}",
+        "adminPages": "Add pages for admins, forms SHADE shows: {names}"
       },
       "confirmName": "Type {name} to confirm",
       "stopped": "Stopped by SHADE because it used too much CPU or memory. Switch it on again once it is fixed.",
       "signedOnly": "Uploads are off, but plugins signed with a key this instance trusts can be installed ({keys}).",
       "uploadSigned": "Upload a signed plugin",
-      "signedBy": "Signed by {key}"
+      "signedBy": "Signed by {key}",
+      "page": {
+        "save": "Save",
+        "saved": "Saved",
+        "saveFailed": "Could not save",
+        "note": "A page of the uploaded {plugin} plugin. What you save here is used by the plugin."
+      }
     }
   }
 }

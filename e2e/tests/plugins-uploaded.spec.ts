@@ -123,3 +123,45 @@ test('installs a plugin signed with a trusted key while uploads are off', async 
   await remove.getByRole('button', { name: 'Remove' }).click()
   await expect(card).toHaveCount(0)
 })
+
+/*
+ * Admin pages described with fields (decision 0040): an uploaded plugin's page in the sidebar, a form SHADE renders;
+ * what is saved lands in the plugin's own storage.
+ */
+test('shows the admin page of an uploaded plugin and keeps what is saved for the plugin', async ({ page }) => {
+  const plugin = {
+    format: 1,
+    name: 'stations',
+    version: '1.0.0',
+    description: 'Weather stations',
+    adminPages: [{
+      slug: 'settings',
+      title: { en: 'Weather stations', nl: 'Weerstations' },
+      icon: 'i-lucide-map-pin',
+      fields: [{ kind: 'text', name: 'station', label: 'Station', required: true }]
+    }],
+    code: 'export default { fetch() { return Response.json({}) } }'
+  }
+  await page.request.post('/api/plugin-catalog/stations/turn-off', { data: { confirm: 'stations' } })
+  await page.request.post('/api/plugin-catalog/uploads/stations/remove', { data: { confirmName: 'stations' } })
+  await page.request.put('/api/plugin-catalog/uploads/settings', { data: { allowUploads: true } })
+  expect((await page.request.post('/api/plugin-catalog/uploads', { data: { file: plugin, confirmName: 'stations' } })).status()).toBe(201)
+  expect((await page.request.put('/api/plugin-catalog/stations/enabled', { data: { enabled: true } })).ok()).toBe(true)
+
+  await page.goto('/plugins')
+  await page.getByRole('navigation').getByRole('link', { name: 'Weather stations' }).click()
+  await expect(page).toHaveURL(/\/plugin-pages\/stations\/settings$/)
+  const form = page.getByTestId('plugin-page')
+  await form.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('Could not save', { exact: true })).toBeVisible()
+  await form.getByLabel('Station').fill('De Bilt')
+  await form.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible()
+
+  const stored = await (await page.request.get('/api/plugin-catalog/uploads/stations/export')).json() as { data: Record<string, unknown> }
+  expect(stored.data['admin:settings']).toEqual({ station: 'De Bilt' })
+
+  await page.request.post('/api/plugin-catalog/stations/turn-off', { data: { confirm: 'stations' } })
+  await page.request.post('/api/plugin-catalog/uploads/stations/remove', { data: { confirmName: 'stations' } })
+  await page.request.put('/api/plugin-catalog/uploads/settings', { data: { allowUploads: false } })
+})
