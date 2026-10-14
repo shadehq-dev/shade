@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import type { DropdownMenuItem } from '@nuxt/ui'
 import type { AutosaveStatus } from '../composables/useEditor'
 
-/** Top bar of the visual editor: history, autosave state, page actions. */
+/** Top bar of the visual editor: undo and redo, autosave state, page actions. The language select is in the outline's bar. */
 defineProps<{
   title: string
   hasUnpublishedChanges: boolean
@@ -19,8 +20,13 @@ const editor = useEditor()
 const can = useCan()
 /** Pending changes are saved before a review request; false when saving failed. */
 const saveFirst = async () => !editor.state.value.dirty || await editor.save()
-
 const { t } = useI18n()
+
+/** Below 2xl the middle panel is too narrow for every button (1280px wide with a language select): these go in a menu. */
+const moreActions = computed<DropdownMenuItem[]>(() => [
+  { label: t('pages.editor.toolbar.history'), icon: 'i-lucide-history', onSelect: () => emit('history') },
+  { label: t('pages.editor.toolbar.preview'), icon: 'i-lucide-external-link', onSelect: () => emit('preview') }
+])
 
 const autosaveLabel = computed<Record<AutosaveStatus, { label: string, class: string, icon: string }>>(() => ({
   idle: { label: t('pages.editor.autosave.idle'), class: 'text-muted', icon: 'i-lucide-circle' },
@@ -112,6 +118,7 @@ async function copyMine() {
         color="neutral"
         variant="ghost"
         :aria-label="t('pages.editor.toolbar.history')"
+        class="hidden 2xl:inline-flex"
         @click="emit('history')"
       />
       <UTooltip :text="t('pages.editor.toolbar.preview')">
@@ -120,6 +127,7 @@ async function copyMine() {
           color="neutral"
           variant="ghost"
           :aria-label="t('pages.editor.toolbar.preview')"
+          class="hidden 2xl:inline-flex"
           @click="emit('preview')"
         />
       </UTooltip>
@@ -136,6 +144,15 @@ async function copyMine() {
         collection="pages"
         :save="saveFirst"
       />
+      <UDropdownMenu :items="moreActions" :content="{ align: 'end' }">
+        <UButton
+          icon="i-lucide-ellipsis-vertical"
+          color="neutral"
+          variant="ghost"
+          :aria-label="t('common.actions.moreActions')"
+          class="2xl:hidden"
+        />
+      </UDropdownMenu>
     </template>
   </UDashboardNavbar>
 
