@@ -99,8 +99,10 @@ Node, Bun or Workers. The 0002 record never compared the two (Hono was simply th
 
 ## Order
 Before roadmap step 14.1, after the plugin SDK:
-1. `apps/api` with the layout above, its tests green, both dev servers running.
-2. `apps/admin` as static files served by the API; the Dockerfile, compose files and the Docker image tests.
+1. `apps/api` with the layout above and its tests green. It runs on its own (`pnpm --filter @shadecms/api dev`);
+   until step 2 the admin's Nuxt server still mounts it, so the image and the browser tests stay as they are.
+2. `apps/admin` as static files served by the API; both dev servers from `pnpm dev`; the Dockerfile, compose files
+   and the Docker image tests.
 3. `features/plugins` renamed to `features/plugin-manager` (0031, point 4).
 
 ## Revisit when

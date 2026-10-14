@@ -227,7 +227,7 @@ export function validatePlugin(plugin: ShadePlugin): void {
  * 4. Permissions: `registerActions(name, permissions.actions, permissions.grants)`.
  * 5. Blocks: `registerBlock` for each definition (the site registers the Astro components itself).
  *    Collections contributed by plugins are registered with the content model at API startup
- *    (apps/admin/server/app/content.ts), not here — their tables come from the generator like any collection.
+ *    (apps/api/src/bootstrap/content.ts), not here — their tables come from the generator like any collection.
  * 6. Routes: build the route table (the API dispatches `/api/plugins/<name>/*` and `/api/visitor/<name>/*`).
  * 7. MCP: `[...MCP_TOOLS, ...safe-for-ai plugin tools]`.
  * 8. Hooks: `createHookRunner(plugins, onHookError)`.

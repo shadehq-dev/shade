@@ -4,7 +4,7 @@ import type { DbOrTx } from '../db'
 import { idempotencyKeys, rateLimits } from './protection.sql'
 
 /*
- * Request protection the API applies around routes (apps/admin/server/app/http/protection.ts): rate limits,
+ * Request protection the API applies around routes (apps/api/src/http/middleware/protection.ts): rate limits,
  * idempotency keys and webhook signatures. Storage is Postgres so limits and replays hold across API processes.
  */
 

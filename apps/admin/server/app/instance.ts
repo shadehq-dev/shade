@@ -1,10 +1,10 @@
-import { runMigrations } from '@shadecms/shade/db'
+import { createApp, createRuntime, loadConfig, start, type AppEnv, type Config, type Runtime } from '@shadecms/api'
 import type { Hono } from 'hono'
-import { createApp } from './app'
-import { loadConfig, type Config } from './config'
-import { registerContentModel } from './content'
-import type { AppEnv } from './http/env'
-import { createRuntime, type Runtime } from './runtime'
+
+/*
+ * For now the admin's Nuxt server mounts the API (apps/api), as before. Decision 0033, step 2 removes this: the API
+ * serves the admin's built files itself and Nuxt keeps no server code.
+ */
 
 export interface Shade {
   config: Config
@@ -27,22 +27,6 @@ export function useShade(): Shade {
   const ready = start(runtime)
   instance = { config, runtime, app: createApp(runtime), ready }
   return instance
-}
-
-/**
- * Start-up, before the first request is served: core migrations (admin role, MIGRATE_ON_START), then the modules
- * (their own migrations, permissions, blocks, routes), then the content model, which may use module blocks.
- * Module jobs start last, on the admin role.
- */
-async function start(runtime: Runtime): Promise<void> {
-  const { config } = runtime
-  if (config.MIGRATE_ON_START && config.serveAdmin) {
-    console.info(`[shade] applying migrations from ${config.MIGRATIONS_DIR}`)
-    await runMigrations(runtime.db, config.MIGRATIONS_DIR)
-  }
-  await runtime.plugins()
-  registerContentModel()
-  await runtime.startJobs()
 }
 
 /** Passes a Nitro request to the Hono app, with the Node request and response as Hono's bindings. */

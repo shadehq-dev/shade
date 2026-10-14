@@ -1,0 +1,186 @@
+import type { Hono } from 'hono'
+import type { Config } from '../config'
+import * as ai from '../http/controllers/ai'
+import * as auth from '../http/controllers/auth'
+import * as collections from '../http/controllers/collections'
+import * as deploys from '../http/controllers/deploys'
+import * as email from '../http/controllers/email'
+import * as forms from '../http/controllers/forms'
+import * as media from '../http/controllers/media'
+import * as pages from '../http/controllers/pages'
+import * as payments from '../http/controllers/payments'
+import * as pluginCatalog from '../http/controllers/plugin-catalog'
+import { pluginDispatcher } from '../http/controllers/plugins'
+import * as privacy from '../http/controllers/privacy'
+import * as redirects from '../http/controllers/redirects'
+import * as retention from '../http/controllers/retention'
+import * as settings from '../http/controllers/settings'
+import * as analytics from '../http/controllers/analytics'
+import * as users from '../http/controllers/users'
+import * as visitors from '../http/controllers/visitors'
+import type { AppEnv } from '../http/env'
+import { withSession } from '../http/middleware/auth'
+import { defaultBodyLimit } from '../http/middleware/body-limit'
+import { sameOrigin } from '../http/middleware/origin'
+import { routes } from '../http/router'
+
+/**
+ * The editors' API (admin role): the admin screens call these with the session cookie. Changes sent from another
+ * site are refused first (CSRF, login CSRF), then `ctx` is set from the session; services decide what a missing
+ * actor may do (sign-in accepts it, everything else answers 401). Every group starts with the body size limit.
+ */
+export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
+  const limit = defaultBodyLimit(config)
+  const browser = sameOrigin({ origin: config.PUBLIC_URL })
+  const api = routes(app, { prefix: '/api', middleware: [limit, browser, withSession()] })
+
+  // Signing in and the editor's own account.
+  api.post('/auth/login', auth.login)
+    .post('/auth/two-factor', auth.twoFactor)
+    .post('/auth/forgot-password', auth.forgotPassword)
+    .post('/auth/reset-password', auth.resetPassword)
+    .post('/auth/confirm-email', auth.confirmEmail)
+    .post('/auth/logout', auth.logout)
+    .get('/auth/me', auth.me)
+    .on(['GET', 'POST'], '/auth/*', auth.betterAuth)
+    .put('/account/locale', auth.setLocale)
+    .patch('/account/profile', auth.updateProfile)
+    .post('/account/email', auth.changeEmail)
+    .post('/account/password', auth.updatePassword)
+    .post('/account/two-factor/start', auth.startTwoFactorSetup)
+    .post('/account/two-factor/confirm', auth.confirmTwoFactorSetup)
+    .post('/account/two-factor/disable', auth.disableTwoFactorSetup)
+
+  // Editors, API tokens and the audit log.
+  api.get('/users', users.index)
+    .post('/users', users.store)
+    .patch('/users/:id', users.update)
+    .delete('/users/:id', users.destroy)
+    .post('/users/:id/invite', users.invite)
+    .post('/users/:id/reset-two-factor', users.resetTwoFactorFor)
+    .get('/tokens', users.tokens)
+    .post('/tokens', users.storeToken)
+    .delete('/tokens/:id', users.revokeToken)
+    .get('/audit', users.audit)
+    .get('/audit/actions', users.auditActions)
+
+  // Theme, settings, languages, previews of the theme and the layout, data sources, block types.
+  api.get('/theme', settings.theme)
+    .put('/theme', settings.updateThemeTokens)
+    .get('/theme/css', settings.css)
+    .put('/theme/css', settings.updateCss)
+    .post('/theme/preview', settings.themePreview)
+    .post('/layout/preview', settings.layoutPreview)
+    .get('/settings', settings.show)
+    .get('/settings/public', settings.publicSettings)
+    .patch('/settings', settings.update)
+    .get('/languages', settings.languages)
+    .get('/data-sources', settings.dataSources)
+    .get('/blocks', pages.blockTypes)
+
+  // Deploys and AI changes.
+  api.get('/deploys', deploys.index)
+    .post('/deploys', deploys.store)
+    .get('/ai-changes', ai.changes)
+    .post('/ai-changes/:versionId/revert', ai.revert)
+
+  api.group({ prefix: '/pages' }, group => group
+    .get('', pages.index)
+    .post('', pages.store)
+    .get('/:id', pages.show)
+    .patch('/:id', pages.update)
+    .delete('/:id', pages.destroy)
+    .put('/:id/draft', pages.saveDraftVersion)
+    .post('/:id/publish', pages.publish)
+    .post('/:id/unpublish', pages.unpublish)
+    .post('/:id/preview', pages.preview)
+    .get('/:id/versions', pages.versions)
+    .get('/:id/versions/:versionId', pages.version)
+    .post('/:id/versions/:versionId/restore', pages.restoreVersion))
+
+  api.group({ prefix: '/media' }, group => group
+    .get('', media.index)
+    .get('/:id', media.show)
+    .patch('/:id', media.update)
+    .delete('/:id', media.destroy)
+    .get('/:id/usage', media.usage)
+    .post('/:id/crop', media.crop))
+
+  // The uploads: the same checks, with their own larger size limits instead of the default one.
+  routes(app, { prefix: '/api/media', middleware: [browser, withSession()] })
+    .post('', media.uploadLimit, media.store)
+    .post('/:id/replace', media.replaceLimit, media.replace)
+
+  api.group({ prefix: '/collections/:slug' }, group => group
+    .get('', collections.index)
+    .post('', collections.store)
+    .get('/singleton', collections.singleton)
+    .get('/:id', collections.show)
+    .put('/:id', collections.update)
+    .delete('/:id', collections.destroy)
+    .post('/:id/publish', collections.publish)
+    .post('/:id/unpublish', collections.unpublish)
+    .get('/:id/versions', collections.versions)
+    .get('/:id/versions/:versionId', collections.version)
+    .post('/:id/versions/:versionId/restore', collections.restoreVersion))
+
+  api.group({ prefix: '/plugin-catalog' }, group => group
+    .get('', pluginCatalog.index)
+    .get('/enabled', pluginCatalog.enabled)
+    .get('/backups', pluginCatalog.backups)
+    .get('/backups/:id', pluginCatalog.backup)
+    .delete('/backups/:id', pluginCatalog.destroyBackup)
+    .put('/:name/enabled', pluginCatalog.setEnabled)
+    .put('/:name/settings', pluginCatalog.updateSettings)
+    .get('/:name/impact', pluginCatalog.impact)
+    .post('/:name/turn-off', pluginCatalog.turnOff)
+    .get('/:name/export', pluginCatalog.exportData)
+    .post('/:name/uninstall', pluginCatalog.uninstall))
+
+  api.get('/redirects', redirects.index)
+    .post('/redirects', redirects.store)
+    .delete('/redirects/:id', redirects.destroy)
+
+  api.get('/email/settings', email.settings)
+    .put('/email/settings', email.updateSettings)
+    .post('/email/test', email.test)
+    .get('/email/log', email.log)
+
+  api.get('/payments/settings', payments.settings)
+    .put('/payments/settings', payments.updateSettings)
+    .get('/payments', payments.index)
+
+  api.group({ prefix: '/visitors' }, group => group
+    .get('/settings', visitors.settings)
+    .put('/settings', visitors.updateSettings)
+    .get('', visitors.index)
+    .patch('/:id', visitors.update)
+    .post('/:id/resend-confirmation', visitors.resendConfirmation)
+    .post('/:id/sign-out', visitors.signOut)
+    .delete('/:id', visitors.destroy))
+
+  api.group({ prefix: '/forms' }, group => group
+    .get('/submissions/unread-count', forms.unreadCount)
+    .get('/submission-forms', forms.forms)
+    .delete('/:id/submissions', forms.destroyAll)
+    .put('/:id/submissions/:submission/read', forms.mark)
+    .get('/:id/submissions', forms.submissions)
+    .get('/:id/submissions.csv', forms.exportCsv)
+    .delete('/:id/submissions/:submission', forms.destroy))
+
+  api.get('/analytics', analytics.index)
+    .put('/analytics/settings', analytics.updateSettings)
+
+  api.get('/retention', retention.show)
+    .put('/retention', retention.update)
+    .get('/retention/preview', retention.preview)
+    .post('/retention/run', retention.run)
+
+  api.post('/privacy/find', privacy.find)
+    .post('/privacy/erase', privacy.erase)
+
+  // The plugins' editor and token routes (`auth: 'session' | 'token'`): each route decides its own authentication,
+  // so only the same-origin check runs here.
+  routes(app, { prefix: '/api/plugins', middleware: [limit, browser] })
+    .on(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], '/:name/*', pluginDispatcher(['session', 'token'], '/api/plugins'))
+}

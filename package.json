@@ -7,7 +7,7 @@
     "node": ">=22.12.0"
   },
   "scripts": {
-    "dev": "docker compose up -d --wait postgres && pnpm --parallel --filter \"./apps/*\" dev",
+    "dev": "docker compose up -d --wait postgres && pnpm --parallel --filter \"./apps/*\" --filter \"!@shadecms/api\" dev",
     "build": "pnpm --recursive --filter \"./apps/*\" build",
     "typecheck": "pnpm --recursive --no-bail typecheck",
     "lint": "eslint . && pnpm --filter @shadecms/admin lint",
@@ -16,8 +16,9 @@
     "test:e2e": "pnpm --filter @shadecms/admin build && pnpm --filter @shadecms/e2e test",
     "db:generate": "pnpm --filter @shadecms/shade db:generate",
     "db:migrate": "pnpm --filter @shadecms/shade db:migrate",
-    "db:collections": "pnpm --filter @shadecms/admin collections:generate",
-    "test:site": "pnpm --filter @shadecms/admin build && pnpm --filter @shadecms/e2e test:site"
+    "db:collections": "pnpm --filter @shadecms/api collections:generate",
+    "test:site": "pnpm --filter @shadecms/admin build && pnpm --filter @shadecms/e2e test:site",
+    "create-admin": "pnpm --filter @shadecms/api create-admin"
   },
   "devDependencies": {
     "@nuxt/eslint-config": "^1.17.0",

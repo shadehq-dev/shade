@@ -1,0 +1,33 @@
+import { serveStatic } from '@hono/node-server/serve-static'
+import type { MiddlewareHandler } from 'hono'
+import type { Config } from '../../config'
+import type { AppEnv } from '../env'
+
+/** Only these extensions are ever served from the upload folder (the formats media can produce). */
+const ALLOWED_EXTENSIONS = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'gif', 'pdf', 'woff2'])
+
+/*
+ * /uploads/* (routes/web.ts) — files of the local storage driver, for the admin (thumbnails) and the site's /preview,
+ * which runs on the site's origin: they are sent with `Cross-Origin-Resource-Policy: cross-origin` (bootstrap/app.ts;
+ * the rest of the app is same-origin). The published site does not use these URLs: its build copies the images.
+ * Absent with the S3 driver (files come from the bucket).
+ */
+
+/** Refuses other extensions, and sets the caching and security headers on what is served. */
+export const headers: MiddlewareHandler<AppEnv> = async (c, next) => {
+  const extension = c.req.path.split('.').pop()?.toLowerCase() ?? ''
+  if (!ALLOWED_EXTENSIONS.has(extension)) return c.notFound()
+  await next()
+  c.header('cache-control', 'public, max-age=31536000, immutable')
+  c.header('x-content-type-options', 'nosniff')
+  // Images need nothing; a PDF needs the browser's viewer, which `default-src 'none'` would block.
+  if (extension !== 'pdf') c.header('content-security-policy', 'default-src \'none\'')
+  // A browser loads a web font from another origin only with CORS: the site's /preview loads the theme's fonts here.
+  if (extension === 'woff2') c.header('access-control-allow-origin', '*')
+}
+
+/** The files themselves, from STORAGE_LOCAL_ROOT. */
+export const files = (config: Config): MiddlewareHandler<AppEnv> => serveStatic({
+  root: config.STORAGE_LOCAL_ROOT,
+  rewriteRequestPath: path => path.replace(/^\/uploads/, '')
+})

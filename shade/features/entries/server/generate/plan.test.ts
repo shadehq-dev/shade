@@ -159,7 +159,7 @@ describe('planCollection — system columns and versions', () => {
 })
 
 // The golden test (the generated schema matches the whole content model, plugins' collections included) lives in
-// apps/admin/scripts/collections.test.ts: core never imports plugins (decision 0009).
+// apps/api/src/console/collections.test.ts: core never imports plugins (decision 0009).
 describe('renderDrizzleSchema', () => {
   const builtins = () => renderDrizzleSchema([pagesCollection, navigationCollection, footerCollection, postsCollection, formsCollection].map(planCollection))
 
