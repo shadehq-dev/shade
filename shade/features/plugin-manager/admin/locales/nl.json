@@ -110,7 +110,8 @@
         "install": "Installeren",
         "update": "Bijwerken"
       },
-      "confirmName": "Typ {name} om te bevestigen"
+      "confirmName": "Typ {name} om te bevestigen",
+      "stopped": "Gestopt door SHADE omdat de plugin te veel processorkracht of geheugen gebruikte. Zet hem weer aan als het is opgelost."
     }
   }
 }

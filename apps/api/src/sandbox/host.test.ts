@@ -2,7 +2,7 @@ import { noopHooks } from '@shadecms/shade/core'
 import { tables } from '@shadecms/shade/db'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadecms/shade/db/testing'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { SandboxHost } from './host'
+import { configOf, overLimit, SandboxHost, type ProcessUsage } from './host'
 
 /*
  * The sandbox for real (decision 0034): workerd runs a plugin, which reaches SHADE only through the bridge. The
@@ -50,6 +50,9 @@ describe.skipIf(!TEST_DATABASE_URL)('the sandbox', () => {
   let test: TestDatabase
   let host: SandboxHost
   const seen: string[] = []
+  /** What the watchdog reads per process id; nothing by default, so it does not interfere. */
+  const usage = new Map<number, ProcessUsage>()
+  const stopped: [string, string][] = []
 
   beforeAll(async () => {
     test = await createTestDatabase()
@@ -64,7 +67,11 @@ describe.skipIf(!TEST_DATABASE_URL)('the sandbox', () => {
       fetch: async (target) => {
         seen.push(String(target))
         return new Response('fine', { status: 200, headers: { 'content-type': 'text/plain' } })
-      }
+      },
+      sampler: pid => usage.get(pid) ?? null,
+      // Rounds are run by hand below.
+      watchIntervalMs: 3_600_000,
+      onLimit: (plugin, reason) => void stopped.push([plugin, reason])
     })
     await host.sync([{ name: 'counter', code: CODE }])
   }, 60_000)
@@ -110,9 +117,44 @@ describe.skipIf(!TEST_DATABASE_URL)('the sandbox', () => {
     expect(heard?.value).toEqual({ hook: 'onPublish', payload: { pageId: 'p1', slug: 'about' } })
   })
 
+  it('runs each plugin in its own process, and the watchdog stops one that uses too much CPU (decision 0040)', async () => {
+    await host.sync([{ name: 'counter', code: CODE }, { name: 'busy', code: CODE }])
+    const pids = host.pids
+    expect(pids.counter).toBeTruthy()
+    expect(pids.busy).toBeTruthy()
+    expect(pids.counter).not.toBe(pids.busy)
+
+    // A minute of samples: busy uses a whole core, counter almost nothing.
+    const start = Date.now()
+    for (let i = 0; i < 12; i++) {
+      usage.set(pids.busy!, { cpuMs: i * 5_000, rssBytes: 50 * 1024 * 1024 })
+      usage.set(pids.counter!, { cpuMs: i * 10, rssBytes: 50 * 1024 * 1024 })
+      await host.check(start + i * 5_000)
+    }
+    expect(host.plugins).toEqual(['counter'])
+    expect(stopped).toEqual([['busy', 'it used 100% CPU for a minute (the limit is 50%)']])
+    expect((await host.route('busy', { method: 'GET', path: '/count', query: {}, headers: {}, actor: null })).status).toBe(503)
+    expect((await call('/count')).status).toBe(200)
+  })
+
   it('stops the plugin when it is no longer on', async () => {
     await host.sync([])
     expect(host.plugins).toEqual([])
     expect((await call('/count')).status).toBe(503)
+  })
+})
+
+describe('sandbox limits (decision 0040)', () => {
+  it('caps the V8 heap of each plugin process', () => {
+    expect(configOf(4000, { name: 'counter', port: 5000, token: 't' }, '2026-10-14', 128)).toContain('v8Flags = [ "--max-old-space-size=128" ]')
+  })
+
+  it('averages CPU over the window and checks resident memory at once', () => {
+    const limits = { memoryMb: 128, cpuPercent: 50 }
+    const samples = (perSample: number) => Array.from({ length: 12 }, (_, i) => ({ at: i * 5_000, cpuMs: i * perSample }))
+    expect(overLimit(samples(2_000), 0, limits)).toBeNull()
+    expect(overLimit(samples(3_000), 0, limits)).toBe('it used 60% CPU for a minute (the limit is 50%)')
+    expect(overLimit(samples(5_000).slice(0, 5), 0, limits)).toBeNull()
+    expect(overLimit([], 300 * 1024 * 1024, limits)).toBe('it used more than 256 MB of memory')
   })
 })

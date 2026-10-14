@@ -14,6 +14,7 @@ import { getPublicEntry, listPublicEntries } from '../../entries/server/collecti
 import { getCollection } from '../../entries/shared'
 import type { FieldDescriptor } from '../../entries/shared/fields'
 import { getPublicPage, listPublicPages } from '../../publishing/server/public'
+import { switchPlugin } from './plugins'
 import {
   InstallPluginInput,
   PluginFile,
@@ -74,7 +75,7 @@ function hookPayload(hook: SandboxHook, payload: unknown): unknown {
 const publicCollection = (collection: string | undefined) => !!collection && !!getCollection(collection)?.publicApi
 
 /** The catalog entry for an uploaded plugin: its settings, its routes passed to the sandbox, its hooks. */
-export function uploadedPluginOf(row: Pick<UploadedRow, 'name' | 'version' | 'manifest' | 'createdAt'>, sandbox: SandboxCaller): ShadePlugin {
+export function uploadedPluginOf(row: Pick<UploadedRow, 'name' | 'version' | 'manifest' | 'createdAt'> & { stoppedReason?: string | null }, sandbox: SandboxCaller): ShadePlugin {
   const { manifest } = row
   const routes: PluginRoute[] = manifest.routes.map(route => ({
     method: route.method,
@@ -120,8 +121,24 @@ export function uploadedPluginOf(row: Pick<UploadedRow, 'name' | 'version' | 'ma
     ...(manifest.settings?.fields.length ? { settings: { fields: manifest.settings.fields as unknown as FieldDescriptor[], secrets: manifest.settings.secrets } } : {}),
     ...(routes.length ? { server: { routes } } : {}),
     hooks,
-    sandbox: { author: manifest.author ?? null, capabilities: manifest.capabilities, hosts: manifest.network?.hosts ?? [], installedAt: row.createdAt.toISOString() }
+    sandbox: { author: manifest.author ?? null, capabilities: manifest.capabilities, hosts: manifest.network?.hosts ?? [], installedAt: row.createdAt.toISOString(), stoppedReason: row.stoppedReason ?? null }
   }
+}
+
+/**
+ * Switches an uploaded plugin off because the sandbox's watchdog stopped it (decision 0040), and keeps the reason for
+ * the Plugins screen. Run by the system (the API process that saw it), not by an editor: no permission of its own.
+ * Audit `plugins.limit`, next to the switch's own `plugins.disable`.
+ */
+export async function stopUploadedPlugin(ctx: ServiceContext, name: string, reason: string): Promise<void> {
+  const system = Object.create(ctx, { actor: { value: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Sandbox' } }, via: { value: 'cli' } }) as ServiceContext
+  const t = tables.uploadedPlugins
+  const [row] = await ctx.db.select({ name: t.name }).from(t).where(eq(t.name, name))
+  if (!row) throw notFound('Plugin not found')
+  await switchPlugin(system, name, false, { reason }, async (tx) => {
+    await tx.update(t).set({ stoppedReason: reason, updatedAt: new Date() }).where(eq(t.name, name))
+    await recordAudit(tx, system, { action: 'plugins.limit', targetType: 'plugin', targetId: name, summary: `Stopped the uploaded plugin ${name}: ${reason}`, meta: { reason } })
+  })
 }
 
 // ── Reading and checking ────────────────────────────────────────────────────────────────────────────────────

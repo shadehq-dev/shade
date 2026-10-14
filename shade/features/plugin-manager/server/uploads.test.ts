@@ -17,6 +17,7 @@ import {
   listUploadedPluginRows,
   removeUploadedPlugin,
   sandboxCall,
+  stopUploadedPlugin,
   updateUploadSettings,
   uploadedPluginOf,
   uploadedPluginsVersion
@@ -123,6 +124,32 @@ describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
     expect((await listPlugins(as())).find(plugin => plugin.name === 'weather')?.enabled).toBe(true)
     const audit = await test.db.select().from(tables.auditLog)
     expect(audit.find(entry => entry.action === 'plugins.install')?.meta).toMatchObject({ version: '1.0.0', capabilities: ['network:request'], hosts: ['api.open-meteo.com'] })
+  })
+
+  it('is switched off with the reason when the sandbox stops it, and switching it on clears that (decision 0040)', async () => {
+    await updateUploadSettings(as(), { allowUploads: true })
+    await installPluginFile(as(), { file: file(), confirmName: 'weather' })
+    await reload()
+    await updatePluginSettings(as(), 'weather', { values: { apiKey: 'k-123', city: 'Utrecht' } })
+    await setPluginEnabled(as(), 'weather', { enabled: true })
+
+    const before = await uploadedPluginsVersion(test.db)
+    await stopUploadedPlugin(as(), 'weather', 'it used 90% CPU for a minute (the limit is 50%)')
+    // Other processes see the change and reload.
+    expect(await uploadedPluginsVersion(test.db)).not.toBe(before)
+    await reload()
+    expect((await listPlugins(as())).find(plugin => plugin.name === 'weather')).toMatchObject({
+      enabled: false,
+      uploaded: { stoppedReason: 'it used 90% CPU for a minute (the limit is 50%)' }
+    })
+    const audit = await test.db.select().from(tables.auditLog)
+    expect(audit.find(entry => entry.action === 'plugins.limit')).toMatchObject({ targetId: 'weather', meta: { reason: 'it used 90% CPU for a minute (the limit is 50%)' } })
+    expect(audit.map(entry => entry.action)).toContain('plugins.disable')
+
+    await setPluginEnabled(as(), 'weather', { enabled: true })
+    await reload()
+    expect((await listPlugins(as())).find(plugin => plugin.name === 'weather')).toMatchObject({ enabled: true, uploaded: { stoppedReason: null } })
+    await expect(stopUploadedPlugin(as(), 'nonexistent', 'x')).rejects.toMatchObject({ code: 'NOT_FOUND' })
   })
 
   it('asks again when an update asks for more, and keeps the switch and settings', async () => {

@@ -246,6 +246,13 @@
       "when": 1792003825212,
       "tag": "0034_releases",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1792008049614,
+      "tag": "0035_uploaded_plugin_stopped",
+      "breakpoints": true
     }
   ]
 }

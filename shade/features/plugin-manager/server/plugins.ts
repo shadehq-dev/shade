@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { ServiceContext } from '../../../platform/context'
 import { tables, type DbOrTx } from '../../../platform/db'
@@ -88,7 +88,7 @@ function infoOf(plugin: ShadePlugin, all: Map<string, PluginRow>, data: boolean,
         }
       : null,
     uploaded: plugin.sandbox
-      ? { author: plugin.sandbox.author, capabilities: [...plugin.sandbox.capabilities] as UploadedPluginInfo['capabilities'], hosts: [...plugin.sandbox.hosts], installedAt: plugin.sandbox.installedAt }
+      ? { author: plugin.sandbox.author, capabilities: [...plugin.sandbox.capabilities] as UploadedPluginInfo['capabilities'], hosts: [...plugin.sandbox.hosts], installedAt: plugin.sandbox.installedAt, stoppedReason: plugin.sandbox.stoppedReason ?? null }
       : null
   }
 }
@@ -118,8 +118,12 @@ export async function setPluginEnabled(ctx: ServiceContext, name: string, input:
   assertCan(ctx.actor, 'plugins.manage')
   const { enabled } = parseInput(SetPluginEnabledInput, input)
   const plugin = pluginNamed(name)
-  if (enabled) await switchPlugin(ctx, name, true)
-  else await turnOffPlugin(ctx, name, { blocks: 'hide' })
+  // Switching an uploaded plugin on again clears why the sandbox stopped it (decision 0040).
+  if (enabled) {
+    await switchPlugin(ctx, name, true, undefined, async (tx) => {
+      await tx.update(tables.uploadedPlugins).set({ stoppedReason: null }).where(and(eq(tables.uploadedPlugins.name, name), isNotNull(tables.uploadedPlugins.stoppedReason)))
+    })
+  } else await turnOffPlugin(ctx, name, { blocks: 'hide' })
   return infoOf(plugin, await rows(ctx.db), await holdsData(ctx.db, plugin), await readyServices(ctx.db))
 }
 
