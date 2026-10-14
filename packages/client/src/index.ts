@@ -1,0 +1,17 @@
+/**
+ * `@shadecms/client`: SHADE for a site in any framework (decision 0042). Framework-free: the framework packages
+ * (`@shadecms/astro`, `@shadecms/next`, `@shadecms/sveltekit`, `@shadecms/nuxt`) build on it.
+ *
+ * - `createShadeClient({ baseUrl, token })`: the typed read client for `/api/v1/public` (a read token).
+ * - `prepareBlocks(content, { templates, preview })`: a page's blocks ready to render.
+ * - `themeToCss(theme)` and `fontFacesCss(faces)`: the theme as CSS variables, as SHADE's own site uses it.
+ * - `resolveLink` and `resolveImage`: links and images of block props, with the page's `links` and `media`.
+ * - `@shadecms/client/preview`: the preview bridge to SHADE's visual editor.
+ */
+export { createShadeClient, ShadeApiError } from '@shadecms/shade/sdk'
+export type { CollectionClient, CollectionListOptions, ShadeClient, ShadeClientOptions } from '@shadecms/shade/sdk'
+export { expandTemplate, fontFacesCss, resolveImage, resolveLink, themeToCss } from '@shadecms/shade/blocks'
+export type { BlockTemplates, PublicBlockType, RenderContext, ResolvedLink } from '@shadecms/shade/blocks'
+export type { BlockNode, ImageValue, LinkValue, PublicMedia, PublicPage, PublicPageSummary, PublicSiteData } from '@shadecms/shade/schema'
+export { prepareBlocks } from './blocks'
+export type { PrepareOptions, RenderBlock } from './blocks'
