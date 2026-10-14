@@ -15,6 +15,7 @@ import { getCollection } from '../../entries/shared'
 import type { FieldDescriptor } from '../../entries/shared/fields'
 import { getPublicPage, listPublicPages } from '../../publishing/server/public'
 import { switchPlugin } from './plugins'
+import { signatureOf } from './signatures'
 import {
   InstallPluginInput,
   PluginFile,
@@ -22,8 +23,10 @@ import {
   UPLOAD_CAPABILITIES,
   UploadSettings,
   type PluginConsent,
+  type PluginSignatureStatus,
   type SandboxHook,
-  type UploadCapability
+  type UploadCapability,
+  type UploadSettingsInfo
 } from '../shared/uploads'
 
 /*
@@ -75,7 +78,7 @@ function hookPayload(hook: SandboxHook, payload: unknown): unknown {
 const publicCollection = (collection: string | undefined) => !!collection && !!getCollection(collection)?.publicApi
 
 /** The catalog entry for an uploaded plugin: its settings, its routes passed to the sandbox, its hooks. */
-export function uploadedPluginOf(row: Pick<UploadedRow, 'name' | 'version' | 'manifest' | 'createdAt'> & { stoppedReason?: string | null }, sandbox: SandboxCaller): ShadePlugin {
+export function uploadedPluginOf(row: Pick<UploadedRow, 'name' | 'version' | 'manifest' | 'createdAt'> & { stoppedReason?: string | null, signedBy?: string | null }, sandbox: SandboxCaller): ShadePlugin {
   const { manifest } = row
   const routes: PluginRoute[] = manifest.routes.map(route => ({
     method: route.method,
@@ -121,7 +124,7 @@ export function uploadedPluginOf(row: Pick<UploadedRow, 'name' | 'version' | 'ma
     ...(manifest.settings?.fields.length ? { settings: { fields: manifest.settings.fields as unknown as FieldDescriptor[], secrets: manifest.settings.secrets } } : {}),
     ...(routes.length ? { server: { routes } } : {}),
     hooks,
-    sandbox: { author: manifest.author ?? null, capabilities: manifest.capabilities, hosts: manifest.network?.hosts ?? [], installedAt: row.createdAt.toISOString(), stoppedReason: row.stoppedReason ?? null }
+    sandbox: { author: manifest.author ?? null, capabilities: manifest.capabilities, hosts: manifest.network?.hosts ?? [], installedAt: row.createdAt.toISOString(), stoppedReason: row.stoppedReason ?? null, signedBy: row.signedBy ?? null }
   }
 }
 
@@ -159,10 +162,22 @@ async function uploadsAllowed(db: DbOrTx): Promise<boolean> {
   return row?.allowed ?? false
 }
 
-/** Whether admins may upload plugins. Permission: `plugins.read`. */
-export async function getUploadSettings(ctx: ServiceContext): Promise<UploadSettings> {
+/** Whether admins may upload plugins, and which signing keys this instance trusts. Permission: `plugins.read`. */
+export async function getUploadSettings(ctx: ServiceContext): Promise<UploadSettingsInfo> {
   assertCan(ctx.actor, 'plugins.read')
-  return { allowUploads: await uploadsAllowed(ctx.db) }
+  return { allowUploads: await uploadsAllowed(ctx.db), trustedKeys: (ctx.trustedPluginKeys ?? []).map(key => key.name) }
+}
+
+/**
+ * The file's signature, checked over the file exactly as it was uploaded (parsing fills in defaults, which would
+ * change the signed bytes); then whether it may be installed: uploads are allowed, or it is signed with a trusted key.
+ */
+async function signatureAllowing(ctx: ServiceContext, file: unknown): Promise<PluginSignatureStatus> {
+  const signature = file && typeof file === 'object' && !Array.isArray(file)
+    ? signatureOf(file as Record<string, unknown>, ctx.trustedPluginKeys ?? [])
+    : { status: 'unsigned' as const, key: null }
+  if (signature.status !== 'trusted' && !await uploadsAllowed(ctx.db)) throw forbidden('Uploaded plugins are not allowed on this instance')
+  return signature
 }
 
 /** Allows or refuses uploads (decision 0034: off by default). Permission: `plugins.manage`. Audit `plugins.uploads`. */
@@ -193,7 +208,7 @@ function parsePluginFile(file: unknown): PluginFile {
   return plugin
 }
 
-function consentOf(file: PluginFile, installed: UploadedRow | undefined): PluginConsent {
+function consentOf(file: PluginFile, installed: UploadedRow | undefined, signature: PluginSignatureStatus): PluginConsent {
   const hosts = file.network?.hosts ?? []
   const before = installed ? { version: installed.version, capabilities: installed.manifest.capabilities, hosts: installed.manifest.network?.hosts ?? [] } : null
   return {
@@ -206,26 +221,30 @@ function consentOf(file: PluginFile, installed: UploadedRow | undefined): Plugin
     routes: file.routes.map(route => ({ method: route.method, path: route.path, auth: route.auth })),
     hooks: file.hooks,
     installed: before,
-    asksForMore: !before || file.capabilities.some(capability => !before.capabilities.includes(capability)) || hosts.some(host => !before.hosts.includes(host))
+    asksForMore: !before || file.capabilities.some(capability => !before.capabilities.includes(capability)) || hosts.some(host => !before.hosts.includes(host)),
+    signature,
+    losesSignature: !!installed?.signedBy && (signature.status !== 'trusted' || signature.key !== installed.signedBy)
   }
 }
 
 /**
- * What a plugin file asks for, for the consent screen. Nothing is stored.
- * - Permission: `plugins.manage`. FORBIDDEN while uploads are not allowed.
- * - VALIDATION when the file is not a valid plugin file (the issues say where).
+ * What a plugin file asks for, for the consent screen, and who signed it. Nothing is stored.
+ * - Permission: `plugins.manage`. FORBIDDEN while uploads are not allowed, unless it is signed with a trusted key.
+ * - VALIDATION when the file is not a valid plugin file (the issues say where), or a trusted key's signature does not
+ *   match (the file changed after signing).
  */
 export async function checkPluginFile(ctx: ServiceContext, file: unknown): Promise<PluginConsent> {
   assertCan(ctx.actor, 'plugins.manage')
-  if (!await uploadsAllowed(ctx.db)) throw forbidden('Uploaded plugins are not allowed on this instance')
   const plugin = parsePluginFile(file)
+  const signature = await signatureAllowing(ctx, file)
   const [installed] = await ctx.db.select().from(tables.uploadedPlugins).where(eq(tables.uploadedPlugins.name, plugin.name))
-  return consentOf(plugin, installed)
+  return consentOf(plugin, installed, signature)
 }
 
 /**
  * Installs a plugin file, or updates the installed plugin of that name (decision 0034).
- * - Permission: `plugins.manage`. FORBIDDEN while uploads are not allowed.
+ * - Permission: `plugins.manage`. FORBIDDEN while uploads are not allowed, unless it is signed with a trusted key
+ *   (decision 0040; the consent is asked all the same). Who signed it is kept with it.
  * - The consent: `confirmName` must be the plugin's name (VALIDATION otherwise).
  * - A new plugin is installed switched off; an update keeps its switch and settings.
  * - Audit `plugins.install` with the version, capabilities and hosts consented to.
@@ -233,22 +252,23 @@ export async function checkPluginFile(ctx: ServiceContext, file: unknown): Promi
 export async function installPluginFile(ctx: ServiceContext, input: z.input<typeof InstallPluginInput>): Promise<PluginConsent> {
   assertCan(ctx.actor, 'plugins.manage')
   const { file, confirmName } = parseInput(InstallPluginInput, input)
-  if (!await uploadsAllowed(ctx.db)) throw forbidden('Uploaded plugins are not allowed on this instance')
   const plugin = parsePluginFile(file)
+  const signature = await signatureAllowing(ctx, file)
+  const signedBy = signature.status === 'trusted' ? signature.key : null
   if (confirmName.trim() !== plugin.name) throw validation('Type the plugin\'s name to confirm', [{ path: 'confirmName', message: `Type "${plugin.name}"` }])
   const { code, ...manifest } = plugin
   return ctx.db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('shade:plugins'))`)
     const [installed] = await tx.select().from(tables.uploadedPlugins).where(eq(tables.uploadedPlugins.name, plugin.name))
-    const consent = consentOf(plugin, installed)
-    await tx.insert(tables.uploadedPlugins).values({ name: plugin.name, version: plugin.version, manifest, code, installedBy: userIdOf(ctx) })
-      .onConflictDoUpdate({ target: tables.uploadedPlugins.name, set: { version: plugin.version, manifest, code, installedBy: userIdOf(ctx), updatedAt: new Date() } })
+    const consent = consentOf(plugin, installed, signature)
+    await tx.insert(tables.uploadedPlugins).values({ name: plugin.name, version: plugin.version, manifest, code, signedBy, installedBy: userIdOf(ctx) })
+      .onConflictDoUpdate({ target: tables.uploadedPlugins.name, set: { version: plugin.version, manifest, code, signedBy, installedBy: userIdOf(ctx), updatedAt: new Date() } })
     await recordAudit(tx, ctx, {
       action: 'plugins.install',
       targetType: 'plugin',
       targetId: plugin.name,
       summary: installed ? `Updated the uploaded ${plugin.name} plugin to ${plugin.version}` : `Installed the uploaded ${plugin.name} plugin ${plugin.version}`,
-      meta: { version: plugin.version, previous: installed?.version ?? null, capabilities: consent.capabilities, hosts: consent.hosts }
+      meta: { version: plugin.version, previous: installed?.version ?? null, capabilities: consent.capabilities, hosts: consent.hosts, signedBy }
     })
     return consent
   })

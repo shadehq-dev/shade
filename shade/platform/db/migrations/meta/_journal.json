@@ -253,6 +253,13 @@
       "when": 1792008049614,
       "tag": "0035_uploaded_plugin_stopped",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1792009508363,
+      "tag": "0036_uploaded_plugin_signed_by",
+      "breakpoints": true
     }
   ]
 }

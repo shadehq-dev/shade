@@ -93,3 +93,33 @@ test('uploads a plugin, consents, runs it in the sandbox and removes it', async 
 
   await page.request.put('/api/plugin-catalog/uploads/settings', { data: { allowUploads: false } })
 })
+
+/*
+ * Signed plugins (decision 0040): with uploads off, a plugin signed with a key the instance trusts can still be
+ * uploaded; the consent says who signed it, and so does its card.
+ */
+test('installs a plugin signed with a trusted key while uploads are off', async ({ page }) => {
+  await page.request.post('/api/plugin-catalog/uploads/greeter-signed/remove', { data: { confirmName: 'greeter-signed' } })
+  await page.request.put('/api/plugin-catalog/uploads/settings', { data: { allowUploads: false } })
+
+  await page.goto('/plugins')
+  const uploads = page.getByTestId('plugin-uploads')
+  await expect(uploads.getByTestId('plugin-uploads-signed')).toContainText('shade-tests')
+  // An unsigned file is refused while uploads are off.
+  await uploads.getByTestId('plugin-upload-input').setInputFiles('fixtures/greeter.shade-plugin.json')
+  await expect(page.getByText('Uploaded plugins are not allowed on this instance', { exact: true })).toBeVisible()
+
+  await uploads.getByTestId('plugin-upload-input').setInputFiles('fixtures/greeter-signed.shade-plugin.json')
+  const consent = page.getByRole('dialog', { name: 'Install greeter-signed?' })
+  await expect(consent.getByTestId('plugin-consent-signature')).toContainText('Signed by shade-tests, a key this instance trusts.')
+  await consent.getByTestId('plugin-consent-name').fill('greeter-signed')
+  await consent.getByRole('button', { name: 'Install' }).click()
+
+  const card = page.getByTestId('plugin-greeter-signed')
+  await expect(card.getByText('Signed by shade-tests')).toBeVisible()
+  await card.getByRole('button', { name: 'Remove' }).click()
+  const remove = page.getByRole('dialog', { name: 'Remove greeter-signed?' })
+  await remove.getByLabel('Type greeter-signed to confirm').fill('greeter-signed')
+  await remove.getByRole('button', { name: 'Remove' }).click()
+  await expect(card).toHaveCount(0)
+})

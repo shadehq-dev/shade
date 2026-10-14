@@ -69,7 +69,12 @@ export const PluginFile = z.object({
   }).strict().optional(),
   routes: z.array(UploadRoute).max(30).default([]),
   hooks: z.array(SandboxHook).max(SANDBOX_HOOKS.length).default([]),
-  code: z.string().min(1).max(MAX_PLUGIN_FILE_BYTES)
+  code: z.string().min(1).max(MAX_PLUGIN_FILE_BYTES),
+  /** Ed25519 over the file without this field, as canonical JSON, with the key named here (decision 0040). */
+  signature: z.object({
+    key: z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/, 'Use the key\'s name, such as rg-digital'),
+    value: z.base64().max(200)
+  }).strict().optional()
 }).strict().superRefine((file, issue) => {
   const unique = (values: readonly string[], path: string) => {
     if (new Set(values).size !== values.length) issue.addIssue({ code: 'custom', path: [path], message: 'Listed twice' })
@@ -95,6 +100,15 @@ export const PluginFile = z.object({
 })
 export type PluginFile = z.infer<typeof PluginFile>
 
+/**
+ * Who signed a plugin file (decision 0040): a key this instance trusts, a key it does not know (counted as unsigned),
+ * or nobody.
+ */
+export interface PluginSignatureStatus {
+  status: 'trusted' | 'unknown' | 'unsigned'
+  key: string | null
+}
+
 /** What the consent screen shows: what the plugin asks for, and what changed since the installed version. */
 export interface PluginConsent {
   name: string
@@ -109,6 +123,9 @@ export interface PluginConsent {
   installed: { version: string, capabilities: UploadCapability[], hosts: string[] } | null
   /** Asks for more than the installed version: the admin consents again. */
   asksForMore: boolean
+  signature: PluginSignatureStatus
+  /** The installed version was signed with a trusted key and this one is not (or by another key): warned about. */
+  losesSignature: boolean
 }
 
 /** An uploaded plugin as the Plugins screen sees it, next to the catalog's `PluginInfo`. */
@@ -119,6 +136,8 @@ export interface UploadedPluginInfo {
   installedAt: string
   /** Why the sandbox stopped it and switched it off: it used too much CPU or memory (decision 0040). */
   stoppedReason: string | null
+  /** The trusted key it was signed with when it was installed, if any (decision 0040). */
+  signedBy: string | null
 }
 
 export const InstallPluginInput = z.object({
@@ -133,3 +152,9 @@ export type RemoveUploadedPluginInput = z.infer<typeof RemoveUploadedPluginInput
 
 export const UploadSettings = z.object({ allowUploads: z.boolean() })
 export type UploadSettings = z.infer<typeof UploadSettings>
+
+/** The upload settings as the Plugins screen sees them: with the names of the keys this instance trusts. */
+export interface UploadSettingsInfo extends UploadSettings {
+  /** Plugins signed with one of these install even while uploads are not allowed (decision 0040). */
+  trustedKeys: string[]
+}

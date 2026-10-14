@@ -161,6 +161,9 @@ async function deleteBackup(backup: PluginBackupSummary) {
                 </template>
               </p>
               <p v-if="plugin.uploaded" class="mt-1 text-xs text-muted">
+                <template v-if="plugin.uploaded.signedBy">
+                  {{ t('plugins.uploads.signedBy', { key: plugin.uploaded.signedBy }) }} ·
+                </template>
                 {{ plugin.uploaded.author ? t('plugins.uploads.consent.author', { author: plugin.uploaded.author }) : t('plugins.uploads.consent.noAuthor') }}
                 ·
                 {{ [t('plugins.uploads.capabilities.storage'), ...plugin.uploaded.capabilities.map(capability => t(`plugins.uploads.capabilities.${capability.replace(':', '_')}`))].join(' · ') }}

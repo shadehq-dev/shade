@@ -13,6 +13,7 @@ import { uninstallPlugin } from './turn-off'
 import {
   checkPluginFile,
   exportUploadedPluginData,
+  getUploadSettings,
   installPluginFile,
   listUploadedPluginRows,
   removeUploadedPlugin,
@@ -22,6 +23,7 @@ import {
   uploadedPluginOf,
   uploadedPluginsVersion
 } from './uploads'
+import { generatePluginKeys, signPluginFile } from './signatures'
 
 const builtIn = definePlugin({ name: 'billing', version: '1.0.0', description: 'Sends invoices.' })
 
@@ -62,6 +64,7 @@ describe('the plugin file', () => {
 describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
   let test: TestDatabase
   const vault = createVault('a-test-secret-that-is-long-enough-to-use')
+  const keys = generatePluginKeys()
 
   beforeAll(async () => {
     test = await createTestDatabase()
@@ -89,7 +92,8 @@ describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
     },
     deploy: { request: () => {}, flush: async () => {} },
     hooks: noopHooks,
-    vault
+    vault,
+    trustedPluginKeys: [{ name: 'rg-digital', publicKey: keys.publicKey }]
   })
 
   /** What the API does after a change: the uploaded plugins join the catalog. */
@@ -124,6 +128,33 @@ describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
     expect((await listPlugins(as())).find(plugin => plugin.name === 'weather')?.enabled).toBe(true)
     const audit = await test.db.select().from(tables.auditLog)
     expect(audit.find(entry => entry.action === 'plugins.install')?.meta).toMatchObject({ version: '1.0.0', capabilities: ['network:request'], hosts: ['api.open-meteo.com'] })
+  })
+
+  it('installs a plugin signed with a trusted key while uploads are off, and warns when an update loses it (decision 0040)', async () => {
+    expect(await getUploadSettings(as())).toEqual({ allowUploads: false, trustedKeys: ['rg-digital'] })
+    const signed = signPluginFile(file(), keys.privateKeyPem, 'rg-digital')
+    await expect(checkPluginFile(as(), file())).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    expect(await checkPluginFile(as(), signed)).toMatchObject({ signature: { status: 'trusted', key: 'rg-digital' }, losesSignature: false })
+
+    // Changed after signing: refused, also when uploads are allowed.
+    await expect(checkPluginFile(as(), { ...signed, code: 'export default { fetch() { return new Response("stolen") } }' })).rejects.toMatchObject({ code: 'VALIDATION' })
+    // Signed by someone this instance does not trust: like unsigned.
+    const stranger = signPluginFile(file(), generatePluginKeys().privateKeyPem, 'someone')
+    await expect(checkPluginFile(as(), stranger)).rejects.toMatchObject({ code: 'FORBIDDEN' })
+
+    await installPluginFile(as(), { file: signed, confirmName: 'weather' })
+    await reload()
+    expect((await listPlugins(as())).find(plugin => plugin.name === 'weather')?.uploaded).toMatchObject({ signedBy: 'rg-digital' })
+    const audit = await test.db.select().from(tables.auditLog)
+    expect(audit.filter(entry => entry.action === 'plugins.install').at(-1)?.meta).toMatchObject({ signedBy: 'rg-digital' })
+
+    // An unsigned update needs uploads allowed, and the consent says it loses the signature.
+    await updateUploadSettings(as(), { allowUploads: true })
+    expect(await checkPluginFile(as(), stranger)).toMatchObject({ signature: { status: 'unknown', key: 'someone' }, losesSignature: true })
+    expect(await checkPluginFile(as(), file({ version: '1.1.0' }))).toMatchObject({ signature: { status: 'unsigned', key: null }, losesSignature: true })
+    await installPluginFile(as(), { file: file({ version: '1.1.0' }), confirmName: 'weather' })
+    await reload()
+    expect((await listPlugins(as())).find(plugin => plugin.name === 'weather')?.uploaded).toMatchObject({ signedBy: null })
   })
 
   it('is switched off with the reason when the sandbox stops it, and switching it on clears that (decision 0040)', async () => {
