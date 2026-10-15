@@ -1,6 +1,6 @@
 # 0044 — Installed plugins: signed with full access, or sandboxed
 
-**Status: Proposed** (October 2026). Builds on [0043](0043-headless-core-hosted.md). Replaces the catalog of
+**Status: Accepted** (October 2026). Builds on [0043](0043-headless-core-hosted.md). Replaces the catalog of
 [0011](0011-switchable-plugins.md) and amends [0031](0031-plugin-sdk-and-one-shape.md),
 [0034](0034-uploaded-plugins.md) and [0040](0040-uploaded-plugins-limits-signatures-blocks.md).
 
@@ -44,14 +44,52 @@
    one machine (or in a CI job with the key as a secret). A leaked key is removed from `SHADE_TRUSTED_PLUGIN_KEYS` on
    every instance and a new one made.
 
-## Consequences
+9. **Core never knows a plugin.** No code, table, migration, text, build step or test of core names a plugin or
+   reaches into a plugin's folder; core only offers the slots any plugin fills. A plugin brings everything of its own:
+   - **its collections' tables, in its own migrations.** Packaging generates them next to its own tables (orders,
+     stock) and puts the generated table definitions in the package; core's generated file holds only core's built-in
+     collections (pages, posts, forms, navigation, footer);
+   - **its texts**, in both languages: its admin texts, the Dutch labels of its blocks, collections and fields, and the
+     names it shows in core's screens (an email's source in the email log, its retention and privacy kinds);
+   - **its styles**: the CSS its admin screens need, compiled with the package, since the admin's stylesheet is built
+     without them;
+   - **its tests**: unit and Postgres tests with the plugin (`plugin-sdk/testing`), browser tests that install the
+     package on a test instance. Core's tests that need a plugin install a small fixture plugin, never a real one.
+   A lint rule keeps it true: outside a plugin's own folder, a plugin's name may only appear in comments.
+
 - Loading admin screens at runtime is the largest piece of work: today the admin is built with every screen in it.
 - The plugin SDK becomes a promise: a breaking change in it is a major version of SHADE.
+- The order of work: the SDK and packaging first; then server code, migrations (collections included), texts and
+  tests from the package; then admin screens and their CSS at runtime; then the site's components. Appointments goes
+  first (no collections), commerce second, the website plugin (0043) last. The lint rule of point 9 is switched on
+  when commerce has moved.
 - `shade/plugins/catalog.ts` and the catalog switch go away once appointments and commerce are packages. The plugin
   switch (on/off) stays for installed plugins.
 - Tests of a plugin run against the SDK and a test database, as today (`shade/plugin-sdk/testing`).
 - Signing tools exist already (`plugin-keys`, `sign-plugin`); packaging (bundle, compile screens, sign) becomes one
   command.
+
+## What core holds of the plugins today (October 2026), and where each goes
+Found by searching the repository for the plugins' names and folder. All of it goes, under point 9:
+
+| Where | What | Becomes |
+| --- | --- | --- |
+| `shade/features/entries/server/collections.generated.sql.ts`, core migrations `0018_commerce_catalogue`, `0021_commerce_vat_rate`, `0029_shipping_weight` and their snapshots | The shop's product and category tables, and their changes, as core's | The shop's own migrations. No client runs SHADE yet, so core's migration history can start again without them |
+| `apps/api/src/bootstrap/runtime.ts`, `content.ts` | Import the catalog (`PLUGINS`, `TEST_PLUGINS`) to load plugins and their collections | Load what is installed (the database's list of packages) |
+| `apps/admin/modules/shade-plugins.ts` | Builds plugin screens, texts and sidebar entries into the admin | Screens loaded at runtime (point 6); sidebar and texts from the installed package |
+| `apps/admin/app/assets/css/main.css` (`@source` of `shade/plugins`) | Compiles the plugins' CSS classes into the admin's stylesheet | Each package brings its CSS |
+| `apps/admin/scripts/labels.ts`, `apps/admin/i18n/labels/nl.json` | Collects the Dutch labels of plugin blocks and collections ("Product grid", "VAT rate") into core's file | Each package brings its Dutch labels |
+| `shade/plugins/site.ts`, `apps/site/src/plugins.ts`, `shade/package.json` exports `./plugins/catalog` and `./plugins/site`, both tsconfigs | Import each plugin's Astro components into the site build by name | The runner fetches installed packages' components before each build |
+| `shade/features/email/admin/locales/{en,nl}.json` (`sources.appointments`, `sources.commerce`) | Core's email log names the plugins | The plugin's texts name its own email source |
+| `apps/api/Dockerfile`, `PLUGINS_DIR`, `shade/scripts/plugins-db.mjs` | The image copies every plugin's migrations; `db:migrate` walks `shade/plugins/` | Migrations come in the package, applied on install |
+| `apps/api/src/config.ts` `SHADE_TEST_PLUGINS`, the `test-consent` plugin in the catalog | A test fixture loaded by a production setting | A fixture package the site tests install |
+| `e2e/tests/plugins-commerce.spec.ts`, `plugins-appointments.spec.ts`, the seeds in `e2e/site-server.ts`, `e2e/site-tests/site.spec.ts` | Core's browser tests test the plugins | Each plugin's own browser tests, run against a test instance with the package installed |
+| `eslint.config.mjs` rules for `shade/plugins/*`, `apps/admin/scripts/locales.test.ts` (reads `shade/plugins/*/admin`) | Core's tooling checks plugin folders | The same checks in the plugin template and its packaging command |
+| Core tests that use `'appointments'` or `'commerce'` as a sample name (scheduling, retention, privacy, email, payments, roles) | Harmless strings | A neutral name (`'example'`), so the lint rule holds |
+
+Not couplings, and staying: the comments that use the plugins as examples, the shared services they build on
+(payments, scheduling, visitors, consent, 0043), and the generic plugin machinery (the loader, the switch, the
+dispatcher, and the payment, data source, publish check, retention and privacy slots).
 
 ## Revisit when
 - A plugin needs a part this model can't load at runtime.
