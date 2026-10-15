@@ -1,5 +1,6 @@
 {
   "name": "@shadecms/nuxt",
+  "license": "FSL-1.1-ALv2",
   "private": true,
   "type": "module",
   "description": "SHADE for a Nuxt site: the module, the block renderer, the preview and the read client (decision 0042).",

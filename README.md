@@ -37,3 +37,9 @@ roadmap and known issues. Check it out next to this repository, as `../shade-doc
 
 A change to what users can do, or to a feature's code or tests, comes with a pull request in `shade-docs`; the two
 link each other and are merged together. Ticking a roadmap step off is part of that step's docs PR.
+
+## Licence
+
+SHADE is licensed under the [Functional Source License 1.1, Apache-2.0 future licence](LICENSE.md) (FSL-1.1-ALv2):
+any use except offering it as a competing product or service, and each release becomes Apache-2.0 two years after it
+is published. "SHADE" is RG Digital's trademark. See `docs/decisions/0023-licence-and-ownership.md`.

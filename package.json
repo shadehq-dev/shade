@@ -1,5 +1,6 @@
 {
   "name": "shade",
+  "license": "FSL-1.1-ALv2",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.33.0",
