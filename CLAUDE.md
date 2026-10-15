@@ -35,6 +35,7 @@ Decisions 0009–0019 describe where the codebase is going. The stack below desc
   - blocks/: block definitions (Zod props, editor fields, variants, Astro component) — single source of truth.
   - sdk/: typed read client for the public API. exports/: the `schema` and `core` entry points for the apps.
   - plugins/<name>: the plugin catalog (0011): same parts as a feature plus `plugin.ts` and its migrations; `plugins/catalog.ts` lists them and which are on. See docs/3.developers/3.plugins.md.
+- packages/: sites in other frameworks (decision 0042): `@shadecms/client` (framework-free: read client, blocks as HTML, `blocks.css`, preview bridge), `@shadecms/astro` (the `shade()` integration SHADE's own site uses), `@shadecms/next`, `@shadecms/sveltekit`, `@shadecms/nuxt`. See docs/3.developers/7.frameworks.md.
 - Decisions and their reasons: docs/decisions/. Read them before proposing a change of direction.
 
 ## Architecture rules
