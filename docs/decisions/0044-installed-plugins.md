@@ -69,6 +69,20 @@
 - Signing tools exist already (`plugin-keys`, `sign-plugin`); packaging (bundle, compile screens, sign) becomes one
   command.
 
+10. **Plugins live in their own repositories, joined in one workspace.** Added after acceptance, at Dimitri's request
+    (October 2026).
+    - `shade` holds core, the plugin SDK and one fixture plugin for core's tests. Each official plugin has its own
+      repository from the start (`shade-plugin-website`, `shade-plugin-commerce`, `shade-plugin-appointments`), moved
+      out with its history. A client's plugins live in the client's own repository.
+    - A workspace repository, `shade-workspace`, holds them as git submodules (`shade/`, `plugins/<name>/`) with a
+      pnpm workspace over all of them: locally the plugins use the SDK straight from `shade/`, and one `pnpm dev` runs
+      SHADE with every plugin loaded from its folder. The submodule pointers record which commits belong together;
+      a plugin is updated by moving its pointer.
+    - `shade` itself never contains or names a plugin (point 9); only the workspace knows the full set.
+    - While core and the plugins still change together, a change lands in every repository it touches at once: one
+      PR per repository, merged together, and the workspace's pointers moved with them. Once the SDK settles, each
+      plugin depends on a published SDK version and is released on its own.
+
 ## What core holds of the plugins today (October 2026), and where each goes
 Found by searching the repository for the plugins' names and folder. All of it goes, under point 9:
 
