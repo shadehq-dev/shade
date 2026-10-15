@@ -1,6 +1,6 @@
 # SHADE
 
-SHADE (Self-Hosted Adaptive Data Engine) is a self-hosted, block-based CMS: a Nuxt admin app (admin screens and the
+SHADE (Self-Hostable Adaptive Data Engine) is a self-hosted, block-based CMS: a Nuxt admin app (admin screens and the
 API in one app) and a static Astro site for visitors. One server per client.
 
 ```sh
