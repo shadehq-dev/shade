@@ -1,6 +1,6 @@
 # SHADE
 
-SHADE (Self-Hosted Adaptive Data Engine) is a self-hosted, block-based CMS. Content is edited in a Nuxt admin app and rendered by a fully static Astro site. Each client gets their own instance (one Docker deployment on Coolify). Clients own their instance outright: no license keys, no external services, and any competent developer must be able to take it over.
+SHADE (Self-Hostable Adaptive Data Engine) is a self-hosted, block-based CMS. Content is edited in a Nuxt admin app and rendered by a fully static Astro site. Each client gets their own instance (one Docker deployment on Coolify). Clients own their instance outright: no license keys, no external services, and any competent developer must be able to take it over.
 
 ## Working mode
 Claude implements features end to end: logic, admin UI, tests and docs. Dimitri reviews the PRs and makes the product decisions.
