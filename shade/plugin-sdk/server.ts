@@ -20,6 +20,7 @@ export {
 
 // Services: context, permissions, errors, audit, hooks.
 export type { ServiceContext } from '../platform/context'
+export { SHADE_VERSION } from '../platform/version'
 export { assertCan } from '../platform/permissions'
 export { ShadeError, conflict, forbidden, isShadeError, notFound, parseInput, unauthorized, validation } from '../platform/errors'
 export { recordAudit, SYSTEM_ACTOR_ID } from '../features/audit/server/audit'

@@ -1,0 +1,48 @@
+import { readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import { SHADE_VERSION } from '../version'
+import { isVersionRange, satisfiesVersion } from './compat'
+
+const versionOf = (path: string) => (JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8')) as { version: string }).version
+
+describe('SHADE_VERSION', () => {
+  it('is the version of the shade package and of the plugin SDK, which move together', () => {
+    expect(SHADE_VERSION).toBe(versionOf('../../package.json'))
+    expect(SHADE_VERSION).toBe(versionOf('../../plugin-sdk/package.json'))
+  })
+})
+
+describe('satisfiesVersion', () => {
+  it('reads a caret range as npm does: the left-most non-zero part is fixed', () => {
+    expect(satisfiesVersion('1.4.2', '^1.2.0')).toBe(true)
+    expect(satisfiesVersion('2.0.0', '^1.2.0')).toBe(false)
+    expect(satisfiesVersion('1.1.9', '^1.2.0')).toBe(false)
+    // Before 1.0 every minor version may break: ^0.1.0 means 0.1.x only.
+    expect(satisfiesVersion('0.1.7', '^0.1.0')).toBe(true)
+    expect(satisfiesVersion('0.2.0', '^0.1.0')).toBe(false)
+    expect(satisfiesVersion('0.0.3', '^0.0.3')).toBe(true)
+    expect(satisfiesVersion('0.0.4', '^0.0.3')).toBe(false)
+  })
+
+  it('knows tilde, exact, comparisons, combinations and alternatives', () => {
+    expect(satisfiesVersion('1.2.9', '~1.2.0')).toBe(true)
+    expect(satisfiesVersion('1.3.0', '~1.2.0')).toBe(false)
+    expect(satisfiesVersion('1.2.3', '1.2.3')).toBe(true)
+    expect(satisfiesVersion('1.2.4', '1.2.3')).toBe(false)
+    expect(satisfiesVersion('1.5.0', '>=1.2.0 <2.0.0')).toBe(true)
+    expect(satisfiesVersion('2.0.0', '>=1.2.0 <2.0.0')).toBe(false)
+    expect(satisfiesVersion('3.1.0', '^1.0.0 || ^3.0.0')).toBe(true)
+    expect(satisfiesVersion('9.9.9', '*')).toBe(true)
+  })
+
+  it('compares a pre-release by its version number', () => {
+    expect(satisfiesVersion('1.3.0-beta.1', '^1.2.0')).toBe(true)
+  })
+})
+
+describe('isVersionRange', () => {
+  it('accepts the forms above and refuses anything else', () => {
+    for (const range of ['^0.1.0', '~1.2.0', '1.2.3', '>=1.0.0 <2.0.0', '^1.0.0 || ^2.0.0', '*']) expect(isVersionRange(range), range).toBe(true)
+    for (const range of ['', 'latest', '^1', '1.x', '>= 1.0.0', 'abc']) expect(isVersionRange(range), range).toBe(false)
+  })
+})

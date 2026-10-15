@@ -11,18 +11,18 @@ const INSIDE = { group: ['@shadecms/shade/*'], message: 'Inside shade/, import t
 /** Core (features, platform, blocks) never imports a plugin; plugins build on core, not the other way round. */
 const NO_PLUGINS = { regex: '^([.][.]/)+plugins/', message: 'Core never imports plugins (decision 0009).' }
 /*
- * Plugins reach core only through the plugin SDK (decision 0031): a relative import that leaves the plugin's folder
- * must go to shade/plugin-sdk/ (tests may also use the public core entry, exports/core.ts). DEEP is for files in a
- * part folder (server/, shared/, admin/, site/), ROOT for the manifest and its test.
+ * Plugins reach SHADE only through its plugin SDK package, `@shadecms/plugin-sdk/*` (decisions 0031, 0044), as they do
+ * from their own repositories: no relative import leaves the plugin's folder, and no other SHADE package is used.
+ * DEEP is for files in a part folder (server/, shared/, admin/, site/), ROOT for the manifest and its test.
  */
-const sdkOnly = (levels, tests) => ({
-  regex: `^([.][.]/){${levels}}(?![.][.]/(plugin-sdk/${tests ? '|exports/core$' : ''}))`,
-  message: `Plugins use core only through the plugin SDK, shade/plugin-sdk${tests ? ' (tests also exports/core)' : ''} (decision 0031).`
+const sdkOnly = levels => ({
+  regex: `^(([.][.]/){${levels}}|@shadecms/shade($|/))`,
+  message: 'Plugins use SHADE only through @shadecms/plugin-sdk, never a path out of their own folder (decision 0044).'
 })
-const SDK_DEEP = sdkOnly(2, false)
-const SDK_DEEP_TESTS = sdkOnly(2, true)
-const SDK_ROOT = sdkOnly(1, false)
-const SDK_ROOT_TESTS = sdkOnly(1, true)
+const SDK_DEEP = sdkOnly(2)
+const SDK_DEEP_TESTS = SDK_DEEP
+const SDK_ROOT = sdkOnly(1)
+const SDK_ROOT_TESTS = SDK_ROOT
 
 const SHARED_RULE = {
   group: ['**/server', '**/server/**', '**/admin', '**/admin/**', '**/site', '**/site/**', ...SERVER_ONLY],

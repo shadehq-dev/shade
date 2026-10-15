@@ -93,6 +93,11 @@ export interface ShadePlugin<N extends string = string> {
   /** Semver of the plugin. */
   version: string
   description: string
+  /**
+   * The SHADE versions it works with (decision 0044), e.g. `^0.1.0`: the loader refuses it on any other. Required for
+   * installed packages; plugins in the image may leave it out while they move with core.
+   */
+  shade?: string
 
   /** Plugins that must be on (and set up) before this one can be switched on; they cannot be switched off first. */
   requires?: readonly string[]

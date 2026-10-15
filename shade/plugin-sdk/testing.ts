@@ -14,3 +14,42 @@ export { builtinCollections, clearCollections, registerCollections } from '../fe
 export { isPluginOn, loadPlugins, setPluginSwitch, validatePlugin } from '../platform/plugins'
 export type { EmailDriver } from '../features/email/server/drivers/types'
 export type { PaymentProvider } from '../features/payments/server/providers/types'
+
+/*
+ * Core's services that plugin tests drive, the way an instance would: content, plugins (switch, settings, turning
+ * off), payments, privacy, retention, redirects and the audit log. For tests only: less stable than the SDK itself,
+ * since they follow core's own services.
+ */
+export {
+  createEntry,
+  createRedirect,
+  deletePluginBackup,
+  deliverMissedPaymentStatuses,
+  erasePersonalData,
+  exportPluginData,
+  findPersonalData,
+  getEntry,
+  getPluginBackup,
+  getPluginImpact,
+  getPublicPage,
+  getRetention,
+  handlePaymentWebhook,
+  listAudit,
+  listEntries,
+  listPayments,
+  listPluginBackups,
+  listPlugins,
+  listPublicEntries,
+  listPublicPages,
+  listPublicRedirects,
+  publishEntry,
+  purgeExpired,
+  refreshPluginSwitch,
+  resolveDataSource,
+  setPluginEnabled,
+  turnOffPlugin,
+  uninstallPlugin,
+  updateEmailSettings,
+  updatePaymentSettings,
+  updatePluginSettings
+} from '../exports/core'

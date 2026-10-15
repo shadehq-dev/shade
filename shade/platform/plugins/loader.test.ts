@@ -114,6 +114,18 @@ describe('validatePlugin', () => {
   })
 })
 
+describe('the SHADE versions a plugin works with (decision 0044)', () => {
+  it('rejects a range it cannot read', () => {
+    expect(() => validatePlugin(testPlugin('bad-range', { shade: 'latest' }))).toThrow(/shade "latest" must be a version range/)
+  })
+
+  it('refuses a plugin made for another version of SHADE, and loads one made for this one', async () => {
+    await expect(loadPlugins([testPlugin('too-new', { shade: '^99.0.0' })], { db: unusedDb, migrate: false, pluginsDir }))
+      .rejects.toThrow(/"too-new" works with SHADE \^99\.0\.0, this is SHADE \d+\.\d+\.\d+/)
+    await expect(loadPlugins([testPlugin('fits', { shade: '*' })], { db: unusedDb, migrate: false, pluginsDir })).resolves.toBeDefined()
+  })
+})
+
 describe('loadPlugins', () => {
   it('rejects duplicate plugin names', async () => {
     await expect(loadPlugins([testPlugin('twice'), testPlugin('twice')], { db: unusedDb, migrate: false, pluginsDir }))
