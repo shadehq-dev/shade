@@ -1,6 +1,6 @@
 # 0043 — A bare, headless core, hosted by RG Digital
 
-**Status: Proposed** (October 2026). Dimitri chose the direction; this records it for him to edit before code changes.
+**Status: Accepted** (October 2026).
 Amends [0005](0005-one-server-per-client.md), [0012](0012-foundation-services.md),
 [0017](0017-one-image-every-client.md) and [0042](0042-no-own-site-and-framework-packages.md). Plugins are in
 [0044](0044-installed-plugins.md); the licence follows in [0023](0023-licence-and-ownership.md).

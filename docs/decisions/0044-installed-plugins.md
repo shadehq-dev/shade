@@ -1,6 +1,6 @@
 # 0044 — Installed plugins: signed with full access, or sandboxed
 
-**Status: Proposed** (October 2026). Builds on [0043](0043-headless-core-hosted.md). Replaces the catalog of
+**Status: Accepted** (October 2026). Builds on [0043](0043-headless-core-hosted.md). Replaces the catalog of
 [0011](0011-switchable-plugins.md) and amends [0031](0031-plugin-sdk-and-one-shape.md),
 [0034](0034-uploaded-plugins.md) and [0040](0040-uploaded-plugins-limits-signatures-blocks.md).
 
