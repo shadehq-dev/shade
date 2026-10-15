@@ -1,4 +1,4 @@
-import { allowedHostsOf, isShadeError, sandboxCall, type BridgeContext } from '@shadecms/shade/core'
+import { allowedHostsOf, isShadeError, readCapped, sandboxCall, type BridgeContext } from '@shadecms/shade/core'
 import type { ErrorCode } from '@shadecms/shade/schema'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
@@ -98,8 +98,9 @@ export function createBridge(options: BridgeOptions): Hono {
         redirect: 'manual',
         signal: AbortSignal.timeout(EGRESS_TIMEOUT_MS)
       })
-      const body = await answer.arrayBuffer()
-      if (body.byteLength > MAX_EGRESS_BYTES) return refuse('VALIDATION', 'The answer is larger than 5 MB')
+      // Read up to the cap only: a host streaming without end must not fill the API's memory.
+      const body = await readCapped(answer, MAX_EGRESS_BYTES)
+      if (!body) return refuse('VALIDATION', 'The answer is larger than 5 MB')
       const passed = new Headers()
       for (const name of ['content-type', 'cache-control', 'etag', 'last-modified', 'location']) {
         const value = answer.headers.get(name)

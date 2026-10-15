@@ -61,14 +61,14 @@ describe.skipIf(!TEST_DATABASE_URL)('frontends', () => {
       called.push(url)
       return new Response('', { status: url.endsWith('/ok') ? 200 : 500, statusText: url.endsWith('/ok') ? 'OK' : 'Internal Server Error' })
     }) as unknown as typeof fetch
-    const trigger = createDeployTrigger({ db: test.db, debounceMs: 10, fetch: fakeFetch, onError: () => {} })
+    const trigger = createDeployTrigger({ db: test.db, debounceMs: 10, fetch: fakeFetch, resolve: async () => ['203.0.113.10'], onError: () => {} })
     trigger.request('Published a page', null)
     await trigger.flush()
 
     expect(called.sort()).toEqual(['https://deploy.example.test/broken', 'https://deploy.example.test/ok'])
     const listed = await listFrontends(as('admin'))
     expect(listed.find(frontend => frontend.id === ok.id)?.lastDeploy).toMatchObject({ ok: true, error: null })
-    expect(listed.find(frontend => frontend.id === broken.id)?.lastDeploy).toMatchObject({ ok: false, error: 'The webhook answered 500 Internal Server Error' })
+    expect(listed.find(frontend => frontend.id === broken.id)?.lastDeploy).toMatchObject({ ok: false, error: 'The webhook answered 500' })
     expect(listed.find(frontend => frontend.name === 'Live')?.lastDeploy).toBeNull()
   })
 
@@ -81,7 +81,7 @@ describe.skipIf(!TEST_DATABASE_URL)('frontends', () => {
       called.push(url)
       return new Response('', { status: 200 })
     }) as unknown as typeof fetch
-    const trigger = createDeployTrigger({ db: test.db, debounceMs: 10, fetch: fakeFetch, onError: () => {} })
+    const trigger = createDeployTrigger({ db: test.db, debounceMs: 10, fetch: fakeFetch, resolve: async () => ['203.0.113.10'], onError: () => {} })
     trigger.request('Published a page', null)
     await trigger.flush()
     expect(called).toEqual(['https://deploy.example.test/app'])

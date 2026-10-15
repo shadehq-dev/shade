@@ -24,3 +24,20 @@ export function clientIp(forwardedFor: string | undefined, remote: string | unde
   }
   return chain[0] ?? null
 }
+
+/**
+ * What per-IP rate limits count: an IPv4 address as it is, an IPv6 address by its /64 network. One connection often
+ * holds a whole /64 (2^64 addresses), so counting single IPv6 addresses would let a client pick a fresh one for every
+ * request.
+ */
+export function rateLimitSubject(ip: string): string {
+  const address = ip.toLowerCase().replace(/^::ffff:(?=\d+\.\d+\.\d+\.\d+$)/, '')
+  if (isIP(address) !== 6) return address
+  const [head = '', tail = ''] = address.split('::')
+  const left = head ? head.split(':') : []
+  const right = address.includes('::') && tail ? tail.split(':') : []
+  // An embedded IPv4 tail (`::1.2.3.4`) counts as two groups; it never reaches the first four.
+  const width = (groups: string[]) => groups.reduce((sum, group) => sum + (group.includes('.') ? 2 : 1), 0)
+  const groups = address.includes('::') ? [...left, ...Array<string>(8 - width(left) - width(right)).fill('0'), ...right] : left
+  return `${groups.slice(0, 4).map(group => group.replace(/^0+(?=.)/, '')).join(':')}::/64`
+}

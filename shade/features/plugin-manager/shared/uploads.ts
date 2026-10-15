@@ -20,6 +20,8 @@ export const MAX_PLUGIN_FILE_BYTES = 1024 * 1024
 
 const Name = z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/, 'Use lowercase letters, digits and dashes').min(2).max(40)
 const Host = z.string().max(253).regex(/^(?=.{1,253}$)(?!-)[a-z0-9-]{1,63}(?:\.(?!-)[a-z0-9-]{1,63})+$/, 'Use a host name such as api.example.com')
+  // A public name only: no IP address (its last part would be a number) and no names of the local network.
+  .refine(host => !/\.\d+$/.test(host) && !/\.(?:local|localhost|internal|lan|home\.arpa)$/.test(host), 'Use a public host name such as api.example.com, not an IP address or a local name')
 const Text = (max: number) => z.string().trim().min(1).max(max)
 
 /** Settings an uploaded plugin may declare: simple fields, edited on the Plugins screen. */

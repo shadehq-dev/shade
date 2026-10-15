@@ -56,7 +56,7 @@ export const SiteSettings = z.object({
     image: ImageValue.nullable().default(null)
   }),
   /** Coolify (or any) deploy webhook called after publishing. `null` disables automatic deploys. */
-  deployWebhookUrl: z.url().nullable().default(null),
+  deployWebhookUrl: z.url({ protocol: /^https?$/ }).max(2000).nullable().default(null),
   /** Site name and SEO defaults for the other languages, by language code. */
   translations: z.record(LanguageCode, LanguageSettings).default({}),
   /**

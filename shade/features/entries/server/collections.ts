@@ -11,7 +11,7 @@ import { and, asc, count, desc, eq, getTableColumns, inArray, like, type SQL } f
 import type * as z from 'zod'
 import type { ServiceContext } from '../../../platform/context'
 import { conflict, notFound, parseInput, validation } from '../../../platform/errors'
-import { assertCan } from '../../../platform/permissions'
+import { assertCan, can as checkCan } from '../../../platform/permissions'
 import { normalizeUuid, pageOf, toIso, toIsoOrNull } from '../../../platform/service-helpers'
 import { recordAudit } from '../../audit/server/audit'
 import { loadData, toColumns, writeLists, type Data, type ItemIds, type Row } from './mapping'
@@ -294,19 +294,25 @@ function relationSlots(fields: readonly FieldDescriptor[], data: Data, out: Slot
  * Replaces relation ids in `datas` with `{ id, collection, data }` of the related entries, `depth` levels deep.
  * One query per target collection and level. `published`: published snapshots only (unpublished targets
  * become null / are left out of lists); otherwise working copies.
+ * Each target is checked on its own: a collection the actor may not read (role, custom role, a data token's grants),
+ * or for `published` one without `publicApi`, keeps its plain ids. Published targets get only their `publicApi.fields`.
  */
-async function populate(db: DbOrTx, fields: readonly FieldDescriptor[], datas: Data[], depth: number, published: boolean): Promise<void> {
+async function populate(ctx: ServiceContext, fields: readonly FieldDescriptor[], datas: Data[], depth: number, published: boolean): Promise<void> {
   if (depth <= 0) return
+  const db = ctx.db
   const slots = datas.flatMap(data => relationSlots(fields, data))
   for (const to of [...new Set(slots.map(slot => slot.to))]) {
     const target = resolveModel(to)
+    if (!mayPopulate(ctx, target, published)) continue
     const mine = slots.filter(slot => slot.to === to)
     const ids = [...new Set(mine.flatMap(slot => (slot.many ? slot.holder[slot.key] as string[] : [slot.holder[slot.key] as string])))]
     const loaded = published
       ? await readPublished(db, target, inArray(idColumn(target), ids))
       : (await readEntries(db, target, await db.select().from(target.main.table).where(inArray(idColumn(target), ids)) as Row[]))
           .map(entry => ({ id: entry.id, data: entry.data }))
-    await populate(db, target.fields, loaded.map(item => item.data), depth - 1, published)
+    const allowed = published && target.config.publicApi && target.config.publicApi.fields ? new Set<string>(target.config.publicApi.fields) : null
+    if (allowed) for (const item of loaded) item.data = Object.fromEntries(Object.entries(item.data).filter(([key]) => allowed.has(key)))
+    await populate(ctx, target.fields, loaded.map(item => item.data), depth - 1, published)
     const byId = new Map(loaded.map(item => [item.id, { id: item.id, collection: to, data: item.data }]))
     for (const slot of mine) {
       slot.holder[slot.key] = slot.many
@@ -314,6 +320,12 @@ async function populate(db: DbOrTx, fields: readonly FieldDescriptor[], datas: D
         : byId.get(slot.holder[slot.key] as string) ?? null
     }
   }
+}
+
+/** Whether `populate` may load entries of `target` for this actor. */
+function mayPopulate(ctx: ServiceContext, target: Model, published: boolean): boolean {
+  if (published && !target.config.publicApi) return false
+  return checkCan(ctx.actor, `collections.${target.slug}.read` as Action)
 }
 
 // ─── admin API ────────────────────────────────────────────────────────────────────────────────────
@@ -354,7 +366,7 @@ async function list(ctx: ServiceContext, model: Model, query: EntryListOptions):
     ctx.db.select({ value: count() }).from(table).where(where)
   ])
   const items = await readEntries(ctx.db, model, rows)
-  await populate(ctx.db, model.fields, items.map(item => item.data), parsed.depth, false)
+  await populate(ctx, model.fields, items.map(item => item.data), parsed.depth, false)
   return { items, total: total?.value ?? 0, page: parsed.page, perPage: parsed.perPage }
 }
 
@@ -368,7 +380,7 @@ export async function getEntry(ctx: ServiceContext, slug: string, id: string, op
 async function readOne(ctx: ServiceContext, model: Model, id: string, options: { depth?: number, locale?: string } = {}): Promise<Entry> {
   const entry = await readEntry(ctx.db, model, keyOf(model, id), await languageOf(ctx.db, options.locale))
   if (!entry) throw notFound(`${model.config.labels.singular} not found`)
-  await populate(ctx.db, model.fields, [entry.data], Math.min(Math.max(options.depth ?? 0, 0), 2), false)
+  await populate(ctx, model.fields, [entry.data], Math.min(Math.max(options.depth ?? 0, 0), 2), false)
   return withLanguageMeta(entry)
 }
 
@@ -966,7 +978,7 @@ export async function listPublicEntries(
   const order = orderSql(model, fieldsTable, model.main.table, parsed.sort ?? model.config.admin?.defaultSort ?? (model.drafts ? '-publishedAt' : '-updatedAt'), idColumn(model))
   const rows = await readPublished(ctx.db, model, condition, order, pageOf(parsed), locale)
   const total = await countPublished(ctx.db, model, condition)
-  await populate(ctx.db, model.fields, rows.map(row => row.data), parsed.depth, true)
+  await populate(ctx, model.fields, rows.map(row => row.data), parsed.depth, true)
   return { items: await toPublicEntries(ctx, model, rows, locale), total, page: parsed.page, perPage: parsed.perPage }
 }
 

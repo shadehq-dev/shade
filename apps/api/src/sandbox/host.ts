@@ -193,7 +193,7 @@ export class SandboxHost implements SandboxCaller {
     writeFileSync(join(dir, 'shade.js'), SHADE_MODULE_SOURCE)
     writeFileSync(join(dir, 'config.capnp'), configOf(this.bridgePort, { name: plugin.name, port, token }, workerd.compatibilityDate, this.limits.memoryMb))
 
-    const child = spawn(workerd.default, ['serve', join(dir, 'config.capnp')], { stdio: ['ignore', 'pipe', 'pipe'] })
+    const child = spawn(workerd.default, ['serve', join(dir, 'config.capnp')], { stdio: ['ignore', 'pipe', 'pipe'], env: sandboxEnv(process.env) })
     const log = (chunk: Buffer) => {
       for (const line of chunk.toString().split('\n')) if (line.trim()) console.info(`[sandbox:${plugin.name}] ${line}`)
     }
@@ -329,4 +329,16 @@ export class SandboxHost implements SandboxCaller {
     })
     if (!answer.ok) throw new Error(`the ${plugin} plugin answered ${answer.status} to ${hook}`)
   }
+}
+
+/** What workerd needs from the environment to run; the API's own variables never reach it. */
+const SANDBOX_ENV = ['PATH', 'Path', 'SystemRoot', 'SYSTEMROOT', 'windir', 'TEMP', 'TMP', 'TMPDIR', 'LANG', 'TZ']
+
+/**
+ * The environment of a plugin's workerd process: only what it needs to start, so DATABASE_URL, APP_SECRET, storage
+ * and payment keys are out of reach even if a plugin escaped workerd's isolation (decision 0034: workerd is one
+ * layer, not the only one).
+ */
+export function sandboxEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  return Object.fromEntries(SANDBOX_ENV.filter(name => env[name] !== undefined).map(name => [name, env[name]]))
 }

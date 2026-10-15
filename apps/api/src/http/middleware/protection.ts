@@ -10,6 +10,7 @@ import {
   verifyHmacSignature
 } from '@shadecms/shade/core'
 import type { Context, MiddlewareHandler } from 'hono'
+import { rateLimitSubject } from '../client-ip'
 import { requestMeta } from './auth'
 import type { AppEnv } from '../env'
 import type { Via } from '@shadecms/shade/schema'
@@ -25,8 +26,11 @@ export interface RateLimitOptions {
   /** Requests allowed per window. */
   limit: number
   windowMs: number
-  /** What a "client" is: the IP (anonymous visitors, sign-in) or the API token. */
-  key: 'ip' | 'token'
+  /**
+   * What a "client" is: the IP (anonymous visitors, sign-in; IPv6 by its /64), the API token, or `{ account }`: one
+   * account however many addresses ask for it (sign-in, on top of the per-IP limit).
+   */
+  key: 'ip' | 'token' | { account: string }
   /** Namespace so different routes have separate budgets, e.g. `appointments.book`. */
   name: string
   /**
@@ -42,9 +46,7 @@ export interface RateLimitOptions {
  * so neither is stored.
  */
 export async function applyRateLimit(c: Context<AppEnv>, options: RateLimitOptions): Promise<Response | null> {
-  const client = options.key === 'token'
-    ? c.req.header('authorization')?.replace(/^Bearer\s+/i, '') ?? ''
-    : requestMeta(c).ip ?? 'unknown'
+  const client = subjectOf(c, options.key)
   const { config, db } = c.var.runtime
   const result = await hitRateLimit(db, `${options.name}:${clientKey(config.APP_SECRET, client)}`, options.limit, options.windowMs)
   const resetSeconds = Math.max(0, Math.ceil((result.resetAt.getTime() - Date.now()) / 1000))
@@ -54,7 +56,7 @@ export async function applyRateLimit(c: Context<AppEnv>, options: RateLimitOptio
   if (result.allowed) return null
   if (options.audit) {
     // Once per client and window: the marker's own limit of one says whether this is the first refusal.
-    const client = clientKey(config.APP_SECRET, options.key === 'token' ? c.req.header('authorization') ?? '' : requestMeta(c).ip ?? 'unknown')
+    const client = clientKey(config.APP_SECRET, subjectOf(c, options.key))
     if ((await hitRateLimit(db, `${options.name}:${client}:audited`, 1, options.windowMs)).allowed) {
       await recordAudit(db, { actor: null, via: options.audit }, {
         action: 'protection.rate-limited',
@@ -67,6 +69,15 @@ export async function applyRateLimit(c: Context<AppEnv>, options: RateLimitOptio
   }
   c.header('Retry-After', String(resetSeconds))
   return c.json({ error: { code: 'RATE_LIMITED', message: 'Too many requests. Try again later.' } }, 429)
+}
+
+function subjectOf(c: Context<AppEnv>, key: RateLimitOptions['key']): string {
+  if (key === 'token') return c.req.header('authorization')?.replace(/^Bearer\s+/i, '') ?? ''
+  if (key === 'ip') {
+    const ip = requestMeta(c).ip
+    return ip ? rateLimitSubject(ip) : 'unknown'
+  }
+  return `account:${key.account.trim().toLowerCase()}`
 }
 
 /** `rateLimit(options)` as Hono middleware for a whole route. */

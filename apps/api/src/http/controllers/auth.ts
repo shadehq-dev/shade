@@ -26,6 +26,14 @@ import { applyRateLimit } from '../middleware/protection'
 const signInLimit = (c: Ctx, name: string) => applyRateLimit(c, { name, key: 'ip', limit: 10, windowMs: 15 * 60_000, audit: 'admin' })
 
 /**
+ * Per account, however many addresses ask: 20 sign-ins a quarter hour (guessing one editor's password from many
+ * addresses) and 3 reset emails an hour (flooding one inbox). Higher than the per-IP budget, so one person's typos never
+ * lock their colleague out.
+ */
+const accountLimit = (c: Ctx, name: string, email: string, limit: number, windowMs: number) =>
+  applyRateLimit(c, { name, key: { account: email }, limit, windowMs, audit: 'admin' })
+
+/**
  * Better Auth's passkey endpoints that work without a session, i.e. signing in. Each gets the same budget as password
  * sign-in (one passkey sign-in calls both once); the others need a session and are not counted.
  */
@@ -43,7 +51,7 @@ const PASSKEY_SIGN_IN_LIMITS: Record<string, string> = {
  */
 export async function login(c: Ctx) {
   const input = await body(c, LoginInput)
-  const limited = await signInLimit(c, 'auth.login')
+  const limited = await signInLimit(c, 'auth.login') ?? await accountLimit(c, 'auth.login-account', input.email, 20, 15 * 60_000)
   if (limited) return limited
   const result = await signIn(c.var.ctx, c.var.runtime.auth, input, c.req.raw.headers)
   forwardAuthHeaders(c, result.headers)
@@ -62,9 +70,12 @@ export async function twoFactor(c: Ctx) {
 // Password links (known issue 3.5): public, rate limited like signing in. The answer never says whether an account exists.
 export async function forgotPassword(c: Ctx) {
   const input = await body(c, ForgotPasswordInput)
-  const limited = await signInLimit(c, 'auth.forgot-password')
+  const limited = await signInLimit(c, 'auth.forgot-password') ?? await accountLimit(c, 'auth.forgot-password-account', input.email, 3, 60 * 60_000)
   if (limited) return limited
-  return c.json(await requestPasswordReset(c.var.ctx, input))
+  // Answered at once and the link sent after: waiting for the mail server would make the answer slower for existing
+  // accounts than for unknown addresses, and so tell which addresses have an account.
+  void requestPasswordReset(c.var.ctx, input).catch(error => console.error('[auth] password reset request failed', error))
+  return c.json({ ok: true as const })
 }
 
 export async function resetPassword(c: Ctx) {

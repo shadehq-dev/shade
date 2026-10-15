@@ -177,5 +177,6 @@
   "Visitor not found": "Bezoeker niet gevonden",
   "You cannot deactivate or change the role of your own account": "Je kunt je eigen account niet deactiveren of de rol ervan wijzigen",
   "You cannot delete your own account": "Je kunt je eigen account niet verwijderen",
-  "`where` must be JSON like {\"field\":{\"eq\":\"value\"}}": "`where` moet JSON zijn zoals {\"field\":{\"eq\":\"value\"}}"
+  "`where` must be JSON like {\"field\":{\"eq\":\"value\"}}": "`where` moet JSON zijn zoals {\"field\":{\"eq\":\"value\"}}",
+  "The plugin answered with more than 5 MB": "De plugin antwoordde met meer dan 5 MB"
 }

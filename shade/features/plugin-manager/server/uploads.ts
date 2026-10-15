@@ -5,6 +5,7 @@ import { tables, type DbOrTx } from '../../../platform/db'
 import { conflict, forbidden, fromZodError, notFound, parseInput, validation } from '../../../platform/errors'
 import type { HookHandlers, HookName } from '../../../platform/hooks'
 import { assertCan } from '../../../platform/permissions'
+import { readCapped } from '../../../platform/read-capped'
 import type { PluginRequest, PluginRoute, ShadePlugin } from '../../../platform/plugins/define'
 import { catalogPlugins, isUploadedPlugin, validatePlugin } from '../../../platform/plugins/loader'
 import { likePattern } from '../../../platform/service-helpers'
@@ -62,6 +63,8 @@ export interface SandboxCaller {
 
 /** Answers an uploaded plugin may send: data only, never a page that would run on SHADE's or the site's origin. */
 const ANSWER_TYPES = ['application/json', 'text/plain']
+/** The largest answer of a plugin route SHADE passes on. */
+const MAX_ROUTE_ANSWER_BYTES = 5 * 1024 * 1024
 
 /** Fills a route pattern's `:params` back in: the worker routes on the real path. */
 function pathOf(pattern: string, params: Record<string, string>): string {
@@ -98,7 +101,10 @@ export function uploadedPluginOf(row: Pick<UploadedRow, 'name' | 'version' | 'ma
       })
       const type = (answer.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase()
       if (!ANSWER_TYPES.includes(type)) return new Response(JSON.stringify({ error: { code: 'BAD_GATEWAY', message: 'The plugin sent an answer SHADE does not pass on' } }), { status: 502, headers: { 'content-type': 'application/json' } })
-      return new Response(await answer.arrayBuffer(), {
+      // Up to 5 MB, read as it comes: a plugin's endless stream must not fill the API's memory.
+      const body = await readCapped(answer, MAX_ROUTE_ANSWER_BYTES)
+      if (!body) return new Response(JSON.stringify({ error: { code: 'BAD_GATEWAY', message: 'The plugin answered with more than 5 MB' } }), { status: 502, headers: { 'content-type': 'application/json' } })
+      return new Response(body, {
         status: answer.status >= 200 && answer.status < 600 ? answer.status : 502,
         // The API's answers already carry a policy that loads and runs nothing (apps/api/src/bootstrap/app.ts).
         headers: {
