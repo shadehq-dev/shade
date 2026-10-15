@@ -1,0 +1,104 @@
+import { blockHtml, layoutElement, prepareBlocks, type BlockNode, type HtmlContext, type PublicMedia, type PublicPage, type PublicSiteData, type RenderBlock } from '@shadecms/client'
+import { connectPreview } from '@shadecms/client/preview'
+import { defineComponent, h, nextTick, onBeforeUnmount, onMounted, ref, type Component, type PropType, type VNode, type VNodeChild } from 'vue'
+
+/*
+ * SHADE's blocks for Vue and Nuxt (decision 0042), as render functions: no compiler needed. The content blocks come
+ * from `blockHtml` (style them with `@shadecms/client/blocks.css`), the layout blocks are elements around their
+ * children, and a site's own `components` render any type it wants to render itself (they get `block` and `context`
+ * as props and the child blocks as their default slot).
+ */
+
+/** A site's own components by block type, replacing SHADE's default rendering for those types. */
+export type ShadeComponents = Partial<Record<string, Component>>
+
+type Page = Pick<PublicPage, 'content' | 'media' | 'links' | 'locale'>
+type Site = Pick<PublicSiteData, 'links' | 'blockTemplates'>
+
+const marks = (block: RenderBlock) => (block.selectId ? { 'data-block-id': block.selectId, 'data-block-type': block.type, 'style': 'display:contents' } : null)
+
+function renderBlock(block: RenderBlock, context: HtmlContext, components: ShadeComponents | undefined): VNodeChild {
+  const children = () => block.children.map(child => renderBlock(child, context, components))
+  const Own = components?.[block.type]
+  let content: VNodeChild
+  if (Own) {
+    content = h(Own, { block, context }, { default: children })
+  } else if (block.type === '#template') {
+    content = children()
+  } else {
+    const layout = layoutElement(block, context)
+    if (layout) {
+      content = h(layout.tag, layout.attrs, children())
+    } else {
+      const html = blockHtml(block, context)
+      if (html === null) return null
+      // One element: in the preview it also carries the editor's mark.
+      return h('div', { key: block.id, class: 'shade-block', ...marks(block), innerHTML: html })
+    }
+  }
+  const marked = marks(block)
+  return marked ? h('div', { key: block.id, ...marked }, content as VNode[]) : content
+}
+
+const blocksProps = {
+  page: { type: Object as PropType<Page>, required: true },
+  site: { type: Object as PropType<Site>, required: true },
+  /** The blocks to render instead of the page's (the preview's unsaved content). */
+  blocks: { type: Array as PropType<BlockNode[]>, default: undefined },
+  /** Media added since the page was read (the preview's). */
+  media: { type: Object as PropType<Record<string, PublicMedia>>, default: undefined },
+  /** True on the preview route: blocks are marked for SHADE's visual editor. */
+  preview: { type: Boolean, default: false },
+  components: { type: Object as PropType<ShadeComponents>, default: undefined }
+} as const
+
+/**
+ * A page's blocks. Blocks that need data SHADE's Astro site resolves itself (forms, data blocks, personal blocks,
+ * search) render nothing unless the site gives a component for them.
+ */
+export const ShadeBlocks = defineComponent({
+  name: 'ShadeBlocks',
+  props: blocksProps,
+  setup(props) {
+    return () => {
+      const context: HtmlContext = { media: { ...props.page.media, ...props.media }, links: { ...props.site.links, ...props.page.links }, locale: props.page.locale }
+      return prepareBlocks(props.blocks ?? props.page.content, { templates: props.site.blockTemplates, preview: props.preview })
+        .map(block => renderBlock(block, context, props.components))
+    }
+  }
+})
+
+/**
+ * The draft page in SHADE's visual editor: renders ShadeBlocks with the editor's marks and connects the preview bridge,
+ * so the editor's unsaved changes show at once. Use it on the site's preview route, with the page read by
+ * `client.preview(token)` (the token is in the route's `?token=`).
+ */
+export const ShadePreview = defineComponent({
+  name: 'ShadePreview',
+  props: {
+    page: { type: Object as PropType<Page & { id: string }>, required: true },
+    site: { type: Object as PropType<Site>, required: true },
+    /** The CMS's origin, the only one allowed to talk to the preview. */
+    cmsOrigin: { type: String, required: true },
+    components: { type: Object as PropType<ShadeComponents>, default: undefined }
+  },
+  setup(props) {
+    const content = ref<BlockNode[] | null>(null)
+    const media = ref<Record<string, PublicMedia>>({})
+    let stop = () => {}
+    onMounted(() => {
+      stop = connectPreview({
+        cmsOrigin: props.cmsOrigin,
+        pageId: props.page.id,
+        async onUpdate(next, added) {
+          content.value = next
+          media.value = { ...media.value, ...added }
+          // Let Vue render before the bridge redraws its outlines.
+          await nextTick()
+        }
+      }).stop
+    })
+    onBeforeUnmount(() => stop())
+    return () => h(ShadeBlocks, { page: props.page, site: props.site, blocks: content.value ?? props.page.content, media: media.value, preview: true, ...(props.components ? { components: props.components } : {}) })
+  }
+})

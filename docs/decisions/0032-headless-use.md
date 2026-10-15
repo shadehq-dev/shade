@@ -74,6 +74,8 @@ the site side. A framework needs:
 - It can come after the first client launch, but the implementation should stay simple.
 - The visual editor for other frameworks: depends on its size (above); still open.
 - Point 2 (versioned API and OpenAPI) first: started in October 2026, recorded as [0039](0039-versioned-api.md).
+- Points 3, 4, 5 and 7 followed in [0041](0041-headless-tokens-analytics-frontends.md); point 6 and the packages per
+  framework (with Nuxt) in [0042](0042-no-own-site-and-framework-packages.md). All of 0032 is built.
 
 ## Consequences if accepted
 - The API's public routes become a promise: breaking changes need `/api/v2`.
