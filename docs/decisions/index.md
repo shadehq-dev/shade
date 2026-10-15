@@ -8,7 +8,8 @@ The decisions still in force, per topic. Older records stay for their reasons; w
 points to the newer one.
 - **What SHADE is:** a headless CMS first, hosted by RG Digital, one server and database per client (0005, 0043). Built for the Dutch and European market (0019). TypeScript on Node (0001); Postgres only (0003, 0043).
 - **How the code is laid out:** one `shade` package by feature (0009, 0031); the API as its own Hono app with
-  `admin` and `public` roles (0033); the admin a single-page Nuxt app.
+  `admin` and `public` roles (0033); the admin a single-page Nuxt app. The docs in their own repository,
+  `shade-docs`; the decision records stay here (0045).
 - **Content:** collections as SQL tables (0003), multi-language (0015), posts and item pages (0021), data sources
   and data blocks (0013), scheduled publishing (0035), reviews (0037), releases (0038).
 - **Accounts and access:** Better Auth (0016), custom roles (0036), API, read, data and MCP tokens (0039, 0041).
@@ -71,3 +72,4 @@ points to the newer one.
 | [0042](0042-no-own-site-and-framework-packages.md) | Without an own website, and packages per framework | Accepted; its switch is replaced by the website plugin (0043) |
 | [0043](0043-headless-core-hosted.md) | A bare, headless core, hosted by RG Digital | Accepted |
 | [0044](0044-installed-plugins.md) | Installed plugins: signed with full access, or sandboxed | Accepted |
+| [0045](0045-docs-repository.md) | The docs in their own repository | Accepted |
