@@ -14,13 +14,14 @@ Claude implements features end to end: logic, admin UI, tests and docs. Dimitri 
 - Write admin text through translation keys, Dutch and English (0019): `t('<feature>.…')` with the texts in the feature's `admin/locales/{en,nl}.json` (the shell's in `apps/admin/i18n/locales`, a module's in its manifest's `admin.locales`). `apps/admin/scripts/locales.test.ts` checks that every key exists and both languages match.
 
 ## Direction (accepted, being implemented)
-Decisions 0009–0019, 0033, 0043 and 0044 describe where the codebase is going; docs/4.project/1.roadmap.md step 15 is the order of work. The stack below describes the code as it is today.
+Decisions 0009–0019, 0033, 0043–0045 describe where the codebase is going; docs/4.project/1.roadmap.md step 15 is the order of work. The stack below describes the code as it is today.
 - One `@shadecms/shade` package (folder `shade/`) organised by feature: each feature has `shared/`, `server/`, `admin/`, `site/` parts; one folder per field type (0009).
 - The API as its own Hono app, `apps/api` (0033, which replaced 0010's one Nuxt app).
 - A bare, headless core hosted by RG Digital; the website becomes an official plugin (0043).
 - Every plugin installed, none built in: signed by a trusted key with full access, otherwise sandboxed; core never knows a plugin (0044). Until that is built, appointments and commerce are a catalog in the image (0011), on top of shared services in core (0012).
 - Data sources and data blocks; item templates (0013). Personal pages via Astro server islands (0014).
 - Multi-language in the base (0015). Better Auth for editors and visitors (0016).
+- The docs in their own repository, `shade-docs`, changed in a PR paired with the code's; the decision records stay in `shade` (0045).
 - One image for every client, updated from a registry (0017). Layered design (0018). Dutch and European market (0019).
 
 ## Stack
