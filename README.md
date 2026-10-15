@@ -7,6 +7,7 @@ API in one app) and a static Astro site for visitors. One server per client.
 cp .env.example .env
 pnpm install
 pnpm dev          # Postgres (Docker) + admin and API on :3000 + site on :4321
+pnpm dev:check    # checks that pnpm dev starts every app, then stops them
 pnpm db:migrate   # apply migrations
 pnpm typecheck
 pnpm test         # CI runs typecheck + test on every PR (.github/workflows/ci.yml)

@@ -1,19 +1,48 @@
-import { runMigrations } from '@shadecms/shade/db'
+import { runMigrations, type Database } from '@shadecms/shade/db'
 import { registerContentModel } from './content'
 import type { Runtime } from './runtime'
 
 /**
- * Start-up, before the first request is served: core migrations (admin role, MIGRATE_ON_START), then the plugins
- * (their own migrations, permissions, blocks, routes), then the content model, which may use plugin blocks.
- * Plugin jobs start last, on the admin role.
+ * Start-up, before the first request is served: the database check, core migrations (admin role,
+ * MIGRATE_ON_START), then the plugins (their own migrations, permissions, blocks, routes), then the content model,
+ * which may use plugin blocks. Plugin jobs start last, on the admin role. Each step is logged, so a start that hangs
+ * shows where.
  */
 export async function start(runtime: Runtime): Promise<void> {
   const { config } = runtime
+  console.info('[shade] starting: checking the database')
+  await checkDatabase(runtime.db, config.DATABASE_URL)
   if (config.MIGRATE_ON_START && config.serveAdmin) {
     console.info(`[shade] applying migrations from ${config.MIGRATIONS_DIR}`)
     await runMigrations(runtime.db, config.MIGRATIONS_DIR)
   }
+  console.info('[shade] loading plugins')
   await runtime.plugins()
   registerContentModel()
+  console.info('[shade] starting jobs')
   await runtime.startJobs()
+}
+
+/** Connects once; fails with what to check (DATABASE_URL, the dev Postgres) instead of a bare driver error. */
+export async function checkDatabase(db: Database, url: string): Promise<void> {
+  try {
+    await db.$client`select 1`
+  } catch (cause) {
+    const reason = cause instanceof Error ? cause.message : String(cause)
+    throw new Error(
+      `Cannot reach the database at ${redact(url)}: ${reason}. Check DATABASE_URL; in development it must match `
+      + 'docker-compose.yml (postgres://shade:shade@localhost:5432/shade) and Postgres must run (docker compose up -d postgres).',
+      { cause }
+    )
+  }
+}
+
+function redact(url: string): string {
+  try {
+    const parsed = new URL(url)
+    if (parsed.password) parsed.password = '***'
+    return parsed.toString()
+  } catch {
+    return '(DATABASE_URL is not a valid URL)'
+  }
 }

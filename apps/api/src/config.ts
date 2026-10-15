@@ -1,4 +1,6 @@
+import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { parseTrustedKeys, type TrustedPluginKey } from '@shadecms/shade/core'
 import * as z from 'zod'
 
@@ -92,6 +94,27 @@ export interface Config extends Env {
   storageBaseUrl: string
 }
 
+/**
+ * In development, reads the repo-root `.env` into `process.env` (variables already set win). Done here rather than
+ * with `tsx --env-file-if-exists`: under `pnpm --parallel` (root `pnpm dev`) pnpm 10's own executable takes that flag
+ * and the API never starts. In production (`NODE_ENV=production`, the image) the platform sets the variables.
+ */
+export function loadDevEnvFile(env: NodeJS.ProcessEnv = process.env): void {
+  if (env.NODE_ENV === 'production') return
+  const file = fileURLToPath(new URL('../../../.env', import.meta.url))
+  if (existsSync(file)) process.loadEnvFile(file)
+}
+
+/**
+ * Variables still named after SHADE's old name: ignored, so a `.env` from before the rename silently runs on
+ * defaults. Said at start instead.
+ */
+export function legacyEnvWarnings(env: NodeJS.ProcessEnv): string[] {
+  return Object.keys(env)
+    .filter(key => key.startsWith('LEGACY_'))
+    .map(key => `${key} is ignored: SHADE reads ${key.replace(/^LEGACY_/, 'SHADE_')} (compare your .env with .env.example)`)
+}
+
 /** Parses the environment; prints every problem and exits on invalid configuration. */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const parsed = Env.safeParse(env)
@@ -100,6 +123,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     process.exit(1)
   }
   const value = parsed.data
+  for (const warning of legacyEnvWarnings(env)) console.warn(`[config] ${warning}`)
   const visitorUrl = (value.SHADE_VISITOR_URL || value.PUBLIC_URL).replace(/\/+$/, '')
   // Visitor emails link to `visitorUrl`, and the sign-in cookie is set there: it must be the site's host (decisions
   // 0014, 0016). Said at start, since visitor accounts are switched on in the CMS, not here. Ports may differ (local).
