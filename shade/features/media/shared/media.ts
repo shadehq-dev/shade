@@ -6,7 +6,6 @@ import { Id, ListQuery, Timestamp } from '../../../platform/common'
  * from the CMS origin. Add it only with sanitisation.
  */
 export const ALLOWED_IMAGE_MIME = ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif'] as const
-export type AllowedImageMime = (typeof ALLOWED_IMAGE_MIME)[number]
 
 /** Documents the media library keeps besides images (for file fields and the Download block). */
 export const ALLOWED_DOCUMENT_MIME = ['application/pdf'] as const
@@ -16,9 +15,6 @@ export const ALLOWED_FONT_MIME = ['font/woff2'] as const
 
 /** Everything an upload may be, recognised by its content (never by name or claimed type). */
 export const ALLOWED_UPLOAD_MIME = [...ALLOWED_IMAGE_MIME, ...ALLOWED_DOCUMENT_MIME, ...ALLOWED_FONT_MIME] as const
-
-/** A web font file (`.woff2`). */
-export const isFontMime = (mime: string): boolean => mime.startsWith('font/')
 
 /** Images have dimensions, variants, alt text and a focal point; documents have none of those. */
 export const isImageMime = (mime: string): boolean => mime.startsWith('image/')

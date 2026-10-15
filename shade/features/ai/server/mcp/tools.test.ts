@@ -8,7 +8,7 @@ import { eq } from 'drizzle-orm'
 import sharp from 'sharp'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import * as z from 'zod'
-import { ACTIONS } from '../../../../platform/actions'
+import { CORE_ACTIONS } from '../../../../platform/actions'
 import type { ServiceContext } from '../../../../platform/context'
 import { tables } from '../../../../platform/db'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../../platform/db/testing'
@@ -82,7 +82,7 @@ describe('MCP tool surface (static)', () => {
 
   it('classifies every action as allowed or forbidden (new actions must be decided explicitly)', () => {
     const readOnlyExtras = ['pages.read', 'media.read', 'theme.read'] // read-only, may be unused
-    for (const action of ACTIONS) {
+    for (const action of CORE_ACTIONS) {
       const classified = MCP_ALLOWED_ACTIONS.has(action) || MCP_FORBIDDEN_ACTIONS.includes(action) || readOnlyExtras.includes(action)
       expect(classified, action).toBe(true)
     }

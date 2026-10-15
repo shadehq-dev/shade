@@ -24,11 +24,6 @@ export function setOwnSite(value: boolean): void {
   ownSite = value
 }
 
-/** Whether the instance has its own website (decision 0042). */
-export function hasOwnSite(): boolean {
-  return ownSite
-}
-
 /** Sets the known plugin names and the ones that are on. */
 export function setPluginSwitch(names: readonly string[], enabled: Iterable<string>): void {
   known = [...names]

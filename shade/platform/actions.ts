@@ -1,5 +1,3 @@
-import * as z from 'zod'
-
 /**
  * Every permission-checked operation of SHADE itself. Modules add their own (see `ActionRegistry`). Services call `assertCan(actor, '<action>')` first;
  * `ROLE_PERMISSIONS` in @shadecms/core maps roles to these.
@@ -50,9 +48,6 @@ export const CORE_ACTIONS = [
 
 export type CoreAction = (typeof CORE_ACTIONS)[number]
 
-/** Alias of CORE_ACTIONS. */
-export const ACTIONS = CORE_ACTIONS
-
 /**
  * Registry of every action name, core and module. Modules add theirs by declaration merging, next to
  * the runtime registration in their manifest (`permissions.actions`):
@@ -75,6 +70,3 @@ export type Action = keyof ActionRegistry & string
 
 /** Module action names are namespaced: `<module-name>.<resource>.<verb>`. */
 export type PluginActionName<N extends string = string> = `${N}.${string}`
-
-/** Runtime check for core action names (module actions are checked against the permission registry). */
-export const CoreActionSchema = z.enum(CORE_ACTIONS)

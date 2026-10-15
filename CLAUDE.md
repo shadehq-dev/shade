@@ -16,7 +16,7 @@ Claude implements features end to end: logic, admin UI, tests and docs. Dimitri 
 ## Direction (accepted, being implemented)
 Decisions 0009–0019 describe where the codebase is going. The stack below describes the code as it is today.
 - One `@shadecms/shade` package (folder `shade/`) organised by feature: each feature has `shared/`, `server/`, `admin/`, `site/` parts; one folder per field type (0009).
-- Admin and API in one Nuxt app (0010).
+- The API as its own Hono app, `apps/api` (0033, which replaced 0010's one Nuxt app).
 - Plugins: one catalog, switched on and off by client admins in the CMS (0011), on top of foundation services in core (0012).
 - Data sources and data blocks; item templates (0013). Personal pages via Astro server islands (0014).
 - Multi-language in the base (0015). Better Auth for editors and visitors (0016).
@@ -40,7 +40,7 @@ Decisions 0009–0019 describe where the codebase is going. The stack below desc
 
 ## Architecture rules
 - API routes stay thin: parse input with a schema, call a core service, return.
-- Services take a `ServiceContext` ({ db, actor, via, storage, deploy, hooks }) as first argument. No globals or env reads inside core.
+- Services take a `ServiceContext` ({ db, actor, via, storage, deploy, hooks }, plus optional ones such as vault and mail) as first argument. No globals or env reads inside core.
 - Every service starts with a permission check, validates input, writes in a transaction, records an audit entry.
 - Core throws its own `ShadeError` (NOT_FOUND, FORBIDDEN, UNAUTHORIZED, VALIDATION, CONFLICT); the API maps it to HTTP (`apps/api/src/http/errors.ts`).
 - The site never imports core or db — only the sdk over HTTP.

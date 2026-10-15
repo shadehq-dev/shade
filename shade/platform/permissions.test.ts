@@ -1,5 +1,5 @@
 import type { Actor } from '../features/users/shared/auth'
-import { ACTIONS, type Action } from './actions'
+import { CORE_ACTIONS, type Action } from './actions'
 import { afterEach, describe, expect, it } from 'vitest'
 import { assertCan, can, registerActions, registerCollectionActions, resetPermissions, ROLE_PERMISSIONS } from './permissions'
 import { ShadeError } from './errors'
@@ -9,11 +9,11 @@ const actor = (role: Actor['role']): Actor => ({ id: '00000000-0000-4000-8000-00
 describe('ai role', () => {
   const ai = actor('ai')
 
-  it.each(ACTIONS.filter(a => a.endsWith('.publish')))('cannot %s', (action) => {
+  it.each(CORE_ACTIONS.filter(a => a.endsWith('.publish')))('cannot %s', (action) => {
     expect(can(ai, action)).toBe(false)
   })
 
-  it.each(ACTIONS.filter(a => a.endsWith('.delete')))('cannot %s', (action) => {
+  it.each(CORE_ACTIONS.filter(a => a.endsWith('.delete')))('cannot %s', (action) => {
     expect(can(ai, action)).toBe(false)
   })
 
@@ -72,15 +72,15 @@ describe('data tokens (decision 0041)', () => {
 
 describe('admin role', () => {
   it('can do everything', () => {
-    expect(ROLE_PERMISSIONS.admin).toEqual(ACTIONS)
-    for (const action of ACTIONS) expect(can(actor('admin'), action)).toBe(true)
+    expect(ROLE_PERMISSIONS.admin).toEqual(CORE_ACTIONS)
+    for (const action of CORE_ACTIONS) expect(can(actor('admin'), action)).toBe(true)
   })
 })
 
 describe('read tokens', () => {
   it('only read, whatever the owner may do', () => {
     const token = { ...actor('admin'), readOnly: true as const }
-    for (const action of ACTIONS) expect(can(token, action)).toBe(action.endsWith('.read'))
+    for (const action of CORE_ACTIONS) expect(can(token, action)).toBe(action.endsWith('.read'))
     expect(() => assertCan(token, 'users.manage')).toThrow(expect.objectContaining({ code: 'FORBIDDEN' }))
     expect(can({ ...actor('ai'), readOnly: true }, 'deploy.read')).toBe(false) // never more than the role
   })

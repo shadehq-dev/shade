@@ -99,8 +99,7 @@ async function main(): Promise<void> {
       // The public key `e2e/fixtures/greeter-signed.shade-plugin.json` is signed with (decision 0040). Its private key
       // is not kept: to re-sign, make a new pair (`pnpm --filter @shadecms/api plugin:keys shade-tests`) and put its
       // public key here.
-      SHADE_TRUSTED_PLUGIN_KEYS: 'shade-tests=ewK7EicMmCHhfa/PIZ80zEKB9/sxDEp3kjr7c3pgrbo=',
-      LOG_LEVEL: 'warn'
+      SHADE_TRUSTED_PLUGIN_KEYS: 'shade-tests=ewK7EicMmCHhfa/PIZ80zEKB9/sxDEp3kjr7c3pgrbo='
     }
   })
   const stop = () => api.kill('SIGTERM')

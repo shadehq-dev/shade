@@ -364,8 +364,7 @@ async function main(): Promise<void> {
     SHADE_TEST_PLUGINS: 'true',
     // The site may post forms to the visitor routes (CORS).
     SITE_URL: siteUrl,
-    MOLLIE_API_URL: `http://localhost:${molliePort}/v2`,
-    LOG_LEVEL: 'warn'
+    MOLLIE_API_URL: `http://localhost:${molliePort}/v2`
   }
   startApi()
   await waitFor(`${apiUrl}/health`)
