@@ -27,6 +27,15 @@ describe('shade-plugin', () => {
     expect(signatureOf(signed, [{ name: 'rg-digital', publicKey }])).toEqual({ status: 'trusted', key: 'rg-digital' })
   })
 
+  it('starts a new plugin repository', async () => {
+    const said: string[] = []
+    const log = (line: string) => void said.push(line)
+    expect(await run(['init', 'opening-times', '--out', join(scratch, 'new-plugin')], {}, log, log)).toBe(0)
+    expect(said.join('\n')).toMatch(/Created .*new-plugin \(\d+ files\)/)
+    expect(await run(['init'], {}, log, log)).toBe(1)
+    expect(said.join('\n')).toMatch(/init needs the plugin.s name/)
+  })
+
   it('says how to use it, and what is missing', async () => {
     const said: string[] = []
     const log = (line: string) => void said.push(line)
