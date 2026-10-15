@@ -1,5 +1,6 @@
 {
   "name": "@shadecms/client",
+  "license": "FSL-1.1-ALv2",
   "private": true,
   "type": "module",
   "description": "SHADE for any framework: the typed read client, block templates, the theme as CSS and the preview bridge (decision 0042).",

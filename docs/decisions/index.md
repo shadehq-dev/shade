@@ -22,7 +22,8 @@ points to the newer one.
 - **Shipping and running:** one image for every client from a registry (0017), private when hosted (0043). Email,
   icons and search (0020); S3 storage (0022); hosted payments (0006) with Dutch and EU VAT (0028, 0029, 0030).
 - **Privacy:** retention per kind (0026), the consent banner (0027).
-- **Open:** the licence (0023).
+- **Licence:** FSL-1.1-ALv2 for all of SHADE, each release Apache-2.0 after two years; the name is RG Digital's (0023).
+- **Open:** where releases are built and published (0046, proposed).
 
 ## All decisions
 
@@ -50,7 +51,7 @@ points to the newer one.
 | [0020](0020-email-icons-search.md) | Email (SMTP and Brevo), Lucide icons, Pagefind search | Accepted |
 | [0021](0021-posts-and-item-pages.md) | A built-in posts collection; how item pages work | Accepted |
 | [0022](0022-s3-with-the-aws-sdk.md) | S3 storage with the official AWS SDK | Accepted |
-| [0023](0023-licence-and-ownership.md) | Licence and ownership of SHADE's code | Proposed |
+| [0023](0023-licence-and-ownership.md) | Licence and ownership of SHADE's code | Accepted: FSL-1.1-ALv2 |
 | [0024](0024-rename-to-shade.md) | The project is renamed SHADE | Accepted |
 | [0025](0025-plugin-model.md) | The plugin model: one form feature, analytics in core | Accepted |
 | [0026](0026-retention.md) | Personal data is deleted after a period per kind | Accepted |
@@ -73,3 +74,4 @@ points to the newer one.
 | [0043](0043-headless-core-hosted.md) | A bare, headless core, hosted by RG Digital | Accepted |
 | [0044](0044-installed-plugins.md) | Installed plugins: signed with full access, or sandboxed | Accepted |
 | [0045](0045-docs-repository.md) | The docs in their own repository | Accepted |
+| [0046](0046-release-infrastructure.md) | Releases from RG Digital's own server: package registry, image registry, build runner | Proposed |

@@ -1,5 +1,6 @@
 {
   "name": "@shadecms/astro",
+  "license": "FSL-1.1-ALv2",
   "private": true,
   "type": "module",
   "description": "SHADE for an Astro site: the shade() integration, the block components and the render helpers (decision 0042).",
