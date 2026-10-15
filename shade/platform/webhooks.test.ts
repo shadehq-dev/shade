@@ -32,12 +32,29 @@ describe('postWebhook', () => {
     }
     expect(await postWebhook('http://coolify/deploy', { allowInternal: false, fetch: fetchImpl, resolve: async () => ['172.18.0.4'] })).toMatchObject({ ok: false })
     expect(called).toBe(0)
+  })
+
+  it('allows an internal address for the site runner\'s /rebuild only', async () => {
+    const urls: string[] = []
+    const fetchImpl = (async (url: string) => {
+      urls.push(url)
+      return new Response('', { status: 202 })
+    }) as unknown as typeof fetch
+    const container = async () => ['172.18.0.4']
     // The own site's rebuild webhook is the site container (deployment.md).
-    expect(await postWebhook('http://shade-site:8081/rebuild', { allowInternal: true, fetch: fetchImpl })).toMatchObject({ ok: true })
+    expect(await postWebhook('http://shade-site:8081/rebuild?token=abc', { allowInternal: 'rebuild', fetch: fetchImpl, resolve: container })).toMatchObject({ ok: true })
+    expect(await postWebhook('http://10.0.0.5:8081/rebuild', { allowInternal: 'rebuild', fetch: fetchImpl })).toMatchObject({ ok: true })
+    // Any other path must be a public address, like a frontend's webhook.
+    for (const url of ['http://shade-site:8081/', 'http://shade-site:8081/health', 'http://shade-site:8081/rebuild/', 'http://shade-site:8081/rebuilds', 'http://shade-site:8081/rebuild/../admin', 'http://169.254.169.254/latest/meta-data']) {
+      expect(await postWebhook(url, { allowInternal: 'rebuild', fetch: fetchImpl, resolve: container }), url).toEqual({ ok: false, status: null, error: 'The webhook points into the server’s own network, which is not allowed here' })
+    }
+    expect(urls).toEqual(['http://shade-site:8081/rebuild?token=abc', 'http://10.0.0.5:8081/rebuild'])
+    // A public builder (another host's deploy webhook) may have any path.
+    expect(await postWebhook('https://coolify.example/api/v1/deploy?uuid=1', { allowInternal: 'rebuild', fetch: fetchImpl, resolve: publicHost })).toMatchObject({ ok: true })
   })
 
   it('refuses other schemes', async () => {
-    expect(await postWebhook('file:///etc/passwd', { allowInternal: true, fetch: answering(200) })).toMatchObject({ ok: false, status: null })
+    expect(await postWebhook('file:///etc/passwd', { allowInternal: 'rebuild', fetch: answering(200) })).toMatchObject({ ok: false, status: null })
   })
 })
 

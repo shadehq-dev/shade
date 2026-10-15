@@ -29,10 +29,11 @@ export interface WebhookResult {
 
 export interface WebhookOptions {
   /**
-   * False: refuse addresses that resolve into our own network. The own site's rebuild webhook is internal by design
-   * (the site container, docs/1.getting-started/2.deployment.md); other frontends' webhooks are not.
+   * False: refuse addresses that resolve into our own network (other frontends' webhooks). `'rebuild'`: the own
+   * site's webhook, which may be internal only when its path is exactly `/rebuild` (the site runner's control port,
+   * docs/1.getting-started/2.deployment.md); with any other path it must be a public address too.
    */
-  allowInternal: boolean
+  allowInternal: false | 'rebuild'
   fetch?: typeof fetch
   /** Resolves a host name to its addresses (tests). */
   resolve?: (host: string) => Promise<string[]>
@@ -49,7 +50,7 @@ export async function postWebhook(url: string, options: WebhookOptions): Promise
     return { ok: false, status: null, error: 'The webhook address is not valid' }
   }
   if (target.protocol !== 'https:' && target.protocol !== 'http:') return { ok: false, status: null, error: 'The webhook address must start with https://' }
-  if (!options.allowInternal) {
+  if (!(options.allowInternal === 'rebuild' && target.pathname === '/rebuild')) {
     const host = target.hostname.replace(/^\[|\]$/g, '')
     let addresses: string[]
     try {
