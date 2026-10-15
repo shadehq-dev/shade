@@ -145,7 +145,14 @@ export interface LoadPluginsOptions {
   migrate: boolean
   /** Folder holding one folder per plugin (`<pluginsDir>/<name>/`); manifest paths are relative to those. */
   pluginsDir: string
+  /** Plugins whose folder is elsewhere (development mode, `dev.ts`): name → folder. */
+  pluginDirs?: Readonly<Record<string, string>>
   onHookError?: (pluginName: string, hook: string, error: unknown) => void
+}
+
+/** A plugin's own folder: `<pluginsDir>/<name>`, or where development mode found it. */
+function dirOf(plugin: ShadePlugin, options: Pick<LoadPluginsOptions, 'pluginsDir' | 'pluginDirs'>): string {
+  return options.pluginDirs?.[plugin.name] ?? resolve(options.pluginsDir, plugin.name)
 }
 
 /** Names a plugin may not take: core action namespaces and the URL prefixes the API uses. */
@@ -308,7 +315,7 @@ export async function loadPlugins(all: readonly AnyPlugin[], options: LoadPlugin
       if (getBlock(block.type)) throw new Error(`Plugin "${plugin.name}": block type "${block.type}" is already registered`)
     }
     if (options.migrate && plugin.db) {
-      const folder = resolve(options.pluginsDir, plugin.name, plugin.db.migrationsFolder)
+      const folder = resolve(dirOf(plugin, options), plugin.db.migrationsFolder)
       if (!existsSync(join(folder, 'meta', '_journal.json'))) {
         throw new Error(`Plugin "${plugin.name}": no migrations in ${folder} (run its db:generate)`)
       }
@@ -318,7 +325,7 @@ export async function loadPlugins(all: readonly AnyPlugin[], options: LoadPlugin
   if (options.migrate) {
     for (const plugin of plugins) {
       if (!plugin.db) continue
-      await runMigrations(options.db, resolve(options.pluginsDir, plugin.name, plugin.db.migrationsFolder), {
+      await runMigrations(options.db, resolve(dirOf(plugin, options), plugin.db.migrationsFolder), {
         migrationsTable: `__drizzle_migrations_${snake(plugin.name)}`
       })
     }
