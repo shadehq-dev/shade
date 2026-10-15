@@ -3,6 +3,29 @@
 Short records of decisions that shape SHADE, with the reasons and what would make us revisit them.
 Read these before proposing a change of direction; add a new record instead of editing an accepted one.
 
+## Where things stand
+The decisions still in force, per topic. Older records stay for their reasons; when one is replaced, this list
+points to the newer one.
+- **What SHADE is:** a headless CMS first, hosted by RG Digital, one server and database per client (0005, 0043
+  proposed). Built for the Dutch and European market (0019). TypeScript on Node (0001); Postgres only (0003, 0043).
+- **How the code is laid out:** one `shade` package by feature (0009, 0031); the API as its own Hono app with
+  `admin` and `public` roles (0033); the admin a single-page Nuxt app.
+- **Content:** collections as SQL tables (0003), multi-language (0015), posts and item pages (0021), data sources
+  and data blocks (0013), scheduled publishing (0035), reviews (0037), releases (0038).
+- **Accounts and access:** Better Auth (0016), custom roles (0036), API, read, data and MCP tokens (0039, 0041).
+- **Plugins:** today a catalog in the image (0011, 0025) plus uploaded, sandboxed plugins (0034, 0040). Proposed:
+  every plugin installed; signed ones with full access, unsigned ones sandboxed (0044). Shared services stay in core
+  (0012, 0043).
+- **Website:** static Astro pages (0004) with server islands for personal pages (0014), layered design (0018), the
+  layout in the visual builder (0008). Optional since 0042; proposed to become an official plugin (0043). Other
+  frameworks through packages (0042).
+- **Shipping and running:** one image for every client from a registry (0017), private when hosted (0043). Email,
+  icons and search (0020); S3 storage (0022); hosted payments (0006) with Dutch and EU VAT (0028, 0029, 0030).
+- **Privacy:** retention per kind (0026), the consent banner (0027).
+- **Open:** the licence (0023).
+
+## All decisions
+
 | # | Decision | Status |
 | --- | --- | --- |
 | [0001](0001-typescript-backend.md) | The backend stays TypeScript (Node) | Accepted |
@@ -15,13 +38,13 @@ Read these before proposing a change of direction; add a new record instead of e
 | [0008](0008-layout-in-visual-builder.md) | No separate Globals: the layout is edited in the visual builder | Accepted |
 | [0009](0009-feature-folders.md) | One `shade` package, organised by feature | Accepted |
 | [0010](0010-admin-and-api-one-app.md) | Admin and API in one app | Superseded by 0033 (roles kept) |
-| [0011](0011-switchable-plugins.md) | Plugins: one catalog, switched on and off by client admins | Accepted |
+| [0011](0011-switchable-plugins.md) | Plugins: one catalog, switched on and off by client admins | Accepted; 0044 proposes to replace the catalog |
 | [0012](0012-foundation-services.md) | Foundation services in core | Accepted |
 | [0013](0013-data-sources-and-data-blocks.md) | Data sources, data blocks and item templates | Accepted |
 | [0014](0014-personal-pages-astro.md) | Personal pages with Astro server islands and on-demand routes | Accepted |
 | [0015](0015-multi-language.md) | Multi-language is part of the base | Accepted |
 | [0016](0016-better-auth.md) | Better Auth for editors and visitors | Accepted |
-| [0017](0017-one-image-every-client.md) | One image for every client, updated from a registry | Accepted |
+| [0017](0017-one-image-every-client.md) | One image for every client, updated from a registry | Accepted; amended by 0043 if accepted |
 | [0018](0018-layered-design.md) | Layered design: theme first, client CSS on top | Accepted |
 | [0019](0019-dutch-and-european-market.md) | Built for the Dutch and European market | Accepted |
 | [0020](0020-email-icons-search.md) | Email (SMTP and Brevo), Lucide icons, Pagefind search | Accepted |
@@ -36,7 +59,7 @@ Read these before proposing a change of direction; add a new record instead of e
 | [0029](0029-eu-vat.md) | EU VAT in the shop: One-Stop-Shop and reverse charge | Accepted |
 | [0030](0030-shipping-by-weight.md) | Shipping by weight in the shop | Accepted |
 | [0031](0031-plugin-sdk-and-one-shape.md) | A plugin SDK, and core features in the same shape as plugins | Accepted; point 3 dropped, point 6 changed by 0033 |
-| [0032](0032-headless-use.md) | Headless use: any framework, and without a site | Proposed |
+| [0032](0032-headless-use.md) | Headless use: any framework, and without a site | Accepted; worked out in 0041 and 0042 |
 | [0033](0033-api-app.md) | The API as its own app, laid out like Laravel | Accepted |
 | [0034](0034-uploaded-plugins.md) | Uploaded plugins: the sandbox, the file and the consent | Accepted |
 | [0035](0035-scheduled-publishing.md) | Scheduled publishing | Accepted |
@@ -46,4 +69,6 @@ Read these before proposing a change of direction; add a new record instead of e
 | [0039](0039-versioned-api.md) | The versioned API and its OpenAPI document | Accepted |
 | [0040](0040-uploaded-plugins-limits-signatures-blocks.md) | Uploaded plugins: resource caps, signatures, blocks and admin pages | Accepted |
 | [0041](0041-headless-tokens-analytics-frontends.md) | Headless use: data tokens, analytics for other sites, blocks as data, more frontends | Accepted |
-| [0042](0042-no-own-site-and-framework-packages.md) | Without an own website, and packages per framework | Accepted |
+| [0042](0042-no-own-site-and-framework-packages.md) | Without an own website, and packages per framework | Accepted; its switch is replaced by the website plugin if 0043 is accepted |
+| [0043](0043-headless-core-hosted.md) | A bare, headless core, hosted by RG Digital | Proposed |
+| [0044](0044-installed-plugins.md) | Installed plugins: signed with full access, or sandboxed | Proposed |

@@ -3,6 +3,20 @@
 **Status: Proposed.** Dimitri decides; this lays out the options. It is not legal advice: a lawyer should check
 the final licence text and the client contract.
 
+## Update (October 2026): after 0043 and 0044
+Two things change the picture below, if [0043](0043-headless-core-hosted.md) and
+[0044](0044-installed-plugins.md) are accepted:
+- RG Digital **hosts** the instances, and SHADE need not be open source for that. Option 4 (source-available) or a
+  licence granted per client become as reasonable as Apache-2.0: what matters is that the client may keep running and
+  changing their instance, and hand it to another developer, if they leave.
+- Clients **do get code of their own**: the plugins made for them. Those are the client's, with their source (the
+  table's "Work made for one client" row). The licence must also let them run those plugins on SHADE without RG
+  Digital, which 0044 makes possible with their own signing key.
+
+So the choice is between: Apache-2.0 (simplest, anyone may reuse SHADE), FSL (clients and their developers may use
+and change it, competitors may not sell it, and each version opens up after two years), or a perpetual licence in the
+client contract (most control, but every handover depends on its text). Dimitri decides; a lawyer checks the text.
+
 ## Context
 - Clients own their instance outright: no licence keys, no external services, and any competent developer must
   be able to take it over (CLAUDE.md, 0005).
