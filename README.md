@@ -22,15 +22,18 @@ pnpm test:e2e     # builds the admin and the API, then runs the Playwright tests
 | `apps/site` | Astro site: static pages and media served by Caddy; a small Node server for `/preview`. |
 | `shade/` | `@shadecms/shade`: everything shared, by feature (services, tables, admin screens, blocks, plugins). |
 | `packages/` | Sites in other frameworks (decision 0042): `@shadecms/client`, `astro`, `next`, `sveltekit`, `nuxt`. |
-| `apps/docs` | Docs site: the Markdown in `docs/`, published at shade-docs.rg-digital.dev (`docs/3.developers/4.docs-site.md`). |
 
 - `CLAUDE.md` — working rules and stack.
-- `docs/1.getting-started/` — introduction and Coolify setup.
-- `docs/2.guide/` — every feature: what users can do, who may do it, the rules, code and tests.
-- `docs/3.developers/8.reading-the-code.md` — where to start reading, and how a change travels through the code.
-- `docs/3.developers/` — architecture, defining collections, writing plugins, the docs site, and per feature its
-  code and tests (`5.features/`).
-- `docs/4.project/` — the roadmap to launch and the known issues.
 - `docs/decisions/` — why it is built this way and where it is going (`docs/decisions/index.md` lists them; not
   published on the docs site).
 - `docs/archive/` — the original per-phase checklists and scaffold prompts (history only).
+
+## Documentation
+
+The docs live in their own private repository, `shadecms/shade-docs`, published at shade-docs.rg-digital.dev:
+getting started and Coolify setup, the guide (every feature: what users can do, who may do it, the rules), the
+developer pages (architecture, collections, plugins, reading the code, and per feature its code and tests), and the
+roadmap and known issues. Check it out next to this repository, as `../shade-docs`.
+
+A change to what users can do, or to a feature's code or tests, comes with a pull request in `shade-docs`; the two
+link each other and are merged together. Ticking a roadmap step off is part of that step's docs PR.

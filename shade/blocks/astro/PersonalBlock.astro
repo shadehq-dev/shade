@@ -5,7 +5,7 @@
  * request, with the visitor's cookie.
  * - Who the visitor is comes from the API (`/api/visitor/auth/get-session`, decision 0016), with their cookie
  *   forwarded; the visitor cookie reaches the site's server because the visitor routes are served under the
- *   site's own domain (see docs/1.getting-started/2.deployment.md).
+ *   site's own domain (see shade-docs: content/1.getting-started/2.deployment.md).
  * - Never cached: the answer is for this visitor only.
  */
 import { SHADE_API_URL } from 'astro:env/server'

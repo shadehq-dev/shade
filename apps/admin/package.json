@@ -11,7 +11,10 @@
   },
   "dependencies": {
     "@iconify-json/lucide": "^1.2.137",
+    "@nuxt/fonts": "^0.14.0",
+    "@nuxt/icon": "^2.5.1",
     "@nuxt/ui": "^4.11.2",
+    "@nuxtjs/color-mode": "^4.0.1",
     "@nuxtjs/i18n": "^10.6.0",
     "@shadecms/shade": "workspace:*",
     "@vueuse/core": "^14.4.0",

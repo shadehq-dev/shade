@@ -5,8 +5,9 @@ SHADE (Self-Hostable Adaptive Data Engine) is a self-hosted, block-based CMS. Co
 ## Working mode
 Claude implements features end to end: logic, admin UI, tests and docs. Dimitri reviews the PRs and makes the product decisions.
 - Read docs/decisions before proposing a change of direction; record new decisions there.
-- docs/4.project/1.roadmap.md lists the remaining steps in order; tick them off there as they land.
-- `docs/` is published as the docs site (shade-docs.rg-digital.dev, `apps/docs`, docs/3.developers/4.docs-site.md; `docs/decisions` is not published). A change to what users can do updates its feature page in `docs/2.guide` in the same PR; a change to its code or tests updates the matching page in `docs/3.developers/5.features`.
+- The docs are their own private repository, `shadecms/shade-docs` (decision 0045), published as the docs site (shade-docs.rg-digital.dev; shade-docs: content/3.developers/4.docs-site.md). Check it out next to this one, at `../shade-docs`, until the workspace exists. Only `docs/decisions` and `docs/archive` stay here.
+- Docs and code change through paired PRs: a change to what users can do updates its feature page in shade-docs `content/2.guide`, a change to its code or tests the matching page in `content/3.developers/5.features`, in a shade-docs PR opened with this one; each links the other and they are merged together.
+- shade-docs: content/4.project/1.roadmap.md lists the remaining steps in order; tick them off there, in the step's docs PR, as they land.
 - Ask before adding a dependency.
 - Commit, push and merge only when asked. One PR per step, each leaving typecheck and tests green.
 - `pnpm lint` checks style and the folder rules (no server code in shared/admin/site parts); CI runs it.
@@ -14,7 +15,7 @@ Claude implements features end to end: logic, admin UI, tests and docs. Dimitri 
 - Write admin text through translation keys, Dutch and English (0019): `t('<feature>.…')` with the texts in the feature's `admin/locales/{en,nl}.json` (the shell's in `apps/admin/i18n/locales`, a module's in its manifest's `admin.locales`). `apps/admin/scripts/locales.test.ts` checks that every key exists and both languages match.
 
 ## Direction (accepted, being implemented)
-Decisions 0009–0019, 0033, 0043–0045 describe where the codebase is going; docs/4.project/1.roadmap.md step 15 is the order of work. The stack below describes the code as it is today.
+Decisions 0009–0019, 0033, 0043–0045 describe where the codebase is going; the roadmap's step 15 (shade-docs: content/4.project/1.roadmap.md) is the order of work. The stack below describes the code as it is today.
 - One `@shadecms/shade` package (folder `shade/`) organised by feature: each feature has `shared/`, `server/`, `admin/`, `site/` parts; one folder per field type (0009).
 - The API as its own Hono app, `apps/api` (0033, which replaced 0010's one Nuxt app).
 - A bare, headless core hosted by RG Digital; the website becomes an official plugin (0043).
@@ -29,15 +30,14 @@ Decisions 0009–0019, 0033, 0043–0045 describe where the codebase is going; d
 - apps/api: the API, a Hono server laid out like Laravel (decision 0033): `routes/` (one file per route group with its middleware), `http/controllers/` (thin actions), `http/middleware/`, `bootstrap/`, `console/` (create-admin), `sandbox/` (uploaded plugins in workerd, decision 0034), `config.ts` (the only place that reads the environment). It serves the admin's built files too. One image (`apps/api/Dockerfile`), roles `admin` (editors, build, MCP) and `public` (visitor-facing routes).
 - apps/admin: Nuxt 4 + Nuxt UI v4, based on the official Nuxt UI dashboard template. The admin screens are a single-page app (`app/`), built to static files that apps/api serves on the same origin; no server code. Its dev server forwards `/api`, `/uploads` and `/health` to the API (`pnpm dev` starts both).
 - apps/site: Astro, static output; only /preview is server-rendered.
-- apps/docs: the docs site, Docus over the Markdown in `docs/`; a static build on Cloudflare Pages behind Cloudflare Access.
-- shade/ (`@shadecms/shade`): everything shared, organised by feature (see docs/3.developers/1.architecture.md):
+- shade/ (`@shadecms/shade`): everything shared, organised by feature (see shade-docs: content/3.developers/1.architecture.md):
   - platform/: service context, errors, permissions, hooks, database client and migrations, module loader.
   - features/<name>/shared: browser-safe types and input schemas. features/<name>/server: tables (`*.sql.ts`), services, tests. features/<name>/admin: the feature's admin screens (pages, components, composables), mounted by apps/admin/modules/shade-features.ts.
   - fields/<kind>: one folder per field type (shared.ts, server.ts, admin/); the content engine looks types up instead of switching over kinds.
   - blocks/: block definitions (Zod props, editor fields, variants, Astro component) — single source of truth.
   - sdk/: typed read client for the public API. exports/: the `schema` and `core` entry points for the apps.
-  - plugins/<name>: the plugin catalog (0011): same parts as a feature plus `plugin.ts` and its migrations; `plugins/catalog.ts` lists them and which are on. See docs/3.developers/3.plugins.md.
-- packages/: sites in other frameworks (decision 0042): `@shadecms/client` (framework-free: read client, blocks as HTML, `blocks.css`, preview bridge), `@shadecms/astro` (the `shade()` integration SHADE's own site uses), `@shadecms/next`, `@shadecms/sveltekit`, `@shadecms/nuxt`. See docs/3.developers/7.frameworks.md.
+  - plugins/<name>: the plugin catalog (0011): same parts as a feature plus `plugin.ts` and its migrations; `plugins/catalog.ts` lists them and which are on. See shade-docs: content/3.developers/3.plugins.md.
+- packages/: sites in other frameworks (decision 0042): `@shadecms/client` (framework-free: read client, blocks as HTML, `blocks.css`, preview bridge), `@shadecms/astro` (the `shade()` integration SHADE's own site uses), `@shadecms/next`, `@shadecms/sveltekit`, `@shadecms/nuxt`. See shade-docs: content/3.developers/7.frameworks.md.
 - Decisions and their reasons: docs/decisions/. Read them before proposing a change of direction.
 
 ## Architecture rules

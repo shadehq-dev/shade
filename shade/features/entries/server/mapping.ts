@@ -7,7 +7,7 @@ import { asc, eq, inArray } from 'drizzle-orm'
 import { childTable, column, type Side } from './model'
 
 /*
- * Row ↔ data mapping, shared by every entry function (docs/3.developers/2.collections.md):
+ * Row ↔ data mapping, shared by every entry function (shade-docs: content/3.developers/2.collections.md):
  * - scalars, media, single relations, links and group members are columns of the entry's own table
  *   (group members prefixed: `seo.title` → `seo_title`);
  * - repeaters are child tables (`parent_id`, `position`, item columns), recursively;

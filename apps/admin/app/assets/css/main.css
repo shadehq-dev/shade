@@ -9,7 +9,7 @@
 
 /*
  * Nuxt UI's "Mono" theme preset (ui.nuxt.com/theme): Geist, black/white primary, neutral greys, 0.5rem radius.
- * The docs site (apps/docs/app/app.css) uses the same preset.
+ * The docs site (shade-docs: app/app.css) uses the same preset.
  */
 @theme static {
   --font-sans: 'Geist', sans-serif;
