@@ -85,7 +85,7 @@ export interface PluginSidebarEntry<N extends string = string> {
 
 /**
  * Manifest of an extension plugin. Everything a plugin adds to SHADE is declared here; the loader
- * wires it up. See docs/3.developers/3.plugins.md and plugins/appointments.
+ * wires it up. See shade-docs: content/3.developers/3.plugins.md and plugins/appointments.
  */
 export interface ShadePlugin<N extends string = string> {
   /** kebab-case, unique. Prefix of its tables (snake_case), actions, block types, routes and admin paths. */

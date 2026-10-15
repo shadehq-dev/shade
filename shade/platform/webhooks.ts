@@ -31,7 +31,7 @@ export interface WebhookOptions {
   /**
    * False: refuse addresses that resolve into our own network (other frontends' webhooks). `'rebuild'`: the own
    * site's webhook, which may be internal only when its path is exactly `/rebuild` (the site runner's control port,
-   * docs/1.getting-started/2.deployment.md); with any other path it must be a public address too.
+   * shade-docs: content/1.getting-started/2.deployment.md); with any other path it must be a public address too.
    */
   allowInternal: false | 'rebuild'
   fetch?: typeof fetch

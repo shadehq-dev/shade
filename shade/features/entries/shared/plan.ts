@@ -85,7 +85,7 @@ interface PlanContext {
 }
 
 /**
- * Turns a collection definition into its table plan. The mapping (docs/3.developers/2.collections.md):
+ * Turns a collection definition into its table plan. The mapping (shade-docs: content/3.developers/2.collections.md):
  *
  * | Field | Storage |
  * | --- | --- |
