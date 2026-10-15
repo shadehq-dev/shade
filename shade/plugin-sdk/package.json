@@ -9,5 +9,12 @@
     "./shared": "./shared.ts",
     "./site": "./site.ts",
     "./testing": "./testing.ts"
+  },
+  "bin": {
+    "shade-plugin": "./bin/shade-plugin.mjs"
+  },
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.15"
   }
 }

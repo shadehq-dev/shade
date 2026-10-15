@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseTrustedKeys, type TrustedPluginKey } from '@shadecms/shade/core'
+import { devPluginFolders, devPluginsRefusal } from '@shadecms/shade/plugins'
 import * as z from 'zod'
 
 const bool = z.enum(['true', 'false', '1', '0', '']).transform(value => value === 'true' || value === '1')
@@ -62,6 +63,11 @@ const Env = z.object({
   SHADE_TRUSTED_PLUGIN_KEYS: z.string().default(''),
   /** SHADE's own browser tests only: also load `TEST_PLUGINS` (a consent category for the site's banner test). */
   SHADE_TEST_PLUGINS: bool.default(false),
+  /**
+   * Development only (decision 0044): plugin folders to load as if installed, comma-separated, relative to the
+   * repository (`../shade-plugin-appointments`). A folder's plugin replaces the catalog's of the same name.
+   */
+  SHADE_DEV_PLUGINS: z.string().default(''),
   DEPLOY_DEBOUNCE_MS: z.coerce.number().int().min(0).default(30_000),
   /** A steady stream of changes still deploys this long after the first one (at least the debounce). */
   DEPLOY_MAX_WAIT_MS: z.coerce.number().int().min(0).default(120_000),
@@ -90,6 +96,8 @@ export interface Config extends Env {
   visitorUrl: string
   /** `SHADE_TRUSTED_PLUGIN_KEYS`, parsed (decision 0040). */
   trustedPluginKeys: TrustedPluginKey[]
+  /** `SHADE_DEV_PLUGINS`, as absolute folders; empty in production (refused there). */
+  devPlugins: string[]
   storageBaseUrl: string
 }
 
@@ -123,6 +131,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   }
   const value = parsed.data
   for (const warning of legacyEnvWarnings(env)) console.warn(`[config] ${warning}`)
+  const devPlugins = devPluginFolders(value.SHADE_DEV_PLUGINS, fileURLToPath(new URL('../../../', import.meta.url)))
+  const refusal = devPluginsRefusal(env.NODE_ENV, devPlugins)
+  if (refusal) {
+    console.error(`[config] ${refusal}`)
+    process.exit(1)
+  }
   const visitorUrl = (value.SHADE_VISITOR_URL || value.PUBLIC_URL).replace(/\/+$/, '')
   // Visitor emails link to `visitorUrl`, and the sign-in cookie is set there: it must be the site's host (decisions
   // 0014, 0016). Said at start, since visitor accounts are switched on in the CMS, not here. Ports may differ (local).
@@ -141,6 +155,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     siteOrigin: new URL(value.SITE_URL).origin,
     visitorUrl,
     trustedPluginKeys: parseTrustedKeys(value.SHADE_TRUSTED_PLUGIN_KEYS),
+    devPlugins,
     storageBaseUrl: value.STORAGE_PUBLIC_BASE_URL || `${value.PUBLIC_URL.replace(/\/+$/, '')}/uploads`
   }
 }

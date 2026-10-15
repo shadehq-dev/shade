@@ -4,6 +4,8 @@
 /* Admin parts of features and plugins live outside this app. */
 @source "../../../../../shade/features";
 @source "../../../../../shade/plugins";
+/* Plugin folders in development mode (modules/shade-plugins.ts writes it; empty otherwise). */
+@import "./dev-plugins.css";
 
 /*
  * Nuxt UI's "Mono" theme preset (ui.nuxt.com/theme): Geist, black/white primary, neutral greys, 0.5rem radius.

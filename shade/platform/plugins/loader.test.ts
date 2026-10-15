@@ -186,6 +186,23 @@ describe('loadPlugins', () => {
       await test.drop()
     }
   }, 30_000)
+
+  it.skipIf(!TEST_DATABASE_URL)('takes the migrations of a plugin from its own folder when it lives elsewhere (development mode)', async () => {
+    const test = await createTestDatabase()
+    try {
+      resetPermissions()
+      const items = pgTable('loader_test_items', { id: serial('id').primaryKey(), name: text('name').notNull() })
+      await loadPlugins([testPlugin('loader-test', { db: { tables: { items }, migrationsFolder: 'migrations' } })], {
+        db: test.db,
+        migrate: true,
+        pluginsDir: fileURLToPath(new URL('./nowhere', import.meta.url)),
+        pluginDirs: { 'loader-test': `${pluginsDir}/loader-test` }
+      })
+      expect((await test.db.execute<{ found: string | null }>(sql`select to_regclass('loader_test_items') as found`))[0]?.found).toBe('loader_test_items')
+    } finally {
+      await test.drop()
+    }
+  }, 30_000)
 })
 
 describe('matchPluginRoute', () => {

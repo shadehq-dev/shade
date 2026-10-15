@@ -1,5 +1,6 @@
 import type {} from '@nuxtjs/i18n'
-import { dirname, join, relative, resolve } from 'node:path'
+import { writeFileSync } from 'node:fs'
+import { dirname, join, relative, resolve, sep } from 'node:path'
 import { defineNuxtModule, extendPages } from 'nuxt/kit'
 import { ADMIN_LOCALES } from './shade-features'
 
@@ -29,15 +30,28 @@ export default defineNuxtModule({
   meta: { name: 'shade-plugins' },
   async setup(_options, nuxt) {
     // The catalog imports server code (tables, services); only plain data from it reaches the browser.
-    const { PLUGINS: plugins } = await import('@shadecms/shade/plugins/catalog')
-    // Manifest paths are relative to the plugin's folder, `shade/plugins/<name>/`.
+    const { PLUGINS: catalog } = await import('@shadecms/shade/plugins/catalog')
+    // Development mode (decision 0044): the dev server also loads the plugin folders in SHADE_DEV_PLUGINS (from the
+    // repository's .env), replacing catalog plugins of the same name. A build never does.
+    const { devPluginFolders, loadDevPlugins, withDevPlugins } = await import('@shadecms/shade/plugins')
+    const repoRoot = resolve(nuxt.options.rootDir, '../..')
+    const dev = nuxt.options.dev ? await loadDevPlugins(devPluginFolders(process.env.SHADE_DEV_PLUGINS ?? '', repoRoot)) : []
+    const { plugins, dirs } = withDevPlugins(catalog, dev)
+    // Manifest paths are relative to the plugin's folder: `shade/plugins/<name>/`, or the folder it was loaded from.
     const pluginsDir = resolve(nuxt.options.rootDir, '../../shade/plugins')
-    const pageFile = (pluginName: string, file: string) => resolve(pluginsDir, pluginName, file)
+    const dirOf = (pluginName: string) => dirs[pluginName] ?? resolve(pluginsDir, pluginName)
+    const pageFile = (pluginName: string, file: string) => resolve(dirOf(pluginName), file)
+
+    // Their CSS classes: main.css imports this file, which names the folders' admin parts for Tailwind (empty when
+    // there are none). Written on every start; ignored by git.
+    const sourcesFile = resolve(nuxt.options.rootDir, 'app/assets/css/dev-plugins.css')
+    const sources = dev.map(({ dir }) => `@source "${relative(dirname(sourcesFile), join(dir, 'admin')).split(sep).join('/')}";`)
+    writeFileSync(sourcesFile, sources.map(source => `${source}\n`).join(''))
 
     nuxt.hook('i18n:registerModule', (register) => {
       for (const plugin of plugins) {
         if (!plugin.admin?.locales) continue
-        register({ langDir: resolve(pluginsDir, plugin.name, plugin.admin.locales), locales: ADMIN_LOCALES.map(code => ({ code, file: `${code}.json` })) })
+        register({ langDir: resolve(dirOf(plugin.name), plugin.admin.locales), locales: ADMIN_LOCALES.map(code => ({ code, file: `${code}.json` })) })
       }
     })
 

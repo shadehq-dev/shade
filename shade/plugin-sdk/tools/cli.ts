@@ -1,0 +1,75 @@
+import { readFileSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { parseArgs } from 'node:util'
+import { generatePluginKeys } from '../../features/plugin-manager/server/signatures'
+import { buildPluginPackage, packageFileName, signPluginPackage, type PluginPackage } from './package'
+import { createPluginRepository } from './template'
+
+/*
+ * `shade-plugin`, the plugin SDK's command (decision 0044):
+ *   shade-plugin build [folder] [--out <folder>]            → <name>-<version>.shade-plugin.json
+ *   shade-plugin sign <package> --name <key name> [--key <private key file>]
+ *   shade-plugin keys --out <private key file>              → prints the public key for SHADE_TRUSTED_PLUGIN_KEYS
+ *   shade-plugin init <name> [--out <folder>]               → a new plugin repository, ./shade-plugin-<name>
+ * `sign` reads the private key from --key, else from SHADE_PLUGIN_SIGNING_KEY (CI keeps it as a secret).
+ */
+
+const USAGE = `Usage:
+  shade-plugin build [folder] [--out <folder>]
+  shade-plugin sign <package> --name <key name> [--key <private key file>]
+  shade-plugin keys --out <private key file>
+  shade-plugin init <name> [--out <folder>]`
+
+/** Runs one command; returns the exit code. `log` and `fail` print (tests pass their own). */
+export async function run(argv: string[], env: NodeJS.ProcessEnv = process.env, log = console.info, fail = console.error): Promise<number> {
+  const [command, ...rest] = argv
+  const { values, positionals } = parseArgs({ args: rest, allowPositionals: true, options: { out: { type: 'string' }, key: { type: 'string' }, name: { type: 'string' } } })
+  try {
+    if (command === 'build') {
+      const pkg = await buildPluginPackage(resolve(positionals[0] ?? '.'))
+      const file = join(resolve(values.out ?? '.'), packageFileName(pkg))
+      writeFileSync(file, `${JSON.stringify(pkg, null, 2)}\n`)
+      log(`Built ${file}: ${Object.keys(pkg.files).length} files, for SHADE ${pkg.shade}. Sign it before installing.`)
+      return 0
+    }
+    if (command === 'sign') {
+      const file = positionals[0]
+      const pem = values.key ? readFileSync(values.key, 'utf8') : env.SHADE_PLUGIN_SIGNING_KEY
+      if (!file || !values.name || !pem) {
+        fail(`${USAGE}\nsign needs a package, --name and a key (--key or SHADE_PLUGIN_SIGNING_KEY).`)
+        return 1
+      }
+      const pkg = JSON.parse(readFileSync(file, 'utf8')) as PluginPackage
+      if (pkg.format !== 2) throw new Error(`${file} is not a plugin package (format 2); sandboxed plugin files are signed with plugin:sign`)
+      writeFileSync(file, `${JSON.stringify(signPluginPackage(pkg, pem, values.name), null, 2)}\n`)
+      log(`Signed ${file} as ${values.name}.`)
+      return 0
+    }
+    if (command === 'keys') {
+      if (!values.out) {
+        fail(`${USAGE}\nkeys needs --out, the file the private key is written to.`)
+        return 1
+      }
+      const { privateKeyPem, publicKey } = generatePluginKeys()
+      writeFileSync(values.out, privateKeyPem, { mode: 0o600 })
+      log(`Private key written to ${values.out}: keep it secret, never in a repository.\nFor SHADE_TRUSTED_PLUGIN_KEYS: <name>=${publicKey}`)
+      return 0
+    }
+    if (command === 'init') {
+      const name = positionals[0]
+      if (!name) {
+        fail(`${USAGE}\ninit needs the plugin's name, in kebab-case (opening-times).`)
+        return 1
+      }
+      const dir = values.out ? resolve(values.out) : resolve(`shade-plugin-${name}`)
+      const written = createPluginRepository(name, dir)
+      log(`Created ${dir} (${written.length} files). Next: put it in the workspace's plugins/ folder, list it in SHADE_DEV_PLUGINS, pnpm install, pnpm dev.`)
+      return 0
+    }
+    fail(USAGE)
+    return 1
+  } catch (error) {
+    fail(error instanceof Error ? error.message : String(error))
+    return 1
+  }
+}

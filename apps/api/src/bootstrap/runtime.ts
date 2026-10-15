@@ -25,7 +25,7 @@ import {
   type VisitorAuth
 } from '@shadecms/shade/core'
 import { createDb, type Database } from '@shadecms/shade/db'
-import { isPluginOn, loadPlugins, setUploadedPlugins, startPluginJobs, type LoadedPlugins, type ShadePlugin } from '@shadecms/shade/plugins'
+import { isPluginOn, loadDevPlugins, loadPlugins, setUploadedPlugins, startPluginJobs, withDevPlugins, type LoadedPlugins, type ShadePlugin } from '@shadecms/shade/plugins'
 import { PLUGINS, TEST_PLUGINS } from '@shadecms/shade/plugins/catalog'
 import type { Config } from '../config'
 import { SandboxHost } from '../sandbox/host'
@@ -119,12 +119,18 @@ export function createRuntime(config: Config): Runtime {
       return deploy
     },
     plugins() {
-      plugins ??= loadPlugins(config.SHADE_TEST_PLUGINS ? [...PLUGINS, ...TEST_PLUGINS] : PLUGINS, {
-        db,
-        // Only the admin role migrates, like core.
-        migrate: config.MIGRATE_ON_START && config.serveAdmin,
-        pluginsDir: config.PLUGINS_DIR,
-        onHookError
+      // Development mode (decision 0044): plugin folders from SHADE_DEV_PLUGINS join or replace the catalog's.
+      plugins ??= loadDevPlugins(config.devPlugins).then((dev) => {
+        for (const { plugin, dir } of dev) console.info(`[plugins] development: ${plugin.name} ${plugin.version} from ${dir}`)
+        const { plugins: list, dirs } = withDevPlugins(config.SHADE_TEST_PLUGINS ? [...PLUGINS, ...TEST_PLUGINS] : PLUGINS, dev)
+        return loadPlugins(list, {
+          db,
+          // Only the admin role migrates, like core.
+          migrate: config.MIGRATE_ON_START && config.serveAdmin,
+          pluginsDir: config.PLUGINS_DIR,
+          pluginDirs: dirs,
+          onHookError
+        })
       }).then(async (loaded) => {
         await runtime.reloadUploadedPlugins()
         switchTimer = setInterval(() => {
