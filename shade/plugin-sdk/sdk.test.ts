@@ -47,9 +47,10 @@ describe('the plugin SDK', () => {
     expect(names(await import('./server'))).toEqual([...SERVER].sort())
   })
 
+  // The harness loads core's services: slower to import than the 5 seconds a test gets by default.
   it('exports exactly the test harness', async () => {
     expect(names(await import('./testing'))).toEqual([...TESTING].sort())
-  })
+  }, 30_000)
 })
 
 describe('plugins', () => {

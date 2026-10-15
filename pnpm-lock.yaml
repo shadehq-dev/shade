@@ -318,7 +318,14 @@ importers:
         specifier: ^3.5.43
         version: 3.5.43(typescript@6.0.3)
 
-  shade/plugin-sdk: {}
+  shade/plugin-sdk:
+    dependencies:
+      esbuild:
+        specifier: ^0.28.2
+        version: 0.28.2
+      tsx:
+        specifier: ^4.23.15
+        version: 4.23.15
 
 packages:
 
