@@ -12,7 +12,7 @@ pnpm db:migrate   # apply migrations
 pnpm create-admin # the first admin (asks for the password)
 pnpm typecheck
 pnpm test         # CI runs typecheck + test on every PR (.github/workflows/ci.yml)
-pnpm test:e2e     # builds the admin, then runs the Playwright tests in e2e/ on a fresh `shade_e2e` database
+pnpm test:e2e     # builds the admin and the API, then runs the Playwright tests in e2e/ on a fresh `shade_e2e` database
 ```
 
 | App | What it is |
