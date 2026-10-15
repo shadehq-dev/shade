@@ -11,6 +11,6 @@
   "dependencies": {
     "@nuxt/content": "3.16.1",
     "docus": "5.14.0",
-    "nuxt": "^4.5.2"
+    "nuxt": "^4.6.1"
   }
 }
