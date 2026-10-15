@@ -1,0 +1,61 @@
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { afterAll, describe, expect, it } from 'vitest'
+import { generatePluginKeys, signatureOf } from '../../features/plugin-manager/server/signatures'
+import { buildPluginPackage, signPluginPackage } from './package'
+
+const plugins = fileURLToPath(new URL('../../plugins', import.meta.url))
+// Inside the repository, so the bundle's imports of the SDK, zod and drizzle resolve as they will on an instance.
+const scratch = fileURLToPath(new URL('../../.data/package-test', import.meta.url))
+afterAll(() => rmSync(scratch, { recursive: true, force: true }))
+
+describe('packaging a plugin (decision 0044)', () => {
+  it('puts the bundled server code, migrations, texts and admin and site sources in one file', async () => {
+    const pkg = await buildPluginPackage(join(plugins, 'appointments'))
+    expect(pkg).toMatchObject({ format: 2, name: 'appointments', version: '0.1.0', shade: '^0.1.0' })
+    const paths = Object.keys(pkg.files)
+    expect(paths).toEqual(expect.arrayContaining([
+      'plugin.mjs',
+      'migrations/meta/_journal.json',
+      'admin/AppointmentsPage.vue',
+      'admin/locales/en.json',
+      'admin/locales/nl.json',
+      'site/Booking.astro',
+      'site/index.ts'
+    ]))
+    expect(paths.some(path => path.endsWith('.test.ts'))).toBe(false)
+    expect(paths.some(path => path.startsWith('server/'))).toBe(false)
+  })
+
+  it('bundles the plugin’s own code and leaves SHADE’s SDK, zod and drizzle to the instance', async () => {
+    const { files } = await buildPluginPackage(join(plugins, 'appointments'))
+    const code = files['plugin.mjs']!
+    expect(code).toMatch(/from ["']@shadecms\/plugin-sdk\/server["']/)
+    expect(code).toMatch(/from ["']drizzle-orm["']/)
+    expect(code).not.toMatch(/from ["']\.\/server\//)
+    // Unpacked, the folder works like the plugin's own: plugin.mjs is its manifest.
+    mkdirSync(scratch, { recursive: true })
+    writeFileSync(join(scratch, 'plugin.mjs'), code)
+    const manifest = (await import(pathToFileURL(join(scratch, 'plugin.mjs')).href) as { default: { name: string, server?: { routes?: unknown[] } } }).default
+    expect(manifest.name).toBe('appointments')
+    expect(manifest.server?.routes?.length).toBeGreaterThan(0)
+  })
+
+  it('refuses a plugin that does not say which SHADE versions it works with, or has collections', async () => {
+    const folder = join(scratch, 'no-range')
+    mkdirSync(folder, { recursive: true })
+    writeFileSync(join(folder, 'plugin.ts'), 'export default { name: \'no-range\', version: \'1.0.0\', description: \'x\' }\n')
+    await expect(buildPluginPackage(folder)).rejects.toThrow(/"no-range" must say which SHADE versions it works with/)
+    await expect(buildPluginPackage(join(plugins, 'commerce'))).rejects.toThrow(/"commerce" has collections/)
+  })
+
+  it('signs a package so an instance trusting the key accepts it, and refuses it once changed', async () => {
+    const keys = generatePluginKeys()
+    const signed = signPluginPackage(await buildPluginPackage(join(plugins, 'appointments')), keys.privateKeyPem, 'rg-digital')
+    const trusted = [{ name: 'rg-digital', publicKey: keys.publicKey }]
+    expect(signatureOf(signed as unknown as Record<string, unknown>, trusted)).toEqual({ status: 'trusted', key: 'rg-digital' })
+    const changed = { ...signed, files: { ...signed.files, 'plugin.mjs': `${signed.files['plugin.mjs']}\n// changed` } }
+    expect(() => signatureOf(changed as unknown as Record<string, unknown>, trusted)).toThrow(/changed after it was signed/)
+  })
+}, 60_000)
