@@ -13,7 +13,6 @@ const bool = z.enum(['true', 'false', '1', '0', '']).transform(value => value ==
 const Env = z.object({
   /** `admin`: editors, build, MCP. `public`: visitor-facing routes. `all`: both (development, small sites). */
   SHADE_API_ROLE: z.enum(['admin', 'public', 'all']).default('all'),
-  LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
   /** Where the API's own server listens (src/server.ts). */
   PORT: z.coerce.number().int().min(1).max(65535).default(4000),
   HOST: z.string().min(1).default('0.0.0.0'),

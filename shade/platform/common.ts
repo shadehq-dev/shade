@@ -30,7 +30,6 @@ export const ListQuery = z.object({
   order: z.enum(['asc', 'desc']).default('desc')
 })
 export type ListQuery = z.infer<typeof ListQuery>
-export type ListQueryInput = z.input<typeof ListQuery>
 
 /** One page of results. */
 export interface Paginated<T> {
@@ -38,16 +37,6 @@ export interface Paginated<T> {
   total: number
   page: number
   perPage: number
-}
-
-/** Zod counterpart of `Paginated<T>` for response validation (sdk, tests). */
-export function paginated<T extends z.ZodType>(item: T) {
-  return z.object({
-    items: z.array(item),
-    total: z.number().int().min(0),
-    page: z.number().int().min(1),
-    perPage: z.number().int().min(1)
-  })
 }
 
 /** Machine-readable error codes shared by core (`ShadeError`) and API clients. */

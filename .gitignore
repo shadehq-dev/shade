@@ -15,6 +15,8 @@ dist
 .astro
 
 # Misc
+# Claude Code's local files (launch configurations, permissions, worktrees)
+.claude/
 *.log
 .DS_Store
 coverage

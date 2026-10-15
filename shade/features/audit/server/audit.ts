@@ -9,7 +9,7 @@ import { assertCan } from '../../../platform/permissions'
 import { likePattern, pageOf, toIso } from '../../../platform/service-helpers'
 
 /**
- * Id of the synthetic actor used by CLI scripts (`scripts/create-admin.ts`) before any user exists.
+ * Id of the synthetic actor used by CLI scripts (`apps/api/src/console/create-admin.ts`) before any user exists.
  * Not a real row, so `recordAudit` stores it as a null actorId with the actor's name.
  */
 export const SYSTEM_ACTOR_ID = '00000000-0000-0000-0000-000000000000'

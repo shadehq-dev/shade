@@ -44,10 +44,3 @@ export function getBlock(type: string): BlockDefinition | undefined {
 export function listBlocks(): BlockDefinition[] {
   return [...registry.values(), ...runtime.values()]
 }
-
-/** Test helper: back to the built-in blocks only. */
-export function clearBlocks(): void {
-  registry.clear()
-  runtime = new Map()
-  for (const [type, block] of builtins()) registry.set(type, block)
-}

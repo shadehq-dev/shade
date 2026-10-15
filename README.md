@@ -1,26 +1,27 @@
 # SHADE
 
-SHADE (Self-Hostable Adaptive Data Engine) is a self-hosted, block-based CMS: a Nuxt admin app (admin screens and the
-API in one app) and a static Astro site for visitors. One server per client.
+SHADE (Self-Hostable Adaptive Data Engine) is a self-hosted, block-based CMS: an API (Hono), a Nuxt admin app the API
+serves, and a static Astro site for visitors. One server per client.
 
 ```sh
 cp .env.example .env
 pnpm install
-pnpm dev          # Postgres (Docker) + admin and API on :3000 + site on :4321
+pnpm dev          # Postgres (Docker) + API on :4000 + admin on :3000 (forwards /api to it) + site on :4321
 pnpm dev:check    # checks that pnpm dev starts every app, then stops them
 pnpm db:migrate   # apply migrations
+pnpm create-admin # the first admin (asks for the password)
 pnpm typecheck
 pnpm test         # CI runs typecheck + test on every PR (.github/workflows/ci.yml)
-pnpm test:e2e     # builds the admin, then runs the Playwright tests in e2e/ on a fresh `shade_e2e` database
+pnpm test:e2e     # builds the admin and the API, then runs the Playwright tests in e2e/ on a fresh `shade_e2e` database
 ```
-
-On Windows, `./scripts/start.ps1` does the setup and starts everything in one terminal: Postgres, `.env`, install,
-migrations, the first admin if there is none, then the admin (:3000) and the site (:4321).
 
 | App | What it is |
 | --- | --- |
-| `apps/admin` | Nuxt app: the admin screens and the API (Hono, in `server/app`). Roles `admin` (editors, site-build API, MCP) and `public` (visitor routes). |
+| `apps/api` | The API (Hono, decision 0033); serves the admin's built files too. One image, roles `admin` (editors, site-build API, MCP) and `public` (visitor routes). |
+| `apps/admin` | Nuxt app: the admin screens, a single-page app built to static files. |
 | `apps/site` | Astro site: static pages and media served by Caddy; a small Node server for `/preview`. |
+| `shade/` | `@shadecms/shade`: everything shared, by feature (services, tables, admin screens, blocks, plugins). |
+| `packages/` | Sites in other frameworks (decision 0042): `@shadecms/client`, `astro`, `next`, `sveltekit`, `nuxt`. |
 | `apps/docs` | Docs site: the Markdown in `docs/`, published at shade-docs.rg-digital.dev (`docs/3.developers/4.docs-site.md`). |
 
 - `CLAUDE.md` — working rules and stack.

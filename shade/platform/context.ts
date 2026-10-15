@@ -19,7 +19,7 @@ export interface ServiceContext {
   via: Via
   storage: StorageDriver
   deploy: DeployTrigger
-  /** Module lifecycle hooks (phase 07). Services call `ctx.hooks.run(ctx, 'onPublish', …)` after commit. */
+  /** Module lifecycle hooks. Services call `ctx.hooks.run(ctx, 'onPublish', …)` after commit. */
   hooks: HookRunner
   /** Encrypts stored secrets (plugin settings). Only services that store secrets need it. */
   vault?: Vault

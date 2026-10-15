@@ -22,9 +22,6 @@ export const Languages = z.object({
 })
 export type Languages = z.infer<typeof Languages>
 
-/** Every language code of the site, the default first. */
-export const languageCodes = (languages: Languages): LanguageCode[] => [languages.default, ...languages.others.map(other => other.code)]
-
 /**
  * What differs for one of the other languages (known issue 3.7). Empty or missing fields use the default language's
  * value (`settingsIn`).
