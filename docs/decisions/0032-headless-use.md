@@ -1,6 +1,6 @@
 # 0032 — Headless use: any framework, and without a site
 
-Status: proposed (October 2026); Dimitri decides the open questions below. Builds on
+Status: Accepted (October 2026). Its open questions were answered and built in [0041](0041-headless-tokens-analytics-frontends.md) and [0042](0042-no-own-site-and-framework-packages.md); read those for what holds. Builds on
 [0031](0031-plugin-sdk-and-one-shape.md); amends [0004](0004-static-site-and-media.md) if accepted.
 
 ## Context
