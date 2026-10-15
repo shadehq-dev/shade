@@ -71,7 +71,7 @@ export function buildOpenApi(described: readonly DescribedRoute[]): JsonSchema {
     paths,
     components: {
       securitySchemes: {
-        readToken: { type: 'http', scheme: 'bearer', description: 'An API token with read scope (Settings → API tokens).' },
+        readToken: { type: 'http', scheme: 'bearer', description: 'An API token with read or build scope (Settings → API tokens). Reporting builds needs build scope.' },
         dataToken: { type: 'http', scheme: 'bearer', description: 'A data token with its collections (Settings → API tokens).' },
         visitorSession: { type: 'apiKey', in: 'cookie', name: 'shade_visitor.session_token', description: 'A signed-in visitor\'s session (decision 0016).' }
       }

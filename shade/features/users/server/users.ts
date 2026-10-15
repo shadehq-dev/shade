@@ -261,7 +261,8 @@ export async function resolveSession(ctx: ServiceContext, auth: EditorAuth, head
 /**
  * Turns a `Authorization: Bearer <token>` value into an actor.
  *
- * - Returns `null` when the token is unknown, expired, its user is inactive, or its scope ≠ `requiredScope`.
+ * - Returns `null` when the token is unknown, expired, its user is inactive, or its scope ≠ `requiredScope`. A build
+ *   token also passes where a read token is required: it reads like one, and may report builds besides.
  * - `mcp` tokens only resolve when the owning user has role `ai` (defence in depth; `createApiToken` enforces it too).
  * - Updates `last_used_at` at most once per minute per token, to avoid write amplification.
  * - No audit entry.
@@ -285,7 +286,8 @@ export async function resolveApiToken(
     .where(eq(tables.apiTokens.tokenHash, hashToken(rawToken)))
   if (!row) return null
   if (row.expiresAt && row.expiresAt.getTime() <= Date.now()) return null
-  if (!row.user.active || row.scope !== requiredScope) return null
+  const scopeFits = row.scope === requiredScope || (requiredScope === 'read' && row.scope === 'build')
+  if (!row.user.active || !scopeFits) return null
   if (row.scope === 'mcp' && row.user.role !== 'ai') return null
 
   await ctx.db.update(tables.apiTokens)
@@ -296,6 +298,8 @@ export async function resolveApiToken(
     ))
   // A read token only reads, whatever its owner may do (see `can`).
   if (row.scope === 'read') return { ...actorOf(row.user), readOnly: true }
+  // A build token reads, and reports builds (`deploy.report`).
+  if (row.scope === 'build') return { ...actorOf(row.user), readOnly: true, build: true }
   // A data token only reaches its collections (decision 0041).
   if (row.scope === 'data') return { ...actorOf(row.user), grants: row.grants ?? {} }
   return actorOf(row.user)

@@ -101,6 +101,7 @@ watch(createOpen, (open) => {
 })
 
 const scopes = computed(() => [
+  { label: t('users.tokens.scopes.build'), value: 'build' },
   { label: t('users.tokens.scopes.read'), value: 'read' },
   { label: t('users.tokens.scopes.mcp'), value: 'mcp' },
   { label: t('users.tokens.scopes.data'), value: 'data' }
@@ -113,7 +114,7 @@ const columns = computed<TableColumn<ApiToken>[]>(() => [
     header: t('users.tokens.columns.scope'),
     cell: ({ row }) => {
       const grants = Object.entries(row.original.grants ?? {})
-      const badge = h(UBadge, { variant: 'subtle', color: row.original.scope === 'mcp' ? 'info' : row.original.scope === 'data' ? 'primary' : 'neutral' }, () => row.original.scope)
+      const badge = h(UBadge, { variant: 'subtle', color: row.original.scope === 'mcp' ? 'info' : row.original.scope === 'data' ? 'primary' : row.original.scope === 'build' ? 'success' : 'neutral' }, () => row.original.scope)
       return grants.length ? h('div', { class: 'flex flex-col gap-1' }, [badge, h('span', { class: 'text-xs text-muted' }, grants.map(([slug, access]) => `${slug}: ${t(`users.tokens.access.${access}`)}`).join(', '))]) : badge
     }
   },

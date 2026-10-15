@@ -81,6 +81,8 @@ export const Actor = z.object({
   customRole: RoleKey.nullish(),
   /** Set for a read API token: only `….read` actions are allowed, whatever the owner's role (`can`). */
   readOnly: z.literal(true).optional(),
+  /** Set for a build API token (with `readOnly`): it may also report builds (`deploy.report`), nothing else. */
+  build: z.literal(true).optional(),
   /** Set for a data token (decision 0041): only these collections, with this access, within the owner's role. */
   grants: TokenGrants.optional()
 })
@@ -130,8 +132,11 @@ export const ChangePasswordInput = z.object({
 })
 export type ChangePasswordInput = z.infer<typeof ChangePasswordInput>
 
-/** `read`: public read API (site builds). `mcp`: MCP endpoint (ai-role users only). */
-export const ApiTokenScope = z.enum(['read', 'mcp', 'data'])
+/**
+ * `read`: public read API. `build`: the site builder, the read API plus reporting builds (`deploy.report`).
+ * `mcp`: MCP endpoint (ai-role users only). `data`: the data API for its collections (decision 0041).
+ */
+export const ApiTokenScope = z.enum(['read', 'mcp', 'data', 'build'])
 export type ApiTokenScope = z.infer<typeof ApiTokenScope>
 
 export const ApiToken = z.object({

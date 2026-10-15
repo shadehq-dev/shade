@@ -123,7 +123,7 @@
     "tokens": {
       "title": "API tokens",
       "newToken": "New token",
-      "info": "Read tokens let the website build fetch published content. MCP tokens connect an AI assistant as an AI user: it can read and edit drafts, never publish or delete.",
+      "info": "Build tokens let the website build fetch published content and report how each build went. Read tokens only fetch published content. MCP tokens connect an AI assistant as an AI user: it can read and edit drafts, never publish or delete.",
       "columns": {
         "scope": "Scope",
         "token": "Token",
@@ -139,7 +139,8 @@
       "done": "Done",
       "nameHelp": "Where it is used, e.g. “Website build” or “Claude Desktop – Anna”.",
       "scopes": {
-        "read": "Read (website build)",
+        "build": "Build (website build)",
+        "read": "Read (published content)",
         "mcp": "MCP (AI assistant)",
         "data": "Data (other systems)"
       },
@@ -263,6 +264,7 @@
         "delete": "Delete",
         "upload": "Upload",
         "trigger": "Deploy now",
+        "report": "Report builds (build token)",
         "manage": "Manage"
       }
     }

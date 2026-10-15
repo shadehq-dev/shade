@@ -31,6 +31,8 @@ export const CORE_ACTIONS = [
 
   'deploy.read',
   'deploy.trigger',
+  /** The site builder reports how a build went. Only a build API token gets it (`can`), within its owner's role. */
+  'deploy.report',
 
   /** See the plugin catalog. */
   'plugins.read',

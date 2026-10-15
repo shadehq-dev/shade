@@ -123,7 +123,7 @@
     "tokens": {
       "title": "API-tokens",
       "newToken": "Nieuw token",
-      "info": "Met leestokens haalt de websitebuild gepubliceerde content op. MCP-tokens koppelen een AI-assistent als AI-gebruiker: die kan concepten lezen en bewerken, maar nooit publiceren of verwijderen.",
+      "info": "Met buildtokens haalt de websitebuild gepubliceerde content op en meldt hij hoe elke build ging. Leestokens halen alleen gepubliceerde content op. MCP-tokens koppelen een AI-assistent als AI-gebruiker: die kan concepten lezen en bewerken, maar nooit publiceren of verwijderen.",
       "columns": {
         "scope": "Bereik",
         "token": "Token",
@@ -139,7 +139,8 @@
       "done": "Klaar",
       "nameHelp": "Waar het wordt gebruikt, bijv. “Websitebuild” of “Claude Desktop – Anna”.",
       "scopes": {
-        "read": "Lezen (websitebuild)",
+        "build": "Build (websitebuild)",
+        "read": "Lezen (gepubliceerde content)",
         "mcp": "MCP (AI-assistent)",
         "data": "Data (andere systemen)"
       },
@@ -263,6 +264,7 @@
         "delete": "Verwijderen",
         "upload": "Uploaden",
         "trigger": "Nu deployen",
+        "report": "Builds melden (buildtoken)",
         "manage": "Beheren"
       }
     }

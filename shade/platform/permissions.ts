@@ -30,6 +30,7 @@ export const ROLE_PERMISSIONS: Readonly<Record<Role, readonly CoreAction[]>> = {
     'media.delete',
     'deploy.read',
     'deploy.trigger',
+    'deploy.report',
     'redirects.read',
     'redirects.manage',
     'releases.read',
@@ -119,11 +120,12 @@ function grantAllows(grants: Readonly<Record<string, 'read' | 'write'>>, action:
 /**
  * True when `actor` may perform `action`. Anonymous (`null`) actors, unregistered actions and actions of plugins
  * that are off (decision 0011): false. A read token's actor (`readOnly`) gets only the `….read` actions of its
- * owner's role, so an admin's read token is not an admin on plugin token routes.
+ * owner's role, so an admin's read token is not an admin on plugin token routes. A build token (`build`) also gets
+ * `deploy.report`, which nothing else ever gets — not a read token, not a signed-in user.
  */
-export function can(actor: Pick<Actor, 'role' | 'readOnly' | 'customRole' | 'grants'> | null | undefined, action: Action): boolean {
+export function can(actor: Pick<Actor, 'role' | 'readOnly' | 'build' | 'customRole' | 'grants'> | null | undefined, action: Action): boolean {
   if (!actor || !isAvailable(action)) return false
-  if (actor.readOnly && !action.endsWith('.read')) return false
+  if (action === 'deploy.report' ? !actor.build : actor.readOnly && !action.endsWith('.read')) return false
   // A data token (decision 0041): only its collections, `read` or `write`, and still within its owner's role.
   if (actor.grants && !grantAllows(actor.grants, action)) return false
   // An editor with a custom role has exactly its actions (decision 0036); an unknown role grants nothing.
