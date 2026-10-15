@@ -1,0 +1,52 @@
+import * as z from 'zod'
+
+/*
+ * A plugin package (decision 0044): one file, `<name>-<version>.shade-plugin.json`, made by `shade-plugin build` and
+ * installed with full access when it is signed by a trusted key. Format 2; format 1 is the sandboxed plugin file of
+ * decision 0040 (uploads.ts). Its `files` mirror the plugin's folder, so installing is unpacking them.
+ */
+
+/**
+ * What a package takes from the instance instead of bundling it: the SDK, and the libraries whose values cross
+ * between a plugin and core (schemas, tables, queries), which must be the instance's own copies (0044, point 5).
+ * Packaging leaves these out; the API resolves a package's imports of them to its own; installing refuses a package
+ * that imports any other module of these libraries.
+ */
+export const SHARED_MODULES = ['@shadecms/plugin-sdk/server', '@shadecms/plugin-sdk/shared', 'zod', 'drizzle-orm', 'drizzle-orm/pg-core'] as const
+
+/** The largest package SHADE accepts. */
+export const MAX_PLUGIN_PACKAGE_BYTES = 10 * 1024 * 1024
+
+/**
+ * A path inside the package: relative, forward slashes, no `.` or `..` segments, plain characters only. So unpacking
+ * can never write outside the plugin's own folder.
+ */
+const PackagePath = z.string().min(1).max(300)
+  .regex(/^[A-Za-z0-9_@-][A-Za-z0-9._@-]*(\/[A-Za-z0-9_@-][A-Za-z0-9._@-]*)*$/, 'Use a relative path inside the package')
+  .refine(path => !path.split('/').some(part => part === '.' || part === '..'), 'Use a relative path inside the package')
+
+export const PluginPackageFile = z.object({
+  format: z.literal(2),
+  name: z.string().regex(/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/, 'Use lowercase letters, digits and dashes').min(2).max(40),
+  version: z.string().regex(/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/, 'Use a version such as 1.0.0').max(40),
+  /** The SHADE versions it works with, e.g. `^0.1.0`. */
+  shade: z.string().min(1).max(100),
+  description: z.string().max(300),
+  /** Path inside the plugin's folder → contents (UTF-8 text). `plugin.mjs` is the manifest and server code. */
+  files: z.record(PackagePath, z.string()).refine(files => 'plugin.mjs' in files, 'A package needs plugin.mjs'),
+  signature: z.object({ key: z.string(), value: z.string() }).optional()
+})
+export type PluginPackageFile = z.infer<typeof PluginPackageFile>
+
+/** An installed package as the Plugins screen shows it. */
+export interface InstalledPluginPackage {
+  name: string
+  version: string
+  description: string
+  /** The trusted key it was signed with. */
+  signedBy: string
+  installedAt: string
+  installedBy: string | null
+  /** Whether this version runs in this process already; false until the API restarts (installs and updates). */
+  active: boolean
+}

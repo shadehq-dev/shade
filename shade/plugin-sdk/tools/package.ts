@@ -3,6 +3,7 @@ import { join, relative, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { build } from 'esbuild'
 import { signPluginFile } from '../../features/plugin-manager/server/signatures'
+import { PluginPackageFile } from '../../features/plugin-manager/shared/packages'
 import type { ShadePlugin } from '../../platform/plugins/define'
 import { validatePlugin } from '../../platform/plugins/loader'
 import { SHADE_VERSION } from '../../platform/version'
@@ -15,24 +16,14 @@ import { SHADE_VERSION } from '../../platform/version'
  * decision 0040: Ed25519 over the canonical JSON without its signature.
  */
 
-export interface PluginPackage {
-  /** 2: an installed plugin (0044). 1 is the sandboxed plugin file of decision 0040. */
-  format: 2
-  name: string
-  version: string
-  /** The SHADE versions it works with. */
-  shade: string
-  description: string
-  /** Path inside the plugin's folder → contents (UTF-8 text). */
-  files: Record<string, string>
-  signature?: { key: string, value: string }
-}
+/** A package as `PluginPackageFile` (plugin-manager/shared/packages.ts) describes it. */
+export type PluginPackage = PluginPackageFile
 
 /**
- * What a plugin takes from the instance instead of bundling it: the SDK, and the libraries whose values cross between
- * the plugin and core (schemas, tables, queries), which must be the instance's own (0044, point 5).
+ * Left out of the bundle: the modules the instance shares (SHARED_MODULES), and any other module of those libraries,
+ * so a plugin never bundles a second copy of them (installing then refuses an import the instance doesn't share).
  */
-export const SHARED_MODULES = ['@shadecms/plugin-sdk/*', 'zod', 'zod/*', 'drizzle-orm', 'drizzle-orm/*']
+const EXTERNAL = ['@shadecms/plugin-sdk/*', 'zod', 'zod/*', 'drizzle-orm', 'drizzle-orm/*']
 
 /** Never packaged: tests, dependencies and local data. */
 const SKIPPED = /(^|\/)(node_modules|\.data)(\/|$)|\.test\.tsx?$/
@@ -71,14 +62,15 @@ export async function buildPluginPackage(dir: string): Promise<PluginPackage> {
     target: 'node22',
     write: false,
     legalComments: 'none',
-    external: [...SHARED_MODULES, 'node:*']
+    external: [...EXTERNAL, 'node:*']
   })
   const files: Record<string, string> = { 'plugin.mjs': bundled.outputFiles[0]!.text }
   for (const folder of [plugin.db?.migrationsFolder, 'admin', 'site']) {
     if (!folder) continue
     for (const path of filesUnder(dir, folder)) files[path] = readFileSync(join(dir, path), 'utf8')
   }
-  return { format: 2, name: plugin.name, version: plugin.version, shade: plugin.shade, description: plugin.description, files }
+  // What the instance will check on install, checked here first (paths inside the folder, plugin.mjs present).
+  return PluginPackageFile.parse({ format: 2, name: plugin.name, version: plugin.version, shade: plugin.shade, description: plugin.description, files })
 }
 
 /** The file name a package is written under. */

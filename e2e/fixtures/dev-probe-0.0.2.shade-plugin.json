@@ -1,0 +1,14 @@
+{
+  "format": 2,
+  "name": "dev-probe",
+  "version": "0.0.2",
+  "shade": "*",
+  "description": "Loaded from a folder",
+  "files": {
+    "plugin.mjs": "// shade/.data/dev-probe-002/plugin.ts\nimport { definePlugin } from \"@shadecms/plugin-sdk/server\";\nvar plugin_default = definePlugin({\n  name: \"dev-probe\",\n  version: \"0.0.2\",\n  shade: \"*\",\n  description: \"Loaded from a folder\",\n  server: { routes: [{ method: \"GET\", path: \"/hello\", auth: \"public\", handler: async () => ({ hello: \"from a folder\" }) }] }\n});\nexport {\n  plugin_default as default\n};\n"
+  },
+  "signature": {
+    "key": "shade-tests-packages",
+    "value": "LY/LSqpLRE3c0WnhTUMVAFs14axT3ETGGz+1wWmNcnnFlKekAF5Ljtp/DcW3qjRr11sUu14IXBMIVN20Okg2DQ=="
+  }
+}

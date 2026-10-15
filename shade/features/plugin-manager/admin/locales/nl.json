@@ -126,6 +126,44 @@
         "saveFailed": "Kon niet bewaren",
         "note": "Een pagina van de geüploade plugin {plugin}. Wat je hier bewaart, gebruikt de plugin."
       }
+    },
+    "packages": {
+      "title": "Pluginpakketten met volledige toegang",
+      "help": "Plugins ondertekend met een sleutel die deze installatie vertrouwt, zoals die van SHADE zelf en die voor jou gemaakt zijn. Ze werken als SHADE zelf en gaan in na een herstart.",
+      "install": "Pakket installeren",
+      "noKeys": "Voor deze installatie zijn geen vertrouwde sleutels ingesteld (SHADE_TRUSTED_PLUGIN_KEYS), dus er kan geen pakket worden geïnstalleerd.",
+      "tooLarge": "Het pakket is groter dan 10 MB",
+      "notAPackage": "Dit is geen SHADE-pluginpakket",
+      "installed": "{name} is geïnstalleerd. Het werkt na een herstart.",
+      "installFailed": "Het pakket kon niet worden geïnstalleerd",
+      "removed": "{name} is verwijderd. Het stopt na een herstart.",
+      "removeFailed": "Het pakket kon niet worden verwijderd",
+      "remove": "{name} verwijderen",
+      "signedBy": "Ondertekend door {key}",
+      "active": "Actief",
+      "waiting": "Na een herstart",
+      "restartPending": "Wijzigingen in pluginpakketten wachten op een herstart",
+      "restartPendingHelp": "De API herstart binnen een paar seconden; de website blijft online. Laad deze pagina daarna opnieuw.",
+      "restart": "Nu herstarten",
+      "restarting": "Herstarten",
+      "restartingHelp": "Laad deze pagina over een paar seconden opnieuw.",
+      "restartByHand": "Herstart SHADE zelf",
+      "restartByHandHelp": "Dit is een ontwikkelomgeving: stop pnpm dev en start het opnieuw om de pakketten te laden.",
+      "restartFailed": "Herstarten is niet gelukt",
+      "consent": {
+        "title": "{name} installeren?",
+        "updateTitle": "{name} bijwerken?",
+        "from": "(nu {version})",
+        "signedBy": "Ondertekend door {key}, een sleutel die deze installatie vertrouwt.",
+        "replacesBuiltIn": "Het vervangt de plugin met dezelfde naam die bij SHADE hoort.",
+        "fullAccess": "Deze plugin krijgt volledige toegang",
+        "fullAccessHelp": "Hij draait binnen SHADE en kan alles lezen en wijzigen: content, gebruikers, bezoekers, bestellingen en instellingen. Installeer hem alleen van iemand die je vertrouwt.",
+        "afterRestart": "Hij werkt na de volgende herstart.",
+        "accept": "Ik geef deze plugin volledige toegang",
+        "install": "Installeren",
+        "update": "Bijwerken",
+        "cancel": "Annuleren"
+      }
     }
   }
 }

@@ -13,6 +13,7 @@ import * as pluginCatalog from '../http/controllers/plugin-catalog'
 import { pluginDispatcher } from '../http/controllers/plugins'
 import * as privacy from '../http/controllers/privacy'
 import * as redirects from '../http/controllers/redirects'
+import * as pluginPackages from '../http/controllers/plugin-packages'
 import * as uploadedPlugins from '../http/controllers/uploaded-plugins'
 import * as retention from '../http/controllers/retention'
 import * as frontends from '../http/controllers/frontends'
@@ -156,6 +157,11 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('/check', uploadedPlugins.fileLimit, uploadedPlugins.check)
     .post('', uploadedPlugins.fileLimit, uploadedPlugins.install)
 
+  // Plugin packages with full access (up to 10 MB; decision 0044): the same checks, with their own size limit.
+  routes(app, { prefix: '/api/plugin-catalog/packages', middleware: [browser, withSession()] })
+    .post('/check', pluginPackages.fileLimit, pluginPackages.check)
+    .post('', pluginPackages.fileLimit, pluginPackages.install)
+
   // The uploads: the same checks, with their own larger size limits instead of the default one.
   routes(app, { prefix: '/api/media', middleware: [browser, withSession()] })
     .post('', media.uploadLimit, media.store)
@@ -183,6 +189,10 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .get('/uploads/pages', uploadedPlugins.pages)
     .get('/uploads/:name/pages/:slug', uploadedPlugins.page)
     .put('/uploads/:name/pages/:slug', uploadedPlugins.savePage)
+    // Installed packages and the restart they need, before `/:name/…` for the same reason.
+    .get('/packages', pluginPackages.index)
+    .delete('/packages/:name', pluginPackages.destroy)
+    .post('/restart', pluginPackages.restart)
     .get('', pluginCatalog.index)
     .get('/enabled', pluginCatalog.enabled)
     .get('/switches', pluginCatalog.switches)

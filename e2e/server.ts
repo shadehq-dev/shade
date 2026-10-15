@@ -8,10 +8,10 @@
  */
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { existsSync, rmSync } from 'node:fs'
+import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { createUser, noopHooks, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadecms/shade/core'
-import { createDb, runMigrations } from '@shadecms/shade/db'
+import { createDb, runMigrations, tables } from '@shadecms/shade/db'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const serverEntry = `${root}apps/api/dist/server.mjs`
@@ -56,6 +56,11 @@ async function seed(databaseUrl: string): Promise<void> {
   }
   try {
     await runMigrations(db, `${root}shade/platform/db/migrations`)
+    // A plugin package installed with full access (decision 0044), switched on: the API loads it at start, from the
+    // production build, so its route proves a package runs on the API's own SDK there. The UI test updates it.
+    const probe = JSON.parse(readFileSync(`${root}e2e/fixtures/dev-probe-0.0.1.shade-plugin.json`, 'utf8')) as Record<string, unknown>
+    await db.insert(tables.pluginPackages).values({ name: 'dev-probe', version: '0.0.1', package: probe, signedBy: 'shade-tests-packages' })
+    await db.insert(tables.plugins).values({ name: 'dev-probe', enabled: true, settings: {} })
     await createUser(ctx, {
       email: required('E2E_ADMIN_EMAIL'),
       name: 'Test Admin',
@@ -96,10 +101,12 @@ async function main(): Promise<void> {
       // Core migrations already ran in seed(); this applies the plugins' own migrations on start.
       MIGRATE_ON_START: 'true',
       PLUGINS_DIR: `${root}shade/plugins`,
-      // The public key `e2e/fixtures/greeter-signed.shade-plugin.json` is signed with (decision 0040). Its private key
-      // is not kept: to re-sign, make a new pair (`pnpm --filter @shadecms/api plugin:keys shade-tests`) and put its
-      // public key here.
-      SHADE_TRUSTED_PLUGIN_KEYS: 'shade-tests=ewK7EicMmCHhfa/PIZ80zEKB9/sxDEp3kjr7c3pgrbo='
+      // The public keys the e2e fixtures are signed with: `greeter-signed.shade-plugin.json` (decision 0040) and the
+      // `dev-probe-*.shade-plugin.json` packages (decision 0044). Their private keys are not kept: to re-sign, make a
+      // new pair (`shade-plugin keys`) and put its public key here.
+      SHADE_TRUSTED_PLUGIN_KEYS: 'shade-tests=ewK7EicMmCHhfa/PIZ80zEKB9/sxDEp3kjr7c3pgrbo=,shade-tests-packages=WdESlNVlNgRH/IwHhLX3iwiC3aGwoNxW7/8UM5AS+sE=',
+      // Packages unpack here, outside the source tree.
+      PLUGIN_PACKAGES_DIR: `${root}e2e/.data/plugin-packages`
     }
   })
   const stop = () => api.kill('SIGTERM')

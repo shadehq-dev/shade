@@ -126,6 +126,44 @@
         "saveFailed": "Could not save",
         "note": "A page of the uploaded {plugin} plugin. What you save here is used by the plugin."
       }
+    },
+    "packages": {
+      "title": "Plugin packages with full access",
+      "help": "Plugins signed with a key this instance trusts, such as SHADE's own and those made for you. They run like SHADE itself, and take effect after a restart.",
+      "install": "Install a package",
+      "noKeys": "No trusted keys are set up for this instance (SHADE_TRUSTED_PLUGIN_KEYS), so no package can be installed.",
+      "tooLarge": "The package is larger than 10 MB",
+      "notAPackage": "This is not a SHADE plugin package",
+      "installed": "{name} is installed. It runs after a restart.",
+      "installFailed": "Could not install the package",
+      "removed": "{name} is removed. It stops after a restart.",
+      "removeFailed": "Could not remove the package",
+      "remove": "Remove {name}",
+      "signedBy": "Signed by {key}",
+      "active": "Running",
+      "waiting": "After a restart",
+      "restartPending": "Changes to plugin packages are waiting for a restart",
+      "restartPendingHelp": "The API restarts in a few seconds; the website stays up. Reload this page afterwards.",
+      "restart": "Restart now",
+      "restarting": "Restarting",
+      "restartingHelp": "Reload this page in a few seconds.",
+      "restartByHand": "Restart SHADE yourself",
+      "restartByHandHelp": "This is a development setup: stop and start pnpm dev to load the packages.",
+      "restartFailed": "Could not restart",
+      "consent": {
+        "title": "Install {name}?",
+        "updateTitle": "Update {name}?",
+        "from": "(now {version})",
+        "signedBy": "Signed by {key}, a key this instance trusts.",
+        "replacesBuiltIn": "It replaces the plugin of the same name that comes with SHADE.",
+        "fullAccess": "This plugin gets full access",
+        "fullAccessHelp": "It runs inside SHADE and can read and change everything: content, users, visitors, orders and settings. Install it only from someone you trust.",
+        "afterRestart": "It runs after the next restart.",
+        "accept": "I give this plugin full access",
+        "install": "Install",
+        "update": "Update",
+        "cancel": "Cancel"
+      }
     }
   }
 }
