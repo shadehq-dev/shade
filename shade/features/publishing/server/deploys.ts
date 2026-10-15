@@ -47,20 +47,29 @@ export async function listDeploys(ctx: ServiceContext, query: ListQuery): Promis
 }
 
 /**
- * The builder reports how a build went (the site runner, with the site's read token): every sent deploy from before
+ * The builder reports how a build went (the site runner, with the site's build token): every sent deploy from before
  * the build started, not yet reported, gets the outcome. That is what "Site up to date" in the admin waits for.
- * - Permission: `deploy.read`, which a read token keeps (a read token only gets `….read` actions). The report
- *   changes nothing but the build status of deploys that were already sent, and only the read API exposes it.
- * - No audit entry: builds are frequent, and the deploy log itself is the record.
+ * - Permission: `deploy.report`, which only a build token gets (`can`): not a read token, not a signed-in user.
+ * - Audit `deploy.report` with the outcome and how many deploys it settled.
  */
 export async function reportBuild(ctx: ServiceContext, input: z.input<typeof ReportBuildInput>): Promise<{ deploys: number }> {
-  assertCan(ctx.actor, 'deploy.read')
+  assertCan(ctx.actor, 'deploy.report')
   const { ok, error, startedAt } = parseInput(ReportBuildInput, input)
-  const rows = await ctx.db.update(tables.deploys)
-    .set({ buildStatus: ok ? 'succeeded' : 'failed', buildError: ok ? null : (error ?? 'The build failed'), builtAt: new Date() })
-    .where(and(eq(tables.deploys.status, 'sent'), isNull(tables.deploys.buildStatus), lte(tables.deploys.createdAt, new Date(startedAt))))
-    .returning({ id: tables.deploys.id })
-  return { deploys: rows.length }
+  const buildError = ok ? null : (error ?? 'The build failed')
+  return ctx.db.transaction(async (tx) => {
+    const rows = await tx.update(tables.deploys)
+      .set({ buildStatus: ok ? 'succeeded' : 'failed', buildError, builtAt: new Date() })
+      .where(and(eq(tables.deploys.status, 'sent'), isNull(tables.deploys.buildStatus), lte(tables.deploys.createdAt, new Date(startedAt))))
+      .returning({ id: tables.deploys.id })
+    const settled = `${rows.length} deploy${rows.length === 1 ? '' : 's'}`
+    await recordAudit(tx, ctx, {
+      action: 'deploy.report',
+      targetType: 'deploy',
+      summary: ok ? `Build succeeded (${settled})` : `Build failed: ${buildError!.slice(0, 200)} (${settled})`,
+      meta: { ok, startedAt, deploys: rows.map(row => row.id) }
+    })
+    return { deploys: rows.length }
+  })
 }
 
 /**

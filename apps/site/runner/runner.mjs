@@ -10,7 +10,7 @@
  *   volume has one, and is restarted after each switch.
  * - `GET /health` reports the last build, with status 503 after a failed one (so the container shows unhealthy).
  *   The control port is internal; `/rebuild` needs SITE_REBUILD_TOKEN.
- * - After each build it reports the outcome to the CMS (`POST /api/v1/public/deploys/report`, with the site's read
+ * - After each build it reports the outcome to the CMS (`POST /api/v1/public/deploys/report`, with the site's build
  *   token), so the admin only says "Site up to date" once the new build is live.
  * Plain Node, no dependencies, so the image needs nothing extra.
  */

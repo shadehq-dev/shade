@@ -21,6 +21,7 @@ for (const image of images) {
         'x-content-type-options': 'nosniff',
         'referrer-policy': 'strict-origin-when-cross-origin',
         'x-frame-options': 'SAMEORIGIN',
+        'strict-transport-security': 'max-age=31536000; includeSubDomains',
         'cache-control': 'public, max-age=0, must-revalidate'
       })
       expect(home.headers()).not.toHaveProperty('server')

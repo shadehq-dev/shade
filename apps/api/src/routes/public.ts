@@ -10,8 +10,8 @@ import { doc, routes, type DescribedRoute, type RouteGroup } from '../http/route
 
 /**
  * The read API for the site build and the /preview server (admin role: build traffic, not visitor traffic). Every
- * route needs a read-scope API token; no cookies are read. Served at `/api/v1/public` (described in the OpenAPI
- * document, decision 0039) and at `/api/public`, kept for sites built before.
+ * route needs a read- or build-scope API token (reporting builds: build only); no cookies are read. Served at
+ * `/api/v1/public` (described in the OpenAPI document, decision 0039) and at `/api/public`, kept for sites built before.
  */
 export function publicRoutes(app: Hono<AppEnv>, config: Config, document?: DescribedRoute[]): void {
   const middleware = [defaultBodyLimit(config), withToken('read')]
@@ -32,5 +32,5 @@ function define(group: RouteGroup): void {
     .get('/data/:name', doc({ summary: 'Items of a data source for a data block, and how to show their fields', query: read.DataQuery }), read.data)
     .get('/collections/:slug', doc({ summary: 'Published entries of a collection with a public API', query: PublicEntryListQuery }), read.entries)
     .get('/collections/:slug/:idOrSlug', doc({ summary: 'One published entry by id or slug', query: read.Locale }), read.entry)
-    .post('/deploys/report', doc({ summary: 'The site builder reports the outcome of a build', body: ReportBuildInput }), deploys.report)
+    .post('/deploys/report', doc({ summary: 'The site builder reports the outcome of a build (build tokens only)', body: ReportBuildInput }), deploys.report)
 }

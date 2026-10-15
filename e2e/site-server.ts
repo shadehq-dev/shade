@@ -313,7 +313,7 @@ async function seed(databaseUrl: string): Promise<string> {
       visitor: { email: 'ann@voorbeeld.test', password: visitorPassword }
     }))
 
-    const { raw } = await createApiToken({ ...ctx, actor: { id: admin.id, role: 'admin', name: admin.name } }, { name: 'Site build', scope: 'read' })
+    const { raw } = await createApiToken({ ...ctx, actor: { id: admin.id, role: 'admin', name: admin.name } }, { name: 'Site build', scope: 'build' })
     // For trying a site image against this throwaway CMS by hand (e2e/.data is never committed).
     writeFileSync(`${root}e2e/.data/site-token`, raw)
     return raw

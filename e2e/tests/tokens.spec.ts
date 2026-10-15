@@ -28,6 +28,34 @@ test('creates a read token, shows it once, and revokes it', async ({ page }) => 
   expect((await page.request.get('/api/public/pages', { headers: { authorization: `Bearer ${value}` } })).status()).toBe(401)
 })
 
+/*
+ * The site's token is a build token: it reads like a read token and may report builds, which a read token may not.
+ */
+test('creates a build token that reads and reports builds; a read token cannot report', async ({ page }) => {
+  const name = `Site runner ${Date.now()}`
+  await page.goto('/tokens')
+  await page.getByRole('button', { name: 'New token' }).click()
+  const modal = page.getByRole('dialog')
+  await modal.getByLabel('Name').fill(name)
+  await modal.getByRole('combobox', { name: 'Scope' }).click()
+  await page.getByRole('option', { name: 'Build (website build)' }).click()
+  await modal.getByRole('button', { name: 'Create token' }).click()
+
+  await expect(modal.getByRole('button', { name: 'Done' })).toBeVisible()
+  const value = await modal.getByRole('textbox').inputValue()
+  // A start long ago settles no deploys, so other tests' deploy status is untouched.
+  const report = { ok: true, startedAt: '2000-01-01T00:00:00.000Z' }
+  expect((await page.request.get('/api/v1/public/pages', { headers: { authorization: `Bearer ${value}` } })).status()).toBe(200)
+  const reported = await page.request.post('/api/v1/public/deploys/report', { headers: { authorization: `Bearer ${value}` }, data: report })
+  expect(reported.status()).toBe(200)
+  expect(await reported.json()).toEqual({ deploys: 0 })
+  await modal.getByRole('button', { name: 'Done' }).click()
+  await expect(page.getByRole('row', { name: new RegExp(name) })).toContainText('build')
+
+  const read = await (await page.request.post('/api/tokens', { data: { name: `Reader ${Date.now()}`, scope: 'read' } })).json() as { raw: string }
+  expect((await page.request.post('/api/v1/public/deploys/report', { headers: { authorization: `Bearer ${read.raw}` }, data: report })).status()).toBe(403)
+})
+
 test('marks the tokens of a deactivated user, and does not offer that user', async ({ page }) => {
   const stamp = Date.now()
   const user = await (await page.request.post('/api/users', { data: { email: `bouw-${stamp}@example.test`, name: `Bouw ${stamp}`, role: 'editor' } })).json() as { id: string }

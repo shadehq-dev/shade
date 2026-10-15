@@ -1,4 +1,4 @@
-import { and, asc, count, eq, gt, gte, lt, ne } from 'drizzle-orm'
+import { and, count, eq, gt, lt, ne } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { ServiceContext } from '../../../platform/context'
 import { tables, type DbOrTx } from '../../../platform/db'
@@ -16,7 +16,6 @@ import { addDays, localParts, minutesOf, timeOf, weekdayOf, zonedInstant } from 
  * - Times are in the site's time zone (site setting `timeZone`).
  * - A plugin that keeps its own record of a booking calls `reserveSlot` and `cancelBooking` with a context whose `db`
  *   is its transaction, so the slot and the record are written together or not at all.
- * - `getCalendar` and `listCalendarBookings` are for plugins: the appointments plugin keeps its own list.
  */
 
 type CalendarRow = typeof tables.calendars.$inferSelect
@@ -60,10 +59,6 @@ async function calendarRow(db: DbOrTx, id: string): Promise<CalendarRow> {
   const [row] = key ? await db.select().from(tables.calendars).where(eq(tables.calendars.id, key)) : []
   if (!row) throw notFound('Calendar not found')
   return row
-}
-
-export async function getCalendar(ctx: ServiceContext, id: string): Promise<Calendar> {
-  return toCalendar(await calendarRow(ctx.db, id), await zoneOf(ctx.db))
 }
 
 /**
@@ -183,15 +178,4 @@ export async function cancelBooking(ctx: ServiceContext, id: string, source: str
     : []
   if (!row) throw notFound('Booking not found')
   return toBooking(row)
-}
-
-/** A calendar's bookings from an instant on (default: now), earliest first, at most 500. */
-export async function listCalendarBookings(ctx: ServiceContext, calendarId: string, options: { from?: Date, includeCanceled?: boolean } = {}): Promise<CalendarBooking[]> {
-  const calendar = await calendarRow(ctx.db, calendarId)
-  const rows = await ctx.db.select().from(tables.calendarBookings).where(and(
-    eq(tables.calendarBookings.calendarId, calendar.id),
-    gte(tables.calendarBookings.startsAt, options.from ?? new Date()),
-    options.includeCanceled ? undefined : ne(tables.calendarBookings.status, 'canceled')
-  )).orderBy(asc(tables.calendarBookings.startsAt)).limit(500)
-  return rows.map(toBooking)
 }

@@ -3,11 +3,11 @@ import type { ServiceContext } from '../../../platform/context'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../platform/db/testing'
 import { noopHooks } from '../../../platform/hooks'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
-import { eq } from 'drizzle-orm'
+import { and, asc, eq, ne } from 'drizzle-orm'
 import { tables } from '../../../platform/db'
 import { createLocalStorage } from '../../media/server/storage'
 import { updateSettings } from '../../settings/server/settings'
-import { availableSlots, cancelBooking, ensureCalendar, listCalendarBookings, reserveSlot, updateCalendar } from './scheduling'
+import { availableSlots, cancelBooking, ensureCalendar, reserveSlot, updateCalendar } from './scheduling'
 
 describe.skipIf(!TEST_DATABASE_URL)('scheduling', () => {
   let test: TestDatabase
@@ -27,6 +27,11 @@ describe.skipIf(!TEST_DATABASE_URL)('scheduling', () => {
     deploy: { request: () => {}, flush: async () => {} },
     hooks: noopHooks
   })
+
+  /** The references of a calendar's bookings that are not canceled, earliest first. */
+  const booked = async (calendarId: string) => (await test.db.select().from(tables.calendarBookings)
+    .where(and(eq(tables.calendarBookings.calendarId, calendarId), ne(tables.calendarBookings.status, 'canceled')))
+    .orderBy(asc(tables.calendarBookings.startsAt), asc(tables.calendarBookings.reference))).map(row => row.reference)
 
   // Monday 12 October 2026, 08:00 in Amsterdam.
   const now = new Date('2026-10-12T06:00:00Z')
@@ -80,7 +85,7 @@ describe.skipIf(!TEST_DATABASE_URL)('scheduling', () => {
     expect((await availableSlots(ctx(), id, { from: '2026-10-19', to: '2026-10-19' }, now)).map(slot => slot.start)).toEqual(['2026-10-19T08:00:00.000Z'])
 
     await cancelBooking(ctx(), first.id, 'appointments')
-    expect((await listCalendarBookings(ctx(), id, { from: now })).map(booking => booking.reference)).toEqual(['a2'])
+    expect(await booked(id)).toEqual(['a2'])
     await reserveSlot(ctx(), { calendarId: id, start, source: 'appointments', reference: 'a3' }, now)
   })
 
@@ -143,6 +148,6 @@ describe.skipIf(!TEST_DATABASE_URL)('scheduling', () => {
       await reserveSlot(Object.create(ctx(), { db: { value: tx } }) as ServiceContext, { calendarId: id, start, source: 'appointments', reference: 'a2' }, now)
       throw new Error('the plugin could not store its record')
     })).rejects.toThrow(/could not store/)
-    expect((await listCalendarBookings(ctx(), id, { from: now })).map(item => item.reference)).toEqual(['a1'])
+    expect(await booked(id)).toEqual(['a1'])
   })
 })

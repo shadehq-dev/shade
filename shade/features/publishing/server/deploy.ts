@@ -74,8 +74,9 @@ export function createDeployTrigger(options: DeployTriggerOptions): DeployTrigge
     const url = settings.ownSite ? settings.deployWebhookUrl : null
     if (!url) return
     const [row] = await db.insert(tables.deploys).values({ reasons: burst, requestedById }).returning({ id: tables.deploys.id })
-    // The own site's rebuild webhook is the site container, inside the network (deployment.md).
-    const result = await postWebhook(url, { allowInternal: true, fetch: fetchImpl })
+    // The site runner's rebuild webhook is the site container, inside the network (deployment.md): only `/rebuild`
+    // may be internal; any other address must be public, like a frontend's.
+    const result = await postWebhook(url, { allowInternal: 'rebuild', fetch: fetchImpl, ...(options.resolve ? { resolve: options.resolve } : {}) })
     const update: Partial<typeof tables.deploys.$inferInsert> = result.ok
       ? { status: 'sent', responseStatus: result.status }
       : { status: 'failed', responseStatus: result.status, error: result.error }
