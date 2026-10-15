@@ -27,6 +27,7 @@ pnpm test:e2e     # builds the admin and the API, then runs the Playwright tests
 - `CLAUDE.md` — working rules and stack.
 - `docs/1.getting-started/` — introduction and Coolify setup.
 - `docs/2.guide/` — every feature: what users can do, who may do it, the rules, code and tests.
+- `docs/3.developers/8.reading-the-code.md` — where to start reading, and how a change travels through the code.
 - `docs/3.developers/` — architecture, defining collections, writing plugins, the docs site, and per feature its
   code and tests (`5.features/`).
 - `docs/4.project/` — the roadmap to launch and the known issues.
