@@ -2,6 +2,7 @@ import { serve } from '@hono/node-server'
 import { createApp } from './bootstrap/app'
 import { createRuntime } from './bootstrap/runtime'
 import { start } from './bootstrap/start'
+import { latestRestartRequest } from '@shadecms/shade/core'
 import { loadConfig, loadDevEnvFile } from './config'
 
 /**
@@ -33,6 +34,23 @@ async function main(): Promise<void> {
   }
   process.on('SIGTERM', () => shutdown('SIGTERM'))
   process.on('SIGINT', () => shutdown('SIGINT'))
+
+  // Installed plugin packages take effect after a restart (decision 0044). When an admin asks for one, every process
+  // that started before the request stops gracefully, and the platform (Coolify) starts it again. In development
+  // `pnpm dev` would not, so it says what to do instead.
+  const startedAt = new Date()
+  let told = false
+  const restartCheck = setInterval(() => {
+    latestRestartRequest(runtime.db).then((at) => {
+      if (!at || at <= startedAt) return
+      if (config.restartOnRequest) shutdown('restart requested')
+      else if (!told) {
+        told = true
+        console.info('[shade] a restart was asked for: stop and start pnpm dev to load the installed plugin packages')
+      }
+    }).catch(() => {})
+  }, 5_000)
+  restartCheck.unref()
 }
 
 main().catch((error: unknown) => {

@@ -109,6 +109,7 @@ async function deleteBackup(backup: PluginBackupSummary) {
         <p class="text-sm text-muted">
           {{ t('plugins.intro') }}
         </p>
+        <PluginPackagesPanel v-if="manage" @changed="refresh" />
         <PluginUploadPanel v-if="manage" @installed="refresh" />
         <UCard v-for="plugin in plugins" :key="plugin.name" :data-testid="`plugin-${plugin.name}`">
           <div class="flex items-start gap-4">

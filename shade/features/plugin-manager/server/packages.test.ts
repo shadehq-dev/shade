@@ -1,0 +1,96 @@
+import { fileURLToPath } from 'node:url'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import type { ServiceContext } from '../../../platform/context'
+import { tables } from '../../../platform/db'
+import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../platform/db/testing'
+import { noopHooks } from '../../../platform/hooks'
+import { buildPluginPackage, signPluginPackage, type PluginPackage } from '../../../plugin-sdk/tools/package'
+import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
+import { importedModules, inspectPluginPackage, installPluginPackage, latestRestartRequest, listPluginPackages, pluginPackagesForStart, removePluginPackage, requestRestart } from './packages'
+import { generatePluginKeys } from './signatures'
+
+const probe = fileURLToPath(new URL('../../../platform/plugins/fixtures/dev-probe', import.meta.url))
+
+describe('importedModules', () => {
+  it('finds the bare modules a bundle imports, not its relative ones', () => {
+    const code = 'import { a } from "@shadecms/plugin-sdk/server";\nimport "zod";\nexport { b } from \'drizzle-orm\';\nconst c = await import("left-pad");\nimport d from "./local.mjs"'
+    expect(importedModules(code)).toEqual(['@shadecms/plugin-sdk/server', 'drizzle-orm', 'left-pad', 'zod'])
+  })
+})
+
+describe.skipIf(!TEST_DATABASE_URL)('plugin packages with full access (decision 0044)', () => {
+  let test: TestDatabase
+  let pkg: PluginPackage
+  const keys = generatePluginKeys()
+  const other = generatePluginKeys()
+  const trustedPluginKeys = [{ name: 'rg-digital', publicKey: keys.publicKey }]
+
+  const ctx = (role: 'admin' | 'editor' = 'admin', trusted = trustedPluginKeys): ServiceContext => ({
+    db: test.db,
+    actor: { id: SYSTEM_ACTOR_ID, role, name: 'CLI' },
+    via: 'admin',
+    get storage(): never {
+      throw new Error('unused')
+    },
+    deploy: { request: () => {}, flush: async () => {} },
+    hooks: noopHooks,
+    trustedPluginKeys: trusted
+  })
+  const signed = (changes: Partial<PluginPackage> = {}) => signPluginPackage({ ...pkg, ...changes }, keys.privateKeyPem, 'rg-digital')
+
+  beforeAll(async () => {
+    test = await createTestDatabase()
+    pkg = await buildPluginPackage(probe)
+  }, 60_000)
+  afterAll(async () => {
+    await test.drop()
+  })
+
+  it('installs only what a trusted key signed, for this SHADE, sharing only what SHADE shares', async () => {
+    await expect(inspectPluginPackage(ctx(), pkg)).rejects.toMatchObject({ code: 'FORBIDDEN', message: expect.stringMatching(/signed with a trusted key/) })
+    await expect(inspectPluginPackage(ctx(), signPluginPackage(pkg, other.privateKeyPem, 'someone'))).rejects.toMatchObject({ code: 'FORBIDDEN', message: expect.stringMatching(/"someone", a key this instance does not trust/) })
+    await expect(inspectPluginPackage(ctx(), signed({ shade: '^99.0.0' }))).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'shade', message: expect.stringMatching(/works with SHADE \^99\.0\.0/) }] })
+    const leftPad = signed({ files: { ...pkg.files, 'plugin.mjs': `import pad from "left-pad";\n${pkg.files['plugin.mjs']}` } })
+    await expect(inspectPluginPackage(ctx(), leftPad)).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ message: expect.stringMatching(/doesn't share: left-pad/) }] })
+    const tampered = { ...signed(), description: 'Changed after signing' }
+    await expect(inspectPluginPackage(ctx(), tampered)).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/changed after it was signed/) })
+    await expect(inspectPluginPackage(ctx(), { ...signed(), files: { '../x.mjs': '' } })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(inspectPluginPackage(ctx('editor'), signed())).rejects.toMatchObject({ code: 'FORBIDDEN' })
+
+    expect(await inspectPluginPackage(ctx(), signed())).toEqual({ name: 'dev-probe', version: '0.0.1', description: 'Loaded from a folder', shade: '*', signedBy: 'rg-digital', replaces: null, previousVersion: null })
+  })
+
+  it('takes effect after a restart: listed as waiting until this process runs that version', async () => {
+    await installPluginPackage(ctx(), signed())
+    expect(await listPluginPackages(ctx(), {})).toMatchObject({ restartPending: true, packages: [{ name: 'dev-probe', version: '0.0.1', signedBy: 'rg-digital', active: false }] })
+    expect(await listPluginPackages(ctx(), { 'dev-probe': '0.0.1' })).toMatchObject({ restartPending: false, packages: [{ active: true }] })
+
+    const update = signed({ version: '0.0.2' })
+    expect(await installPluginPackage(ctx(), update)).toMatchObject({ replaces: 'installed', previousVersion: '0.0.1' })
+    expect(await listPluginPackages(ctx(), { 'dev-probe': '0.0.1' })).toMatchObject({ restartPending: true, packages: [{ version: '0.0.2', active: false }] })
+
+    const audit = await test.db.select().from(tables.auditLog)
+    expect(audit.map(entry => entry.summary)).toEqual(expect.arrayContaining([
+      'Installed the dev-probe package 0.0.1 (full access, signed by rg-digital)',
+      'Updated the dev-probe package from 0.0.1 to 0.0.2 (full access, signed by rg-digital)'
+    ]))
+  })
+
+  it('loads at start only what still checks out against the trusted keys', async () => {
+    expect((await pluginPackagesForStart(test.db, trustedPluginKeys)).packages.map(item => `${item.name}@${item.version}`)).toEqual(['dev-probe@0.0.2'])
+    const later = await pluginPackagesForStart(test.db, [{ name: 'rg-digital', publicKey: other.publicKey }])
+    expect(later.packages).toEqual([])
+    expect(later.skipped).toEqual([{ name: 'dev-probe', reason: expect.stringMatching(/changed after it was signed|does not match/) }])
+  })
+
+  it('removes a package, which stops after a restart, and restarts on request', async () => {
+    await removePluginPackage(ctx(), 'dev-probe')
+    await expect(removePluginPackage(ctx(), 'dev-probe')).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    expect(await listPluginPackages(ctx(), { 'dev-probe': '0.0.2' })).toEqual({ packages: [], restartPending: true })
+
+    expect(await latestRestartRequest(test.db)).toBeNull()
+    await expect(requestRestart(ctx('editor'))).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    const { requestedAt } = await requestRestart(ctx())
+    expect((await latestRestartRequest(test.db))?.toISOString()).toBe(requestedAt)
+  })
+})

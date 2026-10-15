@@ -68,6 +68,8 @@ const Env = z.object({
    * repository (`../shade-plugin-appointments`). A folder's plugin replaces the catalog's of the same name.
    */
   SHADE_DEV_PLUGINS: z.string().default(''),
+  /** Where installed plugin packages are unpacked at start (decision 0044); emptied every start. */
+  PLUGIN_PACKAGES_DIR: z.string().default('.data/plugin-packages'),
   DEPLOY_DEBOUNCE_MS: z.coerce.number().int().min(0).default(30_000),
   /** A steady stream of changes still deploys this long after the first one (at least the debounce). */
   DEPLOY_MAX_WAIT_MS: z.coerce.number().int().min(0).default(120_000),
@@ -98,6 +100,11 @@ export interface Config extends Env {
   trustedPluginKeys: TrustedPluginKey[]
   /** `SHADE_DEV_PLUGINS`, as absolute folders; empty in production (refused there). */
   devPlugins: string[]
+  /**
+   * Whether a restart an admin asks for (installed plugin packages, decision 0044) stops this process, for the
+   * platform to start it again: in production, where Coolify restarts it. In development `pnpm dev` would not.
+   */
+  restartOnRequest: boolean
   storageBaseUrl: string
 }
 
@@ -150,12 +157,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     ADMIN_DIST: resolve(value.ADMIN_DIST),
     MIGRATIONS_DIR: resolve(value.MIGRATIONS_DIR),
     PLUGINS_DIR: resolve(value.PLUGINS_DIR),
+    PLUGIN_PACKAGES_DIR: resolve(value.PLUGIN_PACKAGES_DIR),
     serveAdmin: value.SHADE_API_ROLE !== 'public',
     servePublic: value.SHADE_API_ROLE !== 'admin',
     siteOrigin: new URL(value.SITE_URL).origin,
     visitorUrl,
     trustedPluginKeys: parseTrustedKeys(value.SHADE_TRUSTED_PLUGIN_KEYS),
     devPlugins,
+    restartOnRequest: env.NODE_ENV === 'production',
     storageBaseUrl: value.STORAGE_PUBLIC_BASE_URL || `${value.PUBLIC_URL.replace(/\/+$/, '')}/uploads`
   }
 }

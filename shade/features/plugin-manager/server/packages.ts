@@ -1,0 +1,190 @@
+import { desc, eq } from 'drizzle-orm'
+import type { ServiceContext } from '../../../platform/context'
+import { tables, type DbOrTx } from '../../../platform/db'
+import { forbidden, fromZodError, notFound, validation } from '../../../platform/errors'
+import { assertCan } from '../../../platform/permissions'
+import { satisfiesVersion } from '../../../platform/plugins/compat'
+import { catalogPlugins, isUploadedPlugin } from '../../../platform/plugins/loader'
+import { SHADE_VERSION } from '../../../platform/version'
+import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
+import { PluginPackageFile, SHARED_MODULES, type InstalledPluginPackage } from '../shared/packages'
+import { signatureOf, type TrustedPluginKey } from './signatures'
+
+/*
+ * Plugin packages installed with full access (decision 0044): a package signed by a trusted key is stored here and
+ * loaded by the API at its next start (installs, updates and removals take effect after a restart, which an admin
+ * asks for here too). The API unpacks and imports them (apps/api/src/plugin-packages.ts); this file decides what may
+ * be installed.
+ */
+
+/** What the consent screen shows before installing. */
+export interface PluginPackageSummary {
+  name: string
+  version: string
+  description: string
+  /** The SHADE versions it works with. */
+  shade: string
+  signedBy: string
+  /** `built-in`: it replaces a plugin SHADE ships; `installed`: it updates an installed package. */
+  replaces: 'built-in' | 'installed' | null
+  previousVersion: string | null
+}
+
+/** The signed-in user who did it; null for the system (the CLI, start-up), which is no row of `users`. */
+const userIdOf = (ctx: ServiceContext) => (ctx.actor && ctx.actor.id !== SYSTEM_ACTOR_ID ? ctx.actor.id : null)
+
+/**
+ * The bare modules a bundled plugin.mjs imports: `import … from "x"`, `import "x"`, `export … from "x"` and
+ * `import("x")` with a literal.
+ */
+export function importedModules(code: string): string[] {
+  const found = new Set<string>()
+  for (const match of code.matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*)["']([^"'./][^"']*)["']/g)) found.add(match[1]!)
+  return [...found].sort()
+}
+
+/**
+ * Checks a package as it was uploaded and says what installing it would do. The signature is checked over the file
+ * exactly as uploaded (parsing would change the signed bytes).
+ * - VALIDATION: not a package (the issues say where), made for another SHADE version, or importing a module the
+ *   instance doesn't share (a library that should have been bundled, or a part of zod or drizzle SHADE doesn't share).
+ * - FORBIDDEN: not signed with a key this instance trusts. Full access needs a signature; there is no unsigned way.
+ * - CONFLICT-free by design: a package may replace a built-in plugin of the same name, or update an installed one;
+ *   a sandboxed (uploaded) plugin of the same name must be removed first (VALIDATION).
+ */
+function checkPackage(file: unknown, trusted: readonly TrustedPluginKey[]): { pkg: PluginPackageFile, signedBy: string } {
+  const parsed = PluginPackageFile.safeParse(file)
+  if (!parsed.success) throw fromZodError(parsed.error)
+  const pkg = parsed.data
+  const signature = signatureOf(file as Record<string, unknown>, trusted)
+  if (signature.status !== 'trusted') {
+    throw forbidden(signature.status === 'unknown'
+      ? `This package is signed with "${signature.key}", a key this instance does not trust`
+      : 'Only packages signed with a trusted key can be installed with full access')
+  }
+  if (!satisfiesVersion(SHADE_VERSION, pkg.shade)) {
+    throw validation('Invalid input', [{ path: 'shade', message: `This package works with SHADE ${pkg.shade}; this is SHADE ${SHADE_VERSION}` }])
+  }
+  const foreign = importedModules(pkg.files['plugin.mjs']!).filter(name => !name.startsWith('node:') && !(SHARED_MODULES as readonly string[]).includes(name))
+  if (foreign.length) {
+    throw validation('Invalid input', [{ path: 'files.plugin.mjs', message: `This package imports modules this SHADE doesn't share: ${foreign.join(', ')}` }])
+  }
+  return { pkg, signedBy: signature.key! }
+}
+
+async function summaryOf(db: DbOrTx, pkg: PluginPackageFile, signedBy: string): Promise<PluginPackageSummary> {
+  if (isUploadedPlugin(pkg.name)) {
+    throw validation('Invalid input', [{ path: 'name', message: `An uploaded ${pkg.name} plugin is installed; remove it first` }])
+  }
+  const [installed] = await db.select({ version: tables.pluginPackages.version }).from(tables.pluginPackages).where(eq(tables.pluginPackages.name, pkg.name))
+  const builtIn = catalogPlugins().some(plugin => plugin.name === pkg.name)
+  return {
+    name: pkg.name,
+    version: pkg.version,
+    description: pkg.description,
+    shade: pkg.shade,
+    signedBy,
+    replaces: installed ? 'installed' : builtIn ? 'built-in' : null,
+    previousVersion: installed?.version ?? null
+  }
+}
+
+/** What installing `file` would do, for the consent screen. Permission: `plugins.manage`. Errors as `checkPackage`. */
+export async function inspectPluginPackage(ctx: ServiceContext, file: unknown): Promise<PluginPackageSummary> {
+  assertCan(ctx.actor, 'plugins.manage')
+  const { pkg, signedBy } = checkPackage(file, ctx.trustedPluginKeys ?? [])
+  return summaryOf(ctx.db, pkg, signedBy)
+}
+
+/**
+ * Installs a package, or updates an installed one, with full access; it runs after the next restart.
+ * Permission: `plugins.manage`. Errors as `checkPackage`. Audit `plugins.install`.
+ */
+export async function installPluginPackage(ctx: ServiceContext, file: unknown): Promise<PluginPackageSummary> {
+  assertCan(ctx.actor, 'plugins.manage')
+  const { pkg, signedBy } = checkPackage(file, ctx.trustedPluginKeys ?? [])
+  const summary = await summaryOf(ctx.db, pkg, signedBy)
+  await ctx.db.transaction(async (tx) => {
+    const values = { version: pkg.version, package: file as Record<string, unknown>, signedBy, installedBy: userIdOf(ctx) }
+    await tx.insert(tables.pluginPackages).values({ name: pkg.name, ...values })
+      .onConflictDoUpdate({ target: tables.pluginPackages.name, set: { ...values, updatedAt: new Date() } })
+    await recordAudit(tx, ctx, {
+      action: 'plugins.install',
+      targetType: 'plugin',
+      targetId: pkg.name,
+      summary: summary.previousVersion
+        ? `Updated the ${pkg.name} package from ${summary.previousVersion} to ${pkg.version} (full access, signed by ${signedBy})`
+        : `Installed the ${pkg.name} package ${pkg.version} (full access, signed by ${signedBy})`,
+      meta: { version: pkg.version, signedBy, replaces: summary.replaces }
+    })
+  })
+  return summary
+}
+
+/**
+ * Removes an installed package; it stops running after the next restart. Its tables and data stay, like a plugin
+ * that is switched off. Permission: `plugins.manage`. NOT_FOUND. Audit `plugins.remove`.
+ */
+export async function removePluginPackage(ctx: ServiceContext, name: string): Promise<void> {
+  assertCan(ctx.actor, 'plugins.manage')
+  await ctx.db.transaction(async (tx) => {
+    const [removed] = await tx.delete(tables.pluginPackages).where(eq(tables.pluginPackages.name, name)).returning()
+    if (!removed) throw notFound('Package not found')
+    await recordAudit(tx, ctx, { action: 'plugins.remove', targetType: 'plugin', targetId: name, summary: `Removed the ${name} package ${removed.version}`, meta: { version: removed.version } })
+  })
+}
+
+/**
+ * The installed packages, and whether this process runs a different set (`loaded`: name → version it loaded at
+ * start), in which case a restart is pending. Permission: `plugins.read`.
+ */
+export async function listPluginPackages(ctx: ServiceContext, loaded: Readonly<Record<string, string>>): Promise<{ packages: InstalledPluginPackage[], restartPending: boolean }> {
+  assertCan(ctx.actor, 'plugins.read')
+  const rows = await ctx.db.select().from(tables.pluginPackages).orderBy(tables.pluginPackages.name)
+  const packages = rows.map(row => ({
+    name: row.name,
+    version: row.version,
+    description: typeof row.package.description === 'string' ? row.package.description : '',
+    signedBy: row.signedBy,
+    installedAt: row.updatedAt.toISOString(),
+    installedBy: row.installedBy,
+    active: loaded[row.name] === row.version
+  }))
+  const removed = Object.keys(loaded).some(name => !rows.some(row => row.name === name))
+  return { packages, restartPending: removed || packages.some(item => !item.active) }
+}
+
+/** Asks every API process to restart (they stop gracefully; the platform starts them again). Permission: `plugins.manage`. Audit `plugins.restart`. */
+export async function requestRestart(ctx: ServiceContext): Promise<{ requestedAt: string }> {
+  assertCan(ctx.actor, 'plugins.manage')
+  const row = await ctx.db.transaction(async (tx) => {
+    const [created] = await tx.insert(tables.instanceRestarts).values({ requestedBy: userIdOf(ctx) }).returning()
+    await recordAudit(tx, ctx, { action: 'plugins.restart', targetType: 'plugin', summary: 'Asked the API to restart, for installed plugin packages' })
+    return created!
+  })
+  return { requestedAt: row.requestedAt.toISOString() }
+}
+
+/** When the latest restart was asked for, or null. No permission check: read by every process. */
+export async function latestRestartRequest(db: DbOrTx): Promise<Date | null> {
+  const [row] = await db.select({ at: tables.instanceRestarts.requestedAt }).from(tables.instanceRestarts).orderBy(desc(tables.instanceRestarts.requestedAt)).limit(1)
+  return row?.at ?? null
+}
+
+/**
+ * The packages to load at start: every installed one whose signature still checks out against this instance's
+ * trusted keys; the others are left out with the reason, so the API can say why. No permission check: start-up.
+ */
+export async function pluginPackagesForStart(db: DbOrTx, trusted: readonly TrustedPluginKey[]): Promise<{ packages: PluginPackageFile[], skipped: { name: string, reason: string }[] }> {
+  const rows = await db.select().from(tables.pluginPackages).orderBy(tables.pluginPackages.name)
+  const packages: PluginPackageFile[] = []
+  const skipped: { name: string, reason: string }[] = []
+  for (const row of rows) {
+    try {
+      packages.push(checkPackage(row.package, trusted).pkg)
+    } catch (error) {
+      skipped.push({ name: row.name, reason: error instanceof Error ? error.message : String(error) })
+    }
+  }
+  return { packages, skipped }
+}

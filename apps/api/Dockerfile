@@ -43,6 +43,7 @@ ENV NODE_ENV=production \
     ADMIN_DIST=/app/admin \
     MIGRATIONS_DIR=/app/migrations \
     PLUGINS_DIR=/app/plugins \
+    PLUGIN_PACKAGES_DIR=/app/data/plugin-packages \
     STORAGE_LOCAL_ROOT=/app/data/uploads \
     NODE_OPTIONS=--max-old-space-size=192
 

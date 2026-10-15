@@ -8,6 +8,7 @@ import {
   createVault,
   refreshPluginSwitch,
   loadCustomRoles,
+  pluginPackagesForStart,
   listUploadedPluginRows,
   stopUploadedPlugin,
   uploadedPluginOf,
@@ -29,6 +30,8 @@ import { isPluginOn, loadDevPlugins, loadPlugins, setUploadedPlugins, startPlugi
 import { PLUGINS, TEST_PLUGINS } from '@shadecms/shade/plugins/catalog'
 import type { Config } from '../config'
 import { SandboxHost } from '../sandbox/host'
+import { importPluginPackages, unpackPluginPackages } from '../plugin-packages'
+import { registerPluginModules } from '../plugin-modules'
 import { baseContext } from '../http/context'
 
 /**
@@ -53,6 +56,8 @@ export interface Runtime {
    * process (the public role, a second replica) is followed.
    */
   plugins(): Promise<LoadedPlugins>
+  /** The installed plugin packages this process loaded at start: name → version (decision 0044). */
+  loadedPackages(): Readonly<Record<string, string>>
   /**
    * Re-reads the uploaded plugins and which plugins are on, and brings the sandbox in line (decision 0034). Runs at
    * start, every few seconds, and right after an admin installs, removes or switches one.
@@ -75,6 +80,21 @@ export function createRuntime(config: Config): Runtime {
   let plugins: Promise<LoadedPlugins> | undefined
   let stopJobs: (() => void) | undefined
   let switchTimer: ReturnType<typeof setInterval> | undefined
+  let loadedPackages: Record<string, string> = {}
+
+  async function loadInstalledAndDevPlugins(): Promise<{ list: ShadePlugin[], dirs: Record<string, string> }> {
+    const { packages, skipped } = await pluginPackagesForStart(db, config.trustedPluginKeys)
+    for (const { name, reason } of skipped) console.warn(`[plugins] not loading the ${name} package: ${reason}`)
+    registerPluginModules([config.PLUGIN_PACKAGES_DIR])
+    const installed = await importPluginPackages(unpackPluginPackages(packages, config.PLUGIN_PACKAGES_DIR))
+    for (const { plugin } of installed) console.info(`[plugins] installed package: ${plugin.name} ${plugin.version}`)
+    loadedPackages = Object.fromEntries(installed.map(({ plugin }) => [plugin.name, plugin.version]))
+    const dev = await loadDevPlugins(config.devPlugins)
+    for (const { plugin, dir } of dev) console.info(`[plugins] development: ${plugin.name} ${plugin.version} from ${dir}`)
+    const withPackages = withDevPlugins(config.SHADE_TEST_PLUGINS ? [...PLUGINS, ...TEST_PLUGINS] : PLUGINS, installed)
+    const withDev = withDevPlugins(withPackages.plugins, dev)
+    return { list: withDev.plugins, dirs: { ...withPackages.dirs, ...withDev.dirs } }
+  }
   const vault = createVault(config.APP_SECRET, 'shade:plugin-settings')
   let sandbox: SandboxHost | undefined
   let uploadedVersion: string | undefined
@@ -119,10 +139,9 @@ export function createRuntime(config: Config): Runtime {
       return deploy
     },
     plugins() {
-      // Development mode (decision 0044): plugin folders from SHADE_DEV_PLUGINS join or replace the catalog's.
-      plugins ??= loadDevPlugins(config.devPlugins).then((dev) => {
-        for (const { plugin, dir } of dev) console.info(`[plugins] development: ${plugin.name} ${plugin.version} from ${dir}`)
-        const { plugins: list, dirs } = withDevPlugins(config.SHADE_TEST_PLUGINS ? [...PLUGINS, ...TEST_PLUGINS] : PLUGINS, dev)
+      // Installed packages (decision 0044) join or replace the catalog's plugins; in development, plugin folders from
+      // SHADE_DEV_PLUGINS replace both.
+      plugins ??= loadInstalledAndDevPlugins().then(({ list, dirs }) => {
         return loadPlugins(list, {
           db,
           // Only the admin role migrates, like core.
@@ -176,6 +195,9 @@ export function createRuntime(config: Config): Runtime {
       } catch (error) {
         reportOnce('sandbox', '[sandbox] uploaded plugins could not start', error)
       }
+    },
+    loadedPackages() {
+      return loadedPackages
     },
     async startJobs() {
       if (stopJobs || !config.serveAdmin) return

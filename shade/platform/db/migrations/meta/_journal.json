@@ -288,6 +288,13 @@
       "when": 1792074656121,
       "tag": "0040_build_tokens",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1792107606870,
+      "tag": "0041_plugin_packages",
+      "breakpoints": true
     }
   ]
 }
