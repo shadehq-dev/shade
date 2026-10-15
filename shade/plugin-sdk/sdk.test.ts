@@ -15,7 +15,7 @@ const SHARED = [
 
 const SERVER = [
   ...SHARED,
-  'SYSTEM_ACTOR_ID', 'ShadeError', 'addDays', 'assertCan', 'availableSlots', 'cancelBooking', 'cancelPayment',
+  'SHADE_VERSION', 'SYSTEM_ACTOR_ID', 'ShadeError', 'addDays', 'assertCan', 'availableSlots', 'cancelBooking', 'cancelPayment',
   'conflict', 'createCheckout', 'createdAt', 'definePlugin', 'ensureCalendar', 'forbidden', 'getPaymentById',
   'getPluginSettings', 'id', 'isShadeError', 'itemPathsOf', 'languageGroups', 'likePattern', 'listPublicEntries',
   'localParts', 'normalizeUuid', 'notFound', 'pageOf', 'parseInput', 'readSiteSettings', 'recordAudit',
@@ -26,7 +26,14 @@ const SERVER = [
 const TESTING = [
   'TEST_DATABASE_URL', 'builtinCollections', 'clearCollections', 'createTestDatabase', 'createVault', 'isPluginOn',
   'loadPlugins', 'noopHooks', 'registerCollectionActions', 'registerCollections', 'resetPermissions',
-  'setPluginSwitch', 'validatePlugin'
+  'setPluginSwitch', 'validatePlugin',
+  // Core's services, for driving an instance in a plugin's tests.
+  'createEntry', 'createRedirect', 'deletePluginBackup', 'deliverMissedPaymentStatuses', 'erasePersonalData',
+  'exportPluginData', 'findPersonalData', 'getEntry', 'getPluginBackup', 'getPluginImpact', 'getPublicPage',
+  'getRetention', 'handlePaymentWebhook', 'listAudit', 'listEntries', 'listPayments', 'listPluginBackups',
+  'listPlugins', 'listPublicEntries', 'listPublicPages', 'listPublicRedirects', 'publishEntry', 'purgeExpired',
+  'refreshPluginSwitch', 'resolveDataSource', 'setPluginEnabled', 'turnOffPlugin', 'uninstallPlugin',
+  'updateEmailSettings', 'updatePaymentSettings', 'updatePluginSettings'
 ]
 
 const names = (module: object) => Object.keys(module).sort()

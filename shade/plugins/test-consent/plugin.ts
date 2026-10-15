@@ -1,4 +1,4 @@
-import { definePlugin } from '../../plugin-sdk/server'
+import { definePlugin } from '@shadecms/plugin-sdk/server'
 
 /**
  * For SHADE's own browser tests only: one consent category, nothing else, so the site's consent banner can be tested
@@ -9,6 +9,7 @@ import { definePlugin } from '../../plugin-sdk/server'
 export default definePlugin({
   name: 'test-consent',
   version: '0.1.0',
+  shade: '^0.1.0',
   description: 'Test only: one consent category for the site\'s browser tests.',
   consent: {
     categories: [{

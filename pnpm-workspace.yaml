@@ -2,6 +2,7 @@ packages:
   - apps/*
   - packages/*
   - shade
+  - shade/plugin-sdk
   - e2e
 
 onlyBuiltDependencies:

@@ -12,3 +12,4 @@ export { defineCollection, type CollectionAction } from '../features/entries/sha
 export { ImageValue, RichTextValue } from '../features/entries/shared/values'
 export { Payment, PaymentStatus } from '../features/payments/shared/payments'
 export { Calendar, CalendarSettings, type Slot } from '../features/scheduling/shared/scheduling'
+/** The permission names. A plugin adds its own: `declare module '@shadecms/plugin-sdk/shared' { interface ActionRegistry { 'my-plugin.read': true } }`. */export type { ActionRegistry } from '../platform/actions'

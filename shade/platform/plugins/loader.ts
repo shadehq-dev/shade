@@ -1,3 +1,5 @@
+import { SHADE_VERSION } from '../version'
+import { isVersionRange, satisfiesVersion } from './compat'
 import { existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { getTableName, sql } from 'drizzle-orm'
@@ -170,6 +172,7 @@ export function validatePlugin(plugin: ShadePlugin): void {
   const problems: string[] = []
   if (!/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(name)) problems.push(`name "${name}" must be kebab-case`)
   if (RESERVED_NAMES.has(name)) problems.push(`name "${name}" is reserved by core`)
+  if (plugin.shade !== undefined && !isVersionRange(plugin.shade)) problems.push(`shade "${plugin.shade}" must be a version range such as ^${SHADE_VERSION}`)
 
   for (const table of Object.values(plugin.db?.tables ?? {})) {
     const tableName = getTableName(table)
@@ -295,6 +298,9 @@ export async function loadPlugins(all: readonly AnyPlugin[], options: LoadPlugin
   const taken = new Set(listActions())
   for (const plugin of plugins) {
     validatePlugin(plugin)
+    if (plugin.shade !== undefined && !satisfiesVersion(SHADE_VERSION, plugin.shade)) {
+      throw new Error(`Plugin "${plugin.name}" works with SHADE ${plugin.shade}, this is SHADE ${SHADE_VERSION}`)
+    }
     for (const action of plugin.permissions?.actions ?? []) {
       if (taken.has(action)) throw new Error(`Plugin "${plugin.name}": action "${action}" is already registered`)
     }
