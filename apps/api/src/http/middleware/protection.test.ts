@@ -59,6 +59,26 @@ describe.skipIf(!TEST_DATABASE_URL)('request protection', () => {
     expect((await post('/limited', '{}', { 'x-forwarded-for': '198.51.100.1' })).status).toBe(200) // another IP
   })
 
+  it('counts an IPv6 /64 as one client, so changing the address does not reset the budget', async () => {
+    const from = (ip: string) => post('/limited', '{}', { 'x-forwarded-for': ip })
+    expect((await from('2001:db8:1:2::a')).status).toBe(200)
+    expect((await from('2001:db8:1:2::b')).status).toBe(200)
+    expect((await from('2001:db8:1:2:ffff::c')).status).toBe(429)
+    expect((await from('2001:db8:1:3::a')).status).toBe(200) // another /64
+  })
+
+  it('limits one account however many addresses ask for it', async () => {
+    const limited = new Hono<AppEnv>()
+      .use(async (c, next) => {
+        c.set('runtime', { db: test.db, config: { APP_SECRET: 'x'.repeat(32) } } as unknown as Runtime)
+        await next()
+      })
+      .post('/login', rateLimit({ name: 'login', key: { account: 'Ann@Example.org' }, limit: 1, windowMs: 60_000 }), c => c.json({ ok: true }))
+    const from = (ip: string) => limited.request('/login', { method: 'POST', headers: { 'x-forwarded-for': ip } })
+    expect((await from('203.0.113.7')).status).toBe(200)
+    expect((await from('198.51.100.1')).status).toBe(429)
+  })
+
   it('replays a keyed request instead of running it twice', async () => {
     const key = { 'idempotency-key': 'checkout-0001' }
     const first = await post('/pay', '{"cart":1}', key)

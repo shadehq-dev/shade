@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clientIp } from './client-ip'
+import { clientIp, rateLimitSubject } from './client-ip'
 
 describe('clientIp', () => {
   it('takes the address our proxy appended, not what the visitor wrote', () => {
@@ -14,5 +14,20 @@ describe('clientIp', () => {
     expect(clientIp(undefined, '198.51.100.2')).toBe('198.51.100.2')
     expect(clientIp('192.168.1.20', '127.0.0.1')).toBe('192.168.1.20')
     expect(clientIp('not-an-ip, also bad', undefined)).toBeNull()
+  })
+})
+
+describe('rateLimitSubject', () => {
+  it('counts an IPv6 address by its /64 network, however it is written', () => {
+    expect(rateLimitSubject('2001:db8:aa:bb:1:2:3:4')).toBe('2001:db8:aa:bb::/64')
+    expect(rateLimitSubject('2001:DB8:aa:bb::9')).toBe('2001:db8:aa:bb::/64')
+    expect(rateLimitSubject('2001:0db8:00aa:00bb:ffff::1')).toBe('2001:db8:aa:bb::/64')
+    expect(rateLimitSubject('2001:db8::1')).toBe('2001:db8:0:0::/64')
+    expect(rateLimitSubject('::1')).toBe('0:0:0:0::/64')
+    expect(rateLimitSubject('::ffff:1.2.3.4')).toBe('1.2.3.4')
+  })
+
+  it('keeps an IPv4 address as it is', () => {
+    expect(rateLimitSubject('203.0.113.7')).toBe('203.0.113.7')
   })
 })

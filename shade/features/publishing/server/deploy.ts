@@ -1,5 +1,6 @@
 import { deployFrontends } from './frontends'
 import { eq } from 'drizzle-orm'
+import { postWebhook } from '../../../platform/webhooks'
 import { tables, type Database } from '../../../platform/db'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { readSiteSettings } from '../../settings/server/settings'
@@ -27,6 +28,8 @@ export interface DeployTriggerOptions {
   maxWaitMs?: number
   /** Injected for tests. Defaults to global fetch. */
   fetch?: typeof fetch
+  /** Resolves webhook host names (tests). */
+  resolve?: (host: string) => Promise<string[]>
   /** Where to report webhook failures (they are also stored in `deploys.error`). Default console.error. */
   onError?: (error: unknown) => void
 }
@@ -65,21 +68,17 @@ export function createDeployTrigger(options: DeployTriggerOptions): DeployTrigge
 
   async function call(burst: string[], requestedById: string | null): Promise<void> {
     // Other frontends rebuild too (decision 0041); their outcome is kept on each frontend.
-    await deployFrontends(db, fetchImpl)
+    await deployFrontends(db, fetchImpl, options.resolve)
     const settings = await readSiteSettings(db)
     // Without an own website there is nothing of SHADE's own to rebuild (decision 0042).
     const url = settings.ownSite ? settings.deployWebhookUrl : null
     if (!url) return
     const [row] = await db.insert(tables.deploys).values({ reasons: burst, requestedById }).returning({ id: tables.deploys.id })
-    let update: Partial<typeof tables.deploys.$inferInsert>
-    try {
-      const response = await fetchImpl(url, { method: 'POST', signal: AbortSignal.timeout(10_000) })
-      update = response.ok
-        ? { status: 'sent', responseStatus: response.status }
-        : { status: 'failed', responseStatus: response.status, error: `The webhook answered ${response.status} ${response.statusText}`.trim() }
-    } catch (error) {
-      update = { status: 'failed', error: error instanceof Error ? error.message : String(error) }
-    }
+    // The own site's rebuild webhook is the site container, inside the network (deployment.md).
+    const result = await postWebhook(url, { allowInternal: true, fetch: fetchImpl })
+    const update: Partial<typeof tables.deploys.$inferInsert> = result.ok
+      ? { status: 'sent', responseStatus: result.status }
+      : { status: 'failed', responseStatus: result.status, error: result.error }
     await db.update(tables.deploys).set({ ...update, finishedAt: new Date() }).where(eq(tables.deploys.id, row!.id))
     if (update.status === 'failed') onError(new Error(update.error ?? 'Deploy webhook failed'))
   }

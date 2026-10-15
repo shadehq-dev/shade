@@ -2,7 +2,7 @@ import { noopHooks } from '@shadecms/shade/core'
 import { tables } from '@shadecms/shade/db'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadecms/shade/db/testing'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { configOf, overLimit, SandboxHost, type ProcessUsage } from './host'
+import { configOf, overLimit, sandboxEnv, SandboxHost, type ProcessUsage } from './host'
 
 /*
  * The sandbox for real (decision 0034): workerd runs a plugin, which reaches SHADE only through the bridge. The
@@ -156,5 +156,12 @@ describe('sandbox limits (decision 0040)', () => {
     expect(overLimit(samples(3_000), 0, limits)).toBe('it used 60% CPU for a minute (the limit is 50%)')
     expect(overLimit(samples(5_000).slice(0, 5), 0, limits)).toBeNull()
     expect(overLimit([], 300 * 1024 * 1024, limits)).toBe('it used more than 256 MB of memory')
+  })
+})
+
+describe('sandboxEnv', () => {
+  it('passes only what workerd needs to start, never the API\'s secrets', () => {
+    const env = sandboxEnv({ PATH: '/usr/bin', TZ: 'Europe/Amsterdam', DATABASE_URL: 'postgres://shade:secret@db/shade', APP_SECRET: 'x'.repeat(48), STORAGE_S3_SECRET_ACCESS_KEY: 'key' })
+    expect(env).toEqual({ PATH: '/usr/bin', TZ: 'Europe/Amsterdam' })
   })
 })

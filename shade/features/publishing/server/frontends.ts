@@ -4,6 +4,7 @@ import type { ServiceContext } from '../../../platform/context'
 import { tables, type DbOrTx } from '../../../platform/db'
 import { conflict, notFound, parseInput } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
+import { postWebhook } from '../../../platform/webhooks'
 import { recordAudit } from '../../audit/server/audit'
 import { FrontendInput, type Frontend } from '../shared/frontends'
 
@@ -81,21 +82,15 @@ export async function deleteFrontend(ctx: ServiceContext, id: string): Promise<v
 }
 
 /**
- * Calls every frontend's deploy webhook (POST, 10 seconds each) and keeps the outcome on the frontend. Called by the
+ * Calls every frontend's deploy webhook (POST, 10 seconds each, `postWebhook`: no redirects, no internal addresses)
+ * and keeps the outcome on the frontend. Called by the
  * deploy trigger with each rebuild; never throws.
  */
-export async function deployFrontends(db: DbOrTx, fetchImpl: typeof fetch = globalThis.fetch): Promise<void> {
+export async function deployFrontends(db: DbOrTx, fetchImpl: typeof fetch = globalThis.fetch, resolve?: (host: string) => Promise<string[]>): Promise<void> {
   const rows = await db.select().from(tables.frontends).where(isNotNull(tables.frontends.deployWebhookUrl)).catch(() => [])
   await Promise.all(rows.map(async (row) => {
-    let ok = false
-    let error: string | null = null
-    try {
-      const response = await fetchImpl(row.deployWebhookUrl!, { method: 'POST', signal: AbortSignal.timeout(10_000) })
-      ok = response.ok
-      if (!ok) error = `The webhook answered ${response.status} ${response.statusText}`.trim()
-    } catch (cause) {
-      error = cause instanceof Error ? cause.message : String(cause)
-    }
+    // Another site's webhook is somewhere on the internet, never inside the server's own network.
+    const { ok, error } = await postWebhook(row.deployWebhookUrl!, { allowInternal: false, fetch: fetchImpl, ...(resolve ? { resolve } : {}) })
     await db.update(tables.frontends).set({ lastDeployAt: new Date(), lastDeployOk: ok, lastDeployError: error }).where(eq(tables.frontends.id, row.id)).catch(() => {})
   }))
 }
