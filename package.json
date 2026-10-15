@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "docker compose up -d --wait postgres && pnpm --parallel --filter \"./apps/*\" dev",
+    "dev:check": "node scripts/dev-check.mjs",
     "build": "pnpm --recursive --filter \"./apps/*\" build",
     "typecheck": "pnpm --recursive --no-bail typecheck",
     "lint": "eslint . && pnpm --filter @shadecms/admin lint",

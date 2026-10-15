@@ -2,7 +2,7 @@ import { serve } from '@hono/node-server'
 import { createApp } from './bootstrap/app'
 import { createRuntime } from './bootstrap/runtime'
 import { start } from './bootstrap/start'
-import { loadConfig } from './config'
+import { loadConfig, loadDevEnvFile } from './config'
 
 /**
  * The API's own server (decision 0033): parses the environment (exits on invalid configuration), starts up
@@ -10,6 +10,7 @@ import { loadConfig } from './config'
  * fires a pending deploy and closes the database pool.
  */
 async function main(): Promise<void> {
+  loadDevEnvFile()
   const config = loadConfig()
   const runtime = createRuntime(config)
   await start(runtime)
