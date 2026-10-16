@@ -9,8 +9,7 @@ import { pageOf, toIso } from '../../../platform/service-helpers'
 import { recordAudit } from '../../audit/server/audit'
 import { readServiceSecrets, readServiceSettings, writeServiceSettings } from '../../services/server/settings'
 import { readSiteSettings } from '../../settings/server/settings'
-import { catalogPlugins } from '../../../platform/plugins/loader'
-import { isPluginOn } from '../../../platform/plugins/switch'
+import { isServiceNeeded } from '../../../platform/plugins/switch'
 import { EmailLogQuery, EmailMessage, EmailSettings, SendTestEmailInput, UpdateEmailSettingsInput, type EmailLogEntry, type EmailSettingsView } from '../shared/email'
 import { createBrevoDriver } from './drivers/brevo'
 import { createSmtpDriver } from './drivers/smtp'
@@ -55,7 +54,7 @@ async function emailDependants(db: DbOrTx): Promise<{ visitors: boolean, plugins
   const visitors = (await readServiceSettings(db, 'visitor-accounts')).settings as { enabled?: boolean } | null
   return {
     visitors: !!visitors?.enabled,
-    plugins: catalogPlugins().some(plugin => plugin.services?.includes('email') && isPluginOn(plugin.name))
+    plugins: isServiceNeeded('email')
   }
 }
 
@@ -133,11 +132,12 @@ const reasonOf = (error: unknown) => (error instanceof Error ? error.message : S
  * - A delivery failure (the provider is down, a time-out) is not lost: the email waits in the log as `retrying`,
  *   with its message, and `retryEmails` tries again on the schedule of `EMAIL_RETRY_DELAYS_MS`. The caller is not
  *   told; it carries on as if the email went out later.
- * - The test email is never retried: its failure is thrown, so the admin sees what is wrong with the settings.
+ * - `retry: false` (the test email) is never retried: its failure is thrown, so the admin sees what is wrong with
+ *   the settings. The source is only a label: no source changes how an email is sent.
  * - A refusal before sending (not set up, an invalid message) is logged as `failed` too, then thrown, so the Email
  *   screen shows mails that never left.
  */
-export async function sendEmail(ctx: ServiceContext, input: z.input<typeof EmailMessage>, source: string): Promise<void> {
+export async function sendEmail(ctx: ServiceContext, input: z.input<typeof EmailMessage>, source: string, options: { retry?: boolean } = {}): Promise<void> {
   const refused = async (error: unknown) => {
     const raw = (input ?? {}) as { to?: unknown, subject?: unknown }
     await ctx.db.insert(tables.emailLog).values({
@@ -160,7 +160,7 @@ export async function sendEmail(ctx: ServiceContext, input: z.input<typeof Email
   try {
     await (await driverFor(ctx, settings)).send({ ...message, from: { name: settings.fromName, address: settings.fromAddress } })
   } catch (error) {
-    const retry = source !== 'test'
+    const retry = options.retry !== false
     await ctx.db.insert(tables.emailLog).values({
       to: message.to,
       subject: message.subject,
@@ -229,7 +229,7 @@ export async function sendTestEmail(ctx: ServiceContext, input: z.input<typeof S
     ? { subject: 'SHADE-testmail', text: 'Dit is een testmail van je SHADE-site. E-mail werkt.' }
     : { subject: 'SHADE test email', text: 'This is a test email from your SHADE site. Email works.' }
   try {
-    await sendEmail(ctx, { to: [to], ...words }, 'test')
+    await sendEmail(ctx, { to: [to], ...words }, 'test', { retry: false })
   } catch (error) {
     if (error instanceof Error && error.name !== 'ShadeError') throw conflict(`Sending failed: ${error.message}`)
     throw error

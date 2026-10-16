@@ -13,7 +13,7 @@ import { runMigrations } from '../db/migrate'
 import { createHookRunner, type HookRunner } from '../hooks'
 import { listActions, registerActions } from '../permissions'
 import type { AnyPlugin, PluginRoute, ShadePlugin } from './define'
-import { isPluginOn } from './switch'
+import { isPluginOn, setPluginServices } from './switch'
 import { registerDataSource } from '../../features/data/server/sources'
 import { registerPublishCheck } from '../../features/entries/server/publish-checks'
 import { registerCollectionTables } from '../../features/entries/server/model'
@@ -63,16 +63,23 @@ export function isUploadedPlugin(name: string): boolean {
 }
 
 /**
+ * What an uploaded plugin may have (decision 0034). An allowlist, so a part added to plugins later stays closed to
+ * uploaded ones until it is allowed here.
+ */
+const UPLOADED_PARTS = new Set(['name', 'version', 'description', 'shade', 'services', 'settings', 'server', 'blocks', 'hooks', 'sandbox'])
+
+/**
  * Replaces the uploaded plugins (decision 0034): they join the catalog (the Plugins screen, the switch, settings),
- * the route table and the hooks, without a restart. They may only have what an uploaded plugin can have: no
- * tables, actions, blocks, collections, jobs or MCP tools. A name a built-in plugin has, or one that fails
+ * the route table and the hooks, without a restart. They may only have what an uploaded plugin can have
+ * (UPLOADED_PARTS): settings, routes, hooks, email and blocks built from existing blocks. A name a built-in plugin has, or one that fails
  * `validatePlugin`, is refused (Error) and nothing changes.
  */
 export function setUploadedPlugins(plugins: readonly ShadePlugin[], onHookError: (pluginName: string, hook: string, error: unknown) => void = (pluginName, hook, error) => console.error(`[plugins] ${pluginName} hook ${hook} failed`, error)): void {
   for (const plugin of plugins) {
     if (catalog.some(builtIn => builtIn.name === plugin.name)) throw new Error(`Uploaded plugin "${plugin.name}" has the name of a built-in plugin`)
-    if (plugin.db || plugin.permissions || plugin.collections || plugin.jobs || plugin.mcp || plugin.dataSources) {
-      throw new Error(`Uploaded plugin "${plugin.name}" may only have settings, routes, hooks and blocks built from existing blocks`)
+    const other = Object.keys(plugin).filter(key => !UPLOADED_PARTS.has(key) && (plugin as unknown as Record<string, unknown>)[key] !== undefined)
+    if (other.length || plugin.services?.some(service => service !== 'email')) {
+      throw new Error(`Uploaded plugin "${plugin.name}" may only have settings, routes, hooks, email and blocks built from existing blocks`)
     }
     // Only blocks built from existing blocks (decision 0040): no components of its own.
     if (plugin.blocks?.definitions.some(block => !block.template)) throw new Error(`Uploaded plugin "${plugin.name}" may only have blocks built from existing blocks`)
@@ -86,6 +93,7 @@ export function setUploadedPlugins(plugins: readonly ShadePlugin[], onHookError:
   }
   setRuntimeBlocks(plugins.flatMap(plugin => plugin.blocks?.definitions ?? []))
   uploaded = plugins
+  setPluginServices(catalogPlugins().map(plugin => [plugin.name, plugin.services ?? []] as const))
   uploadedHooks = createHookRunner(plugins, onHookError)
 }
 
@@ -158,10 +166,12 @@ function dirOf(plugin: ShadePlugin, options: Pick<LoadPluginsOptions, 'pluginsDi
   return dir
 }
 
-/** Names a plugin may not take: core action namespaces and the URL prefixes the API uses. */
-const RESERVED_NAMES = new Set([
+/** Names a plugin may not take: core action namespaces, core's parts, built-in collections and the API's URL prefixes. */
+export const RESERVED_NAMES: ReadonlySet<string> = new Set([
   ...CORE_ACTIONS.map(action => action.split('.')[0]!),
-  'collections', 'plugins', 'visitor', 'public', 'api', 'auth', 'mcp', 'core', 'shade', 'admin', 'uploads', 'payments', 'email', 'forms', 'analytics'
+  'collections', 'plugins', 'visitor', 'public', 'api', 'auth', 'mcp', 'core', 'shade', 'admin', 'uploads',
+  'payments', 'email', 'forms', 'analytics', 'visitors', 'scheduling', 'consent', 'privacy', 'retention', 'data', 'ai',
+  'pages', 'navigation', 'footer', 'posts'
 ])
 
 const snake = (name: string) => name.replaceAll('-', '_')
@@ -174,7 +184,7 @@ const snake = (name: string) => name.replaceAll('-', '_')
  * - `safe-for-ai` MCP tools: a fixed action granted to `ai`, not in MCP_FORBIDDEN_ACTIONS, name prefixed
  *   `<snake_name>_` (no collisions with core tools); read-only tools use a `.read` action.
  * - Route paths start with `/`, method + path unique.
- * - Collection slugs start with `<name>-`.
+ * - Collection slugs start with `<name>-`; publish checks are on the plugin's own collections.
  * - Settings: field names unique; `secrets` name top-level text fields; webhook secrets name one of them.
  */
 export function validatePlugin(plugin: ShadePlugin): void {
@@ -245,6 +255,10 @@ export function validatePlugin(plugin: ShadePlugin): void {
   for (const collection of plugin.collections ?? []) {
     if (!collection.slug.startsWith(`${name}-`)) problems.push(`collection "${collection.slug}" must start with "${name}-"`)
     if (!plugin.db?.collectionTables?.[collection.slug]) problems.push(`collection "${collection.slug}" has no tables: run shade-plugin collections and its db:generate, and declare db.collectionTables`)
+  }
+  const ownCollections = new Set((plugin.collections ?? []).map(collection => collection.slug))
+  for (const collection of Object.keys(plugin.publishChecks ?? {})) {
+    if (!ownCollections.has(collection)) problems.push(`publish check on "${collection}" must be on one of the plugin's own collections`)
   }
   for (const source of plugin.dataSources ?? []) {
     if (!source.name.startsWith(`${name}.`)) problems.push(`data source "${source.name}" must start with "${name}."`)
@@ -357,6 +371,7 @@ export async function loadPlugins(all: readonly AnyPlugin[], options: LoadPlugin
     for (const source of plugin.personalData ?? []) registerPersonalData({ ...source, key: `${plugin.name}.${source.key}` })
   }
   catalog = plugins
+  setPluginServices(catalogPlugins().map(plugin => [plugin.name, plugin.services ?? []] as const))
   routeTable = routes
 
   const onHookError = options.onHookError ?? ((pluginName, hook, error) => console.error(`[plugins] ${pluginName} hook ${hook} failed`, error))

@@ -131,6 +131,17 @@ export const SaveDraftInput = z.object({
 })
 export type SaveDraftInput = z.infer<typeof SaveDraftInput>
 
+/**
+ * The text of another language (decision 0015), as the entries API's language save takes it: `data` holds the
+ * translatable fields only (blocks as `{ [blockId]: props }`); everything else stays as it is.
+ */
+export const SavePageLanguageInput = z.object({
+  data: z.record(z.string(), z.unknown()),
+  baseVersionId: Id.nullable(),
+  locale: z.string().min(1).max(10)
+})
+export type SavePageLanguageInput = z.infer<typeof SavePageLanguageInput>
+
 export const PublishInput = z.object({
   /** Version to publish. Defaults to the latest version. */
   versionId: Id.optional(),

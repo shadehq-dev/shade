@@ -39,3 +39,17 @@ export function createVault(secret: string, purpose = 'shade:secrets'): Vault {
     }
   }
 }
+
+/**
+ * A stored secret in the clear, or null when there is none, no vault, or it was sealed with another APP_SECRET (it
+ * has to be entered again). Every reader of stored secrets uses this, so a changed APP_SECRET degrades the same
+ * way everywhere instead of throwing.
+ */
+export function openSealed(vault: Vault | undefined, sealed: string | null | undefined): string | null {
+  if (!sealed || !vault) return null
+  try {
+    return vault.open(sealed)
+  } catch {
+    return null
+  }
+}

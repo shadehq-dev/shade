@@ -80,6 +80,10 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin switch and settings', () => {
     await updatePluginSettings(admin(), 'billing', { values: { mode: 'test' } })
     expect(await getPluginSettings(admin(), 'billing')).toEqual({ apiKey: 'live_abc123', mode: 'test' })
     await expect(updatePluginSettings(admin(), 'billing', { values: { mode: 'sometimes' } })).rejects.toMatchObject({ code: 'VALIDATION' })
+
+    // After an APP_SECRET change the secret reads as missing instead of throwing (architecture review, bug 6).
+    const otherVault = { db: test.db, vault: createVault('another-secret-that-is-long-enough-to-use') }
+    expect(await getPluginSettings(otherVault, 'billing')).toEqual({ apiKey: null, mode: 'test' })
   })
 
   it('switches plugins on and off in the order their requirements allow', async () => {

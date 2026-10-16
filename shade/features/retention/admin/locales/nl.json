@@ -26,7 +26,9 @@
       "unpaidPayments": "Nooit betaalde betalingen",
       "unpaidPaymentsHelp": "Betalingen die zijn afgebroken, mislukt of verlopen.",
       "requestProtection": "Beveiliging van verzoeken: tellers en bewaarde antwoorden",
-      "requestProtectionHelp": "Alleen een paar minuten nodig; een dag bewaard."
+      "requestProtectionHelp": "Alleen een paar minuten nodig; een dag bewaard.",
+      "expiredSessions": "Verlopen aanmeldingen",
+      "expiredSessionsHelp": "Sessies en aanmeldcodes van redacteuren en websitebezoekers, geteld vanaf het verlopen; een verlopen aanmelding werkt niet meer."
     },
     "check": "Bekijk wat verdwijnt",
     "checkFailed": "Kon de volgende opschoning niet bekijken",

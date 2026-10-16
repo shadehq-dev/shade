@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../platform/context'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../platform/db/testing'
 import { noopHooks } from '../../../platform/hooks'
+import { loadPlugins } from '../../../platform/plugins/loader'
 import { setPluginSwitch } from '../../../platform/plugins/switch'
 import { createVault } from '../../../platform/vault'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
@@ -84,6 +85,20 @@ describe.skipIf(!TEST_DATABASE_URL)('payments', () => {
     // Saving without a key keeps it.
     expect((await updatePaymentSettings(context(), { provider: 'mollie' })).mode).toBe('test')
     expect((await getPaymentSettings(context())).configured).toBe(true)
+  })
+
+  it('keeps the key while a plugin that takes payments is on (decision 0012; architecture review, bug 5)', async () => {
+    await loadPlugins([{ name: 'shop', version: '1.0.0', description: 'Takes payments', services: ['payments'] }], { db: test.db, migrate: false, pluginsDir: '.' })
+    try {
+      await updatePaymentSettings(context(), { provider: 'mollie', mollieApiKey: 'test_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' })
+      await expect(updatePaymentSettings(context(), { provider: 'mollie', mollieApiKey: null }))
+        .rejects.toMatchObject({ code: 'CONFLICT', message: 'Payments are still needed by a plugin that takes payments: switch it off first' })
+      expect((await getPaymentSettings(context())).configured).toBe(true)
+      setPluginSwitch(['shop'], [])
+      expect((await updatePaymentSettings(context(), { provider: 'mollie', mollieApiKey: null })).configured).toBe(false)
+    } finally {
+      await loadPlugins([], { db: test.db, migrate: false, pluginsDir: '.' })
+    }
   })
 
   it('starts a checkout once per idempotency key, with the webhook address', async () => {

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../platform/context'
 import { tables } from '../../../platform/db'
@@ -90,6 +91,19 @@ describe.skipIf(!TEST_DATABASE_URL)('personal data per person', () => {
     expect(found.kinds).toEqual([{ key: 'plugin-backups', label: 'privacy.kinds.pluginBackups', records: [expect.objectContaining({ plugin: 'bookings' })], erasable: false, keepReason: 'privacy.kinds.pluginBackupsKept' }])
     expect(await erasePersonalData(ctx(), { email: 'cas@example.org' })).toEqual({ deleted: {}, kept: { 'plugin-backups': 1 } })
     expect(await test.db.$count(tables.pluginBackups)).toBe(2)
+  })
+
+  it('finds an editor’s account and what they did, and keeps both (architecture review, bug 8)', async () => {
+    const [editor] = await test.db.insert(tables.users).values({ email: 'Eva@Example.org', name: 'Eva', role: 'editor' }).returning()
+    await test.db.insert(tables.auditLog).values([
+      { actorId: editor!.id, actorName: 'Eva', action: 'pages.publish', targetType: 'page', summary: 'Published Home', via: 'admin' },
+      { action: 'users.login', targetType: 'user', summary: 'Signed in', via: 'admin' }
+    ])
+    const found = await findPersonalData(ctx(), { email: 'eva@example.org' })
+    expect(Object.fromEntries(found.kinds.map(kind => [kind.key, kind.records.length]))).toEqual({ 'editor-account': 1, 'audit-log': 1 })
+    expect(found.kinds.find(kind => kind.key === 'audit-log')!.records).toEqual([expect.objectContaining({ action: 'pages.publish', summary: 'Published Home' })])
+    expect(await erasePersonalData(ctx(), { email: 'eva@example.org' })).toEqual({ deleted: {}, kept: { 'editor-account': 1, 'audit-log': 1 } })
+    expect(await test.db.$count(tables.users, eq(tables.users.id, editor!.id))).toBe(1)
   })
 
   it('hands a signed-in visitor their own data, only for a verified address', async () => {

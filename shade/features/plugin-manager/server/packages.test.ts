@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url'
+import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../platform/context'
 import { tables } from '../../../platform/db'
@@ -147,7 +148,11 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin packages with full access (decision 
   })
 
   it('removes a package, which stops after a restart, and restarts on request', async () => {
+    // A removed package doesn't stay on (architecture review, bug 7); its settings stay.
+    await test.db.insert(tables.plugins).values({ name: 'dev-probe', enabled: true, settings: { kept: true } })
     await removePluginPackage(ctx(), 'dev-probe')
+    expect(await test.db.select({ enabled: tables.plugins.enabled, settings: tables.plugins.settings }).from(tables.plugins).where(eq(tables.plugins.name, 'dev-probe')))
+      .toEqual([{ enabled: false, settings: { kept: true } }])
     await expect(removePluginPackage(ctx(), 'dev-probe')).rejects.toMatchObject({ code: 'NOT_FOUND' })
     expect(await listPluginPackages(ctx(), { 'dev-probe': '0.0.2' })).toEqual({ packages: [], restartPending: true })
 

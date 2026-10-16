@@ -1,7 +1,7 @@
 import { tables } from '../../../platform/db'
 import type { BlockTree } from '../../../blocks/types'
 import type { Entry, EntryVersion } from '../../entries/shared/entries'
-import { CreatePageInput, PageListQuery, PublishInput, RestoreVersionInput, SaveDraftInput, UpdatePageMetaInput, type Page, type PageSeo, type PageSummary, type PageVersion, type PageVersionSummary, type PageWithDraft, type PublishedPage, type PublishedSlug, type PageSeoPatch } from '../shared/pages'
+import { CreatePageInput, PageListQuery, PublishInput, RestoreVersionInput, SaveDraftInput, SavePageLanguageInput, UpdatePageMetaInput, type Page, type PageSeo, type PageSummary, type PageVersion, type PageVersionSummary, type PageWithDraft, type PublishedPage, type PublishedSlug, type PageSeoPatch } from '../shared/pages'
 import type { ListQuery, Paginated } from '../../../platform/common'
 import { and, asc, count, desc, eq, ilike, isNotNull, or, sql, type SQL } from 'drizzle-orm'
 import * as z from 'zod'
@@ -292,6 +292,20 @@ export async function saveDraft(ctx: ServiceContext, id: string, input: z.input<
     await ctx.hooks.run(ctx, 'onPageSave', { page: toPage(saved), version })
   }
   return version
+}
+
+/**
+ * Saves the text of another language (decision 0015; the editor's language autosave).
+ * - Permission: `pages.update` (editors don't write pages through the generic collection routes).
+ * - The entries service's language save: only translatable fields, the same conflict guard as `saveDraft`.
+ * - After a new version: hook `onEntrySave`.
+ */
+export async function savePageLanguage(ctx: ServiceContext, id: string, input: z.input<typeof SavePageLanguageInput>): Promise<Entry> {
+  assertCan(ctx.actor, 'pages.update')
+  const parsed = parseInput(SavePageLanguageInput, input)
+  const saved = await uncheckedEntries.save(ctx, PAGES, id, parsed)
+  if (saved.meta.latestVersionId !== parsed.baseVersionId) await ctx.hooks.run(ctx, 'onEntrySave', { collection: PAGES, entry: saved })
+  return saved
 }
 
 /**

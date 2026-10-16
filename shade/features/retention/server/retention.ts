@@ -303,6 +303,23 @@ registerRetention({
   purge: async (db, before) => (await db.delete(tables.payments).where(and(isNull(tables.payments.paidAt), lt(tables.payments.createdAt, before))).returning({ id: tables.payments.id })).length
 })
 
+// Sessions and sign-in codes (editors' and visitors', decision 0016): Better Auth refuses expired ones but never
+// deletes them, and they hold an IP address and a browser.
+registerRetention({
+  key: 'expired-sessions',
+  label: 'retention.kinds.expiredSessions',
+  help: 'retention.kinds.expiredSessionsHelp',
+  defaultDays: 1,
+  minDays: 1,
+  purge: async (db, before) => {
+    let deleted = 0
+    for (const table of [tables.authSessions, tables.visitorSessions, tables.authVerifications, tables.visitorVerifications]) {
+      deleted += (await db.delete(table).where(lt(table.expiresAt, before)).returning({ id: table.id })).length
+    }
+    return deleted
+  }
+})
+
 // Request counters and stored checkout answers (request protection): only useful for minutes, kept for a day.
 registerRetention({
   key: 'request-protection',

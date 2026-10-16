@@ -137,6 +137,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .patch('/:id', pages.update)
     .delete('/:id', pages.destroy)
     .put('/:id/draft', pages.saveDraftVersion)
+    .put('/:id/language', pages.saveLanguage)
     .post('/:id/publish', pages.publish)
     .post('/:id/unpublish', pages.unpublish)
     .post('/:id/preview', pages.preview)

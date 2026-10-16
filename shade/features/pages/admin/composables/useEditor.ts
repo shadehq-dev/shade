@@ -159,11 +159,11 @@ export function provideEditor(): Editor {
     state.value.baseVersionId = entry.meta.latestVersionId
   }
 
-  /** Saves the text of the language being edited (the entries API's translation save). */
+  /** Saves the text of the language being edited (`PUT /api/pages/:id/language`, the entries API's translation save). */
   async function saveLanguage(pageId: string, tree: BlockTree): Promise<void> {
     const fields = bySlug.get('pages')?.fields ?? []
     const data = { ...state.value.text, content: tree }
-    const entry = await $fetch<Entry>(`/api/collections/pages/${pageId}`, {
+    const entry = await $fetch<Entry>(`/api/pages/${pageId}/language`, {
       method: 'PUT',
       body: { data: toTranslation(fields, data, loaded, state.value.missing), baseVersionId: state.value.baseVersionId, locale: state.value.language }
     })

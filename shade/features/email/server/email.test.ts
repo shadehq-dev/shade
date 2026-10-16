@@ -116,6 +116,10 @@ describe.skipIf(!TEST_DATABASE_URL)('email service', () => {
     failWith = 'Connection refused'
     // The caller is not told: the message waits in the log.
     await sendEmail(context(), { to: ['ann@example.org'], subject: 'Je afspraak', text: 'Persoonlijke tekst' }, 'bookings')
+    // The source is only a label: a plugin calling itself 'test' is retried like any other (architecture review, bug 9).
+    await sendEmail(context(), { to: ['ann@example.org'], subject: 'Ook later', text: 'x' }, 'test')
+    expect((await test.db.select().from(tables.emailLog).where(eq(tables.emailLog.subject, 'Ook later')))[0]).toMatchObject({ status: 'retrying' })
+    await test.db.delete(tables.emailLog).where(eq(tables.emailLog.subject, 'Ook later'))
     const [waiting] = await test.db.select().from(tables.emailLog)
     expect(waiting).toMatchObject({ status: 'retrying', attempts: 1, error: 'Connection refused', message: { text: 'Persoonlijke tekst' } })
 

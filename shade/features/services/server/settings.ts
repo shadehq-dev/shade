@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm'
 import type { ServiceContext } from '../../../platform/context'
 import { tables, type DbOrTx } from '../../../platform/db'
+import { openSealed } from '../../../platform/vault'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 
 /*
@@ -24,16 +25,7 @@ export async function readServiceSettings(db: DbOrTx, name: string): Promise<Sto
 /** A service's secrets in the clear, for its own server code. Missing or unreadable ones are null. */
 export async function readServiceSecrets(ctx: Pick<ServiceContext, 'db' | 'vault'>, name: string, keys: readonly string[]): Promise<Record<string, string | null>> {
   const [row] = await ctx.db.select({ secrets: tables.serviceSettings.secrets }).from(tables.serviceSettings).where(eq(tables.serviceSettings.name, name))
-  return Object.fromEntries(keys.map((key) => {
-    const sealed = row?.secrets[key]
-    if (!sealed || !ctx.vault) return [key, null]
-    try {
-      return [key, ctx.vault.open(sealed)]
-    } catch {
-      // Sealed with another APP_SECRET: has to be entered again.
-      return [key, null]
-    }
-  }))
+  return Object.fromEntries(keys.map(key => [key, openSealed(ctx.vault, row?.secrets[key])]))
 }
 
 /**

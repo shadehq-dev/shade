@@ -128,6 +128,27 @@ registerPersonalData({
   erase: async (ctx, email) => (await ctx.db.delete(tables.visitors).where(eq(tables.visitors.email, email)).returning({ id: tables.visitors.id })).length
 })
 
+// Editors' accounts: removed under Users (which keeps an admin), never from here.
+registerPersonalData({
+  key: 'editor-account',
+  label: 'privacy.kinds.editorAccount',
+  keepReason: 'privacy.kinds.editorAccountKept',
+  find: async (ctx, email) => (await ctx.db.select({ name: tables.users.name, email: tables.users.email, role: tables.users.role, createdAt: tables.users.createdAt })
+    .from(tables.users).where(eq(sql`lower(${tables.users.email})`, email)))
+    .map(row => ({ ...row, createdAt: toIso(row.createdAt) }))
+})
+
+// What an editor did, by their account: the record of who changed what, kept for its retention period.
+registerPersonalData({
+  key: 'audit-log',
+  label: 'privacy.kinds.auditLog',
+  keepReason: 'privacy.kinds.auditLogKept',
+  find: async (ctx, email) => (await ctx.db.select({ action: tables.auditLog.action, summary: tables.auditLog.summary, createdAt: tables.auditLog.createdAt })
+    .from(tables.auditLog).innerJoin(tables.users, eq(tables.users.id, tables.auditLog.actorId))
+    .where(eq(sql`lower(${tables.users.email})`, email)))
+    .map(row => ({ ...row, createdAt: toIso(row.createdAt) }))
+})
+
 /** Form answers that are this address, so the submission is theirs. */
 const submittedBy = (email: string) => sql`exists (select 1 from jsonb_array_elements(${tables.formSubmissions.answers}) as answer where lower(answer->>'value') = ${email})`
 

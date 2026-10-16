@@ -9,6 +9,7 @@ import { readCapped } from '../../../platform/read-capped'
 import type { PluginRequest, PluginRoute, ShadePlugin } from '../../../platform/plugins/define'
 import { catalogPlugins, isUploadedPlugin, validatePlugin } from '../../../platform/plugins/loader'
 import { likePattern } from '../../../platform/service-helpers'
+import { openSealed } from '../../../platform/vault'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { sendEmail } from '../../email/server/email'
 import { getPublicEntry, listPublicEntries } from '../../entries/server/collections'
@@ -359,8 +360,7 @@ async function settingsOf(ctx: BridgeContext, plugin: string): Promise<Record<st
   const [row] = await ctx.db.select().from(tables.plugins).where(eq(tables.plugins.name, plugin))
   const values: Record<string, unknown> = { ...row?.settings }
   for (const key of uploaded.manifest.settings?.secrets ?? []) {
-    const sealed = row?.secrets[key]
-    values[key] = sealed && ctx.vault ? ctx.vault.open(sealed) : null
+    values[key] = openSealed(ctx.vault, row?.secrets[key])
   }
   return values
 }
