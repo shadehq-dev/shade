@@ -79,7 +79,7 @@ describe.skipIf(!TEST_DATABASE_URL)('scheduled publishing', () => {
   it('moves a page’s schedule saved before onto the pages collection (migration 0005, cleanup step 4)', async () => {
     const page = await createPage(system(), { title: 'Oud schema', slug: 'oud-schema' })
     await test.db.insert(tables.scheduledPublications).values({ targetType: 'page', collection: '', targetId: page.id, action: 'publish', runAt: new Date(Date.now() + 60 * 60_000) })
-    await test.db.execute(sql.raw(readFileSync(new URL('../../../platform/db/migrations/0005_page_schedules.sql', import.meta.url), 'utf8')))
+    await test.db.execute(sql.raw(readFileSync(new URL('../../../platform/db/migrations/0005_schedules_target_page_entries.sql', import.meta.url), 'utf8')))
     expect((await listSchedules(system(), { type: 'entry', collection: 'pages', id: page.id }))[0]).toMatchObject({ target: { type: 'entry', collection: 'pages', id: page.id }, status: 'pending' })
   })
 

@@ -1,4 +1,5 @@
 -- Links point at an entry of any collection with an address, without a foreign key to pages (cleanup step 4).
+-- Step 2 of 3: the data, between adding the columns (0002) and dropping the old ones (0004).
 -- 1. Link fields' columns: a page link (`<link>_kind = 'page'`, `<link>_page_id`) becomes an entry link of the pages
 --    collection (`'entry'`, `<link>_collection = 'pages'`, `<link>_entry_id`). Every table that has the columns.
 DO $$

@@ -1,3 +1,7 @@
+-- Links point at an entry of any collection with an address, without a foreign key to pages (cleanup step 4).
+-- Step 1 of 3: the new columns (`<link>_collection`, `<link>_entry_id`) next to the old `<link>_page_id`, and the
+-- link kind checks widened to allow `'entry'` next to `'page'` while both exist. 0003 moves the data; 0004 drops the
+-- old columns.
 ALTER TABLE "footer_columns_links" DROP CONSTRAINT "footer_columns_links_link_kind_check";--> statement-breakpoint
 ALTER TABLE "navigation" DROP CONSTRAINT "navigation_cta_link_kind_check";--> statement-breakpoint
 ALTER TABLE "navigation_items" DROP CONSTRAINT "navigation_items_link_kind_check";--> statement-breakpoint

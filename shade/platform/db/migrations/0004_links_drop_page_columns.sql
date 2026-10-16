@@ -1,3 +1,6 @@
+-- Links point at an entry of any collection with an address, without a foreign key to pages (cleanup step 4).
+-- Step 3 of 3: with every page link moved (0003), the `<link>_page_id` columns and their foreign keys to pages go,
+-- and the link kind checks come back allowing `'entry'` and `'url'` only.
 ALTER TABLE "footer_columns_links" DROP CONSTRAINT "footer_columns_links_link_kind_check";--> statement-breakpoint
 ALTER TABLE "navigation" DROP CONSTRAINT "navigation_cta_link_kind_check";--> statement-breakpoint
 ALTER TABLE "navigation_items" DROP CONSTRAINT "navigation_items_link_kind_check";--> statement-breakpoint
