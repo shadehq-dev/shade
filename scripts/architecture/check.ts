@@ -1,0 +1,127 @@
+import { partOf, pathInPart, type Graph } from './graph.ts'
+import { ASSEMBLERS, FRONT_DOORS, INTENDED_CYCLES, LAYERS, OPEN_PARTS, PARTS, type Part } from './map.ts'
+
+/*
+ * The architecture rules (decision 0048) as checks on an import graph. Each finding has a stable key, so the
+ * baseline (baseline.json) can list what breaks the rules today and the test can see what is new or fixed.
+ */
+
+export interface Findings {
+  /** Files in a part the map doesn't know: never accepted, add the part to map.ts. */
+  unmapped: string[]
+  /** `from -> to`: an import of a part the map doesn't allow (higher layer, or same layer not in `uses`). */
+  layer: string[]
+  /** `from -> to`: an import of another part's internal file instead of its front door. */
+  door: string[]
+  /** The files of a runtime import cycle, sorted and joined by ` | `. */
+  cycle: string[]
+}
+
+export type Baseline = Omit<Findings, 'unmapped'>
+
+const rank = (part: Part) => LAYERS.indexOf(part.layer)
+
+/** Whether part `from` may use part `to` (different parts). */
+export function mayUse(parts: Record<string, Part>, from: string, to: string): boolean {
+  const a = parts[from], b = parts[to]
+  if (!a || !b) return false
+  if (rank(b) < rank(a)) return true
+  return rank(b) === rank(a) && (a.uses ?? []).includes(to)
+}
+
+/** The runtime import cycles (strongly connected components of two or more files), as sorted file lists. */
+export function runtimeCycles(graph: Graph): string[][] {
+  const next = new Map<string, string[]>()
+  for (const file of graph.files) next.set(file, [])
+  for (const edge of graph.imports) if (!edge.typeOnly) next.get(edge.from)?.push(edge.to)
+  // Tarjan's algorithm, iterative so a deep graph can't overflow the stack.
+  const index = new Map<string, number>(), low = new Map<string, number>(), onStack = new Set<string>()
+  const stack: string[] = [], cycles: string[][] = []
+  let counter = 0
+  const enter = (node: string) => {
+    index.set(node, counter)
+    low.set(node, counter)
+    counter++
+    stack.push(node)
+    onStack.add(node)
+  }
+  for (const start of graph.files) {
+    if (index.has(start)) continue
+    const work: { node: string, edge: number }[] = [{ node: start, edge: 0 }]
+    enter(start)
+    while (work.length) {
+      const frame = work[work.length - 1]!
+      const edges = next.get(frame.node) ?? []
+      if (frame.edge < edges.length) {
+        const to = edges[frame.edge++]!
+        if (!index.has(to)) {
+          enter(to)
+          work.push({ node: to, edge: 0 })
+        } else if (onStack.has(to)) {
+          low.set(frame.node, Math.min(low.get(frame.node)!, index.get(to)!))
+        }
+        continue
+      }
+      work.pop()
+      if (work.length) {
+        const parent = work[work.length - 1]!.node
+        low.set(parent, Math.min(low.get(parent)!, low.get(frame.node)!))
+      }
+      if (low.get(frame.node) === index.get(frame.node)) {
+        const component: string[] = []
+        let member: string
+        do {
+          member = stack.pop()!
+          onStack.delete(member)
+          component.push(member)
+        } while (member !== frame.node)
+        if (component.length > 1) cycles.push(component.sort())
+      }
+    }
+  }
+  return cycles
+}
+
+/** Every finding in `graph` against the map (`parts`), each list sorted and without duplicates. */
+export function check(graph: Graph, parts: Record<string, Part> = PARTS): Findings {
+  const unmapped = new Set<string>(), layer = new Set<string>(), door = new Set<string>()
+  for (const file of graph.files) if (!parts[partOf(file)]) unmapped.add(file)
+  for (const edge of graph.imports) {
+    const from = partOf(edge.from), to = partOf(edge.to)
+    if (from === to || !parts[from] || !parts[to]) continue
+    const key = `${edge.from} -> ${edge.to}`
+    if (!mayUse(parts, from, to)) layer.add(key)
+    if (!ASSEMBLERS.includes(from) && !OPEN_PARTS.includes(to) && !(FRONT_DOORS as readonly string[]).includes(pathInPart(edge.to))) door.add(key)
+  }
+  const cycle = runtimeCycles(graph)
+    .filter(files => !INTENDED_CYCLES.some(intended => intended(files)))
+    .map(files => files.join(' | '))
+  return { unmapped: [...unmapped].sort(), layer: [...layer].sort(), door: [...door].sort(), cycle: cycle.sort() }
+}
+
+/** A cycle in the baseline that `current` is the same as or a part of (the cycle shrank). */
+const coveringCycle = (baseline: readonly string[], current: string) => {
+  const files = new Set(current.split(' | '))
+  return baseline.find(listed => [...files].every(file => listed.split(' | ').includes(file)))
+}
+
+/** What is new against the baseline (fails the test) and what the baseline still lists but is gone (also fails). */
+export function compare(findings: Findings, baseline: Baseline): { added: Baseline, fixed: Baseline } {
+  const added: Baseline = { layer: [], door: [], cycle: [] }, fixed: Baseline = { layer: [], door: [], cycle: [] }
+  for (const kind of ['layer', 'door'] as const) {
+    const listed = new Set(baseline[kind]), now = new Set(findings[kind])
+    added[kind] = findings[kind].filter(key => !listed.has(key))
+    fixed[kind] = baseline[kind].filter(key => !now.has(key))
+  }
+  added.cycle = findings.cycle.filter(cycle => !coveringCycle(baseline.cycle, cycle))
+  // A listed cycle is fixed when it is gone, or shrank (then the smaller one replaces it).
+  fixed.cycle = baseline.cycle.filter(listed => !findings.cycle.includes(listed))
+  return { added, fixed }
+}
+
+/** The baseline after fixes: what is gone leaves it, a shrunk cycle replaces the bigger one; nothing new is added. */
+export function shrink(findings: Findings, baseline: Baseline): Baseline {
+  const keep = (kind: 'layer' | 'door') => baseline[kind].filter(key => findings[kind].includes(key))
+  const cycle = findings.cycle.filter(current => coveringCycle(baseline.cycle, current))
+  return { layer: keep('layer'), door: keep('door'), cycle: cycle.sort() }
+}

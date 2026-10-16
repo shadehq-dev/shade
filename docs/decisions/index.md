@@ -75,3 +75,5 @@ points to the newer one.
 | [0044](0044-installed-plugins.md) | Installed plugins: signed with full access, or sandboxed | Accepted |
 | [0045](0045-docs-repository.md) | The docs in their own repository | Accepted |
 | [0046](0046-release-infrastructure.md) | Releases from RG Digital's own server: package registry, image registry, build runner | Proposed |
+| [0047](0047-website-plugin.md) | The website as an official plugin | Proposed, being reworked after the architecture review |
+| [0048](0048-layers-and-front-doors.md) | Layers, front doors and the architecture test | Accepted |

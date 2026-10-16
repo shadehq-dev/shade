@@ -1,0 +1,74 @@
+/*
+ * The layer map of SHADE's core (`shade/`): every part, its layer, and what it may use (decision 0048). The
+ * architecture test (architecture.test.ts) holds every import to it; what breaks it today is listed in baseline.json
+ * and may only shrink.
+ *
+ * - A part may use any part in a lower layer, and the parts of its own layer listed in `uses`.
+ * - Platform uses nothing: it is the kernel the rest plugs into.
+ * - Another part is entered through its front door: `index.ts`, `shared/index.ts` or `server/index.ts` in its folder.
+ *   Platform's modules are all front doors (the kernel's API), and the entry points may reach anywhere: assembling
+ *   SHADE's packages is their job.
+ * - Runtime imports never form a cycle, apart from the ones in INTENDED_CYCLES.
+ *
+ * The map is the target of the October 2026 architecture review (docs/architecture-review-2026-10.md); parts are
+ * named as their folders are today. Change it in a pull request like any other rule.
+ */
+
+export const LAYERS = ['platform', 'foundation', 'content', 'publishing', 'services', 'entry'] as const
+export type Layer = (typeof LAYERS)[number]
+
+export interface Part {
+  layer: Layer
+  /** Parts of the same layer it may use. */
+  uses?: readonly string[]
+  /** What it is for; shown when an import breaks the map. */
+  role: string
+}
+
+export const PARTS: Record<string, Part> = {
+  'platform': { layer: 'platform', role: 'the kernel: database, context, errors, permissions, hooks, jobs, vault, registries' },
+
+  'audit': { layer: 'foundation', role: 'the audit log' },
+  'settings': { layer: 'foundation', uses: ['audit', 'users'], role: 'site settings and languages' },
+  'services': { layer: 'foundation', uses: ['audit', 'users'], role: 'the store of service settings and secrets' },
+  'users': { layer: 'foundation', uses: ['audit', 'settings', 'email', 'privacy', 'retention'], role: 'editors, roles, tokens, sign-in' },
+  'email': { layer: 'foundation', uses: ['audit', 'settings', 'services', 'privacy', 'retention'], role: 'sending email and its log' },
+  'media': { layer: 'foundation', uses: ['audit', 'settings', 'users'], role: 'the media library' },
+  'privacy': { layer: 'foundation', uses: ['audit'], role: 'the registry of personal data' },
+  'retention': { layer: 'foundation', uses: ['audit', 'settings', 'services'], role: 'the registry of what is deleted after a period' },
+
+  'fields': { layer: 'content', role: 'field types' },
+  'entries': { layer: 'content', uses: ['fields'], role: 'the collections engine' },
+  'blocks': { layer: 'content', uses: ['fields'], role: 'the block system' },
+  'data': { layer: 'content', uses: ['entries', 'blocks', 'fields'], role: 'data sources' },
+  'pages': { layer: 'content', uses: ['entries', 'blocks', 'data', 'fields'], role: 'pages and the visual editor' },
+  'layout': { layer: 'content', uses: ['entries'], role: 'navigation and footer' },
+  'forms': { layer: 'content', uses: ['entries', 'fields'], role: 'forms and their submissions' },
+
+  'publishing': { layer: 'publishing', role: 'paths, delivery, preview, frontends, schedules, reviews, releases' },
+  'redirects': { layer: 'publishing', uses: ['publishing'], role: 'redirects of moved addresses' },
+
+  'consent': { layer: 'services', role: 'consent categories' },
+  'scheduling': { layer: 'services', role: 'calendars and bookings' },
+  'payments': { layer: 'services', role: 'payments' },
+  'visitors': { layer: 'services', role: 'visitor accounts' },
+  'analytics': { layer: 'services', role: 'page views (to become a plugin)' },
+  'ai': { layer: 'services', role: 'MCP tools and AI changes' },
+  'plugin-manager': { layer: 'services', uses: ['payments'], role: 'installing and switching plugins' },
+
+  'exports': { layer: 'entry', role: 'the package\'s entry points' },
+  'plugin-sdk': { layer: 'entry', uses: ['exports'], role: 'the plugin SDK' },
+  'sdk': { layer: 'entry', role: 'the read client for sites' }
+}
+
+/** Runtime cycles that are meant to be: the block renderer renders nested blocks, which render the renderer. */
+export const INTENDED_CYCLES: readonly ((files: readonly string[]) => boolean)[] = [
+  files => files.every(file => file.startsWith('blocks/astro/'))
+]
+
+/** Files a part opens to the others. */
+export const FRONT_DOORS = ['index.ts', 'shared/index.ts', 'server/index.ts'] as const
+
+/** Parts whose every module is a front door, and parts that may enter any other part's modules. */
+export const OPEN_PARTS: readonly string[] = ['platform']
+export const ASSEMBLERS: readonly string[] = ['exports', 'plugin-sdk']
