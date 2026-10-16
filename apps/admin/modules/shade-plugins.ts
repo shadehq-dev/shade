@@ -1,5 +1,5 @@
 import type {} from '@nuxtjs/i18n'
-import { writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { addTemplate, addTypeTemplate, defineNuxtModule, extendPages } from 'nuxt/kit'
 import { ADMIN_LOCALES } from './shade-features'
@@ -122,5 +122,18 @@ export default defineNuxtModule({
     // Collection definitions are plain data, so plugin collections can reach the SPA like the content model.
     nuxt.options.runtimeConfig.public.pluginCollections = JSON.parse(JSON.stringify(plugins.flatMap(plugin => plugin.collections ?? [])))
     nuxt.options.runtimeConfig.public.pluginPermissions = permissions
+    // Their translations of their definitions' texts and error messages: `labels.<language>.json` and
+    // `errors.<language>.json` next to their admin texts (app/utils/plugin-texts.ts).
+    const pluginTexts: Record<'labels' | 'errors', Record<string, Record<string, string>>> = { labels: {}, errors: {} }
+    for (const plugin of plugins) {
+      if (!plugin.admin?.locales) continue
+      for (const kind of ['labels', 'errors'] as const) {
+        for (const code of ADMIN_LOCALES) {
+          const file = resolve(dirOf(plugin.name), plugin.admin.locales, `${kind}.${code}.json`)
+          if (existsSync(file)) pluginTexts[kind][code] = { ...pluginTexts[kind][code], ...JSON.parse(readFileSync(file, 'utf8')) as Record<string, string> }
+        }
+      }
+    }
+    nuxt.options.runtimeConfig.public.pluginTexts = pluginTexts
   }
 })

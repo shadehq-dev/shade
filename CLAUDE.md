@@ -5,7 +5,7 @@ SHADE (Self-Hostable Adaptive Data Engine) is a self-hosted, block-based CMS. Co
 ## Working mode
 Claude implements features end to end: logic, admin UI, tests and docs. Dimitri reviews the PRs and makes the product decisions.
 - Read docs/decisions before proposing a change of direction; record new decisions there.
-- The docs are their own private repository, `shadecms/shade-docs` (decision 0045), published as the docs site (shade-docs.rg-digital.dev; shade-docs: content/3.developers/4.docs-site.md). Check it out next to this one, at `../shade-docs`, until the workspace exists. Only `docs/decisions` and `docs/archive` stay here.
+- The docs are their own private repository, `shadecms/shade-docs` (decision 0045), published as the docs site (shade-docs.rg-digital.dev; shade-docs: content/3.developers/4.docs-site.md). It is `docs/` in the SHADE workspace (`shadecms/shade-workspace`: SHADE, the docs and the official plugins as submodules in one pnpm workspace; shade-docs: content/3.developers/3.plugins.md), or checked out next to this one at `../shade-docs`. Only `docs/decisions` and `docs/archive` stay here.
 - Docs and code change through paired PRs: a change to what users can do updates its feature page in shade-docs `content/2.guide`, a change to its code or tests the matching page in `content/3.developers/5.features`, in a shade-docs PR opened with this one; each links the other and they are merged together.
 - shade-docs: content/4.project/1.roadmap.md lists the remaining steps in order; tick them off there, in the step's docs PR, as they land.
 - Ask before adding a dependency.
@@ -36,7 +36,7 @@ Decisions 0009–0019, 0033, 0043–0045 describe where the codebase is going; t
   - fields/<kind>: one folder per field type (shared.ts, server.ts, admin/); the content engine looks types up instead of switching over kinds.
   - blocks/: block definitions (Zod props, editor fields, variants, Astro component) — single source of truth.
   - sdk/: typed read client for the public API. exports/: the `schema` and `core` entry points for the apps.
-  - plugins/<name>: the plugin catalog (0011): same parts as a feature plus `plugin.ts` and its migrations; `plugins/catalog.ts` lists them and which are on. See shade-docs: content/3.developers/3.plugins.md.
+  - plugins/<name>: the plugin catalog (0011), now only commerce until roadmap 15.5: same parts as a feature plus `plugin.ts` and its migrations; `plugins/catalog.ts` lists them. Other plugins live in their own repositories (appointments: `shadecms/shade-plugin-appointments`) and reach an instance as signed packages. Core's tests use the fixture plugin in `platform/plugins/fixtures/package-probe`. See shade-docs: content/3.developers/3.plugins.md.
 - packages/: sites in other frameworks (decision 0042): `@shadecms/client` (framework-free: read client, blocks as HTML, `blocks.css`, preview bridge), `@shadecms/astro` (the `shade()` integration SHADE's own site uses), `@shadecms/next`, `@shadecms/sveltekit`, `@shadecms/nuxt`. See shade-docs: content/3.developers/7.frameworks.md.
 - Decisions and their reasons: docs/decisions/. Read them before proposing a change of direction.
 

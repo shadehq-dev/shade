@@ -12,4 +12,8 @@ export default defineNuxtPlugin(() => {
     registerActions(entry.plugin, entry.actions as never[], entry.grants as Record<string, Action[]> as never)
   }
   registerCollectionActions(useCollections().all)
+  // Their translations of their definitions' texts and error messages (utils/plugin-texts.ts).
+  const texts = useRuntimeConfig().public.pluginTexts as { labels: Record<string, Record<string, string>>, errors: Record<string, Record<string, string>> }
+  addPluginTexts('labels', texts.labels)
+  addPluginTexts('errors', texts.errors)
 })

@@ -3,6 +3,11 @@
   "license": "FSL-1.1-ALv2",
   "private": true,
   "type": "module",
+  "exports": {
+    "./plugin-config": "./plugin-config.ts",
+    "./helpers": "./helpers.ts",
+    "./site-paths": "./site-paths.ts"
+  },
   "scripts": {
     "test": "playwright test",
     "typecheck": "tsc -p tsconfig.json",

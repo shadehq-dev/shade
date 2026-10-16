@@ -1,40 +1,44 @@
 import { expect, test } from '@playwright/test'
-import { setUpEmail } from '../helpers'
 
-test('switches a plugin on and off: appointments', async ({ page }) => {
+/*
+ * Switching a plugin on and off, with core's fixture plugin (`dev-probe`, installed as a package by server.ts): its
+ * sidebar entry, its signed-in route on its own table, and its admin page follow the switch.
+ */
+test('switches a plugin on and off', async ({ page }) => {
   const sidebar = page.getByRole('navigation').first()
 
-  await setUpEmail(page.request)
   // Start from off, whatever earlier tests did.
-  await page.request.post('/api/plugin-catalog/appointments/turn-off', { data: { confirm: 'appointments' } })
+  await page.request.post('/api/plugin-catalog/dev-probe/turn-off', { data: { confirm: 'dev-probe' } })
 
-  // Off until an admin switches it on: no sidebar entry, its routes answer 404.
+  // Off: no sidebar entry, its routes answer 404. Its card has the title from its own texts.
   await page.goto('/plugins')
-  const card = page.getByTestId('plugin-appointments')
-  await expect(card.getByRole('switch', { name: 'Appointments on' })).not.toBeChecked()
-  await expect(sidebar.getByRole('link', { name: 'Appointments' })).toHaveCount(0)
-  expect((await page.request.get('/api/plugins/appointments/appointments')).status()).toBe(404)
+  const card = page.getByTestId('plugin-dev-probe')
+  await expect(card.getByRole('switch', { name: 'Probe on' })).not.toBeChecked()
+  await expect(sidebar.getByRole('link', { name: 'Probe' })).toHaveCount(0)
+  expect((await page.request.get('/api/plugins/dev-probe/notes')).status()).toBe(404)
 
-  await card.getByRole('switch', { name: 'Appointments on' }).click()
+  await card.getByRole('switch', { name: 'Probe on' }).click()
   await expect(card.getByText('On', { exact: true })).toBeVisible()
-  await expect(sidebar.getByRole('link', { name: 'Appointments' })).toBeVisible()
-  expect((await page.request.get('/api/plugins/appointments/appointments')).status()).toBe(200)
+  await expect(sidebar.getByRole('link', { name: 'Probe' })).toBeVisible()
+  // Its table, made by the package's own migration.
+  const notes = await page.request.get('/api/plugins/dev-probe/notes')
+  expect(notes.status()).toBe(200)
+  expect(await notes.json()).toEqual({ notes: 0 })
 
   // Switching off shows what it affects first.
-  await card.getByRole('switch', { name: 'Appointments on' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Switch Appointments off?' })
+  await card.getByRole('switch', { name: 'Probe on' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Switch Probe off?' })
   await expect(dialog.getByTestId('plugin-impact')).toBeVisible()
-  // When earlier tests left appointments, its data is kept and the name must be typed.
-  const confirm = dialog.getByLabel('Type appointments to switch Appointments off')
-  if (await confirm.count()) {
-    await expect(dialog.getByRole('button', { name: 'Switch off' })).toBeDisabled()
-    await confirm.fill('appointments')
-  }
+  const confirm = dialog.getByLabel('Type dev-probe to switch Probe off')
+  if (await confirm.count()) await confirm.fill('dev-probe')
   await dialog.getByRole('button', { name: 'Switch off' }).click()
-  await expect(card.getByRole('switch', { name: 'Appointments on' })).not.toBeChecked()
-  await expect(sidebar.getByRole('link', { name: 'Appointments' })).toHaveCount(0)
-  expect((await page.request.get('/api/plugins/appointments/appointments')).status()).toBe(404)
+  await expect(card.getByRole('switch', { name: 'Probe on' })).not.toBeChecked()
+  await expect(sidebar.getByRole('link', { name: 'Probe' })).toHaveCount(0)
+  expect((await page.request.get('/api/plugins/dev-probe/notes')).status()).toBe(404)
   // Its admin page is gone too, not just its sidebar entry.
-  await page.goto('/plugins/appointments/appointments')
+  await page.goto('/plugins/dev-probe/probe')
   await expect(page.getByText('This plugin is switched off.')).toBeVisible()
+
+  // On again for the tests after this one.
+  expect((await page.request.put('/api/plugin-catalog/dev-probe/enabled', { data: { enabled: true } })).ok()).toBe(true)
 })

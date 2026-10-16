@@ -27,6 +27,8 @@ const TESTING = [
   'TEST_DATABASE_URL', 'builtinCollections', 'clearCollections', 'createTestDatabase', 'createVault', 'isPluginOn',
   'loadPlugins', 'noopHooks', 'registerCollectionActions', 'registerCollections', 'resetPermissions',
   'setPluginSwitch', 'validatePlugin',
+  // A plugin's texts in both admin languages.
+  'checkPluginTexts',
   // Core's services, for driving an instance in a plugin's tests.
   'createEntry', 'createRedirect', 'deletePluginBackup', 'deliverMissedPaymentStatuses', 'erasePersonalData',
   'exportPluginData', 'findPersonalData', 'getEntry', 'getPluginBackup', 'getPluginImpact', 'getPublicPage',

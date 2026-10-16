@@ -284,32 +284,6 @@ test('a visitor sends a message with the contact form', async ({ page }) => {
   expect(inbox.items[0]!.pageId).not.toBeNull()
 })
 
-test('a visitor books an appointment at a free time', async ({ page }) => {
-  const { api, admin } = JSON.parse(readFileSync(PREVIEW_FILE, 'utf8')) as { api: string, admin: { email: string, password: string } }
-  await page.goto('/afspraak')
-  const form = page.locator('form[data-booking]')
-  // Free times load from the visitor API, grouped per day.
-  const first = form.getByRole('radio').first()
-  await expect(first).toBeVisible()
-  const start = await first.getAttribute('value')
-  await first.check()
-  await form.getByLabel('Naam').fill('Ann de Vries')
-  await form.getByLabel('E-mail').fill('ann@example.test')
-  await page.waitForTimeout(3100)
-  await form.getByRole('button', { name: 'Boek' }).click()
-  await expect(form.getByRole('status')).toHaveText('Je afspraak staat vast.')
-  // That time is no longer offered.
-  await expect(form.locator(`input[value="${start}"]`)).toHaveCount(0)
-
-  await page.goto(`${api}/login`)
-  await page.getByLabel('Email').fill(admin.email)
-  await page.getByLabel('Password').fill(admin.password)
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
-  await expect(page).not.toHaveURL(/\/login/)
-  const appointments = await (await page.request.get(`${api}/api/plugins/appointments/appointments`)).json() as { name: string, start: string }[]
-  expect(appointments).toMatchObject([{ name: 'Ann de Vries', start }])
-})
-
 test('a visitor signs up, signs in and out on the account page', async ({ page }) => {
   const { visitor } = JSON.parse(readFileSync(PREVIEW_FILE, 'utf8')) as { visitor: { email: string, password: string } }
   await page.goto('/account')

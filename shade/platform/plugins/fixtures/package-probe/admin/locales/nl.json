@@ -1,5 +1,9 @@
 {
   "devProbe": {
+    "plugin": {
+      "title": "Proef",
+      "description": "Een testplugin, geïnstalleerd als pakket."
+    },
     "sidebar": "Proef",
     "title": "Proefpagina",
     "answer": "De route zegt: {hello}",

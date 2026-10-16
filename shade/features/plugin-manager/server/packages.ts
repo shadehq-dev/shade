@@ -200,21 +200,26 @@ export interface LoadedPluginPackage {
 /** Where the admin fetches a loaded package's files (`pluginPackageFile`). */
 const fileUrl = (pkg: PluginPackageFile, path: string) => `/api/plugin-packages/${pkg.name}/${pkg.version}/${path}`
 
-/** A package's admin texts per language: the `<language>.json` files of its `admin.locales` folder. */
-function messagesOf(plugin: ShadePlugin, pkg: PluginPackageFile): Record<string, unknown> {
+/**
+ * A package's texts per language, from its `admin.locales` folder: its admin texts (`<language>.json`), or with a
+ * `kind`, the translations of its definitions' texts (`labels.<language>.json`) or error messages
+ * (`errors.<language>.json`).
+ */
+function textsOf(plugin: ShadePlugin, pkg: PluginPackageFile, kind?: 'labels' | 'errors'): Record<string, Record<string, string>> {
   const folder = plugin.admin?.locales?.replace(/^\.\//, '').replace(/\/$/, '')
   if (!folder) return {}
-  const messages: Record<string, unknown> = {}
+  const name = new RegExp(`^${kind ? `${kind}\\.` : ''}([a-z]{2}(?:-[A-Za-z]+)?)\\.json$`)
+  const texts: Record<string, Record<string, string>> = {}
   for (const [path, text] of Object.entries(pkg.files)) {
-    const match = path.startsWith(`${folder}/`) ? /^([a-z]{2}(?:-[A-Za-z]+)?)\.json$/.exec(path.slice(folder.length + 1)) : null
+    const match = path.startsWith(`${folder}/`) ? name.exec(path.slice(folder.length + 1)) : null
     if (!match) continue
     try {
-      messages[match[1]!] = JSON.parse(text)
+      texts[match[1]!] = JSON.parse(text) as Record<string, string>
     } catch {
       // A file that isn't JSON leaves that language without the plugin's texts; its keys show instead.
     }
   }
-  return messages
+  return texts
 }
 
 /**
@@ -238,7 +243,9 @@ export function pluginPackagesAdmin(ctx: ServiceContext, loaded: readonly Loaded
     permissions: plugin.permissions
       ? { actions: [...plugin.permissions.actions], grants: Object.fromEntries(Object.entries(plugin.permissions.grants ?? {}).map(([role, list]) => [role, [...(list ?? [])]])) }
       : null,
-    messages: messagesOf(plugin, pkg),
+    messages: textsOf(plugin, pkg),
+    labels: textsOf(plugin, pkg, 'labels'),
+    errors: textsOf(plugin, pkg, 'errors'),
     style: ADMIN_STYLE_PATH in pkg.files ? fileUrl(pkg, ADMIN_STYLE_PATH) : null
   }))
 }
