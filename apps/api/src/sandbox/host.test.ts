@@ -2,7 +2,7 @@ import { noopHooks } from '@shadecms/shade/core'
 import * as tables from '@shadecms/shade/tables'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadecms/shade/db/testing'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { configOf, overLimit, sandboxEnv, SandboxHost, type ProcessUsage } from './host'
+import { configOf, overLimit, sandboxEnv, SandboxHost, slowReloadWarning, type ProcessUsage } from './host'
 
 /*
  * The sandbox for real (decision 0034): workerd runs a plugin, which reaches SHADE only through the bridge. The
@@ -118,7 +118,14 @@ describe.skipIf(!TEST_DATABASE_URL)('the sandbox', () => {
   })
 
   it('runs each plugin in its own process, and the watchdog stops one that uses too much CPU (decision 0040)', async () => {
-    await host.sync([{ name: 'counter', code: CODE }, { name: 'busy', code: CODE }])
+    // Only the new plugin starts; a sync queued behind it reports how long it waited (a slow switch says so).
+    const [first, second] = await Promise.all([
+      host.sync([{ name: 'counter', code: CODE }, { name: 'busy', code: CODE }]),
+      host.sync([{ name: 'counter', code: CODE }, { name: 'busy', code: CODE }])
+    ])
+    expect(Object.keys(first.startMs)).toEqual(['busy'])
+    expect(second.startMs).toEqual({})
+    expect(second.queuedMs).toBeGreaterThanOrEqual(first.startMs.busy!)
     const pids = host.pids
     expect(pids.counter).toBeTruthy()
     expect(pids.busy).toBeTruthy()
@@ -156,6 +163,21 @@ describe('sandbox limits (decision 0040)', () => {
     expect(overLimit(samples(3_000), 0, limits)).toBe('it used 60% CPU for a minute (the limit is 50%)')
     expect(overLimit(samples(5_000).slice(0, 5), 0, limits)).toBeNull()
     expect(overLimit([], 300 * 1024 * 1024, limits)).toBe('it used more than 256 MB of memory')
+  })
+})
+
+describe('slowReloadWarning', () => {
+  it('says nothing about a quick reload', () => {
+    expect(slowReloadWarning('switching greeter on', { 'saving the switch': 30, 'starting greeter': 170 })).toBeNull()
+  })
+
+  it('names what was slow, slowest first, leaving out steps that took no time', () => {
+    expect(slowReloadWarning('switching greeter on', {
+      'saving the switch': 30,
+      'reading the uploaded plugins': 0,
+      'waiting for earlier syncs': 9_800,
+      'starting greeter': 170
+    })).toBe('[sandbox] switching greeter on took 10.0 s: waiting for earlier syncs 9.8 s, starting greeter 0.2 s, saving the switch 0.0 s')
   })
 })
 

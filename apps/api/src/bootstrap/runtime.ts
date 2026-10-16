@@ -30,10 +30,16 @@ import {
 import { createDb, type Database } from '@shadecms/shade/db'
 import { isPluginOn, loadDevPlugins, loadPlugins, setUploadedPlugins, startPluginJobs, withDevPlugins, type LoadedPlugins, type ShadePlugin } from '@shadecms/shade/plugins'
 import type { Config } from '../config'
-import { SandboxHost } from '../sandbox/host'
+import { SandboxHost, slowReloadWarning } from '../sandbox/host'
 import { importPluginPackages, unpackPluginPackages } from '../plugin-packages'
 import { registerPluginModules } from '../plugin-modules'
 import { baseContext } from '../http/context'
+
+/** What asked for a reload of the uploaded plugins, and how long its own steps before it took (in milliseconds). */
+export interface ReloadCause {
+  action: string
+  steps?: Record<string, number>
+}
 
 /**
  * Process-wide services, created once in server.ts and shared by every request.
@@ -63,9 +69,10 @@ export interface Runtime {
   installedPackages(): readonly LoadedPluginPackage[]
   /**
    * Re-reads the uploaded plugins and which plugins are on, and brings the sandbox in line (decision 0034). Runs at
-   * start, every few seconds, and right after an admin installs, removes or switches one.
+   * start, every few seconds, and right after an admin installs, removes or switches one. `cause` names what asked
+   * for it (and the time its own steps took) in the warning logged when it is slow.
    */
-  reloadUploadedPlugins(): Promise<void>
+  reloadUploadedPlugins(cause?: ReloadCause): Promise<void>
   /** Starts the plugins' background jobs (admin role only). Stopped by `close()`. */
   startJobs(): Promise<void>
   /**
@@ -173,7 +180,7 @@ export function createRuntime(config: Config): Runtime {
           onHookError
         })
       }).then(async (loaded) => {
-        await runtime.reloadUploadedPlugins()
+        await runtime.reloadUploadedPlugins({ action: 'starting the uploaded plugins' })
         switchTimer = setInterval(() => {
           runtime.reloadUploadedPlugins().catch(error => reportOnce('plugin-switch', '[plugins] could not re-read which plugins are on', error))
         }, PLUGIN_SWITCH_REFRESH_MS)
@@ -182,15 +189,21 @@ export function createRuntime(config: Config): Runtime {
       })
       return plugins
     },
-    async reloadUploadedPlugins() {
+    async reloadUploadedPlugins(cause) {
       // Over its CPU or memory cap, a plugin is stopped and switched off for every process (decision 0040).
       sandbox ??= new SandboxHost(baseContext(runtime, 'api'), {
         limits: { memoryMb: config.SANDBOX_MEMORY_MB, cpuPercent: config.SANDBOX_CPU_PERCENT },
         onLimit: async (name, reason) => {
           await stopUploadedPlugin(baseContext(runtime, 'cli'), name, reason)
-          await runtime.reloadUploadedPlugins()
+          await runtime.reloadUploadedPlugins({ action: `stopping ${name} over its limits` })
         }
       })
+      const steps: Record<string, number> = { ...cause?.steps }
+      let at = Date.now()
+      const step = (name: string) => {
+        steps[name] = Date.now() - at
+        at = Date.now()
+      }
       const version = await uploadedPluginsVersion(db)
       if (version !== uploadedVersion) {
         const rows = await listUploadedPluginRows(db)
@@ -209,14 +222,22 @@ export function createRuntime(config: Config): Runtime {
         uploadedRows = rows.filter(row => accepted.some(plugin => plugin.name === row.name))
         uploadedVersion = version
       }
+      step('reading the uploaded plugins')
       await refreshPluginSwitch(db)
       // Custom roles (decision 0036) follow the same rhythm: changes made by another process apply within seconds.
       await loadCustomRoles(db)
+      step('reading the switches and roles')
       try {
-        await sandbox.sync(uploadedRows.filter(row => isPluginOn(row.name)).map(row => ({ name: row.name, code: row.code })))
+        const timing = await sandbox.sync(uploadedRows.filter(row => isPluginOn(row.name)).map(row => ({ name: row.name, code: row.code })))
+        steps['waiting for earlier syncs'] = timing.queuedMs
+        steps['stopping processes'] = timing.stopMs
+        for (const [name, ms] of Object.entries(timing.startMs)) steps[`starting ${name}`] = ms
       } catch (error) {
+        step('the sync that failed (queue and starts)')
         reportOnce('sandbox', '[sandbox] uploaded plugins could not start', error)
       }
+      const warning = slowReloadWarning(cause?.action ?? 'the regular re-read of the plugins', steps)
+      if (warning) console.warn(warning)
     },
     loadedPackages() {
       return loadedPackages
