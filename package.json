@@ -24,6 +24,7 @@
     "db:migrate": "pnpm --filter @shadecms/shade db:migrate",
     "db:collections": "pnpm --filter @shadecms/api collections:generate",
     "create-admin": "pnpm --filter @shadecms/api create-admin",
+    "env:new": "pnpm --filter @shadecms/api env:new",
     "architecture:baseline": "node scripts/architecture/baseline.ts"
   },
   "devDependencies": {

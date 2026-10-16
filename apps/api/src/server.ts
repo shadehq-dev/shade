@@ -3,7 +3,8 @@ import { createApp } from './bootstrap/app'
 import { createRuntime } from './bootstrap/runtime'
 import { start } from './bootstrap/start'
 import { latestRestartRequest } from '@shadecms/shade/core'
-import { loadConfig, loadDevEnvFile } from './config'
+import { loadConfig } from './config'
+import { loadEnvFiles } from './env-file'
 
 /**
  * The API's own server (decision 0033): parses the environment (exits on invalid configuration), starts up
@@ -11,7 +12,7 @@ import { loadConfig, loadDevEnvFile } from './config'
  * fires a pending deploy and closes the database pool.
  */
 async function main(): Promise<void> {
-  loadDevEnvFile()
+  loadEnvFiles()
   const config = loadConfig()
   const runtime = createRuntime(config)
   await start(runtime)
