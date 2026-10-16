@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { createDb } from '@shadecms/shade/db'
+import { toasts } from '../helpers'
 
 /**
  * What the sandbox's watchdog leaves when a plugin used too much CPU (decision 0040): switched off, with the reason.
@@ -153,10 +154,10 @@ test('shows the admin page of an uploaded plugin and keeps what is saved for the
   await expect(page).toHaveURL(/\/plugin-pages\/stations\/settings$/)
   const form = page.getByTestId('plugin-page')
   await form.getByRole('button', { name: 'Save' }).click()
-  await expect(page.getByText('Could not save', { exact: true })).toBeVisible()
+  await expect(toasts(page).getByText('Could not save', { exact: true })).toBeVisible()
   await form.getByLabel('Station').fill('De Bilt')
   await form.getByRole('button', { name: 'Save' }).click()
-  await expect(page.getByText('Saved', { exact: true })).toBeVisible()
+  await expect(toasts(page).getByText('Saved', { exact: true })).toBeVisible()
 
   const stored = await (await page.request.get('/api/plugin-catalog/uploads/stations/export')).json() as { data: Record<string, unknown> }
   expect(stored.data['admin:settings']).toEqual({ station: 'De Bilt' })

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { toasts } from '../helpers'
 
 test('reviews a change an AI client made over MCP, and reverts it', async ({ page }) => {
   const stamp = Date.now()
@@ -32,7 +33,7 @@ test('reviews a change an AI client made over MCP, and reverts it', async ({ pag
   await row.getByRole('button', { name: `Actions for AI review ${stamp}` }).click()
   await page.getByRole('menuitem', { name: 'Revert' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Revert' }).click()
-  await expect(page.getByText('Reverted', { exact: true })).toBeVisible()
+  await expect(toasts(page).getByText('Reverted', { exact: true })).toBeVisible()
   await expect(row).toHaveCount(0)
   const draft = await (await page.request.get(`/api/pages/${pageId}`)).json() as { draft: { content: { props: { size: string } }[] } }
   expect(draft.draft.content[0]!.props.size).toBe('md')
