@@ -1,6 +1,7 @@
 import { expect, test } from '../test'
 import { createDb } from '@shadecms/shade/db'
 import { testDatabaseUrl } from '../../scripts/test-database.mjs'
+import { toasts } from '../helpers'
 import { e2eDatabaseName } from '../servers'
 
 /**
@@ -156,10 +157,10 @@ test('shows the admin page of an uploaded plugin and keeps what is saved for the
   await expect(page).toHaveURL(/\/plugin-pages\/stations\/settings$/)
   const form = page.getByTestId('plugin-page')
   await form.getByRole('button', { name: 'Save' }).click()
-  await expect(page.getByText('Could not save', { exact: true })).toBeVisible()
+  await expect(toasts(page).getByText('Could not save', { exact: true })).toBeVisible()
   await form.getByLabel('Station').fill('De Bilt')
   await form.getByRole('button', { name: 'Save' }).click()
-  await expect(page.getByText('Saved', { exact: true })).toBeVisible()
+  await expect(toasts(page).getByText('Saved', { exact: true })).toBeVisible()
 
   const stored = await (await page.request.get('/api/plugins/uploads/stations/export')).json() as { data: Record<string, unknown> }
   expect(stored.data['admin:settings']).toEqual({ station: 'De Bilt' })

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from '../test'
+import { toasts } from '../helpers'
 
 /*
  * Plugin packages with full access (decision 0044). e2e/server.ts installs `dev-probe` 0.0.1, signed by a key the test
@@ -25,8 +26,8 @@ test('an installed package’s admin screen loads at runtime, with its texts, co
   // Nuxt UI's button and toast, the admin's own.
   await probe.getByTestId('dev-probe-ping').click()
   await expect(probe.getByTestId('dev-probe-pings')).toHaveText('1')
-  // The toast's title; its screen-reader copy (an aria-live region) holds the same text.
-  await expect(page.getByText('Pong 1', { exact: true })).toBeVisible()
+  // The toast's title, in the toast region: its screen-reader copy outside it holds the same text.
+  await expect(toasts(page).getByText('Pong 1', { exact: true })).toBeVisible()
 
   // A link straight to the page works too: the admin mounts the package's pages before it gives up on the path.
   await page.goto('/plugins/dev-probe/probe')
@@ -64,7 +65,7 @@ test('a package installed with full access runs on the instance, and an update w
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify({ ...JSON.parse(readFileSync(fixture('dev-probe-0.0.2.shade-plugin.json'), 'utf8')) as object, description: 'Changed' }))
   })
-  await expect(page.getByText('This is not a SHADE plugin package', { exact: true })).toBeVisible()
+  await expect(toasts(page).getByText('This is not a SHADE plugin package', { exact: true })).toBeVisible()
 
   // The update: the consent says it is full access, and installing waits for the box to be ticked.
   await panel.getByTestId('plugin-packages-file').setInputFiles(fixture('dev-probe-0.0.2.shade-plugin.json'))
@@ -84,7 +85,7 @@ test('a package installed with full access runs on the instance, and an update w
 
   // This test instance isn't production, so the API asks for a restart by hand instead of stopping itself.
   await restart.getByRole('button', { name: 'Restart now' }).click()
-  await expect(page.getByText('Restart SHADE yourself', { exact: true })).toBeVisible()
+  await expect(toasts(page).getByText('Restart SHADE yourself', { exact: true })).toBeVisible()
   // Until then, 0.0.1 keeps running.
   expect(await (await page.request.get('/api/v1/visitor/dev-probe/hello')).json()).toEqual({ hello: 'from a folder' })
 
