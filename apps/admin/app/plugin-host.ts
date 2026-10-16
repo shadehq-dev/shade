@@ -1,0 +1,72 @@
+import { ADMIN_HOST_GLOBAL } from '@shadecms/shade/schema'
+import * as Vue from 'vue'
+import { components } from '#build/shade-plugin-components.mjs'
+
+/*
+ * The host for installed packages' admin pages (roadmap 15.3). A page compiled by `shade-plugin build` brings no Vue,
+ * components or composables of its own: it reads them from this global, set before the admin imports a page
+ * (usePluginPackages). The names in `imports` are exactly ADMIN_HOST_IMPORTS (shared/admin-host.ts in core);
+ * plugin-host.test.ts checks that.
+ */
+
+const loaded = new Map<string, Vue.Component>()
+
+/** `u-button` and `UButton` → `UButton`. */
+const pascal = (name: string) => name.replace(/(^|-)(\w)/g, (_, _dash, letter: string) => letter.toUpperCase())
+
+/**
+ * Components by name, as a page's template asks for them: the admin's own (Nuxt UI's, SHADE's), loaded the first time
+ * one is used; anything else as Vue would resolve it (RouterLink, components the page registered itself).
+ */
+function resolveComponent(name: string, maybeSelfReference?: boolean): Vue.Component | string {
+  const key = pascal(name)
+  const load = components[key]
+  if (!load) return Vue.resolveComponent(name, maybeSelfReference)
+  if (!loaded.has(key)) loaded.set(key, Vue.defineAsyncComponent(load))
+  return loaded.get(key)!
+}
+
+/** Puts the host on the global, once. */
+export function installPluginHost(): void {
+  const host = globalThis as Record<string, unknown>
+  if (host[ADMIN_HOST_GLOBAL]) return
+  host[ADMIN_HOST_GLOBAL] = {
+    vue: Vue,
+    resolveComponent,
+    imports: {
+      // Nuxt, Nuxt UI, i18n, VueUse
+      $fetch,
+      createError,
+      // A compiler macro in Nuxt's own pages; a compiled page's meta comes from its manifest instead.
+      definePageMeta: () => {},
+      navigateTo,
+      useAsyncData,
+      useColorMode,
+      useEventListener,
+      useFetch,
+      useHead,
+      useI18n,
+      useNuxtApp,
+      useOverlay,
+      useRoute,
+      useRouter,
+      useSeoMeta,
+      useState,
+      useToast,
+      // SHADE
+      apiErrorMessage,
+      apiErrorOf,
+      apiFormErrors,
+      slugify,
+      timeAgo,
+      useCan,
+      useConfirm,
+      useLabel,
+      useLanguages,
+      useMedia,
+      usePluginSwitch,
+      useSession,
+      useUnsavedGuard
+    }
+  }
+}

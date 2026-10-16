@@ -181,5 +181,6 @@
   "The plugin answered with more than 5 MB": "De plugin antwoordde met meer dan 5 MB",
   "Agree to give this plugin full access": "Geef deze plugin eerst volledige toegang",
   "Package not found": "Pakket niet gevonden",
+  "File not found": "Bestand niet gevonden",
   "The plugin package is larger than 10 MB": "Het pluginpakket is groter dan 10 MB"
 }

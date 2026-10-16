@@ -13,6 +13,7 @@ declare module '#app' {
  * Loads the session once, then:
  * - redirects signed-out users to `/login?redirect=<path>` on non-public pages;
  * - sends signed-in users away from `/login`;
+ * - mounts the installed plugin packages' pages once signed in, and tries a path again that only they know;
  * - answers "not found" for a plugin's admin page while the plugin is off (its sidebar entry is gone too);
  * - answers "not allowed" for a page whose `meta.can` action the user does not have (the API refuses it anyway).
  */
@@ -28,6 +29,10 @@ export default defineNuxtRouteMiddleware(async (to) => {
   if (!session.loggedIn.value) {
     return navigateTo({ path: '/login', query: to.fullPath === '/' ? {} : { redirect: to.fullPath } })
   }
+
+  // Installed packages' pages join the router now (roadmap 15.3): a link to one of them found no page before.
+  const added = await usePluginPackages().load().catch(() => false)
+  if (added && !to.matched.length) return navigateTo(to.fullPath, { replace: true })
 
   if (to.meta.can && !useCan()(to.meta.can)) {
     return abortNavigation(createError({ statusCode: 403, statusMessage: useNuxtApp().$i18n.t('app.error.forbidden') }))

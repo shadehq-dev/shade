@@ -20,6 +20,7 @@ import {
   type DeployTrigger,
   type EditorAuth,
   type HookRunner,
+  type LoadedPluginPackage,
   type StorageDriver,
   SYSTEM_ACTOR_ID,
   type Vault,
@@ -58,6 +59,8 @@ export interface Runtime {
   plugins(): Promise<LoadedPlugins>
   /** The installed plugin packages this process loaded at start: name → version (decision 0044). */
   loadedPackages(): Readonly<Record<string, string>>
+  /** The same packages with their manifests and files: their admin screens and site parts (roadmap 15.3). */
+  installedPackages(): readonly LoadedPluginPackage[]
   /**
    * Re-reads the uploaded plugins and which plugins are on, and brings the sandbox in line (decision 0034). Runs at
    * start, every few seconds, and right after an admin installs, removes or switches one.
@@ -81,12 +84,15 @@ export function createRuntime(config: Config): Runtime {
   let stopJobs: (() => void) | undefined
   let switchTimer: ReturnType<typeof setInterval> | undefined
   let loadedPackages: Record<string, string> = {}
+  let installedPackages: LoadedPluginPackage[] = []
 
   async function loadInstalledAndDevPlugins(): Promise<{ list: ShadePlugin[], dirs: Record<string, string> }> {
     const { packages, skipped } = await pluginPackagesForStart(db, config.trustedPluginKeys)
     for (const { name, reason } of skipped) console.warn(`[plugins] not loading the ${name} package: ${reason}`)
     registerPluginModules([config.PLUGIN_PACKAGES_DIR])
-    const installed = await importPluginPackages(unpackPluginPackages(packages, config.PLUGIN_PACKAGES_DIR))
+    const unpacked = unpackPluginPackages(packages, config.PLUGIN_PACKAGES_DIR)
+    const installed = await importPluginPackages(unpacked)
+    installedPackages = installed.map(({ plugin }, index) => ({ plugin, pkg: unpacked[index]!.pkg }))
     for (const { plugin } of installed) console.info(`[plugins] installed package: ${plugin.name} ${plugin.version}`)
     loadedPackages = Object.fromEntries(installed.map(({ plugin }) => [plugin.name, plugin.version]))
     const dev = await loadDevPlugins(config.devPlugins)
@@ -198,6 +204,9 @@ export function createRuntime(config: Config): Runtime {
     },
     loadedPackages() {
       return loadedPackages
+    },
+    installedPackages() {
+      return installedPackages
     },
     async startJobs() {
       if (stopJobs || !config.serveAdmin) return

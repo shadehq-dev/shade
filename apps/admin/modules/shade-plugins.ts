@@ -1,7 +1,7 @@
 import type {} from '@nuxtjs/i18n'
 import { writeFileSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
-import { defineNuxtModule, extendPages } from 'nuxt/kit'
+import { addTemplate, addTypeTemplate, defineNuxtModule, extendPages } from 'nuxt/kit'
 import { ADMIN_LOCALES } from './shade-features'
 
 export interface ClientPluginSidebarEntry {
@@ -88,6 +88,32 @@ export default defineNuxtModule({
     nuxt.hook('prepare:types', ({ tsConfig }) => {
       tsConfig.include ??= []
       for (const dir of adminDirs) tsConfig.include.push(join(relative(nuxt.options.buildDir, dir), '**/*'))
+    })
+
+    // Installed packages' pages (roadmap 15.3) are compiled apart and name the components they use; the admin finds them
+    // here, each loaded the first time a page uses it (app/plugin-host.ts). Every component the admin knows: Nuxt UI's,
+    // SHADE's features', Nuxt's own. The one of highest priority wins a name, as in Nuxt.
+    addTemplate({
+      filename: 'shade-plugin-components.mjs',
+      getContents: ({ app }) => {
+        const byName = new Map<string, (typeof app.components)[number]>()
+        for (const component of [...app.components].sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0))) {
+          if (component.mode === 'server' || component.island || byName.has(component.pascalName)) continue
+          byName.set(component.pascalName, component)
+        }
+        const entries = [...byName.values()].map(component =>
+          `  ${JSON.stringify(component.pascalName)}: () => import(${JSON.stringify(component.filePath)}).then(m => m[${JSON.stringify(component.export)}]),`)
+        return ['export const components = {', ...entries, '}', ''].join('\n')
+      }
+    })
+    addTypeTemplate({
+      filename: 'types/shade-plugin-components.d.ts',
+      getContents: () => [
+        'declare module \'#build/shade-plugin-components.mjs\' {',
+        '  export const components: Record<string, () => Promise<import(\'vue\').Component>>',
+        '}',
+        ''
+      ].join('\n')
     })
 
     nuxt.options.runtimeConfig.public.pluginSidebar = sidebar

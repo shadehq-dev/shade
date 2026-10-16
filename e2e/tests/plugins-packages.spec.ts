@@ -4,10 +4,33 @@ import { expect, test } from '@playwright/test'
 /*
  * Plugin packages with full access (decision 0044). e2e/server.ts installs `dev-probe` 0.0.1, signed by a key the test
  * instance trusts, before the API starts: the API (the production build) loads it on the API's own SDK, so its route
- * answers. The admin then uploads 0.0.2: checked, consented to as full access, waiting for a restart.
+ * answers, and the admin shows its screen, compiled into the package and loaded at runtime (roadmap 15.3). The admin
+ * then uploads 0.0.2: checked, consented to as full access, waiting for a restart.
  */
 
 const fixture = (name: string) => `fixtures/${name}`
+
+test('an installed package’s admin screen loads at runtime, with its texts, components, classes and styles', async ({ page }) => {
+  await page.goto('/')
+  // Its sidebar entry, with the label from its own texts.
+  await page.getByRole('link', { name: 'Probe', exact: true }).click()
+  await expect(page).toHaveURL(/\/plugins\/dev-probe\/probe$/)
+  const probe = page.getByTestId('dev-probe-page')
+  // Its own component, its texts, and its route's answer through the admin's useFetch.
+  await expect(probe.getByTestId('dev-probe-answer')).toHaveText('The route says: from a folder')
+  await expect(page.getByText('Probe page').first()).toBeVisible()
+  // Its Tailwind classes (one the admin itself doesn't use) and its scoped style.
+  await expect(probe).toHaveCSS('color', 'oklch(0.525 0.223 3.958)')
+  await expect(probe).toHaveCSS('border-top-style', 'dashed')
+  // Nuxt UI's button and toast, the admin's own.
+  await probe.getByTestId('dev-probe-ping').click()
+  await expect(probe.getByTestId('dev-probe-pings')).toHaveText('1')
+  await expect(page.getByText('Pong 1')).toBeVisible()
+
+  // A link straight to the page works too: the admin mounts the package's pages before it gives up on the path.
+  await page.goto('/plugins/dev-probe/probe')
+  await expect(page.getByTestId('dev-probe-answer')).toHaveText('The route says: from a folder')
+})
 
 test('a package installed with full access runs on the instance, and an update waits for a restart', async ({ page }) => {
   // Loaded at start from the production build, switched on: its public route answers.
@@ -27,7 +50,7 @@ test('a package installed with full access runs on the instance, and an update w
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify({ ...JSON.parse(readFileSync(fixture('dev-probe-0.0.2.shade-plugin.json'), 'utf8')) as object, description: 'Changed' }))
   })
-  await expect(page.getByText('This is not a SHADE plugin package')).toBeVisible()
+  await expect(page.getByText('This is not a SHADE plugin package', { exact: true })).toBeVisible()
 
   // The update: the consent says it is full access, and installing waits for the box to be ticked.
   await panel.getByTestId('plugin-packages-file').setInputFiles(fixture('dev-probe-0.0.2.shade-plugin.json'))

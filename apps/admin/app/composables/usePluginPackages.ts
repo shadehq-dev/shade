@@ -1,0 +1,60 @@
+import { registerActions } from '@shadecms/shade/core/permissions'
+import type { Action, PluginPackageAdmin } from '@shadecms/shade/schema'
+
+/**
+ * The installed plugin packages' admin screens (decision 0044, roadmap 15.3), read from the API once signed in:
+ * their pages join the router (compiled modules, imported when opened), their actions `useCan()`, their texts the
+ * admin's, their stylesheets the page. Their sidebar entries are read by the layout. SHADE's own plugins are built into
+ * the admin instead (modules/shade-plugins.ts).
+ */
+export function usePluginPackages() {
+  const packages = useState<PluginPackageAdmin[] | null>('plugin-packages', () => null)
+  const nuxtApp = useNuxtApp()
+  const router = useRouter()
+
+  function mergeMessages(list: PluginPackageAdmin[], locale: string) {
+    for (const pkg of list) {
+      const messages = pkg.messages[locale]
+      if (messages && typeof messages === 'object') nuxtApp.$i18n.mergeLocaleMessage(locale, messages as Record<string, unknown>)
+    }
+  }
+
+  /**
+   * Reads the packages and mounts their screens, once. Returns whether pages were added, so a navigation that found
+   * no page can try again.
+   */
+  async function load(): Promise<boolean> {
+    if (packages.value) return false
+    const list = await $fetch<PluginPackageAdmin[]>('/api/plugin-catalog/packages/admin')
+    packages.value = list
+    if (!list.length) return false
+
+    const { installPluginHost } = await import('~/plugin-host')
+    installPluginHost()
+    for (const pkg of list) {
+      if (pkg.permissions) registerActions(pkg.name, pkg.permissions.actions as never[], pkg.permissions.grants as Record<string, Action[]> as never)
+      if (pkg.style && !document.querySelector(`link[data-plugin-package="${pkg.name}"]`)) {
+        const link = document.createElement('link')
+        link.rel = 'stylesheet'
+        link.href = pkg.style
+        link.dataset.pluginPackage = pkg.name
+        document.head.append(link)
+      }
+      for (const page of pkg.pages) {
+        // `meta.plugin`: not found while the plugin is off, like SHADE's own plugins' pages (auth.global.ts).
+        router.addRoute({
+          path: page.path,
+          name: page.name,
+          meta: { plugin: pkg.name },
+          component: () => import(/* @vite-ignore */ page.module).then((module: { default: unknown }) => module.default as never)
+        })
+      }
+    }
+    for (const locale of nuxtApp.$i18n.availableLocales) mergeMessages(list, locale)
+    // A language loaded later (the editor switches) gets them too.
+    nuxtApp.hook('i18n:localeSwitched', ({ newLocale }) => mergeMessages(list, newLocale))
+    return list.some(pkg => pkg.pages.length > 0)
+  }
+
+  return { packages, load }
+}

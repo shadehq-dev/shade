@@ -1,6 +1,7 @@
 import type { AstroIntegration } from 'astro'
 import { envField } from 'astro/config'
 import { contentSecurity, type ContentSecurityOptions } from './integrations/content-security'
+import { pluginSites } from './integrations/plugin-sites'
 import { searchIndex } from './integrations/search-index'
 import { staticMedia, type StaticMediaOptions } from './integrations/static-media'
 
@@ -13,10 +14,19 @@ export interface ShadeOptions {
   search?: boolean
   /** A Content-Security-Policy in every built page. Off with `false`. */
   contentSecurity?: Partial<ContentSecurityOptions> | false
+  /**
+   * Plugin folders in development mode (`SHADE_DEV_PLUGINS`, decision 0044) whose blocks `astro dev` shows too, next
+   * to those of the packages installed on the CMS.
+   */
+  devPlugins?: readonly string[]
+  /** The blocks of the plugin packages installed on the CMS. Off with `false` (a site that uses none). */
+  plugins?: boolean
 }
 
 /**
  * One integration for an Astro site on SHADE (decisions 0032, 0042): `integrations: [shade()]` in `astro.config`.
+ * - Fetches the block components of the plugin packages installed on the CMS, compiled with the site
+ *   (`virtual:shade/plugin-sites`).
  * - Declares the environment SHADE needs (`SHADE_API_URL`, `SHADE_API_TOKEN`, `SHADE_VISITOR_URL`, read through
  *   `astro:env/server`) and lets Vite compile SHADE's packages (they ship TypeScript and `.astro` source).
  * - Copies every image the pages use into the build (visitors never load from the CMS).
@@ -39,13 +49,14 @@ export function shade(options: ShadeOptions = {}): AstroIntegration[] {
               SHADE_VISITOR_URL: envField.string({ context: 'server', access: 'public', default: '' })
             }
           },
-          vite: { ssr: { noExternal: ['@shadecms/shade', '@shadecms/client', '@shadecms/astro'] } }
+          vite: { ssr: { noExternal: ['@shadecms/shade', '@shadecms/client', '@shadecms/astro', '@shadecms/plugin-sdk'] } }
         })
       }
     }
   }
   return [
     setup,
+    ...(options.plugins === false ? [] : [pluginSites({ apiUrl, ...(process.env.SHADE_API_TOKEN ? { token: process.env.SHADE_API_TOKEN } : {}), ...(options.devPlugins ? { devPlugins: options.devPlugins } : {}) })]),
     ...(options.media === false ? [] : [staticMedia({ mediaBaseUrl, ...(process.env.SITE_MEDIA_CACHE ? { cacheDir: process.env.SITE_MEDIA_CACHE } : {}), ...options.media })]),
     ...(options.search === false ? [] : [searchIndex()]),
     ...(options.contentSecurity === false
@@ -55,5 +66,6 @@ export function shade(options: ShadeOptions = {}): AstroIntegration[] {
 }
 
 export { contentSecurity, previewPolicy } from './integrations/content-security'
+export { pluginSites, PLUGIN_SITES_MODULE } from './integrations/plugin-sites'
 export { searchIndex } from './integrations/search-index'
 export { staticMedia } from './integrations/static-media'

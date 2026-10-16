@@ -77,7 +77,14 @@ function visible(items: SidebarLink[]): NavigationMenuItem[] {
 
 // Plugin entries, declared in each plugin's manifest. Their labels are translation keys (plain text also works);
 // entries of plugins that are off disappear because their `requires` action is refused.
-const pluginSidebar = useRuntimeConfig().public.pluginSidebar as ClientPluginSidebarEntry[]
+// Installed packages' entries (roadmap 15.3) come from the API, SHADE's own plugins' from the build; a package that
+// replaces one of SHADE's plugins replaces its entries too.
+const packages = usePluginPackages().packages
+const pluginSidebar = computed<ClientPluginSidebarEntry[]>(() => {
+  const installed = (packages.value ?? []).flatMap(pkg => pkg.sidebar.map(entry => ({ plugin: pkg.name, ...entry })))
+  const builtIn = (useRuntimeConfig().public.pluginSidebar as ClientPluginSidebarEntry[]).filter(entry => !packages.value?.some(pkg => pkg.name === entry.plugin))
+  return [...builtIn, ...installed]
+})
 const badges = ref<Record<string, number>>({})
 /** Core screens with a count of new items (the forms inbox, decision 0025), next to the plugins' own. */
 const coreBadges: { to: string, badge: string, requires: Action }[] = [
@@ -86,7 +93,7 @@ const coreBadges: { to: string, badge: string, requires: Action }[] = [
   { to: '/reviews', badge: '/api/reviews/count', requires: 'pages.read' as Action }
 ]
 async function loadBadges() {
-  const entries = [...coreBadges, ...pluginSidebar.filter(entry => entry.badge).map(entry => ({ to: entry.to, badge: entry.badge!, requires: entry.requires as Action }))]
+  const entries = [...coreBadges, ...pluginSidebar.value.filter(entry => entry.badge).map(entry => ({ to: entry.to, badge: entry.badge!, requires: entry.requires as Action }))]
     .filter(entry => can(entry.requires))
   const counts = await Promise.all(entries.map(entry => $fetch<{ count: number }>(entry.badge).then(body => body.count, () => 0)))
   badges.value = Object.fromEntries(entries.map((entry, index) => [entry.to, counts[index]!]))
@@ -94,7 +101,7 @@ async function loadBadges() {
 onMounted(() => void loadBadges())
 // Counts follow the editor around the admin (reading messages lowers them).
 watch(() => useRoute().fullPath, () => void loadBadges())
-const moduleLinks = computed<SidebarLink[]>(() => pluginSidebar.map(entry => ({
+const moduleLinks = computed<SidebarLink[]>(() => pluginSidebar.value.map(entry => ({
   label: te(entry.label) ? t(entry.label) : entry.label,
   icon: entry.icon,
   to: entry.to,

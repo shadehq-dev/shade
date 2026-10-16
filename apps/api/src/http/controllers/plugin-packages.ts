@@ -1,4 +1,4 @@
-import { inspectPluginPackage, installPluginPackage, listPluginPackages, removePluginPackage, requestRestart, validation } from '@shadecms/shade/core'
+import { inspectPluginPackage, installPluginPackage, listPluginPackages, pluginPackageFile, pluginPackagesAdmin, pluginPackagesSite, removePluginPackage, requestRestart, validation } from '@shadecms/shade/core'
 import { MAX_PLUGIN_PACKAGE_BYTES } from '@shadecms/shade/schema'
 import { bodyLimit } from 'hono/body-limit'
 import * as z from 'zod'
@@ -31,6 +31,23 @@ export async function destroy(c: Ctx) {
   await removePluginPackage(c.var.ctx, param(c, 'name'))
   return c.body(null, 204)
 }
+
+/** What the admin needs to show the loaded packages' screens: pages, sidebar, permissions, texts, stylesheet. */
+export const admin = (c: Ctx) => c.json(pluginPackagesAdmin(c.var.ctx, c.var.runtime.installedPackages()))
+
+/**
+ * A compiled admin file of a loaded package (`/api/plugin-packages/:name/:version/admin-dist/…`). The URL names the
+ * version, so it may be cached until the version changes; revalidated anyway, a reinstall keeps its version.
+ */
+export function file(c: Ctx) {
+  const prefix = `/api/plugin-packages/${param(c, 'name')}/${param(c, 'version')}/`
+  const path = c.req.path.slice(prefix.length)
+  const { contents, type } = pluginPackageFile(c.var.ctx, c.var.runtime.installedPackages(), param(c, 'name'), param(c, 'version'), path)
+  return c.body(contents, 200, { 'content-type': type, 'cache-control': 'private, no-cache', 'x-content-type-options': 'nosniff' })
+}
+
+/** The loaded packages' site parts, for the site build (read token). */
+export const site = (c: Ctx) => c.json(pluginPackagesSite(c.var.ctx, c.var.runtime.installedPackages()))
 
 /** Every API process restarts within seconds; in development `pnpm dev` has to be restarted by hand. */
 export async function restart(c: Ctx) {
