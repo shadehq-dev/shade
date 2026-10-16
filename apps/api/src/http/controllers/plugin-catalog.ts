@@ -45,8 +45,10 @@ export async function destroyBackup(c: Ctx) {
 
 /** Switching also starts or stops an uploaded plugin's sandbox at once (decision 0034). */
 export async function setEnabled(c: Ctx) {
-  const info = await setPluginEnabled(c.var.ctx, param(c, 'name'), await body(c, SetPluginEnabledInput))
-  await c.var.runtime.reloadUploadedPlugins()
+  const input = await body(c, SetPluginEnabledInput)
+  const at = Date.now()
+  const info = await setPluginEnabled(c.var.ctx, param(c, 'name'), input)
+  await c.var.runtime.reloadUploadedPlugins({ action: `switching ${param(c, 'name')} ${input.enabled ? 'on' : 'off'}`, steps: { 'saving the switch': Date.now() - at } })
   return c.json(info)
 }
 export const updateSettings = async (c: Ctx) =>
@@ -54,8 +56,10 @@ export const updateSettings = async (c: Ctx) =>
 /** The impact report shown before turning a plugin off. */
 export const impact = async (c: Ctx) => c.json(await getPluginImpact(c.var.ctx, param(c, 'name')))
 export async function turnOff(c: Ctx) {
-  const impact = await turnOffPlugin(c.var.ctx, param(c, 'name'), await body(c, TurnOffPluginInput))
-  await c.var.runtime.reloadUploadedPlugins()
+  const input = await body(c, TurnOffPluginInput)
+  const at = Date.now()
+  const impact = await turnOffPlugin(c.var.ctx, param(c, 'name'), input)
+  await c.var.runtime.reloadUploadedPlugins({ action: `turning ${param(c, 'name')} off`, steps: { 'saving the switch': Date.now() - at } })
   return c.json(impact)
 }
 

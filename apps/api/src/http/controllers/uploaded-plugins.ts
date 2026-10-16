@@ -28,13 +28,13 @@ export const check = async (c: Ctx) => c.json(await checkPluginFile(c.var.ctx, (
 
 export async function install(c: Ctx) {
   const consent = await installPluginFile(c.var.ctx, await body(c, InstallPluginInput))
-  await c.var.runtime.reloadUploadedPlugins()
+  await c.var.runtime.reloadUploadedPlugins({ action: 'installing an uploaded plugin' })
   return c.json(consent, 201)
 }
 
 export async function remove(c: Ctx) {
   await removeUploadedPlugin(c.var.ctx, param(c, 'name'), await body(c, RemoveUploadedPluginInput))
-  await c.var.runtime.reloadUploadedPlugins()
+  await c.var.runtime.reloadUploadedPlugins({ action: `removing ${param(c, 'name')}` })
   return c.body(null, 204)
 }
 

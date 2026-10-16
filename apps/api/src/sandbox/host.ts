@@ -21,6 +21,8 @@ import { GATE_SOURCE, SHADE_MODULE_SOURCE } from './workers'
 
 const CALL_TIMEOUT_MS = 10_000
 const START_TIMEOUT_MS = 20_000
+/** A reload of the uploaded plugins slower than this is logged with where the time went. */
+export const SLOW_RELOAD_MS = 2_000
 /** How often the watchdog samples, and over how many samples it averages CPU (a minute at the default interval). */
 const WATCH_INTERVAL_MS = 5_000
 const WATCH_WINDOW = 12
@@ -28,6 +30,13 @@ const WATCH_WINDOW = 12
 export interface SandboxPlugin {
   name: string
   code: string
+}
+
+/** Where a `sync` spent its time, in milliseconds: behind earlier syncs, stopping processes, starting each plugin. */
+export interface SyncTiming {
+  queuedMs: number
+  stopMs: number
+  startMs: Record<string, number>
 }
 
 /** What a process used so far: CPU time in milliseconds, resident memory in bytes. */
@@ -130,6 +139,18 @@ const gate :Workerd.Worker = (
 `
 }
 
+/**
+ * The log line for a reload of the uploaded plugins that took longer than `SLOW_RELOAD_MS` (`action`: what caused
+ * it), with each step's time, slowest first; null when it was quick. So a switch that hangs says where it waited.
+ */
+export function slowReloadWarning(action: string, steps: Readonly<Record<string, number>>, thresholdMs = SLOW_RELOAD_MS): string | null {
+  const total = Object.values(steps).reduce((sum, ms) => sum + ms, 0)
+  if (total <= thresholdMs) return null
+  const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`
+  const parts = Object.entries(steps).filter(([, ms]) => ms > 0).sort(([, a], [, b]) => b - a).map(([step, ms]) => `${step} ${seconds(ms)}`)
+  return `[sandbox] ${action} took ${seconds(total)}: ${parts.join(', ')}`
+}
+
 /** Why a process is over its limits, from its samples; null when it is not. */
 export function overLimit(samples: readonly { at: number, cpuMs: number }[], rssBytes: number, limits: SandboxLimits, window = WATCH_WINDOW): string | null {
   if (rssBytes > limits.memoryMb * 2 * 1024 * 1024) return `it used more than ${limits.memoryMb * 2} MB of memory`
@@ -144,7 +165,7 @@ export class SandboxHost implements SandboxCaller {
   private bridge: ServerType | undefined
   private bridgePort = 0
   private running = new Map<string, Running>()
-  private syncing: Promise<void> = Promise.resolve()
+  private syncing: Promise<unknown> = Promise.resolve()
   private watchdog: NodeJS.Timeout | undefined
   private readonly limits: SandboxLimits
 
@@ -165,21 +186,38 @@ export class SandboxHost implements SandboxCaller {
     return Object.fromEntries([...this.running.values()].map(plugin => [plugin.name, plugin.process.pid]))
   }
 
-  /** Runs exactly these plugins (those that are on); nothing when the list is empty. Calls are queued, one at a time. */
-  sync(plugins: readonly SandboxPlugin[]): Promise<void> {
-    this.syncing = this.syncing.then(() => this.apply(plugins), () => this.apply(plugins))
-    return this.syncing
+  /**
+   * Runs exactly these plugins (those that are on); nothing when the list is empty. Calls are queued, one at a time;
+   * the answer says where the time went.
+   */
+  sync(plugins: readonly SandboxPlugin[]): Promise<SyncTiming> {
+    const queuedAt = Date.now()
+    const run = async (): Promise<SyncTiming> => {
+      const queuedMs = Date.now() - queuedAt
+      return { queuedMs, ...await this.apply(plugins) }
+    }
+    const synced = this.syncing.then(run, run)
+    this.syncing = synced
+    return synced
   }
 
-  private async apply(plugins: readonly SandboxPlugin[]): Promise<void> {
+  private async apply(plugins: readonly SandboxPlugin[]): Promise<Omit<SyncTiming, 'queuedMs'>> {
     const wanted = new Map(plugins.map(plugin => [plugin.name, plugin.code]))
+    const stopping = Date.now()
     for (const running of [...this.running.values()]) {
       if (wanted.get(running.name) !== running.code) await this.stopOne(running)
     }
+    const stopMs = Date.now() - stopping
+    const startMs: Record<string, number> = {}
     const starting = plugins.filter(plugin => !this.running.has(plugin.name))
     if (starting.length) await this.startBridge()
-    for (const plugin of starting) await this.startOne(plugin)
+    for (const plugin of starting) {
+      const at = Date.now()
+      await this.startOne(plugin)
+      startMs[plugin.name] = Date.now() - at
+    }
     this.watch()
+    return { stopMs, startMs }
   }
 
   private async startOne(plugin: SandboxPlugin): Promise<void> {
