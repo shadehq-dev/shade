@@ -15,7 +15,7 @@ import { likePattern, pageOf, toIso } from '../../../platform/service-helpers'
 export const SYSTEM_ACTOR_ID = '00000000-0000-0000-0000-000000000000'
 
 export interface AuditInput {
-  /** What happened, usually an Action (`pages.publish`) or an event (`users.login`). */
+  /** What happened, usually an Action (`collections.pages.publish`) or an event (`users.login`). */
   action: string
   /** Kind of thing affected: `page`, `user`, `api_token`, `media`, ... */
   targetType: string

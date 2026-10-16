@@ -36,7 +36,7 @@ const props = defineProps<{
   basePath?: string
   publishedVersionId: string | null
   baseVersionId?: string | null
-  /** Permission needed to restore (default `pages.update`). */
+  /** Permission needed to restore (default `collections.pages.update`). */
   canRestore?: boolean
   /** The collection's fields, to compare versions field by field. Without them only blocks are compared. */
   fields?: readonly FieldDescriptor[]
@@ -206,7 +206,7 @@ async function restore(version: VersionSummary) {
               :label="t('entries.history.published')"
             />
             <UButton
-              v-if="index > 0 && (canRestore ?? can('pages.update'))"
+              v-if="index > 0 && (canRestore ?? can('collections.pages.update'))"
               size="sm"
               color="neutral"
               variant="outline"

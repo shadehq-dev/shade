@@ -12,7 +12,7 @@ const { user } = useSession()
  * Overview for editors: pages waiting to be published, recently edited pages, quick actions. The deploy status
  * is in the sidebar (DeployStatus), on every screen.
  */
-const canReadPages = can('pages.read')
+const canReadPages = can('collections.pages.read')
 
 const { data: pending, status: pendingStatus } = useFetch<Paginated<PageSummary>>('/api/pages', {
   key: 'dashboard:pending',
@@ -37,7 +37,7 @@ const greeting = computed(() => {
 const createOpen = ref(false)
 
 const quickActions = computed(() => [
-  { label: t('app.dashboard.actions.newPage'), icon: 'i-lucide-file-plus', onClick: () => { createOpen.value = true }, show: can('pages.create') },
+  { label: t('app.dashboard.actions.newPage'), icon: 'i-lucide-file-plus', onClick: () => { createOpen.value = true }, show: can('collections.pages.create') },
   { label: t('app.dashboard.actions.mediaLibrary'), icon: 'i-lucide-image', to: '/media', show: can('media.read') },
   { label: t('app.dashboard.actions.theme'), icon: 'i-lucide-palette', to: '/theme', show: can('theme.update') }
 ].filter(action => action.show))

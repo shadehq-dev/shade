@@ -52,7 +52,7 @@ async function openDiff(change: AiChange) {
 }
 
 /** Updating the entry, which a revert does. */
-const canUpdate = (change: AiChange) => can((change.collection === 'pages' ? 'pages.update' : `collections.${change.collection}.update`) as never)
+const canUpdate = (change: AiChange) => can(`collections.${change.collection}.update` as never)
 
 async function revert(change: AiChange) {
   const ok = await confirm({

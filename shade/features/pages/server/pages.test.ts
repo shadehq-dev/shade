@@ -13,14 +13,15 @@ import { registerCollectionActions, resetPermissions } from '../../../platform/p
 
 import { getSingleton, publishEntry, saveEntry } from '../../entries/server/collections'
 import { getPublishedLayout } from '../../layout/server/layout'
+import { getPublicPage, listPublicPages } from '../../publishing/server/public'
+// Moved pages redirect through the moved-address check, which listens to entries (loaded by the API's core entry).
+import '../../redirects/server/paths'
 import {
   createPage,
   deletePage,
   getPage,
-  getPublishedPage,
   listPages,
   listPageVersions,
-  listPublishedSlugs,
   publishPage,
   restorePageVersion,
   saveDraft,
@@ -111,27 +112,28 @@ describe.skipIf(!TEST_DATABASE_URL)('pages, layout and site facades', () => {
   })
 
   it('serves only published content to the site, and follows meta changes of clean live pages', async () => {
+    const slugs = async () => (await listPublicPages(admin())).map(live => live.slug)
     const page = await createPage(admin(), { title: 'Home', slug: '', content: [hero('h1', 'Live')] })
-    await expectCode(getPublishedPage(admin(), ''), 'NOT_FOUND')
+    await expectCode(getPublicPage(admin(), ''), 'NOT_FOUND')
     await publishPage(admin(), page.id, {})
 
     // Live and clean: a title change goes live at once.
     await updatePageMeta(admin(), page.id, { title: 'Welcome' })
-    expect((await getPublishedPage(admin(), '')).title).toBe('Welcome')
+    expect((await getPublicPage(admin(), '')).title).toBe('Welcome')
 
     // With pending content edits the meta change waits for the next publish.
     const current = await getPage(admin(), page.id)
     await saveDraft(admin(), page.id, { content: [hero('h1', 'Draft')], baseVersionId: current.draft!.id })
     await updatePageMeta(admin(), page.id, { slug: 'start' })
-    const live = await getPublishedPage(admin(), '')
+    const live = await getPublicPage(admin(), '')
     expect(live).toMatchObject({ title: 'Welcome', slug: '' })
     expect(live.content[0]!.props.headline).toBe('Live')
-    expect((await listPublishedSlugs(admin())).map(s => s.slug)).toEqual([''])
+    expect(await slugs()).toEqual([''])
 
     await publishPage(admin(), page.id, {})
-    expect((await listPublishedSlugs(admin())).map(s => s.slug)).toEqual(['start'])
+    expect(await slugs()).toEqual(['start'])
     await unpublishPage(admin(), page.id)
-    expect(await listPublishedSlugs(admin())).toEqual([])
+    expect(await slugs()).toEqual([])
   })
 
   it('keeps the publish note in the audit log (decision 18)', async () => {
@@ -243,8 +245,7 @@ describe.skipIf(!TEST_DATABASE_URL)('pages, layout and site facades', () => {
     await expectCode(deletePage(as(ai), page.id), 'FORBIDDEN')
     expect(hooks.length).toBeGreaterThan(0)
     expect(hooks.every(hook => hook.role === 'ai')).toBe(true)
-    // The facade does not lend the AI any other rights: the generic collection routes stay closed to it.
-    await expectCode(saveEntry(as(ai), 'pages', page.id, { data: {}, baseVersionId: null }), 'FORBIDDEN')
+    // The same rights on the generic collection routes (`collections.pages.*`): drafts, never publishing.
     await expectCode(publishEntry(as(ai), 'pages', page.id, {}), 'FORBIDDEN')
   })
 

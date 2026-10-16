@@ -155,24 +155,6 @@ export const RestoreVersionInput = z.object({
 })
 export type RestoreVersionInput = z.infer<typeof RestoreVersionInput>
 
-/** A published page as the public API serves it to the site. */
-export const PublishedPage = z.object({
-  id: Id,
-  slug: Slug,
-  title: z.string(),
-  seo: PageSeo,
-  content: BlockTree,
-  publishedAt: Timestamp
-})
-export type PublishedPage = z.infer<typeof PublishedPage>
-
-export const PublishedSlug = z.object({
-  slug: Slug,
-  publishedAt: Timestamp,
-  updatedAt: Timestamp
-})
-export type PublishedSlug = z.infer<typeof PublishedSlug>
-
 /** A page version written through MCP, for the "AI changes" review page. */
 export const AiChange = z.object({
   versionId: Id,

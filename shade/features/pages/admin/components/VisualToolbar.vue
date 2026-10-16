@@ -132,14 +132,14 @@ async function copyMine() {
         />
       </UTooltip>
       <UButton
-        v-if="can('pages.publish')"
+        v-if="can('collections.pages.publish')"
         :label="t('pages.editor.toolbar.publish')"
         icon="i-lucide-upload"
         @click="emit('publish')"
       />
       <!-- Writers who may not publish submit for review instead (decision 0037). -->
       <ReviewSubmit
-        v-else-if="pageId && can('pages.update')"
+        v-else-if="pageId && can('collections.pages.update')"
         :id="pageId"
         collection="pages"
         :save="saveFirst"

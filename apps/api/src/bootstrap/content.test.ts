@@ -16,8 +16,9 @@ describe('registerContentModel', () => {
     expect(getCollection('pages')?.labels.plural).toBe('Pages')
     expect(can(actor('admin'), 'collections.footer.publish')).toBe(true)
     expect(can(actor('editor'), 'collections.navigation.update')).toBe(true)
-    // ai users get no permission on pages as a collection: they edit pages through the page tools (`pages.*`).
-    expect(can(actor('ai'), 'collections.pages.read')).toBe(false)
+    // Pages are a collection like any other (cleanup step 4): the ai role reads and drafts them, a person publishes.
+    expect(can(actor('ai'), 'collections.pages.update')).toBe(true)
+    expect(can(actor('ai'), 'collections.pages.publish')).toBe(false)
   })
 
   it('rejects typos in collection actions at compile time', () => {

@@ -11,7 +11,6 @@ import { getEntry, publishEntry, unpublishEntry } from '../../entries/server/col
 import { resolveModel } from '../../entries/server/model'
 import { titleOf } from '../../entries/server/refs'
 import { getCollection } from '../../entries/shared'
-import { getPage, publishPage, unpublishPage } from '../../pages/server/pages'
 import {
   AddToReleaseInput,
   CreateReleaseInput,
@@ -37,16 +36,12 @@ type ItemRow = typeof tables.releaseItems.$inferSelect
 
 const userIdOf = (ctx: ServiceContext) => (ctx.actor && ctx.actor.id !== SYSTEM_ACTOR_ID ? ctx.actor.id : null)
 const actionOn = (collection: string, verb: 'read' | 'publish') =>
-  (collection === 'pages' ? `pages.${verb}` : `collections.${collection}.${verb}`) as Action
+  `collections.${collection}.${verb}` as Action
 
 interface ItemState { title: string, status: ReleaseItem['status'], hasUnpublishedChanges: boolean }
 
 /** The item now. NOT_FOUND when it is gone; VALIDATION for a collection without drafts. */
 async function stateOf(ctx: ServiceContext, collection: string, id: string): Promise<ItemState> {
-  if (collection === 'pages') {
-    const page = await getPage(ctx, id)
-    return { title: page.title, status: page.status === 'published' ? 'published' : 'draft', hasUnpublishedChanges: page.hasUnpublishedChanges }
-  }
   const config = getCollection(collection)
   if (!config) throw notFound('Collection not found')
   if (config.drafts === false) throw validation('Entries of this collection are live when saved: they cannot be in a release')
@@ -250,13 +245,11 @@ async function runItem(ctx: ServiceContext, item: ItemRow, note: string): Promis
   const state = await stateOf(ctx, item.collection, item.entryId)
   if (item.action === 'publish') {
     if (state.status === 'published' && !state.hasUnpublishedChanges) return
-    if (item.collection === 'pages') await publishPage(ctx, item.entryId, { note })
-    else await publishEntry(ctx, item.collection, item.entryId, { note })
+    await publishEntry(ctx, item.collection, item.entryId, { note })
     return
   }
   if (state.status !== 'published') return
-  if (item.collection === 'pages') await unpublishPage(ctx, item.entryId)
-  else await unpublishEntry(ctx, item.collection, item.entryId)
+  await unpublishEntry(ctx, item.collection, item.entryId)
 }
 
 /**

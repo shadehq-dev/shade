@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { eq, sql } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../platform/context'
 import { tables } from '../../../platform/db'
@@ -16,7 +18,7 @@ const PASSWORD = 'a-long-enough-password'
 describe('what a custom role may hold', () => {
   it('keeps users, tokens, the audit log, settings and plugins with admins', () => {
     for (const action of ['users.manage', 'users.read', 'tokens.manage', 'audit.read', 'settings.update', 'plugins.manage', 'plugins.read']) expect(isAssignable(action)).toBe(false)
-    for (const action of ['pages.update', 'collections.posts.publish', 'settings.read', 'bookings.read']) expect(isAssignable(action)).toBe(true)
+    for (const action of ['collections.pages.update', 'collections.posts.publish', 'settings.read', 'bookings.read']) expect(isAssignable(action)).toBe(true)
   })
 })
 
@@ -54,6 +56,18 @@ describe.skipIf(!TEST_DATABASE_URL)('custom roles', () => {
     hooks: noopHooks
   })
   const admin = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })
+
+  it('renames the page actions roles hold when pages became a collection (migration 0001, cleanup step 4)', async () => {
+    await test.db.insert(tables.customRoles).values([
+      { key: 'old-writer', name: 'Writer', actions: ['pages.read', 'pages.update', 'media.read'] },
+      { key: 'old-media', name: 'Media', actions: ['media.read'] }
+    ])
+    const migration = readFileSync(new URL('../../../platform/db/migrations/0001_pages_permissions.sql', import.meta.url), 'utf8')
+    await test.db.execute(sql.raw(migration))
+    const actionsOf = async (key: string) => (await test.db.select().from(tables.customRoles).where(eq(tables.customRoles.key, key)))[0]!.actions
+    expect(await actionsOf('old-writer')).toEqual(['collections.pages.read', 'collections.pages.update', 'media.read', 'site.read'])
+    expect(await actionsOf('old-media')).toEqual(['media.read'])
+  })
   const blogEditor = { key: 'blog-editor', name: 'Blog editor', description: 'Only posts', actions: ['collections.posts.read', 'collections.posts.create', 'collections.posts.update', 'media.read', 'media.upload'] }
 
   it('gives an editor exactly the role\'s actions instead of the editor defaults', async () => {
@@ -65,9 +79,9 @@ describe.skipIf(!TEST_DATABASE_URL)('custom roles', () => {
     const actor = { id: eva.id, role: 'editor' as const, name: 'Eva', customRole: 'blog-editor' }
     expect(can(actor, 'collections.posts.update')).toBe(true)
     expect(can(actor, 'collections.posts.publish')).toBe(false)
-    expect(can(actor, 'pages.update')).toBe(false)
+    expect(can(actor, 'collections.pages.update')).toBe(false)
     // A plain editor keeps the defaults.
-    expect(can({ role: 'editor' }, 'pages.update')).toBe(true)
+    expect(can({ role: 'editor' }, 'collections.pages.update')).toBe(true)
     expect((await listCustomRoles(admin()))[0]!.users).toBe(1)
   })
 

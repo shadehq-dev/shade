@@ -1,30 +1,28 @@
-import { tables } from '../../../platform/db'
-import type { BlockTree } from '../../../blocks/types'
-import type { Entry, EntryVersion } from '../../entries/shared/entries'
-import { CreatePageInput, PageListQuery, PublishInput, RestoreVersionInput, SaveDraftInput, SavePageLanguageInput, UpdatePageMetaInput, type Page, type PageSeo, type PageSummary, type PageVersion, type PageVersionSummary, type PageWithDraft, type PublishedPage, type PublishedSlug, type PageSeoPatch } from '../shared/pages'
-import type { ListQuery, Paginated } from '../../../platform/common'
-import { and, asc, count, desc, eq, ilike, isNotNull, or, sql, type SQL } from 'drizzle-orm'
+import { and, asc, count, desc, eq, ilike, or, sql, type SQL } from 'drizzle-orm'
 import * as z from 'zod'
+import type { BlockTree } from '../../../blocks/types'
+import type { ListQuery, Paginated } from '../../../platform/common'
 import type { ServiceContext } from '../../../platform/context'
-import { conflict, notFound, parseInput, validation } from '../../../platform/errors'
-import { getCollection } from '../../entries/shared'
-import { toTranslation } from '../../entries/shared/translation'
-import { readLanguages } from '../../settings/server/settings'
+import { tables } from '../../../platform/db'
+import { conflict, isShadeError, parseInput, validation } from '../../../platform/errors'
+import { onCoreEvent } from '../../../platform/events'
 import { assertCan } from '../../../platform/permissions'
 import { likePattern, pageOf, toIso, toIsoOrNull } from '../../../platform/service-helpers'
-import { uncheckedEntries } from '../../entries/server/collections'
-import { recordAudit } from '../../audit/server/audit'
-import { clearRedirect, pagePath, putRedirect } from '../../redirects/server/redirects'
-import { followPublicPaths } from '../../redirects/server/paths'
+import { getCollection } from '../../entries/shared'
+import type { Entry, EntryVersion } from '../../entries/shared/entries'
+import { toTranslation } from '../../entries/shared/translation'
+import { createEntry, deleteEntry, getEntry, getEntryVersion, listEntryVersions, publishEntry, restoreEntryVersion, saveEntry, uncheckedEntries, unpublishEntry } from '../../entries/server/collections'
+import { registerSaveCheck } from '../../entries/server'
+import { readLanguages } from '../../settings/server/settings'
+import { CreatePageInput, PageListQuery, PublishInput, RestoreVersionInput, SaveDraftInput, SavePageLanguageInput, UpdatePageMetaInput, type Page, type PageSeo, type PageSummary, type PageVersion, type PageVersionSummary, type PageWithDraft, type PageSeoPatch } from '../shared/pages'
 import './hooks'
 
 /*
- * Pages are the built-in `pages` collection (shade/features/entries/shared/builtin/pages.ts). These functions
- * are typed facades over services/collections.ts for the page editor, the MCP tools and the public API:
- * they map `Entry` ↔ `Page` / `PageWithDraft` / `PageVersion` and add the page-specific rules documented on
- * each function. Permissions stay `pages.*` (not `collections.pages.*`): checked here first, then the
- * collection service is called through `uncheckedEntries` (no second permission check, no entry hooks: the
- * facade runs those itself with the caller's context).
+ * Pages are the built-in `pages` collection (shade/features/entries/shared/builtin/pages.ts), a collection like any
+ * other (cleanup step 4): permissions `collections.pages.*`, written through the collection service, its rules
+ * registered as save checks so every route keeps them. These functions are typed views for the page editor and the
+ * MCP tools: they map `Entry` ↔ `Page` / `PageWithDraft` / `PageVersion`. Page hooks (`onPageSave`, `onPublish`,
+ * `onUnpublish`, `onPageDelete`) are passed on from entries' core events, whichever route made the change.
  *
  * Versioning model (same as every collection with drafts)
  * - The `pages` row is the working copy; each save also inserts an immutable `pages_versions` snapshot and
@@ -114,13 +112,13 @@ const SORTS = { title: tables.pages.title, slug: tables.pages.slug, updatedAt: t
 
 /**
  * Lists pages for the admin table.
- * - Permission: `pages.read`.
+ * - Permission: `collections.pages.read`.
  * - Filters: `status`, `hasUnpublishedChanges`, `search` (title or slug, ILIKE).
  * - Sort: `sort` ∈ title | slug | updatedAt (default updatedAt), `order`. Paginated.
  * - Includes `hasUnpublishedChanges` per row (computed in SQL).
  */
 export async function listPages(ctx: ServiceContext, query: PageListOptions): Promise<Paginated<PageSummary>> {
-  assertCan(ctx.actor, 'pages.read')
+  assertCan(ctx.actor, 'collections.pages.read')
   const parsed = parseInput(ParsedPageListQuery, query)
   const p = tables.pages
   const unpublished = sql<boolean>`(${p.latestVersionId} is not null and ${p.latestVersionId} is distinct from ${p.publishedVersionId})`
@@ -161,55 +159,75 @@ export async function listPages(ctx: ServiceContext, query: PageListOptions): Pr
 
 /**
  * Loads a page for the editor with its latest version as `draft`.
- * - Permission: `pages.read`. NOT_FOUND for unknown id.
+ * - Permission: `collections.pages.read`. NOT_FOUND for unknown id.
  * - `draft` = the version at `latest_version_id` (with author name), or `null`.
  */
 export async function getPage(ctx: ServiceContext, id: string): Promise<PageWithDraft> {
-  assertCan(ctx.actor, 'pages.read')
-  return withDraft(ctx, await uncheckedEntries.get(ctx, PAGES, id))
+  return withDraft(ctx, await getEntry(ctx, PAGES, id))
 }
 
-/**
- * Creates a page with an initial version.
- * - Permission: `pages.create`. Validated with `CreatePageInput`; content goes through `validateBlockTree`
- *   (by the collection service). CONFLICT when the slug is taken.
- * - SEO = defaults merged with `input.seo`. Status `draft`. Note "Created". Audited by the collection service.
- * - Hooks `onEntrySave` and `onPageSave` after commit.
- */
+// ─── the page rules (decision 0048: registered with the collection, so every route keeps them) ──────────────────
+
 /** Paths the site uses itself: a page there would never be shown. */
 const RESERVED_SLUGS = new Set(['account', 'preview', 'pagefind', '_astro', '_server-islands'])
 
-function assertSlugFree(slug: string | undefined): void {
-  if (slug && RESERVED_SLUGS.has(slug.split('/')[0]!)) throw validation('Invalid input', [{ path: 'slug', message: `"${slug.split('/')[0]}" is used by the site itself` }])
+registerSaveCheck(PAGES, async (_tx, { data }) => {
+  const first = typeof data.slug === 'string' ? data.slug.split('/')[0]! : ''
+  return first && RESERVED_SLUGS.has(first) ? [{ path: 'slug', message: `"${first}" is used by the site itself` }] : []
+})
+
+/**
+ * An item template is for a collection with item pages (VALIDATION otherwise), and each collection has one
+ * template (CONFLICT when another page already is).
+ */
+registerSaveCheck(PAGES, async (tx, { id, data }) => {
+  const collection = typeof data.templateFor === 'string' && data.templateFor ? data.templateFor : null
+  if (!collection) return []
+  if (!getCollection(collection)?.itemPages) return [{ path: 'templateFor', message: `"${collection}" has no item pages` }]
+  const [other] = await tx.select({ id: tables.pages.id, title: tables.pages.title }).from(tables.pages)
+    .where(and(eq(tables.pages.templateFor, collection), id ? sql`${tables.pages.id} <> ${id}` : undefined)).limit(1)
+  if (other) throw conflict(`"${other.title}" is already the template for these items`)
+  return []
+})
+
+/** The rules' issues under the page API's own field names (`slug`, `template.collection`), as the editor shows them. */
+async function asPageInput<T>(write: Promise<T>): Promise<T> {
+  try {
+    return await write
+  } catch (error) {
+    if (!isShadeError(error) || error.code !== 'VALIDATION' || !error.issues) throw error
+    const paths: Record<string, string> = { 'data.slug': 'slug', 'data.templateFor': 'template.collection' }
+    throw validation(error.message, error.issues.map(issue => ({ ...issue, path: paths[issue.path] ?? issue.path })))
+  }
 }
 
+// ─── writes ──────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Creates a page with an initial version.
+ * - Permission: `collections.pages.create`. Validated with `CreatePageInput`; content goes through
+ *   `validateBlockTree` (by the collection service). CONFLICT when the slug is taken; VALIDATION for a path the site
+ *   uses itself (the page rules above).
+ * - SEO = defaults merged with `input.seo`. Status `draft`. Note "Created". Audited by the collection service.
+ */
 export async function createPage(ctx: ServiceContext, input: z.input<typeof CreatePageInput>): Promise<PageWithDraft> {
-  assertCan(ctx.actor, 'pages.create')
   const { title, slug, seo, content } = parseInput(CreatePageInput, input)
-  assertSlugFree(slug)
-  const entry = await uncheckedEntries.create(ctx, PAGES, { data: { title, slug, seo: fromSeo(seo), content } })
-  const page = await withDraft(ctx, entry)
-  await ctx.hooks.run(ctx, 'onEntrySave', { collection: PAGES, entry })
-  if (page.draft) await ctx.hooks.run(ctx, 'onPageSave', { page, version: page.draft })
-  return page
+  return withDraft(ctx, await asPageInput(createEntry(ctx, PAGES, { data: { title, slug, seo: fromSeo(seo), content } })))
 }
 
 /**
- * Updates title, slug or SEO.
- * - Permission: `pages.update`. NOT_FOUND / CONFLICT (slug taken).
+ * Updates title, slug, SEO or the item template.
+ * - Permission: `collections.pages.update`. NOT_FOUND / CONFLICT (slug taken, template taken).
  * - `seo` is merged into the existing SEO object.
  * - Saved as a new version (note "Updated page settings"). When the page was live without other pending changes,
- *   that version is published right away (with its deploy), so the live site follows; otherwise the change goes
- *   live with the next publish. A changed slug of a published page is recorded in the audit (`previousSlug`), and
- *   once live, its old path redirects to the new one.
+ *   that version is published right away (`collections.pages.publish`, with its deploy), so the live site follows;
+ *   otherwise the change goes live with the next publish. Once live, a moved page's old path redirects to the new
+ *   one (the moved-address check on `entry.published`).
  */
 export async function updatePageMeta(ctx: ServiceContext, id: string, input: z.input<typeof UpdatePageMetaInput>): Promise<Page> {
-  assertCan(ctx.actor, 'pages.update')
   const changes = parseInput(UpdatePageMetaInput, input)
-  const current = await uncheckedEntries.get(ctx, PAGES, id)
+  const current = await getEntry(ctx, PAGES, id)
   const data = current.data as unknown as PageData
-  assertSlugFree(changes.slug)
-  if (changes.template) await assertTemplateFree(ctx, current.id, changes.template.collection)
   const next: PageData = {
     ...data,
     title: changes.title ?? data.title,
@@ -218,156 +236,84 @@ export async function updatePageMeta(ctx: ServiceContext, id: string, input: z.i
     ...(changes.template !== undefined ? { templateFor: changes.template?.collection ?? null, itemPath: changes.template?.path ?? null } : {})
   }
   const liveAndClean = current.meta.status === 'published' && !current.meta.hasUnpublishedChanges
-  let saved = await uncheckedEntries.save(ctx, PAGES, current.id, {
+  let saved = await asPageInput(saveEntry(ctx, PAGES, current.id, {
     data: next as unknown as Record<string, unknown>,
     baseVersionId: current.meta.latestVersionId,
     note: data.slug !== next.slug && current.meta.status === 'published' ? `Updated page settings (slug was "${data.slug}")` : 'Updated page settings'
-  })
+  }))
   if (saved.meta.latestVersionId === current.meta.latestVersionId) return toPage(saved)
-  if (liveAndClean) {
-    assertCan(ctx.actor, 'pages.publish')
-    const previousSlug = await liveSlug(ctx, current)
-    saved = await uncheckedEntries.publish(ctx, PAGES, current.id, { versionId: saved.meta.latestVersionId! })
-    await followRename(ctx, toPage(saved), previousSlug)
-    await followPublicPaths(ctx)
-  }
-  await ctx.hooks.run(ctx, 'onEntrySave', { collection: PAGES, entry: saved })
+  if (liveAndClean) saved = await publishEntry(ctx, PAGES, current.id, { versionId: saved.meta.latestVersionId! })
   return toPage(saved)
 }
 
 /**
- * An item template is for a collection with item pages (VALIDATION otherwise), and each collection has one
- * template (CONFLICT when another page already is).
- */
-async function assertTemplateFree(ctx: ServiceContext, pageId: string, collection: string): Promise<void> {
-  if (!getCollection(collection)?.itemPages) {
-    throw validation('Invalid input', [{ path: 'template.collection', message: `"${collection}" has no item pages` }])
-  }
-  const [other] = await ctx.db.select({ id: tables.pages.id, title: tables.pages.title }).from(tables.pages)
-    .where(and(eq(tables.pages.templateFor, collection), sql`${tables.pages.id} <> ${pageId}`)).limit(1)
-  if (other) throw conflict(`"${other.title}" is already the template for these items`)
-}
-
-/** The slug a page has on the live site, or null when it is not published. */
-async function liveSlug(ctx: ServiceContext, entry: Entry): Promise<string | null> {
-  if (!entry.meta.publishedVersionId) return null
-  return ((await uncheckedEntries.getVersion(ctx, PAGES, entry.id, entry.meta.publishedVersionId)).data.slug as string | null) ?? ''
-}
-
-/**
- * After a page went live at `slug`: its path keeps no redirect, and when it was live at another path before,
- * that path redirects to the new one (301, decision 0012).
- */
-async function followRename(ctx: ServiceContext, page: Page, previousSlug: string | null): Promise<void> {
-  await ctx.db.transaction(async (tx) => {
-    const path = pagePath(page.slug)
-    await clearRedirect(tx, path)
-    if (previousSlug === null || previousSlug === page.slug) return
-    const from = pagePath(previousSlug)
-    const redirect = await putRedirect(tx, ctx, { from, to: path, status: 301, source: 'page', note: page.title })
-    await recordAudit(tx, ctx, { action: 'redirects.manage', targetType: 'redirect', targetId: redirect.id, summary: `Redirected ${from} to ${path} (page renamed)`, meta: { pageId: page.id } })
-  })
-}
-
-/**
  * Saves the editor's content as a new version.
- * - Permission: `pages.update`. Validated with `SaveDraftInput`; the collection service runs `validateBlockTree`.
+ * - Permission: `collections.pages.update`. Validated with `SaveDraftInput`; the collection service runs
+ *   `validateBlockTree`.
  * - CONFLICT "This page was changed by someone else…" when `latest_version_id` ≠ `input.baseVersionId`.
  * - Unchanged content → the latest version is returned without inserting (autosave must not flood history).
  * - Never touches the published version: the live site is unaffected. Audited by the collection service
  *   (with the version id, so AI edits are traceable).
- * - After commit (when a version was inserted): hooks `onEntrySave` and `onPageSave`.
  */
 export async function saveDraft(ctx: ServiceContext, id: string, input: z.input<typeof SaveDraftInput>): Promise<PageVersion> {
-  assertCan(ctx.actor, 'pages.update')
   const { content, baseVersionId, note } = parseInput(SaveDraftInput, input)
-  const current = await uncheckedEntries.get(ctx, PAGES, id)
-  const saved = await uncheckedEntries.save(ctx, PAGES, current.id, {
+  const current = await getEntry(ctx, PAGES, id)
+  const saved = await saveEntry(ctx, PAGES, current.id, {
     data: { ...current.data, content },
     baseVersionId,
     ...(note ? { note } : {})
   })
-  const version = toVersion(await uncheckedEntries.getVersion(ctx, PAGES, saved.id, saved.meta.latestVersionId!))
-  if (saved.meta.latestVersionId !== current.meta.latestVersionId) {
-    await ctx.hooks.run(ctx, 'onEntrySave', { collection: PAGES, entry: saved })
-    await ctx.hooks.run(ctx, 'onPageSave', { page: toPage(saved), version })
-  }
-  return version
+  return toVersion(await uncheckedEntries.getVersion(ctx, PAGES, saved.id, saved.meta.latestVersionId!))
 }
 
 /**
  * Saves the text of another language (decision 0015; the editor's language autosave).
- * - Permission: `pages.update` (editors don't write pages through the generic collection routes).
- * - The entries service's language save: only translatable fields, the same conflict guard as `saveDraft`.
- * - After a new version: hook `onEntrySave`.
+ * - Permission: `collections.pages.update`. The entries service's language save: only translatable fields, the
+ *   same conflict guard as `saveDraft`.
  */
 export async function savePageLanguage(ctx: ServiceContext, id: string, input: z.input<typeof SavePageLanguageInput>): Promise<Entry> {
-  assertCan(ctx.actor, 'pages.update')
-  const parsed = parseInput(SavePageLanguageInput, input)
-  const saved = await uncheckedEntries.save(ctx, PAGES, id, parsed)
-  if (saved.meta.latestVersionId !== parsed.baseVersionId) await ctx.hooks.run(ctx, 'onEntrySave', { collection: PAGES, entry: saved })
-  return saved
+  return saveEntry(ctx, PAGES, id, parseInput(SavePageLanguageInput, input))
 }
 
 /**
  * Publishes a version (default: latest).
- * - Permission: `pages.publish`. NOT_FOUND for unknown page or a `versionId` of another page.
+ * - Permission: `collections.pages.publish`. NOT_FOUND for unknown page or a `versionId` of another page.
  * - The collection service re-validates the version (blocks, required fields), checks every reference and the
  *   alt-text rule, sets `published_version_id`/`status`/`published_at`, audits and requests the deploy.
- * - A new slug for a page that was live redirects its old path to the new one (301, decision 0012); a path that
- *   is a page again loses its redirect. So do translated slugs and item addresses that moved (`followPublicPaths`).
- * - After commit: hooks `onEntryPublish` and `onPublish`.
+ * - A page whose path changed redirects from its old path (301, decision 0012), in every language; a path that is
+ *   a page again loses its redirect (the moved-address check on `entry.published`).
  */
 export async function publishPage(ctx: ServiceContext, id: string, input: z.input<typeof PublishInput>): Promise<Page> {
-  assertCan(ctx.actor, 'pages.publish')
   const { versionId, note } = parseInput(PublishInput, input)
-  const previousSlug = await liveSlug(ctx, await uncheckedEntries.get(ctx, PAGES, id))
   // The note goes with the publish entry in the audit log (decision 18).
-  const entry = await uncheckedEntries.publish(ctx, PAGES, id, { ...(versionId ? { versionId } : {}), ...(note ? { note } : {}) })
-  const page = toPage(entry)
-  const version = toVersion(await uncheckedEntries.getVersion(ctx, PAGES, entry.id, entry.meta.publishedVersionId!))
-  await followRename(ctx, page, previousSlug)
-  await followPublicPaths(ctx)
-  await ctx.hooks.run(ctx, 'onEntryPublish', { collection: PAGES, entry })
-  await ctx.hooks.run(ctx, 'onPublish', { page, version })
-  return page
+  return toPage(await publishEntry(ctx, PAGES, id, { ...(versionId ? { versionId } : {}), ...(note ? { note } : {}) }))
 }
 
 /**
  * Takes a page off the site. Versions are kept.
- * - Permission: `pages.publish`. NOT_FOUND. Idempotent: a page that is not published is returned unchanged
- *   (no deploy, no audit, no hooks).
+ * - Permission: `collections.pages.publish`. NOT_FOUND. Idempotent: a page that is not published is returned
+ *   unchanged (no deploy, no audit, no hooks).
  */
 export async function unpublishPage(ctx: ServiceContext, id: string): Promise<Page> {
-  assertCan(ctx.actor, 'pages.publish')
-  const before = await uncheckedEntries.get(ctx, PAGES, id)
-  const entry = await uncheckedEntries.unpublish(ctx, PAGES, before.id)
-  const page = toPage(entry)
-  if (before.meta.status === 'published') {
-    await ctx.hooks.run(ctx, 'onEntryUnpublish', { collection: PAGES, entry })
-    await ctx.hooks.run(ctx, 'onUnpublish', { page })
-  }
-  return page
+  return toPage(await unpublishEntry(ctx, PAGES, id))
 }
 
 /**
  * Deletes a page and (by cascade) all its versions.
- * - Permission: `pages.delete`. NOT_FOUND.
- * - CONFLICT when other pages, the navigation or the footer link to it (fields or block trees, in latest or published content),
- *   listing them — checked by the collection service, which also audits and deploys when it was published.
- * - After commit: hooks `onEntryDelete` and `onPageDelete`.
+ * - Permission: `collections.pages.delete`. NOT_FOUND.
+ * - CONFLICT when other pages, the navigation or the footer link to it (fields or block trees, in latest or
+ *   published content), listing them — checked by the collection service, which also audits and deploys when it
+ *   was published.
  */
 export async function deletePage(ctx: ServiceContext, id: string): Promise<void> {
-  assertCan(ctx.actor, 'pages.delete')
-  const page = toPage(await uncheckedEntries.get(ctx, PAGES, id))
-  await uncheckedEntries.remove(ctx, PAGES, page.id)
-  await ctx.hooks.run(ctx, 'onEntryDelete', { collection: PAGES, id: page.id })
-  await ctx.hooks.run(ctx, 'onPageDelete', { pageId: page.id, slug: page.slug, title: page.title })
+  await deleteEntry(ctx, PAGES, id)
 }
+
+// ─── versions ────────────────────────────────────────────────────────────────────────────────────
 
 /**
  * Version history, newest first, without content.
- * - Permission: `pages.read`. NOT_FOUND for unknown page. Paginated with `query`.
+ * - Permission: `collections.pages.read`. NOT_FOUND for unknown page. Paginated with `query`.
  * - `isPublished` marks the currently published version. Author names joined.
  */
 export async function listPageVersions(
@@ -375,8 +321,7 @@ export async function listPageVersions(
   pageId: string,
   query: z.input<typeof ListQuery>
 ): Promise<Paginated<PageVersionSummary>> {
-  assertCan(ctx.actor, 'pages.read')
-  const result = await uncheckedEntries.listVersions(ctx, PAGES, pageId, query)
+  const result = await listEntryVersions(ctx, PAGES, pageId, query)
   return {
     ...result,
     items: result.items.map(version => ({
@@ -393,17 +338,16 @@ export async function listPageVersions(
 
 /**
  * One version with content (history preview and comparison, AI change review).
- * - Permission: `pages.read`. NOT_FOUND unless the version belongs to `pageId`.
+ * - Permission: `collections.pages.read`. NOT_FOUND unless the version belongs to `pageId`.
  * - `locale`: block text in that language (falling back where it is not translated); default language without it.
  */
 export async function getPageVersion(ctx: ServiceContext, pageId: string, versionId: string, options: { locale?: string } = {}): Promise<PageVersion> {
-  assertCan(ctx.actor, 'pages.read')
-  return toVersion(await uncheckedEntries.getVersionIn(ctx, PAGES, pageId, versionId, options.locale))
+  return toVersion(await getEntryVersion(ctx, PAGES, pageId, versionId, options))
 }
 
 /**
  * Restores an old version by **copying** it into a new version (history is never rewritten).
- * - Permission: `pages.update`. NOT_FOUND unless the version belongs to `pageId`.
+ * - Permission: `collections.pages.update`. NOT_FOUND unless the version belongs to `pageId`.
  * - Same CONFLICT guard as `saveDraft` with `input.baseVersionId`. Re-validated against today's blocks.
  * - Note `Restored from <date> (<author>)`; `latest_version_id` moves. Does not publish. Audited with `restoredFrom`.
  */
@@ -413,91 +357,36 @@ export async function restorePageVersion(
   versionId: string,
   input: z.input<typeof RestoreVersionInput>
 ): Promise<PageVersion> {
-  assertCan(ctx.actor, 'pages.update')
   const { baseVersionId } = parseInput(RestoreVersionInput, input)
-  const entry = await uncheckedEntries.restore(ctx, PAGES, pageId, versionId, { baseVersionId })
-  const version = toVersion(await uncheckedEntries.getVersion(ctx, PAGES, entry.id, entry.meta.latestVersionId!))
-  await ctx.hooks.run(ctx, 'onEntrySave', { collection: PAGES, entry })
-  await ctx.hooks.run(ctx, 'onPageSave', { page: toPage(entry), version })
-  return version
+  const entry = await restoreEntryVersion(ctx, PAGES, pageId, versionId, { baseVersionId })
+  return toVersion(await uncheckedEntries.getVersion(ctx, PAGES, entry.id, entry.meta.latestVersionId!))
 }
 
-/** Published pages joined with their published version (slug, title, SEO and content as they are live). */
-function publishedQuery(ctx: ServiceContext) {
-  return ctx.db
-    .select({ page: tables.pages, version: tables.pagesVersions })
-    .from(tables.pages)
-    .innerJoin(tables.pagesVersions, eq(tables.pages.publishedVersionId, tables.pagesVersions.id))
-}
-
-/**
- * Slugs of all published pages, for the site's `getStaticPaths` and the sitemap — as they are live (the
- * published version's slug, not a pending rename).
- * - Permission: `pages.read` (the public read token's user has it). `noindex` filtering is the sitemap's job.
- */
-export async function listPublishedSlugs(ctx: ServiceContext): Promise<PublishedSlug[]> {
-  assertCan(ctx.actor, 'pages.read')
-  const rows = await publishedQuery(ctx)
-    .where(and(isNotNull(tables.pages.publishedVersionId), isNotNull(tables.pagesVersions.slug)))
-    .orderBy(asc(tables.pagesVersions.slug))
-  return rows.map(({ page, version }) => ({
-    slug: version.slug ?? '',
-    publishedAt: toIso(page.publishedAt ?? page.updatedAt),
-    updatedAt: toIso(version.versionCreatedAt)
-  }))
-}
-
-/**
- * The published version of a page by slug (`""` = home).
- * - Permission: `pages.read`.
- * - NOT_FOUND when no published page has the slug. Never falls back to a draft: slug, title, SEO and content
- *   all come from the published version.
- */
-export async function getPublishedPage(ctx: ServiceContext, slug: string): Promise<PublishedPage> {
-  assertCan(ctx.actor, 'pages.read')
-  const [row] = await publishedQuery(ctx).where(eq(tables.pagesVersions.slug, slug)).limit(1)
-  if (!row) throw notFound('Page not found')
-  const { page, version } = row
-  return {
-    id: page.id,
-    slug: version.slug ?? '',
-    title: version.title ?? '',
-    seo: toSeo({
-      title: version.seoTitle,
-      description: version.seoDescription,
-      image: version.seoImageId ? { mediaId: version.seoImageId } : null,
-      noindex: version.seoNoindex,
-      canonical: version.seoCanonical
-    }),
-    content: version.content,
-    publishedAt: toIso(page.publishedAt ?? version.versionCreatedAt)
-  }
-}
+// ─── languages ───────────────────────────────────────────────────────────────────────────────────
 
 /** A page draft's content in another language, with the paths of text that still shows the default language's. */
 export async function getPageDraftIn(ctx: ServiceContext, id: string, locale: string): Promise<{ content: BlockTree, missing: string[] }> {
-  assertCan(ctx.actor, 'pages.read')
-  const entry = await uncheckedEntries.get(ctx, PAGES, id, { locale })
+  const entry = await getEntry(ctx, PAGES, id, { locale })
   return { content: (entry.data.content as BlockTree | null) ?? [], missing: entry.meta.missing ?? [] }
 }
 
 /**
  * Translates the text of one block in a page draft (decision 0015; the AI's `translate_block`). Permission
- * `pages.update`. Only text props (strings, and repeater items' texts) are taken; the other languages and blocks
- * keep their translations. VALIDATION for the default language, an unknown language or block; CONFLICT when the
- * page changed since it was read (`baseVersionId`).
+ * `collections.pages.update`. Only text props (strings, and repeater items' texts) are taken; the other languages
+ * and blocks keep their translations. VALIDATION for the default language, an unknown language or block; CONFLICT
+ * when the page changed since it was read (`baseVersionId`).
  */
 export async function translatePageBlock(
   ctx: ServiceContext,
   id: string,
   input: { locale: string, blockId: string, props: Record<string, unknown>, baseVersionId?: string | null, note?: string }
 ): Promise<PageVersion> {
-  assertCan(ctx.actor, 'pages.update')
+  assertCan(ctx.actor, 'collections.pages.update')
   const languages = await readLanguages(ctx.db)
   if (input.locale === languages.default || !languages.others.some(other => other.code === input.locale)) {
     throw validation('Invalid input', [{ path: 'locale', message: 'One of the site\'s other languages' }])
   }
-  const entry = await uncheckedEntries.get(ctx, PAGES, id, { locale: input.locale })
+  const entry = await getEntry(ctx, PAGES, id, { locale: input.locale })
   const loaded = structuredClone(entry.data)
   const data = structuredClone(entry.data)
   let found = false
@@ -515,7 +404,7 @@ export async function translatePageBlock(
   walk((data.content as BlockTree | null) ?? [])
   if (!found) throw validation('Invalid input', [{ path: 'blockId', message: 'No such block on this page' }])
   const fields = getCollection(PAGES)?.fields ?? []
-  const saved = await uncheckedEntries.save(ctx, PAGES, id, {
+  const saved = await saveEntry(ctx, PAGES, id, {
     data: toTranslation(fields, data, loaded, new Set(entry.meta.missing ?? [])),
     baseVersionId: input.baseVersionId === undefined ? entry.meta.latestVersionId ?? null : input.baseVersionId,
     locale: input.locale,
@@ -523,3 +412,23 @@ export async function translatePageBlock(
   })
   return toVersion(await uncheckedEntries.getVersionIn(ctx, PAGES, id, saved.meta.latestVersionId!, input.locale))
 }
+
+// ─── page hooks (decision 0048: entries says what happened; pages passes it on to plugins as page hooks) ──────────
+
+onCoreEvent('entry.saved', async (ctx, { collection, entry }) => {
+  if (collection !== PAGES || entry.meta.locale || !entry.meta.latestVersionId) return
+  await ctx.hooks.run(ctx, 'onPageSave', { page: toPage(entry), version: toVersion(await uncheckedEntries.getVersion(ctx, PAGES, entry.id, entry.meta.latestVersionId)) })
+})
+
+onCoreEvent('entry.published', async (ctx, { collection, entry }) => {
+  if (collection !== PAGES) return
+  await ctx.hooks.run(ctx, 'onPublish', { page: toPage(entry), version: toVersion(await uncheckedEntries.getVersion(ctx, PAGES, entry.id, entry.meta.publishedVersionId!)) })
+})
+
+onCoreEvent('entry.unpublished', async (ctx, { collection, entry }) => {
+  if (collection === PAGES) await ctx.hooks.run(ctx, 'onUnpublish', { page: toPage(entry) })
+})
+
+onCoreEvent('entry.deleted', async (ctx, { collection, id, data }) => {
+  if (collection === PAGES) await ctx.hooks.run(ctx, 'onPageDelete', { pageId: id, slug: String(data.slug ?? ''), title: String(data.title ?? '') })
+})

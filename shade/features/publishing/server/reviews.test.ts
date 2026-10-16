@@ -30,7 +30,7 @@ describe.skipIf(!TEST_DATABASE_URL)('review workflows', () => {
     registerCollections(builtinCollections)
     registerCollectionActions(builtinCollections)
     // A writer role: may edit pages, not publish them (decision 0036).
-    setCustomRoles([{ key: 'writer', actions: ['pages.read', 'pages.create', 'pages.update', 'media.read'] }])
+    setCustomRoles([{ key: 'writer', actions: ['site.read', 'collections.pages.read', 'collections.pages.create', 'collections.pages.update', 'media.read'] }])
   })
   afterAll(() => {
     clearCollections()
@@ -38,7 +38,7 @@ describe.skipIf(!TEST_DATABASE_URL)('review workflows', () => {
   })
   beforeEach(async () => {
     test = await createTestDatabase()
-    await test.db.insert(tables.customRoles).values({ key: 'writer', name: 'Writer', actions: ['pages.read', 'pages.create', 'pages.update', 'media.read'] })
+    await test.db.insert(tables.customRoles).values({ key: 'writer', name: 'Writer', actions: ['site.read', 'collections.pages.read', 'collections.pages.create', 'collections.pages.update', 'media.read'] })
     writer = await createUser(system(), { email: 'wendy@example.test', name: 'Wendy', role: 'editor', customRole: 'writer' })
     reviewer = await createUser(system(), { email: 'rita@example.test', name: 'Rita', role: 'editor' })
     bot = await createUser(system(), { email: 'bot@example.test', name: 'Bot', role: 'ai' })

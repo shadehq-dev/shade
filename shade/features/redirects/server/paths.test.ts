@@ -11,6 +11,8 @@ import { createEntry, getEntry, publishEntry, saveEntry, unpublishEntry } from '
 import { createLocalStorage } from '../../media/server/storage'
 import { createPage, publishPage, updatePageMeta } from '../../pages/server/pages'
 import { listPublicRedirects } from './redirects'
+// Moved addresses redirect through the moved-address check, which listens to entries (loaded by the API's core entry).
+import './paths'
 
 describe.skipIf(!TEST_DATABASE_URL)('redirects for moved addresses', () => {
   let test: TestDatabase

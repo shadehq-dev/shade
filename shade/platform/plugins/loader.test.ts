@@ -92,7 +92,7 @@ describe('validatePlugin', () => {
   it('rejects safe-for-ai MCP tools whose action is not granted to ai or is forbidden', () => {
     expect(() => validatePlugin(testPlugin('my-shop', { mcp: { tools: [tool('my_shop_manage', 'my-shop.items.manage', false)] } })))
       .toThrow(/not granted to ai/)
-    expect(() => validatePlugin(testPlugin('my-shop', { mcp: { tools: [tool('my_shop_publish', 'pages.publish', false)] } })))
+    expect(() => validatePlugin(testPlugin('my-shop', { mcp: { tools: [tool('my_shop_publish', 'collections.pages.publish', false)] } })))
       .toThrow(/never allowed over MCP/)
     expect(() => validatePlugin(testPlugin('my-shop', { mcp: { tools: [tool('list_pages', 'my-shop.items.read')] } })))
       .toThrow(/must start with "my_shop_"/)

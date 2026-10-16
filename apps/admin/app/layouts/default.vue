@@ -19,12 +19,12 @@ interface SidebarLink extends NavigationMenuItem {
 /** Content work: what editors use every day. */
 const content = (): SidebarLink[] => [
   { label: t('app.nav.dashboard'), icon: 'i-lucide-house', to: '/', exact: true },
-  { label: t('app.nav.pages'), icon: 'i-lucide-file-text', to: '/pages', requires: 'pages.read' },
+  { label: t('app.nav.pages'), icon: 'i-lucide-file-text', to: '/pages', requires: 'collections.pages.read' },
   { label: t('app.nav.media'), icon: 'i-lucide-image', to: '/media', requires: 'media.read' },
   { label: t('app.nav.redirects'), icon: 'i-lucide-signpost', to: '/redirects', requires: 'redirects.read' },
   { label: t('app.nav.formSubmissions'), icon: 'i-lucide-inbox', to: '/form-submissions', requires: 'collections.forms.read' },
-  { label: t('app.nav.analytics'), icon: 'i-lucide-chart-column', to: '/analytics', requires: 'pages.read' },
-  { label: t('app.nav.reviews'), icon: 'i-lucide-list-checks', to: '/reviews', requires: 'pages.read' },
+  { label: t('app.nav.analytics'), icon: 'i-lucide-chart-column', to: '/analytics', requires: 'site.read' },
+  { label: t('app.nav.reviews'), icon: 'i-lucide-list-checks', to: '/reviews', requires: 'site.read' },
   { label: t('app.nav.releases'), icon: 'i-lucide-package', to: '/releases', requires: 'releases.read' }
 ]
 
@@ -62,7 +62,7 @@ const pluginPageLinks = (): SidebarLink[] => pluginPages.value.map(page => ({
   requires: 'plugins.manage'
 }))
 
-const aiChanges = (): SidebarLink => ({ label: t('app.nav.aiChanges'), icon: 'i-lucide-sparkles', to: '/ai-changes', requires: 'pages.read' })
+const aiChanges = (): SidebarLink => ({ label: t('app.nav.aiChanges'), icon: 'i-lucide-sparkles', to: '/ai-changes', requires: 'site.read' })
 
 function visible(items: SidebarLink[]): NavigationMenuItem[] {
   return items
@@ -90,7 +90,7 @@ const badges = ref<Record<string, number>>({})
 const coreBadges: { to: string, badge: string, requires: Action }[] = [
   { to: '/form-submissions', badge: '/api/forms/submissions/unread-count', requires: 'collections.forms.read' as Action },
   // What waits for the reviewer (decision 0037).
-  { to: '/reviews', badge: '/api/reviews/count', requires: 'pages.read' as Action }
+  { to: '/reviews', badge: '/api/reviews/count', requires: 'site.read' as Action }
 ]
 async function loadBadges() {
   const entries = [...coreBadges, ...pluginSidebar.value.filter(entry => entry.badge).map(entry => ({ to: entry.to, badge: entry.badge!, requires: entry.requires as Action }))]

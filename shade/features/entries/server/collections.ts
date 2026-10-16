@@ -22,6 +22,7 @@ import { column, resolveModel, type Model, type Side } from './model'
 import { orderSql, searchSql, whereSql } from './filters'
 import { altTextIssues, collectReferences, findPageLinks, findReferrers, missingReferenceIssues, titleOf } from './refs'
 import { publishCheckIssues } from './publish-checks'
+import { saveCheckIssues } from './save-checks'
 import { emitCoreEvent } from '../../../platform/events'
 import { getPublicMedia } from '../../media/server'
 import { publicLanguage } from '../../settings/server'
@@ -426,6 +427,7 @@ async function create(ctx: ServiceContext, model: Model, input: z.input<typeof C
   const data = validateData(model, raw, model.drafts ? 'draft' : 'publish')
 
   const entry = await ctx.db.transaction(async (tx) => {
+    await assertSaveChecks(tx, model, null, data)
     await assertReferencesExist(tx, model, data)
     const { key, versionId } = await writeEntry(tx, ctx, model, null, data, note ?? 'Created')
     await recordAudit(tx, ctx, {
@@ -437,9 +439,16 @@ async function create(ctx: ServiceContext, model: Model, input: z.input<typeof C
     })
     return (await readEntry(tx, model, key))!
   })
+  await emitCoreEvent(ctx, 'entry.saved', { collection: slug, entry })
   if (hooks) await ctx.hooks.run(ctx, 'onEntrySave', { collection: slug, entry })
   if (!model.drafts && model.config.publicApi) ctx.deploy.request(deployReason(model, 'create', titleOf(model, entry.data)), ctx.actor?.id)
   return entry
+}
+
+/** The collection owner's save checks (`save-checks.ts`): VALIDATION with their issues under `data.`. */
+async function assertSaveChecks(tx: DbOrTx, model: Model, key: Key | null, data: Data): Promise<void> {
+  const issues = await saveCheckIssues(tx, model.slug, { id: key === null ? null : String(key), data })
+  if (issues.length) throw validation('Invalid input', issues.map(issue => ({ path: issue.path ? `data.${issue.path}` : 'data', message: issue.message })))
 }
 
 /**
@@ -506,6 +515,7 @@ async function saveLanguage(ctx: ServiceContext, model: Model, key: Key, locale:
     }
     return (await readEntry(tx, model, key, locale))!
   })
+  if (changed) await emitCoreEvent(ctx, 'entry.saved', { collection: model.slug, entry: withLanguageMeta(entry) })
   if (changed && hooks) await ctx.hooks.run(ctx, 'onEntrySave', { collection: model.slug, entry: withLanguageMeta(entry) })
   return withLanguageMeta(entry)
 }
@@ -538,6 +548,7 @@ async function saveData(
       const sameText = !translations || stable((await loadTranslations(tx, model.main, model.fields, [row]))[0] ?? {}) === stable(translations)
       if (stable(current) === stable(data) && sameText) return toEntry(model, row, current!)
     }
+    await assertSaveChecks(tx, model, row ? key : null, data)
     await assertReferencesExist(tx, model, data)
     const { versionId } = await writeEntry(tx, ctx, model, row ? key : model.singleton ? key : null, data, note, translations)
     changed = true
@@ -551,6 +562,7 @@ async function saveData(
     return (await readEntry(tx, model, key))!
   })
   if (changed) {
+    await emitCoreEvent(ctx, 'entry.saved', { collection: model.slug, entry })
     if (hooks) await ctx.hooks.run(ctx, 'onEntrySave', { collection: model.slug, entry })
     if (!model.drafts && model.config.publicApi) ctx.deploy.request(deployReason(model, 'update', titleOf(model, entry.data)), ctx.actor?.id)
   }
@@ -674,6 +686,7 @@ async function remove(ctx: ServiceContext, model: Model, id: string, hooks: bool
 
   let wasLive = false
   let title = ''
+  let last: Data = {}
   await ctx.db.transaction(async (tx) => {
     const row = await lockRow(tx, model, key)
     if (!row) throw notFound(`${model.config.labels.singular} not found`)
@@ -682,6 +695,7 @@ async function remove(ctx: ServiceContext, model: Model, id: string, hooks: bool
       throw conflict(`This ${model.config.labels.singular.toLowerCase()} is still used by ${referrers.join(', ')}. Remove those references first.`)
     }
     const [data] = await loadData(tx, model.main, model.fields, [row])
+    last = data!
     title = titleOf(model, data!)
     wasLive = model.drafts ? !!row.publishedVersionId : true
     await tx.delete(model.main.table).where(eq(idColumn(model), key))
@@ -696,7 +710,7 @@ async function remove(ctx: ServiceContext, model: Model, id: string, hooks: bool
     })
   })
   if (wasLive && model.config.publicApi) ctx.deploy.request(deployReason(model, 'delete', title), ctx.actor?.id)
-  await emitCoreEvent(ctx, 'entry.deleted', { collection: slug, id: String(key) })
+  await emitCoreEvent(ctx, 'entry.deleted', { collection: slug, id: String(key), data: last })
   if (hooks) await ctx.hooks.run(ctx, 'onEntryDelete', { collection: slug, id: String(key) })
 }
 
@@ -830,7 +844,7 @@ async function restore(ctx: ServiceContext, model: Model, id: string, versionId:
 
 /**
  * The entry operations without the `collections.<slug>.*` permission check and without entry hooks, for the
- * typed facades in this package (pages, layout). A facade checks its own permission (`pages.*`) first and runs
+ * typed facades in this package (layout). A facade checks its own permission first and runs
  * the hooks itself, with the caller's context. Everything else is the same as the public functions:
  * validation, conflicts, references, deploys, and audit entries in the real user's name.
  *

@@ -39,12 +39,12 @@ function toContent<K extends LayoutPart>(part: K, data: Data): LayoutContent<K> 
 
 /**
  * Published navigation or footer, for the site and MCP.
- * - Permission: `pages.read` (the layout is part of every published page).
+ * - Permission: `site.read` (the layout is part of every published page).
  * - Never published → the schema defaults (`LayoutSchemas[part].parse({})`), so the site always renders.
  * - `locale`: another language than the default (the caller checked it); untranslated text falls back.
  */
 export async function getPublishedLayout<K extends LayoutPart>(ctx: ServiceContext, part: K, locale?: string): Promise<LayoutContent<K>> {
-  assertCan(ctx.actor, 'pages.read')
+  assertCan(ctx.actor, 'site.read')
   const layoutPart = parseInput(LayoutPart, part) as K
   const entry = await uncheckedEntries.getSingleton(ctx, layoutPart)
   if (!entry.meta.publishedVersionId) return LayoutSchemas[layoutPart].parse({}) as LayoutContent<K>
