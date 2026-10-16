@@ -124,6 +124,7 @@
   "The stored file is missing": "Het opgeslagen bestand ontbreekt",
   "The value is larger than 256 KB": "De waarde is groter dan 256 KB",
   "There is no home page yet to show the header and footer on": "Er is nog geen homepage om de kop en voettekst op te tonen",
+  "There is no Preview address: set it in Settings to see a live preview": "Er is geen voorbeeldadres: stel het in bij Instellingen om een live voorbeeld te zien",
   "This frontend is listed already": "Deze frontend staat er al",
   "This Idempotency-Key was used for a different request": "Deze Idempotency-Key is al gebruikt voor een ander verzoek",
   "This is not a valid SHADE plugin file": "Dit is geen geldig SHADE-pluginbestand",

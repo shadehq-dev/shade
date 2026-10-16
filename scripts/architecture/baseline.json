@@ -267,7 +267,6 @@
     "features/plugin-manager/server/plugins.ts -> features/entries/server/model.ts",
     "features/plugin-manager/server/plugins.ts -> features/entries/shared/fields.ts",
     "features/plugin-manager/server/plugins.ts -> features/payments/server/payments.ts",
-    "features/plugin-manager/server/plugins.ts -> features/settings/server/settings.ts",
     "features/plugin-manager/server/turn-off.ts -> blocks/types.ts",
     "features/plugin-manager/server/turn-off.ts -> features/audit/server/audit.ts",
     "features/plugin-manager/server/turn-off.ts -> features/email/server/email.ts",

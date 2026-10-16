@@ -110,6 +110,8 @@ async function seed(databaseUrl: string, plugins: readonly E2ePlugin[]): Promise
     await updateSettings(ctx, {
       siteName: 'Voorbeeld',
       siteUrl,
+      // The site's preview runs on the same server here (astro preview).
+      previewUrl: siteUrl,
       languages: { default: 'nl', others: [{ code: 'en', visible: true }] },
       defaultSeo: { titleTemplate: '%s · Voorbeeld', description: 'Het voorbeeld van SHADE', image: null },
       // English pages get their own site name and title template (known issue 3.7).

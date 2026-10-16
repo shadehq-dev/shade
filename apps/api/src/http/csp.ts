@@ -25,8 +25,8 @@ export interface AdminPolicyOptions {
   html: string
   /** Where stored media are served from (`storageBaseUrl`): the media library shows them. */
   mediaBaseUrl: string
-  /** The site (the Site URL setting), whose /preview the page editor frames. */
-  siteOrigin: string
+  /** The preview server (the Preview address setting), whose /preview the editors frame; '' without one. */
+  previewOrigin: string
   /** Outside hosts plugins' admin screens load from (`contentSecurity.admin` in their manifests). */
   sources?: ContentSources
 }
@@ -51,7 +51,7 @@ export function adminPolicy(options: AdminPolicyOptions): string {
     ['media-src', '\'self\'', 'blob:', media],
     ['font-src', '\'self\'', 'data:'],
     ['connect-src', '\'self\''],
-    ['frame-src', '\'self\'', options.siteOrigin, 'https:'],
+    ['frame-src', '\'self\'', ...(options.previewOrigin ? [options.previewOrigin] : []), 'https:'],
     ['frame-ancestors', '\'none\''],
     ['form-action', '\'self\''],
     ['base-uri', '\'self\''],

@@ -3,7 +3,7 @@ import { isVisitorAccountsOn } from '../../visitors/server/visitors'
 import type { BlockTree } from '../../../blocks/types'
 import type { ServiceContext } from '../../../platform/context'
 import type { DbOrTx } from '../../../platform/db'
-import { notFound, unauthorized, validation } from '../../../platform/errors'
+import { conflict, notFound, unauthorized, validation } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
 import { toIso } from '../../../platform/service-helpers'
 import { findEntryLinks, findMediaReferences } from '../../../fields/blocks/server'
@@ -437,11 +437,12 @@ export async function getPreviewPage(ctx: ServiceContext, token: string, secret:
  * - Permission: `site.read`. NOT_FOUND for an unknown page or a version of another page.
  * - Version: `versionId`, or the page's latest version (VALIDATION "Save a draft first" when none).
  * - `locale`: one of the site's languages (VALIDATION otherwise); the default when missing.
- * - url = `${siteUrl}/preview?token=…`. No audit entry (read-only).
+ * - url = `${previewUrl}/preview?token=…` (decision 0047); CONFLICT without a Preview address. No audit entry.
  */
 export async function createPreviewLink(ctx: ServiceContext, pageId: string, versionId: string | undefined, secret: string, locale?: string): Promise<PreviewLink> {
   assertCan(ctx.actor, 'site.read')
   const settings = await readSiteSettings(ctx.db)
+  if (!settings.previewUrl) throw conflict('There is no Preview address: set it in Settings to see a live preview')
   if (locale && locale !== settings.languages.default && !settings.languages.others.some(other => other.code === locale)) {
     throw validation('Invalid input', [{ path: 'locale', message: `"${locale}" is not one of the site's languages` }])
   }
@@ -451,13 +452,9 @@ export async function createPreviewLink(ctx: ServiceContext, pageId: string, ver
   // Throws NOT_FOUND for a version of another page.
   await uncheckedEntries.getVersion(ctx, 'pages', page.id, version)
   const { token, expiresAt } = signPreviewToken(secret, { pageId: page.id, versionId: version, ...(locale && locale !== settings.languages.default ? { locale } : {}) })
-  return { token, url: `${settings.siteUrl}/preview?token=${encodeURIComponent(token)}`, expiresAt: expiresAt.toISOString() }
+  return { token, url: `${settings.previewUrl}/preview?token=${encodeURIComponent(token)}`, expiresAt: expiresAt.toISOString() }
 }
 
-/**
- * A preview link for the theme editor: the home page (or else the most recently changed page) as it is now, in
- * the default language. Permissions `theme.read`, `site.read`. NOT_FOUND when the site has no pages yet.
- */
 /**
  * A preview link to the home page in `locale`, for the header and footer editors' live preview (decision 0008).
  * NOT_FOUND when there is no home page yet. Permission: `site.read`.
@@ -469,6 +466,10 @@ export async function createLayoutPreviewLink(ctx: ServiceContext, secret: strin
   return createPreviewLink(ctx, home.id, undefined, secret, locale)
 }
 
+/**
+ * A preview link for the theme editor: the home page (or else the most recently changed page) as it is now, in
+ * the default language. Permissions `theme.read`, `site.read`. NOT_FOUND when the site has no pages yet.
+ */
 export async function createThemePreviewLink(ctx: ServiceContext, secret: string): Promise<PreviewLink> {
   assertCan(ctx.actor, 'theme.read')
   assertCan(ctx.actor, 'site.read')
