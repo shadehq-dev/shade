@@ -1,0 +1,19 @@
+/*
+ * Every feature's plugin slot (decision 0048, platform/plugins/slots.ts): each file declares its part of the
+ * manifest on `ShadePlugin` and registers how it is checked and registered. Then the hooks features fire, each
+ * declared on the kernel's `HookPayloads`. Loaded by every entry that loads plugins (`@shadecms/shade/plugins`, the
+ * core entry, the plugin SDK), so the loader knows every slot before it runs and a manifest type-checks with every
+ * part and hook. A feature with a new part or hook adds it here.
+ */
+import '../blocks/plugin-slot'
+import '../features/ai/server/mcp/plugin-slot'
+import '../features/consent/server/plugin-slot'
+import '../features/data/server/plugin-slot'
+import '../features/entries/server/plugin-slot'
+import '../features/payments/server/plugin-slot'
+import '../features/plugin-manager/server/plugin-slot'
+import '../features/privacy/server/plugin-slot'
+import '../features/retention/server/plugin-slot'
+import '../features/entries/server/hooks'
+import '../features/media/server/hooks'
+import '../features/pages/server/hooks'

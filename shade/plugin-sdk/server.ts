@@ -3,6 +3,9 @@
  * use from core. Plugins import this and their own folder, nothing else of core; lint and `sdk.test.ts` check it.
  * What is exported here is a promise to plugin authors: add or remove names deliberately, with the plugins guide.
  */
+// Every part of the manifest (each feature's slot declares its own, decision 0048).
+import '../exports/plugin-slots'
+
 export * from './shared'
 
 // The manifest.
@@ -11,12 +14,12 @@ export {
   type HttpMethod,
   type PluginAction,
   type PluginGuard,
-  type PluginMcpTool,
   type PluginRequest,
   type PluginRoute,
   type PluginSidebarEntry,
   type ShadePlugin
 } from '../platform/plugins/define'
+export type { PluginMcpTool } from '../features/ai/server/mcp/plugin-slot'
 
 // Services: context, permissions, errors, audit, hooks.
 export type { ServiceContext } from '../platform/context'

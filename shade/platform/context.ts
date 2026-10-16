@@ -1,11 +1,8 @@
+import type { Actor, Via } from './actor'
 import type { Database } from './db'
-import type { Actor, Via } from '../features/users/shared/auth'
-import type { DeployTrigger } from '../features/publishing/server/deploy'
 import type { HookRunner } from './hooks'
-import type { StorageDriver } from '../features/media/server/storage/types'
+import type { DeployTrigger, EmailDriver, PaymentProvider, StorageDriver } from './ports'
 import type { Vault } from './vault'
-import type { EmailDriver } from '../features/email/server/drivers/types'
-import type { PaymentProvider } from '../features/payments/server/providers/types'
 
 /**
  * First argument of every core service. Built per request by the CMS

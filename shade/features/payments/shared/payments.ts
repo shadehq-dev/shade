@@ -1,5 +1,6 @@
 import * as z from 'zod'
 import { Id, ListQuery, Timestamp } from '../../../platform/common'
+import { PaymentStatus } from '../../../platform/ports'
 
 /*
  * The payments service (decisions 0006, 0012): plugins that charge money (the shop, bookings, tickets, donations)
@@ -10,8 +11,8 @@ import { Id, ListQuery, Timestamp } from '../../../platform/common'
 export const PaymentProviderName = z.enum(['mollie'])
 export type PaymentProviderName = z.infer<typeof PaymentProviderName>
 
-export const PaymentStatus = z.enum(['open', 'pending', 'paid', 'failed', 'canceled', 'expired'])
-export type PaymentStatus = z.infer<typeof PaymentStatus>
+// The statuses are the payment provider port's (platform/ports.ts).
+export { PaymentStatus }
 
 /** Settings of the payments service, without the API key. */
 export const PaymentSettings = z.object({

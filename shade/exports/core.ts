@@ -1,3 +1,6 @@
+// Every feature's plugin slot, so plugins load with all their parts (decision 0048).
+import './plugin-slots'
+
 export * from '../platform/context'
 export * from '../features/users/server/auth'
 export * from '../features/users/server/crypto'

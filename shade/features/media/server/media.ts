@@ -13,6 +13,7 @@ import { likePattern, normalizeUuid, pageOf, toIso } from '../../../platform/ser
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { findMediaUsers } from '../../entries/server/refs'
 import { readLanguages } from '../../settings/server/settings'
+import './hooks'
 
 /** A file received by the upload route. Everything here is client-supplied and untrusted. */
 export interface UploadedFile {

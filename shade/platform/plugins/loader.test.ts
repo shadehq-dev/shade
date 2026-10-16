@@ -11,7 +11,8 @@ import { createHookRunner } from '../hooks'
 import type { ServiceContext } from '../context'
 import { can, listActions, resetPermissions } from '../permissions'
 import type { ShadePlugin } from './define'
-import { loadPlugins, matchPluginRoute, pluginContentSources, setUploadedPlugins, startPluginJobs, validatePlugin } from './loader'
+// Through the entry that loads every feature's slot first, as the API does.
+import { activeMcpTools, loadPlugins, matchPluginRoute, pluginContentSources, setUploadedPlugins, startPluginJobs, validatePlugin } from '../../exports/plugins'
 import { setPluginSwitch } from './switch'
 import { publicConsentCategories } from '../../features/consent/server/consent'
 
@@ -192,7 +193,18 @@ describe('loadPlugins', () => {
     const loaded = await loadPlugins([testPlugin('tools-test', {
       mcp: { tools: [tool('tools_test_list', 'tools-test.items.read'), { ...tool('tools_test_all', 'tools-test.items.read'), exposure: 'admin-only' }] }
     })], { db: unusedDb, migrate: false, pluginsDir })
-    expect(loaded.mcpTools.map(spec => spec.name)).toEqual([...MCP_TOOLS.map(spec => spec.name), 'tools_test_list'])
+    expect(loaded.routes).toBeDefined()
+    expect(activeMcpTools().map(spec => spec.name)).toEqual([...MCP_TOOLS.map(spec => spec.name), 'tools_test_list'])
+    // Switched off, its tools are gone; a new load starts the plugin tools afresh.
+    setPluginSwitch(['tools-test'], [])
+    expect(activeMcpTools()).toHaveLength(MCP_TOOLS.length)
+    setPluginSwitch([], [])
+    await loadPlugins([], { db: unusedDb, migrate: false, pluginsDir })
+    expect(activeMcpTools()).toHaveLength(MCP_TOOLS.length)
+  })
+
+  it('refuses a part no kernel code or feature slot owns, instead of ignoring it (decision 0048)', () => {
+    expect(() => validatePlugin({ ...testPlugin('unknown-part'), widgets: [] } as never)).toThrow(/"widgets" is not a part SHADE knows/)
   })
 
   it('prefixes job names with the plugin name', async () => {

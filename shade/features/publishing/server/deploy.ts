@@ -1,24 +1,13 @@
 import { deployFrontends } from './frontends'
 import { eq } from 'drizzle-orm'
+import type { DeployTrigger } from '../../../platform/ports'
 import { postWebhook } from '../../../platform/webhooks'
 import { tables, type Database } from '../../../platform/db'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { readSiteSettings } from '../../settings/server/settings'
 
-/**
- * Asks the hosting platform to rebuild the static site (a Coolify deploy webhook).
- * Services call `ctx.deploy.request(...)` after committing a change that affects the live site.
- */
-export interface DeployTrigger {
-  /**
-   * Requests a rebuild. Returns immediately; never throws into the calling service.
-   * @param reason Short human-readable cause, stored in the deploy log (e.g. `publish page "about"`).
-   * @param actorId User who caused it, for the log.
-   */
-  request(reason: string, actorId?: string | null): void
-  /** Fires any pending burst now (graceful shutdown, "Deploy now" button). */
-  flush(): Promise<void>
-}
+// The deploy port is the kernel's (platform/ports.ts); `createDeployTrigger` implements it.
+export type { DeployTrigger }
 
 export interface DeployTriggerOptions {
   db: Database

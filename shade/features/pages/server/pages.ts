@@ -16,6 +16,7 @@ import { uncheckedEntries } from '../../entries/server/collections'
 import { recordAudit } from '../../audit/server/audit'
 import { clearRedirect, pagePath, putRedirect } from '../../redirects/server/redirects'
 import { followPublicPaths } from '../../redirects/server/paths'
+import './hooks'
 
 /*
  * Pages are the built-in `pages` collection (shade/features/entries/shared/builtin/pages.ts). These functions

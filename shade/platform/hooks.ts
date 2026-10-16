@@ -1,24 +1,14 @@
-import type { Entry } from '../features/entries/shared/entries'
-import type { Media } from '../features/media/shared/media'
-import type { Page, PageVersion } from '../features/pages/shared/pages'
 import type { ServiceContext } from './context'
 import { isPluginOn } from './plugins/switch'
 
-/** Payload per lifecycle hook. Hooks run after the transaction commits. */
-export interface HookPayloads {
-  /** Any collection: a new version of an entry was saved (collections without drafts: every save). */
-  onEntrySave: { collection: string, entry: Entry }
-  onEntryPublish: { collection: string, entry: Entry }
-  onEntryUnpublish: { collection: string, entry: Entry }
-  onEntryDelete: { collection: string, id: string }
-  /** Page-specific conveniences, fired by the pages facade in addition to the entry hooks. */
-  /** A new page version was saved (saveDraft, restore, createPage). */
-  onPageSave: { page: Page, version: PageVersion }
-  onPublish: { page: Page, version: PageVersion }
-  onUnpublish: { page: Page }
-  onPageDelete: { pageId: string, slug: string, title: string }
-  onMediaUpload: { media: Media }
-}
+/**
+ * Payload per lifecycle hook. Hooks run after the transaction commits. Empty here: the part that fires a hook adds
+ * it (module augmentation, decision 0048), so the kernel names no feature. Entries add `onEntry*`
+ * (entries/shared/entries.ts), pages `onPage*`, `onPublish`, `onUnpublish` (pages/shared/pages.ts), media
+ * `onMediaUpload` (media/shared/media.ts).
+ */
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- filled by module augmentation
+export interface HookPayloads {}
 
 export type HookName = keyof HookPayloads
 

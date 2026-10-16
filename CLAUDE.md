@@ -48,5 +48,6 @@ Decisions 0009–0019, 0033, 0043–0045 describe where the codebase is going; t
 - The site never imports core or db — only the sdk over HTTP.
 - Client sites never use Nuxt UI; blocks style themselves only with theme CSS variables.
 - Layers and front doors (decision 0048): core's parts only use lower layers and enter other parts through their `index.ts`, `shared/index.ts` or `server/index.ts`; `scripts/architecture/map.ts` is the map and the architecture test enforces it. Never add to `scripts/architecture/baseline.json`; `pnpm architecture:baseline` only removes fixed entries.
+- A feature's part of the plugin manifest is a slot: its `plugin-slot.ts` declares the key on `ShadePlugin` and registers how it is checked and registered (`platform/plugins/slots.ts`), and `shade/exports/plugin-slots.ts` lists it. The hooks a part fires are declared in its `server/hooks.ts`.
 - Deny by default. Never trust the client or the AI.
 - Ask before adding a dependency.
