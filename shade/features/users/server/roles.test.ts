@@ -62,7 +62,7 @@ describe.skipIf(!TEST_DATABASE_URL)('custom roles', () => {
       { key: 'old-writer', name: 'Writer', actions: ['pages.read', 'pages.update', 'media.read'] },
       { key: 'old-media', name: 'Media', actions: ['media.read'] }
     ])
-    const migration = readFileSync(new URL('../../../platform/db/migrations/0001_pages_permissions.sql', import.meta.url), 'utf8')
+    const migration = readFileSync(new URL('../../../platform/db/migrations/0001_pages_actions_to_collection_actions.sql', import.meta.url), 'utf8')
     await test.db.execute(sql.raw(migration))
     const actionsOf = async (key: string) => (await test.db.select().from(tables.customRoles).where(eq(tables.customRoles.key, key)))[0]!.actions
     expect(await actionsOf('old-writer')).toEqual(['collections.pages.read', 'collections.pages.update', 'media.read', 'site.read'])

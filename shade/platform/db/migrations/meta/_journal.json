@@ -13,49 +13,49 @@
       "idx": 1,
       "version": "7",
       "when": 1792159692721,
-      "tag": "0001_pages_permissions",
+      "tag": "0001_pages_actions_to_collection_actions",
       "breakpoints": true
     },
     {
       "idx": 2,
       "version": "7",
       "when": 1792161255606,
-      "tag": "0002_link_entries_columns",
+      "tag": "0002_links_add_entry_columns",
       "breakpoints": true
     },
     {
       "idx": 3,
       "version": "7",
       "when": 1792161275230,
-      "tag": "0003_link_entries_data",
+      "tag": "0003_links_move_page_links_to_entries",
       "breakpoints": true
     },
     {
       "idx": 4,
       "version": "7",
       "when": 1792161296929,
-      "tag": "0004_link_entries_drop_pages",
+      "tag": "0004_links_drop_page_columns",
       "breakpoints": true
     },
     {
       "idx": 5,
       "version": "7",
       "when": 1792162846775,
-      "tag": "0005_page_schedules",
+      "tag": "0005_schedules_target_page_entries",
       "breakpoints": true
     },
     {
       "idx": 6,
       "version": "7",
       "when": 1792175363978,
-      "tag": "0006_preview_address",
+      "tag": "0006_settings_preview_address_replaces_own_site",
       "breakpoints": true
     },
     {
       "idx": 7,
       "version": "7",
       "when": 1792177542261,
-      "tag": "0007_analytics_plugin",
+      "tag": "0007_analytics_tables_move_to_plugin",
       "breakpoints": true
     }
   ]
