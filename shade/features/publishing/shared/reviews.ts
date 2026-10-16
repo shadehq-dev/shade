@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import type { AiChange } from '../../pages/shared/pages'
+import type { AiChange } from './ai-changes'
 
 /* Review workflows (decision 0037): a writer submits a version for review; a reviewer approves (publishes) or sends it back. */
 

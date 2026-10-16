@@ -1,7 +1,7 @@
 import { and, count, desc, eq, lt, ne, or, isNull, sql, type SQL } from 'drizzle-orm'
 import type { PgTable } from 'drizzle-orm/pg-core'
 import * as z from 'zod'
-import { AiChangeQuery, RevertAiChangeQuery, type AiChange } from '../../pages/shared/pages'
+import { AiChangeQuery, RevertAiChangeQuery, type AiChange } from '../../publishing/shared'
 import type { Paginated } from '../../../platform/common'
 import type { ServiceContext } from '../../../platform/context'
 import { tables } from '../../../platform/db'
@@ -11,7 +11,6 @@ import { normalizeUuid, pageOf, toIso } from '../../../platform/service-helpers'
 import { columnName, listCollections } from '../../entries/shared'
 import { getEntry, restoreEntryVersion } from '../../entries/server/collections'
 import { column, resolveModel, type Model } from '../../entries/server/model'
-import { getPage, restorePageVersion } from '../../pages/server/pages'
 
 /** Routes pass the query already parsed (`pendingOnly` a boolean); tests and MCP may pass the raw string. */
 const ParsedAiChangeQuery = AiChangeQuery.extend({ pendingOnly: z.union([z.boolean(), z.stringbool()]).optional() })
@@ -121,7 +120,7 @@ export async function listAiChanges(ctx: ServiceContext, query: z.input<typeof P
  * - NOT_FOUND for unknown versions; VALIDATION when the change has no previous version (the AI made the entry:
  *   delete it instead).
  */
-export async function revertAiChange(ctx: ServiceContext, versionId: string, query: z.input<typeof RevertAiChangeQuery> = {}): Promise<{ versionId: string }> {
+export async function revertAiChange(ctx: ServiceContext, versionId: string, query: z.input<typeof RevertAiChangeQuery>): Promise<{ versionId: string }> {
   const { collection } = parseInput(RevertAiChangeQuery, query)
   assertCan(ctx.actor, `collections.${collection}.update` as never)
   if (ctx.actor!.role === 'ai') throw forbidden('AI users cannot revert AI changes')
@@ -136,11 +135,6 @@ export async function revertAiChange(ctx: ServiceContext, versionId: string, que
     .orderBy(desc(parts.created))
     .limit(1)
   if (!previous) throw validation('This was created by the AI: delete it to undo it', [])
-  if (collection === 'pages') {
-    const page = await getPage(ctx, version.entryId as string)
-    const restored = await restorePageVersion(ctx, version.entryId as string, previous.id as string, { baseVersionId: page.draft?.id ?? null })
-    return { versionId: restored.id }
-  }
   const entry = await getEntry(ctx, collection, version.entryId as string)
   const restored = await restoreEntryVersion(ctx, collection, entry.id, previous.id as string, { baseVersionId: entry.meta.latestVersionId })
   return { versionId: restored.meta.latestVersionId! }

@@ -42,8 +42,9 @@ const blockOptions = computed(() => [
   { value: 'remove', label: t('plugins.turnOff.blocks.remove'), description: t('plugins.turnOff.blocks.removeHelp') }
 ])
 
+const editorUrl = useEditorUrl()
 function entryLink(use: PluginImpact['blocks'][number]): string {
-  return use.collection === 'pages' ? `/pages/${use.id}` : `/collections/${use.collection}/${use.id}`
+  return editorUrl(use.collection, use.id)
 }
 
 async function turnOff() {

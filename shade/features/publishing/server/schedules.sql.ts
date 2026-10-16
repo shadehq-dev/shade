@@ -9,9 +9,9 @@ import { users } from '../../users/server/users.sql'
  */
 export const scheduledPublications = pgTable('scheduled_publications', {
   id: id(),
-  /** `page` or `entry`. */
+  /** `entry` (pages too) or `release`. */
   targetType: text('target_type').notNull(),
-  /** The entry's collection; empty for pages. */
+  /** The entry's collection; empty for a release. */
   collection: text('collection').notNull().default(''),
   targetId: text('target_id').notNull(),
   /** `publish` or `unpublish`. */

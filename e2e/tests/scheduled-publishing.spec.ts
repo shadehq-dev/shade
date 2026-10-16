@@ -50,7 +50,7 @@ test('schedules a page to be published, and the job publishes it', async ({ page
     return current.status
   }, { timeout: 200_000, intervals: [5000] }).toBe('published')
 
-  const schedules = await (await page.request.get(`/api/schedules?type=page&id=${id}`)).json() as { action: string, status: string }[]
+  const schedules = await (await page.request.get(`/api/schedules?type=entry&collection=pages&id=${id}`)).json() as { action: string, status: string }[]
   expect(schedules.map(schedule => [schedule.action, schedule.status])).toEqual([['publish', 'done'], ['unpublish', 'canceled']])
 })
 

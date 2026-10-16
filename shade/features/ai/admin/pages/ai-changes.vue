@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { DropdownMenuItem, TableColumn } from '@nuxt/ui'
-import type { AiChange } from '../../../pages/shared/pages'
+import type { AiChange } from '../../../publishing/shared'
 import type { Paginated } from '../../../../platform/common'
 import { diffEntryData, type FieldChange } from '../../../entries/shared/diff'
 
@@ -38,8 +38,9 @@ const diffChange = ref<AiChange | null>(null)
 const diff = ref<FieldChange[] | null>(null)
 
 /** Where the entry is edited, and where its versions are read. */
-const editorOf = (change: AiChange) => (change.collection === 'pages' ? `/pages/${change.entryId}` : `/collections/${change.collection}/${change.entryId}`)
-const apiOf = (change: AiChange) => (change.collection === 'pages' ? `/api/pages/${change.entryId}` : `/api/collections/${change.collection}/${change.entryId}`)
+const editorUrl = useEditorUrl()
+const editorOf = (change: AiChange) => editorUrl(change.collection, change.entryId)
+const apiOf = (change: AiChange) => `/api/collections/${change.collection}/${change.entryId}`
 
 async function openDiff(change: AiChange) {
   diffChange.value = change

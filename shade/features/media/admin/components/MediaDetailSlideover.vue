@@ -19,7 +19,6 @@ const { t } = useI18n()
 const can = useCan()
 const toast = useToast()
 const confirm = useConfirm()
-const { bySlug } = useCollections()
 const { user } = useSession()
 /** AI users may only change alt text. */
 const altOnly = computed(() => user.value?.role === 'ai')
@@ -145,11 +144,12 @@ async function remove() {
   }
 }
 
+const editorUrl = useEditorUrl()
+
 /** Where to edit the content that uses this item. */
 function usageLink(use: MediaUsage): string {
   if (use.kind === 'settings') return '/settings'
-  if (use.collection === 'pages') return `/pages/${use.id}`
-  return bySlug.get(use.collection!)?.singleton ? `/collections/${use.collection}/singleton` : `/collections/${use.collection}/${use.id}`
+  return editorUrl(use.collection!, use.id!)
 }
 
 const usageLabel = (use: MediaUsage) => (use.in.includes('latest') ? (use.in.includes('published') ? t('media.detail.usage.liveAndDraft') : t('media.detail.usage.draft')) : t('media.detail.usage.liveOnly'))
