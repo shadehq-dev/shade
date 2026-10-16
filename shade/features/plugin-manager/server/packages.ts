@@ -36,13 +36,19 @@ export interface PluginPackageSummary {
 const userIdOf = (ctx: ServiceContext) => (ctx.actor && ctx.actor.id !== SYSTEM_ACTOR_ID ? ctx.actor.id : null)
 
 /**
- * The bare modules a bundled plugin.mjs imports: `import … from "x"`, `import "x"`, `export … from "x"` and
- * `import("x")` with a literal.
+ * The bare modules a bundled plugin.mjs imports: statements starting a line (`import … from "x"`, `import "x"`,
+ * `export … from "x"`, as esbuild writes them) and `import("x")` with a literal. Text in strings ("from here") is
+ * not an import.
  */
 export function importedModules(code: string): string[] {
   const found = new Set<string>()
-  for (const match of code.matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*)["']([^"'./][^"']*)["']/g)) found.add(match[1]!)
-  return [...found].sort()
+  const patterns = [
+    /^[ \t]*(?:import|export)\b[^'"`;]*?\bfrom\s*["']([^"']+)["']/gm,
+    /^[ \t]*import\s*["']([^"']+)["']/gm,
+    /\bimport\s*\(\s*["']([^"']+)["']\s*\)/g
+  ]
+  for (const pattern of patterns) for (const match of code.matchAll(pattern)) found.add(match[1]!)
+  return [...found].filter(name => !name.startsWith('.') && !name.startsWith('/')).sort()
 }
 
 /**
@@ -229,7 +235,7 @@ function textsOf(plugin: ShadePlugin, pkg: PluginPackageFile, kind?: 'labels' | 
  */
 export function pluginPackagesAdmin(ctx: ServiceContext, loaded: readonly LoadedPluginPackage[]): PluginPackageAdmin[] {
   if (!ctx.actor) throw unauthorized()
-  return loaded.filter(({ plugin }) => plugin.admin || plugin.permissions).map(({ plugin, pkg }) => ({
+  return loaded.filter(({ plugin }) => plugin.admin || plugin.permissions || plugin.collections?.length).map(({ plugin, pkg }) => ({
     name: pkg.name,
     version: pkg.version,
     pages: (plugin.admin?.pages ?? []).map(page => ({ path: page.path, name: page.name ?? `${plugin.name}${page.path.replaceAll('/', '-')}`, module: fileUrl(pkg, adminModulePath(page.file)) })),
@@ -243,6 +249,7 @@ export function pluginPackagesAdmin(ctx: ServiceContext, loaded: readonly Loaded
     permissions: plugin.permissions
       ? { actions: [...plugin.permissions.actions], grants: Object.fromEntries(Object.entries(plugin.permissions.grants ?? {}).map(([role, list]) => [role, [...(list ?? [])]])) }
       : null,
+    collections: JSON.parse(JSON.stringify(plugin.collections ?? [])) as unknown[],
     messages: textsOf(plugin, pkg),
     labels: textsOf(plugin, pkg, 'labels'),
     errors: textsOf(plugin, pkg, 'errors'),

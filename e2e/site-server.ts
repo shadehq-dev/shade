@@ -21,8 +21,6 @@ import {
   createVisitorAuth,
   updateVisitorAccountSettings,
   updateAnalyticsSettings,
-  updatePaymentSettings,
-  registerDataSource,
   createUser,
   noopHooks,
   pluginBlockDefinition,
@@ -30,6 +28,7 @@ import {
   saveEntry,
   createEntry,
   registerCollectionActions,
+  resetPermissions,
   SYSTEM_ACTOR_ID,
   updateMedia,
   updateClientCss,
@@ -40,12 +39,12 @@ import {
   type ServiceContext
 } from '@shadecms/shade/core'
 import { builtinCollections, registerCollections } from '@shadecms/shade/collections'
-import { createDb, runMigrations, tables } from '@shadecms/shade/db'
+import { createDb, runMigrations, tables, type Database } from '@shadecms/shade/db'
 
-import { PLUGINS } from '@shadecms/shade/plugins/catalog'
 import { helloBlock } from '../shade/platform/plugins/fixtures/package-probe/shared/block'
+import { followPublicPaths } from '../shade/features/redirects/server/paths'
 import { PACKAGE_TEST_KEY } from './fixtures/trusted-keys'
-import { installE2ePlugins, packE2ePlugins, seedE2ePluginSites, type E2ePlugin } from './plugins'
+import { installE2ePlugins, packE2ePlugins, registerE2ePlugins, seedE2ePluginSites, type E2ePlugin } from './plugins'
 import { PREVIEW_FILE } from './site-paths'
 import { startFakeMollie } from './fake-mollie'
 import { startSiteImages } from './site-images'
@@ -82,26 +81,27 @@ async function prepareDatabase(serverUrl: string): Promise<string> {
 
 const text = (value: string) => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: value }] }] })
 
-/** Seeds the content and returns a read token for the build. */
-async function seed(databaseUrl: string, plugins: readonly E2ePlugin[]): Promise<string> {
-  // The content model as the API has it: built-ins and the catalog's collections (the shop's products).
-  const collections = [...builtinCollections, ...PLUGINS.flatMap(plugin => plugin.collections ?? [])]
-  registerCollections(collections)
-  registerCollectionActions(collections)
-  // Plugin blocks (the contact form) can be placed on pages.
-  for (const plugin of PLUGINS) for (const block of plugin.blocks?.definitions ?? []) if (!getBlock(block.type)) registerBlock(block)
-  for (const plugin of PLUGINS) for (const source of plugin.dataSources ?? []) registerDataSource(source)
-  const db = createDb(databaseUrl, { max: 1 })
-  const ctx: ServiceContext = {
+/** The context the seeds run in: an admin, the site's uploads, and the API's own vault. */
+function seedContext(db: Database): ServiceContext {
+  return {
     db,
     actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Site test' },
     via: 'cli',
     storage: createLocalStorage({ root: uploads, publicBaseUrl: `${apiUrl}/uploads` }),
     deploy: { request: () => {}, flush: async () => {} },
     hooks: noopHooks,
-    // The API's own vault, so the email settings it reads are the ones sealed here.
+    // The API's own vault, so the email and payment settings it reads are the ones sealed here.
     vault: createVault(appSecret, 'shade:plugin-settings')
   }
+}
+
+/** Seeds the content and returns a read token for the build. */
+async function seed(databaseUrl: string, plugins: readonly E2ePlugin[]): Promise<string> {
+  // The built-in content model; the installed plugins' collections join it once the API made their tables.
+  registerCollections(builtinCollections)
+  registerCollectionActions(builtinCollections)
+  const db = createDb(databaseUrl, { max: 1 })
+  const ctx = seedContext(db)
   try {
     await runMigrations(db, `${root}shade/platform/db/migrations`)
     const password = randomBytes(18).toString('base64url')
@@ -145,8 +145,6 @@ async function seed(databaseUrl: string, plugins: readonly E2ePlugin[]): Promise
     await publishEntry(ctx, 'pages', about.id, { versionId: aboutEn.meta.latestVersionId! } as never)
     const toAbout = { kind: 'page', pageId: about.id, newTab: false }
 
-    // On, with one consent category: the banner shows (switched on here, loaded by SHADE_TEST_PLUGINS below).
-    await db.insert(tables.plugins).values({ name: 'test-consent', enabled: true, settings: {} })
     // An uploaded plugin with a block built from existing blocks (decision 0040), switched on, on /afspraak. The API
     // loads it from the database at start; here its block is registered so the page can be saved.
     const offerBlock = {
@@ -169,12 +167,9 @@ async function seed(databaseUrl: string, plugins: readonly E2ePlugin[]): Promise
     await db.insert(tables.pluginPackages).values({ name: 'dev-probe', version: '0.0.1', package: probe, signedBy: 'shade-tests-packages' })
     await db.insert(tables.plugins).values({ name: 'dev-probe', enabled: true, settings: {} })
     if (!getBlock(helloBlock.type)) registerBlock(helloBlock)
-    // A plugin repository's site tests: its own package (SHADE_E2E_PLUGINS, plugins.ts), with what it seeds.
-    await installE2ePlugins(db, plugins)
-    await seedE2ePluginSites(ctx, plugins, (plugin) => {
-      for (const block of plugin.blocks?.definitions ?? []) if (!getBlock(block.type)) registerBlock(block)
-      for (const source of plugin.dataSources ?? []) registerDataSource(source)
-    })
+    // Core's test-consent fixture (one consent category, so the site shows its banner) and a plugin repository's own
+    // package (SHADE_E2E_PLUGINS), installed and switched on; their content is seeded once the API runs (plugins.ts).
+    await installE2ePlugins(db, plugins, { enabled: true })
     const booking = await createEntry(ctx, 'pages', { data: { title: 'Afspraak maken', slug: 'afspraak', content: [
       { id: 'offer', type: 'offer-kit.offer', props: { product: 'Zeilcursus', price: 99 } },
       { id: 'probe', type: 'dev-probe.hello', props: { text: 'Hallo uit een pakket' } }
@@ -278,29 +273,6 @@ async function seed(databaseUrl: string, plugins: readonly E2ePlugin[]): Promise
     ] } })
     await publishEntry(ctx, 'pages', signUpPage.id, {})
 
-    // The shop: payments with a test key (Mollie is the local stand-in), two products, product pages at /winkel/<slug>,
-    // the shop page, the cart and the order page.
-    await updatePaymentSettings(ctx, { provider: 'mollie', mollieApiKey: `test_${'e2e'.repeat(10)}` })
-    await db.insert(tables.plugins).values({ name: 'commerce', enabled: true, settings: { shippingCents: 495, reservationMinutes: 30, confirmationPath: 'bestelling', notify: '', shippingWeights: [{ fromGrams: 5000, cents: 300 }] } })
-    const mug = await createEntry(ctx, 'commerce-products', { data: { title: 'Mok', slug: 'mok', description: text('Een stevige mok.'), variants: [{ sku: 'MOK', label: '', priceCents: 1250, trackStock: true }] } })
-    await publishEntry(ctx, 'commerce-products', mug.id, {})
-    const poster = await createEntry(ctx, 'commerce-products', { data: { title: 'Poster', slug: 'poster', variants: [{ sku: 'POS-S', label: 'Klein', priceCents: 1500 }, { sku: 'POS-L', label: 'Groot', priceCents: 2500, weightGrams: 2000 }] } })
-    await publishEntry(ctx, 'commerce-products', poster.id, {})
-    const productTemplate = await createEntry(ctx, 'pages', { data: { title: 'Product', slug: 'sjabloon-product', templateFor: 'commerce-products', itemPath: 'winkel', content: [
-      { id: 'product-title', type: 'hero', variant: 'centered', props: { eyebrow: '', headline: { bind: 'title' }, subheadline: '', image: null, primaryLabel: '', primaryLink: null, secondaryLabel: '', secondaryLink: null } },
-      { id: 'product-buy', type: 'commerce.add-to-cart', variant: 'default', props: { variants: { bind: 'variants' }, buttonLabel: 'In winkelwagen', addedText: 'Toegevoegd.' } }
-    ] } })
-    await publishEntry(ctx, 'pages', productTemplate.id, {})
-    const shopPages = [
-      { title: 'Winkel', slug: 'winkel', noindex: false, block: { id: 'products', type: 'commerce.product-grid', variant: 'cards', props: { source: 'commerce.products', parameters: { sort: 'price', limit: 12, category: null }, show: [{ field: 'title', label: '' }, { field: 'price', label: '' }], columns: '3', buttonLabel: 'In winkelwagen', viewLabel: 'Bekijken', empty: '' } } },
-      { title: 'Winkelwagen', slug: 'winkelwagen', noindex: true, block: { id: 'cart', type: 'commerce.cart', variant: 'default', props: { headline: 'Je winkelwagen', emptyText: 'Je winkelwagen is leeg.', checkoutLabel: 'Afrekenen', termsLabel: 'Ik ga akkoord met de algemene voorwaarden.' } } },
-      { title: 'Bestelling', slug: 'bestelling', noindex: true, block: { id: 'status', type: 'commerce.order-status', variant: 'default', props: { paidText: 'Bedankt, je bestelling is betaald.', pendingText: 'We wachten op je betaling…', failedText: 'De betaling is niet gelukt.' } } }
-    ]
-    for (const shopPage of shopPages) {
-      const created = await createEntry(ctx, 'pages', { data: { title: shopPage.title, slug: shopPage.slug, seo: { noindex: shopPage.noindex }, content: [shopPage.block] } })
-      await publishEntry(ctx, 'pages', created.id, {})
-    }
-
     // Analytics on: the layout includes the counting script.
     await updateAnalyticsSettings(ctx, { enabled: true })
 
@@ -321,6 +293,9 @@ async function seed(databaseUrl: string, plugins: readonly E2ePlugin[]): Promise
       visitor: { email: 'ann@voorbeeld.test', password: visitorPassword }
     }))
 
+    // The site's addresses as publishing in the admin leaves them (analytics count only these): the seed publishes
+    // pages through the generic collection service, which does not follow them.
+    await followPublicPaths(ctx)
     const { raw } = await createApiToken({ ...ctx, actor: { id: admin.id, role: 'admin', name: admin.name } }, { name: 'Site build', scope: 'build' })
     // For trying a site image against this throwaway CMS by hand (e2e/.data is never committed).
     writeFileSync(`${root}e2e/.data/site-token`, raw)
@@ -347,7 +322,7 @@ async function main(): Promise<void> {
   if (!existsSync(serverEntry)) throw new Error('The API is not built: run `pnpm --filter @shadecms/admin build && pnpm --filter @shadecms/api build` first')
   const databaseUrl = await prepareDatabase(process.env.E2E_DATABASE_URL ?? process.env.SHADE_TEST_DATABASE_URL ?? 'postgres://shade:shade@localhost:5432/shade')
   rmSync(uploads, { recursive: true, force: true })
-  const { plugins, trustedKey } = await packE2ePlugins()
+  const { plugins, trustedKey } = await packE2ePlugins([`${root}shade/platform/plugins/fixtures/test-consent`])
   const token = await seed(databaseUrl, plugins)
   await startFakeMollie(molliePort)
 
@@ -368,10 +343,7 @@ async function main(): Promise<void> {
     STORAGE_DRIVER: 'local',
     STORAGE_LOCAL_ROOT: uploads,
     MIGRATE_ON_START: 'true',
-    PLUGINS_DIR: `${root}shade/plugins`,
-    // The test-consent plugin: a consent category, so the site shows its consent banner.
-    SHADE_TEST_PLUGINS: 'true',
-    // The dev-probe package's signature, and where it unpacks.
+    // The packages' signatures (the dev-probe fixture's, and the ones packed for this run), and where they unpack.
     SHADE_TRUSTED_PLUGIN_KEYS: [PACKAGE_TEST_KEY, trustedKey].filter(Boolean).join(','),
     PLUGIN_PACKAGES_DIR: `${root}e2e/.data/site-plugin-packages`,
     // The site may post forms to the visitor routes (CORS).
@@ -380,10 +352,20 @@ async function main(): Promise<void> {
   }
   startApi()
   await waitFor(`${apiUrl}/health`)
-  // Plugin tables exist once the API has migrated them: the mug's stock goes in now.
+  // The installed plugins' tables exist once the API has loaded them: their blocks, data sources and collections join
+  // this process's content model, and their content goes in now.
+  // Their actions and the collections' are registered once, so the seed's own go first.
+  resetPermissions()
+  await registerE2ePlugins(plugins)
+  const pluginCollections = plugins.flatMap(({ plugin }) => plugin.collections ?? [])
+  registerCollections(pluginCollections)
+  registerCollectionActions([...builtinCollections, ...pluginCollections])
   const db = createDb(databaseUrl, { max: 1 })
-  await db.$client.unsafe(`insert into commerce_stock (sku, on_hand, reserved) values ('MOK', 5, 0)`)
-  await db.$client.end()
+  try {
+    await seedE2ePluginSites(seedContext(db), plugins)
+  } finally {
+    await db.$client.end()
+  }
 
   const siteEnv = { ...process.env, SHADE_API_URL: apiUrl, SHADE_API_TOKEN: token, SITE_URL: siteUrl, SHADE_MEDIA_BASE_URL: `${apiUrl}/uploads` }
   const build = spawnSync('pnpm', ['--filter', '@shadecms/site', 'build'], { cwd: root, stdio: 'inherit', env: siteEnv, shell: true })

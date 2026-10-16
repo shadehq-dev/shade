@@ -25,7 +25,7 @@ test('filters payments, and removes the key', async ({ page }) => {
   await page.getByRole('combobox', { name: 'Status' }).click()
   await page.getByRole('option', { name: 'Paid' }).click()
   await expect(page.getByText('No payments yet.')).toBeVisible()
-  await page.getByRole('textbox', { name: 'Plugin' }).fill('commerce')
+  await page.getByRole('textbox', { name: 'Plugin' }).fill('dev-probe')
 
   // Removing asks first; afterwards payments are off until a key is entered again.
   await page.getByRole('button', { name: 'Remove key' }).click()

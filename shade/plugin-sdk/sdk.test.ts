@@ -20,7 +20,10 @@ const SERVER = [
   'getPluginSettings', 'id', 'isShadeError', 'itemPathsOf', 'languageGroups', 'likePattern', 'listPublicEntries',
   'localParts', 'normalizeUuid', 'notFound', 'pageOf', 'parseInput', 'readSiteSettings', 'recordAudit',
   'refundPayment', 'reserveSlot', 'sendEmail', 'tables', 'toIso', 'toIsoOrNull', 'unauthorized', 'updateCalendar',
-  'validation', 'zonedInstant'
+  'validation', 'zonedInstant',
+  // The columns of collections' tables (shade-plugin collections).
+  'auditColumns', 'childColumns', 'entryId', 'linkKindCheck', 'localeColumns', 'publishingColumns', 'singletonCheck',
+  'singletonId', 'versionColumns', 'versionIntegerParent', 'versionUuidParent'
 ]
 
 const TESTING = [
@@ -55,9 +58,9 @@ describe('the plugin SDK', () => {
   }, 30_000)
 })
 
-describe('plugins', () => {
+describe('core’s fixture plugins, written like any plugin', () => {
   const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-  const pluginsDir = join(root, 'plugins')
+  const pluginsDir = join(root, 'platform', 'plugins', 'fixtures')
   const sources = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name)
     if (entry.isDirectory()) return entry.name === 'migrations' ? [] : sources(path)

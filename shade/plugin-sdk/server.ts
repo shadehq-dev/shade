@@ -30,6 +30,20 @@ export { likePattern, normalizeUuid, pageOf, toIso, toIsoOrNull } from '../platf
 // The database: the plugin's own tables use these columns; `tables` holds core's and the collections' tables.
 export { tables, type DbOrTx } from '../platform/db'
 export { createdAt, id } from '../platform/db/columns'
+// The columns of collections' tables, for the file `shade-plugin collections` generates from a plugin's collections.
+export {
+  auditColumns,
+  childColumns,
+  entryId,
+  linkKindCheck,
+  localeColumns,
+  publishingColumns,
+  singletonCheck,
+  singletonId,
+  versionColumns,
+  versionIntegerParent,
+  versionUuidParent
+} from '../features/entries/server/collection-columns.sql'
 
 // Content and publishing.
 export { listPublicEntries } from '../features/entries/server/collections'

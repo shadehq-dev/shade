@@ -2,12 +2,16 @@
 import withNuxt from './.nuxt/eslint.config.mjs'
 import betterTailwindcss from 'eslint-plugin-better-tailwindcss'
 import { getDefaultAttributes } from 'eslint-plugin-better-tailwindcss/api/defaults'
+import { pluginNamesPlugin } from '../../scripts/plugin-names.mjs'
 
 export default withNuxt(
   {
+    // Core never names a plugin (decision 0044, point 9; scripts/plugin-names.mjs).
+    plugins: { shade: pluginNamesPlugin },
     rules: {
       'vue/no-multiple-template-root': 'off',
-      'vue/max-attributes-per-line': ['error', { singleline: 3 }]
+      'vue/max-attributes-per-line': ['error', { singleline: 3 }],
+      'shade/no-plugin-names': 'error'
     }
   },
   {

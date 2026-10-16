@@ -1,15 +1,17 @@
 // @ts-check
 // Lints everything outside apps/admin (which has its own Nuxt-aware config). Same style as the admin, plus the
-// folder rules of decision 0009: browser parts never reach server code, core never reaches plugins.
+// folder rules of decision 0009 (browser parts never reach server code) and decision 0044, point 9 (core never
+// names a plugin: scripts/plugin-names.mjs).
 import { createConfigForNuxt } from '@nuxt/eslint-config/flat'
+import { pluginNamesPlugin } from './scripts/plugin-names.mjs'
 
 const SERVER_ONLY = ['drizzle-orm', 'drizzle-orm/*', 'postgres', 'sharp', '@modelcontextprotocol/*', 'node:*']
 const SERVER_PARTS = ['**/server', '**/server/**', '**/platform/db', '**/platform/db/**']
 
 /** Code inside shade/ never imports the package's own entry points. */
 const INSIDE = { group: ['@shadecms/shade/*'], message: 'Inside shade/, import the defining file by relative path.' }
-/** Core (features, platform, blocks) never imports a plugin; plugins build on core, not the other way round. */
-const NO_PLUGINS = { regex: '^([.][.]/)+plugins/', message: 'Core never imports plugins (decision 0009).' }
+/** Core's code never imports its fixture plugins; only tests use them. */
+const NO_PLUGINS = { regex: 'plugins/fixtures/', message: 'Core never imports a plugin; its fixture plugins are for tests (decision 0044).' }
 /*
  * Plugins reach SHADE only through its plugin SDK package, `@shadecms/plugin-sdk/*` (decisions 0031, 0044), as they do
  * from their own repositories: no relative import leaves the plugin's folder, and no other SHADE package is used.
@@ -20,9 +22,7 @@ const sdkOnly = levels => ({
   message: 'Plugins use SHADE only through @shadecms/plugin-sdk, never a path out of their own folder (decision 0044).'
 })
 const SDK_DEEP = sdkOnly(2)
-const SDK_DEEP_TESTS = SDK_DEEP
 const SDK_ROOT = sdkOnly(1)
-const SDK_ROOT_TESTS = SDK_ROOT
 
 const SHARED_RULE = {
   group: ['**/server', '**/server/**', '**/admin', '**/admin/**', '**/site', '**/site/**', ...SERVER_ONLY],
@@ -46,10 +46,17 @@ export default createConfigForNuxt({
       'e2e/playwright-report/**', 'e2e/test-results/**', 'e2e/.data/**', '**/migrations/**']
   },
   {
+    plugins: { shade: pluginNamesPlugin },
     rules: {
       'vue/no-multiple-template-root': 'off',
-      'vue/max-attributes-per-line': ['error', { singleline: 3 }]
+      'vue/max-attributes-per-line': ['error', { singleline: 3 }],
+      'shade/no-plugin-names': 'error'
     }
+  },
+  {
+    // The rule itself names them; a plugin repository's own files are its to name.
+    files: ['scripts/plugin-names.mjs'],
+    rules: { 'shade/no-plugin-names': 'off' }
   },
   {
     // Page files are named after their route, as in the app's own pages/ folder.
@@ -77,18 +84,15 @@ export default createConfigForNuxt({
     ignores: ['shade/plugin-sdk/shared.ts', 'shade/plugin-sdk/site.ts'],
     rules: restrict(INSIDE, NO_PLUGINS)
   },
-  // The plugins: only the SDK, and the browser parts' own rules on top.
-  { files: ['shade/plugins/*/*.ts'], rules: restrict(INSIDE, SDK_ROOT) },
-  { files: ['shade/plugins/*/*.test.ts'], rules: restrict(INSIDE, SDK_ROOT_TESTS) },
-  { files: ['shade/plugins/*/server/**'], rules: restrict(INSIDE, SDK_DEEP) },
-  { files: ['shade/plugins/*/server/**/*.test.ts'], rules: restrict(INSIDE, SDK_DEEP_TESTS) },
-  { files: ['shade/plugins/*/shared/**'], rules: restrict(INSIDE, SDK_DEEP, SHARED_RULE) },
-  { files: ['shade/plugins/*/shared/**/*.test.ts'], rules: restrict(INSIDE, SDK_DEEP_TESTS, SHARED_RULE) },
-  { files: ['shade/plugins/*/admin/**', 'shade/plugins/*/site/**'], rules: restrict(INSIDE, SDK_DEEP, BROWSER_RULE) },
+  // Core's fixture plugins are written like any plugin: only the SDK, and the browser parts' own rules on top.
+  { files: ['shade/platform/plugins/fixtures/*/*.ts'], rules: restrict(INSIDE, SDK_ROOT) },
+  { files: ['shade/platform/plugins/fixtures/*/server/**'], rules: restrict(INSIDE, SDK_DEEP) },
+  { files: ['shade/platform/plugins/fixtures/*/shared/**'], rules: restrict(INSIDE, SDK_DEEP, SHARED_RULE) },
+  { files: ['shade/platform/plugins/fixtures/*/admin/**', 'shade/platform/plugins/fixtures/*/site/**'], rules: restrict(INSIDE, SDK_DEEP, BROWSER_RULE) },
   {
     files: ['apps/site/**'],
     rules: restrict({
-      regex: '^(@shadecms/shade/(core|db|mcp|plugins|plugins/catalog)|@shadecms/shade/(core|db|mcp)/.*|drizzle-orm(/.*)?|postgres|sharp|@modelcontextprotocol/.*)$',
+      regex: '^(@shadecms/shade/(core|db|mcp|plugins)|@shadecms/shade/(core|db|mcp)/.*|drizzle-orm(/.*)?|postgres|sharp|@modelcontextprotocol/.*)$',
       message: 'The site reads content through the sdk over HTTP, never core or the database (CLAUDE.md).'
     })
   }

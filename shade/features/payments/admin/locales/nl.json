@@ -45,7 +45,7 @@
     },
     "filters": {
       "allStatuses": "Elke status",
-      "plugin": "Plugin, bijv. commerce"
+      "plugin": "Naam van de plugin"
     }
   }
 }

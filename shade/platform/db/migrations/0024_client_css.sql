@@ -1,1 +1,0 @@
-ALTER TABLE "theme" ADD COLUMN "custom_css" text DEFAULT '' NOT NULL;

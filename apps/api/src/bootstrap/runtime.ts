@@ -28,7 +28,6 @@ import {
 } from '@shadecms/shade/core'
 import { createDb, type Database } from '@shadecms/shade/db'
 import { isPluginOn, loadDevPlugins, loadPlugins, setUploadedPlugins, startPluginJobs, withDevPlugins, type LoadedPlugins, type ShadePlugin } from '@shadecms/shade/plugins'
-import { PLUGINS, TEST_PLUGINS } from '@shadecms/shade/plugins/catalog'
 import type { Config } from '../config'
 import { SandboxHost } from '../sandbox/host'
 import { importPluginPackages, unpackPluginPackages } from '../plugin-packages'
@@ -97,9 +96,8 @@ export function createRuntime(config: Config): Runtime {
     loadedPackages = Object.fromEntries(installed.map(({ plugin }) => [plugin.name, plugin.version]))
     const dev = await loadDevPlugins(config.devPlugins)
     for (const { plugin, dir } of dev) console.info(`[plugins] development: ${plugin.name} ${plugin.version} from ${dir}`)
-    const withPackages = withDevPlugins(config.SHADE_TEST_PLUGINS ? [...PLUGINS, ...TEST_PLUGINS] : PLUGINS, installed)
-    const withDev = withDevPlugins(withPackages.plugins, dev)
-    return { list: withDev.plugins, dirs: { ...withPackages.dirs, ...withDev.dirs } }
+    const withDev = withDevPlugins(installed.map(({ plugin }) => plugin), dev)
+    return { list: withDev.plugins, dirs: { ...Object.fromEntries(installed.map(({ plugin, dir }) => [plugin.name, dir])), ...withDev.dirs } }
   }
   const vault = createVault(config.APP_SECRET, 'shade:plugin-settings')
   let sandbox: SandboxHost | undefined
@@ -145,14 +143,13 @@ export function createRuntime(config: Config): Runtime {
       return deploy
     },
     plugins() {
-      // Installed packages (decision 0044) join or replace the catalog's plugins; in development, plugin folders from
-      // SHADE_DEV_PLUGINS replace both.
+      // The installed packages (decision 0044); in development, plugin folders from SHADE_DEV_PLUGINS join them or
+      // replace one of the same name.
       plugins ??= loadInstalledAndDevPlugins().then(({ list, dirs }) => {
         return loadPlugins(list, {
           db,
           // Only the admin role migrates, like core.
           migrate: config.MIGRATE_ON_START && config.serveAdmin,
-          pluginsDir: config.PLUGINS_DIR,
           pluginDirs: dirs,
           onHookError
         })

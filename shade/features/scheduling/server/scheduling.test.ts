@@ -38,7 +38,7 @@ describe.skipIf(!TEST_DATABASE_URL)('scheduling', () => {
 
   /** Open Monday and Tuesday 09:00–11:00 in hour slots, two places each; closed Tuesday 13 October. */
   async function calendar(capacity = 2) {
-    const created = await ensureCalendar(ctx(), 'appointments', 'default', 'Afspraken')
+    const created = await ensureCalendar(ctx(), 'bookings', 'default', 'Afspraken')
     return updateCalendar(ctx(), created.id, {
       slotMinutes: 60,
       capacity,
@@ -50,8 +50,8 @@ describe.skipIf(!TEST_DATABASE_URL)('scheduling', () => {
   }
 
   it('creates a plugin\'s calendar once, closed until it gets hours', async () => {
-    const first = await ensureCalendar(ctx(), 'appointments', 'default', 'Afspraken')
-    expect((await ensureCalendar(ctx(), 'appointments', 'default', 'Afspraken')).id).toBe(first.id)
+    const first = await ensureCalendar(ctx(), 'bookings', 'default', 'Afspraken')
+    expect((await ensureCalendar(ctx(), 'bookings', 'default', 'Afspraken')).id).toBe(first.id)
     expect(await availableSlots(ctx(), first.id, { from: '2026-10-12', to: '2026-10-20' }, now)).toEqual([])
     await expect(updateCalendar(ctx(), first.id, { week: [[{ from: '11:00', to: '09:00' }], [], [], [], [], [], []] })).rejects.toMatchObject({ code: 'VALIDATION' })
   })
@@ -76,29 +76,29 @@ describe.skipIf(!TEST_DATABASE_URL)('scheduling', () => {
   it('reserves places until a slot is full, and frees them when canceled', async () => {
     const { id } = await calendar(2)
     const start = '2026-10-19T07:00:00.000Z'
-    const first = await reserveSlot(ctx(), { calendarId: id, start, source: 'appointments', reference: 'a1' }, now)
+    const first = await reserveSlot(ctx(), { calendarId: id, start, source: 'bookings', reference: 'a1' }, now)
     expect(first).toMatchObject({ start, end: '2026-10-19T08:00:00.000Z', status: 'confirmed' })
     expect((await availableSlots(ctx(), id, { from: '2026-10-19', to: '2026-10-19' }, now))[0]!.left).toBe(1)
 
-    await reserveSlot(ctx(), { calendarId: id, start, source: 'appointments', reference: 'a2' }, now)
-    await expect(reserveSlot(ctx(), { calendarId: id, start, source: 'appointments', reference: 'a3' }, now)).rejects.toMatchObject({ code: 'CONFLICT' })
+    await reserveSlot(ctx(), { calendarId: id, start, source: 'bookings', reference: 'a2' }, now)
+    await expect(reserveSlot(ctx(), { calendarId: id, start, source: 'bookings', reference: 'a3' }, now)).rejects.toMatchObject({ code: 'CONFLICT' })
     expect((await availableSlots(ctx(), id, { from: '2026-10-19', to: '2026-10-19' }, now)).map(slot => slot.start)).toEqual(['2026-10-19T08:00:00.000Z'])
 
-    await cancelBooking(ctx(), first.id, 'appointments')
+    await cancelBooking(ctx(), first.id, 'bookings')
     expect(await booked(id)).toEqual(['a2'])
-    await reserveSlot(ctx(), { calendarId: id, start, source: 'appointments', reference: 'a3' }, now)
+    await reserveSlot(ctx(), { calendarId: id, start, source: 'bookings', reference: 'a3' }, now)
   })
 
   it('never overbooks the last place, however many ask at once', async () => {
     const { id } = await calendar(1)
     const start = '2026-10-20T08:00:00.000Z'
-    const results = await Promise.allSettled(Array.from({ length: 5 }, (_, index) => reserveSlot(ctx(), { calendarId: id, start, source: 'appointments', reference: `r${index}` }, now)))
+    const results = await Promise.allSettled(Array.from({ length: 5 }, (_, index) => reserveSlot(ctx(), { calendarId: id, start, source: 'bookings', reference: `r${index}` }, now)))
     expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(1)
   })
 
   it('refuses times that are not slots: closed, off the grid, too soon or too far', async () => {
     const { id } = await calendar()
-    const refuse = (start: string) => expect(reserveSlot(ctx(), { calendarId: id, start, source: 'appointments', reference: 'x' }, now)).rejects.toMatchObject({ code: 'CONFLICT' })
+    const refuse = (start: string) => expect(reserveSlot(ctx(), { calendarId: id, start, source: 'bookings', reference: 'x' }, now)).rejects.toMatchObject({ code: 'CONFLICT' })
     await refuse('2026-10-13T07:00:00.000Z') // closed Tuesday
     await refuse('2026-10-19T07:30:00.000Z') // not a slot start
     await refuse('2026-10-12T07:00:00.000Z') // within the notice
@@ -131,21 +131,21 @@ describe.skipIf(!TEST_DATABASE_URL)('scheduling', () => {
     const { id } = await calendar(1)
     await updateCalendar(ctx(), id, { slotMinutes: 30, capacity: 1, bufferMinutes: 30, week: [[{ from: '09:00', to: '12:00' }], [], [], [], [], [], []], noticeMinutes: 0, daysAhead: 14 }, now)
     // 10:00 booked: 09:30 and 10:30 are inside its half-hour buffer; 09:00 and 11:00 are free.
-    await reserveSlot(ctx(), { calendarId: id, start: '2026-10-19T08:00:00.000Z', source: 'appointments', reference: 'b1' }, now)
+    await reserveSlot(ctx(), { calendarId: id, start: '2026-10-19T08:00:00.000Z', source: 'bookings', reference: 'b1' }, now)
     expect((await availableSlots(ctx(), id, { from: '2026-10-19', to: '2026-10-19' }, now)).map(slot => slot.start)).toEqual(['2026-10-19T07:00:00.000Z', '2026-10-19T09:00:00.000Z', '2026-10-19T09:30:00.000Z'])
-    await expect(reserveSlot(ctx(), { calendarId: id, start: '2026-10-19T08:30:00.000Z', source: 'appointments', reference: 'b2' }, now)).rejects.toMatchObject({ code: 'CONFLICT' })
+    await expect(reserveSlot(ctx(), { calendarId: id, start: '2026-10-19T08:30:00.000Z', source: 'bookings', reference: 'b2' }, now)).rejects.toMatchObject({ code: 'CONFLICT' })
   })
 
   it('keeps a plugin to its own calendar and bookings, and writes in its transaction', async () => {
     const { id } = await calendar()
     const start = '2026-10-19T07:00:00.000Z'
     await expect(reserveSlot(ctx(), { calendarId: id, start, source: 'rentals', reference: 'x' }, now)).rejects.toMatchObject({ code: 'VALIDATION' })
-    const booking = await reserveSlot(ctx(), { calendarId: id, start, source: 'appointments', reference: 'a1' }, now)
+    const booking = await reserveSlot(ctx(), { calendarId: id, start, source: 'bookings', reference: 'a1' }, now)
     await expect(cancelBooking(ctx(), booking.id, 'rentals')).rejects.toMatchObject({ code: 'NOT_FOUND' })
 
     // A plugin's transaction that fails takes the reservation with it.
     await expect(test.db.transaction(async (tx) => {
-      await reserveSlot(Object.create(ctx(), { db: { value: tx } }) as ServiceContext, { calendarId: id, start, source: 'appointments', reference: 'a2' }, now)
+      await reserveSlot(Object.create(ctx(), { db: { value: tx } }) as ServiceContext, { calendarId: id, start, source: 'bookings', reference: 'a2' }, now)
       throw new Error('the plugin could not store its record')
     })).rejects.toThrow(/could not store/)
     expect(await booked(id)).toEqual(['a1'])

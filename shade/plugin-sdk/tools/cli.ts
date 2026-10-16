@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { generatePluginKeys } from '../../features/plugin-manager/server/signatures'
+import { generatePluginCollections } from './collections'
 import { buildPluginPackage, packageFileName, signPluginPackage, type PluginPackage } from './package'
 import { createPluginRepository } from './template'
 
@@ -11,6 +12,7 @@ import { createPluginRepository } from './template'
  *   shade-plugin sign <package> --name <key name> [--key <private key file>]
  *   shade-plugin keys --out <private key file>              → prints the public key for SHADE_TRUSTED_PLUGIN_KEYS
  *   shade-plugin init <name> [--out <folder>]               → a new plugin repository, ./shade-plugin-<name>
+ *   shade-plugin collections [folder]                       → server/collections.generated.sql.ts
  * `sign` reads the private key from --key, else from SHADE_PLUGIN_SIGNING_KEY (CI keeps it as a secret).
  */
 
@@ -18,7 +20,8 @@ const USAGE = `Usage:
   shade-plugin build [folder] [--out <folder>]
   shade-plugin sign <package> --name <key name> [--key <private key file>]
   shade-plugin keys --out <private key file>
-  shade-plugin init <name> [--out <folder>]`
+  shade-plugin init <name> [--out <folder>]
+  shade-plugin collections [folder]`
 
 /** Runs one command; returns the exit code. `log` and `fail` print (tests pass their own). */
 export async function run(argv: string[], env: NodeJS.ProcessEnv = process.env, log = console.info, fail = console.error): Promise<number> {
@@ -53,6 +56,11 @@ export async function run(argv: string[], env: NodeJS.ProcessEnv = process.env, 
       const { privateKeyPem, publicKey } = generatePluginKeys()
       writeFileSync(values.out, privateKeyPem, { mode: 0o600 })
       log(`Private key written to ${values.out}: keep it secret, never in a repository.\nFor SHADE_TRUSTED_PLUGIN_KEYS: <name>=${publicKey}`)
+      return 0
+    }
+    if (command === 'collections') {
+      const { file, collections } = await generatePluginCollections(resolve(positionals[0] ?? '.'))
+      log(`Wrote ${file}: the tables of ${collections} collection(s). Next: pnpm db:generate, then review the migration.`)
       return 0
     }
     if (command === 'init') {

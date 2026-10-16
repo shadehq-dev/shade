@@ -16,6 +16,7 @@ import type { AnyPlugin, PluginRoute, ShadePlugin } from './define'
 import { isPluginOn } from './switch'
 import { registerDataSource } from '../../features/data/server/sources'
 import { registerPublishCheck } from '../../features/entries/server/publish-checks'
+import { registerCollectionTables } from '../../features/entries/server/model'
 import { registerPaymentHandler } from '../../features/payments/server/payments'
 import { registerRetention } from '../../features/retention/server/retention'
 import { ConsentCategory } from '../../features/consent/shared/consent'
@@ -143,16 +144,18 @@ export interface LoadPluginsOptions {
   db: Database
   /** Apply each plugin's migrations (production start; dev uses `pnpm db:migrate`). */
   migrate: boolean
-  /** Folder holding one folder per plugin (`<pluginsDir>/<name>/`); manifest paths are relative to those. */
-  pluginsDir: string
-  /** Plugins whose folder is elsewhere (development mode, `dev.ts`): name → folder. */
+  /** Each plugin's own folder (an unpacked package, a development folder): name → folder. Manifest paths are relative to it. */
   pluginDirs?: Readonly<Record<string, string>>
+  /** Otherwise a folder holding one folder per plugin (`<pluginsDir>/<name>/`), as core's tests keep their fixtures. */
+  pluginsDir?: string
   onHookError?: (pluginName: string, hook: string, error: unknown) => void
 }
 
-/** A plugin's own folder: `<pluginsDir>/<name>`, or where development mode found it. */
+/** A plugin's own folder: where it was unpacked or found, else `<pluginsDir>/<name>`. */
 function dirOf(plugin: ShadePlugin, options: Pick<LoadPluginsOptions, 'pluginsDir' | 'pluginDirs'>): string {
-  return options.pluginDirs?.[plugin.name] ?? resolve(options.pluginsDir, plugin.name)
+  const dir = options.pluginDirs?.[plugin.name] ?? (options.pluginsDir ? resolve(options.pluginsDir, plugin.name) : undefined)
+  if (!dir) throw new Error(`Plugin "${plugin.name}": no folder to find its migrations in`)
+  return dir
 }
 
 /** Names a plugin may not take: core action namespaces and the URL prefixes the API uses. */
@@ -241,6 +244,7 @@ export function validatePlugin(plugin: ShadePlugin): void {
 
   for (const collection of plugin.collections ?? []) {
     if (!collection.slug.startsWith(`${name}-`)) problems.push(`collection "${collection.slug}" must start with "${name}-"`)
+    if (!plugin.db?.collectionTables?.[collection.slug]) problems.push(`collection "${collection.slug}" has no tables: run shade-plugin collections and its db:generate, and declare db.collectionTables`)
   }
   for (const source of plugin.dataSources ?? []) {
     if (!source.name.startsWith(`${name}.`)) problems.push(`data source "${source.name}" must start with "${name}."`)
@@ -339,6 +343,7 @@ export async function loadPlugins(all: readonly AnyPlugin[], options: LoadPlugin
     if (plugin.permissions) registerActions(plugin.name, plugin.permissions.actions as never[], plugin.permissions.grants as never)
     for (const block of plugin.blocks?.definitions ?? []) registerBlock(block)
     for (const source of plugin.dataSources ?? []) registerDataSource(source)
+    if (plugin.db?.collectionTables) registerCollectionTables(plugin.db.collectionTables)
     for (const [collection, check] of Object.entries(plugin.publishChecks ?? {})) registerPublishCheck(collection, check)
     if (plugin.payments) registerPaymentHandler(plugin.name, plugin.payments.onStatus)
     for (const route of plugin.server?.routes ?? []) routes.set(`${route.method} /${plugin.name}${route.path}`, { plugin: plugin.name, route })

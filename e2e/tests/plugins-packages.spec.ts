@@ -32,6 +32,19 @@ test('an installed package’s admin screen loads at runtime, with its texts, co
   await expect(page.getByTestId('dev-probe-answer')).toHaveText('The route says: from a folder')
 })
 
+test('an installed package’s collection has its own tables, and screens like any collection', async ({ page }) => {
+  // Its tables come from the package's own migrations (roadmap 15.5); the content service writes to them.
+  const title = `Probe ${Date.now()}`
+  const created = await page.request.post('/api/collections/dev-probe-items', { data: { data: { title } } })
+  expect(created.status()).toBe(201)
+
+  // In the sidebar under its own group, with its texts; the list shows the entry.
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Probe items' }).click()
+  await expect(page).toHaveURL(/\/collections\/dev-probe-items$/)
+  await expect(page.getByText(title)).toBeVisible()
+})
+
 test('a package installed with full access runs on the instance, and an update waits for a restart', async ({ page }) => {
   // Loaded at start from the production build, switched on: its public route answers.
   const hello = await page.request.get('/api/v1/visitor/dev-probe/hello')

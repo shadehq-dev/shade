@@ -1,13 +1,15 @@
 import { assertCan, definePlugin } from '@shadecms/plugin-sdk/server'
 import { count } from 'drizzle-orm'
+import { collectionTables } from './server/collections.generated.sql'
 import { devProbeNotes } from './server/notes.sql'
 import { ACTIONS, helloBlock } from './shared/block'
+import { itemsCollection } from './shared/collections'
 
 /**
  * The fixture plugin of core's tests (decision 0044): the e2e tests' packages (`e2e/fixtures/dev-probe-*`, made by
- * e2e/fixtures/make-packages.ts) and the packaging tests. A public route and a signed-in one on a table of its own
- * (its migration), an admin page with its texts and sidebar entry, and a block for the site, all from an installed
- * package (roadmap 15.2, 15.3). The version is set when the e2e packages are made.
+ * e2e/fixtures/make-packages.ts) and the packaging tests. A public route and a signed-in one on a table of its own,
+ * a collection with tables of its own (both in its migrations), an admin page with its texts and sidebar entry, and
+ * a block for the site, all from an installed package (roadmap 15.2, 15.3, 15.5). The version is set when the e2e packages are made.
  */
 export default definePlugin({
   name: 'dev-probe',
@@ -30,8 +32,10 @@ export default definePlugin({
   },
   db: {
     tables: { devProbeNotes },
-    migrationsFolder: 'migrations'
+    migrationsFolder: 'migrations',
+    collectionTables
   },
+  collections: [itemsCollection],
   permissions: { actions: ACTIONS },
   admin: {
     locales: 'admin/locales',

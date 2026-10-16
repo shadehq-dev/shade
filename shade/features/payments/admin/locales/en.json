@@ -45,7 +45,7 @@
     },
     "filters": {
       "allStatuses": "Every status",
-      "plugin": "Plugin, e.g. commerce"
+      "plugin": "Plugin name"
     }
   }
 }

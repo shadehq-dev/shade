@@ -27,7 +27,7 @@ export function unpackPluginPackages(packages: readonly PluginPackageFile[], roo
 
 /**
  * Imports each unpacked package's plugin.mjs. Throws when its manifest isn't the package it came in (another name or
- * version), or when it has collections, whose tables only come with a later step (roadmap 15.5).
+ * version).
  */
 export async function importPluginPackages(unpacked: readonly { pkg: PluginPackageFile, dir: string }[]): Promise<DevPlugin[]> {
   const loaded: DevPlugin[] = []
@@ -36,7 +36,6 @@ export async function importPluginPackages(unpacked: readonly { pkg: PluginPacka
     if (!plugin || plugin.name !== pkg.name || plugin.version !== pkg.version) {
       throw new Error(`The ${pkg.name} ${pkg.version} package's plugin.mjs is not that plugin`)
     }
-    if (plugin.collections?.length) throw new Error(`The ${pkg.name} package has collections, which installed packages can't have yet`)
     loaded.push({ plugin, dir })
   }
   return loaded

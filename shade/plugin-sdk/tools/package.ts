@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
-import { join, relative, sep } from 'node:path'
+import { join, relative, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { build } from 'esbuild'
 import { signPluginFile } from '../../features/plugin-manager/server/signatures'
@@ -42,19 +42,17 @@ function filesUnder(root: string, folder: string): string[] {
 
 /**
  * Builds the package from a plugin's folder (the one holding `plugin.ts`). Refuses a plugin that doesn't say which
- * SHADE versions it works with, one `validatePlugin` refuses, and, until their tables leave core's migrations (15.5),
- * one with collections.
+ * SHADE versions it works with, and one `validatePlugin` refuses (collections without their generated tables among
+ * them).
  */
-export async function buildPluginPackage(dir: string): Promise<PluginPackage> {
+export async function buildPluginPackage(folder: string): Promise<PluginPackage> {
+  const dir = resolve(folder)
   const entry = join(dir, 'plugin.ts')
   if (!existsSync(entry)) throw new Error(`No plugin.ts in ${dir}`)
   const plugin = ((await import(pathToFileURL(entry).href)) as { default?: ShadePlugin }).default
   if (!plugin?.name) throw new Error(`${entry} has no plugin as its default export (definePlugin)`)
   if (!plugin.shade) throw new Error(`Plugin "${plugin.name}" must say which SHADE versions it works with (shade: '^${SHADE_VERSION}')`)
   validatePlugin(plugin)
-  if (plugin.collections?.length) {
-    throw new Error(`Plugin "${plugin.name}" has collections: their tables move into its own migrations with roadmap 15.5; until then it can't be packaged`)
-  }
 
   const bundled = await build({
     entryPoints: [entry],

@@ -105,6 +105,26 @@ Not couplings, and staying: the comments that use the plugins as examples, the s
 (payments, scheduling, visitors, consent, 0043), and the generic plugin machinery (the loader, the switch, the
 dispatcher, and the payment, data source, publish check, retention and privacy slots).
 
+## How it was built (October 2026, roadmap 15.1–15.5)
+Every row of the table above is done; the catalog is gone and `pnpm lint` keeps core free of plugin names.
+- **Packages** (`shade-plugin build`, `sign`): server code bundled on the instance's own SDK, zod and drizzle (a Node
+  resolve hook); admin pages compiled to ES modules that take the admin's Vue, components and composables from a host
+  global, with their own Tailwind stylesheet; site and shared sources, which `@shadecms/astro` fetches before every
+  site build; migrations and texts. Installs, updates and removals take effect after a restart the admin asks for.
+- **Collections** (point 9): `shade-plugin collections` generates a plugin's collection tables from its definitions
+  with the same generator as core's; the plugin declares them (`db.collectionTables`) and its own migrations create
+  them. Core's generated file has the built-in collections only, and core's migration history started again with one
+  baseline (`0000_baseline`): no client ran SHADE yet.
+- **Texts**: a plugin brings `labels.nl.json` and `errors.nl.json` next to its admin texts, and names its email source
+  (`<name>.email.source`); `checkPluginTexts` checks them as core checks its own.
+- **Tests**: core's tests use fixture plugins (`platform/plugins/fixtures`: package-probe, test-consent), installed as
+  packages in the browser tests; a plugin's browser tests run against SHADE's test instance with it installed
+  (`SHADE_E2E_PLUGINS`, `@shadecms/e2e/plugin-config`).
+- **The rule** (point 9): `scripts/plugin-names.mjs`, an ESLint rule for code and a check of every other file, with
+  the official plugins' names and those in the workspace's `plugins/` folder.
+- **Repositories** (point 10): `shade-plugin-appointments` and `shade-plugin-commerce` with their history, joined with
+  SHADE and the docs in `shade-workspace`.
+
 ## Revisit when
 - A plugin needs a part this model can't load at runtime.
 - Clients want to install plugins from third parties; then a review step or a marketplace, not just a key.

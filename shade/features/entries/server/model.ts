@@ -44,15 +44,37 @@ type GeneratedTables = Record<string, {
 }>
 
 /**
+ * Plugins' collections' tables (decision 0044, point 9): a plugin generates them with its own migrations
+ * (`shade-plugin collections`) and declares the lookup in its manifest (`db.collectionTables`); the plugin loader
+ * registers it here. Core's generated file holds only the built-in collections.
+ */
+const pluginTables: GeneratedTables = {}
+
+/** Registers a plugin's generated `collectionTables` (by slug). */
+export function registerCollectionTables(bySlug: Record<string, unknown>): void {
+  Object.assign(pluginTables, bySlug as GeneratedTables)
+}
+
+/** The tables of every collection with tables: core's built-in ones and the loaded plugins'. */
+function generatedTables(): GeneratedTables {
+  return { ...(tables.collectionTables as unknown as GeneratedTables), ...pluginTables }
+}
+
+/** The main table of every collection with tables, by slug. */
+export function collectionMainTables(): Record<string, PgTable> {
+  return Object.fromEntries(Object.entries(generatedTables()).map(([slug, generated]) => [slug, generated.main]))
+}
+
+/**
  * Resolves a registered collection and its tables. NOT_FOUND for unknown slugs; an Error (a deployment bug, not
  * a user error) when the collection is registered but its tables were never generated.
  */
 export function resolveModel(slug: string): Model {
   const config = getCollection(slug)
   if (!config) throw notFound(`Unknown collection "${slug}"`)
-  const generated = (tables.collectionTables as unknown as GeneratedTables)[slug]
+  const generated = generatedTables()[slug]
   if (!generated) {
-    throw new Error(`Collection "${slug}" has no tables. Run \`pnpm db:collections && pnpm db:generate\` and migrate.`)
+    throw new Error(`Collection "${slug}" has no tables. Run \`pnpm db:collections && pnpm db:generate\` (a plugin's: \`shade-plugin collections\`, then its db:generate) and migrate.`)
   }
   const drafts = config.drafts !== false
   return {
