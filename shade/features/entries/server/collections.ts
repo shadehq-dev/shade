@@ -29,6 +29,8 @@ import { publicLanguage } from '../../settings/server'
 import { dataBlockChecks, entryLinks } from './outside'
 import './events'
 import './hooks'
+// What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
+import './kept-data'
 
 /*
  * Generic entry service for every collection (shade-docs: content/3.developers/2.collections.md).

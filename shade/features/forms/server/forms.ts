@@ -13,6 +13,8 @@ import { applyTranslation } from '../../entries/server/translations'
 import { getCollection } from '../../entries/shared'
 import { readSiteSettings } from '../../settings/server/settings'
 import { FormSubmissionQuery, FormSubmitInput, MarkSubmissionInput, toPublicForm, type FormData, type FormSubmission, type PublicForm, type PublicFormField, type SubmissionForm } from '../shared/forms'
+// What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
+import './kept-data'
 
 /*
  * The form builder (decision 0012). Editors build forms in the `forms` collection; visitors send them through

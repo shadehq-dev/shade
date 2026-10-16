@@ -1,3 +1,12 @@
+// Every part registers what it keeps (cleanup step 5), loaded by its service in the API.
+import '../../email/server/kept-data'
+import '../../forms/server/kept-data'
+import '../../users/server/kept-data'
+import '../../visitors/server/kept-data'
+import '../../analytics/server/kept-data'
+import '../../payments/server/kept-data'
+import '../../plugin-manager/server/kept-data'
+import '../../entries/server/kept-data'
 import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ServiceContext } from '../../../platform/context'
@@ -102,7 +111,8 @@ describe.skipIf(!TEST_DATABASE_URL)('retention', () => {
     await test.db.insert(tables.visitorSessions).values([{ token: 'old', userId: visitor!.id, expiresAt: daysAgo(2) }, { token: 'live', userId: visitor!.id, expiresAt: NOW }])
     await test.db.insert(tables.authVerifications).values({ identifier: 'reset', value: 'x', expiresAt: daysAgo(2) })
     await test.db.insert(tables.visitorVerifications).values({ identifier: 'verify', value: 'x', expiresAt: NOW })
-    expect(await purgeExpired(ctx('admin', 'retention.purge'), NOW)).toEqual({ 'expired-sessions': 3 })
+    // Editors' sign-ins are users' kind, visitors' their own (cleanup step 5).
+    expect(await purgeExpired(ctx('admin', 'retention.purge'), NOW)).toEqual({ 'expired-sessions': 2, 'expired-visitor-sessions': 1 })
     expect((await test.db.select().from(tables.authSessions)).map(row => row.token)).toEqual(['live'])
     expect((await test.db.select().from(tables.visitorSessions)).map(row => row.token)).toEqual(['live'])
     expect(await test.db.$count(tables.visitorVerifications)).toBe(1)

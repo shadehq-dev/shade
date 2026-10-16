@@ -1,9 +1,6 @@
-import { eq, ilike, sql } from 'drizzle-orm'
 import type { ServiceContext } from '../../../platform/context'
-import { tables } from '../../../platform/db'
 import { parseInput, unauthorized } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
-import { likePattern, toIso } from '../../../platform/service-helpers'
 import { recordAudit } from '../../audit/server/audit'
 import { PersonQuery, type ErasedPersonalData, type PersonalData } from '../shared/privacy'
 
@@ -116,70 +113,5 @@ function contextWith(ctx: ServiceContext, db: ServiceContext['db']): ServiceCont
   return Object.create(ctx, { db: { value: db } }) as ServiceContext
 }
 
-// ─── core sources ───────────────────────────────────────────────────────────────────────────────────────────────
-
-registerPersonalData({
-  key: 'visitor-account',
-  label: 'privacy.kinds.visitorAccount',
-  find: async (ctx, email) => (await ctx.db.select({ name: tables.visitors.name, email: tables.visitors.email, emailVerified: tables.visitors.emailVerified, createdAt: tables.visitors.createdAt })
-    .from(tables.visitors).where(eq(tables.visitors.email, email)))
-    .map(row => ({ ...row, createdAt: toIso(row.createdAt) })),
-  // Sessions and sign-in records go with the account (on delete cascade).
-  erase: async (ctx, email) => (await ctx.db.delete(tables.visitors).where(eq(tables.visitors.email, email)).returning({ id: tables.visitors.id })).length
-})
-
-// Editors' accounts: removed under Users (which keeps an admin), never from here.
-registerPersonalData({
-  key: 'editor-account',
-  label: 'privacy.kinds.editorAccount',
-  keepReason: 'privacy.kinds.editorAccountKept',
-  find: async (ctx, email) => (await ctx.db.select({ name: tables.users.name, email: tables.users.email, role: tables.users.role, createdAt: tables.users.createdAt })
-    .from(tables.users).where(eq(sql`lower(${tables.users.email})`, email)))
-    .map(row => ({ ...row, createdAt: toIso(row.createdAt) }))
-})
-
-// What an editor did, by their account: the record of who changed what, kept for its retention period.
-registerPersonalData({
-  key: 'audit-log',
-  label: 'privacy.kinds.auditLog',
-  keepReason: 'privacy.kinds.auditLogKept',
-  find: async (ctx, email) => (await ctx.db.select({ action: tables.auditLog.action, summary: tables.auditLog.summary, createdAt: tables.auditLog.createdAt })
-    .from(tables.auditLog).innerJoin(tables.users, eq(tables.users.id, tables.auditLog.actorId))
-    .where(eq(sql`lower(${tables.users.email})`, email)))
-    .map(row => ({ ...row, createdAt: toIso(row.createdAt) }))
-})
-
-/** Form answers that are this address, so the submission is theirs. */
-const submittedBy = (email: string) => sql`exists (select 1 from jsonb_array_elements(${tables.formSubmissions.answers}) as answer where lower(answer->>'value') = ${email})`
-
-registerPersonalData({
-  key: 'form-submissions',
-  label: 'privacy.kinds.formSubmissions',
-  find: async (ctx, email) => (await ctx.db.select({ formId: tables.formSubmissions.formId, answers: tables.formSubmissions.answers, consent: tables.formSubmissions.consent, createdAt: tables.formSubmissions.createdAt })
-    .from(tables.formSubmissions).where(submittedBy(email)))
-    .map(row => ({ ...row, createdAt: toIso(row.createdAt) })),
-  erase: async (ctx, email) => (await ctx.db.delete(tables.formSubmissions).where(submittedBy(email)).returning({ id: tables.formSubmissions.id })).length
-})
-
-/** Log entries of emails sent to this address. */
-const sentTo = (email: string) => sql`exists (select 1 from jsonb_array_elements_text(${tables.emailLog.to}) as address where lower(address) = ${email})`
-
-registerPersonalData({
-  key: 'email-log',
-  label: 'privacy.kinds.emailLog',
-  find: async (ctx, email) => (await ctx.db.select({ subject: tables.emailLog.subject, source: tables.emailLog.source, status: tables.emailLog.status, createdAt: tables.emailLog.createdAt })
-    .from(tables.emailLog).where(sentTo(email)))
-    .map(row => ({ ...row, createdAt: toIso(row.createdAt) })),
-  erase: async (ctx, email) => (await ctx.db.delete(tables.emailLog).where(sentTo(email)).returning({ id: tables.emailLog.id })).length
-})
-
-// The backup of an uninstalled plugin holds its rows as they were. Searched as text; never edited (a backup is a
-// copy to restore from, and holds other people's data too): it goes as a whole with its retention (decision 26).
-registerPersonalData({
-  key: 'plugin-backups',
-  label: 'privacy.kinds.pluginBackups',
-  keepReason: 'privacy.kinds.pluginBackupsKept',
-  find: async (ctx, email) => (await ctx.db.select({ plugin: tables.pluginBackups.plugin, version: tables.pluginBackups.version, createdAt: tables.pluginBackups.createdAt })
-    .from(tables.pluginBackups).where(ilike(sql`${tables.pluginBackups.data}::text`, likePattern(email))))
-    .map(row => ({ ...row, createdAt: toIso(row.createdAt) }))
-})
+// ─── sources ────────────────────────────────────────────────────────────────────────────────────────────────────
+// Every part registers what it keeps (its `server/kept-data.ts`, cleanup step 5); privacy reads no table of its own.
