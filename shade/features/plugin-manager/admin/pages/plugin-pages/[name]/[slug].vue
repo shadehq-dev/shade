@@ -11,7 +11,7 @@ const route = useRoute()
 const { t, locale } = useI18n()
 const toast = useToast()
 
-const path = computed(() => `/api/plugin-catalog/uploads/${String(route.params.name)}/pages/${String(route.params.slug)}`)
+const path = computed(() => `/api/plugins/uploads/${String(route.params.name)}/pages/${String(route.params.slug)}`)
 const { data: page } = await useFetch<UploadedPluginPage>(path)
 const text = (value: { en: string, nl?: string } | null | undefined) => (value ? (locale.value === 'nl' ? value.nl : undefined) ?? value.en : '')
 useSeoMeta({ title: () => text(page.value?.title) })

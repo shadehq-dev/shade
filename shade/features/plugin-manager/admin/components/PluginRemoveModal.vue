@@ -19,7 +19,7 @@ const busy = ref(false)
 async function remove() {
   busy.value = true
   try {
-    await $fetch(`/api/plugin-catalog/uploads/${props.name}/remove`, { method: 'POST', body: { confirmName: confirmText.value.trim() } })
+    await $fetch(`/api/plugins/uploads/${props.name}/remove`, { method: 'POST', body: { confirmName: confirmText.value.trim() } })
     toast.add({ title: t('plugins.uploads.removed', { name: props.title }), color: 'success' })
     emit('done')
   } catch (error) {
@@ -38,7 +38,7 @@ async function remove() {
           {{ t('plugins.uploads.removeDescription') }}
         </p>
         <UButton
-          :to="`/api/plugin-catalog/uploads/${name}/export`"
+          :to="`/api/plugins/uploads/${name}/export`"
           external
           download
           color="neutral"

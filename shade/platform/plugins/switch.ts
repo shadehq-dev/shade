@@ -3,7 +3,7 @@
  * of them are reachable. Off means: its actions are refused (`can`), its routes answer 404, its hooks, jobs and
  * AI tools stop, and its blocks and collections are hidden.
  *
- * Browser-safe (no imports): the server sets it from the `plugins` table, the admin from `/api/plugin-catalog`.
+ * Browser-safe (no imports): the server sets it from the `plugins` table, the admin from `/api/plugins/catalog`.
  * Until it is set, nothing is switched off (tests, scripts).
  */
 

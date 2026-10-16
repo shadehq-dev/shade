@@ -152,7 +152,9 @@ function dirOf(plugin: ShadePlugin, options: Pick<LoadPluginsOptions, 'pluginsDi
 /** Names a plugin may not take: core action namespaces, core's parts, built-in collections and the API's URL prefixes. */
 export const RESERVED_NAMES: ReadonlySet<string> = new Set([
   ...CORE_ACTIONS.map(action => action.split('.')[0]!),
-  'collections', 'plugins', 'visitor', 'public', 'api', 'auth', 'mcp', 'core', 'shade', 'admin', 'uploads',
+  'collections', 'plugins', 'visitor', 'public', 'api', 'auth', 'mcp', 'core', 'shade', 'admin',
+  // The areas for managing plugins under `/api/plugins` (cleanup step 7b).
+  'catalog', 'packages', 'uploads',
   'payments', 'email', 'forms', 'analytics', 'visitors', 'scheduling', 'consent', 'privacy', 'retention', 'data', 'ai',
   'pages', 'navigation', 'footer', 'posts'
 ])

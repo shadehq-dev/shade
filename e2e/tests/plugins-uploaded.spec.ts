@@ -23,9 +23,9 @@ async function stopLikeTheWatchdog(name: string, reason: string): Promise<void> 
  */
 test('uploads a plugin, consents, runs it in the sandbox and removes it', async ({ page }) => {
   // Start clean, whatever an earlier run left.
-  await page.request.post('/api/plugin-catalog/greeter/turn-off', { data: { confirm: 'greeter' } })
-  await page.request.post('/api/plugin-catalog/uploads/greeter/remove', { data: { confirmName: 'greeter' } })
-  await page.request.put('/api/plugin-catalog/uploads/settings', { data: { allowUploads: false } })
+  await page.request.post('/api/plugins/catalog/greeter/turn-off', { data: { confirm: 'greeter' } })
+  await page.request.post('/api/plugins/uploads/greeter/remove', { data: { confirmName: 'greeter' } })
+  await page.request.put('/api/plugins/uploads/settings', { data: { allowUploads: false } })
 
   await page.goto('/plugins')
   const uploads = page.getByTestId('plugin-uploads')
@@ -91,7 +91,7 @@ test('uploads a plugin, consents, runs it in the sandbox and removes it', async 
   await remove.getByRole('button', { name: 'Remove' }).click()
   await expect(page.getByTestId('plugin-greeter')).toHaveCount(0)
 
-  await page.request.put('/api/plugin-catalog/uploads/settings', { data: { allowUploads: false } })
+  await page.request.put('/api/plugins/uploads/settings', { data: { allowUploads: false } })
 })
 
 /*
@@ -99,8 +99,8 @@ test('uploads a plugin, consents, runs it in the sandbox and removes it', async 
  * uploaded; the consent says who signed it, and so does its card.
  */
 test('installs a plugin signed with a trusted key while uploads are off', async ({ page }) => {
-  await page.request.post('/api/plugin-catalog/uploads/greeter-signed/remove', { data: { confirmName: 'greeter-signed' } })
-  await page.request.put('/api/plugin-catalog/uploads/settings', { data: { allowUploads: false } })
+  await page.request.post('/api/plugins/uploads/greeter-signed/remove', { data: { confirmName: 'greeter-signed' } })
+  await page.request.put('/api/plugins/uploads/settings', { data: { allowUploads: false } })
 
   await page.goto('/plugins')
   const uploads = page.getByTestId('plugin-uploads')
@@ -142,11 +142,11 @@ test('shows the admin page of an uploaded plugin and keeps what is saved for the
     }],
     code: 'export default { fetch() { return Response.json({}) } }'
   }
-  await page.request.post('/api/plugin-catalog/stations/turn-off', { data: { confirm: 'stations' } })
-  await page.request.post('/api/plugin-catalog/uploads/stations/remove', { data: { confirmName: 'stations' } })
-  await page.request.put('/api/plugin-catalog/uploads/settings', { data: { allowUploads: true } })
-  expect((await page.request.post('/api/plugin-catalog/uploads', { data: { file: plugin, confirmName: 'stations' } })).status()).toBe(201)
-  expect((await page.request.put('/api/plugin-catalog/stations/enabled', { data: { enabled: true } })).ok()).toBe(true)
+  await page.request.post('/api/plugins/catalog/stations/turn-off', { data: { confirm: 'stations' } })
+  await page.request.post('/api/plugins/uploads/stations/remove', { data: { confirmName: 'stations' } })
+  await page.request.put('/api/plugins/uploads/settings', { data: { allowUploads: true } })
+  expect((await page.request.post('/api/plugins/uploads', { data: { file: plugin, confirmName: 'stations' } })).status()).toBe(201)
+  expect((await page.request.put('/api/plugins/catalog/stations/enabled', { data: { enabled: true } })).ok()).toBe(true)
 
   await page.goto('/plugins')
   await page.getByRole('navigation').getByRole('link', { name: 'Weather stations' }).click()
@@ -158,10 +158,10 @@ test('shows the admin page of an uploaded plugin and keeps what is saved for the
   await form.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByText('Saved', { exact: true })).toBeVisible()
 
-  const stored = await (await page.request.get('/api/plugin-catalog/uploads/stations/export')).json() as { data: Record<string, unknown> }
+  const stored = await (await page.request.get('/api/plugins/uploads/stations/export')).json() as { data: Record<string, unknown> }
   expect(stored.data['admin:settings']).toEqual({ station: 'De Bilt' })
 
-  await page.request.post('/api/plugin-catalog/stations/turn-off', { data: { confirm: 'stations' } })
-  await page.request.post('/api/plugin-catalog/uploads/stations/remove', { data: { confirmName: 'stations' } })
-  await page.request.put('/api/plugin-catalog/uploads/settings', { data: { allowUploads: false } })
+  await page.request.post('/api/plugins/catalog/stations/turn-off', { data: { confirm: 'stations' } })
+  await page.request.post('/api/plugins/uploads/stations/remove', { data: { confirmName: 'stations' } })
+  await page.request.put('/api/plugins/uploads/settings', { data: { allowUploads: false } })
 })

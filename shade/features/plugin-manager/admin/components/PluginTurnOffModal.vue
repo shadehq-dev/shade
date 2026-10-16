@@ -19,7 +19,7 @@ watch(open, (value) => {
   if (!value) emit('close')
 })
 
-const { data: impact, error } = await useFetch<PluginImpact>(`/api/plugin-catalog/${props.name}/impact`)
+const { data: impact, error } = await useFetch<PluginImpact>(`/api/plugins/catalog/${props.name}/impact`)
 const blocks = ref<'hide' | 'remove'>('hide')
 const confirmText = ref('')
 const exported = ref(false)
@@ -50,7 +50,7 @@ function entryLink(use: PluginImpact['blocks'][number]): string {
 async function turnOff() {
   busy.value = true
   try {
-    await $fetch(`/api/plugin-catalog/${props.name}/turn-off`, { method: 'POST', body: { blocks: blocks.value, confirm: confirmText.value.trim() || undefined, exported: exported.value, ...(impact.value?.itemPages && redirectTo.value.trim() ? { redirectItemsTo: redirectTo.value.trim() } : {}) } })
+    await $fetch(`/api/plugins/catalog/${props.name}/turn-off`, { method: 'POST', body: { blocks: blocks.value, confirm: confirmText.value.trim() || undefined, exported: exported.value, ...(impact.value?.itemPages && redirectTo.value.trim() ? { redirectItemsTo: redirectTo.value.trim() } : {}) } })
     emit('done')
   } catch (cause) {
     toast.add({ title: t('plugins.switchFailed'), description: apiErrorMessage(cause), color: 'error' })
@@ -128,7 +128,7 @@ async function turnOff() {
             {{ t('plugins.turnOff.dataKeptHelp', rowCount) }}
           </p>
           <UButton
-            :to="`/api/plugin-catalog/${name}/export`"
+            :to="`/api/plugins/catalog/${name}/export`"
             external
             download
             target="_blank"
