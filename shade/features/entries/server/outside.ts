@@ -1,15 +1,21 @@
 import type { ValidationIssue } from '../../../platform/common'
-import type { DbOrTx } from '../../../platform/db'
+import type { ServiceContext } from '../../../platform/context'
 
 /*
  * What entries asks of the parts above it, without importing them (decision 0048): they register here at load.
- * - Where a page lives (publishing): the public path of linked pages, for entries' public reads. Until publishing
- *   registers, links resolve to nothing, as on an instance without pages.
+ * - Where linked entries live (publishing): which collections have public addresses, so their entries can be
+ *   linked, and the paths of linked entries for entries' public reads. Until publishing registers, nothing can be
+ *   linked and links resolve to nothing, as on an instance without a site.
  * - Data blocks (data): the fields of a data source's items, and the issues of data blocks, for validating blocks
  *   fields. Until data registers, every source is unknown.
  */
 
-export type PagePaths = (db: DbOrTx, pageIds: string[], locale?: string) => Promise<Map<string, string>>
+export interface EntryLinks {
+  /** Whether entries of `collection` have public addresses (pages; collections with an item template). */
+  linkable: (collection: string) => boolean
+  /** The public path of each linked entry in a language, by id; entries that are not public there are left out. */
+  paths: (ctx: ServiceContext, links: readonly { collection: string, id: string }[], locale?: string) => Promise<Map<string, string>>
+}
 
 export interface DataBlockChecks {
   /** The item fields of a data source, or undefined when it doesn't exist. */
@@ -18,12 +24,12 @@ export interface DataBlockChecks {
   issues(tree: readonly { type: string }[], base: string): ValidationIssue[]
 }
 
-let pagePaths: PagePaths = async () => new Map()
+let links: EntryLinks = { linkable: () => false, paths: async () => new Map() }
 let dataBlocks: DataBlockChecks = { sourceFields: () => undefined, issues: () => [] }
 
-/** Publishing registers how linked pages' public paths are found. */
-export function setPagePaths(resolve: PagePaths): void {
-  pagePaths = resolve
+/** Publishing registers which entries can be linked and how their public paths are found. */
+export function setEntryLinks(registered: EntryLinks): void {
+  links = registered
 }
 
 /** Data registers how data blocks are checked. */
@@ -31,5 +37,5 @@ export function setDataBlockChecks(checks: DataBlockChecks): void {
   dataBlocks = checks
 }
 
-export const publicPagePaths: PagePaths = (db, pageIds, locale) => pagePaths(db, pageIds, locale)
+export const entryLinks = (): EntryLinks => links
 export const dataBlockChecks = (): DataBlockChecks => dataBlocks

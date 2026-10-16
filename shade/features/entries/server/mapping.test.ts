@@ -33,7 +33,7 @@ describe('row ↔ data mapping', () => {
       seenAt: '2026-10-07T10:00:00.000Z',
       photo: { mediaId: ID },
       manager: ID,
-      cta: { kind: 'page', pageId: ID, anchor: 'team', newTab: true },
+      cta: { kind: 'entry', collection: 'pages', id: ID, anchor: 'team', newTab: true },
       seo: { metaTitle: 'Ann', canonical: { kind: 'url', url: 'https://example.com', newTab: false } }
     })
     expect(row).toEqual({
@@ -45,9 +45,9 @@ describe('row ↔ data mapping', () => {
       seenAt: new Date('2026-10-07T10:00:00.000Z'),
       photoId: ID,
       managerId: ID,
-      ctaKind: 'page', ctaPageId: ID, ctaUrl: null, ctaAnchor: 'team', ctaNewTab: true,
+      ctaKind: 'entry', ctaCollection: 'pages', ctaEntryId: ID, ctaUrl: null, ctaAnchor: 'team', ctaNewTab: true,
       seoMetaTitle: 'Ann',
-      seoCanonicalKind: 'url', seoCanonicalPageId: null, seoCanonicalUrl: 'https://example.com', seoCanonicalAnchor: null, seoCanonicalNewTab: false
+      seoCanonicalKind: 'url', seoCanonicalCollection: null, seoCanonicalEntryId: null, seoCanonicalUrl: 'https://example.com', seoCanonicalAnchor: null, seoCanonicalNewTab: false
     })
   })
 
@@ -61,7 +61,7 @@ describe('row ↔ data mapping', () => {
       seenAt: '2026-10-07T10:00:00.000Z',
       photo: { mediaId: ID },
       manager: ID,
-      cta: { kind: 'page', pageId: ID, anchor: 'team', newTab: true },
+      cta: { kind: 'entry', collection: 'pages', id: ID, anchor: 'team', newTab: true },
       seo: { metaTitle: 'Ann', canonical: { kind: 'url', url: 'https://example.com', newTab: false } }
     }
     const [back] = await loadData(noDb, side, fields, [{ id: ID, ...toColumns(fields, data) }])

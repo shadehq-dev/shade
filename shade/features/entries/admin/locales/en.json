@@ -14,7 +14,7 @@
     "values": {
       "yes": "Yes",
       "no": "No",
-      "pageLink": "Page link",
+      "entryLink": "Link on the site",
       "linked": "Linked",
       "linkedCount": "{count} linked",
       "attached": "Attached",

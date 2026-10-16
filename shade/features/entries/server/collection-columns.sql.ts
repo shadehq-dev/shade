@@ -51,7 +51,7 @@ export const childColumns = () => ({
   position: integer('position').notNull()
 })
 
-export const linkKindCheck = (name: string, kind: AnyPgColumn) => check(name, sql`${kind} in ('page', 'url')`)
+export const linkKindCheck = (name: string, kind: AnyPgColumn) => check(name, sql`${kind} in ('entry', 'url')`)
 
 /** `id` and `locale` of a `_locales` table (decision 0015); `parent_id` and the translated columns are generated. */
 export const localeColumns = () => ({

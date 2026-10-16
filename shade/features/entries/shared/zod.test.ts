@@ -106,7 +106,7 @@ describe('buildEntrySchema', () => {
     expect(page.data?.seo).toEqual({ title: null, description: null, image: null, noindex: false, canonical: null })
 
     const navigation = buildEntrySchema(navigationCollection, 'publish').safeParse({
-      items: [{ label: 'Docs', link: { kind: 'url', url: '/docs' }, children: [{ label: 'API', link: { kind: 'page', pageId: ID } }] }]
+      items: [{ label: 'Docs', link: { kind: 'url', url: '/docs' }, children: [{ label: 'API', link: { kind: 'entry', collection: 'pages', id: ID } }] }]
     })
     expect(navigation.success).toBe(true)
 

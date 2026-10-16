@@ -117,13 +117,14 @@
         "missing": "Afbeelding bestaat niet meer"
       },
       "link": {
-        "page": "Pagina",
+        "entry": "Op de site",
+        "collection": "Soort pagina",
         "url": "URL",
         "choose": "Link kiezen",
-        "missingPage": "Ontbrekende pagina",
-        "choosePage": "Kies een pagina",
+        "missingEntry": "Ontbrekende pagina",
+        "chooseEntry": "Kies een pagina of item",
         "invalid": "Ongeldige link",
-        "searchPages": "Pagina's zoeken…",
+        "searchEntries": "Zoeken…",
         "anchor": "Anker (optioneel), bijv. prijzen",
         "urlPlaceholder": "https://… of /pad",
         "newTab": "Openen in een nieuw tabblad",

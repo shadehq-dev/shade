@@ -33,7 +33,7 @@ describe('content blocks as HTML (decision 0042)', () => {
     const html = blockHtml({ type: 'hero', variant: 'split', props: {
       eyebrow: '', headline: 'Welkom <in> de voorbeeld', subheadline: 'Alles op één plek',
       image: { mediaId: photo.id },
-      primaryLabel: 'Over ons', primaryLink: { kind: 'page', pageId: 'p-about', newTab: false },
+      primaryLabel: 'Over ons', primaryLink: { kind: 'entry', collection: 'pages', id: 'p-about', newTab: false },
       secondaryLabel: 'Bel', secondaryLink: { kind: 'url', url: 'tel:+31201234567', newTab: false }
     } }, context)!
     expect(html).toContain('<h1 class="shade-hero__headline">Welkom &lt;in&gt; de voorbeeld</h1>')

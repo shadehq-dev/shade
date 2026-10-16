@@ -64,3 +64,26 @@ test('filters a collection by a range of dates', async ({ page }) => {
   await expect(page.getByRole('row').filter({ hasText: `Oud ${stamp}` })).toHaveCount(1)
   await expect(page.getByRole('row').filter({ hasText: `Nieuw ${stamp}` })).toHaveCount(0)
 })
+
+test('links the navigation button to a post, chosen in the link picker (cleanup step 4)', async ({ page }) => {
+  const stamp = Date.now()
+  const title = `Open dag ${stamp}`
+  const post = await (await page.request.post('/api/collections/posts', { data: { data: { title, slug: `open-dag-${stamp}` } } })).json() as { id: string }
+  await page.goto('/collections/navigation/singleton')
+  await expect(page.getByRole('heading', { name: 'Navigation' })).toBeVisible()
+
+  // The button's link is the form's last link field.
+  await page.getByRole('button', { name: 'Choose link' }).last().click()
+  await page.getByRole('combobox', { name: 'Kind of page' }).click()
+  await page.getByRole('option', { name: 'Posts' }).click()
+  await page.getByRole('button', { name: 'Search…', exact: true }).click()
+  await page.getByPlaceholder('Search…').last().fill(title)
+  await page.getByRole('option', { name: new RegExp(title) }).click()
+  await page.getByRole('button', { name: 'Apply' }).click()
+  // The link field's button shows the post (the picker's own select, closed, holds it too).
+  await expect(page.getByRole('button', { name: title }).first()).toBeVisible()
+
+  await page.getByRole('button', { name: 'Save draft' }).click()
+  await expect.poll(async () => ((await (await page.request.get('/api/collections/navigation/singleton')).json()) as { data: { cta: { link: unknown } } }).data.cta.link)
+    .toEqual({ kind: 'entry', collection: 'posts', id: post.id, newTab: false })
+})

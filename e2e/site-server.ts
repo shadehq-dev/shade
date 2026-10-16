@@ -143,7 +143,7 @@ async function seed(databaseUrl: string, plugins: readonly E2ePlugin[]): Promise
     const about = await createEntry(ctx, 'pages', { data: { title: 'Over ons', slug: 'over-ons', content: [switcher, form] } })
     const aboutEn = await saveEntry(ctx, 'pages', about.id, { data: { title: 'About us', slug: 'about-us' }, baseVersionId: about.meta.latestVersionId, locale: 'en' })
     await publishEntry(ctx, 'pages', about.id, { versionId: aboutEn.meta.latestVersionId! } as never)
-    const toAbout = { kind: 'page', pageId: about.id, newTab: false }
+    const toAbout = { kind: 'entry', collection: 'pages', id: about.id, newTab: false }
 
     // An uploaded plugin with a block built from existing blocks (decision 0040), switched on, on /afspraak. The API
     // loads it from the database at start; here its block is registered so the page can be saved.

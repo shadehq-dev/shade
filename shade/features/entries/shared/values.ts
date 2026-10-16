@@ -2,14 +2,18 @@ import * as z from 'zod'
 import { Id } from '../../../platform/common'
 
 /**
- * Link target used by link fields and navigation.
- * `page` links survive slug changes (resolved at render time); `url` covers external,
- * relative, anchor, mailto: and tel: targets. `javascript:` and other schemes are rejected.
+ * Link target used by link fields, navigation and blocks.
+ * - `entry`: an entry of a collection with public addresses (a page, a post's item page; cleanup step 4), by collection
+ *   and id. It survives slug changes (resolved at render time) and holds no foreign key: a link whose entry is gone
+ *   or not public renders as plain text, and the reference checks report it when saving.
+ * - `url`: external, relative, anchor, mailto: and tel: targets. `javascript:` and other schemes are rejected.
  */
 export const LinkValue = z.discriminatedUnion('kind', [
   z.object({
-    kind: z.literal('page'),
-    pageId: Id,
+    kind: z.literal('entry'),
+    /** The collection's slug: `pages`, `posts`. */
+    collection: z.string().regex(/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/).max(64),
+    id: Id,
     /** Optional fragment without `#`, e.g. `pricing`. */
     anchor: z.string().regex(/^[A-Za-z][\w-]*$/).optional(),
     newTab: z.boolean().default(false)
