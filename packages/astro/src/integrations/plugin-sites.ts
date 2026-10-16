@@ -26,7 +26,7 @@ const SAFE_PATH = /^[A-Za-z0-9_@-][A-Za-z0-9._@-]*(\/[A-Za-z0-9_@-][A-Za-z0-9._@
  * these existed (404) has none.
  */
 export async function fetchPluginSites(apiUrl: string, token: string | undefined, fetchFn: typeof fetch = fetch): Promise<PluginPackageSite[]> {
-  const response = await fetchFn(`${apiUrl.replace(/\/+$/, '')}/api/v1/public/plugin-sites`, { headers: token ? { authorization: `Bearer ${token}` } : {} })
+  const response = await fetchFn(`${apiUrl.replace(/\/+$/, '')}/api/v1/content/plugin-sites`, { headers: token ? { authorization: `Bearer ${token}` } : {} })
   if (response.status === 404) return []
   if (!response.ok) throw new Error(`The CMS answered ${response.status} for the plugins' site parts (${apiUrl}); check SHADE_API_URL and SHADE_API_TOKEN`)
   return await response.json() as PluginPackageSite[]

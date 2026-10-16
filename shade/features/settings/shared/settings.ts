@@ -115,7 +115,7 @@ export const Deploy = z.object({
   createdAt: Timestamp,
   finishedAt: Timestamp.nullable(),
   /**
-   * What the builder reported back after building (the site runner does, `POST /api/v1/public/deploys/report`); null
+   * What the builder reported back after building (the site runner does, `POST /api/v1/content/deploys/report`); null
    * while it has not, or for builders that never report. Only `succeeded` means the site is up to date.
    */
   buildStatus: BuildStatus.nullable(),

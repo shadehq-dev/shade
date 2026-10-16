@@ -9,7 +9,7 @@ import { SiteSettings } from '../../settings/shared/settings'
 import { ThemeTokens } from '../../settings/shared/theme'
 
 /*
- * Shapes of the public read API (`/api/v1/public/*`), consumed by @shadecms/sdk and the Astro site.
+ * Shapes of the public read API (`/api/v1/content/*`), consumed by @shadecms/sdk and the Astro site.
  * Everything is resolved server-side: absolute URLs, page links as paths, media inlined.
  */
 

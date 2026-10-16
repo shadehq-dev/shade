@@ -76,13 +76,13 @@ export interface CollectionClient<T> {
   get(idOrSlug: string, locale?: string): Promise<PublicEntry<T>>
 }
 
-/** Thin typed client for the CMS public read API. */
+/** Thin typed client for the CMS content API (`/api/v1/content`). */
 export function createShadeClient(options: ShadeClientOptions): ShadeClient {
   const baseUrl = options.baseUrl.replace(/\/+$/, '')
   const fetchImpl = options.fetch ?? globalThis.fetch
 
   async function get<T>(path: string, query: Record<string, string> = {}): Promise<T> {
-    const url = new URL(`${baseUrl}/api/v1/public${path}`)
+    const url = new URL(`${baseUrl}/api/v1/content${path}`)
     for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value)
 
     const response = await fetchImpl(url, {

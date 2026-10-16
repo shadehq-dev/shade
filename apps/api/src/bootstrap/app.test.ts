@@ -87,7 +87,7 @@ describe('api app', () => {
   })
 
   it('requires a bearer token on the read API', async () => {
-    const res = await app().request('/api/v1/public/site')
+    const res = await app().request('/api/v1/content/site')
     expect(res.status).toBe(401)
     expect(await res.json()).toMatchObject({ error: { code: 'UNAUTHORIZED' } })
   })

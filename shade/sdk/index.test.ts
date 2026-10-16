@@ -11,7 +11,7 @@ describe('createShadeClient', () => {
     const client = createShadeClient({ baseUrl: 'https://cms.test/', token: 'shd_abc', fetch })
     await client.page('services/web')
     const [url, init] = fetch.mock.calls[0] as unknown as [URL, RequestInit]
-    expect(url.toString()).toBe('https://cms.test/api/v1/public/pages/by-slug?slug=services%2Fweb')
+    expect(url.toString()).toBe('https://cms.test/api/v1/content/pages/by-slug?slug=services%2Fweb')
     expect((init.headers as Record<string, string>).authorization).toBe('Bearer shd_abc')
   })
 
@@ -42,7 +42,7 @@ describe('createShadeClient', () => {
     const items = await client.collection('team-members').all({ where: { seniority: { eq: 'senior' } }, perPage: 2 })
     expect(items.map(item => item.id)).toEqual(['a', 'b', 'c'])
     const [url] = fetch.mock.calls[0] as unknown as [URL]
-    expect(url.pathname).toBe('/api/v1/public/collections/team-members')
+    expect(url.pathname).toBe('/api/v1/content/collections/team-members')
     expect(url.searchParams.get('where')).toBe('{"seniority":{"eq":"senior"}}')
     expect(url.searchParams.get('page')).toBe('1')
   })

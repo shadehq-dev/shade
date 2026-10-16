@@ -12,5 +12,5 @@ export async function store(c: Ctx) {
   return c.json({ ok: true }, 202)
 }
 
-/** The builder (site runner) reports how a build went (routes/public.ts); "Site up to date" in the admin waits for this. */
+/** The builder (site runner) reports how a build went (routes/content.ts); "Site up to date" in the admin waits for this. */
 export const report = async (c: Ctx) => c.json(await reportBuild(c.var.ctx, await body(c, ReportBuildInput)))

@@ -34,7 +34,7 @@ describe.skipIf(!TEST_DATABASE_URL)('blocks and theme for other frameworks', () 
     await test.drop()
   })
 
-  const get = (path: string, withToken = true) => api.request(`/api/v1/public${path}`, { headers: withToken ? { authorization: `Bearer ${token}` } : {} })
+  const get = (path: string, withToken = true) => api.request(`/api/v1/content${path}`, { headers: withToken ? { authorization: `Bearer ${token}` } : {} })
 
   it('lists every block type with its props as JSON Schema', async () => {
     const response = await get('/blocks')
