@@ -8,8 +8,9 @@ import * as z from 'zod'
 const bool = z.enum(['true', 'false', '1', '0', '']).transform(value => value === 'true' || value === '1')
 
 /**
- * Every environment variable the API reads, parsed once at start. Nothing else reads `process.env`.
- * Documented in .env.example.
+ * Every environment variable the API and its console commands read, parsed once at start. Nothing else reads
+ * `process.env` for its settings (the sandbox only passes the system's own variables, such as PATH, on to workerd).
+ * Documented in .env.example. The site's address is not here: it is the Site URL setting (decision 0049).
  */
 const Env = z.object({
   /** `admin`: editors, build, MCP. `public`: visitor-facing routes. `all`: both (development, small sites). */
@@ -25,11 +26,9 @@ const Env = z.object({
 
   /** Public URL of the admin and API, without trailing slash. */
   PUBLIC_URL: z.url().default('http://localhost:3000'),
-  /** Public URL of the site; the only origin allowed to call public routes from a browser. */
-  SITE_URL: z.url().default('http://localhost:4321'),
   /**
-   * Where visitors' browsers reach `/api/visitor` (forms, accounts), the same value the site is built with. In the
-   * documented deployment that is the site's own domain (its Caddy passes `/api/visitor` on), so visitor email
+   * Where visitors' browsers reach `/api/v1/visitor` (forms, accounts), the same value the site is built with. In the
+   * documented deployment that is the site's own domain (its Caddy passes `/api/v1/visitor` on), so visitor email
    * links, and the sign-in cookie they set, land on the site. Empty = PUBLIC_URL.
    */
   SHADE_VISITOR_URL: z.union([z.url(), z.literal('')]).default(''),
@@ -89,8 +88,7 @@ export interface Config extends Env {
   serveAdmin: boolean
   /** Whether this process serves the visitor-facing routes. */
   servePublic: boolean
-  siteOrigin: string
-  /** Where visitors reach `/api/visitor`, without trailing slash: SHADE_VISITOR_URL, else PUBLIC_URL. */
+  /** Where visitors reach `/api/v1/visitor`, without trailing slash: SHADE_VISITOR_URL, else PUBLIC_URL. */
   visitorUrl: string
   /** `SHADE_TRUSTED_PLUGIN_KEYS`, parsed (decision 0040). */
   trustedPluginKeys: TrustedPluginKey[]
@@ -116,13 +114,32 @@ export function loadDevEnvFile(env: NodeJS.ProcessEnv = process.env): void {
 }
 
 /**
- * Variables still named after SHADE's old name: ignored, so a `.env` from before the rename silently runs on
- * defaults. Said at start instead.
+ * Variables SHADE no longer reads, said at start instead of silently running on defaults: those still named after
+ * SHADE's old name, and SITE_URL, whose place is the Site URL setting (decision 0049).
  */
 export function legacyEnvWarnings(env: NodeJS.ProcessEnv): string[] {
-  return Object.keys(env)
+  const renamed = Object.keys(env)
     .filter(key => key.startsWith('LEGACY_'))
     .map(key => `${key} is ignored: SHADE reads ${key.replace(/^LEGACY_/, 'SHADE_')} (compare your .env with .env.example)`)
+  return env.SITE_URL ? [...renamed, 'SITE_URL is ignored: the site\'s address is the Site URL in Settings (decision 0049)'] : renamed
+}
+
+/**
+ * Visitor emails link to `visitorUrl`, and the sign-in cookie is set there: it must be the site's host (decisions
+ * 0014, 0016). Ports may differ (local). Returns the warning to log at start, or null.
+ */
+export function visitorUrlWarning(visitorUrl: string, siteOrigin: string): string | null {
+  const visitorHost = new URL(visitorUrl).host
+  const siteHost = new URL(siteOrigin).hostname
+  return new URL(visitorUrl).hostname === siteHost
+    ? null
+    : `Visitor accounts: links and the sign-in cookie go to ${visitorHost}, not the site (${siteHost}). Set SHADE_VISITOR_URL to the site's address when visitors have accounts.`
+}
+
+/** DATABASE_URL alone, checked as the API checks it, for console commands that need nothing else (create-admin). */
+export function readDatabaseUrl(env: NodeJS.ProcessEnv = process.env): string | null {
+  const parsed = Env.shape.DATABASE_URL.safeParse(env.DATABASE_URL)
+  return parsed.success ? parsed.data : null
 }
 
 /** Parses the environment; prints every problem and exits on invalid configuration. */
@@ -141,12 +158,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     process.exit(1)
   }
   const visitorUrl = (value.SHADE_VISITOR_URL || value.PUBLIC_URL).replace(/\/+$/, '')
-  // Visitor emails link to `visitorUrl`, and the sign-in cookie is set there: it must be the site's host (decisions
-  // 0014, 0016). Said at start, since visitor accounts are switched on in the CMS, not here. Ports may differ (local).
-  const siteHost = new URL(value.SITE_URL).hostname
-  if (new URL(visitorUrl).hostname !== siteHost) {
-    console.warn(`[config] Visitor accounts: links and the sign-in cookie go to ${new URL(visitorUrl).host}, not the site (${siteHost}). Set SHADE_VISITOR_URL to SITE_URL when visitors have accounts.`)
-  }
   return {
     ...value,
     STORAGE_LOCAL_ROOT: resolve(value.STORAGE_LOCAL_ROOT),
@@ -155,7 +166,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     PLUGIN_PACKAGES_DIR: resolve(value.PLUGIN_PACKAGES_DIR),
     serveAdmin: value.SHADE_API_ROLE !== 'public',
     servePublic: value.SHADE_API_ROLE !== 'admin',
-    siteOrigin: new URL(value.SITE_URL).origin,
     visitorUrl,
     trustedPluginKeys: parseTrustedKeys(value.SHADE_TRUSTED_PLUGIN_KEYS),
     devPlugins,

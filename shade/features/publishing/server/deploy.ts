@@ -60,8 +60,8 @@ export function createDeployTrigger(options: DeployTriggerOptions): DeployTrigge
     // Other frontends rebuild too (decision 0041); their outcome is kept on each frontend.
     await deployFrontends(db, fetchImpl, options.resolve)
     const settings = await readSiteSettings(db)
-    // Without an own website there is nothing of SHADE's own to rebuild (decision 0042).
-    const url = settings.ownSite ? settings.deployWebhookUrl : null
+    // Without the site's webhook there is nothing of the site to rebuild; the frontends rebuilt above.
+    const url = settings.deployWebhookUrl
     if (!url) return
     const [row] = await db.insert(deploysTable).values({ reasons: burst, requestedById }).returning({ id: deploysTable.id })
     // The site runner's rebuild webhook is the site container, inside the network (deployment.md): only `/rebuild`

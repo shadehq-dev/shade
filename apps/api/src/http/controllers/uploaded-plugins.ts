@@ -6,7 +6,7 @@ import type { Ctx } from '../env'
 import { body, param } from '../input'
 
 /*
- * Uploaded plugins (routes/api.ts: /api/plugin-catalog/uploads; decision 0034). After every change the sandbox is
+ * Uploaded plugins (routes/api.ts: /api/plugins/uploads; decision 0034). After every change the sandbox is
  * brought in line at once in this process (other processes follow within seconds).
  */
 

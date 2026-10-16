@@ -19,7 +19,7 @@ const busy = ref(false)
 async function uninstall() {
   busy.value = true
   try {
-    await $fetch(`/api/plugin-catalog/${props.name}/uninstall`, { method: 'POST', body: { confirm: confirmText.value.trim() } })
+    await $fetch(`/api/plugins/catalog/${props.name}/uninstall`, { method: 'POST', body: { confirm: confirmText.value.trim() } })
     toast.add({ title: t('plugins.uninstall.done', { name: props.title }), color: 'success' })
     emit('done')
   } catch (cause) {

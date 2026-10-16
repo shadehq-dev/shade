@@ -9,7 +9,7 @@ import { SiteSettings } from '../../settings/shared/settings'
 import { ThemeTokens } from '../../settings/shared/theme'
 
 /*
- * Shapes of the public read API (`/api/v1/public/*`), consumed by @shadecms/sdk and the Astro site.
+ * Shapes of the public read API (`/api/v1/content/*`), consumed by @shadecms/sdk and the Astro site.
  * Everything is resolved server-side: absolute URLs, page links as paths, media inlined.
  */
 
@@ -85,8 +85,8 @@ export const PublicSiteData = z.object({
   footer: FooterContent,
   /** Paths of pages linked from navigation/footer, keyed by page id. */
   links: z.record(Id, z.string()),
-  /** Whether the site counts page views (decision 0012): the layout includes the analytics script. */
-  analytics: z.boolean(),
+  /** The installed plugins that are on: the layout renders their site parts' `head` (decision 0047). */
+  plugins: z.array(z.string()).default([]),
   /** What switched-on plugins need consent for (decision 0027); the layout shows the banner only when not empty. */
   consent: z.array(PublicConsentCategory).default([]),
   /** Outside hosts switched-on plugins' site parts load from, for the page's Content-Security-Policy. */
@@ -116,7 +116,7 @@ export type PreviewTokenPayload = z.infer<typeof PreviewTokenPayload>
 
 export const PreviewLink = z.object({
   token: z.string(),
-  /** `${siteUrl}/preview?token=…` */
+  /** `${previewUrl}/preview?token=…` */
   url: z.url(),
   expiresAt: Timestamp
 })

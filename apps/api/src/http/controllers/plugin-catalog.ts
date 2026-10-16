@@ -26,8 +26,8 @@ function download(c: Ctx, filename: string, data: unknown): Response {
 const stamp = () => new Date().toISOString().slice(0, 10)
 
 /*
- * The Plugins page (routes/api.ts: /api/plugin-catalog; decision 0011). Separate from /api/plugins/<name>/*, where
- * the plugins' own routes live (controllers/plugins.ts).
+ * The Plugins page (routes/api.ts: /api/plugins/catalog; decision 0011). `catalog` is a reserved plugin name, so this
+ * never meets `/api/plugins/<name>/*`, where the plugins' own routes live (controllers/plugins.ts).
  */
 export const index = async (c: Ctx) => c.json(await listPlugins(c.var.ctx))
 /** Names of the plugins that are on: the admin hides what belongs to the others. Any signed-in user. */

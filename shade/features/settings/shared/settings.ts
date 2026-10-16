@@ -46,7 +46,10 @@ export const TimeZone = z.string().max(64).refine((zone) => {
 
 export const SiteSettings = z.object({
   siteName: z.string().trim().min(1).max(120),
-  /** Public URL of the static site, without trailing slash. Used for canonical URLs and the sitemap. */
+  /**
+   * The site's address, without trailing slash: the one place for it (decision 0049). Canonical links, the sitemap,
+   * Astro's `site`, and the origin the visitor routes and visitor sign-in accept.
+   */
   siteUrl: z.url().regex(/[^/]$/, 'No trailing slash'),
   languages: Languages,
   defaultSeo: z.object({
@@ -65,10 +68,10 @@ export const SiteSettings = z.object({
    */
   timeZone: TimeZone.default('Europe/Amsterdam'),
   /**
-   * Whether this instance has its own (Astro) website (decision 0042). Off: the theme, the layout, redirects, the
-   * editor's preview and the site's deploy webhook are switched off; content, the API and other frontends stay.
+   * Where the site's preview server answers (decision 0047): `<previewUrl>/preview?token=…` and the layout and
+   * fragment previews, framed by the editor. Without trailing slash. `null`: no live preview in the editor.
    */
-  ownSite: z.boolean().default(true)
+  previewUrl: z.url({ protocol: /^https?$/ }).regex(/[^/]$/, 'No trailing slash').nullable().default(null)
 })
 export type SiteSettings = z.infer<typeof SiteSettings>
 
@@ -93,7 +96,8 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   deployWebhookUrl: null,
   translations: {},
   timeZone: 'Europe/Amsterdam',
-  ownSite: true
+  // `astro dev` and the site runner serve the preview next to the site.
+  previewUrl: 'http://localhost:4321'
 }
 
 export const DeployStatus = z.enum(['pending', 'sent', 'failed'])
@@ -115,7 +119,7 @@ export const Deploy = z.object({
   createdAt: Timestamp,
   finishedAt: Timestamp.nullable(),
   /**
-   * What the builder reported back after building (the site runner does, `POST /api/v1/public/deploys/report`); null
+   * What the builder reported back after building (the site runner does, `POST /api/v1/content/deploys/report`); null
    * while it has not, or for builders that never report. Only `succeeded` means the site is up to date.
    */
   buildStatus: BuildStatus.nullable(),

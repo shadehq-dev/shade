@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from '../test'
 
 test('compares an older version of an entry with the newest one, field by field', async ({ page }) => {
   const stamp = Date.now()

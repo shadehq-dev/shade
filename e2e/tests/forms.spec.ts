@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from '../test'
 
 test('reads, downloads and deletes form submissions', async ({ page }) => {
   // A form, built and published through the collection API, and a visitor's submission through the public route.
@@ -10,7 +10,7 @@ test('reads, downloads and deletes form submissions', async ({ page }) => {
     successMessage: 'Dank je!'
   } } })).json() as { id: string }
   expect((await page.request.post(`/api/collections/forms/${created.id}/publish`, { data: {} })).ok()).toBe(true)
-  const sent = await page.request.post(`/api/visitor/forms/${created.id}/submit`, { data: { values: { f0: 'Ann', f1: 'ann@example.test' }, elapsedMs: 9000 } })
+  const sent = await page.request.post(`/api/v1/visitor/forms/${created.id}/submit`, { data: { values: { f0: 'Ann', f1: 'ann@example.test' }, elapsedMs: 9000 } })
   expect(sent.ok()).toBe(true)
 
   await page.goto(`/form-submissions?form=${created.id}`)

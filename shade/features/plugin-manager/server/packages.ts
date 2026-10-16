@@ -5,7 +5,7 @@ import { forbidden, fromZodError, notFound, unauthorized, validation } from '../
 import { assertCan } from '../../../platform/permissions'
 import { satisfiesVersion } from '../../../platform/plugins/compat'
 import type { ShadePlugin } from '../../../platform/plugins/define'
-import { catalogPlugins, isUploadedPlugin } from '../../../platform/plugins/loader'
+import { installedPlugins, isUploadedPlugin } from '../../../platform/plugins/loader'
 import { SHADE_VERSION } from '../../../platform/version'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { ADMIN_STYLE_PATH, adminModulePath, type PluginPackageAdmin, type PluginPackageSite } from '../shared/admin-host'
@@ -31,7 +31,8 @@ export interface PluginPackageSummary {
   shade: string
   signedBy: string
   /** `built-in`: it replaces a plugin SHADE ships; `installed`: it updates an installed package. */
-  replaces: 'built-in' | 'installed' | null
+  /** `installed`: an earlier version of the package; `development`: the plugin loaded from its own folder. */
+  replaces: 'development' | 'installed' | null
   previousVersion: string | null
 }
 
@@ -88,14 +89,14 @@ async function summaryOf(db: DbOrTx, pkg: PluginPackageFile, signedBy: string): 
     throw validation('Invalid input', [{ path: 'name', message: `An uploaded ${pkg.name} plugin is installed; remove it first` }])
   }
   const [installed] = await db.select({ version: pluginPackages.version }).from(pluginPackages).where(eq(pluginPackages.name, pkg.name))
-  const builtIn = catalogPlugins().some(plugin => plugin.name === pkg.name)
+  const inDevelopment = installedPlugins().some(plugin => plugin.name === pkg.name)
   return {
     name: pkg.name,
     version: pkg.version,
     description: pkg.description,
     shade: pkg.shade,
     signedBy,
-    replaces: installed ? 'installed' : builtIn ? 'built-in' : null,
+    replaces: installed ? 'installed' : inDevelopment ? 'development' : null,
     previousVersion: installed?.version ?? null
   }
 }
@@ -210,7 +211,7 @@ export interface LoadedPluginPackage {
 }
 
 /** Where the admin fetches a loaded package's files (`pluginPackageFile`). */
-const fileUrl = (pkg: PluginPackageFile, path: string) => `/api/plugin-packages/${pkg.name}/${pkg.version}/${path}`
+const fileUrl = (pkg: PluginPackageFile, path: string) => `/api/plugins/packages/${pkg.name}/${pkg.version}/${path}`
 
 /**
  * A package's texts per language, from its `admin.locales` folder: its admin texts (`<language>.json`), or with a

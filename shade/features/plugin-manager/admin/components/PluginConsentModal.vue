@@ -25,7 +25,7 @@ const editorRoutes = computed(() => props.consent.routes.filter(route => route.a
 async function install() {
   busy.value = true
   try {
-    await $fetch('/api/plugin-catalog/uploads', { method: 'POST', body: { file: props.file, confirmName: confirmText.value.trim() } })
+    await $fetch('/api/plugins/uploads', { method: 'POST', body: { file: props.file, confirmName: confirmText.value.trim() } })
     toast.add({ title: t('plugins.uploads.installed', { name: props.consent.name }), color: 'success' })
     emit('installed')
   } catch (error) {

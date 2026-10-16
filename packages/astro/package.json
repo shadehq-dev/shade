@@ -3,17 +3,21 @@
   "license": "FSL-1.1-ALv2",
   "private": true,
   "type": "module",
-  "description": "SHADE for an Astro site: the shade() integration, the block components and the render helpers (decision 0042).",
+  "description": "SHADE for an Astro site: the shade() integration, the block components, the site parts and the render helpers (decisions 0042, 0047).",
   "exports": {
     ".": "./src/index.ts",
     "./integration": "./src/integration.ts",
     "./content-security": "./src/integrations/content-security.ts",
-    "./components": "./src/components.ts"
+    "./components": "./src/blocks/index.ts",
+    "./components/*": "./src/blocks/*",
+    "./site": "./src/site/index.ts",
+    "./site/*": "./src/site/*"
   },
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json && astro check --root . --tsconfig tsconfig.astro.json"
   },
   "dependencies": {
+    "@iconify-json/lucide": "1.2.137",
     "@shadecms/client": "workspace:*",
     "@shadecms/shade": "workspace:*",
     "pagefind": "1.5.2"
@@ -22,6 +26,7 @@
     "astro": "^7.3.5"
   },
   "devDependencies": {
+    "@astrojs/check": "^0.9.10",
     "astro": "^7.3.5"
   }
 }

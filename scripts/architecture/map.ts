@@ -38,7 +38,8 @@ export const PARTS: Record<string, Part> = {
   'retention': { layer: 'foundation', uses: ['audit', 'settings', 'services'], role: 'the registry of what is deleted after a period' },
 
   'fields': { layer: 'content', role: 'field types' },
-  'entries': { layer: 'content', uses: ['fields'], role: 'the collections engine' },
+  // Entries store block trees and validate them with the block system (blocks fields, the content model).
+  'entries': { layer: 'content', uses: ['fields', 'blocks'], role: 'the collections engine' },
   'blocks': { layer: 'content', uses: ['fields'], role: 'the block system' },
   'data': { layer: 'content', uses: ['entries', 'blocks', 'fields'], role: 'data sources' },
   'pages': { layer: 'content', uses: ['entries', 'blocks', 'data', 'fields'], role: 'pages and the visual editor' },
@@ -52,7 +53,6 @@ export const PARTS: Record<string, Part> = {
   'scheduling': { layer: 'services', role: 'calendars and bookings' },
   'payments': { layer: 'services', role: 'payments' },
   'visitors': { layer: 'services', role: 'visitor accounts' },
-  'analytics': { layer: 'services', role: 'page views (to become a plugin)' },
   'ai': { layer: 'services', role: 'MCP tools and AI changes' },
   // Payments it delivers missed statuses of; scheduling's calendars a plugin owns it backs up and removes.
   'plugin-manager': { layer: 'services', uses: ['payments', 'scheduling'], role: 'installing and switching plugins' },
@@ -62,10 +62,11 @@ export const PARTS: Record<string, Part> = {
   'sdk': { layer: 'entry', role: 'the read client for sites' }
 }
 
-/** Runtime cycles that are meant to be: the block renderer renders nested blocks, which render the renderer. */
-export const INTENDED_CYCLES: readonly ((files: readonly string[]) => boolean)[] = [
-  files => files.every(file => file.startsWith('blocks/astro/'))
-]
+/**
+ * Runtime cycles that are meant to be. None in core since the Astro block renderer (which renders nested blocks, which
+ * render the renderer) moved to @shadecms/astro (decision 0047).
+ */
+export const INTENDED_CYCLES: readonly ((files: readonly string[]) => boolean)[] = []
 
 /** Files a part opens to the others. */
 export const FRONT_DOORS = ['index.ts', 'shared/index.ts', 'server/index.ts'] as const

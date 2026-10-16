@@ -11,7 +11,7 @@ describe('plugin packages’ site parts (roadmap 15.3)', () => {
   it('fetches them with the build token; an API without them has none', async () => {
     const fetchFn = vi.fn(async () => new Response(JSON.stringify([{ name: 'probe', version: '1.0.0', files: {} }]), { status: 200 }))
     expect(await fetchPluginSites('https://cms.test/', 'shd_x', fetchFn as typeof fetch)).toEqual([{ name: 'probe', version: '1.0.0', files: {} }])
-    expect(fetchFn).toHaveBeenCalledWith('https://cms.test/api/v1/public/plugin-sites', { headers: { authorization: 'Bearer shd_x' } })
+    expect(fetchFn).toHaveBeenCalledWith('https://cms.test/api/v1/content/plugin-sites', { headers: { authorization: 'Bearer shd_x' } })
     expect(await fetchPluginSites('https://cms.test', undefined, (async () => new Response('', { status: 404 })) as typeof fetch)).toEqual([])
     await expect(fetchPluginSites('https://cms.test', 'bad', (async () => new Response('', { status: 401 })) as typeof fetch)).rejects.toThrow(/answered 401/)
   })
@@ -30,7 +30,7 @@ describe('plugin packages’ site parts (roadmap 15.3)', () => {
 
     const code = pluginSitesModule(entries)
     expect(code).toContain(`import * as site0 from ${JSON.stringify(join(dir, 'probe', 'site', 'index.ts').replaceAll(String.fromCharCode(92), '/'))}`)
-    expect(code).toContain('{ name: "probe", components: site0.components ?? {}, blocks: site0.blocks ?? [] }')
+    expect(code).toContain('{ name: "probe", components: site0.components ?? {}, blocks: site0.blocks ?? [], head: site0.head ?? null }')
     expect(pluginSitesModule([])).toContain('export const pluginSites = [')
   })
 

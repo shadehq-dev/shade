@@ -23,8 +23,8 @@ describe.skipIf(!TEST_DATABASE_URL)('blocks and theme for other frameworks', () 
   })
   beforeEach(async () => {
     test = await createTestDatabase()
-    const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), SITE_URL: 'https://www.example.test' }))
-    Object.assign(runtime, { db: test.db })
+    const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32) }))
+    Object.assign(runtime, { db: test.db, siteOrigin: async () => 'https://www.example.test' })
     api = createApp(runtime)
     const system = { db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, via: 'cli', hooks: noopHooks, deploy: { request: () => {}, flush: async () => {} } } as unknown as ServiceContext
     const owner = await createUser(system, { email: 'build@example.test', name: 'Build', role: 'editor', password: 'a-long-enough-password' })
@@ -34,7 +34,7 @@ describe.skipIf(!TEST_DATABASE_URL)('blocks and theme for other frameworks', () 
     await test.drop()
   })
 
-  const get = (path: string, withToken = true) => api.request(`/api/v1/public${path}`, { headers: withToken ? { authorization: `Bearer ${token}` } : {} })
+  const get = (path: string, withToken = true) => api.request(`/api/v1/content${path}`, { headers: withToken ? { authorization: `Bearer ${token}` } : {} })
 
   it('lists every block type with its props as JSON Schema', async () => {
     const response = await get('/blocks')

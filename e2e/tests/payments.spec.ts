@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from '../test'
 
 test('sets up payments with a Mollie test key', async ({ page }) => {
   await page.goto('/payments')

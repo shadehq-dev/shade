@@ -7,7 +7,7 @@ import { onError } from '../http/errors'
 import { apiRoutes } from '../routes/api'
 import { mcpRoutes } from '../routes/mcp'
 import { dataRoutes } from '../routes/data'
-import { publicRoutes } from '../routes/public'
+import { contentRoutes } from '../routes/content'
 import { visitorRoutes } from '../routes/visitor'
 import { adminRoutes, webRoutes } from '../routes/web'
 import type { Runtime } from './runtime'
@@ -16,7 +16,7 @@ import type { Runtime } from './runtime'
  * Builds the HTTP app for this process's role (decision 0033): the app-wide middleware, then the route groups the
  * role serves. Each group brings its own middleware (routes/*.ts).
  *
- * admin role  — routes/api.ts (editors, session cookie; plus the plugins' editor routes), routes/public.ts (read
+ * admin role  — routes/api.ts (editors, session cookie; plus the plugins' editor routes), routes/content.ts (read
  *               API, read token), routes/mcp.ts (mcp token), and routes/web.ts: the uploads, the admin's icons and
  *               the admin screens' files.
  * public role — routes/visitor.ts (visitors, CORS for the site origin; plus the plugins' visitor routes).
@@ -34,11 +34,13 @@ export function createApp(runtime: Runtime): Hono<AppEnv> {
   const secure = secureHeaders({ contentSecurityPolicy: { defaultSrc: ['\'none\''], frameAncestors: ['\'none\''] } })
   const secureMedia = secureHeaders({ crossOriginResourcePolicy: 'cross-origin' })
   const secureAdmin = secureHeaders({ xFrameOptions: 'DENY' })
-  app.use((c, next) => {
+  app.use(async (c, next) => {
     const path = c.req.path
-    // Media, and the analytics script other sites load (decision 0041), may be used by other origins.
-    if (path.startsWith('/uploads/') || path.endsWith('/visitor/analytics/script.js')) return secureMedia(c, next)
-    return (path === '/health' || path === '/api' || path.startsWith('/api/') ? secure : secureAdmin)(c, next)
+    // Media may be used by other origins (the site's /preview, other frontends).
+    if (path.startsWith('/uploads/')) return secureMedia(c, next)
+    await (path === '/health' || path === '/api' || path.startsWith('/api/') ? secure : secureAdmin)(c, next)
+    // A plugin's cross-origin public route (decision 0047), after the headers above were set.
+    if (c.var.crossOrigin) c.res.headers.set('Cross-Origin-Resource-Policy', 'cross-origin')
   })
   app.use(async (c, next) => {
     c.set('runtime', runtime)
@@ -51,7 +53,7 @@ export function createApp(runtime: Runtime): Hono<AppEnv> {
   if (config.servePublic) visitorRoutes(app, config)
   if (config.serveAdmin) {
     apiRoutes(app, config)
-    publicRoutes(app, config)
+    contentRoutes(app, config)
     dataRoutes(app, config)
     mcpRoutes(app, config)
   }

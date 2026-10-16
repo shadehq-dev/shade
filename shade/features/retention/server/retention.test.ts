@@ -3,7 +3,6 @@ import '../../email/server/kept-data'
 import '../../forms/server/kept-data'
 import '../../users/server/kept-data'
 import '../../visitors/server/kept-data'
-import '../../analytics/server/kept-data'
 import '../../payments/server/kept-data'
 import '../../plugin-manager/server/kept-data'
 import '../../entries/server/kept-data'
@@ -33,7 +32,7 @@ describe.skipIf(!TEST_DATABASE_URL)('retention', () => {
     await test.drop()
   })
   beforeEach(async () => {
-    for (const table of [tables.emailLog, tables.formSubmissions, tables.auditLog, tables.analyticsSeen, tables.serviceSettings]) await test.db.delete(table)
+    for (const table of [tables.emailLog, tables.formSubmissions, tables.auditLog, tables.rateLimits, tables.serviceSettings]) await test.db.delete(table)
   })
 
   const ctx = (role: 'admin' | 'editor' = 'admin', name = 'Admin'): ServiceContext => ({
@@ -53,16 +52,16 @@ describe.skipIf(!TEST_DATABASE_URL)('retention', () => {
 
   it('lists every kind with its period, default and minimum', async () => {
     const { kinds } = await getRetention(ctx())
-    expect(kinds.map(kind => kind.key)).toEqual(expect.arrayContaining(['email-log', 'form-submissions', 'audit-log', 'analytics-visitors']))
+    expect(kinds.map(kind => kind.key)).toEqual(expect.arrayContaining(['email-log', 'form-submissions', 'audit-log', 'request-protection']))
     expect(kinds.find(kind => kind.key === 'email-log')).toMatchObject({ days: 90, defaultDays: 90, minDays: 7, fixed: false })
-    expect(kinds.find(kind => kind.key === 'analytics-visitors')).toMatchObject({ days: 1, fixed: true })
+    expect(kinds.find(kind => kind.key === 'request-protection')).toMatchObject({ days: 1, fixed: true })
   })
 
   it('lets admins change periods, never below the minimum, and audits the change', async () => {
     await expect(updateRetention(ctx('editor'), { days: { 'email-log': 30 } })).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(updateRetention(ctx(), { days: { 'email-log': 3 } })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'days.email-log' }] })
     await expect(updateRetention(ctx(), { days: { nope: 30 } })).rejects.toMatchObject({ code: 'VALIDATION' })
-    await expect(updateRetention(ctx(), { days: { 'analytics-visitors': 30 } })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(updateRetention(ctx(), { days: { 'request-protection': 30 } })).rejects.toMatchObject({ code: 'VALIDATION' })
 
     const { kinds } = await updateRetention(ctx(), { days: { 'email-log': 30 } })
     expect(kinds.find(kind => kind.key === 'email-log')).toMatchObject({ days: 30, defaultDays: 90 })
@@ -77,19 +76,16 @@ describe.skipIf(!TEST_DATABASE_URL)('retention', () => {
     await submission(daysAgo(300))
     await audit(daysAgo(800))
     await audit(daysAgo(10))
-    await test.db.insert(tables.analyticsSeen).values([
-      { day: '2026-10-11', hash: 'yesterday', path: '' },
-      { day: '2026-10-12', hash: 'today', path: '' }
-    ])
+    await test.db.insert(tables.rateLimits).values([{ key: 'yesterday', windowStart: daysAgo(2), count: 1 }, { key: 'today', windowStart: NOW, count: 1 }])
 
     const deleted = await purgeExpired(ctx('admin', 'retention.purge'), NOW)
-    expect(deleted).toEqual({ 'email-log': 1, 'form-submissions': 1, 'audit-log': 1, 'analytics-visitors': 1 })
+    expect(deleted).toEqual({ 'email-log': 1, 'form-submissions': 1, 'audit-log': 1, 'request-protection': 1 })
     expect(await test.db.$count(tables.emailLog)).toBe(1)
     expect(await test.db.$count(tables.formSubmissions)).toBe(1)
-    expect((await test.db.select().from(tables.analyticsSeen)).map(row => row.hash)).toEqual(['today'])
+    expect((await test.db.select().from(tables.rateLimits)).map(row => row.key)).toEqual(['today'])
 
     const purges = (await listAudit(ctx(), { action: 'retention.purge' })).items
-    expect(purges.map(item => item.targetId).sort()).toEqual(['analytics-visitors', 'audit-log', 'email-log', 'form-submissions'])
+    expect(purges.map(item => item.targetId).sort()).toEqual(['audit-log', 'email-log', 'form-submissions', 'request-protection'])
     expect(purges.find(item => item.targetId === 'email-log')).toMatchObject({ actorName: 'retention.purge', via: 'cli', meta: { count: 1, days: 90 } })
 
     // A second run finds nothing more.
@@ -159,9 +155,7 @@ describe.skipIf(!TEST_DATABASE_URL)('retention', () => {
     await expect(purgeExpired(ctx('editor'), NOW)).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
 
-  it('cleans up analytics counts, uninstall backups, payments and request protection', async () => {
-    await test.db.insert(tables.analyticsDaily).values([{ day: '2024-09-01', path: '/', views: 3, visitors: 2 }, { day: '2026-10-01', path: '/', views: 1, visitors: 1 }])
-    await test.db.insert(tables.analyticsReferrers).values([{ day: '2024-09-01', host: 'oud.nl', views: 1 }, { day: '2026-10-01', host: 'nieuw.nl', views: 1 }])
+  it('cleans up uninstall backups, payments and request protection', async () => {
     await test.db.insert(tables.pluginBackups).values([
       { plugin: 'bookings', version: '1', rows: 1, data: {}, createdAt: daysAgo(91) },
       { plugin: 'shop', version: '1', rows: 1, data: {}, createdAt: daysAgo(10) }
@@ -177,12 +171,11 @@ describe.skipIf(!TEST_DATABASE_URL)('retention', () => {
     await test.db.insert(tables.idempotencyKeys).values([{ key: 'old', route: 'POST /x', requestHash: 'h', status: 'done', createdAt: daysAgo(2) }])
 
     // Counted first, nothing deleted.
-    const due = { 'analytics': 2, 'plugin-backups': 1, 'payments': 1, 'unpaid-payments': 1, 'request-protection': 2 }
+    const due = { 'plugin-backups': 1, 'payments': 1, 'unpaid-payments': 1, 'request-protection': 2 }
     expect(await previewPurge(ctx(), NOW)).toEqual(due)
     expect(await test.db.$count(tables.payments)).toBe(4)
     expect(await purgeExpired(ctx('admin', 'retention.purge'), NOW)).toEqual(due)
     expect((await test.db.select().from(tables.payments)).map(row => row.reference).sort()).toEqual(['paid-recently', 'still-open'])
-    expect((await test.db.select().from(tables.analyticsReferrers)).map(row => row.host)).toEqual(['nieuw.nl'])
     expect((await test.db.select().from(tables.pluginBackups)).map(row => row.plugin)).toEqual(['shop'])
     expect((await test.db.select().from(tables.rateLimits)).map(row => row.key)).toEqual(['new'])
     expect(await previewPurge(ctx(), NOW)).toEqual({})

@@ -1,0 +1,84 @@
+---
+/**
+ * Renders a list of blocks by mapping each type to its component. Recursive: layout blocks render
+ * their `children` with this component again.
+ * - Preview: every block is wrapped in `<div data-block-id style="display:contents">` for the
+ *   editor bridge; unknown types render a visible placeholder.
+ * - Production: no wrapper, unknown types render nothing.
+ * - Personal blocks (decision 0014) render as server islands on the site, per visitor; in the preview they render
+ *   at once, as for a visitor who is not signed in.
+ * - Data blocks with *Always up to date* (`live`) render as server islands too, with the items of the moment; in the
+ *   preview they render at once with the items resolved for the page.
+ * - Blocks built from existing blocks (uploaded plugins, decision 0040) render as their template's built-in blocks,
+ *   with their values filled in; in the preview the whole is one block for the editor.
+ */
+import type { BlockNode } from '@shadecms/shade/schema'
+import type { RenderContext } from '@shadecms/shade/blocks'
+import { getBlock } from '@shadecms/shade/blocks'
+import { expandTemplate } from '@shadecms/shade/blocks'
+import { blockComponents } from './components'
+import PersonalBlock from './PersonalBlock.astro'
+import LiveDataBlock from './LiveDataBlock.astro'
+
+interface Props {
+  blocks: BlockNode[]
+  context: RenderContext
+}
+
+const { blocks, context } = Astro.props
+const wrap = context.preview && context.wrap !== false
+---
+
+{blocks.map((block) => {
+  const template = context.blockTemplates?.[block.type]
+  if (template) {
+    const expanded = expandTemplate(block, template)
+    return context.preview
+      ? <div data-block-id={block.id} data-block-type={block.type} style="display:contents"><Astro.self blocks={expanded} context={{ ...context, wrap: false }} /></div>
+      : <Astro.self blocks={expanded} context={context} />
+  }
+
+  const Component = blockComponents[block.type]
+  const props = { id: block.id, variant: block.variant, props: block.props, children: block.children ?? [], context }
+
+  if (!Component) {
+    return context.preview
+      ? <div data-block-id={block.id} class="shade-unknown-block">Unknown block type “{block.type}”</div>
+      : null
+  }
+
+  if (getBlock(block.type)?.personal && !context.preview) {
+    // Without visitor accounts there is nobody to be personal for: nothing at all (decision 22).
+    if (context.visitorAccounts === false) return null
+    return (
+      <PersonalBlock server:defer block={block} locale={context.locale} pageId={context.pageId} accountPath={context.accountPath}>
+        <span slot="fallback" class="shade-personal-loading" aria-hidden="true"></span>
+      </PersonalBlock>
+    )
+  }
+
+  if (block.props.live === true && block.props.source && !context.preview) {
+    return (
+      <LiveDataBlock server:defer block={block} locale={context.locale} pageId={context.pageId}>
+        <span slot="fallback" class="shade-personal-loading" aria-hidden="true"></span>
+      </LiveDataBlock>
+    )
+  }
+
+  return wrap
+    ? <div data-block-id={block.id} data-block-type={block.type} style="display:contents"><Component {...props} /></div>
+    : <Component {...props} />
+})}
+
+<style>
+  .shade-personal-loading {
+    display: block;
+    min-height: 1.5em;
+  }
+  .shade-unknown-block {
+    padding: var(--space-4);
+    border: 2px dashed var(--color-border);
+    color: var(--color-muted);
+    font-family: var(--font-mono);
+  }
+</style>

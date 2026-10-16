@@ -1,6 +1,15 @@
 import { Readable } from 'node:stream'
 import { describe, expect, it } from 'vitest'
+import { readDatabaseUrl } from '../config'
 import { parseCreateAdminArgs, readFirstLine } from './create-admin'
+
+describe('the database address', () => {
+  it('is read through the API config, as the API reads it', () => {
+    expect(readDatabaseUrl({ DATABASE_URL: 'postgres://shade:shade@localhost:5432/shade' })).toBe('postgres://shade:shade@localhost:5432/shade')
+    expect(readDatabaseUrl({})).toBeNull()
+    expect(readDatabaseUrl({ DATABASE_URL: '' })).toBeNull()
+  })
+})
 
 describe('parseCreateAdminArgs', () => {
   it('parses email, name and --password-stdin', () => {

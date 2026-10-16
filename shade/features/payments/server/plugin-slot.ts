@@ -1,7 +1,7 @@
 import type { ServiceContext } from '../../../platform/context'
 import { registerPluginSlot } from '../../../platform/plugins/slots'
 import type { Payment } from '../shared/payments'
-import { registerPaymentHandler } from './payments'
+import { registerPaymentHandler, unregisterPaymentHandler } from './payments'
 
 declare module '../../../platform/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
@@ -14,9 +14,18 @@ declare module '../../../platform/plugins/define' {
   }
 }
 
+/** The plugins whose handlers this slot registered, so a new load can forget them. */
+let registered: string[] = []
+
 registerPluginSlot({
   key: 'payments',
+  reset: () => {
+    for (const source of registered) unregisterPaymentHandler(source)
+    registered = []
+  },
   register: (plugin) => {
-    if (plugin.payments) registerPaymentHandler(plugin.name, plugin.payments.onStatus)
+    if (!plugin.payments) return
+    registerPaymentHandler(plugin.name, plugin.payments.onStatus)
+    registered.push(plugin.name)
   }
 })

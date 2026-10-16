@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { generatePluginKeys } from '../../features/plugin-manager/server/signatures'
@@ -30,7 +30,10 @@ export async function run(argv: string[], env: NodeJS.ProcessEnv = process.env, 
   try {
     if (command === 'build') {
       const pkg = await buildPluginPackage(resolve(positionals[0] ?? '.'))
-      const file = join(resolve(values.out ?? '.'), packageFileName(pkg))
+      const out = resolve(values.out ?? '.')
+      // `--out dist` in a fresh checkout: the folder may not exist yet.
+      mkdirSync(out, { recursive: true })
+      const file = join(out, packageFileName(pkg))
       writeFileSync(file, `${JSON.stringify(pkg, null, 2)}\n`)
       log(`Built ${file}: ${Object.keys(pkg.files).length} files, for SHADE ${pkg.shade}. Sign it before installing.`)
       return 0

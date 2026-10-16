@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from '../test'
 
 /** A new page with no content, opened in the visual editor. */
 async function newPage(page: Page, title: string): Promise<string> {

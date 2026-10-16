@@ -7,7 +7,7 @@ import type { HookHandlers, HookName } from '../../../platform/hooks'
 import { assertCan } from '../../../platform/permissions'
 import { readCapped } from '../../../platform/read-capped'
 import type { PluginRequest, PluginRoute, ShadePlugin } from '../../../platform/plugins/define'
-import { catalogPlugins, isUploadedPlugin, validatePlugin } from '../../../platform/plugins/loader'
+import { installedPlugins, isUploadedPlugin, validatePlugin } from '../../../platform/plugins/loader'
 import { likePattern } from '../../../platform/service-helpers'
 import { openSealed } from '../../../platform/vault'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
@@ -213,7 +213,7 @@ function parsePluginFile(file: unknown): PluginFile {
   const plugin = parsed.data
   const blockIssues = pluginBlockIssues(plugin.blocks)
   if (blockIssues.length) throw validation('This is not a valid SHADE plugin file', blockIssues)
-  if (catalogPlugins().some(other => other.name === plugin.name && !isUploadedPlugin(other.name))) {
+  if (installedPlugins().some(other => other.name === plugin.name && !isUploadedPlugin(other.name))) {
     throw validation(`"${plugin.name}" is the name of a built-in plugin`, [{ path: 'name', message: 'Taken by a built-in plugin' }])
   }
   try {

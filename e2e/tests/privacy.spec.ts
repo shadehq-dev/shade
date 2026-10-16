@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from '../test'
 
 test('an admin looks up, downloads and deletes the personal data of one person', async ({ page }) => {
   // A form submission with the person's address, through the public route.
@@ -10,7 +10,7 @@ test('an admin looks up, downloads and deletes the personal data of one person',
     successMessage: 'Dank je!'
   } } })).json() as { id: string }
   expect((await page.request.post(`/api/collections/forms/${created.id}/publish`, { data: {} })).ok()).toBe(true)
-  expect((await page.request.post(`/api/visitor/forms/${created.id}/submit`, { data: { values: { f0: 'Ann', f1: email }, elapsedMs: 9000 } })).ok()).toBe(true)
+  expect((await page.request.post(`/api/v1/visitor/forms/${created.id}/submit`, { data: { values: { f0: 'Ann', f1: email }, elapsedMs: 9000 } })).ok()).toBe(true)
 
   await page.goto('/privacy')
   await page.getByRole('textbox', { name: 'Email address' }).fill(email.toUpperCase())

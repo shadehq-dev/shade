@@ -26,7 +26,7 @@ const SAFE_PATH = /^[A-Za-z0-9_@-][A-Za-z0-9._@-]*(\/[A-Za-z0-9_@-][A-Za-z0-9._@
  * these existed (404) has none.
  */
 export async function fetchPluginSites(apiUrl: string, token: string | undefined, fetchFn: typeof fetch = fetch): Promise<PluginPackageSite[]> {
-  const response = await fetchFn(`${apiUrl.replace(/\/+$/, '')}/api/v1/public/plugin-sites`, { headers: token ? { authorization: `Bearer ${token}` } : {} })
+  const response = await fetchFn(`${apiUrl.replace(/\/+$/, '')}/api/v1/content/plugin-sites`, { headers: token ? { authorization: `Bearer ${token}` } : {} })
   if (response.status === 404) return []
   if (!response.ok) throw new Error(`The CMS answered ${response.status} for the plugins' site parts (${apiUrl}); check SHADE_API_URL and SHADE_API_TOKEN`)
   return await response.json() as PluginPackageSite[]
@@ -54,12 +54,13 @@ export function writePluginSites(sites: readonly PluginPackageSite[], dir: strin
 }
 
 /**
- * The virtual module: each plugin's `site/index.ts` exports `components` (block type → Astro component) and, for the
- * site to know its data and personal blocks, `blocks` (their definitions).
+ * The virtual module: each plugin's `site/index.ts` exports `components` (block type → Astro component), for the
+ * site to know its data and personal blocks `blocks` (their definitions), and may export `head`, an Astro component
+ * the layout renders in every page's `<head>` while the plugin is on (decision 0047).
  */
 export function pluginSitesModule(entries: readonly { name: string, entry: string }[]): string {
   const imports = entries.map((item, index) => `import * as site${index} from ${JSON.stringify(item.entry.split(sep).join('/'))}`)
-  const list = entries.map((item, index) => `  { name: ${JSON.stringify(item.name)}, components: site${index}.components ?? {}, blocks: site${index}.blocks ?? [] }`)
+  const list = entries.map((item, index) => `  { name: ${JSON.stringify(item.name)}, components: site${index}.components ?? {}, blocks: site${index}.blocks ?? [], head: site${index}.head ?? null }`)
   return [...imports, 'export const pluginSites = [', list.join(',\n'), ']', ''].join('\n')
 }
 

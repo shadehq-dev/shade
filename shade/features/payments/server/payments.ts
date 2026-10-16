@@ -35,7 +35,13 @@ const handlers = new Map<string, PaymentStatusHandler>()
 
 /** Registers a plugin's payment handler (the plugin loader does this from `payments.onStatus`). */
 export function registerPaymentHandler(source: string, handler: PaymentStatusHandler): void {
+  if (handlers.has(source)) throw new Error(`Payments of "${source}" already have a handler`)
   handlers.set(source, handler)
+}
+
+/** Forgets a source's handler (the plugin loader's reset before it loads again). */
+export function unregisterPaymentHandler(source: string): void {
+  handlers.delete(source)
 }
 
 /** Test helper. */

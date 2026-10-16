@@ -11,10 +11,7 @@
     "jsx": "preserve"
   },
   "include": [
-    "blocks/astro",
     "platform/plugins/fixtures/*/site",
-    "features/*/site",
-    "exports/site.ts",
     "plugin-sdk/site.ts"
   ]
 }

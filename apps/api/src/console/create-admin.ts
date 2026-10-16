@@ -17,6 +17,7 @@ import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { createUser, isShadeError, noopHooks, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadecms/shade/core'
 import { createDb } from '@shadecms/shade/db'
+import { readDatabaseUrl } from '../config'
 
 const USAGE = 'usage: create-admin --email you@example.com --name "Your Name" [--password-stdin]'
 
@@ -125,7 +126,7 @@ export async function main(argv: string[]): Promise<number> {
     return 1
   }
 
-  const url = process.env.DATABASE_URL
+  const url = readDatabaseUrl()
   if (!url) {
     console.error('DATABASE_URL is not set (see .env.example)')
     return 1

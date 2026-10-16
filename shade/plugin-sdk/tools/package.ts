@@ -41,9 +41,23 @@ function filesUnder(root: string, folder: string): string[] {
 }
 
 /**
+ * The plugin's own source files the server bundle was made of (not its dependencies) that read `process.env`. A
+ * plugin's secrets are settings (`settings.secrets`): an admin fills them in on the Plugins screen, and SHADE stores
+ * them encrypted and hands them to the plugin's code (`getPluginSettings`). Environment variables are the instance's,
+ * set by whoever runs it, never a plugin's.
+ */
+export function environmentReaders(dir: string, inputs: readonly string[]): string[] {
+  return inputs
+    .map(input => resolve(input))
+    .filter(path => path.startsWith(dir + sep) && !path.includes(`${sep}node_modules${sep}`))
+    .filter(path => /\bprocess\s*\.\s*env\b|\bprocess\s*\[\s*['"]env['"]\s*\]/.test(readFileSync(path, 'utf8')))
+    .map(path => relative(dir, path).split(sep).join('/'))
+}
+
+/**
  * Builds the package from a plugin's folder (the one holding `plugin.ts`). Refuses a plugin that doesn't say which
- * SHADE versions it works with, and one `validatePlugin` refuses (collections without their generated tables among
- * them).
+ * SHADE versions it works with, one `validatePlugin` refuses (collections without their generated tables among
+ * them), and one whose own server code reads environment variables (`environmentReaders`).
  */
 export async function buildPluginPackage(folder: string): Promise<PluginPackage> {
   const dir = resolve(folder)
@@ -62,8 +76,13 @@ export async function buildPluginPackage(folder: string): Promise<PluginPackage>
     target: 'node22',
     write: false,
     legalComments: 'none',
+    metafile: true,
     external: [...EXTERNAL, 'node:*']
   })
+  const readers = environmentReaders(dir, Object.keys(bundled.metafile.inputs))
+  if (readers.length) {
+    throw new Error(`Plugin "${plugin.name}" reads environment variables (${readers.join(', ')}). Declare its secrets as settings (settings.secrets): admins fill them in on the Plugins screen and SHADE stores them encrypted; getPluginSettings(ctx, name) gives them to the plugin.`)
+  }
   const files: Record<string, string> = { 'plugin.mjs': bundled.outputFiles[0]!.text, ...await compileAdminPages(dir, plugin.name, (plugin.admin?.pages ?? []).map(page => page.file)) }
   for (const folder of [plugin.db?.migrationsFolder, plugin.admin?.locales, 'site', 'shared']) {
     if (!folder) continue

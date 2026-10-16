@@ -57,8 +57,6 @@ async function onSubmit(event: FormSubmitEvent<SiteSettings>) {
   try {
     await $fetch('/api/settings', { method: 'PATCH', body: patch })
     await refresh()
-    // The theme, layout and redirects appear or go with the own website.
-    if (patch.ownSite !== undefined) await usePluginSwitch().reload()
     if (patch.languages) await reloadLanguages()
     editingWebhook.value = false
     toast.add({
@@ -131,9 +129,18 @@ async function onSubmit(event: FormSubmitEvent<SiteSettings>) {
                 class="w-full sm:w-80"
               />
             </UFormField>
-            <!-- Without an own website the site-only features are off (decision 0042). -->
-            <UFormField name="ownSite" :help="t('settings.settings.site.ownSiteHelp')">
-              <USwitch v-model="state.ownSite" :label="t('settings.settings.site.ownSite')" />
+            <!-- Where the editor's live preview comes from (decision 0047); empty: no live preview. -->
+            <UFormField
+              :label="t('settings.settings.site.previewUrl')"
+              name="previewUrl"
+              :help="t('settings.settings.site.previewUrlHelp')"
+            >
+              <UInput
+                :model-value="state.previewUrl ?? ''"
+                type="url"
+                class="w-full"
+                @update:model-value="value => state.previewUrl = String(value).trim() || null"
+              />
             </UFormField>
           </UPageCard>
 

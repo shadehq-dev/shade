@@ -2,14 +2,14 @@ import { Hono } from 'hono'
 import * as z from 'zod'
 import type { Config } from '../config'
 import { dataRoutes } from '../routes/data'
-import { publicRoutes } from '../routes/public'
+import { contentRoutes } from '../routes/content'
 import { visitorRoutes } from '../routes/visitor'
 import type { AppEnv } from './env'
 import type { DescribedRoute } from './router'
 
 /*
  * The OpenAPI document of the versioned API (decision 0039), built from the routes' own descriptions (`doc(...)` in
- * routes/public.ts and routes/visitor.ts) and the Zod schemas the controllers parse with (Zod's own JSON Schema
+ * routes/content.ts and routes/visitor.ts) and the Zod schemas the controllers parse with (Zod's own JSON Schema
  * export). Responses are described in words for now; their shapes are in `@shadecms/shade/schema`.
  */
 
@@ -61,10 +61,10 @@ export function buildOpenApi(described: readonly DescribedRoute[]): JsonSchema {
     info: {
       title: 'SHADE API',
       version: '1',
-      description: 'The public read API (for sites and other frontends, with a read token) and the visitor API (for browsers on the site). Breaking changes come as /api/v2.'
+      description: 'The content API (for sites and other frontends, with a read token) and the visitor API (for browsers on the site). Breaking changes come as /api/v2.'
     },
     tags: [
-      { name: 'Public', description: 'Read published content. Needs an API token with read scope: `Authorization: Bearer <token>`.' },
+      { name: 'Content', description: 'Read published content. Needs an API token with read scope: `Authorization: Bearer <token>`.' },
       { name: 'Visitor', description: 'Called by visitors\' browsers on the site; CORS allows the site\'s origin.' },
       { name: 'Data', description: 'Manage collections from other systems (decision 0041). Needs a data token: `Authorization: Bearer <token>`; it reaches only the collections it was given, read or write.' }
     ],
@@ -89,7 +89,7 @@ export function apiDocument(config: Config): JsonSchema {
   if (cached) return cached
   const described: DescribedRoute[] = []
   const scratch = new Hono<AppEnv>()
-  publicRoutes(scratch, config, described)
+  contentRoutes(scratch, config, described)
   visitorRoutes(scratch, config, described)
   dataRoutes(scratch, config, described)
   cached = buildOpenApi(described)

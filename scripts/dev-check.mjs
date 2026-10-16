@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * `pnpm dev:check`: runs the real `pnpm dev`, waits until the API, the admin and the site answer, then stops them.
+ * `pnpm dev:check`: runs the real `pnpm dev`, waits until the API and the admin answer, then stops them.
  * Fails when one has not answered within the time limit, with the last lines it printed. Catches a `pnpm dev` that
  * hangs without a word (as `tsx watch` did under pnpm's parallel runner) before someone sits waiting for it.
  *
@@ -11,11 +11,10 @@ import { spawn, spawnSync } from 'node:child_process'
 const timeoutArg = process.argv.find(arg => arg.startsWith('--timeout='))
 const timeoutMs = Number(timeoutArg?.split('=')[1] ?? 120) * 1000
 
-/** What must answer. The API's health must be 200; the admin and site count as up on any HTTP answer. */
+/** What must answer. The API's health must be 200; the admin counts as up on any HTTP answer. */
 const apps = [
   { name: 'api', url: 'http://localhost:4000/health', mustBeOk: true },
-  { name: 'admin', url: 'http://localhost:3000/', mustBeOk: false },
-  { name: 'site', url: 'http://localhost:4321/', mustBeOk: false }
+  { name: 'admin', url: 'http://localhost:3000/', mustBeOk: false }
 ]
 
 async function status(url) {

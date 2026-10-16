@@ -5,8 +5,9 @@
 **/dist
 **/.astro
 .git
-.env
-.env.*
-!.env.example
+# Secrets never go into an image, wherever they sit: the platform passes them at run time.
+**/.env
+**/.env.*
+!**/.env.example
 docs
 *.log

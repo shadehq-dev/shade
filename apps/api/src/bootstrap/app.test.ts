@@ -1,35 +1,35 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createApp } from './app'
-import { loadConfig } from '../config'
+import { legacyEnvWarnings, loadConfig, visitorUrlWarning } from '../config'
 import { createRuntime } from './runtime'
 
-// postgres.js connects lazily, so no database is needed for routes that fail before a query.
+// postgres.js connects lazily, so no database is needed for routes that fail before a query. The Site URL setting
+// (the site's origin) is given.
 function app(env: Record<string, string> = {}) {
   const config = loadConfig({
     DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test',
     APP_SECRET: 'x'.repeat(32),
-    SITE_URL: 'https://www.example.test',
     ...env
   })
-  return createApp(createRuntime(config))
+  return createApp(Object.assign(createRuntime(config), { siteOrigin: async () => 'https://www.example.test' }))
 }
 
 describe('api app', () => {
   it('warns when visitor links would not go to the site', () => {
-    const warnings: string[] = []
-    const warn = vi.spyOn(console, 'warn').mockImplementation((message: string) => void warnings.push(message))
-    try {
-      const base = { DATABASE_URL: 'postgres://x', APP_SECRET: 'x'.repeat(32), PUBLIC_URL: 'https://cms.example.org', SITE_URL: 'https://example.org' }
-      loadConfig(base)
-      expect(warnings).toEqual(['[config] Visitor accounts: links and the sign-in cookie go to cms.example.org, not the site (example.org). Set SHADE_VISITOR_URL to SITE_URL when visitors have accounts.'])
-      warnings.length = 0
-      expect(loadConfig({ ...base, SHADE_VISITOR_URL: 'https://example.org' }).visitorUrl).toBe('https://example.org')
-      // Locally the ports differ, the host does not.
-      loadConfig({ DATABASE_URL: 'postgres://x', APP_SECRET: 'x'.repeat(32) })
-      expect(warnings).toEqual([])
-    } finally {
-      warn.mockRestore()
-    }
+    expect(visitorUrlWarning('https://cms.example.org', 'https://example.org')).toBe('Visitor accounts: links and the sign-in cookie go to cms.example.org, not the site (example.org). Set SHADE_VISITOR_URL to the site\'s address when visitors have accounts.')
+    expect(visitorUrlWarning('https://example.org', 'https://example.org')).toBeNull()
+    // Locally the ports differ, the host does not.
+    expect(visitorUrlWarning('http://localhost:3000', 'http://localhost:4321')).toBeNull()
+    const base = { DATABASE_URL: 'postgres://x', APP_SECRET: 'x'.repeat(32), PUBLIC_URL: 'https://cms.example.org' }
+    expect(loadConfig({ ...base, SHADE_VISITOR_URL: 'https://example.org/' }).visitorUrl).toBe('https://example.org')
+  })
+
+  it('says SITE_URL is no longer read: the site\'s address is the Site URL setting (decision 0049)', () => {
+    expect(legacyEnvWarnings({ SITE_URL: 'https://example.org', LEGACY_X: '1' })).toEqual([
+      'LEGACY_X is ignored: SHADE reads SHADE_X (compare your .env with .env.example)',
+      'SITE_URL is ignored: the site\'s address is the Site URL in Settings (decision 0049)'
+    ])
+    expect(legacyEnvWarnings({})).toEqual([])
   })
 
   it('refuses to start with S3 storage but no bucket, keys or public URL', () => {
@@ -52,7 +52,7 @@ describe('api app', () => {
   })
 
   it('sends visitors email links on the address they use, the site in a real deployment', () => {
-    const runtime = (env: Record<string, string>) => createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), PUBLIC_URL: 'https://cms.example.test', SITE_URL: 'https://www.example.test', ...env }))
+    const runtime = (env: Record<string, string>) => createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), PUBLIC_URL: 'https://cms.example.test', ...env }))
     expect(runtime({ SHADE_VISITOR_URL: 'https://www.example.test/' }).visitorAuth.options.baseURL).toBe('https://www.example.test')
     // Without it, visitors call the API directly (local development), as the site's build does.
     expect(runtime({}).visitorAuth.options.baseURL).toBe('https://cms.example.test')
@@ -87,7 +87,7 @@ describe('api app', () => {
   })
 
   it('requires a bearer token on the read API', async () => {
-    const res = await app().request('/api/public/site')
+    const res = await app().request('/api/v1/content/site')
     expect(res.status).toBe(401)
     expect(await res.json()).toMatchObject({ error: { code: 'UNAUTHORIZED' } })
   })
@@ -115,12 +115,12 @@ describe('api app', () => {
     })
 
     it('admin role does not serve visitor routes', async () => {
-      const res = await app({ SHADE_API_ROLE: 'admin' }).request('/api/visitor/bookings/book', { method: 'POST' })
+      const res = await app({ SHADE_API_ROLE: 'admin' }).request('/api/v1/visitor/bookings/book', { method: 'POST' })
       expect(res.status).toBe(404)
     })
 
     it('answers CORS preflight for visitor routes from the site origin only', async () => {
-      const preflight = (origin: string) => app({ SHADE_API_ROLE: 'public' }).request('/api/visitor/bookings/book', {
+      const preflight = (origin: string) => app({ SHADE_API_ROLE: 'public' }).request('/api/v1/visitor/bookings/book', {
         method: 'OPTIONS',
         headers: { 'origin': origin, 'access-control-request-method': 'POST' }
       })

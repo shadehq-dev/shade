@@ -1,14 +1,15 @@
 /**
- * Builds and serves the public site for the site browser tests (site.config.ts):
+ * The test CMS and SHADE's site on it, for site browser tests (site.config.ts): `shade-site`'s own, and the plugins'.
  * 1. A fresh database `<db>_site` with an admin, a read token, an image, and published content in Dutch and
  *    English: a home page with every block type, an about page, navigation and footer.
  * 2. The built API (`pnpm --filter @shadecms/api build` first; it serves the built admin too).
- * 3. `astro build` of apps/site against that API, then `astro preview` on SITE_PORT.
+ * 3. `astro build` of SHADE's site (`shade-site`, decision 0047) against that API, then `astro preview` on
+ *    SITE_PORT. The site is found at SHADE_SITE_DIR, else next to SHADE (`site/` in the SHADE workspace).
  */
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { getBlock, registerBlock, setRuntimeBlocks } from '@shadecms/shade/blocks'
 import {
@@ -20,7 +21,6 @@ import {
   updateEmailSettings,
   createVisitorAuth,
   updateVisitorAccountSettings,
-  updateAnalyticsSettings,
   createUser,
   noopHooks,
   pluginBlockDefinition,
@@ -46,11 +46,20 @@ import { helloBlock } from '../shade/platform/plugins/fixtures/package-probe/sha
 import { followPublicPaths } from '../shade/features/redirects/server/paths'
 import { PACKAGE_TEST_KEY } from './fixtures/trusted-keys'
 import { installE2ePlugins, packE2ePlugins, registerE2ePlugins, seedE2ePluginSites, type E2ePlugin } from './plugins'
-import { PREVIEW_FILE } from './site-paths'
+import { PREVIEW_FILE, SITE_TOKEN_FILE } from './site-paths'
 import { startFakeMollie } from './fake-mollie'
 import { startSiteImages } from './site-images'
+import { ensureTestDatabase, testDatabaseUrl } from '../scripts/test-database.mjs'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
+/** The Postgres server of the run: E2E_DATABASE_URL, else the tests' server (the test container, started if needed). */
+function testServer(): string {
+  if (process.env.E2E_DATABASE_URL) return process.env.E2E_DATABASE_URL
+  ensureTestDatabase()
+  return testDatabaseUrl()
+}
+/** SHADE's site (`shade-site`): SHADE_SITE_DIR, else `site/` next to SHADE, as in the SHADE workspace. */
+const siteDir = resolve(process.env.SHADE_SITE_DIR ?? join(root, '..', 'site'))
 const serverEntry = `${root}apps/api/dist/server.mjs`
 const uploads = `${root}e2e/.data/site-uploads`
 const apiPort = process.env.SITE_API_PORT ?? '4311'
@@ -110,6 +119,8 @@ async function seed(databaseUrl: string, plugins: readonly E2ePlugin[]): Promise
     await updateSettings(ctx, {
       siteName: 'Voorbeeld',
       siteUrl,
+      // The site's preview runs on the same server here (astro preview).
+      previewUrl: siteUrl,
       languages: { default: 'nl', others: [{ code: 'en', visible: true }] },
       defaultSeo: { titleTemplate: '%s · Voorbeeld', description: 'Het voorbeeld van SHADE', image: null },
       // English pages get their own site name and title template (known issue 3.7).
@@ -274,13 +285,10 @@ async function seed(databaseUrl: string, plugins: readonly E2ePlugin[]): Promise
     ] } })
     await publishEntry(ctx, 'pages', signUpPage.id, {})
 
-    // Analytics on: the layout includes the counting script.
-    await updateAnalyticsSettings(ctx, { enabled: true })
-
     // Visitor accounts on, with one confirmed visitor (a generated password, like the admin's).
     await updateVisitorAccountSettings(ctx, { enabled: true })
     const visitorPassword = randomBytes(12).toString('base64url')
-    const visitorAuth = createVisitorAuth({ db, secret: appSecret, baseURL: apiUrl, siteOrigin: siteUrl, sendMail: async () => {} })
+    const visitorAuth = createVisitorAuth({ db, secret: appSecret, baseURL: apiUrl, siteOrigin: async () => siteUrl, sendMail: async () => {} })
     await visitorAuth.api.signUpEmail({ body: { name: 'Ann de Vries', email: 'ann@voorbeeld.test', password: visitorPassword } })
     await db.update(tables.visitors).set({ emailVerified: true })
 
@@ -294,12 +302,12 @@ async function seed(databaseUrl: string, plugins: readonly E2ePlugin[]): Promise
       visitor: { email: 'ann@voorbeeld.test', password: visitorPassword }
     }))
 
-    // The site's addresses as publishing in the admin leaves them (analytics count only these): the seed publishes
+    // The site's addresses as publishing in the admin leaves them (plugins may count only these): the seed publishes
     // pages through the generic collection service, which does not follow them.
     await followPublicPaths(ctx)
     const { raw } = await createApiToken({ ...ctx, actor: { id: admin.id, role: 'admin', name: admin.name } }, { name: 'Site build', scope: 'build' })
     // For trying a site image against this throwaway CMS by hand (e2e/.data is never committed).
-    writeFileSync(`${root}e2e/.data/site-token`, raw)
+    writeFileSync(SITE_TOKEN_FILE, raw)
     return raw
   } finally {
     await db.$client.end()
@@ -321,7 +329,8 @@ async function waitFor(url: string, timeoutMs = 60_000): Promise<void> {
 
 async function main(): Promise<void> {
   if (!existsSync(serverEntry)) throw new Error('The API is not built: run `pnpm --filter @shadecms/admin build && pnpm --filter @shadecms/api build` first')
-  const databaseUrl = await prepareDatabase(process.env.E2E_DATABASE_URL ?? process.env.SHADE_TEST_DATABASE_URL ?? 'postgres://shade:shade@localhost:5432/shade')
+  if (!existsSync(join(siteDir, 'astro.config.mjs'))) throw new Error(`SHADE's site is not at ${siteDir}: run the site tests in the SHADE workspace (its site/ folder), or set SHADE_SITE_DIR`)
+  const databaseUrl = await prepareDatabase(testServer())
   rmSync(uploads, { recursive: true, force: true })
   const { plugins, trustedKey } = await packE2ePlugins([`${root}shade/platform/plugins/fixtures/test-consent`])
   const token = await seed(databaseUrl, plugins)
@@ -347,20 +356,15 @@ async function main(): Promise<void> {
     // The packages' signatures (the dev-probe fixture's, and the ones packed for this run), and where they unpack.
     SHADE_TRUSTED_PLUGIN_KEYS: [PACKAGE_TEST_KEY, trustedKey].filter(Boolean).join(','),
     PLUGIN_PACKAGES_DIR: `${root}e2e/.data/site-plugin-packages`,
-    // The site may post forms to the visitor routes (CORS).
-    SITE_URL: siteUrl,
     MOLLIE_API_URL: `http://localhost:${molliePort}/v2`
   }
   startApi()
   await waitFor(`${apiUrl}/health`)
   // The installed plugins' tables exist once the API has loaded them: their blocks, data sources and collections join
-  // this process's content model, and their content goes in now.
-  // Their actions and the collections' are registered once, so the seed's own go first.
+  // this process's content model (loading them registers it, with the built-in collections), and their content goes
+  // in now. Their actions are registered once, so the seed's own go first.
   resetPermissions()
   await registerE2ePlugins(plugins)
-  const pluginCollections = plugins.flatMap(({ plugin }) => plugin.collections ?? [])
-  registerCollections(pluginCollections)
-  registerCollectionActions([...builtinCollections, ...pluginCollections])
   const db = createDb(databaseUrl, { max: 1 })
   try {
     await seedE2ePluginSites(seedContext(db), plugins)
@@ -368,15 +372,15 @@ async function main(): Promise<void> {
     await db.$client.end()
   }
 
-  const siteEnv = { ...process.env, SHADE_API_URL: apiUrl, SHADE_API_TOKEN: token, SITE_URL: siteUrl, SHADE_MEDIA_BASE_URL: `${apiUrl}/uploads` }
-  const build = spawnSync('pnpm', ['--filter', '@shadecms/site', 'build'], { cwd: root, stdio: 'inherit', env: siteEnv, shell: true })
+  const siteEnv = { ...process.env, SHADE_API_URL: apiUrl, SHADE_API_TOKEN: token, SHADE_MEDIA_BASE_URL: `${apiUrl}/uploads` }
+  const build = spawnSync('pnpm', ['run', 'build'], { cwd: siteDir, stdio: 'inherit', env: siteEnv, shell: true })
   if (build.status !== 0) throw new Error('The site build failed')
   // The Docker images of the site, for caddy.spec.ts (CI; locally with SITE_IMAGES=1).
   if (process.env.SITE_IMAGES === '1') {
-    await startSiteImages({ root, startApi, token, waitFor })
+    await startSiteImages({ siteDir, startApi, token, waitFor })
   }
 
-  const preview = spawn('pnpm', ['--filter', '@shadecms/site', 'exec', 'astro', 'preview', '--port', sitePort, '--host', '127.0.0.1'], { cwd: root, stdio: 'inherit', env: siteEnv, shell: true })
+  const preview = spawn('pnpm', ['exec', 'astro', 'preview', '--port', sitePort, '--host', '127.0.0.1'], { cwd: siteDir, stdio: 'inherit', env: siteEnv, shell: true })
   children.push(preview)
   preview.on('exit', code => process.exit(code ?? 0))
 }

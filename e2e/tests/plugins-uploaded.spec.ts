@@ -1,13 +1,17 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from '../test'
 import { createDb } from '@shadecms/shade/db'
+import { testDatabaseUrl } from '../../scripts/test-database.mjs'
+import { toasts } from '../helpers'
+import { e2eDatabaseName } from '../servers'
 
 /**
  * What the sandbox's watchdog leaves when a plugin used too much CPU (decision 0040): switched off, with the reason.
  * Written to the e2e database directly; `stopUploadedPlugin` itself is tested in uploads.test.ts.
  */
 async function stopLikeTheWatchdog(name: string, reason: string): Promise<void> {
-  const url = new URL(process.env.E2E_DATABASE_URL ?? process.env.SHADE_TEST_DATABASE_URL ?? 'postgres://shade:shade@localhost:5432/shade')
-  url.pathname = `/${url.pathname.slice(1) || 'shade'}_e2e`
+  // This worker's server's database (servers.ts), on the run's Postgres server as server.ts chose it.
+  const url = new URL(process.env.E2E_DATABASE_URL ?? testDatabaseUrl())
+  url.pathname = `/${e2eDatabaseName(url.pathname.slice(1), test.info().parallelIndex)}`
   const db = createDb(url.toString(), { max: 1 })
   try {
     await db.$client.unsafe('update plugins set enabled = false where name = $1', [name])
@@ -23,9 +27,9 @@ async function stopLikeTheWatchdog(name: string, reason: string): Promise<void> 
  */
 test('uploads a plugin, consents, runs it in the sandbox and removes it', async ({ page }) => {
   // Start clean, whatever an earlier run left.
-  await page.request.post('/api/plugin-catalog/greeter/turn-off', { data: { confirm: 'greeter' } })
-  await page.request.post('/api/plugin-catalog/uploads/greeter/remove', { data: { confirmName: 'greeter' } })
-  await page.request.put('/api/plugin-catalog/uploads/settings', { data: { allowUploads: false } })
+  await page.request.post('/api/plugins/catalog/greeter/turn-off', { data: { confirm: 'greeter' } })
+  await page.request.post('/api/plugins/uploads/greeter/remove', { data: { confirmName: 'greeter' } })
+  await page.request.put('/api/plugins/uploads/settings', { data: { allowUploads: false } })
 
   await page.goto('/plugins')
   const uploads = page.getByTestId('plugin-uploads')
@@ -47,7 +51,7 @@ test('uploads a plugin, consents, runs it in the sandbox and removes it', async 
   const card = page.getByTestId('plugin-greeter')
   await expect(card.getByText('Uploaded', { exact: true })).toBeVisible()
   await expect(card.getByText('Needs setup')).toBeVisible()
-  expect((await page.request.get('/api/visitor/greeter/greet')).status()).toBe(404)
+  expect((await page.request.get('/api/v1/visitor/greeter/greet')).status()).toBe(404)
 
   await card.getByRole('button', { name: 'Settings' }).click()
   const settings = page.getByRole('dialog')
@@ -58,8 +62,8 @@ test('uploads a plugin, consents, runs it in the sandbox and removes it', async 
   await expect(card.getByText('On', { exact: true })).toBeVisible()
 
   // A visitor's request runs in the sandbox; the plugin keeps its own count.
-  const first = await (await page.request.get('/api/visitor/greeter/greet?name=Ann')).json()
-  const second = await page.request.get('/api/visitor/greeter/greet?name=Bob')
+  const first = await (await page.request.get('/api/v1/visitor/greeter/greet?name=Ann')).json()
+  const second = await page.request.get('/api/v1/visitor/greeter/greet?name=Bob')
   expect(first).toEqual({ message: 'Hoi, Ann', count: 1 })
   expect(await second.json()).toEqual({ message: 'Hoi, Bob', count: 2 })
   // Data only, under the API's policy that loads and runs nothing.
@@ -83,7 +87,7 @@ test('uploads a plugin, consents, runs it in the sandbox and removes it', async 
   const off = page.getByRole('dialog', { name: 'Switch greeter off?' })
   await off.getByRole('button', { name: 'Switch off' }).click()
   await expect(card.getByRole('switch', { name: 'greeter on' })).not.toBeChecked()
-  expect((await page.request.get('/api/visitor/greeter/greet')).status()).toBe(404)
+  expect((await page.request.get('/api/v1/visitor/greeter/greet')).status()).toBe(404)
 
   await card.getByRole('button', { name: 'Remove' }).click()
   const remove = page.getByRole('dialog', { name: 'Remove greeter?' })
@@ -91,7 +95,7 @@ test('uploads a plugin, consents, runs it in the sandbox and removes it', async 
   await remove.getByRole('button', { name: 'Remove' }).click()
   await expect(page.getByTestId('plugin-greeter')).toHaveCount(0)
 
-  await page.request.put('/api/plugin-catalog/uploads/settings', { data: { allowUploads: false } })
+  await page.request.put('/api/plugins/uploads/settings', { data: { allowUploads: false } })
 })
 
 /*
@@ -99,8 +103,8 @@ test('uploads a plugin, consents, runs it in the sandbox and removes it', async 
  * uploaded; the consent says who signed it, and so does its card.
  */
 test('installs a plugin signed with a trusted key while uploads are off', async ({ page }) => {
-  await page.request.post('/api/plugin-catalog/uploads/greeter-signed/remove', { data: { confirmName: 'greeter-signed' } })
-  await page.request.put('/api/plugin-catalog/uploads/settings', { data: { allowUploads: false } })
+  await page.request.post('/api/plugins/uploads/greeter-signed/remove', { data: { confirmName: 'greeter-signed' } })
+  await page.request.put('/api/plugins/uploads/settings', { data: { allowUploads: false } })
 
   await page.goto('/plugins')
   const uploads = page.getByTestId('plugin-uploads')
@@ -142,26 +146,26 @@ test('shows the admin page of an uploaded plugin and keeps what is saved for the
     }],
     code: 'export default { fetch() { return Response.json({}) } }'
   }
-  await page.request.post('/api/plugin-catalog/stations/turn-off', { data: { confirm: 'stations' } })
-  await page.request.post('/api/plugin-catalog/uploads/stations/remove', { data: { confirmName: 'stations' } })
-  await page.request.put('/api/plugin-catalog/uploads/settings', { data: { allowUploads: true } })
-  expect((await page.request.post('/api/plugin-catalog/uploads', { data: { file: plugin, confirmName: 'stations' } })).status()).toBe(201)
-  expect((await page.request.put('/api/plugin-catalog/stations/enabled', { data: { enabled: true } })).ok()).toBe(true)
+  await page.request.post('/api/plugins/catalog/stations/turn-off', { data: { confirm: 'stations' } })
+  await page.request.post('/api/plugins/uploads/stations/remove', { data: { confirmName: 'stations' } })
+  await page.request.put('/api/plugins/uploads/settings', { data: { allowUploads: true } })
+  expect((await page.request.post('/api/plugins/uploads', { data: { file: plugin, confirmName: 'stations' } })).status()).toBe(201)
+  expect((await page.request.put('/api/plugins/catalog/stations/enabled', { data: { enabled: true } })).ok()).toBe(true)
 
   await page.goto('/plugins')
   await page.getByRole('navigation').getByRole('link', { name: 'Weather stations' }).click()
   await expect(page).toHaveURL(/\/plugin-pages\/stations\/settings$/)
   const form = page.getByTestId('plugin-page')
   await form.getByRole('button', { name: 'Save' }).click()
-  await expect(page.getByText('Could not save', { exact: true })).toBeVisible()
+  await expect(toasts(page).getByText('Could not save', { exact: true })).toBeVisible()
   await form.getByLabel('Station').fill('De Bilt')
   await form.getByRole('button', { name: 'Save' }).click()
-  await expect(page.getByText('Saved', { exact: true })).toBeVisible()
+  await expect(toasts(page).getByText('Saved', { exact: true })).toBeVisible()
 
-  const stored = await (await page.request.get('/api/plugin-catalog/uploads/stations/export')).json() as { data: Record<string, unknown> }
+  const stored = await (await page.request.get('/api/plugins/uploads/stations/export')).json() as { data: Record<string, unknown> }
   expect(stored.data['admin:settings']).toEqual({ station: 'De Bilt' })
 
-  await page.request.post('/api/plugin-catalog/stations/turn-off', { data: { confirm: 'stations' } })
-  await page.request.post('/api/plugin-catalog/uploads/stations/remove', { data: { confirmName: 'stations' } })
-  await page.request.put('/api/plugin-catalog/uploads/settings', { data: { allowUploads: false } })
+  await page.request.post('/api/plugins/catalog/stations/turn-off', { data: { confirm: 'stations' } })
+  await page.request.post('/api/plugins/uploads/stations/remove', { data: { confirmName: 'stations' } })
+  await page.request.put('/api/plugins/uploads/settings', { data: { allowUploads: false } })
 })

@@ -36,6 +36,9 @@ const FILES: Record<string, string> = {
 dist
 .data
 *.pem
+.env
+.env.*
+!.env.example
 `,
   'tsconfig.json': `{
   "compilerOptions": {

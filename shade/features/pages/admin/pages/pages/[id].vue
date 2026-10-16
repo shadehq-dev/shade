@@ -29,11 +29,12 @@ async function previewLink(): Promise<PreviewLink> {
   return $fetch<PreviewLink>(`/api/pages/${pageId.value}/preview`, { method: 'POST', body: locale ? { locale } : {} })
 }
 
-/** Without an own website there is nothing to preview on (decision 0042). */
-const { ownSite } = usePluginSwitch()
+/** Without a Preview address there is nothing to preview on (decision 0047). */
+const { data: siteSettings } = await useFetch<{ previewUrl: string | null }>('/api/settings/public', { default: () => ({ previewUrl: null }) })
+const hasPreview = computed(() => !!siteSettings.value.previewUrl)
 
 function refreshPreview() {
-  if (!ownSite.value) return
+  if (!hasPreview.value) return
   previewLink().then((link) => {
     siteOrigin.value = new URL(link.url).origin
     previewSrc.value = link.url
@@ -171,7 +172,7 @@ async function saveBeforeRestore(): Promise<boolean> {
     </template>
     <template #body>
       <VisualPreview
-        v-if="ownSite"
+        v-if="hasPreview"
         ref="preview"
         :src="previewSrc"
         :site-origin="siteOrigin"
@@ -179,8 +180,8 @@ async function saveBeforeRestore(): Promise<boolean> {
       <UEmpty
         v-else
         icon="i-lucide-monitor-off"
-        :title="t('pages.editor.noOwnSite.title')"
-        :description="t('pages.editor.noOwnSite.description')"
+        :title="t('pages.editor.noPreview.title')"
+        :description="t('pages.editor.noPreview.description')"
         class="m-6"
         data-testid="editor-no-preview"
       />

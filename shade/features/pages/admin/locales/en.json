@@ -200,9 +200,9 @@
         "seoDescription": "Meta description",
         "untranslated": "Not translated"
       },
-      "noOwnSite": {
+      "noPreview": {
         "title": "No preview",
-        "description": "This instance has no website of its own, so there is nothing to preview on. Other frontends show this page."
+        "description": "There is no Preview address in Settings, so there is no live preview here. The page shows on the frontends that read it."
       }
     },
     "changes": {

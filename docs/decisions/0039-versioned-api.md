@@ -21,6 +21,15 @@ versioned API + OpenAPI"). The rest of 0032 stays proposed.
 - The admin API (`/api/…` for the admin screens) is not part of the contract: it changes with the admin.
 
 ## Consequences
-- Proxies send both `/api/v1/visitor/*` and `/api/visitor/*` to the public role (the Caddyfiles do; the deployment
-  guide says so for Coolify).
+- Proxies send `/api/v1/visitor/*` to the public role (amended below; before, also `/api/visitor/*`): the Caddyfiles
+  do, and the deployment guide says so for Coolify.
 - `RouteGroup` can record described routes (`document` option); `http/openapi.ts` builds the document.
+
+## Amended (October 2026, architecture cleanup step 7)
+Before launch, while no site or link depends on them, the paths were made one set:
+- **The aliases are gone.** `/api/public` and `/api/visitor` answer 404; everything uses v1.
+- **Visitor sign-in moved to `/api/v1/visitor/auth/*`**, so a proxy passes one prefix for visitors. It stays out of
+  the document: its paths are still Better Auth's protocol.
+- **The read API is `/api/v1/content/…`** (was `/api/v1/public/…`, tag `Content`). "Public" also named the API role
+  that serves visitors, while this API needs a token and runs on the admin role; "content" says what it gives.
+- From here on the promise above holds: a change that breaks these paths comes as `/api/v2`.
