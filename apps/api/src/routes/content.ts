@@ -3,7 +3,7 @@ import type { Hono } from 'hono'
 import type { Config } from '../config'
 import * as deploys from '../http/controllers/deploys'
 import * as pluginPackages from '../http/controllers/plugin-packages'
-import * as read from '../http/controllers/public'
+import * as read from '../http/controllers/content'
 import type { AppEnv } from '../http/env'
 import { withToken } from '../http/middleware/auth'
 import { defaultBodyLimit } from '../http/middleware/body-limit'
@@ -12,11 +12,11 @@ import { doc, routes, type DescribedRoute, type RouteGroup } from '../http/route
 /**
  * The read API for the site build and the /preview server (admin role: build traffic, not visitor traffic). Every
  * route needs a read- or build-scope API token (reporting builds: build only); no cookies are read. Served at
- * `/api/v1/public` only (described in the OpenAPI document, decision 0039).
+ * `/api/v1/content` (described in the OpenAPI document, decision 0039; `/api/v1/public` until cleanup step 7c).
  */
-export function publicRoutes(app: Hono<AppEnv>, config: Config, document?: DescribedRoute[]): void {
+export function contentRoutes(app: Hono<AppEnv>, config: Config, document?: DescribedRoute[]): void {
   const middleware = [defaultBodyLimit(config), withToken('read')]
-  define(routes(app, { prefix: '/api/v1/public', middleware, ...(document ? { document: { routes: document, tag: 'Public', auth: 'readToken' } } : {}) }))
+  define(routes(app, { prefix: '/api/v1/content', middleware, ...(document ? { document: { routes: document, tag: 'Content', auth: 'readToken' } } : {}) }))
 }
 
 function define(group: RouteGroup): void {

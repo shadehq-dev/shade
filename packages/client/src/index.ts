@@ -2,7 +2,7 @@
  * `@shadecms/client`: SHADE for a site in any framework (decision 0042). Framework-free: the framework packages
  * (`@shadecms/astro`, `@shadecms/next`, `@shadecms/sveltekit`, `@shadecms/nuxt`) build on it.
  *
- * - `createShadeClient({ baseUrl, token })`: the typed read client for `/api/v1/public` (a read token).
+ * - `createShadeClient({ baseUrl, token })`: the typed read client for `/api/v1/content` (a read token).
  * - `prepareBlocks(content, { templates, preview })`: a page's blocks ready to render.
  * - `themeToCss(theme)` and `fontFacesCss(faces)`: the theme as CSS variables, as SHADE's own site uses it.
  * - `resolveLink` and `resolveImage`: links and images of block props, with the page's `links` and `media`.

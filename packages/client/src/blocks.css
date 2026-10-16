@@ -1,7 +1,7 @@
 /*
  * SHADE's content blocks for sites in other frameworks (decision 0042): the markup of `blockHtml` and `layoutElement`
  * from @shadecms/client, styled only with the theme's CSS variables (`themeToCss(site.theme)` or
- * `/api/v1/public/theme.css`). Import it once in the site's layout.
+ * `/api/v1/content/theme.css`). Import it once in the site's layout.
  */
 .shade-hero,
 .shade-cta,

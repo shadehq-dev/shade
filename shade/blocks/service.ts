@@ -17,7 +17,7 @@ export async function listBlockTypes(ctx: ServiceContext): Promise<SerializedBlo
 }
 
 /**
- * Every block type that can appear on the site, for other frameworks (decision 0041; `GET /api/v1/public/blocks`):
+ * Every block type that can appear on the site, for other frameworks (decision 0041; `GET /api/v1/content/blocks`):
  * fields, variants, defaults and the props as JSON Schema. Blocks of plugins that are off are left out. Permission:
  * `site.read` (a read token).
  */
