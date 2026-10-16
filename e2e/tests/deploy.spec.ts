@@ -1,6 +1,6 @@
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { expect, test } from '@playwright/test'
+import { expect, test } from '../test'
 
 /** A stand-in deploy webhook that answers with `status` and counts its calls. */
 async function startWebhook(): Promise<{ server: Server, url: string, calls: () => number, answer: (status: number) => void }> {

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from '../test'
 
 test('an admin looks up, downloads and deletes the personal data of one person', async ({ page }) => {
   // A form submission with the person's address, through the public route.

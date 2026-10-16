@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from '../test'
 
 test('sets up email, and a failed test shows in the log', async ({ page }) => {
   await page.goto('/email')

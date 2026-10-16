@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from '../test'
 
 test('an admin writes custom CSS on the Theme screen', async ({ page }) => {
   await page.goto('/theme')

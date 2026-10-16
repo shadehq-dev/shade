@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from '../test'
 
 test('adds and removes a redirect', async ({ page }) => {
   const from = `/oud-${Date.now()}`

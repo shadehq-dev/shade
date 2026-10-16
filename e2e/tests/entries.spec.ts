@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from '../test'
 
 test('edits and publishes the footer', async ({ page }) => {
   const copyright = `© {year} Sky ${Date.now()}`

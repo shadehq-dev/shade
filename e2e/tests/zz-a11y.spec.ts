@@ -1,4 +1,4 @@
-import { test } from '@playwright/test'
+import { test } from '../test'
 import { expectAccessible } from '../a11y'
 
 // The admin's main screens (decision 0019). Runs last, so the earlier tests left content on every screen.

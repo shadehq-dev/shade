@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from '../test'
 import { setUpEmail } from '../helpers'
 
 /** Own name and email (decision 17), on a user of its own so the shared admin keeps its name and address. */
