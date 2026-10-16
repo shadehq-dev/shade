@@ -31,7 +31,8 @@ export type { HookHandler, HookName, HookPayloads } from '../platform/hooks'
 export { likePattern, normalizeUuid, pageOf, toIso, toIsoOrNull } from '../platform/service-helpers'
 
 // The database: the plugin's own tables use these columns; `tables` holds core's and the collections' tables.
-export { tables, type DbOrTx } from '../platform/db'
+export type { DbOrTx } from '../platform/db'
+export * as tables from '../exports/tables'
 export { createdAt, id } from '../platform/db/columns'
 // The columns of collections' tables, for the file `shade-plugin collections` generates from a plugin's collections.
 export {

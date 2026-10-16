@@ -1,4 +1,4 @@
-import { tables, type DbOrTx } from '../../../platform/db'
+import type { DbOrTx } from '../../../platform/db'
 import { AuditAction, AuditQuery, type AuditEntry } from '../shared/audit'
 import type { Paginated } from '../../../platform/common'
 import { and, asc, count, desc, eq, gte, ilike, lt, type SQL } from 'drizzle-orm'
@@ -7,6 +7,7 @@ import type { ServiceContext } from '../../../platform/context'
 import { parseInput } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
 import { likePattern, pageOf, toIso } from '../../../platform/service-helpers'
+import { auditLog } from './audit.sql'
 
 /**
  * Id of the synthetic actor used by CLI scripts (`apps/api/src/console/create-admin.ts`) before any user exists.
@@ -37,7 +38,7 @@ export async function recordAudit(
 ): Promise<void> {
   // A malformed action is a bug in the caller: fail loudly instead of writing an entry no filter finds.
   if (!AuditAction.safeParse(entry.action).success) throw new Error(`Invalid audit action "${entry.action}"`)
-  await tx.insert(tables.auditLog).values({
+  await tx.insert(auditLog).values({
     actorId: ctx.actor && ctx.actor.id !== SYSTEM_ACTOR_ID ? ctx.actor.id : null,
     actorName: ctx.actor?.name ?? null,
     action: entry.action,
@@ -60,7 +61,7 @@ export async function recordAudit(
 export async function listAudit(ctx: ServiceContext, query: z.input<typeof AuditQuery>): Promise<Paginated<AuditEntry>> {
   assertCan(ctx.actor, 'audit.read')
   const parsed = parseInput(AuditQuery, query)
-  const log = tables.auditLog
+  const log = auditLog
   const filters: SQL[] = []
   if (parsed.actorId) filters.push(eq(log.actorId, parsed.actorId))
   if (parsed.action) filters.push(eq(log.action, parsed.action))
@@ -96,6 +97,6 @@ export async function listAudit(ctx: ServiceContext, query: z.input<typeof Audit
 /** The actions recorded so far, A–Z: what the audit screen's action filter offers. Permission: `audit.read`. */
 export async function listAuditActions(ctx: ServiceContext): Promise<string[]> {
   assertCan(ctx.actor, 'audit.read')
-  const rows = await ctx.db.selectDistinct({ action: tables.auditLog.action }).from(tables.auditLog).orderBy(asc(tables.auditLog.action))
+  const rows = await ctx.db.selectDistinct({ action: auditLog.action }).from(auditLog).orderBy(asc(auditLog.action))
   return rows.map(row => row.action)
 }

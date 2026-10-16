@@ -2,7 +2,7 @@ import { and, count, desc, eq, gt, ilike, inArray, or } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { Paginated } from '../../../platform/common'
 import type { ServiceContext } from '../../../platform/context'
-import { tables, type DbOrTx } from '../../../platform/db'
+import type { DbOrTx } from '../../../platform/db'
 import { conflict, notFound, parseInput } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
 import { likePattern, normalizeUuid, pageOf, toIso } from '../../../platform/service-helpers'
@@ -16,6 +16,7 @@ import type { VisitorMail } from './auth'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
 import './kept-data'
 import { missingDependencies, registerService } from '../../services/server'
+import { visitorSessions, visitors as visitorsTable } from './visitors.sql'
 
 /*
  * Visitor accounts as the admin manages them (decisions 0012, 0016): switching them on, the list of visitors,
@@ -53,7 +54,7 @@ export async function updateVisitorAccountSettings(ctx: ServiceContext, input: z
   return getVisitorAccountSettings(ctx)
 }
 
-const toVisitor = (row: typeof tables.visitors.$inferSelect, sessions = 0): Visitor => ({
+const toVisitor = (row: typeof visitorsTable.$inferSelect, sessions = 0): Visitor => ({
   id: row.id,
   name: row.name,
   email: row.email,
@@ -65,15 +66,15 @@ const toVisitor = (row: typeof tables.visitors.$inferSelect, sessions = 0): Visi
 /** Active sessions per visitor. */
 async function sessionCounts(db: DbOrTx, ids: string[], now = new Date()): Promise<Map<string, number>> {
   if (!ids.length) return new Map()
-  const rows = await db.select({ id: tables.visitorSessions.userId, value: count() }).from(tables.visitorSessions)
-    .where(and(inArray(tables.visitorSessions.userId, ids), gt(tables.visitorSessions.expiresAt, now)))
-    .groupBy(tables.visitorSessions.userId)
+  const rows = await db.select({ id: visitorSessions.userId, value: count() }).from(visitorSessions)
+    .where(and(inArray(visitorSessions.userId, ids), gt(visitorSessions.expiresAt, now)))
+    .groupBy(visitorSessions.userId)
   return new Map(rows.map(row => [row.id, row.value]))
 }
 
 async function visitorRow(db: DbOrTx, id: string) {
   const key = normalizeUuid(id)
-  const [row] = key ? await db.select().from(tables.visitors).where(eq(tables.visitors.id, key)) : []
+  const [row] = key ? await db.select().from(visitorsTable).where(eq(visitorsTable.id, key)) : []
   if (!row) throw notFound('Visitor not found')
   return row
 }
@@ -82,11 +83,11 @@ async function visitorRow(db: DbOrTx, id: string) {
 export async function listVisitors(ctx: ServiceContext, query: z.input<typeof VisitorListQuery>): Promise<Paginated<Visitor>> {
   assertCan(ctx.actor, 'settings.read')
   const parsed = parseInput(VisitorListQuery, query)
-  const where = parsed.search ? or(ilike(tables.visitors.name, likePattern(parsed.search)), ilike(tables.visitors.email, likePattern(parsed.search))) : undefined
+  const where = parsed.search ? or(ilike(visitorsTable.name, likePattern(parsed.search)), ilike(visitorsTable.email, likePattern(parsed.search))) : undefined
   const { limit, offset } = pageOf(parsed)
   const [rows, [total]] = await Promise.all([
-    ctx.db.select().from(tables.visitors).where(where).orderBy(desc(tables.visitors.createdAt), desc(tables.visitors.id)).limit(limit).offset(offset),
-    ctx.db.select({ value: count() }).from(tables.visitors).where(where)
+    ctx.db.select().from(visitorsTable).where(where).orderBy(desc(visitorsTable.createdAt), desc(visitorsTable.id)).limit(limit).offset(offset),
+    ctx.db.select({ value: count() }).from(visitorsTable).where(where)
   ])
   const sessions = await sessionCounts(ctx.db, rows.map(row => row.id))
   return { items: rows.map(row => toVisitor(row, sessions.get(row.id) ?? 0)), total: total?.value ?? 0, page: parsed.page, perPage: parsed.perPage }
@@ -101,7 +102,7 @@ export async function updateVisitor(ctx: ServiceContext, id: string, input: z.in
   const changes = parseInput(UpdateVisitorInput, input)
   const row = await visitorRow(ctx.db, id)
   const updated = await ctx.db.transaction(async (tx) => {
-    const [after] = await tx.update(tables.visitors).set({ ...changes, updatedAt: new Date() }).where(eq(tables.visitors.id, row.id)).returning()
+    const [after] = await tx.update(visitorsTable).set({ ...changes, updatedAt: new Date() }).where(eq(visitorsTable.id, row.id)).returning()
     await recordAudit(tx, ctx, { action: 'visitors.update', targetType: 'visitor', targetId: row.id, summary: changes.emailVerified && !row.emailVerified ? 'Confirmed the address of a visitor by hand' : 'Changed a visitor account', meta: { fields: Object.keys(changes) } })
     return after!
   })
@@ -125,7 +126,7 @@ export async function signOutVisitor(ctx: ServiceContext, id: string): Promise<{
   assertCan(ctx.actor, 'settings.update')
   const row = await visitorRow(ctx.db, id)
   return ctx.db.transaction(async (tx) => {
-    const ended = await tx.delete(tables.visitorSessions).where(eq(tables.visitorSessions.userId, row.id)).returning({ id: tables.visitorSessions.id })
+    const ended = await tx.delete(visitorSessions).where(eq(visitorSessions.userId, row.id)).returning({ id: visitorSessions.id })
     await recordAudit(tx, ctx, { action: 'visitors.sign-out', targetType: 'visitor', targetId: row.id, summary: `Signed a visitor out everywhere (${ended.length} session(s))` })
     return { ended: ended.length }
   })
@@ -136,7 +137,7 @@ export async function deleteVisitor(ctx: ServiceContext, id: string): Promise<vo
   assertCan(ctx.actor, 'settings.update')
   const key = normalizeUuid(id)
   await ctx.db.transaction(async (tx) => {
-    const [deleted] = key ? await tx.delete(tables.visitors).where(eq(tables.visitors.id, key)).returning({ id: tables.visitors.id }) : []
+    const [deleted] = key ? await tx.delete(visitorsTable).where(eq(visitorsTable.id, key)).returning({ id: visitorsTable.id }) : []
     if (!deleted) throw notFound('Visitor not found')
     // No name or address in the audit log: the account is gone, its personal data should be too.
     await recordAudit(tx, ctx, { action: 'visitors.delete', targetType: 'visitor', targetId: deleted.id, summary: 'Deleted a visitor account' })

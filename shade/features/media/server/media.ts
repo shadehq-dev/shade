@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { tables, type DbOrTx } from '../../../platform/db'
+import type { DbOrTx } from '../../../platform/db'
 import { ALLOWED_IMAGE_MIME, CropMediaInput, IMAGE_VARIANT_WIDTHS, MAX_UPLOAD_BYTES, MediaListQuery, UpdateMediaInput, type Media, type MediaUsage, type MediaVariant, type VariantFormat } from '../shared/media'
 import type { Paginated } from '../../../platform/common'
 import { and, asc, count, desc, eq, ilike, inArray, like, or, sql, type SQL } from 'drizzle-orm'
@@ -14,6 +14,8 @@ import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { findMediaUsers } from '../../entries/server/refs'
 import { readLanguages } from '../../settings/server/settings'
 import './hooks'
+import { setMediaTypes, settings as settingsTable, theme as themeTable } from '../../settings/server'
+import { media as mediaTable, mediaLocales, mediaOrphans } from './media.sql'
 
 /** A file received by the upload route. Everything here is client-supplied and untrusted. */
 export interface UploadedFile {
@@ -23,17 +25,17 @@ export interface UploadedFile {
   data: Uint8Array
 }
 
-type MediaRow = typeof tables.media.$inferSelect
+type MediaRow = typeof mediaTable.$inferSelect
 
 /** Routes pass the query already parsed (`missingAlt` a boolean); MCP and tests may pass the raw string. */
 /** The library's orders: newest (default) or oldest first, name A–Z or Z–A, largest or smallest first. */
 const MEDIA_SORTS: Record<string, SQL[]> = {
-  '-createdAt': [desc(tables.media.createdAt)],
-  'createdAt': [asc(tables.media.createdAt)],
-  'filename': [asc(sql`lower(${tables.media.filename})`)],
-  '-filename': [desc(sql`lower(${tables.media.filename})`)],
-  '-size': [desc(tables.media.size)],
-  'size': [asc(tables.media.size)]
+  '-createdAt': [desc(mediaTable.createdAt)],
+  'createdAt': [asc(mediaTable.createdAt)],
+  'filename': [asc(sql`lower(${mediaTable.filename})`)],
+  '-filename': [desc(sql`lower(${mediaTable.filename})`)],
+  '-size': [desc(mediaTable.size)],
+  'size': [asc(mediaTable.size)]
 }
 
 const ParsedMediaListQuery = MediaListQuery.extend({ missingAlt: z.union([z.boolean(), z.stringbool()]).optional() })
@@ -73,7 +75,7 @@ function toMedia(storage: StorageDriver, row: MediaRow, translations: Translatio
 async function loadTranslations(db: DbOrTx, ids: string[]): Promise<Map<string, Translations>> {
   const out = new Map<string, Translations>()
   if (!ids.length) return out
-  const rows = await db.select().from(tables.mediaLocales).where(inArray(tables.mediaLocales.parentId, ids))
+  const rows = await db.select().from(mediaLocales).where(inArray(mediaLocales.parentId, ids))
   for (const row of rows) out.set(row.parentId, { ...out.get(row.parentId), [row.locale]: { alt: row.alt } })
   return out
 }
@@ -86,7 +88,7 @@ async function withTranslations(db: DbOrTx, storage: StorageDriver, rows: MediaR
 async function findRow(db: DbOrTx, id: string, lock = false): Promise<MediaRow> {
   const key = normalizeUuid(id)
   if (!key) throw notFound('Media item not found')
-  const query = db.select().from(tables.media).where(eq(tables.media.id, key))
+  const query = db.select().from(mediaTable).where(eq(mediaTable.id, key))
   const [row] = lock ? await query.for('update') : await query
   if (!row) throw notFound('Media item not found')
   return row
@@ -110,13 +112,13 @@ async function usageOf(db: DbOrTx, id: string): Promise<MediaUsage[]> {
     in: user.in,
     locations: user.locations
   }))
-  const [settings] = await db.select({ values: tables.settings.values }).from(tables.settings)
+  const [settings] = await db.select({ values: settingsTable.values }).from(settingsTable)
   const seoImage = (settings?.values as { defaultSeo?: { image?: { mediaId?: string } | null } } | undefined)?.defaultSeo?.image
   if (seoImage?.mediaId === id) {
     usage.push({ kind: 'settings', collection: null, id: 'settings', title: 'Site settings', in: ['latest', 'published'], locations: ['defaultSeo.image'] })
   }
   // A web font of the theme.
-  const [theme] = await db.select({ tokens: tables.theme.tokens }).from(tables.theme)
+  const [theme] = await db.select({ tokens: themeTable.tokens }).from(themeTable)
   const fonts = ((theme?.tokens as { webFonts?: { mediaId?: string, family?: string }[] } | undefined)?.webFonts ?? []).filter(font => font.mediaId === id)
   if (fonts.length) usage.push({ kind: 'settings', collection: null, id: 'theme', title: 'Theme', in: ['latest', 'published'], locations: fonts.map(font => `webFonts.${font.family ?? ''}`) })
   return usage
@@ -136,30 +138,30 @@ export async function listMedia(ctx: ServiceContext, query: z.input<typeof Parse
   const conditions: (SQL | undefined)[] = []
   if (parsed.search) {
     const pattern = likePattern(parsed.search)
-    conditions.push(or(ilike(tables.media.filename, pattern), ilike(tables.media.alt, pattern)))
+    conditions.push(or(ilike(mediaTable.filename, pattern), ilike(mediaTable.alt, pattern)))
   }
   if (parsed.mime) {
     conditions.push(parsed.mime.endsWith('/*')
-      ? like(tables.media.mime, `${parsed.mime.slice(0, -2)}/%`)
-      : eq(tables.media.mime, parsed.mime))
+      ? like(mediaTable.mime, `${parsed.mime.slice(0, -2)}/%`)
+      : eq(mediaTable.mime, parsed.mime))
   }
   // Only images need alt text; documents are linked by their name.
   if (parsed.missingAlt) {
     const others = (await readLanguages(ctx.db)).others
     const untranslated = others.length
       ? sql`exists (select 1 from unnest(array[${sql.join(others.map(language => sql`${language.code}`), sql`, `)}]::text[]) as wanted(locale)
-          where not exists (select 1 from ${tables.mediaLocales} where ${tables.mediaLocales.parentId} = ${tables.media.id}
-            and ${tables.mediaLocales.locale} = wanted.locale and ${tables.mediaLocales.alt} <> ''))`
+          where not exists (select 1 from ${mediaLocales} where ${mediaLocales.parentId} = ${mediaTable.id}
+            and ${mediaLocales.locale} = wanted.locale and ${mediaLocales.alt} <> ''))`
       : undefined
-    conditions.push(like(tables.media.mime, 'image/%'), untranslated ? or(eq(tables.media.alt, ''), untranslated) : eq(tables.media.alt, ''))
+    conditions.push(like(mediaTable.mime, 'image/%'), untranslated ? or(eq(mediaTable.alt, ''), untranslated) : eq(mediaTable.alt, ''))
   }
   const where = and(...conditions)
   const { limit, offset } = pageOf(parsed)
   const order = MEDIA_SORTS[parsed.sort ?? '-createdAt']
   if (!order) throw validation('Invalid input', [{ path: 'sort', message: `Sort by one of: ${Object.keys(MEDIA_SORTS).join(', ')}` }])
   const [rows, [total]] = await Promise.all([
-    ctx.db.select().from(tables.media).where(where).orderBy(...order, desc(tables.media.id)).limit(limit).offset(offset),
-    ctx.db.select({ value: count() }).from(tables.media).where(where)
+    ctx.db.select().from(mediaTable).where(where).orderBy(...order, desc(mediaTable.id)).limit(limit).offset(offset),
+    ctx.db.select({ value: count() }).from(mediaTable).where(where)
   ])
   const storage = ctx.storage
   return { items: await withTranslations(ctx.db, storage, rows), total: total?.value ?? 0, page: parsed.page, perPage: parsed.perPage }
@@ -199,7 +201,7 @@ async function uploadDocument(ctx: ServiceContext & { actor: NonNullable<Service
   let row: MediaRow
   try {
     row = await ctx.db.transaction(async (tx) => {
-      const [inserted] = await tx.insert(tables.media).values({
+      const [inserted] = await tx.insert(mediaTable).values({
         id, filename, storageKey, mime, size: file.data.byteLength, width: 0, height: 0, alt: '', focal: null, variants: [], createdBy, createdAt: now
       }).returning()
       await recordAudit(tx, ctx, { action: 'media.upload', targetType: 'media', targetId: id, summary: `Uploaded "${filename}"`, meta: { mime, size: file.data.byteLength } })
@@ -271,7 +273,7 @@ export async function uploadMedia(ctx: ServiceContext, file: UploadedFile): Prom
       stored.push(variant.storageKey)
     }
     row = await ctx.db.transaction(async (tx) => {
-      const [inserted] = await tx.insert(tables.media).values({
+      const [inserted] = await tx.insert(mediaTable).values({
         id,
         filename,
         storageKey,
@@ -351,14 +353,14 @@ export async function updateMedia(ctx: ServiceContext, id: string, input: z.inpu
     if (!Object.keys(set).length && !translated.length) return before
 
     const [after] = Object.keys(set).length
-      ? await tx.update(tables.media).set(set).where(eq(tables.media.id, before.id)).returning()
+      ? await tx.update(mediaTable).set(set).where(eq(mediaTable.id, before.id)).returning()
       : [before]
     for (const [locale, { alt }] of translated) {
       if (alt) {
-        await tx.insert(tables.mediaLocales).values({ parentId: before.id, locale, alt })
-          .onConflictDoUpdate({ target: [tables.mediaLocales.parentId, tables.mediaLocales.locale], set: { alt } })
+        await tx.insert(mediaLocales).values({ parentId: before.id, locale, alt })
+          .onConflictDoUpdate({ target: [mediaLocales.parentId, mediaLocales.locale], set: { alt } })
       } else {
-        await tx.delete(tables.mediaLocales).where(and(eq(tables.mediaLocales.parentId, before.id), eq(tables.mediaLocales.locale, locale)))
+        await tx.delete(mediaLocales).where(and(eq(mediaLocales.parentId, before.id), eq(mediaLocales.locale, locale)))
       }
     }
     const fields = [...Object.keys(set), ...translated.map(([code]) => `alt (${code})`)]
@@ -486,7 +488,7 @@ async function swapFile(
   let updated: MediaRow
   try {
     updated = await ctx.db.transaction(async (tx) => {
-      const [after] = await tx.update(tables.media).set({ ...set, filename: file.filename, ...(file.resetFocal ? { focal: null } : {}) }).where(eq(tables.media.id, row.id)).returning()
+      const [after] = await tx.update(mediaTable).set({ ...set, filename: file.filename, ...(file.resetFocal ? { focal: null } : {}) }).where(eq(mediaTable.id, row.id)).returning()
       await recordAudit(tx, ctx, { action: 'media.update', targetType: 'media', targetId: row.id, summary: file.summary, meta: { filenameBefore: row.filename, filenameAfter: file.filename, mime: set.mime, size: set.size, width: set.width, height: set.height } })
       return after!
     })
@@ -532,7 +534,7 @@ export async function deleteMedia(ctx: ServiceContext, id: string): Promise<void
     if (usage.length) {
       throw conflict(`"${current.filename}" is still used in ${usage.map(use => use.title).join(', ')}. Remove it there first.`)
     }
-    await tx.delete(tables.media).where(eq(tables.media.id, current.id))
+    await tx.delete(mediaTable).where(eq(mediaTable.id, current.id))
     await recordAudit(tx, ctx, {
       action: 'media.delete',
       targetType: 'media',
@@ -547,7 +549,7 @@ export async function deleteMedia(ctx: ServiceContext, id: string): Promise<void
   const results = await Promise.allSettled(keys.map(key => storage.delete(key)))
   // A file the storage would not delete is remembered and retried by the `media.orphans` job.
   const failed = keys.filter((_, index) => results[index]!.status === 'rejected')
-  if (failed.length) await ctx.db.insert(tables.mediaOrphans).values(failed.map(storageKey => ({ storageKey }))).onConflictDoNothing()
+  if (failed.length) await ctx.db.insert(mediaOrphans).values(failed.map(storageKey => ({ storageKey }))).onConflictDoNothing()
 }
 
 /**
@@ -555,16 +557,16 @@ export async function deleteMedia(ctx: ServiceContext, id: string): Promise<void
  * one that still fails counts an attempt and waits for the next run. Runs as the system.
  */
 export async function deleteOrphanedFiles(ctx: ServiceContext): Promise<{ deleted: number, failed: number }> {
-  const rows = await ctx.db.select().from(tables.mediaOrphans).limit(500)
+  const rows = await ctx.db.select().from(mediaOrphans).limit(500)
   const storage = ctx.storage
   let deleted = 0
   for (const row of rows) {
     try {
       await storage.delete(row.storageKey)
-      await ctx.db.delete(tables.mediaOrphans).where(eq(tables.mediaOrphans.storageKey, row.storageKey))
+      await ctx.db.delete(mediaOrphans).where(eq(mediaOrphans.storageKey, row.storageKey))
       deleted++
     } catch {
-      await ctx.db.update(tables.mediaOrphans).set({ attempts: row.attempts + 1 }).where(eq(tables.mediaOrphans.storageKey, row.storageKey))
+      await ctx.db.update(mediaOrphans).set({ attempts: row.attempts + 1 }).where(eq(mediaOrphans.storageKey, row.storageKey))
     }
   }
   return { deleted, failed: rows.length - deleted }
@@ -581,3 +583,8 @@ export const MEDIA_ORPHANS_JOB = {
 
 // Re-exported for the media service's callers; the scanner lives with the blocks field type, which needs it too.
 export { findMediaReferences } from '../../../fields/blocks/server'
+
+// The theme checks its web fonts are WOFF2 files in the library (settings asks, media answers; decision 0048).
+setMediaTypes(async (db, ids) => new Map(ids.length
+  ? (await db.select({ id: mediaTable.id, mime: mediaTable.mime }).from(mediaTable).where(inArray(mediaTable.id, [...ids]))).map(row => [row.id, row.mime])
+  : []))

@@ -1,12 +1,14 @@
-import { and, eq, isNotNull, lt, sql } from 'drizzle-orm'
-import { tables } from '../../../platform/db'
+import { and, eq, inArray, isNotNull, lt, sql } from 'drizzle-orm'
 import { toIso } from '../../../platform/service-helpers'
+import { setEditorLanguages } from '../../email/server'
 import { registerPersonalData } from '../../privacy/server'
 import { registerRetention } from '../../retention/server'
+import { auditLog } from '../../audit/server'
+import { apiTokens, authSessions, authVerifications, users as usersTable } from './users.sql'
 
 /*
  * What users keep about editors, and for how long (decisions 0019, 0026): their accounts, what they did (the audit
- * log, found by their account), API tokens and sign-ins.
+ * log, found by their account), API tokens and sign-ins; and the admin language they chose, for email.
  * Registered by users itself (cleanup step 5), so privacy and retention never read its tables.
  */
 
@@ -15,8 +17,8 @@ registerPersonalData({
   key: 'editor-account',
   label: 'privacy.kinds.editorAccount',
   keepReason: 'privacy.kinds.editorAccountKept',
-  find: async (ctx, email) => (await ctx.db.select({ name: tables.users.name, email: tables.users.email, role: tables.users.role, createdAt: tables.users.createdAt })
-    .from(tables.users).where(eq(sql`lower(${tables.users.email})`, email)))
+  find: async (ctx, email) => (await ctx.db.select({ name: usersTable.name, email: usersTable.email, role: usersTable.role, createdAt: usersTable.createdAt })
+    .from(usersTable).where(eq(sql`lower(${usersTable.email})`, email)))
     .map(row => ({ ...row, createdAt: toIso(row.createdAt) }))
 })
 
@@ -25,9 +27,9 @@ registerPersonalData({
   key: 'audit-log',
   label: 'privacy.kinds.auditLog',
   keepReason: 'privacy.kinds.auditLogKept',
-  find: async (ctx, email) => (await ctx.db.select({ action: tables.auditLog.action, summary: tables.auditLog.summary, createdAt: tables.auditLog.createdAt })
-    .from(tables.auditLog).innerJoin(tables.users, eq(tables.users.id, tables.auditLog.actorId))
-    .where(eq(sql`lower(${tables.users.email})`, email)))
+  find: async (ctx, email) => (await ctx.db.select({ action: auditLog.action, summary: auditLog.summary, createdAt: auditLog.createdAt })
+    .from(auditLog).innerJoin(usersTable, eq(usersTable.id, auditLog.actorId))
+    .where(eq(sql`lower(${usersTable.email})`, email)))
     .map(row => ({ ...row, createdAt: toIso(row.createdAt) }))
 })
 
@@ -38,9 +40,9 @@ registerRetention({
   help: 'retention.kinds.expiredTokensHelp',
   defaultDays: 90,
   minDays: 1,
-  purge: async (db, before) => (await db.delete(tables.apiTokens)
-    .where(and(isNotNull(tables.apiTokens.expiresAt), lt(tables.apiTokens.expiresAt, before)))
-    .returning({ id: tables.apiTokens.id })).length
+  purge: async (db, before) => (await db.delete(apiTokens)
+    .where(and(isNotNull(apiTokens.expiresAt), lt(apiTokens.expiresAt, before)))
+    .returning({ id: apiTokens.id })).length
 })
 
 // Editors' sessions and sign-in codes (decision 0016): Better Auth refuses expired ones but never deletes them, and
@@ -52,8 +54,18 @@ registerRetention({
   defaultDays: 1,
   minDays: 1,
   purge: async (db, before) => {
-    const sessions = await db.delete(tables.authSessions).where(lt(tables.authSessions.expiresAt, before)).returning({ id: tables.authSessions.id })
-    const codes = await db.delete(tables.authVerifications).where(lt(tables.authVerifications.expiresAt, before)).returning({ id: tables.authVerifications.id })
+    const sessions = await db.delete(authSessions).where(lt(authSessions.expiresAt, before)).returning({ id: authSessions.id })
+    const codes = await db.delete(authVerifications).where(lt(authVerifications.expiresAt, before)).returning({ id: authVerifications.id })
     return sessions.length + codes.length
   }
+})
+
+// The admin language an editor chose, so emails to the business are written in it (decision 0019).
+const chosen = (locale: string | null) => (locale === 'nl' || locale === 'en' ? locale : null)
+setEditorLanguages({
+  byEmail: async (db, emails) => new Map(emails.length
+    ? (await db.select({ email: usersTable.email, locale: usersTable.locale }).from(usersTable).where(inArray(usersTable.email, [...emails])))
+        .flatMap(user => (chosen(user.locale) ? [[user.email, chosen(user.locale)!] as const] : []))
+    : []),
+  byId: async (db, id) => chosen((await db.select({ locale: usersTable.locale }).from(usersTable).where(eq(usersTable.id, id)))[0]?.locale ?? null)
 })

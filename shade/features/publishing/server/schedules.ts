@@ -1,7 +1,6 @@
 import { and, asc, desc, eq, inArray, lte, sql } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { ServiceContext } from '../../../platform/context'
-import { tables } from '../../../platform/db'
 import { conflict, isShadeError, notFound, parseInput, validation } from '../../../platform/errors'
 import { assertCan, can } from '../../../platform/permissions'
 import type { Action } from '../../../platform/actions'
@@ -13,13 +12,15 @@ import { getRelease, publishRelease } from './releases'
 import { readSiteSettings } from '../../settings/server/settings'
 import { actorOf } from '../../users/server/users'
 import { CreateScheduleInput, ScheduleQuery, type Schedule, type ScheduleAction, type ScheduleStatus, type ScheduleTarget } from '../shared/schedules'
+import { users as usersTable } from '../../users/server'
+import { scheduledPublications } from './schedules.sql'
 
 /*
  * Scheduled publishing (decision 0035): publish or unpublish a page or entry at a time in the site's time zone. The
  * core job (`SCHEDULES_JOB`) runs what is due every minute, as the editor who scheduled it.
  */
 
-type Row = typeof tables.scheduledPublications.$inferSelect
+type Row = typeof scheduledPublications.$inferSelect
 
 const YEAR_MS = 366 * 24 * 60 * 60_000
 const NOTE = 'Scheduled'
@@ -37,9 +38,9 @@ const targetOf = (row: Pick<Row, 'targetType' | 'collection' | 'targetId'>): Sch
 }
 
 const where = (target: ScheduleTarget) => and(
-  eq(tables.scheduledPublications.targetType, target.type),
-  eq(tables.scheduledPublications.collection, target.type === 'entry' ? target.collection : ''),
-  eq(tables.scheduledPublications.targetId, target.id)
+  eq(scheduledPublications.targetType, target.type),
+  eq(scheduledPublications.collection, target.type === 'entry' ? target.collection : ''),
+  eq(scheduledPublications.targetId, target.id)
 )
 
 /** Permission to publish it, and that it exists (entries: of a collection with drafts; releases: still open). */
@@ -61,7 +62,7 @@ async function checkTarget(ctx: ServiceContext, target: ScheduleTarget, action: 
 async function namesOf(ctx: ServiceContext, rows: readonly Row[]): Promise<Map<string, string>> {
   const ids = [...new Set(rows.map(row => row.createdBy).filter((id): id is string => !!id))]
   if (!ids.length) return new Map()
-  const users = await ctx.db.select({ id: tables.users.id, name: tables.users.name }).from(tables.users).where(inArray(tables.users.id, ids))
+  const users = await ctx.db.select({ id: usersTable.id, name: usersTable.name }).from(usersTable).where(inArray(usersTable.id, ids))
   return new Map(users.map(user => [user.id, user.name]))
 }
 
@@ -98,10 +99,10 @@ export async function createSchedule(ctx: ServiceContext, input: z.input<typeof 
   if (runAt.getTime() > now + YEAR_MS) throw validation('Choose a time within a year', [{ path: 'date', message: 'At most a year ahead' }])
 
   const row = await ctx.db.transaction(async (tx) => {
-    await tx.update(tables.scheduledPublications)
+    await tx.update(scheduledPublications)
       .set({ status: 'canceled', error: 'Replaced by a new schedule', ranAt: new Date() })
-      .where(and(where(target), eq(tables.scheduledPublications.action, action), eq(tables.scheduledPublications.status, 'pending')))
-    const [created] = await tx.insert(tables.scheduledPublications).values({
+      .where(and(where(target), eq(scheduledPublications.action, action), eq(scheduledPublications.status, 'pending')))
+    const [created] = await tx.insert(scheduledPublications).values({
       targetType: target.type,
       collection: target.type === 'entry' ? target.collection : '',
       targetId: target.id,
@@ -126,7 +127,7 @@ export async function listSchedules(ctx: ServiceContext, query: z.input<typeof S
   const parsed = parseInput(ScheduleQuery, query)
   const target: ScheduleTarget = parsed.type === 'entry' ? { type: 'entry', collection: parsed.collection ?? '', id: parsed.id } : { type: parsed.type, id: parsed.id }
   assertCan(ctx.actor, actionFor(target, 'read'))
-  const t = tables.scheduledPublications
+  const t = scheduledPublications
   const pending = await ctx.db.select().from(t).where(and(where(target), eq(t.status, 'pending'))).orderBy(asc(t.runAt))
   const past = await ctx.db.select().from(t).where(and(where(target), sql`${t.status} <> 'pending'`)).orderBy(desc(t.ranAt)).limit(10)
   const { timeZone } = await readSiteSettings(ctx.db)
@@ -138,7 +139,7 @@ export async function listSchedules(ctx: ServiceContext, query: z.input<typeof S
 /** Everything pending, soonest first, as far as the user may read it. Any signed-in user. */
 export async function listUpcomingSchedules(ctx: ServiceContext): Promise<Schedule[]> {
   assertCan(ctx.actor, 'site.read')
-  const t = tables.scheduledPublications
+  const t = scheduledPublications
   const rows = (await ctx.db.select().from(t).where(eq(t.status, 'pending')).orderBy(asc(t.runAt)).limit(200))
     .filter(row => can(ctx.actor, actionFor(targetOf(row), 'read')))
   const { timeZone } = await readSiteSettings(ctx.db)
@@ -151,7 +152,7 @@ export async function listUpcomingSchedules(ctx: ServiceContext): Promise<Schedu
  * already ran or was canceled. Audit `publishing.unschedule`.
  */
 export async function cancelSchedule(ctx: ServiceContext, id: string): Promise<Schedule> {
-  const t = tables.scheduledPublications
+  const t = scheduledPublications
   const [row] = await ctx.db.select().from(t).where(eq(t.id, id))
   if (!row) throw notFound('Schedule not found')
   const target = targetOf(row)
@@ -183,14 +184,14 @@ function reasonOf(error: unknown): string {
  * Returns how many ran.
  */
 export async function runDueSchedules(ctx: ServiceContext, now = new Date()): Promise<number> {
-  const t = tables.scheduledPublications
+  const t = scheduledPublications
   const due = await ctx.db.select().from(t).where(and(eq(t.status, 'pending'), lte(t.runAt, now))).orderBy(asc(t.runAt)).limit(50)
   for (const row of due) {
     const target = targetOf(row)
     let status: ScheduleStatus = 'done'
     let error: string | null = null
     const [user] = row.createdBy
-      ? await ctx.db.select({ id: tables.users.id, role: tables.users.role, name: tables.users.name, customRole: tables.users.customRole, active: tables.users.active }).from(tables.users).where(eq(tables.users.id, row.createdBy))
+      ? await ctx.db.select({ id: usersTable.id, role: usersTable.role, name: usersTable.name, customRole: usersTable.customRole, active: usersTable.active }).from(usersTable).where(eq(usersTable.id, row.createdBy))
       : []
     if (!user?.active) {
       status = 'failed'

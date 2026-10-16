@@ -3,12 +3,12 @@ import type * as z from 'zod'
 import { ReportBuildInput, type Deploy } from '../../settings/shared/settings'
 import { ListQuery, type Paginated } from '../../../platform/common'
 import type { ServiceContext } from '../../../platform/context'
-import { tables } from '../../../platform/db'
 import { parseInput, validation } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
 import { pageOf, toIso, toIsoOrNull } from '../../../platform/service-helpers'
 import { recordAudit } from '../../audit/server/audit'
 import { readSiteSettings } from '../../settings/server/settings'
+import { deploys as deploysTable } from './deploys.sql'
 
 /**
  * A webhook call takes at most 10 seconds; a deploy still `pending` a minute after it started was cut off (the CMS
@@ -22,8 +22,8 @@ export async function listDeploys(ctx: ServiceContext, query: ListQuery): Promis
   const parsed = parseInput(ListQuery, query)
   const { limit, offset } = pageOf(parsed)
   const [rows, [total]] = await Promise.all([
-    ctx.db.select().from(tables.deploys).orderBy(desc(tables.deploys.createdAt)).limit(limit).offset(offset),
-    ctx.db.select({ value: count() }).from(tables.deploys)
+    ctx.db.select().from(deploysTable).orderBy(desc(deploysTable.createdAt)).limit(limit).offset(offset),
+    ctx.db.select({ value: count() }).from(deploysTable)
   ])
   const interrupted = (row: typeof rows[number]) => row.status === 'pending' && Date.now() - row.createdAt.getTime() > INTERRUPTED_AFTER_MS
   return {
@@ -57,10 +57,10 @@ export async function reportBuild(ctx: ServiceContext, input: z.input<typeof Rep
   const { ok, error, startedAt } = parseInput(ReportBuildInput, input)
   const buildError = ok ? null : (error ?? 'The build failed')
   return ctx.db.transaction(async (tx) => {
-    const rows = await tx.update(tables.deploys)
+    const rows = await tx.update(deploysTable)
       .set({ buildStatus: ok ? 'succeeded' : 'failed', buildError, builtAt: new Date() })
-      .where(and(eq(tables.deploys.status, 'sent'), isNull(tables.deploys.buildStatus), lte(tables.deploys.createdAt, new Date(startedAt))))
-      .returning({ id: tables.deploys.id })
+      .where(and(eq(deploysTable.status, 'sent'), isNull(deploysTable.buildStatus), lte(deploysTable.createdAt, new Date(startedAt))))
+      .returning({ id: deploysTable.id })
     const settled = `${rows.length} deploy${rows.length === 1 ? '' : 's'}`
     await recordAudit(tx, ctx, {
       action: 'deploy.report',

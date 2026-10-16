@@ -1,7 +1,9 @@
+// Users tells email which language an editor chose (registered at load, as in the API).
+import '../../users/server/kept-data'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../platform/context'
-import { tables } from '../../../platform/db'
+import * as tables from '../../../exports/tables'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../platform/db/testing'
 import { noopHooks } from '../../../platform/hooks'
 import { createVault } from '../../../platform/vault'

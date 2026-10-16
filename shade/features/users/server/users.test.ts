@@ -1,4 +1,4 @@
-import { tables } from '../../../platform/db'
+import * as tables from '../../../exports/tables'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../platform/db/testing'
 import type { Role, User } from '../shared/auth'
 import type { ErrorCode } from '../../../platform/common'

@@ -2,7 +2,7 @@ import { and, desc, eq, inArray, isNotNull } from 'drizzle-orm'
 import { isVisitorAccountsOn } from '../../visitors/server/visitors'
 import type { BlockTree } from '../../../blocks/types'
 import type { ServiceContext } from '../../../platform/context'
-import { tables, type DbOrTx } from '../../../platform/db'
+import type { DbOrTx } from '../../../platform/db'
 import { notFound, unauthorized, validation } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
 import { toIso } from '../../../platform/service-helpers'
@@ -13,13 +13,13 @@ import { listBlocks } from '../../../blocks/registry'
 import { isAvailable } from '../../../platform/plugins/switch'
 import type { PublicEntry } from '../../entries/shared/entries'
 import { getPublicEntry, listPublicEntries, uncheckedEntries } from '../../entries/server/collections'
-import { setEntryLinks } from '../../entries/server'
+import { setEntryLinks, pages as pagesTable, pagesVersions, pagesVersionsLocales } from '../../entries/server'
 import { applyTranslation } from '../../entries/server/translations'
 import { getCollection } from '../../entries/shared'
 import { getPublishedLayout } from '../../layout/server/layout'
 import { settingsIn, type SiteSettings } from '../../settings/shared/settings'
 import { getTheme, publicLanguage, readClientCss, readSiteSettings } from '../../settings/server/settings'
-import { getPublicMedia, publicMediaById } from '../../media/server'
+import { getPublicMedia, publicMediaById, media as mediaTable } from '../../media/server'
 import type { PreviewLink, PublicPage, PublicPageSummary, PublicSiteData } from '../shared/public'
 import { hasAddresses, languagesOf, pathOf, publicAddresses, registerAddressSource, type Languages, type PublicAddress } from './addresses'
 import { itemTemplates, type ItemTemplate } from './items'
@@ -55,15 +55,15 @@ interface PathIndex {
 
 async function pathIndex(db: DbOrTx, languages: Languages): Promise<PathIndex> {
   const published = await db
-    .select({ id: tables.pages.id, publishedAt: tables.pages.publishedAt, versionId: tables.pagesVersions.id, slug: tables.pagesVersions.slug, title: tables.pagesVersions.title, noindex: tables.pagesVersions.seoNoindex, versionCreatedAt: tables.pagesVersions.versionCreatedAt, templateFor: tables.pagesVersions.templateFor })
-    .from(tables.pages)
-    .innerJoin(tables.pagesVersions, eq(tables.pages.publishedVersionId, tables.pagesVersions.id))
-    .where(and(isNotNull(tables.pages.publishedVersionId), isNotNull(tables.pagesVersions.slug)))
+    .select({ id: pagesTable.id, publishedAt: pagesTable.publishedAt, versionId: pagesVersions.id, slug: pagesVersions.slug, title: pagesVersions.title, noindex: pagesVersions.seoNoindex, versionCreatedAt: pagesVersions.versionCreatedAt, templateFor: pagesVersions.templateFor })
+    .from(pagesTable)
+    .innerJoin(pagesVersions, eq(pagesTable.publishedVersionId, pagesVersions.id))
+    .where(and(isNotNull(pagesTable.publishedVersionId), isNotNull(pagesVersions.slug)))
     .then(rows => rows.filter(row => !row.templateFor))
   const translated = published.length && languages.visible.length
-    ? await db.select({ parentId: tables.pagesVersionsLocales.parentId, locale: tables.pagesVersionsLocales.locale, slug: tables.pagesVersionsLocales.slug, title: tables.pagesVersionsLocales.title })
-        .from(tables.pagesVersionsLocales)
-        .where(and(inArray(tables.pagesVersionsLocales.parentId, published.map(row => row.versionId)), inArray(tables.pagesVersionsLocales.locale, languages.visible)))
+    ? await db.select({ parentId: pagesVersionsLocales.parentId, locale: pagesVersionsLocales.locale, slug: pagesVersionsLocales.slug, title: pagesVersionsLocales.title })
+        .from(pagesVersionsLocales)
+        .where(and(inArray(pagesVersionsLocales.parentId, published.map(row => row.versionId)), inArray(pagesVersionsLocales.locale, languages.visible)))
     : []
   const byVersion = new Map<string, Record<string, { slug: string | null, title: string | null }>>()
   for (const row of translated) byVersion.set(row.parentId, { ...byVersion.get(row.parentId), [row.locale]: { slug: row.slug, title: row.title } })
@@ -147,7 +147,7 @@ export async function getPublicSite(ctx: ServiceContext, locale?: string): Promi
   const clientCss = await readClientCss(ctx.db)
   // The web fonts' files, where the site loads them from (the build copies them into the site).
   const fontRows = theme.webFonts.length
-    ? await ctx.db.select({ id: tables.media.id, storageKey: tables.media.storageKey, mime: tables.media.mime }).from(tables.media).where(inArray(tables.media.id, theme.webFonts.map(font => font.mediaId)))
+    ? await ctx.db.select({ id: mediaTable.id, storageKey: mediaTable.storageKey, mime: mediaTable.mime }).from(mediaTable).where(inArray(mediaTable.id, theme.webFonts.map(font => font.mediaId)))
     : []
   const fontFaces = theme.webFonts.flatMap((font) => {
     const row = fontRows.find(candidate => candidate.id === font.mediaId && candidate.mime === 'font/woff2')
@@ -464,7 +464,7 @@ export async function createPreviewLink(ctx: ServiceContext, pageId: string, ver
  */
 export async function createLayoutPreviewLink(ctx: ServiceContext, secret: string, locale?: string): Promise<PreviewLink> {
   assertCan(ctx.actor, 'site.read')
-  const [home] = await ctx.db.select({ id: tables.pages.id }).from(tables.pages).where(eq(tables.pages.slug, '')).limit(1)
+  const [home] = await ctx.db.select({ id: pagesTable.id }).from(pagesTable).where(eq(pagesTable.slug, '')).limit(1)
   if (!home) throw notFound('There is no home page yet to show the header and footer on')
   return createPreviewLink(ctx, home.id, undefined, secret, locale)
 }
@@ -472,8 +472,8 @@ export async function createLayoutPreviewLink(ctx: ServiceContext, secret: strin
 export async function createThemePreviewLink(ctx: ServiceContext, secret: string): Promise<PreviewLink> {
   assertCan(ctx.actor, 'theme.read')
   assertCan(ctx.actor, 'site.read')
-  const [home] = await ctx.db.select({ id: tables.pages.id }).from(tables.pages).where(eq(tables.pages.slug, '')).limit(1)
-  const [latest] = home ? [home] : await ctx.db.select({ id: tables.pages.id }).from(tables.pages).orderBy(desc(tables.pages.updatedAt)).limit(1)
+  const [home] = await ctx.db.select({ id: pagesTable.id }).from(pagesTable).where(eq(pagesTable.slug, '')).limit(1)
+  const [latest] = home ? [home] : await ctx.db.select({ id: pagesTable.id }).from(pagesTable).orderBy(desc(pagesTable.updatedAt)).limit(1)
   if (!latest) throw notFound('Create a page first to preview the theme')
   return createPreviewLink(ctx, latest.id, undefined, secret)
 }

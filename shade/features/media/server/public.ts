@@ -1,11 +1,11 @@
 import { and, eq, inArray } from 'drizzle-orm'
 import type { ServiceContext } from '../../../platform/context'
-import { tables } from '../../../platform/db'
 import { validation } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
 import { normalizeUuid } from '../../../platform/service-helpers'
 import { publicLanguage } from '../../settings/server'
 import type { PublicMedia } from '../shared/media'
+import { media as mediaTable, mediaLocales } from './media.sql'
 
 /*
  * Media as the public read API serves it (decision 0048: media's own shape, read by publishing and by entries'
@@ -15,9 +15,9 @@ import type { PublicMedia } from '../shared/media'
 async function mediaById(ctx: ServiceContext, ids: string[], locale: string | undefined): Promise<Record<string, PublicMedia>> {
   const keys = [...new Set(ids.map(id => normalizeUuid(id)).filter((id): id is string => !!id))].slice(0, 500)
   if (!keys.length) return {}
-  const rows = await ctx.db.select().from(tables.media).where(inArray(tables.media.id, keys))
+  const rows = await ctx.db.select().from(mediaTable).where(inArray(mediaTable.id, keys))
   const alts = locale
-    ? await ctx.db.select().from(tables.mediaLocales).where(and(inArray(tables.mediaLocales.parentId, keys), eq(tables.mediaLocales.locale, locale)))
+    ? await ctx.db.select().from(mediaLocales).where(and(inArray(mediaLocales.parentId, keys), eq(mediaLocales.locale, locale)))
     : []
   const altOf = new Map(alts.map(row => [row.parentId, row.alt]))
   return Object.fromEntries(rows.map(row => [row.id, {

@@ -1,13 +1,14 @@
 import { and, count, eq, gt, lt, ne } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { ServiceContext } from '../../../platform/context'
-import { tables, type DbOrTx } from '../../../platform/db'
+import type { DbOrTx } from '../../../platform/db'
 import { conflict, notFound, parseInput, validation } from '../../../platform/errors'
 import { normalizeUuid, toIso } from '../../../platform/service-helpers'
 import { recordAudit } from '../../audit/server/audit'
 import { readSiteSettings } from '../../settings/server/settings'
 import { CalendarSettings, SlotQuery, StoredCalendarSettings, type Calendar, type CalendarBooking, type Slot } from '../shared/scheduling'
 import { addDays, localParts, minutesOf, timeOf, weekdayOf, zonedInstant } from './time'
+import { calendarBookings, calendars as calendarsTable } from './scheduling.sql'
 
 /*
  * The scheduling service (decision 0012). Plugins own calendars (`ensureCalendar`), show free slots
@@ -18,8 +19,8 @@ import { addDays, localParts, minutesOf, timeOf, weekdayOf, zonedInstant } from 
  *   is its transaction, so the slot and the record are written together or not at all.
  */
 
-type CalendarRow = typeof tables.calendars.$inferSelect
-type BookingRow = typeof tables.calendarBookings.$inferSelect
+type CalendarRow = typeof calendarsTable.$inferSelect
+type BookingRow = typeof calendarBookings.$inferSelect
 
 /** The site's time zone, which every calendar's hours are in. */
 const zoneOf = async (db: DbOrTx): Promise<string> => (await readSiteSettings(db)).timeZone
@@ -47,16 +48,16 @@ const toBooking = (row: BookingRow): CalendarBooking => ({
 
 /** A plugin's calendar by its key, created closed (no opening hours) the first time. */
 export async function ensureCalendar(ctx: ServiceContext, source: string, key: string, name: string): Promise<Calendar> {
-  const [existing] = await ctx.db.select().from(tables.calendars).where(and(eq(tables.calendars.source, source), eq(tables.calendars.key, key)))
+  const [existing] = await ctx.db.select().from(calendarsTable).where(and(eq(calendarsTable.source, source), eq(calendarsTable.key, key)))
   if (existing) return toCalendar(existing, await zoneOf(ctx.db))
-  const [created] = await ctx.db.insert(tables.calendars).values({ source, key, name, settings: CalendarSettings.parse({}) })
+  const [created] = await ctx.db.insert(calendarsTable).values({ source, key, name, settings: CalendarSettings.parse({}) })
     .onConflictDoNothing().returning()
   return created ? toCalendar(created, await zoneOf(ctx.db)) : ensureCalendar(ctx, source, key, name)
 }
 
 async function calendarRow(db: DbOrTx, id: string): Promise<CalendarRow> {
   const key = normalizeUuid(id)
-  const [row] = key ? await db.select().from(tables.calendars).where(eq(tables.calendars.id, key)) : []
+  const [row] = key ? await db.select().from(calendarsTable).where(eq(calendarsTable.id, key)) : []
   if (!row) throw notFound('Calendar not found')
   return row
 }
@@ -72,7 +73,7 @@ export async function updateCalendar(ctx: ServiceContext, id: string, input: z.i
   const settings = { ...parsed, closed: parsed.closed.filter(day => day.date >= today) }
   const row = await calendarRow(ctx.db, id)
   const [saved] = await ctx.db.transaction(async (tx) => {
-    const result = await tx.update(tables.calendars).set({ settings }).where(eq(tables.calendars.id, row.id)).returning()
+    const result = await tx.update(calendarsTable).set({ settings }).where(eq(calendarsTable.id, row.id)).returning()
     await recordAudit(tx, ctx, { action: 'scheduling.hours.update', targetType: 'calendar', targetId: row.id, summary: `Changed the opening hours of "${row.name}"` })
     return result
   })
@@ -116,11 +117,11 @@ export async function availableSlots(ctx: ServiceContext, calendarId: string, qu
 
   // A booking keeps its buffer free on both sides: it blocks the slots that start or end within it.
   const buffer = settings.bufferMinutes * 60_000
-  const taken = await ctx.db.select().from(tables.calendarBookings).where(and(
-    eq(tables.calendarBookings.calendarId, calendar.id),
-    ne(tables.calendarBookings.status, 'canceled'),
-    lt(tables.calendarBookings.startsAt, new Date(open[open.length - 1]!.end.getTime() + buffer)),
-    gt(tables.calendarBookings.endsAt, new Date(open[0]!.start.getTime() - buffer))
+  const taken = await ctx.db.select().from(calendarBookings).where(and(
+    eq(calendarBookings.calendarId, calendar.id),
+    ne(calendarBookings.status, 'canceled'),
+    lt(calendarBookings.startsAt, new Date(open[open.length - 1]!.end.getTime() + buffer)),
+    gt(calendarBookings.endsAt, new Date(open[0]!.start.getTime() - buffer))
   ))
   return open.flatMap((slot) => {
     const overlapping = taken.filter(booking => booking.startsAt.getTime() < slot.end.getTime() + buffer && booking.endsAt.getTime() > slot.start.getTime() - buffer).length
@@ -142,7 +143,7 @@ export async function reserveSlot(
   const start = new Date(input.start)
   if (Number.isNaN(start.getTime())) throw validation('Invalid input', [{ path: 'start', message: 'Not a time' }])
   return ctx.db.transaction(async (tx) => {
-    const [row] = await tx.select().from(tables.calendars).where(eq(tables.calendars.id, (await calendarRow(tx, input.calendarId)).id)).for('update')
+    const [row] = await tx.select().from(calendarsTable).where(eq(calendarsTable.id, (await calendarRow(tx, input.calendarId)).id)).for('update')
     if (row!.source !== input.source) throw validation('Invalid input', [{ path: 'source', message: 'This calendar belongs to another plugin' }])
     const settings = StoredCalendarSettings.parse(row!.settings)
     const timeZone = await zoneOf(tx)
@@ -153,14 +154,14 @@ export async function reserveSlot(
       throw conflict('This time cannot be booked')
     }
     const buffer = settings.bufferMinutes * 60_000
-    const [taken] = await tx.select({ value: count() }).from(tables.calendarBookings).where(and(
-      eq(tables.calendarBookings.calendarId, row!.id),
-      ne(tables.calendarBookings.status, 'canceled'),
-      lt(tables.calendarBookings.startsAt, new Date(slot.end.getTime() + buffer)),
-      gt(tables.calendarBookings.endsAt, new Date(slot.start.getTime() - buffer))
+    const [taken] = await tx.select({ value: count() }).from(calendarBookings).where(and(
+      eq(calendarBookings.calendarId, row!.id),
+      ne(calendarBookings.status, 'canceled'),
+      lt(calendarBookings.startsAt, new Date(slot.end.getTime() + buffer)),
+      gt(calendarBookings.endsAt, new Date(slot.start.getTime() - buffer))
     ))
     if ((taken?.value ?? 0) >= settings.capacity) throw conflict('This time is fully booked')
-    const [booking] = await tx.insert(tables.calendarBookings)
+    const [booking] = await tx.insert(calendarBookings)
       .values({ calendarId: row!.id, startsAt: slot.start, endsAt: slot.end, source: input.source, reference: input.reference })
       .returning()
     return toBooking(booking!)
@@ -174,7 +175,7 @@ export async function reserveSlot(
 export async function cancelBooking(ctx: ServiceContext, id: string, source: string): Promise<CalendarBooking> {
   const key = normalizeUuid(id)
   const [row] = key
-    ? await ctx.db.update(tables.calendarBookings).set({ status: 'canceled' }).where(and(eq(tables.calendarBookings.id, key), eq(tables.calendarBookings.source, source))).returning()
+    ? await ctx.db.update(calendarBookings).set({ status: 'canceled' }).where(and(eq(calendarBookings.id, key), eq(calendarBookings.source, source))).returning()
     : []
   if (!row) throw notFound('Booking not found')
   return toBooking(row)

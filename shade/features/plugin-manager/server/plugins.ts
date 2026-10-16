@@ -1,7 +1,7 @@
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { ServiceContext } from '../../../platform/context'
-import { tables, type DbOrTx } from '../../../platform/db'
+import type { DbOrTx } from '../../../platform/db'
 import { conflict, fromZodError, notFound, parseInput, unauthorized } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
 import { catalogPlugins } from '../../../platform/plugins/loader'
@@ -19,13 +19,15 @@ import { deliverMissedPaymentStatuses } from '../../payments/server/payments'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
 import './kept-data'
 import { readyServices } from '../../services/server'
+import { redirects as redirectsTable } from '../../redirects/server'
+import { plugins as pluginsTable } from './plugins.sql'
 
 /*
  * Switching plugins on and off, and their settings (decision 0011). Every plugin of the catalog is loaded at
  * start; the `plugins` table says which are on, and the plugin switch (platform/plugins/switch.ts) enforces it.
  */
 
-type PluginRow = typeof tables.plugins.$inferSelect
+type PluginRow = typeof pluginsTable.$inferSelect
 
 const userIdOf = (ctx: ServiceContext) => (ctx.actor && ctx.actor.id !== SYSTEM_ACTOR_ID ? ctx.actor.id : null)
 
@@ -36,7 +38,7 @@ function pluginNamed(name: string): ShadePlugin {
 }
 
 async function rows(db: DbOrTx): Promise<Map<string, PluginRow>> {
-  return new Map((await db.select().from(tables.plugins)).map(row => [row.name, row]))
+  return new Map((await db.select().from(pluginsTable)).map(row => [row.name, row]))
 }
 
 /** Reads which plugins are on and sets the plugin switch. At start, after each change, and periodically. */
@@ -153,8 +155,8 @@ export async function switchPlugin(
       const dependents = catalogPlugins().filter(other => other.requires?.includes(name) && all.get(other.name)?.enabled)
       if (dependents.length) throw conflict(`${dependents.map(other => `"${other.name}"`).join(', ')} need "${name}": switch them off first`)
     }
-    await tx.insert(tables.plugins).values({ name, enabled, updatedBy: userIdOf(ctx) })
-      .onConflictDoUpdate({ target: tables.plugins.name, set: { enabled, updatedBy: userIdOf(ctx), updatedAt: new Date() } })
+    await tx.insert(pluginsTable).values({ name, enabled, updatedBy: userIdOf(ctx) })
+      .onConflictDoUpdate({ target: pluginsTable.name, set: { enabled, updatedBy: userIdOf(ctx), updatedAt: new Date() } })
     await recordAudit(tx, ctx, {
       action: enabled ? 'plugins.enable' : 'plugins.disable',
       targetType: 'plugin',
@@ -164,14 +166,14 @@ export async function switchPlugin(
     })
     if (enabled) {
       // Its item pages are back: the redirects made when it was switched off go (decision 0011).
-      const removed = await tx.delete(tables.redirects)
-        .where(and(eq(tables.redirects.source, 'plugin'), eq(tables.redirects.note, pluginRedirectNote(name))))
-        .returning({ id: tables.redirects.id, fromPath: tables.redirects.fromPath })
+      const removed = await tx.delete(redirectsTable)
+        .where(and(eq(redirectsTable.source, 'plugin'), eq(redirectsTable.note, pluginRedirectNote(name))))
+        .returning({ id: redirectsTable.id, fromPath: redirectsTable.fromPath })
       // Redirects that pointed at those item pages before (re-pointed to keep the set chain-free) point there again.
       const restored = removed.length
-        ? await tx.update(tables.redirects).set({ toPath: sql`${tables.redirects.repointedFrom}`, repointedFrom: null })
-            .where(inArray(tables.redirects.repointedFrom, removed.map(row => row.fromPath)))
-            .returning({ id: tables.redirects.id })
+        ? await tx.update(redirectsTable).set({ toPath: sql`${redirectsTable.repointedFrom}`, repointedFrom: null })
+            .where(inArray(redirectsTable.repointedFrom, removed.map(row => row.fromPath)))
+            .returning({ id: redirectsTable.id })
         : []
       if (removed.length) await recordAudit(tx, ctx, { action: 'redirects.manage', targetType: 'redirect', summary: `Removed ${removed.length} redirect(s) of the ${name} plugin's item pages`, meta: { plugin: name, redirectIds: removed.map(row => row.id), restoredIds: restored.map(row => row.id) } })
     }
@@ -237,7 +239,7 @@ export async function updatePluginSettings(ctx: ServiceContext, name: string, in
 
   await ctx.db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('shade:plugins'))`)
-    const [row] = await tx.select().from(tables.plugins).where(eq(tables.plugins.name, name))
+    const [row] = await tx.select().from(pluginsTable).where(eq(pluginsTable.name, name))
     const sealed = new Map(Object.entries(row?.secrets ?? {}))
     const changedSecrets: string[] = []
     for (const [key, value] of Object.entries(checkedSecrets.data)) {
@@ -262,8 +264,8 @@ export async function updatePluginSettings(ctx: ServiceContext, name: string, in
       const check = completeness(plugin, next)
       if (!check.success) throw fromZodError(check.error, `"${name}" is on, so its required settings cannot be empty`)
     }
-    await tx.insert(tables.plugins).values({ name, settings: nextSettings, secrets: nextSecrets, updatedBy: userIdOf(ctx) })
-      .onConflictDoUpdate({ target: tables.plugins.name, set: { settings: nextSettings, secrets: nextSecrets, updatedBy: userIdOf(ctx), updatedAt: new Date() } })
+    await tx.insert(pluginsTable).values({ name, settings: nextSettings, secrets: nextSecrets, updatedBy: userIdOf(ctx) })
+      .onConflictDoUpdate({ target: pluginsTable.name, set: { settings: nextSettings, secrets: nextSecrets, updatedBy: userIdOf(ctx), updatedAt: new Date() } })
     await recordAudit(tx, ctx, {
       action: 'plugins.settings',
       targetType: 'plugin',
@@ -281,7 +283,7 @@ export async function updatePluginSettings(ctx: ServiceContext, name: string, in
  */
 export async function getPluginSettings(ctx: Pick<ServiceContext, 'db' | 'vault'>, name: string): Promise<Record<string, unknown>> {
   const plugin = pluginNamed(name)
-  const [row] = await ctx.db.select().from(tables.plugins).where(eq(tables.plugins.name, name))
+  const [row] = await ctx.db.select().from(pluginsTable).where(eq(pluginsTable.name, name))
   const values: Record<string, unknown> = { ...row?.settings }
   for (const key of secretNames(plugin)) {
     values[key] = openSealed(ctx.vault, row?.secrets[key])

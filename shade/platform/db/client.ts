@@ -1,10 +1,9 @@
 import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
-import * as schema from './tables'
 
-export type Schema = typeof schema
 /** Drizzle client; `$client` is the underlying postgres.js pool (used to close it on shutdown). */
-export type Database = PostgresJsDatabase<Schema> & { $client: postgres.Sql }
+/** Drizzle client without a schema: services query tables they import (no relational `db.query`). */
+export type Database = PostgresJsDatabase & { $client: postgres.Sql }
 /** Transaction handle passed to `db.transaction(tx => ...)`. */
 export type Tx = Parameters<Parameters<Database['transaction']>[0]>[0]
 /** Accept either, so helpers can run inside or outside a transaction. */
@@ -22,5 +21,5 @@ export function createDb(url: string, options: { max?: number } = {}): Database 
       if (notice.severity !== 'NOTICE') console.warn(`[db] ${notice.severity}: ${notice.message}`)
     }
   })
-  return drizzle(client, { schema })
+  return drizzle(client)
 }

@@ -13,7 +13,7 @@ import { registerCollectionActions, resetPermissions } from '../../../platform/p
 import { createLocalStorage } from './storage'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { deleteMedia, deleteOrphanedFiles, getMedia, getMediaUsage, listMedia, cropMedia, replaceMedia, updateMedia, uploadMedia } from './media'
-import { tables } from '../../../platform/db'
+import * as tables from '../../../exports/tables'
 import { createPage, getPage, publishPage, saveDraft, updatePageMeta } from '../../pages/server/pages'
 import { getTheme, updateSettings, updateTheme } from '../../settings/server/settings'
 import { createUser } from '../../users/server/users'

@@ -1,8 +1,8 @@
 import { lt } from 'drizzle-orm'
-import { tables } from '../../../platform/db'
 import { localParts } from '../../../platform/time'
 import { registerRetention } from '../../retention/server'
 import { readSiteSettings } from '../../settings/server'
+import { analyticsDaily, analyticsReferrers, analyticsSeen } from './analytics.sql'
 
 /*
  * How long analytics keep what they count (decisions 0024, 0026). Registered by analytics itself (cleanup step 5),
@@ -20,7 +20,7 @@ registerRetention({
   fixed: true,
   purge: async (db, _before, now) => {
     const today = localParts(now, (await readSiteSettings(db)).timeZone).date
-    return (await db.delete(tables.analyticsSeen).where(lt(tables.analyticsSeen.day, today)).returning({ day: tables.analyticsSeen.day })).length
+    return (await db.delete(analyticsSeen).where(lt(analyticsSeen.day, today)).returning({ day: analyticsSeen.day })).length
   }
 })
 
@@ -33,8 +33,8 @@ registerRetention({
   minDays: 90,
   purge: async (db, before) => {
     const day = localParts(before, (await readSiteSettings(db)).timeZone).date
-    const daily = await db.delete(tables.analyticsDaily).where(lt(tables.analyticsDaily.day, day)).returning({ day: tables.analyticsDaily.day })
-    const referrers = await db.delete(tables.analyticsReferrers).where(lt(tables.analyticsReferrers.day, day)).returning({ day: tables.analyticsReferrers.day })
+    const daily = await db.delete(analyticsDaily).where(lt(analyticsDaily.day, day)).returning({ day: analyticsDaily.day })
+    const referrers = await db.delete(analyticsReferrers).where(lt(analyticsReferrers.day, day)).returning({ day: analyticsReferrers.day })
     return daily.length + referrers.length
   }
 })

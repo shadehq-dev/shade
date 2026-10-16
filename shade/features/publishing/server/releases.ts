@@ -2,7 +2,7 @@ import { and, asc, count, desc, eq, inArray } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { Action } from '../../../platform/actions'
 import type { ServiceContext } from '../../../platform/context'
-import { tables, type Database } from '../../../platform/db'
+import type { Database } from '../../../platform/db'
 import type { HookRunner } from '../../../platform/hooks'
 import { conflict, isShadeError, notFound, parseInput, validation } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
@@ -25,14 +25,17 @@ import {
   type ReleaseStatus,
   type ReleaseWithItems
 } from '../shared/releases'
+import { users as usersTable } from '../../users/server'
+import { releaseItems, releases as releasesTable } from './releases.sql'
+import { scheduledPublications } from './schedules.sql'
 
 /*
  * Releases (decision 0038): pages and entries published or unpublished together, now or at a set time (a schedule
  * whose target is the release, decision 0035). All or nothing: every item goes live in one transaction.
  */
 
-type Row = typeof tables.releases.$inferSelect
-type ItemRow = typeof tables.releaseItems.$inferSelect
+type Row = typeof releasesTable.$inferSelect
+type ItemRow = typeof releaseItems.$inferSelect
 
 const userIdOf = (ctx: ServiceContext) => (ctx.actor && ctx.actor.id !== SYSTEM_ACTOR_ID ? ctx.actor.id : null)
 const actionOn = (collection: string, verb: 'read' | 'publish') =>
@@ -52,7 +55,7 @@ async function stateOf(ctx: ServiceContext, collection: string, id: string): Pro
 async function namesOf(ctx: ServiceContext, ids: readonly (string | null)[]): Promise<Map<string, string>> {
   const unique = [...new Set(ids.filter((id): id is string => !!id))]
   if (!unique.length) return new Map()
-  const users = await ctx.db.select({ id: tables.users.id, name: tables.users.name }).from(tables.users).where(inArray(tables.users.id, unique))
+  const users = await ctx.db.select({ id: usersTable.id, name: usersTable.name }).from(usersTable).where(inArray(usersTable.id, unique))
   return new Map(users.map(user => [user.id, user.name]))
 }
 
@@ -61,7 +64,7 @@ const person = (names: ReadonlyMap<string, string>, id: string | null) => (id ? 
 /** Pending scheduled publishes per release. */
 async function schedulesOf(ctx: ServiceContext, ids: readonly string[]): Promise<Map<string, { id: string, runAt: Date }>> {
   if (!ids.length) return new Map()
-  const t = tables.scheduledPublications
+  const t = scheduledPublications
   const rows = await ctx.db.select({ id: t.id, targetId: t.targetId, runAt: t.runAt }).from(t)
     .where(and(eq(t.targetType, 'release'), eq(t.status, 'pending'), inArray(t.targetId, [...ids])))
   return new Map(rows.map(row => [row.targetId, { id: row.id, runAt: row.runAt }]))
@@ -70,7 +73,7 @@ async function schedulesOf(ctx: ServiceContext, ids: readonly string[]): Promise
 async function releasesOf(ctx: ServiceContext, rows: readonly Row[]): Promise<Release[]> {
   const ids = rows.map(row => row.id)
   const counts = ids.length
-    ? await ctx.db.select({ releaseId: tables.releaseItems.releaseId, n: count() }).from(tables.releaseItems).where(inArray(tables.releaseItems.releaseId, ids)).groupBy(tables.releaseItems.releaseId)
+    ? await ctx.db.select({ releaseId: releaseItems.releaseId, n: count() }).from(releaseItems).where(inArray(releaseItems.releaseId, ids)).groupBy(releaseItems.releaseId)
     : []
   const countOf = new Map(counts.map(row => [row.releaseId, Number(row.n)]))
   const schedules = await schedulesOf(ctx, ids)
@@ -92,7 +95,7 @@ async function releasesOf(ctx: ServiceContext, rows: readonly Row[]): Promise<Re
 }
 
 async function rowOf(ctx: ServiceContext, id: string): Promise<Row> {
-  const [row] = await ctx.db.select().from(tables.releases).where(eq(tables.releases.id, id))
+  const [row] = await ctx.db.select().from(releasesTable).where(eq(releasesTable.id, id))
   if (!row) throw notFound('Release not found')
   return row
 }
@@ -105,7 +108,7 @@ function assertOpen(row: Row): void {
 export async function listReleases(ctx: ServiceContext, query: z.input<typeof ReleaseListQuery> = {}): Promise<Release[]> {
   assertCan(ctx.actor, 'releases.read')
   const { status } = parseInput(ReleaseListQuery, query)
-  const t = tables.releases
+  const t = releasesTable
   const open = status === 'published' ? [] : await ctx.db.select().from(t).where(eq(t.status, 'open')).orderBy(desc(t.createdAt))
   const published = status === 'open' ? [] : await ctx.db.select().from(t).where(eq(t.status, 'published')).orderBy(desc(t.publishedAt)).limit(20)
   return releasesOf(ctx, [...open, ...published])
@@ -116,7 +119,7 @@ export async function getRelease(ctx: ServiceContext, id: string): Promise<Relea
   assertCan(ctx.actor, 'releases.read')
   const row = await rowOf(ctx, id)
   const [release] = await releasesOf(ctx, [row])
-  const items = await ctx.db.select().from(tables.releaseItems).where(eq(tables.releaseItems.releaseId, id)).orderBy(asc(tables.releaseItems.addedAt))
+  const items = await ctx.db.select().from(releaseItems).where(eq(releaseItems.releaseId, id)).orderBy(asc(releaseItems.addedAt))
   const names = await namesOf(ctx, items.map(item => item.addedBy))
   return {
     ...release!,
@@ -143,7 +146,7 @@ export async function createRelease(ctx: ServiceContext, input: z.input<typeof C
   assertCan(ctx.actor, 'releases.manage')
   const { name, description } = parseInput(CreateReleaseInput, input)
   const row = await ctx.db.transaction(async (tx) => {
-    const [created] = await tx.insert(tables.releases).values({ name, description, createdBy: userIdOf(ctx) }).returning()
+    const [created] = await tx.insert(releasesTable).values({ name, description, createdBy: userIdOf(ctx) }).returning()
     await recordAudit(tx, ctx, { action: 'releases.create', targetType: 'release', targetId: created!.id, summary: `Created the release "${name}"` })
     return created!
   })
@@ -156,7 +159,7 @@ export async function updateRelease(ctx: ServiceContext, id: string, input: z.in
   const { name, description } = parseInput(UpdateReleaseInput, input)
   assertOpen(await rowOf(ctx, id))
   const row = await ctx.db.transaction(async (tx) => {
-    const [updated] = await tx.update(tables.releases).set({ name, description }).where(and(eq(tables.releases.id, id), eq(tables.releases.status, 'open'))).returning()
+    const [updated] = await tx.update(releasesTable).set({ name, description }).where(and(eq(releasesTable.id, id), eq(releasesTable.status, 'open'))).returning()
     if (!updated) throw conflict('This release is already published')
     await recordAudit(tx, ctx, { action: 'releases.update', targetType: 'release', targetId: id, summary: `Changed the release "${name}"` })
     return updated
@@ -173,10 +176,10 @@ export async function deleteRelease(ctx: ServiceContext, id: string): Promise<vo
   const row = await rowOf(ctx, id)
   assertOpen(row)
   await ctx.db.transaction(async (tx) => {
-    const s = tables.scheduledPublications
+    const s = scheduledPublications
     await tx.update(s).set({ status: 'canceled', error: 'The release was deleted', ranAt: new Date() })
       .where(and(eq(s.targetType, 'release'), eq(s.targetId, id), eq(s.status, 'pending')))
-    await tx.delete(tables.releases).where(eq(tables.releases.id, id))
+    await tx.delete(releasesTable).where(eq(releasesTable.id, id))
     await recordAudit(tx, ctx, { action: 'releases.delete', targetType: 'release', targetId: id, summary: `Deleted the release "${row.name}"` })
   })
 }
@@ -185,8 +188,8 @@ export async function deleteRelease(ctx: ServiceContext, id: string): Promise<vo
 export async function releaseOfItem(ctx: ServiceContext, query: z.input<typeof ReleaseTarget>): Promise<ReleaseMembership | null> {
   assertCan(ctx.actor, 'releases.read')
   const { collection, id } = parseInput(ReleaseTarget, query)
-  const i = tables.releaseItems
-  const r = tables.releases
+  const i = releaseItems
+  const r = releasesTable
   const [row] = await ctx.db.select({ itemId: i.id, action: i.action, releaseId: r.id, name: r.name }).from(i)
     .innerJoin(r, eq(r.id, i.releaseId))
     .where(and(eq(i.collection, collection), eq(i.entryId, id), eq(r.status, 'open')))
@@ -211,7 +214,7 @@ export async function addToRelease(ctx: ServiceContext, releaseId: string, input
   const existing = await releaseOfItem(ctx, { collection, id })
   if (existing) throw conflict(`Already in the release "${existing.release.name}"`)
   await ctx.db.transaction(async (tx) => {
-    await tx.insert(tables.releaseItems).values({ releaseId, collection, entryId: id, action, addedBy: userIdOf(ctx) })
+    await tx.insert(releaseItems).values({ releaseId, collection, entryId: id, action, addedBy: userIdOf(ctx) })
     await recordAudit(tx, ctx, { action: 'releases.add', targetType: collection, targetId: id, summary: `Added "${state.title}" to the release "${release.name}" (${action})`, meta: { releaseId, action } })
   })
   return getRelease(ctx, releaseId)
@@ -222,7 +225,7 @@ export async function removeFromRelease(ctx: ServiceContext, releaseId: string, 
   assertCan(ctx.actor, 'releases.manage')
   const release = await rowOf(ctx, releaseId)
   assertOpen(release)
-  const i = tables.releaseItems
+  const i = releaseItems
   await ctx.db.transaction(async (tx) => {
     const [removed] = await tx.delete(i).where(and(eq(i.id, itemId), eq(i.releaseId, releaseId))).returning()
     if (!removed) throw notFound('This page or entry is not in the release')
@@ -272,10 +275,10 @@ export async function publishRelease(ctx: ServiceContext, id: string, input: z.i
   const itemNote = `Release "${release.name}"${note ? `: ${note}` : ''}`
   try {
     await ctx.db.transaction(async (tx) => {
-      const [locked] = await tx.select().from(tables.releases).where(eq(tables.releases.id, id)).for('update')
+      const [locked] = await tx.select().from(releasesTable).where(eq(releasesTable.id, id)).for('update')
       if (!locked) throw notFound('Release not found')
       assertOpen(locked)
-      const items = await tx.select().from(tables.releaseItems).where(eq(tables.releaseItems.releaseId, id)).orderBy(asc(tables.releaseItems.addedAt))
+      const items = await tx.select().from(releaseItems).where(eq(releaseItems.releaseId, id)).orderBy(asc(releaseItems.addedAt))
       if (!items.length) throw validation('Add a page or entry to the release first')
 
       // The publish services run on this transaction (theirs become savepoints); deploys and hooks wait for the commit.
@@ -295,13 +298,13 @@ export async function publishRelease(ctx: ServiceContext, id: string, input: z.i
       }
       if (failures.length) throw validation('Nothing was published: some pages or entries cannot go live yet', failures)
 
-      await tx.update(tables.releases).set({ status: 'published', error: null, publishedBy: userIdOf(ctx), publishedAt: new Date() }).where(eq(tables.releases.id, id))
-      const s = tables.scheduledPublications
+      await tx.update(releasesTable).set({ status: 'published', error: null, publishedBy: userIdOf(ctx), publishedAt: new Date() }).where(eq(releasesTable.id, id))
+      const s = scheduledPublications
       await tx.update(s).set({ status: 'done', ranAt: new Date() }).where(and(eq(s.targetType, 'release'), eq(s.targetId, id), eq(s.status, 'pending')))
       await recordAudit(tx, ctx, { action: 'releases.publish', targetType: 'release', targetId: id, summary: `Published the release "${release.name}" (${items.length} item(s))${note ? `: ${note}` : ''}`, meta: { items: items.length, ...(note ? { note } : {}) } })
     })
   } catch (error) {
-    if (failures.length) await ctx.db.update(tables.releases).set({ error: failures.map(failure => failure.message).join('\n').slice(0, 2000) }).where(eq(tables.releases.id, id))
+    if (failures.length) await ctx.db.update(releasesTable).set({ error: failures.map(failure => failure.message).join('\n').slice(0, 2000) }).where(eq(releasesTable.id, id))
     throw error
   }
   for (const [reason, actorId] of deploys) ctx.deploy.request(reason, actorId)

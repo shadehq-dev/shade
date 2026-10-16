@@ -1,7 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { and, eq, gt, like } from 'drizzle-orm'
 import type { ServiceContext } from '../../../platform/context'
-import { tables } from '../../../platform/db'
 import { conflict, notFound, parseInput, unauthorized, validation } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
 import { isUniqueViolation, normalizeUuid } from '../../../platform/service-helpers'
@@ -11,6 +10,7 @@ import { readSiteSettings } from '../../settings/server/settings'
 import { ConfirmEmailChangeInput, ForgotPasswordInput, RequestEmailChangeInput, ResetPasswordInput } from '../shared/auth'
 import { verifyPassword } from './crypto'
 import { setPasswordOf } from './passwords'
+import { authAccounts, authVerifications, users as usersTable } from './users.sql'
 
 /*
  * Links for editors. Password links (known issue 3.5): "forgot your password" and invitations. Both email a one-time link to
@@ -31,7 +31,7 @@ const hashOf = (token: string) => createHash('sha256').update(token).digest('hex
 
 async function issueLink(ctx: ServiceContext, userId: string, validForMs: number): Promise<string> {
   const token = randomBytes(32).toString('base64url')
-  await ctx.db.insert(tables.authVerifications).values({ identifier: `${PREFIX}${hashOf(token)}`, value: userId, expiresAt: new Date(Date.now() + validForMs) })
+  await ctx.db.insert(authVerifications).values({ identifier: `${PREFIX}${hashOf(token)}`, value: userId, expiresAt: new Date(Date.now() + validForMs) })
   return `${(ctx.publicUrl ?? '').replace(/\/+$/, '')}/reset-password?token=${token}`
 }
 
@@ -71,7 +71,7 @@ async function wordsFor(ctx: ServiceContext, locale: string | null) {
  */
 export async function requestPasswordReset(ctx: ServiceContext, input: ForgotPasswordInput): Promise<{ ok: true }> {
   const { email } = parseInput(ForgotPasswordInput, input)
-  const [user] = await ctx.db.select().from(tables.users).where(eq(tables.users.email, email))
+  const [user] = await ctx.db.select().from(usersTable).where(eq(usersTable.email, email))
   if (!user || !user.active || user.role === 'ai' || !await isEmailConfigured(ctx.db)) return { ok: true }
   const url = await issueLink(ctx, user.id, RESET_MS)
   const { words, siteName } = await wordsFor(ctx, user.locale)
@@ -91,7 +91,7 @@ export async function requestPasswordReset(ctx: ServiceContext, input: ForgotPas
 export async function sendInvitation(ctx: ServiceContext, id: string): Promise<{ ok: true }> {
   assertCan(ctx.actor, 'users.manage')
   const userId = normalizeUuid(id)
-  const [user] = userId ? await ctx.db.select().from(tables.users).where(eq(tables.users.id, userId)) : []
+  const [user] = userId ? await ctx.db.select().from(usersTable).where(eq(usersTable.id, userId)) : []
   if (!user) throw notFound('User not found')
   if (user.role === 'ai' || !user.active) throw validation('Only active editors and admins can be invited')
   if (!await isEmailConfigured(ctx.db)) throw conflict('Set up email first')
@@ -110,14 +110,14 @@ export async function sendInvitation(ctx: ServiceContext, id: string): Promise<{
 export async function resetPasswordWithLink(ctx: ServiceContext, input: ResetPasswordInput): Promise<{ ok: true }> {
   const { token, newPassword } = parseInput(ResetPasswordInput, input)
   const invalid = () => validation('Invalid input', [{ path: 'token', message: 'This link is invalid or has expired' }])
-  const [link] = await ctx.db.select().from(tables.authVerifications)
-    .where(and(eq(tables.authVerifications.identifier, `${PREFIX}${hashOf(token)}`), gt(tables.authVerifications.expiresAt, new Date())))
+  const [link] = await ctx.db.select().from(authVerifications)
+    .where(and(eq(authVerifications.identifier, `${PREFIX}${hashOf(token)}`), gt(authVerifications.expiresAt, new Date())))
   if (!link) throw invalid()
-  const [user] = await ctx.db.select().from(tables.users).where(eq(tables.users.id, link.value))
+  const [user] = await ctx.db.select().from(usersTable).where(eq(usersTable.id, link.value))
   if (!user || !user.active || user.role === 'ai') throw invalid()
   await ctx.db.transaction(async (tx) => {
     // One use: this link and any other of theirs go.
-    const removed = await tx.delete(tables.authVerifications).where(and(like(tables.authVerifications.identifier, `${PREFIX}%`), eq(tables.authVerifications.value, user.id))).returning({ id: tables.authVerifications.id })
+    const removed = await tx.delete(authVerifications).where(and(like(authVerifications.identifier, `${PREFIX}%`), eq(authVerifications.value, user.id))).returning({ id: authVerifications.id })
     if (!removed.some(row => row.id === link.id)) throw invalid()
     await setPasswordOf(tx, user.id, newPassword)
     await recordAudit(tx, { actor: { id: user.id, role: user.role, name: user.name }, via: ctx.via }, { action: 'users.password', targetType: 'user', targetId: user.id, summary: 'Set own password with an emailed link' })
@@ -135,20 +135,20 @@ export async function requestEmailChange(ctx: ServiceContext, input: RequestEmai
   if (!ctx.actor) throw unauthorized()
   const { email, currentPassword } = parseInput(RequestEmailChangeInput, input)
   const userId = normalizeUuid(ctx.actor.id)
-  const [user] = userId ? await ctx.db.select().from(tables.users).where(eq(tables.users.id, userId)) : []
+  const [user] = userId ? await ctx.db.select().from(usersTable).where(eq(usersTable.id, userId)) : []
   if (!user || !user.active || user.role === 'ai') throw notFound('User not found')
-  const [account] = await ctx.db.select({ password: tables.authAccounts.password }).from(tables.authAccounts)
-    .where(and(eq(tables.authAccounts.userId, user.id), eq(tables.authAccounts.providerId, 'credential')))
+  const [account] = await ctx.db.select({ password: authAccounts.password }).from(authAccounts)
+    .where(and(eq(authAccounts.userId, user.id), eq(authAccounts.providerId, 'credential')))
   if (!account?.password || !await verifyPassword(currentPassword, account.password)) {
     throw validation('Invalid input', [{ path: 'currentPassword', message: 'Current password is incorrect' }])
   }
   if (email === user.email) throw validation('Invalid input', [{ path: 'email', message: 'This is already your email address' }])
-  const [taken] = await ctx.db.select({ id: tables.users.id }).from(tables.users).where(eq(tables.users.email, email))
+  const [taken] = await ctx.db.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.email, email))
   if (taken) throw conflict('A user with this email already exists')
   if (!await isEmailConfigured(ctx.db)) throw conflict('Set up email first')
 
   const token = randomBytes(32).toString('base64url')
-  await ctx.db.insert(tables.authVerifications).values({ identifier: `${EMAIL_PREFIX}${hashOf(token)}`, value: JSON.stringify({ userId: user.id, email }), expiresAt: new Date(Date.now() + EMAIL_MS) })
+  await ctx.db.insert(authVerifications).values({ identifier: `${EMAIL_PREFIX}${hashOf(token)}`, value: JSON.stringify({ userId: user.id, email }), expiresAt: new Date(Date.now() + EMAIL_MS) })
   const url = `${(ctx.publicUrl ?? '').replace(/\/+$/, '')}/confirm-email?token=${token}`
   const { words, siteName } = await wordsFor(ctx, user.locale)
   await sendEmail(ctx, { to: [email], subject: words.emailSubject(siteName), text: words.email(user.name, siteName, url).join('\n') }, 'email-change')
@@ -169,19 +169,19 @@ export async function requestEmailChange(ctx: ServiceContext, input: RequestEmai
 export async function confirmEmailChange(ctx: ServiceContext, input: ConfirmEmailChangeInput): Promise<{ email: string }> {
   const { token } = parseInput(ConfirmEmailChangeInput, input)
   const invalid = () => validation('Invalid input', [{ path: 'token', message: 'This link is invalid or has expired' }])
-  const [link] = await ctx.db.select().from(tables.authVerifications)
-    .where(and(eq(tables.authVerifications.identifier, `${EMAIL_PREFIX}${hashOf(token)}`), gt(tables.authVerifications.expiresAt, new Date())))
+  const [link] = await ctx.db.select().from(authVerifications)
+    .where(and(eq(authVerifications.identifier, `${EMAIL_PREFIX}${hashOf(token)}`), gt(authVerifications.expiresAt, new Date())))
   if (!link) throw invalid()
   const { userId, email } = JSON.parse(link.value) as { userId: string, email: string }
-  const [user] = await ctx.db.select().from(tables.users).where(eq(tables.users.id, userId))
+  const [user] = await ctx.db.select().from(usersTable).where(eq(usersTable.id, userId))
   if (!user || !user.active || user.role === 'ai') throw invalid()
   try {
     await ctx.db.transaction(async (tx) => {
-      const removed = await tx.delete(tables.authVerifications)
-        .where(and(like(tables.authVerifications.identifier, `${EMAIL_PREFIX}%`), like(tables.authVerifications.value, `%"userId":"${user.id}"%`)))
-        .returning({ id: tables.authVerifications.id })
+      const removed = await tx.delete(authVerifications)
+        .where(and(like(authVerifications.identifier, `${EMAIL_PREFIX}%`), like(authVerifications.value, `%"userId":"${user.id}"%`)))
+        .returning({ id: authVerifications.id })
       if (!removed.some(row => row.id === link.id)) throw invalid()
-      await tx.update(tables.users).set({ email, emailVerified: true }).where(eq(tables.users.id, user.id))
+      await tx.update(usersTable).set({ email, emailVerified: true }).where(eq(usersTable.id, user.id))
       await recordAudit(tx, { actor: { id: user.id, role: user.role, name: user.name }, via: ctx.via }, { action: 'users.update', targetType: 'user', targetId: user.id, summary: `Changed their email from ${user.email} to ${email}`, meta: { from: user.email, to: email } })
     })
   } catch (error) {

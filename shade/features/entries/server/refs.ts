@@ -1,5 +1,5 @@
 import { columnName, getCollection, listCollections, tableName } from '../shared'
-import { tables, type DbOrTx } from '../../../platform/db'
+import type { DbOrTx } from '../../../platform/db'
 import type { FieldDescriptor } from '../shared/fields'
 import type { ValidationIssue } from '../../../platform/common'
 import { eq, inArray, sql, type SQL } from 'drizzle-orm'
@@ -9,6 +9,7 @@ import { MEDIA_TARGET, serverFieldType, type FoundReferences } from '../../../fi
 import { childTable, column, resolveModel, type Model, type Side } from './model'
 import { mimeAccepted } from '../../media/shared/media'
 import { entryLinks } from './outside'
+import { media as mediaTable } from '../../media/server'
 
 /*
  * References from entry data to media, other entries and pages: existence checks on save, the alt-text rule
@@ -69,7 +70,7 @@ export async function missingReferenceIssues(db: DbOrTx, refs: References): Prom
   const issues: ValidationIssue[] = []
   const ids = unique(refs.media.map(ref => ref.id))
   const media = new Map(ids.length
-    ? (await db.select({ id: tables.media.id, mime: tables.media.mime }).from(tables.media).where(inArray(tables.media.id, ids))).map(row => [row.id, row.mime])
+    ? (await db.select({ id: mediaTable.id, mime: mediaTable.mime }).from(mediaTable).where(inArray(mediaTable.id, ids))).map(row => [row.id, row.mime])
     : [])
   for (const ref of refs.media) {
     const mime = media.get(ref.id)
@@ -108,9 +109,9 @@ export async function altTextIssues(db: DbOrTx, refs: References): Promise<Valid
   const images = refs.media.filter(ref => ref.image)
   if (!images.length) return []
   const rows = await db
-    .select({ id: tables.media.id, filename: tables.media.filename, alt: tables.media.alt, mime: tables.media.mime })
-    .from(tables.media)
-    .where(inArray(tables.media.id, unique(images.map(ref => ref.id))))
+    .select({ id: mediaTable.id, filename: mediaTable.filename, alt: mediaTable.alt, mime: mediaTable.mime })
+    .from(mediaTable)
+    .where(inArray(mediaTable.id, unique(images.map(ref => ref.id))))
   const byId = new Map(rows.map(row => [row.id, row]))
   const issues: ValidationIssue[] = []
   for (const ref of images) {

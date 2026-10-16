@@ -2,9 +2,10 @@ import { deployFrontends } from './frontends'
 import { eq } from 'drizzle-orm'
 import type { DeployTrigger } from '../../../platform/ports'
 import { postWebhook } from '../../../platform/webhooks'
-import { tables, type Database } from '../../../platform/db'
+import type { Database } from '../../../platform/db'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { readSiteSettings } from '../../settings/server/settings'
+import { deploys as deploysTable } from './deploys.sql'
 
 // The deploy port is the kernel's (platform/ports.ts); `createDeployTrigger` implements it.
 export type { DeployTrigger }
@@ -62,14 +63,14 @@ export function createDeployTrigger(options: DeployTriggerOptions): DeployTrigge
     // Without an own website there is nothing of SHADE's own to rebuild (decision 0042).
     const url = settings.ownSite ? settings.deployWebhookUrl : null
     if (!url) return
-    const [row] = await db.insert(tables.deploys).values({ reasons: burst, requestedById }).returning({ id: tables.deploys.id })
+    const [row] = await db.insert(deploysTable).values({ reasons: burst, requestedById }).returning({ id: deploysTable.id })
     // The site runner's rebuild webhook is the site container, inside the network (deployment.md): only `/rebuild`
     // may be internal; any other address must be public, like a frontend's.
     const result = await postWebhook(url, { allowInternal: 'rebuild', fetch: fetchImpl, ...(options.resolve ? { resolve: options.resolve } : {}) })
-    const update: Partial<typeof tables.deploys.$inferInsert> = result.ok
+    const update: Partial<typeof deploysTable.$inferInsert> = result.ok
       ? { status: 'sent', responseStatus: result.status }
       : { status: 'failed', responseStatus: result.status, error: result.error }
-    await db.update(tables.deploys).set({ ...update, finishedAt: new Date() }).where(eq(tables.deploys.id, row!.id))
+    await db.update(deploysTable).set({ ...update, finishedAt: new Date() }).where(eq(deploysTable.id, row!.id))
     if (update.status === 'failed') onError(new Error(update.error ?? 'Deploy webhook failed'))
   }
 

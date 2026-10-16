@@ -1,4 +1,4 @@
-import { tables } from '@shadecms/shade/db'
+import * as tables from '@shadecms/shade/tables'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadecms/shade/db/testing'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createApp } from '../bootstrap/app'

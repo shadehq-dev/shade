@@ -1,13 +1,13 @@
 import { getBlock, isDataBlock, validateBlockTree, withoutUnavailableBlocks } from '../../../blocks'
 import type { BlockNode, BlockTree } from '../../../blocks/types'
 import { buildEntrySchema, columnName, propertyName } from '../shared'
-import { tables, type DbOrTx } from '../../../platform/db'
+import type { DbOrTx } from '../../../platform/db'
 import { CreateEntryInput, EntryFilter, EntryListQuery, PublicEntryListQuery, PublishEntryInput, SaveEntryInput, type Entry, type EntryVersion, type EntryVersionSummary, type PublicEntry } from '../shared/entries'
 import type { FieldDescriptor } from '../shared/fields'
 import type { PublicMedia } from '../../media/shared'
 import type { Action } from '../../../platform/actions'
 import { ListQuery, type Paginated, type ValidationIssue } from '../../../platform/common'
-import { and, asc, count, desc, eq, getTableColumns, inArray, like, type SQL } from 'drizzle-orm'
+import { and, asc, count, desc, eq, getTableColumns, inArray, type SQL } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { ServiceContext } from '../../../platform/context'
 import { conflict, notFound, parseInput, validation } from '../../../platform/errors'
@@ -31,6 +31,7 @@ import './events'
 import './hooks'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
 import './kept-data'
+import { users } from '../../users/server'
 
 /*
  * Generic entry service for every collection (shade-docs: content/3.developers/2.collections.md).
@@ -701,8 +702,6 @@ async function remove(ctx: ServiceContext, model: Model, id: string, hooks: bool
     title = titleOf(model, data!)
     wasLive = model.drafts ? !!row.publishedVersionId : true
     await tx.delete(model.main.table).where(eq(idColumn(model), key))
-    // Where it was last public is no longer needed: nothing can move it any more (decision 0012).
-    await tx.delete(tables.publicPaths).where(like(tables.publicPaths.key, `${key}:%`))
     await recordAudit(tx, ctx, {
       action: `collections.${slug}.delete`,
       targetType: slug,
@@ -744,11 +743,11 @@ async function listVersions(ctx: ServiceContext, model: Model, id: string, query
         id: column(versions, 'id'),
         note: column(versions, 'version_note'),
         authorId: column(versions, 'version_author_id'),
-        authorName: tables.users.name,
+        authorName: users.name,
         createdAt: column(versions, 'version_created_at')
       })
       .from(versions)
-      .leftJoin(tables.users, eq(tables.users.id, column(versions, 'version_author_id')))
+      .leftJoin(users, eq(users.id, column(versions, 'version_author_id')))
       .where(where)
       .orderBy(desc(column(versions, 'version_created_at')), desc(column(versions, 'id')))
       .limit(limit)
@@ -800,7 +799,7 @@ async function readVersion(db: DbOrTx, model: Model, key: Key, versionId: string
     loadTranslations(db, model.versions, model.fields, rows),
     db.select({ publishedVersionId: column(model.main.table, 'published_version_id') }).from(model.main.table).where(eq(idColumn(model), key)) as Promise<{ publishedVersionId: string | null }[]>,
     version.versionAuthorId
-      ? db.select({ name: tables.users.name }).from(tables.users).where(eq(tables.users.id, version.versionAuthorId as string))
+      ? db.select({ name: users.name }).from(users).where(eq(users.id, version.versionAuthorId as string))
       : Promise.resolve([])
   ])
   return {

@@ -39,7 +39,8 @@ import {
   type ServiceContext
 } from '@shadecms/shade/core'
 import { builtinCollections, registerCollections } from '@shadecms/shade/collections'
-import { createDb, runMigrations, tables, type Database } from '@shadecms/shade/db'
+import { createDb, runMigrations, type Database } from '@shadecms/shade/db'
+import * as tables from '@shadecms/shade/tables'
 
 import { helloBlock } from '../shade/platform/plugins/fixtures/package-probe/shared/block'
 import { followPublicPaths } from '../shade/features/redirects/server/paths'

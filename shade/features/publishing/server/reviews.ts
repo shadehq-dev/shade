@@ -2,7 +2,6 @@ import { and, desc, eq, inArray } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { Action } from '../../../platform/actions'
 import type { ServiceContext } from '../../../platform/context'
-import { tables } from '../../../platform/db'
 import { conflict, notFound, parseInput, unauthorized, validation } from '../../../platform/errors'
 import { assertCan, can } from '../../../platform/permissions'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
@@ -12,6 +11,8 @@ import { resolveModel } from '../../entries/server/model'
 import { titleOf } from '../../entries/server/refs'
 import { getCollection } from '../../entries/shared'
 import { ApproveReviewInput, ReviewTargetQuery, SendBackReviewInput, SubmitReviewInput, type ReviewQueue, type ReviewRequest, type ReviewStatus } from '../shared/reviews'
+import { users as usersTable } from '../../users/server'
+import { reviewRequests } from './reviews.sql'
 
 /*
  * Review workflows (decision 0037): a writer who may update but not publish submits the latest version of a page or
@@ -19,7 +20,7 @@ import { ApproveReviewInput, ReviewTargetQuery, SendBackReviewInput, SubmitRevie
  * unreviewed changes are reviewed in the same queue.
  */
 
-type Row = typeof tables.reviewRequests.$inferSelect
+type Row = typeof reviewRequests.$inferSelect
 
 const userIdOf = (ctx: ServiceContext) => (ctx.actor && ctx.actor.id !== SYSTEM_ACTOR_ID ? ctx.actor.id : null)
 const actionOn = (collection: string, verb: 'read' | 'update' | 'publish') =>
@@ -37,7 +38,7 @@ async function stateOf(ctx: ServiceContext, collection: string, id: string): Pro
 async function namesOf(ctx: ServiceContext, rows: readonly Row[]): Promise<Map<string, string>> {
   const ids = [...new Set(rows.flatMap(row => [row.submittedBy, row.reviewedBy]).filter((id): id is string => !!id))]
   if (!ids.length) return new Map()
-  const users = await ctx.db.select({ id: tables.users.id, name: tables.users.name }).from(tables.users).where(inArray(tables.users.id, ids))
+  const users = await ctx.db.select({ id: usersTable.id, name: usersTable.name }).from(usersTable).where(inArray(usersTable.id, ids))
   return new Map(users.map(user => [user.id, user.name]))
 }
 
@@ -74,7 +75,7 @@ export async function submitForReview(ctx: ServiceContext, input: z.input<typeof
   const state = await stateOf(ctx, collection, id)
   if (!state.latest) throw validation('Save the page or entry first')
   if (state.latest === state.published) throw conflict('Nothing new to review: the latest version is already live')
-  const t = tables.reviewRequests
+  const t = reviewRequests
   const row = await ctx.db.transaction(async (tx) => {
     await tx.update(t).set({ status: 'superseded', decidedAt: new Date() })
       .where(and(eq(t.collection, collection), eq(t.entryId, id), eq(t.status, 'pending')))
@@ -89,7 +90,7 @@ export async function submitForReview(ctx: ServiceContext, input: z.input<typeof
 export async function listReviewRequests(ctx: ServiceContext, query: z.input<typeof ReviewTargetQuery>): Promise<ReviewRequest[]> {
   const { collection, id } = parseInput(ReviewTargetQuery, query)
   assertCan(ctx.actor, actionOn(collection, 'read'))
-  const t = tables.reviewRequests
+  const t = reviewRequests
   const rows = await ctx.db.select().from(t).where(and(eq(t.collection, collection), eq(t.entryId, id))).orderBy(desc(t.createdAt)).limit(10)
   const names = await namesOf(ctx, rows)
   return Promise.all(rows.map(row => requestOf(ctx, row, names)))
@@ -101,7 +102,7 @@ export async function listReviewRequests(ctx: ServiceContext, query: z.input<typ
  */
 export async function getReviewQueue(ctx: ServiceContext): Promise<ReviewQueue> {
   if (!ctx.actor) throw unauthorized()
-  const t = tables.reviewRequests
+  const t = reviewRequests
   const rows = (await ctx.db.select().from(t).where(eq(t.status, 'pending')).orderBy(t.createdAt).limit(200))
     .filter(row => can(ctx.actor, actionOn(row.collection, 'publish')))
   const names = await namesOf(ctx, rows)
@@ -118,7 +119,7 @@ export async function countReviewQueue(ctx: ServiceContext): Promise<{ count: nu
 }
 
 async function pendingRow(ctx: ServiceContext, id: string): Promise<Row> {
-  const [row] = await ctx.db.select().from(tables.reviewRequests).where(eq(tables.reviewRequests.id, id))
+  const [row] = await ctx.db.select().from(reviewRequests).where(eq(reviewRequests.id, id))
   if (!row) throw notFound('Review request not found')
   if (row.status !== 'pending') throw conflict('This review request was already decided')
   return row
@@ -137,8 +138,8 @@ export async function approveReview(ctx: ServiceContext, id: string, input: z.in
   const note = 'Approved review'
   await publishEntry(ctx, row.collection, row.entryId, { versionId: row.versionId, note })
   const [updated] = await ctx.db.transaction(async (tx) => {
-    const changed = await tx.update(tables.reviewRequests).set({ status: 'approved', comment: comment || null, reviewedBy: userIdOf(ctx), decidedAt: new Date() })
-      .where(and(eq(tables.reviewRequests.id, id), eq(tables.reviewRequests.status, 'pending'))).returning()
+    const changed = await tx.update(reviewRequests).set({ status: 'approved', comment: comment || null, reviewedBy: userIdOf(ctx), decidedAt: new Date() })
+      .where(and(eq(reviewRequests.id, id), eq(reviewRequests.status, 'pending'))).returning()
     await recordAudit(tx, ctx, { action: 'reviews.approve', targetType: row.collection, targetId: row.entryId, summary: 'Approved and published a review request', meta: { reviewId: id, versionId: row.versionId, ...(comment ? { comment } : {}) } })
     return changed
   })
@@ -151,8 +152,8 @@ export async function sendBackReview(ctx: ServiceContext, id: string, input: z.i
   const row = await pendingRow(ctx, id)
   assertCan(ctx.actor, actionOn(row.collection, 'publish'))
   const [updated] = await ctx.db.transaction(async (tx) => {
-    const changed = await tx.update(tables.reviewRequests).set({ status: 'sent-back', comment, reviewedBy: userIdOf(ctx), decidedAt: new Date() })
-      .where(and(eq(tables.reviewRequests.id, id), eq(tables.reviewRequests.status, 'pending'))).returning()
+    const changed = await tx.update(reviewRequests).set({ status: 'sent-back', comment, reviewedBy: userIdOf(ctx), decidedAt: new Date() })
+      .where(and(eq(reviewRequests.id, id), eq(reviewRequests.status, 'pending'))).returning()
     if (!changed.length) throw conflict('This review request was already decided')
     await recordAudit(tx, ctx, { action: 'reviews.send-back', targetType: row.collection, targetId: row.entryId, summary: 'Sent a review request back', meta: { reviewId: id, comment } })
     return changed
@@ -165,8 +166,8 @@ export async function withdrawReview(ctx: ServiceContext, id: string): Promise<R
   const row = await pendingRow(ctx, id)
   if (!(ctx.actor && row.submittedBy === ctx.actor.id)) assertCan(ctx.actor, actionOn(row.collection, 'publish'))
   const [updated] = await ctx.db.transaction(async (tx) => {
-    const changed = await tx.update(tables.reviewRequests).set({ status: 'withdrawn', decidedAt: new Date() })
-      .where(and(eq(tables.reviewRequests.id, id), eq(tables.reviewRequests.status, 'pending'))).returning()
+    const changed = await tx.update(reviewRequests).set({ status: 'withdrawn', decidedAt: new Date() })
+      .where(and(eq(reviewRequests.id, id), eq(reviewRequests.status, 'pending'))).returning()
     await recordAudit(tx, ctx, { action: 'reviews.withdraw', targetType: row.collection, targetId: row.entryId, summary: 'Withdrew a review request', meta: { reviewId: id } })
     return changed
   })

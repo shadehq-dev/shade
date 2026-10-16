@@ -1,7 +1,6 @@
 import { and, asc, eq } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { ServiceContext } from '../../../platform/context'
-import { tables } from '../../../platform/db'
 import { fromZodError, notFound, parseInput } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
 import { isPluginOn } from '../../../platform/plugins/switch'
@@ -9,6 +8,7 @@ import { recordAudit } from '../../audit/server/audit'
 import { buildEntrySchema, type CollectionConfig } from '../../entries/shared'
 import type { FieldDescriptor } from '../../entries/shared/fields'
 import { adminPageKey, SaveUploadedPluginPageInput, type UploadAdminPage, type UploadedPluginPage, type UploadedPluginPageLink } from '../shared/uploads'
+import { uploadedPluginData, uploadedPlugins } from './uploads.sql'
 
 /*
  * Admin pages of uploaded plugins (decision 0040, point 3): forms described with fields in the plugin file, rendered
@@ -27,7 +27,7 @@ const schemaOf = (page: UploadAdminPage) =>
   buildEntrySchema({ slug: 'plugin-page', labels: { singular: 'Page', plural: 'Pages' }, fields: page.fields as unknown as FieldDescriptor[] } as unknown as CollectionConfig, 'publish')
 
 async function pageOf(ctx: ServiceContext, plugin: string, slug: string): Promise<UploadAdminPage> {
-  const [row] = await ctx.db.select({ manifest: tables.uploadedPlugins.manifest }).from(tables.uploadedPlugins).where(eq(tables.uploadedPlugins.name, plugin))
+  const [row] = await ctx.db.select({ manifest: uploadedPlugins.manifest }).from(uploadedPlugins).where(eq(uploadedPlugins.name, plugin))
   const page = row?.manifest.adminPages?.find(candidate => candidate.slug === slug)
   if (!page) throw notFound('Page not found')
   return page
@@ -36,7 +36,7 @@ async function pageOf(ctx: ServiceContext, plugin: string, slug: string): Promis
 /** The admin pages of uploaded plugins that are on, for the sidebar. Permission: `plugins.manage`. */
 export async function listUploadedPluginPages(ctx: ServiceContext): Promise<UploadedPluginPageLink[]> {
   assertCan(ctx.actor, 'plugins.manage')
-  const rows = await ctx.db.select({ name: tables.uploadedPlugins.name, manifest: tables.uploadedPlugins.manifest }).from(tables.uploadedPlugins).orderBy(asc(tables.uploadedPlugins.name))
+  const rows = await ctx.db.select({ name: uploadedPlugins.name, manifest: uploadedPlugins.manifest }).from(uploadedPlugins).orderBy(asc(uploadedPlugins.name))
   return rows.filter(row => isPluginOn(row.name)).flatMap(row => (row.manifest.adminPages ?? []).map(page => linkOf(row.name, page)))
 }
 
@@ -44,7 +44,7 @@ export async function listUploadedPluginPages(ctx: ServiceContext): Promise<Uplo
 export async function getUploadedPluginPage(ctx: ServiceContext, plugin: string, slug: string): Promise<UploadedPluginPage> {
   assertCan(ctx.actor, 'plugins.manage')
   const page = await pageOf(ctx, plugin, slug)
-  const d = tables.uploadedPluginData
+  const d = uploadedPluginData
   const [stored] = await ctx.db.select({ value: d.value }).from(d).where(and(eq(d.plugin, plugin), eq(d.key, adminPageKey(slug))))
   return { ...linkOf(plugin, page), description: page.description ?? null, fields: page.fields, values: (stored?.value as Record<string, unknown> | undefined) ?? {} }
 }
@@ -62,7 +62,7 @@ export async function saveUploadedPluginPage(ctx: ServiceContext, plugin: string
   const parsed = schemaOf(page).safeParse(known)
   if (!parsed.success) throw fromZodError(parsed.error, 'Check the fields')
   const value = parsed.data as Record<string, unknown>
-  const d = tables.uploadedPluginData
+  const d = uploadedPluginData
   await ctx.db.transaction(async (tx) => {
     await tx.insert(d).values({ plugin, key: adminPageKey(slug), value })
       .onConflictDoUpdate({ target: [d.plugin, d.key], set: { value, updatedAt: new Date() } })

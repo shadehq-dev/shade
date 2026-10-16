@@ -1,11 +1,11 @@
-import { and, eq, inArray } from 'drizzle-orm'
+import { and, eq, inArray, like } from 'drizzle-orm'
 import type { ServiceContext } from '../../../platform/context'
-import { tables } from '../../../platform/db'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { hasAddresses, languagesOf, publicAddresses } from '../../publishing/server'
 import { readSiteSettings } from '../../settings/server'
 import { clearRedirect, putRedirect } from './redirects'
 import { onCoreEvent } from '../../../platform/events'
+import { publicPaths, redirects as redirectsTable } from './redirects.sql'
 
 /*
  * Moved addresses (decision 0012). The CMS remembers where every page and item page was last public, per
@@ -24,14 +24,14 @@ export async function followPublicPaths(ctx: ServiceContext): Promise<void> {
   const live = new Set(current.map(page => page.path))
   let changed = false
   await ctx.db.transaction(async (tx) => {
-    const stored = new Map((await tx.select().from(tables.publicPaths)).map(row => [row.key, row.path]))
+    const stored = new Map((await tx.select().from(publicPaths)).map(row => [row.key, row.path]))
     for (const page of current) {
       const key = `${page.id}:${page.locale}`
       const before = stored.get(key)
       if (before === page.path) continue
       await clearRedirect(tx, page.path)
       if (before === undefined || live.has(before)) continue
-      const [existing] = await tx.select().from(tables.redirects).where(and(eq(tables.redirects.fromPath, before), eq(tables.redirects.toPath, page.path)))
+      const [existing] = await tx.select().from(redirectsTable).where(and(eq(redirectsTable.fromPath, before), eq(redirectsTable.toPath, page.path)))
       if (existing) continue
       const isPage = page.collection === 'pages'
       const redirect = await putRedirect(tx, ctx, { from: before, to: page.path, status: 301, source: isPage ? 'page' : 'item', note: page.title })
@@ -42,13 +42,18 @@ export async function followPublicPaths(ctx: ServiceContext): Promise<void> {
       const rows = current.map(page => ({ key: `${page.id}:${page.locale}`, path: page.path }))
       for (let at = 0; at < rows.length; at += 500) {
         const batch = rows.slice(at, at + 500)
-        await tx.delete(tables.publicPaths).where(inArray(tables.publicPaths.key, batch.map(row => row.key)))
-        await tx.insert(tables.publicPaths).values(batch)
+        await tx.delete(publicPaths).where(inArray(publicPaths.key, batch.map(row => row.key)))
+        await tx.insert(publicPaths).values(batch)
       }
     }
   })
   if (changed) ctx.deploy.request('Redirects for moved pages', ctx.actor?.id)
 }
+
+// Where a deleted entry was last public is no longer needed: nothing can move it any more (decision 0012).
+onCoreEvent('entry.deleted', async (ctx, { id }) => {
+  await ctx.db.delete(publicPaths).where(like(publicPaths.key, `${id}:%`))
+})
 
 // A page or item page whose path changed redirects from its old address (decisions 0012, 0021): entries says it
 // published, whichever route published it.

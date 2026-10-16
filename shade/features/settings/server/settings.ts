@@ -1,13 +1,15 @@
-import { tables, type DbOrTx } from '../../../platform/db'
+import type { DbOrTx } from '../../../platform/db'
 import { collectionMainTables } from '../../entries/server/model'
 import { DEFAULT_SETTINGS, SiteSettings, UpdateSiteSettingsInput, type Languages } from '../shared/settings'
 import { ClientCss, DEFAULT_THEME, ThemeTokens } from '../shared/theme'
 import { PublicSettings } from '../../publishing/shared/public'
-import { eq, inArray, sql } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import type { ServiceContext } from '../../../platform/context'
 import { conflict, notFound, parseInput, validation } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
+import { mediaTypes } from './outside'
+import { settings as settingsTable, theme as themeTable } from './settings.sql'
 
 const ROW_ID = 1
 
@@ -48,7 +50,7 @@ function readTheme(stored: unknown): ThemeTokens {
  */
 export async function getTheme(ctx: ServiceContext): Promise<ThemeTokens> {
   assertCan(ctx.actor, 'theme.read')
-  const [row] = await ctx.db.select().from(tables.theme).where(eq(tables.theme.id, ROW_ID))
+  const [row] = await ctx.db.select().from(themeTable).where(eq(themeTable.id, ROW_ID))
   return row ? readTheme(row.tokens) : DEFAULT_THEME
 }
 
@@ -65,18 +67,18 @@ export async function updateTheme(ctx: ServiceContext, input: ThemeTokens): Prom
   // Every web font must be a WOFF2 file in the media library.
   if (tokens.webFonts.length) {
     const ids = tokens.webFonts.map(font => font.mediaId)
-    const found = new Map((await ctx.db.select({ id: tables.media.id, mime: tables.media.mime }).from(tables.media).where(inArray(tables.media.id, ids))).map(row => [row.id, row.mime]))
+    const found = await mediaTypes()(ctx.db, ids)
     const issues = tokens.webFonts.flatMap((font, index) => (found.get(font.mediaId) === 'font/woff2' ? [] : [{ path: `webFonts.${index}.mediaId`, message: 'Choose a WOFF2 font file from the media library' }]))
     if (issues.length) throw validation('Invalid input', issues)
   }
   let changed: string[] = []
   await ctx.db.transaction(async (tx) => {
-    const [row] = await tx.select().from(tables.theme).where(eq(tables.theme.id, ROW_ID)).for('update')
+    const [row] = await tx.select().from(themeTable).where(eq(themeTable.id, ROW_ID)).for('update')
     changed = changedPaths(row ? readTheme(row.tokens) : DEFAULT_THEME, tokens)
     if (!changed.length) return
-    await tx.insert(tables.theme)
+    await tx.insert(themeTable)
       .values({ id: ROW_ID, tokens, updatedBy: userIdOf(ctx) })
-      .onConflictDoUpdate({ target: tables.theme.id, set: { tokens, updatedBy: userIdOf(ctx), updatedAt: new Date() } })
+      .onConflictDoUpdate({ target: themeTable.id, set: { tokens, updatedBy: userIdOf(ctx), updatedAt: new Date() } })
     await recordAudit(tx, ctx, {
       action: 'theme.update',
       targetType: 'theme',
@@ -96,7 +98,7 @@ export async function getClientCss(ctx: ServiceContext): Promise<ClientCss> {
 
 /** The client's CSS for the public site data; no permission check. */
 export async function readClientCss(db: DbOrTx): Promise<string> {
-  const [row] = await db.select({ css: tables.theme.customCss }).from(tables.theme).where(eq(tables.theme.id, ROW_ID))
+  const [row] = await db.select({ css: themeTable.customCss }).from(themeTable).where(eq(themeTable.id, ROW_ID))
   return row?.css ?? ''
 }
 
@@ -109,12 +111,12 @@ export async function updateClientCss(ctx: ServiceContext, input: ClientCss): Pr
   const { css } = parseInput(ClientCss, input)
   let changed = false
   await ctx.db.transaction(async (tx) => {
-    const [row] = await tx.select().from(tables.theme).where(eq(tables.theme.id, ROW_ID)).for('update')
+    const [row] = await tx.select().from(themeTable).where(eq(themeTable.id, ROW_ID)).for('update')
     if ((row?.customCss ?? '') === css) return
     changed = true
-    await tx.insert(tables.theme)
+    await tx.insert(themeTable)
       .values({ id: ROW_ID, tokens: row ? row.tokens : DEFAULT_THEME, customCss: css, updatedBy: userIdOf(ctx) })
-      .onConflictDoUpdate({ target: tables.theme.id, set: { customCss: css, updatedBy: userIdOf(ctx), updatedAt: new Date() } })
+      .onConflictDoUpdate({ target: themeTable.id, set: { customCss: css, updatedBy: userIdOf(ctx), updatedAt: new Date() } })
     await recordAudit(tx, ctx, { action: 'theme.update', targetType: 'theme', summary: 'Changed the custom CSS', meta: { characters: css.length } })
   })
   if (changed) ctx.deploy.request('update custom CSS', ctx.actor?.id)
@@ -154,7 +156,7 @@ const masked = (settings: SiteSettings): SiteSettings => ({ ...settings, deployW
  */
 export async function getSettings(ctx: ServiceContext): Promise<SiteSettings> {
   assertCan(ctx.actor, 'settings.read')
-  const [row] = await ctx.db.select().from(tables.settings).where(eq(tables.settings.id, ROW_ID))
+  const [row] = await ctx.db.select().from(settingsTable).where(eq(settingsTable.id, ROW_ID))
   return masked(row ? readSettings(row.values) : DEFAULT_SETTINGS)
 }
 
@@ -194,7 +196,7 @@ export async function updateSettings(ctx: ServiceContext, input: UpdateSiteSetti
   let changed: string[] = []
   let next: SiteSettings = DEFAULT_SETTINGS
   await ctx.db.transaction(async (tx) => {
-    const [row] = await tx.select().from(tables.settings).where(eq(tables.settings.id, ROW_ID)).for('update')
+    const [row] = await tx.select().from(settingsTable).where(eq(settingsTable.id, ROW_ID)).for('update')
     const current = row ? readSettings(row.values) : DEFAULT_SETTINGS
     const merged = { ...current, ...patch, defaultSeo: { ...current.defaultSeo, ...(patch.defaultSeo ?? {}) } }
     const parsed = SiteSettings.safeParse(merged)
@@ -207,9 +209,9 @@ export async function updateSettings(ctx: ServiceContext, input: UpdateSiteSetti
     if (next.languages.default !== current.languages.default && await hasContent(tx)) {
       throw conflict('The default language cannot change once there is content: every stored text is in it')
     }
-    await tx.insert(tables.settings)
+    await tx.insert(settingsTable)
       .values({ id: ROW_ID, values: next, updatedBy: userIdOf(ctx) })
-      .onConflictDoUpdate({ target: tables.settings.id, set: { values: next, updatedBy: userIdOf(ctx), updatedAt: new Date() } })
+      .onConflictDoUpdate({ target: settingsTable.id, set: { values: next, updatedBy: userIdOf(ctx), updatedAt: new Date() } })
     await recordAudit(tx, ctx, {
       action: 'settings.update',
       targetType: 'settings',
@@ -232,13 +234,13 @@ async function hasContent(tx: DbOrTx): Promise<boolean> {
 
 /** The site settings without a permission check, for other services (public read models). */
 export async function readSiteSettings(db: DbOrTx): Promise<SiteSettings> {
-  const [row] = await db.select().from(tables.settings).where(eq(tables.settings.id, ROW_ID))
+  const [row] = await db.select().from(settingsTable).where(eq(settingsTable.id, ROW_ID))
   return row ? readSettings(row.values) : DEFAULT_SETTINGS
 }
 
 /** The site's languages without a permission check, for other services (entries read and save per language). */
 export async function readLanguages(db: DbOrTx): Promise<Languages> {
-  const [row] = await db.select().from(tables.settings).where(eq(tables.settings.id, ROW_ID))
+  const [row] = await db.select().from(settingsTable).where(eq(settingsTable.id, ROW_ID))
   return (row ? readSettings(row.values) : DEFAULT_SETTINGS).languages
 }
 
@@ -248,7 +250,7 @@ export async function readLanguages(db: DbOrTx): Promise<Languages> {
  */
 export async function getLanguages(ctx: ServiceContext): Promise<Languages> {
   assertCan(ctx.actor, 'site.read')
-  const [row] = await ctx.db.select().from(tables.settings).where(eq(tables.settings.id, ROW_ID))
+  const [row] = await ctx.db.select().from(settingsTable).where(eq(settingsTable.id, ROW_ID))
   return (row ? readSettings(row.values) : DEFAULT_SETTINGS).languages
 }
 

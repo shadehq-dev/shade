@@ -1,8 +1,9 @@
 import { and, eq, inArray, isNotNull } from 'drizzle-orm'
-import { tables, type DbOrTx } from '../../../platform/db'
+import type { DbOrTx } from '../../../platform/db'
 import { readSiteSettings } from '../../settings/server/settings'
 import { isAvailable } from '../../../platform/plugins/switch'
 import { languagesOf, pathOf, type Languages } from './addresses'
+import { pages as pagesTable, pagesVersions, pagesVersionsLocales } from '../../entries/server'
 
 /*
  * Item templates (decision 0013): a published page whose `templateFor` names a collection with item pages is
@@ -22,14 +23,14 @@ export interface ItemTemplate {
 /** Published item templates by collection. */
 export async function itemTemplates(db: DbOrTx, languages: Languages): Promise<Map<string, ItemTemplate>> {
   const rows = await db
-    .select({ id: tables.pages.id, versionId: tables.pagesVersions.id, collection: tables.pagesVersions.templateFor, base: tables.pagesVersions.itemPath })
-    .from(tables.pages)
-    .innerJoin(tables.pagesVersions, eq(tables.pages.publishedVersionId, tables.pagesVersions.id))
-    .where(and(isNotNull(tables.pagesVersions.templateFor), isNotNull(tables.pagesVersions.itemPath)))
+    .select({ id: pagesTable.id, versionId: pagesVersions.id, collection: pagesVersions.templateFor, base: pagesVersions.itemPath })
+    .from(pagesTable)
+    .innerJoin(pagesVersions, eq(pagesTable.publishedVersionId, pagesVersions.id))
+    .where(and(isNotNull(pagesVersions.templateFor), isNotNull(pagesVersions.itemPath)))
   const translated = rows.length && languages.visible.length
-    ? await db.select({ parentId: tables.pagesVersionsLocales.parentId, locale: tables.pagesVersionsLocales.locale, base: tables.pagesVersionsLocales.itemPath })
-        .from(tables.pagesVersionsLocales)
-        .where(and(inArray(tables.pagesVersionsLocales.parentId, rows.map(row => row.versionId)), inArray(tables.pagesVersionsLocales.locale, languages.visible)))
+    ? await db.select({ parentId: pagesVersionsLocales.parentId, locale: pagesVersionsLocales.locale, base: pagesVersionsLocales.itemPath })
+        .from(pagesVersionsLocales)
+        .where(and(inArray(pagesVersionsLocales.parentId, rows.map(row => row.versionId)), inArray(pagesVersionsLocales.locale, languages.visible)))
     : []
   const templates = new Map<string, ItemTemplate>()
   for (const row of rows) {

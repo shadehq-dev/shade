@@ -1,5 +1,5 @@
 import { noopHooks } from '@shadecms/shade/core'
-import { tables } from '@shadecms/shade/db'
+import * as tables from '@shadecms/shade/tables'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadecms/shade/db/testing'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { configOf, overLimit, sandboxEnv, SandboxHost, type ProcessUsage } from './host'

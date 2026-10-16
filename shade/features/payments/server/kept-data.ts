@@ -1,6 +1,6 @@
 import { and, isNotNull, isNull, lt } from 'drizzle-orm'
-import { tables } from '../../../platform/db'
 import { registerRetention } from '../../retention/server'
+import { payments as paymentsTable } from './payments.sql'
 
 /*
  * How long payments are kept (decisions 0026, 0027). Registered by payments itself (cleanup step 5), so retention
@@ -15,7 +15,7 @@ registerRetention({
   help: 'retention.kinds.paymentsHelp',
   defaultDays: 2557,
   minDays: 2557,
-  purge: async (db, before) => (await db.delete(tables.payments).where(and(isNotNull(tables.payments.paidAt), lt(tables.payments.createdAt, before))).returning({ id: tables.payments.id })).length
+  purge: async (db, before) => (await db.delete(paymentsTable).where(and(isNotNull(paymentsTable.paidAt), lt(paymentsTable.createdAt, before))).returning({ id: paymentsTable.id })).length
 })
 
 registerRetention({
@@ -24,5 +24,5 @@ registerRetention({
   help: 'retention.kinds.unpaidPaymentsHelp',
   defaultDays: 90,
   minDays: 30,
-  purge: async (db, before) => (await db.delete(tables.payments).where(and(isNull(tables.payments.paidAt), lt(tables.payments.createdAt, before))).returning({ id: tables.payments.id })).length
+  purge: async (db, before) => (await db.delete(paymentsTable).where(and(isNull(paymentsTable.paidAt), lt(paymentsTable.createdAt, before))).returning({ id: paymentsTable.id })).length
 })
