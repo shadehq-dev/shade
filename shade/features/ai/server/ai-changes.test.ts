@@ -57,8 +57,8 @@ describe.skipIf(!TEST_DATABASE_URL)('AI changes', () => {
     const pending = await listAiChanges(admin(), { pendingOnly: true })
     expect(pending.items).toMatchObject([{ versionId: aiVersion.id, collection: 'pages', entryId: page.id, title: 'Over ons', authorName: 'Bot', note: 'Bigger space', isLatest: true, previousVersionId: page.draft!.id }])
 
-    await expect(revertAiChange(asAi(), aiVersion.id)).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    const reverted = await revertAiChange(admin(), aiVersion.id)
+    await expect(revertAiChange(asAi(), aiVersion.id, { collection: 'pages' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    const reverted = await revertAiChange(admin(), aiVersion.id, { collection: 'pages' })
     const after = await getPage(admin(), page.id)
     expect(after.draft!.content).toEqual([spacer('a')])
     expect(after.draft!.id).toBe(reverted.versionId)
@@ -72,8 +72,8 @@ describe.skipIf(!TEST_DATABASE_URL)('AI changes', () => {
     const page = await createPage(asAi(), { title: 'Van de AI', slug: 'van-de-ai' })
     const [change] = (await listAiChanges(admin(), {})).items
     expect(change).toMatchObject({ entryId: page.id, previousVersionId: null })
-    await expect(revertAiChange(admin(), change!.versionId)).rejects.toMatchObject({ code: 'VALIDATION' })
-    await expect(revertAiChange(admin(), '00000000-0000-4000-8000-000000000000')).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    await expect(revertAiChange(admin(), change!.versionId, { collection: 'pages' })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(revertAiChange(admin(), '00000000-0000-4000-8000-000000000000', { collection: 'pages' })).rejects.toMatchObject({ code: 'NOT_FOUND' })
   })
 
   it('lists AI changes to entries of other collections too, and reverts them (decision 23)', async () => {

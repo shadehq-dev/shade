@@ -19,8 +19,9 @@ useSeoMeta({ title: () => release.value?.name ?? t('publishing.releases.title') 
 
 const manage = computed(() => can('releases.manage') && release.value?.status === 'open')
 const when = (iso: string) => new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso))
-const editorOf = (item: ReleaseItem) => (item.collection === 'pages' ? `/pages/${item.entryId}` : `/collections/${item.collection}/${item.entryId}`)
-const kindOf = (collection: string) => (collection === 'pages' ? t('publishing.releases.page') : bySlug.get(collection)?.labels.singular ?? collection)
+const editorUrl = useEditorUrl()
+const editorOf = (item: ReleaseItem) => editorUrl(item.collection, item.entryId)
+const kindOf = (collection: string) => bySlug.get(collection)?.labels.singular ?? collection
 /** Nothing to do for this item now: already in the state the release wants. */
 const settled = (item: ReleaseItem) => (item.action === 'publish' ? item.status === 'published' && !item.hasUnpublishedChanges : item.status !== 'published')
 

@@ -8,7 +8,6 @@ import type { Action } from '../../../platform/actions'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { getEntry, publishEntry, unpublishEntry } from '../../entries/server/collections'
 import { getCollection } from '../../entries/shared'
-import { getPage, publishPage, unpublishPage } from '../../pages/server/pages'
 import { zonedInstant } from '../../scheduling/server/time'
 import { getRelease, publishRelease } from './releases'
 import { readSiteSettings } from '../../settings/server/settings'
@@ -29,12 +28,12 @@ const userIdOf = (ctx: ServiceContext) => (ctx.actor && ctx.actor.id !== SYSTEM_
 
 const actionFor = (target: ScheduleTarget, verb: 'publish' | 'read'): Action => {
   if (target.type === 'release') return verb === 'read' ? 'releases.read' : 'releases.manage'
-  return `collections.${target.type === 'page' ? 'pages' : target.collection}.${verb}` as Action
+  return `collections.${target.collection}.${verb}` as Action
 }
 
 const targetOf = (row: Pick<Row, 'targetType' | 'collection' | 'targetId'>): ScheduleTarget => {
-  if (row.targetType === 'entry') return { type: 'entry', collection: row.collection, id: row.targetId }
-  return { type: row.targetType === 'release' ? 'release' : 'page', id: row.targetId }
+  if (row.targetType === 'release') return { type: 'release', id: row.targetId }
+  return { type: 'entry', collection: row.collection, id: row.targetId }
 }
 
 const where = (target: ScheduleTarget) => and(
@@ -50,11 +49,6 @@ async function checkTarget(ctx: ServiceContext, target: ScheduleTarget, action: 
     if (action !== 'publish') throw validation('A release can only be scheduled to publish')
     const release = await getRelease(ctx, target.id)
     if (release.status !== 'open') throw conflict('This release is already published')
-    return
-  }
-  if (target.type === 'page') {
-    assertCan(ctx.actor, 'collections.pages.publish')
-    await getPage(ctx, target.id)
     return
   }
   const collection = getCollection(target.collection)
@@ -207,9 +201,6 @@ export async function runDueSchedules(ctx: ServiceContext, now = new Date()): Pr
       try {
         if (target.type === 'release') {
           await publishRelease(as, target.id, { note: NOTE })
-        } else if (target.type === 'page') {
-          if (row.action === 'publish') await publishPage(as, target.id, { note: NOTE })
-          else await unpublishPage(as, target.id)
         } else if (row.action === 'publish') {
           await publishEntry(as, target.collection, target.id, { note: NOTE })
         } else {

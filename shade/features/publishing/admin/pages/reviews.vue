@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { AiChange } from '../../../pages/shared/pages'
+import type { AiChange } from '../../../publishing/shared/ai-changes'
 import { diffEntryData, type FieldChange } from '../../../entries/shared/diff'
 import type { ReviewQueue, ReviewRequest } from '../../shared/reviews'
 
@@ -17,8 +17,8 @@ useSeoMeta({ title: () => t('publishing.reviews.title') })
 
 const { data: queue, refresh } = await useFetch<ReviewQueue>('/api/reviews', { default: () => ({ requests: [], aiChanges: [] }) })
 
-const editorOf = (collection: string, id: string) => (collection === 'pages' ? `/pages/${id}` : `/collections/${collection}/${id}`)
-const apiOf = (collection: string, id: string) => (collection === 'pages' ? `/api/pages/${id}` : `/api/collections/${collection}/${id}`)
+const editorOf = useEditorUrl()
+const apiOf = (collection: string, id: string) => `/api/collections/${collection}/${id}`
 const kindOf = (collection: string) => bySlug.get(collection)?.labels.singular ?? collection
 
 // ── The comparison ──────────────────────────────────────────────────────────────────────────────────────────

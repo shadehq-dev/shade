@@ -36,6 +36,13 @@
       "when": 1792161296929,
       "tag": "0004_link_entries_drop_pages",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1792162846775,
+      "tag": "0005_page_schedules",
+      "breakpoints": true
     }
   ]
 }

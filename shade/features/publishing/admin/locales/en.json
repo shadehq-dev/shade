@@ -100,7 +100,6 @@
       "failedTitle": "The last attempt published nothing. Fix these and try again:",
       "contents": "In this release",
       "empty": "Nothing in it yet. Add pages and entries from their editor with Add to release.",
-      "page": "Page",
       "missing": "Deleted page or entry",
       "willPublish": "Publish",
       "willUnpublish": "Unpublish",

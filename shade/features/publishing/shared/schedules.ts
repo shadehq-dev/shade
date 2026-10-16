@@ -9,9 +9,8 @@ export type ScheduleAction = z.infer<typeof ScheduleAction>
 export const ScheduleStatus = z.enum(['pending', 'done', 'failed', 'canceled'])
 export type ScheduleStatus = z.infer<typeof ScheduleStatus>
 
-/** What is scheduled: a page, an entry of a collection (with drafts), or a release (decision 0038; publish only). */
+/** What is scheduled: an entry of a collection with drafts (pages too), or a release (decision 0038; publish only). */
 export const ScheduleTarget = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('page'), id: Id }),
   z.object({ type: z.literal('entry'), collection: z.string().min(1).max(100), id: z.string().min(1).max(100) }),
   z.object({ type: z.literal('release'), id: Id })
 ])
@@ -27,7 +26,7 @@ export const CreateScheduleInput = z.object({
 export type CreateScheduleInput = z.infer<typeof CreateScheduleInput>
 
 export const ScheduleQuery = z.object({
-  type: z.enum(['page', 'entry', 'release']),
+  type: z.enum(['entry', 'release']),
   collection: z.string().max(100).optional(),
   id: z.string().min(1).max(100)
 })
