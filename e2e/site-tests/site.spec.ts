@@ -497,6 +497,14 @@ test('a data block that is always up to date shows a post published after the bu
   await visitor.close()
 })
 
+test('renders the head part of a plugin that is on in every page (decision 0047)', async ({ page }) => {
+  // The test-consent fixture's site part has only a head part; the plugin is on.
+  await page.goto('/')
+  await expect(page.locator('head meta[name="shade-test-head"]')).toHaveAttribute('content', 'nl')
+  await page.goto('/en')
+  await expect(page.locator('head meta[name="shade-test-head"]')).toHaveAttribute('content', 'en')
+})
+
 test('consent banner: asks before anything that needs consent, and keeps the choice in the browser', async ({ page }) => {
   await page.goto('/')
   const banner = page.getByRole('region', { name: 'Jouw privacy' })

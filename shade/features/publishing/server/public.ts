@@ -25,7 +25,7 @@ import { hasAddresses, languagesOf, pathOf, publicAddresses, registerAddressSour
 import { itemTemplates, type ItemTemplate } from './items'
 import { isAnalyticsOn } from '../../analytics/server/analytics'
 import { publicConsentCategories } from '../../consent/server/consent'
-import { pluginContentSources } from '../../../platform/plugins/loader'
+import { pluginContentSources, pluginsOn } from '../../../platform/plugins/loader'
 import { signPreviewToken, verifyPreviewToken } from './preview'
 
 export { pathOf } from './addresses'
@@ -164,6 +164,7 @@ export async function getPublicSite(ctx: ServiceContext, locale?: string): Promi
     footer,
     links: await linksIn(ctx, index, [navigation, footer], code),
     analytics,
+    plugins: pluginsOn(),
     consent: publicConsentCategories(code),
     contentSources: pluginContentSources('site'),
     clientCss,

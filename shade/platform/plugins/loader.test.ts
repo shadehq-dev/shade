@@ -110,6 +110,16 @@ describe('validatePlugin', () => {
     }))).toThrow(/declared twice/)
   })
 
+  it('allows cross-origin answers on public routes only (decision 0047)', () => {
+    const handler = async () => null
+    expect(() => validatePlugin(testPlugin('my-shop', {
+      server: { routes: [{ method: 'GET', path: '/script.js', auth: 'session', crossOrigin: true, handler }] }
+    }))).toThrow(/only public routes may be cross-origin/)
+    expect(() => validatePlugin(testPlugin('my-shop', {
+      server: { routes: [{ method: 'GET', path: '/script.js', auth: 'public', crossOrigin: true, handler }] }
+    }))).not.toThrow()
+  })
+
   it('rejects collection slugs without the plugin prefix and lists every problem at once', () => {
     const error = (() => {
       try {

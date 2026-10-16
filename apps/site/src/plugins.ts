@@ -10,3 +10,6 @@ import { pluginSites } from 'virtual:shade/plugin-sites'
 registerBlockComponents(Object.assign({}, ...pluginSites.map(site => site.components)))
 // Their definitions too: data blocks (a product grid) and personal blocks are resolved by the site like core's.
 for (const definition of pluginSites.flatMap(site => site.blocks)) if (!getBlock(definition.type)) registerBlock(definition)
+
+/** The plugins' head parts (decision 0047): rendered in every page's `<head>` by the layout, for the plugins that are on. */
+export const pluginHeads = pluginSites.flatMap(site => (site.head ? [{ name: site.name, head: site.head }] : []))
