@@ -1,12 +1,5 @@
-import { expect, test, type APIRequestContext } from '@playwright/test'
-
-/** English as a hidden language next to Dutch, as the first test adds it: each test can run on its own. */
-async function withHiddenEnglish(request: APIRequestContext) {
-  const languages = await (await request.get('/api/languages')).json() as { default: string, others: { code: string, visible: boolean }[] }
-  if (languages.others.some(other => other.code === 'en')) return
-  const others = [...languages.others, { code: 'en', visible: false }]
-  expect((await request.patch('/api/settings', { data: { languages: { default: languages.default, others } } })).ok()).toBe(true)
-}
+import { expect, test } from '../test'
+import { withHiddenEnglish } from '../helpers'
 
 test('adds a language that is being prepared', async ({ page }) => {
   await page.goto('/settings')

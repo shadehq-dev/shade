@@ -1,6 +1,9 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from '../test'
+import { withHiddenEnglish } from '../helpers'
 
 test('uploads an image and sets its alt text', async ({ page }) => {
+  // Alt text per language: the site has English too.
+  await withHiddenEnglish(page.request)
   await page.goto('/media')
   await page.locator('input[type="file"]').setInputFiles('fixtures/sky.png')
 
@@ -10,7 +13,7 @@ test('uploads an image and sets its alt text', async ({ page }) => {
 
   const detail = page.getByRole('dialog', { name: 'sky.png' })
   await detail.getByLabel('Alt text', { exact: true }).fill('Een blauwe lucht in de schemering')
-  // The site also has English (languages.spec.ts): its alt text has a field of its own.
+  // English has a field of its own.
   await detail.getByLabel('Alt text (English)').fill('A blue sky at dusk')
   await detail.getByRole('button', { name: 'Save' }).click()
   await expect(detail.getByRole('button', { name: 'Save' })).toBeDisabled()

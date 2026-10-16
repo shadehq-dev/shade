@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from '../test'
 
 /*
  * The Preview address (decision 0047, replacing the own-site switch of 0042): without it the page editor has no live

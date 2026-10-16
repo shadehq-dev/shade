@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from '../test'
 import { setUpEmail } from '../helpers'
 
 /** These pages are for people who can't sign in: a browser without the admin session. */

@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { expect, test } from '@playwright/test'
+import { expect, test } from '../test'
 
 /*
  * Plugin packages with full access (decision 0044). e2e/server.ts installs `dev-probe` 0.0.1, signed by a key the test

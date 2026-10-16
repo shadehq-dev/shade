@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from '../test'
 
 test('creates a page and finds it in the list', async ({ page }) => {
   const title = `About us ${Date.now()}`

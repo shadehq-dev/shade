@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from '../test'
 
 /*
  * Releases (decision 0038): two pages and a post are added to one release from their editors, and go live together

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from '../test'
 
 test('reads, downloads and deletes form submissions', async ({ page }) => {
   // A form, built and published through the collection API, and a visitor's submission through the public route.

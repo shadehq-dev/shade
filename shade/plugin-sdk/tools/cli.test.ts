@@ -18,8 +18,9 @@ describe('shade-plugin', () => {
 
     expect(await run(['keys', '--out', keyFile], {}, log, log)).toBe(0)
     const publicKey = /<name>=(\S+)/.exec(said.join('\n'))![1]!
-    expect(await run(['build', probe, '--out', scratch], {}, log, log)).toBe(0)
-    const file = join(scratch, 'dev-probe-0.0.1.shade-plugin.json')
+    // Into a folder that does not exist yet, as `--out dist` in a fresh checkout.
+    expect(await run(['build', probe, '--out', join(scratch, 'dist')], {}, log, log)).toBe(0)
+    const file = join(scratch, 'dist', 'dev-probe-0.0.1.shade-plugin.json')
     // The key from the environment, as CI keeps it.
     expect(await run(['sign', file, '--name', 'rg-digital'], { SHADE_PLUGIN_SIGNING_KEY: readFileSync(keyFile, 'utf8') }, log, log)).toBe(0)
 

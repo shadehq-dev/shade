@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from '../test'
 
 test('edits, resets and saves the theme', async ({ page }) => {
   await page.goto('/theme')

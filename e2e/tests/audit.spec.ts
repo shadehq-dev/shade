@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from '../test'
 
 test('an admin reads the audit log: search, filter and details', async ({ page }) => {
   // Something to find: a redirect made through the API.

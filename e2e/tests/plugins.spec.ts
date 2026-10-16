@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from '../test'
 
 /*
  * Switching a plugin on and off, with core's fixture plugin (`dev-probe`, installed as a package by server.ts): its

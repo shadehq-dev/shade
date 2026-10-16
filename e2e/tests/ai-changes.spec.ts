@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from '../test'
 
 test('reviews a change an AI client made over MCP, and reverts it', async ({ page }) => {
   const stamp = Date.now()

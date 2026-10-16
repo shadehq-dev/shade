@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from '../test'
 
 /*
  * Review workflows (decision 0037): a writer whose role may edit pages but not publish them submits a page for review;

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from '../test'
 
 /** A day and time in the site's time zone (Europe/Amsterdam by default), `minutes` from now. */
 function inAmsterdam(minutes: number): { date: string, time: string } {
