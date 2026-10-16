@@ -1,0 +1,26 @@
+import { describe, expect, it } from 'vitest'
+import type { ServiceContext } from '../../../platform/context'
+import { hasAddresses, pathOf, publicAddresses, registerAddressSource, type PublicAddress } from './addresses'
+
+const languages = { default: 'nl', visible: ['en'] }
+const at = (collection: string, id: string, locale: string, slug: string): PublicAddress => ({
+  collection, id, locale, slug, path: pathOf(languages, locale, slug), title: id, noindex: false, publishedAt: '2026-10-01T00:00:00.000Z', updatedAt: '2026-10-01T00:00:00.000Z'
+})
+
+describe('public addresses (decision 0048, cleanup step 4)', () => {
+  it('builds paths per language: the default at /<slug>, others under their code', () => {
+    expect(pathOf(languages, 'nl', 'over-ons')).toBe('/over-ons')
+    expect(pathOf(languages, 'nl', '')).toBe('/')
+    expect(pathOf(languages, 'en', 'about')).toBe('/en/about')
+    expect(pathOf(languages, 'en', '')).toBe('/en')
+  })
+
+  it('gathers every source, the earlier one winning an address two of them claim, sorted by path', async () => {
+    registerAddressSource({ name: 'test-pages', covers: collection => collection === 'test-pages', list: async () => [at('test-pages', 'p1', 'nl', 'nieuws'), at('test-pages', 'p2', 'nl', 'agenda')] })
+    registerAddressSource({ name: 'test-items', covers: collection => collection === 'test-posts', list: async () => [at('test-posts', 'i1', 'nl', 'nieuws'), at('test-posts', 'i2', 'en', 'nieuws/open-day')] })
+    const addresses = await publicAddresses({} as ServiceContext, languages)
+    expect(addresses.map(address => `${address.path} ${address.id}`)).toEqual(['/agenda p2', '/en/nieuws/open-day i2', '/nieuws p1'])
+    expect(hasAddresses('test-posts')).toBe(true)
+    expect(hasAddresses('test-forms')).toBe(false)
+  })
+})

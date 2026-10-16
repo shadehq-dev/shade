@@ -1,28 +1,14 @@
 import { and, eq, inArray, isNotNull } from 'drizzle-orm'
 import { tables, type DbOrTx } from '../../../platform/db'
-import type { SiteSettings } from '../../settings/shared/settings'
 import { readSiteSettings } from '../../settings/server/settings'
 import { isAvailable } from '../../../platform/plugins/switch'
+import { languagesOf, pathOf, type Languages } from './addresses'
 
 /*
  * Item templates (decision 0013): a published page whose `templateFor` names a collection with item pages is
  * that collection's template. Its items live at `/<item path>/<item slug>` (the item path translated per
  * language like a slug); the template page itself is not on the site.
  */
-
-/** The public languages: the default and the visible others. */
-export interface Languages { default: string, visible: string[] }
-
-export const languagesOf = (settings: SiteSettings): Languages => ({
-  default: settings.languages.default,
-  visible: settings.languages.others.filter(other => other.visible).map(other => other.code)
-})
-
-/** Site path of a slug: `/about` in the default language, `/en/about` in others. */
-export function pathOf(languages: Languages, locale: string, slug: string): string {
-  if (locale === languages.default) return slug ? `/${slug}` : '/'
-  return slug ? `/${locale}/${slug}` : `/${locale}`
-}
 
 /** A collection's published item template. */
 export interface ItemTemplate {

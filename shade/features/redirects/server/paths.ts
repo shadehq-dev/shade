@@ -2,10 +2,10 @@ import { and, eq, inArray } from 'drizzle-orm'
 import type { ServiceContext } from '../../../platform/context'
 import { tables } from '../../../platform/db'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
-import { listPublicPages } from '../../publishing/server/public'
+import { hasAddresses, languagesOf, publicAddresses } from '../../publishing/server'
+import { readSiteSettings } from '../../settings/server'
 import { clearRedirect, putRedirect } from './redirects'
 import { onCoreEvent } from '../../../platform/events'
-import { getCollection } from '../../entries/shared'
 
 /*
  * Moved addresses (decision 0012). The CMS remembers where every page and item page was last public, per
@@ -20,7 +20,7 @@ import { getCollection } from '../../entries/shared'
 export async function followPublicPaths(ctx: ServiceContext): Promise<void> {
   // The caller's context with the system as actor; the rest is read through, only when used.
   const system = Object.create(ctx, { actor: { value: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'System' } } }) as ServiceContext
-  const current = await listPublicPages(system)
+  const current = await publicAddresses(system, languagesOf(await readSiteSettings(ctx.db)))
   const live = new Set(current.map(page => page.path))
   let changed = false
   await ctx.db.transaction(async (tx) => {
@@ -33,7 +33,7 @@ export async function followPublicPaths(ctx: ServiceContext): Promise<void> {
       if (before === undefined || live.has(before)) continue
       const [existing] = await tx.select().from(tables.redirects).where(and(eq(tables.redirects.fromPath, before), eq(tables.redirects.toPath, page.path)))
       if (existing) continue
-      const isPage = !!(await tx.select({ id: tables.pages.id }).from(tables.pages).where(eq(tables.pages.id, page.id))).length
+      const isPage = page.collection === 'pages'
       const redirect = await putRedirect(tx, ctx, { from: before, to: page.path, status: 301, source: isPage ? 'page' : 'item', note: page.title })
       await recordAudit(tx, ctx, { action: 'redirects.manage', targetType: 'redirect', targetId: redirect.id, summary: `Redirected ${before} to ${page.path} (${isPage ? 'page' : 'item'} moved)`, meta: { [isPage ? 'pageId' : 'itemId']: page.id } })
       changed = true
@@ -50,7 +50,8 @@ export async function followPublicPaths(ctx: ServiceContext): Promise<void> {
   if (changed) ctx.deploy.request('Redirects for moved pages', ctx.actor?.id)
 }
 
-// An item page whose slug changed redirects from its old address (decision 0021): entries says it published.
+// An entry with an address moved when its slug changed (decision 0021): entries says it published. Pages follow
+// their renames in the pages service first, then call this themselves.
 onCoreEvent('entry.published', async (ctx, { collection }) => {
-  if (getCollection(collection)?.itemPages) await followPublicPaths(ctx)
+  if (collection !== 'pages' && hasAddresses(collection)) await followPublicPaths(ctx)
 })
