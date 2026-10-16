@@ -74,6 +74,8 @@ export interface Runtime {
    * so a change made on another process is followed.
    */
   siteOrigin(): Promise<string>
+  /** The preview server's origin, from the Preview address setting (decision 0047), or '' without one; same cache. */
+  previewOrigin(): Promise<string>
   /** Hook runner that waits for the plugins to load. */
   hooks: HookRunner
   /** Flushes pending work and closes connections (graceful shutdown). */
@@ -110,16 +112,21 @@ export function createRuntime(config: Config): Runtime {
   let sandbox: SandboxHost | undefined
   let uploadedVersion: string | undefined
   let uploadedRows: Awaited<ReturnType<typeof listUploadedPluginRows>> = []
-  let site: { origin: string, at: number } | undefined
+  let site: { origin: string, preview: string, at: number } | undefined
+  async function addresses() {
+    if (!site || Date.now() - site.at > 10_000) {
+      const settings = await readSiteSettings(db)
+      site = { origin: new URL(settings.siteUrl).origin, preview: settings.previewUrl ? new URL(settings.previewUrl).origin : '', at: Date.now() }
+    }
+    return site
+  }
   const onHookError = (plugin: string, hook: string, error: unknown) => console.error(`[plugins] ${plugin} hook ${hook} failed`, error)
 
   const runtime: Runtime = {
     config,
     db,
-    async siteOrigin() {
-      if (!site || Date.now() - site.at > 10_000) site = { origin: new URL((await readSiteSettings(db)).siteUrl).origin, at: Date.now() }
-      return site.origin
-    },
+    siteOrigin: async () => (await addresses()).origin,
+    previewOrigin: async () => (await addresses()).preview,
     get auth() {
       auth ??= createEditorAuth({ db, secret: config.APP_SECRET, baseURL: config.PUBLIC_URL })
       return auth

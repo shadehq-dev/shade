@@ -11,21 +11,6 @@ let known: readonly string[] = []
 let on = new Set<string>()
 /** The foundation services each plugin of the catalog needs (decision 0012), set by the plugin loader. */
 let services = new Map<string, readonly string[]>()
-/** Whether the instance has its own website (decision 0042); until set, it does. */
-let ownSite = true
-
-/**
- * What only serves SHADE's own website (decision 0042): off like a plugin while the instance has none. Actions by
- * prefix, collections by slug.
- */
-const SITE_ONLY_ACTIONS = ['theme.', 'redirects.', 'collections.navigation.', 'collections.footer.']
-const SITE_ONLY_COLLECTIONS = ['navigation', 'footer']
-
-/** Sets whether the instance has its own website. */
-export function setOwnSite(value: boolean): void {
-  ownSite = value
-}
-
 /** Sets the known plugin names and the ones that are on. */
 export function setPluginSwitch(names: readonly string[], enabled: Iterable<string>): void {
   known = [...names]
@@ -50,12 +35,8 @@ export function pluginOf(id: string): string | undefined {
   return known.filter(name => id.startsWith(`${name}-`)).sort((a, b) => b.length - a.length)[0]
 }
 
-/**
- * False when `id` (see `pluginOf`) belongs to a plugin that is off, or only serves the own website while the
- * instance has none (decision 0042).
- */
+/** False when `id` (see `pluginOf`) belongs to a plugin that is off. */
 export function isAvailable(id: string): boolean {
-  if (!ownSite && (SITE_ONLY_ACTIONS.some(prefix => id.startsWith(prefix)) || SITE_ONLY_COLLECTIONS.includes(id))) return false
   const plugin = pluginOf(id)
   return !plugin || on.has(plugin)
 }

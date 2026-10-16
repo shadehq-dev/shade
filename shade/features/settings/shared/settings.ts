@@ -68,10 +68,10 @@ export const SiteSettings = z.object({
    */
   timeZone: TimeZone.default('Europe/Amsterdam'),
   /**
-   * Whether this instance has its own (Astro) website (decision 0042). Off: the theme, the layout, redirects, the
-   * editor's preview and the site's deploy webhook are switched off; content, the API and other frontends stay.
+   * Where the site's preview server answers (decision 0047): `<previewUrl>/preview?token=…` and the layout and
+   * fragment previews, framed by the editor. Without trailing slash. `null`: no live preview in the editor.
    */
-  ownSite: z.boolean().default(true)
+  previewUrl: z.url({ protocol: /^https?$/ }).regex(/[^/]$/, 'No trailing slash').nullable().default(null)
 })
 export type SiteSettings = z.infer<typeof SiteSettings>
 
@@ -96,7 +96,8 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   deployWebhookUrl: null,
   translations: {},
   timeZone: 'Europe/Amsterdam',
-  ownSite: true
+  // `astro dev` and the site runner serve the preview next to the site.
+  previewUrl: 'http://localhost:4321'
 }
 
 export const DeployStatus = z.enum(['pending', 'sent', 'failed'])

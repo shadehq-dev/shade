@@ -116,7 +116,7 @@ export type PreviewTokenPayload = z.infer<typeof PreviewTokenPayload>
 
 export const PreviewLink = z.object({
   token: z.string(),
-  /** `${siteUrl}/preview?token=…` */
+  /** `${previewUrl}/preview?token=…` */
   url: z.url(),
   expiresAt: Timestamp
 })

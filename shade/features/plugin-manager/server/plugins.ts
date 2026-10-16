@@ -6,9 +6,8 @@ import { conflict, fromZodError, notFound, parseInput, unauthorized } from '../.
 import { assertCan } from '../../../platform/permissions'
 import { installedPlugins } from '../../../platform/plugins/loader'
 import type { ShadePlugin } from '../../../platform/plugins/define'
-import { setOwnSite, setPluginSwitch } from '../../../platform/plugins/switch'
+import { setPluginSwitch } from '../../../platform/plugins/switch'
 import { openSealed } from '../../../platform/vault'
-import { readSiteSettings } from '../../settings/server/settings'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { buildEntrySchema, getCollection, type CollectionConfig } from '../../entries/shared'
 import { resolveModel } from '../../entries/server/model'
@@ -45,15 +44,13 @@ async function rows(db: DbOrTx): Promise<Map<string, PluginRow>> {
 export async function refreshPluginSwitch(db: DbOrTx): Promise<void> {
   const enabled = [...(await rows(db)).values()].filter(row => row.enabled).map(row => row.name)
   setPluginSwitch(installedPlugins().map(plugin => plugin.name), enabled)
-  // Whether the instance has its own website switches the site-only features the same way (decision 0042).
-  setOwnSite((await readSiteSettings(db)).ownSite)
 }
 
-/** What the admin switches on and off: the plugins that are on, and whether there is an own website. Any signed-in user. */
-export async function getSwitches(ctx: ServiceContext): Promise<{ known: string[], plugins: string[], ownSite: boolean }> {
+/** What the admin switches on and off: the installed plugins and the ones that are on. Any signed-in user. */
+export async function getSwitches(ctx: ServiceContext): Promise<{ known: string[], plugins: string[] }> {
   // Every installed plugin, whatever kind (a package, a development folder, an uploaded one): the admin's switch
   // knows them all, so a plugin that is off is off there too (cleanup step 6).
-  return { known: installedPlugins().map(plugin => plugin.name), plugins: await listEnabledPlugins(ctx), ownSite: (await readSiteSettings(ctx.db)).ownSite }
+  return { known: installedPlugins().map(plugin => plugin.name), plugins: await listEnabledPlugins(ctx) }
 }
 
 const secretNames = (plugin: ShadePlugin) => new Set(plugin.settings?.secrets ?? [])
