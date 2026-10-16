@@ -13,6 +13,7 @@ import { isUniqueViolation, likePattern, normalizeUuid, pageOf, toIso, toIsoOrNu
 import { recordAudit } from '../../audit/server/audit'
 import { isEmailConfigured } from '../../email/server/email'
 import { sendInvitation } from './password-links'
+import { credential, setPasswordOf } from './passwords'
 import { getCollection } from '../../entries/shared'
 
 /** API tokens record `last_used_at` at most this often. */
@@ -101,7 +102,6 @@ async function checkCustomRole(db: DbOrTx, role: string, key: string): Promise<v
 }
 
 /** The password sign-in account of a user (Better Auth's `credential` provider). */
-const credential = (userId: string) => and(eq(tables.authAccounts.userId, userId), eq(tables.authAccounts.providerId, 'credential'))
 
 /** The API shape of a user, read again after Better Auth changed it. */
 async function loadUser(ctx: ServiceContext, userId: string): Promise<User> {
@@ -508,17 +508,6 @@ export async function updateUser(ctx: ServiceContext, id: string, input: UpdateU
     if (isUniqueViolation(error, 'users_email_unique')) throw duplicateEmail()
     throw error
   }
-}
-
-/**
- * Sets a user's password without asking for the current one (an admin's "Set password", an emailed link): stores
- * the hash as Better Auth's credential and ends every session of the user. Callers check who may do this.
- */
-export async function setPasswordOf(tx: DbOrTx, userId: string, newPassword: string): Promise<void> {
-  const passwordHash = await hashPassword(newPassword)
-  const updated = await tx.update(tables.authAccounts).set({ password: passwordHash, updatedAt: new Date() }).where(credential(userId)).returning({ id: tables.authAccounts.id })
-  if (!updated.length) await tx.insert(tables.authAccounts).values({ accountId: userId, providerId: 'credential', userId, password: passwordHash })
-  await tx.delete(tables.authSessions).where(eq(tables.authSessions.userId, userId))
 }
 
 /**

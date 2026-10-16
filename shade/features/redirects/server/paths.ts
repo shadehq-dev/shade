@@ -4,6 +4,8 @@ import { tables } from '../../../platform/db'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { listPublicPages } from '../../publishing/server/public'
 import { clearRedirect, putRedirect } from './redirects'
+import { onCoreEvent } from '../../../platform/events'
+import { getCollection } from '../../entries/shared'
 
 /*
  * Moved addresses (decision 0012). The CMS remembers where every page and item page was last public, per
@@ -47,3 +49,8 @@ export async function followPublicPaths(ctx: ServiceContext): Promise<void> {
   })
   if (changed) ctx.deploy.request('Redirects for moved pages', ctx.actor?.id)
 }
+
+// An item page whose slug changed redirects from its old address (decision 0021): entries says it published.
+onCoreEvent('entry.published', async (ctx, { collection }) => {
+  if (getCollection(collection)?.itemPages) await followPublicPaths(ctx)
+})

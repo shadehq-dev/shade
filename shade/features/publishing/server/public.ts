@@ -5,7 +5,7 @@ import type { ServiceContext } from '../../../platform/context'
 import { tables, type DbOrTx } from '../../../platform/db'
 import { notFound, unauthorized, validation } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
-import { normalizeUuid, toIso } from '../../../platform/service-helpers'
+import { toIso } from '../../../platform/service-helpers'
 import { findMediaReferences, findPageLinks } from '../../../fields/blocks/server'
 import { bindTemplate } from '../../../blocks/render'
 import { withoutUnavailableBlocks } from '../../../blocks/tree/utils'
@@ -13,12 +13,14 @@ import { listBlocks } from '../../../blocks/registry'
 import { isAvailable } from '../../../platform/plugins/switch'
 import type { PublicEntry } from '../../entries/shared/entries'
 import { getPublicEntry, listPublicEntries, uncheckedEntries } from '../../entries/server/collections'
+import { setPagePaths } from '../../entries/server'
 import { applyTranslation } from '../../entries/server/translations'
 import { getCollection } from '../../entries/shared'
 import { getPublishedLayout } from '../../layout/server/layout'
 import { settingsIn, type SiteSettings } from '../../settings/shared/settings'
-import { getTheme, readClientCss, readSiteSettings } from '../../settings/server/settings'
-import type { PreviewLink, PublicMedia, PublicPage, PublicPageSummary, PublicSiteData } from '../shared/public'
+import { getTheme, publicLanguage, readClientCss, readSiteSettings } from '../../settings/server/settings'
+import { getPublicMedia, publicMediaById } from '../../media/server'
+import type { PreviewLink, PublicPage, PublicPageSummary, PublicSiteData } from '../shared/public'
 import { itemTemplates, languagesOf, pathOf, type ItemTemplate, type Languages } from './items'
 import { isAnalyticsOn } from '../../analytics/server/analytics'
 import { publicConsentCategories } from '../../consent/server/consent'
@@ -101,17 +103,6 @@ function publicLocale(languages: Languages, locale: string | undefined): string 
   return locale
 }
 
-/**
- * For other services' public reads (collection entries): the language to read in, `undefined` for the default;
- * NOT_FOUND for hidden or unknown codes.
- */
-export async function publicLanguage(db: DbOrTx, locale: string | undefined): Promise<string | undefined> {
-  if (!locale) return undefined
-  const languages = languagesOf(await readSiteSettings(db))
-  const code = publicLocale(languages, locale)
-  return code === languages.default ? undefined : code
-}
-
 /** The public path of each page in a language, by id; pages that are not public there are left out. */
 export async function publicPagePaths(db: DbOrTx, ids: string[], locale?: string): Promise<Map<string, string>> {
   if (!ids.length) return new Map()
@@ -126,36 +117,8 @@ export async function publicPagePaths(db: DbOrTx, ids: string[], locale?: string
 
 // ─── media ───────────────────────────────────────────────────────────────────────────────────────
 
-async function mediaById(ctx: ServiceContext, ids: string[], locale: string, languages: Languages): Promise<Record<string, PublicMedia>> {
-  const keys = [...new Set(ids.map(id => normalizeUuid(id)).filter((id): id is string => !!id))].slice(0, 500)
-  if (!keys.length) return {}
-  const rows = await ctx.db.select().from(tables.media).where(inArray(tables.media.id, keys))
-  const alts = locale === languages.default
-    ? []
-    : await ctx.db.select().from(tables.mediaLocales).where(and(inArray(tables.mediaLocales.parentId, keys), eq(tables.mediaLocales.locale, locale)))
-  const altOf = new Map(alts.map(row => [row.parentId, row.alt]))
-  return Object.fromEntries(rows.map(row => [row.id, {
-    id: row.id,
-    url: ctx.storage.url(row.storageKey),
-    mime: row.mime,
-    size: row.size,
-    width: row.width,
-    height: row.height,
-    // Alt text in the language, falling back to the default language's.
-    alt: altOf.get(row.id) || row.alt,
-    focal: row.focal ?? null,
-    variants: row.variants.map(variant => ({ width: variant.width, height: variant.height, format: variant.format, url: ctx.storage.url(variant.storageKey) }))
-  } satisfies PublicMedia]))
-}
-
-/** Media by ids (max 100; unknown ids omitted), alt text in `locale`. Permission: `media.read`. */
-export async function getPublicMedia(ctx: ServiceContext, ids: string[], locale?: string): Promise<PublicMedia[]> {
-  assertCan(ctx.actor, 'media.read')
-  if (ids.length > 100) throw validation('Invalid input', [{ path: 'ids', message: 'At most 100 ids' }])
-  const languages = languagesOf(await readSiteSettings(ctx.db))
-  const byId = await mediaById(ctx, ids, publicLocale(languages, locale), languages)
-  return ids.flatMap(id => byId[id] ? [byId[id]] : [])
-}
+// Public media and the language check live with media and settings; re-exported for the API's public routes.
+export { getPublicMedia, publicLanguage }
 
 // ─── site ────────────────────────────────────────────────────────────────────────────────────────
 
@@ -331,7 +294,7 @@ async function resolvePage(ctx: ServiceContext, settings: SiteSettings, index: P
   const imageId = seo.image?.mediaId ?? settings.defaultSeo.image?.mediaId ?? null
   const media = {
     ...item?.media,
-    ...await mediaById(ctx, [...findMediaReferences(content).map(ref => ref.mediaId), ...(imageId ? [imageId] : [])], locale, index.languages)
+    ...await publicMediaById(ctx, [...findMediaReferences(content).map(ref => ref.mediaId), ...(imageId ? [imageId] : [])], locale === index.languages.default ? undefined : locale)
   }
   const alternates: Record<string, string> = {}
   for (const code of [index.languages.default, ...index.languages.visible]) {
@@ -473,3 +436,6 @@ export async function createThemePreviewLink(ctx: ServiceContext, secret: string
   if (!latest) throw notFound('Create a page first to preview the theme')
   return createPreviewLink(ctx, latest.id, undefined, secret)
 }
+
+// Entries' public reads resolve page links to their paths here (decision 0048: publishing registers, entries asks).
+setPagePaths(publicPagePaths)

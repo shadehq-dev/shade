@@ -116,3 +116,24 @@ export const MediaUsage = z.object({
   locations: z.array(z.string())
 })
 export type MediaUsage = z.infer<typeof MediaUsage>
+
+/** Media as the public read API serves it: absolute URLs, alt text in the page's language. */
+export const PublicMedia = z.object({
+  id: Id,
+  /** Absolute URL of the original. */
+  url: z.url(),
+  mime: z.string(),
+  /** Bytes (documents show it next to their link). */
+  size: z.number().int().optional(),
+  width: z.number().int(),
+  height: z.number().int(),
+  alt: z.string(),
+  focal: FocalPoint.nullable(),
+  variants: z.array(z.object({
+    width: z.number().int(),
+    height: z.number().int(),
+    format: VariantFormat,
+    url: z.url()
+  }))
+})
+export type PublicMedia = z.infer<typeof PublicMedia>

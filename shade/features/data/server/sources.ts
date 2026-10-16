@@ -13,6 +13,7 @@ import type { BlockNode } from '../../../blocks/types'
 import type { ValidationIssue } from '../../../platform/common'
 import type { EntryFilter } from '../../entries/shared/entries'
 import { DataSourceName, MAX_ITEMS, itemFieldsOf, type DataItem, type DataSourceInfo, type ItemField } from '../shared/sources'
+import { setDataBlockChecks } from '../../entries/server'
 
 /*
  * The data source registry (decision 0013). Sources return published content only, with validated and capped
@@ -265,3 +266,6 @@ export function dataBlockIssues(tree: readonly BlockNode[], base: string): Valid
   visit(tree, base)
   return issues
 }
+
+// Entries validates blocks fields with these (decision 0048: data registers, entries asks).
+setDataBlockChecks({ sourceFields: dataSourceFields, issues: dataBlockIssues })

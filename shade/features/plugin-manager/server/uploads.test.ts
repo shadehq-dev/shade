@@ -10,8 +10,8 @@ import { catalogPlugins, definePlugin, isUploadedPlugin, loadPlugins, setPluginS
 import { createVault } from '../../../platform/vault'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { PluginFile } from '../shared/uploads'
-import { listPlugins, refreshPluginSwitch, setPluginEnabled, updatePluginSettings } from './plugins'
-import { uninstallPlugin } from './turn-off'
+import { listPlugins, refreshPluginSwitch, updatePluginSettings } from './plugins'
+import { setPluginEnabled, uninstallPlugin } from './turn-off'
 import {
   checkPluginFile,
   exportUploadedPluginData,

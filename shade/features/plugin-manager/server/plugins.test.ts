@@ -9,7 +9,8 @@ import { can, resetPermissions } from '../../../platform/permissions'
 import { definePlugin, isPluginOn, loadPlugins, setPluginSwitch } from '../../../platform/plugins'
 import { createVault } from '../../../platform/vault'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
-import { getPluginSettings, listEnabledPlugins, listPlugins, refreshPluginSwitch, setPluginEnabled, updatePluginSettings } from './plugins'
+import { getPluginSettings, listEnabledPlugins, listPlugins, refreshPluginSwitch, updatePluginSettings } from './plugins'
+import { setPluginEnabled } from './turn-off'
 
 const billing = definePlugin({
   name: 'billing',

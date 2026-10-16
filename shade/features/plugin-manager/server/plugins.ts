@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm'
+import { and, eq, inArray, sql } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { ServiceContext } from '../../../platform/context'
 import { tables, type DbOrTx } from '../../../platform/db'
@@ -13,9 +13,8 @@ import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { buildEntrySchema, getCollection, type CollectionConfig } from '../../entries/shared'
 import { resolveModel } from '../../entries/server/model'
 import type { FieldDescriptor } from '../../entries/shared/fields'
-import { SetPluginEnabledInput, UpdatePluginSettingsInput, type PluginInfo } from '../shared/plugins'
+import { UpdatePluginSettingsInput, type PluginInfo } from '../shared/plugins'
 import type { UploadedPluginInfo } from '../shared/uploads'
-import { turnOffPlugin } from './turn-off'
 import { isEmailConfigured } from '../../email/server/email'
 import { deliverMissedPaymentStatuses, isPaymentsConfigured } from '../../payments/server/payments'
 
@@ -116,24 +115,10 @@ export async function listEnabledPlugins(ctx: ServiceContext): Promise<string[]>
   return [...(await rows(ctx.db)).values()].filter(row => row.enabled && catalogPlugins().some(plugin => plugin.name === row.name)).map(row => row.name)
 }
 
-/**
- * Switches a plugin on or off.
- * - Permission: `plugins.manage`. NOT_FOUND for names outside the catalog.
- * - On: CONFLICT while it needs setup, or while a plugin it requires is off.
- * - Off goes through the guided turn-off (`turnOffPlugin`, blocks kept and hidden): it refuses when the plugin
- *   holds data, which needs the typed confirmation.
- */
-export async function setPluginEnabled(ctx: ServiceContext, name: string, input: z.input<typeof SetPluginEnabledInput>): Promise<PluginInfo> {
-  assertCan(ctx.actor, 'plugins.manage')
-  const { enabled } = parseInput(SetPluginEnabledInput, input)
+/** A plugin as the Plugins screen shows it. NOT_FOUND for names outside the catalog. */
+export async function pluginInfo(db: DbOrTx, name: string): Promise<PluginInfo> {
   const plugin = pluginNamed(name)
-  // Switching an uploaded plugin on again clears why the sandbox stopped it (decision 0040).
-  if (enabled) {
-    await switchPlugin(ctx, name, true, undefined, async (tx) => {
-      await tx.update(tables.uploadedPlugins).set({ stoppedReason: null }).where(and(eq(tables.uploadedPlugins.name, name), isNotNull(tables.uploadedPlugins.stoppedReason)))
-    })
-  } else await turnOffPlugin(ctx, name, { blocks: 'hide' })
-  return infoOf(plugin, await rows(ctx.db), await holdsData(ctx.db, plugin), await readyServices(ctx.db))
+  return infoOf(plugin, await rows(db), await holdsData(db, plugin), await readyServices(db))
 }
 
 /**

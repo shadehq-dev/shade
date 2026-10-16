@@ -10,7 +10,7 @@ import { isEmailConfigured, sendEmail } from '../../email/server/email'
 import { readSiteSettings } from '../../settings/server/settings'
 import { ConfirmEmailChangeInput, ForgotPasswordInput, RequestEmailChangeInput, ResetPasswordInput } from '../shared/auth'
 import { verifyPassword } from './crypto'
-import { setPasswordOf } from './users'
+import { setPasswordOf } from './passwords'
 
 /*
  * Links for editors. Password links (known issue 3.5): "forgot your password" and invitations. Both email a one-time link to
