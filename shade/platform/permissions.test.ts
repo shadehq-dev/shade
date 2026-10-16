@@ -3,6 +3,7 @@ import { CORE_ACTIONS, type Action } from './actions'
 import { afterEach, describe, expect, it } from 'vitest'
 import { assertCan, can, registerActions, registerCollectionActions, resetPermissions, ROLE_PERMISSIONS } from './permissions'
 import { ShadeError } from './errors'
+import { builtinCollections } from '../features/entries/shared'
 
 const actor = (role: Actor['role']): Actor => ({ id: '00000000-0000-4000-8000-000000000000', role, name: role })
 
@@ -24,9 +25,16 @@ describe('ai role', () => {
     }
   )
 
-  it('can read and draft pages', () => {
-    expect(can(ai, 'pages.read')).toBe(true)
-    expect(can(ai, 'pages.update')).toBe(true)
+  it('can read the site and draft pages, like any collection that grants it (cleanup step 4)', () => {
+    expect(can(ai, 'site.read')).toBe(true)
+    registerCollectionActions(builtinCollections)
+    try {
+      expect(can(ai, 'collections.pages.read' as Action)).toBe(true)
+      expect(can(ai, 'collections.pages.update' as Action)).toBe(true)
+      expect(can(ai, 'collections.pages.publish' as Action)).toBe(false)
+    } finally {
+      resetPermissions()
+    }
   })
 })
 
@@ -41,9 +49,14 @@ describe('editor role', () => {
   )
 
   it('can publish and delete content', () => {
-    expect(can(editor, 'pages.publish')).toBe(true)
-    expect(can(editor, 'pages.delete')).toBe(true)
-    expect(can(editor, 'media.delete')).toBe(true)
+    registerCollectionActions(builtinCollections)
+    try {
+      expect(can(editor, 'collections.pages.publish' as Action)).toBe(true)
+      expect(can(editor, 'collections.pages.delete' as Action)).toBe(true)
+      expect(can(editor, 'media.delete')).toBe(true)
+    } finally {
+      resetPermissions()
+    }
   })
 })
 
@@ -56,7 +69,7 @@ describe('data tokens (decision 0041)', () => {
       expect(can(writer, 'collections.posts.update' as Action)).toBe(true)
       expect(can(writer, 'collections.posts.publish' as Action)).toBe(true)
       expect(can(writer, 'collections.forms.read' as Action)).toBe(false)
-      expect(can(writer, 'pages.read')).toBe(false)
+      expect(can(writer, 'site.read')).toBe(false)
       expect(can(writer, 'media.upload')).toBe(false)
       // An admin's token with a read grant reads that collection and nothing more.
       expect(can(reader, 'collections.posts.read' as Action)).toBe(true)
@@ -99,16 +112,16 @@ describe('read tokens', () => {
 
 describe('assertCan', () => {
   it('throws UNAUTHORIZED for anonymous callers', () => {
-    expect(() => assertCan(null, 'pages.read')).toThrow(expect.objectContaining({ code: 'UNAUTHORIZED' }))
+    expect(() => assertCan(null, 'site.read')).toThrow(expect.objectContaining({ code: 'UNAUTHORIZED' }))
   })
 
   it('throws FORBIDDEN when the role lacks the action', () => {
-    expect(() => assertCan(actor('ai'), 'pages.publish')).toThrow(ShadeError)
-    expect(() => assertCan(actor('ai'), 'pages.publish')).toThrow(expect.objectContaining({ code: 'FORBIDDEN' }))
+    expect(() => assertCan(actor('ai'), 'media.delete')).toThrow(ShadeError)
+    expect(() => assertCan(actor('ai'), 'media.delete')).toThrow(expect.objectContaining({ code: 'FORBIDDEN' }))
   })
 
   it('passes silently when allowed', () => {
-    expect(() => assertCan(actor('editor'), 'pages.publish')).not.toThrow()
+    expect(() => assertCan(actor('editor'), 'media.delete')).not.toThrow()
   })
 })
 

@@ -29,7 +29,7 @@ const userIdOf = (ctx: ServiceContext) => (ctx.actor && ctx.actor.id !== SYSTEM_
 
 const actionFor = (target: ScheduleTarget, verb: 'publish' | 'read'): Action => {
   if (target.type === 'release') return verb === 'read' ? 'releases.read' : 'releases.manage'
-  return (target.type === 'page' ? `pages.${verb}` : `collections.${target.collection}.${verb}`) as Action
+  return `collections.${target.type === 'page' ? 'pages' : target.collection}.${verb}` as Action
 }
 
 const targetOf = (row: Pick<Row, 'targetType' | 'collection' | 'targetId'>): ScheduleTarget => {
@@ -53,7 +53,7 @@ async function checkTarget(ctx: ServiceContext, target: ScheduleTarget, action: 
     return
   }
   if (target.type === 'page') {
-    assertCan(ctx.actor, 'pages.publish')
+    assertCan(ctx.actor, 'collections.pages.publish')
     await getPage(ctx, target.id)
     return
   }
@@ -88,7 +88,7 @@ function scheduleOf(row: Row, timeZone: string, names: ReadonlyMap<string, strin
 
 /**
  * Schedules a publish or unpublish (decision 0035).
- * - Permission: the publish permission of the page or entry (`pages.publish`, `collections.<slug>.publish`);
+ * - Permission: the publish permission of the page or entry (`collections.<slug>.publish`);
  *   NOT_FOUND when it does not exist; VALIDATION for a collection without drafts.
  * - The date and time are in the site's time zone; VALIDATION unless they lie in the future, at most a year ahead.
  * - Replaces a pending schedule of the same action for the same item (canceled, "Replaced").
@@ -143,7 +143,7 @@ export async function listSchedules(ctx: ServiceContext, query: z.input<typeof S
 
 /** Everything pending, soonest first, as far as the user may read it. Any signed-in user. */
 export async function listUpcomingSchedules(ctx: ServiceContext): Promise<Schedule[]> {
-  assertCan(ctx.actor, 'pages.read')
+  assertCan(ctx.actor, 'site.read')
   const t = tables.scheduledPublications
   const rows = (await ctx.db.select().from(t).where(eq(t.status, 'pending')).orderBy(asc(t.runAt)).limit(200))
     .filter(row => can(ctx.actor, actionFor(targetOf(row), 'read')))

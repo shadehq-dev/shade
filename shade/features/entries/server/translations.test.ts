@@ -71,17 +71,18 @@ describe.skipIf(!TEST_DATABASE_URL)('entries in other languages', () => {
     await expect(getEntry(admin(), 'pages', page.id, { locale: 'fr' })).rejects.toMatchObject({ code: 'VALIDATION' })
   })
 
-  it('lets editors save a page’s other languages through the pages service, not the collection routes (architecture review, bug 1)', async () => {
+  it('lets editors save a page’s other languages through the pages route and the collection route alike', async () => {
     const page = await createPage('Over ons', 'over-ons')
     const [user] = await test.db.insert(tables.users).values({ email: 'ed@example.org', name: 'Ed', role: 'editor' }).returning()
     const editor = Object.create(admin(), { actor: { value: { id: user!.id, role: 'editor', name: 'Ed' } } }) as ServiceContext
     const input = { data: { title: 'About us' }, baseVersionId: page.meta.latestVersionId, locale: 'en' }
-    await expect(saveEntry(editor, 'pages', page.id, input)).rejects.toMatchObject({ code: 'FORBIDDEN' })
     const en = await savePageLanguage(editor, page.id, input)
     expect(en.meta).toMatchObject({ locale: 'en' })
     expect((await getEntry(editor, 'pages', page.id, { locale: 'en' })).data).toMatchObject({ title: 'About us' })
-    // The conflict guard holds as in the collection route.
+    // The conflict guard holds on both routes.
     await expect(savePageLanguage(editor, page.id, input)).rejects.toMatchObject({ code: 'CONFLICT' })
+    const generic = await saveEntry(editor, 'pages', page.id, { ...input, data: { title: 'About' }, baseVersionId: en.meta.latestVersionId })
+    expect(generic.data).toMatchObject({ title: 'About' })
   })
 
   it('keeps the text of a removed language, so adding the language again brings it back', async () => {

@@ -11,7 +11,7 @@ describe('without an own website (decision 0042)', () => {
   })
 
   it('switches off what only serves the own website, like a plugin that is off', () => {
-    registerCollectionActions([{ slug: 'navigation' }, { slug: 'footer' }, { slug: 'posts' }] as never)
+    registerCollectionActions([{ slug: 'navigation' }, { slug: 'footer' }, { slug: 'posts' }, { slug: 'pages' }] as never)
     const admin = { role: 'admin' as const }
     expect(can(admin, 'theme.update')).toBe(true)
 
@@ -23,7 +23,7 @@ describe('without an own website (decision 0042)', () => {
     expect(can(admin, 'redirects.read')).toBe(false)
     expect(can(admin, 'collections.navigation.update' as Action)).toBe(false)
     // Content, media and the rest stay.
-    expect(can(admin, 'pages.publish')).toBe(true)
+    expect(can(admin, 'collections.pages.publish' as Action)).toBe(true)
     expect(can(admin, 'collections.posts.update' as Action)).toBe(true)
     expect(can(admin, 'media.upload')).toBe(true)
 

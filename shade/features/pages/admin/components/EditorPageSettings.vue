@@ -134,7 +134,7 @@ async function onSubmit(event: FormSubmitEvent<UpdatePageMetaInput>) {
     ref="form"
     :schema="UpdatePageMetaInput"
     :state="state"
-    :disabled="!can('pages.update')"
+    :disabled="!can('collections.pages.update')"
     class="flex flex-col gap-4"
     @submit="onSubmit"
   >

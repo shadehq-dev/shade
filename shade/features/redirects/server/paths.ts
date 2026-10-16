@@ -50,8 +50,8 @@ export async function followPublicPaths(ctx: ServiceContext): Promise<void> {
   if (changed) ctx.deploy.request('Redirects for moved pages', ctx.actor?.id)
 }
 
-// An entry with an address moved when its slug changed (decision 0021): entries says it published. Pages follow
-// their renames in the pages service first, then call this themselves.
+// A page or item page whose path changed redirects from its old address (decisions 0012, 0021): entries says it
+// published, whichever route published it.
 onCoreEvent('entry.published', async (ctx, { collection }) => {
-  if (collection !== 'pages' && hasAddresses(collection)) await followPublicPaths(ctx)
+  if (hasAddresses(collection)) await followPublicPaths(ctx)
 })

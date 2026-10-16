@@ -109,7 +109,7 @@ function rowActions(summary: PageSummary): DropdownMenuItem[] {
     {
       label: t('pages.list.actions.unpublish'),
       icon: 'i-lucide-eye-off',
-      disabled: !can('pages.publish') || summary.status !== 'published',
+      disabled: !can('collections.pages.publish') || summary.status !== 'published',
       onSelect: async () => {
         const ok = await confirm({
           title: t('pages.list.unpublish.confirmTitle', { title: summary.title }),
@@ -127,7 +127,7 @@ function rowActions(summary: PageSummary): DropdownMenuItem[] {
       label: t('common.actions.delete'),
       icon: 'i-lucide-trash',
       color: 'error',
-      disabled: !can('pages.delete'),
+      disabled: !can('collections.pages.delete'),
       onSelect: async () => {
         const ok = await confirm({
           title: t('pages.list.delete.confirmTitle', { title: summary.title }),
@@ -218,13 +218,13 @@ const bulkActions = computed<DropdownMenuItem[]>(() => [
   {
     label: t('pages.list.actions.publish'),
     icon: 'i-lucide-upload',
-    disabled: !can('pages.publish'),
+    disabled: !can('collections.pages.publish'),
     onSelect: () => bulk((done, total) => t('pages.list.bulk.published', { done, total }, total), publish, selected.value)
   },
   {
     label: t('pages.list.actions.unpublish'),
     icon: 'i-lucide-eye-off',
-    disabled: !can('pages.publish'),
+    disabled: !can('collections.pages.publish'),
     onSelect: async () => {
       const items = selected.value.filter(item => item.status === 'published')
       if (!items.length) {
@@ -241,7 +241,7 @@ const bulkActions = computed<DropdownMenuItem[]>(() => [
     label: t('common.actions.delete'),
     icon: 'i-lucide-trash',
     color: 'error',
-    disabled: !can('pages.delete'),
+    disabled: !can('collections.pages.delete'),
     onSelect: async () => {
       const items = selected.value
       const ok = await confirm({
@@ -267,7 +267,7 @@ const createOpen = ref(false)
         </template>
         <template #right>
           <UButton
-            v-if="can('pages.create')"
+            v-if="can('collections.pages.create')"
             :label="t('pages.list.newPage')"
             icon="i-lucide-plus"
             @click="createOpen = true"

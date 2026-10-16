@@ -94,7 +94,7 @@ describe.skipIf(!TEST_DATABASE_URL)('releases', () => {
 
   it('publishes nothing when one item cannot go live, and says which and why', async () => {
     // May publish pages, not posts.
-    await createCustomRole(system(), { key: 'page-publisher', name: 'Page publisher', actions: ['pages.read', 'pages.create', 'pages.update', 'pages.publish', 'collections.posts.read', 'releases.read', 'releases.manage'] })
+    await createCustomRole(system(), { key: 'page-publisher', name: 'Page publisher', actions: ['site.read', 'collections.pages.read', 'collections.pages.create', 'collections.pages.update', 'collections.pages.publish', 'collections.posts.read', 'releases.read', 'releases.manage'] })
     const pia = await createUser(system(), { email: 'pia@example.test', name: 'Pia', role: 'editor', customRole: 'page-publisher', password: 'a-long-enough-password' })
     const asPia = context({ id: pia.id, role: 'editor', name: 'Pia', customRole: 'page-publisher' })
     const page = await createPage(eva, { title: 'Opening', slug: 'opening' })

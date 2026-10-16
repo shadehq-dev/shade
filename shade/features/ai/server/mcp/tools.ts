@@ -82,7 +82,7 @@ function propsJsonSchema(type: string): unknown {
 export const listPagesTool = defineTool({
   name: 'list_pages',
   description: 'List pages with title, slug, status and whether they have unpublished changes. Use search to filter by title or slug.',
-  action: 'pages.read',
+  action: 'collections.pages.read',
   readOnly: true,
   input: ListQuery.pick({ search: true, page: true, perPage: true }).extend({ status: PageStatus.optional() }),
   handler: async (ctx, input) => {
@@ -103,7 +103,7 @@ export const listPagesTool = defineTool({
 export const getPageTool = defineTool({
   name: 'get_page',
   description: 'Get a page with its current draft content (block tree with ids, types, variants and props). Call this before editing a page. With `locale` (one of the site\'s other languages), the text is in that language and `untranslated` lists the paths that still show the default language\'s text.',
-  action: 'pages.read',
+  action: 'collections.pages.read',
   readOnly: true,
   input: z.object({ pageId: Id, locale: z.string().max(10).optional() }),
   handler: async (ctx, input) => {
@@ -133,7 +133,7 @@ const fieldInfo = (field: { name: string, kind: string, label: string, options?:
 export const listDataSourcesTool = defineTool({
   name: 'list_data_sources',
   description: 'List the data sources a List or Cards block can show (decision 0013): the name of each source (for `props.source`), its settings (for `props.parameters`) and the fields of its items (for `props.show` and bindings like `{ "bind": "title" }`).',
-  action: 'pages.read',
+  action: 'site.read',
   readOnly: true,
   input: z.object({}),
   handler: async (ctx) => {
@@ -151,7 +151,7 @@ export const listDataSourcesTool = defineTool({
 export const listBlockTypesTool = defineTool({
   name: 'list_block_types',
   description: 'List available block types with their fields, variants, default props and nesting rules. Use it to build valid props for add_block and update_block_props.',
-  action: 'pages.read',
+  action: 'site.read',
   readOnly: true,
   input: z.object({}),
   handler: async (ctx) => {
@@ -163,7 +163,7 @@ export const listBlockTypesTool = defineTool({
 export const getLayoutTool = defineTool({
   name: 'get_layout',
   description: 'Get the published navigation and footer, for context (read-only; the AI cannot edit the layout).',
-  action: 'pages.read',
+  action: 'site.read',
   readOnly: true,
   input: z.object({}),
   handler: async (ctx) => {
@@ -202,7 +202,7 @@ export const listMediaWithoutAltTextTool = defineTool({
 export const createDraftPageTool = defineTool({
   name: 'create_draft_page',
   description: 'Create a new unpublished page. A human must review and publish it. Slugs are lowercase words separated by dashes.',
-  action: 'pages.create',
+  action: 'collections.pages.create',
   readOnly: false,
   input: CreatePageInput.pick({ title: true, slug: true, content: true }),
   handler: async (ctx, input) => {
@@ -214,7 +214,7 @@ export const createDraftPageTool = defineTool({
 export const addBlockTool = defineTool({
   name: 'add_block',
   description: 'Add a block to a page draft. Props not given use the block defaults; they are validated against the block type (see list_block_types).',
-  action: 'pages.update',
+  action: 'collections.pages.update',
   readOnly: false,
   input: z.object({
     pageId: Id,
@@ -237,7 +237,7 @@ export const addBlockTool = defineTool({
 export const updateBlockPropsTool = defineTool({
   name: 'update_block_props',
   description: 'Change props of a block in a page draft. Only the given props change (shallow merge).',
-  action: 'pages.update',
+  action: 'collections.pages.update',
   readOnly: false,
   input: z.object({
     pageId: Id,
@@ -254,7 +254,7 @@ export const updateBlockPropsTool = defineTool({
 export const moveBlockTool = defineTool({
   name: 'move_block',
   description: 'Move a block (with its children) to another position in the same page draft.',
-  action: 'pages.update',
+  action: 'collections.pages.update',
   readOnly: false,
   input: z.object({
     pageId: Id,
@@ -271,7 +271,7 @@ export const moveBlockTool = defineTool({
 export const removeBlockFromDraftTool = defineTool({
   name: 'remove_block_from_draft',
   description: 'Remove a block (and its children) from a page draft. The published page is unaffected, and history keeps the old version.',
-  action: 'pages.update',
+  action: 'collections.pages.update',
   readOnly: false,
   input: z.object({
     pageId: Id,
@@ -303,7 +303,7 @@ export const setAltTextTool = defineTool({
 export const translateBlockTool = defineTool({
   name: 'translate_block',
   description: 'Translate the text of one block of a page draft into another of the site\'s languages. `props` holds the translated text props only (strings, and repeater items with their ids); other blocks and languages keep their translations. Read the page with get_page and `locale` first.',
-  action: 'pages.update',
+  action: 'collections.pages.update',
   readOnly: false,
   input: z.object({
     pageId: Id,
@@ -357,8 +357,8 @@ export const MCP_FORBIDDEN_ACTIONS: readonly Action[] = [
   'redirects.manage',
   'releases.read',
   'releases.manage',
-  'pages.publish',
-  'pages.delete',
+  'collections.pages.publish',
+  'collections.pages.delete',
   'media.upload',
   'media.delete',
   'theme.update',

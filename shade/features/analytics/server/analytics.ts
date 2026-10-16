@@ -108,10 +108,10 @@ export async function recordHit(ctx: ServiceContext, input: z.input<typeof Analy
 
 /**
  * Page views, visitors, top pages and referrers of the last 7, 30 or 90 days, of SHADE's own site or a registered
- * one (`site`). Permission `pages.read`. NOT_FOUND for an unknown site.
+ * one (`site`). Permission `site.read`. NOT_FOUND for an unknown site.
  */
 export async function getAnalytics(ctx: ServiceContext, query: z.input<typeof AnalyticsQuery>, now = new Date()): Promise<AnalyticsReport> {
-  assertCan(ctx.actor, 'pages.read')
+  assertCan(ctx.actor, 'site.read')
   const { days, site: siteId } = parseInput(AnalyticsQuery, query)
   const [registered] = siteId ? await ctx.db.select().from(tables.analyticsSites).where(eq(tables.analyticsSites.id, siteId)) : []
   if (siteId && !registered) throw notFound('Site not found')
@@ -169,9 +169,9 @@ function siteOf(row: SiteRow, publicUrl: string | undefined): AnalyticsSite {
   }
 }
 
-/** The sites whose page views SHADE counts besides its own. Permission `pages.read`. */
+/** The sites whose page views SHADE counts besides its own. Permission `site.read`. */
 export async function listAnalyticsSites(ctx: ServiceContext): Promise<AnalyticsSite[]> {
-  assertCan(ctx.actor, 'pages.read')
+  assertCan(ctx.actor, 'site.read')
   const rows = await ctx.db.select().from(tables.analyticsSites).orderBy(asc(tables.analyticsSites.name))
   return rows.map(row => siteOf(row, ctx.publicUrl))
 }

@@ -3,12 +3,11 @@
  * `ROLE_PERMISSIONS` in @shadecms/core maps roles to these.
  */
 export const CORE_ACTIONS = [
-  'pages.read',
-  'pages.create',
-  /** Edit metadata and save drafts. */
-  'pages.update',
-  'pages.publish',
-  'pages.delete',
+  /**
+   * Read the site's published content and its shared parts: layout, settings, languages, block types, data sources,
+   * analytics (read tokens, editors, the ai role). Pages themselves are `collections.pages.*` like any collection.
+   */
+  'site.read',
 
   'media.read',
   'media.upload',

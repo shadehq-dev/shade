@@ -9,6 +9,8 @@ import { builtinCollections, clearCollections, registerCollections } from '../..
 import { tables } from '../../../platform/db'
 import { createPage, deletePage, publishPage, unpublishPage, updatePageMeta } from '../../pages/server/pages'
 import { createRedirect, deleteRedirect, listPublicRedirects, listRedirects } from './redirects'
+// Moved addresses redirect through the moved-address check, which listens to entries (loaded by the API's core entry).
+import './paths'
 
 describe.skipIf(!TEST_DATABASE_URL)('redirects', () => {
   let test: TestDatabase

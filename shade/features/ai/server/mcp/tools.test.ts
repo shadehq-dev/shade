@@ -81,7 +81,7 @@ describe('MCP tool surface (static)', () => {
   })
 
   it('classifies every action as allowed or forbidden (new actions must be decided explicitly)', () => {
-    const readOnlyExtras = ['pages.read', 'media.read', 'theme.read'] // read-only, may be unused
+    const readOnlyExtras = ['site.read', 'media.read', 'theme.read'] // read-only, may be unused
     for (const action of CORE_ACTIONS) {
       const classified = MCP_ALLOWED_ACTIONS.has(action) || MCP_FORBIDDEN_ACTIONS.includes(action) || readOnlyExtras.includes(action)
       expect(classified, action).toBe(true)
@@ -118,11 +118,11 @@ describe('MCP server (creation)', () => {
   }
 
   it('refuses a tool with a forbidden action', () => {
-    expect(() => createMcpServer(unused, { tools: [tool('publish_page', 'pages.publish')] })).toThrow(/never allowed over MCP/)
+    expect(() => createMcpServer(unused, { tools: [tool('publish_page', 'collections.pages.publish' as never)] })).toThrow(/never allowed over MCP/)
   })
 
   it('refuses duplicate tool names', () => {
-    expect(() => createMcpServer(unused, { tools: [...MCP_TOOLS, tool('list_pages', 'pages.read')] })).toThrow(/registered twice/)
+    expect(() => createMcpServer(unused, { tools: [...MCP_TOOLS, tool('list_pages', 'site.read')] })).toThrow(/registered twice/)
   })
 })
 

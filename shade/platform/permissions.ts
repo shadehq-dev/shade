@@ -5,7 +5,7 @@ import { CORE_ACTIONS, type Action, type CoreAction, type PluginActionName } fro
 import { forbidden, unauthorized } from './errors'
 import { isAvailable } from './plugins/switch'
 
-const read = ['pages.read', 'media.read', 'theme.read'] as const satisfies readonly CoreAction[]
+const read = ['site.read', 'media.read', 'theme.read'] as const satisfies readonly CoreAction[]
 
 /**
  * What each role may do with core actions. Deny by default: an action missing here is refused.
@@ -21,10 +21,6 @@ export const ROLE_PERMISSIONS: Readonly<Record<Role, readonly CoreAction[]>> = {
   admin: CORE_ACTIONS,
   editor: [
     ...read,
-    'pages.create',
-    'pages.update',
-    'pages.publish',
-    'pages.delete',
     'media.upload',
     'media.update',
     'media.delete',
@@ -38,8 +34,6 @@ export const ROLE_PERMISSIONS: Readonly<Record<Role, readonly CoreAction[]>> = {
   ],
   ai: [
     ...read,
-    'pages.create',
-    'pages.update',
     'media.update'
   ]
 }

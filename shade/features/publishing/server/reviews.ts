@@ -11,7 +11,6 @@ import { getEntry, publishEntry } from '../../entries/server/collections'
 import { resolveModel } from '../../entries/server/model'
 import { titleOf } from '../../entries/server/refs'
 import { getCollection } from '../../entries/shared'
-import { getPage, publishPage } from '../../pages/server/pages'
 import { ApproveReviewInput, ReviewTargetQuery, SendBackReviewInput, SubmitReviewInput, type ReviewQueue, type ReviewRequest, type ReviewStatus } from '../shared/reviews'
 
 /*
@@ -24,14 +23,10 @@ type Row = typeof tables.reviewRequests.$inferSelect
 
 const userIdOf = (ctx: ServiceContext) => (ctx.actor && ctx.actor.id !== SYSTEM_ACTOR_ID ? ctx.actor.id : null)
 const actionOn = (collection: string, verb: 'read' | 'update' | 'publish') =>
-  (collection === 'pages' ? `pages.${verb}` : `collections.${collection}.${verb}`) as Action
+  `collections.${collection}.${verb}` as Action
 
 /** The item's title and versions now. NOT_FOUND when it is gone; VALIDATION for a collection without drafts. */
 async function stateOf(ctx: ServiceContext, collection: string, id: string): Promise<{ title: string, latest: string | null, published: string | null }> {
-  if (collection === 'pages') {
-    const page = await getPage(ctx, id)
-    return { title: page.title, latest: page.draft?.id ?? null, published: page.publishedVersionId }
-  }
   const config = getCollection(collection)
   if (!config) throw notFound('Collection not found')
   if (config.drafts === false) throw validation('Entries of this collection are live when saved: there is nothing to review')
@@ -69,7 +64,7 @@ async function requestOf(ctx: ServiceContext, row: Row, names: ReadonlyMap<strin
 
 /**
  * Submits the latest version of a page or entry for review.
- * - Permission: updating it (`pages.update`, `collections.<slug>.update`). NOT_FOUND; VALIDATION for a collection
+ * - Permission: updating it (`collections.<slug>.update`). NOT_FOUND; VALIDATION for a collection
  *   without drafts; CONFLICT when the latest version is already live (nothing to review).
  * - Replaces a pending request for the same item (superseded). Audit `reviews.submit`.
  */
@@ -111,8 +106,8 @@ export async function getReviewQueue(ctx: ServiceContext): Promise<ReviewQueue> 
     .filter(row => can(ctx.actor, actionOn(row.collection, 'publish')))
   const names = await namesOf(ctx, rows)
   const requests = await Promise.all(rows.map(row => requestOf(ctx, row, names)))
-  // The AI change list needs `pages.read`; a role that reviews only posts sees its requests without it.
-  const ai = can(ctx.actor, 'pages.read') ? (await listAiChanges(ctx, { pendingOnly: true, perPage: 100 })).items : []
+  // The AI change list needs `site.read`; a role that reviews only posts sees its requests without it.
+  const ai = can(ctx.actor, 'site.read') ? (await listAiChanges(ctx, { pendingOnly: true, perPage: 100 })).items : []
   return { requests, aiChanges: ai.filter(change => can(ctx.actor, actionOn(change.collection, 'publish'))) }
 }
 
@@ -140,8 +135,7 @@ export async function approveReview(ctx: ServiceContext, id: string, input: z.in
   const row = await pendingRow(ctx, id)
   assertCan(ctx.actor, actionOn(row.collection, 'publish'))
   const note = 'Approved review'
-  if (row.collection === 'pages') await publishPage(ctx, row.entryId, { versionId: row.versionId, note })
-  else await publishEntry(ctx, row.collection, row.entryId, { versionId: row.versionId, note })
+  await publishEntry(ctx, row.collection, row.entryId, { versionId: row.versionId, note })
   const [updated] = await ctx.db.transaction(async (tx) => {
     const changed = await tx.update(tables.reviewRequests).set({ status: 'approved', comment: comment || null, reviewedBy: userIdOf(ctx), decidedAt: new Date() })
       .where(and(eq(tables.reviewRequests.id, id), eq(tables.reviewRequests.status, 'pending'))).returning()

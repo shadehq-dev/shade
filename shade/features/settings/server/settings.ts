@@ -160,10 +160,10 @@ export async function getSettings(ctx: ServiceContext): Promise<SiteSettings> {
 
 /**
  * What every editor may know of the settings (decision 15): the site's name, URL and languages (`PublicSettings`,
- * no webhook, no SEO defaults), for "View on site" and the like. Permission `pages.read`.
+ * no webhook, no SEO defaults), for "View on site" and the like. Permission `site.read`.
  */
 export async function getPublicSettings(ctx: ServiceContext): Promise<PublicSettings> {
-  assertCan(ctx.actor, 'pages.read')
+  assertCan(ctx.actor, 'site.read')
   return PublicSettings.parse(await readSiteSettings(ctx.db))
 }
 
@@ -243,11 +243,11 @@ export async function readLanguages(db: DbOrTx): Promise<Languages> {
 }
 
 /**
- * The site's languages, for editors (language switch) and the site. Permission `pages.read`, which every role
+ * The site's languages, for editors (language switch) and the site. Permission `site.read`, which every role
  * has: unlike the other settings, languages are not admin-only.
  */
 export async function getLanguages(ctx: ServiceContext): Promise<Languages> {
-  assertCan(ctx.actor, 'pages.read')
+  assertCan(ctx.actor, 'site.read')
   const [row] = await ctx.db.select().from(tables.settings).where(eq(tables.settings.id, ROW_ID))
   return (row ? readSettings(row.values) : DEFAULT_SETTINGS).languages
 }

@@ -32,7 +32,7 @@ export { pathOf } from './addresses'
 
 /*
  * Read models for the public API (the site build and /preview). Callers are API tokens with the `read` scope,
- * whose user needs `pages.read`, `media.read` and `theme.read`. Never expose drafts here, except via a valid
+ * whose user needs `site.read`, `media.read` and `theme.read`. Never expose drafts here, except via a valid
  * signed preview token.
  *
  * Languages (decision 0015): the default language lives at `/<slug>`, every visible other language at
@@ -125,13 +125,13 @@ export { getPublicMedia, publicLanguage }
 
 /**
  * Settings, theme and the published layout (navigation, footer) in a language.
- * - Settings without `deployWebhookUrl`/`defaultSeo`, hidden languages left out. Permissions `pages.read`,
+ * - Settings without `deployWebhookUrl`/`defaultSeo`, hidden languages left out. Permissions `site.read`,
  *   `theme.read`.
  * - `links`: every page link in navigation and footer → its path in that language; links to pages that are not
  *   public there are omitted (the site then hides the link).
  */
 export async function getPublicSite(ctx: ServiceContext, locale?: string): Promise<PublicSiteData> {
-  assertCan(ctx.actor, 'pages.read')
+  assertCan(ctx.actor, 'site.read')
   const settings = await readSiteSettings(ctx.db)
   const languages = languagesOf(settings)
   const code = publicLocale(languages, locale)
@@ -192,10 +192,10 @@ function linksIn(index: PathIndex, values: unknown[], locale: string): Record<st
 
 /**
  * Every public address in every public language (the address sources, `addresses.ts`), for the site's paths and
- * the sitemap. Permission `pages.read`.
+ * the sitemap. Permission `site.read`.
  */
 export async function listPublicPages(ctx: ServiceContext): Promise<PublicPageSummary[]> {
-  assertCan(ctx.actor, 'pages.read')
+  assertCan(ctx.actor, 'site.read')
   const addresses = await publicAddresses(ctx, languagesOf(await readSiteSettings(ctx.db)))
   return addresses.map(({ collection: _collection, ...page }) => page)
 }
@@ -279,10 +279,10 @@ function asItem(entry: PublicEntry) {
 
 /**
  * A published page by its slug in a language (`""` = home), fully resolved for rendering. Permissions
- * `pages.read`, `media.read`. NOT_FOUND when no published page has that slug there.
+ * `site.read`, `media.read`. NOT_FOUND when no published page has that slug there.
  */
 export async function getPublicPage(ctx: ServiceContext, slug: string, locale?: string): Promise<PublicPage> {
-  assertCan(ctx.actor, 'pages.read')
+  assertCan(ctx.actor, 'site.read')
   assertCan(ctx.actor, 'media.read')
   const settings = await readSiteSettings(ctx.db)
   const languages = languagesOf(settings)
@@ -395,7 +395,7 @@ async function itemPathIn(ctx: ServiceContext, index: PathIndex, entry: PublicEn
  *   `getPublicPage` in the token's language (hidden languages too), with `seo.noindex` forced on.
  */
 export async function getPreviewPage(ctx: ServiceContext, token: string, secret: string): Promise<PublicPage> {
-  assertCan(ctx.actor, 'pages.read')
+  assertCan(ctx.actor, 'site.read')
   const payload = verifyPreviewToken(secret, token)
   if (!payload) throw unauthorized('Preview link expired')
   const settings = await readSiteSettings(ctx.db)
@@ -417,13 +417,13 @@ export async function getPreviewPage(ctx: ServiceContext, token: string, secret:
 
 /**
  * A preview link for the admin's "Preview" button.
- * - Permission: `pages.read`. NOT_FOUND for an unknown page or a version of another page.
+ * - Permission: `site.read`. NOT_FOUND for an unknown page or a version of another page.
  * - Version: `versionId`, or the page's latest version (VALIDATION "Save a draft first" when none).
  * - `locale`: one of the site's languages (VALIDATION otherwise); the default when missing.
  * - url = `${siteUrl}/preview?token=…`. No audit entry (read-only).
  */
 export async function createPreviewLink(ctx: ServiceContext, pageId: string, versionId: string | undefined, secret: string, locale?: string): Promise<PreviewLink> {
-  assertCan(ctx.actor, 'pages.read')
+  assertCan(ctx.actor, 'site.read')
   const settings = await readSiteSettings(ctx.db)
   if (locale && locale !== settings.languages.default && !settings.languages.others.some(other => other.code === locale)) {
     throw validation('Invalid input', [{ path: 'locale', message: `"${locale}" is not one of the site's languages` }])
@@ -439,14 +439,14 @@ export async function createPreviewLink(ctx: ServiceContext, pageId: string, ver
 
 /**
  * A preview link for the theme editor: the home page (or else the most recently changed page) as it is now, in
- * the default language. Permissions `theme.read`, `pages.read`. NOT_FOUND when the site has no pages yet.
+ * the default language. Permissions `theme.read`, `site.read`. NOT_FOUND when the site has no pages yet.
  */
 /**
  * A preview link to the home page in `locale`, for the header and footer editors' live preview (decision 0008).
- * NOT_FOUND when there is no home page yet. Permission: `pages.read`.
+ * NOT_FOUND when there is no home page yet. Permission: `site.read`.
  */
 export async function createLayoutPreviewLink(ctx: ServiceContext, secret: string, locale?: string): Promise<PreviewLink> {
-  assertCan(ctx.actor, 'pages.read')
+  assertCan(ctx.actor, 'site.read')
   const [home] = await ctx.db.select({ id: tables.pages.id }).from(tables.pages).where(eq(tables.pages.slug, '')).limit(1)
   if (!home) throw notFound('There is no home page yet to show the header and footer on')
   return createPreviewLink(ctx, home.id, undefined, secret, locale)
@@ -454,7 +454,7 @@ export async function createLayoutPreviewLink(ctx: ServiceContext, secret: strin
 
 export async function createThemePreviewLink(ctx: ServiceContext, secret: string): Promise<PreviewLink> {
   assertCan(ctx.actor, 'theme.read')
-  assertCan(ctx.actor, 'pages.read')
+  assertCan(ctx.actor, 'site.read')
   const [home] = await ctx.db.select({ id: tables.pages.id }).from(tables.pages).where(eq(tables.pages.slug, '')).limit(1)
   const [latest] = home ? [home] : await ctx.db.select({ id: tables.pages.id }).from(tables.pages).orderBy(desc(tables.pages.updatedAt)).limit(1)
   if (!latest) throw notFound('Create a page first to preview the theme')

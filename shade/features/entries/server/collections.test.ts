@@ -24,6 +24,8 @@ import {
   saveEntry,
   unpublishEntry
 } from './collections'
+// The page rules (save checks) register with the pages part, as in the API.
+import '../../pages/server/pages'
 import { createUser } from '../../users/server/users'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 
@@ -284,10 +286,13 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
     const ai = await createUser(admin(), { email: 'bot@example.com', name: 'Bot', role: 'ai' })
     const asEditor = context({ id: editor.id, role: 'editor', name: 'Ed' })
     await createEntry(asEditor, 'posts', { data: { title: 'By editor' } })
-    // Pages are written through the pages service: the generic routes only let editors read them.
-    await listEntries(asEditor, 'pages', {})
-    await expectCode(createEntry(asEditor, 'pages', { data: { title: 'By editor' } }), 'FORBIDDEN')
-    await expectCode(listEntries(context({ id: ai.id, role: 'ai', name: 'Bot' }), 'pages', {}), 'FORBIDDEN')
+    // Pages are a collection like any other (cleanup step 4): editors write them through the generic routes too, and
+    // the page rules hold there (architecture review, bug 1): a path the site uses itself is refused.
+    await createEntry(asEditor, 'pages', { data: { title: 'By editor', slug: 'by-editor' } })
+    const reserved = await expectCode(createEntry(asEditor, 'pages', { data: { title: 'Account', slug: 'account' } }), 'VALIDATION')
+    expect(reserved.issues?.[0]).toMatchObject({ path: 'data.slug', message: '"account" is used by the site itself' })
+    // The ai role reads and drafts pages now, but has nothing on the footer.
+    await expectCode(listEntries(context({ id: ai.id, role: 'ai', name: 'Bot' }), 'footer', {}), 'FORBIDDEN')
     await expectCode(listEntries(context(null), 'pages', {}), 'UNAUTHORIZED')
     await expectCode(listEntries(admin(), 'nope', {}), 'NOT_FOUND')
     await expectCode(getEntry(admin(), 'pages', 'not-a-uuid'), 'NOT_FOUND')
