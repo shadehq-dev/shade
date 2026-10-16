@@ -1,7 +1,8 @@
 /*
- * The site's Docker images under test (SITE_IMAGES=1; CI sets it): `docker build` of the `static` and `runner`
- * targets of apps/site/Dockerfile, run next to the test CMS, so site-tests/caddy.spec.ts can check what their Caddy
- * configurations answer. The browser tests themselves keep using `astro preview`.
+ * The site's Docker images under test (SITE_IMAGES=1): `docker build` of the `static` and `runner` targets of
+ * `shade-site`'s Dockerfile, with the SHADE workspace as the build context (the site builds against SHADE's packages
+ * next to it), run next to the test CMS, so `shade-site`'s caddy.spec.ts can check what their Caddy configurations
+ * answer. The browser tests themselves keep using `astro preview`.
  *
  * Containers reach the CMS as host.docker.internal. The CMS's media URLs must be the same for the image builds as
  * for the copy step that downloads them, so the images get a CMS of their own: a second process on the same database
@@ -10,6 +11,7 @@
  */
 import { spawnSync, type ChildProcess } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
+import { dirname, join } from 'node:path'
 
 const HOST = 'host.docker.internal'
 export const STATIC_PORT = process.env.SITE_STATIC_PORT ?? '4323'
@@ -28,13 +30,16 @@ export function removeSiteContainers(): void {
 }
 
 export async function startSiteImages(options: {
-  root: string
+  /** SHADE's site; its Dockerfile builds with the folder around it (the SHADE workspace) as context. */
+  siteDir: string
   /** Starts the second CMS: the same environment as the first, with these overrides. */
   startApi: (env: NodeJS.ProcessEnv) => ChildProcess
   token: string
   waitFor: (url: string, timeoutMs?: number) => Promise<void>
 }): Promise<void> {
-  const { root, token, waitFor } = options
+  const { siteDir, token, waitFor } = options
+  const workspace = dirname(siteDir)
+  const dockerfile = join(siteDir, 'Dockerfile')
   const apiUrl = `http://${HOST}:${IMAGES_API_PORT}`
   options.startApi({ HOST: '0.0.0.0', PORT: IMAGES_API_PORT, PUBLIC_URL: apiUrl, MIGRATE_ON_START: 'false' })
   await waitFor(`http://localhost:${IMAGES_API_PORT}/health`)
@@ -43,16 +48,16 @@ export async function startSiteImages(options: {
   const hostGateway = ['--add-host', `${HOST}:host-gateway`]
   const env = { ...process.env, SHADE_API_TOKEN: token, DOCKER_BUILDKIT: '1' }
   // The static site: built inside Docker against the CMS, exactly as a deployment builds it.
-  docker(['build', '-f', 'apps/site/Dockerfile', '--target', 'static', ...hostGateway,
+  docker(['build', '-f', dockerfile, '--target', 'static', ...hostGateway,
     '--build-arg', `SHADE_API_URL=${apiUrl}`,
     '--secret', 'id=shade_api_token,env=SHADE_API_TOKEN',
-    '-t', 'shade-e2e-site-static', '.'], { env, cwd: root })
+    '-t', 'shade-e2e-site-static', '.'], { env, cwd: workspace })
   docker(['run', '-d', '--name', 'shade-e2e-site-static', ...hostGateway, '-p', `${STATIC_PORT}:8080`,
     '-e', `VISITOR_API_URL=${apiUrl}`,
     'shade-e2e-site-static'])
 
   // The runner: the code without content; it builds the site from the CMS when it starts.
-  docker(['build', '-f', 'apps/site/Dockerfile', '--target', 'runner', '-t', 'shade-e2e-site-runner', '.'], { cwd: root })
+  docker(['build', '-f', dockerfile, '--target', 'runner', '-t', 'shade-e2e-site-runner', '.'], { cwd: workspace })
   docker(['run', '-d', '--name', 'shade-e2e-site-runner', ...hostGateway, '-p', `${RUNNER_PORT}:8080`,
     '-e', `SHADE_API_URL=${apiUrl}`,
     '-e', 'SHADE_API_TOKEN',

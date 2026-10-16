@@ -1,9 +1,0 @@
----
-/** The not-found page in the default language; other languages are `[lang]/404.astro`. */
-import NotFoundPage from '../components/NotFoundPage.astro'
-import { getSiteData } from '../lib/shade'
-
-const site = await getSiteData()
----
-
-<NotFoundPage site={site} home="/" />

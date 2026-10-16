@@ -1,12 +1,13 @@
 # SHADE
 
-SHADE (Self-Hostable Adaptive Data Engine) is a self-hosted, block-based CMS: an API (Hono), a Nuxt admin app the API
-serves, and a static Astro site for visitors. One server per client.
+SHADE (Self-Hostable Adaptive Data Engine) is a self-hosted, block-based CMS: an API (Hono) and a Nuxt admin app the
+API serves. Sites read it over HTTP: SHADE's own static Astro site is `shadecms/shade-site` (decision 0047), and sites
+in other frameworks use the packages here. One server per client.
 
 ```sh
 cp .env.example .env
 pnpm install
-pnpm dev          # Postgres (Docker) + API on :4000 + admin on :3000 (forwards /api to it) + site on :4321
+pnpm dev          # Postgres (Docker) + API on :4000 + admin on :3000 (forwards /api to it); the SHADE workspace adds the site
 pnpm dev:check    # checks that pnpm dev starts every app, then stops them
 pnpm db:migrate   # apply migrations
 pnpm create-admin # the first admin (asks for the password)
@@ -19,9 +20,9 @@ pnpm test:e2e     # builds the admin and the API, then runs the Playwright tests
 | --- | --- |
 | `apps/api` | The API (Hono, decision 0033); serves the admin's built files too. One image, roles `admin` (editors, site-build API, MCP) and `public` (visitor routes). |
 | `apps/admin` | Nuxt app: the admin screens, a single-page app built to static files. |
-| `apps/site` | Astro site: static pages and media served by Caddy; a small Node server for `/preview`. |
 | `shade/` | `@shadecms/shade`: everything shared, by feature (services, tables, admin screens, blocks, plugins). |
-| `packages/` | Sites in other frameworks (decision 0042): `@shadecms/client`, `astro`, `next`, `sveltekit`, `nuxt`. |
+| `packages/` | Sites (decision 0042): `@shadecms/client`, `astro` (with the block components and site parts SHADE's own site renders), `next`, `sveltekit`, `nuxt`. |
+| `e2e/` | `@shadecms/e2e`: the browser tests, and the test CMS that `shade-site`'s and the plugins' site tests run against. |
 
 - `CLAUDE.md` — working rules and stack.
 - `docs/decisions/` — why it is built this way and where it is going (`docs/decisions/index.md` lists them; not

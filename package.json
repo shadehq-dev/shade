@@ -19,7 +19,6 @@
     "db:generate": "pnpm --filter @shadecms/shade db:generate",
     "db:migrate": "pnpm --filter @shadecms/shade db:migrate",
     "db:collections": "pnpm --filter @shadecms/api collections:generate",
-    "test:site": "pnpm --filter @shadecms/admin build && pnpm --filter @shadecms/api build && pnpm --filter @shadecms/e2e test:site",
     "create-admin": "pnpm --filter @shadecms/api create-admin",
     "architecture:baseline": "node scripts/architecture/baseline.ts"
   },

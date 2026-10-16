@@ -1,14 +1,15 @@
 /**
- * Builds and serves the public site for the site browser tests (site.config.ts):
+ * The test CMS and SHADE's site on it, for site browser tests (site.config.ts): `shade-site`'s own, and the plugins'.
  * 1. A fresh database `<db>_site` with an admin, a read token, an image, and published content in Dutch and
  *    English: a home page with every block type, an about page, navigation and footer.
  * 2. The built API (`pnpm --filter @shadecms/api build` first; it serves the built admin too).
- * 3. `astro build` of apps/site against that API, then `astro preview` on SITE_PORT.
+ * 3. `astro build` of SHADE's site (`shade-site`, decision 0047) against that API, then `astro preview` on
+ *    SITE_PORT. The site is found at SHADE_SITE_DIR, else next to SHADE (`site/` in the SHADE workspace).
  */
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { getBlock, registerBlock, setRuntimeBlocks } from '@shadecms/shade/blocks'
 import {
@@ -50,6 +51,8 @@ import { startFakeMollie } from './fake-mollie'
 import { startSiteImages } from './site-images'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
+/** SHADE's site (`shade-site`): SHADE_SITE_DIR, else `site/` next to SHADE, as in the SHADE workspace. */
+const siteDir = resolve(process.env.SHADE_SITE_DIR ?? join(root, '..', 'site'))
 const serverEntry = `${root}apps/api/dist/server.mjs`
 const uploads = `${root}e2e/.data/site-uploads`
 const apiPort = process.env.SITE_API_PORT ?? '4311'
@@ -319,6 +322,7 @@ async function waitFor(url: string, timeoutMs = 60_000): Promise<void> {
 
 async function main(): Promise<void> {
   if (!existsSync(serverEntry)) throw new Error('The API is not built: run `pnpm --filter @shadecms/admin build && pnpm --filter @shadecms/api build` first')
+  if (!existsSync(join(siteDir, 'astro.config.mjs'))) throw new Error(`SHADE's site is not at ${siteDir}: run the site tests in the SHADE workspace (its site/ folder), or set SHADE_SITE_DIR`)
   const databaseUrl = await prepareDatabase(process.env.E2E_DATABASE_URL ?? process.env.SHADE_TEST_DATABASE_URL ?? 'postgres://shade:shade@localhost:5432/shade')
   rmSync(uploads, { recursive: true, force: true })
   const { plugins, trustedKey } = await packE2ePlugins([`${root}shade/platform/plugins/fixtures/test-consent`])
@@ -362,14 +366,14 @@ async function main(): Promise<void> {
   }
 
   const siteEnv = { ...process.env, SHADE_API_URL: apiUrl, SHADE_API_TOKEN: token, SHADE_MEDIA_BASE_URL: `${apiUrl}/uploads` }
-  const build = spawnSync('pnpm', ['--filter', '@shadecms/site', 'build'], { cwd: root, stdio: 'inherit', env: siteEnv, shell: true })
+  const build = spawnSync('pnpm', ['run', 'build'], { cwd: siteDir, stdio: 'inherit', env: siteEnv, shell: true })
   if (build.status !== 0) throw new Error('The site build failed')
   // The Docker images of the site, for caddy.spec.ts (CI; locally with SITE_IMAGES=1).
   if (process.env.SITE_IMAGES === '1') {
-    await startSiteImages({ root, startApi, token, waitFor })
+    await startSiteImages({ siteDir, startApi, token, waitFor })
   }
 
-  const preview = spawn('pnpm', ['--filter', '@shadecms/site', 'exec', 'astro', 'preview', '--port', sitePort, '--host', '127.0.0.1'], { cwd: root, stdio: 'inherit', env: siteEnv, shell: true })
+  const preview = spawn('pnpm', ['exec', 'astro', 'preview', '--port', sitePort, '--host', '127.0.0.1'], { cwd: siteDir, stdio: 'inherit', env: siteEnv, shell: true })
   children.push(preview)
   preview.on('exit', code => process.exit(code ?? 0))
 }
