@@ -1,3 +1,12 @@
+// Every part registers what it keeps (cleanup step 5), loaded by its service in the API.
+import '../../email/server/kept-data'
+import '../../forms/server/kept-data'
+import '../../users/server/kept-data'
+import '../../visitors/server/kept-data'
+import '../../analytics/server/kept-data'
+import '../../payments/server/kept-data'
+import '../../plugin-manager/server/kept-data'
+import '../../entries/server/kept-data'
 import { randomUUID } from 'node:crypto'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
@@ -60,7 +69,7 @@ describe.skipIf(!TEST_DATABASE_URL)('personal data per person', () => {
     await seed()
     expect(await erasePersonalData(ctx(), { email: 'ann@example.org' })).toEqual({ deleted: { 'visitor-account': 1, 'form-submissions': 1, 'email-log': 1 }, kept: {} })
     expect((await findPersonalData(ctx(), { email: 'ann@example.org' })).kinds).toEqual([])
-    expect((await findPersonalData(ctx(), { email: 'bob@example.org' })).kinds.map(kind => kind.key)).toEqual(['visitor-account', 'form-submissions'])
+    expect((await findPersonalData(ctx(), { email: 'bob@example.org' })).kinds.map(kind => kind.key).sort()).toEqual(['form-submissions', 'visitor-account'])
     expect(await test.db.$count(tables.emailLog)).toBe(1)
 
     const [entry] = (await listAudit(ctx(), { action: 'privacy.erase' })).items

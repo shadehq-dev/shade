@@ -17,6 +17,8 @@ import { UpdatePluginSettingsInput, type PluginInfo } from '../shared/plugins'
 import type { UploadedPluginInfo } from '../shared/uploads'
 import { isEmailConfigured } from '../../email/server/email'
 import { deliverMissedPaymentStatuses, isPaymentsConfigured } from '../../payments/server/payments'
+// What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
+import './kept-data'
 
 /*
  * Switching plugins on and off, and their settings (decision 0011). Every plugin of the catalog is loaded at

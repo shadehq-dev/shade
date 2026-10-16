@@ -1,13 +1,9 @@
-import { and, isNotNull, isNull, lt, sql } from 'drizzle-orm'
-import { listCollections } from '../../entries/shared'
-import { column, resolveModel } from '../../entries/server/model'
+import { lt } from 'drizzle-orm'
 import type { ServiceContext } from '../../../platform/context'
 import { tables, type DbOrTx } from '../../../platform/db'
 import { parseInput, validation } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
 import { recordAudit } from '../../audit/server/audit'
-import { localParts } from '../../scheduling/server/time'
-import { readSiteSettings } from '../../settings/server/settings'
 import { readServiceSettings, writeServiceSettings } from '../../services/server/settings'
 import { UpdateRetentionInput, type RetentionOverview } from '../shared/retention'
 
@@ -180,23 +176,9 @@ export const RETENTION_JOB = {
   }
 }
 
-// ─── core kinds ─────────────────────────────────────────────────────────────────────────────────────────────────
-
-registerRetention({
-  key: 'email-log',
-  label: 'retention.kinds.emailLog',
-  defaultDays: 90,
-  minDays: 7,
-  purge: async (db, before) => (await db.delete(tables.emailLog).where(lt(tables.emailLog.createdAt, before)).returning({ id: tables.emailLog.id })).length
-})
-
-registerRetention({
-  key: 'form-submissions',
-  label: 'retention.kinds.formSubmissions',
-  defaultDays: 365,
-  minDays: 30,
-  purge: async (db, before) => (await db.delete(tables.formSubmissions).where(lt(tables.formSubmissions.createdAt, before)).returning({ id: tables.formSubmissions.id })).length
-})
+// ─── kinds kept here ────────────────────────────────────────────────────────────────────────────────────────────
+// Every part registers what it keeps (its `server/kept-data.ts`, cleanup step 5). Kept here: the audit log (audit is
+// below retention) and the kernel's request protection.
 
 registerRetention({
   key: 'audit-log',
@@ -204,120 +186,6 @@ registerRetention({
   defaultDays: 730,
   minDays: 180,
   purge: async (db, before) => (await db.delete(tables.auditLog).where(lt(tables.auditLog.createdAt, before)).returning({ id: tables.auditLog.id })).length
-})
-
-// Analytics recognise a visitor for one day only (decision 0012). Earlier days' hashes go also on days without
-// hits; `recordHit` only cleans up when a hit comes in.
-registerRetention({
-  key: 'analytics-visitors',
-  label: 'retention.kinds.analyticsVisitors',
-  help: 'retention.kinds.analyticsVisitorsHelp',
-  defaultDays: 1,
-  minDays: 1,
-  fixed: true,
-  purge: async (db, _before, now) => {
-    const today = localParts(now, (await readSiteSettings(db)).timeZone).date
-    return (await db.delete(tables.analyticsSeen).where(lt(tables.analyticsSeen.day, today)).returning({ day: tables.analyticsSeen.day })).length
-  }
-})
-
-// An expired API token no longer works; it stays listed (marked expired) for a while, then goes.
-registerRetention({
-  key: 'expired-tokens',
-  label: 'retention.kinds.expiredTokens',
-  help: 'retention.kinds.expiredTokensHelp',
-  defaultDays: 90,
-  minDays: 1,
-  purge: async (db, before) => (await db.delete(tables.apiTokens)
-    .where(and(isNotNull(tables.apiTokens.expiresAt), lt(tables.apiTokens.expiresAt, before)))
-    .returning({ id: tables.apiTokens.id })).length
-})
-
-// Old versions of pages and entries (decision 19): a busy page keeps every autosave otherwise. Never the latest or the
-// published version of an entry, whatever their age; a version's own tables (repeaters, languages) go with it.
-registerRetention({
-  key: 'versions',
-  label: 'retention.kinds.versions',
-  help: 'retention.kinds.versionsHelp',
-  defaultDays: 730,
-  minDays: 30,
-  purge: async (db, before) => {
-    let deleted = 0
-    for (const collection of listCollections()) {
-      const model = resolveModel(collection.slug)
-      if (!model.versions) continue
-      const versions = model.versions.table
-      const main = model.main.table
-      const id = column(versions, 'id')
-      const latest = column(main, 'latest_version_id')
-      const published = column(main, 'published_version_id')
-      const kept = sql`select ${latest} from ${main} where ${latest} is not null union select ${published} from ${main} where ${published} is not null`
-      deleted += (await db.delete(versions).where(and(lt(column(versions, 'version_created_at'), before), sql`${id} not in (${kept})`)).returning({ id })).length
-    }
-    return deleted
-  }
-})
-
-// Page views and referrers per day (decision 24): counts, no visitors, but they grow by a row per page per day.
-registerRetention({
-  key: 'analytics',
-  label: 'retention.kinds.analytics',
-  help: 'retention.kinds.analyticsHelp',
-  defaultDays: 730,
-  minDays: 90,
-  purge: async (db, before) => {
-    const day = localParts(before, (await readSiteSettings(db)).timeZone).date
-    const daily = await db.delete(tables.analyticsDaily).where(lt(tables.analyticsDaily.day, day)).returning({ day: tables.analyticsDaily.day })
-    const referrers = await db.delete(tables.analyticsReferrers).where(lt(tables.analyticsReferrers.day, day)).returning({ day: tables.analyticsReferrers.day })
-    return daily.length + referrers.length
-  }
-})
-
-// The backup made when a plugin is uninstalled (decision 26): long enough to change your mind, then it goes.
-registerRetention({
-  key: 'plugin-backups',
-  label: 'retention.kinds.pluginBackups',
-  help: 'retention.kinds.pluginBackupsHelp',
-  defaultDays: 90,
-  minDays: 7,
-  purge: async (db, before) => (await db.delete(tables.pluginBackups).where(lt(tables.pluginBackups.createdAt, before)).returning({ id: tables.pluginBackups.id })).length
-})
-
-// Payments are bookkeeping records once paid: Dutch law keeps them seven years (like the shop's orders). A payment
-// that was never paid is no record of anything and goes much sooner (decision 27).
-registerRetention({
-  key: 'payments',
-  label: 'retention.kinds.payments',
-  help: 'retention.kinds.paymentsHelp',
-  defaultDays: 2557,
-  minDays: 2557,
-  purge: async (db, before) => (await db.delete(tables.payments).where(and(isNotNull(tables.payments.paidAt), lt(tables.payments.createdAt, before))).returning({ id: tables.payments.id })).length
-})
-
-registerRetention({
-  key: 'unpaid-payments',
-  label: 'retention.kinds.unpaidPayments',
-  help: 'retention.kinds.unpaidPaymentsHelp',
-  defaultDays: 90,
-  minDays: 30,
-  purge: async (db, before) => (await db.delete(tables.payments).where(and(isNull(tables.payments.paidAt), lt(tables.payments.createdAt, before))).returning({ id: tables.payments.id })).length
-})
-
-// Sessions and sign-in codes (editors' and visitors', decision 0016): Better Auth refuses expired ones but never
-// deletes them, and they hold an IP address and a browser.
-registerRetention({
-  key: 'expired-sessions',
-  label: 'retention.kinds.expiredSessions',
-  help: 'retention.kinds.expiredSessionsHelp',
-  defaultDays: 1,
-  minDays: 1,
-  purge: async (db, before) => {
-    let deleted = 0
-    for (const table of [tables.authSessions, tables.visitorSessions, tables.authVerifications, tables.visitorVerifications]) {
-      deleted += (await db.delete(table).where(lt(table.expiresAt, before)).returning({ id: table.id })).length
-    }
-    return deleted
-  }
 })
 
 // Request counters and stored checkout answers (request protection): only useful for minutes, kept for a day.

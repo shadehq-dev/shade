@@ -12,6 +12,8 @@ import { readServiceSecrets, readServiceSettings, writeServiceSettings } from '.
 import { CheckoutInput, PaymentListQuery, PaymentSettings, RefundInput, UpdatePaymentSettingsInput, type Payment, type PaymentSettingsView, type PaymentStatus } from '../shared/payments'
 import { createMollieProvider } from './providers/mollie'
 import type { PaymentProvider } from './providers/types'
+// What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
+import './kept-data'
 
 /*
  * The payments service (decisions 0006, 0012). Plugins call `createCheckout` and send the visitor to the

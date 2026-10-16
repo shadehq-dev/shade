@@ -15,6 +15,8 @@ import { isEmailConfigured } from '../../email/server/email'
 import { sendInvitation } from './password-links'
 import { credential, setPasswordOf } from './passwords'
 import { getCollection } from '../../entries/shared'
+// What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
+import './kept-data'
 
 /** API tokens record `last_used_at` at most this often. */
 const TOKEN_TOUCH_INTERVAL_MS = 60_000

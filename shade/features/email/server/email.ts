@@ -14,6 +14,8 @@ import { EmailLogQuery, EmailMessage, EmailSettings, SendTestEmailInput, UpdateE
 import { createBrevoDriver } from './drivers/brevo'
 import { createSmtpDriver } from './drivers/smtp'
 import type { EmailDriver } from './drivers/types'
+// What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
+import './kept-data'
 
 /*
  * The email service (decisions 0012, 0020). Plugins and core call `sendEmail`; the client chooses SMTP or Brevo

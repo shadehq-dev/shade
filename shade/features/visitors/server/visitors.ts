@@ -13,6 +13,8 @@ import { readSiteSettings } from '../../settings/server/settings'
 import { settingsIn } from '../../settings/shared/settings'
 import { UpdateVisitorInput, VisitorAccountSettings, VisitorListQuery, type Visitor, type VisitorAccountSettingsView } from '../shared/visitors'
 import type { VisitorMail } from './auth'
+// What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
+import './kept-data'
 
 /*
  * Visitor accounts as the admin manages them (decisions 0012, 0016): switching them on, the list of visitors,
