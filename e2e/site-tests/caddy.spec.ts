@@ -60,7 +60,7 @@ for (const image of images) {
 
     test('passes visitor routes to the CMS under the site\'s own address', async ({ request }) => {
       // An answer of the CMS's visitor API (JSON), not the site's not-found page.
-      for (const path of ['/api/v1/visitor/no-such-route', '/api/visitor/no-such-route']) {
+      for (const path of ['/api/v1/visitor/no-such-route']) {
         const answer = await get(request, `${image.url}${path}`)
         expect(answer.headers()['content-type']).toContain('application/json')
       }

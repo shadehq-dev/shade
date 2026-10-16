@@ -12,12 +12,11 @@ import { doc, routes, type DescribedRoute, type RouteGroup } from '../http/route
 /**
  * The read API for the site build and the /preview server (admin role: build traffic, not visitor traffic). Every
  * route needs a read- or build-scope API token (reporting builds: build only); no cookies are read. Served at
- * `/api/v1/public` (described in the OpenAPI document, decision 0039) and at `/api/public`, kept for sites built before.
+ * `/api/v1/public` only (described in the OpenAPI document, decision 0039).
  */
 export function publicRoutes(app: Hono<AppEnv>, config: Config, document?: DescribedRoute[]): void {
   const middleware = [defaultBodyLimit(config), withToken('read')]
   define(routes(app, { prefix: '/api/v1/public', middleware, ...(document ? { document: { routes: document, tag: 'Public', auth: 'readToken' } } : {}) }))
-  define(routes(app, { prefix: '/api/public', middleware }))
 }
 
 function define(group: RouteGroup): void {

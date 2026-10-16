@@ -12,7 +12,7 @@ test('creates a read token, shows it once, and revokes it', async ({ page }) => 
   await expect(modal.getByRole('button', { name: 'Done' })).toBeVisible()
   const value = await modal.getByRole('textbox').inputValue()
   expect(value.length).toBeGreaterThan(20)
-  const response = await page.request.get('/api/public/pages', { headers: { authorization: `Bearer ${value}` } })
+  const response = await page.request.get('/api/v1/public/pages', { headers: { authorization: `Bearer ${value}` } })
   expect(response.status()).toBe(200)
   await modal.getByRole('button', { name: 'Done' }).click()
 
@@ -25,7 +25,7 @@ test('creates a read token, shows it once, and revokes it', async ({ page }) => 
   // Rows are hidden from assistive tech while the dialog is open: wait for it to close first.
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(row).toHaveCount(0)
-  expect((await page.request.get('/api/public/pages', { headers: { authorization: `Bearer ${value}` } })).status()).toBe(401)
+  expect((await page.request.get('/api/v1/public/pages', { headers: { authorization: `Bearer ${value}` } })).status()).toBe(401)
 })
 
 /*

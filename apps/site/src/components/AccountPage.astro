@@ -124,7 +124,8 @@ const words = dutch ? WORDS.nl : WORDS.en
 <script>
   const root = document.querySelector<HTMLElement>('[data-account]')!
   const words = JSON.parse(root.dataset.words ?? '{}') as Record<string, string>
-  const api = `${document.querySelector<HTMLMetaElement>('meta[name="shade-visitor-api"]')?.content ?? ''}/api/visitor/auth`
+  const visitorApi = `${document.querySelector<HTMLMetaElement>('meta[name="shade-visitor-api"]')?.content ?? ''}/api/v1/visitor`
+  const api = `${visitorApi}/auth`
   const status = root.querySelector<HTMLElement>('.account__status')!
   // Links in emails come back to this page, in this language.
   const here = `${location.origin}${location.pathname.replace(/\/$/, '')}`
@@ -226,7 +227,7 @@ const words = dutch ? WORDS.nl : WORDS.en
 
   // The visitor's own data as a JSON file (GDPR articles 15 and 20), straight from the API with their cookie.
   root.querySelector('[data-download]')!.addEventListener('click', async () => {
-    const response = await fetch(`${api.replace(/\/api\/visitor\/auth$/, '')}/api/v1/visitor/account/data`, { credentials: 'include' }).catch(() => null)
+    const response = await fetch(`${visitorApi}/account/data`, { credentials: 'include' }).catch(() => null)
     if (!response?.ok) return say(response?.status === 429 ? words.tooMany! : words.failed!, 'error')
     const link = document.createElement('a')
     link.href = URL.createObjectURL(new Blob([JSON.stringify(await response.json(), null, 2)], { type: 'application/json' }))

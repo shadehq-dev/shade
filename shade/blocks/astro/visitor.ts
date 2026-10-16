@@ -4,5 +4,5 @@
  * 0016). Without a visitor address both roles are one server.
  */
 export function visitorSessionUrl(env: { SHADE_API_URL: string, SHADE_VISITOR_URL?: string }): string {
-  return `${(env.SHADE_VISITOR_URL || env.SHADE_API_URL).replace(/\/+$/, '')}/api/visitor/auth/get-session`
+  return `${(env.SHADE_VISITOR_URL || env.SHADE_API_URL).replace(/\/+$/, '')}/api/v1/visitor/auth/get-session`
 }

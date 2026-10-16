@@ -42,9 +42,9 @@ describe.skipIf(!TEST_DATABASE_URL)('visitor accounts', () => {
 
   const auth = () => createVisitorAuth({ db: test.db, secret: SECRET, baseURL: API, siteOrigin: SITE, sendMail: async mail => void mails.push(mail) })
   const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
-    auth().handler(new Request(`${API}/api/visitor/auth${path}`, { method: 'POST', headers: { 'content-type': 'application/json', 'origin': SITE, ...headers }, body: JSON.stringify(body) }))
+    auth().handler(new Request(`${API}/api/v1/visitor/auth${path}`, { method: 'POST', headers: { 'content-type': 'application/json', 'origin': SITE, ...headers }, body: JSON.stringify(body) }))
   const get = (path: string, headers: Record<string, string> = {}) =>
-    auth().handler(new Request(`${API}/api/visitor/auth${path}`, { headers: { origin: SITE, ...headers } }))
+    auth().handler(new Request(`${API}/api/v1/visitor/auth${path}`, { headers: { origin: SITE, ...headers } }))
   /** The cookies a response sets, as a request `cookie` header. */
   const cookiesOf = (response: Response) => response.headers.getSetCookie().map(cookie => cookie.split(';')[0]).join('; ')
 
@@ -58,7 +58,7 @@ describe.skipIf(!TEST_DATABASE_URL)('visitor accounts', () => {
     expect(refused.status).toBe(403)
 
     // Following the link confirms the address and signs in, back on the site.
-    const confirmed = await get(new URL(mails[0]!.url).pathname.replace('/api/visitor/auth', '') + new URL(mails[0]!.url).search)
+    const confirmed = await get(new URL(mails[0]!.url).pathname.replace('/api/v1/visitor/auth', '') + new URL(mails[0]!.url).search)
     expect(confirmed.status).toBe(302)
     expect(confirmed.headers.get('location')).toBe(`${SITE}/account`)
     const session = await (await get('/get-session', { cookie: cookiesOf(confirmed) })).json() as { user: { email: string, emailVerified: boolean } }
@@ -71,7 +71,7 @@ describe.skipIf(!TEST_DATABASE_URL)('visitor accounts', () => {
 
   it('lets visitors delete their own account, audited; a stale session needs the password', async () => {
     await post('/sign-up/email', { name: 'Ann', email: 'ann@example.org', password: 'een-lang-wachtwoord' })
-    await get(new URL(mails[0]!.url).pathname.replace('/api/visitor/auth', '') + new URL(mails[0]!.url).search)
+    await get(new URL(mails[0]!.url).pathname.replace('/api/v1/visitor/auth', '') + new URL(mails[0]!.url).search)
     const cookie = cookiesOf(await post('/sign-in/email', { email: 'ann@example.org', password: 'een-lang-wachtwoord' }))
 
     // A session signed in two hours ago is not fresh: deleting needs the password then.
@@ -93,7 +93,7 @@ describe.skipIf(!TEST_DATABASE_URL)('visitor accounts', () => {
     const reset = mails.find(mail => mail.kind === 'reset')!
     expect(new URL(reset.url).searchParams.get('callbackURL')).toBe(`${SITE}/account`)
     // The link leads to the site with a token; the site posts the new password with it.
-    const landing = await get(new URL(reset.url).pathname.replace('/api/visitor/auth', '') + new URL(reset.url).search)
+    const landing = await get(new URL(reset.url).pathname.replace('/api/v1/visitor/auth', '') + new URL(reset.url).search)
     const token = new URL(landing.headers.get('location')!).searchParams.get('token')!
     expect((await post('/reset-password', { token, newPassword: 'een-nieuw-wachtwoord' })).ok).toBe(true)
     expect((await post('/sign-in/email', { email: 'ann@example.org', password: 'een-nieuw-wachtwoord' })).ok).toBe(true)
@@ -158,9 +158,9 @@ describe.skipIf(!TEST_DATABASE_URL)('visitor accounts', () => {
 describe('linkLanguage', () => {
   const languages = { default: 'nl', others: [{ code: 'en' }] }
   it('writes visitor emails in the language of the page they came from', () => {
-    expect(linkLanguage('https://www.example.org/api/visitor/auth/verify-email?token=x&callbackURL=https%3A%2F%2Fwww.example.org%2Fen%2Faccount', languages)).toBe('en')
-    expect(linkLanguage('https://www.example.org/api/visitor/auth/verify-email?token=x&callbackURL=https%3A%2F%2Fwww.example.org%2Faccount', languages)).toBe('nl')
-    expect(linkLanguage('https://www.example.org/api/visitor/auth/reset-password/x?callbackURL=%2Fde%2Faccount', languages)).toBe('nl')
+    expect(linkLanguage('https://www.example.org/api/v1/visitor/auth/verify-email?token=x&callbackURL=https%3A%2F%2Fwww.example.org%2Fen%2Faccount', languages)).toBe('en')
+    expect(linkLanguage('https://www.example.org/api/v1/visitor/auth/verify-email?token=x&callbackURL=https%3A%2F%2Fwww.example.org%2Faccount', languages)).toBe('nl')
+    expect(linkLanguage('https://www.example.org/api/v1/visitor/auth/reset-password/x?callbackURL=%2Fde%2Faccount', languages)).toBe('nl')
     expect(linkLanguage('not a url', languages)).toBe('nl')
   })
 })

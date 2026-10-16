@@ -236,7 +236,7 @@ export function validatePlugin(plugin: ShadePlugin): void {
  * 3. Migrations (`options.migrate`): each plugin with `db` runs drizzle's migrator on
  *    `<pluginsDir>/<name>/<db.migrationsFolder>` with its own history table `__drizzle_migrations_<snake_name>`.
  * 4. Permissions: `registerActions(name, permissions.actions, permissions.grants)`.
- * 5. Routes: build the route table (the API dispatches `/api/plugins/<name>/*` and `/api/visitor/<name>/*`).
+ * 5. Routes: build the route table (the API dispatches `/api/plugins/<name>/*` and `/api/v1/visitor/<name>/*`).
  * 6. Hooks: `createHookRunner(plugins, onHookError)`.
  * 7. Jobs: collected into `jobs`; the API's admin role starts them (`startPluginJobs`) — never the public role.
  * 8. Every slot registers its part (blocks, data sources, collection tables, publish checks, payments, MCP tools,

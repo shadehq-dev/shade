@@ -34,6 +34,6 @@ export async function destroy(c: Ctx) {
   return c.body(null, 204)
 }
 
-/** A visitor sends a form (routes/visitor.ts: POST /api/visitor/forms/:id/submit; no session). */
+/** A visitor sends a form (routes/visitor.ts: POST /api/v1/visitor/forms/:id/submit; no session). */
 export const submit = async (c: Ctx) =>
   c.json(await submitForm(baseContext(c.var.runtime, 'api'), param(c, 'id'), await body(c, FormSubmitInput), { ip: requestMeta(c).ip }))
