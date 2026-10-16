@@ -52,7 +52,7 @@ test('saves the site name, and shows the deploy webhook only masked', async ({ p
   expect((await page.request.patch('/api/settings', { data: { deployWebhookUrl: null } })).ok()).toBe(true)
 })
 
-test('sets the site time zone that calendars and analytics use', async ({ page }) => {
+test('sets the site time zone that calendars and plugins use', async ({ page }) => {
   await page.goto('/settings')
   await page.getByRole('button', { name: 'Time zone' }).click()
   await page.getByPlaceholder(/Search/).fill('London')

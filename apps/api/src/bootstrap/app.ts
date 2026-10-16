@@ -36,8 +36,8 @@ export function createApp(runtime: Runtime): Hono<AppEnv> {
   const secureAdmin = secureHeaders({ xFrameOptions: 'DENY' })
   app.use(async (c, next) => {
     const path = c.req.path
-    // Media, and the analytics script other sites load (decision 0041), may be used by other origins.
-    if (path.startsWith('/uploads/') || path.endsWith('/visitor/analytics/script.js')) return secureMedia(c, next)
+    // Media may be used by other origins (the site's /preview, other frontends).
+    if (path.startsWith('/uploads/')) return secureMedia(c, next)
     await (path === '/health' || path === '/api' || path.startsWith('/api/') ? secure : secureAdmin)(c, next)
     // A plugin's cross-origin public route (decision 0047), after the headers above were set.
     if (c.var.crossOrigin) c.res.headers.set('Cross-Origin-Resource-Policy', 'cross-origin')

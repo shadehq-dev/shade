@@ -14,7 +14,7 @@ const root = fileURLToPath(new URL('..', import.meta.url))
 
 /** The plugins core must never name: the official ones, and those beside it in the SHADE workspace. */
 export function pluginNames() {
-  const names = new Set(['appointments', 'commerce'])
+  const names = new Set(['analytics', 'appointments', 'commerce'])
   const workspace = join(root, '..', 'plugins')
   if (existsSync(workspace)) for (const entry of readdirSync(workspace, { withFileTypes: true })) if (entry.isDirectory()) names.add(entry.name)
   return [...names]
@@ -49,8 +49,11 @@ export const pluginNamesPlugin = {
   }
 }
 
-/** Folders and files the check leaves out: dependencies, builds, test output, the decision records, this file. */
-const SKIPPED = /(^|\/)(node_modules|dist|\.output|\.nuxt|\.astro|\.data|\.git|\.claude|\.shade|test-results|playwright-report|docs|\.auth)(\/|$)/
+/**
+ * Folders and files the check leaves out: dependencies, builds, test output, the decision records, core's migration
+ * history (a record too: it created and dropped what plugins took over), this file.
+ */
+const SKIPPED = /(^|\/)(node_modules|dist|\.output|\.nuxt|\.astro|\.data|\.git|\.claude|\.shade|test-results|playwright-report|docs|\.auth|migrations)(\/|$)/
 const SKIPPED_FILES = new Set(['scripts/plugin-names.mjs', 'pnpm-lock.yaml'])
 /** Code ESLint already checks (with `shade/no-plugin-names`); everything else textual is checked here. */
 const LINTED = new Set(['.ts', '.mjs', '.js', '.cjs', '.tsx'])

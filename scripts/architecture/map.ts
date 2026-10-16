@@ -53,7 +53,6 @@ export const PARTS: Record<string, Part> = {
   'scheduling': { layer: 'services', role: 'calendars and bookings' },
   'payments': { layer: 'services', role: 'payments' },
   'visitors': { layer: 'services', role: 'visitor accounts' },
-  'analytics': { layer: 'services', role: 'page views (to become a plugin)' },
   'ai': { layer: 'services', role: 'MCP tools and AI changes' },
   // Payments it delivers missed statuses of; scheduling's calendars a plugin owns it backs up and removes.
   'plugin-manager': { layer: 'services', uses: ['payments', 'scheduling'], role: 'installing and switching plugins' },

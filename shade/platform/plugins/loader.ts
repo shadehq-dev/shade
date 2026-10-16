@@ -155,7 +155,7 @@ export const RESERVED_NAMES: ReadonlySet<string> = new Set([
   'collections', 'plugins', 'visitor', 'public', 'api', 'auth', 'mcp', 'core', 'shade', 'admin',
   // The areas for managing plugins under `/api/plugins` (cleanup step 7b).
   'catalog', 'packages', 'uploads',
-  'payments', 'email', 'forms', 'analytics', 'visitors', 'scheduling', 'consent', 'privacy', 'retention', 'data', 'ai',
+  'payments', 'email', 'forms', 'visitors', 'scheduling', 'consent', 'privacy', 'retention', 'data', 'ai',
   'pages', 'navigation', 'footer', 'posts'
 ])
 

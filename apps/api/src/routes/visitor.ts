@@ -1,9 +1,8 @@
-import { AnalyticsHit, FormSubmitInput } from '@shadecms/shade/schema'
+import { FormSubmitInput } from '@shadecms/shade/schema'
 import { frontendOrigins } from '@shadecms/shade/core'
 import type { Context, Hono } from 'hono'
 import { cors } from 'hono/cors'
 import type { Config } from '../config'
-import * as analytics from '../http/controllers/analytics'
 import * as forms from '../http/controllers/forms'
 import * as payments from '../http/controllers/payments'
 import { pluginDispatcher } from '../http/controllers/plugins'
@@ -48,15 +47,6 @@ export function visitorRoutes(app: Hono<AppEnv>, config: Config, document?: Desc
     .on(['GET', 'POST'], '/auth/*', visitors.auth)
     // The form builder's forms (decision 0012): five submissions per visitor per ten minutes.
     .post('/forms/:id/submit', doc({ summary: 'Sends a form', body: FormSubmitInput }), rateLimit({ limit: 5, windowMs: 10 * 60_000, key: 'ip', name: 'forms.submit' }), forms.submit)
-    // Page views (decision 0012).
-    .post('/analytics/hit', doc({
-      summary: 'Counts a page view (cookieless)',
-      description: 'Sent with sendBeacon as text, so no CORS preflight. Always 204; a malformed body is ignored.',
-      body: AnalyticsHit,
-      bodyType: 'text/plain'
-    }), rateLimit({ limit: 120, windowMs: 60_000, key: 'ip', name: 'analytics.hit' }), analytics.hit)
-    // The script other sites include to count their page views (decision 0041).
-    .get('/analytics/script.js', doc({ summary: 'The page-view script for other sites: <script defer src="…/script.js" data-site="<key>">' }), analytics.script)
     // A signed-in visitor's own data (GDPR articles 15 and 20).
     .get('/account/data', doc({ summary: 'A signed-in visitor\'s own data, as JSON', auth: 'visitorSession' }), rateLimit({ limit: 10, windowMs: 60 * 60_000, key: 'ip', name: 'visitor.data' }), privacy.ownData)
     // The payment provider's webhook: 300 a minute per IP, far above what a shop needs, so nobody can make the API

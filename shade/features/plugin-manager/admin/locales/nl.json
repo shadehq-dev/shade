@@ -68,8 +68,7 @@
     "services": {
       "email": "E-mail",
       "payments": "Betalingen",
-      "visitor-accounts": "Bezoekersaccounts",
-      "analytics": "Statistieken"
+      "visitor-accounts": "Bezoekersaccounts"
     },
     "uploads": {
       "title": "Geüploade plugins",
