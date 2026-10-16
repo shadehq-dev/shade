@@ -4,7 +4,7 @@ import { buildEntrySchema, columnName, propertyName } from '../shared'
 import { tables, type DbOrTx } from '../../../platform/db'
 import { CreateEntryInput, EntryFilter, EntryListQuery, PublicEntryListQuery, PublishEntryInput, SaveEntryInput, type Entry, type EntryVersion, type EntryVersionSummary, type PublicEntry } from '../shared/entries'
 import type { FieldDescriptor } from '../shared/fields'
-import type { PublicMedia } from '../../publishing/shared/public'
+import type { PublicMedia } from '../../media/shared'
 import type { Action } from '../../../platform/actions'
 import { ListQuery, type Paginated, type ValidationIssue } from '../../../platform/common'
 import { and, asc, count, desc, eq, getTableColumns, inArray, like, type SQL } from 'drizzle-orm'
@@ -22,9 +22,11 @@ import { column, resolveModel, type Model, type Side } from './model'
 import { orderSql, searchSql, whereSql } from './filters'
 import { altTextIssues, collectReferences, findPageLinks, findReferrers, missingReferenceIssues, titleOf } from './refs'
 import { publishCheckIssues } from './publish-checks'
-import { getPublicMedia, publicLanguage, publicPagePaths } from '../../publishing/server/public'
-import { followPublicPaths } from '../../redirects/server/paths'
-import { dataBlockIssues, dataSourceFields } from '../../data/server/sources'
+import { emitCoreEvent } from '../../../platform/events'
+import { getPublicMedia } from '../../media/server'
+import { publicLanguage } from '../../settings/server'
+import { dataBlockChecks, publicPagePaths } from './outside'
+import './events'
 import './hooks'
 
 /*
@@ -178,7 +180,8 @@ function validateBlocks(fields: readonly FieldDescriptor[], data: Data, base: st
     const value = data[field.name]
     const at = `${base}.${field.name}`
     if (field.kind === 'blocks') {
-      const result = validateBlockTree(value, { sourceFields: dataSourceFields, ...(rootSource ? { rootSource } : {}) })
+      const dataBlocks = dataBlockChecks()
+      const result = validateBlockTree(value, { sourceFields: dataBlocks.sourceFields, ...(rootSource ? { rootSource } : {}) })
       if (!result.ok) {
         issues.push(...result.issues.map(issue => ({ path: issue.path ? `${at}.${issue.path}` : at, message: issue.message })))
         continue
@@ -194,7 +197,7 @@ function validateBlocks(fields: readonly FieldDescriptor[], data: Data, base: st
         })
         visit(result.tree, at)
       }
-      issues.push(...dataBlockIssues(result.tree, at))
+      issues.push(...dataBlocks.issues(result.tree, at))
       data[field.name] = result.tree
     } else if (field.kind === 'group' && value) {
       issues.push(...validateBlocks(field.fields, value as Data, at, undefined, onPage))
@@ -605,8 +608,8 @@ async function publish(ctx: ServiceContext, model: Model, id: string, input: z.i
     return (await readEntry(tx, model, key))!
   })
   if (model.config.publicApi) ctx.deploy.request(deployReason(model, 'publish', title), ctx.actor?.id)
-  // An item page whose slug changed redirects from its old address (decision 0021).
-  if (model.config.itemPages) await followPublicPaths(ctx)
+  // Publishing and redirects follow (an item page whose slug changed redirects from its old address, decision 0021).
+  await emitCoreEvent(ctx, 'entry.published', { collection: slug, entry })
   if (hooks) await ctx.hooks.run(ctx, 'onEntryPublish', { collection: slug, entry })
   return entry
 }
@@ -646,6 +649,7 @@ async function unpublish(ctx: ServiceContext, model: Model, id: string, hooks: b
   })
   if (changed) {
     if (model.config.publicApi) ctx.deploy.request(deployReason(model, 'unpublish', titleOf(model, entry.data)), ctx.actor?.id)
+    await emitCoreEvent(ctx, 'entry.unpublished', { collection: slug, entry })
     if (hooks) await ctx.hooks.run(ctx, 'onEntryUnpublish', { collection: slug, entry })
   }
   return entry
@@ -692,6 +696,7 @@ async function remove(ctx: ServiceContext, model: Model, id: string, hooks: bool
     })
   })
   if (wasLive && model.config.publicApi) ctx.deploy.request(deployReason(model, 'delete', title), ctx.actor?.id)
+  await emitCoreEvent(ctx, 'entry.deleted', { collection: slug, id: String(key) })
   if (hooks) await ctx.hooks.run(ctx, 'onEntryDelete', { collection: slug, id: String(key) })
 }
 

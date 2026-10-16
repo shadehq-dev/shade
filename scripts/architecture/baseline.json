@@ -27,16 +27,11 @@
     "features/entries/server/collections.generated.sql.ts -> blocks/types.ts",
     "features/entries/server/collections.ts -> blocks/index.ts",
     "features/entries/server/collections.ts -> blocks/types.ts",
-    "features/entries/server/collections.ts -> features/data/server/sources.ts",
-    "features/entries/server/collections.ts -> features/publishing/server/public.ts",
-    "features/entries/server/collections.ts -> features/publishing/shared/public.ts",
-    "features/entries/server/collections.ts -> features/redirects/server/paths.ts",
     "features/entries/server/translations.ts -> blocks/define.ts",
     "features/entries/server/translations.ts -> blocks/registry.ts",
     "features/entries/server/translations.ts -> blocks/types.ts",
     "features/entries/shared/diff.ts -> blocks/tree/diff.ts",
     "features/entries/shared/diff.ts -> blocks/types.ts",
-    "features/entries/shared/entries.ts -> features/publishing/shared/public.ts",
     "features/entries/shared/infer.ts -> blocks/types.ts",
     "features/forms/server/forms.sql.ts -> features/consent/shared/consent.ts",
     "features/forms/shared/forms.ts -> features/consent/shared/consent.ts",
@@ -208,10 +203,6 @@
     "features/entries/server/collections.generated.sql.ts -> features/media/server/media.sql.ts",
     "features/entries/server/collections.ts -> blocks/types.ts",
     "features/entries/server/collections.ts -> features/audit/server/audit.ts",
-    "features/entries/server/collections.ts -> features/data/server/sources.ts",
-    "features/entries/server/collections.ts -> features/publishing/server/public.ts",
-    "features/entries/server/collections.ts -> features/publishing/shared/public.ts",
-    "features/entries/server/collections.ts -> features/redirects/server/paths.ts",
     "features/entries/server/collections.ts -> features/settings/server/settings.ts",
     "features/entries/server/collections.ts -> fields/shared.ts",
     "features/entries/server/filters.ts -> fields/server.ts",
@@ -231,7 +222,6 @@
     "features/entries/shared/define.ts -> features/users/shared/auth.ts",
     "features/entries/shared/diff.ts -> blocks/tree/diff.ts",
     "features/entries/shared/diff.ts -> blocks/types.ts",
-    "features/entries/shared/entries.ts -> features/publishing/shared/public.ts",
     "features/entries/shared/fields.ts -> fields/base.ts",
     "features/entries/shared/fields.ts -> fields/blocks/shared.ts",
     "features/entries/shared/fields.ts -> fields/date/shared.ts",
@@ -505,9 +495,5 @@
     "sdk/index.ts -> features/entries/shared/entries.ts",
     "sdk/index.ts -> features/publishing/shared/public.ts"
   ],
-  "cycle": [
-    "features/data/server/sources.ts | features/entries/server/collections.ts | features/layout/server/layout.ts | features/publishing/server/public.ts | features/redirects/server/paths.ts | features/redirects/server/redirects.ts",
-    "features/plugin-manager/server/plugins.ts | features/plugin-manager/server/turn-off.ts",
-    "features/users/server/password-links.ts | features/users/server/users.ts"
-  ]
+  "cycle": []
 }

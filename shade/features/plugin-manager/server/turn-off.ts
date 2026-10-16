@@ -1,4 +1,4 @@
-import { and, count, desc, eq, getTableName, inArray, sql } from 'drizzle-orm'
+import { and, count, desc, eq, getTableName, inArray, isNotNull, sql } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { BlockNode } from '../../../blocks/types'
 import type { ServiceContext } from '../../../platform/context'
@@ -14,8 +14,8 @@ import { isEmailConfigured, languageGroups, sendEmail } from '../../email/server
 import { getEntry, saveEntry, uncheckedEntries } from '../../entries/server/collections'
 import { findBlockUsers } from '../../entries/server/refs'
 import { resolveModel } from '../../entries/server/model'
-import { UninstallPluginInput, TurnOffPluginInput, type PluginBackupSummary, type PluginImpact } from '../shared/plugins'
-import { pluginRedirectNote, switchPlugin } from './plugins'
+import { SetPluginEnabledInput, UninstallPluginInput, TurnOffPluginInput, type PluginBackupSummary, type PluginImpact, type PluginInfo } from '../shared/plugins'
+import { pluginInfo, pluginRedirectNote, switchPlugin } from './plugins'
 import { listPublicPages } from '../../publishing/server/public'
 import { putRedirect } from '../../redirects/server/redirects'
 
@@ -335,4 +335,25 @@ export async function deletePluginBackup(ctx: ServiceContext, id: string): Promi
     if (!row) throw notFound('Backup not found')
     await recordAudit(tx, ctx, { action: 'plugins.backup.delete', targetType: 'plugin', targetId: row.plugin, summary: `Deleted a backup of the ${row.plugin} plugin` })
   })
+}
+
+/**
+ * Switches a plugin on or off.
+ * - Permission: `plugins.manage`. NOT_FOUND for names outside the catalog.
+ * - On: CONFLICT while it needs setup, or while a plugin it requires is off.
+ * - Off goes through the guided turn-off (`turnOffPlugin`, blocks kept and hidden): it refuses when the plugin
+ *   holds data, which needs the typed confirmation.
+ */
+export async function setPluginEnabled(ctx: ServiceContext, name: string, input: z.input<typeof SetPluginEnabledInput>): Promise<PluginInfo> {
+  assertCan(ctx.actor, 'plugins.manage')
+  const { enabled } = parseInput(SetPluginEnabledInput, input)
+  // NOT_FOUND for names outside the catalog, before anything changes.
+  await pluginInfo(ctx.db, name)
+  // Switching an uploaded plugin on again clears why the sandbox stopped it (decision 0040).
+  if (enabled) {
+    await switchPlugin(ctx, name, true, undefined, async (tx) => {
+      await tx.update(tables.uploadedPlugins).set({ stoppedReason: null }).where(and(eq(tables.uploadedPlugins.name, name), isNotNull(tables.uploadedPlugins.stoppedReason)))
+    })
+  } else await turnOffPlugin(ctx, name, { blocks: 'hide' })
+  return pluginInfo(ctx.db, name)
 }

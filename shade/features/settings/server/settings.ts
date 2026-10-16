@@ -5,7 +5,7 @@ import { ClientCss, DEFAULT_THEME, ThemeTokens } from '../shared/theme'
 import { PublicSettings } from '../../publishing/shared/public'
 import { eq, inArray, sql } from 'drizzle-orm'
 import type { ServiceContext } from '../../../platform/context'
-import { conflict, parseInput, validation } from '../../../platform/errors'
+import { conflict, notFound, parseInput, validation } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 
@@ -250,4 +250,16 @@ export async function getLanguages(ctx: ServiceContext): Promise<Languages> {
   assertCan(ctx.actor, 'pages.read')
   const [row] = await ctx.db.select().from(tables.settings).where(eq(tables.settings.id, ROW_ID))
   return (row ? readSettings(row.values) : DEFAULT_SETTINGS).languages
+}
+
+/**
+ * The language a public read asks for: `undefined` for the default language (or none asked); NOT_FOUND for a
+ * hidden or unknown code. For every public read (entries, media, pages).
+ */
+export async function publicLanguage(db: DbOrTx, locale: string | undefined): Promise<string | undefined> {
+  if (!locale) return undefined
+  const { languages } = await readSiteSettings(db)
+  if (locale === languages.default) return undefined
+  if (!languages.others.some(other => other.visible && other.code === locale)) throw notFound(`The site has no language "${locale}"`)
+  return locale
 }

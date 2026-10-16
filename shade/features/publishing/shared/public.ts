@@ -4,7 +4,7 @@ import { PublicConsentCategory } from '../../consent/shared/consent'
 import { Id, Slug, Timestamp } from '../../../platform/common'
 import { ContentSources } from '../../../platform/content-sources'
 import { FooterContent, NavigationContent } from '../../layout/shared/layout'
-import { FocalPoint, VariantFormat } from '../../media/shared/media'
+import { PublicMedia } from '../../media/shared/media'
 import { SiteSettings } from '../../settings/shared/settings'
 import { ThemeTokens } from '../../settings/shared/theme'
 
@@ -13,25 +13,8 @@ import { ThemeTokens } from '../../settings/shared/theme'
  * Everything is resolved server-side: absolute URLs, page links as paths, media inlined.
  */
 
-export const PublicMedia = z.object({
-  id: Id,
-  /** Absolute URL of the original. */
-  url: z.url(),
-  mime: z.string(),
-  /** Bytes (documents show it next to their link). */
-  size: z.number().int().optional(),
-  width: z.number().int(),
-  height: z.number().int(),
-  alt: z.string(),
-  focal: FocalPoint.nullable(),
-  variants: z.array(z.object({
-    width: z.number().int(),
-    height: z.number().int(),
-    format: VariantFormat,
-    url: z.url()
-  }))
-})
-export type PublicMedia = z.infer<typeof PublicMedia>
+// Media as the public API serves it is media's own shape.
+export { PublicMedia }
 
 /** SEO with defaults from the site settings already applied. */
 export const PublicSeo = z.object({

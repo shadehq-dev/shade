@@ -1,0 +1,29 @@
+import type { ServiceContext } from './context'
+
+/*
+ * Core events (decision 0048): a lower part says what happened, the parts above it that care listen, so the lower
+ * part never imports them (entries publishes an entry; redirects follows the public paths). Unlike plugin hooks
+ * (`ctx.hooks`) they always run, in the order the listeners registered, awaited, after the change committed; a
+ * listener's error reaches the caller, as a direct call would.
+ *
+ * `CoreEvents` is empty here: the part that sends an event declares it (module augmentation in its
+ * `server/events.ts`), with the payload listeners get.
+ */
+
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- filled by module augmentation
+export interface CoreEvents {}
+
+export type CoreEventName = keyof CoreEvents
+export type CoreEventListener<K extends CoreEventName> = (ctx: ServiceContext, payload: CoreEvents[K]) => void | Promise<void>
+
+const listeners = new Map<CoreEventName, CoreEventListener<CoreEventName>[]>()
+
+/** Listens to a core event, from the module that cares (at load, like a registry). */
+export function onCoreEvent<K extends CoreEventName>(name: K, listener: CoreEventListener<K>): void {
+  listeners.set(name, [...listeners.get(name) ?? [], listener as CoreEventListener<CoreEventName>])
+}
+
+/** Sends a core event to every listener, one after another. */
+export async function emitCoreEvent<K extends CoreEventName>(ctx: ServiceContext, name: K, payload: CoreEvents[K]): Promise<void> {
+  for (const listener of listeners.get(name) ?? []) await listener(ctx, payload)
+}
