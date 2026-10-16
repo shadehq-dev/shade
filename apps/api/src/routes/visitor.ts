@@ -30,7 +30,7 @@ export function visitorRoutes(app: Hono<AppEnv>, config: Config, document?: Desc
   // The site's own origin, and those of the other frontends (decision 0041), read again at most every 10 seconds.
   let known: { origins: Set<string>, at: number } = { origins: new Set(), at: 0 }
   const origin = async (requested: string, c: Context<AppEnv>): Promise<string | null> => {
-    if (requested === config.siteOrigin) return requested
+    if (requested === await c.var.runtime.siteOrigin().catch(() => null)) return requested
     if (Date.now() - known.at > 10_000) {
       known = { origins: new Set(await frontendOrigins(c.var.runtime.db).catch(() => [])), at: Date.now() }
     }

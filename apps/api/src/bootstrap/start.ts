@@ -1,4 +1,5 @@
 import { runMigrations, type Database } from '@shadecms/shade/db'
+import { visitorUrlWarning } from '../config'
 import type { Runtime } from './runtime'
 
 /**
@@ -20,6 +21,10 @@ export async function start(runtime: Runtime): Promise<void> {
   await runtime.plugins()
   console.info('[shade] starting jobs')
   await runtime.startJobs()
+  if (config.servePublic) {
+    const warning = visitorUrlWarning(config.visitorUrl, await runtime.siteOrigin())
+    if (warning) console.warn(`[config] ${warning}`)
+  }
 }
 
 /** Connects once; fails with what to check (DATABASE_URL, the dev Postgres) instead of a bare driver error. */

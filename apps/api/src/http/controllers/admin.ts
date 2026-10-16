@@ -55,14 +55,16 @@ async function fileAt(root: string, path: string): Promise<string | null> {
 export function screens(config: Config) {
   const root = normalize(config.ADMIN_DIST)
 
-  async function page(file: string): Promise<Page> {
-    const cached = pages.get(file)
+  // Kept per file and site origin: the policy lets the admin frame the site, whose address is a setting.
+  async function page(file: string, siteOrigin: string): Promise<Page> {
+    const key = `${file} ${siteOrigin}`
+    const cached = pages.get(key)
     if (cached) return cached
     const body = new Uint8Array(await readFile(file))
     const html = new TextDecoder().decode(body)
-    const policy = adminPolicy({ html, mediaBaseUrl: config.storageBaseUrl, siteOrigin: config.siteOrigin, sources: pluginContentSources('admin') })
+    const policy = adminPolicy({ html, mediaBaseUrl: config.storageBaseUrl, siteOrigin, sources: pluginContentSources('admin') })
     const result = { body, policy }
-    pages.set(file, result)
+    pages.set(key, result)
     return result
   }
 
@@ -77,7 +79,7 @@ export function screens(config: Config) {
 
     const type = TYPES[extname(file)] ?? 'application/octet-stream'
     if (type.startsWith('text/html')) {
-      const { body, policy } = await page(file)
+      const { body, policy } = await page(file, await c.var.runtime.siteOrigin().catch(() => ''))
       c.header('content-security-policy', policy)
       c.header('cache-control', 'no-cache')
       return c.body(body, 200, { 'content-type': type })

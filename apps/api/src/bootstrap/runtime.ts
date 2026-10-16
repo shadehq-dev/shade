@@ -17,6 +17,7 @@ import {
   EMAIL_RETRY_JOB,
   MEDIA_ORPHANS_JOB,
   SCHEDULES_JOB,
+  readSiteSettings,
   type DeployTrigger,
   type EditorAuth,
   type HookRunner,
@@ -67,6 +68,12 @@ export interface Runtime {
   reloadUploadedPlugins(): Promise<void>
   /** Starts the plugins' background jobs (admin role only). Stopped by `close()`. */
   startJobs(): Promise<void>
+  /**
+   * The site's origin, from the Site URL setting: the one place for the site's address (decision 0049). Visitor
+   * routes allow it (CORS), visitor sign-in trusts it, the admin frames its /preview. Re-read at most every 10 seconds,
+   * so a change made on another process is followed.
+   */
+  siteOrigin(): Promise<string>
   /** Hook runner that waits for the plugins to load. */
   hooks: HookRunner
   /** Flushes pending work and closes connections (graceful shutdown). */
@@ -103,11 +110,16 @@ export function createRuntime(config: Config): Runtime {
   let sandbox: SandboxHost | undefined
   let uploadedVersion: string | undefined
   let uploadedRows: Awaited<ReturnType<typeof listUploadedPluginRows>> = []
+  let site: { origin: string, at: number } | undefined
   const onHookError = (plugin: string, hook: string, error: unknown) => console.error(`[plugins] ${plugin} hook ${hook} failed`, error)
 
   const runtime: Runtime = {
     config,
     db,
+    async siteOrigin() {
+      if (!site || Date.now() - site.at > 10_000) site = { origin: new URL((await readSiteSettings(db)).siteUrl).origin, at: Date.now() }
+      return site.origin
+    },
     get auth() {
       auth ??= createEditorAuth({ db, secret: config.APP_SECRET, baseURL: config.PUBLIC_URL })
       return auth
@@ -117,7 +129,7 @@ export function createRuntime(config: Config): Runtime {
         db,
         secret: config.APP_SECRET,
         baseURL: config.visitorUrl,
-        siteOrigin: config.siteOrigin,
+        siteOrigin: () => runtime.siteOrigin(),
         sendMail: mail => sendVisitorMail(baseContext(runtime, 'api'), mail)
       })
       return visitorAuth

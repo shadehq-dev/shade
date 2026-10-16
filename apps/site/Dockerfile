@@ -2,7 +2,7 @@
 #
 #   static  — the public website: Caddy serving the generated files (pages, assets, copied media).
 #             docker build -f apps/site/Dockerfile --target static \
-#               --build-arg SHADE_API_URL=https://cms.example.com --build-arg SITE_URL=https://www.example.com \
+#               --build-arg SHADE_API_URL=https://cms.example.com \
 #               --secret id=shade_api_token,env=SHADE_API_TOKEN -t shade-site .
 #
 #   preview — editors only: the Node server for /preview (drafts). Needs SHADE_API_URL and
@@ -11,18 +11,18 @@
 #   runner  — one image for every client (decision 0017): the code without content. On start and on every publish
 #             (the CMS's deploy webhook → POST :8081/rebuild?token=…) it builds the site from the client's CMS
 #             and serves it with Caddy on :8080, the site's Node server (islands, /preview) next to it.
-#             Runtime variables: SHADE_API_URL, SHADE_API_TOKEN, SITE_URL, SHADE_VISITOR_URL, ASTRO_KEY,
+#             Runtime variables: SHADE_API_URL, SHADE_API_TOKEN, SHADE_VISITOR_URL, ASTRO_KEY,
 #             SITE_REBUILD_TOKEN, VISITOR_API_URL. A volume on /app/apps/site/builds keeps the last build across
 #             restarts.   … --target runner -t shade-site-runner .
 #
 # The static and preview builds fetch every published page from the CMS, so it must be reachable from the builder.
+# The site's address comes from there too: the Site URL setting (decision 0049).
 
 FROM node:22-alpine AS build
 WORKDIR /repo
 RUN corepack enable
 ARG SHADE_API_URL
 ARG SHADE_MEDIA_BASE_URL
-ARG SITE_URL
 ARG SHADE_VISITOR_URL
 # Encrypts the props of personal blocks (server islands, decision 0014). Must be the same for every build and the
 # running Node server: the static site is rebuilt on publish while the server keeps running. `npx astro create-key`.
@@ -30,7 +30,6 @@ ARG ASTRO_KEY
 ENV SHADE_API_URL=$SHADE_API_URL \
     SHADE_MEDIA_BASE_URL=$SHADE_MEDIA_BASE_URL \
     SHADE_VISITOR_URL=$SHADE_VISITOR_URL \
-    SITE_URL=$SITE_URL \
     ASTRO_KEY=$ASTRO_KEY
 COPY . .
 RUN pnpm install --frozen-lockfile

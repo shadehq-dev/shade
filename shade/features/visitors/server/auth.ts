@@ -27,8 +27,8 @@ export interface VisitorAuthOptions {
   secret: string
   /** Where visitors reach the visitor routes (SHADE_VISITOR_URL): email links point here, and the cookie belongs to it. */
   baseURL: string
-  /** The site's origin: links in emails lead back there, and only it may call these endpoints. */
-  siteOrigin: string
+  /** The site's origin (the Site URL setting): only it may call these endpoints. */
+  siteOrigin: () => Promise<string>
   /** Sends a confirmation or reset email. Failures are the sender's to log. */
   sendMail: (mail: VisitorMail) => Promise<void>
 }
@@ -52,7 +52,8 @@ export function createVisitorAuth(options: VisitorAuthOptions) {
     baseURL: options.baseURL,
     basePath: VISITOR_AUTH_PATH,
     secret: createHash('sha256').update(`shade:visitor-auth:${options.secret}`).digest('hex'),
-    trustedOrigins: [options.siteOrigin],
+    // Better Auth asks at creation too; without the setting (no database yet) it trusts no origin.
+    trustedOrigins: async () => [await options.siteOrigin().catch(() => null)],
     telemetry: { enabled: false },
     database: drizzleAdapter(options.db, {
       provider: 'pg',

@@ -78,7 +78,7 @@
         "title": "Site",
         "siteName": "Site name",
         "siteUrl": "Site URL",
-        "siteUrlHelp": "Public URL of the website, without trailing slash.",
+        "siteUrlHelp": "The website's address, without trailing slash. Links, the sitemap and the next build use it, and only the website at this address may send forms and sign visitors in.",
         "timeZone": "Time zone",
         "timeZoneHelp": "Opening hours and bookings are in this time zone, and analytics count days in it.",
         "ownSite": "This instance has its own website",

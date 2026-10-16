@@ -3,6 +3,7 @@ import { envField } from 'astro/config'
 import { contentSecurity, type ContentSecurityOptions } from './integrations/content-security'
 import { pluginSites } from './integrations/plugin-sites'
 import { searchIndex } from './integrations/search-index'
+import { fetchSiteAddress } from './integrations/site-address'
 import { staticMedia, type StaticMediaOptions } from './integrations/static-media'
 
 export interface ShadeOptions {
@@ -25,6 +26,7 @@ export interface ShadeOptions {
 
 /**
  * One integration for an Astro site on SHADE (decisions 0032, 0042): `integrations: [shade()]` in `astro.config`.
+ * - Takes Astro's `site` from the CMS's Site URL setting (decision 0049), unless `site` is set in `astro.config`.
  * - Fetches the block components of the plugin packages installed on the CMS, compiled with the site
  *   (`virtual:shade/plugin-sites`).
  * - Declares the environment SHADE needs (`SHADE_API_URL`, `SHADE_API_TOKEN`, `SHADE_VISITOR_URL`, read through
@@ -39,7 +41,16 @@ export function shade(options: ShadeOptions = {}): AstroIntegration[] {
   const setup: AstroIntegration = {
     name: 'shade',
     hooks: {
-      'astro:config:setup': ({ updateConfig }) => {
+      'astro:config:setup': async ({ config, command, logger, updateConfig }) => {
+        if (!config.site) {
+          try {
+            updateConfig({ site: await fetchSiteAddress(apiUrl, process.env.SHADE_API_TOKEN || undefined) })
+          } catch (error) {
+            // A build needs the CMS anyway; `astro dev` starts without it and says why links lack the address.
+            if (command === 'build') throw error
+            logger.warn((error as Error).message)
+          }
+        }
         updateConfig({
           env: {
             schema: {
@@ -68,4 +79,5 @@ export function shade(options: ShadeOptions = {}): AstroIntegration[] {
 export { contentSecurity, previewPolicy } from './integrations/content-security'
 export { pluginSites, PLUGIN_SITES_MODULE } from './integrations/plugin-sites'
 export { searchIndex } from './integrations/search-index'
+export { fetchSiteAddress } from './integrations/site-address'
 export { staticMedia } from './integrations/static-media'

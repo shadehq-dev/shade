@@ -46,7 +46,10 @@ export const TimeZone = z.string().max(64).refine((zone) => {
 
 export const SiteSettings = z.object({
   siteName: z.string().trim().min(1).max(120),
-  /** Public URL of the static site, without trailing slash. Used for canonical URLs and the sitemap. */
+  /**
+   * The site's address, without trailing slash: the one place for it (decision 0049). Canonical links, the sitemap,
+   * Astro's `site`, and the origin the visitor routes and visitor sign-in accept.
+   */
   siteUrl: z.url().regex(/[^/]$/, 'No trailing slash'),
   languages: Languages,
   defaultSeo: z.object({

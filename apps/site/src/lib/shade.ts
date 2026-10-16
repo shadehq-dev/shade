@@ -5,7 +5,6 @@ import { renderContext as shadeRenderContext } from '@shadecms/astro'
 import { toPublicForm, type BlockNode, type DataResult, type FormData, type PublicForm, type PublicPage, type PublicSiteData } from '@shadecms/shade/schema'
 import { createShadeClient, ShadeApiError } from '@shadecms/shade/sdk'
 import { dataBlocksIn } from './data-blocks'
-import { siteUrlMismatch } from './site-url'
 
 export const shade = createShadeClient({ baseUrl: SHADE_API_URL, token: SHADE_API_TOKEN })
 
@@ -18,12 +17,7 @@ const sites = new Map<string, Promise<PublicSiteData>>()
 export function getSiteData(locale?: string): Promise<PublicSiteData> {
   const key = locale ?? ''
   if (!sites.has(key)) {
-    sites.set(key, shade.site(locale).then((site) => {
-      // Once per build: the two places the site's address comes from should agree.
-      const warning = !key ? siteUrlMismatch(import.meta.env.SITE, site.settings.siteUrl) : null
-      if (warning) console.warn(`[site] ${warning}`)
-      return site
-    }, (error: unknown) => {
+    sites.set(key, shade.site(locale).catch((error: unknown) => {
       if (locale && error instanceof ShadeApiError && error.status === 404) return getSiteData()
       throw error
     }))

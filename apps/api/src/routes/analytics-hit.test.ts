@@ -15,8 +15,8 @@ describe.skipIf(!TEST_DATABASE_URL)('analytics hit route', () => {
 
   /** The real app, on the test database (the rate limiter and the counter use it). */
   function app() {
-    const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), SITE_URL: 'https://www.example.test' }))
-    Object.assign(runtime, { db: test.db })
+    const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32) }))
+    Object.assign(runtime, { db: test.db, siteOrigin: async () => 'https://www.example.test' })
     return createApp(runtime)
   }
 

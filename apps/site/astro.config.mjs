@@ -20,7 +20,7 @@ const repository = fileURLToPath(new URL('../../', import.meta.url))
 const devPlugins = (process.env.SHADE_DEV_PLUGINS ?? '').split(',').map(part => part.trim()).filter(Boolean).map(part => resolve(repository, part))
 
 export default defineConfig({
-  site: process.env.SITE_URL || 'http://localhost:4321',
+  // No `site`: the shade() integration takes it from the CMS's Site URL setting (decision 0049).
   // The site runner builds each version into a folder of its own (runner/runner.mjs).
   ...(process.env.SITE_OUT_DIR ? { outDir: process.env.SITE_OUT_DIR } : {}),
   // Every page is prerendered; only routes with `export const prerender = false` (the preview) run on the server.
