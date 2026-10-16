@@ -15,6 +15,11 @@ export function registerPublishCheck(collection: string, check: PublishCheck): v
   if (!list.includes(check)) checks.set(collection, [...list, check])
 }
 
+/** Forgets the checks of a collection (the plugin loader's reset: a plugin's checks are on its own collections). */
+export function unregisterPublishChecks(collection: string): void {
+  checks.delete(collection)
+}
+
 /** The issues of every check of a collection, for one entry about to be published. */
 export async function publishCheckIssues(tx: DbOrTx, collection: string, entry: { id: string, data: Record<string, unknown> }): Promise<{ path: string, message: string }[]> {
   const issues: { path: string, message: string }[] = []

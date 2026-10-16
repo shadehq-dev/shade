@@ -5,7 +5,7 @@ import type { ServiceContext } from '../../../platform/context'
 import type { DbOrTx } from '../../../platform/db'
 import { conflict, notFound, parseInput, validation } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
-import { catalogPlugins } from '../../../platform/plugins/loader'
+import { installedPlugins } from '../../../platform/plugins/loader'
 import type { PluginGuard, ShadePlugin } from '../../../platform/plugins/define'
 import { normalizeUuid, toIso } from '../../../platform/service-helpers'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
@@ -32,7 +32,7 @@ import { uploadedPlugins } from './uploads.sql'
 const userIdOf = (ctx: ServiceContext) => (ctx.actor && ctx.actor.id !== SYSTEM_ACTOR_ID ? ctx.actor.id : null)
 
 function pluginNamed(name: string): ShadePlugin {
-  const plugin = catalogPlugins().find(candidate => candidate.name === name)
+  const plugin = installedPlugins().find(candidate => candidate.name === name)
   if (!plugin) throw notFound('Plugin not found')
   return plugin
 }
@@ -104,7 +104,7 @@ export async function getPluginImpact(ctx: ServiceContext, name: string): Promis
     blocks,
     items,
     itemPages: itemPages.length,
-    requiredBy: catalogPlugins().filter(other => other.requires?.includes(name) && on.has(other.name)).map(other => other.name),
+    requiredBy: installedPlugins().filter(other => other.requires?.includes(name) && on.has(other.name)).map(other => other.name),
     data,
     guards,
     holdsData: data.some(table => table.rows > 0) || items.some(item => item.count > 0)

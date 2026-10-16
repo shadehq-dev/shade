@@ -1,4 +1,5 @@
 import { isPluginOn } from '../../../../platform/plugins/switch'
+import { namespaceProblem } from '../../../../platform/plugins/names'
 import { registerPluginSlot } from '../../../../platform/plugins/slots'
 import type { McpToolSpec } from './spec'
 import { MCP_FORBIDDEN_ACTIONS, MCP_TOOLS } from './tools'
@@ -29,8 +30,6 @@ export function activeMcpTools(): McpToolSpec[] {
   return [...MCP_TOOLS, ...[...pluginTools.values()].filter(tool => isPluginOn(tool.plugin)).map(tool => tool.spec)]
 }
 
-const snake = (name: string) => name.replaceAll('-', '_')
-
 registerPluginSlot({
   key: 'mcp',
   /**
@@ -43,7 +42,8 @@ registerPluginSlot({
     for (const { spec, exposure } of plugin.mcp?.tools ?? []) {
       if (exposure !== 'safe-for-ai') continue
       const where = `MCP tool "${spec.name}"`
-      if (!spec.name.startsWith(`${snake(plugin.name)}_`)) problems.push(`${where} must start with "${snake(plugin.name)}_"`)
+      const problem = namespaceProblem(plugin.name, 'MCP tool', spec.name, 'snake')
+      if (problem) problems.push(problem)
       if (coreToolNames.has(spec.name)) problems.push(`${where} collides with a core tool`)
       if (typeof spec.action !== 'string') {
         problems.push(`${where} needs a fixed action to be safe for AI`)
@@ -54,6 +54,9 @@ registerPluginSlot({
       if (spec.readOnly && !spec.action.endsWith('.read')) problems.push(`${where} is read-only but its action "${spec.action}" is not a read`)
     }
   },
+  // Another plugin's tool of the same name (a tool registered by this plugin earlier is the catalog loading again).
+  conflicts: plugin => (plugin.mcp?.tools ?? []).filter(tool => tool.exposure === 'safe-for-ai' && pluginTools.has(tool.spec.name) && pluginTools.get(tool.spec.name)!.plugin !== plugin.name)
+    .map(tool => `MCP tool "${tool.spec.name}" is already registered`),
   reset: () => pluginTools.clear(),
   register: (plugin) => {
     for (const tool of plugin.mcp?.tools ?? []) {

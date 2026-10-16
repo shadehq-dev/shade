@@ -48,11 +48,19 @@ type GeneratedTables = Record<string, {
  * (`shade-plugin collections`) and declares the lookup in its manifest (`db.collectionTables`); the plugin loader
  * registers it here. Core's generated file holds only the built-in collections.
  */
-const pluginTables: GeneratedTables = {}
+let pluginTables: GeneratedTables = {}
 
-/** Registers a plugin's generated `collectionTables` (by slug). */
+/** Registers a plugin's generated `collectionTables` (by slug). Throws for a slug that has tables already. */
 export function registerCollectionTables(bySlug: Record<string, unknown>): void {
+  for (const slug of Object.keys(bySlug)) {
+    if (pluginTables[slug] || (collectionTablesTable as Record<string, unknown>)[slug]) throw new Error(`Collection "${slug}" already has tables`)
+  }
   Object.assign(pluginTables, bySlug as GeneratedTables)
+}
+
+/** Forgets a plugin's collection tables (the plugin loader's reset before it loads again). */
+export function unregisterCollectionTables(slugs: readonly string[]): void {
+  pluginTables = Object.fromEntries(Object.entries(pluginTables).filter(([slug]) => !slugs.includes(slug))) as GeneratedTables
 }
 
 /** The tables of every collection with tables: core's built-in ones and the loaded plugins'. */

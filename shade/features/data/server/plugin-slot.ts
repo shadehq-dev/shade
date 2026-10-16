@@ -1,5 +1,6 @@
+import { namespaceProblem } from '../../../platform/plugins/names'
 import { registerPluginSlot } from '../../../platform/plugins/slots'
-import { registerDataSource, type DataSource } from './sources'
+import { hasDataSource, registerDataSource, unregisterDataSource, type DataSource } from './sources'
 
 declare module '../../../platform/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
@@ -9,14 +10,27 @@ declare module '../../../platform/plugins/define' {
   }
 }
 
+/** The sources registered through plugins, so a new load can forget them. */
+let registered: string[] = []
+
 registerPluginSlot({
   key: 'dataSources',
   validate: (plugin, problems) => {
     for (const source of plugin.dataSources ?? []) {
-      if (!source.name.startsWith(`${plugin.name}.`)) problems.push(`data source "${source.name}" must start with "${plugin.name}."`)
+      const problem = namespaceProblem(plugin.name, 'data source', source.name, 'dot')
+      if (problem) problems.push(problem)
     }
   },
+  // A name registered through this slot earlier is the catalog loading again, not a clash.
+  conflicts: plugin => (plugin.dataSources ?? []).filter(source => hasDataSource(source.name) && !registered.includes(source.name)).map(source => `data source "${source.name}" is already registered`),
+  reset: () => {
+    for (const name of registered) unregisterDataSource(name)
+    registered = []
+  },
   register: (plugin) => {
-    for (const source of plugin.dataSources ?? []) registerDataSource(source)
+    for (const source of plugin.dataSources ?? []) {
+      registerDataSource(source)
+      registered.push(source.name)
+    }
   }
 })

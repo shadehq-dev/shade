@@ -1,7 +1,9 @@
+import { namespaceProblem } from '../../../platform/plugins/names'
 import { registerPluginSlot } from '../../../platform/plugins/slots'
 import type { CollectionConfig } from '../shared'
-import { registerCollectionTables } from './model'
-import { registerPublishCheck, type PublishCheck } from './publish-checks'
+import { contentModelProblems, registerContentModel } from './content-model'
+import { registerCollectionTables, unregisterCollectionTables } from './model'
+import { registerPublishCheck, unregisterPublishChecks, type PublishCheck } from './publish-checks'
 
 declare module '../../../platform/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
@@ -20,18 +22,32 @@ declare module '../../../platform/plugins/define' {
   }
 }
 
-// The collections themselves are registered with the content model at API startup (apps/api/src/bootstrap/content.ts).
+/** The collections whose tables and checks were registered through plugins, so a new load can forget them. */
+let tables: string[] = []
+let checked: string[] = []
+
 registerPluginSlot({
   key: 'collections',
   validate: (plugin, problems) => {
     for (const collection of plugin.collections ?? []) {
-      if (!collection.slug.startsWith(`${plugin.name}-`)) problems.push(`collection "${collection.slug}" must start with "${plugin.name}-"`)
+      const problem = namespaceProblem(plugin.name, 'collection', collection.slug, 'dash')
+      if (problem) problems.push(problem)
       if (!plugin.db?.collectionTables?.[collection.slug]) problems.push(`collection "${collection.slug}" has no tables: run shade-plugin collections and its db:generate, and declare db.collectionTables`)
     }
   },
+  // The content model as a whole: built-in and plugins' collections that refer to each other and to blocks.
+  validateAll: (plugins, problems) => problems.push(...contentModelProblems(plugins)),
+  reset: () => {
+    unregisterCollectionTables(tables)
+    tables = []
+  },
   register: (plugin) => {
-    if (plugin.db?.collectionTables) registerCollectionTables(plugin.db.collectionTables)
-  }
+    if (!plugin.db?.collectionTables) return
+    registerCollectionTables(plugin.db.collectionTables)
+    tables.push(...Object.keys(plugin.db.collectionTables))
+  },
+  // Registered once every plugin's blocks and tables are: the collections and their permissions.
+  finish: plugins => registerContentModel(plugins)
 })
 
 registerPluginSlot({
@@ -42,7 +58,14 @@ registerPluginSlot({
       if (!own.has(collection)) problems.push(`publish check on "${collection}" must be on one of the plugin's own collections`)
     }
   },
+  reset: () => {
+    for (const collection of checked) unregisterPublishChecks(collection)
+    checked = []
+  },
   register: (plugin) => {
-    for (const [collection, check] of Object.entries(plugin.publishChecks ?? {})) registerPublishCheck(collection, check)
+    for (const [collection, check] of Object.entries(plugin.publishChecks ?? {})) {
+      registerPublishCheck(collection, check)
+      checked.push(collection)
+    }
   }
 })
