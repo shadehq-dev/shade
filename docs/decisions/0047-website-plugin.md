@@ -44,12 +44,13 @@ one registry of public addresses, one place for the site's address (0049). What 
 4. **SHADE's Astro site moves to its own repository, `shade-site`**, with its history (`git subtree split` of
    `apps/site`): the site, its runner, its Dockerfile targets and Caddy configurations, and its browser tests. It
    depends on `@shadecms/astro` and `@shadecms/shade`'s client entries (`sdk`, `schema`, `blocks`) only. In the
-   workspace it is the `site` submodule; `pnpm dev` there starts it next to SHADE.
+   workspace it is the `site` submodule; `pnpm dev` there starts it next to SHADE. Until SHADE's packages are
+   published (0046), the site and its images build in the workspace, SHADE's packages next to it.
    - SHADE's `@shadecms/e2e` exports a *test CMS* (a seeded database and the built API, started on a port), which
      `shade-site`'s browser tests and the plugins' site tests use; they build the site from the workspace's
      `@shadecms/site`.
-   - SHADE's own `pnpm dev` and tests no longer start a site. Core's browser tests that need one (the visual
-     editor's preview) use a stand-in preview page served by the test harness.
+   - SHADE's own `pnpm dev` and tests no longer start a site; its admin browser tests never needed one (as built:
+     the site's tests, the visual editor's live preview among them, moved to `shade-site`).
 5. **Analytics becomes the official plugin `analytics`**, in its own repository (`shade-plugin-analytics`), with its
    history, like appointments and commerce (15.4, 15.5). See *The analytics plan* below.
 6. **Core never knows either**: `shade-site` is a frontend (core names no frontend), `analytics` a plugin

@@ -1,9 +1,0 @@
----
-/** The account page in the default language; other languages are `[lang]/account.astro`. */
-import AccountPage from '../components/AccountPage.astro'
-import { getSiteData } from '../lib/shade'
-
-const site = await getSiteData()
----
-
-<AccountPage site={site} path="/account" />

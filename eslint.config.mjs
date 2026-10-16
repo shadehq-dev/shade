@@ -89,11 +89,13 @@ export default createConfigForNuxt({
   { files: ['shade/platform/plugins/fixtures/*/server/**'], rules: restrict(INSIDE, SDK_DEEP) },
   { files: ['shade/platform/plugins/fixtures/*/shared/**'], rules: restrict(INSIDE, SDK_DEEP, SHARED_RULE) },
   { files: ['shade/platform/plugins/fixtures/*/admin/**', 'shade/platform/plugins/fixtures/*/site/**'], rules: restrict(INSIDE, SDK_DEEP, BROWSER_RULE) },
+  // Sites read content through the sdk over HTTP, never core or the database: the Astro package's components too.
+  // (SHADE's own site, `shade-site`, checks the same in its own repository.)
   {
-    files: ['apps/site/**'],
+    files: ['packages/**'],
     rules: restrict({
       regex: '^(@shadecms/shade/(core|db|mcp|plugins)|@shadecms/shade/(core|db|mcp)/.*|drizzle-orm(/.*)?|postgres|sharp|@modelcontextprotocol/.*)$',
-      message: 'The site reads content through the sdk over HTTP, never core or the database (CLAUDE.md).'
+      message: 'Sites read content through the sdk over HTTP, never core or the database (CLAUDE.md).'
     })
   }
 )
