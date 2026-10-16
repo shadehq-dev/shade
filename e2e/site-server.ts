@@ -280,7 +280,7 @@ async function seed(databaseUrl: string, plugins: readonly E2ePlugin[]): Promise
     // Visitor accounts on, with one confirmed visitor (a generated password, like the admin's).
     await updateVisitorAccountSettings(ctx, { enabled: true })
     const visitorPassword = randomBytes(12).toString('base64url')
-    const visitorAuth = createVisitorAuth({ db, secret: appSecret, baseURL: apiUrl, siteOrigin: siteUrl, sendMail: async () => {} })
+    const visitorAuth = createVisitorAuth({ db, secret: appSecret, baseURL: apiUrl, siteOrigin: async () => siteUrl, sendMail: async () => {} })
     await visitorAuth.api.signUpEmail({ body: { name: 'Ann de Vries', email: 'ann@voorbeeld.test', password: visitorPassword } })
     await db.update(tables.visitors).set({ emailVerified: true })
 
@@ -347,8 +347,6 @@ async function main(): Promise<void> {
     // The packages' signatures (the dev-probe fixture's, and the ones packed for this run), and where they unpack.
     SHADE_TRUSTED_PLUGIN_KEYS: [PACKAGE_TEST_KEY, trustedKey].filter(Boolean).join(','),
     PLUGIN_PACKAGES_DIR: `${root}e2e/.data/site-plugin-packages`,
-    // The site may post forms to the visitor routes (CORS).
-    SITE_URL: siteUrl,
     MOLLIE_API_URL: `http://localhost:${molliePort}/v2`
   }
   startApi()
@@ -365,7 +363,7 @@ async function main(): Promise<void> {
     await db.$client.end()
   }
 
-  const siteEnv = { ...process.env, SHADE_API_URL: apiUrl, SHADE_API_TOKEN: token, SITE_URL: siteUrl, SHADE_MEDIA_BASE_URL: `${apiUrl}/uploads` }
+  const siteEnv = { ...process.env, SHADE_API_URL: apiUrl, SHADE_API_TOKEN: token, SHADE_MEDIA_BASE_URL: `${apiUrl}/uploads` }
   const build = spawnSync('pnpm', ['--filter', '@shadecms/site', 'build'], { cwd: root, stdio: 'inherit', env: siteEnv, shell: true })
   if (build.status !== 0) throw new Error('The site build failed')
   // The Docker images of the site, for caddy.spec.ts (CI; locally with SITE_IMAGES=1).

@@ -45,7 +45,6 @@ export async function startSiteImages(options: {
   // The static site: built inside Docker against the CMS, exactly as a deployment builds it.
   docker(['build', '-f', 'apps/site/Dockerfile', '--target', 'static', ...hostGateway,
     '--build-arg', `SHADE_API_URL=${apiUrl}`,
-    '--build-arg', `SITE_URL=http://localhost:${STATIC_PORT}`,
     '--secret', 'id=shade_api_token,env=SHADE_API_TOKEN',
     '-t', 'shade-e2e-site-static', '.'], { env, cwd: root })
   docker(['run', '-d', '--name', 'shade-e2e-site-static', ...hostGateway, '-p', `${STATIC_PORT}:8080`,
@@ -57,7 +56,6 @@ export async function startSiteImages(options: {
   docker(['run', '-d', '--name', 'shade-e2e-site-runner', ...hostGateway, '-p', `${RUNNER_PORT}:8080`,
     '-e', `SHADE_API_URL=${apiUrl}`,
     '-e', 'SHADE_API_TOKEN',
-    '-e', `SITE_URL=http://localhost:${RUNNER_PORT}`,
     '-e', `VISITOR_API_URL=${apiUrl}`,
     '-e', `SITE_REBUILD_TOKEN=${randomBytes(24).toString('base64url')}`,
     'shade-e2e-site-runner'], { env })

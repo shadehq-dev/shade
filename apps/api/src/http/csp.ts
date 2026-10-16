@@ -25,7 +25,7 @@ export interface AdminPolicyOptions {
   html: string
   /** Where stored media are served from (`storageBaseUrl`): the media library shows them. */
   mediaBaseUrl: string
-  /** The site (SITE_URL), whose /preview the page editor frames. */
+  /** The site (the Site URL setting), whose /preview the page editor frames. */
   siteOrigin: string
   /** Outside hosts plugins' admin screens load from (`contentSecurity.admin` in their manifests). */
   sources?: ContentSources

@@ -25,7 +25,7 @@ export async function resendConfirmation(c: Ctx) {
   const { runtime } = c.var
   // Better Auth signs the link; it leads back to the site's account page.
   await resendVisitorConfirmation(c.var.ctx, param(c, 'id'), async (email) => {
-    await runtime.visitorAuth.api.sendVerificationEmail({ body: { email, callbackURL: `${runtime.config.siteOrigin}/account` } })
+    await runtime.visitorAuth.api.sendVerificationEmail({ body: { email, callbackURL: `${await runtime.siteOrigin()}/account` } })
   })
   return c.body(null, 204)
 }

@@ -78,7 +78,7 @@
         "title": "Site",
         "siteName": "Sitenaam",
         "siteUrl": "Site-URL",
-        "siteUrlHelp": "Openbare URL van de website, zonder slash aan het eind.",
+        "siteUrlHelp": "Het adres van de website, zonder slash aan het eind. Links, de sitemap en de volgende build gebruiken het, en alleen de website op dit adres mag formulieren versturen en bezoekers laten inloggen.",
         "timeZone": "Tijdzone",
         "timeZoneHelp": "Openingstijden en afspraken staan in deze tijdzone, en de statistieken tellen dagen erin.",
         "ownSite": "Deze installatie heeft een eigen website",

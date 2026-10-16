@@ -77,3 +77,4 @@ points to the newer one.
 | [0046](0046-release-infrastructure.md) | Releases from RG Digital's own server: package registry, image registry, build runner | Proposed |
 | [0047](0047-website-plugin.md) | The website as an official plugin | Proposed, being reworked after the architecture review |
 | [0048](0048-layers-and-front-doors.md) | Layers, front doors and the architecture test | Accepted |
+| [0049](0049-one-site-address.md) | One place for the site's address, and the API's configuration | Accepted |

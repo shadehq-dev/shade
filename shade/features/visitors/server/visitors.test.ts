@@ -40,7 +40,7 @@ describe.skipIf(!TEST_DATABASE_URL)('visitor accounts', () => {
     hooks: noopHooks
   })
 
-  const auth = () => createVisitorAuth({ db: test.db, secret: SECRET, baseURL: API, siteOrigin: SITE, sendMail: async mail => void mails.push(mail) })
+  const auth = () => createVisitorAuth({ db: test.db, secret: SECRET, baseURL: API, siteOrigin: async () => SITE, sendMail: async mail => void mails.push(mail) })
   const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
     auth().handler(new Request(`${API}/api/v1/visitor/auth${path}`, { method: 'POST', headers: { 'content-type': 'application/json', 'origin': SITE, ...headers }, body: JSON.stringify(body) }))
   const get = (path: string, headers: Record<string, string> = {}) =>
