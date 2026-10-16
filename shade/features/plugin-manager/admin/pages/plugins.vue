@@ -92,6 +92,9 @@ async function deleteBackup(backup: PluginBackupSummary) {
     toast.add({ title: t('plugins.backups.deleteFailed'), description: apiErrorMessage(error), color: 'error' })
   }
 }
+
+/** Where a foundation service is set up: its screen, named after it (visitor accounts: `/visitors`). */
+const servicePath = (service: string) => (service === 'visitor-accounts' ? '/visitors' : `/${service}`)
 </script>
 
 <template>
@@ -158,7 +161,7 @@ async function deleteBackup(backup: PluginBackupSummary) {
                 {{ t('plugins.missingServices') }}
                 <template v-for="(service, index) in plugin.missingServices" :key="service">
                   <span v-if="index">, </span>
-                  <ULink :to="`/${service}`" class="underline">{{ t(`plugins.services.${service}`) }}</ULink>
+                  <ULink :to="servicePath(service)" class="underline">{{ t(`plugins.services.${service}`) }}</ULink>
                 </template>
               </p>
               <p v-if="plugin.uploaded" class="mt-1 text-xs text-muted">

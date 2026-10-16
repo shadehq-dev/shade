@@ -9,13 +9,13 @@ import { pageOf, toIso } from '../../../platform/service-helpers'
 import { recordAudit } from '../../audit/server/audit'
 import { readServiceSecrets, readServiceSettings, writeServiceSettings } from '../../services/server/settings'
 import { readSiteSettings } from '../../settings/server/settings'
-import { isServiceNeeded } from '../../../platform/plugins/switch'
 import { EmailLogQuery, EmailMessage, EmailSettings, SendTestEmailInput, UpdateEmailSettingsInput, type EmailLogEntry, type EmailSettingsView } from '../shared/email'
 import { createBrevoDriver } from './drivers/brevo'
 import { createSmtpDriver } from './drivers/smtp'
 import type { EmailDriver } from './drivers/types'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
 import './kept-data'
+import { neededBy, registerService } from '../../services/server'
 
 /*
  * The email service (decisions 0012, 0020). Plugins and core call `sendEmail`; the client chooses SMTP or Brevo
@@ -51,14 +51,7 @@ export async function getEmailSettings(ctx: ServiceContext): Promise<EmailSettin
   return { settings, secrets, configured: isConfigured(settings, secrets) && !secretUnreadable, secretUnreadable }
 }
 
-/** What needs email right now (decision 6): visitor accounts, and plugins that are on and use it. */
-async function emailDependants(db: DbOrTx): Promise<{ visitors: boolean, plugins: boolean }> {
-  const visitors = (await readServiceSettings(db, 'visitor-accounts')).settings as { enabled?: boolean } | null
-  return {
-    visitors: !!visitors?.enabled,
-    plugins: isServiceNeeded('email')
-  }
-}
+registerService({ name: SERVICE, configured: isEmailConfigured })
 
 /**
  * Saves the email settings. Permission: `settings.update`. Secrets: a string replaces the stored one, `null`
@@ -77,7 +70,8 @@ export async function updateEmailSettings(ctx: ServiceContext, input: z.input<ty
     }
     if (isConfigured(before.settings, before.secrets) && !isConfigured(settings, after)) {
       // Fixed messages, so the admin can show them in Dutch too.
-      const { visitors, plugins } = await emailDependants(tx)
+      const needed = await neededBy(tx, SERVICE)
+      const visitors = needed.services.includes('visitor-accounts'), plugins = needed.plugins
       if (visitors && plugins) throw conflict('Email is still needed by visitor accounts and a plugin that sends email: switch them off first')
       if (visitors) throw conflict('Email is still needed by visitor accounts: switch them off first')
       if (plugins) throw conflict('Email is still needed by a plugin that sends email: switch it off first')
