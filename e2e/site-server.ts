@@ -95,10 +95,9 @@ function seedContext(db: Database): ServiceContext {
 
 /** Seeds the content and returns a read token for the build. */
 async function seed(databaseUrl: string, plugins: readonly E2ePlugin[]): Promise<string> {
-  // The content model as the API has it: the built-in collections and those of the installed plugins.
-  const collections = [...builtinCollections, ...plugins.flatMap(({ plugin }) => plugin.collections ?? [])]
-  registerCollections(collections)
-  registerCollectionActions(collections)
+  // The built-in content model; the installed plugins' collections join it once the API made their tables.
+  registerCollections(builtinCollections)
+  registerCollectionActions(builtinCollections)
   const db = createDb(databaseUrl, { max: 1 })
   const ctx = seedContext(db)
   try {
@@ -319,8 +318,6 @@ async function main(): Promise<void> {
   const databaseUrl = await prepareDatabase(process.env.E2E_DATABASE_URL ?? process.env.SHADE_TEST_DATABASE_URL ?? 'postgres://shade:shade@localhost:5432/shade')
   rmSync(uploads, { recursive: true, force: true })
   const { plugins, trustedKey } = await packE2ePlugins([`${root}shade/platform/plugins/fixtures/test-consent`])
-  // Their blocks, data sources and collections' tables, so the seeds can use them.
-  await registerE2ePlugins(plugins)
   const token = await seed(databaseUrl, plugins)
   await startFakeMollie(molliePort)
 
@@ -350,7 +347,12 @@ async function main(): Promise<void> {
   }
   startApi()
   await waitFor(`${apiUrl}/health`)
-  // The installed plugins' tables exist once the API has loaded them: their content goes in now.
+  // The installed plugins' tables exist once the API has loaded them: their blocks, data sources and collections join
+  // this process's content model, and their content goes in now.
+  await registerE2ePlugins(plugins)
+  const pluginCollections = plugins.flatMap(({ plugin }) => plugin.collections ?? [])
+  registerCollections(pluginCollections)
+  registerCollectionActions([...builtinCollections, ...pluginCollections])
   const db = createDb(databaseUrl, { max: 1 })
   try {
     await seedE2ePluginSites(seedContext(db), plugins)
