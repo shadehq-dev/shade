@@ -4,7 +4,7 @@
  * `/en/about` in others (decision 0015). Redirects (decision 0012) become redirect pages at their old paths,
  * unless a page lives there.
  */
-import { BlockRenderer } from '@shadecms/shade/blocks/astro'
+import { BlockRenderer } from '@shadecms/astro/components'
 import type { GetStaticPaths } from 'astro'
 import Base from '../layouts/Base.astro'
 import { getSiteData, notFoundPages, renderContext, resolveData, resolveForms, shade } from '../lib/shade'

@@ -14,13 +14,10 @@
   ],
   "exclude": [
     "node_modules",
-    "blocks/astro",
     ".astro",
     "features/*/admin",
     "fields/*/admin",
     "platform/plugins/fixtures/*/site",
-    "features/*/site",
-    "exports/site.ts",
     "plugin-sdk/site.ts"
   ]
 }

@@ -8,7 +8,7 @@
  * - Same-origin only (the bridge runs on the preview page), never cached, never indexed.
  */
 import { bindTemplate } from '@shadecms/shade/blocks'
-import { BlockRenderer } from '@shadecms/shade/blocks/astro'
+import { BlockRenderer } from '@shadecms/astro/components'
 import { PreviewFragmentBody } from '@shadecms/shade/schema'
 import { ShadeApiError } from '@shadecms/shade/sdk'
 import { getSiteData, renderContext, resolveData, resolveForms, shade } from '../../lib/shade'

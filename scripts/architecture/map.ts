@@ -62,10 +62,11 @@ export const PARTS: Record<string, Part> = {
   'sdk': { layer: 'entry', role: 'the read client for sites' }
 }
 
-/** Runtime cycles that are meant to be: the block renderer renders nested blocks, which render the renderer. */
-export const INTENDED_CYCLES: readonly ((files: readonly string[]) => boolean)[] = [
-  files => files.every(file => file.startsWith('blocks/astro/'))
-]
+/**
+ * Runtime cycles that are meant to be. None in core since the Astro block renderer (which renders nested blocks, which
+ * render the renderer) moved to @shadecms/astro (decision 0047).
+ */
+export const INTENDED_CYCLES: readonly ((files: readonly string[]) => boolean)[] = []
 
 /** Files a part opens to the others. */
 export const FRONT_DOORS = ['index.ts', 'shared/index.ts', 'server/index.ts'] as const

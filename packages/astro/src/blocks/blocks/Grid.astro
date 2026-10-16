@@ -1,0 +1,53 @@
+---
+import type { grid } from '@shadecms/shade/blocks'
+import type { BlockComponentProps } from '@shadecms/shade/blocks'
+import BlockRenderer from '../BlockRenderer.astro'
+
+type Props = BlockComponentProps<typeof grid>
+
+const { variant, props, children, context } = Astro.props
+---
+
+<div class="shade-grid" data-variant={variant} data-columns={props.columns} data-gap={props.gap}>
+  <BlockRenderer blocks={children} context={context} />
+</div>
+
+<style>
+  /* 1 column on phones, 2 on tablets, props.columns on large screens. */
+  .shade-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-6);
+  }
+  .shade-grid[data-gap='sm'] {
+    gap: var(--space-4);
+  }
+  .shade-grid[data-gap='lg'] {
+    gap: var(--space-12);
+  }
+  @media (min-width: 640px) {
+    .shade-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (min-width: 1024px) {
+    .shade-grid[data-columns='3'] {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .shade-grid[data-columns='4'] {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .shade-grid[data-columns='6'] {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+  }
+
+  /* Cards: each item on a bordered surface. In preview, items sit in a `display:contents` wrapper. */
+  .shade-grid[data-variant='cards'] > :global(:not([data-block-id])),
+  .shade-grid[data-variant='cards'] > :global([data-block-id] > *) {
+    padding: var(--space-6);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+  }
+</style>

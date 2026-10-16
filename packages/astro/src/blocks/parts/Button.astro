@@ -1,0 +1,59 @@
+---
+/** Theme-styled link button. Renders nothing without a label or a resolvable link. */
+import type { LinkValue } from '@shadecms/shade/schema'
+import { resolveLink, type RenderContext } from '@shadecms/shade/blocks'
+
+interface Props {
+  label: string
+  link: LinkValue | null
+  context: RenderContext
+  style?: 'primary' | 'secondary'
+}
+
+const { label, link, context, style = 'primary' } = Astro.props
+const resolved = resolveLink(link, context)
+---
+
+{label && resolved && (
+  <a class:list={['shade-button', `shade-button--${style}`]} {...resolved}>{label}</a>
+)}
+
+<style>
+  .shade-button {
+    display: inline-block;
+    padding: var(--space-3) var(--space-6);
+    border: 1px solid transparent;
+    border-radius: var(--radius);
+    font-family: var(--font-body);
+    font-size: var(--text-base);
+    font-weight: 600;
+    line-height: 1.25;
+    text-align: center;
+    text-decoration: none;
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, opacity 150ms ease;
+  }
+  .shade-button:focus-visible {
+    outline: 3px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+  .shade-button--primary {
+    background: var(--color-primary);
+    color: var(--color-primary-contrast);
+  }
+  .shade-button--primary:hover {
+    opacity: 0.88;
+  }
+  .shade-button--secondary {
+    border-color: var(--color-border);
+    color: var(--color-text);
+  }
+  .shade-button--secondary:hover {
+    border-color: var(--color-text);
+    background: var(--color-surface);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .shade-button {
+      transition: none;
+    }
+  }
+</style>
