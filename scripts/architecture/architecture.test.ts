@@ -1,0 +1,104 @@
+import { readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import { check, compare, mayUse, runtimeCycles, shrink, type Baseline } from './check.ts'
+import { importsIn, readGraph, SHADE_ROOT, type Graph } from './graph.ts'
+import { PARTS } from './map.ts'
+
+/*
+ * SHADE's architecture rules (decision 0048, scripts/architecture/map.ts) held against every import in `shade/`.
+ * What breaks them today is in baseline.json and may only shrink:
+ * - a new violation fails: fix it, or change the map in review;
+ * - a fixed one that the baseline still lists fails too: run `pnpm architecture:baseline` to remove it.
+ */
+
+const baseline = JSON.parse(readFileSync(new URL('./baseline.json', import.meta.url), 'utf8')) as Baseline
+const findings = check(readGraph(SHADE_ROOT))
+const list = (keys: readonly string[]) => keys.map(key => `  ${key}`).join('\n')
+
+describe('SHADE’s architecture', () => {
+  it('maps every part of the core to a layer', () => {
+    expect(findings.unmapped, `Add these parts to scripts/architecture/map.ts:\n${list(findings.unmapped)}`).toEqual([])
+  })
+
+  it('adds no import against the layer map, into another part’s internals, or into a cycle', () => {
+    const { added } = compare(findings, baseline)
+    const message = [
+      added.layer.length ? `Imports the map doesn't allow (a higher layer, or a part of the same layer not in its \`uses\`):\n${list(added.layer)}` : '',
+      added.door.length ? `Imports of another part's internals; use its front door (index.ts, shared/index.ts, server/index.ts):\n${list(added.door)}` : '',
+      added.cycle.length ? `New runtime import cycles:\n${list(added.cycle)}` : ''
+    ].filter(Boolean).join('\n\n')
+    expect(added, message).toEqual({ layer: [], door: [], cycle: [] })
+  })
+
+  it('lists only what still breaks the rules in the baseline', () => {
+    const { fixed } = compare(findings, baseline)
+    const count = fixed.layer.length + fixed.door.length + fixed.cycle.length
+    expect(count, `${count} baseline entries are fixed. Run \`pnpm architecture:baseline\` to take them out.`).toBe(0)
+  })
+})
+
+describe('the architecture checks', () => {
+  const graph = (imports: [string, string, boolean?][]): Graph => ({
+    files: [...new Set(imports.flatMap(([from, to]) => [from, to]))].sort(),
+    imports: imports.map(([from, to, typeOnly]) => ({ from, to, typeOnly: !!typeOnly }))
+  })
+
+  it('reads imports, re-exports and dynamic imports, and tells type-only ones apart', () => {
+    const source = [
+      'import { a } from \'./a\'',
+      'import type { B } from \'./b\'',
+      'import { type C } from \'./c\'',
+      'import { type D, e } from \'./d\'',
+      'export { f } from \'./f\'',
+      'export type { G } from \'./g\'',
+      'const h = await import(\'./h\')',
+      'const text = "import x from \'./not-an-import\'"'
+    ].join('\n')
+    expect(importsIn(source)).toEqual([
+      { specifier: './a', typeOnly: false },
+      { specifier: './b', typeOnly: true },
+      { specifier: './c', typeOnly: true },
+      { specifier: './d', typeOnly: false },
+      { specifier: './f', typeOnly: false },
+      { specifier: './g', typeOnly: true },
+      { specifier: './h', typeOnly: false }
+    ])
+  })
+
+  it('allows lower layers and listed parts of the same layer, nothing else', () => {
+    expect(mayUse(PARTS, 'entries', 'platform')).toBe(true)
+    expect(mayUse(PARTS, 'pages', 'entries')).toBe(true)
+    expect(mayUse(PARTS, 'platform', 'entries')).toBe(false)
+    expect(mayUse(PARTS, 'entries', 'publishing')).toBe(false)
+    expect(mayUse(PARTS, 'entries', 'pages')).toBe(false)
+  })
+
+  it('finds an upward import, a deep import and a runtime cycle, and ignores type-only cycles', () => {
+    const found = check(graph([
+      ['platform/hooks.ts', 'features/pages/server/pages.ts'],
+      ['features/pages/server/pages.ts', 'features/entries/server/collections.ts'],
+      ['features/entries/server/collections.ts', 'features/pages/server/pages.ts'],
+      ['features/data/server/index.ts', 'features/blocks/shared/index.ts', true],
+      ['features/blocks/shared/index.ts', 'features/data/server/index.ts', true]
+    ]))
+    // Type-only imports count for the direction (blocks may not know data), not for cycles.
+    expect(found.layer).toEqual([
+      'features/blocks/shared/index.ts -> features/data/server/index.ts',
+      'features/entries/server/collections.ts -> features/pages/server/pages.ts',
+      'platform/hooks.ts -> features/pages/server/pages.ts'
+    ])
+    expect(found.door).toContain('features/pages/server/pages.ts -> features/entries/server/collections.ts')
+    expect(found.cycle).toEqual(['features/entries/server/collections.ts | features/pages/server/pages.ts'])
+    expect(runtimeCycles(graph([['a/x.ts', 'b/y.ts', true], ['b/y.ts', 'a/x.ts', true]]))).toEqual([])
+  })
+
+  it('lets the baseline only shrink: new findings fail, fixed ones must leave it, a shrunk cycle replaces the bigger one', () => {
+    const before: Baseline = { layer: ['a -> b', 'c -> d'], door: [], cycle: ['x | y | z'] }
+    const now = { unmapped: [], layer: ['a -> b', 'e -> f'], door: [], cycle: ['x | y'] }
+    expect(compare(now, before)).toEqual({
+      added: { layer: ['e -> f'], door: [], cycle: [] },
+      fixed: { layer: ['c -> d'], door: [], cycle: ['x | y | z'] }
+    })
+    expect(shrink(now, before)).toEqual({ layer: ['a -> b'], door: [], cycle: ['x | y'] })
+  })
+})

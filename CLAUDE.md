@@ -47,5 +47,6 @@ Decisions 0009–0019, 0033, 0043–0045 describe where the codebase is going; t
 - Core throws its own `ShadeError` (NOT_FOUND, FORBIDDEN, UNAUTHORIZED, VALIDATION, CONFLICT); the API maps it to HTTP (`apps/api/src/http/errors.ts`).
 - The site never imports core or db — only the sdk over HTTP.
 - Client sites never use Nuxt UI; blocks style themselves only with theme CSS variables.
+- Layers and front doors (decision 0048): core's parts only use lower layers and enter other parts through their `index.ts`, `shared/index.ts` or `server/index.ts`; `scripts/architecture/map.ts` is the map and the architecture test enforces it. Never add to `scripts/architecture/baseline.json`; `pnpm architecture:baseline` only removes fixed entries.
 - Deny by default. Never trust the client or the AI.
 - Ask before adding a dependency.
