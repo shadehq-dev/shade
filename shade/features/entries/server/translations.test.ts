@@ -7,7 +7,7 @@ import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../
 import { noopHooks } from '../../../platform/hooks'
 import { registerCollectionActions, resetPermissions } from '../../../platform/permissions'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
-import { getPageVersion } from '../../pages/server/pages'
+import { getPageVersion, savePageLanguage } from '../../pages/server/pages'
 import { builtinCollections, clearCollections, registerCollections } from '../shared'
 import { createEntry, getEntry, getEntryVersion, getSingleton, restoreEntryVersion, saveEntry } from './collections'
 
@@ -69,6 +69,19 @@ describe.skipIf(!TEST_DATABASE_URL)('entries in other languages', () => {
     // Reading in the default language, or a language the site does not have.
     expect((await getEntry(admin(), 'pages', page.id, { locale: 'nl' })).meta.locale).toBeUndefined()
     await expect(getEntry(admin(), 'pages', page.id, { locale: 'fr' })).rejects.toMatchObject({ code: 'VALIDATION' })
+  })
+
+  it('lets editors save a page’s other languages through the pages service, not the collection routes (architecture review, bug 1)', async () => {
+    const page = await createPage('Over ons', 'over-ons')
+    const [user] = await test.db.insert(tables.users).values({ email: 'ed@example.org', name: 'Ed', role: 'editor' }).returning()
+    const editor = Object.create(admin(), { actor: { value: { id: user!.id, role: 'editor', name: 'Ed' } } }) as ServiceContext
+    const input = { data: { title: 'About us' }, baseVersionId: page.meta.latestVersionId, locale: 'en' }
+    await expect(saveEntry(editor, 'pages', page.id, input)).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    const en = await savePageLanguage(editor, page.id, input)
+    expect(en.meta).toMatchObject({ locale: 'en' })
+    expect((await getEntry(editor, 'pages', page.id, { locale: 'en' })).data).toMatchObject({ title: 'About us' })
+    // The conflict guard holds as in the collection route.
+    await expect(savePageLanguage(editor, page.id, input)).rejects.toMatchObject({ code: 'CONFLICT' })
   })
 
   it('keeps the text of a removed language, so adding the language again brings it back', async () => {

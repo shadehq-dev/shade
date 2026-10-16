@@ -7,6 +7,7 @@ import { assertCan } from '../../../platform/permissions'
 import { catalogPlugins } from '../../../platform/plugins/loader'
 import type { ShadePlugin } from '../../../platform/plugins/define'
 import { setOwnSite, setPluginSwitch } from '../../../platform/plugins/switch'
+import { openSealed } from '../../../platform/vault'
 import { readSiteSettings } from '../../settings/server/settings'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { buildEntrySchema, getCollection, type CollectionConfig } from '../../entries/shared'
@@ -301,8 +302,7 @@ export async function getPluginSettings(ctx: Pick<ServiceContext, 'db' | 'vault'
   const [row] = await ctx.db.select().from(tables.plugins).where(eq(tables.plugins.name, name))
   const values: Record<string, unknown> = { ...row?.settings }
   for (const key of secretNames(plugin)) {
-    const sealed = row?.secrets[key]
-    values[key] = sealed && ctx.vault ? ctx.vault.open(sealed) : null
+    values[key] = openSealed(ctx.vault, row?.secrets[key])
   }
   return values
 }

@@ -95,6 +95,19 @@ describe.skipIf(!TEST_DATABASE_URL)('retention', () => {
     expect((await test.db.select().from(tables.apiTokens)).map(row => row.name).sort()).toEqual(['forever', 'just-expired'])
   })
 
+  it('deletes sign-ins a day after they expired, editors’ and visitors’ (architecture review, bug 8)', async () => {
+    const [user] = await test.db.insert(tables.users).values({ email: 'sessions@example.org', name: 'Sessions', role: 'editor' }).returning()
+    const [visitor] = await test.db.insert(tables.visitors).values({ email: 'visitor-sessions@example.org', name: 'Visitor' }).returning()
+    await test.db.insert(tables.authSessions).values([{ token: 'old', userId: user!.id, expiresAt: daysAgo(2) }, { token: 'live', userId: user!.id, expiresAt: NOW }])
+    await test.db.insert(tables.visitorSessions).values([{ token: 'old', userId: visitor!.id, expiresAt: daysAgo(2) }, { token: 'live', userId: visitor!.id, expiresAt: NOW }])
+    await test.db.insert(tables.authVerifications).values({ identifier: 'reset', value: 'x', expiresAt: daysAgo(2) })
+    await test.db.insert(tables.visitorVerifications).values({ identifier: 'verify', value: 'x', expiresAt: NOW })
+    expect(await purgeExpired(ctx('admin', 'retention.purge'), NOW)).toEqual({ 'expired-sessions': 3 })
+    expect((await test.db.select().from(tables.authSessions)).map(row => row.token)).toEqual(['live'])
+    expect((await test.db.select().from(tables.visitorSessions)).map(row => row.token)).toEqual(['live'])
+    expect(await test.db.$count(tables.visitorVerifications)).toBe(1)
+  })
+
   it('thins out old versions, never the latest or the published one (decision 19)', async () => {
     registerCollections(builtinCollections)
     registerCollectionActions(builtinCollections)

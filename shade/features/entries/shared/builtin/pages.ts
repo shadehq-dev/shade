@@ -38,5 +38,8 @@ export const pagesCollection = defineCollection({
   publicApi: { fields: ['title', 'slug', 'seo', 'content'] },
   // AI clients edit pages through the page tools (`pages.*` permissions), never the generic collection tools:
   // the ai role has no `collections.pages.*` permission, so the collection's `ai` option is off.
-  ai: false
+  ai: false,
+  // Pages are written through the pages service (`pages.*`: reserved slugs, templates, page hooks), never the
+  // generic collection routes; editors only read them there (the visual editor loads a page's entry).
+  access: { editor: ['read'] }
 })

@@ -22,6 +22,11 @@ None of this needs a rewrite. It needs a few shared shapes, applied one area at 
 anywhere, so that 15.6 moves a clean thing instead of carrying the quirks into a new repository.
 
 ## Bugs and holes found (fix first)
+
+**All nine fixed** (October 2026, cleanup step 2), each with a test. Bug 1 also moved the editor's language save to
+`PUT /api/pages/:id/language`. For bug 8, `calendar_bookings` turned out to hold no personal data (a calendar, times,
+and a source and reference into the plugin's own records), so privacy needs no source for it. Fixing bug 5 without
+importing the loader also took email out of the large cycle (14 files → 11).
 | # | What | Where | Checked |
 | --- | --- | --- | --- |
 | 1 | `PUT /api/collections/pages/:id` and its publish route skip the pages service: reserved slugs, one template per collection, rename redirects and page hooks. `pages` has no `access`, so editors get every `collections.pages.*` verb. | `entries/shared/builtin/pages.ts`, `entries/server/collections.ts:60`, `platform/permissions.ts:159` | read |

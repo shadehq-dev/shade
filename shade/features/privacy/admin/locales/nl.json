@@ -12,7 +12,11 @@
       "formSubmissions": "Formulierinzendingen",
       "emailLog": "E-mails aan deze persoon",
       "pluginBackups": "Back-ups van verwijderde plugins",
-      "pluginBackupsKept": "Als geheel bewaard tot de back-up wordt verwijderd (90 dagen na het verwijderen, zie Bewaartermijnen); een back-up bevat ook gegevens van anderen en wordt niet aangepast."
+      "pluginBackupsKept": "Als geheel bewaard tot de back-up wordt verwijderd (90 dagen na het verwijderen, zie Bewaartermijnen); een back-up bevat ook gegevens van anderen en wordt niet aangepast.",
+      "editorAccount": "Account voor het CMS",
+      "editorAccountKept": "Een account voor het CMS verwijder je bij Gebruikers, waar SHADE zorgt dat er een beheerder overblijft.",
+      "auditLog": "Auditlog: wat deze persoon in het CMS deed",
+      "auditLogKept": "De auditlog legt vast wie wat veranderde; hij wordt bewaard voor zijn termijn (zie Bewaartermijnen). Regels van een verwijderd account houden de naam, niet het account."
     },
     "erase": {
       "button": "Alles verwijderen wat mag",

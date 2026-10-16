@@ -282,7 +282,11 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
 
     const editor = await createUser(admin(), { email: 'ed@example.com', name: 'Ed', role: 'editor' })
     const ai = await createUser(admin(), { email: 'bot@example.com', name: 'Bot', role: 'ai' })
-    await createEntry(context({ id: editor.id, role: 'editor', name: 'Ed' }), 'pages', { data: { title: 'By editor' } })
+    const asEditor = context({ id: editor.id, role: 'editor', name: 'Ed' })
+    await createEntry(asEditor, 'posts', { data: { title: 'By editor' } })
+    // Pages are written through the pages service: the generic routes only let editors read them.
+    await listEntries(asEditor, 'pages', {})
+    await expectCode(createEntry(asEditor, 'pages', { data: { title: 'By editor' } }), 'FORBIDDEN')
     await expectCode(listEntries(context({ id: ai.id, role: 'ai', name: 'Bot' }), 'pages', {}), 'FORBIDDEN')
     await expectCode(listEntries(context(null), 'pages', {}), 'UNAUTHORIZED')
     await expectCode(listEntries(admin(), 'nope', {}), 'NOT_FOUND')

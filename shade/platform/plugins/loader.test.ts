@@ -11,7 +11,7 @@ import { createHookRunner } from '../hooks'
 import type { ServiceContext } from '../context'
 import { can, listActions, resetPermissions } from '../permissions'
 import type { ShadePlugin } from './define'
-import { loadPlugins, matchPluginRoute, pluginContentSources, startPluginJobs, validatePlugin } from './loader'
+import { loadPlugins, matchPluginRoute, pluginContentSources, setUploadedPlugins, startPluginJobs, validatePlugin } from './loader'
 import { setPluginSwitch } from './switch'
 import { publicConsentCategories } from '../../features/consent/server/consent'
 
@@ -60,6 +60,10 @@ describe('validatePlugin', () => {
     expect(() => validatePlugin(testPlugin('Bad_Name'))).toThrow(/kebab-case/)
     expect(() => validatePlugin(testPlugin('media'))).toThrow(/reserved/)
     expect(() => validatePlugin(testPlugin('collections'))).toThrow(/reserved/)
+    // Core's parts and built-in collections too (architecture review, bug 4).
+    for (const name of ['visitors', 'scheduling', 'consent', 'privacy', 'retention', 'data', 'ai', 'navigation', 'footer', 'posts']) {
+      expect(() => validatePlugin(testPlugin(name)), name).toThrow(/reserved/)
+    }
   })
 
   it('rejects tables not prefixed with <snake_name>_', () => {
@@ -120,6 +124,37 @@ describe('validatePlugin', () => {
       collections: [collection],
       db: { tables: {}, migrationsFolder: 'migrations', collectionTables: { 'my-shop-items': { main: {} } } }
     }))).not.toThrow()
+  })
+})
+
+describe('publish checks and uploaded plugins (architecture review, bug 3)', () => {
+  const tables = { tables: {}, migrationsFolder: 'migrations', collectionTables: { 'my-shop-items': { main: {} } } }
+  const check = async () => []
+
+  it('accepts publish checks only on the plugin’s own collections', () => {
+    const collections = [{ slug: 'my-shop-items' } as never]
+    expect(() => validatePlugin(testPlugin('my-shop', { collections, db: tables, publishChecks: { 'my-shop-items': check } }))).not.toThrow()
+    expect(() => validatePlugin(testPlugin('my-shop', { collections, db: tables, publishChecks: { posts: check } })))
+      .toThrow(/publish check on "posts" must be on one of the plugin's own collections/)
+  })
+
+  it('refuses every part an uploaded plugin may not have, not only the ones listed once', () => {
+    const uploaded = (extra: Partial<ShadePlugin>): ShadePlugin => ({ name: 'uploaded-probe', version: '1.0.0', description: 'Test', ...extra })
+    for (const extra of [
+      { publishChecks: { posts: check } },
+      { payments: { onStatus: async () => {} } },
+      { retention: [] },
+      { personalData: [] },
+      { consent: { categories: [] } },
+      { contentSecurity: {} },
+      { guards: async () => [] },
+      { onEnable: async () => {} },
+      { services: ['payments' as const] }
+    ] as Partial<ShadePlugin>[]) {
+      expect(() => setUploadedPlugins([uploaded(extra)]), Object.keys(extra)[0]).toThrow(/may only have/)
+    }
+    expect(() => setUploadedPlugins([uploaded({ services: ['email'], hooks: {} })])).not.toThrow()
+    setUploadedPlugins([])
   })
 })
 

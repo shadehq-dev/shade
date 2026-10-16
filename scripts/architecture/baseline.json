@@ -564,7 +564,7 @@
     "sdk/index.ts -> features/publishing/shared/public.ts"
   ],
   "cycle": [
-    "blocks/service.ts | features/ai/server/mcp/collection-tools.ts | features/ai/server/mcp/tools.ts | features/consent/server/consent.ts | features/data/server/sources.ts | features/email/server/email.ts | features/entries/server/collections.ts | features/layout/server/layout.ts | features/pages/server/pages.ts | features/publishing/server/public.ts | features/redirects/server/paths.ts | features/redirects/server/redirects.ts | features/visitors/server/visitors.ts | platform/plugins/loader.ts",
+    "features/ai/server/mcp/collection-tools.ts | features/ai/server/mcp/tools.ts | features/consent/server/consent.ts | features/data/server/sources.ts | features/entries/server/collections.ts | features/layout/server/layout.ts | features/pages/server/pages.ts | features/publishing/server/public.ts | features/redirects/server/paths.ts | features/redirects/server/redirects.ts | platform/plugins/loader.ts",
     "features/plugin-manager/server/plugins.ts | features/plugin-manager/server/turn-off.ts",
     "features/users/server/password-links.ts | features/users/server/users.ts"
   ]

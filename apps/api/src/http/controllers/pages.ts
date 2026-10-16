@@ -10,6 +10,7 @@ import {
   publishPage,
   restorePageVersion,
   saveDraft,
+  savePageLanguage,
   unpublishPage,
   updatePageMeta
 } from '@shadecms/shade/core'
@@ -21,6 +22,7 @@ import {
   PublishInput,
   RestoreVersionInput,
   SaveDraftInput,
+  SavePageLanguageInput,
   UpdatePageMetaInput
 } from '@shadecms/shade/schema'
 import * as z from 'zod'
@@ -43,6 +45,7 @@ export async function destroy(c: Ctx) {
 
 /** Saves a new version. 409 when `baseVersionId` is stale (someone else saved in between). */
 export const saveDraftVersion = async (c: Ctx) => c.json(await saveDraft(c.var.ctx, param(c, 'id'), await body(c, SaveDraftInput)))
+export const saveLanguage = async (c: Ctx) => c.json(await savePageLanguage(c.var.ctx, param(c, 'id'), await body(c, SavePageLanguageInput)))
 export const publish = async (c: Ctx) => c.json(await publishPage(c.var.ctx, param(c, 'id'), await body(c, PublishInput)))
 export const unpublish = async (c: Ctx) => c.json(await unpublishPage(c.var.ctx, param(c, 'id')))
 

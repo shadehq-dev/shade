@@ -10,6 +10,7 @@ import { SHADE_VERSION } from '../../../platform/version'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { ADMIN_STYLE_PATH, adminModulePath, type PluginPackageAdmin, type PluginPackageSite } from '../shared/admin-host'
 import { PluginPackageFile, SHARED_MODULES, type InstalledPluginPackage } from '../shared/packages'
+import { refreshPluginSwitch } from './plugins'
 import { signatureOf, type TrustedPluginKey } from './signatures'
 
 /*
@@ -130,16 +131,19 @@ export async function installPluginPackage(ctx: ServiceContext, file: unknown): 
 }
 
 /**
- * Removes an installed package; it stops running after the next restart. Its tables and data stay, like a plugin
- * that is switched off. Permission: `plugins.manage`. NOT_FOUND. Audit `plugins.remove`.
+ * Removes an installed package: it is switched off now and stops running after the next restart. Its tables, data
+ * and settings stay, like a plugin that is switched off; installed again, it starts off. Permission:
+ * `plugins.manage`. NOT_FOUND. Audit `plugins.remove`.
  */
 export async function removePluginPackage(ctx: ServiceContext, name: string): Promise<void> {
   assertCan(ctx.actor, 'plugins.manage')
   await ctx.db.transaction(async (tx) => {
     const [removed] = await tx.delete(tables.pluginPackages).where(eq(tables.pluginPackages.name, name)).returning()
     if (!removed) throw notFound('Package not found')
+    await tx.update(tables.plugins).set({ enabled: false }).where(eq(tables.plugins.name, name))
     await recordAudit(tx, ctx, { action: 'plugins.remove', targetType: 'plugin', targetId: name, summary: `Removed the ${name} package ${removed.version}`, meta: { version: removed.version } })
   })
+  await refreshPluginSwitch(ctx.db)
 }
 
 /**

@@ -5,7 +5,7 @@ import type { ServiceContext } from '../../../platform/context'
 import { tables, type DbOrTx } from '../../../platform/db'
 import { conflict, notFound, parseInput, validation } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
-import { isPluginOn } from '../../../platform/plugins/switch'
+import { isPluginOn, isServiceNeeded } from '../../../platform/plugins/switch'
 import { normalizeUuid, pageOf, toIso, toIsoOrNull } from '../../../platform/service-helpers'
 import { recordAudit } from '../../audit/server/audit'
 import { readServiceSecrets, readServiceSettings, writeServiceSettings } from '../../services/server/settings'
@@ -86,13 +86,18 @@ export async function getPaymentSettings(ctx: ServiceContext): Promise<PaymentSe
 /**
  * Saves the payment settings. Permission: `settings.update`. The key: a string replaces the stored one, `null`
  * removes it, absent keeps it; whether it is a test or live key is remembered (never the key itself in the
- * clear). Audit `settings.update`.
+ * clear). Audit `settings.update`. CONFLICT when the key is removed while a plugin that takes payments is on
+ * (decision 0012): switch it off first.
  */
 export async function updatePaymentSettings(ctx: ServiceContext, input: z.input<typeof UpdatePaymentSettingsInput>): Promise<PaymentSettingsView> {
   assertCan(ctx.actor, 'settings.update')
   const { mollieApiKey, ...settings } = parseInput(UpdatePaymentSettingsInput, input)
   await ctx.db.transaction(async (tx) => {
     const previous = (await readServiceSettings(tx, SERVICE)).settings
+    if (mollieApiKey === null && isServiceNeeded('payments') && (await stored(tx)).configured) {
+      // A fixed message, so the admin can show it in Dutch too (decision 0012: a needed service stays on).
+      throw conflict('Payments are still needed by a plugin that takes payments: switch it off first')
+    }
     const mode = typeof mollieApiKey === 'string' ? (mollieApiKey.startsWith('live_') ? 'live' : 'test') : previous.mode
     const changed = await writeServiceSettings(tx, ctx, SERVICE, { ...settings, ...(mode ? { mode } : {}) }, { mollieApiKey })
     await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'service', targetId: SERVICE, summary: `Updated the payment settings (${settings.provider}${mode ? `, ${String(mode)}` : ''})`, meta: { secrets: changed } })

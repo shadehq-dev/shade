@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createVault } from './vault'
+import { createVault, openSealed } from './vault'
 
 const SECRET = 'a-test-secret-that-is-long-enough-to-use'
 
@@ -27,5 +27,13 @@ describe('vault', () => {
     const [version, iv, tag, data] = sealed.split('.')
     expect(() => createVault(SECRET).open([version, iv, tag, `${data}A`].join('.'))).toThrow()
     expect(() => createVault('short')).toThrow()
+  })
+
+  it('opens a stored secret, or gives null when it was sealed with another APP_SECRET (architecture review, bug 6)', () => {
+    const sealed = createVault(SECRET).seal('live_abc')
+    expect(openSealed(createVault(SECRET), sealed)).toBe('live_abc')
+    expect(openSealed(createVault(`${SECRET}!`), sealed)).toBeNull()
+    expect(openSealed(undefined, sealed)).toBeNull()
+    expect(openSealed(createVault(SECRET), null)).toBeNull()
   })
 })

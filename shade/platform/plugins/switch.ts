@@ -9,6 +9,8 @@
 
 let known: readonly string[] = []
 let on = new Set<string>()
+/** The foundation services each plugin of the catalog needs (decision 0012), set by the plugin loader. */
+let services = new Map<string, readonly string[]>()
 /** Whether the instance has its own website (decision 0042); until set, it does. */
 let ownSite = true
 
@@ -44,7 +46,8 @@ export function pluginOf(id: string): string | undefined {
   const [first, second] = id.split('.')
   if (first === 'collections' && second) return pluginOf(second)
   if (first && known.includes(first)) return first
-  return known.find(name => id.startsWith(`${name}-`))
+  // The longest name wins: `shop-extra-items` belongs to `shop-extra`, not to `shop`.
+  return known.filter(name => id.startsWith(`${name}-`)).sort((a, b) => b.length - a.length)[0]
 }
 
 /**
@@ -55,4 +58,17 @@ export function isAvailable(id: string): boolean {
   if (!ownSite && (SITE_ONLY_ACTIONS.some(prefix => id.startsWith(prefix)) || SITE_ONLY_COLLECTIONS.includes(id))) return false
   const plugin = pluginOf(id)
   return !plugin || on.has(plugin)
+}
+
+/** Sets which foundation services (`email`, `payments`) each plugin needs; the plugin loader calls it with the catalog. */
+export function setPluginServices(needs: Iterable<readonly [string, readonly string[]]>): void {
+  services = new Map(needs)
+}
+
+/**
+ * True when a plugin that is on needs `service` (decision 0012): the service may then not stop working. For the
+ * services themselves, which may not import the loader (it loads them).
+ */
+export function isServiceNeeded(service: string): boolean {
+  return [...services].some(([name, needs]) => needs.includes(service) && isPluginOn(name))
 }
