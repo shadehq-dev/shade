@@ -13,6 +13,8 @@ node_modules
 # Astro
 dist
 .astro
+# Site parts of installed plugin packages, fetched by @shadecms/astro before each build (apps/site/.shade).
+.shade/
 
 # Misc
 # Claude Code's local files (launch configurations, permissions, worktrees)

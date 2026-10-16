@@ -2,6 +2,7 @@ import { PublicEntryListQuery, ReportBuildInput } from '@shadecms/shade/schema'
 import type { Hono } from 'hono'
 import type { Config } from '../config'
 import * as deploys from '../http/controllers/deploys'
+import * as pluginPackages from '../http/controllers/plugin-packages'
 import * as read from '../http/controllers/public'
 import type { AppEnv } from '../http/env'
 import { withToken } from '../http/middleware/auth'
@@ -30,6 +31,7 @@ function define(group: RouteGroup): void {
     .get('/media', doc({ summary: 'Media items by id, with their sizes and alt text', query: read.MediaIds }), read.media)
     .get('/preview', doc({ summary: 'A draft page for the preview, with a signed preview token', query: read.PreviewQuery }), read.preview)
     .get('/data/:name', doc({ summary: 'Items of a data source for a data block, and how to show their fields', query: read.DataQuery }), read.data)
+    .get('/plugin-sites', doc({ summary: 'The site parts of installed plugin packages (their site and shared sources), for the site build' }), pluginPackages.site)
     .get('/collections/:slug', doc({ summary: 'Published entries of a collection with a public API', query: PublicEntryListQuery }), read.entries)
     .get('/collections/:slug/:idOrSlug', doc({ summary: 'One published entry by id or slug', query: read.Locale }), read.entry)
     .post('/deploys/report', doc({ summary: 'The site builder reports the outcome of a build (build tokens only)', body: ReportBuildInput }), deploys.report)

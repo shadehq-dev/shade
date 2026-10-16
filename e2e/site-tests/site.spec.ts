@@ -675,3 +675,12 @@ test('the page editor previews unsaved changes live', async ({ page }) => {
   await preview.getByRole('heading', { name: 'Vragen' }).click()
   await expect(page.getByRole('textbox', { name: /^Headline/ })).toHaveValue('Vragen')
 })
+
+test('a block of an installed plugin package is built with the site', async ({ page }) => {
+  // The dev-probe package's component, fetched from the API before the build and compiled with the site (15.3).
+  await page.goto('/afspraak')
+  const hello = page.getByTestId('dev-probe-hello')
+  await expect(hello).toHaveText('Hallo uit een pakket')
+  // Its own scoped style, on the theme's variables.
+  expect(await hello.evaluate(element => getComputedStyle(element).color)).not.toBe('')
+})

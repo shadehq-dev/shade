@@ -45,6 +45,8 @@ import { builtinCollections, registerCollections } from '@shadecms/shade/collect
 import { createDb, runMigrations, tables } from '@shadecms/shade/db'
 
 import { PLUGINS } from '@shadecms/shade/plugins/catalog'
+import { helloBlock } from '../shade/platform/plugins/fixtures/package-probe/shared/block'
+import { PACKAGE_TEST_KEY } from './fixtures/trusted-keys'
 import { PREVIEW_FILE } from './site-paths'
 import { startFakeMollie } from './fake-mollie'
 import { startSiteImages } from './site-images'
@@ -167,9 +169,16 @@ async function seed(databaseUrl: string): Promise<string> {
     })
     await db.insert(tables.plugins).values({ name: 'offer-kit', enabled: true, settings: {} })
     setRuntimeBlocks([pluginBlockDefinition('offer-kit', offerBlock)])
+    // An installed plugin package (decision 0044), switched on, on /afspraak too: the site build fetches its block's
+    // component from the API and compiles it with the site (roadmap 15.3). Registered here so the page can be saved.
+    const probe = JSON.parse(readFileSync(`${root}e2e/fixtures/dev-probe-0.0.1.shade-plugin.json`, 'utf8')) as Record<string, unknown>
+    await db.insert(tables.pluginPackages).values({ name: 'dev-probe', version: '0.0.1', package: probe, signedBy: 'shade-tests-packages' })
+    await db.insert(tables.plugins).values({ name: 'dev-probe', enabled: true, settings: {} })
+    if (!getBlock(helloBlock.type)) registerBlock(helloBlock)
     const booking = await createEntry(ctx, 'pages', { data: { title: 'Afspraak maken', slug: 'afspraak', content: [
       { id: 'booking', type: 'appointments.booking', variant: 'card', props: { headline: 'Maak een afspraak', intro: '', days: '7', submitLabel: 'Boek', successMessage: 'Je afspraak staat vast.', consentLabel: '' } },
-      { id: 'offer', type: 'offer-kit.offer', props: { product: 'Zeilcursus', price: 99 } }
+      { id: 'offer', type: 'offer-kit.offer', props: { product: 'Zeilcursus', price: 99 } },
+      { id: 'probe', type: 'dev-probe.hello', props: { text: 'Hallo uit een pakket' } }
     ] } })
     await publishEntry(ctx, 'pages', booking.id, {})
 
@@ -362,6 +371,9 @@ async function main(): Promise<void> {
     PLUGINS_DIR: `${root}shade/plugins`,
     // The test-consent plugin: a consent category, so the site shows its consent banner.
     SHADE_TEST_PLUGINS: 'true',
+    // The dev-probe package's signature, and where it unpacks.
+    SHADE_TRUSTED_PLUGIN_KEYS: PACKAGE_TEST_KEY,
+    PLUGIN_PACKAGES_DIR: `${root}e2e/.data/site-plugin-packages`,
     // The site may post forms to the visitor routes (CORS).
     SITE_URL: siteUrl,
     MOLLIE_API_URL: `http://localhost:${molliePort}/v2`

@@ -12,6 +12,7 @@ import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { createUser, noopHooks, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadecms/shade/core'
 import { createDb, runMigrations, tables } from '@shadecms/shade/db'
+import { PACKAGE_TEST_KEY, UPLOAD_TEST_KEY } from './fixtures/trusted-keys'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const serverEntry = `${root}apps/api/dist/server.mjs`
@@ -101,10 +102,8 @@ async function main(): Promise<void> {
       // Core migrations already ran in seed(); this applies the plugins' own migrations on start.
       MIGRATE_ON_START: 'true',
       PLUGINS_DIR: `${root}shade/plugins`,
-      // The public keys the e2e fixtures are signed with: `greeter-signed.shade-plugin.json` (decision 0040) and the
-      // `dev-probe-*.shade-plugin.json` packages (decision 0044). Their private keys are not kept: to re-sign, make a
-      // new pair (`shade-plugin keys`) and put its public key here.
-      SHADE_TRUSTED_PLUGIN_KEYS: 'shade-tests=ewK7EicMmCHhfa/PIZ80zEKB9/sxDEp3kjr7c3pgrbo=,shade-tests-packages=WdESlNVlNgRH/IwHhLX3iwiC3aGwoNxW7/8UM5AS+sE=',
+      // The public keys the e2e fixtures are signed with (fixtures/trusted-keys.ts).
+      SHADE_TRUSTED_PLUGIN_KEYS: `${UPLOAD_TEST_KEY},${PACKAGE_TEST_KEY}`,
       // Packages unpack here, outside the source tree.
       PLUGIN_PACKAGES_DIR: `${root}e2e/.data/plugin-packages`
     }

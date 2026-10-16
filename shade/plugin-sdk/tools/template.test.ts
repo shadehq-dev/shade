@@ -27,7 +27,7 @@ describe('a new plugin repository (shade-plugin init)', () => {
     expect(loaded!.plugin.admin?.pages?.[0]?.path).toBe('/plugins/opening-times/opening-times')
 
     const pkg = await buildPluginPackage(dir)
-    expect(Object.keys(pkg.files)).toEqual(expect.arrayContaining(['plugin.mjs', 'admin/OpeningTimesPage.vue', 'admin/locales/nl.json']))
+    expect(Object.keys(pkg.files)).toEqual(expect.arrayContaining(['plugin.mjs', 'admin-dist/admin/OpeningTimesPage.mjs', 'admin-dist/style.css', 'admin/locales/nl.json', 'shared/schema.ts']))
   })
 
   it('gives the texts in both languages, with the same keys', () => {

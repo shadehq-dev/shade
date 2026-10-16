@@ -6,7 +6,8 @@ import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../
 import { noopHooks } from '../../../platform/hooks'
 import { buildPluginPackage, signPluginPackage, type PluginPackage } from '../../../plugin-sdk/tools/package'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
-import { importedModules, inspectPluginPackage, installPluginPackage, latestRestartRequest, listPluginPackages, pluginPackagesForStart, removePluginPackage, requestRestart } from './packages'
+import { loadDevPlugins } from '../../../platform/plugins/dev'
+import { importedModules, inspectPluginPackage, installPluginPackage, latestRestartRequest, listPluginPackages, pluginPackageFile, pluginPackagesAdmin, pluginPackagesForStart, pluginPackagesSite, removePluginPackage, requestRestart, type LoadedPluginPackage } from './packages'
 import { generatePluginKeys } from './signatures'
 
 const probe = fileURLToPath(new URL('../../../platform/plugins/fixtures/dev-probe', import.meta.url))
@@ -15,6 +16,55 @@ describe('importedModules', () => {
   it('finds the bare modules a bundle imports, not its relative ones', () => {
     const code = 'import { a } from "@shadecms/plugin-sdk/server";\nimport "zod";\nexport { b } from \'drizzle-orm\';\nconst c = await import("left-pad");\nimport d from "./local.mjs"'
     expect(importedModules(code)).toEqual(['@shadecms/plugin-sdk/server', 'drizzle-orm', 'left-pad', 'zod'])
+  })
+})
+
+describe('a loaded package’s admin screens and site part (roadmap 15.3)', () => {
+  let loaded: LoadedPluginPackage[]
+  const as = (role: 'admin' | 'editor' | null): ServiceContext => ({
+    db: undefined as never,
+    actor: role ? { id: 'u1', role, name: 'Ann' } : null,
+    via: 'admin',
+    get storage(): never {
+      throw new Error('unused')
+    },
+    deploy: { request: () => {}, flush: async () => {} },
+    hooks: noopHooks
+  })
+
+  beforeAll(async () => {
+    const dir = fileURLToPath(new URL('../../../platform/plugins/fixtures/package-probe', import.meta.url))
+    const [dev] = await loadDevPlugins([dir])
+    loaded = [{ plugin: dev!.plugin, pkg: await buildPluginPackage(dir) }]
+  }, 60_000)
+
+  it('tells the admin its pages, sidebar, actions, texts and stylesheet, with the URLs of its compiled files', () => {
+    expect(() => pluginPackagesAdmin(as(null), loaded)).toThrow(expect.objectContaining({ code: 'UNAUTHORIZED' }))
+    expect(pluginPackagesAdmin(as('editor'), loaded)).toEqual([{
+      name: 'dev-probe',
+      version: '0.0.1',
+      pages: [{ path: '/plugins/dev-probe/probe', name: 'dev-probe', module: '/api/plugin-packages/dev-probe/0.0.1/admin-dist/admin/ProbePage.mjs' }],
+      sidebar: [{ label: 'devProbe.sidebar', icon: 'i-lucide-flask-conical', to: '/plugins/dev-probe/probe', requires: 'dev-probe.read' }],
+      permissions: { actions: ['dev-probe.read'], grants: {} },
+      messages: { en: { devProbe: expect.objectContaining({ title: 'Probe page' }) }, nl: { devProbe: expect.objectContaining({ title: 'Proefpagina' }) } },
+      style: '/api/plugin-packages/dev-probe/0.0.1/admin-dist/style.css'
+    }])
+  })
+
+  it('serves only the compiled admin files of the version this process runs', () => {
+    expect(pluginPackageFile(as('editor'), loaded, 'dev-probe', '0.0.1', 'admin-dist/admin/ProbePage.mjs')).toMatchObject({ type: 'text/javascript; charset=utf-8', contents: expect.stringContaining('__shadeAdmin') })
+    expect(pluginPackageFile(as('editor'), loaded, 'dev-probe', '0.0.1', 'admin-dist/style.css').type).toBe('text/css; charset=utf-8')
+    for (const [version, path] of [['0.0.2', 'admin-dist/style.css'], ['0.0.1', 'plugin.mjs'], ['0.0.1', 'admin-dist/missing.mjs']] as const) {
+      expect(() => pluginPackageFile(as('admin'), loaded, 'dev-probe', version, path)).toThrow(expect.objectContaining({ code: 'NOT_FOUND' }))
+    }
+    expect(() => pluginPackageFile(as(null), loaded, 'dev-probe', '0.0.1', 'admin-dist/style.css')).toThrow(expect.objectContaining({ code: 'UNAUTHORIZED' }))
+  })
+
+  it('gives the site build its site and shared sources, not its server code', () => {
+    const [site] = pluginPackagesSite(as('editor'), loaded)
+    expect(site).toMatchObject({ name: 'dev-probe', version: '0.0.1' })
+    expect(Object.keys(site!.files).sort()).toEqual(['shared/block.ts', 'site/Hello.astro', 'site/index.ts'])
+    expect(() => pluginPackagesSite(as(null), loaded)).toThrow(expect.objectContaining({ code: 'UNAUTHORIZED' }))
   })
 })
 

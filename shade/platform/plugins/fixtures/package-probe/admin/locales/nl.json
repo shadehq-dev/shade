@@ -1,0 +1,8 @@
+{
+  "devProbe": {
+    "sidebar": "Proef",
+    "title": "Proefpagina",
+    "answer": "De route zegt: {hello}",
+    "ping": "Ping"
+  }
+}

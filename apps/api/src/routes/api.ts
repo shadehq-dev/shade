@@ -191,6 +191,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .put('/uploads/:name/pages/:slug', uploadedPlugins.savePage)
     // Installed packages and the restart they need, before `/:name/…` for the same reason.
     .get('/packages', pluginPackages.index)
+    .get('/packages/admin', pluginPackages.admin)
     .delete('/packages/:name', pluginPackages.destroy)
     .post('/restart', pluginPackages.restart)
     .get('', pluginCatalog.index)
@@ -205,6 +206,9 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('/:name/turn-off', pluginCatalog.turnOff)
     .get('/:name/export', pluginCatalog.exportData)
     .post('/:name/uninstall', pluginCatalog.uninstall))
+
+  // The compiled admin pages and stylesheets of installed packages (roadmap 15.3), imported by the admin at runtime.
+  api.get('/plugin-packages/:name/:version/*', pluginPackages.file)
 
   api.get('/redirects', redirects.index)
     .post('/redirects', redirects.store)

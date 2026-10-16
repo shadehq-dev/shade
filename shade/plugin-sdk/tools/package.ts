@@ -7,13 +7,15 @@ import { PluginPackageFile } from '../../features/plugin-manager/shared/packages
 import type { ShadePlugin } from '../../platform/plugins/define'
 import { validatePlugin } from '../../platform/plugins/loader'
 import { SHADE_VERSION } from '../../platform/version'
+import { compileAdminPages } from './admin'
 
 /*
  * Packaging a plugin (decision 0044, roadmap 15.1): one file an instance installs, `<name>-<version>.shade-plugin.json`.
  * Its `files` mirror the plugin's folder, so installing is unpacking them: `plugin.mjs` (the manifest and server code,
- * bundled into one ES module), the migrations, and the admin and site parts with their texts. Admin screens are
- * compiled once the admin loads them at runtime (15.3); until then they travel as sources. Signed like the files of
- * decision 0040: Ed25519 over the canonical JSON without its signature.
+ * bundled into one ES module), the migrations, the admin pages compiled for the admin to load at runtime
+ * (`admin-dist/`, tools/admin.ts) with the admin texts, and the site and shared parts as sources, which the site build
+ * compiles with the site (roadmap 15.3). Signed like the files of decision 0040: Ed25519 over the canonical JSON
+ * without its signature.
  */
 
 /** A package as `PluginPackageFile` (plugin-manager/shared/packages.ts) describes it. */
@@ -64,8 +66,8 @@ export async function buildPluginPackage(dir: string): Promise<PluginPackage> {
     legalComments: 'none',
     external: [...EXTERNAL, 'node:*']
   })
-  const files: Record<string, string> = { 'plugin.mjs': bundled.outputFiles[0]!.text }
-  for (const folder of [plugin.db?.migrationsFolder, 'admin', 'site']) {
+  const files: Record<string, string> = { 'plugin.mjs': bundled.outputFiles[0]!.text, ...await compileAdminPages(dir, plugin.name, (plugin.admin?.pages ?? []).map(page => page.file)) }
+  for (const folder of [plugin.db?.migrationsFolder, plugin.admin?.locales, 'site', 'shared']) {
     if (!folder) continue
     for (const path of filesUnder(dir, folder)) files[path] = readFileSync(join(dir, path), 'utf8')
   }

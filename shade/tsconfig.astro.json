@@ -14,6 +14,7 @@
     "blocks/astro",
     "plugins/*/site",
     "plugins/site.ts",
+    "platform/plugins/fixtures/*/site",
     "features/*/site",
     "exports/site.ts",
     "plugin-sdk/site.ts"

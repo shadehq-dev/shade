@@ -11,19 +11,23 @@ const scratch = fileURLToPath(new URL('../../.data/package-test', import.meta.ur
 afterAll(() => rmSync(scratch, { recursive: true, force: true }))
 
 describe('packaging a plugin (decision 0044)', () => {
-  it('puts the bundled server code, migrations, texts and admin and site sources in one file', async () => {
+  it('puts the bundled server code, migrations, compiled admin pages, texts and site sources in one file', async () => {
     const pkg = await buildPluginPackage(join(plugins, 'appointments'))
     expect(pkg).toMatchObject({ format: 2, name: 'appointments', version: '0.1.0', shade: '^0.1.0' })
     const paths = Object.keys(pkg.files)
     expect(paths).toEqual(expect.arrayContaining([
       'plugin.mjs',
       'migrations/meta/_journal.json',
-      'admin/AppointmentsPage.vue',
+      'admin-dist/admin/AppointmentsPage.mjs',
+      'admin-dist/style.css',
       'admin/locales/en.json',
       'admin/locales/nl.json',
       'site/Booking.astro',
-      'site/index.ts'
+      'site/index.ts',
+      'shared/block.ts'
     ]))
+    // The admin's sources are compiled, not shipped.
+    expect(paths.some(path => path.endsWith('.vue'))).toBe(false)
     expect(paths.some(path => path.endsWith('.test.ts'))).toBe(false)
     expect(paths.some(path => path.startsWith('server/'))).toBe(false)
   })
@@ -40,6 +44,21 @@ describe('packaging a plugin (decision 0044)', () => {
     const manifest = (await import(pathToFileURL(join(scratch, 'plugin.mjs')).href) as { default: { name: string, server?: { routes?: unknown[] } } }).default
     expect(manifest.name).toBe('appointments')
     expect(manifest.server?.routes?.length).toBeGreaterThan(0)
+  })
+
+  it('compiles admin pages to modules that take Vue, components and composables from the admin', async () => {
+    const { files } = await buildPluginPackage(join(plugins, 'appointments'))
+    const page = files['admin-dist/admin/AppointmentsPage.mjs']!
+    // Nothing to resolve in the browser: Vue and the auto-imported names are read from the admin's host global.
+    expect(page).not.toMatch(/\bfrom\s*["']|\bimport\s*\(/)
+    expect(page).toContain('globalThis.__shadeAdmin.vue')
+    expect(page).toContain('globalThis.__shadeAdmin.imports')
+    expect(page).toContain('globalThis.__shadeAdmin.resolveComponent')
+    expect(page).toMatch(/export\s*\{\s*\w+ as default\s*\}/)
+    // Its Tailwind classes, on the admin's own variables, without Tailwind's theme or base styles.
+    const css = files['admin-dist/style.css']!
+    expect(css).toContain('.text-muted{color:var(--ui-text-muted)}')
+    expect(css).not.toMatch(/--color-red-500:|\*,:after,:before\{box-sizing/)
   })
 
   it('refuses a plugin that does not say which SHADE versions it works with, or has collections', async () => {

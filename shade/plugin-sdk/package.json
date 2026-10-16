@@ -15,7 +15,11 @@
     "shade-plugin": "./bin/shade-plugin.mjs"
   },
   "dependencies": {
+    "@tailwindcss/node": "^4.3.3",
+    "@tailwindcss/oxide": "^4.3.3",
     "esbuild": "^0.28.2",
-    "tsx": "^4.23.15"
+    "tailwindcss": "^4.3.3",
+    "tsx": "^4.23.15",
+    "vue": "^3.5.43"
   }
 }

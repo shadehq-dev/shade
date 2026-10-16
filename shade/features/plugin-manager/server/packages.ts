@@ -1,12 +1,14 @@
 import { desc, eq } from 'drizzle-orm'
 import type { ServiceContext } from '../../../platform/context'
 import { tables, type DbOrTx } from '../../../platform/db'
-import { forbidden, fromZodError, notFound, validation } from '../../../platform/errors'
+import { forbidden, fromZodError, notFound, unauthorized, validation } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
 import { satisfiesVersion } from '../../../platform/plugins/compat'
+import type { ShadePlugin } from '../../../platform/plugins/define'
 import { catalogPlugins, isUploadedPlugin } from '../../../platform/plugins/loader'
 import { SHADE_VERSION } from '../../../platform/version'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
+import { ADMIN_STYLE_PATH, adminModulePath, type PluginPackageAdmin, type PluginPackageSite } from '../shared/admin-host'
 import { PluginPackageFile, SHARED_MODULES, type InstalledPluginPackage } from '../shared/packages'
 import { signatureOf, type TrustedPluginKey } from './signatures'
 
@@ -187,4 +189,81 @@ export async function pluginPackagesForStart(db: DbOrTx, trusted: readonly Trust
     }
   }
   return { packages, skipped }
+}
+
+/** A package this process loaded at start, with its manifest. */
+export interface LoadedPluginPackage {
+  plugin: ShadePlugin
+  pkg: PluginPackageFile
+}
+
+/** Where the admin fetches a loaded package's files (`pluginPackageFile`). */
+const fileUrl = (pkg: PluginPackageFile, path: string) => `/api/plugin-packages/${pkg.name}/${pkg.version}/${path}`
+
+/** A package's admin texts per language: the `<language>.json` files of its `admin.locales` folder. */
+function messagesOf(plugin: ShadePlugin, pkg: PluginPackageFile): Record<string, unknown> {
+  const folder = plugin.admin?.locales?.replace(/^\.\//, '').replace(/\/$/, '')
+  if (!folder) return {}
+  const messages: Record<string, unknown> = {}
+  for (const [path, text] of Object.entries(pkg.files)) {
+    const match = path.startsWith(`${folder}/`) ? /^([a-z]{2}(?:-[A-Za-z]+)?)\.json$/.exec(path.slice(folder.length + 1)) : null
+    if (!match) continue
+    try {
+      messages[match[1]!] = JSON.parse(text)
+    } catch {
+      // A file that isn't JSON leaves that language without the plugin's texts; its keys show instead.
+    }
+  }
+  return messages
+}
+
+/**
+ * What the admin needs of the loaded packages to show their screens (roadmap 15.3): their pages (the compiled
+ * modules' URLs), sidebar entries, permissions, texts and stylesheet. Every signed-in user: the sidebar is built from
+ * it; what they may open is decided by the actions, as for every screen. UNAUTHORIZED without a session.
+ */
+export function pluginPackagesAdmin(ctx: ServiceContext, loaded: readonly LoadedPluginPackage[]): PluginPackageAdmin[] {
+  if (!ctx.actor) throw unauthorized()
+  return loaded.filter(({ plugin }) => plugin.admin || plugin.permissions).map(({ plugin, pkg }) => ({
+    name: pkg.name,
+    version: pkg.version,
+    pages: (plugin.admin?.pages ?? []).map(page => ({ path: page.path, name: page.name ?? `${plugin.name}${page.path.replaceAll('/', '-')}`, module: fileUrl(pkg, adminModulePath(page.file)) })),
+    sidebar: (plugin.admin?.sidebar ?? []).map(entry => ({
+      label: entry.label,
+      icon: entry.icon,
+      to: entry.to,
+      requires: entry.requires,
+      ...(entry.badge ? { badge: `/api/plugins/${plugin.name}${entry.badge}` } : {})
+    })),
+    permissions: plugin.permissions
+      ? { actions: [...plugin.permissions.actions], grants: Object.fromEntries(Object.entries(plugin.permissions.grants ?? {}).map(([role, list]) => [role, [...(list ?? [])]])) }
+      : null,
+    messages: messagesOf(plugin, pkg),
+    style: ADMIN_STYLE_PATH in pkg.files ? fileUrl(pkg, ADMIN_STYLE_PATH) : null
+  }))
+}
+
+/**
+ * One compiled admin file of a loaded package (`admin-dist/…`), as the admin imports it. Only the version this process
+ * runs is served, so a page never mixes with an update waiting for a restart. UNAUTHORIZED without a session; NOT_FOUND
+ * for any other file.
+ */
+export function pluginPackageFile(ctx: ServiceContext, loaded: readonly LoadedPluginPackage[], name: string, version: string, path: string): { contents: string, type: string } {
+  if (!ctx.actor) throw unauthorized()
+  const pkg = loaded.find(({ pkg }) => pkg.name === name && pkg.version === version)?.pkg
+  const contents = path.startsWith('admin-dist/') ? pkg?.files[path] : undefined
+  if (contents === undefined) throw notFound('File not found')
+  return { contents, type: path.endsWith('.css') ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8' }
+}
+
+/**
+ * The site parts of the loaded packages (their `site/` and `shared/` sources), which the site build compiles with
+ * the site (roadmap 15.3). Blocks of packages that are off never reach a page, as for SHADE's own plugins.
+ * Permission: `pages.read` (the build's read token).
+ */
+export function pluginPackagesSite(ctx: ServiceContext, loaded: readonly LoadedPluginPackage[]): PluginPackageSite[] {
+  assertCan(ctx.actor, 'pages.read')
+  return loaded
+    .map(({ pkg }) => ({ name: pkg.name, version: pkg.version, files: Object.fromEntries(Object.entries(pkg.files).filter(([path]) => path.startsWith('site/') || path.startsWith('shared/'))) }))
+    .filter(part => Object.keys(part.files).some(path => path.startsWith('site/')))
 }

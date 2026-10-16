@@ -1,5 +1,7 @@
 // @ts-check
 import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { parseEnv } from 'node:util'
 import { defineConfig } from 'astro/config'
 import node from '@astrojs/node'
@@ -13,6 +15,10 @@ try {
   // No .env file: use the environment as it is.
 }
 
+// Plugin folders in development mode (SHADE_DEV_PLUGINS: comma-separated, relative to the repository, decision 0044).
+const repository = fileURLToPath(new URL('../../', import.meta.url))
+const devPlugins = (process.env.SHADE_DEV_PLUGINS ?? '').split(',').map(part => part.trim()).filter(Boolean).map(part => resolve(repository, part))
+
 export default defineConfig({
   site: process.env.SITE_URL || 'http://localhost:4321',
   // The site runner builds each version into a folder of its own (runner/runner.mjs).
@@ -20,7 +26,7 @@ export default defineConfig({
   // Every page is prerendered; only routes with `export const prerender = false` (the preview) run on the server.
   output: 'static',
   adapter: node({ mode: 'standalone' }),
-  // SHADE (decision 0042): its environment, media copied into the build, the search index and a
-  // Content-Security-Policy in every page.
-  integrations: [shade()]
+  // SHADE (decision 0042): its environment, the blocks of installed plugin packages, media copied into the build, the
+  // search index and a Content-Security-Policy in every page.
+  integrations: [shade({ devPlugins })]
 })
