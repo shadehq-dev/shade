@@ -1,4 +1,6 @@
 # Local development only: Postgres. The CMS and site run on the host via `pnpm dev`.
+# - `postgres`: the development database (`pnpm dev` starts it), kept in a volume.
+# - `postgres-test`: the tests' server (scripts/test-database.mjs starts it): throwaway databases only, in memory.
 services:
   postgres:
     image: postgres:16-alpine
@@ -14,6 +16,26 @@ services:
       - '5432:5432'
     volumes:
       - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U shade -d shade']
+      interval: 2s
+      timeout: 5s
+      retries: 20
+
+  postgres-test:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    # Speed over safety: the data lives in memory and is thrown away. Many test databases at once, each a copy of a
+    # migrated template (shade/platform/db/testing.ts).
+    command: postgres -c max_locks_per_transaction=256 -c max_connections=400 -c fsync=off -c synchronous_commit=off -c full_page_writes=off
+    environment:
+      POSTGRES_USER: shade
+      POSTGRES_PASSWORD: shade
+      POSTGRES_DB: shade
+    ports:
+      - '5433:5432'
+    tmpfs:
+      - /var/lib/postgresql/data
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U shade -d shade']
       interval: 2s

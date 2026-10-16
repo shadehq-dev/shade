@@ -9,10 +9,9 @@ import { runMigrations } from './migrate'
 /**
  * Integration-test helper: a fresh, migrated Postgres database per call.
  *
- * Tests are skipped unless `SHADE_TEST_DATABASE_URL` points at a server whose user may create databases,
- * e.g. the docker-compose one:
- *
- *   SHADE_TEST_DATABASE_URL=postgres://shade:shade@localhost:5432/shade pnpm test
+ * Tests are skipped unless `SHADE_TEST_DATABASE_URL` points at a server whose user may create databases. `pnpm test`
+ * sets it: the `postgres-test` container of docker-compose.yml, started first, or the server in SHADE_TEST_DATABASE_URL
+ * (scripts/test-database.mjs).
  *
  * Each database is named `shade_test_<random>`, so tests never see each other's rows; `drop()` removes it.
  *
