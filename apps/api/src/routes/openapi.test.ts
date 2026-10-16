@@ -58,8 +58,10 @@ describe.skipIf(!TEST_DATABASE_URL)('the versioned API and its OpenAPI document 
 
   it('answers on /api/v1 and on the old paths', async () => {
     const api = app()
-    for (const path of ['/api/v1/public/site', '/api/public/site']) expect((await api.request(path)).status).toBe(401)
-    for (const path of ['/api/v1/visitor/analytics/hit', '/api/visitor/analytics/hit']) {
+    expect((await api.request('/api/v1/public/site')).status).toBe(401)
+    // The unversioned prefixes are gone (cleanup step 7).
+    for (const path of ['/api/public/site', '/api/visitor/analytics/hit']) expect((await api.request(path, { method: 'POST' })).status).toBe(404)
+    for (const path of ['/api/v1/visitor/analytics/hit']) {
       expect((await api.request(path, { method: 'POST', body: 'not json', headers: { 'x-forwarded-for': '203.0.113.9' } })).status).toBe(204)
     }
   })

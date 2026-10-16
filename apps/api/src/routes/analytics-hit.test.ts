@@ -23,7 +23,7 @@ describe.skipIf(!TEST_DATABASE_URL)('analytics hit route', () => {
   it('answers 204 whatever the body, as decision 0012 says', async () => {
     const api = app()
     for (const body of ['not json', '', '{"path":"/"}', '{"path":42}']) {
-      const res = await api.request('/api/visitor/analytics/hit', { method: 'POST', body, headers: { 'content-type': 'text/plain', 'user-agent': 'Mozilla/5.0', 'x-forwarded-for': '203.0.113.9' } })
+      const res = await api.request('/api/v1/visitor/analytics/hit', { method: 'POST', body, headers: { 'content-type': 'text/plain', 'user-agent': 'Mozilla/5.0', 'x-forwarded-for': '203.0.113.9' } })
       expect(res.status).toBe(204)
     }
   })

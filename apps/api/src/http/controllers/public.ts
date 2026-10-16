@@ -25,7 +25,7 @@ export const DataQuery = Locale.extend({
 })
 
 /*
- * The read API used by the site build and the /preview server (routes/public.ts: /api/public, read-scope token).
+ * The read API used by the site build and the /preview server (routes/public.ts: /api/v1/public, read-scope token).
  * Served by the admin role: it is build traffic, not visitor traffic.
  */
 export const site = async (c: Ctx) => c.json(await getPublicSite(c.var.ctx, query(c, Locale).locale))

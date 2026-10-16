@@ -28,8 +28,8 @@ const Env = z.object({
   /** Public URL of the site; the only origin allowed to call public routes from a browser. */
   SITE_URL: z.url().default('http://localhost:4321'),
   /**
-   * Where visitors' browsers reach `/api/visitor` (forms, accounts), the same value the site is built with. In the
-   * documented deployment that is the site's own domain (its Caddy passes `/api/visitor` on), so visitor email
+   * Where visitors' browsers reach `/api/v1/visitor` (forms, accounts), the same value the site is built with. In the
+   * documented deployment that is the site's own domain (its Caddy passes `/api/v1/visitor` on), so visitor email
    * links, and the sign-in cookie they set, land on the site. Empty = PUBLIC_URL.
    */
   SHADE_VISITOR_URL: z.union([z.url(), z.literal('')]).default(''),
@@ -90,7 +90,7 @@ export interface Config extends Env {
   /** Whether this process serves the visitor-facing routes. */
   servePublic: boolean
   siteOrigin: string
-  /** Where visitors reach `/api/visitor`, without trailing slash: SHADE_VISITOR_URL, else PUBLIC_URL. */
+  /** Where visitors reach `/api/v1/visitor`, without trailing slash: SHADE_VISITOR_URL, else PUBLIC_URL. */
   visitorUrl: string
   /** `SHADE_TRUSTED_PLUGIN_KEYS`, parsed (decision 0040). */
   trustedPluginKeys: TrustedPluginKey[]
