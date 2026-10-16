@@ -25,7 +25,8 @@ test('an installed package’s admin screen loads at runtime, with its texts, co
   // Nuxt UI's button and toast, the admin's own.
   await probe.getByTestId('dev-probe-ping').click()
   await expect(probe.getByTestId('dev-probe-pings')).toHaveText('1')
-  await expect(page.getByText('Pong 1')).toBeVisible()
+  // The toast's title; its screen-reader copy (an aria-live region) holds the same text.
+  await expect(page.getByText('Pong 1', { exact: true })).toBeVisible()
 
   // A link straight to the page works too: the admin mounts the package's pages before it gives up on the path.
   await page.goto('/plugins/dev-probe/probe')

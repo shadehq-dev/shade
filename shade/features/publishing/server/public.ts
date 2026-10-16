@@ -21,13 +21,14 @@ import { settingsIn, type SiteSettings } from '../../settings/shared/settings'
 import { getTheme, publicLanguage, readClientCss, readSiteSettings } from '../../settings/server/settings'
 import { getPublicMedia, publicMediaById } from '../../media/server'
 import type { PreviewLink, PublicPage, PublicPageSummary, PublicSiteData } from '../shared/public'
-import { itemTemplates, languagesOf, pathOf, type ItemTemplate, type Languages } from './items'
+import { languagesOf, pathOf, publicAddresses, registerAddressSource, type Languages, type PublicAddress } from './addresses'
+import { itemTemplates, type ItemTemplate } from './items'
 import { isAnalyticsOn } from '../../analytics/server/analytics'
 import { publicConsentCategories } from '../../consent/server/consent'
 import { pluginContentSources } from '../../../platform/plugins/loader'
 import { signPreviewToken, verifyPreviewToken } from './preview'
 
-export { pathOf } from './items'
+export { pathOf } from './addresses'
 
 /*
  * Read models for the public API (the site build and /preview). Callers are API tokens with the `read` scope,
@@ -189,29 +190,52 @@ function linksIn(index: PathIndex, values: unknown[], locale: string): Record<st
 
 // ─── pages ───────────────────────────────────────────────────────────────────────────────────────
 
-/** Every published page in every public language, for the site's paths and the sitemap. Permission `pages.read`. */
+/**
+ * Every public address in every public language (the address sources, `addresses.ts`), for the site's paths and
+ * the sitemap. Permission `pages.read`.
+ */
 export async function listPublicPages(ctx: ServiceContext): Promise<PublicPageSummary[]> {
   assertCan(ctx.actor, 'pages.read')
-  const index = await pathIndex(ctx.db, languagesOf(await readSiteSettings(ctx.db)))
-  const out: PublicPageSummary[] = []
-  for (const locale of [index.languages.default, ...index.languages.visible]) {
-    for (const [id, page] of index.pages) {
-      const path = pathIn(index, id, locale)
-      if (!path) continue
-      out.push({ id, locale, slug: page.slugs[locale]!, path, title: page.titles[locale]!, noindex: page.noindex, publishedAt: toIso(page.publishedAt), updatedAt: toIso(page.updatedAt) })
-    }
-    for (const template of index.templates.values()) {
-      for (const entry of await allItems(ctx, template.collection, locale, index.languages)) {
-        const slug = itemSlug(template, entry, locale)
-        // A page at the same path wins.
-        if (!slug || index.bySlug.get(locale)?.has(slug)) continue
-        const seo = (entry.data.seo ?? {}) as Seo
-        out.push({ id: entry.id, locale, slug, path: pathOf(index.languages, locale, slug), title: itemTitle(entry), noindex: !!seo.noindex, publishedAt: entry.publishedAt, updatedAt: entry.updatedAt })
+  const addresses = await publicAddresses(ctx, languagesOf(await readSiteSettings(ctx.db)))
+  return addresses.map(({ collection: _collection, ...page }) => page)
+}
+
+// Pages live at their slug (decision 0015); registered first, so a page wins an address an item also has.
+registerAddressSource({
+  name: 'pages',
+  covers: collection => collection === 'pages',
+  list: async (ctx, languages) => {
+    const index = await pathIndex(ctx.db, languages)
+    const out: PublicAddress[] = []
+    for (const locale of [languages.default, ...languages.visible]) {
+      for (const [id, page] of index.pages) {
+        const path = pathIn(index, id, locale)
+        if (path) out.push({ collection: 'pages', id, locale, slug: page.slugs[locale]!, path, title: page.titles[locale]!, noindex: page.noindex, publishedAt: toIso(page.publishedAt), updatedAt: toIso(page.updatedAt) })
       }
     }
+    return out
   }
-  return out.sort((a, b) => a.path.localeCompare(b.path))
-}
+})
+
+// Items live under their collection's published template (decision 0013): `/<item path>/<item slug>`.
+registerAddressSource({
+  name: 'items',
+  covers: collection => !!getCollection(collection)?.itemPages,
+  list: async (ctx, languages) => {
+    const out: PublicAddress[] = []
+    for (const template of (await itemTemplates(ctx.db, languages)).values()) {
+      for (const locale of [languages.default, ...languages.visible]) {
+        for (const entry of await allItems(ctx, template.collection, locale, languages)) {
+          const slug = itemSlug(template, entry, locale)
+          if (!slug) continue
+          const seo = (entry.data.seo ?? {}) as Seo
+          out.push({ collection: template.collection, id: entry.id, locale, slug, path: pathOf(languages, locale, slug), title: itemTitle(entry), noindex: !!seo.noindex, publishedAt: entry.publishedAt, updatedAt: entry.updatedAt })
+        }
+      }
+    }
+    return out
+  }
+})
 
 // ─── item pages (decision 0013) ──────────────────────────────────────────────────────────────────
 
