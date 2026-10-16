@@ -5,7 +5,7 @@ import { afterAll, describe, expect, it } from 'vitest'
 import { signatureOf } from '../../features/plugin-manager/server/signatures'
 import { run } from './cli'
 
-const appointments = fileURLToPath(new URL('../../plugins/appointments', import.meta.url))
+const probe = fileURLToPath(new URL('../../platform/plugins/fixtures/package-probe', import.meta.url))
 const scratch = fileURLToPath(new URL('../../.data/cli-test', import.meta.url))
 afterAll(() => rmSync(scratch, { recursive: true, force: true }))
 
@@ -18,8 +18,8 @@ describe('shade-plugin', () => {
 
     expect(await run(['keys', '--out', keyFile], {}, log, log)).toBe(0)
     const publicKey = /<name>=(\S+)/.exec(said.join('\n'))![1]!
-    expect(await run(['build', appointments, '--out', scratch], {}, log, log)).toBe(0)
-    const file = join(scratch, 'appointments-0.1.0.shade-plugin.json')
+    expect(await run(['build', probe, '--out', scratch], {}, log, log)).toBe(0)
+    const file = join(scratch, 'dev-probe-0.0.1.shade-plugin.json')
     // The key from the environment, as CI keeps it.
     expect(await run(['sign', file, '--name', 'rg-digital'], { SHADE_PLUGIN_SIGNING_KEY: readFileSync(keyFile, 'utf8') }, log, log)).toBe(0)
 

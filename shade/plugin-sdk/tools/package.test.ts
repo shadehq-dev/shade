@@ -6,23 +6,25 @@ import { generatePluginKeys, signatureOf } from '../../features/plugin-manager/s
 import { buildPluginPackage, signPluginPackage } from './package'
 
 const plugins = fileURLToPath(new URL('../../plugins', import.meta.url))
+// Core's fixture plugin: server code, a table with its migration, an admin page with texts, a site block.
+const probe = fileURLToPath(new URL('../../platform/plugins/fixtures/package-probe', import.meta.url))
 // Inside the repository, so the bundle's imports of the SDK, zod and drizzle resolve as they will on an instance.
 const scratch = fileURLToPath(new URL('../../.data/package-test', import.meta.url))
 afterAll(() => rmSync(scratch, { recursive: true, force: true }))
 
 describe('packaging a plugin (decision 0044)', () => {
   it('puts the bundled server code, migrations, compiled admin pages, texts and site sources in one file', async () => {
-    const pkg = await buildPluginPackage(join(plugins, 'appointments'))
-    expect(pkg).toMatchObject({ format: 2, name: 'appointments', version: '0.1.0', shade: '^0.1.0' })
+    const pkg = await buildPluginPackage(probe)
+    expect(pkg).toMatchObject({ format: 2, name: 'dev-probe', version: '0.0.1', shade: '*' })
     const paths = Object.keys(pkg.files)
     expect(paths).toEqual(expect.arrayContaining([
       'plugin.mjs',
       'migrations/meta/_journal.json',
-      'admin-dist/admin/AppointmentsPage.mjs',
+      'admin-dist/admin/ProbePage.mjs',
       'admin-dist/style.css',
       'admin/locales/en.json',
       'admin/locales/nl.json',
-      'site/Booking.astro',
+      'site/Hello.astro',
       'site/index.ts',
       'shared/block.ts'
     ]))
@@ -33,7 +35,7 @@ describe('packaging a plugin (decision 0044)', () => {
   })
 
   it('bundles the plugin’s own code and leaves SHADE’s SDK, zod and drizzle to the instance', async () => {
-    const { files } = await buildPluginPackage(join(plugins, 'appointments'))
+    const { files } = await buildPluginPackage(probe)
     const code = files['plugin.mjs']!
     expect(code).toMatch(/from ["']@shadecms\/plugin-sdk\/server["']/)
     expect(code).toMatch(/from ["']drizzle-orm["']/)
@@ -42,13 +44,13 @@ describe('packaging a plugin (decision 0044)', () => {
     mkdirSync(scratch, { recursive: true })
     writeFileSync(join(scratch, 'plugin.mjs'), code)
     const manifest = (await import(pathToFileURL(join(scratch, 'plugin.mjs')).href) as { default: { name: string, server?: { routes?: unknown[] } } }).default
-    expect(manifest.name).toBe('appointments')
+    expect(manifest.name).toBe('dev-probe')
     expect(manifest.server?.routes?.length).toBeGreaterThan(0)
   })
 
   it('compiles admin pages to modules that take Vue, components and composables from the admin', async () => {
-    const { files } = await buildPluginPackage(join(plugins, 'appointments'))
-    const page = files['admin-dist/admin/AppointmentsPage.mjs']!
+    const { files } = await buildPluginPackage(probe)
+    const page = files['admin-dist/admin/ProbePage.mjs']!
     // Nothing to resolve in the browser: Vue and the auto-imported names are read from the admin's host global.
     expect(page).not.toMatch(/\bfrom\s*["']|\bimport\s*\(/)
     expect(page).toContain('globalThis.__shadeAdmin.vue')
@@ -58,6 +60,8 @@ describe('packaging a plugin (decision 0044)', () => {
     // Its Tailwind classes, on the admin's own variables, without Tailwind's theme or base styles.
     const css = files['admin-dist/style.css']!
     expect(css).toContain('.text-muted{color:var(--ui-text-muted)}')
+    // Its pages' own scoped style.
+    expect(css).toMatch(/\.probe-box\[data-v-[0-9a-f]{8}\]\{border-style:dashed\}/)
     expect(css).not.toMatch(/--color-red-500:|\*,:after,:before\{box-sizing/)
   })
 
@@ -71,7 +75,7 @@ describe('packaging a plugin (decision 0044)', () => {
 
   it('signs a package so an instance trusting the key accepts it, and refuses it once changed', async () => {
     const keys = generatePluginKeys()
-    const signed = signPluginPackage(await buildPluginPackage(join(plugins, 'appointments')), keys.privateKeyPem, 'rg-digital')
+    const signed = signPluginPackage(await buildPluginPackage(probe), keys.privateKeyPem, 'rg-digital')
     const trusted = [{ name: 'rg-digital', publicKey: keys.publicKey }]
     expect(signatureOf(signed as unknown as Record<string, unknown>, trusted)).toEqual({ status: 'trusted', key: 'rg-digital' })
     const changed = { ...signed, files: { ...signed.files, 'plugin.mjs': `${signed.files['plugin.mjs']}\n// changed` } }

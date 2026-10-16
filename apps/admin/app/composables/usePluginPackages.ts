@@ -51,6 +51,10 @@ export function usePluginPackages() {
       }
     }
     for (const locale of nuxtApp.$i18n.availableLocales) mergeMessages(list, locale)
+    for (const pkg of list) {
+      addPluginTexts('labels', pkg.labels)
+      addPluginTexts('errors', pkg.errors)
+    }
     // A language loaded later (the editor switches) gets them too.
     nuxtApp.hook('i18n:localeSwitched', ({ newLocale }) => mergeMessages(list, newLocale))
     return list.some(pkg => pkg.pages.length > 0)

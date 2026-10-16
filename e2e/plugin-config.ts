@@ -1,0 +1,46 @@
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import type { PlaywrightTestConfig } from '@playwright/test'
+import admin from './playwright.config'
+import site from './site.config'
+
+/*
+ * Playwright configs for a plugin's own browser tests (decision 0044), against SHADE's test instance with the plugin
+ * installed as a package (plugins.ts). In a plugin repository, inside the SHADE workspace:
+ *
+ *   // e2e/playwright.config.ts
+ *   import { pluginE2eConfig } from '@shadecms/e2e/plugin-config'
+ *   export default pluginE2eConfig(new URL('..', import.meta.url))
+ *
+ * Its tests are `e2e/*.spec.ts` (the admin, signed in as the test admin) and `e2e/site/*.spec.ts` (the built site,
+ * `pluginSiteE2eConfig`), with `e2e/site-seed.ts` for the site's content. Build the admin and the API first
+ * (`pnpm --dir shade build`), as for SHADE's own browser tests.
+ */
+const here = fileURLToPath(new URL('.', import.meta.url))
+
+/** The admin: SHADE's sign-in first, then the plugin's `e2e/*.spec.ts`. */
+export function pluginE2eConfig(pluginDir: URL | string): PlaywrightTestConfig {
+  const dir = typeof pluginDir === 'string' ? pluginDir : fileURLToPath(pluginDir)
+  return {
+    ...admin,
+    testDir: join(dir, 'e2e'),
+    outputDir: join(dir, 'e2e', 'test-results'),
+    projects: [
+      { name: 'setup', testDir: join(here, 'tests'), testMatch: /auth\.setup\.ts/ },
+      { name: 'chromium', testDir: join(dir, 'e2e'), testMatch: /\.spec\.ts$/, testIgnore: /[\\/]site[\\/]/, use: admin.projects![1]!.use, dependencies: ['setup'] }
+    ],
+    webServer: { ...admin.webServer as object, command: `node --import tsx "${join(here, 'server.ts')}"`, cwd: here, env: { ...process.env as Record<string, string>, SHADE_E2E_PLUGINS: dir } }
+  }
+}
+
+/** The built site: SHADE's site, with the plugin installed and its `e2e/site-seed.ts` content; tests in `e2e/site/`. */
+export function pluginSiteE2eConfig(pluginDir: URL | string): PlaywrightTestConfig {
+  const dir = typeof pluginDir === 'string' ? pluginDir : fileURLToPath(pluginDir)
+  return {
+    ...site,
+    testDir: join(dir, 'e2e', 'site'),
+    outputDir: join(dir, 'e2e', 'test-results'),
+    globalTeardown: join(here, 'site-teardown.ts'),
+    webServer: { ...site.webServer as object, command: `node --import tsx "${join(here, 'site-server.ts')}"`, cwd: here, env: { ...process.env as Record<string, string>, SHADE_E2E_PLUGINS: dir } }
+  }
+}

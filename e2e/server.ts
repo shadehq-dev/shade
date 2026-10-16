@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url'
 import { createUser, noopHooks, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadecms/shade/core'
 import { createDb, runMigrations, tables } from '@shadecms/shade/db'
 import { PACKAGE_TEST_KEY, UPLOAD_TEST_KEY } from './fixtures/trusted-keys'
+import { installE2ePlugins, packE2ePlugins, type E2ePlugin } from './plugins'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const serverEntry = `${root}apps/api/dist/server.mjs`
@@ -38,7 +39,7 @@ async function prepareDatabase(serverUrl: string): Promise<string> {
   return url.toString()
 }
 
-async function seed(databaseUrl: string): Promise<void> {
+async function seed(databaseUrl: string, plugins: readonly E2ePlugin[]): Promise<void> {
   const db = createDb(databaseUrl, { max: 1 })
   const unavailable = (): never => {
     throw new Error('Not available while seeding')
@@ -62,6 +63,8 @@ async function seed(databaseUrl: string): Promise<void> {
     const probe = JSON.parse(readFileSync(`${root}e2e/fixtures/dev-probe-0.0.1.shade-plugin.json`, 'utf8')) as Record<string, unknown>
     await db.insert(tables.pluginPackages).values({ name: 'dev-probe', version: '0.0.1', package: probe, signedBy: 'shade-tests-packages' })
     await db.insert(tables.plugins).values({ name: 'dev-probe', enabled: true, settings: {} })
+    // A plugin repository's browser tests: its own package (SHADE_E2E_PLUGINS, plugins.ts).
+    await installE2ePlugins(db, plugins)
     await createUser(ctx, {
       email: required('E2E_ADMIN_EMAIL'),
       name: 'Test Admin',
@@ -80,7 +83,8 @@ async function main(): Promise<void> {
   const databaseUrl = await prepareDatabase(
     process.env.E2E_DATABASE_URL ?? process.env.SHADE_TEST_DATABASE_URL ?? 'postgres://shade:shade@localhost:5432/shade'
   )
-  await seed(databaseUrl)
+  const { plugins, trustedKey } = await packE2ePlugins()
+  await seed(databaseUrl, plugins)
   rmSync(uploads, { recursive: true, force: true })
 
   const port = required('E2E_PORT')
@@ -103,7 +107,7 @@ async function main(): Promise<void> {
       MIGRATE_ON_START: 'true',
       PLUGINS_DIR: `${root}shade/plugins`,
       // The public keys the e2e fixtures are signed with (fixtures/trusted-keys.ts).
-      SHADE_TRUSTED_PLUGIN_KEYS: `${UPLOAD_TEST_KEY},${PACKAGE_TEST_KEY}`,
+      SHADE_TRUSTED_PLUGIN_KEYS: [UPLOAD_TEST_KEY, PACKAGE_TEST_KEY, trustedKey].filter(Boolean).join(','),
       // Packages unpack here, outside the source tree.
       PLUGIN_PACKAGES_DIR: `${root}e2e/.data/plugin-packages`
     }

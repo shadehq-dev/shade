@@ -1,7 +1,5 @@
 import type { AstroComponent } from '../blocks/astro/components'
-import { components as appointments } from './appointments/site'
 import { components as commerce } from './commerce/site'
-import { bookingBlock } from './appointments/shared/block'
 import { commerceBlocks } from './commerce/shared/blocks'
 
 /**
@@ -9,7 +7,6 @@ import { commerceBlocks } from './commerce/shared/blocks'
  * blocks of plugins that are off never reach a page, because the API only serves enabled plugins' blocks.
  */
 export const pluginBlockComponents: Record<string, AstroComponent> = {
-  ...appointments,
   ...commerce
 }
 
@@ -17,4 +14,4 @@ export const pluginBlockComponents: Record<string, AstroComponent> = {
  * Their block definitions (browser-safe): the site needs them to know which blocks are data blocks (the product
  * grid) or personal, like core's.
  */
-export const pluginBlockDefinitions = [bookingBlock, ...commerceBlocks]
+export const pluginBlockDefinitions = [...commerceBlocks]

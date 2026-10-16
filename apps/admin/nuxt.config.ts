@@ -23,7 +23,8 @@ export default defineNuxtConfig({
       /** Filled at build time by modules/shade-plugins.ts. */
       pluginSidebar: [],
       pluginPermissions: [],
-      pluginCollections: []
+      pluginCollections: [],
+      pluginTexts: { labels: {}, errors: {} }
     }
   },
 

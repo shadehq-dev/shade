@@ -26,7 +26,7 @@ function ping() {
       <div class="probe-box flex flex-col gap-3 p-4 text-pink-700" data-testid="dev-probe-page">
         <ProbeAnswer :text="t('devProbe.answer', { hello: data?.hello ?? '' })" />
         <UButton :label="t('devProbe.ping')" data-testid="dev-probe-ping" @click="ping" />
-        <p data-testid="dev-probe-pings">
+        <p class="text-muted" data-testid="dev-probe-pings">
           {{ pings }}
         </p>
       </div>

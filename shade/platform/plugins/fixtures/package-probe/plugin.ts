@@ -1,17 +1,37 @@
-import { definePlugin } from '@shadecms/plugin-sdk/server'
+import { assertCan, definePlugin } from '@shadecms/plugin-sdk/server'
+import { count } from 'drizzle-orm'
+import { devProbeNotes } from './server/notes.sql'
 import { ACTIONS, helloBlock } from './shared/block'
 
 /**
- * The plugin in the e2e tests' packages (`e2e/fixtures/dev-probe-*.shade-plugin.json`, made by
- * e2e/fixtures/make-packages.ts): a route, an admin page with its texts and sidebar entry, and a block for the site,
- * all loaded at runtime from an installed package (roadmap 15.2, 15.3). The version is set when the packages are made.
+ * The fixture plugin of core's tests (decision 0044): the e2e tests' packages (`e2e/fixtures/dev-probe-*`, made by
+ * e2e/fixtures/make-packages.ts) and the packaging tests. A public route and a signed-in one on a table of its own
+ * (its migration), an admin page with its texts and sidebar entry, and a block for the site, all from an installed
+ * package (roadmap 15.2, 15.3). The version is set when the e2e packages are made.
  */
 export default definePlugin({
   name: 'dev-probe',
   version: '0.0.1',
   shade: '*',
   description: 'Loaded from a folder',
-  server: { routes: [{ method: 'GET', path: '/hello', auth: 'public', handler: async () => ({ hello: 'from a folder' }) }] },
+  server: {
+    routes: [
+      { method: 'GET', path: '/hello', auth: 'public', handler: async () => ({ hello: 'from a folder' }) },
+      {
+        method: 'GET',
+        path: '/notes',
+        handler: async (ctx) => {
+          assertCan(ctx.actor, 'dev-probe.read')
+          const [row] = await ctx.db.select({ total: count() }).from(devProbeNotes)
+          return { notes: row?.total ?? 0 }
+        }
+      }
+    ]
+  },
+  db: {
+    tables: { devProbeNotes },
+    migrationsFolder: 'migrations'
+  },
   permissions: { actions: ACTIONS },
   admin: {
     locales: 'admin/locales',

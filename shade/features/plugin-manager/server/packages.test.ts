@@ -47,6 +47,8 @@ describe('a loaded package’s admin screens and site part (roadmap 15.3)', () =
       sidebar: [{ label: 'devProbe.sidebar', icon: 'i-lucide-flask-conical', to: '/plugins/dev-probe/probe', requires: 'dev-probe.read' }],
       permissions: { actions: ['dev-probe.read'], grants: {} },
       messages: { en: { devProbe: expect.objectContaining({ title: 'Probe page' }) }, nl: { devProbe: expect.objectContaining({ title: 'Proefpagina' }) } },
+      labels: { nl: { 'Hello': 'Hallo', 'One line of text.': 'Eén regel tekst.', 'Plain': 'Gewoon', 'Text': 'Tekst' } },
+      errors: {},
       style: '/api/plugin-packages/dev-probe/0.0.1/admin-dist/style.css'
     }])
   })

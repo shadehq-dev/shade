@@ -1,0 +1,124 @@
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import type { ShadePlugin } from '../../platform/plugins/define'
+
+/*
+ * A plugin's texts in both admin languages (decision 0019, known issue 3.3), checked the way SHADE checks its own:
+ * - its admin texts: the same keys in every `<language>.json` of its `admin.locales` folder, and every key its admin
+ *   code uses present in English;
+ * - its definitions' texts (block, collection and field labels, help, choices, variants) are written in English and
+ *   shown in Dutch through `labels.nl.json` in the same folder (English → Dutch);
+ * - the fixed error messages its server code sends (notFound, validation and the like, and issue messages) are shown
+ *   in Dutch through `errors.nl.json` there.
+ * SHADE's admin merges a plugin's `labels.nl.json` and `errors.nl.json` with its own. `checkPluginTexts` lists what is
+ * missing or left over; a plugin's tests expect it to be empty (`@shadecms/plugin-sdk/testing`).
+ */
+
+/** Translation keys (`commerce.settings.vat`) go through the admin's i18n instead. */
+const KEY = /^[a-z][a-zA-Z0-9]*(\.[a-zA-Z0-9]+)+$/
+
+interface Node { [key: string]: unknown }
+
+function fromFields(fields: unknown, out: Set<string>): void {
+  if (!Array.isArray(fields)) return
+  for (const field of fields as Node[]) {
+    for (const key of ['label', 'help', 'addLabel', 'placeholder'] as const) if (typeof field[key] === 'string') out.add(field[key] as string)
+    if (Array.isArray(field.options)) for (const option of field.options as Node[]) if (typeof option.label === 'string') out.add(option.label)
+    fromFields(field.fields, out)
+  }
+}
+
+/** The texts block and collection definitions show in the admin, except translation keys, sorted. */
+export function definitionTexts(blocks: readonly unknown[], collections: readonly unknown[]): string[] {
+  const out = new Set<string>()
+  for (const block of blocks as Node[]) {
+    for (const key of ['label', 'description'] as const) if (typeof block[key] === 'string') out.add(block[key] as string)
+    if (Array.isArray(block.variants)) for (const variant of block.variants as Node[]) if (typeof variant.label === 'string') out.add(variant.label)
+    fromFields(block.fields, out)
+  }
+  for (const collection of collections as Node[]) {
+    const labels = collection.labels as { singular?: string, plural?: string } | undefined
+    if (labels?.singular) out.add(labels.singular)
+    if (labels?.plural) out.add(labels.plural)
+    const group = (collection.admin as { group?: string } | undefined)?.group
+    if (group) out.add(group)
+    fromFields(collection.fields, out)
+  }
+  return [...out].filter(text => text.trim() && !KEY.test(text)).sort()
+}
+
+// Written so that they never match themselves: this file is server code too.
+const MESSAGE_PATTERNS = [
+  /\b(?:conflict|validation|notFound|forbidden|unauthorized)\('((?:[^'\\]|\\.)*)'/g,
+  /\bmessage:[ ]'((?:[^'\\]|\\.)*)'/g
+]
+
+/** Server code under `dir`: `.ts` files outside admin, site, locales and dependencies, tests left out. */
+function serverFiles(dir: string, skip: readonly string[]): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name)
+    if (entry.isDirectory()) return skip.includes(entry.name) ? [] : serverFiles(path, skip)
+    return entry.name.endsWith('.ts') && !entry.name.endsWith('.test.ts') ? [path] : []
+  })
+}
+
+/**
+ * The fixed error messages in the server code under each of `dirs`, sorted. Messages with values filled in (template
+ * strings) are not collected; they stay English.
+ */
+export function serverMessages(dirs: readonly string[], skip: readonly string[] = ['node_modules', 'admin', 'site', 'locales', 'dist', 'e2e', '.output', '.nuxt', '.data']): string[] {
+  const out = new Set<string>()
+  for (const file of dirs.flatMap(dir => serverFiles(dir, skip))) {
+    const text = readFileSync(file, 'utf8')
+    for (const pattern of MESSAGE_PATTERNS) for (const match of text.matchAll(pattern)) out.add(match[1]!.replace(/\\'/g, '\''))
+  }
+  return [...out].filter(message => message.trim()).sort()
+}
+
+function keysOf(value: unknown, prefix = ''): string[] {
+  if (typeof value === 'string') return [prefix]
+  return Object.entries(value as Record<string, unknown>).flatMap(([key, child]) => keysOf(child, prefix ? `${prefix}.${key}` : key))
+}
+
+const readJson = (file: string): Record<string, unknown> => (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown> : {})
+
+function adminFiles(dir: string): string[] {
+  if (!existsSync(dir)) return []
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name)
+    if (entry.isDirectory()) return entry.name === 'locales' ? [] : adminFiles(path)
+    return /\.(vue|ts)$/.test(entry.name) ? [path] : []
+  })
+}
+
+/** What is missing or left over in the texts of the plugin in `dir` (its manifest `plugin`); empty when all is well. */
+export function checkPluginTexts(plugin: ShadePlugin, dir: string): string[] {
+  const problems: string[] = []
+  const locales = plugin.admin?.locales ? join(dir, plugin.admin.locales) : null
+  const en = locales ? readJson(join(locales, 'en.json')) : {}
+  const nl = locales ? readJson(join(locales, 'nl.json')) : {}
+  const enKeys = keysOf(en).sort()
+  const nlKeys = new Set(keysOf(nl))
+  for (const key of enKeys) if (!nlKeys.has(key)) problems.push(`nl.json lacks ${key}`)
+  for (const key of nlKeys) if (!enKeys.includes(key)) problems.push(`en.json lacks ${key}`)
+
+  // Literal keys in its admin code: t('a.b'), te('a.b').
+  for (const file of adminFiles(join(dir, 'admin'))) {
+    for (const match of readFileSync(file, 'utf8').matchAll(/\$?\bt[ec]?\(\s*'([\w.-]+)'/g)) {
+      if (!enKeys.includes(match[1]!) && !enKeys.some(key => key.startsWith(`${match[1]}.`))) problems.push(`en.json lacks ${match[1]} (used in ${file.slice(dir.length + 1)})`)
+    }
+  }
+
+  const texts = definitionTexts(plugin.blocks?.definitions ?? [], plugin.collections ?? [])
+  const labels = (locales ? readJson(join(locales, 'labels.nl.json')) : {}) as Record<string, string>
+  for (const text of texts) if (!labels[text]) problems.push(`labels.nl.json lacks "${text}"`)
+  for (const text of Object.keys(labels)) if (!texts.includes(text)) problems.push(`labels.nl.json has "${text}", which no definition shows`)
+
+  const messages = serverMessages([dir])
+  const errors = (locales ? readJson(join(locales, 'errors.nl.json')) : {}) as Record<string, string>
+  for (const message of messages) if (!errors[message]) problems.push(`errors.nl.json lacks "${message}"`)
+  for (const message of Object.keys(errors)) if (!messages.includes(message)) problems.push(`errors.nl.json has "${message}", which the server code no longer sends`)
+
+  if (!locales && (texts.length || messages.length)) problems.push('admin.locales is not set: its texts have no Dutch')
+  return problems
+}

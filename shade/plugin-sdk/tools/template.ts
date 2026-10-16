@@ -122,14 +122,19 @@ export default definePlugin({
   }
 })
 `,
-  'plugin.test.ts': `import { describe, expect, it } from 'vitest'
-import { validatePlugin } from '@shadecms/plugin-sdk/testing'
+  'plugin.test.ts': `import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+import { checkPluginTexts, validatePlugin } from '@shadecms/plugin-sdk/testing'
 import plugin from './plugin'
 import { greetingOf } from './server/service'
 
 describe('__NAME__', () => {
   it('is a valid plugin', () => {
     expect(() => validatePlugin(plugin)).not.toThrow()
+  })
+
+  it('has its texts in English and Dutch', () => {
+    expect(checkPluginTexts(plugin, fileURLToPath(new URL('.', import.meta.url)))).toEqual([])
   })
 
   it('greets with the greeting from its settings, or a default', () => {

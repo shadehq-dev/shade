@@ -48,6 +48,12 @@ export interface PluginPackageAdmin {
   permissions: { actions: string[], grants: Record<string, string[]> } | null
   /** Its admin texts per language (`admin.locales`), merged into the admin's. */
   messages: Record<string, unknown>
+  /**
+   * Per language, the translations of its definitions' English texts (`labels.<language>.json`) and of the fixed
+   * error messages its server code sends (`errors.<language>.json`): English → that language.
+   */
+  labels: Record<string, Record<string, string>>
+  errors: Record<string, Record<string, string>>
   /** URL of its stylesheet, or null without one. */
   style: string | null
 }

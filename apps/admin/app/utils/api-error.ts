@@ -17,10 +17,12 @@ export function apiErrorMessage(error: unknown, fallback?: string): string {
 
 /**
  * A message from the API in the admin's language (known issue 3.3): the server writes them in English, and the fixed
- * ones have a Dutch translation in `i18n/labels/errors.nl.json`. Others (with values filled in) stay as they are.
+ * ones have a Dutch translation in `i18n/labels/errors.nl.json`, plugins' in their own files (utils/plugin-texts.ts).
+ * Others (with values filled in) stay as they are.
  */
 export function serverMessage(message: string): string {
-  return useNuxtApp().$i18n.locale.value === 'nl' ? (DUTCH_MESSAGES as Record<string, string>)[message] ?? message : message
+  const locale = useNuxtApp().$i18n.locale.value
+  return (locale === 'nl' ? (DUTCH_MESSAGES as Record<string, string>)[message] : undefined) ?? pluginText('errors', locale, message) ?? message
 }
 
 /** VALIDATION issues as UForm errors (`form.setErrors(...)`), so they appear under the matching fields. */

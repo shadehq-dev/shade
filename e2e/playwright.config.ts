@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto'
+import { fileURLToPath } from 'node:url'
 import { defineConfig, devices } from '@playwright/test'
 
 // Generated once per run in the runner; workers inherit the environment, so they see the same values.
@@ -30,7 +31,7 @@ export default defineConfig({
     { name: 'setup', testMatch: /auth\.setup\.ts/ },
     {
       name: 'chromium',
-      use: { ...devices['Desktop Chrome'], storageState: '.auth/admin.json' },
+      use: { ...devices['Desktop Chrome'], storageState: fileURLToPath(new URL('.auth/admin.json', import.meta.url)) },
       dependencies: ['setup']
     }
   ],
