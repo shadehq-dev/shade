@@ -15,8 +15,15 @@ import { createDb, runMigrations } from '@shadecms/shade/db'
 import * as tables from '@shadecms/shade/tables'
 import { PACKAGE_TEST_KEY, UPLOAD_TEST_KEY } from './fixtures/trusted-keys'
 import { installE2ePlugins, packE2ePlugins, type E2ePlugin } from './plugins'
+import { ensureTestDatabase, testDatabaseUrl } from '../scripts/test-database.mjs'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
+/** The Postgres server of the run: E2E_DATABASE_URL, else the tests' server (the test container, started if needed). */
+function testServer(): string {
+  if (process.env.E2E_DATABASE_URL) return process.env.E2E_DATABASE_URL
+  ensureTestDatabase()
+  return testDatabaseUrl()
+}
 const serverEntry = `${root}apps/api/dist/server.mjs`
 const uploads = `${root}e2e/.data/uploads`
 
@@ -82,7 +89,7 @@ async function main(): Promise<void> {
     throw new Error('The API is not built: run `pnpm --filter @shadecms/admin build && pnpm --filter @shadecms/api build` first (pnpm test:e2e does)')
   }
   const databaseUrl = await prepareDatabase(
-    process.env.E2E_DATABASE_URL ?? process.env.SHADE_TEST_DATABASE_URL ?? 'postgres://shade:shade@localhost:5432/shade'
+    testServer()
   )
   const { plugins, trustedKey } = await packE2ePlugins()
   await seed(databaseUrl, plugins)

@@ -1,12 +1,14 @@
 import { expect, test } from '@playwright/test'
 import { createDb } from '@shadecms/shade/db'
+import { testDatabaseUrl } from '../../scripts/test-database.mjs'
 
 /**
  * What the sandbox's watchdog leaves when a plugin used too much CPU (decision 0040): switched off, with the reason.
  * Written to the e2e database directly; `stopUploadedPlugin` itself is tested in uploads.test.ts.
  */
 async function stopLikeTheWatchdog(name: string, reason: string): Promise<void> {
-  const url = new URL(process.env.E2E_DATABASE_URL ?? process.env.SHADE_TEST_DATABASE_URL ?? 'postgres://shade:shade@localhost:5432/shade')
+  // The run's server, as server.ts chose it.
+  const url = new URL(process.env.E2E_DATABASE_URL ?? testDatabaseUrl())
   url.pathname = `/${url.pathname.slice(1) || 'shade'}_e2e`
   const db = createDb(url.toString(), { max: 1 })
   try {

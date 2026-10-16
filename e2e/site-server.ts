@@ -49,8 +49,15 @@ import { installE2ePlugins, packE2ePlugins, registerE2ePlugins, seedE2ePluginSit
 import { PREVIEW_FILE, SITE_TOKEN_FILE } from './site-paths'
 import { startFakeMollie } from './fake-mollie'
 import { startSiteImages } from './site-images'
+import { ensureTestDatabase, testDatabaseUrl } from '../scripts/test-database.mjs'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
+/** The Postgres server of the run: E2E_DATABASE_URL, else the tests' server (the test container, started if needed). */
+function testServer(): string {
+  if (process.env.E2E_DATABASE_URL) return process.env.E2E_DATABASE_URL
+  ensureTestDatabase()
+  return testDatabaseUrl()
+}
 /** SHADE's site (`shade-site`): SHADE_SITE_DIR, else `site/` next to SHADE, as in the SHADE workspace. */
 const siteDir = resolve(process.env.SHADE_SITE_DIR ?? join(root, '..', 'site'))
 const serverEntry = `${root}apps/api/dist/server.mjs`
@@ -323,7 +330,7 @@ async function waitFor(url: string, timeoutMs = 60_000): Promise<void> {
 async function main(): Promise<void> {
   if (!existsSync(serverEntry)) throw new Error('The API is not built: run `pnpm --filter @shadecms/admin build && pnpm --filter @shadecms/api build` first')
   if (!existsSync(join(siteDir, 'astro.config.mjs'))) throw new Error(`SHADE's site is not at ${siteDir}: run the site tests in the SHADE workspace (its site/ folder), or set SHADE_SITE_DIR`)
-  const databaseUrl = await prepareDatabase(process.env.E2E_DATABASE_URL ?? process.env.SHADE_TEST_DATABASE_URL ?? 'postgres://shade:shade@localhost:5432/shade')
+  const databaseUrl = await prepareDatabase(testServer())
   rmSync(uploads, { recursive: true, force: true })
   const { plugins, trustedKey } = await packE2ePlugins([`${root}shade/platform/plugins/fixtures/test-consent`])
   const token = await seed(databaseUrl, plugins)

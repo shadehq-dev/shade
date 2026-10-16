@@ -1,10 +1,6 @@
-import { existsSync, globSync, readFileSync } from 'node:fs'
-import { parseEnv } from 'node:util'
+import { globSync, readFileSync } from 'node:fs'
 import { defineConfig } from 'vitest/config'
-
-/** The Postgres server tests may make databases on: SHADE_TEST_DATABASE_URL, else the one in .env (only that one). */
-const testDatabaseUrl = process.env.SHADE_TEST_DATABASE_URL
-  ?? (existsSync('.env') ? parseEnv(readFileSync('.env', 'utf8')).SHADE_TEST_DATABASE_URL : undefined)
+import { testDatabaseUrl } from './scripts/test-database.mjs'
 
 const INCLUDE = ['shade/**/*.test.ts', 'apps/api/src/**/*.test.ts', 'apps/admin/scripts/**/*.test.ts', 'packages/*/src/**/*.test.ts', 'packages/*/src/**/*.test.tsx', 'scripts/**/*.test.ts']
 // The SvelteKit package's tests need Svelte's compiler: their own project below.
@@ -18,7 +14,7 @@ const database = files.filter(needsDatabase)
 /*
  * Three projects, all run by `pnpm test`:
  * - `unit`: no database, seconds (`pnpm test:unit`);
- * - `db`: Postgres integration tests, with SHADE_TEST_DATABASE_URL (`pnpm test:db`); skipped without it;
+ * - `db`: Postgres integration tests (`pnpm test:db`), on the test container or SHADE_TEST_DATABASE_URL;
  * - `sveltekit`: the SvelteKit package.
  * One file or a name: `pnpm test <path or part of it>`, `pnpm test -t "<test name>"`. Only what changed since main:
  * `pnpm test:changed`.
@@ -40,7 +36,10 @@ export default defineConfig({
         // longer than the default 10 seconds.
         hookTimeout: 30_000,
         include: database,
-        ...(testDatabaseUrl ? { env: { SHADE_TEST_DATABASE_URL: testDatabaseUrl } } : {})
+        // Their server: SHADE_TEST_DATABASE_URL (environment or .env), else the `postgres-test` container, started
+        // first (scripts/test-database.mjs).
+        globalSetup: ['scripts/test-database-setup.ts'],
+        env: { SHADE_TEST_DATABASE_URL: testDatabaseUrl() }
       }
     }, 'packages/sveltekit/vitest.config.ts']
   }
