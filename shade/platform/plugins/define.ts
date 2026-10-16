@@ -85,8 +85,11 @@ export interface ShadePlugin<N extends string = string> {
   /** Plugins that must be on (and set up) before this one can be switched on; they cannot be switched off first. */
   requires?: readonly string[]
 
-  /** Foundation services (decision 0012) that must be set up before this plugin can be switched on. */
-  services?: readonly ('email' | 'payments')[]
+  /**
+   * Foundation services (decision 0012) that must be ready before this plugin can be switched on, and that stay on
+   * while it is: any registered service (`email`, `payments`, `visitor-accounts`, `analytics`, …).
+   */
+  services?: readonly string[]
 
   /** Runs after the plugin was switched on, with the admin's context. Errors are logged, not returned. */
   onEnable?: (ctx: ServiceContext) => Promise<void>

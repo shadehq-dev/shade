@@ -66,7 +66,10 @@
     },
     "missingServices": "Set up first:",
     "services": {
-      "email": "Email"
+      "email": "Email",
+      "payments": "Payments",
+      "visitor-accounts": "Visitor accounts",
+      "analytics": "Analytics"
     },
     "uploads": {
       "title": "Uploaded plugins",

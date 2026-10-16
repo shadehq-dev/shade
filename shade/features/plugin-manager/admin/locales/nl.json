@@ -66,7 +66,10 @@
     },
     "missingServices": "Eerst instellen:",
     "services": {
-      "email": "E-mail"
+      "email": "E-mail",
+      "payments": "Betalingen",
+      "visitor-accounts": "Bezoekersaccounts",
+      "analytics": "Statistieken"
     },
     "uploads": {
       "title": "Geüploade plugins",

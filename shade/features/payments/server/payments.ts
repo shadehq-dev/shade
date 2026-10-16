@@ -5,7 +5,7 @@ import type { ServiceContext } from '../../../platform/context'
 import { tables, type DbOrTx } from '../../../platform/db'
 import { conflict, notFound, parseInput, validation } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
-import { isPluginOn, isServiceNeeded } from '../../../platform/plugins/switch'
+import { isPluginOn } from '../../../platform/plugins/switch'
 import { normalizeUuid, pageOf, toIso, toIsoOrNull } from '../../../platform/service-helpers'
 import { recordAudit } from '../../audit/server/audit'
 import { readServiceSecrets, readServiceSettings, writeServiceSettings } from '../../services/server/settings'
@@ -14,6 +14,7 @@ import { createMollieProvider } from './providers/mollie'
 import type { PaymentProvider } from './providers/types'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
 import './kept-data'
+import { neededBy, registerService } from '../../services/server'
 
 /*
  * The payments service (decisions 0006, 0012). Plugins call `createCheckout` and send the visitor to the
@@ -79,6 +80,8 @@ export async function isPaymentsConfigured(db: DbOrTx): Promise<boolean> {
   return (await stored(db)).configured
 }
 
+registerService({ name: SERVICE, configured: isPaymentsConfigured })
+
 /** The payment settings, without the API key. Permission: `settings.read`. */
 export async function getPaymentSettings(ctx: ServiceContext): Promise<PaymentSettingsView> {
   assertCan(ctx.actor, 'settings.read')
@@ -96,7 +99,7 @@ export async function updatePaymentSettings(ctx: ServiceContext, input: z.input<
   const { mollieApiKey, ...settings } = parseInput(UpdatePaymentSettingsInput, input)
   await ctx.db.transaction(async (tx) => {
     const previous = (await readServiceSettings(tx, SERVICE)).settings
-    if (mollieApiKey === null && isServiceNeeded('payments') && (await stored(tx)).configured) {
+    if (mollieApiKey === null && (await neededBy(tx, SERVICE)).plugins && (await stored(tx)).configured) {
       // A fixed message, so the admin can show it in Dutch too (decision 0012: a needed service stays on).
       throw conflict('Payments are still needed by a plugin that takes payments: switch it off first')
     }

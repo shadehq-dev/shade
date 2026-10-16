@@ -15,6 +15,7 @@ import { UpdateVisitorInput, VisitorAccountSettings, VisitorListQuery, type Visi
 import type { VisitorMail } from './auth'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
 import './kept-data'
+import { missingDependencies, registerService } from '../../services/server'
 
 /*
  * Visitor accounts as the admin manages them (decisions 0012, 0016): switching them on, the list of visitors,
@@ -27,6 +28,9 @@ const SERVICE = 'visitor-accounts'
 export async function isVisitorAccountsOn(db: DbOrTx): Promise<boolean> {
   return VisitorAccountSettings.safeParse((await readServiceSettings(db, SERVICE)).settings).data?.enabled ?? false
 }
+
+// Visitors confirm their address by email: accounts need email, and email stays while they are on.
+registerService({ name: SERVICE, enabled: isVisitorAccountsOn, dependsOn: ['email'] })
 
 /** Whether accounts are on and email is ready. Permission `settings.read`. */
 export async function getVisitorAccountSettings(ctx: ServiceContext): Promise<VisitorAccountSettingsView> {
@@ -41,7 +45,7 @@ export async function getVisitorAccountSettings(ctx: ServiceContext): Promise<Vi
 export async function updateVisitorAccountSettings(ctx: ServiceContext, input: z.input<typeof VisitorAccountSettings>): Promise<VisitorAccountSettingsView> {
   assertCan(ctx.actor, 'settings.update')
   const settings = parseInput(VisitorAccountSettings, input)
-  if (settings.enabled && !await isEmailConfigured(ctx.db)) throw conflict('Set up email first: visitors confirm their address by email')
+  if (settings.enabled && (await missingDependencies(ctx.db, SERVICE)).includes('email')) throw conflict('Set up email first: visitors confirm their address by email')
   await ctx.db.transaction(async (tx) => {
     await writeServiceSettings(tx, ctx, SERVICE, settings, {})
     await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'service', targetId: SERVICE, summary: `Switched visitor accounts ${settings.enabled ? 'on' : 'off'}` })

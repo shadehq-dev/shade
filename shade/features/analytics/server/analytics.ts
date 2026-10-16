@@ -12,6 +12,7 @@ import { readSiteSettings } from '../../settings/server/settings'
 import { AnalyticsHit, AnalyticsQuery, AnalyticsSettings, CreateAnalyticsSiteInput, type AnalyticsReport, type AnalyticsSite } from '../shared/analytics'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
 import './kept-data'
+import { registerService } from '../../services/server'
 
 /*
  * Site analytics (decision 0012). The site's script reports a page view (`recordHit`, public); editors read the
@@ -29,6 +30,8 @@ const SERVICE = 'analytics'
 export async function isAnalyticsOn(db: DbOrTx): Promise<boolean> {
   return AnalyticsSettings.safeParse((await readServiceSettings(db, SERVICE)).settings).data?.enabled ?? false
 }
+
+registerService({ name: SERVICE, enabled: isAnalyticsOn })
 
 /**
  * Switches analytics on or off. Permission `settings.update`. The site rebuilds: its script is only included

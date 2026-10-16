@@ -15,10 +15,10 @@ import { resolveModel } from '../../entries/server/model'
 import type { FieldDescriptor } from '../../entries/shared/fields'
 import { UpdatePluginSettingsInput, type PluginInfo } from '../shared/plugins'
 import type { UploadedPluginInfo } from '../shared/uploads'
-import { isEmailConfigured } from '../../email/server/email'
-import { deliverMissedPaymentStatuses, isPaymentsConfigured } from '../../payments/server/payments'
+import { deliverMissedPaymentStatuses } from '../../payments/server/payments'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
 import './kept-data'
+import { readyServices } from '../../services/server'
 
 /*
  * Switching plugins on and off, and their settings (decision 0011). Every plugin of the catalog is loaded at
@@ -65,12 +65,7 @@ function completeness(plugin: ShadePlugin, row: PluginRow | undefined) {
   return settingsSchema(fields, 'publish').safeParse(values)
 }
 
-/** Foundation services that are set up (decision 0012); a plugin needing another one needs setup. */
-async function readyServices(db: DbOrTx): Promise<Set<string>> {
-  const [email, payments] = await Promise.all([isEmailConfigured(db), isPaymentsConfigured(db)])
-  return new Set([...email ? ['email'] : [], ...payments ? ['payments'] : []])
-}
-
+// A plugin needing a foundation service that is not ready needs setup (decision 0012; the registry, `readyServices`).
 const missingServices = (plugin: ShadePlugin, ready: ReadonlySet<string>) => (plugin.services ?? []).filter(service => !ready.has(service))
 
 function needsSetup(plugin: ShadePlugin, row: PluginRow | undefined, ready: ReadonlySet<string>): boolean {
