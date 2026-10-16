@@ -37,13 +37,16 @@ const DAY_MS = 24 * 60 * 60 * 1000
 
 const targets = new Map<string, RetentionTarget>()
 
-/**
- * Adds a kind of data. Registering a key again replaces it (the plugin loader may run more than once, e.g. in
- * tests). Throws on a default below the minimum.
- */
+/** Adds a kind of data. Throws for a key that is taken, and for a default below the minimum. */
 export function registerRetention(target: RetentionTarget): void {
+  if (targets.has(target.key)) throw new Error(`Retention for "${target.key}" is already registered`)
   if (target.defaultDays < target.minDays) throw new Error(`Retention for "${target.key}": default below the minimum`)
   targets.set(target.key, target)
+}
+
+/** Forgets a kind (the plugin loader's reset before it loads again). */
+export function unregisterRetention(key: string): void {
+  targets.delete(key)
 }
 
 /** Every registered kind, core first. */

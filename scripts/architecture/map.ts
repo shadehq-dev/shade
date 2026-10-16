@@ -38,7 +38,8 @@ export const PARTS: Record<string, Part> = {
   'retention': { layer: 'foundation', uses: ['audit', 'settings', 'services'], role: 'the registry of what is deleted after a period' },
 
   'fields': { layer: 'content', role: 'field types' },
-  'entries': { layer: 'content', uses: ['fields'], role: 'the collections engine' },
+  // Entries store block trees and validate them with the block system (blocks fields, the content model).
+  'entries': { layer: 'content', uses: ['fields', 'blocks'], role: 'the collections engine' },
   'blocks': { layer: 'content', uses: ['fields'], role: 'the block system' },
   'data': { layer: 'content', uses: ['entries', 'blocks', 'fields'], role: 'data sources' },
   'pages': { layer: 'content', uses: ['entries', 'blocks', 'data', 'fields'], role: 'pages and the visual editor' },

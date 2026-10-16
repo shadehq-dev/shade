@@ -1,3 +1,4 @@
+import { pluginKey } from '../../../platform/plugins/names'
 import { registerPluginSlot } from '../../../platform/plugins/slots'
 import { ConsentCategory } from '../shared/consent'
 
@@ -14,7 +15,7 @@ declare module '../../../platform/plugins/define' {
   }
 }
 
-/** Each plugin's consent categories, in catalog order (`publicConsentCategories` keeps those that are on). */
+/** Each plugin's consent categories, keys registered as `<plugin>.<key>` (`publicConsentCategories` keeps those that are on). */
 const categories = new Map<string, readonly ConsentCategory[]>()
 
 export function pluginConsentCategories(): ReadonlyMap<string, readonly ConsentCategory[]> {
@@ -33,6 +34,6 @@ registerPluginSlot({
   },
   reset: () => categories.clear(),
   register: (plugin) => {
-    if (plugin.consent?.categories.length) categories.set(plugin.name, plugin.consent.categories)
+    if (plugin.consent?.categories.length) categories.set(plugin.name, plugin.consent.categories.map(category => ({ ...category, key: pluginKey(plugin.name, category.key) })))
   }
 })

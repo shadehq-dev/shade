@@ -157,3 +157,14 @@ describe('registerActions (modules)', () => {
     expect(() => registerActions('test-module', ['test-module.things.read'])).toThrow()
   })
 })
+
+describe('collection actions', () => {
+  afterEach(() => resetPermissions())
+
+  it('adds the actions of collections registered later, keeping the earlier ones (the admin adds packages’ later)', () => {
+    registerCollectionActions([{ slug: 'posts' }] as never)
+    registerCollectionActions([{ slug: 'shop-items' }] as never)
+    expect(can({ role: 'editor' }, 'collections.posts.update' as Action)).toBe(true)
+    expect(can({ role: 'editor' }, 'collections.shop-items.update' as Action)).toBe(true)
+  })
+})

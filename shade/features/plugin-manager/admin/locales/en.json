@@ -158,7 +158,7 @@
         "updateTitle": "Update {name}?",
         "from": "(now {version})",
         "signedBy": "Signed by {key}, a key this instance trusts.",
-        "replacesBuiltIn": "It replaces the plugin of the same name that comes with SHADE.",
+        "replacesDevelopment": "It replaces the plugin of the same name loaded from its own folder (development).",
         "fullAccess": "This plugin gets full access",
         "fullAccessHelp": "It runs inside SHADE and can read and change everything: content, users, visitors, orders and settings. Install it only from someone you trust.",
         "afterRestart": "It runs after the next restart.",

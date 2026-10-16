@@ -1,5 +1,4 @@
 import { runMigrations, type Database } from '@shadecms/shade/db'
-import { registerContentModel } from './content'
 import type { Runtime } from './runtime'
 
 /**
@@ -16,9 +15,9 @@ export async function start(runtime: Runtime): Promise<void> {
     console.info(`[shade] applying migrations from ${config.MIGRATIONS_DIR}`)
     await runMigrations(runtime.db, config.MIGRATIONS_DIR)
   }
+  // Loading the plugins registers the content model too (the collections, with the plugins').
   console.info('[shade] loading plugins')
   await runtime.plugins()
-  registerContentModel()
   console.info('[shade] starting jobs')
   await runtime.startJobs()
 }

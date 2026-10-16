@@ -13,7 +13,7 @@ interface PackageSummary {
   description: string
   shade: string
   signedBy: string
-  replaces: 'built-in' | 'installed' | null
+  replaces: 'development' | 'installed' | null
   previousVersion: string | null
 }
 
@@ -193,8 +193,8 @@ async function restart() {
             {{ pending.summary.description }}
           </p>
           <p>{{ t('plugins.packages.consent.signedBy', { key: pending.summary.signedBy }) }}</p>
-          <p v-if="pending.summary.replaces === 'built-in'" class="text-muted">
-            {{ t('plugins.packages.consent.replacesBuiltIn') }}
+          <p v-if="pending.summary.replaces === 'development'" class="text-muted">
+            {{ t('plugins.packages.consent.replacesDevelopment') }}
           </p>
           <UAlert
             color="error"

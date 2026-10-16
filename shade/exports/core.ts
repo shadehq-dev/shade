@@ -15,6 +15,7 @@ export * from '../features/publishing/server/preview'
 export * from '../features/ai/server/ai-changes'
 export * from '../features/audit/server/audit'
 export * from '../blocks/service'
+export { contentModel, registerContentModel } from '../features/entries/server/content-model'
 // Everything except `uncheckedEntries`, which only the facades inside core may use.
 export {
   createEntry,

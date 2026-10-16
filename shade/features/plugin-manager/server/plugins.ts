@@ -4,7 +4,7 @@ import type { ServiceContext } from '../../../platform/context'
 import type { DbOrTx } from '../../../platform/db'
 import { conflict, fromZodError, notFound, parseInput, unauthorized } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
-import { catalogPlugins } from '../../../platform/plugins/loader'
+import { installedPlugins } from '../../../platform/plugins/loader'
 import type { ShadePlugin } from '../../../platform/plugins/define'
 import { setOwnSite, setPluginSwitch } from '../../../platform/plugins/switch'
 import { openSealed } from '../../../platform/vault'
@@ -32,7 +32,7 @@ type PluginRow = typeof pluginsTable.$inferSelect
 const userIdOf = (ctx: ServiceContext) => (ctx.actor && ctx.actor.id !== SYSTEM_ACTOR_ID ? ctx.actor.id : null)
 
 function pluginNamed(name: string): ShadePlugin {
-  const plugin = catalogPlugins().find(candidate => candidate.name === name)
+  const plugin = installedPlugins().find(candidate => candidate.name === name)
   if (!plugin) throw notFound('Plugin not found')
   return plugin
 }
@@ -44,14 +44,16 @@ async function rows(db: DbOrTx): Promise<Map<string, PluginRow>> {
 /** Reads which plugins are on and sets the plugin switch. At start, after each change, and periodically. */
 export async function refreshPluginSwitch(db: DbOrTx): Promise<void> {
   const enabled = [...(await rows(db)).values()].filter(row => row.enabled).map(row => row.name)
-  setPluginSwitch(catalogPlugins().map(plugin => plugin.name), enabled)
+  setPluginSwitch(installedPlugins().map(plugin => plugin.name), enabled)
   // Whether the instance has its own website switches the site-only features the same way (decision 0042).
   setOwnSite((await readSiteSettings(db)).ownSite)
 }
 
 /** What the admin switches on and off: the plugins that are on, and whether there is an own website. Any signed-in user. */
-export async function getSwitches(ctx: ServiceContext): Promise<{ plugins: string[], ownSite: boolean }> {
-  return { plugins: await listEnabledPlugins(ctx), ownSite: (await readSiteSettings(ctx.db)).ownSite }
+export async function getSwitches(ctx: ServiceContext): Promise<{ known: string[], plugins: string[], ownSite: boolean }> {
+  // Every installed plugin, whatever kind (a package, a development folder, an uploaded one): the admin's switch
+  // knows them all, so a plugin that is off is off there too (cleanup step 6).
+  return { known: installedPlugins().map(plugin => plugin.name), plugins: await listEnabledPlugins(ctx), ownSite: (await readSiteSettings(ctx.db)).ownSite }
 }
 
 const secretNames = (plugin: ShadePlugin) => new Set(plugin.settings?.secrets ?? [])
@@ -86,7 +88,7 @@ function infoOf(plugin: ShadePlugin, all: Map<string, PluginRow>, data: boolean,
     needsSetup: needsSetup(plugin, row, ready),
     missingServices: missingServices(plugin, ready),
     requires: [...plugin.requires ?? []],
-    requiredBy: catalogPlugins().filter(other => other.requires?.includes(plugin.name) && all.get(other.name)?.enabled).map(other => other.name),
+    requiredBy: installedPlugins().filter(other => other.requires?.includes(plugin.name) && all.get(other.name)?.enabled).map(other => other.name),
     settings: plugin.settings
       ? {
           fields: plugin.settings.fields,
@@ -105,13 +107,13 @@ export async function listPlugins(ctx: ServiceContext): Promise<PluginInfo[]> {
   assertCan(ctx.actor, 'plugins.read')
   const all = await rows(ctx.db)
   const ready = await readyServices(ctx.db)
-  return Promise.all(catalogPlugins().map(async plugin => infoOf(plugin, all, await holdsData(ctx.db, plugin), ready)))
+  return Promise.all(installedPlugins().map(async plugin => infoOf(plugin, all, await holdsData(ctx.db, plugin), ready)))
 }
 
 /** Names of the plugins that are on, for the admin's plugin switch. Any signed-in user. */
 export async function listEnabledPlugins(ctx: ServiceContext): Promise<string[]> {
   if (!ctx.actor) throw unauthorized()
-  return [...(await rows(ctx.db)).values()].filter(row => row.enabled && catalogPlugins().some(plugin => plugin.name === row.name)).map(row => row.name)
+  return [...(await rows(ctx.db)).values()].filter(row => row.enabled && installedPlugins().some(plugin => plugin.name === row.name)).map(row => row.name)
 }
 
 /** A plugin as the Plugins screen shows it. NOT_FOUND for names outside the catalog. */
@@ -152,7 +154,7 @@ export async function switchPlugin(
       const missing = (plugin.requires ?? []).filter(required => !all.get(required)?.enabled)
       if (missing.length) throw conflict(`"${name}" needs ${missing.map(required => `"${required}"`).join(', ')} to be on first`)
     } else {
-      const dependents = catalogPlugins().filter(other => other.requires?.includes(name) && all.get(other.name)?.enabled)
+      const dependents = installedPlugins().filter(other => other.requires?.includes(name) && all.get(other.name)?.enabled)
       if (dependents.length) throw conflict(`${dependents.map(other => `"${other.name}"`).join(', ')} need "${name}": switch them off first`)
     }
     await tx.insert(pluginsTable).values({ name, enabled, updatedBy: userIdOf(ctx) })

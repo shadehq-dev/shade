@@ -36,6 +36,11 @@ export function setRuntimeBlocks(definitions: readonly AnyBlockDefinition[]): vo
   runtime = next
 }
 
+/** Forgets a block type a plugin registered (the plugin loader's reset before it loads again). */
+export function unregisterBlock(type: string): void {
+  registry.delete(type)
+}
+
 export function getBlock(type: string): BlockDefinition | undefined {
   return registry.get(type) ?? runtime.get(type)
 }
