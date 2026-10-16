@@ -8,12 +8,15 @@
 /** The global the admin puts its host on: `{ vue, imports, resolveComponent }`. */
 export const ADMIN_HOST_GLOBAL = '__shadeAdmin'
 
-/** Vue's names a page may use without importing them (the rest of Vue only through `import … from 'vue'`). */
+/**
+ * Vue's names a page may use without importing them (the rest of Vue only through `import … from 'vue'`).
+ * `resolveComponent` is the host's: it finds the admin's components by name (for render functions, table cells).
+ */
 export const ADMIN_VUE_IMPORTS = [
   'computed', 'defineAsyncComponent', 'defineComponent', 'h', 'inject', 'isRef', 'markRaw', 'nextTick', 'onActivated',
   'onBeforeMount', 'onBeforeUnmount', 'onDeactivated', 'onMounted', 'onUnmounted', 'provide', 'reactive', 'readonly',
-  'ref', 'shallowRef', 'toRef', 'toRefs', 'toValue', 'unref', 'useAttrs', 'useId', 'useSlots', 'useTemplateRef',
-  'watch', 'watchEffect'
+  'ref', 'resolveComponent', 'shallowRef', 'toRef', 'toRefs', 'toValue', 'unref', 'useAttrs', 'useId', 'useSlots',
+  'useTemplateRef', 'watch', 'watchEffect'
 ] as const
 
 /**
