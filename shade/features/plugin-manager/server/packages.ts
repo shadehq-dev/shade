@@ -211,7 +211,7 @@ export interface LoadedPluginPackage {
 }
 
 /** Where the admin fetches a loaded package's files (`pluginPackageFile`). */
-const fileUrl = (pkg: PluginPackageFile, path: string) => `/api/plugin-packages/${pkg.name}/${pkg.version}/${path}`
+const fileUrl = (pkg: PluginPackageFile, path: string) => `/api/plugins/packages/${pkg.name}/${pkg.version}/${path}`
 
 /**
  * A package's texts per language, from its `admin.locales` folder: its admin texts (`<language>.json`), or with a

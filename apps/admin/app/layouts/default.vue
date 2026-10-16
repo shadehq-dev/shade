@@ -50,7 +50,7 @@ const admin = (): SidebarLink[] => [
 const pluginPages = ref<UploadedPluginPageLink[]>([])
 async function loadPluginPages() {
   if (!can('plugins.manage')) return
-  pluginPages.value = await $fetch<UploadedPluginPageLink[]>('/api/plugin-catalog/uploads/pages').catch(() => [])
+  pluginPages.value = await $fetch<UploadedPluginPageLink[]>('/api/plugins/uploads/pages').catch(() => [])
 }
 onMounted(() => void loadPluginPages())
 // Switching a plugin on or off shows or hides its pages once the admin moves on.

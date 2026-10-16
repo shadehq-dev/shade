@@ -67,6 +67,8 @@ describe('validatePlugin', () => {
     for (const name of ['visitors', 'scheduling', 'consent', 'privacy', 'retention', 'data', 'ai', 'navigation', 'footer', 'posts']) {
       expect(() => validatePlugin(testPlugin(name)), name).toThrow(/reserved/)
     }
+    // The areas for managing plugins under /api/plugins, next to the plugins' own routes (cleanup step 7b).
+    for (const name of ['catalog', 'packages', 'uploads']) expect(() => validatePlugin(testPlugin(name)), name).toThrow(/reserved/)
   })
 
   it('rejects tables not prefixed with <snake_name>_', () => {

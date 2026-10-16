@@ -12,7 +12,7 @@ export function usePluginSwitch() {
   async function load(force = false): Promise<void> {
     if (enabled.value && !force) return
     // The server knows every installed plugin, of every kind: one switch, the same as the server's.
-    const switches = await $fetch<{ known: string[], plugins: string[], ownSite: boolean }>('/api/plugin-catalog/switches')
+    const switches = await $fetch<{ known: string[], plugins: string[], ownSite: boolean }>('/api/plugins/catalog/switches')
     setPluginSwitch(switches.known, switches.plugins)
     // Without an own website its features are off like a plugin (decision 0042).
     setOwnSite(switches.ownSite)

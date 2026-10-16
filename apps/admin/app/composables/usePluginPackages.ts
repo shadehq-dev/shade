@@ -26,7 +26,7 @@ export function usePluginPackages() {
    */
   async function load(): Promise<boolean> {
     if (packages.value) return false
-    const list = await $fetch<PluginPackageAdmin[]>('/api/plugin-catalog/packages/admin')
+    const list = await $fetch<PluginPackageAdmin[]>('/api/plugins/packages/admin')
     packages.value = list
     if (!list.length) return false
 

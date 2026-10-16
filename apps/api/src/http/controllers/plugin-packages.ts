@@ -6,7 +6,7 @@ import type { Ctx } from '../env'
 import { body, param } from '../input'
 
 /*
- * Plugin packages with full access (routes/api.ts: /api/plugin-catalog/packages; decision 0044). Installs, updates and
+ * Plugin packages with full access (routes/api.ts: /api/plugins/packages; decision 0044). Installs, updates and
  * removals take effect after a restart, which `restart` asks every API process for.
  */
 
@@ -36,11 +36,11 @@ export async function destroy(c: Ctx) {
 export const admin = (c: Ctx) => c.json(pluginPackagesAdmin(c.var.ctx, c.var.runtime.installedPackages()))
 
 /**
- * A compiled admin file of a loaded package (`/api/plugin-packages/:name/:version/admin-dist/…`). The URL names the
+ * A compiled admin file of a loaded package (`/api/plugins/packages/:name/:version/admin-dist/…`). The URL names the
  * version, so it may be cached until the version changes; revalidated anyway, a reinstall keeps its version.
  */
 export function file(c: Ctx) {
-  const prefix = `/api/plugin-packages/${param(c, 'name')}/${param(c, 'version')}/`
+  const prefix = `/api/plugins/packages/${param(c, 'name')}/${param(c, 'version')}/`
   const path = c.req.path.slice(prefix.length)
   const { contents, type } = pluginPackageFile(c.var.ctx, c.var.runtime.installedPackages(), param(c, 'name'), param(c, 'version'), path)
   return c.body(contents, 200, { 'content-type': type, 'cache-control': 'private, no-cache', 'x-content-type-options': 'nosniff' })

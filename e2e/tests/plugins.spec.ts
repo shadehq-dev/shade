@@ -8,7 +8,7 @@ test('switches a plugin on and off', async ({ page }) => {
   const sidebar = page.getByRole('navigation').first()
 
   // Start from off, whatever earlier tests did.
-  await page.request.post('/api/plugin-catalog/dev-probe/turn-off', { data: { confirm: 'dev-probe' } })
+  await page.request.post('/api/plugins/catalog/dev-probe/turn-off', { data: { confirm: 'dev-probe' } })
 
   // Off: no sidebar entry, its routes answer 404. Its card has the title from its own texts.
   await page.goto('/plugins')
@@ -40,5 +40,5 @@ test('switches a plugin on and off', async ({ page }) => {
   await expect(page.getByText('This plugin is switched off.')).toBeVisible()
 
   // On again for the tests after this one.
-  expect((await page.request.put('/api/plugin-catalog/dev-probe/enabled', { data: { enabled: true } })).ok()).toBe(true)
+  expect((await page.request.put('/api/plugins/catalog/dev-probe/enabled', { data: { enabled: true } })).ok()).toBe(true)
 })
