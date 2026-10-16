@@ -85,8 +85,6 @@ export const PublicSiteData = z.object({
   footer: FooterContent,
   /** Paths of pages linked from navigation/footer, keyed by page id. */
   links: z.record(Id, z.string()),
-  /** Whether the site counts page views (decision 0012): the layout includes the analytics script. */
-  analytics: z.boolean(),
   /** The installed plugins that are on: the layout renders their site parts' `head` (decision 0047). */
   plugins: z.array(z.string()).default([]),
   /** What switched-on plugins need consent for (decision 0027); the layout shows the banner only when not empty. */

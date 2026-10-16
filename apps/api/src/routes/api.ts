@@ -22,7 +22,6 @@ import * as reviews from '../http/controllers/reviews'
 import * as roles from '../http/controllers/roles'
 import * as schedules from '../http/controllers/schedules'
 import * as settings from '../http/controllers/settings'
-import * as analytics from '../http/controllers/analytics'
 import * as users from '../http/controllers/users'
 import * as visitors from '../http/controllers/visitors'
 import type { AppEnv } from '../http/env'
@@ -246,12 +245,6 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .get('/:id/submissions', forms.submissions)
     .get('/:id/submissions.csv', forms.exportCsv)
     .delete('/:id/submissions/:submission', forms.destroy))
-
-  api.get('/analytics', analytics.index)
-    .put('/analytics/settings', analytics.updateSettings)
-    .get('/analytics/sites', analytics.sites)
-    .post('/analytics/sites', analytics.storeSite)
-    .delete('/analytics/sites/:id', analytics.destroySite)
 
   api.get('/retention', retention.show)
     .put('/retention', retention.update)

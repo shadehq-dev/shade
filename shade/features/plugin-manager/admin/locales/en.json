@@ -68,8 +68,7 @@
     "services": {
       "email": "Email",
       "payments": "Payments",
-      "visitor-accounts": "Visitor accounts",
-      "analytics": "Analytics"
+      "visitor-accounts": "Visitor accounts"
     },
     "uploads": {
       "title": "Uploaded plugins",

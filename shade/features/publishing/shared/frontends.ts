@@ -16,12 +16,10 @@ export interface Frontend {
   createdAt: string
 }
 
-const message = 'Use an address such as https://www.example.com'
-
 export const FrontendInput = z.object({
   name: z.string().trim().min(1, 'Required').max(80),
   /** The frontend's address; only its origin is kept. */
-  address: z.url({ protocol: /^https?$/, message }).max(500),
-  deployWebhookUrl: z.url({ protocol: /^https?$/, message }).max(2000).nullable().default(null)
+  address: z.url({ protocol: /^https?$/, message: 'Use an address such as https://www.example.com' }).max(500),
+  deployWebhookUrl: z.url({ protocol: /^https?$/, message: 'Use an address such as https://www.example.com' }).max(2000).nullable().default(null)
 })
 export type FrontendInput = z.infer<typeof FrontendInput>

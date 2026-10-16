@@ -8,7 +8,7 @@ test('an admin sets how long data is kept, never below the minimum', async ({ pa
   await expect(emailLog).toHaveValue('90')
   await expect(page.getByText('Default 90 days, at least 7.').first()).toBeVisible()
   // Fixed periods are shown, not editable. (A plugin's kinds are listed too: its own browser tests check them.)
-  await expect(page.getByRole('spinbutton', { name: 'Analytics: recognising a visitor' })).toBeDisabled()
+  await expect(page.getByRole('spinbutton', { name: 'Request protection: counters and stored answers' })).toBeDisabled()
 
   await emailLog.fill('30')
   await page.getByRole('button', { name: 'Update retention' }).click()
@@ -28,7 +28,6 @@ test('an admin checks what the next clean-up deletes, and cleans up now', async 
   await page.goto('/settings')
   await page.getByRole('button', { name: 'Check what goes' }).click()
   await expect(page.getByTestId('retention-due-email-log')).toBeVisible()
-  await expect(page.getByTestId('retention-due-analytics')).toBeVisible()
 
   await page.getByRole('button', { name: 'Clean up now' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Clean up' }).click()

@@ -20,7 +20,6 @@ import {
   updateEmailSettings,
   createVisitorAuth,
   updateVisitorAccountSettings,
-  updateAnalyticsSettings,
   createUser,
   noopHooks,
   pluginBlockDefinition,
@@ -276,9 +275,6 @@ async function seed(databaseUrl: string, plugins: readonly E2ePlugin[]): Promise
     ] } })
     await publishEntry(ctx, 'pages', signUpPage.id, {})
 
-    // Analytics on: the layout includes the counting script.
-    await updateAnalyticsSettings(ctx, { enabled: true })
-
     // Visitor accounts on, with one confirmed visitor (a generated password, like the admin's).
     await updateVisitorAccountSettings(ctx, { enabled: true })
     const visitorPassword = randomBytes(12).toString('base64url')
@@ -296,7 +292,7 @@ async function seed(databaseUrl: string, plugins: readonly E2ePlugin[]): Promise
       visitor: { email: 'ann@voorbeeld.test', password: visitorPassword }
     }))
 
-    // The site's addresses as publishing in the admin leaves them (analytics count only these): the seed publishes
+    // The site's addresses as publishing in the admin leaves them (plugins may count only these): the seed publishes
     // pages through the generic collection service, which does not follow them.
     await followPublicPaths(ctx)
     const { raw } = await createApiToken({ ...ctx, actor: { id: admin.id, role: 'admin', name: admin.name } }, { name: 'Site build', scope: 'build' })

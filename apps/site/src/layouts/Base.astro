@@ -40,18 +40,6 @@ const ogImage = seo.image
     <!-- Where forms post (the API's public role). -->
     <meta name="shade-visitor-api" content={visitorApiUrl} />
     {heads.map(({ head: Head }) => <Head visitorApiUrl={visitorApiUrl} locale={locale} preview={preview} />)}
-    {site.analytics && !preview && (
-      <script is:inline>
-        // Page views, counted by the site's own CMS: no cookies, nothing stored about the visitor (decision 0012).
-        // Browsers that ask not to be tracked are not counted.
-        (() => {
-          if (navigator.doNotTrack === '1' || navigator.globalPrivacyControl) return
-          const api = document.querySelector('meta[name="shade-visitor-api"]')?.content ?? ''
-          const body = JSON.stringify({ path: location.pathname, referrer: document.referrer || undefined })
-          navigator.sendBeacon?.(`${api}/api/v1/visitor/analytics/hit`, new Blob([body], { type: 'text/plain' }))
-        })()
-      </script>
-    )}
     <title>{seo.title}</title>
     {seo.description && <meta name="description" content={seo.description} />}
     <link rel="canonical" href={seo.canonical} />

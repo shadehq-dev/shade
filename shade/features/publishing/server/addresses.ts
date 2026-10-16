@@ -5,7 +5,7 @@ import type { PublicPageSummary } from '../shared/public'
 /*
  * Public addresses (decision 0048, cleanup step 4): the one place that says where entries live on the site. A
  * source per kind of address registers here (pages by their slug, items through their collection's template,
- * decision 0013); the public read model, redirects, analytics and the sitemap read them all through
+ * decision 0013); the public read model, redirects, plugins and the sitemap read them all through
  * `publicAddresses`. Languages (decision 0015): the default language lives at `/<slug>`, every visible other
  * language at `/<code>/<slug>`.
  */

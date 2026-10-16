@@ -23,7 +23,6 @@ import { getPublicMedia, publicMediaById, media as mediaTable } from '../../medi
 import type { PreviewLink, PublicPage, PublicPageSummary, PublicSiteData } from '../shared/public'
 import { hasAddresses, languagesOf, pathOf, publicAddresses, registerAddressSource, type Languages, type PublicAddress } from './addresses'
 import { itemTemplates, type ItemTemplate } from './items'
-import { isAnalyticsOn } from '../../analytics/server/analytics'
 import { publicConsentCategories } from '../../consent/server/consent'
 import { pluginContentSources, pluginsOn } from '../../../platform/plugins/loader'
 import { signPreviewToken, verifyPreviewToken } from './preview'
@@ -136,12 +135,11 @@ export async function getPublicSite(ctx: ServiceContext, locale?: string): Promi
   const languages = languagesOf(settings)
   const code = publicLocale(languages, locale)
   const other = code === languages.default ? undefined : code
-  const [theme, navigation, footer, index, analytics, visitorAccounts] = await Promise.all([
+  const [theme, navigation, footer, index, visitorAccounts] = await Promise.all([
     getTheme(ctx),
     getPublishedLayout(ctx, 'navigation', other),
     getPublishedLayout(ctx, 'footer', other),
     pathIndex(ctx.db, languages),
-    isAnalyticsOn(ctx.db),
     isVisitorAccountsOn(ctx.db)
   ])
   const clientCss = await readClientCss(ctx.db)
@@ -163,7 +161,6 @@ export async function getPublicSite(ctx: ServiceContext, locale?: string): Promi
     navigation,
     footer,
     links: await linksIn(ctx, index, [navigation, footer], code),
-    analytics,
     plugins: pluginsOn(),
     consent: publicConsentCategories(code),
     contentSources: pluginContentSources('site'),
