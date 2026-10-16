@@ -6,18 +6,19 @@
   "exports": {
     "./plugin-config": "./plugin-config.ts",
     "./helpers": "./helpers.ts",
-    "./site-paths": "./site-paths.ts"
+    "./site-paths": "./site-paths.ts",
+    "./a11y": "./a11y.ts",
+    "./site-images": "./site-images.ts"
   },
   "scripts": {
     "test": "playwright test",
-    "typecheck": "tsc -p tsconfig.json",
-    "test:site": "playwright test --config site.config.ts"
+    "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@shadecms/shade": "workspace:*"
+    "@shadecms/shade": "workspace:*",
+    "@axe-core/playwright": "4.10.2"
   },
   "devDependencies": {
-    "@axe-core/playwright": "4.10.2",
     "@playwright/test": "^1.64.0",
     "@types/node": "^22.20.4",
     "tsx": "^4.23.15",

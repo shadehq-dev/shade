@@ -1,0 +1,137 @@
+---
+import type { features } from '@shadecms/shade/blocks'
+import type { BlockComponentProps } from '@shadecms/shade/blocks'
+import { resolveLink } from '@shadecms/shade/blocks'
+import Icon from '../parts/Icon.astro'
+
+type Props = BlockComponentProps<typeof features>
+
+const { variant, props, context } = Astro.props
+---
+
+<section class="shade-features" data-variant={variant} data-columns={props.columns}>
+  {(props.headline || props.intro) && (
+    <header class="shade-features__header">
+      {props.headline && <h2 class="shade-features__headline">{props.headline}</h2>}
+      {props.intro && <p class="shade-features__intro">{props.intro}</p>}
+    </header>
+  )}
+  <ul class="shade-features__list">
+    {props.items.map((item) => {
+      const link = resolveLink(item.link, context)
+      return (
+        <li class="shade-features__item">
+          {item.icon && <Icon name={item.icon} class="shade-features__icon" />}
+          <h3 class="shade-features__title">{link ? <a class="shade-features__link" {...link}>{item.title}</a> : item.title}</h3>
+          {item.description && <p class="shade-features__description">{item.description}</p>}
+        </li>
+      )
+    })}
+  </ul>
+</section>
+
+<style>
+  .shade-features__item :global(.shade-features__icon) {
+    display: block;
+    font-size: var(--text-2xl);
+    color: var(--color-primary);
+    margin-bottom: var(--space-3);
+  }
+  .shade-features {
+    max-width: var(--container);
+    margin-inline: auto;
+    padding: var(--space-12) var(--space-4);
+    color: var(--color-text);
+    font-family: var(--font-body);
+  }
+  .shade-features__header {
+    max-width: 48rem;
+    margin-bottom: var(--space-8);
+  }
+  .shade-features__headline {
+    margin: 0 0 var(--space-3);
+    font-family: var(--font-heading);
+    font-size: var(--text-3xl);
+    line-height: 1.2;
+  }
+  .shade-features__intro {
+    margin: 0;
+    color: var(--color-muted);
+    font-size: var(--text-lg);
+    line-height: 1.6;
+  }
+  .shade-features__list {
+    display: grid;
+    gap: var(--space-8);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .shade-features__title {
+    margin: 0 0 var(--space-2);
+    font-family: var(--font-heading);
+    font-size: var(--text-xl);
+    line-height: 1.3;
+  }
+  .shade-features__description {
+    margin: 0;
+    color: var(--color-muted);
+    line-height: 1.6;
+  }
+  .shade-features__link {
+    color: inherit;
+    text-decoration: underline;
+    text-decoration-color: var(--color-primary);
+    text-underline-offset: 0.2em;
+  }
+  .shade-features__link:hover {
+    color: var(--color-primary);
+  }
+  .shade-features__link:focus-visible {
+    outline: 3px solid var(--color-accent);
+    outline-offset: 2px;
+    border-radius: var(--radius);
+  }
+
+  /* Grid and cards: 1 → 2 → the chosen number of columns. */
+  @media (min-width: 640px) {
+    .shade-features[data-variant='grid'] .shade-features__list,
+    .shade-features[data-variant='cards'] .shade-features__list {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (min-width: 1024px) {
+    .shade-features[data-variant='grid'][data-columns='3'] .shade-features__list,
+    .shade-features[data-variant='cards'][data-columns='3'] .shade-features__list {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .shade-features[data-variant='grid'][data-columns='4'] .shade-features__list,
+    .shade-features[data-variant='cards'][data-columns='4'] .shade-features__list {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+
+  /* Cards: each item on a bordered surface. */
+  .shade-features[data-variant='cards'] .shade-features__list {
+    gap: var(--space-6);
+  }
+  .shade-features[data-variant='cards'] .shade-features__item {
+    padding: var(--space-6);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+  }
+
+  /* List: stacked rows separated by a line. */
+  .shade-features[data-variant='list'] .shade-features__list {
+    gap: 0;
+    max-width: 48rem;
+  }
+  .shade-features[data-variant='list'] .shade-features__item {
+    padding-block: var(--space-6);
+    border-bottom: 1px solid var(--color-border);
+  }
+  .shade-features[data-variant='list'] .shade-features__item:first-child {
+    padding-top: 0;
+  }
+</style>

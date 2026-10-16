@@ -15,10 +15,20 @@ import { createDb, runMigrations } from '@shadecms/shade/db'
 import * as tables from '@shadecms/shade/tables'
 import { PACKAGE_TEST_KEY, UPLOAD_TEST_KEY } from './fixtures/trusted-keys'
 import { installE2ePlugins, packE2ePlugins, type E2ePlugin } from './plugins'
+import { ensureTestDatabase, testDatabaseUrl } from '../scripts/test-database.mjs'
+import { e2eDatabaseName, e2ePort } from './servers'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
+/** The Postgres server of the run: E2E_DATABASE_URL, else the tests' server (the test container, started if needed). */
+function testServer(): string {
+  if (process.env.E2E_DATABASE_URL) return process.env.E2E_DATABASE_URL
+  ensureTestDatabase()
+  return testDatabaseUrl()
+}
 const serverEntry = `${root}apps/api/dist/server.mjs`
-const uploads = `${root}e2e/.data/uploads`
+/** This server's place among the run's (servers.ts): its database, folders and port follow from it. */
+const index = Number(process.env.E2E_SERVER ?? 0)
+const uploads = `${root}e2e/.data/uploads${index ? `-${index}` : ''}`
 
 function required(name: string): string {
   const value = process.env[name]
@@ -28,7 +38,7 @@ function required(name: string): string {
 
 async function prepareDatabase(serverUrl: string): Promise<string> {
   const url = new URL(serverUrl)
-  const name = `${url.pathname.slice(1) || 'shade'}_e2e`
+  const name = e2eDatabaseName(url.pathname.slice(1), index)
   const server = createDb(serverUrl, { max: 1 })
   try {
     await server.$client.unsafe(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`)
@@ -82,13 +92,13 @@ async function main(): Promise<void> {
     throw new Error('The API is not built: run `pnpm --filter @shadecms/admin build && pnpm --filter @shadecms/api build` first (pnpm test:e2e does)')
   }
   const databaseUrl = await prepareDatabase(
-    process.env.E2E_DATABASE_URL ?? process.env.SHADE_TEST_DATABASE_URL ?? 'postgres://shade:shade@localhost:5432/shade'
+    testServer()
   )
   const { plugins, trustedKey } = await packE2ePlugins()
   await seed(databaseUrl, plugins)
   rmSync(uploads, { recursive: true, force: true })
 
-  const port = required('E2E_PORT')
+  const port = process.env.E2E_SERVER_PORT ?? String(e2ePort(index))
   const api = spawn(process.execPath, [serverEntry], {
     cwd: `${root}apps/api`,
     stdio: 'inherit',
@@ -109,7 +119,7 @@ async function main(): Promise<void> {
       // The public keys the e2e fixtures are signed with (fixtures/trusted-keys.ts).
       SHADE_TRUSTED_PLUGIN_KEYS: [UPLOAD_TEST_KEY, PACKAGE_TEST_KEY, trustedKey].filter(Boolean).join(','),
       // Packages unpack here, outside the source tree.
-      PLUGIN_PACKAGES_DIR: `${root}e2e/.data/plugin-packages`
+      PLUGIN_PACKAGES_DIR: `${root}e2e/.data/plugin-packages${index ? `-${index}` : ''}`
     }
   })
   const stop = () => api.kill('SIGTERM')

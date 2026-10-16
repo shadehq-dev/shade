@@ -25,15 +25,15 @@ beforeAll(() => {
 })
 afterAll(() => rmSync(dist, { recursive: true, force: true }))
 
-// postgres.js connects lazily: none of these requests touches the database.
+// postgres.js connects lazily: none of these requests touches the database (the Site URL setting is given).
 function app(env: Record<string, string> = {}) {
-  return createApp(createRuntime(loadConfig({
+  const runtime = createRuntime(loadConfig({
     DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test',
     APP_SECRET: 'x'.repeat(32),
-    SITE_URL: 'https://www.example.test',
     ADMIN_DIST: dist,
     ...env
-  })))
+  }))
+  return createApp(Object.assign(runtime, { siteOrigin: async () => 'https://www.example.test', previewOrigin: async () => 'https://www.example.test' }))
 }
 
 describe('the admin screens', () => {

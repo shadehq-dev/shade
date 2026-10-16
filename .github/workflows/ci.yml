@@ -91,19 +91,11 @@ jobs:
 
       - run: pnpm test:e2e
 
-      # The public site: seeded content in two languages, built with Astro against the API, then tested. SITE_IMAGES
-      # also builds the site's Docker images (static and runner targets) and checks what their Caddy answers
-      # (site-tests/caddy.spec.ts). It adds a few minutes to the run.
-      - run: pnpm --filter @shadecms/e2e test:site
-        env:
-          SITE_IMAGES: '1'
-
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
           name: playwright-report
           path: |
             e2e/playwright-report
-            e2e/site-report
             e2e/test-results
           retention-days: 7

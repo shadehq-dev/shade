@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from '../test'
 import { setUpEmail } from '../helpers'
 
 test('lists admins, editors and AI accounts on separate tabs', async ({ page }) => {

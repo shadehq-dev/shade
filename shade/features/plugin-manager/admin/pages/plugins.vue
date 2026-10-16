@@ -16,7 +16,7 @@ const { reload: reloadSwitch } = usePluginSwitch()
 
 useSeoMeta({ title: () => t('plugins.title') })
 
-const { data: plugins, refresh } = await useFetch<PluginInfo[]>('/api/plugin-catalog', { default: () => [] })
+const { data: plugins, refresh } = await useFetch<PluginInfo[]>('/api/plugins/catalog', { default: () => [] })
 const manage = computed(() => can('plugins.manage'))
 const busy = ref<string | null>(null)
 const settingsOf = ref<PluginInfo | null>(null)
@@ -24,7 +24,7 @@ const turningOff = ref<PluginInfo | null>(null)
 const uninstalling = ref<PluginInfo | null>(null)
 const removing = ref<PluginInfo | null>(null)
 
-const { data: backups, refresh: refreshBackups } = await useFetch<PluginBackupSummary[]>('/api/plugin-catalog/backups', {
+const { data: backups, refresh: refreshBackups } = await useFetch<PluginBackupSummary[]>('/api/plugins/catalog/backups', {
   default: () => [],
   immediate: can('plugins.manage')
 })
@@ -45,7 +45,7 @@ async function toggle(plugin: PluginInfo, enabled: boolean) {
   }
   busy.value = plugin.name
   try {
-    await $fetch(`/api/plugin-catalog/${plugin.name}/enabled`, { method: 'PUT', body: { enabled } })
+    await $fetch(`/api/plugins/catalog/${plugin.name}/enabled`, { method: 'PUT', body: { enabled } })
     await Promise.all([refresh(), reloadSwitch()])
     toast.add({ title: enabled ? t('plugins.switchedOn', { name: titleOf(plugin) }) : t('plugins.switchedOff', { name: titleOf(plugin) }), color: 'success' })
   } catch (error) {
@@ -86,7 +86,7 @@ async function deleteBackup(backup: PluginBackupSummary) {
   })
   if (!ok) return
   try {
-    await $fetch(`/api/plugin-catalog/backups/${backup.id}`, { method: 'DELETE' })
+    await $fetch(`/api/plugins/catalog/backups/${backup.id}`, { method: 'DELETE' })
     await refreshBackups()
   } catch (error) {
     toast.add({ title: t('plugins.backups.deleteFailed'), description: apiErrorMessage(error), color: 'error' })
@@ -203,7 +203,7 @@ const servicePath = (service: string) => (service === 'visitor-accounts' ? '/vis
               />
               <template v-if="!plugin.uploaded && !plugin.enabled && plugin.holdsData && manage">
                 <UButton
-                  :to="`/api/plugin-catalog/${plugin.name}/export`"
+                  :to="`/api/plugins/catalog/${plugin.name}/export`"
                   external
                   download
                   color="neutral"
@@ -254,7 +254,7 @@ const servicePath = (service: string) => (service === 'visitor-accounts' ? '/vis
                 {{ t('plugins.backups.item', { name: titleNamed(backup.plugin), rows: backup.rows, date: new Date(backup.createdAt).toLocaleString() }) }}
               </span>
               <UButton
-                :to="`/api/plugin-catalog/backups/${backup.id}`"
+                :to="`/api/plugins/catalog/backups/${backup.id}`"
                 external
                 download
                 color="neutral"

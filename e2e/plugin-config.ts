@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { PlaywrightTestConfig } from '@playwright/test'
 import admin from './playwright.config'
+import { e2eAuthFile, e2eBaseUrl } from './servers'
 import site from './site.config'
 
 /*
@@ -18,18 +19,32 @@ import site from './site.config'
  */
 const here = fileURLToPath(new URL('.', import.meta.url))
 
-/** The admin: SHADE's sign-in first, then the plugin's `e2e/*.spec.ts`. */
+/**
+ * The admin: SHADE's sign-in first, then the plugin's `e2e/*.spec.ts`. One worker and one server (servers.ts, server
+ * 0): a plugin's specs import `@playwright/test` itself, so its address and session are set here.
+ */
 export function pluginE2eConfig(pluginDir: URL | string): PlaywrightTestConfig {
   const dir = typeof pluginDir === 'string' ? pluginDir : fileURLToPath(pluginDir)
+  // The setup in the workers signs in on as many servers as there are: one.
+  process.env.E2E_WORKERS = '1'
+  const [server] = admin.webServer as NonNullable<PlaywrightTestConfig['webServer']> & unknown[]
   return {
     ...admin,
+    workers: 1,
     testDir: join(dir, 'e2e'),
     outputDir: join(dir, 'e2e', 'test-results'),
     projects: [
       { name: 'setup', testDir: join(here, 'tests'), testMatch: /auth\.setup\.ts/ },
-      { name: 'chromium', testDir: join(dir, 'e2e'), testMatch: /\.spec\.ts$/, testIgnore: /[\\/]site[\\/]/, use: admin.projects![1]!.use, dependencies: ['setup'] }
+      {
+        name: 'chromium',
+        testDir: join(dir, 'e2e'),
+        testMatch: /\.spec\.ts$/,
+        testIgnore: /[\\/]site[\\/]/,
+        use: { ...admin.projects![1]!.use, baseURL: e2eBaseUrl(0), storageState: e2eAuthFile(0) },
+        dependencies: ['setup']
+      }
     ],
-    webServer: { ...admin.webServer as object, command: `node --import tsx "${join(here, 'server.ts')}"`, cwd: here, env: { ...process.env as Record<string, string>, SHADE_E2E_PLUGINS: dir } }
+    webServer: { ...server as object, command: `node --import tsx "${join(here, 'server.ts')}"`, cwd: here, env: { ...process.env as Record<string, string>, E2E_SERVER: '0', E2E_WORKERS: '1', SHADE_E2E_PLUGINS: dir } }
   }
 }
 

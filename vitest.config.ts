@@ -1,17 +1,47 @@
+import { globSync, readFileSync } from 'node:fs'
 import { defineConfig } from 'vitest/config'
+import { testDatabaseUrl } from './scripts/test-database.mjs'
 
+const INCLUDE = ['shade/**/*.test.ts', 'apps/api/src/**/*.test.ts', 'apps/admin/scripts/**/*.test.ts', 'packages/*/src/**/*.test.ts', 'packages/*/src/**/*.test.tsx', 'scripts/**/*.test.ts']
+// The SvelteKit package's tests need Svelte's compiler: their own project below.
+const EXCLUDE = ['packages/sveltekit/**', '**/node_modules/**']
+
+/** Test files that need Postgres (they make a test database), and the rest. Decided by what a file uses. */
+const files = INCLUDE.flatMap(pattern => globSync(pattern, { exclude: EXCLUDE })).map(file => file.replaceAll('\\', '/'))
+const needsDatabase = (file: string) => /createTestDatabase|TEST_DATABASE_URL/.test(readFileSync(file, 'utf8'))
+const database = files.filter(needsDatabase)
+
+/*
+ * Three projects, all run by `pnpm test`:
+ * - `unit`: no database, seconds (`pnpm test:unit`);
+ * - `db`: Postgres integration tests (`pnpm test:db`), on the test container or SHADE_TEST_DATABASE_URL;
+ * - `sveltekit`: the SvelteKit package.
+ * One file or a name: `pnpm test <path or part of it>`, `pnpm test -t "<test name>"`. Only what changed since main:
+ * `pnpm test:changed`.
+ */
 export default defineConfig({
   test: {
     projects: [{
       test: {
-        name: 'shade',
+        name: 'unit',
         environment: 'node',
-        // Postgres tests create a fresh database per file in beforeAll/beforeEach; with many files at once that can
-        // take longer than the default 10 seconds, which showed up as random hook timeouts.
+        include: INCLUDE,
+        exclude: [...EXCLUDE, ...database]
+      }
+    }, {
+      test: {
+        name: 'db',
+        environment: 'node',
+        // A test database is a copy of a migrated template (platform/db/testing.ts); under load that can still take
+        // longer than the default 10 seconds.
         hookTimeout: 30_000,
-        include: ['shade/**/*.test.ts', 'apps/api/src/**/*.test.ts', 'apps/admin/scripts/**/*.test.ts', 'apps/site/src/**/*.test.ts', 'apps/site/runner/**/*.test.ts', 'packages/*/src/**/*.test.ts', 'packages/*/src/**/*.test.tsx', 'scripts/**/*.test.ts'],
-        // The SvelteKit package's tests need Svelte's compiler: their own project below.
-        exclude: ['packages/sveltekit/**', '**/node_modules/**']
+        // Password hashing and many databases at once make some tests take seconds, well past the default 5.
+        testTimeout: 30_000,
+        include: database,
+        // Their server: SHADE_TEST_DATABASE_URL (environment or .env), else the `postgres-test` container, started
+        // first (scripts/test-database.mjs).
+        globalSetup: ['scripts/test-database-setup.ts'],
+        env: { SHADE_TEST_DATABASE_URL: testDatabaseUrl() }
       }
     }, 'packages/sveltekit/vitest.config.ts']
   }

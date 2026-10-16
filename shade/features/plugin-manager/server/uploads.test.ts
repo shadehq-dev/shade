@@ -6,11 +6,11 @@ import * as tables from '../../../exports/tables'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../platform/db/testing'
 import { noopHooks } from '../../../platform/hooks'
 import { resetPermissions } from '../../../platform/permissions'
-import { catalogPlugins, definePlugin, isUploadedPlugin, loadPlugins, setPluginSwitch, setUploadedPlugins } from '../../../platform/plugins'
+import { installedPlugins, definePlugin, isUploadedPlugin, loadPlugins, setPluginSwitch, setUploadedPlugins } from '../../../platform/plugins'
 import { createVault } from '../../../platform/vault'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { PluginFile } from '../shared/uploads'
-import { listPlugins, refreshPluginSwitch, updatePluginSettings } from './plugins'
+import { getSwitches, listPlugins, refreshPluginSwitch, updatePluginSettings } from './plugins'
 import { setPluginEnabled, uninstallPlugin } from './turn-off'
 import {
   checkPluginFile,
@@ -128,10 +128,13 @@ describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
     expect(isUploadedPlugin('weather')).toBe(true)
     const listed = (await listPlugins(as())).find(plugin => plugin.name === 'weather')
     expect(listed).toMatchObject({ enabled: false, needsSetup: true, uploaded: { capabilities: ['network:request'], hosts: ['api.open-meteo.com'] } })
-    // It is switched and set up like a built-in plugin.
+    // The admin's switch knows it, off (cleanup step 6: one switch for every kind of plugin).
+    expect(await getSwitches(as())).toMatchObject({ known: expect.arrayContaining(['weather']), plugins: expect.not.arrayContaining(['weather']) })
+    // It is switched and set up like any other plugin.
     await updatePluginSettings(as(), 'weather', { values: { apiKey: 'k-123', city: 'Utrecht' } })
     await setPluginEnabled(as(), 'weather', { enabled: true })
     expect((await listPlugins(as())).find(plugin => plugin.name === 'weather')?.enabled).toBe(true)
+    expect((await getSwitches(as())).plugins).toContain('weather')
     const audit = await test.db.select().from(tables.auditLog)
     expect(audit.find(entry => entry.action === 'plugins.install')?.meta).toMatchObject({ version: '1.0.0', capabilities: ['network:request'], hosts: ['api.open-meteo.com'] })
   })
@@ -308,7 +311,7 @@ describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
     expect(await test.db.select().from(tables.uploadedPluginData)).toEqual([])
     expect(await test.db.select().from(tables.plugins)).toEqual([])
     await reload()
-    expect(catalogPlugins().map(plugin => plugin.name)).toEqual(['billing'])
+    expect(installedPlugins().map(plugin => plugin.name)).toEqual(['billing'])
   })
 
   it('passes hooks about public content only, with ids rather than content', async () => {

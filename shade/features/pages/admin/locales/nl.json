@@ -200,9 +200,9 @@
         "seoDescription": "Metabeschrijving",
         "untranslated": "Niet vertaald"
       },
-      "noOwnSite": {
+      "noPreview": {
         "title": "Geen voorbeeld",
-        "description": "Deze installatie heeft geen eigen website, dus er is niets om een voorbeeld op te tonen. Andere frontends tonen deze pagina."
+        "description": "Er is geen voorbeeldadres ingesteld bij Instellingen, dus er is hier geen live voorbeeld. De pagina verschijnt op de frontends die haar lezen."
       }
     },
     "changes": {

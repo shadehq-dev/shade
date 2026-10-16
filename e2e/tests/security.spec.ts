@@ -1,5 +1,5 @@
 import { createHmac, randomUUID } from 'node:crypto'
-import { expect, test, type Browser, type Page } from '@playwright/test'
+import { expect, test, type Browser, type Page } from '../test'
 
 /** RFC 6238 code (SHA-1, 6 digits, 30 s) for a base32 secret, like an authenticator app. */
 function totp(secret: string, at = Date.now()): string {
@@ -125,7 +125,7 @@ test('the admin screens run under a Content-Security-Policy without breaking it'
 
   const created = await page.request.post('/api/pages', { data: { title: 'CSP check', slug: `csp-${Date.now()}` } })
   const { id } = await created.json() as { id: string }
-  for (const path of [`/pages/${id}`, '/media', '/theme', '/settings', '/users', '/tokens', '/account', '/plugins', '/analytics']) {
+  for (const path of [`/pages/${id}`, '/media', '/theme', '/settings', '/users', '/tokens', '/account', '/plugins']) {
     await page.goto(path)
     await page.waitForLoadState('networkidle')
   }

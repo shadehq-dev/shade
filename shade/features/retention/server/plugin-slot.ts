@@ -1,5 +1,6 @@
+import { pluginKey, shortKeyProblem } from '../../../platform/plugins/names'
 import { registerPluginSlot } from '../../../platform/plugins/slots'
-import { registerRetention, type RetentionTarget } from './retention'
+import { registerRetention, unregisterRetention, type RetentionTarget } from './retention'
 
 declare module '../../../platform/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
@@ -7,15 +8,33 @@ declare module '../../../platform/plugins/define' {
     /**
      * Personal data the plugin keeps, and how long (decision 0026). Each kind gets a period in Settings (its default,
      * never below `minDays`); the core retention job calls `purge` with the cut-off, also while the plugin is off.
-     * Keys are prefixed with the plugin name (`messages` → `appointments.appointments`); labels are admin translation keys.
+     * Keys are short (`appointments`); SHADE registers them as `<plugin>.<key>`. Labels are admin translation keys.
      */
     retention?: RetentionTarget[]
   }
 }
 
+/** The kinds registered through plugins, so a new load can forget them. */
+let registered: string[] = []
+
 registerPluginSlot({
   key: 'retention',
+  validate: (plugin, problems) => {
+    for (const target of plugin.retention ?? []) {
+      const problem = shortKeyProblem('retention kind', target.key)
+      if (problem) problems.push(problem)
+      if (target.defaultDays < target.minDays) problems.push(`retention kind "${target.key}": its default is below its minimum`)
+    }
+  },
+  reset: () => {
+    for (const key of registered) unregisterRetention(key)
+    registered = []
+  },
   register: (plugin) => {
-    for (const target of plugin.retention ?? []) registerRetention({ ...target, key: `${plugin.name}.${target.key}` })
+    for (const target of plugin.retention ?? []) {
+      const key = pluginKey(plugin.name, target.key)
+      registerRetention({ ...target, key })
+      registered.push(key)
+    }
   }
 })

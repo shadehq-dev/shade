@@ -25,10 +25,16 @@ export interface PersonalDataSource {
 
 const sources = new Map<string, PersonalDataSource>()
 
-/** Adds a source. Registering a key again replaces it (the plugin loader may run more than once, e.g. in tests). */
+/** Adds a source. Throws for a key that is taken, and for a source that neither erases nor says why it keeps. */
 export function registerPersonalData(source: PersonalDataSource): void {
+  if (sources.has(source.key)) throw new Error(`Personal data "${source.key}" is already registered`)
   if (!source.erase && !source.keepReason) throw new Error(`Personal data "${source.key}" needs erase or a keepReason`)
   sources.set(source.key, source)
+}
+
+/** Forgets a source (the plugin loader's reset before it loads again). */
+export function unregisterPersonalData(key: string): void {
+  sources.delete(key)
 }
 
 export function personalDataSources(): PersonalDataSource[] {

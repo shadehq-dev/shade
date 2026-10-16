@@ -1,117 +1,109 @@
-# 0047 — The website as an official plugin
+# 0047 — SHADE's own site as a frontend, analytics as a plugin
 
-**Status: Proposed, being reworked** (October 2026). Dimitri chose to keep pages, blocks and forms in the CMS and to
-make analytics its own plugin; the October 2026 architecture review (`docs/architecture-review-2026-10.md`) comes
-first. This draft will be rewritten to: the Astro site moves out as a frontend; the rest stays in core. The text
-below is the first draft, kept for the record. Works out
-[0043](0043-headless-core-hosted.md) point 3 (roadmap 15.6) on top of [0044](0044-installed-plugins.md); replaces
-the *own website* switch of [0042](0042-no-own-site-and-framework-packages.md) point 1.
+**Status: Accepted** (October 2026). Rewritten after the architecture review of October 2026
+(`docs/architecture-review-2026-10.md`, *What this means for 15.6*) and step 8 of its cleanup; the first draft,
+"the website as an official plugin", is in this file's history. Works out [0043](0043-headless-core-hosted.md)
+point 3 (roadmap 15.6) and replaces the *own website* switch of [0042](0042-no-own-site-and-framework-packages.md)
+point 1.
 
 ## Context
-0043 moves "the website" out of core: pages and the visual editor, layout, theme, redirects, preview, forms, site
-analytics and the Astro site build. 15.5 showed how a plugin leaves core (appointments, commerce). The website is
-different: it is not a folder but threads through core. An inventory of the code (October 2026) found:
+0043 moved "the website" out of core. The first draft of this decision made one `website` plugin of pages, the
+visual editor, layout, theme, redirects, preview, forms, analytics, the blocks and the Astro site, and found that
+the website threads through core: pages as special cases, links with a foreign key to pages, entries calling
+publishing, a plugin SDK without most of what such a plugin needs.
 
-- **Pages are a built-in collection** (`pages`, with `navigation`, `footer`, `forms` and `posts`), with their own
-  actions (`pages.*`), and core code names them in about 30 places: releases, reviews, schedules and AI changes call
-  the pages service; the AI tools edit pages; the admin dashboard lists pages; data tokens exclude them.
-- **Every collection depends on pages**: the link field stores `<field>_page_id` with a foreign key to `pages.id`,
-  and the blocks field looks for page links.
-- **Entries depend on publishing and redirects**: publishing an item collection follows public paths
-  (`followPublicPaths`), the collection API reads page paths (`publicPagePaths`), and `ctx.deploy.request` is called
-  from entries, media, settings, releases, analytics and the plugin manager.
-- **Item pages** (posts' and plugins' entries at `/nieuws/<slug>`) come from page templates (`templateFor`,
-  `itemPath`); data sources, analytics, redirects and commerce (`itemPathsOf`, in the SDK) use them.
-- **The block system is used outside the website**: plugins define blocks (commerce, appointments, uploaded ones),
-  `GET /api/v1/public/blocks` serves them to other frameworks, and `packages/*` render them.
-- **The framework packages** (`@shadecms/client`, `astro`, `next`, `sveltekit`, `nuxt`) read pages, layout, theme
-  and preview from `/api/v1/public/*`: a site in any framework is a website, not only the Astro one.
-- **Shared parts**: analytics serves SHADE's own site and registered other sites (0041); forms can be posted by any
-  frontend; the theme feeds `theme.css` for every framework; media usage scans block trees and theme fonts; privacy
-  and retention delete form submissions and analytics rows directly.
-- **The plugin SDK lacks** what a website plugin needs: the entries services, redirects, the deploy trigger, preview
-  tokens, the theme, the blocks registry and renderer, read-token (build) routes, a way to change core's admin
-  dashboard, and owning a collection named `pages`.
+Dimitri chose (October 2026) to keep pages, blocks, layout, theme, redirects, preview and forms in the CMS: a
+headless client edits pages and posts forms too, from any framework (0041, 0042). The cleanup's steps 2–7 then
+removed the special cases: pages are a normal collection, links have no foreign key, entries send events, there is
+one registry of public addresses, one place for the site's address (0049). What is left to leave core:
 
-## Decision (proposed)
-1. **One official plugin, `website`, owns everything that only exists to publish a website**, in any framework:
-   - pages and the visual editor, item-page templates, layout (navigation and footer), the theme and client CSS,
-     redirects and public paths, preview and the preview bridge, the site's deploys and build reports;
-   - forms and their submissions (a form only shows on a website);
-   - site analytics, SHADE's own site and other registered sites alike (open point C);
-   - SHADE's built-in content blocks (hero, cta, features, form, search, …), their Astro components and the theme
-     CSS they use;
-   - the sites: `apps/site` with its runner and Docker targets, and the framework packages in `packages/`.
-2. **Core keeps what every client needs, and offers slots for the rest** (0044, point 9):
-   - collections and entries, `posts` among the built-ins (headless content), media, languages, versions,
-     scheduled publishing, reviews and releases, made generic over collections (no pages special cases; the
-     website registers how its pages publish);
-   - **the block system as a service**: `defineBlock`, the registry, validation, tree operations, the `blocks` field,
-     data sources and `GET /api/v1/public/blocks`. Plugins keep defining blocks without depending on the website
-     plugin ("no plugin depends on another plugin", 0043). Core ships no block definitions of its own;
-   - **links without pages**: the link field stores `{ kind: 'entry', collection, id }` or a URL, with no foreign key;
-     a plugin registers which collections can be linked to and how an entry's public path is found. Broken links
-     are reported by the existing reference checks instead of prevented by the database;
-   - **public paths as a slot**: core asks the registered provider where an entry lives (`itemPathsOf` stays in the
-     SDK, empty without the website plugin);
-   - **publishing events**: `ctx.deploy.request` stays as "public content changed", calling every frontend's webhook
-     (0041); the website plugin adds the own site's webhook, its deploys log and build reports;
-   - visitor accounts and consent categories (shared services, 0043); the banner and the account page are the
-     website's site parts;
-   - media usage as a slot: plugins report which media they reference (the theme's fonts, page blocks);
-   - new SDK parts: entries services, redirects, preview tokens, read-token plugin routes
-     (`/api/v1/public/plugins/<name>/…`), an admin dashboard slot, and the blocks renderer for plugins' sites.
-3. **The own website switch goes**: without the plugin there is no website; installing it brings one. Headless is
-   the default (0043).
-4. **Its repository: `shade-plugin-website`**, in the workspace at `plugins/website`, with its history moved out of
-   SHADE. It holds the plugin, the Astro site and its runner image, and the framework packages.
-5. **Core's migration history starts again once more** (`0000_baseline`): pages, navigation, footer, forms, theme,
-   redirects, public paths, deploys and analytics tables move to the plugin's migrations. No client runs SHADE yet.
-6. **URLs change, once**: the website's public routes move under the plugin (`/api/v1/public/plugins/website/…`) and
-   its admin screens under `/plugins/website/…`; the framework packages follow. The versioned API (0039) keeps core's
-   own routes stable.
+- **SHADE's own Astro site** (`apps/site`, its runner and image), which is one frontend of the CMS like a Next or
+  SvelteKit site, and the Astro components it renders with (`shade/blocks/astro`, the features' `site/` parts).
+- **Analytics** (page views for SHADE's site and registered other sites), which not every client wants and which no
+  other part of core needs.
+- **The own-site switch** (0042), which hid theme, redirects, navigation, footer, the editor preview and the site's
+  deploys on an instance without SHADE's site. Theme, layout and redirects serve every frontend; what was really
+  switched off is the preview and the deploys, and those depend on whether a site answers, not on a switch.
 
-## Open points for Dimitri
-- **A. The plugin's name.** `website` reads best, but *core never knows a plugin* (point 9) then flags every
-  "website" in core's own texts ("website account", "the website stays up"). Options: name it `website` and let the
-  rule check it only in code (strings and names, not prose and locale texts); or a distinct name (`sitebuilder`,
-  `pages`). Recommendation: `website`, code-only check for this one name.
-- **B. Where the framework packages live.** In the plugin's repository (they read the plugin's routes, and the rule
-  forbids core to name them), or in a repository of their own, `shade-sites`. Recommendation: the plugin's
-  repository, published from there.
-- **C. Analytics.** In the website plugin (0043's "site analytics"; registered other sites are websites too), or an
-  `analytics` plugin of its own, so a client without SHADE pages can count visits of their own site. Recommendation:
-  in the website plugin now; split it off when a client asks.
-- **D. Forms.** In the website plugin (0043), or core (headless frontends post forms too). Recommendation: the
-  website plugin; a headless client with forms installs it and leaves pages unused.
-- **E. Built-in blocks for other frameworks.** Moving the built-in block definitions to the plugin means a headless
-  client without it has no content blocks at all. Recommendation: accept it (blocks are a website concern); plugins'
-  blocks keep working.
-- **F. History.** `git subtree split` moves one folder; the website spans about fifteen. Keeping all of it needs
-  `git filter-repo` (a Python tool, a new tool on this machine). Alternative: start the repository from the current
-  files and point to SHADE's history in its README. Recommendation: `git filter-repo`, if you allow installing it.
+## Decision
+1. **The CMS keeps content and everything a frontend reads**: collections and entries (pages among them), blocks
+   and their definitions, layout, theme, redirects, public addresses, forms, preview tokens, visitor accounts,
+   consent, the read API (`/api/v1/content`) and the visitor API (`/api/v1/visitor`).
+2. **The own-site switch goes.** Theme, redirects, navigation and footer are always there. Two settings say what
+   was implied:
+   - the **Site URL** (0049) is the main site's address, as now;
+   - a new **Preview address**: where the site's preview server answers (`<address>/preview?token=…`, the layout
+     and fragment previews). Empty: the editor shows no live preview and says why. It fixes a gap too: a static
+     site's own domain answers 404 for `/preview` (its Caddy sends drafts nowhere), so the preview link needs the
+     preview server's address, which only the runner image shared with the site.
+   - The site's deploy webhook was already optional: empty means no deploys, also without a switch.
+3. **The Astro components leave core for `@shadecms/astro`**: the block components (`shade/blocks/astro`), and the
+   site parts of layout, media and consent (`@shadecms/shade/site`: header, footer, image, consent banner). Core's
+   package then holds no `.astro` file; the plugin SDK's site helpers re-export them from `@shadecms/astro`. The
+   framework packages stay in SHADE's repository, released with it (the first draft's open point B).
+4. **SHADE's Astro site moves to its own repository, `shade-site`**, with its history (`git subtree split` of
+   `apps/site`): the site, its runner, its Dockerfile targets and Caddy configurations, and its browser tests. It
+   depends on `@shadecms/astro` and `@shadecms/shade`'s client entries (`sdk`, `schema`, `blocks`) only. In the
+   workspace it is the `site` submodule; `pnpm dev` there starts it next to SHADE. Until SHADE's packages are
+   published (0046), the site and its images build in the workspace, SHADE's packages next to it.
+   - SHADE's `@shadecms/e2e` exports a *test CMS* (a seeded database and the built API, started on a port), which
+     `shade-site`'s browser tests and the plugins' site tests use; they build the site from the workspace's
+     `@shadecms/site`.
+   - SHADE's own `pnpm dev` and tests no longer start a site; its admin browser tests never needed one (as built:
+     the site's tests, the visual editor's live preview among them, moved to `shade-site`).
+5. **Analytics becomes the official plugin `analytics`**, in its own repository (`shade-plugin-analytics`), with its
+   history, like appointments and commerce (15.4, 15.5). See *The analytics plan* below.
+6. **Core never knows either**: `shade-site` is a frontend (core names no frontend), `analytics` a plugin
+   (`scripts/plugin-names.mjs` checks the name, and it leaves `RESERVED_NAMES`).
 
-## Order of work (roadmap 15.6, each a paired PR, green before the next)
-1. **Slots in core, no behaviour change**: generic releases, reviews, schedules and AI changes; links stored as
-   entries without the pages foreign key; public paths and media usage as providers; publishing events; read-token
-   plugin routes and the dashboard slot; the SDK additions. The website still lives in core, now through the slots.
-2. **The plugin in place**: the website code gathered into a plugin folder inside SHADE's workspace, loaded through
-   the slots, its tables in its own migrations, its texts, its tests; core's baseline restarted; the own website
-   switch removed. Everything still green, in one repository.
-3. **Out to its repository**: `shade-plugin-website` with its history, the site and packages with it; core's
-   browser tests that need a website move to the plugin (pages, editor, theme, redirects, forms, analytics, deploys,
-   site tests); core keeps headless tests and its fixture plugins; the rule includes the new name.
-4. **Images and docs**: the site runner image built from the plugin's repository; setting up an instance, the
-   frameworks page and the guide's website pages rewritten for "install the website plugin".
+## The analytics plan
+What moves (`shade/features/analytics`, about 850 lines, and its API routes, admin screen and site script):
+
+- **Its tables** (`analytics_sites`, `analytics_daily`, `analytics_seen`, `analytics_referrers`) move to the
+  plugin's own migrations, created by its `0000`. Core's migration drops them, and the `analytics` row of
+  `service_settings`. Counts kept so far are lost; no client runs SHADE yet (0043).
+- **Its on/off** becomes the plugin's switch (installed and on), replacing the service registry entry and its
+  settings row. Switching it on or off rebuilds the site, as switching any plugin with visitor routes does.
+- **Its routes keep their visitor URLs**: the plugin's public routes are mounted at `/api/v1/visitor/analytics/…`,
+  so `hit` and `script.js` (for other sites) answer where they did. The editors' routes move to
+  `/api/plugins/analytics/…`, the screen to `/plugins/analytics`, its sidebar entry to the plugins' group.
+- **Its retention kinds** (`analytics-visitors`, fixed at one day; `analytics`, 730 days by default) become the
+  plugin's `retention` slot entries (`analytics.visitors`, `analytics.counts`) with their texts in the plugin.
+- **Its permissions**: reading needs `site.read` and managing `settings.update`, as now (core actions, so no
+  role changes).
+- **Its texts** (en, nl) move with the admin screen; the retention labels with them.
+- **Its tests**: the service tests (Postgres), the hit route, the admin screen and the site's beacon move to the
+  plugin's unit, e2e and site tests, run from the workspace like appointments'.
+
+What core gains, small and generic, first (each a promise of the plugin SDK, 0044):
+- **A head part for plugins' site parts**: a plugin's `site/index.ts` may export `head`, an Astro component
+  rendered in every page's `<head>` while the plugin is on (the read API's site data lists the plugins that are on).
+  Analytics renders its beacon there; the Content-Security-Policy hashes it like any inline script.
+- **Cross-origin public routes**: a public route may say `crossOrigin: true` to be loadable from other sites
+  (`Cross-Origin-Resource-Policy: cross-origin`), replacing the API's hard-coded rule for `script.js`.
+- **Plugins' visitor routes in the OpenAPI document** stay out for now; the plugin documents its two routes.
+
+## Order of work (each a paired PR, green before the next)
+1. This decision and the roadmap.
+2. **The own-site switch goes; the Preview address.** Settings, the editor's preview, deploys, the switch's
+   tests and docs.
+3. **Core's slots for analytics**: the plugins' head part, cross-origin public routes; `analytics` no longer
+   reserved.
+4. **Analytics out**: the plugin repository with its history, core's drop migration, the workspace submodule;
+   core's tests and docs without analytics, the plugin's with it.
+5. **The Astro components to `@shadecms/astro`.**
+6. **The site out**: `shade-site` with its history and tests, the test CMS in `@shadecms/e2e`, the workspace's
+   `site` submodule and `pnpm dev`; SHADE's root scripts, lint rules and docs without `apps/site`.
 
 ## Consequences
-- The largest refactor yet: about half of the admin's screens and of the browser tests move. Steps 1 and 2 keep
-  SHADE working in one repository, so the risky part (the slots) is tested before anything leaves.
-- A fresh instance is headless: the setup guide installs the website plugin for a client with a website.
-- Sites in other frameworks change their API URLs once (no client yet).
-- The site's Docker image is released from the plugin's repository, next to SHADE's image (0046).
-- The plugin SDK grows by the slots above; each is a promise (0044).
+- Core becomes what 0043 described: a headless CMS with the editor, previewing any frontend that serves the
+  preview pages, and plugins for the rest.
+- An instance with SHADE's site sets two addresses (the site, its preview server); one without sets none and
+  loses nothing but the live preview.
+- Analytics is installed like any official plugin; a client without it has no counting and no script on the site.
+- SHADE's image and the site's image are released from their own repositories (0046).
+- The plugin SDK grows by a head part and cross-origin routes.
 
 ## Revisit when
-- A client wants analytics or forms without pages: split that part into its own plugin.
-- A second kind of frontend needs core's block definitions without the website plugin.
+- A second Astro frontend wants the site's pages: `shade-site` becomes a template.
+- Another plugin needs to change the site's layout beyond the head: a layout slot.

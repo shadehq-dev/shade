@@ -17,8 +17,8 @@ points to the newer one.
   (0044, building on 0034 and 0040). Core never knows a plugin (0044). Shared services stay in core (0012, 0043).
   Until 0044 is built, appointments and commerce are still a catalog in the image (0011, 0025).
 - **Website:** static Astro pages (0004) with server islands for personal pages (0014), layered design (0018), the
-  layout in the visual builder (0008). Optional since 0042; becomes an official plugin (0043). Other
-  frameworks through packages (0042).
+  layout in the visual builder (0008). One frontend among others, in its own repository; pages, layout, theme
+  and forms stay in the CMS; analytics is a plugin (0047). Other frameworks through packages (0042).
 - **Shipping and running:** one image for every client from a registry (0017), private when hosted (0043). Email,
   icons and search (0020); S3 storage (0022); hosted payments (0006) with Dutch and EU VAT (0028, 0029, 0030).
 - **Privacy:** retention per kind (0026), the consent banner (0027).
@@ -67,13 +67,14 @@ points to the newer one.
 | [0036](0036-custom-roles.md) | Custom roles | Accepted |
 | [0037](0037-review-workflows.md) | Review workflows | Accepted |
 | [0038](0038-releases.md) | Releases | Accepted |
-| [0039](0039-versioned-api.md) | The versioned API and its OpenAPI document | Accepted |
+| [0039](0039-versioned-api.md) | The versioned API and its OpenAPI document | Accepted, amended (cleanup step 7) |
 | [0040](0040-uploaded-plugins-limits-signatures-blocks.md) | Uploaded plugins: resource caps, signatures, blocks and admin pages | Accepted |
 | [0041](0041-headless-tokens-analytics-frontends.md) | Headless use: data tokens, analytics for other sites, blocks as data, more frontends | Accepted |
-| [0042](0042-no-own-site-and-framework-packages.md) | Without an own website, and packages per framework | Accepted; its switch is replaced by the website plugin (0043) |
+| [0042](0042-no-own-site-and-framework-packages.md) | Without an own website, and packages per framework | Accepted; its switch is replaced by the Preview address (0047) |
 | [0043](0043-headless-core-hosted.md) | A bare, headless core, hosted by RG Digital | Accepted |
 | [0044](0044-installed-plugins.md) | Installed plugins: signed with full access, or sandboxed | Accepted |
 | [0045](0045-docs-repository.md) | The docs in their own repository | Accepted |
 | [0046](0046-release-infrastructure.md) | Releases from RG Digital's own server: package registry, image registry, build runner | Proposed |
-| [0047](0047-website-plugin.md) | The website as an official plugin | Proposed, being reworked after the architecture review |
+| [0047](0047-website-plugin.md) | SHADE's own site as a frontend, analytics as a plugin | Accepted (rewritten after the architecture review) |
 | [0048](0048-layers-and-front-doors.md) | Layers, front doors and the architecture test | Accepted |
+| [0049](0049-one-site-address.md) | One place for the site's address, and the API's configuration | Accepted |

@@ -11,7 +11,7 @@ import { recordAudit } from '../../audit/server/audit'
 export const VISITOR_SESSION_TTL_SECONDS = 60 * 60 * 24 * 30
 
 /** Where the visitor auth endpoints live (public role). */
-export const VISITOR_AUTH_PATH = '/api/visitor/auth'
+export const VISITOR_AUTH_PATH = '/api/v1/visitor/auth'
 
 export interface VisitorMail {
   kind: 'verify' | 'reset'
@@ -27,8 +27,8 @@ export interface VisitorAuthOptions {
   secret: string
   /** Where visitors reach the visitor routes (SHADE_VISITOR_URL): email links point here, and the cookie belongs to it. */
   baseURL: string
-  /** The site's origin: links in emails lead back there, and only it may call these endpoints. */
-  siteOrigin: string
+  /** The site's origin (the Site URL setting): only it may call these endpoints. */
+  siteOrigin: () => Promise<string>
   /** Sends a confirmation or reset email. Failures are the sender's to log. */
   sendMail: (mail: VisitorMail) => Promise<void>
 }
@@ -39,7 +39,7 @@ export const VISITOR_FRESH_SECONDS = 60 * 60
 /**
  * Better Auth for visitors (decision 0016): sign-up with a confirmed email address, password sign-in, password
  * reset by email, and deleting one's own account. A separate instance from the editors': own tables (`visitor_*`),
- * own cookie (`shade_visitor.*`), own signing key, mounted only on the public role at `/api/visitor/auth/*`.
+ * own cookie (`shade_visitor.*`), own signing key, mounted only on the public role at `/api/v1/visitor/auth/*`.
  * - Visitors can sign in only after confirming their email; the link signs them in.
  * - Built-in rate limiting; telemetry off.
  * - Deleting one's own account needs a session younger than an hour (`freshAge`), or the password; it is audited
@@ -52,7 +52,8 @@ export function createVisitorAuth(options: VisitorAuthOptions) {
     baseURL: options.baseURL,
     basePath: VISITOR_AUTH_PATH,
     secret: createHash('sha256').update(`shade:visitor-auth:${options.secret}`).digest('hex'),
-    trustedOrigins: [options.siteOrigin],
+    // Better Auth asks at creation too; without the setting (no database yet) it trusts no origin.
+    trustedOrigins: async () => [await options.siteOrigin().catch(() => null)],
     telemetry: { enabled: false },
     database: drizzleAdapter(options.db, {
       provider: 'pg',

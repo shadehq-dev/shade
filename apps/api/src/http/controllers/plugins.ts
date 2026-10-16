@@ -12,11 +12,11 @@ export type PluginAuth = NonNullable<PluginRoute['auth']>
  * Runs a plugin route. Two mounts with separate prefixes, so a proxy can send visitor traffic to the
  * public role by path:
  * - `/api/plugins/<plugin>/*` (admin role): routes with `auth: 'session'` or `'token'`.
- * - `/api/v1/visitor/<plugin>/*`, and `/api/visitor/<plugin>/*` as before (public role): routes with `auth: 'public'`.
+ * - `/api/v1/visitor/<plugin>/*` (public role): routes with `auth: 'public'`.
  * Authentication happens after matching because the route decides its own auth mode.
  * Routes of plugins that are switched off answer 404, like unknown ones (decision 0011).
  */
-export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/api/plugins' | '/api/visitor' | '/api/v1/visitor') {
+export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/api/plugins' | '/api/v1/visitor') {
   return async (c: Context<AppEnv>): Promise<Response> => {
     const loaded = await c.var.runtime.plugins()
     const prefix = `${mountPrefix}/${c.req.param('name') ?? ''}`
@@ -58,6 +58,7 @@ export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/
       ip: requestMeta(c).ip
     }
     if (route.rawBody || route.webhook) request.rawBody = rawBody ?? ''
+    if (route.crossOrigin) c.set('crossOrigin', true)
     // A handler answers JSON, or a whole Response of its own (a small HTML page, a file).
     const run = async () => {
       const result = await route.handler(ctx, request)

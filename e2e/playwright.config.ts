@@ -1,46 +1,39 @@
 import { randomBytes } from 'node:crypto'
-import { fileURLToPath } from 'node:url'
 import { defineConfig, devices } from '@playwright/test'
+import { E2E_WORKERS, e2eBaseUrl, e2ePort } from './servers'
 
-// Generated once per run in the runner; workers inherit the environment, so they see the same values.
-process.env.E2E_PORT ??= '4310'
+// Generated once per run in the runner; workers and servers inherit the environment, so they see the same values.
 process.env.E2E_ADMIN_EMAIL ??= 'admin@shade.test'
 process.env.E2E_ADMIN_PASSWORD ??= randomBytes(18).toString('base64url')
 
-// localhost, not 127.0.0.1: passkeys (WebAuthn) need a host name.
-const baseURL = `http://localhost:${process.env.E2E_PORT}`
-
 /**
- * Browser tests against the built admin and a fresh database (see server.ts).
- * Run from the root: `pnpm test:e2e` (builds the admin first).
+ * Browser tests against the built admin, on E2E_WORKERS workers at once (default 3), each with a server and a fresh
+ * database of its own (servers.ts, server.ts); the specs import `test` from test.ts, which points each worker at its
+ * server. Run from the root: `pnpm test:e2e` (builds the admin first), or `pnpm test:e2e:run <spec>`.
  */
 export default defineConfig({
   testDir: 'tests',
-  // One database for the whole run; tests create their own uniquely named data.
+  // A file runs on one worker, from top to bottom: tests in a file may build on each other.
   fullyParallel: false,
-  workers: 1,
+  workers: E2E_WORKERS,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
   use: {
-    baseURL,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure'
   },
   projects: [
     { name: 'setup', testMatch: /auth\.setup\.ts/ },
-    {
-      name: 'chromium',
-      use: { ...devices['Desktop Chrome'], storageState: fileURLToPath(new URL('.auth/admin.json', import.meta.url)) },
-      dependencies: ['setup']
-    }
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] }, dependencies: ['setup'] }
   ],
-  webServer: {
+  webServer: Array.from({ length: E2E_WORKERS }, (_, index) => ({
     command: 'node --import tsx server.ts',
-    url: `${baseURL}/health`,
+    url: `${e2eBaseUrl(index)}/health`,
+    env: { ...process.env as Record<string, string>, E2E_SERVER: String(index), E2E_SERVER_PORT: String(e2ePort(index)) },
     reuseExistingServer: false,
-    timeout: 120_000,
-    stdout: 'pipe',
-    stderr: 'pipe'
-  }
+    timeout: 180_000,
+    stdout: 'pipe' as const,
+    stderr: 'pipe' as const
+  }))
 })

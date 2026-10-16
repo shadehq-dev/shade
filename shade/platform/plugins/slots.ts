@@ -4,7 +4,11 @@ import type { ShadePlugin } from './define'
  * Parts of the plugin manifest that a feature owns (decision 0048): retention kinds, MCP tools, data sources, blocks,
  * collections, … The feature declares its key on `ShadePlugin` (module augmentation in its `plugin-slot.ts`) and
  * registers a slot here that checks and registers that part. The loader runs the slots and never names a feature;
- * `exports/plugins.ts` loads every slot before plugins are loaded.
+ * `exports/plugin-slots.ts` loads every slot before plugins are loaded.
+ *
+ * Every slot works the same way (cleanup step 6): its checks run before anything is registered, so a load registers
+ * all or nothing; what it registers carries the plugin's name (`names.ts`); a registry refuses a name that is taken;
+ * and `reset` forgets what the slot registered, so the catalog can load again.
  */
 
 export interface PluginSlot {
@@ -12,12 +16,16 @@ export interface PluginSlot {
   key: string
   /** Adds what is wrong with the plugin's part to `problems` (every problem is listed at once). Registers nothing. */
   validate?: (plugin: ShadePlugin, problems: string[]) => void
+  /** Checks across the whole catalog (collections that refer to each other), after every plugin's own checks. */
+  validateAll?: (plugins: readonly ShadePlugin[], problems: string[]) => void
   /** Clashes with what is registered already (a block type taken), checked by `loadPlugins` before registering. */
   conflicts?: (plugin: ShadePlugin) => string[]
-  /** Forgets what earlier loads registered, when its registry is rebuilt from the catalog each time. */
+  /** Forgets what earlier loads registered through this slot, before the catalog registers again. */
   reset?: () => void
   /** Registers the part of a plugin of the catalog; runs once every plugin of the catalog checked out. */
   register?: (plugin: ShadePlugin) => void
+  /** Runs once every plugin registered (the content model is registered as a whole). */
+  finish?: (plugins: readonly ShadePlugin[]) => void
   /**
    * Uploaded plugins (decision 0034) may have this part: called with all of them whenever they change. Without it,
    * an uploaded plugin with this part is refused.

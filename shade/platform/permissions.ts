@@ -73,6 +73,14 @@ export function registerActions<N extends string>(
   }
 }
 
+/** Forgets actions a plugin registered, and their grants (the plugin loader, before the catalog loads again). */
+export function unregisterActions(actions: readonly string[]): void {
+  for (const action of actions) {
+    registered.delete(action)
+    for (const granted of grants.values()) granted.delete(action)
+  }
+}
+
 /** Every registered action (core first, then modules in registration order). */
 export function listActions(): string[] {
   return [...registered]

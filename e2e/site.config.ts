@@ -3,11 +3,11 @@ import { defineConfig, devices } from '@playwright/test'
 process.env.SITE_PORT ??= '4322'
 
 /**
- * Browser tests of the built public site: site-server.ts seeds content in two languages, builds apps/site
- * against the API and serves it. Run from the root: `pnpm test:site` (builds the admin first).
+ * The base of site browser tests: site-server.ts seeds content in two languages, builds SHADE's site (`shade-site`)
+ * against the API and serves it. `shade-site` and the plugins use it through plugin-config.ts (`siteE2eConfig`,
+ * `pluginSiteE2eConfig`); SHADE itself has no site tests since its site moved out (decision 0047).
  */
 export default defineConfig({
-  testDir: 'site-tests',
   fullyParallel: false,
   workers: 1,
   forbidOnly: !!process.env.CI,

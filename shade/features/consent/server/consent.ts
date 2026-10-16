@@ -9,8 +9,8 @@ import { pluginConsentCategories } from './plugin-slot'
 export function publicConsentCategories(locale: string): PublicConsentCategory[] {
   return [...pluginConsentCategories()]
     .filter(([plugin]) => isPluginOn(plugin))
-    .flatMap(([plugin, categories]) => categories.map(category => ({
-      key: `${plugin}.${category.key}`,
+    .flatMap(([, categories]) => categories.map(category => ({
+      key: category.key,
       label: siteText(category.label, locale),
       description: siteText(category.description, locale)
     })))

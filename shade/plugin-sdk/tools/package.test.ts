@@ -33,6 +33,22 @@ describe('packaging a plugin (decision 0044)', () => {
     expect(paths.some(path => path.startsWith('server/'))).toBe(false)
   })
 
+  it('refuses a plugin whose own code reads environment variables: its secrets are encrypted settings', async () => {
+    const dir = join(scratch, 'env-reader')
+    mkdirSync(join(dir, 'server'), { recursive: true })
+    writeFileSync(join(dir, 'server', 'key.ts'), 'export const apiKey = () => process.env.MY_API_KEY ?? \'\'\n')
+    writeFileSync(join(dir, 'plugin.ts'), [
+      'import { definePlugin } from \'@shadecms/plugin-sdk/server\'',
+      'import { apiKey } from \'./server/key\'',
+      'export default definePlugin({ name: \'env-reader\', version: \'0.0.1\', shade: \'*\', description: \'Reads its key from the environment\',',
+      '  server: { routes: [{ method: \'GET\', path: \'/key\', handler: async () => ({ set: apiKey() !== \'\' }) }] } })',
+      ''
+    ].join('\n'))
+    await expect(buildPluginPackage(dir)).rejects.toThrow(/reads environment variables \(server\/key\.ts\).*settings\.secrets/)
+    // The fixture plugin, which reads none, packages as before.
+    await expect(buildPluginPackage(probe)).resolves.toMatchObject({ name: 'dev-probe' })
+  })
+
   it('bundles the plugin’s own code and leaves SHADE’s SDK, zod and drizzle to the instance', async () => {
     const { files } = await buildPluginPackage(probe)
     const code = files['plugin.mjs']!

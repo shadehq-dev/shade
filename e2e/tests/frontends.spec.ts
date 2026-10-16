@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from '../test'
 
 /*
  * Other frontends (decision 0041): an admin lists another site in the settings; its visitors may then call the

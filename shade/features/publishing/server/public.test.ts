@@ -36,6 +36,7 @@ describe.skipIf(!TEST_DATABASE_URL)('public read models', () => {
       values: {
         siteName: 'Voorbeeld',
         siteUrl: 'https://example.org',
+        previewUrl: 'https://example.org',
         languages: { default: 'nl', others: [{ code: 'en', visible: true }, { code: 'de', visible: false }] },
         defaultSeo: { titleTemplate: '%s · Voorbeeld', description: 'Het voorbeeld', image: null },
         deployWebhookUrl: 'https://deploy.example/secret'

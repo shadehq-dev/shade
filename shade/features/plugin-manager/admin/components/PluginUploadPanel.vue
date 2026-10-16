@@ -11,7 +11,7 @@ const emit = defineEmits<{ installed: [] }>()
 
 const { t } = useI18n()
 const toast = useToast()
-const { data: settings, refresh } = await useFetch<UploadSettingsInfo>('/api/plugin-catalog/uploads/settings', { default: () => ({ allowUploads: false, trustedKeys: [] }) })
+const { data: settings, refresh } = await useFetch<UploadSettingsInfo>('/api/plugins/uploads/settings', { default: () => ({ allowUploads: false, trustedKeys: [] }) })
 const canUpload = computed(() => settings.value.allowUploads || settings.value.trustedKeys.length > 0)
 
 const saving = ref(false)
@@ -22,7 +22,7 @@ const pending = ref<{ file: unknown, consent: PluginConsent } | null>(null)
 async function allow(allowUploads: boolean) {
   saving.value = true
   try {
-    await $fetch('/api/plugin-catalog/uploads/settings', { method: 'PUT', body: { allowUploads } })
+    await $fetch('/api/plugins/uploads/settings', { method: 'PUT', body: { allowUploads } })
     await refresh()
   } catch (error) {
     toast.add({ title: t('plugins.uploads.saveFailed'), description: apiErrorMessage(error), color: 'error' })
@@ -48,7 +48,7 @@ async function chosen(event: Event) {
   }
   checking.value = true
   try {
-    const consent = await $fetch<PluginConsent>('/api/plugin-catalog/uploads/check', { method: 'POST', body: { file } })
+    const consent = await $fetch<PluginConsent>('/api/plugins/uploads/check', { method: 'POST', body: { file } })
     pending.value = { file, consent }
   } catch (error) {
     toast.add({ title: t('plugins.uploads.notAPlugin'), description: apiErrorMessage(error), color: 'error' })

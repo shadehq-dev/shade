@@ -1,6 +1,7 @@
+import { namespaceProblem } from '../platform/plugins/names'
 import { registerPluginSlot } from '../platform/plugins/slots'
 import type { BlockDefinition } from './define'
-import { getBlock, registerBlock, setRuntimeBlocks } from './registry'
+import { getBlock, registerBlock, setRuntimeBlocks, unregisterBlock } from './registry'
 
 declare module '../platform/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
@@ -13,19 +14,31 @@ declare module '../platform/plugins/define' {
   }
 }
 
+/** The block types registered through plugins, so a new load can forget them. */
+let registered: string[] = []
+
 registerPluginSlot({
   key: 'blocks',
   validate: (plugin, problems) => {
     for (const block of plugin.blocks?.definitions ?? []) {
-      if (!block.type.startsWith(`${plugin.name}.`)) problems.push(`block type "${block.type}" must start with "${plugin.name}."`)
+      const problem = namespaceProblem(plugin.name, 'block type', block.type, 'dot')
+      if (problem) problems.push(problem)
       // Uploaded plugins (decision 0040): no components of their own.
       if (plugin.sandbox && !block.template) problems.push(`block "${block.type}" must be built from existing blocks`)
     }
   },
-  conflicts: plugin => (plugin.blocks?.definitions ?? []).filter(block => getBlock(block.type)).map(block => `block type "${block.type}" is already registered`),
-  register: (plugin) => {
-    for (const block of plugin.blocks?.definitions ?? []) registerBlock(block)
+  // A type registered through this slot earlier is the catalog loading again, not a clash.
+  conflicts: plugin => (plugin.blocks?.definitions ?? []).filter(block => getBlock(block.type) && !registered.includes(block.type)).map(block => `block type "${block.type}" is already registered`),
+  reset: () => {
+    for (const type of registered) unregisterBlock(type)
+    registered = []
   },
-  // Kept registered while an uploaded plugin is off, like a built-in plugin's blocks, so pages holding them stay valid.
+  register: (plugin) => {
+    for (const block of plugin.blocks?.definitions ?? []) {
+      registerBlock(block)
+      registered.push(block.type)
+    }
+  },
+  // Kept registered while an uploaded plugin is off, like other plugins' blocks, so pages holding them stay valid.
   uploaded: plugins => setRuntimeBlocks(plugins.flatMap(plugin => plugin.blocks?.definitions ?? []))
 })

@@ -1,0 +1,71 @@
+---
+/**
+ * Responsive image for a media item.
+ * - `<picture>` with an AVIF and a WebP `<source>` listing every variant of that format (`url widthw`), and
+ *   `sizes` from the prop; the fallback `<img>` is the original, with `width`/`height` against layout shift and
+ *   the media item's alt text (in the page's language).
+ * - `fit="cover"` crops to the container around the focal point (`object-position`).
+ * - Missing media renders nothing (publishing already guarantees existence and alt text).
+ */
+import type { ImageValue } from '@shadecms/shade/schema'
+import { resolveImage, type RenderContext } from '@shadecms/shade/blocks'
+
+interface Props {
+  image: ImageValue | null | undefined
+  context: RenderContext
+  /** `sizes` attribute, e.g. `(min-width: 1024px) 50vw, 100vw`. */
+  sizes?: string
+  loading?: 'lazy' | 'eager'
+  /** `cover` crops to the container using the focal point. */
+  fit?: 'cover' | 'contain'
+  /** For the LCP image (hero). */
+  priority?: boolean
+  class?: string
+}
+
+const { image, context, sizes = '100vw', loading = 'lazy', fit, priority = false, class: className } = Astro.props
+const media = resolveImage(image, context)
+const srcset = (format: 'avif' | 'webp') => media?.variants
+  .filter(variant => variant.format === format)
+  .sort((a, b) => a.width - b.width)
+  .map(variant => `${variant.url} ${variant.width}w`)
+  .join(', ')
+const avif = srcset('avif')
+const webp = srcset('webp')
+const position = fit === 'cover' && media?.focal ? `${Math.round(media.focal.x * 100)}% ${Math.round(media.focal.y * 100)}%` : undefined
+---
+
+{media && (
+  <picture class:list={['shade-picture', className]}>
+    {avif && <source type="image/avif" srcset={avif} sizes={sizes} />}
+    {webp && <source type="image/webp" srcset={webp} sizes={sizes} />}
+    <img
+      src={media.url}
+      alt={media.alt}
+      width={media.width}
+      height={media.height}
+      loading={priority ? 'eager' : loading}
+      decoding={priority ? 'sync' : 'async'}
+      fetchpriority={priority ? 'high' : undefined}
+      class:list={['shade-image', fit && `shade-image--${fit}`]}
+      style={position ? `object-position: ${position}` : undefined}
+    />
+  </picture>
+)}
+
+<style>
+  .shade-picture { display: block; }
+  .shade-image {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    border-radius: inherit;
+  }
+  .shade-image--cover,
+  .shade-image--contain {
+    width: 100%;
+    height: 100%;
+  }
+  .shade-image--cover { object-fit: cover; }
+  .shade-image--contain { object-fit: contain; }
+</style>

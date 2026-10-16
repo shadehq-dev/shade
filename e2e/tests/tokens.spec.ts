@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from '../test'
 
 test('creates a read token, shows it once, and revokes it', async ({ page }) => {
   const name = `Site build ${Date.now()}`
@@ -12,7 +12,7 @@ test('creates a read token, shows it once, and revokes it', async ({ page }) => 
   await expect(modal.getByRole('button', { name: 'Done' })).toBeVisible()
   const value = await modal.getByRole('textbox').inputValue()
   expect(value.length).toBeGreaterThan(20)
-  const response = await page.request.get('/api/public/pages', { headers: { authorization: `Bearer ${value}` } })
+  const response = await page.request.get('/api/v1/content/pages', { headers: { authorization: `Bearer ${value}` } })
   expect(response.status()).toBe(200)
   await modal.getByRole('button', { name: 'Done' }).click()
 
@@ -25,7 +25,7 @@ test('creates a read token, shows it once, and revokes it', async ({ page }) => 
   // Rows are hidden from assistive tech while the dialog is open: wait for it to close first.
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(row).toHaveCount(0)
-  expect((await page.request.get('/api/public/pages', { headers: { authorization: `Bearer ${value}` } })).status()).toBe(401)
+  expect((await page.request.get('/api/v1/content/pages', { headers: { authorization: `Bearer ${value}` } })).status()).toBe(401)
 })
 
 /*
@@ -45,15 +45,15 @@ test('creates a build token that reads and reports builds; a read token cannot r
   const value = await modal.getByRole('textbox').inputValue()
   // A start long ago settles no deploys, so other tests' deploy status is untouched.
   const report = { ok: true, startedAt: '2000-01-01T00:00:00.000Z' }
-  expect((await page.request.get('/api/v1/public/pages', { headers: { authorization: `Bearer ${value}` } })).status()).toBe(200)
-  const reported = await page.request.post('/api/v1/public/deploys/report', { headers: { authorization: `Bearer ${value}` }, data: report })
+  expect((await page.request.get('/api/v1/content/pages', { headers: { authorization: `Bearer ${value}` } })).status()).toBe(200)
+  const reported = await page.request.post('/api/v1/content/deploys/report', { headers: { authorization: `Bearer ${value}` }, data: report })
   expect(reported.status()).toBe(200)
   expect(await reported.json()).toEqual({ deploys: 0 })
   await modal.getByRole('button', { name: 'Done' }).click()
   await expect(page.getByRole('row', { name: new RegExp(name) })).toContainText('build')
 
   const read = await (await page.request.post('/api/tokens', { data: { name: `Reader ${Date.now()}`, scope: 'read' } })).json() as { raw: string }
-  expect((await page.request.post('/api/v1/public/deploys/report', { headers: { authorization: `Bearer ${read.raw}` }, data: report })).status()).toBe(403)
+  expect((await page.request.post('/api/v1/content/deploys/report', { headers: { authorization: `Bearer ${read.raw}` }, data: report })).status()).toBe(403)
 })
 
 test('marks the tokens of a deactivated user, and does not offer that user', async ({ page }) => {

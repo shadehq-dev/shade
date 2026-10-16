@@ -14,6 +14,8 @@ import type { ShadePlugin } from './define'
 // Through the entry that loads every feature's slot first, as the API does.
 import { activeMcpTools, loadPlugins, matchPluginRoute, pluginContentSources, setUploadedPlugins, startPluginJobs, validatePlugin } from '../../exports/plugins'
 import { setPluginSwitch } from './switch'
+import { retentionTargets } from '../../features/retention/server/retention'
+import { clearCollections, getCollection } from '../../features/entries/shared'
 import { publicConsentCategories } from '../../features/consent/server/consent'
 
 const pluginsDir = fileURLToPath(new URL('./fixtures', import.meta.url))
@@ -65,6 +67,8 @@ describe('validatePlugin', () => {
     for (const name of ['visitors', 'scheduling', 'consent', 'privacy', 'retention', 'data', 'ai', 'navigation', 'footer', 'posts']) {
       expect(() => validatePlugin(testPlugin(name)), name).toThrow(/reserved/)
     }
+    // The areas for managing plugins under /api/plugins, next to the plugins' own routes (cleanup step 7b).
+    for (const name of ['catalog', 'packages', 'uploads']) expect(() => validatePlugin(testPlugin(name)), name).toThrow(/reserved/)
   })
 
   it('rejects tables not prefixed with <snake_name>_', () => {
@@ -104,6 +108,16 @@ describe('validatePlugin', () => {
     expect(() => validatePlugin(testPlugin('my-shop', {
       server: { routes: [{ method: 'GET', path: '/a', handler }, { method: 'GET', path: '/a', handler }] }
     }))).toThrow(/declared twice/)
+  })
+
+  it('allows cross-origin answers on public routes only (decision 0047)', () => {
+    const handler = async () => null
+    expect(() => validatePlugin(testPlugin('my-shop', {
+      server: { routes: [{ method: 'GET', path: '/script.js', auth: 'session', crossOrigin: true, handler }] }
+    }))).toThrow(/only public routes may be cross-origin/)
+    expect(() => validatePlugin(testPlugin('my-shop', {
+      server: { routes: [{ method: 'GET', path: '/script.js', auth: 'public', crossOrigin: true, handler }] }
+    }))).not.toThrow()
   })
 
   it('rejects collection slugs without the plugin prefix and lists every problem at once', () => {
@@ -430,5 +444,54 @@ describe('startPluginJobs', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+})
+
+describe('one way to register (cleanup step 6)', () => {
+  afterEach(async () => {
+    await loadPlugins([], { db: unusedDb, migrate: false, pluginsDir })
+    clearCollections()
+  })
+
+  const kept = { key: 'items', label: 'x', defaultDays: 30, minDays: 7, purge: async () => 0 }
+
+  it('loads the catalog again: what a load registered is forgotten first, not refused as taken', async () => {
+    const plugin = testPlugin('again', { blocks: { definitions: [block('again.card')] }, retention: [kept] })
+    await loadPlugins([plugin], { db: unusedDb, migrate: false, pluginsDir })
+    await loadPlugins([plugin], { db: unusedDb, migrate: false, pluginsDir })
+    expect(can({ role: 'editor' }, 'again.items.read' as never)).toBe(true)
+    expect(getBlock('again.card')).toBeDefined()
+    expect(retentionTargets().filter(target => target.key === 'again.items')).toHaveLength(1)
+  })
+
+  it('writes keys only SHADE uses short, and registers them under the plugin’s name', async () => {
+    expect(() => validatePlugin(testPlugin('short', { retention: [{ ...kept, key: 'short.items' }] }))).toThrow(/retention kind "short\.items" must be a short key/)
+    expect(() => validatePlugin(testPlugin('short', { jobs: [{ name: 'Tidy Up', intervalMs: 1000, run: async () => {} }] }))).toThrow(/job "Tidy Up" must be a short key/)
+    expect(() => validatePlugin(testPlugin('short', { retention: [{ ...kept, defaultDays: 1 }] }))).toThrow(/its default is below its minimum/)
+    await loadPlugins([testPlugin('short', { retention: [kept] })], { db: unusedDb, migrate: false, pluginsDir })
+    expect(retentionTargets().map(target => target.key)).toContain('short.items')
+  })
+
+  it('refuses a name another plugin registered', async () => {
+    const tool = (name: string) => ({ spec: { name, description: 't', action: 'one.items.read' as never, readOnly: true, input: z.object({}), handler: async () => null }, exposure: 'safe-for-ai' as const })
+    const one = testPlugin('one', { mcp: { tools: [tool('one_list')] } })
+    await loadPlugins([one], { db: unusedDb, migrate: false, pluginsDir })
+    await expect(loadPlugins([one, testPlugin('one-more', {
+      permissions: { actions: ['one-more.items.read'] as never[], grants: { ai: ['one-more.items.read'] as never[] } },
+      blocks: { definitions: [block('one.card')] }
+    })], { db: unusedDb, migrate: false, pluginsDir })).rejects.toThrow(/block type "one\.card" must start with "one-more\."/)
+  })
+
+  it('registers the content model with the plugins’ collections, and refuses one that does not fit', async () => {
+    const collection = { slug: 'shelf-items', labels: { singular: 'Item', plural: 'Items' }, fields: [{ kind: 'text', name: 'title', label: 'Title' }] } as never
+    const tables = { tables: {}, migrationsFolder: 'migrations', collectionTables: { 'shelf-items': { main: {} } } }
+    await loadPlugins([testPlugin('shelf', { collections: [collection], db: tables })], { db: unusedDb, migrate: false, pluginsDir })
+    expect(getCollection('shelf-items')?.labels.plural).toBe('Items')
+    expect(getCollection('pages')).toBeDefined()
+    expect(can({ role: 'admin' }, 'collections.shelf-items.read' as never)).toBe(true)
+
+    const broken = { slug: 'shelf-items', labels: { singular: 'Item', plural: 'Items' }, fields: [{ kind: 'relation', name: 'owner', label: 'Owner', to: 'nowhere' }] } as never
+    await expect(loadPlugins([testPlugin('shelf', { collections: [broken], db: tables })], { db: unusedDb, migrate: false, pluginsDir }))
+      .rejects.toThrow(/The plugins do not fit together/)
   })
 })

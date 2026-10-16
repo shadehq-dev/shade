@@ -36,6 +36,16 @@ export function registerDataSource(source: DataSource): void {
   registry.set(source.name, source)
 }
 
+/** Whether a data source of this name is registered. */
+export function hasDataSource(name: string): boolean {
+  return registry.has(name)
+}
+
+/** Forgets a data source a plugin registered (the plugin loader's reset before it loads again). */
+export function unregisterDataSource(name: string): void {
+  registry.delete(name)
+}
+
 /** Test helper. */
 export function clearDataSources(): void {
   registry.clear()

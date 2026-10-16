@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from '../test'
 import { setUpEmail } from '../helpers'
 
 test('switches visitor accounts on and deletes an account', async ({ page }) => {
@@ -13,7 +13,7 @@ test('switches visitor accounts on and deletes an account', async ({ page }) => 
 
   // Someone signs up on the site (the visitor auth endpoint the account page uses).
   const email = `visitor-${Date.now()}@voorbeeld.test`
-  const signedUp = await page.request.post('/api/visitor/auth/sign-up/email', {
+  const signedUp = await page.request.post('/api/v1/visitor/auth/sign-up/email', {
     headers: { origin: 'http://localhost:4321' },
     data: { name: 'Vera Visitor', email, password: 'een-lang-wachtwoord' }
   })

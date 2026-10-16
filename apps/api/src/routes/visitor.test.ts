@@ -17,11 +17,11 @@ describe.skipIf(!TEST_DATABASE_URL)('visitor routes', () => {
 
   /** The real app, on the test database (the rate limiter and the visitor accounts use it). */
   function app() {
-    const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), SITE_URL: 'https://www.example.test' }))
-    Object.assign(runtime, { db: test.db })
+    const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32) }))
+    Object.assign(runtime, { db: test.db, siteOrigin: async () => 'https://www.example.test' })
     return createApp(runtime)
   }
-  const signIn = (api: ReturnType<typeof app>, ip: string) => api.request('/api/visitor/auth/sign-in/email', {
+  const signIn = (api: ReturnType<typeof app>, ip: string) => api.request('/api/v1/visitor/auth/sign-in/email', {
     method: 'POST',
     body: JSON.stringify({ email: 'nobody@example.test', password: 'not-the-password' }),
     headers: { 'content-type': 'application/json', 'origin': 'https://www.example.test', 'x-forwarded-for': ip }
@@ -47,7 +47,7 @@ describe.skipIf(!TEST_DATABASE_URL)('visitor routes', () => {
   })
 
   it('hands their own data only to a signed-in visitor', async () => {
-    const res = await app().request('/api/visitor/account/data', { headers: { 'origin': 'https://www.example.test', 'x-forwarded-for': '203.0.113.8' } })
+    const res = await app().request('/api/v1/visitor/account/data', { headers: { 'origin': 'https://www.example.test', 'x-forwarded-for': '203.0.113.8' } })
     expect(res.status).toBe(401)
     expect(res.headers.get('access-control-allow-credentials')).toBe('true')
   })

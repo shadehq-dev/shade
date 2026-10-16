@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from '../test'
 import { toasts } from '../helpers'
 
 test('reviews a change an AI client made over MCP, and reverts it', async ({ page }) => {

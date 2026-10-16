@@ -1,9 +1,10 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from '../test'
+import { e2eAuthFile } from '../servers'
 
 test.describe('admin language', () => {
   // A fresh browser context per test, so the language cookie never leaks into other tests.
   test('follows the browser, and each editor can switch it', async ({ browser }) => {
-    const context = await browser.newContext({ storageState: '.auth/admin.json', locale: 'nl-NL' })
+    const context = await browser.newContext({ storageState: e2eAuthFile(test.info().parallelIndex), locale: 'nl-NL' })
     const page = await context.newPage()
 
     await page.goto('/pages')
@@ -23,7 +24,7 @@ test.describe('admin language', () => {
   })
 
   test('shows content labels and API messages in Dutch on a Dutch admin', async ({ browser }) => {
-    const context = await browser.newContext({ storageState: '.auth/admin.json', locale: 'nl-NL' })
+    const context = await browser.newContext({ storageState: e2eAuthFile(test.info().parallelIndex), locale: 'nl-NL' })
     const page = await context.newPage()
     // Collection names and field labels come from definitions written in English (known issue 3.3).
     await page.goto('/collections/posts/new')

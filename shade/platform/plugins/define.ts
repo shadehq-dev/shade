@@ -25,7 +25,7 @@ export interface PluginRoute {
   method: HttpMethod
   /**
    * Path under the plugin's prefix, e.g. `/submissions/:id`. Prefix by auth mode:
-   * `session`/`token` → `/api/plugins/<name>` (admin role), `public` → `/api/visitor/<name>` (public role).
+   * `session`/`token` → `/api/plugins/<name>` (admin role), `public` → `/api/v1/visitor/<name>` (public role).
    */
   path: string
   /**
@@ -46,6 +46,11 @@ export interface PluginRoute {
   webhook?: { header: string, secret: string }
   /** Keep the raw request body in `request.rawBody` (form-encoded webhooks, signature checks). */
   rawBody?: boolean
+  /**
+   * Public routes only: other sites may load the answer (`Cross-Origin-Resource-Policy: cross-origin`), such as a
+   * script they include (decision 0047). Otherwise the API's answers are same-origin.
+   */
+  crossOrigin?: boolean
   /** Parse input with a schema, call the plugin's service, return JSON. Same rules as core routes. */
   /** Its answer is sent as JSON; a `Response` is sent as it is (a small HTML page, a file). */
   handler: (ctx: ServiceContext, request: PluginRequest) => Promise<unknown>
@@ -126,7 +131,7 @@ export interface ShadePlugin<N extends string = string> {
   }
 
   server?: {
-    /** Mounted under `/api/plugins/<name>` (session/token) or `/api/visitor/<name>` (public). */
+    /** Mounted under `/api/plugins/<name>` (session/token) or `/api/v1/visitor/<name>` (public). */
     routes: PluginRoute[]
   }
 

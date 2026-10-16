@@ -13,7 +13,7 @@ node_modules
 # Astro
 dist
 .astro
-# Site parts of installed plugin packages, fetched by @shadecms/astro before each build (apps/site/.shade).
+# Site parts of installed plugin packages, fetched by @shadecms/astro before each build (a site's .shade folder).
 .shade/
 
 # Misc

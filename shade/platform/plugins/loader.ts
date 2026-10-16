@@ -8,8 +8,9 @@ import type { ServiceContext } from '../context'
 import type { Database } from '../db'
 import { runMigrations } from '../db/migrate'
 import { createHookRunner, type HookRunner } from '../hooks'
-import { listActions, registerActions } from '../permissions'
+import { listActions, registerActions, unregisterActions } from '../permissions'
 import { KERNEL_PARTS, type AnyPlugin, type PluginRoute, type ShadePlugin } from './define'
+import { namespaceProblem, pluginKey, shortKeyProblem, snakeName } from './names'
 import { pluginSlots } from './slots'
 import { isPluginOn, setPluginServices } from './switch'
 import { ContentSources, mergeContentSources } from '../content-sources'
@@ -38,9 +39,11 @@ let uploaded: readonly ShadePlugin[] = []
 /** The route table of the last `loadPlugins`, which `setUploadedPlugins` adds the uploaded plugins' routes to. */
 let routeTable: Map<string, { plugin: string, route: PluginRoute }> | undefined
 let uploadedHooks: HookRunner = { run: async () => {} }
+/** The actions the last load registered, forgotten before the catalog loads again (like every slot's registrations). */
+let loadedActions: string[] = []
 
-/** Every plugin: the built-in catalog, then the uploaded ones. */
-export function catalogPlugins(): readonly ShadePlugin[] {
+/** Every installed plugin: those loaded at start (packages, development folders), then the uploaded ones. */
+export function installedPlugins(): readonly ShadePlugin[] {
   return [...catalog, ...uploaded]
 }
 
@@ -81,7 +84,7 @@ export function setUploadedPlugins(plugins: readonly ShadePlugin[], onHookError:
   }
   for (const slot of pluginSlots()) slot.uploaded?.(plugins)
   uploaded = plugins
-  setPluginServices(catalogPlugins().map(plugin => [plugin.name, plugin.services ?? []] as const))
+  setPluginServices(installedPlugins().map(plugin => [plugin.name, plugin.services ?? []] as const))
   uploadedHooks = createHookRunner(plugins, onHookError)
 }
 
@@ -149,12 +152,12 @@ function dirOf(plugin: ShadePlugin, options: Pick<LoadPluginsOptions, 'pluginsDi
 /** Names a plugin may not take: core action namespaces, core's parts, built-in collections and the API's URL prefixes. */
 export const RESERVED_NAMES: ReadonlySet<string> = new Set([
   ...CORE_ACTIONS.map(action => action.split('.')[0]!),
-  'collections', 'plugins', 'visitor', 'public', 'api', 'auth', 'mcp', 'core', 'shade', 'admin', 'uploads',
-  'payments', 'email', 'forms', 'analytics', 'visitors', 'scheduling', 'consent', 'privacy', 'retention', 'data', 'ai',
+  'collections', 'plugins', 'visitor', 'public', 'api', 'auth', 'mcp', 'core', 'shade', 'admin',
+  // The areas for managing plugins under `/api/plugins` (cleanup step 7b).
+  'catalog', 'packages', 'uploads',
+  'payments', 'email', 'forms', 'visitors', 'scheduling', 'consent', 'privacy', 'retention', 'data', 'ai',
   'pages', 'navigation', 'footer', 'posts'
 ])
-
-const snake = (name: string) => name.replaceAll('-', '_')
 
 /** The manifest keys a plugin sets. */
 const partsOf = (plugin: ShadePlugin) => Object.keys(plugin).filter(key => (plugin as unknown as Record<string, unknown>)[key] !== undefined)
@@ -182,8 +185,8 @@ export function validatePlugin(plugin: ShadePlugin): void {
   }
 
   for (const table of Object.values(plugin.db?.tables ?? {})) {
-    const tableName = getTableName(table)
-    if (!tableName.startsWith(`${snake(name)}_`)) problems.push(`table "${tableName}" must start with "${snake(name)}_"`)
+    const problem = namespaceProblem(name, 'table', getTableName(table), 'snake')
+    if (problem) problems.push(problem)
   }
   for (const page of plugin.admin?.pages ?? []) {
     if (!page.path.startsWith(`/plugins/${name}/`)) problems.push(`admin page "${page.path}" must be under /plugins/${name}/`)
@@ -198,7 +201,12 @@ export function validatePlugin(plugin: ShadePlugin): void {
 
   const actions = new Set<string>(plugin.permissions?.actions ?? [])
   for (const action of actions) {
-    if (!action.startsWith(`${name}.`)) problems.push(`action "${action}" must start with "${name}."`)
+    const problem = namespaceProblem(name, 'action', action, 'dot')
+    if (problem) problems.push(problem)
+  }
+  for (const job of plugin.jobs ?? []) {
+    const problem = shortKeyProblem('job', job.name)
+    if (problem) problems.push(problem)
   }
   for (const [role, granted] of Object.entries(plugin.permissions?.grants ?? {})) {
     for (const action of granted ?? []) {
@@ -212,6 +220,7 @@ export function validatePlugin(plugin: ShadePlugin): void {
     const key = `${route.method} ${route.path}`
     if (routeKeys.has(key)) problems.push(`route ${key} is declared twice`)
     routeKeys.add(key)
+    if (route.crossOrigin && route.auth !== 'public') problems.push(`route ${key}: only public routes may be cross-origin`)
   }
 
   if (plugin.requires?.includes(name)) problems.push('a plugin cannot require itself')
@@ -230,7 +239,7 @@ export function validatePlugin(plugin: ShadePlugin): void {
  * 3. Migrations (`options.migrate`): each plugin with `db` runs drizzle's migrator on
  *    `<pluginsDir>/<name>/<db.migrationsFolder>` with its own history table `__drizzle_migrations_<snake_name>`.
  * 4. Permissions: `registerActions(name, permissions.actions, permissions.grants)`.
- * 5. Routes: build the route table (the API dispatches `/api/plugins/<name>/*` and `/api/visitor/<name>/*`).
+ * 5. Routes: build the route table (the API dispatches `/api/plugins/<name>/*` and `/api/v1/visitor/<name>/*`).
  * 6. Hooks: `createHookRunner(plugins, onHookError)`.
  * 7. Jobs: collected into `jobs`; the API's admin role starts them (`startPluginJobs`) — never the public role.
  * 8. Every slot registers its part (blocks, data sources, collection tables, publish checks, payments, MCP tools,
@@ -255,7 +264,8 @@ export async function loadPlugins(all: readonly AnyPlugin[], options: LoadPlugin
     }
   }
 
-  const taken = new Set(listActions())
+  // The catalog's own actions from an earlier load are not taken: they are registered again.
+  const taken = new Set(listActions().filter(action => !loadedActions.includes(action)))
   for (const plugin of plugins) {
     validatePlugin(plugin)
     if (plugin.shade !== undefined && !satisfiesVersion(SHADE_VERSION, plugin.shade)) {
@@ -276,11 +286,16 @@ export async function loadPlugins(all: readonly AnyPlugin[], options: LoadPlugin
     }
   }
 
+  // Checks across the catalog (the content model), before anything registers.
+  const catalogProblems: string[] = []
+  for (const slot of pluginSlots()) slot.validateAll?.(plugins, catalogProblems)
+  if (catalogProblems.length) throw new Error(`The plugins do not fit together:\n- ${catalogProblems.join('\n- ')}`)
+
   if (options.migrate) {
     for (const plugin of plugins) {
       if (!plugin.db) continue
       await runMigrations(options.db, resolve(dirOf(plugin, options), plugin.db.migrationsFolder), {
-        migrationsTable: `__drizzle_migrations_${snake(plugin.name)}`
+        migrationsTable: `__drizzle_migrations_${snakeName(plugin.name)}`
       })
     }
   }
@@ -289,22 +304,28 @@ export async function loadPlugins(all: readonly AnyPlugin[], options: LoadPlugin
   const jobs: BackgroundJob[] = []
   const slots = pluginSlots()
   for (const slot of slots) slot.reset?.()
+  unregisterActions(loadedActions)
+  loadedActions = []
   for (const plugin of plugins) {
-    if (plugin.permissions) registerActions(plugin.name, plugin.permissions.actions as never[], plugin.permissions.grants as never)
+    if (plugin.permissions) {
+      registerActions(plugin.name, plugin.permissions.actions as never[], plugin.permissions.grants as never)
+      loadedActions.push(...plugin.permissions.actions)
+    }
     for (const route of plugin.server?.routes ?? []) routes.set(`${route.method} /${plugin.name}${route.path}`, { plugin: plugin.name, route })
-    for (const job of plugin.jobs ?? []) jobs.push({ ...job, name: `${plugin.name}.${job.name}`, plugin: plugin.name })
+    for (const job of plugin.jobs ?? []) jobs.push({ ...job, name: pluginKey(plugin.name, job.name), plugin: plugin.name })
     for (const slot of slots) slot.register?.(plugin)
   }
+  for (const slot of slots) slot.finish?.(plugins)
   catalog = plugins
-  setPluginServices(catalogPlugins().map(plugin => [plugin.name, plugin.services ?? []] as const))
+  setPluginServices(installedPlugins().map(plugin => [plugin.name, plugin.services ?? []] as const))
   routeTable = routes
 
   const onHookError = options.onHookError ?? ((pluginName, hook, error) => console.error(`[plugins] ${pluginName} hook ${hook} failed`, error))
-  const builtInHooks = createHookRunner(plugins, onHookError)
+  const loadedHooks = createHookRunner(plugins, onHookError)
   // Uploaded plugins hear the same events, after the built-in ones (setUploadedPlugins).
   const hooks: HookRunner = {
     async run(ctx, name, payload) {
-      await builtInHooks.run(ctx, name, payload)
+      await loadedHooks.run(ctx, name, payload)
       await uploadedHooks.run(ctx, name, payload)
     }
   }
@@ -344,6 +365,11 @@ export function matchPluginRoute(
  * The outside hosts plugins add to a Content-Security-Policy: for the site, those of the plugins that are on; for the
  * admin, those of every plugin in the catalog (the admin is one app, loaded before a plugin is switched on).
  */
+/** The installed plugins that are on, by name: the site renders their site parts' `head` (decision 0047). */
+export function pluginsOn(): string[] {
+  return installedPlugins().filter(plugin => isPluginOn(plugin.name)).map(plugin => plugin.name)
+}
+
 export function pluginContentSources(side: 'site' | 'admin'): ContentSources {
-  return mergeContentSources(catalogPlugins().filter(plugin => side === 'admin' || isPluginOn(plugin.name)).map(plugin => plugin.contentSecurity?.[side]))
+  return mergeContentSources(installedPlugins().filter(plugin => side === 'admin' || isPluginOn(plugin.name)).map(plugin => plugin.contentSecurity?.[side]))
 }

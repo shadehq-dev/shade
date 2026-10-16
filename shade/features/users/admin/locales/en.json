@@ -248,7 +248,7 @@
       "deleteDescription": "Only a role nobody has can be deleted.",
       "deleteFailed": "Could not delete the role",
       "areas": {
-        "site": "Site (shared parts: layout, settings, analytics)",
+        "site": "Site (shared parts: layout, settings, statistics)",
         "media": "Media",
         "theme": "Theme",
         "settings": "Settings",

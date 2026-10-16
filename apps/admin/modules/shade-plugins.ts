@@ -117,8 +117,6 @@ export default defineNuxtModule({
     })
 
     nuxt.options.runtimeConfig.public.pluginSidebar = sidebar
-    // The development plugins; which are on comes from the API at run time (usePluginSwitch).
-    nuxt.options.runtimeConfig.public.pluginNames = plugins.map(plugin => plugin.name)
     // Collection definitions are plain data, so plugin collections can reach the SPA like the content model.
     nuxt.options.runtimeConfig.public.pluginCollections = JSON.parse(JSON.stringify(plugins.flatMap(plugin => plugin.collections ?? [])))
     nuxt.options.runtimeConfig.public.pluginPermissions = permissions

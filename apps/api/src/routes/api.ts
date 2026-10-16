@@ -22,7 +22,6 @@ import * as reviews from '../http/controllers/reviews'
 import * as roles from '../http/controllers/roles'
 import * as schedules from '../http/controllers/schedules'
 import * as settings from '../http/controllers/settings'
-import * as analytics from '../http/controllers/analytics'
 import * as users from '../http/controllers/users'
 import * as visitors from '../http/controllers/visitors'
 import type { AppEnv } from '../http/env'
@@ -154,12 +153,12 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('/:id/crop', media.crop))
 
   // Plugin files (up to 1 MB) to check and install: the same checks, with their own size limit.
-  routes(app, { prefix: '/api/plugin-catalog/uploads', middleware: [browser, withSession()] })
+  routes(app, { prefix: '/api/plugins/uploads', middleware: [browser, withSession()] })
     .post('/check', uploadedPlugins.fileLimit, uploadedPlugins.check)
     .post('', uploadedPlugins.fileLimit, uploadedPlugins.install)
 
   // Plugin packages with full access (up to 10 MB; decision 0044): the same checks, with their own size limit.
-  routes(app, { prefix: '/api/plugin-catalog/packages', middleware: [browser, withSession()] })
+  routes(app, { prefix: '/api/plugins/packages', middleware: [browser, withSession()] })
     .post('/check', pluginPackages.fileLimit, pluginPackages.check)
     .post('', pluginPackages.fileLimit, pluginPackages.install)
 
@@ -181,20 +180,28 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .get('/:id/versions/:versionId', collections.version)
     .post('/:id/versions/:versionId/restore', collections.restoreVersion))
 
-  api.group({ prefix: '/plugin-catalog' }, group => group
-    // Uploaded plugins first: `/uploads/settings` would otherwise read as the settings of a plugin named "uploads".
-    .get('/uploads/settings', uploadedPlugins.settings)
-    .put('/uploads/settings', uploadedPlugins.updateSettings)
-    .post('/uploads/:name/remove', uploadedPlugins.remove)
-    .get('/uploads/:name/export', uploadedPlugins.exportData)
-    .get('/uploads/pages', uploadedPlugins.pages)
-    .get('/uploads/:name/pages/:slug', uploadedPlugins.page)
-    .put('/uploads/:name/pages/:slug', uploadedPlugins.savePage)
-    // Installed packages and the restart they need, before `/:name/…` for the same reason.
-    .get('/packages', pluginPackages.index)
-    .get('/packages/admin', pluginPackages.admin)
-    .delete('/packages/:name', pluginPackages.destroy)
+  // Managing plugins (cleanup step 7b): three areas under `/api/plugins`, whose names no plugin may take
+  // (`RESERVED_NAMES`), so they never meet a plugin's own routes (`/api/plugins/<name>/*`, below).
+  // Uploaded plugins (decision 0034).
+  api.group({ prefix: '/plugins/uploads' }, group => group
+    .get('/settings', uploadedPlugins.settings)
+    .put('/settings', uploadedPlugins.updateSettings)
+    .get('/pages', uploadedPlugins.pages)
+    .post('/:name/remove', uploadedPlugins.remove)
+    .get('/:name/export', uploadedPlugins.exportData)
+    .get('/:name/pages/:slug', uploadedPlugins.page)
+    .put('/:name/pages/:slug', uploadedPlugins.savePage))
+
+  // Installed packages (decision 0044), the restart they need and their compiled admin files (roadmap 15.3).
+  api.group({ prefix: '/plugins/packages' }, group => group
+    .get('', pluginPackages.index)
+    .get('/admin', pluginPackages.admin)
     .post('/restart', pluginPackages.restart)
+    .delete('/:name', pluginPackages.destroy)
+    .get('/:name/:version/*', pluginPackages.file))
+
+  // The Plugins page: every plugin, its switch and settings, turning off and backups (decision 0011).
+  api.group({ prefix: '/plugins/catalog' }, group => group
     .get('', pluginCatalog.index)
     .get('/enabled', pluginCatalog.enabled)
     .get('/switches', pluginCatalog.switches)
@@ -207,9 +214,6 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .post('/:name/turn-off', pluginCatalog.turnOff)
     .get('/:name/export', pluginCatalog.exportData)
     .post('/:name/uninstall', pluginCatalog.uninstall))
-
-  // The compiled admin pages and stylesheets of installed packages (roadmap 15.3), imported by the admin at runtime.
-  api.get('/plugin-packages/:name/:version/*', pluginPackages.file)
 
   api.get('/redirects', redirects.index)
     .post('/redirects', redirects.store)
@@ -241,12 +245,6 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .get('/:id/submissions', forms.submissions)
     .get('/:id/submissions.csv', forms.exportCsv)
     .delete('/:id/submissions/:submission', forms.destroy))
-
-  api.get('/analytics', analytics.index)
-    .put('/analytics/settings', analytics.updateSettings)
-    .get('/analytics/sites', analytics.sites)
-    .post('/analytics/sites', analytics.storeSite)
-    .delete('/analytics/sites/:id', analytics.destroySite)
 
   api.get('/retention', retention.show)
     .put('/retention', retention.update)

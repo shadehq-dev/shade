@@ -72,9 +72,9 @@ describe.skipIf(!TEST_DATABASE_URL)('frontends', () => {
     expect(listed.find(frontend => frontend.name === 'Live')?.lastDeploy).toBeNull()
   })
 
-  it('does not call the site’s own webhook without an own website, but still the frontends’ (decision 0042)', async () => {
-    await test.db.insert(tables.settings).values({ id: 1, values: { siteName: 'Voorbeeld', siteUrl: 'https://example.org', languages: { default: 'nl', others: [] }, defaultSeo: { titleTemplate: '%s' }, deployWebhookUrl: 'https://deploy.example.test/site', ownSite: false } as never })
-      .onConflictDoUpdate({ target: tables.settings.id, set: { values: { siteName: 'Voorbeeld', siteUrl: 'https://example.org', languages: { default: 'nl', others: [] }, defaultSeo: { titleTemplate: '%s' }, deployWebhookUrl: 'https://deploy.example.test/site', ownSite: false } as never } })
+  it('calls the frontends’ webhooks also when the site has none (decision 0047)', async () => {
+    await test.db.insert(tables.settings).values({ id: 1, values: { siteName: 'Voorbeeld', siteUrl: 'https://example.org', languages: { default: 'nl', others: [] }, defaultSeo: { titleTemplate: '%s' }, deployWebhookUrl: null } as never })
+      .onConflictDoUpdate({ target: tables.settings.id, set: { values: { siteName: 'Voorbeeld', siteUrl: 'https://example.org', languages: { default: 'nl', others: [] }, defaultSeo: { titleTemplate: '%s' }, deployWebhookUrl: null } as never } })
     await createFrontend(as('admin'), { name: 'App', address: 'https://app.example.org', deployWebhookUrl: 'https://deploy.example.test/app' })
     const called: string[] = []
     const fakeFetch = (async (url: string) => {

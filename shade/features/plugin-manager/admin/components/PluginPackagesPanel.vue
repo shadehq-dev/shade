@@ -13,7 +13,7 @@ interface PackageSummary {
   description: string
   shade: string
   signedBy: string
-  replaces: 'built-in' | 'installed' | null
+  replaces: 'development' | 'installed' | null
   previousVersion: string | null
 }
 
@@ -21,8 +21,8 @@ const emit = defineEmits<{ changed: [] }>()
 
 const { t } = useI18n()
 const toast = useToast()
-const { data, refresh } = await useFetch<{ packages: InstalledPluginPackage[], restartPending: boolean }>('/api/plugin-catalog/packages', { default: () => ({ packages: [], restartPending: false }) })
-const { data: settings } = await useFetch<UploadSettingsInfo>('/api/plugin-catalog/uploads/settings', { default: () => ({ allowUploads: false, trustedKeys: [] }) })
+const { data, refresh } = await useFetch<{ packages: InstalledPluginPackage[], restartPending: boolean }>('/api/plugins/packages', { default: () => ({ packages: [], restartPending: false }) })
+const { data: settings } = await useFetch<UploadSettingsInfo>('/api/plugins/uploads/settings', { default: () => ({ allowUploads: false, trustedKeys: [] }) })
 
 const input = ref<HTMLInputElement | null>(null)
 const checking = ref(false)
@@ -49,7 +49,7 @@ async function chosen(event: Event) {
   }
   checking.value = true
   try {
-    const summary = await $fetch<PackageSummary>('/api/plugin-catalog/packages/check', { method: 'POST', body: { file } })
+    const summary = await $fetch<PackageSummary>('/api/plugins/packages/check', { method: 'POST', body: { file } })
     accepted.value = false
     pending.value = { file, summary }
   } catch (error) {
@@ -63,7 +63,7 @@ async function install() {
   if (!pending.value) return
   installing.value = true
   try {
-    await $fetch('/api/plugin-catalog/packages', { method: 'POST', body: { file: pending.value.file, acceptFullAccess: true } })
+    await $fetch('/api/plugins/packages', { method: 'POST', body: { file: pending.value.file, acceptFullAccess: true } })
     toast.add({ title: t('plugins.packages.installed', { name: pending.value.summary.name }), color: 'success' })
     pending.value = null
     await refresh()
@@ -78,7 +78,7 @@ async function install() {
 async function remove(name: string) {
   removing.value = name
   try {
-    await $fetch(`/api/plugin-catalog/packages/${encodeURIComponent(name)}`, { method: 'DELETE' })
+    await $fetch(`/api/plugins/packages/${encodeURIComponent(name)}`, { method: 'DELETE' })
     toast.add({ title: t('plugins.packages.removed', { name }), color: 'success' })
     await refresh()
   } catch (error) {
@@ -91,7 +91,7 @@ async function remove(name: string) {
 async function restart() {
   restarting.value = true
   try {
-    const { automatic } = await $fetch<{ automatic: boolean }>('/api/plugin-catalog/restart', { method: 'POST' })
+    const { automatic } = await $fetch<{ automatic: boolean }>('/api/plugins/packages/restart', { method: 'POST' })
     toast.add(automatic
       ? { title: t('plugins.packages.restarting'), description: t('plugins.packages.restartingHelp'), color: 'success' }
       : { title: t('plugins.packages.restartByHand'), description: t('plugins.packages.restartByHandHelp'), color: 'warning' })
@@ -193,8 +193,8 @@ async function restart() {
             {{ pending.summary.description }}
           </p>
           <p>{{ t('plugins.packages.consent.signedBy', { key: pending.summary.signedBy }) }}</p>
-          <p v-if="pending.summary.replaces === 'built-in'" class="text-muted">
-            {{ t('plugins.packages.consent.replacesBuiltIn') }}
+          <p v-if="pending.summary.replaces === 'development'" class="text-muted">
+            {{ t('plugins.packages.consent.replacesDevelopment') }}
           </p>
           <UAlert
             color="error"

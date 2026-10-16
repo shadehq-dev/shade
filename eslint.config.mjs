@@ -89,11 +89,20 @@ export default createConfigForNuxt({
   { files: ['shade/platform/plugins/fixtures/*/server/**'], rules: restrict(INSIDE, SDK_DEEP) },
   { files: ['shade/platform/plugins/fixtures/*/shared/**'], rules: restrict(INSIDE, SDK_DEEP, SHARED_RULE) },
   { files: ['shade/platform/plugins/fixtures/*/admin/**', 'shade/platform/plugins/fixtures/*/site/**'], rules: restrict(INSIDE, SDK_DEEP, BROWSER_RULE) },
+  // Browser tests run on several servers at once: each spec takes `test` from e2e/test.ts, which picks its worker's.
   {
-    files: ['apps/site/**'],
+    files: ['e2e/tests/**/*.spec.ts'],
+    rules: {
+      'no-restricted-imports': ['error', { paths: [{ name: '@playwright/test', message: 'Import from ../test: it points each worker at its own server (e2e/servers.ts).' }] }]
+    }
+  },
+  // Sites read content through the sdk over HTTP, never core or the database: the Astro package's components too.
+  // (SHADE's own site, `shade-site`, checks the same in its own repository.)
+  {
+    files: ['packages/**'],
     rules: restrict({
       regex: '^(@shadecms/shade/(core|db|mcp|plugins)|@shadecms/shade/(core|db|mcp)/.*|drizzle-orm(/.*)?|postgres|sharp|@modelcontextprotocol/.*)$',
-      message: 'The site reads content through the sdk over HTTP, never core or the database (CLAUDE.md).'
+      message: 'Sites read content through the sdk over HTTP, never core or the database (CLAUDE.md).'
     })
   }
 )

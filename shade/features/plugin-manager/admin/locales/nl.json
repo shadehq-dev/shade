@@ -68,8 +68,7 @@
     "services": {
       "email": "E-mail",
       "payments": "Betalingen",
-      "visitor-accounts": "Bezoekersaccounts",
-      "analytics": "Statistieken"
+      "visitor-accounts": "Bezoekersaccounts"
     },
     "uploads": {
       "title": "Geüploade plugins",
@@ -158,7 +157,7 @@
         "updateTitle": "{name} bijwerken?",
         "from": "(nu {version})",
         "signedBy": "Ondertekend door {key}, een sleutel die deze installatie vertrouwt.",
-        "replacesBuiltIn": "Het vervangt de plugin met dezelfde naam die bij SHADE hoort.",
+        "replacesDevelopment": "Het vervangt de plugin met dezelfde naam die uit zijn eigen map is geladen (ontwikkeling).",
         "fullAccess": "Deze plugin krijgt volledige toegang",
         "fullAccessHelp": "Hij draait binnen SHADE en kan alles lezen en wijzigen: content, gebruikers, bezoekers, bestellingen en instellingen. Installeer hem alleen van iemand die je vertrouwt.",
         "afterRestart": "Hij werkt na de volgende herstart.",

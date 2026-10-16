@@ -1,0 +1,186 @@
+---
+/**
+ * Consent banner (decisions 0019 and 0027). Rendered by the layout only while a switched-on plugin declares a
+ * consent category; SHADE's own parts need none.
+ * - Asks once per set of categories: a new category asks again. The choice stays in the visitor's browser
+ *   (localStorage, `consent-store.ts`) and is never sent anywhere.
+ * - Nothing is allowed until the visitor chooses; *Only necessary* is as easy to reach as *Allow all*.
+ * - After choosing, a small *Privacy settings* button reopens it.
+ * - Plugins' scripts use `window.shadeConsent.has(key)` and the `shade:consent` event on `document`.
+ * - Dutch on Dutch pages, English otherwise.
+ */
+import type { PublicConsentCategory } from '@shadecms/shade/schema'
+
+interface Props {
+  categories: PublicConsentCategory[]
+  locale: string
+}
+
+const { categories, locale } = Astro.props
+const words = locale.toLowerCase().startsWith('nl')
+  ? { title: 'Jouw privacy', intro: 'Deze site gebruikt alleen wat nodig is. Voor de onderdelen hieronder vragen we eerst je toestemming; je kunt je keuze altijd aanpassen.', all: 'Alles toestaan', necessary: 'Alleen noodzakelijk', save: 'Keuze opslaan', reopen: 'Privacy-instellingen' }
+  : { title: 'Your privacy', intro: 'This site only uses what it needs. For the parts below we ask your permission first; you can change your choice at any time.', all: 'Allow all', necessary: 'Only necessary', save: 'Save choice', reopen: 'Privacy settings' }
+---
+
+<section class="shade-consent" aria-labelledby="shade-consent-title" data-shade-consent={JSON.stringify(categories.map(category => category.key))} hidden>
+  <h2 id="shade-consent-title" class="shade-consent__title">{words.title}</h2>
+  <p class="shade-consent__intro">{words.intro}</p>
+  <ul class="shade-consent__list">
+    {categories.map(category => (
+      <li>
+        <label class="shade-consent__option">
+          <input type="checkbox" name="consent" value={category.key} />
+          <span>
+            <strong>{category.label}</strong>
+            <span class="shade-consent__description">{category.description}</span>
+          </span>
+        </label>
+      </li>
+    ))}
+  </ul>
+  <div class="shade-consent__actions">
+    <button type="button" class="shade-consent__button" data-consent-action="necessary">{words.necessary}</button>
+    <button type="button" class="shade-consent__button" data-consent-action="save">{words.save}</button>
+    <button type="button" class="shade-consent__button shade-consent__button--primary" data-consent-action="all">{words.all}</button>
+  </div>
+</section>
+<button type="button" class="shade-consent__reopen" data-consent-reopen hidden>{words.reopen}</button>
+
+<script>
+  import { CONSENT_STORAGE_KEY, makeChoice, readChoice, type ConsentChoice } from './consent-store'
+
+  const banner = document.querySelector<HTMLElement>('[data-shade-consent]')
+  const reopen = document.querySelector<HTMLButtonElement>('[data-consent-reopen]')
+  if (banner && reopen) {
+    const keys = JSON.parse(banner.dataset.shadeConsent ?? '[]') as string[]
+    const boxes = [...banner.querySelectorAll<HTMLInputElement>('input[name="consent"]')]
+    const load = () => {
+      try {
+        return readChoice(localStorage.getItem(CONSENT_STORAGE_KEY), keys)
+      } catch {
+        return null
+      }
+    }
+    let choice: ConsentChoice | null = load()
+
+    const show = (open: boolean) => {
+      banner.hidden = !open
+      reopen.hidden = open || !choice
+      for (const box of boxes) box.checked = choice?.granted.includes(box.value) ?? false
+      if (open) banner.querySelector<HTMLElement>('input, button')?.focus()
+    }
+    const decide = (granted: string[]) => {
+      choice = makeChoice(keys, granted)
+      try {
+        localStorage.setItem(CONSENT_STORAGE_KEY, JSON.stringify(choice))
+      } catch {
+        // Storage blocked: the choice holds for this page only.
+      }
+      show(false)
+      reopen.focus()
+      document.dispatchEvent(new CustomEvent('shade:consent', { detail: { granted: choice.granted } }))
+    }
+
+    banner.addEventListener('click', (event) => {
+      const action = (event.target as HTMLElement).closest<HTMLElement>('[data-consent-action]')?.dataset.consentAction
+      if (action === 'all') decide(keys)
+      else if (action === 'necessary') decide([])
+      else if (action === 'save') decide(boxes.filter(box => box.checked).map(box => box.value))
+    })
+    reopen.addEventListener('click', () => show(true))
+
+    ;(window as unknown as { shadeConsent: unknown }).shadeConsent = {
+      /** True once the visitor allowed this category. */
+      has: (key: string) => choice?.granted.includes(key) ?? false,
+      open: () => show(true)
+    }
+    show(!choice)
+  }
+</script>
+
+<style>
+  .shade-consent {
+    position: fixed;
+    inset-inline: var(--space-4);
+    bottom: var(--space-4);
+    z-index: 90;
+    max-width: 40rem;
+    max-height: calc(100vh - 2 * var(--space-4));
+    overflow: auto;
+    margin-inline: auto;
+    padding: var(--space-6);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-background);
+    color: var(--color-text);
+    box-shadow: 0 8px 32px rgb(0 0 0 / 0.15);
+  }
+
+  .shade-consent[hidden],
+  .shade-consent__reopen[hidden] {
+    display: none;
+  }
+
+  .shade-consent__title {
+    margin: 0 0 var(--space-2);
+    font-size: var(--text-lg);
+  }
+
+  .shade-consent__intro {
+    margin: 0 0 var(--space-4);
+  }
+
+  .shade-consent__list {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0 0 var(--space-4);
+    padding: 0;
+    list-style: none;
+  }
+
+  .shade-consent__option {
+    display: flex;
+    gap: var(--space-2);
+    align-items: flex-start;
+  }
+
+  .shade-consent__option input {
+    margin-top: 0.3em;
+  }
+
+  .shade-consent__description {
+    display: block;
+    font-size: var(--text-sm);
+  }
+
+  .shade-consent__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    justify-content: flex-end;
+  }
+
+  .shade-consent__button,
+  .shade-consent__reopen {
+    padding: var(--space-2) var(--space-4);
+    border: 1px solid var(--color-primary);
+    border-radius: var(--radius);
+    background: var(--color-background);
+    color: var(--color-primary);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .shade-consent__button--primary {
+    background: var(--color-primary);
+    color: var(--color-background);
+  }
+
+  .shade-consent__reopen {
+    position: fixed;
+    left: var(--space-4);
+    bottom: var(--space-4);
+    z-index: 80;
+    font-size: var(--text-sm);
+  }
+</style>

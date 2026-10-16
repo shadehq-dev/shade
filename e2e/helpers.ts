@@ -14,3 +14,14 @@ export async function setUpEmail(request: APIRequestContext) {
 export function toasts(page: Page) {
   return page.getByRole('region', { name: /^Notifications/ })
 }
+
+/**
+ * English as a hidden language next to Dutch, if the site has no English yet: what specs that show per-language
+ * fields need, whichever spec ran before them on their worker's server (servers.ts).
+ */
+export async function withHiddenEnglish(request: APIRequestContext) {
+  const languages = await (await request.get('/api/languages')).json() as { default: string, others: { code: string, visible: boolean }[] }
+  if (languages.others.some(other => other.code === 'en')) return
+  const others = [...languages.others, { code: 'en', visible: false }]
+  expect((await request.patch('/api/settings', { data: { languages: { default: languages.default, others } } })).ok()).toBe(true)
+}
