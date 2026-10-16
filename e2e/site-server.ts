@@ -42,6 +42,7 @@ import { builtinCollections, registerCollections } from '@shadecms/shade/collect
 import { createDb, runMigrations, tables, type Database } from '@shadecms/shade/db'
 
 import { helloBlock } from '../shade/platform/plugins/fixtures/package-probe/shared/block'
+import { followPublicPaths } from '../shade/features/redirects/server/paths'
 import { PACKAGE_TEST_KEY } from './fixtures/trusted-keys'
 import { installE2ePlugins, packE2ePlugins, registerE2ePlugins, seedE2ePluginSites, type E2ePlugin } from './plugins'
 import { PREVIEW_FILE } from './site-paths'
@@ -292,6 +293,9 @@ async function seed(databaseUrl: string, plugins: readonly E2ePlugin[]): Promise
       visitor: { email: 'ann@voorbeeld.test', password: visitorPassword }
     }))
 
+    // The site's addresses as publishing in the admin leaves them (analytics count only these): the seed publishes
+    // pages through the generic collection service, which does not follow them.
+    await followPublicPaths(ctx)
     const { raw } = await createApiToken({ ...ctx, actor: { id: admin.id, role: 'admin', name: admin.name } }, { name: 'Site build', scope: 'build' })
     // For trying a site image against this throwaway CMS by hand (e2e/.data is never committed).
     writeFileSync(`${root}e2e/.data/site-token`, raw)

@@ -19,7 +19,7 @@ Decisions 0009–0019, 0033, 0043–0045 describe where the codebase is going; t
 - One `@shadecms/shade` package (folder `shade/`) organised by feature: each feature has `shared/`, `server/`, `admin/`, `site/` parts; one folder per field type (0009).
 - The API as its own Hono app, `apps/api` (0033, which replaced 0010's one Nuxt app).
 - A bare, headless core hosted by RG Digital; the website becomes an official plugin (0043).
-- Every plugin installed, none built in: signed by a trusted key with full access, otherwise sandboxed; core never knows a plugin (0044). Until that is built, appointments and commerce are a catalog in the image (0011), on top of shared services in core (0012).
+- Every plugin installed, none built in: signed by a trusted key with full access, otherwise sandboxed; core never knows a plugin (0044; `pnpm lint` checks it: scripts/plugin-names.mjs). The official plugins live in their own repositories (`shadecms/shade-plugin-appointments`, `shadecms/shade-plugin-commerce`), on top of shared services in core (0012).
 - Data sources and data blocks; item templates (0013). Personal pages via Astro server islands (0014).
 - Multi-language in the base (0015). Better Auth for editors and visitors (0016).
 - The docs in their own repository, `shade-docs`, changed in a PR paired with the code's; the decision records stay in `shade` (0045).
@@ -36,7 +36,7 @@ Decisions 0009–0019, 0033, 0043–0045 describe where the codebase is going; t
   - fields/<kind>: one folder per field type (shared.ts, server.ts, admin/); the content engine looks types up instead of switching over kinds.
   - blocks/: block definitions (Zod props, editor fields, variants, Astro component) — single source of truth.
   - sdk/: typed read client for the public API. exports/: the `schema` and `core` entry points for the apps.
-  - plugins/<name>: the plugin catalog (0011), now only commerce until roadmap 15.5: same parts as a feature plus `plugin.ts` and its migrations; `plugins/catalog.ts` lists them. Other plugins live in their own repositories (appointments: `shadecms/shade-plugin-appointments`) and reach an instance as signed packages. Core's tests use the fixture plugin in `platform/plugins/fixtures/package-probe`. See shade-docs: content/3.developers/3.plugins.md.
+  - plugin-sdk/: `@shadecms/plugin-sdk`, what a plugin may use of SHADE, and the `shade-plugin` command (build, sign, keys, init, collections). Plugins live in their own repositories and reach an instance as signed packages; core's tests use the fixture plugins in `platform/plugins/fixtures` (package-probe, test-consent). See shade-docs: content/3.developers/3.plugins.md.
 - packages/: sites in other frameworks (decision 0042): `@shadecms/client` (framework-free: read client, blocks as HTML, `blocks.css`, preview bridge), `@shadecms/astro` (the `shade()` integration SHADE's own site uses), `@shadecms/next`, `@shadecms/sveltekit`, `@shadecms/nuxt`. See shade-docs: content/3.developers/7.frameworks.md.
 - Decisions and their reasons: docs/decisions/. Read them before proposing a change of direction.
 

@@ -7,10 +7,8 @@ test('an admin sets how long data is kept, never below the minimum', async ({ pa
   const emailLog = page.getByRole('spinbutton', { name: 'Email log' })
   await expect(emailLog).toHaveValue('90')
   await expect(page.getByText('Default 90 days, at least 7.').first()).toBeVisible()
-  // Fixed periods are shown, not editable; plugin kinds are listed too.
+  // Fixed periods are shown, not editable. (A plugin's kinds are listed too: its own browser tests check them.)
   await expect(page.getByRole('spinbutton', { name: 'Analytics: recognising a visitor' })).toBeDisabled()
-  await expect(page.getByRole('spinbutton', { name: 'Orders', exact: true })).toHaveValue('2557')
-  await expect(page.getByRole('spinbutton', { name: 'Orders never paid' })).toHaveValue('90')
 
   await emailLog.fill('30')
   await page.getByRole('button', { name: 'Update retention' }).click()
