@@ -4,7 +4,7 @@ import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../
 import { noopHooks } from '../../../platform/hooks'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { and, asc, eq, ne } from 'drizzle-orm'
-import { tables } from '../../../platform/db'
+import * as tables from '../../../exports/tables'
 import { createLocalStorage } from '../../media/server/storage'
 import { updateSettings } from '../../settings/server/settings'
 import { availableSlots, cancelBooking, ensureCalendar, reserveSlot, updateCalendar } from './scheduling'

@@ -2,7 +2,7 @@ import { and, count, desc, eq, getTableName, inArray, isNotNull, sql } from 'dri
 import type * as z from 'zod'
 import type { BlockNode } from '../../../blocks/types'
 import type { ServiceContext } from '../../../platform/context'
-import { tables, type DbOrTx } from '../../../platform/db'
+import type { DbOrTx } from '../../../platform/db'
 import { conflict, notFound, parseInput, validation } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
 import { catalogPlugins } from '../../../platform/plugins/loader'
@@ -18,6 +18,10 @@ import { SetPluginEnabledInput, UninstallPluginInput, TurnOffPluginInput, type P
 import { pluginInfo, pluginRedirectNote, switchPlugin } from './plugins'
 import { listPublicPages } from '../../publishing/server/public'
 import { putRedirect } from '../../redirects/server/redirects'
+import { calendarBookings, calendars as calendarsTable } from '../../scheduling/server'
+import { users } from '../../users/server'
+import { pluginBackups, plugins as pluginsTable } from './plugins.sql'
+import { uploadedPlugins } from './uploads.sql'
 
 /*
  * Turning a plugin off is a guided flow (decision 0011): the impact report, the plugin's guards, what happens to
@@ -86,7 +90,7 @@ export async function getPluginImpact(ctx: ServiceContext, name: string): Promis
   assertCan(ctx.actor, 'plugins.manage')
   const plugin = pluginNamed(name)
   const [rows, data, items, blocks, guards, itemPages] = await Promise.all([
-    ctx.db.select().from(tables.plugins),
+    ctx.db.select().from(pluginsTable),
     tableCounts(ctx.db, plugin),
     itemCounts(ctx.db, plugin),
     plugin.blocks?.definitions.length ? findBlockUsers(ctx.db, `${name}.`) : Promise.resolve([]),
@@ -186,8 +190,8 @@ const OFF_WORDS = {
 async function notifyAdmins(ctx: ServiceContext, name: string, done: { blocks: 'hide' | 'remove', removedFrom: number, redirectItemsTo: string | null, redirected: number }): Promise<void> {
   try {
     if (!await isEmailConfigured(ctx.db)) return
-    const admins = await ctx.db.select({ id: tables.users.id, email: tables.users.email }).from(tables.users)
-      .where(and(eq(tables.users.role, 'admin'), eq(tables.users.active, true)))
+    const admins = await ctx.db.select({ id: users.id, email: users.email }).from(users)
+      .where(and(eq(users.role, 'admin'), eq(users.active, true)))
     const others = admins.filter(admin => admin.id !== ctx.actor?.id).map(admin => admin.email)
     for (const { language, to } of await languageGroups(ctx.db, others)) {
       const words = language === 'nl' ? OFF_WORDS.nl : OFF_WORDS.en
@@ -214,7 +218,7 @@ export async function exportPluginData(ctx: ServiceContext, name: string): Promi
 }
 
 async function collectPluginData(ctx: ServiceContext, plugin: ShadePlugin): Promise<{ data: Record<string, unknown>, rows: number }> {
-  const [row] = await ctx.db.select().from(tables.plugins).where(eq(tables.plugins.name, plugin.name))
+  const [row] = await ctx.db.select().from(pluginsTable).where(eq(pluginsTable.name, plugin.name))
   const secrets = new Set(plugin.settings?.secrets ?? [])
   const tablesData: Record<string, unknown[]> = {}
   let rows = 0
@@ -237,13 +241,13 @@ async function collectPluginData(ctx: ServiceContext, plugin: ShadePlugin): Prom
     rows += entries.length
   }
   // Calendars the plugin owns in the scheduling service (core tables), with their bookings.
-  const calendarRows = await ctx.db.select().from(tables.calendars).where(eq(tables.calendars.source, plugin.name))
+  const calendarRows = await ctx.db.select().from(calendarsTable).where(eq(calendarsTable.source, plugin.name))
   const bookingRows = calendarRows.length
-    ? await ctx.db.select().from(tables.calendarBookings).where(inArray(tables.calendarBookings.calendarId, calendarRows.map(calendar => calendar.id)))
+    ? await ctx.db.select().from(calendarBookings).where(inArray(calendarBookings.calendarId, calendarRows.map(calendar => calendar.id)))
     : []
   if (calendarRows.length) {
-    tablesData[getTableName(tables.calendars)] = calendarRows
-    tablesData[getTableName(tables.calendarBookings)] = bookingRows
+    tablesData[getTableName(calendarsTable)] = calendarRows
+    tablesData[getTableName(calendarBookings)] = bookingRows
     rows += calendarRows.length + bookingRows.length
   }
   return {
@@ -278,9 +282,9 @@ export async function uninstallPlugin(ctx: ServiceContext, name: string, input: 
   const backup = await collectPluginData(ctx, plugin)
   return ctx.db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('shade:plugins'))`)
-    const [row] = await tx.select().from(tables.plugins).where(eq(tables.plugins.name, name))
+    const [row] = await tx.select().from(pluginsTable).where(eq(pluginsTable.name, name))
     if (row?.enabled) throw conflict(`Switch the ${name} plugin off before uninstalling it`)
-    const [saved] = await tx.insert(tables.pluginBackups).values({ plugin: name, version: plugin.version, rows: backup.rows, data: backup.data, createdBy: userIdOf(ctx) }).returning()
+    const [saved] = await tx.insert(pluginBackups).values({ plugin: name, version: plugin.version, rows: backup.rows, data: backup.data, createdBy: userIdOf(ctx) }).returning()
     // The plugin's own clean-up (decision 0011), with the backup safe; if it fails, nothing is removed.
     if (plugin.onUninstall) await plugin.onUninstall(Object.create(ctx, { db: { value: tx } }) as ServiceContext)
     const pluginTables = Object.values(plugin.db?.tables ?? {})
@@ -288,12 +292,12 @@ export async function uninstallPlugin(ctx: ServiceContext, name: string, input: 
     if (pluginTables.length) await tx.execute(sql`truncate ${sql.join(pluginTables.map(table => sql.identifier(getTableName(table))), sql`, `)}`)
     // Its calendars in the scheduling service; their bookings go with them (cascade). Otherwise a reinstall would find
     // those times still taken, with no appointment to cancel.
-    await tx.delete(tables.calendars).where(eq(tables.calendars.source, name))
+    await tx.delete(calendarsTable).where(eq(calendarsTable.source, name))
     // Collections: deleting the main rows deletes their versions, items and translations (cascade).
     for (const collection of plugin.collections ?? []) {
       if (getCollection(collection.slug)) await tx.delete(resolveModel(collection.slug).main.table)
     }
-    await tx.delete(tables.plugins).where(eq(tables.plugins.name, name))
+    await tx.delete(pluginsTable).where(eq(pluginsTable.name, name))
     await recordAudit(tx, ctx, {
       action: 'plugins.uninstall',
       targetType: 'plugin',
@@ -305,14 +309,14 @@ export async function uninstallPlugin(ctx: ServiceContext, name: string, input: 
   })
 }
 
-function summaryOf(row: typeof tables.pluginBackups.$inferSelect): PluginBackupSummary {
+function summaryOf(row: typeof pluginBackups.$inferSelect): PluginBackupSummary {
   return { id: row.id, plugin: row.plugin, version: row.version, rows: row.rows, createdAt: toIso(row.createdAt) }
 }
 
 /** Backups made by uninstalls, newest first. Permission: `plugins.manage`. */
 export async function listPluginBackups(ctx: ServiceContext): Promise<PluginBackupSummary[]> {
   assertCan(ctx.actor, 'plugins.manage')
-  const rows = await ctx.db.select().from(tables.pluginBackups).orderBy(desc(tables.pluginBackups.createdAt))
+  const rows = await ctx.db.select().from(pluginBackups).orderBy(desc(pluginBackups.createdAt))
   return rows.map(summaryOf)
 }
 
@@ -320,7 +324,7 @@ export async function listPluginBackups(ctx: ServiceContext): Promise<PluginBack
 export async function getPluginBackup(ctx: ServiceContext, id: string): Promise<Record<string, unknown>> {
   assertCan(ctx.actor, 'plugins.manage')
   const key = normalizeUuid(id)
-  const [row] = key ? await ctx.db.select().from(tables.pluginBackups).where(eq(tables.pluginBackups.id, key)) : []
+  const [row] = key ? await ctx.db.select().from(pluginBackups).where(eq(pluginBackups.id, key)) : []
   if (!row) throw notFound('Backup not found')
   await recordAudit(ctx.db, ctx, { action: 'plugins.backup.download', targetType: 'plugin', targetId: row.plugin, summary: `Downloaded a backup of the ${row.plugin} plugin` })
   return row.data
@@ -331,7 +335,7 @@ export async function deletePluginBackup(ctx: ServiceContext, id: string): Promi
   assertCan(ctx.actor, 'plugins.manage')
   const key = normalizeUuid(id)
   await ctx.db.transaction(async (tx) => {
-    const [row] = key ? await tx.delete(tables.pluginBackups).where(eq(tables.pluginBackups.id, key)).returning() : []
+    const [row] = key ? await tx.delete(pluginBackups).where(eq(pluginBackups.id, key)).returning() : []
     if (!row) throw notFound('Backup not found')
     await recordAudit(tx, ctx, { action: 'plugins.backup.delete', targetType: 'plugin', targetId: row.plugin, summary: `Deleted a backup of the ${row.plugin} plugin` })
   })
@@ -352,7 +356,7 @@ export async function setPluginEnabled(ctx: ServiceContext, name: string, input:
   // Switching an uploaded plugin on again clears why the sandbox stopped it (decision 0040).
   if (enabled) {
     await switchPlugin(ctx, name, true, undefined, async (tx) => {
-      await tx.update(tables.uploadedPlugins).set({ stoppedReason: null }).where(and(eq(tables.uploadedPlugins.name, name), isNotNull(tables.uploadedPlugins.stoppedReason)))
+      await tx.update(uploadedPlugins).set({ stoppedReason: null }).where(and(eq(uploadedPlugins.name, name), isNotNull(uploadedPlugins.stoppedReason)))
     })
   } else await turnOffPlugin(ctx, name, { blocks: 'hide' })
   return pluginInfo(ctx.db, name)

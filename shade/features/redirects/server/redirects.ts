@@ -2,13 +2,14 @@ import { and, count, desc, eq, ilike, ne, or, sql } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { Paginated } from '../../../platform/common'
 import type { ServiceContext } from '../../../platform/context'
-import { tables, type DbOrTx } from '../../../platform/db'
+import type { DbOrTx } from '../../../platform/db'
 import { conflict, notFound, parseInput, validation } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
 import { likePattern, normalizeUuid, pageOf, toIso } from '../../../platform/service-helpers'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { listPublicPages } from '../../publishing/server/public'
 import { CreateRedirectInput, RedirectListQuery, RedirectPath, type Redirect } from '../shared/redirects'
+import { redirects as redirectsTable } from './redirects.sql'
 
 /*
  * Redirects (decision 0012). Paths are normalised (no trailing slash). There are no chains: whenever a path gets
@@ -16,7 +17,7 @@ import { CreateRedirectInput, RedirectListQuery, RedirectPath, type Redirect } f
  * redirect.
  */
 
-type Row = typeof tables.redirects.$inferSelect
+type Row = typeof redirectsTable.$inferSelect
 
 const toRedirect = (row: Row, live?: Set<string>): Redirect => ({
   id: row.id,
@@ -48,12 +49,12 @@ export async function listRedirects(ctx: ServiceContext, query: z.input<typeof R
   assertCan(ctx.actor, 'redirects.read')
   const parsed = parseInput(RedirectListQuery, query)
   const where = parsed.search
-    ? or(ilike(tables.redirects.fromPath, likePattern(parsed.search)), ilike(tables.redirects.toPath, likePattern(parsed.search)))
+    ? or(ilike(redirectsTable.fromPath, likePattern(parsed.search)), ilike(redirectsTable.toPath, likePattern(parsed.search)))
     : undefined
   const { limit, offset } = pageOf(parsed)
   const [rows, [total]] = await Promise.all([
-    ctx.db.select().from(tables.redirects).where(where).orderBy(desc(tables.redirects.createdAt)).limit(limit).offset(offset),
-    ctx.db.select({ value: count() }).from(tables.redirects).where(where)
+    ctx.db.select().from(redirectsTable).where(where).orderBy(desc(redirectsTable.createdAt)).limit(limit).offset(offset),
+    ctx.db.select({ value: count() }).from(redirectsTable).where(where)
   ])
   const live = rows.length ? await livePaths(ctx) : new Set<string>()
   return { items: rows.map(row => toRedirect(row, live)), total: total?.value ?? 0, page: parsed.page, perPage: parsed.perPage }
@@ -62,7 +63,7 @@ export async function listRedirects(ctx: ServiceContext, query: z.input<typeof R
 /** Every redirect, for the site build (read token, `site.read`). */
 export async function listPublicRedirects(ctx: ServiceContext): Promise<{ from: string, to: string, status: 301 | 302 }[]> {
   assertCan(ctx.actor, 'site.read')
-  const rows = await ctx.db.select().from(tables.redirects).orderBy(tables.redirects.fromPath)
+  const rows = await ctx.db.select().from(redirectsTable).orderBy(redirectsTable.fromPath)
   return rows.map(row => ({ from: row.fromPath, to: row.toPath, status: row.status as 301 | 302 }))
 }
 
@@ -76,24 +77,24 @@ export async function putRedirect(
   input: { from: string, to: string, status: 301 | 302, source: Redirect['source'], note?: string | null }
 ): Promise<Row> {
   if (input.from === input.to) throw validation('Invalid input', [{ path: 'to', message: 'A path cannot redirect to itself' }])
-  const [onward] = await tx.select().from(tables.redirects).where(eq(tables.redirects.fromPath, input.to))
+  const [onward] = await tx.select().from(redirectsTable).where(eq(redirectsTable.fromPath, input.to))
   if (onward?.toPath === input.from) throw conflict(`${input.to} already redirects to ${input.from}`)
   const to = onward ? onward.toPath : input.to
-  const [row] = await tx.insert(tables.redirects)
+  const [row] = await tx.insert(redirectsTable)
     .values({ fromPath: input.from, toPath: to, status: input.status, source: input.source, note: input.note ?? null, createdBy: userIdOf(ctx) })
-    .onConflictDoUpdate({ target: tables.redirects.fromPath, set: { toPath: to, status: input.status, source: input.source, note: input.note ?? null, createdBy: userIdOf(ctx), createdAt: new Date() } })
+    .onConflictDoUpdate({ target: redirectsTable.fromPath, set: { toPath: to, status: input.status, source: input.source, note: input.note ?? null, createdBy: userIdOf(ctx), createdAt: new Date() } })
     .returning()
   // No chains: what pointed at `from` now points where `from` goes. For a plugin being switched off, the old target
   // (its item page) is remembered, so switching it on again can put it back.
-  await tx.update(tables.redirects)
-    .set({ toPath: to, ...(input.source === 'plugin' ? { repointedFrom: sql`coalesce(${tables.redirects.repointedFrom}, ${input.from})` } : {}) })
-    .where(and(eq(tables.redirects.toPath, input.from), ne(tables.redirects.id, row!.id)))
+  await tx.update(redirectsTable)
+    .set({ toPath: to, ...(input.source === 'plugin' ? { repointedFrom: sql`coalesce(${redirectsTable.repointedFrom}, ${input.from})` } : {}) })
+    .where(and(eq(redirectsTable.toPath, input.from), ne(redirectsTable.id, row!.id)))
   return row!
 }
 
 /** A path that is a page again keeps no redirect (inside the caller's transaction). */
 export async function clearRedirect(tx: DbOrTx, path: string): Promise<void> {
-  await tx.delete(tables.redirects).where(eq(tables.redirects.fromPath, path))
+  await tx.delete(redirectsTable).where(eq(redirectsTable.fromPath, path))
 }
 
 /**
@@ -120,7 +121,7 @@ export async function deleteRedirect(ctx: ServiceContext, id: string): Promise<v
   assertCan(ctx.actor, 'redirects.manage')
   const key = normalizeUuid(id)
   const row = await ctx.db.transaction(async (tx) => {
-    const [deleted] = key ? await tx.delete(tables.redirects).where(eq(tables.redirects.id, key)).returning() : []
+    const [deleted] = key ? await tx.delete(redirectsTable).where(eq(redirectsTable.id, key)).returning() : []
     if (!deleted) throw notFound('Redirect not found')
     await recordAudit(tx, ctx, { action: 'redirects.manage', targetType: 'redirect', targetId: deleted.id, summary: `Removed the redirect of ${deleted.fromPath}` })
     return deleted

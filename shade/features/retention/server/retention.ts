@@ -1,11 +1,13 @@
 import { lt } from 'drizzle-orm'
 import type { ServiceContext } from '../../../platform/context'
-import { tables, type DbOrTx } from '../../../platform/db'
+import type { DbOrTx } from '../../../platform/db'
 import { parseInput, validation } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
 import { recordAudit } from '../../audit/server/audit'
 import { readServiceSettings, writeServiceSettings } from '../../services/server/settings'
 import { UpdateRetentionInput, type RetentionOverview } from '../shared/retention'
+import { idempotencyKeys, rateLimits } from '../../../platform/protection/protection.sql'
+import { auditLog } from '../../audit/server'
 
 /*
  * Retention (decision 0026). Every kind of personal data has a period; a job deletes what is older (`purgeExpired`,
@@ -185,7 +187,7 @@ registerRetention({
   label: 'retention.kinds.auditLog',
   defaultDays: 730,
   minDays: 180,
-  purge: async (db, before) => (await db.delete(tables.auditLog).where(lt(tables.auditLog.createdAt, before)).returning({ id: tables.auditLog.id })).length
+  purge: async (db, before) => (await db.delete(auditLog).where(lt(auditLog.createdAt, before)).returning({ id: auditLog.id })).length
 })
 
 // Request counters and stored checkout answers (request protection): only useful for minutes, kept for a day.
@@ -197,8 +199,8 @@ registerRetention({
   minDays: 1,
   fixed: true,
   purge: async (db, before) => {
-    const windows = await db.delete(tables.rateLimits).where(lt(tables.rateLimits.windowStart, before)).returning({ key: tables.rateLimits.key })
-    const keys = await db.delete(tables.idempotencyKeys).where(lt(tables.idempotencyKeys.createdAt, before)).returning({ key: tables.idempotencyKeys.key })
+    const windows = await db.delete(rateLimits).where(lt(rateLimits.windowStart, before)).returning({ key: rateLimits.key })
+    const keys = await db.delete(idempotencyKeys).where(lt(idempotencyKeys.createdAt, before)).returning({ key: idempotencyKeys.key })
     return windows.length + keys.length
   }
 })

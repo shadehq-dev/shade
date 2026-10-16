@@ -1,6 +1,6 @@
 import { desc, eq } from 'drizzle-orm'
 import type { ServiceContext } from '../../../platform/context'
-import { tables, type DbOrTx } from '../../../platform/db'
+import type { DbOrTx } from '../../../platform/db'
 import { forbidden, fromZodError, notFound, unauthorized, validation } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
 import { satisfiesVersion } from '../../../platform/plugins/compat'
@@ -12,6 +12,8 @@ import { ADMIN_STYLE_PATH, adminModulePath, type PluginPackageAdmin, type Plugin
 import { PluginPackageFile, SHARED_MODULES, type InstalledPluginPackage } from '../shared/packages'
 import { refreshPluginSwitch } from './plugins'
 import { signatureOf, type TrustedPluginKey } from './signatures'
+import { instanceRestarts, pluginPackages } from './packages.sql'
+import { plugins as pluginsTable } from './plugins.sql'
 
 /*
  * Plugin packages installed with full access (decision 0044): a package signed by a trusted key is stored here and
@@ -85,7 +87,7 @@ async function summaryOf(db: DbOrTx, pkg: PluginPackageFile, signedBy: string): 
   if (isUploadedPlugin(pkg.name)) {
     throw validation('Invalid input', [{ path: 'name', message: `An uploaded ${pkg.name} plugin is installed; remove it first` }])
   }
-  const [installed] = await db.select({ version: tables.pluginPackages.version }).from(tables.pluginPackages).where(eq(tables.pluginPackages.name, pkg.name))
+  const [installed] = await db.select({ version: pluginPackages.version }).from(pluginPackages).where(eq(pluginPackages.name, pkg.name))
   const builtIn = catalogPlugins().some(plugin => plugin.name === pkg.name)
   return {
     name: pkg.name,
@@ -115,8 +117,8 @@ export async function installPluginPackage(ctx: ServiceContext, file: unknown): 
   const summary = await summaryOf(ctx.db, pkg, signedBy)
   await ctx.db.transaction(async (tx) => {
     const values = { version: pkg.version, package: file as Record<string, unknown>, signedBy, installedBy: userIdOf(ctx) }
-    await tx.insert(tables.pluginPackages).values({ name: pkg.name, ...values })
-      .onConflictDoUpdate({ target: tables.pluginPackages.name, set: { ...values, updatedAt: new Date() } })
+    await tx.insert(pluginPackages).values({ name: pkg.name, ...values })
+      .onConflictDoUpdate({ target: pluginPackages.name, set: { ...values, updatedAt: new Date() } })
     await recordAudit(tx, ctx, {
       action: 'plugins.install',
       targetType: 'plugin',
@@ -138,9 +140,9 @@ export async function installPluginPackage(ctx: ServiceContext, file: unknown): 
 export async function removePluginPackage(ctx: ServiceContext, name: string): Promise<void> {
   assertCan(ctx.actor, 'plugins.manage')
   await ctx.db.transaction(async (tx) => {
-    const [removed] = await tx.delete(tables.pluginPackages).where(eq(tables.pluginPackages.name, name)).returning()
+    const [removed] = await tx.delete(pluginPackages).where(eq(pluginPackages.name, name)).returning()
     if (!removed) throw notFound('Package not found')
-    await tx.update(tables.plugins).set({ enabled: false }).where(eq(tables.plugins.name, name))
+    await tx.update(pluginsTable).set({ enabled: false }).where(eq(pluginsTable.name, name))
     await recordAudit(tx, ctx, { action: 'plugins.remove', targetType: 'plugin', targetId: name, summary: `Removed the ${name} package ${removed.version}`, meta: { version: removed.version } })
   })
   await refreshPluginSwitch(ctx.db)
@@ -152,7 +154,7 @@ export async function removePluginPackage(ctx: ServiceContext, name: string): Pr
  */
 export async function listPluginPackages(ctx: ServiceContext, loaded: Readonly<Record<string, string>>): Promise<{ packages: InstalledPluginPackage[], restartPending: boolean }> {
   assertCan(ctx.actor, 'plugins.read')
-  const rows = await ctx.db.select().from(tables.pluginPackages).orderBy(tables.pluginPackages.name)
+  const rows = await ctx.db.select().from(pluginPackages).orderBy(pluginPackages.name)
   const packages = rows.map(row => ({
     name: row.name,
     version: row.version,
@@ -170,7 +172,7 @@ export async function listPluginPackages(ctx: ServiceContext, loaded: Readonly<R
 export async function requestRestart(ctx: ServiceContext): Promise<{ requestedAt: string }> {
   assertCan(ctx.actor, 'plugins.manage')
   const row = await ctx.db.transaction(async (tx) => {
-    const [created] = await tx.insert(tables.instanceRestarts).values({ requestedBy: userIdOf(ctx) }).returning()
+    const [created] = await tx.insert(instanceRestarts).values({ requestedBy: userIdOf(ctx) }).returning()
     await recordAudit(tx, ctx, { action: 'plugins.restart', targetType: 'plugin', summary: 'Asked the API to restart, for installed plugin packages' })
     return created!
   })
@@ -179,7 +181,7 @@ export async function requestRestart(ctx: ServiceContext): Promise<{ requestedAt
 
 /** When the latest restart was asked for, or null. No permission check: read by every process. */
 export async function latestRestartRequest(db: DbOrTx): Promise<Date | null> {
-  const [row] = await db.select({ at: tables.instanceRestarts.requestedAt }).from(tables.instanceRestarts).orderBy(desc(tables.instanceRestarts.requestedAt)).limit(1)
+  const [row] = await db.select({ at: instanceRestarts.requestedAt }).from(instanceRestarts).orderBy(desc(instanceRestarts.requestedAt)).limit(1)
   return row?.at ?? null
 }
 
@@ -188,7 +190,7 @@ export async function latestRestartRequest(db: DbOrTx): Promise<Date | null> {
  * trusted keys; the others are left out with the reason, so the API can say why. No permission check: start-up.
  */
 export async function pluginPackagesForStart(db: DbOrTx, trusted: readonly TrustedPluginKey[]): Promise<{ packages: PluginPackageFile[], skipped: { name: string, reason: string }[] }> {
-  const rows = await db.select().from(tables.pluginPackages).orderBy(tables.pluginPackages.name)
+  const rows = await db.select().from(pluginPackages).orderBy(pluginPackages.name)
   const packages: PluginPackageFile[] = []
   const skipped: { name: string, reason: string }[] = []
   for (const row of rows) {

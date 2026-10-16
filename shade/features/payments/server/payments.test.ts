@@ -1,4 +1,5 @@
 // Every feature's plugin slot, as the API loads them (decision 0048).
+import * as tables from '../../../exports/tables'
 import '../../../exports/plugin-slots'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../platform/context'
@@ -83,7 +84,7 @@ describe.skipIf(!TEST_DATABASE_URL)('payments', () => {
 
     const view = await updatePaymentSettings(context(), { provider: 'mollie', mollieApiKey: 'test_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' })
     expect(view).toEqual({ settings: { provider: 'mollie' }, secrets: { mollieApiKey: true }, mode: 'test', configured: true, needKey: 0 })
-    expect(JSON.stringify(await test.db.query.serviceSettings.findMany())).not.toContain('test_aaaa')
+    expect(JSON.stringify(await test.db.select().from(tables.serviceSettings))).not.toContain('test_aaaa')
     // Saving without a key keeps it.
     expect((await updatePaymentSettings(context(), { provider: 'mollie' })).mode).toBe('test')
     expect((await getPaymentSettings(context())).configured).toBe(true)

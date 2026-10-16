@@ -6,7 +6,7 @@ import { noopHooks } from '../../../platform/hooks'
 import { registerCollectionActions, resetPermissions } from '../../../platform/permissions'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { builtinCollections, clearCollections, registerCollections } from '../../entries/shared'
-import { tables } from '../../../platform/db'
+import * as tables from '../../../exports/tables'
 import { createPage, deletePage, publishPage, unpublishPage, updatePageMeta } from '../../pages/server/pages'
 import { createRedirect, deleteRedirect, listPublicRedirects, listRedirects } from './redirects'
 // Moved addresses redirect through the moved-address check, which listens to entries (loaded by the API's core entry).

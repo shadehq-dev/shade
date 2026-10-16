@@ -2,7 +2,7 @@ import { and, count, desc, eq, inArray, lt, or, sql, type SQL } from 'drizzle-or
 import type * as z from 'zod'
 import type { Paginated } from '../../../platform/common'
 import type { ServiceContext } from '../../../platform/context'
-import { tables, type DbOrTx } from '../../../platform/db'
+import type { DbOrTx } from '../../../platform/db'
 import { conflict, notFound, parseInput, validation } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
 import { isPluginOn } from '../../../platform/plugins/switch'
@@ -15,6 +15,7 @@ import type { PaymentProvider } from './providers/types'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
 import './kept-data'
 import { neededBy, registerService } from '../../services/server'
+import { payments as paymentsTable } from './payments.sql'
 
 /*
  * The payments service (decisions 0006, 0012). Plugins call `createCheckout` and send the visitor to the
@@ -24,7 +25,7 @@ import { neededBy, registerService } from '../../services/server'
 
 const SERVICE = 'payments'
 
-type Row = typeof tables.payments.$inferSelect
+type Row = typeof paymentsTable.$inferSelect
 
 /** What a plugin does when one of its payments changes: mark an order paid, release stock. Errors make the
  * provider retry the webhook. */
@@ -68,9 +69,9 @@ async function stored(db: DbOrTx): Promise<PaymentSettingsView> {
   const { settings, secrets } = await readServiceSettings(db, SERVICE)
   const parsed = PaymentSettings.safeParse(settings)
   const mode = secrets.mollieApiKey && (settings.mode === 'live' || settings.mode === 'test') ? settings.mode : null
-  const [needKey] = await db.select({ value: count() }).from(tables.payments).where(or(
-    inArray(tables.payments.status, ['open', 'pending']),
-    and(eq(tables.payments.status, 'paid'), lt(tables.payments.refundedCents, tables.payments.amountCents))
+  const [needKey] = await db.select({ value: count() }).from(paymentsTable).where(or(
+    inArray(paymentsTable.status, ['open', 'pending']),
+    and(eq(paymentsTable.status, 'paid'), lt(paymentsTable.refundedCents, paymentsTable.amountCents))
   ))
   return { settings: parsed.success ? parsed.data : null, secrets: { mollieApiKey: !!secrets.mollieApiKey }, mode, configured: parsed.success && !!secrets.mollieApiKey, needKey: needKey?.value ?? 0 }
 }
@@ -130,15 +131,15 @@ export async function createCheckout(ctx: ServiceContext, input: z.input<typeof 
   const parsed = parseInput(CheckoutInput, input)
   const provider = await providerFor(ctx)
   if (!ctx.publicUrl) throw conflict('Payments need the CMS\'s public address (PUBLIC_URL)')
-  const [existing] = await ctx.db.select().from(tables.payments)
-    .where(and(eq(tables.payments.source, parsed.source), eq(tables.payments.idempotencyKey, parsed.idempotencyKey)))
+  const [existing] = await ctx.db.select().from(paymentsTable)
+    .where(and(eq(paymentsTable.source, parsed.source), eq(paymentsTable.idempotencyKey, parsed.idempotencyKey)))
   if (existing?.checkoutUrl) return { paymentId: existing.id, checkoutUrl: existing.checkoutUrl }
 
   // Two requests with the same key at once: one insert wins, the other takes its row. Both go on to Mollie with the
   // same idempotency key, so Mollie makes one payment.
   const [inserted] = existing
     ? [existing]
-    : await ctx.db.insert(tables.payments).values({
+    : await ctx.db.insert(paymentsTable).values({
         source: parsed.source,
         reference: parsed.reference,
         amountCents: parsed.amountCents,
@@ -147,8 +148,8 @@ export async function createCheckout(ctx: ServiceContext, input: z.input<typeof 
         mode: provider.mode,
         idempotencyKey: parsed.idempotencyKey
       }).onConflictDoNothing().returning()
-  const row = inserted ?? (await ctx.db.select().from(tables.payments)
-    .where(and(eq(tables.payments.source, parsed.source), eq(tables.payments.idempotencyKey, parsed.idempotencyKey))))[0]!
+  const row = inserted ?? (await ctx.db.select().from(paymentsTable)
+    .where(and(eq(paymentsTable.source, parsed.source), eq(paymentsTable.idempotencyKey, parsed.idempotencyKey))))[0]!
   try {
     const created = await provider.createPayment({
       paymentId: row.id,
@@ -160,10 +161,10 @@ export async function createCheckout(ctx: ServiceContext, input: z.input<typeof 
       ...(parsed.locale ? { locale: parsed.locale } : {}),
       idempotencyKey: `${parsed.source}:${parsed.idempotencyKey}`
     })
-    await ctx.db.update(tables.payments).set({ providerPaymentId: created.providerPaymentId, checkoutUrl: created.checkoutUrl, status: 'open' }).where(eq(tables.payments.id, row.id))
+    await ctx.db.update(paymentsTable).set({ providerPaymentId: created.providerPaymentId, checkoutUrl: created.checkoutUrl, status: 'open' }).where(eq(paymentsTable.id, row.id))
     return { paymentId: row.id, checkoutUrl: created.checkoutUrl }
   } catch (error) {
-    await ctx.db.update(tables.payments).set({ status: 'failed' }).where(eq(tables.payments.id, row.id))
+    await ctx.db.update(paymentsTable).set({ status: 'failed' }).where(eq(paymentsTable.id, row.id))
     throw conflict(`The payment could not be started: ${error instanceof Error ? error.message : String(error)}`)
   }
 }
@@ -182,16 +183,16 @@ export async function handlePaymentWebhook(ctx: ServiceContext, request: { rawBo
   const provider = await providerFor(ctx)
   const parsed = provider.parseWebhook(request)
   if (!parsed) throw validation('Invalid webhook', [])
-  const [row] = await ctx.db.select().from(tables.payments).where(eq(tables.payments.providerPaymentId, parsed.providerPaymentId))
+  const [row] = await ctx.db.select().from(paymentsTable).where(eq(paymentsTable.providerPaymentId, parsed.providerPaymentId))
   if (!row) return
 
   const remote = await provider.getPayment(parsed.providerPaymentId)
   const mismatch = remote.status === 'paid' && (remote.amountCents !== row.amountCents || remote.currency !== row.currency)
   const status: PaymentStatus = mismatch ? 'failed' : remote.status
   const refunded = Math.max(row.refundedCents, Math.min(remote.refundedCents ?? 0, row.amountCents))
-  const [updated] = await ctx.db.update(tables.payments)
+  const [updated] = await ctx.db.update(paymentsTable)
     .set({ status, refundedCents: refunded, ...(status === 'paid' && !row.paidAt ? { paidAt: new Date() } : {}) })
-    .where(eq(tables.payments.id, row.id))
+    .where(eq(paymentsTable.id, row.id))
     .returning()
   if (mismatch) console.warn(`[payments] ${row.id}: paid ${remote.amountCents} ${remote.currency}, expected ${row.amountCents} ${row.currency}; marked failed`)
 
@@ -199,7 +200,7 @@ export async function handlePaymentWebhook(ctx: ServiceContext, request: { rawBo
   const handler = handlers.get(row.source)
   if (!handler || !isPluginOn(row.source)) return
   await handler(ctx, toPayment(updated!))
-  await ctx.db.update(tables.payments).set({ handledStatus: status }).where(eq(tables.payments.id, row.id))
+  await ctx.db.update(paymentsTable).set({ handledStatus: status }).where(eq(paymentsTable.id, row.id))
 }
 
 /**
@@ -210,13 +211,13 @@ export async function handlePaymentWebhook(ctx: ServiceContext, request: { rawBo
 export async function deliverMissedPaymentStatuses(ctx: ServiceContext, source: string): Promise<number> {
   const handler = handlers.get(source)
   if (!handler || !isPluginOn(source)) return 0
-  const due = await ctx.db.select().from(tables.payments)
-    .where(and(eq(tables.payments.source, source), sql`${tables.payments.handledStatus} is distinct from ${tables.payments.status}`))
+  const due = await ctx.db.select().from(paymentsTable)
+    .where(and(eq(paymentsTable.source, source), sql`${paymentsTable.handledStatus} is distinct from ${paymentsTable.status}`))
   let delivered = 0
   for (const row of due) {
     try {
       await handler(ctx, toPayment(row))
-      await ctx.db.update(tables.payments).set({ handledStatus: row.status }).where(eq(tables.payments.id, row.id))
+      await ctx.db.update(paymentsTable).set({ handledStatus: row.status }).where(eq(paymentsTable.id, row.id))
       delivered++
     } catch (error) {
       console.error(`[payments] the ${row.status} status of payment ${row.id} could not be passed to ${source}`, error)
@@ -232,13 +233,13 @@ export async function listPayments(ctx: ServiceContext, query: z.input<typeof Pa
   assertCan(ctx.actor, 'settings.read')
   const parsed = parseInput(PaymentListQuery, query)
   const conditions: SQL[] = []
-  if (parsed.status) conditions.push(eq(tables.payments.status, parsed.status))
-  if (parsed.source) conditions.push(eq(tables.payments.source, parsed.source))
+  if (parsed.status) conditions.push(eq(paymentsTable.status, parsed.status))
+  if (parsed.source) conditions.push(eq(paymentsTable.source, parsed.source))
   const where = and(...conditions)
   const { limit, offset } = pageOf(parsed)
   const [rows, [total]] = await Promise.all([
-    ctx.db.select().from(tables.payments).where(where).orderBy(desc(tables.payments.createdAt), desc(tables.payments.id)).limit(limit).offset(offset),
-    ctx.db.select({ value: count() }).from(tables.payments).where(where)
+    ctx.db.select().from(paymentsTable).where(where).orderBy(desc(paymentsTable.createdAt), desc(paymentsTable.id)).limit(limit).offset(offset),
+    ctx.db.select({ value: count() }).from(paymentsTable).where(where)
   ])
   return { items: rows.map(toPayment), total: total?.value ?? 0, page: parsed.page, perPage: parsed.perPage }
 }
@@ -246,7 +247,7 @@ export async function listPayments(ctx: ServiceContext, query: z.input<typeof Pa
 /** One payment, for its plugin. No permission check (plugins check their own). NOT_FOUND. */
 export async function getPaymentById(ctx: ServiceContext, id: string): Promise<Payment> {
   const key = normalizeUuid(id)
-  const [row] = key ? await ctx.db.select().from(tables.payments).where(eq(tables.payments.id, key)) : []
+  const [row] = key ? await ctx.db.select().from(paymentsTable).where(eq(paymentsTable.id, key)) : []
   if (!row) throw notFound('Payment not found')
   return toPayment(row)
 }
@@ -265,7 +266,7 @@ export async function cancelPayment(ctx: ServiceContext, id: string): Promise<bo
   try {
     const { status } = await provider.cancel(payment.providerPaymentId)
     if (status !== 'canceled') return false
-    await ctx.db.update(tables.payments).set({ status: 'canceled' }).where(and(eq(tables.payments.id, payment.id), inArray(tables.payments.status, ['open', 'pending'])))
+    await ctx.db.update(paymentsTable).set({ status: 'canceled' }).where(and(eq(paymentsTable.id, payment.id), inArray(paymentsTable.status, ['open', 'pending'])))
     return true
   } catch (error) {
     console.warn(`[payments] payment ${payment.id} could not be cancelled at the provider`, error instanceof Error ? error.message : error)
@@ -287,17 +288,17 @@ export async function refundPayment(ctx: ServiceContext, id: string, input: z.in
   if (!key) throw notFound('Payment not found')
   // A refusal is thrown after the transaction, so a refund taken over from Mollie is kept even then.
   const refused = await ctx.db.transaction(async (tx) => {
-    const [payment] = await tx.select().from(tables.payments).where(eq(tables.payments.id, key)).for('update')
+    const [payment] = await tx.select().from(paymentsTable).where(eq(paymentsTable.id, key)).for('update')
     if (!payment) throw notFound('Payment not found')
     if (payment.status !== 'paid' || !payment.providerPaymentId) throw conflict('Only paid payments can be refunded')
     const provider = await providerFor(ctx)
     const remote = await provider.getPayment(payment.providerPaymentId)
     const refunded = Math.max(payment.refundedCents, Math.min(remote.refundedCents ?? 0, payment.amountCents))
-    if (refunded !== payment.refundedCents) await tx.update(tables.payments).set({ refundedCents: refunded }).where(eq(tables.payments.id, key))
+    if (refunded !== payment.refundedCents) await tx.update(paymentsTable).set({ refundedCents: refunded }).where(eq(paymentsTable.id, key))
     const left = payment.amountCents - refunded
     if (amountCents > left) return left
     await provider.refund(payment.providerPaymentId, amountCents, reason)
-    await tx.update(tables.payments).set({ refundedCents: refunded + amountCents }).where(eq(tables.payments.id, key))
+    await tx.update(paymentsTable).set({ refundedCents: refunded + amountCents }).where(eq(paymentsTable.id, key))
     await recordAudit(tx, ctx, { action: 'payments.refund', targetType: 'payment', targetId: key, summary: `Refunded ${amountCents} cents of "${payment.description}"` })
     return null
   })

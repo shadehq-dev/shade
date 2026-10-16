@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { and, asc, count, desc, eq, gte, lt, ne, sql } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { ServiceContext } from '../../../platform/context'
-import { tables, type DbOrTx } from '../../../platform/db'
+import type { DbOrTx } from '../../../platform/db'
 import { conflict, notFound, parseInput } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
@@ -13,6 +13,8 @@ import { AnalyticsHit, AnalyticsQuery, AnalyticsSettings, CreateAnalyticsSiteInp
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
 import './kept-data'
 import { registerService } from '../../services/server'
+import { publicPaths } from '../../redirects/server'
+import { analyticsDaily, analyticsReferrers, analyticsSeen, analyticsSites } from './analytics.sql'
 
 /*
  * Site analytics (decision 0012). The site's script reports a page view (`recordHit`, public); editors read the
@@ -67,7 +69,7 @@ export async function recordHit(ctx: ServiceContext, input: z.input<typeof Analy
   let site = ''
   let ownHost: string
   if (hit.site) {
-    const [registered] = await ctx.db.select().from(tables.analyticsSites).where(eq(tables.analyticsSites.key, hit.site))
+    const [registered] = await ctx.db.select().from(analyticsSites).where(eq(analyticsSites.key, hit.site))
     if (!registered || !client.origin || client.origin !== registered.origin) return
     site = registered.id
     ownHost = new URL(registered.origin).hostname.toLowerCase()
@@ -76,7 +78,7 @@ export async function recordHit(ctx: ServiceContext, input: z.input<typeof Analy
     if (!await isAnalyticsOn(ctx.db)) return
     // Only addresses the site has (its published pages and item pages, `public_paths`): scripted hits cannot add
     // made-up paths. Until the first publish fills that list, every path counts.
-    const [paths] = await ctx.db.select({ total: count(), known: count(sql`case when ${tables.publicPaths.path} = ${path} then 1 end`) }).from(tables.publicPaths)
+    const [paths] = await ctx.db.select({ total: count(), known: count(sql`case when ${publicPaths.path} = ${path} then 1 end`) }).from(publicPaths)
     if (paths && paths.total > 0 && paths.known === 0) return
     ownHost = new URL(settings.siteUrl).hostname.toLowerCase()
   }
@@ -92,22 +94,22 @@ export async function recordHit(ctx: ServiceContext, input: z.input<typeof Analy
   }
 
   await ctx.db.transaction(async (tx) => {
-    const seen = async (scope: string) => (await tx.insert(tables.analyticsSeen).values({ site, day, hash, path: scope }).onConflictDoNothing().returning()).length > 0
+    const seen = async (scope: string) => (await tx.insert(analyticsSeen).values({ site, day, hash, path: scope }).onConflictDoNothing().returning()).length > 0
     for (const scope of ['', path]) {
       const isNew = await seen(scope)
-      await tx.insert(tables.analyticsDaily).values({ site, day, path: scope, views: 1, visitors: isNew ? 1 : 0 })
+      await tx.insert(analyticsDaily).values({ site, day, path: scope, views: 1, visitors: isNew ? 1 : 0 })
         .onConflictDoUpdate({
-          target: [tables.analyticsDaily.site, tables.analyticsDaily.day, tables.analyticsDaily.path],
-          set: { views: sql`${tables.analyticsDaily.views} + 1`, visitors: sql`${tables.analyticsDaily.visitors} + ${isNew ? 1 : 0}` }
+          target: [analyticsDaily.site, analyticsDaily.day, analyticsDaily.path],
+          set: { views: sql`${analyticsDaily.views} + 1`, visitors: sql`${analyticsDaily.visitors} + ${isNew ? 1 : 0}` }
         })
     }
     if (referrer) {
-      await tx.insert(tables.analyticsReferrers).values({ site, day, host: referrer, views: 1 })
-        .onConflictDoUpdate({ target: [tables.analyticsReferrers.site, tables.analyticsReferrers.day, tables.analyticsReferrers.host], set: { views: sql`${tables.analyticsReferrers.views} + 1` } })
+      await tx.insert(analyticsReferrers).values({ site, day, host: referrer, views: 1 })
+        .onConflictDoUpdate({ target: [analyticsReferrers.site, analyticsReferrers.day, analyticsReferrers.host], set: { views: sql`${analyticsReferrers.views} + 1` } })
     }
-    if (site) await tx.update(tables.analyticsSites).set({ lastHitAt: now }).where(eq(tables.analyticsSites.id, site))
+    if (site) await tx.update(analyticsSites).set({ lastHitAt: now }).where(eq(analyticsSites.id, site))
     // Yesterday's hashes are no longer needed: a visitor is only recognised within one day.
-    await tx.delete(tables.analyticsSeen).where(lt(tables.analyticsSeen.day, day))
+    await tx.delete(analyticsSeen).where(lt(analyticsSeen.day, day))
   })
 }
 
@@ -118,25 +120,25 @@ export async function recordHit(ctx: ServiceContext, input: z.input<typeof Analy
 export async function getAnalytics(ctx: ServiceContext, query: z.input<typeof AnalyticsQuery>, now = new Date()): Promise<AnalyticsReport> {
   assertCan(ctx.actor, 'site.read')
   const { days, site: siteId } = parseInput(AnalyticsQuery, query)
-  const [registered] = siteId ? await ctx.db.select().from(tables.analyticsSites).where(eq(tables.analyticsSites.id, siteId)) : []
+  const [registered] = siteId ? await ctx.db.select().from(analyticsSites).where(eq(analyticsSites.id, siteId)) : []
   if (siteId && !registered) throw notFound('Site not found')
   const site = registered?.id ?? ''
   const today = localParts(now, (await readSiteSettings(ctx.db)).timeZone).date
   const from = addDays(today, -(days - 1))
-  const inPeriod = and(eq(tables.analyticsDaily.site, site), gte(tables.analyticsDaily.day, from))
+  const inPeriod = and(eq(analyticsDaily.site, site), gte(analyticsDaily.day, from))
 
   const [totals, pages, referrers] = await Promise.all([
-    ctx.db.select({ day: tables.analyticsDaily.day, views: tables.analyticsDaily.views, visitors: tables.analyticsDaily.visitors })
-      .from(tables.analyticsDaily).where(and(inPeriod, eq(tables.analyticsDaily.path, ''))),
+    ctx.db.select({ day: analyticsDaily.day, views: analyticsDaily.views, visitors: analyticsDaily.visitors })
+      .from(analyticsDaily).where(and(inPeriod, eq(analyticsDaily.path, ''))),
     ctx.db.select({
-      path: tables.analyticsDaily.path,
-      views: sql<number>`sum(${tables.analyticsDaily.views})::int`,
-      visitors: sql<number>`sum(${tables.analyticsDaily.visitors})::int`
-    }).from(tables.analyticsDaily).where(and(inPeriod, ne(tables.analyticsDaily.path, '')))
-      .groupBy(tables.analyticsDaily.path).orderBy(desc(sql`sum(${tables.analyticsDaily.views})`)).limit(20),
-    ctx.db.select({ host: tables.analyticsReferrers.host, views: sql<number>`sum(${tables.analyticsReferrers.views})::int` })
-      .from(tables.analyticsReferrers).where(and(eq(tables.analyticsReferrers.site, site), gte(tables.analyticsReferrers.day, from)))
-      .groupBy(tables.analyticsReferrers.host).orderBy(desc(sql`sum(${tables.analyticsReferrers.views})`)).limit(10)
+      path: analyticsDaily.path,
+      views: sql<number>`sum(${analyticsDaily.views})::int`,
+      visitors: sql<number>`sum(${analyticsDaily.visitors})::int`
+    }).from(analyticsDaily).where(and(inPeriod, ne(analyticsDaily.path, '')))
+      .groupBy(analyticsDaily.path).orderBy(desc(sql`sum(${analyticsDaily.views})`)).limit(20),
+    ctx.db.select({ host: analyticsReferrers.host, views: sql<number>`sum(${analyticsReferrers.views})::int` })
+      .from(analyticsReferrers).where(and(eq(analyticsReferrers.site, site), gte(analyticsReferrers.day, from)))
+      .groupBy(analyticsReferrers.host).orderBy(desc(sql`sum(${analyticsReferrers.views})`)).limit(10)
   ])
 
   const byDay = new Map(totals.map(row => [row.day, row]))
@@ -159,7 +161,7 @@ export async function getAnalytics(ctx: ServiceContext, query: z.input<typeof An
 
 // ── Other sites (decision 0041) ─────────────────────────────────────────────────────────────────────────────
 
-type SiteRow = typeof tables.analyticsSites.$inferSelect
+type SiteRow = typeof analyticsSites.$inferSelect
 
 function siteOf(row: SiteRow, publicUrl: string | undefined): AnalyticsSite {
   const script = `${(publicUrl ?? '').replace(/\/+$/, '')}/api/v1/visitor/analytics/script.js`
@@ -177,7 +179,7 @@ function siteOf(row: SiteRow, publicUrl: string | undefined): AnalyticsSite {
 /** The sites whose page views SHADE counts besides its own. Permission `site.read`. */
 export async function listAnalyticsSites(ctx: ServiceContext): Promise<AnalyticsSite[]> {
   assertCan(ctx.actor, 'site.read')
-  const rows = await ctx.db.select().from(tables.analyticsSites).orderBy(asc(tables.analyticsSites.name))
+  const rows = await ctx.db.select().from(analyticsSites).orderBy(asc(analyticsSites.name))
   return rows.map(row => siteOf(row, ctx.publicUrl))
 }
 
@@ -189,10 +191,10 @@ export async function createAnalyticsSite(ctx: ServiceContext, input: z.input<ty
   assertCan(ctx.actor, 'settings.update')
   const { name, address } = parseInput(CreateAnalyticsSiteInput, input)
   const origin = new URL(address).origin
-  const [taken] = await ctx.db.select({ id: tables.analyticsSites.id }).from(tables.analyticsSites).where(eq(tables.analyticsSites.origin, origin))
+  const [taken] = await ctx.db.select({ id: analyticsSites.id }).from(analyticsSites).where(eq(analyticsSites.origin, origin))
   if (taken) throw conflict('This site is counted already')
   const row = await ctx.db.transaction(async (tx) => {
-    const [created] = await tx.insert(tables.analyticsSites).values({ name, origin, key: `site_${randomBytes(12).toString('base64url')}`, createdBy: ctx.actor && ctx.actor.id !== SYSTEM_ACTOR_ID ? ctx.actor.id : null }).returning()
+    const [created] = await tx.insert(analyticsSites).values({ name, origin, key: `site_${randomBytes(12).toString('base64url')}`, createdBy: ctx.actor && ctx.actor.id !== SYSTEM_ACTOR_ID ? ctx.actor.id : null }).returning()
     await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'analytics_site', targetId: created!.id, summary: `Started counting page views of ${name} (${origin})` })
     return created!
   })
@@ -203,9 +205,9 @@ export async function createAnalyticsSite(ctx: ServiceContext, input: z.input<ty
 export async function deleteAnalyticsSite(ctx: ServiceContext, id: string): Promise<void> {
   assertCan(ctx.actor, 'settings.update')
   await ctx.db.transaction(async (tx) => {
-    const [deleted] = await tx.delete(tables.analyticsSites).where(eq(tables.analyticsSites.id, id)).returning()
+    const [deleted] = await tx.delete(analyticsSites).where(eq(analyticsSites.id, id)).returning()
     if (!deleted) throw notFound('Site not found')
-    for (const table of [tables.analyticsDaily, tables.analyticsSeen, tables.analyticsReferrers]) await tx.delete(table).where(eq(table.site, id))
+    for (const table of [analyticsDaily, analyticsSeen, analyticsReferrers]) await tx.delete(table).where(eq(table.site, id))
     await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'analytics_site', targetId: id, summary: `Stopped counting page views of ${deleted.name} and deleted its counts` })
   })
 }

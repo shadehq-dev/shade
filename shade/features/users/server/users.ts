@@ -1,4 +1,4 @@
-import { tables, type DbOrTx } from '../../../platform/db'
+import type { DbOrTx } from '../../../platform/db'
 import { AdminLocale, ChangePasswordInput, UpdateOwnProfileInput, CreateApiTokenInput, SetOwnLocaleInput, CreateUserInput, LoginInput, PasswordConfirmInput, TwoFactorCodeInput, UpdateUserInput, UserListQuery, type Actor, type ApiToken, type ApiTokenScope, type CreatedApiToken, type LoginResponse, type TwoFactorSetup, type User } from '../shared/auth'
 import type { Paginated } from '../../../platform/common'
 import { APIError } from 'better-auth/api'
@@ -17,6 +17,7 @@ import { credential, setPasswordOf } from './passwords'
 import { getCollection } from '../../entries/shared'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
 import './kept-data'
+import { apiTokens, authAccounts, authSessions, authTwoFactors, customRoles, users as usersTable } from './users.sql'
 
 /** API tokens record `last_used_at` at most this often. */
 const TOKEN_TOUCH_INTERVAL_MS = 60_000
@@ -31,34 +32,34 @@ export interface AuthResult<T> {
 const invalidLogin = () => unauthorized('Invalid email or password')
 const duplicateEmail = () => conflict('A user with this email already exists')
 
-type UserRow = typeof tables.users.$inferSelect
+type UserRow = typeof usersTable.$inferSelect
 
 /** The columns of a user the API returns. */
 const publicUserColumns = {
-  id: tables.users.id,
-  email: tables.users.email,
-  name: tables.users.name,
-  role: tables.users.role,
-  customRole: tables.users.customRole,
-  active: tables.users.active,
-  twoFactorEnabled: tables.users.twoFactorEnabled,
-  lastLoginAt: tables.users.lastLoginAt,
-  locale: tables.users.locale,
-  createdAt: tables.users.createdAt,
-  updatedAt: tables.users.updatedAt
+  id: usersTable.id,
+  email: usersTable.email,
+  name: usersTable.name,
+  role: usersTable.role,
+  customRole: usersTable.customRole,
+  active: usersTable.active,
+  twoFactorEnabled: usersTable.twoFactorEnabled,
+  lastLoginAt: usersTable.lastLoginAt,
+  locale: usersTable.locale,
+  createdAt: usersTable.createdAt,
+  updatedAt: usersTable.updatedAt
 }
 
 /** Every API token column except the hash. */
 const publicTokenColumns = {
-  id: tables.apiTokens.id,
-  userId: tables.apiTokens.userId,
-  name: tables.apiTokens.name,
-  prefix: tables.apiTokens.prefix,
-  scope: tables.apiTokens.scope,
-  grants: tables.apiTokens.grants,
-  lastUsedAt: tables.apiTokens.lastUsedAt,
-  expiresAt: tables.apiTokens.expiresAt,
-  createdAt: tables.apiTokens.createdAt
+  id: apiTokens.id,
+  userId: apiTokens.userId,
+  name: apiTokens.name,
+  prefix: apiTokens.prefix,
+  scope: apiTokens.scope,
+  grants: apiTokens.grants,
+  lastUsedAt: apiTokens.lastUsedAt,
+  expiresAt: apiTokens.expiresAt,
+  createdAt: apiTokens.createdAt
 }
 
 function toUser(row: Pick<UserRow, keyof typeof publicUserColumns>): User {
@@ -78,7 +79,7 @@ function toUser(row: Pick<UserRow, keyof typeof publicUserColumns>): User {
   }
 }
 
-function toApiToken(row: Omit<typeof tables.apiTokens.$inferSelect, 'tokenHash'>): ApiToken {
+function toApiToken(row: Omit<typeof apiTokens.$inferSelect, 'tokenHash'>): ApiToken {
   return {
     id: row.id,
     userId: row.userId,
@@ -99,7 +100,7 @@ export const actorOf = (user: Pick<UserRow, 'id' | 'role' | 'name'> & { customRo
 /** A custom role may be given to editors only, and must exist (decision 0036). */
 async function checkCustomRole(db: DbOrTx, role: string, key: string): Promise<void> {
   if (role !== 'editor') throw validation('Invalid input', [{ path: 'customRole', message: 'Only editors can have a custom role' }])
-  const [found] = await db.select({ key: tables.customRoles.key }).from(tables.customRoles).where(eq(tables.customRoles.key, key))
+  const [found] = await db.select({ key: customRoles.key }).from(customRoles).where(eq(customRoles.key, key))
   if (!found) throw validation('Invalid input', [{ path: 'customRole', message: 'This role does not exist' }])
 }
 
@@ -107,7 +108,7 @@ async function checkCustomRole(db: DbOrTx, role: string, key: string): Promise<v
 
 /** The API shape of a user, read again after Better Auth changed it. */
 async function loadUser(ctx: ServiceContext, userId: string): Promise<User> {
-  const [row] = await ctx.db.select(publicUserColumns).from(tables.users).where(eq(tables.users.id, userId))
+  const [row] = await ctx.db.select(publicUserColumns).from(usersTable).where(eq(usersTable.id, userId))
   if (!row) throw notFound('User not found')
   return toUser(row)
 }
@@ -222,9 +223,9 @@ export async function resetTwoFactor(ctx: ServiceContext, id: string): Promise<U
   if (!userId) throw notFound('User not found')
   if (userId === ctx.actor!.id.toLowerCase()) throw conflict('Turn off your own two-factor on your Account page')
   return ctx.db.transaction(async (tx) => {
-    const [updated] = await tx.update(tables.users).set({ twoFactorEnabled: false }).where(eq(tables.users.id, userId)).returning(publicUserColumns)
+    const [updated] = await tx.update(usersTable).set({ twoFactorEnabled: false }).where(eq(usersTable.id, userId)).returning(publicUserColumns)
     if (!updated) throw notFound('User not found')
-    await tx.delete(tables.authTwoFactors).where(eq(tables.authTwoFactors.userId, userId))
+    await tx.delete(authTwoFactors).where(eq(authTwoFactors.userId, userId))
     await recordAudit(tx, ctx, { action: 'users.security', targetType: 'user', targetId: userId, summary: `Reset two-factor of ${updated.email}` })
     return toUser(updated)
   })
@@ -277,26 +278,26 @@ export async function resolveApiToken(
   if (!rawToken.startsWith('shd_')) return null
   const [row] = await ctx.db
     .select({
-      id: tables.apiTokens.id,
-      scope: tables.apiTokens.scope,
-      grants: tables.apiTokens.grants,
-      expiresAt: tables.apiTokens.expiresAt,
-      user: { id: tables.users.id, role: tables.users.role, name: tables.users.name, active: tables.users.active, customRole: tables.users.customRole }
+      id: apiTokens.id,
+      scope: apiTokens.scope,
+      grants: apiTokens.grants,
+      expiresAt: apiTokens.expiresAt,
+      user: { id: usersTable.id, role: usersTable.role, name: usersTable.name, active: usersTable.active, customRole: usersTable.customRole }
     })
-    .from(tables.apiTokens)
-    .innerJoin(tables.users, eq(tables.users.id, tables.apiTokens.userId))
-    .where(eq(tables.apiTokens.tokenHash, hashToken(rawToken)))
+    .from(apiTokens)
+    .innerJoin(usersTable, eq(usersTable.id, apiTokens.userId))
+    .where(eq(apiTokens.tokenHash, hashToken(rawToken)))
   if (!row) return null
   if (row.expiresAt && row.expiresAt.getTime() <= Date.now()) return null
   const scopeFits = row.scope === requiredScope || (requiredScope === 'read' && row.scope === 'build')
   if (!row.user.active || !scopeFits) return null
   if (row.scope === 'mcp' && row.user.role !== 'ai') return null
 
-  await ctx.db.update(tables.apiTokens)
+  await ctx.db.update(apiTokens)
     .set({ lastUsedAt: new Date() })
     .where(and(
-      eq(tables.apiTokens.id, row.id),
-      or(isNull(tables.apiTokens.lastUsedAt), lt(tables.apiTokens.lastUsedAt, new Date(Date.now() - TOKEN_TOUCH_INTERVAL_MS)))
+      eq(apiTokens.id, row.id),
+      or(isNull(apiTokens.lastUsedAt), lt(apiTokens.lastUsedAt, new Date(Date.now() - TOKEN_TOUCH_INTERVAL_MS)))
     ))
   // A read token only reads, whatever its owner may do (see `can`).
   if (row.scope === 'read') return { ...actorOf(row.user), readOnly: true }
@@ -315,7 +316,7 @@ export async function resolveApiToken(
 export async function getCurrentUser(ctx: ServiceContext): Promise<User> {
   if (!ctx.actor) throw unauthorized()
   const id = normalizeUuid(ctx.actor.id)
-  const [user] = id ? await ctx.db.select(publicUserColumns).from(tables.users).where(eq(tables.users.id, id)) : []
+  const [user] = id ? await ctx.db.select(publicUserColumns).from(usersTable).where(eq(usersTable.id, id)) : []
   if (!user) throw notFound('User not found')
   return toUser(user)
 }
@@ -331,10 +332,10 @@ export async function setOwnLocale(ctx: ServiceContext, input: SetOwnLocaleInput
   const id = normalizeUuid(ctx.actor.id)
   if (!id) throw notFound('User not found')
   await ctx.db.transaction(async (tx) => {
-    const [row] = await tx.select({ locale: tables.users.locale }).from(tables.users).where(eq(tables.users.id, id))
+    const [row] = await tx.select({ locale: usersTable.locale }).from(usersTable).where(eq(usersTable.id, id))
     if (!row) throw notFound('User not found')
     if (row.locale === locale) return
-    await tx.update(tables.users).set({ locale }).where(eq(tables.users.id, id))
+    await tx.update(usersTable).set({ locale }).where(eq(usersTable.id, id))
     await recordAudit(tx, ctx, { action: 'users.update', targetType: 'user', targetId: id, summary: `Set their admin language to ${locale === 'nl' ? 'Dutch' : 'English'}`, meta: { locale } })
   })
   return getCurrentUser(ctx)
@@ -350,10 +351,10 @@ export async function updateOwnProfile(ctx: ServiceContext, input: UpdateOwnProf
   const id = normalizeUuid(ctx.actor.id)
   if (!id) throw notFound('User not found')
   await ctx.db.transaction(async (tx) => {
-    const [row] = await tx.select({ name: tables.users.name }).from(tables.users).where(eq(tables.users.id, id))
+    const [row] = await tx.select({ name: usersTable.name }).from(usersTable).where(eq(usersTable.id, id))
     if (!row) throw notFound('User not found')
     if (row.name === name) return
-    await tx.update(tables.users).set({ name }).where(eq(tables.users.id, id))
+    await tx.update(usersTable).set({ name }).where(eq(usersTable.id, id))
     await recordAudit(tx, ctx, { action: 'users.update', targetType: 'user', targetId: id, summary: `Changed their name to ${name}`, meta: { from: row.name, to: name } })
   })
   return getCurrentUser(ctx)
@@ -370,15 +371,15 @@ export async function listUsers(ctx: ServiceContext, query: z.input<typeof UserL
   const parsed = parseInput(UserListQuery, query)
   const where = and(
     parsed.search
-      ? or(ilike(tables.users.name, likePattern(parsed.search)), ilike(tables.users.email, likePattern(parsed.search)))
+      ? or(ilike(usersTable.name, likePattern(parsed.search)), ilike(usersTable.email, likePattern(parsed.search)))
       : undefined,
-    parsed.role ? eq(tables.users.role, parsed.role) : undefined
+    parsed.role ? eq(usersTable.role, parsed.role) : undefined
   )
   const { limit, offset } = pageOf(parsed)
   const [rows, [total]] = await Promise.all([
-    ctx.db.select(publicUserColumns).from(tables.users).where(where)
-      .orderBy(asc(tables.users.name), asc(tables.users.id)).limit(limit).offset(offset),
-    ctx.db.select({ value: count() }).from(tables.users).where(where)
+    ctx.db.select(publicUserColumns).from(usersTable).where(where)
+      .orderBy(asc(usersTable.name), asc(usersTable.id)).limit(limit).offset(offset),
+    ctx.db.select({ value: count() }).from(usersTable).where(where)
   ])
   return { items: rows.map(toUser), total: total?.value ?? 0, page: parsed.page, perPage: parsed.perPage }
 }
@@ -409,9 +410,9 @@ export async function createUser(ctx: ServiceContext, input: CreateUserInput): P
   let user: User
   try {
     user = await ctx.db.transaction(async (tx) => {
-      const [created] = await tx.insert(tables.users).values({ email, name, role, customRole: customRole ?? null }).returning(publicUserColumns)
+      const [created] = await tx.insert(usersTable).values({ email, name, role, customRole: customRole ?? null }).returning(publicUserColumns)
       if (passwordHash) {
-        await tx.insert(tables.authAccounts).values({ accountId: created!.id, providerId: 'credential', userId: created!.id, password: passwordHash })
+        await tx.insert(authAccounts).values({ accountId: created!.id, providerId: 'credential', userId: created!.id, password: passwordHash })
       }
       await recordAudit(tx, ctx, {
         action: 'users.manage',
@@ -452,12 +453,12 @@ export async function updateUser(ctx: ServiceContext, id: string, input: UpdateU
     return await ctx.db.transaction(async (tx) => {
       // Lock the active admins first (stable order), then the target: concurrent demotions serialise.
       const activeAdmins = changes.role !== undefined || changes.active !== undefined
-        ? await tx.select({ id: tables.users.id }).from(tables.users)
-            .where(and(eq(tables.users.role, 'admin'), eq(tables.users.active, true)))
-            .orderBy(asc(tables.users.id))
+        ? await tx.select({ id: usersTable.id }).from(usersTable)
+            .where(and(eq(usersTable.role, 'admin'), eq(usersTable.active, true)))
+            .orderBy(asc(usersTable.id))
             .for('update')
         : []
-      const [before] = await tx.select().from(tables.users).where(eq(tables.users.id, userId)).for('update')
+      const [before] = await tx.select().from(usersTable).where(eq(usersTable.id, userId)).for('update')
       if (!before) throw notFound('User not found')
 
       const role = changes.role ?? before.role
@@ -487,15 +488,15 @@ export async function updateUser(ctx: ServiceContext, id: string, input: UpdateU
       }
 
       const becameAi = after.role === 'ai' && before.role !== 'ai'
-      if (deactivated || becameAi) await tx.delete(tables.authSessions).where(eq(tables.authSessions.userId, userId))
-      if (becameAi) await tx.delete(tables.authAccounts).where(credential(userId))
+      if (deactivated || becameAi) await tx.delete(authSessions).where(eq(authSessions.userId, userId))
+      if (becameAi) await tx.delete(authAccounts).where(credential(userId))
       if (before.role === 'ai' && after.role !== 'ai') {
-        await tx.delete(tables.apiTokens).where(and(eq(tables.apiTokens.userId, userId), eq(tables.apiTokens.scope, 'mcp')))
+        await tx.delete(apiTokens).where(and(eq(apiTokens.userId, userId), eq(apiTokens.scope, 'mcp')))
       }
 
-      const [updated] = await tx.update(tables.users)
+      const [updated] = await tx.update(usersTable)
         .set(after)
-        .where(eq(tables.users.id, userId))
+        .where(eq(usersTable.id, userId))
         .returning(publicUserColumns)
       await recordAudit(tx, ctx, {
         action: 'users.manage',
@@ -528,16 +529,16 @@ export async function deleteUser(ctx: ServiceContext, id: string): Promise<void>
   if (!userId) throw notFound('User not found')
   if (ctx.actor.id === userId) throw conflict('You cannot delete your own account')
   await ctx.db.transaction(async (tx) => {
-    const activeAdmins = await tx.select({ id: tables.users.id }).from(tables.users)
-      .where(and(eq(tables.users.role, 'admin'), eq(tables.users.active, true)))
-      .orderBy(asc(tables.users.id))
+    const activeAdmins = await tx.select({ id: usersTable.id }).from(usersTable)
+      .where(and(eq(usersTable.role, 'admin'), eq(usersTable.active, true)))
+      .orderBy(asc(usersTable.id))
       .for('update')
-    const [before] = await tx.select({ role: tables.users.role, active: tables.users.active }).from(tables.users).where(eq(tables.users.id, userId)).for('update')
+    const [before] = await tx.select({ role: usersTable.role, active: usersTable.active }).from(usersTable).where(eq(usersTable.id, userId)).for('update')
     if (!before) throw notFound('User not found')
     if (before.role === 'admin' && before.active && !activeAdmins.some(admin => admin.id !== userId)) {
       throw conflict('At least one active admin is required')
     }
-    await tx.delete(tables.users).where(eq(tables.users.id, userId))
+    await tx.delete(usersTable).where(eq(usersTable.id, userId))
     await recordAudit(tx, ctx, { action: 'users.manage', targetType: 'user', targetId: userId, summary: `Deleted a user account (${before.role})` })
   })
 }
@@ -565,7 +566,7 @@ export async function changePassword(
   const self = targetId === actor.id
   if (!self) assertCan(actor, 'users.manage')
 
-  const [user] = await ctx.db.select().from(tables.users).where(eq(tables.users.id, targetId))
+  const [user] = await ctx.db.select().from(usersTable).where(eq(usersTable.id, targetId))
   if (!user) throw notFound('User not found')
   if (user.role === 'ai') throw validation('AI users cannot have a password')
 
@@ -598,8 +599,8 @@ export async function changePassword(
  */
 export async function listApiTokens(ctx: ServiceContext): Promise<ApiToken[]> {
   assertCan(ctx.actor, 'tokens.read')
-  const rows = await ctx.db.select(publicTokenColumns).from(tables.apiTokens)
-    .orderBy(desc(tables.apiTokens.createdAt), asc(tables.apiTokens.id))
+  const rows = await ctx.db.select(publicTokenColumns).from(apiTokens)
+    .orderBy(desc(apiTokens.createdAt), asc(apiTokens.id))
   return rows.map(toApiToken)
 }
 
@@ -634,13 +635,13 @@ export async function createApiToken(ctx: ServiceContext, input: z.input<typeof 
   const raw = generateToken('shd')
 
   return ctx.db.transaction(async (tx) => {
-    const [owner] = ownerId ? await tx.select().from(tables.users).where(eq(tables.users.id, ownerId)) : []
+    const [owner] = ownerId ? await tx.select().from(usersTable).where(eq(usersTable.id, ownerId)) : []
     if (!owner) throw notFound('User not found')
     if (!owner.active) throw validation('Invalid input', [{ path: 'userId', message: 'User is inactive' }])
     if (scope === 'mcp' && owner.role !== 'ai') {
       throw validation('Invalid input', [{ path: 'scope', message: 'MCP tokens must belong to an AI user' }])
     }
-    const [created] = await tx.insert(tables.apiTokens)
+    const [created] = await tx.insert(apiTokens)
       .values({ userId: owner.id, name, scope, grants, tokenHash: hashToken(raw), prefix: raw.slice(0, 10), expiresAt: expires })
       .returning(publicTokenColumns)
     await recordAudit(tx, ctx, {
@@ -664,7 +665,7 @@ export async function revokeApiToken(ctx: ServiceContext, id: string): Promise<v
   const tokenId = normalizeUuid(id)
   if (!tokenId) throw notFound('Token not found')
   await ctx.db.transaction(async (tx) => {
-    const [deleted] = await tx.delete(tables.apiTokens).where(eq(tables.apiTokens.id, tokenId)).returning(publicTokenColumns)
+    const [deleted] = await tx.delete(apiTokens).where(eq(apiTokens.id, tokenId)).returning(publicTokenColumns)
     if (!deleted) throw notFound('Token not found')
     await recordAudit(tx, ctx, {
       action: 'tokens.manage',

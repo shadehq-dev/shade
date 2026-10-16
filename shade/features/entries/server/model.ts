@@ -1,9 +1,9 @@
 import { getCollection, propertyName, type CollectionConfig } from '../shared'
-import { tables } from '../../../platform/db'
 import type { FieldDescriptor } from '../shared/fields'
 import { getTableColumns, getTableName } from 'drizzle-orm'
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core'
 import { notFound } from '../../../platform/errors'
+import { collectionTables as collectionTablesTable } from './collections.generated.sql'
 
 /*
  * How the generic entry service finds a collection's tables. The generated schema
@@ -57,7 +57,7 @@ export function registerCollectionTables(bySlug: Record<string, unknown>): void 
 
 /** The tables of every collection with tables: core's built-in ones and the loaded plugins'. */
 function generatedTables(): GeneratedTables {
-  return { ...(tables.collectionTables as unknown as GeneratedTables), ...pluginTables }
+  return { ...(collectionTablesTable as unknown as GeneratedTables), ...pluginTables }
 }
 
 /** The main table of every collection with tables, by slug. */

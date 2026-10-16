@@ -3,7 +3,6 @@ import * as z from 'zod'
 import type { BlockTree } from '../../../blocks/types'
 import type { ListQuery, Paginated } from '../../../platform/common'
 import type { ServiceContext } from '../../../platform/context'
-import { tables } from '../../../platform/db'
 import { conflict, isShadeError, parseInput, validation } from '../../../platform/errors'
 import { onCoreEvent } from '../../../platform/events'
 import { assertCan } from '../../../platform/permissions'
@@ -12,7 +11,7 @@ import { getCollection } from '../../entries/shared'
 import type { Entry, EntryVersion } from '../../entries/shared/entries'
 import { toTranslation } from '../../entries/shared/translation'
 import { createEntry, deleteEntry, getEntry, getEntryVersion, listEntryVersions, publishEntry, restoreEntryVersion, saveEntry, uncheckedEntries, unpublishEntry } from '../../entries/server/collections'
-import { registerSaveCheck } from '../../entries/server'
+import { registerSaveCheck, pages as pagesTable } from '../../entries/server'
 import { readLanguages } from '../../settings/server/settings'
 import { CreatePageInput, PageListQuery, PublishInput, RestoreVersionInput, SaveDraftInput, SavePageLanguageInput, UpdatePageMetaInput, type Page, type PageSeo, type PageSummary, type PageVersion, type PageVersionSummary, type PageWithDraft, type PageSeoPatch } from '../shared/pages'
 import './hooks'
@@ -108,7 +107,7 @@ async function withDraft(ctx: ServiceContext, entry: Entry): Promise<PageWithDra
 const ParsedPageListQuery = PageListQuery.extend({ hasUnpublishedChanges: z.boolean().optional() })
 export type PageListOptions = z.input<typeof ParsedPageListQuery>
 
-const SORTS = { title: tables.pages.title, slug: tables.pages.slug, updatedAt: tables.pages.updatedAt } as const
+const SORTS = { title: pagesTable.title, slug: pagesTable.slug, updatedAt: pagesTable.updatedAt } as const
 
 /**
  * Lists pages for the admin table.
@@ -120,7 +119,7 @@ const SORTS = { title: tables.pages.title, slug: tables.pages.slug, updatedAt: t
 export async function listPages(ctx: ServiceContext, query: PageListOptions): Promise<Paginated<PageSummary>> {
   assertCan(ctx.actor, 'collections.pages.read')
   const parsed = parseInput(ParsedPageListQuery, query)
-  const p = tables.pages
+  const p = pagesTable
   const unpublished = sql<boolean>`(${p.latestVersionId} is not null and ${p.latestVersionId} is distinct from ${p.publishedVersionId})`
   const conditions: (SQL | undefined)[] = []
   if (parsed.status) conditions.push(eq(p.status, parsed.status))
@@ -184,8 +183,8 @@ registerSaveCheck(PAGES, async (tx, { id, data }) => {
   const collection = typeof data.templateFor === 'string' && data.templateFor ? data.templateFor : null
   if (!collection) return []
   if (!getCollection(collection)?.itemPages) return [{ path: 'templateFor', message: `"${collection}" has no item pages` }]
-  const [other] = await tx.select({ id: tables.pages.id, title: tables.pages.title }).from(tables.pages)
-    .where(and(eq(tables.pages.templateFor, collection), id ? sql`${tables.pages.id} <> ${id}` : undefined)).limit(1)
+  const [other] = await tx.select({ id: pagesTable.id, title: pagesTable.title }).from(pagesTable)
+    .where(and(eq(pagesTable.templateFor, collection), id ? sql`${pagesTable.id} <> ${id}` : undefined)).limit(1)
   if (other) throw conflict(`"${other.title}" is already the template for these items`)
   return []
 })

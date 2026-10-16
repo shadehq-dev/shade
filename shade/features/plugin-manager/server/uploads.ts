@@ -1,7 +1,7 @@
 import { and, asc, eq, like, sql } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { ServiceContext } from '../../../platform/context'
-import { tables, type DbOrTx } from '../../../platform/db'
+import type { DbOrTx } from '../../../platform/db'
 import { conflict, forbidden, fromZodError, notFound, parseInput, validation } from '../../../platform/errors'
 import type { HookHandlers, HookName } from '../../../platform/hooks'
 import { assertCan } from '../../../platform/permissions'
@@ -31,6 +31,9 @@ import {
   type UploadCapability,
   type UploadSettingsInfo
 } from '../shared/uploads'
+import { users } from '../../users/server'
+import { plugins as pluginsTable } from './plugins.sql'
+import { pluginUploads, uploadedPluginData, uploadedPlugins } from './uploads.sql'
 
 /*
  * Uploaded plugins (decision 0034): checking a plugin file, the admin's consent, installing and removing, and what a
@@ -38,7 +41,7 @@ import {
  * (apps/api/src/sandbox); this file holds the rules.
  */
 
-type UploadedRow = typeof tables.uploadedPlugins.$inferSelect
+type UploadedRow = typeof uploadedPlugins.$inferSelect
 
 const userIdOf = (ctx: ServiceContext) => (ctx.actor && ctx.actor.id !== SYSTEM_ACTOR_ID ? ctx.actor.id : null)
 
@@ -146,7 +149,7 @@ export function uploadedPluginOf(row: Pick<UploadedRow, 'name' | 'version' | 'ma
  */
 export async function stopUploadedPlugin(ctx: ServiceContext, name: string, reason: string): Promise<void> {
   const system = Object.create(ctx, { actor: { value: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Sandbox' } }, via: { value: 'cli' } }) as ServiceContext
-  const t = tables.uploadedPlugins
+  const t = uploadedPlugins
   const [row] = await ctx.db.select({ name: t.name }).from(t).where(eq(t.name, name))
   if (!row) throw notFound('Plugin not found')
   await switchPlugin(system, name, false, { reason }, async (tx) => {
@@ -159,17 +162,17 @@ export async function stopUploadedPlugin(ctx: ServiceContext, name: string, reas
 
 /** Every uploaded plugin with its code, for the sandbox and the catalog. No permission check: never sent out. */
 export async function listUploadedPluginRows(db: DbOrTx): Promise<UploadedRow[]> {
-  return db.select().from(tables.uploadedPlugins).orderBy(asc(tables.uploadedPlugins.name))
+  return db.select().from(uploadedPlugins).orderBy(asc(uploadedPlugins.name))
 }
 
 /** Changes whenever a plugin is installed, updated or removed: other processes compare it to reload. */
 export async function uploadedPluginsVersion(db: DbOrTx): Promise<string> {
-  const [row] = await db.select({ count: sql<number>`count(*)::int`, last: sql<string | null>`max(${tables.uploadedPlugins.updatedAt})::text` }).from(tables.uploadedPlugins)
+  const [row] = await db.select({ count: sql<number>`count(*)::int`, last: sql<string | null>`max(${uploadedPlugins.updatedAt})::text` }).from(uploadedPlugins)
   return `${row?.count ?? 0}:${row?.last ?? ''}`
 }
 
 async function uploadsAllowed(db: DbOrTx): Promise<boolean> {
-  const [row] = await db.select().from(tables.pluginUploads).where(eq(tables.pluginUploads.id, 1))
+  const [row] = await db.select().from(pluginUploads).where(eq(pluginUploads.id, 1))
   return row?.allowed ?? false
 }
 
@@ -196,8 +199,8 @@ export async function updateUploadSettings(ctx: ServiceContext, input: z.input<t
   assertCan(ctx.actor, 'plugins.manage')
   const { allowUploads } = parseInput(UploadSettings, input)
   await ctx.db.transaction(async (tx) => {
-    await tx.insert(tables.pluginUploads).values({ id: 1, allowed: allowUploads, updatedBy: userIdOf(ctx) })
-      .onConflictDoUpdate({ target: tables.pluginUploads.id, set: { allowed: allowUploads, updatedBy: userIdOf(ctx), updatedAt: new Date() } })
+    await tx.insert(pluginUploads).values({ id: 1, allowed: allowUploads, updatedBy: userIdOf(ctx) })
+      .onConflictDoUpdate({ target: pluginUploads.id, set: { allowed: allowUploads, updatedBy: userIdOf(ctx), updatedAt: new Date() } })
     await recordAudit(tx, ctx, { action: 'plugins.uploads', targetType: 'plugin', summary: allowUploads ? 'Allowed uploaded plugins' : 'Stopped allowing uploaded plugins' })
   })
   return { allowUploads }
@@ -263,7 +266,7 @@ export async function checkPluginFile(ctx: ServiceContext, file: unknown): Promi
   assertCan(ctx.actor, 'plugins.manage')
   const plugin = parsePluginFile(file)
   const signature = await signatureAllowing(ctx, file)
-  const [installed] = await ctx.db.select().from(tables.uploadedPlugins).where(eq(tables.uploadedPlugins.name, plugin.name))
+  const [installed] = await ctx.db.select().from(uploadedPlugins).where(eq(uploadedPlugins.name, plugin.name))
   return consentOf(plugin, installed, signature)
 }
 
@@ -285,10 +288,10 @@ export async function installPluginFile(ctx: ServiceContext, input: z.input<type
   const { code, ...manifest } = plugin
   return ctx.db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('shade:plugins'))`)
-    const [installed] = await tx.select().from(tables.uploadedPlugins).where(eq(tables.uploadedPlugins.name, plugin.name))
+    const [installed] = await tx.select().from(uploadedPlugins).where(eq(uploadedPlugins.name, plugin.name))
     const consent = consentOf(plugin, installed, signature)
-    await tx.insert(tables.uploadedPlugins).values({ name: plugin.name, version: plugin.version, manifest, code, signedBy, installedBy: userIdOf(ctx) })
-      .onConflictDoUpdate({ target: tables.uploadedPlugins.name, set: { version: plugin.version, manifest, code, signedBy, installedBy: userIdOf(ctx), updatedAt: new Date() } })
+    await tx.insert(uploadedPlugins).values({ name: plugin.name, version: plugin.version, manifest, code, signedBy, installedBy: userIdOf(ctx) })
+      .onConflictDoUpdate({ target: uploadedPlugins.name, set: { version: plugin.version, manifest, code, signedBy, installedBy: userIdOf(ctx), updatedAt: new Date() } })
     await recordAudit(tx, ctx, {
       action: 'plugins.install',
       targetType: 'plugin',
@@ -310,12 +313,12 @@ export async function removeUploadedPlugin(ctx: ServiceContext, name: string, in
   const { confirmName } = parseInput(RemoveUploadedPluginInput, input)
   await ctx.db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('shade:plugins'))`)
-    const [row] = await tx.select().from(tables.uploadedPlugins).where(eq(tables.uploadedPlugins.name, name))
+    const [row] = await tx.select().from(uploadedPlugins).where(eq(uploadedPlugins.name, name))
     if (!row) throw notFound('Plugin not found')
     if (confirmName.trim() !== name) throw validation('Type the plugin\'s name to confirm', [{ path: 'confirmName', message: `Type "${name}"` }])
-    const stored = await tx.select({ count: sql<number>`count(*)::int` }).from(tables.uploadedPluginData).where(eq(tables.uploadedPluginData.plugin, name))
-    await tx.delete(tables.uploadedPlugins).where(eq(tables.uploadedPlugins.name, name))
-    await tx.delete(tables.plugins).where(eq(tables.plugins.name, name))
+    const stored = await tx.select({ count: sql<number>`count(*)::int` }).from(uploadedPluginData).where(eq(uploadedPluginData.plugin, name))
+    await tx.delete(uploadedPlugins).where(eq(uploadedPlugins.name, name))
+    await tx.delete(pluginsTable).where(eq(pluginsTable.name, name))
     await recordAudit(tx, ctx, { action: 'plugins.remove', targetType: 'plugin', targetId: name, summary: `Removed the uploaded ${name} plugin`, meta: { version: row.version, storedItems: stored[0]?.count ?? 0 } })
   })
 }
@@ -323,9 +326,9 @@ export async function removeUploadedPlugin(ctx: ServiceContext, name: string, in
 /** An uploaded plugin's storage, to save before removing it. Permission: `plugins.manage`. Audit `plugins.export`. */
 export async function exportUploadedPluginData(ctx: ServiceContext, name: string): Promise<{ plugin: string, version: string, data: Record<string, unknown> }> {
   assertCan(ctx.actor, 'plugins.manage')
-  const [row] = await ctx.db.select().from(tables.uploadedPlugins).where(eq(tables.uploadedPlugins.name, name))
+  const [row] = await ctx.db.select().from(uploadedPlugins).where(eq(uploadedPlugins.name, name))
   if (!row) throw notFound('Plugin not found')
-  const items = await ctx.db.select().from(tables.uploadedPluginData).where(eq(tables.uploadedPluginData.plugin, name)).orderBy(asc(tables.uploadedPluginData.key))
+  const items = await ctx.db.select().from(uploadedPluginData).where(eq(uploadedPluginData.plugin, name)).orderBy(asc(uploadedPluginData.key))
   await recordAudit(ctx.db, ctx, { action: 'plugins.export', targetType: 'plugin', targetId: name, summary: `Exported the stored data of the uploaded ${name} plugin`, meta: { items: items.length } })
   return { plugin: name, version: row.version, data: Object.fromEntries(items.map(item => [item.key, item.value])) }
 }
@@ -341,23 +344,23 @@ const MAX_KEYS = 10_000
 
 /** The plugin's capabilities as installed (what the admin consented to). NOT_FOUND for an unknown plugin. */
 async function capabilitiesOf(db: DbOrTx, plugin: string): Promise<UploadCapability[]> {
-  const [row] = await db.select({ manifest: tables.uploadedPlugins.manifest }).from(tables.uploadedPlugins).where(eq(tables.uploadedPlugins.name, plugin))
+  const [row] = await db.select({ manifest: uploadedPlugins.manifest }).from(uploadedPlugins).where(eq(uploadedPlugins.name, plugin))
   if (!row) throw notFound('Plugin not found')
   return row.manifest.capabilities.filter((capability): capability is UploadCapability => (UPLOAD_CAPABILITIES as readonly string[]).includes(capability))
 }
 
 /** The hosts an uploaded plugin may call, when it has `network:request`. */
 export async function allowedHostsOf(db: DbOrTx, plugin: string): Promise<string[]> {
-  const [row] = await db.select({ manifest: tables.uploadedPlugins.manifest }).from(tables.uploadedPlugins).where(eq(tables.uploadedPlugins.name, plugin))
+  const [row] = await db.select({ manifest: uploadedPlugins.manifest }).from(uploadedPlugins).where(eq(uploadedPlugins.name, plugin))
   if (!row || !row.manifest.capabilities.includes('network:request')) return []
   return row.manifest.network?.hosts ?? []
 }
 
 /** The plugin's own settings, secrets opened, from its manifest (the catalog need not be loaded). */
 async function settingsOf(ctx: BridgeContext, plugin: string): Promise<Record<string, unknown>> {
-  const [uploaded] = await ctx.db.select({ manifest: tables.uploadedPlugins.manifest }).from(tables.uploadedPlugins).where(eq(tables.uploadedPlugins.name, plugin))
+  const [uploaded] = await ctx.db.select({ manifest: uploadedPlugins.manifest }).from(uploadedPlugins).where(eq(uploadedPlugins.name, plugin))
   if (!uploaded) throw notFound('Plugin not found')
-  const [row] = await ctx.db.select().from(tables.plugins).where(eq(tables.plugins.name, plugin))
+  const [row] = await ctx.db.select().from(pluginsTable).where(eq(pluginsTable.name, plugin))
   const values: Record<string, unknown> = { ...row?.settings }
   for (const key of uploaded.manifest.settings?.secrets ?? []) {
     values[key] = openSealed(ctx.vault, row?.secrets[key])
@@ -391,7 +394,7 @@ export async function sandboxCall(ctx: BridgeContext, plugin: string, method: st
   const need = (capability: UploadCapability) => {
     if (!capabilities.includes(capability)) throw forbidden(`The ${plugin} plugin did not ask for ${capability}`)
   }
-  const data = tables.uploadedPluginData
+  const data = uploadedPluginData
   const reader: ServiceContext = { ...ctx, actor: { id: SYSTEM_ACTOR_ID, role: 'ai', name: `Plugin ${plugin}` }, via: 'api' } as ServiceContext
 
   switch (method) {
@@ -438,7 +441,7 @@ export async function sandboxCall(ctx: BridgeContext, plugin: string, method: st
       need('email:send')
       const subject = textOf(params, 'subject', 200)
       const text = textOf(params, 'text', 20_000)
-      const admins = await ctx.db.select({ email: tables.users.email }).from(tables.users).where(and(eq(tables.users.role, 'admin'), eq(tables.users.active, true)))
+      const admins = await ctx.db.select({ email: users.email }).from(users).where(and(eq(users.role, 'admin'), eq(users.active, true)))
       if (!admins.length) return null
       await sendEmail(reader, { to: admins.map(admin => admin.email).slice(0, 50), subject: `[${plugin}] ${subject}`, text }, `plugin:${plugin}`)
       return null

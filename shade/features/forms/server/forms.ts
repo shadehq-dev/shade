@@ -2,7 +2,6 @@ import { and, count, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm'
 import * as z from 'zod'
 import type { Paginated } from '../../../platform/common'
 import type { ServiceContext } from '../../../platform/context'
-import { tables } from '../../../platform/db'
 import { notFound, parseInput, validation } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
 import { normalizeUuid, pageOf, toIso } from '../../../platform/service-helpers'
@@ -15,6 +14,8 @@ import { readSiteSettings } from '../../settings/server/settings'
 import { FormSubmissionQuery, FormSubmitInput, MarkSubmissionInput, toPublicForm, type FormData, type FormSubmission, type PublicForm, type PublicFormField, type SubmissionForm } from '../shared/forms'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
 import './kept-data'
+import { forms as formsTable, pages as pagesTable } from '../../entries/server'
+import { formSubmissions } from './forms.sql'
 
 /*
  * The form builder (decision 0012). Editors build forms in the `forms` collection; visitors send them through
@@ -118,10 +119,10 @@ export async function submitForm(ctx: ServiceContext, id: string, input: z.input
 
   // The page it came from counts only when it is a published page (the id comes from the visitor).
   const [page] = parsed.pageId
-    ? await ctx.db.select({ id: tables.pages.id }).from(tables.pages).where(and(eq(tables.pages.id, parsed.pageId), isNotNull(tables.pages.publishedVersionId)))
+    ? await ctx.db.select({ id: pagesTable.id }).from(pagesTable).where(and(eq(pagesTable.id, parsed.pageId), isNotNull(pagesTable.publishedVersionId)))
     : []
   const row = await ctx.db.transaction(async (tx) => {
-    const [inserted] = await tx.insert(tables.formSubmissions).values({
+    const [inserted] = await tx.insert(formSubmissions).values({
       formId: form.id,
       answers,
       pageId: page?.id ?? null,
@@ -161,7 +162,7 @@ export async function submitForm(ctx: ServiceContext, id: string, input: z.input
   return { ok: true }
 }
 
-const toSubmission = (row: typeof tables.formSubmissions.$inferSelect, pageTitles: ReadonlyMap<string, string> = new Map()): FormSubmission => ({
+const toSubmission = (row: typeof formSubmissions.$inferSelect, pageTitles: ReadonlyMap<string, string> = new Map()): FormSubmission => ({
   id: row.id,
   formId: row.formId,
   answers: row.answers,
@@ -179,14 +180,14 @@ export async function listFormSubmissions(ctx: ServiceContext, formId: string, q
   const key = normalizeUuid(formId)
   if (!key) throw notFound('Form not found')
   const { limit, offset } = pageOf(parsed)
-  const where = parsed.unreadOnly ? and(eq(tables.formSubmissions.formId, key), eq(tables.formSubmissions.read, false)) : eq(tables.formSubmissions.formId, key)
+  const where = parsed.unreadOnly ? and(eq(formSubmissions.formId, key), eq(formSubmissions.read, false)) : eq(formSubmissions.formId, key)
   const [rows, [total]] = await Promise.all([
-    ctx.db.select().from(tables.formSubmissions).where(where).orderBy(desc(tables.formSubmissions.createdAt), desc(tables.formSubmissions.id)).limit(limit).offset(offset),
-    ctx.db.select({ value: count() }).from(tables.formSubmissions).where(where)
+    ctx.db.select().from(formSubmissions).where(where).orderBy(desc(formSubmissions.createdAt), desc(formSubmissions.id)).limit(limit).offset(offset),
+    ctx.db.select({ value: count() }).from(formSubmissions).where(where)
   ])
   // "Sent from": the titles of the pages, where they still exist.
   const pageIds = [...new Set(rows.map(row => row.pageId).filter((id): id is string => !!id))]
-  const pages = pageIds.length ? await ctx.db.select({ id: tables.pages.id, title: tables.pages.title }).from(tables.pages).where(inArray(tables.pages.id, pageIds)) : []
+  const pages = pageIds.length ? await ctx.db.select({ id: pagesTable.id, title: pagesTable.title }).from(pagesTable).where(inArray(pagesTable.id, pageIds)) : []
   const titles = new Map(pages.map(page => [page.id, page.title ?? '']))
   return { items: rows.map(row => toSubmission(row, titles)), total: total?.value ?? 0, page: parsed.page, perPage: parsed.perPage }
 }
@@ -199,12 +200,12 @@ export async function listFormSubmissions(ctx: ServiceContext, formId: string, q
 export async function listSubmissionForms(ctx: ServiceContext): Promise<SubmissionForm[]> {
   assertCan(ctx.actor, 'collections.forms.read')
   const [forms, counts] = await Promise.all([
-    ctx.db.select({ id: tables.forms.id, title: tables.forms.title }).from(tables.forms),
+    ctx.db.select({ id: formsTable.id, title: formsTable.title }).from(formsTable),
     ctx.db.select({
-      formId: tables.formSubmissions.formId,
+      formId: formSubmissions.formId,
       total: count(),
-      unread: sql<number>`count(*) filter (where not ${tables.formSubmissions.read})`.mapWith(Number)
-    }).from(tables.formSubmissions).groupBy(tables.formSubmissions.formId)
+      unread: sql<number>`count(*) filter (where not ${formSubmissions.read})`.mapWith(Number)
+    }).from(formSubmissions).groupBy(formSubmissions.formId)
   ])
   const byForm = new Map(counts.map(row => [row.formId, row]))
   const existing = forms
@@ -224,7 +225,7 @@ export async function deleteFormSubmissions(ctx: ServiceContext, formId: string)
   const key = normalizeUuid(formId)
   if (!key) throw notFound('Form not found')
   return ctx.db.transaction(async (tx) => {
-    const rows = await tx.delete(tables.formSubmissions).where(eq(tables.formSubmissions.formId, key)).returning({ id: tables.formSubmissions.id })
+    const rows = await tx.delete(formSubmissions).where(eq(formSubmissions.formId, key)).returning({ id: formSubmissions.id })
     await recordAudit(tx, ctx, { action: 'forms.submissions.delete', targetType: 'form', targetId: key, summary: `Deleted all ${rows.length} submission(s) of a form`, meta: { count: rows.length } })
     return { deleted: rows.length }
   })
@@ -235,7 +236,7 @@ export async function exportFormSubmissions(ctx: ServiceContext, formId: string)
   assertCan(ctx.actor, 'collections.forms.read')
   const key = normalizeUuid(formId)
   if (!key) throw notFound('Form not found')
-  const rows = await ctx.db.select().from(tables.formSubmissions).where(eq(tables.formSubmissions.formId, key)).orderBy(tables.formSubmissions.createdAt)
+  const rows = await ctx.db.select().from(formSubmissions).where(eq(formSubmissions.formId, key)).orderBy(formSubmissions.createdAt)
   // Columns: every label that ever appeared, in order (fields are matched by label, so reordering keeps columns).
   const columns = new Set<string>()
   for (const row of rows) for (const answer of row.answers) columns.add(answer.label)
@@ -260,7 +261,7 @@ export async function markFormSubmission(ctx: ServiceContext, formId: string, id
   const { read } = parseInput(MarkSubmissionInput, input)
   const form = normalizeUuid(formId)
   const key = normalizeUuid(id)
-  const [row] = form && key ? await ctx.db.update(tables.formSubmissions).set({ read }).where(and(eq(tables.formSubmissions.id, key), eq(tables.formSubmissions.formId, form))).returning() : []
+  const [row] = form && key ? await ctx.db.update(formSubmissions).set({ read }).where(and(eq(formSubmissions.id, key), eq(formSubmissions.formId, form))).returning() : []
   if (!row) throw notFound('Submission not found')
   return toSubmission(row)
 }
@@ -268,7 +269,7 @@ export async function markFormSubmission(ctx: ServiceContext, formId: string, id
 /** Submissions not opened yet, over every form: the sidebar's badge. Permission `collections.forms.read`. */
 export async function countUnreadFormSubmissions(ctx: ServiceContext): Promise<{ count: number }> {
   assertCan(ctx.actor, 'collections.forms.read')
-  const [row] = await ctx.db.select({ value: count() }).from(tables.formSubmissions).where(eq(tables.formSubmissions.read, false))
+  const [row] = await ctx.db.select({ value: count() }).from(formSubmissions).where(eq(formSubmissions.read, false))
   return { count: row?.value ?? 0 }
 }
 
@@ -278,7 +279,7 @@ export async function deleteFormSubmission(ctx: ServiceContext, formId: string, 
   const form = normalizeUuid(formId)
   const key = normalizeUuid(id)
   await ctx.db.transaction(async (tx) => {
-    const [deleted] = form && key ? await tx.delete(tables.formSubmissions).where(and(eq(tables.formSubmissions.id, key), eq(tables.formSubmissions.formId, form))).returning() : []
+    const [deleted] = form && key ? await tx.delete(formSubmissions).where(and(eq(formSubmissions.id, key), eq(formSubmissions.formId, form))).returning() : []
     if (!deleted) throw notFound('Submission not found')
     await recordAudit(tx, ctx, { action: 'forms.submissions.delete', targetType: 'form-submission', targetId: deleted.id, summary: 'Deleted a form submission' })
   })

@@ -14,6 +14,7 @@
     "./blocks/astro/*": "./blocks/astro/*",
     "./db": "./platform/db/index.ts",
     "./db/testing": "./platform/db/testing.ts",
+    "./tables": "./exports/tables.ts",
     "./core": "./exports/core.ts",
     "./core/permissions": "./platform/permissions.ts",
     "./sdk": "./sdk/index.ts",

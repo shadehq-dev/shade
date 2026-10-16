@@ -1,11 +1,12 @@
 import { asc, count, eq } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { ServiceContext } from '../../../platform/context'
-import { tables, type DbOrTx } from '../../../platform/db'
+import type { DbOrTx } from '../../../platform/db'
 import { conflict, notFound, parseInput, validation } from '../../../platform/errors'
 import { assertCan, listActions, setCustomRoles } from '../../../platform/permissions'
 import { recordAudit } from '../../audit/server/audit'
 import { CreateCustomRoleInput, isAssignable, UpdateCustomRoleInput, type CustomRole } from '../shared/roles'
+import { customRoles, users as usersTable } from './users.sql'
 
 /*
  * Custom roles (decision 0036): named sets of actions for editors, kept in `custom_roles`. The permission check reads
@@ -14,7 +15,7 @@ import { CreateCustomRoleInput, isAssignable, UpdateCustomRoleInput, type Custom
 
 /** Loads every custom role into the permission check. */
 export async function loadCustomRoles(db: DbOrTx): Promise<void> {
-  const rows = await db.select().from(tables.customRoles)
+  const rows = await db.select().from(customRoles)
   setCustomRoles(rows.map(row => ({ key: row.key, name: row.name, actions: row.actions })))
 }
 
@@ -39,8 +40,8 @@ export async function listAssignableActions(ctx: ServiceContext): Promise<string
 /** Every custom role with how many users have it. Permission: `users.manage`. */
 export async function listCustomRoles(ctx: ServiceContext): Promise<CustomRole[]> {
   assertCan(ctx.actor, 'users.manage')
-  const rows = await ctx.db.select().from(tables.customRoles).orderBy(asc(tables.customRoles.name))
-  const counts = await ctx.db.select({ key: tables.users.customRole, users: count() }).from(tables.users).groupBy(tables.users.customRole)
+  const rows = await ctx.db.select().from(customRoles).orderBy(asc(customRoles.name))
+  const counts = await ctx.db.select({ key: usersTable.customRole, users: count() }).from(usersTable).groupBy(usersTable.customRole)
   const usersOf = new Map(counts.map(row => [row.key, row.users]))
   return rows.map(row => ({ key: row.key, name: row.name, description: row.description, actions: row.actions, users: usersOf.get(row.key) ?? 0, updatedAt: row.updatedAt.toISOString() }))
 }
@@ -54,9 +55,9 @@ export async function createCustomRole(ctx: ServiceContext, input: z.input<typeo
   const { key, name, description, actions: chosen } = parseInput(CreateCustomRoleInput, input)
   const actions = checkActions(chosen)
   const created = await ctx.db.transaction(async (tx) => {
-    const [taken] = await tx.select({ key: tables.customRoles.key }).from(tables.customRoles).where(eq(tables.customRoles.key, key))
+    const [taken] = await tx.select({ key: customRoles.key }).from(customRoles).where(eq(customRoles.key, key))
     if (taken) throw conflict(`A role "${key}" already exists`)
-    const [row] = await tx.insert(tables.customRoles).values({ key, name, description, actions }).returning()
+    const [row] = await tx.insert(customRoles).values({ key, name, description, actions }).returning()
     await recordAudit(tx, ctx, { action: 'roles.create', targetType: 'role', targetId: key, summary: `Created the role ${name}`, meta: { actions } })
     return row!
   })
@@ -73,9 +74,9 @@ export async function updateCustomRole(ctx: ServiceContext, key: string, input: 
   const { name, description, actions: chosen } = parseInput(UpdateCustomRoleInput, input)
   const actions = checkActions(chosen)
   await ctx.db.transaction(async (tx) => {
-    const [before] = await tx.select().from(tables.customRoles).where(eq(tables.customRoles.key, key)).for('update')
+    const [before] = await tx.select().from(customRoles).where(eq(customRoles.key, key)).for('update')
     if (!before) throw notFound('Role not found')
-    await tx.update(tables.customRoles).set({ name, description, actions, updatedAt: new Date() }).where(eq(tables.customRoles.key, key))
+    await tx.update(customRoles).set({ name, description, actions, updatedAt: new Date() }).where(eq(customRoles.key, key))
     await recordAudit(tx, ctx, {
       action: 'roles.update',
       targetType: 'role',
@@ -92,11 +93,11 @@ export async function updateCustomRole(ctx: ServiceContext, key: string, input: 
 export async function deleteCustomRole(ctx: ServiceContext, key: string): Promise<void> {
   assertCan(ctx.actor, 'users.manage')
   await ctx.db.transaction(async (tx) => {
-    const [role] = await tx.select().from(tables.customRoles).where(eq(tables.customRoles.key, key)).for('update')
+    const [role] = await tx.select().from(customRoles).where(eq(customRoles.key, key)).for('update')
     if (!role) throw notFound('Role not found')
-    const [used] = await tx.select({ users: count() }).from(tables.users).where(eq(tables.users.customRole, key))
+    const [used] = await tx.select({ users: count() }).from(usersTable).where(eq(usersTable.customRole, key))
     if (used!.users > 0) throw conflict(`${used!.users} user(s) have this role: give them another role first`)
-    await tx.delete(tables.customRoles).where(eq(tables.customRoles.key, key))
+    await tx.delete(customRoles).where(eq(customRoles.key, key))
     await recordAudit(tx, ctx, { action: 'roles.delete', targetType: 'role', targetId: key, summary: `Deleted the role ${role.name}` })
   })
   await loadCustomRoles(ctx.db)

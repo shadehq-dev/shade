@@ -1,7 +1,7 @@
 import '../../../blocks'
 import { eq } from 'drizzle-orm'
 import { listAudit, listAuditActions, recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
-import { tables } from '../../../platform/db'
+import * as tables from '../../../exports/tables'
 import { builtinCollections, clearCollections, registerCollections } from '../../entries/shared'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../platform/db/testing'
 import type { BlockNode } from '../../../blocks/types'

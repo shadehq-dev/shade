@@ -1,8 +1,8 @@
-import { and, asc, count, desc, eq, inArray, lte } from 'drizzle-orm'
+import { and, asc, count, desc, eq, lte } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { Paginated } from '../../../platform/common'
 import type { ServiceContext } from '../../../platform/context'
-import { tables, type DbOrTx } from '../../../platform/db'
+import type { DbOrTx } from '../../../platform/db'
 import { conflict, parseInput } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
 import { pageOf, toIso } from '../../../platform/service-helpers'
@@ -16,6 +16,8 @@ import type { EmailDriver } from './drivers/types'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
 import './kept-data'
 import { neededBy, registerService } from '../../services/server'
+import { editorLanguages, type EmailLanguage } from './editors'
+import { emailLog } from './email.sql'
 
 /*
  * The email service (decisions 0012, 0020). Plugins and core call `sendEmail`; the client chooses SMTP or Brevo
@@ -93,7 +95,7 @@ async function driverFor(ctx: ServiceContext, settings: EmailSettings): Promise<
 }
 
 /** The languages emails to the business are written in (decision 0019). */
-export type EmailLanguage = 'en' | 'nl'
+export type { EmailLanguage }
 
 /**
  * Splits the addresses of an email to the business by the language to write it in: an editor's own admin language
@@ -103,12 +105,8 @@ export type EmailLanguage = 'en' | 'nl'
 export async function languageGroups(db: DbOrTx, recipients: readonly string[]): Promise<{ language: EmailLanguage, to: string[] }[]> {
   if (!recipients.length) return []
   const lower = recipients.map(address => address.trim().toLowerCase())
-  const [site, users] = await Promise.all([
-    readSiteSettings(db),
-    db.select({ email: tables.users.email, locale: tables.users.locale }).from(tables.users).where(inArray(tables.users.email, lower))
-  ])
+  const [site, chosen] = await Promise.all([readSiteSettings(db), editorLanguages().byEmail(db, lower)])
   const fallback: EmailLanguage = site.languages.default.startsWith('nl') ? 'nl' : 'en'
-  const chosen = new Map(users.flatMap(user => (user.locale === 'nl' || user.locale === 'en' ? [[user.email, user.locale as EmailLanguage]] : [])))
   const groups = new Map<EmailLanguage, string[]>()
   recipients.forEach((address, index) => {
     const language = chosen.get(lower[index]!) ?? fallback
@@ -136,7 +134,7 @@ const reasonOf = (error: unknown) => (error instanceof Error ? error.message : S
 export async function sendEmail(ctx: ServiceContext, input: z.input<typeof EmailMessage>, source: string, options: { retry?: boolean } = {}): Promise<void> {
   const refused = async (error: unknown) => {
     const raw = (input ?? {}) as { to?: unknown, subject?: unknown }
-    await ctx.db.insert(tables.emailLog).values({
+    await ctx.db.insert(emailLog).values({
       to: Array.isArray(raw.to) ? raw.to.filter((value): value is string => typeof value === 'string').slice(0, 50) : [],
       subject: typeof raw.subject === 'string' ? raw.subject.slice(0, 200) : '',
       source,
@@ -157,7 +155,7 @@ export async function sendEmail(ctx: ServiceContext, input: z.input<typeof Email
     await (await driverFor(ctx, settings)).send({ ...message, from: { name: settings.fromName, address: settings.fromAddress } })
   } catch (error) {
     const retry = options.retry !== false
-    await ctx.db.insert(tables.emailLog).values({
+    await ctx.db.insert(emailLog).values({
       to: message.to,
       subject: message.subject,
       source,
@@ -169,7 +167,7 @@ export async function sendEmail(ctx: ServiceContext, input: z.input<typeof Email
     console.warn(`[email] ${source} email could not be sent, will try again: ${reasonOf(error)}`)
     return
   }
-  await ctx.db.insert(tables.emailLog).values({ to: message.to, subject: message.subject, source, status: 'sent', error: null })
+  await ctx.db.insert(emailLog).values({ to: message.to, subject: message.subject, source, status: 'sent', error: null })
 }
 
 /**
@@ -182,24 +180,24 @@ export async function retryEmails(ctx: ServiceContext, now = new Date()): Promis
   assertCan(ctx.actor, 'settings.update')
   const { settings, secrets } = await stored(ctx.db)
   if (!settings || (!ctx.mail && !isConfigured(settings, secrets))) return { sent: 0, failed: 0 }
-  const due = await ctx.db.select().from(tables.emailLog)
-    .where(and(eq(tables.emailLog.status, 'retrying'), lte(tables.emailLog.nextAttemptAt, now)))
-    .orderBy(asc(tables.emailLog.nextAttemptAt))
+  const due = await ctx.db.select().from(emailLog)
+    .where(and(eq(emailLog.status, 'retrying'), lte(emailLog.nextAttemptAt, now)))
+    .orderBy(asc(emailLog.nextAttemptAt))
     .limit(20)
   const result = { sent: 0, failed: 0 }
   for (const entry of due) {
     if (!entry.message) continue
     try {
       await (await driverFor(ctx, settings)).send({ ...entry.message, from: { name: settings.fromName, address: settings.fromAddress } })
-      await ctx.db.update(tables.emailLog).set({ status: 'sent', error: null, message: null, nextAttemptAt: null, attempts: entry.attempts + 1 }).where(eq(tables.emailLog.id, entry.id))
+      await ctx.db.update(emailLog).set({ status: 'sent', error: null, message: null, nextAttemptAt: null, attempts: entry.attempts + 1 }).where(eq(emailLog.id, entry.id))
       result.sent++
     } catch (error) {
       const delay = EMAIL_RETRY_DELAYS_MS[entry.attempts]
-      await ctx.db.update(tables.emailLog).set({
+      await ctx.db.update(emailLog).set({
         attempts: entry.attempts + 1,
         error: reasonOf(error),
         ...(delay === undefined ? { status: 'failed', message: null, nextAttemptAt: null } : { nextAttemptAt: new Date(now.getTime() + delay) })
-      }).where(eq(tables.emailLog.id, entry.id))
+      }).where(eq(emailLog.id, entry.id))
       if (delay === undefined) result.failed++
     }
   }
@@ -220,8 +218,7 @@ export async function sendTestEmail(ctx: ServiceContext, input: z.input<typeof S
   assertCan(ctx.actor, 'settings.update')
   const { to } = parseInput(SendTestEmailInput, input)
   // In the admin language of whoever sends it.
-  const [user] = ctx.actor ? await ctx.db.select({ locale: tables.users.locale }).from(tables.users).where(eq(tables.users.id, ctx.actor.id)) : []
-  const words = user?.locale === 'nl'
+  const words = (ctx.actor ? await editorLanguages().byId(ctx.db, ctx.actor.id) : null) === 'nl'
     ? { subject: 'SHADE-testmail', text: 'Dit is een testmail van je SHADE-site. E-mail werkt.' }
     : { subject: 'SHADE test email', text: 'This is a test email from your SHADE site. Email works.' }
   try {
@@ -238,10 +235,10 @@ export async function listEmailLog(ctx: ServiceContext, query: z.input<typeof Em
   assertCan(ctx.actor, 'settings.read')
   const parsed = parseInput(EmailLogQuery, query)
   const { limit, offset } = pageOf(parsed)
-  const where = parsed.status ? eq(tables.emailLog.status, parsed.status) : undefined
+  const where = parsed.status ? eq(emailLog.status, parsed.status) : undefined
   const [rows, [total]] = await Promise.all([
-    ctx.db.select().from(tables.emailLog).where(where).orderBy(desc(tables.emailLog.createdAt)).limit(limit).offset(offset),
-    ctx.db.select({ value: count() }).from(tables.emailLog).where(where)
+    ctx.db.select().from(emailLog).where(where).orderBy(desc(emailLog.createdAt)).limit(limit).offset(offset),
+    ctx.db.select({ value: count() }).from(emailLog).where(where)
   ])
   return {
     items: rows.map(row => ({

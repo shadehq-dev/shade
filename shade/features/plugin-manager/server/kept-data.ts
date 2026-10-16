@@ -1,8 +1,8 @@
 import { ilike, lt, sql } from 'drizzle-orm'
-import { tables } from '../../../platform/db'
 import { likePattern, toIso } from '../../../platform/service-helpers'
 import { registerPersonalData } from '../../privacy/server'
 import { registerRetention } from '../../retention/server'
+import { pluginBackups } from './plugins.sql'
 
 /*
  * What the plugin manager keeps about people, and for how long (decisions 0019, 0026): the backups of uninstalled
@@ -15,8 +15,8 @@ registerPersonalData({
   key: 'plugin-backups',
   label: 'privacy.kinds.pluginBackups',
   keepReason: 'privacy.kinds.pluginBackupsKept',
-  find: async (ctx, email) => (await ctx.db.select({ plugin: tables.pluginBackups.plugin, version: tables.pluginBackups.version, createdAt: tables.pluginBackups.createdAt })
-    .from(tables.pluginBackups).where(ilike(sql`${tables.pluginBackups.data}::text`, likePattern(email))))
+  find: async (ctx, email) => (await ctx.db.select({ plugin: pluginBackups.plugin, version: pluginBackups.version, createdAt: pluginBackups.createdAt })
+    .from(pluginBackups).where(ilike(sql`${pluginBackups.data}::text`, likePattern(email))))
     .map(row => ({ ...row, createdAt: toIso(row.createdAt) }))
 })
 
@@ -27,5 +27,5 @@ registerRetention({
   help: 'retention.kinds.pluginBackupsHelp',
   defaultDays: 90,
   minDays: 7,
-  purge: async (db, before) => (await db.delete(tables.pluginBackups).where(lt(tables.pluginBackups.createdAt, before)).returning({ id: tables.pluginBackups.id })).length
+  purge: async (db, before) => (await db.delete(pluginBackups).where(lt(pluginBackups.createdAt, before)).returning({ id: pluginBackups.id })).length
 })

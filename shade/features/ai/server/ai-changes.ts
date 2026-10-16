@@ -4,18 +4,18 @@ import * as z from 'zod'
 import { AiChangeQuery, RevertAiChangeQuery, type AiChange } from '../../publishing/shared'
 import type { Paginated } from '../../../platform/common'
 import type { ServiceContext } from '../../../platform/context'
-import { tables } from '../../../platform/db'
 import { forbidden, notFound, parseInput, validation } from '../../../platform/errors'
 import { assertCan, can } from '../../../platform/permissions'
 import { normalizeUuid, pageOf, toIso } from '../../../platform/service-helpers'
 import { columnName, listCollections } from '../../entries/shared'
 import { getEntry, restoreEntryVersion } from '../../entries/server/collections'
 import { column, resolveModel, type Model } from '../../entries/server/model'
+import { users as usersTable } from '../../users/server'
 
 /** Routes pass the query already parsed (`pendingOnly` a boolean); tests and MCP may pass the raw string. */
 const ParsedAiChangeQuery = AiChangeQuery.extend({ pendingOnly: z.union([z.boolean(), z.stringbool()]).optional() })
 
-const users = tables.users
+const users = usersTable
 
 /** Who may read a collection's entries: its own read action (`collections.<slug>.read`, pages too). */
 const readAction = (slug: string) => `collections.${slug}.read` as never
