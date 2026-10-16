@@ -4,7 +4,7 @@
  * this language if it is translated, else the default language's), never indexed; without one, a short message in
  * the page's language. Caddy serves `/<language>/404.html` for missing paths under a language, else `/404.html`.
  */
-import { BlockRenderer } from '@shadecms/shade/blocks/astro'
+import { BlockRenderer } from '@shadecms/astro/components'
 import type { PublicSiteData } from '@shadecms/shade/schema'
 import { ShadeApiError } from '@shadecms/shade/sdk'
 import Base from '../layouts/Base.astro'

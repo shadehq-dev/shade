@@ -183,6 +183,9 @@ importers:
 
   packages/astro:
     dependencies:
+      '@iconify-json/lucide':
+        specifier: 1.2.137
+        version: 1.2.137
       '@shadecms/client':
         specifier: workspace:*
         version: link:../client
@@ -193,6 +196,9 @@ importers:
         specifier: 1.5.2
         version: 1.5.2
     devDependencies:
+      '@astrojs/check':
+        specifier: ^0.9.10
+        version: 0.9.10(@emnapi/runtime@1.11.3)(prettier@3.9.9)(typescript@6.0.3)
       astro:
         specifier: ^7.3.5
         version: 7.3.5(@types/node@26.6.3)(db0@0.4.1)(ioredis@5.11.1)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)
@@ -265,9 +271,6 @@ importers:
       '@better-auth/passkey':
         specifier: 1.7.6
         version: 1.7.6(@better-auth/core@1.7.6(@better-auth/utils@0.4.2)(@better-fetch/fetch@1.3.2)(better-call@1.4.0(zod@4.6.5))(jose@6.2.12)(kysely@0.29.6)(nanostores@1.5.5))(@better-auth/utils@0.4.2)(@better-fetch/fetch@1.3.2)(better-auth@1.7.6(drizzle-kit@0.31.11)(drizzle-orm@0.45.3(better-sqlite3@12.11.1)(kysely@0.29.6)(postgres@3.4.9))(next@16.4.1(@playwright/test@1.64.0)(@types/node@22.20.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.57.2(@typescript-eslint/types@8.71.0))(vitest@5.0.2(@types/node@22.20.4)(vite@8.3.4(@types/node@22.20.4)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)))(vue@3.5.43(typescript@6.0.3)))(better-call@1.4.0(zod@4.6.5))(nanostores@1.5.5)
-      '@iconify-json/lucide':
-        specifier: 1.2.137
-        version: 1.2.137
       '@modelcontextprotocol/sdk':
         specifier: ^1.31.0
         version: 1.31.0(zod@4.6.5)

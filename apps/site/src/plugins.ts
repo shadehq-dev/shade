@@ -4,7 +4,7 @@
  * only serves the enabled plugins' blocks.
  */
 import { getBlock, registerBlock } from '@shadecms/shade/blocks'
-import { registerBlockComponents } from '@shadecms/shade/blocks/astro'
+import { registerBlockComponents } from '@shadecms/astro/components'
 import { pluginSites } from 'virtual:shade/plugin-sites'
 
 registerBlockComponents(Object.assign({}, ...pluginSites.map(site => site.components)))

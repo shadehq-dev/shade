@@ -5,7 +5,7 @@
  * Inside the admin's iframe the bridge script (src/scripts/preview-bridge.ts) connects to the visual editor.
  */
 import { SHADE_API_URL } from 'astro:env/server'
-import { BlockRenderer } from '@shadecms/shade/blocks/astro'
+import { BlockRenderer } from '@shadecms/astro/components'
 import { ShadeApiError } from '@shadecms/shade/sdk'
 import Base from '../layouts/Base.astro'
 import { getSiteData, renderContext, resolveData, resolveForms, shade } from '../lib/shade'
