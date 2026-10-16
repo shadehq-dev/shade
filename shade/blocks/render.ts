@@ -61,14 +61,14 @@ export interface ResolvedLink {
 }
 
 /**
- * Turns a LinkValue into anchor attributes. Page links resolve through `context.links`;
- * a page link whose target is not published resolves to `null` (render the label without a link).
+ * Turns a LinkValue into anchor attributes. Entry links resolve through `context.links` (by the entry's id);
+ * an entry link whose target is not public resolves to `null` (render the label without a link).
  */
 export function resolveLink(link: LinkValue | null | undefined, context: RenderContext): ResolvedLink | null {
   if (!link) return null
   let href: string
-  if (link.kind === 'page') {
-    const path = context.links[link.pageId]
+  if (link.kind === 'entry') {
+    const path = context.links[link.id]
     if (path === undefined) return null
     href = link.anchor ? `${path}#${link.anchor}` : path
   } else {

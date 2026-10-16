@@ -20,13 +20,13 @@ import { applyTranslation, cleanTranslation, lineCountIssues, loadTranslations, 
 import { readLanguages } from '../../settings/server/settings'
 import { column, resolveModel, type Model, type Side } from './model'
 import { orderSql, searchSql, whereSql } from './filters'
-import { altTextIssues, collectReferences, findPageLinks, findReferrers, missingReferenceIssues, titleOf } from './refs'
+import { altTextIssues, collectReferences, findEntryLinks, findReferrers, missingReferenceIssues, titleOf } from './refs'
 import { publishCheckIssues } from './publish-checks'
 import { saveCheckIssues } from './save-checks'
 import { emitCoreEvent } from '../../../platform/events'
 import { getPublicMedia } from '../../media/server'
 import { publicLanguage } from '../../settings/server'
-import { dataBlockChecks, publicPagePaths } from './outside'
+import { dataBlockChecks, entryLinks } from './outside'
 import './events'
 import './hooks'
 
@@ -959,21 +959,22 @@ async function toPublicEntries(ctx: ServiceContext, model: Model, rows: Publishe
 
   const refs = visible.map((data) => {
     const collected = collectReferences(model.fields, data)
-    return { media: [...new Set(collected.media.map(ref => ref.id))], pages: [...new Set([...collected.pages.map(ref => ref.id), ...findPageLinks(data).map(link => link.pageId)])] }
+    // Field links, and links anywhere else in the data (populated relations' blocks).
+    return { media: [...new Set(collected.media.map(ref => ref.id))], links: [...collected.links, ...findEntryLinks(data)] }
   })
   const mediaIds = [...new Set(refs.flatMap(ref => ref.media))]
   const media = new Map<string, PublicMedia>()
   for (let i = 0; i < mediaIds.length; i += 100) {
     for (const item of await getPublicMedia(ctx, mediaIds.slice(i, i + 100), locale)) media.set(item.id, item)
   }
-  const paths = await publicPagePaths(ctx.db, [...new Set(refs.flatMap(ref => ref.pages))], locale)
+  const paths = await entryLinks().paths(ctx, refs.flatMap(ref => ref.links), locale)
 
   return rows.map((row, index) => ({
     id: row.id,
     collection: model.slug,
     data: visible[index]!,
     media: Object.fromEntries(refs[index]!.media.filter(id => media.has(id)).map(id => [id, media.get(id)!])),
-    links: Object.fromEntries(refs[index]!.pages.filter(id => paths.has(id)).map(id => [id, paths.get(id)!])),
+    links: Object.fromEntries(refs[index]!.links.filter(link => paths.has(link.id)).map(link => [link.id, paths.get(link.id)!])),
     publishedAt: toIso(row.publishedAt),
     updatedAt: toIso(row.updatedAt)
   }))

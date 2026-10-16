@@ -83,12 +83,12 @@ describe('planCollection — field mapping', () => {
     expect(plan.versions!.children[0]!.name).toBe('things_versions_tags')
   })
 
-  it('maps link to prefixed kind/page_id/url/anchor/new_tab columns', () => {
+  it('maps link to prefixed kind/collection/entry_id/url/anchor/new_tab columns, without a foreign key (cleanup step 4)', () => {
     const main = mainOf([{ kind: 'link', name: 'cta', label: 'CTA' }])
     expect(main.columns.filter(c => c.fieldPath[0] === 'cta').map(c => c.name))
-      .toEqual(['cta_kind', 'cta_page_id', 'cta_url', 'cta_anchor', 'cta_new_tab'])
-    expect(column(main, 'cta_kind')).toMatchObject({ linkKind: true, allowedValues: ['page', 'url'] })
-    expect(column(main, 'cta_page_id').references?.table).toBe('pages')
+      .toEqual(['cta_kind', 'cta_collection', 'cta_entry_id', 'cta_url', 'cta_anchor', 'cta_new_tab'])
+    expect(column(main, 'cta_kind')).toMatchObject({ linkKind: true, allowedValues: ['entry', 'url'] })
+    expect(column(main, 'cta_entry_id').references).toBeUndefined()
   })
 
   it('flattens groups into prefixed columns, recursively', () => {

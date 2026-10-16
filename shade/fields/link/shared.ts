@@ -4,19 +4,20 @@ import type { SharedFieldType } from '../types'
 
 export interface LinkField<N extends string = string> extends BaseField<N> {
   kind: 'link'
-  /** Restrict to internal pages or external URLs. Default both. */
-  allow?: readonly ('page' | 'url')[]
+  /** Restrict to entries with an address (pages, item pages) or external URLs. Default both. */
+  allow?: readonly ('entry' | 'url')[]
 }
 
-/** Five columns: kind (page/url), the page, the URL, an anchor and "open in a new tab". */
+/** Six columns: kind (entry/url), the entry's collection and id (no foreign key), the URL, an anchor and "open in a new tab". */
 export const linkField: SharedFieldType<LinkField> = {
   kind: 'link',
   component: 'FieldLink',
   translatable: false,
   schema: () => ({ value: LinkValue }),
-  plan: (_field, { name, fieldPath, notNull, onMain, onDelete, column, tableName }) => {
-    column({ name: `${name}_kind`, fieldPath, type: { kind: 'text' }, notNull, ...(onMain ? { allowedValues: ['page', 'url'], linkKind: true } : {}) })
-    column({ name: `${name}_page_id`, fieldPath, type: { kind: 'uuid' }, notNull: false, references: { table: tableName('pages'), column: 'id', onDelete } })
+  plan: (_field, { name, fieldPath, notNull, onMain, column }) => {
+    column({ name: `${name}_kind`, fieldPath, type: { kind: 'text' }, notNull, ...(onMain ? { allowedValues: ['entry', 'url'], linkKind: true } : {}) })
+    column({ name: `${name}_collection`, fieldPath, type: { kind: 'text' }, notNull: false })
+    column({ name: `${name}_entry_id`, fieldPath, type: { kind: 'uuid' }, notNull: false })
     column({ name: `${name}_url`, fieldPath, type: { kind: 'text' }, notNull: false })
     column({ name: `${name}_anchor`, fieldPath, type: { kind: 'text' }, notNull: false })
     column({ name: `${name}_new_tab`, fieldPath, type: { kind: 'boolean' }, notNull: true, default: 'false' })
@@ -24,6 +25,6 @@ export const linkField: SharedFieldType<LinkField> = {
   emptyValue: () => null,
   cell: (_field, value, t) => {
     const link = value as { kind: string, url?: string }
-    return link.kind === 'url' ? link.url ?? '—' : t('entries.values.pageLink')
+    return link.kind === 'url' ? link.url ?? '—' : t('entries.values.entryLink')
   }
 }

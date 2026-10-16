@@ -1,4 +1,4 @@
-import { columnName, listCollections, tableName } from '../shared'
+import { columnName, getCollection, listCollections, tableName } from '../shared'
 import { tables, type DbOrTx } from '../../../platform/db'
 import type { FieldDescriptor } from '../shared/fields'
 import type { ValidationIssue } from '../../../platform/common'
@@ -8,6 +8,7 @@ import { fieldType } from '../../../fields/shared'
 import { MEDIA_TARGET, serverFieldType, type FoundReferences } from '../../../fields/server'
 import { childTable, column, resolveModel, type Model, type Side } from './model'
 import { mimeAccepted } from '../../media/shared/media'
+import { entryLinks } from './outside'
 
 /*
  * References from entry data to media, other entries and pages: existence checks on save, the alt-text rule
@@ -18,11 +19,11 @@ import { mimeAccepted } from '../../media/shared/media'
 /** References found in entry data: media, other entries and pages, each with its dotted path. */
 export type References = FoundReferences
 
-export { findPageLinks } from '../../../fields/blocks/server'
+export { findEntryLinks } from '../../../fields/blocks/server'
 
 /** References in validated entry data. Paths are relative to `data` (`author`, `items.0.link`, `content.2.props.image`). */
 export function collectReferences(fields: readonly FieldDescriptor[], data: Record<string, unknown>, base = ''): References {
-  const refs: References = { media: [], entries: [], pages: [] }
+  const refs: References = { media: [], entries: [], links: [] }
   const at = (name: string) => (base ? `${base}.${name}` : name)
   for (const field of fields) {
     const value = data[field.name]
@@ -37,7 +38,7 @@ export function collectReferences(fields: readonly FieldDescriptor[], data: Reco
       if (!nestedRefs) continue
       refs.media.push(...nestedRefs.media)
       refs.entries.push(...nestedRefs.entries)
-      refs.pages.push(...nestedRefs.pages)
+      refs.links.push(...nestedRefs.links)
     }
   }
   return refs
@@ -45,7 +46,7 @@ export function collectReferences(fields: readonly FieldDescriptor[], data: Reco
 
 /** The references one field type reports for its value. */
 function collect(field: FieldDescriptor, value: unknown, path: string): References {
-  const refs: References = { media: [], entries: [], pages: [] }
+  const refs: References = { media: [], entries: [], links: [] }
   serverFieldType(field).references!(field, value, path, refs)
   return refs
 }
@@ -89,9 +90,15 @@ export async function missingReferenceIssues(db: DbOrTx, refs: References): Prom
     for (const ref of wanted) if (!found.has(ref.id)) issues.push({ path: `data.${ref.path}`, message: `No ${target.config.labels.singular.toLowerCase()} with this id` })
   }
 
-  if (refs.pages.length) {
-    const pages = await existing(db, resolveModel('pages').main.table, unique(refs.pages.map(ref => ref.id)))
-    for (const ref of refs.pages) if (!pages.has(ref.id)) issues.push({ path: `data.${ref.path}`, message: 'The linked page no longer exists' })
+  // Links: to a collection whose entries have public addresses (`entryLinks().linkable`), and to an entry it has.
+  for (const slug of unique(refs.links.map(ref => ref.collection))) {
+    const wanted = refs.links.filter(ref => ref.collection === slug)
+    if (!entryLinks().linkable(slug) || !getCollection(slug)) {
+      for (const ref of wanted) issues.push({ path: `data.${ref.path}`, message: `Entries of "${slug}" have no address to link to` })
+      continue
+    }
+    const found = await existing(db, resolveModel(slug).main.table, unique(wanted.map(ref => ref.id)))
+    for (const ref of wanted) if (!found.has(ref.id)) issues.push({ path: `data.${ref.path}`, message: 'The linked page no longer exists' })
   }
   return issues
 }

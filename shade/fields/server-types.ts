@@ -10,8 +10,10 @@ export interface FoundReferences {
    * field its `accept`); checked on save. Absent: any.
    */
   media: { id: string, path: string, image: boolean, accept?: readonly string[] }[]
+  /** Relations: entries the data is joined with (populated on read). */
   entries: { collection: string, id: string, path: string }[]
-  pages: { id: string, path: string }[]
+  /** Links to entries with a public address (link fields, links inside block trees), resolved to paths on read. */
+  links: { collection: string, id: string, path: string }[]
 }
 
 /** Pseudo-target of `referrer` for media-library items (anything else is a collection slug). */

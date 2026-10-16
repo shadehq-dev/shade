@@ -1,7 +1,7 @@
 import { getBlock } from '../../blocks/registry'
 import type { FieldDescriptor } from '../../features/entries/shared/fields'
 import { IMAGES } from '../image/server'
-import { MEDIA_TARGET, type ServerFieldType } from '../server-types'
+import type { ServerFieldType } from '../server-types'
 
 /** A block tree in one jsonb column; references are found anywhere inside it. */
 export const blocksServer: ServerFieldType = {
@@ -14,9 +14,10 @@ export const blocksServer: ServerFieldType = {
       const accept = field?.kind === 'image' ? IMAGES : field?.kind === 'file' ? (field as { accept?: readonly string[] }).accept : undefined
       found.media.push({ id: ref.mediaId, path: `${path}.${ref.location}`, image: field?.kind !== 'file', ...(accept ? { accept } : {}) })
     }
-    for (const link of findPageLinks(value)) found.pages.push({ id: link.pageId, path: `${path}.${link.location}` })
+    for (const link of findEntryLinks(value)) found.links.push({ collection: link.collection, id: link.id, path: `${path}.${link.location}` })
   },
-  referrer: (_field, target) => target === 'pages' || target === MEDIA_TARGET ? { json: true } : null
+  // Media and entries by their id in the JSON (ids are unique uuids).
+  referrer: () => ({ json: true })
 }
 
 /**
@@ -47,15 +48,15 @@ function fieldIn(fields: readonly FieldDescriptor[], segments: string[]): FieldD
   return field.kind === 'repeater' ? fieldIn(nested, rest.slice(1)) : fieldIn(nested, rest)
 }
 
-/** Every `{ kind: 'page', pageId }` link anywhere in a JSON value (block trees), with its dotted location. */
-export function findPageLinks(value: unknown, location = ''): { pageId: string, location: string }[] {
-  const out: { pageId: string, location: string }[] = []
+/** Every `{ kind: 'entry', collection, id }` link anywhere in a JSON value (block trees), with its dotted location. */
+export function findEntryLinks(value: unknown, location = ''): { collection: string, id: string, location: string }[] {
+  const out: { collection: string, id: string, location: string }[] = []
   const visit = (node: unknown, at: string) => {
     if (Array.isArray(node)) {
       node.forEach((item, index) => visit(item, at ? `${at}.${index}` : String(index)))
     } else if (node && typeof node === 'object') {
       const record = node as Record<string, unknown>
-      if (record.kind === 'page' && typeof record.pageId === 'string') out.push({ pageId: record.pageId, location: at })
+      if (record.kind === 'entry' && typeof record.collection === 'string' && typeof record.id === 'string') out.push({ collection: record.collection, id: record.id, location: at })
       for (const [key, child] of Object.entries(record)) visit(child, at ? `${at}.${key}` : key)
     }
   }

@@ -197,7 +197,7 @@ describe.skipIf(!TEST_DATABASE_URL)('pages, layout and site facades', () => {
 
     const nav = await getSingleton(admin(), 'navigation')
     await saveEntry(admin(), 'navigation', '1', {
-      data: { items: [{ label: 'Target', link: { kind: 'page', pageId: target.id }, children: [] }] },
+      data: { items: [{ label: 'Target', link: { kind: 'entry', collection: 'pages', id: target.id }, children: [] }] },
       baseVersionId: nav.meta.latestVersionId
     })
     const error = await expectCode(deletePage(admin(), target.id), 'CONFLICT')

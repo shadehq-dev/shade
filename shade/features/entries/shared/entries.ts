@@ -120,7 +120,7 @@ export interface PublicEntry<T = Record<string, unknown>> {
   data: T
   /** Media referenced by `data`, keyed by id (like `PublicPage.media`). */
   media: Record<string, PublicMedia>
-  /** Paths of pages referenced by links in `data`, keyed by page id. */
+  /** Paths of entries (pages, item pages) linked from `data`, keyed by the entry's id; links that are not public are left out. */
   links: Record<string, string>
   publishedAt: string
   updatedAt: string

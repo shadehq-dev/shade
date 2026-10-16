@@ -24,8 +24,9 @@ import {
   saveEntry,
   unpublishEntry
 } from './collections'
-// The page rules (save checks) register with the pages part, as in the API.
+// The page rules (save checks) register with the pages part, and what can be linked with publishing, as in the API.
 import '../../pages/server/pages'
+import '../../publishing/server'
 import { createUser } from '../../users/server/users'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 
@@ -41,9 +42,13 @@ const hero = (id: string, headline: string, extra: Record<string, unknown> = {})
 })
 
 /** Entry data without the `id`s list items carry, for comparing with what was sent. */
+/** Repeater items without their generated ids (an entry link's `id` is its target and stays). */
 function withoutIds(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(withoutIds)
-  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).filter(([key]) => key !== 'id').map(([key, child]) => [key, withoutIds(child)]))
+  if (value && typeof value === 'object') {
+    const link = (value as { kind?: unknown }).kind === 'entry'
+    return Object.fromEntries(Object.entries(value).filter(([key]) => link || key !== 'id').map(([key, child]) => [key, withoutIds(child)]))
+  }
   return value
 }
 
@@ -195,7 +200,7 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
     const about = await createPage('About', 'about')
     const data = {
       items: [
-        { label: 'About', link: { kind: 'page', pageId: about.id, anchor: 'team', newTab: false }, children: [] },
+        { label: 'About', link: { kind: 'entry', collection: 'pages', id: about.id, anchor: 'team', newTab: false }, children: [] },
         { label: 'Docs', link: { kind: 'url', url: 'https://docs.example.com', newTab: true }, children: [
           { label: 'API', link: { kind: 'url', url: '/api', newTab: false } },
           { label: 'Guides', link: { kind: 'url', url: '/guides', newTab: false } }
@@ -223,10 +228,10 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
   it('refuses to delete a page that is still linked, from fields or block trees', async () => {
     const target = await createPage('Target', 'target')
     await saveEntry(admin(), 'navigation', '1', {
-      data: { items: [{ label: 'T', link: { kind: 'page', pageId: target.id, newTab: false }, children: [] }] },
+      data: { items: [{ label: 'T', link: { kind: 'entry', collection: 'pages', id: target.id, newTab: false }, children: [] }] },
       baseVersionId: null
     })
-    const linker = await createPage('Linker', 'linker', [hero('h1', 'Hi', { primaryLabel: 'Go', primaryLink: { kind: 'page', pageId: target.id, newTab: false } })])
+    const linker = await createPage('Linker', 'linker', [hero('h1', 'Hi', { primaryLabel: 'Go', primaryLink: { kind: 'entry', collection: 'pages', id: target.id, newTab: false } })])
 
     const error = await expectCode(deleteEntry(admin(), 'pages', target.id), 'CONFLICT')
     expect(error.message).toContain('Navigation')

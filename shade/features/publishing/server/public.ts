@@ -6,14 +6,14 @@ import { tables, type DbOrTx } from '../../../platform/db'
 import { notFound, unauthorized, validation } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
 import { toIso } from '../../../platform/service-helpers'
-import { findMediaReferences, findPageLinks } from '../../../fields/blocks/server'
+import { findEntryLinks, findMediaReferences } from '../../../fields/blocks/server'
 import { bindTemplate } from '../../../blocks/render'
 import { withoutUnavailableBlocks } from '../../../blocks/tree/utils'
 import { listBlocks } from '../../../blocks/registry'
 import { isAvailable } from '../../../platform/plugins/switch'
 import type { PublicEntry } from '../../entries/shared/entries'
 import { getPublicEntry, listPublicEntries, uncheckedEntries } from '../../entries/server/collections'
-import { setPagePaths } from '../../entries/server'
+import { setEntryLinks } from '../../entries/server'
 import { applyTranslation } from '../../entries/server/translations'
 import { getCollection } from '../../entries/shared'
 import { getPublishedLayout } from '../../layout/server/layout'
@@ -21,7 +21,7 @@ import { settingsIn, type SiteSettings } from '../../settings/shared/settings'
 import { getTheme, publicLanguage, readClientCss, readSiteSettings } from '../../settings/server/settings'
 import { getPublicMedia, publicMediaById } from '../../media/server'
 import type { PreviewLink, PublicPage, PublicPageSummary, PublicSiteData } from '../shared/public'
-import { languagesOf, pathOf, publicAddresses, registerAddressSource, type Languages, type PublicAddress } from './addresses'
+import { hasAddresses, languagesOf, pathOf, publicAddresses, registerAddressSource, type Languages, type PublicAddress } from './addresses'
 import { itemTemplates, type ItemTemplate } from './items'
 import { isAnalyticsOn } from '../../analytics/server/analytics'
 import { publicConsentCategories } from '../../consent/server/consent'
@@ -162,7 +162,7 @@ export async function getPublicSite(ctx: ServiceContext, locale?: string): Promi
     fontFaces,
     navigation,
     footer,
-    links: linksIn(index, [navigation, footer], code),
+    links: await linksIn(ctx, index, [navigation, footer], code),
     analytics,
     consent: publicConsentCategories(code),
     contentSources: pluginContentSources('site'),
@@ -177,15 +177,32 @@ export function publicBlockTemplates(): Record<string, BlockTree> {
   return Object.fromEntries(listBlocks().filter(block => block.template && isAvailable(block.type)).map(block => [block.type, block.template as BlockTree]))
 }
 
-function linksIn(index: PathIndex, values: unknown[], locale: string): Record<string, string> {
-  const links: Record<string, string> = {}
-  for (const value of values) {
-    for (const { pageId } of findPageLinks(value)) {
-      const path = pathIn(index, pageId, locale)
-      if (path) links[pageId] = path
+/** The public path of every entry linked from `values` (navigation, footer, a page's blocks), by the entry's id. */
+async function linksIn(ctx: ServiceContext, index: PathIndex, values: unknown[], locale: string): Promise<Record<string, string>> {
+  return Object.fromEntries(await entryPaths(ctx, index, values.flatMap(value => findEntryLinks(value)), locale))
+}
+
+/**
+ * Paths of linked entries in a language, by id: pages by the path index, items through their collection's template
+ * (decision 0013). Entries that are not public there are left out (the site renders the link as plain text).
+ */
+async function entryPaths(ctx: ServiceContext, index: PathIndex, links: readonly { collection: string, id: string }[], locale: string): Promise<Map<string, string>> {
+  const out = new Map<string, string>()
+  const other = locale === index.languages.default ? undefined : locale
+  for (const link of links) {
+    if (out.has(link.id)) continue
+    if (link.collection === 'pages') {
+      const path = pathIn(index, link.id, locale)
+      if (path) out.set(link.id, path)
+      continue
     }
+    const template = index.templates.get(link.collection)
+    if (!template) continue
+    const entry = await getPublicEntry(ctx, link.collection, link.id, other ? { locale: other } : {}).catch(() => null)
+    const slug = entry ? itemSlug(template, entry, locale) : null
+    if (slug) out.set(link.id, pathOf(index.languages, locale, slug))
   }
-  return links
+  return out
 }
 
 // ─── pages ───────────────────────────────────────────────────────────────────────────────────────
@@ -344,7 +361,7 @@ async function resolvePage(ctx: ServiceContext, settings: SiteSettings, index: P
     },
     content,
     media,
-    links: { ...item?.links, ...linksIn(index, [content], locale) },
+    links: { ...item?.links, ...await linksIn(ctx, index, [content], locale) },
     ...(item ? { item } : {}),
     // A draft in preview has no publication yet: its version's time stands in. Item pages: the item's.
     publishedAt: entry && !preview ? entry.publishedAt : published ? toIso(published.publishedAt) : version.createdAt,
@@ -461,5 +478,13 @@ export async function createThemePreviewLink(ctx: ServiceContext, secret: string
   return createPreviewLink(ctx, latest.id, undefined, secret)
 }
 
-// Entries' public reads resolve page links to their paths here (decision 0048: publishing registers, entries asks).
-setPagePaths(publicPagePaths)
+// Entries link to what has an address, and their public reads resolve those links to paths here (decision 0048:
+// publishing registers, entries asks).
+setEntryLinks({
+  linkable: hasAddresses,
+  paths: async (ctx, links, locale) => {
+    if (!links.length) return new Map()
+    const languages = languagesOf(await readSiteSettings(ctx.db))
+    return entryPaths(ctx, await pathIndex(ctx.db, languages), links, locale ?? languages.default)
+  }
+})

@@ -14,7 +14,7 @@
     "values": {
       "yes": "Ja",
       "no": "Nee",
-      "pageLink": "Paginalink",
+      "entryLink": "Link op de site",
       "linked": "Gekoppeld",
       "linkedCount": "{count} gekoppeld",
       "attached": "Bijgevoegd",

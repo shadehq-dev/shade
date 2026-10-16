@@ -117,13 +117,14 @@
         "missing": "Image no longer exists"
       },
       "link": {
-        "page": "Page",
+        "entry": "On the site",
+        "collection": "Kind of page",
         "url": "URL",
         "choose": "Choose link",
-        "missingPage": "Missing page",
-        "choosePage": "Choose a page",
+        "missingEntry": "Missing page",
+        "chooseEntry": "Choose a page or item",
         "invalid": "Invalid link",
-        "searchPages": "Search pages…",
+        "searchEntries": "Search…",
         "anchor": "Anchor (optional), e.g. pricing",
         "urlPlaceholder": "https://… or /path",
         "newTab": "Open in a new tab",

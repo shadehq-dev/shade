@@ -15,6 +15,27 @@
       "when": 1792159692721,
       "tag": "0001_pages_permissions",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1792161255606,
+      "tag": "0002_link_entries_columns",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1792161275230,
+      "tag": "0003_link_entries_data",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1792161296929,
+      "tag": "0004_link_entries_drop_pages",
+      "breakpoints": true
     }
   ]
 }

@@ -8,7 +8,7 @@ const page = {
   media: {},
   links: { 'p-about': '/over-ons' },
   content: [
-    { id: 'hero', type: 'hero', variant: 'centered', props: { eyebrow: '', headline: 'Welkom', subheadline: '', image: null, primaryLabel: 'Over ons', primaryLink: { kind: 'page', pageId: 'p-about', newTab: false }, secondaryLabel: '', secondaryLink: null } },
+    { id: 'hero', type: 'hero', variant: 'centered', props: { eyebrow: '', headline: 'Welkom', subheadline: '', image: null, primaryLabel: 'Over ons', primaryLink: { kind: 'entry', collection: 'pages', id: 'p-about', newTab: false }, secondaryLabel: '', secondaryLink: null } },
     { id: 'cols', type: 'columns', variant: '2', props: { gap: 'md', verticalAlign: 'start', stackBelow: 'md', reverseWhenStacked: false }, children: [
       { id: 'c1', type: 'column', props: {}, children: [{ id: 'sp', type: 'spacer', variant: 'default', props: { size: 'sm' } }] }
     ] },

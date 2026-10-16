@@ -66,7 +66,7 @@ describe.skipIf(!TEST_DATABASE_URL)('public read models', () => {
       subheadline: '',
       image: { mediaId: imageId },
       primaryLabel: pageId ? 'Meer' : '',
-      primaryLink: pageId ? { kind: 'page', pageId, newTab: false } : null,
+      primaryLink: pageId ? { kind: 'entry', collection: 'pages', id: pageId, newTab: false } : null,
       secondaryLabel: '',
       secondaryLink: null
     }
@@ -126,7 +126,7 @@ describe.skipIf(!TEST_DATABASE_URL)('public read models', () => {
   it('serves the site data and media per language, without secrets or hidden languages', async () => {
     const about = await publishedPage('Over ons', 'over-ons', [], { slug: 'about-us' })
     const navigation = await saveEntry(admin(), 'navigation', '1', {
-      data: { items: [{ label: 'Over ons', link: { kind: 'page', pageId: about.id, newTab: false }, children: [] }] },
+      data: { items: [{ label: 'Over ons', link: { kind: 'entry', collection: 'pages', id: about.id, newTab: false }, children: [] }] },
       baseVersionId: null
     })
     const items = navigation.data.items as { id: string }[]
