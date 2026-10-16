@@ -6,11 +6,10 @@ import { ADMIN_LOCALES } from '../modules/shade-features'
 
 const root = fileURLToPath(new URL('../../../', import.meta.url))
 
-/** Every folder of admin texts: the app's own, each feature's and each module's. */
+/** Every folder of admin texts: the app's own and each feature's (a plugin checks its own: checkPluginTexts). */
 function localeDirs(): string[] {
   const dirs = [join(root, 'apps/admin/i18n/locales')]
   for (const feature of readdirSync(join(root, 'shade/features'))) dirs.push(join(root, 'shade/features', feature, 'admin/locales'))
-  for (const plugin of readdirSync(join(root, 'shade/plugins'))) dirs.push(join(root, 'shade/plugins', plugin, 'admin/locales'))
   return dirs.filter(dir => existsSync(dir))
 }
 
@@ -19,11 +18,10 @@ function keys(value: unknown, prefix = ''): string[] {
   return Object.entries(value as Record<string, unknown>).flatMap(([key, child]) => keys(child, prefix ? `${prefix}.${key}` : key))
 }
 
-/** Folders whose .vue/.ts files use admin texts: the app, every feature's admin part, every module's admin. */
+/** Folders whose .vue/.ts files use admin texts: the app, every feature's and field's admin part. */
 function sourceDirs(): string[] {
   const dirs = [join(root, 'apps/admin/app')]
   for (const feature of readdirSync(join(root, 'shade/features'))) dirs.push(join(root, 'shade/features', feature, 'admin'))
-  for (const plugin of readdirSync(join(root, 'shade/plugins'))) dirs.push(join(root, 'shade/plugins', plugin, 'admin'))
   for (const field of readdirSync(join(root, 'shade/fields'))) dirs.push(join(root, 'shade/fields', field, 'admin'))
   return dirs.filter(dir => existsSync(dir))
 }

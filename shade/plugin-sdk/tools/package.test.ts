@@ -5,7 +5,6 @@ import { afterAll, describe, expect, it } from 'vitest'
 import { generatePluginKeys, signatureOf } from '../../features/plugin-manager/server/signatures'
 import { buildPluginPackage, signPluginPackage } from './package'
 
-const plugins = fileURLToPath(new URL('../../plugins', import.meta.url))
 // Core's fixture plugin: server code, a table with its migration, an admin page with texts, a site block.
 const probe = fileURLToPath(new URL('../../platform/plugins/fixtures/package-probe', import.meta.url))
 // Inside the repository, so the bundle's imports of the SDK, zod and drizzle resolve as they will on an instance.
@@ -65,12 +64,11 @@ describe('packaging a plugin (decision 0044)', () => {
     expect(css).not.toMatch(/--color-red-500:|\*,:after,:before\{box-sizing/)
   })
 
-  it('refuses a plugin that does not say which SHADE versions it works with, or has collections', async () => {
+  it('refuses a plugin that does not say which SHADE versions it works with', async () => {
     const folder = join(scratch, 'no-range')
     mkdirSync(folder, { recursive: true })
     writeFileSync(join(folder, 'plugin.ts'), 'export default { name: \'no-range\', version: \'1.0.0\', description: \'x\' }\n')
     await expect(buildPluginPackage(folder)).rejects.toThrow(/"no-range" must say which SHADE versions it works with/)
-    await expect(buildPluginPackage(join(plugins, 'commerce'))).rejects.toThrow(/"commerce" has collections/)
   })
 
   it('signs a package so an instance trusting the key accepts it, and refuses it once changed', async () => {

@@ -229,7 +229,7 @@ function textsOf(plugin: ShadePlugin, pkg: PluginPackageFile, kind?: 'labels' | 
  */
 export function pluginPackagesAdmin(ctx: ServiceContext, loaded: readonly LoadedPluginPackage[]): PluginPackageAdmin[] {
   if (!ctx.actor) throw unauthorized()
-  return loaded.filter(({ plugin }) => plugin.admin || plugin.permissions).map(({ plugin, pkg }) => ({
+  return loaded.filter(({ plugin }) => plugin.admin || plugin.permissions || plugin.collections?.length).map(({ plugin, pkg }) => ({
     name: pkg.name,
     version: pkg.version,
     pages: (plugin.admin?.pages ?? []).map(page => ({ path: page.path, name: page.name ?? `${plugin.name}${page.path.replaceAll('/', '-')}`, module: fileUrl(pkg, adminModulePath(page.file)) })),
@@ -243,6 +243,7 @@ export function pluginPackagesAdmin(ctx: ServiceContext, loaded: readonly Loaded
     permissions: plugin.permissions
       ? { actions: [...plugin.permissions.actions], grants: Object.fromEntries(Object.entries(plugin.permissions.grants ?? {}).map(([role, list]) => [role, [...(list ?? [])]])) }
       : null,
+    collections: JSON.parse(JSON.stringify(plugin.collections ?? [])) as unknown[],
     messages: textsOf(plugin, pkg),
     labels: textsOf(plugin, pkg, 'labels'),
     errors: textsOf(plugin, pkg, 'errors'),

@@ -115,7 +115,7 @@ describe.skipIf(!TEST_DATABASE_URL)('email service', () => {
     const minute = 60_000
     failWith = 'Connection refused'
     // The caller is not told: the message waits in the log.
-    await sendEmail(context(), { to: ['ann@example.org'], subject: 'Je afspraak', text: 'Persoonlijke tekst' }, 'appointments')
+    await sendEmail(context(), { to: ['ann@example.org'], subject: 'Je afspraak', text: 'Persoonlijke tekst' }, 'bookings')
     const [waiting] = await test.db.select().from(tables.emailLog)
     expect(waiting).toMatchObject({ status: 'retrying', attempts: 1, error: 'Connection refused', message: { text: 'Persoonlijke tekst' } })
 
@@ -129,7 +129,7 @@ describe.skipIf(!TEST_DATABASE_URL)('email service', () => {
 
     // Down for good: five more tries over about fifteen hours, then it is marked failed and the body goes.
     failWith = 'Connection refused'
-    await sendEmail(context(), { to: ['bob@example.org'], subject: 'Je bestelling', text: 'Nog een tekst' }, 'commerce')
+    await sendEmail(context(), { to: ['bob@example.org'], subject: 'Je bestelling', text: 'Nog een tekst' }, 'shop')
     let at = Date.now()
     let result = { sent: 0, failed: 0 }
     for (let attempt = 0; attempt < 5; attempt++) {

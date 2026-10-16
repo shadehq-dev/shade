@@ -3,7 +3,7 @@ import { expectAccessible } from '../a11y'
 
 // Every kind of page the site has (decision 0019: visitor pages target WCAG 2.1 AA).
 // The consent banner is open on each of them (the test-consent plugin is on and nothing was chosen yet).
-const paths = ['/', '/over-ons', '/en', '/nieuws', '/nieuws/nieuw-fietsenrek', '/winkel', '/winkel/poster', '/winkelwagen', '/afspraak', '/aanmelden', '/zoeken', '/account', '/en/account', '/bestaat-niet', '/en/404']
+const paths = ['/', '/over-ons', '/en', '/nieuws', '/nieuws/nieuw-fietsenrek', '/afspraak', '/aanmelden', '/zoeken', '/account', '/en/account', '/bestaat-niet', '/en/404']
 
 for (const path of paths) {
   test(`${path} meets WCAG 2.1 AA`, async ({ page }) => {

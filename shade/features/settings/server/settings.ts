@@ -1,5 +1,5 @@
 import { tables, type DbOrTx } from '../../../platform/db'
-import { collectionTables } from '../../entries/server/collections.generated.sql'
+import { collectionMainTables } from '../../entries/server/model'
 import { DEFAULT_SETTINGS, SiteSettings, UpdateSiteSettingsInput, type Languages } from '../shared/settings'
 import { ClientCss, DEFAULT_THEME, ThemeTokens } from '../shared/theme'
 import { PublicSettings } from '../../publishing/shared/public'
@@ -223,8 +223,8 @@ export async function updateSettings(ctx: ServiceContext, input: UpdateSiteSetti
 
 /** True when any collection has an entry (the default language is then fixed). */
 async function hasContent(tx: DbOrTx): Promise<boolean> {
-  for (const slug of Object.keys(collectionTables) as (keyof typeof collectionTables)[]) {
-    const [row] = await tx.select({ found: sql<number>`1` }).from(collectionTables[slug].main).limit(1)
+  for (const table of Object.values(collectionMainTables())) {
+    const [row] = await tx.select({ found: sql<number>`1` }).from(table).limit(1)
     if (row) return true
   }
   return false

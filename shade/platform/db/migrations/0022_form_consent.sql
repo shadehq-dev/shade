@@ -1,1 +1,0 @@
-ALTER TABLE "form_submissions" ADD COLUMN "consent" jsonb;

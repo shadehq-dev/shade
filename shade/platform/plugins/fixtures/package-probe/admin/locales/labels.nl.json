@@ -1,6 +1,11 @@
 {
+  "Body": "Inhoud",
   "Hello": "Hallo",
   "One line of text.": "Eén regel tekst.",
   "Plain": "Gewoon",
-  "Text": "Tekst"
+  "Probe": "Proef",
+  "Probe item": "Proefitem",
+  "Probe items": "Proefitems",
+  "Text": "Tekst",
+  "Title": "Titel"
 }

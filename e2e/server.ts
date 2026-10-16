@@ -105,7 +105,6 @@ async function main(): Promise<void> {
       STORAGE_LOCAL_ROOT: uploads,
       // Core migrations already ran in seed(); this applies the plugins' own migrations on start.
       MIGRATE_ON_START: 'true',
-      PLUGINS_DIR: `${root}shade/plugins`,
       // The public keys the e2e fixtures are signed with (fixtures/trusted-keys.ts).
       SHADE_TRUSTED_PLUGIN_KEYS: [UPLOAD_TEST_KEY, PACKAGE_TEST_KEY, trustedKey].filter(Boolean).join(','),
       // Packages unpack here, outside the source tree.

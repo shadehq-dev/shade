@@ -24,7 +24,7 @@
     "noticeHelp": "Slots sooner than this are not offered.",
     "daysAhead": "Book at most … days ahead",
     "closedDays": "Closed days",
-    "closedDaysHelp": "Holidays and other days without appointments, even if the week says open.",
+    "closedDaysHelp": "Holidays and other days nothing can be booked, even if the week says open.",
     "closedNote": "Why (optional)",
     "closedNoteFor": "Why closed on {date}",
     "removeClosed": "Open again on {date}",

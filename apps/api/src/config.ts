@@ -51,8 +51,6 @@ const Env = z.object({
 
   MIGRATE_ON_START: bool.default(false),
   MIGRATIONS_DIR: z.string().default('../../shade/platform/db/migrations'),
-  /** One folder per plugin (`<PLUGINS_DIR>/<name>/migrations`). The image copies their migrations to /app/plugins. */
-  PLUGINS_DIR: z.string().default('../../shade/plugins'),
   /** Uploaded plugins (decision 0040): the V8 heap per plugin process in MB, and its CPU cap in percent of one core. */
   SANDBOX_MEMORY_MB: z.coerce.number().int().min(16).max(4096).default(128),
   SANDBOX_CPU_PERCENT: z.coerce.number().int().min(1).max(400).default(50),
@@ -61,11 +59,9 @@ const Env = z.object({
    * A plugin signed with one installs even while uploads are not allowed. `pnpm --filter @shadecms/api plugin:keys`.
    */
   SHADE_TRUSTED_PLUGIN_KEYS: z.string().default(''),
-  /** SHADE's own browser tests only: also load `TEST_PLUGINS` (a consent category for the site's banner test). */
-  SHADE_TEST_PLUGINS: bool.default(false),
   /**
    * Development only (decision 0044): plugin folders to load as if installed, comma-separated, relative to the
-   * repository (`../shade-plugin-appointments`). A folder's plugin replaces the catalog's of the same name.
+   * repository (`../plugins/appointments` in the workspace). A folder's plugin replaces an installed one of the same name.
    */
   SHADE_DEV_PLUGINS: z.string().default(''),
   /** Where installed plugin packages are unpacked at start (decision 0044); emptied every start. */
@@ -156,7 +152,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     STORAGE_LOCAL_ROOT: resolve(value.STORAGE_LOCAL_ROOT),
     ADMIN_DIST: resolve(value.ADMIN_DIST),
     MIGRATIONS_DIR: resolve(value.MIGRATIONS_DIR),
-    PLUGINS_DIR: resolve(value.PLUGINS_DIR),
     PLUGIN_PACKAGES_DIR: resolve(value.PLUGIN_PACKAGES_DIR),
     serveAdmin: value.SHADE_API_ROLE !== 'public',
     servePublic: value.SHADE_API_ROLE !== 'admin',

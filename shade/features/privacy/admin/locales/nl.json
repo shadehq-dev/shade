@@ -17,7 +17,7 @@
     "erase": {
       "button": "Alles verwijderen wat mag",
       "title": "Gegevens van {email} verwijderen?",
-      "description": "Het account op de website, formulierinzendingen, berichten, afspraken en het log van e-mails aan deze persoon worden definitief verwijderd. Bestellingen blijven: de wet vraagt ze te bewaren.",
+      "description": "Het account op de website, formulierinzendingen, berichten, wat plugins over deze persoon bewaren en het log van e-mails aan deze persoon worden definitief verwijderd. Wat de wet vraagt te bewaren, zoals bestellingen, blijft.",
       "confirm": "Verwijderen",
       "done": "Niets verwijderd | {deleted} gegeven verwijderd | {deleted} gegevens verwijderd",
       "kept": "{kept} gegeven is bewaard omdat de wet dat vraagt. | {kept} gegevens zijn bewaard omdat de wet dat vraagt.",

@@ -42,8 +42,8 @@ function filesUnder(root: string, folder: string): string[] {
 
 /**
  * Builds the package from a plugin's folder (the one holding `plugin.ts`). Refuses a plugin that doesn't say which
- * SHADE versions it works with, one `validatePlugin` refuses, and, until their tables leave core's migrations (15.5),
- * one with collections.
+ * SHADE versions it works with, and one `validatePlugin` refuses (collections without their generated tables among
+ * them).
  */
 export async function buildPluginPackage(dir: string): Promise<PluginPackage> {
   const entry = join(dir, 'plugin.ts')
@@ -52,9 +52,6 @@ export async function buildPluginPackage(dir: string): Promise<PluginPackage> {
   if (!plugin?.name) throw new Error(`${entry} has no plugin as its default export (definePlugin)`)
   if (!plugin.shade) throw new Error(`Plugin "${plugin.name}" must say which SHADE versions it works with (shade: '^${SHADE_VERSION}')`)
   validatePlugin(plugin)
-  if (plugin.collections?.length) {
-    throw new Error(`Plugin "${plugin.name}" has collections: their tables move into its own migrations with roadmap 15.5; until then it can't be packaged`)
-  }
 
   const bundled = await build({
     entryPoints: [entry],

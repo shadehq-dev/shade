@@ -46,8 +46,9 @@ describe('a loaded package’s admin screens and site part (roadmap 15.3)', () =
       pages: [{ path: '/plugins/dev-probe/probe', name: 'dev-probe', module: '/api/plugin-packages/dev-probe/0.0.1/admin-dist/admin/ProbePage.mjs' }],
       sidebar: [{ label: 'devProbe.sidebar', icon: 'i-lucide-flask-conical', to: '/plugins/dev-probe/probe', requires: 'dev-probe.read' }],
       permissions: { actions: ['dev-probe.read'], grants: {} },
+      collections: [expect.objectContaining({ slug: 'dev-probe-items', labels: { singular: 'Probe item', plural: 'Probe items' } })],
       messages: { en: { devProbe: expect.objectContaining({ title: 'Probe page' }) }, nl: { devProbe: expect.objectContaining({ title: 'Proefpagina' }) } },
-      labels: { nl: { 'Hello': 'Hallo', 'One line of text.': 'Eén regel tekst.', 'Plain': 'Gewoon', 'Text': 'Tekst' } },
+      labels: { nl: expect.objectContaining({ 'Hello': 'Hallo', 'Probe items': 'Proefitems' }) },
       errors: {},
       style: '/api/plugin-packages/dev-probe/0.0.1/admin-dist/style.css'
     }])
@@ -65,7 +66,7 @@ describe('a loaded package’s admin screens and site part (roadmap 15.3)', () =
   it('gives the site build its site and shared sources, not its server code', () => {
     const [site] = pluginPackagesSite(as('editor'), loaded)
     expect(site).toMatchObject({ name: 'dev-probe', version: '0.0.1' })
-    expect(Object.keys(site!.files).sort()).toEqual(['shared/block.ts', 'site/Hello.astro', 'site/index.ts'])
+    expect(Object.keys(site!.files).sort()).toEqual(['shared/block.ts', 'shared/collections.ts', 'site/Hello.astro', 'site/index.ts'])
     expect(() => pluginPackagesSite(as(null), loaded)).toThrow(expect.objectContaining({ code: 'UNAUTHORIZED' }))
   })
 })

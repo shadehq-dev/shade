@@ -76,7 +76,9 @@ const statusFilter = computed(() => [
   { label: t('email.log.failed'), value: 'failed' }
 ])
 /** What sent it, translated where the admin knows the name (plugins may add their own). */
-const sourceLabel = (source: string) => (te(`email.log.sources.${source}`) ? t(`email.log.sources.${source}`) : source)
+/** Core's sources by name; a plugin's (its name) by its own text `<camelName>.email.source`, else the name itself. */
+const pluginSource = (source: string) => `${source.replace(/-(\w)/g, (_, letter: string) => letter.toUpperCase())}.email.source`
+const sourceLabel = (source: string) => (te(`email.log.sources.${source}`) ? t(`email.log.sources.${source}`) : te(pluginSource(source)) ? t(pluginSource(source)) : source)
 const at = (iso: string) => new Date(iso).toLocaleString(locale.value, { dateStyle: 'short', timeStyle: 'short' })
 const columns = computed<TableColumn<EmailLogEntry>[]>(() => [
   { accessorKey: 'createdAt', header: t('email.log.when'), cell: ({ row }) => timeAgo(row.original.createdAt) },

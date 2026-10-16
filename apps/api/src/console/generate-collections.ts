@@ -1,19 +1,19 @@
 /**
- * `pnpm db:collections` — regenerates shade/features/entries/server/collections.generated.sql.ts from the content model
- * (built-ins + this instance's collections + module collections). Then run `pnpm db:generate` and review the
- * SQL migration drizzle-kit writes (renames are asked interactively; destructive changes are visible in review).
+ * `pnpm db:collections` — regenerates shade/features/entries/server/collections.generated.sql.ts from the built-in
+ * collections; a plugin's collections get their tables in the plugin (`shade-plugin collections`, decision 0044).
+ * Then run `pnpm db:generate` and review the SQL migration drizzle-kit writes (renames are asked interactively;
+ * destructive changes are visible in review).
  */
 import { writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { listBlocks } from '@shadecms/shade/blocks'
-import { validateCollections } from '@shadecms/shade/collections'
+import { builtinCollections, validateCollections } from '@shadecms/shade/collections'
 import { planCollection, renderDrizzleSchema } from '@shadecms/shade/collections/generate'
-import { allCollections } from '../bootstrap/content'
 
 const target = fileURLToPath(new URL('../../../../shade/features/entries/server/collections.generated.sql.ts', import.meta.url))
 
 async function main(): Promise<void> {
-  const collections = allCollections()
+  const collections = builtinCollections
   validateCollections(collections, { blockTypes: listBlocks().map(block => block.type) })
   const source = renderDrizzleSchema(collections.map(planCollection))
   await writeFile(target, source)

@@ -17,7 +17,7 @@ const check = async (dir: string) => {
 
 describe('a plugin’s texts in both admin languages', () => {
   it('collects definition texts, not translation keys, and fixed server messages, not filled-in ones', () => {
-    const block = { label: 'Hello', description: 'appointments.blocks.hello', variants: [{ value: 'a', label: 'Plain' }], fields: [{ label: 'Text', options: [{ label: 'One' }] }] }
+    const block = { label: 'Hello', description: 'bookings.blocks.hello', variants: [{ value: 'a', label: 'Plain' }], fields: [{ label: 'Text', options: [{ label: 'One' }] }] }
     expect(definitionTexts([block], [{ labels: { singular: 'Note', plural: 'Notes' }, fields: [] }])).toEqual(['Hello', 'Note', 'Notes', 'One', 'Plain', 'Text'])
     mkdirSync(join(scratch, 'messages', 'server'), { recursive: true })
     writeFileSync(join(scratch, 'messages', 'server', 'x.ts'), 'throw notFound(\'Note not found\')\nthrow validation(`Too many: ${n}`)\nconst issue = { message: \'Use a date\' }\n')

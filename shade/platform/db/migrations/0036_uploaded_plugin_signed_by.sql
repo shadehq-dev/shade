@@ -1,1 +1,0 @@
-ALTER TABLE "uploaded_plugins" ADD COLUMN "signed_by" text;

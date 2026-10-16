@@ -4,7 +4,7 @@
  */
 export { defineBlock } from '../blocks/define'
 export { displayValue, itemContext, type BlockComponentProps, type RenderContext } from '../blocks/render'
-export type { BlockNode } from '../blocks/types'
+export type { BlockNode, BlockTree } from '../blocks/types'
 export { Id, ListQuery, Timestamp, type Paginated } from '../platform/common'
 export { ConsentText, GivenConsent } from '../features/consent/shared/consent'
 export type { DataItem, ItemField } from '../features/data/shared/sources'

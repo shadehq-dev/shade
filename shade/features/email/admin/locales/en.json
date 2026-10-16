@@ -50,8 +50,6 @@
       "nextAttempt": "Next try {time}",
       "sources": {
         "forms": "Form",
-        "appointments": "Appointments",
-        "commerce": "Shop",
         "test": "Test email",
         "invitation": "Invitation",
         "password-reset": "Password reset",

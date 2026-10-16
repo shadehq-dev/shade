@@ -12,7 +12,7 @@
     "dev:check": "node scripts/dev-check.mjs",
     "build": "pnpm --recursive --filter \"./apps/*\" build",
     "typecheck": "pnpm --recursive --no-bail typecheck",
-    "lint": "eslint . && pnpm --filter @shadecms/admin lint",
+    "lint": "eslint . && pnpm --filter @shadecms/admin lint && node scripts/plugin-names.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "pnpm --filter @shadecms/admin build && pnpm --filter @shadecms/api build && pnpm --filter @shadecms/e2e test",

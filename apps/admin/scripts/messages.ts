@@ -11,7 +11,7 @@ import { serverMessages as messagesIn } from '../../../shade/plugin-sdk/tools/te
 
 const root = fileURLToPath(new URL('../../../', import.meta.url))
 
-/** Every fixed error message in the server code of core, the catalog's plugins and the API. */
+/** Every fixed error message in the server code of core and the API. */
 export function serverMessages(): string[] {
   return messagesIn([join(root, 'shade'), join(root, 'apps/api/src')], ['node_modules', 'admin', 'site', 'locales', 'fixtures', '.output', '.nuxt', '.data'])
 }

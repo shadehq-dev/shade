@@ -83,11 +83,11 @@ describe.skipIf(!TEST_DATABASE_URL)('personal data per person', () => {
 
   it('finds a person in uninstalled plugins\' backups, and keeps the backup whole', async () => {
     await test.db.insert(tables.pluginBackups).values([
-      { plugin: 'appointments', version: '1', rows: 2, data: { appointments: [{ name: 'Cas', email: 'Cas@Example.org' }, { name: 'Dirk', email: 'dirk@example.org' }] } },
-      { plugin: 'commerce', version: '1', rows: 1, data: { orders: [{ email: 'dirk@example.org' }] } }
+      { plugin: 'bookings', version: '1', rows: 2, data: { bookings: [{ name: 'Cas', email: 'Cas@Example.org' }, { name: 'Dirk', email: 'dirk@example.org' }] } },
+      { plugin: 'shop', version: '1', rows: 1, data: { orders: [{ email: 'dirk@example.org' }] } }
     ])
     const found = await findPersonalData(ctx(), { email: 'cas@example.org' })
-    expect(found.kinds).toEqual([{ key: 'plugin-backups', label: 'privacy.kinds.pluginBackups', records: [expect.objectContaining({ plugin: 'appointments' })], erasable: false, keepReason: 'privacy.kinds.pluginBackupsKept' }])
+    expect(found.kinds).toEqual([{ key: 'plugin-backups', label: 'privacy.kinds.pluginBackups', records: [expect.objectContaining({ plugin: 'bookings' })], erasable: false, keepReason: 'privacy.kinds.pluginBackupsKept' }])
     expect(await erasePersonalData(ctx(), { email: 'cas@example.org' })).toEqual({ deleted: {}, kept: { 'plugin-backups': 1 } })
     expect(await test.db.$count(tables.pluginBackups)).toBe(2)
   })

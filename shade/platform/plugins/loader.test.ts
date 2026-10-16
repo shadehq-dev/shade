@@ -112,6 +112,15 @@ describe('validatePlugin', () => {
     expect(error).toMatch(/collection "products"/)
     expect(error).toMatch(/block type "x"/)
   })
+
+  it('rejects collections without their generated tables (decision 0044, point 9)', () => {
+    const collection = { slug: 'my-shop-items' } as never
+    expect(() => validatePlugin(testPlugin('my-shop', { collections: [collection] }))).toThrow(/"my-shop-items" has no tables: run shade-plugin collections/)
+    expect(() => validatePlugin(testPlugin('my-shop', {
+      collections: [collection],
+      db: { tables: {}, migrationsFolder: 'migrations', collectionTables: { 'my-shop-items': { main: {} } } }
+    }))).not.toThrow()
+  })
 })
 
 describe('the SHADE versions a plugin works with (decision 0044)', () => {

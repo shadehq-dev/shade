@@ -140,10 +140,10 @@ describe.skipIf(!TEST_DATABASE_URL)('retention', () => {
     await test.db.insert(tables.analyticsDaily).values([{ day: '2024-09-01', path: '/', views: 3, visitors: 2 }, { day: '2026-10-01', path: '/', views: 1, visitors: 1 }])
     await test.db.insert(tables.analyticsReferrers).values([{ day: '2024-09-01', host: 'oud.nl', views: 1 }, { day: '2026-10-01', host: 'nieuw.nl', views: 1 }])
     await test.db.insert(tables.pluginBackups).values([
-      { plugin: 'appointments', version: '1', rows: 1, data: {}, createdAt: daysAgo(91) },
-      { plugin: 'commerce', version: '1', rows: 1, data: {}, createdAt: daysAgo(10) }
+      { plugin: 'bookings', version: '1', rows: 1, data: {}, createdAt: daysAgo(91) },
+      { plugin: 'shop', version: '1', rows: 1, data: {}, createdAt: daysAgo(10) }
     ])
-    const payment = (reference: string, createdAt: Date, paidAt: Date | null) => ({ source: 'commerce', reference, amountCents: 100, description: reference, provider: 'mollie', mode: 'test', idempotencyKey: reference, createdAt, paidAt })
+    const payment = (reference: string, createdAt: Date, paidAt: Date | null) => ({ source: 'shop', reference, amountCents: 100, description: reference, provider: 'mollie', mode: 'test', idempotencyKey: reference, createdAt, paidAt })
     await test.db.insert(tables.payments).values([
       payment('paid-long-ago', daysAgo(2600), daysAgo(2600)),
       payment('paid-recently', daysAgo(100), daysAgo(100)),
@@ -160,7 +160,7 @@ describe.skipIf(!TEST_DATABASE_URL)('retention', () => {
     expect(await purgeExpired(ctx('admin', 'retention.purge'), NOW)).toEqual(due)
     expect((await test.db.select().from(tables.payments)).map(row => row.reference).sort()).toEqual(['paid-recently', 'still-open'])
     expect((await test.db.select().from(tables.analyticsReferrers)).map(row => row.host)).toEqual(['nieuw.nl'])
-    expect((await test.db.select().from(tables.pluginBackups)).map(row => row.plugin)).toEqual(['commerce'])
+    expect((await test.db.select().from(tables.pluginBackups)).map(row => row.plugin)).toEqual(['shop'])
     expect((await test.db.select().from(tables.rateLimits)).map(row => row.key)).toEqual(['new'])
     expect(await previewPurge(ctx(), NOW)).toEqual({})
     await expect(previewPurge(ctx('editor'), NOW)).rejects.toMatchObject({ code: 'FORBIDDEN' })

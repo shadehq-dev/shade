@@ -50,8 +50,6 @@
       "nextAttempt": "Volgende poging {time}",
       "sources": {
         "forms": "Formulier",
-        "appointments": "Afspraken",
-        "commerce": "Winkel",
         "test": "Testmail",
         "invitation": "Uitnodiging",
         "password-reset": "Wachtwoordherstel",

@@ -1,11 +1,17 @@
 import { builtinCollections, type CollectionConfig } from '@shadecms/shade/collections'
+import type { PluginPackageAdmin } from '@shadecms/shade/schema'
 
 /**
- * Every collection on this instance: the built-in ones (imported directly — they are browser-safe) plus
- * those of the enabled plugins (serialized at build time by modules/shade-plugins.ts).
+ * Every collection on this instance: the built-in ones (imported directly — they are browser-safe) plus those of the
+ * plugins: built-in and development plugins' serialized at build time (modules/shade-plugins.ts), installed
+ * packages' read from the API (usePluginPackages). Those of plugins that are off are refused by `useCan`.
  */
 export function useCollections() {
-  const pluginCollections = useRuntimeConfig().public.pluginCollections as CollectionConfig[]
+  const packages = useState<PluginPackageAdmin[] | null>('plugin-packages', () => null)
+  const pluginCollections = [
+    ...useRuntimeConfig().public.pluginCollections as CollectionConfig[],
+    ...(packages.value ?? []).flatMap(pkg => pkg.collections as CollectionConfig[])
+  ]
   // Names, groups and field labels in the admin's language (known issue 3.3). Call it where the language may change
   // (a computed value), and it follows.
   const label = useLabel()

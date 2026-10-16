@@ -5,7 +5,7 @@ import { definitionTexts } from './labels'
 const dutch = JSON.parse(readFileSync(new URL('../i18n/labels/nl.json', import.meta.url), 'utf8')) as Record<string, string>
 
 describe('content labels in Dutch (known issue 3.3)', () => {
-  it('every text a core or catalog definition shows in the admin has a Dutch translation', () => {
+  it('every text a core definition shows in the admin has a Dutch translation', () => {
     expect(definitionTexts().filter(text => !dutch[text])).toEqual([])
   })
 

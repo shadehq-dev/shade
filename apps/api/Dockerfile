@@ -19,16 +19,13 @@ RUN pnpm install --frozen-lockfile
 # in /out/app, at the versions the repository uses.
 RUN pnpm --filter @shadecms/admin build \
  && pnpm --filter @shadecms/api build \
- && mkdir -p /out/app /out/plugins \
+ && mkdir -p /out/app \
  && cp -r apps/api/dist/. /out/app/ \
  && cp -r apps/admin/.output/public /out/app/admin \
  && SHARP=$(node -p "require('./apps/api/node_modules/sharp/package.json').version") \
  && WORKERD=$(node -p "require('./apps/api/node_modules/workerd/package.json').version") \
  && printf '{"private":true,"type":"module","dependencies":{"sharp":"%s","workerd":"%s"}}\n' "$SHARP" "$WORKERD" > /out/app/package.json \
- && (cd /out/app && npm install --omit=dev --no-audit --no-fund) \
- && for dir in shade/plugins/*/; do name=$(basename "$dir"); \
-      if [ -d "$dir/migrations" ]; then mkdir -p "/out/plugins/$name" && cp -r "$dir/migrations" "/out/plugins/$name/"; fi; \
-    done
+ && (cd /out/app && npm install --omit=dev --no-audit --no-fund)
 
 FROM node:22-bookworm-slim AS runtime
 # workerd will not start without the system's CA certificates, which slim leaves out.
@@ -42,7 +39,6 @@ ENV NODE_ENV=production \
     SHADE_API_ROLE=admin \
     ADMIN_DIST=/app/admin \
     MIGRATIONS_DIR=/app/migrations \
-    PLUGINS_DIR=/app/plugins \
     PLUGIN_PACKAGES_DIR=/app/data/plugin-packages \
     STORAGE_LOCAL_ROOT=/app/data/uploads \
     NODE_OPTIONS=--max-old-space-size=192
@@ -50,8 +46,6 @@ ENV NODE_ENV=production \
 # server.mjs, console/ (create-admin), admin/ (the admin screens), node_modules/ (sharp, workerd).
 COPY --from=build /out/app ./
 COPY --from=build /repo/shade/platform/db/migrations ./migrations
-# Plugin migrations: PLUGINS_DIR/<name>/migrations (plugin manifests give paths relative to their folder).
-COPY --from=build /out/plugins ./plugins
 
 # Uploaded media (local storage driver). Mount a persistent volume here.
 RUN mkdir -p /app/data/uploads && chown -R node:node /app/data

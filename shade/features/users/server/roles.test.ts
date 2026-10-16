@@ -16,7 +16,7 @@ const PASSWORD = 'a-long-enough-password'
 describe('what a custom role may hold', () => {
   it('keeps users, tokens, the audit log, settings and plugins with admins', () => {
     for (const action of ['users.manage', 'users.read', 'tokens.manage', 'audit.read', 'settings.update', 'plugins.manage', 'plugins.read']) expect(isAssignable(action)).toBe(false)
-    for (const action of ['pages.update', 'collections.posts.publish', 'settings.read', 'appointments.read']) expect(isAssignable(action)).toBe(true)
+    for (const action of ['pages.update', 'collections.posts.publish', 'settings.read', 'bookings.read']) expect(isAssignable(action)).toBe(true)
   })
 })
 

@@ -46,6 +46,8 @@ export interface PluginPackageAdmin {
   pages: { path: string, name: string, module: string }[]
   sidebar: { label: string, icon: string, to: string, requires: string, badge?: string }[]
   permissions: { actions: string[], grants: Record<string, string[]> } | null
+  /** Its collections' definitions (plain data, as the content model has them): screens like any collection's. */
+  collections: unknown[]
   /** Its admin texts per language (`admin.locales`), merged into the admin's. */
   messages: Record<string, unknown>
   /**

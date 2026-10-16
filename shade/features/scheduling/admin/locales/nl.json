@@ -24,7 +24,7 @@
     "noticeHelp": "Tijden die eerder zijn, worden niet aangeboden.",
     "daysAhead": "Hoogstens … dagen vooruit boeken",
     "closedDays": "Gesloten dagen",
-    "closedDaysHelp": "Feestdagen en andere dagen zonder afspraken, ook als de week open zegt.",
+    "closedDaysHelp": "Feestdagen en andere dagen waarop niets te boeken is, ook als de week open zegt.",
     "closedNote": "Waarom (optioneel)",
     "closedNoteFor": "Waarom gesloten op {date}",
     "removeClosed": "Weer open op {date}",

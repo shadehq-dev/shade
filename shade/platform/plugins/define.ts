@@ -151,6 +151,12 @@ export interface ShadePlugin<N extends string = string> {
      * `import.meta.url`, which points into the bundle once the server is built.
      */
     migrationsFolder: string
+    /**
+     * Its collections' tables: the `collectionTables` of `server/collections.generated.sql.ts`, which
+     * `shade-plugin collections` writes from `collections` (their tables are in its migrations too). Required with
+     * collections.
+     */
+    collectionTables?: Record<string, unknown>
   }
 
   server?: {

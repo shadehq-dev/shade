@@ -1,1 +1,0 @@
-ALTER TABLE "uploaded_plugins" ADD COLUMN "stopped_reason" text;
