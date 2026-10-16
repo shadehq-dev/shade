@@ -18,6 +18,7 @@ import { parseArgs } from 'node:util'
 import { createUser, isShadeError, noopHooks, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadecms/shade/core'
 import { createDb } from '@shadecms/shade/db'
 import { readDatabaseUrl } from '../config'
+import { loadEnvFiles } from '../env-file'
 
 const USAGE = 'usage: create-admin --email you@example.com --name "Your Name" [--password-stdin]'
 
@@ -126,6 +127,8 @@ export async function main(argv: string[]): Promise<number> {
     return 1
   }
 
+  // SHADE_ENV_FILE on a self-hosted server, the repository's .env in development (env-file.ts).
+  loadEnvFiles()
   const url = readDatabaseUrl()
   if (!url) {
     console.error('DATABASE_URL is not set (see .env.example)')

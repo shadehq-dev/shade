@@ -1,0 +1,72 @@
+import { existsSync, readFileSync, statSync } from 'node:fs'
+import { isAbsolute, relative, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { parseEnv } from 'node:util'
+
+/*
+ * Where the API's variables come from, before config.ts parses them (the first wins):
+ * 1. the process's environment (the platform's: Coolify, Docker, systemd);
+ * 2. SHADE_ENV_FILE: a file of `NAME=value` lines outside the app, for self-hosting (shade-docs: Self-hosting
+ *    without Coolify). Read in production too, and checked first: it must exist, and on Linux and macOS no one but
+ *    its owner and group may read it, and no one but its owner change it;
+ * 3. in development only, the repository's `.env`.
+ * config.ts then refuses an env file inside a folder SHADE serves (`servedFolderProblem`).
+ */
+
+/** What is wrong with the env file, or null. `info` is its stat (null: missing). POSIX modes only on Linux and macOS. */
+export function envFileProblem(file: string, info: { isFile: boolean, mode: number } | null, platform: NodeJS.Platform = process.platform): string | null {
+  if (!info) return `SHADE_ENV_FILE ${file} does not exist`
+  if (!info.isFile) return `SHADE_ENV_FILE ${file} is not a file`
+  // Windows has no such permission bits: there, who may read it is the file's ACL, the host's to set.
+  if (platform === 'win32') return null
+  if (info.mode & 0o007) return `SHADE_ENV_FILE ${file} can be read or changed by every user of the server (mode ${(info.mode & 0o777).toString(8)}): run chmod 600 ${file} (or 640, for a group)`
+  if (info.mode & 0o020) return `SHADE_ENV_FILE ${file} can be changed by its group (mode ${(info.mode & 0o777).toString(8)}): run chmod 600 ${file} (or 640)`
+  return null
+}
+
+/** What is wrong when the env file lies inside a folder SHADE serves over HTTP, or null. */
+export function servedFolderProblem(file: string, folders: readonly string[]): string | null {
+  const path = resolve(file)
+  for (const folder of folders) {
+    // Inside: a path down from the folder (not up, not on another drive).
+    const inside = relative(resolve(folder), path)
+    if (inside && !inside.startsWith('..') && !isAbsolute(inside)) {
+      return `SHADE_ENV_FILE ${file} is inside ${folder}, which SHADE serves: keep it outside every served folder`
+    }
+  }
+  return null
+}
+
+/** Sets the variables of `text` that `env` does not have yet. */
+function fill(env: NodeJS.ProcessEnv, text: string): void {
+  for (const [name, value] of Object.entries(parseEnv(text))) env[name] ??= value
+}
+
+/**
+ * Fills `env` from SHADE_ENV_FILE (always) and, in development, the repository's `.env`, without overriding what is
+ * set. Returns the problem that stops the start, or null; `loadEnvFiles` prints it and exits.
+ */
+export function readEnvFiles(env: NodeJS.ProcessEnv = process.env): string | null {
+  const file = env.SHADE_ENV_FILE
+  if (file) {
+    const stat = existsSync(file) ? statSync(file) : null
+    const problem = envFileProblem(file, stat && { isFile: stat.isFile(), mode: stat.mode })
+    if (problem) return problem
+    fill(env, readFileSync(file, 'utf8'))
+  }
+  // In development the repository's .env. Done here rather than with `tsx --env-file-if-exists`: under
+  // `pnpm --parallel` (root `pnpm dev`) pnpm 10's own executable takes that flag and the API never starts.
+  if (env.NODE_ENV !== 'production') {
+    const dev = fileURLToPath(new URL('../../../.env', import.meta.url))
+    if (existsSync(dev)) fill(env, readFileSync(dev, 'utf8'))
+  }
+  return null
+}
+
+/** `readEnvFiles`, for the server and the console commands: a problem is printed and the process exits. */
+export function loadEnvFiles(env: NodeJS.ProcessEnv = process.env): void {
+  const problem = readEnvFiles(env)
+  if (!problem) return
+  console.error(`[config] ${problem}`)
+  process.exit(1)
+}

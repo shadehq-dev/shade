@@ -5,7 +5,7 @@
 # One image, two roles in production (SHADE_API_ROLE):
 #   admin   editors, admin screens, site-build read API, MCP, uploads     (one container)
 #   public  visitor-facing routes: forms, checkout, webhooks              (one or more containers)
-# `all` runs both in one process (development, small sites).
+# `all` runs both in one process (development, small sites, self-hosting): the default when SHADE_API_ROLE is not set.
 #
 # Debian slim, not Alpine: workerd, the sandbox for uploaded plugins (decision 0034), needs glibc.
 
@@ -36,7 +36,6 @@ WORKDIR /app
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \
     PORT=4000 \
-    SHADE_API_ROLE=admin \
     ADMIN_DIST=/app/admin \
     MIGRATIONS_DIR=/app/migrations \
     PLUGIN_PACKAGES_DIR=/app/data/plugin-packages \

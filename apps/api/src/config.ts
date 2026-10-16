@@ -1,18 +1,21 @@
-import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseTrustedKeys, type TrustedPluginKey } from '@shadecms/shade/core'
 import { devPluginFolders, devPluginsRefusal } from '@shadecms/shade/plugins'
 import * as z from 'zod'
+import { servedFolderProblem } from './env-file'
 
 const bool = z.enum(['true', 'false', '1', '0', '']).transform(value => value === 'true' || value === '1')
 
 /**
  * Every environment variable the API and its console commands read, parsed once at start. Nothing else reads
  * `process.env` for its settings (the sandbox only passes the system's own variables, such as PATH, on to workerd).
- * Documented in .env.example. The site's address is not here: it is the Site URL setting (decision 0049).
+ * Documented in .env.example. The site's address is not here: it is the Site URL setting (decision 0049). Where the
+ * values come from (the environment, SHADE_ENV_FILE, the development .env): env-file.ts.
  */
 const Env = z.object({
+  /** A file of `NAME=value` lines read at start, on a self-hosted server (env-file.ts); read before this is parsed. */
+  SHADE_ENV_FILE: z.string().default(''),
   /** `admin`: editors, build, MCP. `public`: visitor-facing routes. `all`: both (development, small sites). */
   SHADE_API_ROLE: z.enum(['admin', 'public', 'all']).default('all'),
   /** Where the API's own server listens (src/server.ts). */
@@ -103,17 +106,6 @@ export interface Config extends Env {
 }
 
 /**
- * In development, reads the repo-root `.env` into `process.env` (variables already set win). Done here rather than
- * with `tsx --env-file-if-exists`: under `pnpm --parallel` (root `pnpm dev`) pnpm 10's own executable takes that flag
- * and the API never starts. In production (`NODE_ENV=production`, the image) the platform sets the variables.
- */
-export function loadDevEnvFile(env: NodeJS.ProcessEnv = process.env): void {
-  if (env.NODE_ENV === 'production') return
-  const file = fileURLToPath(new URL('../../../.env', import.meta.url))
-  if (existsSync(file)) process.loadEnvFile(file)
-}
-
-/**
  * Variables SHADE no longer reads, said at start instead of silently running on defaults: those still named after
  * SHADE's old name, and SITE_URL, whose place is the Site URL setting (decision 0049).
  */
@@ -155,6 +147,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const refusal = devPluginsRefusal(env.NODE_ENV, devPlugins)
   if (refusal) {
     console.error(`[config] ${refusal}`)
+    process.exit(1)
+  }
+  // The env file (env-file.ts) never where SHADE serves files from.
+  const served = [value.ADMIN_DIST, ...(value.STORAGE_DRIVER === 'local' ? [value.STORAGE_LOCAL_ROOT] : []), value.PLUGIN_PACKAGES_DIR]
+  const exposed = env.SHADE_ENV_FILE ? servedFolderProblem(env.SHADE_ENV_FILE, served) : null
+  if (exposed) {
+    console.error(`[config] ${exposed}`)
     process.exit(1)
   }
   const visitorUrl = (value.SHADE_VISITOR_URL || value.PUBLIC_URL).replace(/\/+$/, '')

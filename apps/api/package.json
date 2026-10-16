@@ -10,6 +10,7 @@
     "start": "node dist/server.mjs",
     "typecheck": "tsc -p tsconfig.json",
     "create-admin": "tsx --env-file-if-exists=../../.env src/console/create-admin.ts",
+    "env:new": "tsx src/console/env-file.ts",
     "collections:generate": "tsx src/console/generate-collections.ts",
     "plugin:keys": "tsx src/console/plugin-keys.ts",
     "plugin:sign": "tsx src/console/sign-plugin.ts"

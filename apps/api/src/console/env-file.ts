@@ -1,0 +1,80 @@
+/**
+ * Writes a new env file for a self-hosted SHADE (SHADE_ENV_FILE; shade-docs: Self-hosting without Coolify): the
+ * variables to fill in, with a freshly generated APP_SECRET, readable by its owner only.
+ *
+ * Usage (on the server, in the production container: `node console/env-file.mjs …`):
+ *   pnpm env:new /etc/shade/shade.env --url https://cms.example.com
+ *
+ * Refuses to overwrite a file (a new APP_SECRET would sign everyone out and make stored secrets unreadable).
+ */
+import { randomBytes } from 'node:crypto'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { parseArgs } from 'node:util'
+
+const USAGE = 'usage: env-file <path> [--url https://cms.example.com]'
+
+/** The file's text: what the API needs to start, with a new APP_SECRET; the rest commented, as in .env.example. */
+export function envFileText(publicUrl: string, secret = randomBytes(48).toString('base64')): string {
+  return [
+    '# SHADE\'s variables for this server (SHADE_ENV_FILE). Keep this file outside the app, readable by SHADE\'s user',
+    '# only (chmod 600), and in your backups: APP_SECRET encrypts the secrets stored in the database.',
+    '',
+    '# Postgres: user, password, host and database.',
+    'DATABASE_URL=postgres://shade:change-me@localhost:5432/shade',
+    '# Signs sessions and encrypts stored secrets. Generated for this server; never change it once in use.',
+    `APP_SECRET=${secret}`,
+    '# The address editors use for the admin and the API.',
+    `PUBLIC_URL=${publicUrl}`,
+    '# all: one process for editors and visitors. Larger sites: admin here, public in a second process.',
+    'SHADE_API_ROLE=all',
+    'MIGRATE_ON_START=true',
+    '',
+    '# Where visitors\' browsers reach the visitor routes (forms, accounts): the site\'s own domain when its Caddy passes',
+    '# /api/v1/visitor on. Empty: PUBLIC_URL.',
+    '# SHADE_VISITOR_URL=https://www.example.com',
+    '',
+    '# Media: local (a folder; mount it as a volume) or s3 (STORAGE_S3_* in .env.example).',
+    'STORAGE_DRIVER=local',
+    ''
+  ].join('\n')
+}
+
+/** Writes the file; refuses an existing one. Returns what to tell the user. */
+export function writeEnvFile(path: string, publicUrl: string): string {
+  const file = resolve(path)
+  if (existsSync(file)) throw new Error(`${file} exists already: SHADE never overwrites an env file (a new APP_SECRET would make stored secrets unreadable)`)
+  mkdirSync(dirname(file), { recursive: true })
+  // Readable by its owner only (on Linux and macOS; on Windows its folder's access rules apply).
+  writeFileSync(file, envFileText(publicUrl), { mode: 0o600, flag: 'wx' })
+  return file
+}
+
+export function main(argv: string[]): number {
+  let path: string | undefined
+  let url: string
+  try {
+    const { values, positionals } = parseArgs({ args: argv, allowPositionals: true, options: { url: { type: 'string' } } })
+    path = positionals[0]
+    url = (values.url ?? 'https://cms.example.com').replace(/\/+$/, '')
+    if (!path) throw new Error(USAGE)
+  } catch (error) {
+    console.error((error as Error).message)
+    return 1
+  }
+  try {
+    const file = writeEnvFile(path, url)
+    console.info(`Wrote ${file} (readable by you only), with a new APP_SECRET.`)
+    console.info('Fill in DATABASE_URL (and check PUBLIC_URL), then start SHADE with SHADE_ENV_FILE pointing at it.')
+    return 0
+  } catch (error) {
+    console.error((error as Error).message)
+    return 1
+  }
+}
+
+// Run only when executed directly (tsx or the bundled console/env-file.mjs), not when imported by tests.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  process.exitCode = main(process.argv.slice(2))
+}
