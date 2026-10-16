@@ -30,7 +30,7 @@ describe('plugin packages’ site parts (roadmap 15.3)', () => {
 
     const code = pluginSitesModule(entries)
     expect(code).toContain(`import * as site0 from ${JSON.stringify(join(dir, 'probe', 'site', 'index.ts').replaceAll(String.fromCharCode(92), '/'))}`)
-    expect(code).toContain('{ name: "probe", components: site0.components ?? {}, blocks: site0.blocks ?? [] }')
+    expect(code).toContain('{ name: "probe", components: site0.components ?? {}, blocks: site0.blocks ?? [], head: site0.head ?? null }')
     expect(pluginSitesModule([])).toContain('export const pluginSites = [')
   })
 

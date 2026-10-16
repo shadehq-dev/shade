@@ -220,6 +220,7 @@ export function validatePlugin(plugin: ShadePlugin): void {
     const key = `${route.method} ${route.path}`
     if (routeKeys.has(key)) problems.push(`route ${key} is declared twice`)
     routeKeys.add(key)
+    if (route.crossOrigin && route.auth !== 'public') problems.push(`route ${key}: only public routes may be cross-origin`)
   }
 
   if (plugin.requires?.includes(name)) problems.push('a plugin cannot require itself')
@@ -364,6 +365,11 @@ export function matchPluginRoute(
  * The outside hosts plugins add to a Content-Security-Policy: for the site, those of the plugins that are on; for the
  * admin, those of every plugin in the catalog (the admin is one app, loaded before a plugin is switched on).
  */
+/** The installed plugins that are on, by name: the site renders their site parts' `head` (decision 0047). */
+export function pluginsOn(): string[] {
+  return installedPlugins().filter(plugin => isPluginOn(plugin.name)).map(plugin => plugin.name)
+}
+
 export function pluginContentSources(side: 'site' | 'admin'): ContentSources {
   return mergeContentSources(installedPlugins().filter(plugin => side === 'admin' || isPluginOn(plugin.name)).map(plugin => plugin.contentSecurity?.[side]))
 }

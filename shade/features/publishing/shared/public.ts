@@ -87,6 +87,8 @@ export const PublicSiteData = z.object({
   links: z.record(Id, z.string()),
   /** Whether the site counts page views (decision 0012): the layout includes the analytics script. */
   analytics: z.boolean(),
+  /** The installed plugins that are on: the layout renders their site parts' `head` (decision 0047). */
+  plugins: z.array(z.string()).default([]),
   /** What switched-on plugins need consent for (decision 0027); the layout shows the banner only when not empty. */
   consent: z.array(PublicConsentCategory).default([]),
   /** Outside hosts switched-on plugins' site parts load from, for the page's Content-Security-Policy. */

@@ -7,6 +7,7 @@ import type { PublicSeo, PublicSiteData } from '@shadecms/shade/schema'
 import { ConsentBanner, Footer, Header, siteWords } from '@shadecms/shade/site'
 import '../styles/base.css'
 import { SHADE_API_URL, SHADE_VISITOR_URL } from 'astro:env/server'
+import { pluginHeads } from '../plugins'
 
 interface Props {
   site: PublicSiteData
@@ -23,6 +24,9 @@ const { site, seo, preview = false, locale = site.locale, alternates = {} } = As
 const absolute = (path: string) => site.settings.siteUrl + (path === '/' ? '' : path)
 const defaultPath = alternates[site.settings.languages.default]
 const noindex = preview || seo.noindex
+const visitorApiUrl = (SHADE_VISITOR_URL || SHADE_API_URL).replace(/\/+$/, '')
+// The head parts of the plugins that are on (decision 0047).
+const heads = pluginHeads.filter(part => site.plugins.includes(part.name))
 const ogImage = seo.image
 ---
 
@@ -34,7 +38,8 @@ const ogImage = seo.image
     {Object.keys(site.contentSources).length > 0 && <meta name="shade-content-sources" content={JSON.stringify(site.contentSources)} />}
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <!-- Where forms post (the API's public role). -->
-    <meta name="shade-visitor-api" content={(SHADE_VISITOR_URL || SHADE_API_URL).replace(/\/+$/, '')} />
+    <meta name="shade-visitor-api" content={visitorApiUrl} />
+    {heads.map(({ head: Head }) => <Head visitorApiUrl={visitorApiUrl} locale={locale} preview={preview} />)}
     {site.analytics && !preview && (
       <script is:inline>
         // Page views, counted by the site's own CMS: no cookies, nothing stored about the visitor (decision 0012).

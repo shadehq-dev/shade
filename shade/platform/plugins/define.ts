@@ -46,6 +46,11 @@ export interface PluginRoute {
   webhook?: { header: string, secret: string }
   /** Keep the raw request body in `request.rawBody` (form-encoded webhooks, signature checks). */
   rawBody?: boolean
+  /**
+   * Public routes only: other sites may load the answer (`Cross-Origin-Resource-Policy: cross-origin`), such as a
+   * script they include (decision 0047). Otherwise the API's answers are same-origin.
+   */
+  crossOrigin?: boolean
   /** Parse input with a schema, call the plugin's service, return JSON. Same rules as core routes. */
   /** Its answer is sent as JSON; a `Response` is sent as it is (a small HTML page, a file). */
   handler: (ctx: ServiceContext, request: PluginRequest) => Promise<unknown>

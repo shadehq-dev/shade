@@ -58,6 +58,7 @@ export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/
       ip: requestMeta(c).ip
     }
     if (route.rawBody || route.webhook) request.rawBody = rawBody ?? ''
+    if (route.crossOrigin) c.set('crossOrigin', true)
     // A handler answers JSON, or a whole Response of its own (a small HTML page, a file).
     const run = async () => {
       const result = await route.handler(ctx, request)

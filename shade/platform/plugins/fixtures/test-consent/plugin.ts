@@ -1,7 +1,8 @@
 import { definePlugin } from '@shadecms/plugin-sdk/server'
 
 /**
- * A fixture of SHADE's site tests: one consent category, nothing else, so the site's consent banner can be tested.
+ * A fixture of SHADE's site tests: one consent category, so the site's consent banner can be tested, and a site part
+ * with a head part only (decision 0047).
  * The site tests install it as a package (e2e/site-server.ts, e2e/plugins.ts); no instance ever has it.
  */
 export default definePlugin({
