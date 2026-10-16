@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
-import { join, relative, sep } from 'node:path'
+import { join, relative, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { build } from 'esbuild'
 import { signPluginFile } from '../../features/plugin-manager/server/signatures'
@@ -45,7 +45,8 @@ function filesUnder(root: string, folder: string): string[] {
  * SHADE versions it works with, and one `validatePlugin` refuses (collections without their generated tables among
  * them).
  */
-export async function buildPluginPackage(dir: string): Promise<PluginPackage> {
+export async function buildPluginPackage(folder: string): Promise<PluginPackage> {
+  const dir = resolve(folder)
   const entry = join(dir, 'plugin.ts')
   if (!existsSync(entry)) throw new Error(`No plugin.ts in ${dir}`)
   const plugin = ((await import(pathToFileURL(entry).href)) as { default?: ShadePlugin }).default
