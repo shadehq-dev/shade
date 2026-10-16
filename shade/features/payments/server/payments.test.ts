@@ -1,3 +1,5 @@
+// Every feature's plugin slot, as the API loads them (decision 0048).
+import '../../../exports/plugin-slots'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../platform/context'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../platform/db/testing'

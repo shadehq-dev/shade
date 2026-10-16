@@ -11,7 +11,7 @@ export { noopHooks } from '../platform/hooks'
 export { createVault } from '../platform/vault'
 export { registerCollectionActions, resetPermissions } from '../platform/permissions'
 export { builtinCollections, clearCollections, registerCollections } from '../features/entries/shared'
-export { isPluginOn, loadPlugins, setPluginSwitch, validatePlugin } from '../platform/plugins'
+export { isPluginOn, loadPlugins, setPluginSwitch, validatePlugin } from '../exports/plugins'
 // A plugin's texts in both admin languages, as SHADE checks its own (tools/texts.ts).
 export { checkPluginTexts } from './tools/texts'
 export type { EmailDriver } from '../features/email/server/drivers/types'

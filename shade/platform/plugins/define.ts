@@ -1,19 +1,9 @@
-import type { BlockDefinition } from '../../blocks'
-import type { CollectionConfig } from '../../features/entries/shared'
-import type { FieldDescriptor } from '../../features/entries/shared/fields'
-import type { DataSource } from '../../features/data/server/sources'
-import type { Payment } from '../../features/payments/shared/payments'
-import type { RetentionTarget } from '../../features/retention/server/retention'
-import type { ConsentCategory } from '../../features/consent/shared/consent'
+import type { PgTable } from 'drizzle-orm/pg-core'
+import type { Action, PluginActionName } from '../actions'
+import type { Role } from '../actor'
 import type { ContentSources } from '../content-sources'
-import type { PublishCheck } from '../../features/entries/server/publish-checks'
-import type { PersonalDataSource } from '../../features/privacy/server/privacy'
 import type { ServiceContext } from '../context'
 import type { HookHandlers } from '../hooks'
-import type { McpToolSpec } from '../../features/ai/server/mcp'
-import type { Role } from '../../features/users/shared/auth'
-import type { Action, PluginActionName } from '../actions'
-import type { PgTable } from 'drizzle-orm/pg-core'
 
 /** Actions of plugin `N`: registered names (via `ActionRegistry` augmentation) in its namespace. */
 export type PluginAction<N extends string> = Extract<Action, PluginActionName<N>>
@@ -61,15 +51,6 @@ export interface PluginRoute {
   handler: (ctx: ServiceContext, request: PluginRequest) => Promise<unknown>
 }
 
-export interface PluginMcpTool {
-  spec: McpToolSpec
-  /**
-   * `safe-for-ai`: registered on the MCP server (its action must be granted to `ai` and not be a
-   * forbidden kind of action). `admin-only`: never exposed over MCP; kept for a future admin MCP surface.
-   */
-  exposure: 'safe-for-ai' | 'admin-only'
-}
-
 export interface PluginSidebarEntry<N extends string = string> {
   /** Translation key from the plugin's admin texts (`appointments.sidebar`); plain text also works. */
   label: string
@@ -84,8 +65,10 @@ export interface PluginSidebarEntry<N extends string = string> {
 }
 
 /**
- * Manifest of an extension plugin. Everything a plugin adds to SHADE is declared here; the loader
- * wires it up. See shade-docs: content/3.developers/3.plugins.md and plugins/appointments.
+ * Manifest of an extension plugin. The kernel's parts are declared here; the parts a feature owns (settings,
+ * collections, blocks, data sources, publish checks, MCP tools, payments, retention, personal data, consent) are
+ * added by that feature's `plugin-slot.ts` (module augmentation, decision 0048), which also checks and registers
+ * them. See shade-docs: content/3.developers/3.plugins.md.
  */
 export interface ShadePlugin<N extends string = string> {
   /** kebab-case, unique. Prefix of its tables (snake_case), actions, block types, routes and admin paths. */
@@ -104,26 +87,6 @@ export interface ShadePlugin<N extends string = string> {
 
   /** Foundation services (decision 0012) that must be set up before this plugin can be switched on. */
   services?: readonly ('email' | 'payments')[]
-
-  /**
-   * Payments the plugin started (`createCheckout` with `source: <plugin name>`): `onStatus` runs for every change
-   * the provider reports (paid, failed, expired…). Throwing makes the provider retry the webhook (decision 0012).
-   */
-  payments?: { onStatus: (ctx: ServiceContext, payment: Payment) => Promise<void> }
-
-  /**
-   * Settings edited on the Plugins page with the standard field components (decision 0011). A plugin whose
-   * required settings are empty "needs setup" and cannot be switched on. Its server code reads them with
-   * `getPluginSettings`.
-   */
-  settings?: {
-    fields: FieldDescriptor[]
-    /**
-     * Names of top-level text fields that hold secrets (API keys, webhook signing secrets): encrypted in the
-     * database and never sent back to the browser.
-     */
-    secrets?: readonly string[]
-  }
 
   /** Runs after the plugin was switched on, with the admin's context. Errors are logged, not returned. */
   onEnable?: (ctx: ServiceContext) => Promise<void>
@@ -182,32 +145,6 @@ export interface ShadePlugin<N extends string = string> {
     grants?: Partial<Record<Exclude<Role, 'admin'>, readonly PluginAction<N>[]>>
   }
 
-  /**
-   * Content types the plugin adds (e.g. products for commerce). Slugs must start with `<name>-`. They get
-   * generated tables, versions, permissions and admin screens like any collection; transactional records
-   * (orders, submissions) belong in `db.tables` instead.
-   */
-  collections?: CollectionConfig[]
-
-  /** Data sources for data blocks (decision 0013); names are `<plugin>.<name>`. */
-  dataSources?: DataSource[]
-
-  /**
-   * Checks before an entry of one of the plugin's collections is published, by collection slug: rules across
-   * entries (the shop: a SKU belongs to one product). Issues refuse the publish with VALIDATION.
-   */
-  publishChecks?: Record<string, PublishCheck>
-
-  blocks?: {
-    /** Block definitions; types must be `<name>.<block>`. */
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    definitions: BlockDefinition<any, any>[]
-  }
-
-  mcp?: {
-    tools: PluginMcpTool[]
-  }
-
   hooks?: HookHandlers
 
   /**
@@ -224,34 +161,18 @@ export interface ShadePlugin<N extends string = string> {
   jobs?: { name: string, intervalMs: number, run: (ctx: ServiceContext) => Promise<void> }[]
 
   /**
-   * Personal data the plugin keeps, and how long (decision 0026). Each kind gets a period in Settings (its default,
-   * never below `minDays`); the core retention job calls `purge` with the cut-off, also while the plugin is off.
-   * Keys are prefixed with the plugin name (`messages` → `appointments.appointments`); labels are admin translation keys.
-   */
-  retention?: RetentionTarget[]
-
-  /**
-   * What the plugin's site parts need the visitor's consent for (decision 0027): an embedded map, a video, a
-   * tracking pixel. While a plugin with categories is on, the site shows its consent banner; the plugin's scripts
-   * check `window.shadeConsent.has('<plugin>.<key>')` and listen for the `shade:consent` event before loading
-   * anything. Texts in Dutch and English.
-   */
-  consent?: { categories: ConsentCategory[] }
-
-  /**
    * Outside hosts the plugin's site parts (`site`) or admin screens (`admin`) load from, by kind: an embedded map's
    * `frame`, a video's `media`, an API's `connect`. Added to that side's Content-Security-Policy, the site's only
    * while the plugin is on. Each source is `https://` plus a host name (`https://*.example.com` for its subdomains).
    */
   contentSecurity?: { site?: ContentSources, admin?: ContentSources }
-
-  /**
-   * Personal data the plugin keeps about people, by email address (decision 0019): what to show and export when
-   * someone asks, and how to erase it, or why the law keeps it (`keepReason`). Used also while the plugin is off.
-   * Keys are prefixed with the plugin name; labels are admin translation keys.
-   */
-  personalData?: PersonalDataSource[]
 }
+
+/** The parts of a manifest the kernel itself handles; every other key belongs to a feature's slot (`slots.ts`). */
+export const KERNEL_PARTS: readonly string[] = [
+  'name', 'version', 'description', 'shade', 'requires', 'services', 'onEnable', 'onDisable', 'onUninstall', 'guards',
+  'db', 'server', 'admin', 'permissions', 'hooks', 'sandbox', 'jobs', 'contentSecurity'
+]
 
 /** One finding of a plugin's `guards`. `message` is shown to the admin as is (a translation key also works). */
 export interface PluginGuard {

@@ -3,35 +3,22 @@ import { isVersionRange, satisfiesVersion } from './compat'
 import { existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { getTableName, sql } from 'drizzle-orm'
-import { getBlock, registerBlock, setRuntimeBlocks } from '../../blocks/registry'
-import { MCP_FORBIDDEN_ACTIONS, MCP_TOOLS } from '../../features/ai/server/mcp/tools'
-import type { McpToolSpec } from '../../features/ai/server/mcp'
 import { CORE_ACTIONS } from '../actions'
 import type { ServiceContext } from '../context'
 import type { Database } from '../db'
 import { runMigrations } from '../db/migrate'
 import { createHookRunner, type HookRunner } from '../hooks'
 import { listActions, registerActions } from '../permissions'
-import type { AnyPlugin, PluginRoute, ShadePlugin } from './define'
+import { KERNEL_PARTS, type AnyPlugin, type PluginRoute, type ShadePlugin } from './define'
+import { pluginSlots } from './slots'
 import { isPluginOn, setPluginServices } from './switch'
-import { registerDataSource } from '../../features/data/server/sources'
-import { registerPublishCheck } from '../../features/entries/server/publish-checks'
-import { registerCollectionTables } from '../../features/entries/server/model'
-import { registerPaymentHandler } from '../../features/payments/server/payments'
-import { registerRetention } from '../../features/retention/server/retention'
-import { ConsentCategory } from '../../features/consent/shared/consent'
 import { ContentSources, mergeContentSources } from '../content-sources'
-import { registerPersonalData } from '../../features/privacy/server/privacy'
 
 export interface LoadedPlugins {
   plugins: readonly ShadePlugin[]
   /** Route table keyed by `<METHOD> /<plugin-name><path>`, matched by the CMS dispatcher. */
   routes: ReadonlyMap<string, { plugin: string, route: PluginRoute }>
   hooks: HookRunner
-  /** Core MCP_TOOLS followed by every `safe-for-ai` plugin tool (see `activeMcpTools` for the ones that are on). */
-  mcpTools: readonly McpToolSpec[]
-  /** Plugin tool name → plugin name. */
-  toolPlugins: ReadonlyMap<string, string>
   /** Background jobs of every plugin, prefixed with the plugin name (`commerce.release-reservations`). */
   jobs: readonly BackgroundJob[]
 }
@@ -63,26 +50,27 @@ export function isUploadedPlugin(name: string): boolean {
 }
 
 /**
- * What an uploaded plugin may have (decision 0034). An allowlist, so a part added to plugins later stays closed to
- * uploaded ones until it is allowed here.
+ * What an uploaded plugin may have (decision 0034): these kernel parts, and the parts of slots that accept uploaded
+ * plugins (settings, blocks built from existing blocks). An allowlist, so a part added to plugins later stays closed
+ * to uploaded ones until it is allowed.
  */
-const UPLOADED_PARTS = new Set(['name', 'version', 'description', 'shade', 'services', 'settings', 'server', 'blocks', 'hooks', 'sandbox'])
+const UPLOADED_KERNEL_PARTS = ['name', 'version', 'description', 'shade', 'services', 'server', 'hooks', 'sandbox']
+const uploadedParts = () => new Set([...UPLOADED_KERNEL_PARTS, ...pluginSlots().filter(slot => slot.uploaded).map(slot => slot.key)])
 
 /**
  * Replaces the uploaded plugins (decision 0034): they join the catalog (the Plugins screen, the switch, settings),
  * the route table and the hooks, without a restart. They may only have what an uploaded plugin can have
- * (UPLOADED_PARTS): settings, routes, hooks, email and blocks built from existing blocks. A name a built-in plugin has, or one that fails
+ * (`uploadedParts`): settings, routes, hooks, email and blocks built from existing blocks. A name a built-in plugin has, or one that fails
  * `validatePlugin`, is refused (Error) and nothing changes.
  */
 export function setUploadedPlugins(plugins: readonly ShadePlugin[], onHookError: (pluginName: string, hook: string, error: unknown) => void = (pluginName, hook, error) => console.error(`[plugins] ${pluginName} hook ${hook} failed`, error)): void {
   for (const plugin of plugins) {
     if (catalog.some(builtIn => builtIn.name === plugin.name)) throw new Error(`Uploaded plugin "${plugin.name}" has the name of a built-in plugin`)
-    const other = Object.keys(plugin).filter(key => !UPLOADED_PARTS.has(key) && (plugin as unknown as Record<string, unknown>)[key] !== undefined)
+    const allowed = uploadedParts()
+    const other = partsOf(plugin).filter(key => !allowed.has(key))
     if (other.length || plugin.services?.some(service => service !== 'email')) {
       throw new Error(`Uploaded plugin "${plugin.name}" may only have settings, routes, hooks, email and blocks built from existing blocks`)
     }
-    // Only blocks built from existing blocks (decision 0040): no components of its own.
-    if (plugin.blocks?.definitions.some(block => !block.template)) throw new Error(`Uploaded plugin "${plugin.name}" may only have blocks built from existing blocks`)
     validatePlugin(plugin)
   }
   if (routeTable) {
@@ -91,18 +79,10 @@ export function setUploadedPlugins(plugins: readonly ShadePlugin[], onHookError:
       for (const route of plugin.server?.routes ?? []) routeTable.set(`${route.method} /${plugin.name}${route.path}`, { plugin: plugin.name, route })
     }
   }
-  setRuntimeBlocks(plugins.flatMap(plugin => plugin.blocks?.definitions ?? []))
+  for (const slot of pluginSlots()) slot.uploaded?.(plugins)
   uploaded = plugins
   setPluginServices(catalogPlugins().map(plugin => [plugin.name, plugin.services ?? []] as const))
   uploadedHooks = createHookRunner(plugins, onHookError)
-}
-
-/** MCP tools right now: core tools and the tools of plugins that are on. */
-export function activeMcpTools(loaded: LoadedPlugins): McpToolSpec[] {
-  return loaded.mcpTools.filter((spec) => {
-    const plugin = loaded.toolPlugins.get(spec.name)
-    return !plugin || isPluginOn(plugin)
-  })
 }
 
 /**
@@ -176,16 +156,18 @@ export const RESERVED_NAMES: ReadonlySet<string> = new Set([
 
 const snake = (name: string) => name.replaceAll('-', '_')
 
+/** The manifest keys a plugin sets. */
+const partsOf = (plugin: ShadePlugin) => Object.keys(plugin).filter(key => (plugin as unknown as Record<string, unknown>)[key] !== undefined)
+
 /**
  * Checks a manifest before anything is registered. Throws an Error listing every problem:
- * - `name` is kebab-case and not a core namespace (`pages`, `media`, `users`, …, any CORE_ACTIONS prefix).
- * - Table names start with `<snake_name>_`; block types with `<name>.`; admin paths with `/plugins/<name>/`.
+ * - Every key is a kernel part (`KERNEL_PARTS`) or the key of a registered slot (`slots.ts`): a part whose feature
+ *   isn't loaded is refused, never ignored.
+ * - `name` is kebab-case and not reserved (`RESERVED_NAMES`).
+ * - Table names start with `<snake_name>_`; admin paths with `/plugins/<name>/`.
  * - Every action starts with `<name>.`; grants only reference the plugin's own actions.
- * - `safe-for-ai` MCP tools: a fixed action granted to `ai`, not in MCP_FORBIDDEN_ACTIONS, name prefixed
- *   `<snake_name>_` (no collisions with core tools); read-only tools use a `.read` action.
  * - Route paths start with `/`, method + path unique.
- * - Collection slugs start with `<name>-`; publish checks are on the plugin's own collections.
- * - Settings: field names unique; `secrets` name top-level text fields; webhook secrets name one of them.
+ * - Then each slot's own checks (block types, collections, publish checks, MCP tools, settings, consent, …).
  */
 export function validatePlugin(plugin: ShadePlugin): void {
   const { name } = plugin
@@ -193,25 +175,21 @@ export function validatePlugin(plugin: ShadePlugin): void {
   if (!/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(name)) problems.push(`name "${name}" must be kebab-case`)
   if (RESERVED_NAMES.has(name)) problems.push(`name "${name}" is reserved by core`)
   if (plugin.shade !== undefined && !isVersionRange(plugin.shade)) problems.push(`shade "${plugin.shade}" must be a version range such as ^${SHADE_VERSION}`)
+  const slots = pluginSlots()
+  const known = new Set([...KERNEL_PARTS, ...slots.map(slot => slot.key)])
+  for (const key of partsOf(plugin)) {
+    if (!known.has(key)) problems.push(`"${key}" is not a part SHADE knows (is the feature that owns it loaded? see exports/plugins.ts)`)
+  }
 
   for (const table of Object.values(plugin.db?.tables ?? {})) {
     const tableName = getTableName(table)
     if (!tableName.startsWith(`${snake(name)}_`)) problems.push(`table "${tableName}" must start with "${snake(name)}_"`)
-  }
-  for (const block of plugin.blocks?.definitions ?? []) {
-    if (!block.type.startsWith(`${name}.`)) problems.push(`block type "${block.type}" must start with "${name}."`)
   }
   for (const page of plugin.admin?.pages ?? []) {
     if (!page.path.startsWith(`/plugins/${name}/`)) problems.push(`admin page "${page.path}" must be under /plugins/${name}/`)
   }
   for (const entry of plugin.admin?.sidebar ?? []) {
     if (!entry.to.startsWith(`/plugins/${name}/`)) problems.push(`sidebar entry "${entry.label}" must link under /plugins/${name}/`)
-  }
-  const consentKeys = new Set<string>()
-  for (const category of plugin.consent?.categories ?? []) {
-    if (!ConsentCategory.safeParse(category).success) problems.push(`consent category "${category.key}" needs a lowercase key and Dutch and English texts`)
-    if (consentKeys.has(category.key)) problems.push(`consent category "${category.key}" is declared twice`)
-    consentKeys.add(category.key)
   }
   for (const side of ['site', 'admin'] as const) {
     const sources = plugin.contentSecurity?.[side]
@@ -228,22 +206,6 @@ export function validatePlugin(plugin: ShadePlugin): void {
     }
   }
 
-  const aiGrants = new Set<string>(plugin.permissions?.grants?.ai ?? [])
-  const coreToolNames = new Set(MCP_TOOLS.map(tool => tool.name))
-  for (const { spec, exposure } of plugin.mcp?.tools ?? []) {
-    if (exposure !== 'safe-for-ai') continue
-    const where = `MCP tool "${spec.name}"`
-    if (!spec.name.startsWith(`${snake(name)}_`)) problems.push(`${where} must start with "${snake(name)}_"`)
-    if (coreToolNames.has(spec.name)) problems.push(`${where} collides with a core tool`)
-    if (typeof spec.action !== 'string') {
-      problems.push(`${where} needs a fixed action to be safe for AI`)
-      continue
-    }
-    if (!aiGrants.has(spec.action)) problems.push(`${where}: action "${spec.action}" is not granted to ai`)
-    if ((MCP_FORBIDDEN_ACTIONS as readonly string[]).includes(spec.action)) problems.push(`${where}: action "${spec.action}" is never allowed over MCP`)
-    if (spec.readOnly && !spec.action.endsWith('.read')) problems.push(`${where} is read-only but its action "${spec.action}" is not a read`)
-  }
-
   const routeKeys = new Set<string>()
   for (const route of plugin.server?.routes ?? []) {
     if (!route.path.startsWith('/')) problems.push(`route "${route.path}" must start with /`)
@@ -252,32 +214,8 @@ export function validatePlugin(plugin: ShadePlugin): void {
     routeKeys.add(key)
   }
 
-  for (const collection of plugin.collections ?? []) {
-    if (!collection.slug.startsWith(`${name}-`)) problems.push(`collection "${collection.slug}" must start with "${name}-"`)
-    if (!plugin.db?.collectionTables?.[collection.slug]) problems.push(`collection "${collection.slug}" has no tables: run shade-plugin collections and its db:generate, and declare db.collectionTables`)
-  }
-  const ownCollections = new Set((plugin.collections ?? []).map(collection => collection.slug))
-  for (const collection of Object.keys(plugin.publishChecks ?? {})) {
-    if (!ownCollections.has(collection)) problems.push(`publish check on "${collection}" must be on one of the plugin's own collections`)
-  }
-  for (const source of plugin.dataSources ?? []) {
-    if (!source.name.startsWith(`${name}.`)) problems.push(`data source "${source.name}" must start with "${name}."`)
-  }
-
-  const settingNames = new Set<string>()
-  for (const field of plugin.settings?.fields ?? []) {
-    if (settingNames.has(field.name)) problems.push(`setting "${field.name}" is declared twice`)
-    settingNames.add(field.name)
-  }
-  const secrets = new Set<string>(plugin.settings?.secrets ?? [])
-  for (const secret of secrets) {
-    const field = plugin.settings?.fields.find(candidate => candidate.name === secret)
-    if (field?.kind !== 'text') problems.push(`secret "${secret}" must be a text setting`)
-  }
-  for (const route of plugin.server?.routes ?? []) {
-    if (route.webhook && !secrets.has(route.webhook.secret)) problems.push(`webhook route ${route.path}: "${route.webhook.secret}" is not a secret setting`)
-  }
   if (plugin.requires?.includes(name)) problems.push('a plugin cannot require itself')
+  for (const slot of slots) slot.validate?.(plugin, problems)
 
   if (problems.length) throw new Error(`Plugin "${name}" is invalid:\n- ${problems.join('\n- ')}`)
 }
@@ -292,15 +230,12 @@ export function validatePlugin(plugin: ShadePlugin): void {
  * 3. Migrations (`options.migrate`): each plugin with `db` runs drizzle's migrator on
  *    `<pluginsDir>/<name>/<db.migrationsFolder>` with its own history table `__drizzle_migrations_<snake_name>`.
  * 4. Permissions: `registerActions(name, permissions.actions, permissions.grants)`.
- * 5. Blocks: `registerBlock` for each definition (the site registers the Astro components itself).
- *    Collections contributed by plugins are registered with the content model at API startup
- *    (apps/api/src/bootstrap/content.ts), not here — their tables come from the generator like any collection.
- * 6. Routes: build the route table (the API dispatches `/api/plugins/<name>/*` and `/api/visitor/<name>/*`).
- * 7. MCP: `[...MCP_TOOLS, ...safe-for-ai plugin tools]`.
- * 8. Hooks: `createHookRunner(plugins, onHookError)`.
- * 9. Jobs: collected into `jobs`; the API's admin role starts them (`startPluginJobs`) — never the public role.
- * 10. Retention: `registerRetention` for each kind, the key prefixed with the plugin name (decision 0026).
- * 11. Personal data: `registerPersonalData` for each source, the key prefixed likewise (decision 0019).
+ * 5. Routes: build the route table (the API dispatches `/api/plugins/<name>/*` and `/api/visitor/<name>/*`).
+ * 6. Hooks: `createHookRunner(plugins, onHookError)`.
+ * 7. Jobs: collected into `jobs`; the API's admin role starts them (`startPluginJobs`) — never the public role.
+ * 8. Every slot registers its part (blocks, data sources, collection tables, publish checks, payments, MCP tools,
+ *    retention, personal data, consent; `slots.ts`). Collections themselves are registered with the content model at
+ *    API startup (apps/api/src/bootstrap/content.ts).
  *
  * Admin pages and sidebar entries are wired at build time by the admin's Nuxt module
  * (`apps/admin/modules/shade-plugins.ts`), not here.
@@ -329,8 +264,9 @@ export async function loadPlugins(all: readonly AnyPlugin[], options: LoadPlugin
     for (const action of plugin.permissions?.actions ?? []) {
       if (taken.has(action)) throw new Error(`Plugin "${plugin.name}": action "${action}" is already registered`)
     }
-    for (const block of plugin.blocks?.definitions ?? []) {
-      if (getBlock(block.type)) throw new Error(`Plugin "${plugin.name}": block type "${block.type}" is already registered`)
+    for (const slot of pluginSlots()) {
+      const [conflict] = slot.conflicts?.(plugin) ?? []
+      if (conflict) throw new Error(`Plugin "${plugin.name}": ${conflict}`)
     }
     if (options.migrate && plugin.db) {
       const folder = resolve(dirOf(plugin, options), plugin.db.migrationsFolder)
@@ -350,25 +286,14 @@ export async function loadPlugins(all: readonly AnyPlugin[], options: LoadPlugin
   }
 
   const routes = new Map<string, { plugin: string, route: PluginRoute }>()
-  const mcpTools: McpToolSpec[] = [...MCP_TOOLS]
-  const toolPlugins = new Map<string, string>()
   const jobs: BackgroundJob[] = []
+  const slots = pluginSlots()
+  for (const slot of slots) slot.reset?.()
   for (const plugin of plugins) {
     if (plugin.permissions) registerActions(plugin.name, plugin.permissions.actions as never[], plugin.permissions.grants as never)
-    for (const block of plugin.blocks?.definitions ?? []) registerBlock(block)
-    for (const source of plugin.dataSources ?? []) registerDataSource(source)
-    if (plugin.db?.collectionTables) registerCollectionTables(plugin.db.collectionTables)
-    for (const [collection, check] of Object.entries(plugin.publishChecks ?? {})) registerPublishCheck(collection, check)
-    if (plugin.payments) registerPaymentHandler(plugin.name, plugin.payments.onStatus)
     for (const route of plugin.server?.routes ?? []) routes.set(`${route.method} /${plugin.name}${route.path}`, { plugin: plugin.name, route })
-    for (const tool of plugin.mcp?.tools ?? []) {
-      if (tool.exposure !== 'safe-for-ai') continue
-      mcpTools.push(tool.spec)
-      toolPlugins.set(tool.spec.name, plugin.name)
-    }
     for (const job of plugin.jobs ?? []) jobs.push({ ...job, name: `${plugin.name}.${job.name}`, plugin: plugin.name })
-    for (const target of plugin.retention ?? []) registerRetention({ ...target, key: `${plugin.name}.${target.key}` })
-    for (const source of plugin.personalData ?? []) registerPersonalData({ ...source, key: `${plugin.name}.${source.key}` })
+    for (const slot of slots) slot.register?.(plugin)
   }
   catalog = plugins
   setPluginServices(catalogPlugins().map(plugin => [plugin.name, plugin.services ?? []] as const))
@@ -383,7 +308,7 @@ export async function loadPlugins(all: readonly AnyPlugin[], options: LoadPlugin
       await uploadedHooks.run(ctx, name, payload)
     }
   }
-  return { plugins, routes, hooks, mcpTools, toolPlugins, jobs }
+  return { plugins, routes, hooks, jobs }
 }
 
 /**

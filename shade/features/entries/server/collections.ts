@@ -25,6 +25,7 @@ import { publishCheckIssues } from './publish-checks'
 import { getPublicMedia, publicLanguage, publicPagePaths } from '../../publishing/server/public'
 import { followPublicPaths } from '../../redirects/server/paths'
 import { dataBlockIssues, dataSourceFields } from '../../data/server/sources'
+import './hooks'
 
 /*
  * Generic entry service for every collection (shade-docs: content/3.developers/2.collections.md).

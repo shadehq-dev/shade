@@ -19,7 +19,7 @@
     "./sdk": "./sdk/index.ts",
     "./site": "./exports/site.ts",
     "./mcp": "./features/ai/server/mcp/index.ts",
-    "./plugins": "./platform/plugins/index.ts",
+    "./plugins": "./exports/plugins.ts",
     "./fields": "./fields/shared.ts"
   },
   "scripts": {

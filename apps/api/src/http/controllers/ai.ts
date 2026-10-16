@@ -20,7 +20,7 @@ export async function mcp(c: Ctx) {
   if (ctx.actor?.role !== 'ai') throw forbidden('MCP is only available to AI users')
   const sent = c.req.method === 'POST' ? await c.req.json().catch(() => undefined) : undefined
   // Only the tools of plugins that are on (decision 0011).
-  const tools = activeMcpTools(await c.var.runtime.plugins())
+  const tools = activeMcpTools()
   await handleMcpHttpRequest(c.env.incoming, c.env.outgoing, sent, () => ctx, { tools })
   return RESPONSE_ALREADY_SENT
 }

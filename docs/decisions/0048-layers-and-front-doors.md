@@ -20,7 +20,9 @@ shortcut looked small. The structure needs to be checked like behaviour is: by a
    Type-only imports count for direction, not for cycles.
 4. **Inverting a dependency** is done one of three ways, the same everywhere: a registry in a lower layer that the
    higher part registers into; an event the lower part sends and the higher part listens to; or a port on the
-   service context (as `deploy`, `storage` and `mail`).
+   service context (as `deploy`, `storage` and `mail`). Types the kernel must name are declared by the part that
+   owns them, by module augmentation of a kernel interface: the hooks a part fires (`HookPayloads`) and its part of
+   the plugin manifest (`ShadePlugin`, with a slot that checks and registers it, `platform/plugins/slots.ts`).
 5. **The architecture test** (`scripts/architecture/architecture.test.ts`, part of `pnpm test`) reads every import
    with the TypeScript compiler and fails on an import the map doesn't allow, on an import past a front door, on a
    new runtime cycle and on a part missing from the map. Canary cases prove each check can fail.
