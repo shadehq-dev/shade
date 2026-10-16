@@ -28,6 +28,7 @@ import {
   saveEntry,
   createEntry,
   registerCollectionActions,
+  resetPermissions,
   SYSTEM_ACTOR_ID,
   updateMedia,
   updateClientCss,
@@ -349,6 +350,8 @@ async function main(): Promise<void> {
   await waitFor(`${apiUrl}/health`)
   // The installed plugins' tables exist once the API has loaded them: their blocks, data sources and collections join
   // this process's content model, and their content goes in now.
+  // Their actions and the collections' are registered once, so the seed's own go first.
+  resetPermissions()
   await registerE2ePlugins(plugins)
   const pluginCollections = plugins.flatMap(({ plugin }) => plugin.collections ?? [])
   registerCollections(pluginCollections)
