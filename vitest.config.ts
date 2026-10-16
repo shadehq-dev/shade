@@ -35,6 +35,8 @@ export default defineConfig({
         // A test database is a copy of a migrated template (platform/db/testing.ts); under load that can still take
         // longer than the default 10 seconds.
         hookTimeout: 30_000,
+        // Password hashing and many databases at once make some tests take seconds, well past the default 5.
+        testTimeout: 30_000,
         include: database,
         // Their server: SHADE_TEST_DATABASE_URL (environment or .env), else the `postgres-test` container, started
         // first (scripts/test-database.mjs).
