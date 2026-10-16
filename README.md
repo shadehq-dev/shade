@@ -12,8 +12,10 @@ pnpm dev:check    # checks that pnpm dev starts every app, then stops them
 pnpm db:migrate   # apply migrations
 pnpm create-admin # the first admin (asks for the password)
 pnpm typecheck
-pnpm test         # CI runs typecheck + test on every PR (.github/workflows/ci.yml)
+pnpm test         # unit and Postgres tests (SHADE_TEST_DATABASE_URL in .env); CI runs typecheck + test on every PR
+pnpm test:unit    # only the tests without a database, in seconds; test:db the Postgres ones; test:changed since main
 pnpm test:e2e     # builds the admin and the API, then runs the Playwright tests in e2e/ on a fresh `shade_e2e` database
+pnpm test:e2e:run tests/pages.spec.ts   # one spec (or --last-failed, -g "name") without rebuilding
 ```
 
 | App | What it is |
