@@ -329,6 +329,13 @@ Shared pieces first, so the screens then use them instead of each building their
 
     The admin's axe run (`e2e/tests/zz-a11y.spec.ts`) covers the screens with new states (empty, error) where it can.
 
+    **Done.** The site's test content (core's `e2e/site-server.ts`) gained a background Hero and a Section with an
+    image on `/nieuws`, and a menu item with a dropdown. The cart and the booking form are checked in the plugins' own
+    site tests (`expectAccessible` from `@shadecms/e2e/a11y`), since the site's tests run without the plugins; the
+    booking test also checks that the focus goes to the times. The empty and error states are checked in
+    `e2e/tests/lists.spec.ts`. That found one problem: the subtle error alerts' red text was 4:1 on its tint, so
+    `app.config.ts` now gives subtle alerts' title and description the normal text colours (every one, 14 of them error alerts).
+
 ## Phase 4: Close
 16. **Final screenshots and docs:**
     - Final screenshots of every admin screen and site page, sent to Dimitri, before and after.

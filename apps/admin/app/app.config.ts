@@ -20,6 +20,9 @@ export default defineAppConfig({
     inputTime: subtle,
     pinInput: subtle,
     // Filters wrap onto a second line on narrow screens instead of scrolling out of sight (frontend plan step 7).
-    dashboardToolbar: { slots: { root: 'flex-wrap py-1.5', left: 'flex-wrap', right: 'flex-wrap' } }
+    dashboardToolbar: { slots: { root: 'flex-wrap py-1.5', left: 'flex-wrap', right: 'flex-wrap' } },
+    // A subtle alert's coloured text on its tinted background is below 4.5:1 (WCAG 1.4.3, e.g. 4:1 for errors): the
+    // border and icon keep the colour, the text uses the normal ones (frontend plan step 15).
+    alert: { compoundVariants: [{ variant: 'subtle' as const, class: { title: 'text-highlighted', description: 'text-default' } }] }
   }
 })

@@ -9,7 +9,8 @@ const { t } = useI18n()
 </script>
 
 <template>
-  <!-- role="alert": screen readers say it when it appears (Nuxt UI's alert has no role of its own). -->
+  <!-- role="alert": screen readers say it when it appears (Nuxt UI's alert has no role of its own). The retry button is
+       neutral: red text on the subtle red background is below 4.5:1 (WCAG AA; app.config.ts does the same for the text). -->
   <UAlert
     role="alert"
     color="error"
@@ -17,6 +18,6 @@ const { t } = useI18n()
     icon="i-lucide-circle-alert"
     :title="t('common.list.loadFailed')"
     :description="apiErrorMessage(props.error)"
-    :actions="[{ label: t('common.actions.retry'), color: 'error', variant: 'outline', onClick: () => emit('retry') }]"
+    :actions="[{ label: t('common.actions.retry'), color: 'neutral', variant: 'outline', onClick: () => emit('retry') }]"
   />
 </template>
