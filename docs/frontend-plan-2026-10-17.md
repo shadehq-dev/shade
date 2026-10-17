@@ -92,6 +92,10 @@ The goal: every screen and block correct, consistent, accessible and responsive,
    - **vue-tsc stays at 3.3.11, pinned exactly.** 3.3.13 reports `.value` errors on plain values in the plugins' admin
      templates (the workspace's typecheck with every plugin loaded); 3.3.11 does not. Try again with the next release.
 2. **SvelteKit package:** `peerDependencies` for `svelte >=5` and `@sveltejs/kit >=2`, plus a `./preview` subpath like Next and Nuxt have. Optionally, `@sveltejs/kit` as a devDependency so its types are checked; that adds a dependency, so ask Dimitri first. Upper bounds on the other peer ranges (`next <17`, `nuxt <5`, `react <20`, `vue <4`).
+
+   **Done, smaller than planned.** `@shadecms/sveltekit` uses only Svelte (no `@sveltejs/kit` import, and
+   `ShadePreview` comes from its main entry), so its peer is `svelte >=5 <6`; no new dependency, no `./preview` entry.
+   Upper bounds: `next >=15 <17`, `react`/`react-dom >=19 <20`, `nuxt >=4 <5`, `vue >=3.5 <4`.
 3. **Majors, one PR each, kept only when every check passes:**
    - **`@vueuse/core` and `@vueuse/nuxt` 15:** apply the migration notes.
    - **`@nuxt/fonts` 1.0.**
