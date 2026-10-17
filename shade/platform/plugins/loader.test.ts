@@ -360,6 +360,18 @@ describe('createHookRunner', () => {
     expect(calls).toEqual(['first', 'last'])
     expect(onError).toHaveBeenCalledWith('broken', 'onMediaUpload', expect.any(Error))
   })
+
+  it('tells each handler which plugin it runs as (decision 0050)', async () => {
+    const seen: (string | undefined)[] = []
+    const runner = createHookRunner([
+      { name: 'first', hooks: { onMediaUpload: async (ctx) => { seen.push(ctx.plugin) } } },
+      { name: 'second', hooks: { onMediaUpload: async (ctx) => { seen.push(ctx.plugin) } } }
+    ], vi.fn())
+    const ctx = {} as ServiceContext
+    await runner.run(ctx, 'onMediaUpload', { media: {} as never })
+    expect(seen).toEqual(['first', 'second'])
+    expect(ctx.plugin).toBeUndefined()
+  })
 })
 
 describe('consent categories', () => {

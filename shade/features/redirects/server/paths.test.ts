@@ -12,7 +12,7 @@ import { createLocalStorage } from '../../media/server/storage'
 import { createPage, publishPage, updatePageMeta } from '../../pages/server/pages'
 import { listPublicRedirects } from './redirects'
 // Moved addresses redirect through the moved-address check, which listens to entries (loaded by the API's core entry).
-import './paths'
+import { isSitePath } from './paths'
 
 describe.skipIf(!TEST_DATABASE_URL)('redirects for moved addresses', () => {
   let test: TestDatabase
@@ -60,6 +60,14 @@ describe.skipIf(!TEST_DATABASE_URL)('redirects for moved addresses', () => {
     await saveEntry(admin(), 'posts', id, { data, baseVersionId: await latest('posts', id) })
     await publishEntry(admin(), 'posts', id, {})
   }
+
+  it('knows the site\'s addresses: every path until the first publish, then only the published ones', async () => {
+    expect(await isSitePath(test.db, '/made-up')).toBe(true)
+    const page = await createPage(admin(), { title: 'Over ons', slug: 'over-ons' })
+    await publishPage(admin(), page.id, {})
+    expect(await isSitePath(test.db, '/over-ons')).toBe(true)
+    expect(await isSitePath(test.db, '/made-up')).toBe(false)
+  })
 
   it('redirects a translated slug that changed, in its language', async () => {
     const about = await createPage(admin(), { title: 'Over ons', slug: 'over-ons' })

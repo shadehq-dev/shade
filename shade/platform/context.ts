@@ -20,6 +20,11 @@ export interface ServiceContext {
   hooks: HookRunner
   /** Encrypts stored secrets (plugin settings). Only services that store secrets need it. */
   vault?: Vault
+  /**
+   * The plugin whose code runs with this context (its routes, hooks, jobs, payment handlers, data sources; decision
+   * 0050), set by core when it calls the plugin (`asPlugin`). Its own settings are all `getPluginSettings` gives it.
+   */
+  plugin?: string
   /** Delivers email instead of the configured driver (tests, local development). */
   mail?: EmailDriver
   /** Takes payments instead of the configured provider (tests, local development). */
@@ -32,4 +37,12 @@ export interface ServiceContext {
   mollieApiUrl?: string
   /** Keys uploaded plugins may be signed with (`SHADE_TRUSTED_PLUGIN_KEYS`, decision 0040); none when not set. */
   trustedPluginKeys?: readonly { name: string, publicKey: string }[]
+}
+
+/**
+ * The context a plugin's code gets: `ctx` with `plugin` set (decision 0050). Without spreading, so lazy parts (storage,
+ * deploy) stay lazy.
+ */
+export function asPlugin<C extends ServiceContext>(ctx: C, plugin: string): C {
+  return Object.create(ctx, { plugin: { value: plugin, enumerable: true } }) as C
 }

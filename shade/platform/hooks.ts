@@ -1,4 +1,4 @@
-import type { ServiceContext } from './context'
+import { asPlugin, type ServiceContext } from './context'
 import { isPluginOn } from './plugins/switch'
 
 /**
@@ -53,7 +53,7 @@ export function createHookRunner(
       for (const { module, handler } of handlers.get(name) ?? []) {
         if (!isPluginOn(module)) continue
         try {
-          await (handler as HookHandler<typeof name>)(ctx, payload)
+          await (handler as HookHandler<typeof name>)(asPlugin(ctx, module), payload)
         } catch (error) {
           onError(module, name, error)
         }

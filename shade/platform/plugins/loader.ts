@@ -120,7 +120,7 @@ export function startPluginJobs(
       try {
         await ctx.db.transaction(async (tx) => {
           const [row] = await tx.execute<{ locked: boolean }>(sql`select pg_try_advisory_xact_lock(hashtext(${job.name})) as locked`)
-          if (row?.locked) await job.run({ ...ctx, db: tx as unknown as Database })
+          if (row?.locked) await job.run({ ...ctx, db: tx as unknown as Database, ...(job.plugin ? { plugin: job.plugin } : {}) })
         })
       } catch (error) {
         onError(job.name, error)

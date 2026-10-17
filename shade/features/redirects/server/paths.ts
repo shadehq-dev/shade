@@ -1,5 +1,6 @@
-import { and, eq, inArray, like } from 'drizzle-orm'
+import { and, count, eq, inArray, like, sql } from 'drizzle-orm'
 import type { ServiceContext } from '../../../platform/context'
+import type { DbOrTx } from '../../../platform/db'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server'
 import { hasAddresses, languagesOf, publicAddresses } from '../../publishing/server'
 import { readSiteSettings } from '../../settings/server'
@@ -60,3 +61,12 @@ onCoreEvent('entry.deleted', async (ctx, { id }) => {
 onCoreEvent('entry.published', async (ctx, { collection }) => {
   if (hasAddresses(collection)) await followPublicPaths(ctx)
 })
+
+/**
+ * Whether `path` is one of the site's addresses (a published page or item page, in any language), for code that
+ * should only count real addresses (analytics). True for every path until the first publish fills the list.
+ */
+export async function isSitePath(db: DbOrTx, path: string): Promise<boolean> {
+  const [paths] = await db.select({ total: count(), known: count(sql`case when ${publicPaths.path} = ${path} then 1 end`) }).from(publicPaths)
+  return !paths || paths.total === 0 || paths.known > 0
+}
