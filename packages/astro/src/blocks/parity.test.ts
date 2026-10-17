@@ -1,9 +1,9 @@
 import { experimental_AstroContainer as AstroContainer } from 'astro/container'
 import { icons } from '@iconify-json/lucide'
 import { describe, expect, it } from 'vitest'
-import { blockHtml, iconsFrom, layoutElement, type HtmlContext } from '@shadecms/client'
+import { blockHtml, htmlContext, iconsFrom, layoutElement, prepareBlocks, type HtmlContext, type RenderBlock } from '@shadecms/client'
 import { getBlock, type RenderContext } from '@shadecms/shade/blocks'
-import type { PublicMedia } from '@shadecms/shade/schema'
+import type { BlockNode, DataResult, PublicMedia } from '@shadecms/shade/schema'
 import { blockComponents } from './components'
 
 /*
@@ -133,5 +133,84 @@ describe('one markup for SHADE\'s blocks (frontend plan step 10)', () => {
       const inside = `${layout.background !== undefined ? `<div class="shade-section__background">${layout.background}</div>` : ''}${layout.inner ? `<${layout.inner.tag}${element(layout.inner.attrs)}></${layout.inner.tag}>` : ''}`
       expect(normalise(`<${layout.tag}${element(layout.attrs)}>${inside}</${layout.tag}>`)).toBe(normalise(await astro(type, variant, props)))
     }
+  })
+})
+
+// Blocks with data the site resolves (frontend plan step 11): the cards and list items, the page's other languages.
+const itemPhoto: PublicMedia = { ...photo, id: '33333333-3333-4333-8333-333333333333', url: 'https://cms.example.com/uploads/b.jpg', alt: 'Fietsenrek' }
+const data: Record<string, DataResult> = {
+  b1: {
+    fields: [
+      { name: 'title', kind: 'text', label: 'Titel' },
+      { name: 'date', kind: 'date', label: 'Datum' },
+      { name: 'image', kind: 'image', label: 'Foto' },
+      { name: 'body', kind: 'richtext', label: 'Tekst' },
+      { name: 'kind', kind: 'select', label: 'Soort', options: [{ label: 'Nieuws', value: 'news' }] }
+    ],
+    items: [
+      { id: 'i1', data: { title: 'Nieuwe <fietsenrek>', date: '2026-10-01', image: { mediaId: itemPhoto.id }, body: doc('Tien plekken'), kind: 'news' }, media: { [itemPhoto.id]: itemPhoto }, links: {}, path: '/nieuws/nieuw-fietsenrek' },
+      { id: 'i2', data: { title: 'Zonder pagina', date: '', image: null, body: null, kind: 'news' }, media: {}, links: {} }
+    ]
+  }
+}
+const withData = { ...context, data, alternates: { nl: '/over-ons', en: '/en/about-us' } } as unknown as RenderContext
+const htmlWithData = htmlContext({ page: { media: context.media, links: context.links, locale: 'nl' }, site: { links: {} }, data, alternates: { nl: '/over-ons', en: '/en/about-us' }, icon: iconsFrom(icons) })
+
+/** A tree as the framework packages render it: content blocks as HTML, layout blocks as elements around their children. */
+function renderTree(blocks: RenderBlock[], context: HtmlContext): string {
+  const element = (tag: string, attrs: Record<string, string>, inside: string) => `<${tag}${Object.entries(attrs).map(([name, value]) => ` ${name}="${value.replace(/"/g, '&quot;')}"`).join('')}>${inside}</${tag}>`
+  return blocks.map((block) => {
+    const layout = layoutElement(block, context)
+    if (!layout) return blockHtml(block, context) ?? ''
+    if (layout.html !== undefined) return element(layout.tag, layout.attrs, layout.html)
+    const children = renderTree(block.children, context)
+    const background = layout.background !== undefined ? `<div class="shade-section__background">${layout.background}</div>` : ''
+    return element(layout.tag, layout.attrs, background + (layout.inner ? element(layout.inner.tag, layout.inner.attrs, children) : children))
+  }).join('')
+}
+
+describe('blocks with the site\'s data (frontend plan step 11)', () => {
+  const astroWith = (type: string, variant: string | undefined, props: Record<string, unknown>, children: BlockNode[] = []) => container.renderToString(blockComponents[type]!, {
+    props: { id: 'b1', variant, props, children, context: withData }
+  })
+
+  it('renders cards with their fields, links and images the same', async () => {
+    for (const variant of getBlock('cards')?.variants?.map(entry => entry.value) ?? []) {
+      for (const props of [
+        { source: 'collection:posts', show: [{ field: 'image', label: '' }, { field: 'title', label: '' }, { field: 'date', label: 'Datum' }, { field: 'body', label: '' }, { field: 'kind', label: '' }], columns: '3', empty: '' },
+        { source: 'collection:posts', show: [{ field: 'title', label: 'Titel' }], columns: '1', empty: 'Geen berichten' }
+      ]) {
+        const expected = normalise(await astroWith('cards', variant, props))
+        expect(expected).toContain('class="shade-cards')
+        expect(normalise(blockHtml({ id: 'b1', type: 'cards', variant, props }, htmlWithData)!)).toBe(expected)
+      }
+    }
+    // No items: the empty text, in both.
+    const empty = { source: 'collection:posts', show: [], columns: '2', empty: 'Geen berichten' }
+    expect(normalise(blockHtml({ id: 'none', type: 'cards', variant: 'cards', props: empty }, htmlWithData)!)).toContain('Geen berichten')
+  })
+
+  it('renders the language switcher the same', async () => {
+    for (const props of [{ label: 'Taal' }, { label: '' }]) {
+      const expected = normalise(await astroWith('language-switcher', 'default', props))
+      expect(expected).toContain('class="shade-languages')
+      expect(normalise(blockHtml({ id: 'b1', type: 'language-switcher', variant: 'default', props }, htmlWithData)!)).toBe(expected)
+    }
+  })
+
+  it('repeats a list\'s blocks for every item, with the item\'s values bound in', async () => {
+    const children: BlockNode[] = [
+      { id: 'c1', type: 'rich-text', variant: 'plain', props: { width: 'normal', content: doc('Item') } },
+      { id: 'c2', type: 'cta', variant: 'card', props: { headline: { bind: 'title' }, body: '', primaryLabel: 'Lees', primaryLink: about, secondaryLabel: '', secondaryLink: null } }
+    ]
+    for (const props of [{ source: 'collection:posts', columns: '2', empty: '' }]) {
+      const node: BlockNode = { id: 'b1', type: 'list', variant: 'cards', props, children }
+      const expected = normalise(await astroWith('list', 'cards', props, children))
+      expect(expected).toContain('Nieuwe &lt;fietsenrek&gt;')
+      expect(normalise(renderTree(prepareBlocks([node], { data }), htmlWithData))).toBe(expected)
+    }
+    // Without items: the empty text.
+    const lonely: BlockNode = { id: 'none', type: 'list', variant: 'cards', props: { source: 'collection:posts', columns: '2', empty: 'Nog niets' }, children }
+    expect(renderTree(prepareBlocks([lonely], { data }), htmlWithData)).toContain('<p class="shade-list__empty">Nog niets</p>')
   })
 })

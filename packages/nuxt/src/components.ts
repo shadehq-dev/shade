@@ -1,4 +1,4 @@
-import { blockHtml, layoutElement, prepareBlocks, type BlockNode, type HtmlContext, type PublicMedia, type PublicPage, type PublicSiteData, type RenderBlock } from '@shadecms/client'
+import { blockHtml, htmlContext, layoutElement, prepareBlocks, type BlockNode, type DataResult, type HtmlContext, type PublicMedia, type PublicPage, type PublicSiteData, type RenderBlock } from '@shadecms/client'
 import { connectPreview } from '@shadecms/client/preview'
 import { defineComponent, h, nextTick, onBeforeUnmount, onMounted, ref, type Component, type PropType, type VNode, type VNodeChild } from 'vue'
 
@@ -30,7 +30,9 @@ function renderBlock(block: RenderBlock, context: HtmlContext, components: Shade
     if (layout) {
       // A section's image goes first, its children in its inner element (the markup of SHADE's Astro components).
       const background = layout.background ? [h('div', { class: 'shade-section__background', innerHTML: layout.background })] : []
-      content = h(layout.tag, layout.attrs, [...background, ...(layout.inner ? [h(layout.inner.tag, layout.inner.attrs, children())] : children())])
+      content = layout.html !== undefined
+        ? h(layout.tag, { ...layout.attrs, innerHTML: layout.html })
+        : h(layout.tag, layout.attrs, [...background, ...(layout.inner ? [h(layout.inner.tag, layout.inner.attrs, children())] : children())])
     } else {
       const html = blockHtml(block, context)
       if (html === null) return null
@@ -51,6 +53,12 @@ const blocksProps = {
   media: { type: Object as PropType<Record<string, PublicMedia>>, default: undefined },
   /** True on the preview route: blocks are marked for SHADE's visual editor. */
   preview: { type: Boolean, default: false },
+  /** The items of the page's data blocks (List, Cards) by block id, as the site resolved them. */
+  data: { type: Object as PropType<Record<string, DataResult>>, default: undefined },
+  /** The page's path in each visible language, for the Language switcher. */
+  alternates: { type: Object as PropType<Record<string, string>>, default: undefined },
+  /** Lucide icons for the Features block: `iconsFrom(icons)` with `icons` from `@iconify-json/lucide`. */
+  icon: { type: Function as PropType<(name: string) => string | null>, default: undefined },
   components: { type: Object as PropType<ShadeComponents>, default: undefined }
 } as const
 
@@ -63,8 +71,8 @@ export const ShadeBlocks = defineComponent({
   props: blocksProps,
   setup(props) {
     return () => {
-      const context: HtmlContext = { media: { ...props.page.media, ...props.media }, links: { ...props.site.links, ...props.page.links }, locale: props.page.locale }
-      return prepareBlocks(props.blocks ?? props.page.content, { templates: props.site.blockTemplates, preview: props.preview })
+      const context: HtmlContext = htmlContext({ page: props.page, site: props.site, media: props.media, data: props.data, alternates: props.alternates, icon: props.icon })
+      return prepareBlocks(props.blocks ?? props.page.content, { templates: props.site.blockTemplates, preview: props.preview, data: props.data })
         .map(block => renderBlock(block, context, props.components))
     }
   }

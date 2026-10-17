@@ -1,5 +1,5 @@
-import { resolveImage, resolveLink, type RenderContext } from '@shadecms/shade/blocks'
-import type { ImageValue, LinkValue, PublicMedia } from '@shadecms/shade/schema'
+import { displayValue, itemContext, resolveImage, resolveLink, type RenderContext } from '@shadecms/shade/blocks'
+import type { DataResult, ImageValue, ItemField, LinkValue, PublicMedia, PublicPage, PublicSiteData } from '@shadecms/shade/schema'
 import type { RenderBlock } from './blocks'
 
 /*
@@ -15,7 +15,38 @@ import type { RenderBlock } from './blocks'
  * `<svg>` by name (`i-lucide-anchor`); without it the Features block leaves its icons out. SHADE's Astro components
  * inline them from `@iconify-json/lucide`, and a site can do the same (see the frameworks guide).
  */
-export type HtmlContext = Pick<RenderContext, 'media' | 'links'> & { locale?: string, icon?: (name: string) => string | null }
+export type HtmlContext = Pick<RenderContext, 'media' | 'links'> & {
+  locale?: string
+  icon?: (name: string) => string | null
+  /** The items of the page's data blocks (List, Cards) by block id, as the site resolved them. */
+  data?: Record<string, DataResult>
+  /** The current page's path in each visible language, for the Language switcher. */
+  alternates?: Record<string, string>
+}
+
+/**
+ * The context to render a page's blocks with: its media and links (the site's links under them), its language, and,
+ * when the site resolved them, its data blocks' items (their media and links too) and the page's other languages.
+ */
+export function htmlContext(options: {
+  page: Pick<PublicPage, 'media' | 'links' | 'locale'>
+  site: Pick<PublicSiteData, 'links'>
+  /** Media added since the page was read (the preview's). */
+  media?: Record<string, PublicMedia>
+  data?: Record<string, DataResult>
+  alternates?: Record<string, string>
+  icon?: (name: string) => string | null
+}): HtmlContext {
+  const items = Object.values(options.data ?? {}).flatMap(result => result.items)
+  return {
+    media: Object.assign({}, options.page.media, options.media, ...items.map(item => item.media)),
+    links: Object.assign({}, options.site.links, options.page.links, ...items.map(item => item.links)),
+    locale: options.page.locale,
+    ...(options.data ? { data: options.data } : {}),
+    ...(options.alternates ? { alternates: options.alternates } : {}),
+    ...(options.icon ? { icon: options.icon } : {})
+  }
+}
 
 const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\'': '&#39;' }
 
@@ -166,7 +197,7 @@ const DOWNLOAD_ICON = '<svg class="shade-download__icon" viewBox="0 0 24 24" wid
  * elements, see `layoutElement`) and blocks that need data or scripts the site supplies itself (forms, data blocks,
  * personal blocks, search, the language switcher).
  */
-export function blockHtml(block: Pick<RenderBlock, 'type' | 'variant' | 'props'>, context: HtmlContext): string | null {
+export function blockHtml(block: Pick<RenderBlock, 'type' | 'variant' | 'props'> & { id?: string }, context: HtmlContext): string | null {
   const p = block.props
   const variant = block.variant
   switch (block.type) {
@@ -226,9 +257,55 @@ export function blockHtml(block: Pick<RenderBlock, 'type' | 'variant' | 'props'>
     }
     case 'spacer':
       return `<div${attrs({ 'class': 'shade-spacer', 'data-variant': variant, 'data-size': p.size as string, 'aria-hidden': 'true' })}></div>`
+    case 'cards':
+      return cardsHtml(block, context)
+    case 'language-switcher': {
+      const alternates = context.alternates ?? {}
+      const codes = Object.keys(alternates)
+      if (codes.length < 2) return ''
+      return `<nav${attrs({ 'class': 'shade-languages shade-container', 'data-variant': variant, 'aria-label': filled(p.label) ? p.label : null })}>${text(p.label, 'span', 'shade-languages__label')}<ul>`
+        + codes.map(code => `<li><a${attrs({ 'href': alternates[code], 'hreflang': code, 'lang': code, 'aria-current': code === context.locale ? 'page' : null })}>${escapeHtml(languageName(code))}</a></li>`).join('')
+        + '</ul></nav>'
+    }
     default:
       return null
   }
+}
+
+/** A language named in itself, capitalised: "Nederlands", "English". */
+function languageName(code: string): string {
+  try {
+    const name = new Intl.DisplayNames([code], { type: 'language' }).of(code) ?? code
+    return name.charAt(0).toLocaleUpperCase(code) + name.slice(1)
+  } catch {
+    return code
+  }
+}
+
+/** The Cards block: every item of its source as a card with the fields the editor chose, as the Astro component. */
+function cardsHtml(block: Pick<RenderBlock, 'type' | 'variant' | 'props'> & { id?: string }, context: HtmlContext): string {
+  const p = block.props
+  const result = block.id ? context.data?.[block.id] : undefined
+  const byName = new Map<string, ItemField>((result?.fields ?? []).map(field => [field.name, field]))
+  const shown = items(p.show).map(entry => ({ name: String(entry.field), label: typeof entry.label === 'string' ? entry.label : '', field: byName.get(String(entry.field)) })).filter(entry => entry.field)
+  const heading = shown.find(entry => !['image', 'richtext'].includes(entry.field!.kind))?.name
+  const sizes = p.columns === '1' ? '100vw' : `(min-width: 1024px) ${Math.round(100 / Number(p.columns))}vw, (min-width: 640px) 50vw, 100vw`
+  const label = (value: string) => (value ? `<span class="shade-cards__label">${escapeHtml(value)}</span>` : '')
+  const cards = (result?.items ?? []).map((item) => {
+    const local = itemContext({ ...context, preview: false } as RenderContext, item)
+    const fields = shown.map(({ field, name, label: fieldLabel }) => {
+      const value = item.data[name]
+      if (field!.kind === 'image') return value ? imageHtml(resolveImage(value as ImageValue, local), { className: 'shade-cards__image', fit: 'cover', sizes }) : ''
+      if (field!.kind === 'richtext') return value ? `<div class="shade-cards__text">${label(fieldLabel)}${prose(value)}</div>` : ''
+      const shownText = displayValue(value, field, context.locale)
+      if (shownText === null) return ''
+      if (name === heading) return `<h3 class="shade-cards__heading">${label(fieldLabel)}${item.path ? `<a${attrs({ class: 'shade-cards__link', href: item.path })}>${escapeHtml(shownText)}</a>` : escapeHtml(shownText)}</h3>`
+      return `<p${attrs({ 'class': 'shade-cards__field', 'data-field': name })}>${label(fieldLabel)}${escapeHtml(shownText)}</p>`
+    })
+    return `<li class="shade-cards__item">${fields.join('')}</li>`
+  })
+  const body = cards.length ? `<ul class="shade-cards__items" role="list">${cards.join('')}</ul>` : text(p.empty, 'p', 'shade-cards__empty')
+  return `<div${attrs({ 'class': 'shade-cards shade-container', 'data-variant': block.variant, 'data-columns': p.columns as string })}>${body}</div>`
 }
 
 /** An element of a layout block, as `layoutElement` gives it. */
@@ -239,6 +316,8 @@ export interface LayoutElement {
   background?: string
   /** An element between this one and the children (a section's width), or none: the children go straight in. */
   inner?: { tag: string, attrs: Record<string, string> }
+  /** HTML instead of the children, when it has none to show (a List without items: its empty text). */
+  html?: string
 }
 
 const defined = (values: Record<string, unknown>) => Object.fromEntries(Object.entries(values)
@@ -246,7 +325,7 @@ const defined = (values: Record<string, unknown>) => Object.fromEntries(Object.e
   .map(([key, value]) => [key, String(value)]))
 
 /** The element a layout block renders as; its children go inside (in `inner` when there is one). Null for other blocks. */
-export function layoutElement(block: Pick<RenderBlock, 'type' | 'variant' | 'props'>, context: HtmlContext): LayoutElement | null {
+export function layoutElement(block: Pick<RenderBlock, 'type' | 'variant' | 'props'> & { id?: string }, context: HtmlContext): LayoutElement | null {
   const p = block.props
   switch (block.type) {
     case 'section':
@@ -262,6 +341,17 @@ export function layoutElement(block: Pick<RenderBlock, 'type' | 'variant' | 'pro
       return { tag: 'div', attrs: { class: 'shade-column' } }
     case 'grid':
       return { tag: 'div', attrs: defined({ 'class': 'shade-grid', 'data-variant': block.variant, 'data-columns': p.columns, 'data-gap': p.gap }) }
+    case 'list': {
+      // Its children are `#item` blocks, one per item of its source (`prepareBlocks` with `data`).
+      const count = block.id ? context.data?.[block.id]?.items.length ?? 0 : 0
+      return {
+        tag: 'div',
+        attrs: defined({ 'class': 'shade-list shade-container', 'data-variant': block.variant, 'data-columns': p.columns }),
+        ...(count ? { inner: { tag: 'ul', attrs: { class: 'shade-list__items', role: 'list' } } } : { html: text(p.empty, 'p', 'shade-list__empty') })
+      }
+    }
+    case '#item':
+      return { tag: 'li', attrs: { class: 'shade-list__item' } }
     default:
       return null
   }

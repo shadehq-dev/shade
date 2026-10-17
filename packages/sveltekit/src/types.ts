@@ -1,4 +1,4 @@
-import type { BlockNode, HtmlContext, PublicMedia, PublicPage, PublicSiteData, RenderBlock } from '@shadecms/client'
+import type { BlockNode, DataResult, HtmlContext, PublicMedia, PublicPage, PublicSiteData, RenderBlock } from '@shadecms/client'
 import type { Component, Snippet } from 'svelte'
 
 /** What a site's own component for a block type receives. `children` renders its child blocks. */
@@ -20,6 +20,12 @@ export interface ShadeBlocksProps {
   media?: Record<string, PublicMedia>
   /** True on the preview route: blocks are marked for SHADE's visual editor. */
   preview?: boolean
+  /** The items of the page's data blocks (List, Cards) by block id, as the site resolved them. */
+  data?: Record<string, DataResult>
+  /** The page's path in each visible language, for the Language switcher. */
+  alternates?: Record<string, string>
+  /** Lucide icons for the Features block: `iconsFrom(icons)` with `icons` from `@iconify-json/lucide`. */
+  icon?: (name: string) => string | null
   components?: ShadeComponents
 }
 

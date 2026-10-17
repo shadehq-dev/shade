@@ -255,6 +255,17 @@ Shared pieces first, so the screens then use them instead of each building their
     - **`form`, `search` and `account`** need scripts or a visitor session. They render a documented placeholder, and the frameworks guide says to supply a component.
     - **`imageHtml`:** becomes `<picture>` with AVIF and WebP sources, the focal point, `fetchpriority` and `sizes`, as `Image.astro` has.
     - **Section backgrounds:** an image element plus a scrim instead of an inline `background-image`, which also suits a strict CSP.
+
+    **Done.**
+    - **What it renders:** `blockHtml` renders Cards and the Language switcher. `layoutElement` renders List and its
+      `#item`s, which `prepareBlocks({ data })` makes from the source's items.
+    - **The context:** `htmlContext()` builds a context with the data items' media and links. The framework packages
+      take `data`, `alternates` and `icon`.
+    - **Tests:** the parity test covers all three (23 tests).
+    - **Form, search and account** return null, as documented: a site gives its own component.
+    - **Two Phase 0 findings were not bugs:**
+      - the cards' "placeholder" text is the test content's own (a List whose text block says "placeholder");
+      - "Ons verhaal" sits in the Text block's normal reading width (a centred 48rem column).
 12. **Site accessibility and behaviour** (`packages/astro/src/site`, `shade-site`):
     - **Header:** dropdowns and the phone menu close on Escape and outside clicks, with focus managed; consistent `aria-current`; a focus style.
     - **Footer:** new-tab links say so.

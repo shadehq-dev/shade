@@ -24,6 +24,9 @@
     {@render children()}
   {:else if layout}
     <!-- A section's image goes first, its children in its inner element (the markup of SHADE's Astro components). -->
+    {#if layout.html !== undefined}
+      <svelte:element this={layout.tag} {...layout.attrs}>{@html layout.html}</svelte:element>
+    {:else}
     <svelte:element this={layout.tag} {...layout.attrs}>
       {#if layout.background}<div class="shade-section__background">{@html layout.background}</div>{/if}
       {#if layout.inner}
@@ -32,6 +35,7 @@
         {@render children()}
       {/if}
     </svelte:element>
+    {/if}
   {:else if html !== null}
     <div class="shade-block">{@html html}</div>
   {/if}

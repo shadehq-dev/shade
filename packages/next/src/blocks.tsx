@@ -1,9 +1,11 @@
 import { createElement, Fragment, type ComponentType, type CSSProperties, type ReactNode } from 'react'
 import {
   blockHtml,
+  htmlContext,
   layoutElement,
   prepareBlocks,
   type BlockNode,
+  type DataResult,
   type HtmlContext,
   type PublicMedia,
   type PublicPage,
@@ -30,6 +32,12 @@ export interface ShadeBlocksProps {
   media?: Record<string, PublicMedia>
   /** True on the preview route: blocks are marked for SHADE's visual editor. */
   preview?: boolean
+  /** The items of the page's data blocks (List, Cards) by block id, as the site resolved them. */
+  data?: Record<string, DataResult>
+  /** The page's path in each visible language, for the Language switcher. */
+  alternates?: Record<string, string>
+  /** Lucide icons for the Features block: `iconsFrom(icons)` with `icons` from `@iconify-json/lucide`. */
+  icon?: (name: string) => string | null
   components?: ShadeComponents
 }
 
@@ -72,7 +80,9 @@ function renderBlock(block: RenderBlock, context: HtmlContext, components: Shade
       // A section's image goes first, its children in its inner element (the markup of SHADE's Astro components).
       const background = layout.background ? createElement('div', { className: 'shade-section__background', dangerouslySetInnerHTML: { __html: layout.background } }) : null
       const inner = layout.inner ? [createElement(layout.inner.tag, reactProps(layout.inner.attrs), ...children)] : children
-      content = createElement(layout.tag, reactProps(layout.attrs), background, ...inner)
+      content = layout.html !== undefined
+        ? createElement(layout.tag, { ...reactProps(layout.attrs), dangerouslySetInnerHTML: { __html: layout.html } })
+        : createElement(layout.tag, reactProps(layout.attrs), background, ...inner)
     } else {
       const html = blockHtml(block, context)
       if (html === null) return null
@@ -90,8 +100,8 @@ function renderBlock(block: RenderBlock, context: HtmlContext, components: Shade
  * any type it wants to render itself. Blocks that need data SHADE's Astro site resolves itself (forms, data blocks,
  * personal blocks, search) render nothing unless the site gives a component for them. Works as a server component.
  */
-export function ShadeBlocks({ page, site, blocks, media, preview, components }: ShadeBlocksProps): ReactNode {
-  const context: HtmlContext = { media: { ...page.media, ...media }, links: { ...site.links, ...page.links }, locale: page.locale }
-  const prepared = prepareBlocks(blocks ?? page.content, { templates: site.blockTemplates, preview })
+export function ShadeBlocks({ page, site, blocks, media, preview, data, alternates, icon, components }: ShadeBlocksProps): ReactNode {
+  const context: HtmlContext = htmlContext({ page, site, media, data, alternates, icon })
+  const prepared = prepareBlocks(blocks ?? page.content, { templates: site.blockTemplates, preview, data })
   return createElement(Fragment, null, ...prepared.map(block => renderBlock(block, context, components)))
 }
