@@ -134,7 +134,7 @@ export function uploadedPluginOf(row: Pick<UploadedRow, 'name' | 'version' | 'ma
     ...(manifest.capabilities.includes('email:send') ? { services: ['email' as const] } : {}),
     ...(manifest.settings?.fields.length ? { settings: { fields: manifest.settings.fields as unknown as FieldDescriptor[], secrets: manifest.settings.secrets } } : {}),
     ...(routes.length ? { server: { routes } } : {}),
-    // Blocks built from existing blocks (decision 0040): kept registered while it is off, like a built-in plugin's
+    // Blocks built from existing blocks (decision 0040): kept registered while it is off, like an installed package's
     // blocks, so pages holding them stay valid; hidden on the site and in the editor while it is off.
     ...(manifest.blocks?.length ? { blocks: { definitions: manifest.blocks.map(block => pluginBlockDefinition(row.name, block)) } } : {}),
     hooks,
@@ -214,7 +214,7 @@ function parsePluginFile(file: unknown): PluginFile {
   const blockIssues = pluginBlockIssues(plugin.blocks)
   if (blockIssues.length) throw validation('This is not a valid SHADE plugin file', blockIssues)
   if (installedPlugins().some(other => other.name === plugin.name && !isUploadedPlugin(other.name))) {
-    throw validation(`"${plugin.name}" is the name of a built-in plugin`, [{ path: 'name', message: 'Taken by a built-in plugin' }])
+    throw validation(`"${plugin.name}" is the name of an installed package`, [{ path: 'name', message: 'Taken by an installed package' }])
   }
   try {
     validatePlugin(uploadedPluginOf({ name: plugin.name, version: plugin.version, manifest: plugin, createdAt: new Date() }, { route: async () => new Response(), hook: async () => {} }))

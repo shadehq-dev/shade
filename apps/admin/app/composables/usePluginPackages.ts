@@ -58,7 +58,7 @@ export function usePluginPackages() {
       addPluginTexts('labels', pkg.labels)
       addPluginTexts('errors', pkg.errors)
     }
-    // Their actions are refused while they are off, like built-in plugins' (usePluginSwitch).
+    // Their actions are refused while they are off, like other plugins' (usePluginSwitch).
     const plugins = usePluginSwitch()
     if (plugins.enabled.value) await plugins.reload().catch(() => null)
     // A language loaded later (the editor switches) gets them too.

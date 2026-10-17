@@ -121,7 +121,7 @@ async function providerFor(ctx: ServiceContext): Promise<PaymentProvider> {
   const { configured } = await stored(ctx.db)
   const { mollieApiKey } = await readServiceSecrets(ctx, SERVICE, ['mollieApiKey'])
   if (!configured || !mollieApiKey) throw conflict('Payments are not set up')
-  return createMollieProvider({ apiKey: mollieApiKey, ...(ctx.mollieApiUrl ? { baseUrl: ctx.mollieApiUrl } : {}) })
+  return createMollieProvider({ apiKey: mollieApiKey, ...(ctx.providerUrls?.mollie ? { baseUrl: ctx.providerUrls.mollie } : {}) })
 }
 
 // ─── checkout ────────────────────────────────────────────────────────────────────────────────────

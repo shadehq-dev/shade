@@ -2,14 +2,14 @@ import type { DbOrTx } from '../../../platform/db'
 import { isServiceNeeded } from '../../../platform/plugins/switch'
 
 /*
- * The foundation services (decision 0012) in one shape (cleanup step 5): email, payments, visitor accounts,
- * analytics. Each registers here what the rest of SHADE asks of every service alike: whether it is set up, whether it
+ * The foundation services (decision 0012) in one shape (cleanup step 5): email, payments, visitor accounts
+ * (and plugins' own). Each registers here what the rest of SHADE asks of every service alike: whether it is set up, whether it
  * is switched on, and which other services it needs. The plugin manager reads it to tell whether a plugin's services
  * are ready; a service asks it what still needs it before it may stop working.
  */
 
 export interface ServiceDefinition {
-  /** `email`, `payments`, `visitor-accounts`, `analytics`: also its row in `service_settings`. */
+  /** `email`, `payments`, `visitor-accounts`: also its row in `service_settings`. */
   name: string
   /** Its settings are complete: it can work. Services without settings are always configured. */
   configured?: (db: DbOrTx) => Promise<boolean>

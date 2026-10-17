@@ -1,5 +1,5 @@
 /*
- * The plugin SDK, browser-safe part (`@shadecms/shade/plugin/shared`, decision 0031): what a plugin's `shared/` and
+ * The plugin SDK, browser-safe part (`@shadecms/plugin-sdk/shared`, decision 0031): what a plugin's `shared/` and
  * `admin/` parts may use from core. Types and input schemas only; the server part re-exports all of it.
  */
 export { defineBlock } from '../blocks/define'

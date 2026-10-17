@@ -32,19 +32,19 @@ export interface BackgroundJob {
   run: (ctx: ServiceContext) => Promise<void>
 }
 
-/** The catalog as loaded (every plugin, on or off), for the plugins service. Empty until `loadPlugins` ran. */
-let catalog: readonly ShadePlugin[] = []
+/** The plugins loaded at start (packages, development folders; on or off), for the plugins service. Empty until `loadPlugins` ran. */
+let startPlugins: readonly ShadePlugin[] = []
 /** Plugins admins uploaded (decision 0034), set at start and after every change by `setUploadedPlugins`. */
 let uploaded: readonly ShadePlugin[] = []
 /** The route table of the last `loadPlugins`, which `setUploadedPlugins` adds the uploaded plugins' routes to. */
 let routeTable: Map<string, { plugin: string, route: PluginRoute }> | undefined
 let uploadedHooks: HookRunner = { run: async () => {} }
-/** The actions the last load registered, forgotten before the catalog loads again (like every slot's registrations). */
+/** The actions the last load registered, forgotten before the plugins load again (like every slot's registrations). */
 let loadedActions: string[] = []
 
 /** Every installed plugin: those loaded at start (packages, development folders), then the uploaded ones. */
 export function installedPlugins(): readonly ShadePlugin[] {
-  return [...catalog, ...uploaded]
+  return [...startPlugins, ...uploaded]
 }
 
 /** True for a plugin an admin uploaded (it runs in the sandbox). */
@@ -61,14 +61,14 @@ const UPLOADED_KERNEL_PARTS = ['name', 'version', 'description', 'shade', 'servi
 const uploadedParts = () => new Set([...UPLOADED_KERNEL_PARTS, ...pluginSlots().filter(slot => slot.uploaded).map(slot => slot.key)])
 
 /**
- * Replaces the uploaded plugins (decision 0034): they join the catalog (the Plugins screen, the switch, settings),
+ * Replaces the uploaded plugins (decision 0034): they join the plugins loaded at start (the Plugins screen, the switch, settings),
  * the route table and the hooks, without a restart. They may only have what an uploaded plugin can have
- * (`uploadedParts`): settings, routes, hooks, email and blocks built from existing blocks. A name a built-in plugin has, or one that fails
+ * (`uploadedParts`): settings, routes, hooks, email and blocks built from existing blocks. A name a plugin loaded at start has, or one that fails
  * `validatePlugin`, is refused (Error) and nothing changes.
  */
 export function setUploadedPlugins(plugins: readonly ShadePlugin[], onHookError: (pluginName: string, hook: string, error: unknown) => void = (pluginName, hook, error) => console.error(`[plugins] ${pluginName} hook ${hook} failed`, error)): void {
   for (const plugin of plugins) {
-    if (catalog.some(builtIn => builtIn.name === plugin.name)) throw new Error(`Uploaded plugin "${plugin.name}" has the name of a built-in plugin`)
+    if (startPlugins.some(other => other.name === plugin.name)) throw new Error(`Uploaded plugin "${plugin.name}" has the name of an installed package`)
     const allowed = uploadedParts()
     const other = partsOf(plugin).filter(key => !allowed.has(key))
     if (other.length || plugin.services?.some(service => service !== 'email')) {
@@ -237,11 +237,11 @@ export function validatePlugin(plugin: ShadePlugin): void {
 }
 
 /**
- * Loads every plugin of the catalog once at API start (decision 0011: all are loaded, their tables exist; the
+ * Loads every installed plugin once at API start (decision 0011: all are loaded, their tables exist; the
  * plugin switch decides which are on).
  *
  * Steps, in order, all before the API serves requests:
- * 1. The given plugins (the catalog), rejecting duplicate names and requirements outside the catalog.
+ * 1. The given plugins (packages and development folders), rejecting duplicate names and requirements outside them.
  * 2. `validatePlugin` each, and check that no action or block type is already taken.
  * 3. Migrations (`options.migrate`): each plugin with `db` runs drizzle's migrator on
  *    `<pluginsDir>/<name>/<db.migrationsFolder>` with its own history table `__drizzle_migrations_<snake_name>`.
@@ -250,8 +250,8 @@ export function validatePlugin(plugin: ShadePlugin): void {
  * 6. Hooks: `createHookRunner(plugins, onHookError)`.
  * 7. Jobs: collected into `jobs`; the API's admin role starts them (`startPluginJobs`) — never the public role.
  * 8. Every slot registers its part (blocks, data sources, collection tables, publish checks, payments, MCP tools,
- *    retention, personal data, consent; `slots.ts`). Collections themselves are registered with the content model at
- *    API startup (apps/api/src/bootstrap/content.ts).
+ *    retention, personal data, consent; `slots.ts`). The collections slot's `finish` registers the content model once
+ *    every plugin's blocks and tables are.
  *
  * Admin pages and sidebar entries are wired at build time by the admin's Nuxt module
  * (`apps/admin/modules/shade-plugins.ts`), not here.
@@ -262,16 +262,16 @@ export async function loadPlugins(all: readonly AnyPlugin[], options: LoadPlugin
   const plugins = all as readonly ShadePlugin[]
   const names = new Set<string>()
   for (const plugin of plugins) {
-    if (names.has(plugin.name)) throw new Error(`Plugin "${plugin.name}" is in the catalog twice`)
+    if (names.has(plugin.name)) throw new Error(`Plugin "${plugin.name}" is given twice`)
     names.add(plugin.name)
   }
   for (const plugin of plugins) {
     for (const required of plugin.requires ?? []) {
-      if (!names.has(required)) throw new Error(`Plugin "${plugin.name}" requires "${required}", which is not in the catalog`)
+      if (!names.has(required)) throw new Error(`Plugin "${plugin.name}" requires "${required}", which is not installed`)
     }
   }
 
-  // The catalog's own actions from an earlier load are not taken: they are registered again.
+  // The plugins' own actions from an earlier load are not taken: they are registered again.
   const taken = new Set(listActions().filter(action => !loadedActions.includes(action)))
   for (const plugin of plugins) {
     validatePlugin(plugin)
@@ -293,7 +293,7 @@ export async function loadPlugins(all: readonly AnyPlugin[], options: LoadPlugin
     }
   }
 
-  // Checks across the catalog (the content model), before anything registers.
+  // Checks across the plugins (the content model), before anything registers.
   const catalogProblems: string[] = []
   for (const slot of pluginSlots()) slot.validateAll?.(plugins, catalogProblems)
   if (catalogProblems.length) throw new Error(`The plugins do not fit together:\n- ${catalogProblems.join('\n- ')}`)
@@ -312,17 +312,17 @@ export async function loadPlugins(all: readonly AnyPlugin[], options: LoadPlugin
     registered = registerCatalog(plugins)
   } catch (error) {
     // All or nothing: what validation could not foresee throws here, and the plugins loaded before come back.
-    registerCatalog(catalog)
+    registerCatalog(startPlugins)
     throw error
   }
   const { routes, jobs } = registered
-  catalog = plugins
+  startPlugins = plugins
   setPluginServices(installedPlugins().map(plugin => [plugin.name, plugin.services ?? []] as const))
   routeTable = routes
 
   const onHookError = options.onHookError ?? ((pluginName, hook, error) => console.error(`[plugins] ${pluginName} hook ${hook} failed`, error))
   const loadedHooks = createHookRunner(plugins, onHookError)
-  // Uploaded plugins hear the same events, after the built-in ones (setUploadedPlugins).
+  // Uploaded plugins hear the same events, after the ones loaded at start (setUploadedPlugins).
   const hooks: HookRunner = {
     async run(ctx, name, payload) {
       await loadedHooks.run(ctx, name, payload)
@@ -398,15 +398,15 @@ export function matchPluginRoute(
   return null
 }
 
-/**
- * The outside hosts plugins add to a Content-Security-Policy: for the site, those of the plugins that are on; for the
- * admin, those of every plugin in the catalog (the admin is one app, loaded before a plugin is switched on).
- */
 /** The installed plugins that are on, by name: the site renders their site parts' `head` (decision 0047). */
 export function pluginsOn(): string[] {
   return installedPlugins().filter(plugin => isPluginOn(plugin.name)).map(plugin => plugin.name)
 }
 
+/**
+ * The outside hosts plugins add to a Content-Security-Policy: for the site, those of the plugins that are on; for the
+ * admin, those of every installed plugin (the admin is one app, loaded before a plugin is switched on).
+ */
 export function pluginContentSources(side: 'site' | 'admin'): ContentSources {
   return mergeContentSources(installedPlugins().filter(plugin => side === 'admin' || isPluginOn(plugin.name)).map(plugin => plugin.contentSecurity?.[side]))
 }

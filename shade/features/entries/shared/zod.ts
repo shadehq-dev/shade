@@ -18,7 +18,7 @@ export type EntrySchemaMode
  *
  * Per kind (each field type's `schema`, shade/fields/<kind>/shared.ts):
  * - text/textarea: string, trimmed, `maxLength`; email: `z.email()`; url: `z.url()` (http/https), or a relative
- *   path when `allowRelative`; slug: the `Slug` schema from @shadecms/schema.
+ *   path when `allowRelative`; slug: the `Slug` schema (`platform/common.ts`).
  * - number: `z.number()` with min/max; integer unless `decimals` (then at most that many decimals).
  *   toggle: boolean (default false, never null).
  * - date: ISO date (`z.iso.date()`) or datetime with offset when `time`.

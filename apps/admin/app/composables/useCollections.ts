@@ -3,7 +3,7 @@ import type { PluginPackageAdmin } from '@shadecms/shade/schema'
 
 /**
  * Every collection on this instance: the built-in ones (imported directly — they are browser-safe) plus those of the
- * plugins: built-in and development plugins' serialized at build time (modules/shade-plugins.ts), installed
+ * plugins: development plugins' serialized at build time (modules/shade-plugins.ts), installed
  * packages' read from the API (usePluginPackages). Those of plugins that are off are refused by `useCan`.
  */
 export function useCollections() {

@@ -51,8 +51,10 @@ export interface PluginRoute {
    * script they include (decision 0047). Otherwise the API's answers are same-origin.
    */
   crossOrigin?: boolean
-  /** Parse input with a schema, call the plugin's service, return JSON. Same rules as core routes. */
-  /** Its answer is sent as JSON; a `Response` is sent as it is (a small HTML page, a file). */
+  /**
+   * Parse input with a schema, call the plugin's service, return. Same rules as core routes. The answer is sent as
+   * JSON; a `Response` is sent as it is (a small HTML page, a file).
+   */
   handler: (ctx: ServiceContext, request: PluginRequest) => Promise<unknown>
 }
 
@@ -92,7 +94,7 @@ export interface ShadePlugin<N extends string = string> {
 
   /**
    * Foundation services (decision 0012) that must be ready before this plugin can be switched on, and that stay on
-   * while it is: any registered service (`email`, `payments`, `visitor-accounts`, `analytics`, …).
+   * while it is: any registered service (`email`, `payments`, `visitor-accounts`, …).
    */
   services?: readonly string[]
 

@@ -5,7 +5,7 @@ const linkFields = [
   { kind: 'link', name: 'link', label: 'Link', required: true }
 ] as const
 
-/** Built-in singleton: header navigation. Shape matches `NavigationContent` in @shadecms/schema. */
+/** Built-in singleton: header navigation. Shape matches `NavigationContent` in `layout/shared/layout.ts`. */
 export const navigationCollection = defineCollection({
   slug: 'navigation',
   labels: { singular: 'Navigation', plural: 'Navigation' },
@@ -36,7 +36,7 @@ export const navigationCollection = defineCollection({
   publicApi: {}
 })
 
-/** Built-in singleton: footer. Shape matches `FooterContent` in @shadecms/schema. */
+/** Built-in singleton: footer. Shape matches `FooterContent` in `layout/shared/layout.ts`. */
 export const footerCollection = defineCollection({
   slug: 'footer',
   labels: { singular: 'Footer', plural: 'Footer' },
