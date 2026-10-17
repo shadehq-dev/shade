@@ -104,6 +104,16 @@ The goal: every screen and block correct, consistent, accessible and responsive,
 
    Each one needs a green run of every check across the workspace. Anything that fails is reverted and noted.
 
+   **Done:**
+   - **VueUse 15:** updated, with no code changes (shadecms/shade#264).
+   - **`@nuxt/fonts` 1.0 waits for Nuxt UI:** Nuxt UI 4.12 depends on `@nuxt/fonts` ^0.14 and installs that module
+     itself, so the admin moving to 1.0 would only add a second copy.
+   - **TypeScript 7 waits for its tools:** typescript-eslint accepts `<6.1.0` and `@astrojs/check` `^5 || ^6`
+     (vue-tsc already accepts it).
+   - **pnpm 12 waits:** its install refuses the build-script settings (`onlyBuiltDependencies`) and asks for approvals
+     in a new form. Moving means migrating that config in both workspaces, the Dockerfiles and CI at once, which is
+     tooling work of its own rather than a frontend update.
+
 ## Phase 2: Admin
 Shared pieces first, so the screens then use them instead of each building their own. New shared components go in `apps/admin/app/components/list/`, next to `ConfirmModal` and `useConfirm`.
 
