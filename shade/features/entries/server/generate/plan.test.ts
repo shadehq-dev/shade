@@ -1,4 +1,4 @@
-import type { FieldDescriptor } from '../../shared/fields'
+import type { FieldDescriptor } from '../../../../fields'
 import { describe, expect, it } from 'vitest'
 import { footerCollection, formsCollection, navigationCollection, pagesCollection, postsCollection } from '../../shared/builtin'
 import { defineCollection, type CollectionConfig } from '../../shared/define'

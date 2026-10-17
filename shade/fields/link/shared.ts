@@ -1,4 +1,4 @@
-import { LinkValue } from '../../features/entries/shared/values'
+import { LinkValue } from '../values'
 import type { BaseField } from '../base'
 import type { SharedFieldType } from '../types'
 

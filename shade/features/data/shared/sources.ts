@@ -1,6 +1,6 @@
 import * as z from 'zod'
 import { Id } from '../../../platform/common'
-import type { FieldDescriptor } from '../../entries/shared/fields'
+import type { FieldDescriptor } from '../../entries/shared'
 import { PublicMedia } from '../../publishing/shared/public'
 
 /*

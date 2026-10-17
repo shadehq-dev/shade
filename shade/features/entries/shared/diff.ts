@@ -1,6 +1,5 @@
-import { diffBlocks, type BlockChange } from '../../../blocks/tree/diff'
-import type { BlockTree } from '../../../blocks/types'
-import type { FieldDescriptor } from './fields'
+import { type BlockTree, diffBlocks, type BlockChange } from '../../../blocks'
+import type { FieldDescriptor } from '../../../fields'
 
 /**
  * One difference between two versions of an entry. `labels` are the field labels from the collection root (a

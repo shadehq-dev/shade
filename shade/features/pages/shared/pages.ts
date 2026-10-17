@@ -1,7 +1,7 @@
 import * as z from 'zod'
-import { BlockTree } from '../../../blocks/types'
+import { BlockTree } from '../../../blocks'
 import { Id, ListQuery, Slug, Timestamp } from '../../../platform/common'
-import { ImageValue } from '../../entries/shared/values'
+import { ImageValue } from '../../entries/shared'
 
 /**
  * `draft`: never published, or unpublished. `published`: live on the site.

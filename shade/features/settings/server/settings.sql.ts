@@ -7,7 +7,7 @@ import type { ThemeTokens } from '../shared/theme'
 import { sql } from 'drizzle-orm'
 import { check, integer, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core'
 import { updatedAt } from '../../../platform/db/columns'
-import { users } from '../../users/server/users.sql'
+import { users } from '../../users/server'
 
 /** Single row (id = 1). Missing row means DEFAULT_THEME. */
 export const theme = pgTable('theme', {

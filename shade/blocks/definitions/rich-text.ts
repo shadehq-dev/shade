@@ -1,4 +1,4 @@
-import { EMPTY_RICH_TEXT } from '../../features/entries/shared/values'
+import { EMPTY_RICH_TEXT } from '../../fields'
 import * as z from 'zod'
 import { defineBlock } from '../define'
 import { richText } from './_shared'

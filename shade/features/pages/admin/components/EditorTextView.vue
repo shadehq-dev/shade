@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { BlockNode } from '../../../../blocks/types'
+import type { BlockNode } from '../../../../blocks'
 import type { PageWithDraft } from '../../shared/pages'
 
 /**

@@ -1,9 +1,8 @@
-import { createBlockNode, duplicateBlock, findBlock, getBlock, insertBlock, moveBlock, removeBlock, TreeOperationError, updateBlock, withTreeItemIds, type BlockPosition } from '../../../../blocks'
-import type { BlockNode, BlockTree } from '../../../../blocks/types'
+import { type BlockNode, type BlockTree, createBlockNode, duplicateBlock, findBlock, getBlock, insertBlock, moveBlock, removeBlock, TreeOperationError, updateBlock, withTreeItemIds, type BlockPosition } from '../../../../blocks'
 import type { ValidationIssue } from '../../../../platform/common'
 import type { PageVersion, PageWithDraft } from '../../shared/pages'
-import type { Entry } from '../../../entries/shared/entries'
-import { toTranslation } from '../../../entries/shared/translation'
+import type { Entry } from '../../../entries/shared'
+import { toTranslation } from '../../../entries/shared'
 import { commit, emptyHistory, redo as redoHistory, undo as undoHistory, type History } from '../utils/history'
 import type { InjectionKey, Ref } from 'vue'
 

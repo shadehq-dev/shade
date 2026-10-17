@@ -1,6 +1,6 @@
 import { columnName } from '../shared'
 import type { EntryFilter, FilterOperator } from '../shared/entries'
-import type { FieldDescriptor } from '../shared/fields'
+import type { FieldDescriptor } from '../../../fields'
 import type { ValidationIssue } from '../../../platform/common'
 import { and, asc, desc, eq, gt, gte, ilike, inArray, isNotNull, isNull, lt, lte, ne, notInArray, or, type SQL } from 'drizzle-orm'
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core'

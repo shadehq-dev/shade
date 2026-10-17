@@ -1,5 +1,5 @@
 import { getCollection, propertyName, type CollectionConfig } from '../shared'
-import type { FieldDescriptor } from '../shared/fields'
+import type { FieldDescriptor } from '../../../fields'
 import { getTableColumns, getTableName } from 'drizzle-orm'
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core'
 import { notFound } from '../../../platform/errors'

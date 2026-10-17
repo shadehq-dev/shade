@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { pagesCollection } from '../../../../entries/shared/builtin/pages'
+import { pagesCollection } from '../../../../entries/shared'
 import type { PreviewLink } from '../../../../publishing/shared/public'
 import type { PageWithDraft } from '../../../shared/pages'
 

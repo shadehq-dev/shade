@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
-import type { SerializedBlockDefinition } from '../../../../blocks'
-import type { BlockNode } from '../../../../blocks/types'
+import type { SerializedBlockDefinition, BlockNode } from '../../../../blocks'
 import { VueDraggable } from 'vue-draggable-plus'
 import { dropToMove, type OutlineDropEvent } from '../utils/outline'
 

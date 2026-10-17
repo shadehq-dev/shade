@@ -1,4 +1,4 @@
-import type { FieldDescriptor } from './fields'
+import type { FieldDescriptor } from '../../../fields'
 import type { Role } from '../../users/shared/auth'
 
 /** What can be done with a collection's entries. Each verb is a permission: `collections.<slug>.<verb>`. */

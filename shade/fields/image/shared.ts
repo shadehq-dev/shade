@@ -1,4 +1,4 @@
-import { ImageValue } from '../../features/entries/shared/values'
+import { ImageValue } from '../values'
 import type { BaseField } from '../base'
 import type { PlanContext, SharedFieldType } from '../types'
 

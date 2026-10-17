@@ -5,7 +5,7 @@ import type { DbOrTx } from '../../../platform/db'
 import { conflict, notFound, parseInput } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
 import { isMaskedWebhook, maskWebhook, postWebhook } from '../../../platform/webhooks'
-import { recordAudit } from '../../audit/server/audit'
+import { recordAudit } from '../../audit/server'
 import { FrontendInput, type Frontend } from '../shared/frontends'
 import { frontends as frontendsTable } from './frontends.sql'
 

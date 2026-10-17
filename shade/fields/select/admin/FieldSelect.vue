@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { FieldOf } from '../../../features/entries/shared/fields'
+import type { FieldOf } from '../../descriptor'
 
 /** A choice from `field.options`; a field that is not required can be cleared back to empty. */
 const props = defineProps<{ field: FieldOf<'select'> }>()

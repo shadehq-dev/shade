@@ -1,4 +1,4 @@
-import type { FieldDescriptor } from '../../features/entries/shared/fields'
+import type { FieldDescriptor } from '../descriptor'
 import type { BaseField } from '../base'
 import type { SharedFieldType } from '../types'
 

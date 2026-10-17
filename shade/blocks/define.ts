@@ -1,4 +1,4 @@
-import type { FieldDescriptor } from '../features/entries/shared/fields'
+import type { FieldDescriptor } from '../fields'
 import type { BlockNode } from './types'
 import type * as z from 'zod'
 

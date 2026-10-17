@@ -1,4 +1,4 @@
-import { ImageValue, LinkValue, RichTextValue } from '../../features/entries/shared/values'
+import { ImageValue, LinkValue, RichTextValue } from '../../fields'
 import * as z from 'zod'
 
 /** Shared prop building blocks so definitions stay consistent. */

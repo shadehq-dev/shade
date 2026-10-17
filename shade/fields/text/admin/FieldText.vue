@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { FieldOf } from '../../../features/entries/shared/fields'
+import type { FieldOf } from '../../descriptor'
 
 /**
  * Single-line input for text, email, url and slug fields. A slug field with `from` follows that field

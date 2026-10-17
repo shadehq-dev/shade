@@ -3,11 +3,10 @@ import type { ServiceContext } from '../../../platform/context'
 import type { DbOrTx } from '../../../platform/db'
 import { parseInput, validation } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
-import { recordAudit } from '../../audit/server/audit'
-import { readServiceSettings, writeServiceSettings } from '../../services/server/settings'
+import { recordAudit, auditLog } from '../../audit/server'
+import { readServiceSettings, writeServiceSettings } from '../../services/server'
 import { UpdateRetentionInput, type RetentionOverview } from '../shared/retention'
 import { idempotencyKeys, rateLimits } from '../../../platform/protection/protection.sql'
-import { auditLog } from '../../audit/server'
 
 /*
  * Retention (decision 0026). Every kind of personal data has a period; a job deletes what is older (`purgeExpired`,

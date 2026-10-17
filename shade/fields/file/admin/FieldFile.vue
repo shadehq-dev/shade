@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import type { FieldOf } from '../../../features/entries/shared/fields'
-import type { ImageValue } from '../../../features/entries/shared/values'
-import type { Media } from '../../../features/media/shared/media'
+import type { FieldOf } from '../../descriptor'
+import type { ImageValue } from '../../values'
+import type { Media } from '../../../features/media/shared'
 
 /**
  * A document (PDF) from the media library: choose or upload one in the picker, see which is chosen, remove it.

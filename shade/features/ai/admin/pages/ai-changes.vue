@@ -2,7 +2,7 @@
 import type { DropdownMenuItem, TableColumn } from '@nuxt/ui'
 import type { AiChange } from '../../../publishing/shared'
 import type { Paginated } from '../../../../platform/common'
-import { diffEntryData, type FieldChange } from '../../../entries/shared/diff'
+import { diffEntryData, type FieldChange } from '../../../entries/shared'
 
 /**
  * Changes the AI made through MCP, to pages and to the entries of other collections (decision 23), for review:

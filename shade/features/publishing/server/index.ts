@@ -3,3 +3,4 @@
 import './public'
 
 export { hasAddresses, languagesOf, pathOf, publicAddresses, registerAddressSource, type AddressSource, type Languages, type PublicAddress } from './addresses'
+export { getPublicPage, listPublicPages } from './public'

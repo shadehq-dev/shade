@@ -1,5 +1,5 @@
 import { bindingFits, BlockTree, isBinding, type BlockNode } from './types'
-import type { FieldDescriptor } from '../features/entries/shared/fields'
+import type { FieldDescriptor } from '../fields'
 import type { ValidationIssue } from '../platform/common'
 import type { BlockDefinition } from './define'
 import { nestingProblem } from './nesting'

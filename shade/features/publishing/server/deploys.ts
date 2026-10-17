@@ -1,13 +1,13 @@
 import { and, count, desc, eq, isNull, lte } from 'drizzle-orm'
 import type * as z from 'zod'
-import { ReportBuildInput, type Deploy } from '../../settings/shared/settings'
+import { ReportBuildInput, type Deploy } from '../../settings/shared'
 import { ListQuery, type Paginated } from '../../../platform/common'
 import type { ServiceContext } from '../../../platform/context'
 import { parseInput, validation } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
 import { pageOf, toIso, toIsoOrNull } from '../../../platform/service-helpers'
-import { recordAudit } from '../../audit/server/audit'
-import { readSiteSettings } from '../../settings/server/settings'
+import { recordAudit } from '../../audit/server'
+import { readSiteSettings } from '../../settings/server'
 import { deploys as deploysTable } from './deploys.sql'
 
 /**

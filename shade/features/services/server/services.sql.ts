@@ -1,6 +1,6 @@
 import { jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core'
 import { updatedAt } from '../../../platform/db/columns'
-import { users } from '../../users/server/users.sql'
+import { users } from '../../users/server'
 
 /**
  * Settings of the foundation services (decision 0012): email, later payments and the rest. One row per service;

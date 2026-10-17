@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { BlockChange } from '../../../../blocks/tree/diff'
+import type { BlockChange } from '../../../../blocks'
 
 /**
  * Block changes as a list: a badge (added, removed, moved, changed) and the block's label, with the names of the

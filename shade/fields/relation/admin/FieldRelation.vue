@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Entry } from '../../../features/entries/shared/entries'
-import type { FieldOf } from '../../../features/entries/shared/fields'
+import type { FieldOf } from '../../descriptor'
 import type { Paginated } from '../../../platform/common'
 
 /**

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import type { BlockNode } from '../../../../blocks/types'
-import type { FieldDescriptor } from '../../../entries/shared/fields'
+import type { BlockNode } from '../../../../blocks'
+import type { FieldDescriptor } from '../../../entries/shared'
 import { SHOWABLE_KINDS } from '../../shared/sources'
 
 /**

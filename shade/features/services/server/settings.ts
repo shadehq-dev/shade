@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm'
 import type { ServiceContext } from '../../../platform/context'
 import type { DbOrTx } from '../../../platform/db'
 import { openSealed } from '../../../platform/vault'
-import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
+import { SYSTEM_ACTOR_ID } from '../../audit/server'
 import { serviceSettings } from './services.sql'
 
 /*

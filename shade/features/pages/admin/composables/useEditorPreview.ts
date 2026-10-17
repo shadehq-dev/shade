@@ -1,5 +1,5 @@
-import type { BlockTree } from '../../../../blocks/types'
-import type { Media } from '../../../media/shared/media'
+import type { BlockTree } from '../../../../blocks'
+import type { Media } from '../../../media/shared'
 import { PreviewToAdminMessage, type AdminToPreviewMessage, type BridgePayload } from '../../../publishing/shared/bridge'
 import type { PublicMedia } from '../../../publishing/shared/public'
 import type { Editor } from './useEditor'

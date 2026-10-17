@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray, isNotNull } from 'drizzle-orm'
 import type { DbOrTx } from '../../../platform/db'
-import { readSiteSettings } from '../../settings/server/settings'
+import { readSiteSettings } from '../../settings/server'
 import { isAvailable } from '../../../platform/plugins/switch'
 import { languagesOf, pathOf, type Languages } from './addresses'
 import { pages as pagesTable, pagesVersions, pagesVersionsLocales } from '../../entries/server'
