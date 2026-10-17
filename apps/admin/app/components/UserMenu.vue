@@ -69,7 +69,9 @@ const items = computed<DropdownMenuItem[][]>(() => ([[{
     <UButton
       v-bind="{
         label: collapsed ? undefined : user?.name,
-        trailingIcon: collapsed ? undefined : 'i-lucide-chevrons-up-down'
+        trailingIcon: collapsed ? undefined : 'i-lucide-chevrons-up-down',
+        // Collapsed, the button is only an icon: its name says whose menu it is.
+        ariaLabel: collapsed ? user?.name : undefined
       }"
       icon="i-lucide-circle-user"
       color="neutral"

@@ -50,7 +50,7 @@ test('creates a build token that reads and reports builds; a read token cannot r
   expect(reported.status()).toBe(200)
   expect(await reported.json()).toEqual({ deploys: 0 })
   await modal.getByRole('button', { name: 'Done' }).click()
-  await expect(page.getByRole('row', { name: new RegExp(name) })).toContainText('build')
+  await expect(page.getByRole('row', { name: new RegExp(name) })).toContainText('Build')
 
   const read = await (await page.request.post('/api/tokens', { data: { name: `Reader ${Date.now()}`, scope: 'read' } })).json() as { raw: string }
   expect((await page.request.post('/api/v1/content/deploys/report', { headers: { authorization: `Bearer ${read.raw}` }, data: report })).status()).toBe(403)
@@ -92,5 +92,5 @@ test('creates a data token for the posts that another system can write with', as
   expect(created.status()).toBe(201)
   expect((await page.request.get('/api/v1/data/collections/forms', { headers })).status()).toBe(403)
   await modal.getByRole('button', { name: 'Done' }).click()
-  await expect(page.getByRole('row', { name: new RegExp(name) })).toContainText('posts: Read and write')
+  await expect(page.getByRole('row', { name: new RegExp(name) })).toContainText('Posts: Read and write')
 })

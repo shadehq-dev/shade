@@ -40,6 +40,7 @@ export function installPluginHost(): void {
       // A compiler macro in Nuxt's own pages; a compiled page's meta comes from its manifest instead.
       definePageMeta: () => {},
       navigateTo,
+      refDebounced,
       useAsyncData,
       useColorMode,
       useEventListener,
@@ -57,6 +58,7 @@ export function installPluginHost(): void {
       apiErrorMessage,
       apiErrorOf,
       apiFormErrors,
+      formatDate,
       slugify,
       timeAgo,
       useCan,

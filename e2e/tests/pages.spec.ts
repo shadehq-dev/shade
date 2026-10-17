@@ -13,7 +13,7 @@ test('creates a page and finds it in the list', async ({ page }) => {
 
   await page.goto('/pages')
   await page.getByPlaceholder('Search title or slug…').fill(title)
-  await expect(page.getByRole('cell', { name: title })).toBeVisible()
+  await expect(page.getByRole('link', { name: title, exact: true })).toBeVisible()
 })
 
 test('refuses a slug that is already taken', async ({ page }) => {

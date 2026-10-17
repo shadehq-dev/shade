@@ -168,7 +168,13 @@
         "read": "Read",
         "write": "Read and write"
       },
-      "revoked": "{name} revoked"
+      "revoked": "{name} revoked",
+      "scopeNames": {
+        "build": "Build",
+        "read": "Read",
+        "mcp": "MCP",
+        "data": "Data"
+      }
     },
     "security": {
       "title": "Security",

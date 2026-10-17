@@ -256,7 +256,7 @@ const servicePath = (service: string) => (service === 'visitor-accounts' ? '/vis
           <ul class="divide-y divide-default rounded-md ring ring-default">
             <li v-for="backup in backups" :key="backup.id" class="flex items-center gap-2 px-3 py-2 text-sm">
               <span class="flex-1">
-                {{ t('plugins.backups.item', { name: titleNamed(backup.plugin), rows: backup.rows, date: new Date(backup.createdAt).toLocaleString() }) }}
+                {{ t('plugins.backups.item', { name: titleNamed(backup.plugin), rows: backup.rows, date: formatDate(backup.createdAt) }) }}
               </span>
               <UButton
                 :to="`/api/plugins/catalog/backups/${backup.id}`"
@@ -266,14 +266,14 @@ const servicePath = (service: string) => (service === 'visitor-accounts' ? '/vis
                 variant="ghost"
                 size="sm"
                 icon="i-lucide-download"
-                :aria-label="t('plugins.backups.download')"
+                :aria-label="`${t('plugins.backups.download')}: ${titleNamed(backup.plugin)}`"
               />
               <UButton
                 color="neutral"
                 variant="ghost"
                 size="sm"
                 icon="i-lucide-trash"
-                :aria-label="t('common.actions.delete')"
+                :aria-label="`${t('common.actions.delete')}: ${titleNamed(backup.plugin)}`"
                 @click="deleteBackup(backup)"
               />
             </li>

@@ -158,7 +158,7 @@ const columns = computed<TableColumn<Entry>[]>(() => [
         header: sortHeader(label, name),
         cell: ({ row }) => {
           const value = row.original.meta[name]
-          return value ? h('span', { title: new Date(value).toLocaleString() }, timeAgo(value)) : '—'
+          return value ? h('span', { title: formatDate(value) }, timeAgo(value)) : '—'
         }
       }
     }
@@ -169,7 +169,10 @@ const columns = computed<TableColumn<Entry>[]>(() => [
       header: field && fieldType(field).scalar ? sortHeader(field.label, name) : field?.label ?? name,
       cell: ({ row }) => {
         const text = format(field, row.original.data[name])
-        return isTitle ? h('span', { class: 'font-medium text-highlighted' }, text === '—' ? t('entries.list.untitled') : text) : text
+        // The title is a link, so a row opens by keyboard too (the row's click opens it by mouse).
+        return isTitle
+          ? h(resolveComponent('NuxtLink'), { to: `/collections/${collection.value?.slug}/${row.original.id}`, class: 'font-medium text-highlighted hover:underline' }, () => text === '—' ? t('entries.list.untitled') : text)
+          : text
       }
     }
   })
@@ -287,6 +290,7 @@ const hasQuery = computed(() => !!debouncedSearch.value || status.value !== 'any
             v-model="search"
             icon="i-lucide-search"
             :placeholder="titleField ? t('entries.list.search') : t('entries.list.searchUnavailable')"
+            :aria-label="titleField ? t('entries.list.search') : t('entries.list.searchUnavailable')"
             :disabled="!titleField"
             class="-ms-1 max-w-sm"
           />

@@ -105,6 +105,8 @@ async function onDeleted(id: string) {
   forget(id)
   await refresh()
 }
+/** A document's kind for the list: PDF, or the font format (WOFF2); the same word in every language. */
+const fileKind = (mime: string) => mime === 'application/pdf' ? 'PDF' : (mime.split('/')[1] ?? mime).toUpperCase()
 </script>
 
 <template>
@@ -125,6 +127,7 @@ async function onDeleted(id: string) {
             v-model="search"
             icon="i-lucide-search"
             :placeholder="t('media.searchPlaceholder')"
+            :aria-label="t('media.searchPlaceholder')"
             class="-ms-1 max-w-sm"
           />
           <USelect
@@ -201,9 +204,9 @@ async function onDeleted(id: string) {
               size="sm"
               :label="t('media.noAlt')"
             />
-            <span class="hidden w-24 shrink-0 text-right text-muted sm:block">{{ isImageMime(item.mime) ? `${item.width} × ${item.height}` : 'PDF' }}</span>
+            <span class="hidden w-24 shrink-0 text-right text-muted sm:block">{{ isImageMime(item.mime) ? `${item.width} × ${item.height}` : fileKind(item.mime) }}</span>
             <span class="hidden w-20 shrink-0 text-right text-muted sm:block">{{ fileSize(item.size) }}</span>
-            <span class="w-28 shrink-0 text-right text-muted">{{ new Date(item.createdAt).toLocaleDateString() }}</span>
+            <span class="w-28 shrink-0 text-right text-muted">{{ formatDate(item.createdAt, 'date') }}</span>
           </button>
         </li>
       </ul>

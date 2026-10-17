@@ -140,6 +140,7 @@ const columns = computed<TableColumn<Redirect>[]>(() => [
             v-model="search"
             icon="i-lucide-search"
             :placeholder="t('redirects.search')"
+            :aria-label="t('redirects.search')"
             class="w-full sm:w-72"
           />
         </template>
