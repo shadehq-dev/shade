@@ -1,7 +1,7 @@
 import * as z from 'zod'
 import { Id } from '../../../platform/common'
 import type { FieldDescriptor } from '../../entries/shared'
-import { PublicMedia } from '../../publishing/shared/public'
+import { PublicMedia } from '../../media/shared'
 
 /*
  * Data sources (decision 0013): named providers of published items that data blocks (the List block, plugin

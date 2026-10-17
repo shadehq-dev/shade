@@ -134,3 +134,7 @@ export const ReportBuildInput = z.object({
   startedAt: Timestamp
 })
 export type ReportBuildInput = z.infer<typeof ReportBuildInput>
+
+/** Settings safe to expose publicly (no deploy webhook). */
+export const PublicSettings = SiteSettings.omit({ deployWebhookUrl: true, defaultSeo: true, translations: true })
+export type PublicSettings = z.infer<typeof PublicSettings>
