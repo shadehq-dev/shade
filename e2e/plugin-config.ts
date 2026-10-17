@@ -48,6 +48,22 @@ export function pluginE2eConfig(pluginDir: URL | string): PlaywrightTestConfig {
   }
 }
 
+/**
+ * SHADE's own site (`shade-site`, decision 0047): its browser tests in `e2e/`, against the test CMS with the generic
+ * content, the site built from that folder. The workspace's `pnpm test:site` runs them.
+ */
+export function siteE2eConfig(siteDir: URL | string): PlaywrightTestConfig {
+  const dir = typeof siteDir === 'string' ? siteDir : fileURLToPath(siteDir)
+  return {
+    ...site,
+    testDir: join(dir, 'e2e'),
+    outputDir: join(dir, 'e2e', 'test-results'),
+    reporter: process.env.CI ? [['github'], ['html', { open: 'never', outputFolder: join(dir, 'e2e', 'report') }]] : 'list',
+    globalTeardown: join(here, 'site-teardown.ts'),
+    webServer: { ...site.webServer as object, command: `node --import tsx "${join(here, 'site-server.ts')}"`, cwd: here, env: { ...process.env as Record<string, string>, SHADE_SITE_DIR: dir } }
+  }
+}
+
 /** The built site: SHADE's site, with the plugin installed and its `e2e/site-seed.ts` content; tests in `e2e/site/`. */
 export function pluginSiteE2eConfig(pluginDir: URL | string): PlaywrightTestConfig {
   const dir = typeof pluginDir === 'string' ? pluginDir : fileURLToPath(pluginDir)
