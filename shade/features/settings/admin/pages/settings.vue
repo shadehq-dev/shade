@@ -125,7 +125,6 @@ async function onSubmit(event: FormSubmitEvent<SiteSettings>) {
               <USelectMenu
                 v-model="state.timeZone"
                 :items="timeZones"
-                :aria-label="t('settings.settings.site.timeZone')"
                 class="w-full sm:w-80"
               />
             </UFormField>
