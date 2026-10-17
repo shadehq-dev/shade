@@ -59,7 +59,8 @@
       "reviews": "Reviews",
       "releases": "Releases",
       "privacy": "Personal data",
-      "audit": "Audit log"
+      "audit": "Audit log",
+      "extensions": "Extensions"
     },
     "dashboard": {
       "title": "Dashboard",

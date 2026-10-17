@@ -14,6 +14,8 @@ test('shows the live preview only with a Preview address, and keeps the site fea
     await page.goto('/')
     // Nothing is switched off: theme and redirects serve every frontend.
     const sidebar = page.locator('#dashboard-sidebar-default')
+    // The admin screens are a group of their own, closed at first.
+    await sidebar.getByRole('button', { name: 'Admin', exact: true }).click()
     await expect(sidebar.getByRole('link', { name: 'Theme', exact: true })).toBeVisible()
     await expect(sidebar.getByRole('link', { name: 'Redirects', exact: true })).toBeVisible()
     expect((await page.request.get('/api/redirects')).status()).toBe(200)
