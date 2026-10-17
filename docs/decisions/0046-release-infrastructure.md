@@ -45,6 +45,16 @@ the images live and who builds them) and fills in where the plugin SDK and packa
 - A client who leaves gets the image and the packages they use as files (0043, point 6), so they never depend on our
   registries.
 - The GitHub workflows change `runs-on` to the runner's label and run less per push.
+- What the second architecture review (October 2026, step 8) left for this decision, because it needs published
+  packages or a runner:
+  - **CI for every repository**: shade-site, the three plugins, the workspace and the docs have no workflow. Each
+    gets one on the runner: typecheck, lint, tests, and its browser tests against SHADE's test CMS.
+  - **Lockfiles per repository**: shade-site and the plugins depend on SHADE's packages as `workspace:*`, so they
+    install only inside the workspace. With the packages on Verdaccio they pin versions and lock on their own.
+  - **A slim site image**: the site's runner image copies and installs the whole workspace; with published packages
+    it installs `@shadecms/site` alone (`pnpm deploy`).
+  Done already, without this decision: the base images pinned to digests, and the workspace checking the site and the
+  plugins' admin screens (`pnpm typecheck`).
 
 ## Revisit when
 - The server can't carry builds next to the instances (then a separate build server, or GitHub's paid minutes).

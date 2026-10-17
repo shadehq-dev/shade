@@ -1,4 +1,4 @@
-import { createShadeClient, ShadeApiError, type PublicPage, type ShadeClient } from '@shadecms/client'
+import { findPage as findPageAt, shadeFromEnv as fromEnv, type PublicPage, type ShadeClient } from '@shadecms/client'
 
 /**
  * `@shadecms/sveltekit`: SHADE for a SvelteKit site (decision 0042).
@@ -15,21 +15,13 @@ export type { ShadeBlockProps, ShadeBlocksProps, ShadeComponents, ShadePreviewPr
 
 /** The read client from `SHADE_API_URL` and `SHADE_API_TOKEN` (a read token): pass `env` from `$env/dynamic/private`. */
 export function shadeFromEnv(env: Record<string, string | undefined>): ShadeClient {
-  const baseUrl = env.SHADE_API_URL
-  const token = env.SHADE_API_TOKEN
-  if (!baseUrl || !token) throw new Error('Set SHADE_API_URL and SHADE_API_TOKEN (an API token with read scope)')
-  return createShadeClient({ baseUrl, token })
+  return fromEnv(env)
 }
 
 /**
  * The published page at a rest route's path (`src/routes/[...slug]`: `params.slug`, segments joined by `/`), or null
- * when there is none (throw `error(404)`). An empty path is the home page.
+ * when there is none or a segment is malformed (throw `error(404)`). An empty path is the home page.
  */
-export async function findPage(client: ShadeClient, path: string | undefined, locale?: string): Promise<PublicPage | null> {
-  try {
-    return await client.page((path ?? '').split('/').filter(Boolean).map(segment => decodeURIComponent(segment)).join('/'), locale)
-  } catch (error) {
-    if (error instanceof ShadeApiError && error.status === 404) return null
-    throw error
-  }
+export function findPage(client: ShadeClient, path: string | undefined, locale?: string): Promise<PublicPage | null> {
+  return findPageAt(client, (path ?? '').split('/'), locale)
 }

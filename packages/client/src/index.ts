@@ -16,6 +16,7 @@ export { expandTemplate, fontFacesCss, resolveImage, resolveLink, themeToCss } f
 export type { BlockTemplates, PublicBlockType, RenderContext, ResolvedLink } from '@shadecms/shade/blocks'
 export type { BlockNode, ImageValue, LinkValue, PublicMedia, PublicPage, PublicPageSummary, PublicSiteData } from '@shadecms/shade/schema'
 export { prepareBlocks } from './blocks'
+export { findPage, shadeFromEnv, slugOfSegments } from './pages'
 export type { PrepareOptions, RenderBlock } from './blocks'
 export { blockHtml, escapeHtml, imageHtml, layoutElement, richTextToHtml, safeHref } from './html'
 export type { HtmlContext } from './html'
