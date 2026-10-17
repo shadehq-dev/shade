@@ -1,6 +1,6 @@
 import { and, eq, inArray, like } from 'drizzle-orm'
 import type { ServiceContext } from '../../../platform/context'
-import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
+import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server'
 import { hasAddresses, languagesOf, publicAddresses } from '../../publishing/server'
 import { readSiteSettings } from '../../settings/server'
 import { clearRedirect, putRedirect } from './redirects'

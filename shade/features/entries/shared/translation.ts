@@ -1,5 +1,5 @@
 import { fieldType, hasTranslatable, isTranslatable } from '../../../fields/shared'
-import type { FieldDescriptor } from './fields'
+import type { FieldDescriptor } from '../../../fields'
 
 type Data = Record<string, unknown>
 interface Node { id: string, props: Data, children?: Node[] }

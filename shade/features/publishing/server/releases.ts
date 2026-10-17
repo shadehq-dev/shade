@@ -6,10 +6,8 @@ import type { Database } from '../../../platform/db'
 import type { HookRunner } from '../../../platform/hooks'
 import { conflict, isShadeError, notFound, parseInput, validation } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
-import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
-import { getEntry, publishEntry, unpublishEntry } from '../../entries/server/collections'
-import { resolveModel } from '../../entries/server/model'
-import { titleOf } from '../../entries/server/refs'
+import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server'
+import { getEntry, publishEntry, unpublishEntry, resolveModel, titleOf } from '../../entries/server'
 import { getCollection } from '../../entries/shared'
 import {
   AddToReleaseInput,

@@ -1,7 +1,7 @@
 import type { ServiceContext } from '../../../platform/context'
 import { parseInput, unauthorized } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
-import { recordAudit } from '../../audit/server/audit'
+import { recordAudit } from '../../audit/server'
 import { PersonQuery, type ErasedPersonalData, type PersonalData } from '../shared/privacy'
 
 /*

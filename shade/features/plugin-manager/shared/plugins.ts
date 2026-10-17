@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import type { FieldDescriptor } from '../../entries/shared/fields'
+import type { FieldDescriptor } from '../../entries/shared'
 import { RedirectTarget } from '../../redirects/shared/redirects'
 import type { UploadedPluginInfo } from './uploads'
 

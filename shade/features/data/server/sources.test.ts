@@ -10,7 +10,7 @@ import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { builtinCollections, clearCollections, registerCollections } from '../../entries/shared'
 import { createEntry, publishEntry, saveEntry } from '../../entries/server/collections'
 import { createLocalStorage } from '../../media/server/storage'
-import type { FieldDescriptor } from '../../entries/shared/fields'
+import type { FieldDescriptor } from '../../../fields'
 import { clearDataSources, dataBlockIssues, dataSourceShape, filterWhere, listDataSources, registerDataSource, resolveDataSource, type Filter } from './sources'
 
 describe.skipIf(!TEST_DATABASE_URL)('data sources', () => {

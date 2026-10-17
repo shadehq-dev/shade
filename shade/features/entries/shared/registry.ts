@@ -1,4 +1,4 @@
-import type { FieldDescriptor } from './fields'
+import type { FieldDescriptor } from '../../../fields'
 import type { CollectionConfig } from './define'
 import { planCollection, type TablePlan } from './plan'
 import { columnName, RESERVED_NAMES, snakeCase, tableName } from './naming'

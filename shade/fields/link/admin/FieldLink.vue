@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import type { FieldOf } from '../../../features/entries/shared/fields'
-import { LinkValue } from '../../../features/entries/shared/values'
+import type { FieldOf } from '../../descriptor'
+import { LinkValue } from '../../values'
 import type { Paginated } from '../../../platform/common'
 
 /**

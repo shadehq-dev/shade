@@ -8,8 +8,8 @@ import { forbidden, notFound, parseInput, validation } from '../../../platform/e
 import { assertCan, can } from '../../../platform/permissions'
 import { normalizeUuid, pageOf, toIso } from '../../../platform/service-helpers'
 import { columnName, listCollections } from '../../entries/shared'
-import { getEntry, restoreEntryVersion } from '../../entries/server/collections'
-import { column, resolveModel, type Model } from '../../entries/server/model'
+import { getEntry, restoreEntryVersion } from '../../entries/server'
+import { column, resolveModel, type Model } from '../../entries/server'
 import { users as usersTable } from '../../users/server'
 
 /** Routes pass the query already parsed (`pendingOnly` a boolean); tests and MCP may pass the raw string. */

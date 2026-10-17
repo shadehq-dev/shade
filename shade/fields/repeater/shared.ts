@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import type { FieldDescriptor } from '../../features/entries/shared/fields'
+import type { FieldDescriptor } from '../descriptor'
 import { REQUIRED, type BaseField } from '../base'
 import type { SharedFieldType } from '../types'
 

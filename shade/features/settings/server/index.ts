@@ -2,3 +2,4 @@
 export { publicLanguage, readSiteSettings } from './settings'
 export { setMediaTypes, type MediaTypes } from './outside'
 export { settings, theme } from './settings.sql'
+export { getTheme, readClientCss, readLanguages } from './settings'

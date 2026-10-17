@@ -1,4 +1,4 @@
-import { RichTextValue } from '../../features/entries/shared/values'
+import { RichTextValue } from '../values'
 import { REQUIRED, type BaseField } from '../base'
 import type { SharedFieldType } from '../types'
 

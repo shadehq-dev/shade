@@ -59,3 +59,12 @@ export const ApiErrorBody = z.object({
   })
 })
 export type ApiErrorBody = z.infer<typeof ApiErrorBody>
+
+/**
+ * Reference to a media item (image fields, the site's logo and social image). Alt text, dimensions and focal point
+ * live on the media record.
+ */
+export const ImageValue = z.object({
+  mediaId: Id
+})
+export type ImageValue = z.infer<typeof ImageValue>

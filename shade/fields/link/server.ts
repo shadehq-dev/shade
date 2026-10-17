@@ -1,4 +1,4 @@
-import type { LinkValue } from '../../features/entries/shared/values'
+import type { LinkValue } from '../values'
 import { MEDIA_TARGET, type ServerFieldType } from '../server-types'
 
 export const linkServer: ServerFieldType = {

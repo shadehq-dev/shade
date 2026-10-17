@@ -3,8 +3,8 @@ import { eq } from 'drizzle-orm'
 import type { DeployTrigger } from '../../../platform/ports'
 import { postWebhook } from '../../../platform/webhooks'
 import type { Database } from '../../../platform/db'
-import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
-import { readSiteSettings } from '../../settings/server/settings'
+import { SYSTEM_ACTOR_ID } from '../../audit/server'
+import { readSiteSettings } from '../../settings/server'
 import { deploys as deploysTable } from './deploys.sql'
 
 // The deploy port is the kernel's (platform/ports.ts); `createDeployTrigger` implements it.

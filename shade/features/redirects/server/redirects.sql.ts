@@ -1,6 +1,6 @@
 import { index, integer, pgTable, text, uuid } from 'drizzle-orm/pg-core'
 import { createdAt, id, updatedAt } from '../../../platform/db/columns'
-import { users } from '../../users/server/users.sql'
+import { users } from '../../users/server'
 
 /** Redirects of the site (decision 0012). One per old path. */
 export const redirects = pgTable('redirects', {

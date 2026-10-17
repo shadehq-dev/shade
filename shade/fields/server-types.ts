@@ -1,4 +1,4 @@
-import type { FieldDescriptor } from '../features/entries/shared/fields'
+import type { FieldDescriptor } from './descriptor'
 
 /** A column value's type for filtering (`where`), which decides the allowed operators and value checks. */
 export type FilterValueType = 'text' | 'number' | 'boolean' | 'date' | 'datetime' | 'uuid'

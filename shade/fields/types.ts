@@ -1,7 +1,7 @@
 import type * as z from 'zod'
 import type { CollectionConfig } from '../features/entries/shared/define'
 import type { EntrySchemaMode } from '../features/entries/shared/zod'
-import type { FieldDescriptor } from '../features/entries/shared/fields'
+import type { FieldDescriptor } from './descriptor'
 import type { ColumnPlan, ColumnType, TablePlan } from '../features/entries/shared/plan'
 
 /*

@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import type { SerializedBlockDefinition } from '../../../../blocks'
-import type { BlockNode } from '../../../../blocks/types'
+import type { SerializedBlockDefinition, BlockNode } from '../../../../blocks'
 import { VueDraggable } from 'vue-draggable-plus'
 import { ancestorTypes, dropToMove, type OutlineDropEvent } from '../utils/outline'
 

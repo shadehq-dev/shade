@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { createBlockNode, duplicateBlock, insertBlock, moveBlock, findBlock, removeBlock, TreeOperationError, updateBlock } from '../../../blocks'
 import type { BlockTree } from '../../../blocks/types'
-import type { FieldOf } from '../../../features/entries/shared/fields'
+import type { FieldOf } from '../../descriptor'
 import { FIELD_BLOCKS_OPS, type FieldBlocksOps } from './ops'
 
 /**

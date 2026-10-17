@@ -1,4 +1,4 @@
-import type { FieldDescriptor, FieldOf } from '../../features/entries/shared/fields'
+import type { FieldDescriptor, FieldOf } from '../descriptor'
 import { MEDIA_TARGET, type ServerFieldType } from '../server-types'
 
 /** What an image field takes. */

@@ -1,6 +1,6 @@
 import { jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 import { createdAt, id, updatedAt } from '../../../platform/db/columns'
-import { users } from '../../users/server/users.sql'
+import { users } from '../../users/server'
 
 /**
  * Plugin packages installed with full access (decision 0044): signed by a trusted key, loaded by the API at start.

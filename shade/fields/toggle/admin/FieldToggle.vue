@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { FieldOf } from '../../../features/entries/shared/fields'
+import type { FieldOf } from '../../descriptor'
 
 defineProps<{ field: FieldOf<'toggle'> }>()
 const model = defineModel<boolean>({ default: false })

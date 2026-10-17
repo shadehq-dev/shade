@@ -8,7 +8,7 @@ import type { ServiceContext } from '../../../platform/context'
 import { conflict, notFound, parseInput, validation } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
 import { isMaskedWebhook, maskWebhook } from '../../../platform/webhooks'
-import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
+import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server'
 import { mediaTypes } from './outside'
 import { settings as settingsTable, theme as themeTable } from './settings.sql'
 

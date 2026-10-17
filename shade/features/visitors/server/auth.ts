@@ -2,10 +2,10 @@ import { createHash } from 'node:crypto'
 import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import type { Database } from '../../../platform/db'
-import { hashPassword, verifyPassword } from '../../users/server/crypto'
+import { hashPassword, verifyPassword } from '../../users/server'
 import { visitorAccounts, visitors, visitorSessions, visitorVerifications } from './visitors.sql'
 import { INTERNAL_NETWORKS } from '../../../platform/internal-networks'
-import { recordAudit } from '../../audit/server/audit'
+import { recordAudit } from '../../audit/server'
 
 /** How long a visitor stays signed in without activity. */
 export const VISITOR_SESSION_TTL_SECONDS = 60 * 60 * 24 * 30

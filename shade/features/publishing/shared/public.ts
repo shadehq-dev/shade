@@ -1,12 +1,11 @@
 import * as z from 'zod'
-import { BlockTree } from '../../../blocks/types'
+import { BlockTree } from '../../../blocks'
 import { PublicConsentCategory } from '../../consent/shared/consent'
 import { Id, Slug, Timestamp } from '../../../platform/common'
 import { ContentSources } from '../../../platform/content-sources'
 import { FooterContent, NavigationContent } from '../../layout/shared/layout'
-import { PublicMedia } from '../../media/shared/media'
-import { SiteSettings } from '../../settings/shared/settings'
-import { ThemeTokens } from '../../settings/shared/theme'
+import { PublicMedia } from '../../media/shared'
+import { SiteSettings, ThemeTokens } from '../../settings/shared'
 
 /*
  * Shapes of the public read API (`/api/v1/content/*`), consumed by @shadecms/sdk and the Astro site.

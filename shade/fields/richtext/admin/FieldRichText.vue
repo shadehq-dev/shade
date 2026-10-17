@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { EditorToolbarItem } from '@nuxt/ui'
-import type { FieldOf, RichTextFeature } from '../../../features/entries/shared/fields'
-import type { RichTextValue } from '../../../features/entries/shared/values'
+import type { FieldOf, RichTextFeature } from '../../descriptor'
+import type { RichTextValue } from '../../values'
 
 /**
  * Rich text editor (TipTap JSON in/out) on Nuxt UI's `UEditor`, with a toolbar limited to `field.features`

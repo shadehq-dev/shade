@@ -1,8 +1,8 @@
 import * as z from 'zod'
-import { BlockId, BlockTree } from '../../../blocks/types'
+import { BlockId, BlockTree } from '../../../blocks'
 import { Id } from '../../../platform/common'
 import { PublicMedia } from './public'
-import { ClientCss, ThemeTokens } from '../../settings/shared/theme'
+import { ClientCss, ThemeTokens } from '../../settings/shared'
 
 /*
  * postMessage protocol between the admin's visual editor and the site's /preview iframe.

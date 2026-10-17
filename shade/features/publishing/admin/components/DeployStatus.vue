@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Deploy } from '../../../settings/shared/settings'
+import type { Deploy } from '../../../settings/shared'
 import type { Paginated } from '../../../../platform/common'
 
 /**

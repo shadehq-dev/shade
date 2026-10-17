@@ -1,7 +1,7 @@
-import type { PublicBlockType } from '../blocks/define'
+import type { PublicBlockType } from '../blocks'
 import type { DataResult } from '../features/data/shared/sources'
-import type { EntryFilter, PublicEntry } from '../features/entries/shared/entries'
-import type { PublicMedia, PublicPage, PublicPageSummary, PublicSiteData } from '../features/publishing/shared/public'
+import type { EntryFilter, PublicEntry } from '../features/entries/shared'
+import type { PublicMedia, PublicPage, PublicPageSummary, PublicSiteData } from '../features/publishing/shared'
 import type { ApiErrorBody, ErrorCode, Paginated, ValidationIssue } from '../platform/common'
 
 export interface ShadeClientOptions {

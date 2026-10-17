@@ -1,4 +1,4 @@
-import type { FieldDescriptor } from '../shared/fields'
+import type { FieldDescriptor } from '../../../fields'
 import { describe, expect, it } from 'vitest'
 import { loadData, toColumns } from './mapping'
 import type { Side } from './model'

@@ -1,6 +1,6 @@
 import { columnName, propertyName, tableName } from '../shared'
 import type { DbOrTx } from '../../../platform/db'
-import type { FieldDescriptor } from '../shared/fields'
+import type { FieldDescriptor } from '../../../fields'
 import { fieldType } from '../../../fields/shared'
 import { serverFieldType } from '../../../fields/server'
 import { asc, eq, inArray } from 'drizzle-orm'

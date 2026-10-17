@@ -4,7 +4,7 @@ import type { ServiceContext } from '../../../platform/context'
 import type { DbOrTx } from '../../../platform/db'
 import { conflict, notFound, parseInput, validation } from '../../../platform/errors'
 import { assertCan, listActions, setCustomRoles } from '../../../platform/permissions'
-import { recordAudit } from '../../audit/server/audit'
+import { recordAudit } from '../../audit/server'
 import { CreateCustomRoleInput, isAssignable, UpdateCustomRoleInput, type CustomRole } from '../shared/roles'
 import { customRoles, users as usersTable } from './users.sql'
 

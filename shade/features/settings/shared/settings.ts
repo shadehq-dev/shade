@@ -1,6 +1,5 @@
 import * as z from 'zod'
-import { Id, Timestamp } from '../../../platform/common'
-import { ImageValue } from '../../entries/shared/values'
+import { Id, ImageValue, Timestamp } from '../../../platform/common'
 
 /** A language with an optional region (`nl`, `en`, `nl-BE`). Also the URL prefix of that language. */
 export const LanguageCode = z.string().regex(/^[a-z]{2,3}(-[A-Z]{2})?$/, 'A language code such as nl, en or nl-BE')

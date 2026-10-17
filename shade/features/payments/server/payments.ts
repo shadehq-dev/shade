@@ -7,14 +7,13 @@ import { conflict, notFound, parseInput, validation } from '../../../platform/er
 import { assertCan } from '../../../platform/permissions'
 import { isPluginOn } from '../../../platform/plugins/switch'
 import { normalizeUuid, pageOf, toIso, toIsoOrNull } from '../../../platform/service-helpers'
-import { recordAudit } from '../../audit/server/audit'
-import { readServiceSecrets, readServiceSettings, writeServiceSettings } from '../../services/server/settings'
+import { recordAudit } from '../../audit/server'
+import { readServiceSecrets, readServiceSettings, writeServiceSettings, neededBy, registerService } from '../../services/server'
 import { CheckoutInput, PaymentListQuery, PaymentSettings, RefundInput, UpdatePaymentSettingsInput, type Payment, type PaymentSettingsView, type PaymentStatus } from '../shared/payments'
 import { createMollieProvider } from './providers/mollie'
 import type { PaymentProvider } from './providers/types'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
 import './kept-data'
-import { neededBy, registerService } from '../../services/server'
 import { payments as paymentsTable } from './payments.sql'
 
 /*

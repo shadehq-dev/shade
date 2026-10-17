@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { fieldShown, type FieldOf } from '../../../features/entries/shared/fields'
+import { fieldShown, type FieldOf } from '../../descriptor'
 
 type Item = Record<string, unknown>
 

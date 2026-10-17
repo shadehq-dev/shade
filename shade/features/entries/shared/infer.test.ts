@@ -1,6 +1,6 @@
 import { describe, expectTypeOf, it } from 'vitest'
 import type { BlockTree } from '../../../blocks/types'
-import type { ImageValue, LinkValue } from './values'
+import type { ImageValue, LinkValue } from '../../../fields'
 import { defineCollection, type EntryData } from './index'
 import type { footerCollection, navigationCollection, pagesCollection } from './builtin'
 

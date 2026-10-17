@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { fieldShown, type FieldOf } from '../../../features/entries/shared/fields'
+import { fieldShown, type FieldOf } from '../../descriptor'
 
 /** A set of related fields stored together (e.g. SEO, address). Emits a new object on every change. */
 const props = defineProps<{ field: FieldOf<'group'>, path?: string }>()

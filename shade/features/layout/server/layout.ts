@@ -2,8 +2,7 @@ import { LayoutPart, LayoutSchemas, type LayoutContent } from '../shared/layout'
 import type { ServiceContext } from '../../../platform/context'
 import { parseInput } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
-import { uncheckedEntries } from '../../entries/server/collections'
-import { applyTranslation } from '../../entries/server/translations'
+import { uncheckedEntries, applyTranslation } from '../../entries/server'
 import { getCollection } from '../../entries/shared'
 
 /*

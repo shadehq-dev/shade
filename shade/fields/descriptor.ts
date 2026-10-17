@@ -4,23 +4,23 @@
  * schema, or the one built from a collection's fields. Plain data (no functions) so definitions serialize.
  */
 
-import type { TextField } from '../../../fields/text/shared'
-import type { TextareaField } from '../../../fields/textarea/shared'
-import type { EmailField } from '../../../fields/email/shared'
-import type { UrlField } from '../../../fields/url/shared'
-import type { SlugField } from '../../../fields/slug/shared'
-import type { NumberField } from '../../../fields/number/shared'
-import type { ToggleField } from '../../../fields/toggle/shared'
-import type { DateField } from '../../../fields/date/shared'
-import type { SelectField, SelectOption } from '../../../fields/select/shared'
-import type { RichTextField, RichTextFeature } from '../../../fields/richtext/shared'
-import type { LinkField } from '../../../fields/link/shared'
-import type { ImageField } from '../../../fields/image/shared'
-import type { FileField } from '../../../fields/file/shared'
-import type { RelationField } from '../../../fields/relation/shared'
-import type { GroupField } from '../../../fields/group/shared'
-import type { RepeaterField } from '../../../fields/repeater/shared'
-import type { BlocksField } from '../../../fields/blocks/shared'
+import type { TextField } from './text/shared'
+import type { TextareaField } from './textarea/shared'
+import type { EmailField } from './email/shared'
+import type { UrlField } from './url/shared'
+import type { SlugField } from './slug/shared'
+import type { NumberField } from './number/shared'
+import type { ToggleField } from './toggle/shared'
+import type { DateField } from './date/shared'
+import type { SelectField, SelectOption } from './select/shared'
+import type { RichTextField, RichTextFeature } from './richtext/shared'
+import type { LinkField } from './link/shared'
+import type { ImageField } from './image/shared'
+import type { FileField } from './file/shared'
+import type { RelationField } from './relation/shared'
+import type { GroupField } from './group/shared'
+import type { RepeaterField } from './repeater/shared'
+import type { BlocksField } from './blocks/shared'
 
 export const FIELD_KINDS = [
   'text',
@@ -44,8 +44,8 @@ export const FIELD_KINDS = [
 export type FieldKind = (typeof FIELD_KINDS)[number]
 
 // Each field type's descriptor lives in its folder (shade/fields/<kind>/shared.ts); re-exported here with the union.
-export type { BaseField } from '../../../fields/base'
-export { fieldShown } from '../../../fields/base'
+export type { BaseField } from './base'
+export { fieldShown } from './base'
 export type { TextField, TextareaField, EmailField, UrlField, SlugField, NumberField, ToggleField, DateField, SelectField, RichTextField, LinkField, ImageField, FileField, RelationField, GroupField, RepeaterField, BlocksField, SelectOption, RichTextFeature }
 
 export type FieldDescriptor<N extends string = string>

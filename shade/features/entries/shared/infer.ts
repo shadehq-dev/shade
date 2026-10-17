@@ -1,6 +1,5 @@
-import type { BlockTree } from '../../../blocks/types'
-import type { FieldDescriptor } from './fields'
-import type { ImageValue, LinkValue, RichTextValue } from './values'
+import type { BlockTree } from '../../../blocks'
+import type { FieldDescriptor, ImageValue, LinkValue, RichTextValue } from '../../../fields'
 import type { CollectionConfig } from './define'
 
 /*

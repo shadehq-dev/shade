@@ -1,4 +1,4 @@
-import type { FieldDescriptor } from './fields'
+import type { FieldDescriptor } from '../../../fields'
 import type { CollectionConfig } from './define'
 import { childTableName, columnName, MAX_IDENTIFIER_LENGTH, tableName, versionsTableName } from './naming'
 import { fieldType, isTranslatable } from '../../../fields/shared'

@@ -1,5 +1,5 @@
 import { isBinding, type BlockNode } from './types'
-import type { ImageValue, LinkValue } from '../features/entries/shared/values'
+import type { ImageValue, LinkValue } from '../fields'
 import type { PublicMedia } from '../features/publishing/shared/public'
 import type { DataItem, DataResult, ItemField } from '../features/data/shared/sources'
 import type { PublicForm } from '../features/forms/shared/forms'

@@ -3,3 +3,8 @@ export { setDataBlockChecks, setEntryLinks, type DataBlockChecks, type EntryLink
 export { registerSaveCheck, type SaveCheck } from './save-checks'
 export { registerPublishCheck, type PublishCheck } from './publish-checks'
 export { forms, pages, pagesVersions, pagesVersionsLocales } from './collections.generated.sql'
+export { createEntry, deleteEntry, getEntry, getEntryVersion, getPublicEntry, getSingleton, listEntries, listEntryVersions, listPublicEntries, publishEntry, restoreEntryVersion, saveEntry, uncheckedEntries, unpublishEntry } from './collections'
+export { column, resolveModel } from './model'
+export { findBlockUsers, titleOf } from './refs'
+export { applyTranslation } from './translations'
+export type { Model } from './model'

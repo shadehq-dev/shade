@@ -1,5 +1,5 @@
 import { getBlock } from '../../blocks/registry'
-import type { FieldDescriptor } from '../../features/entries/shared/fields'
+import type { FieldDescriptor } from '../descriptor'
 import { IMAGES } from '../image/server'
 import type { ServerFieldType } from '../server-types'
 

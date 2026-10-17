@@ -1,5 +1,5 @@
 import { findBlock } from '../../../../blocks'
-import type { BlockTree } from '../../../../blocks/types'
+import type { BlockTree } from '../../../../blocks'
 
 /*
  * Drag and drop in the page editor's outline. SortableJS moves DOM nodes; the lists are bound one-way, so

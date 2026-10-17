@@ -53,6 +53,12 @@ tables refused while validating, the previous plugins registered again when regi
 routes swapped last); names the switch doesn't know are off; each worker's port is behind an inbound worker that
 asks for a secret; an update with new routes or hooks asks for consent again.
 
+**Step 5** (front doors): imports into other parts' internals moved onto their front doors (a script per entry,
+keeping only those that make no runtime cycle; type-only imports written as `import type`), and the field
+descriptor and value types moved from entries into the fields part (`fields/descriptor.ts`, `fields/values.ts`,
+front door `fields/index.ts`; `ImageValue` into `platform/common`). The baseline went from 373 lines (76 layer, 297
+door) to 109 (39 layer, 70 door), no cycles.
+
 | # | What | Where | Checked |
 | --- | --- | --- | --- |
 | 1 | **The public API filters, searches and sorts on hidden fields.** `listPublicEntries` builds its where, search and order clauses over every field of the model, while only the output is limited to `publicApi.fields`. A visitor can probe a hidden field's value one filter at a time. | `entries/server/collections.ts` ~945–1005 | read |

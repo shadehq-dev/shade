@@ -1,4 +1,4 @@
-import type { FieldDescriptor } from './fields'
+import type { FieldDescriptor } from '../../../fields'
 import { fieldType } from '../../../fields/shared'
 import { Id } from '../../../platform/common'
 import * as z from 'zod'

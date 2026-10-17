@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { BlockNode } from '../../../blocks/types'
 import { diffEntryData } from './diff'
-import type { FieldDescriptor } from './fields'
+import type { FieldDescriptor } from '../../../fields'
 
 const fields: FieldDescriptor[] = [
   { kind: 'text', name: 'title', label: 'Title' },

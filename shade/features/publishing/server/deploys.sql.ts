@@ -1,7 +1,7 @@
-import { BuildStatus, DeployStatus } from '../../settings/shared/settings'
+import { BuildStatus, DeployStatus } from '../../settings/shared'
 import { index, integer, jsonb, pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 import { createdAt, enumValues, id } from '../../../platform/db/columns'
-import { users } from '../../users/server/users.sql'
+import { users } from '../../users/server'
 
 export const deployStatusEnum = pgEnum('deploy_status', enumValues(DeployStatus))
 

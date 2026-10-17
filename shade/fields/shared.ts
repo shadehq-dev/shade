@@ -1,4 +1,4 @@
-import type { FieldDescriptor, FieldKind, FieldOf } from '../features/entries/shared/fields'
+import type { FieldDescriptor, FieldKind, FieldOf } from './descriptor'
 import { blocksField } from './blocks/shared'
 import { dateField } from './date/shared'
 import { emailField } from './email/shared'

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { FieldDescriptor } from './fields'
+import type { FieldDescriptor } from '../../../fields'
 import { toTranslation } from './translation'
 
 const fields: FieldDescriptor[] = [

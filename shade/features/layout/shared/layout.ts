@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { LinkValue } from '../../entries/shared/values'
+import { LinkValue } from '../../entries/shared'
 
 /**
  * The site layout around every page: header navigation and footer. Stored as the built-in singleton collections

@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { diffBlocks } from '../../../../blocks/tree/diff'
-import type { BlockNode } from '../../../../blocks/types'
+import { diffBlocks } from '../../../../blocks'
+import type { BlockNode } from '../../../../blocks'
 import type { Paginated } from '../../../../platform/common'
 import { diffEntryData, type FieldChange } from '../../shared/diff'
-import type { FieldDescriptor } from '../../shared/fields'
+import type { FieldDescriptor } from '../../../../fields'
 
 /** What both page and entry histories return (pages: `PageVersionSummary`, entries: `EntryVersionSummary`). */
 interface VersionSummary {

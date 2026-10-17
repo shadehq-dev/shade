@@ -1,4 +1,4 @@
-import type { FieldDescriptor } from './fields'
+import type { FieldDescriptor } from '../../../fields'
 import { describe, expect, it } from 'vitest'
 import { builtinCollections } from './builtin'
 import { defineCollection, type CollectionConfig } from './define'

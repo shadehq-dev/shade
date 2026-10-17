@@ -1,4 +1,4 @@
-import type { BlockTree } from '../../../../blocks/types'
+import type { BlockTree } from '../../../../blocks'
 
 /*
  * Undo/redo for the page editor, as pure functions over a small state object (useEditor applies them to its

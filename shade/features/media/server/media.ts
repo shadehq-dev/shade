@@ -10,11 +10,10 @@ import { createVariants, cropImage, readImageInfo, stripMetadata, type ImageInfo
 import { assertCan } from '../../../platform/permissions'
 import type { StorageDriver } from './storage'
 import { likePattern, normalizeUuid, pageOf, toIso } from '../../../platform/service-helpers'
-import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
+import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server'
 import { findMediaUsers } from '../../entries/server/refs'
-import { readLanguages } from '../../settings/server/settings'
+import { readLanguages, setMediaTypes, settings as settingsTable, theme as themeTable } from '../../settings/server'
 import './hooks'
-import { setMediaTypes, settings as settingsTable, theme as themeTable } from '../../settings/server'
 import { media as mediaTable, mediaLocales, mediaOrphans } from './media.sql'
 
 /** A file received by the upload route. Everything here is client-supplied and untrusted. */

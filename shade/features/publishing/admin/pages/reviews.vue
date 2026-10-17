@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { AiChange } from '../../../publishing/shared/ai-changes'
-import { diffEntryData, type FieldChange } from '../../../entries/shared/diff'
+import { diffEntryData, type FieldChange } from '../../../entries/shared'
 import type { ReviewQueue, ReviewRequest } from '../../shared/reviews'
 
 /**
