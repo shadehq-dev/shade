@@ -36,8 +36,8 @@ export interface AdminPolicyOptions {
  * - Scripts: same origin and the page's own inline scripts (by hash).
  * - Styles: same origin and inline. Nuxt UI writes its theme colors into a `<style>` at runtime; CSS cannot run
  *   code, so allowing inline styles is the usual trade-off.
- * - Frames: the site's preview. `https:` too, because the preview link uses the Site URL setting, which an admin
- *   can change without restarting the CMS.
+ * - Frames: the Preview address only (the setting is read per request, so a change needs no restart), and the
+ *   hosts plugins declare. Never every `https:` page: the admin frames nothing else.
  * - Nothing may frame the admin, forms only post here, and `<base>` and plugins (`<object>`) are off.
  * - Plus the outside hosts the catalog's plugins declare for their admin screens.
  */
@@ -51,7 +51,7 @@ export function adminPolicy(options: AdminPolicyOptions): string {
     ['media-src', '\'self\'', 'blob:', media],
     ['font-src', '\'self\'', 'data:'],
     ['connect-src', '\'self\''],
-    ['frame-src', '\'self\'', ...(options.previewOrigin ? [options.previewOrigin] : []), 'https:'],
+    ['frame-src', '\'self\'', ...(options.previewOrigin ? [options.previewOrigin] : [])],
     ['frame-ancestors', '\'none\''],
     ['form-action', '\'self\''],
     ['base-uri', '\'self\''],

@@ -18,6 +18,11 @@ describe('shade-plugin', () => {
 
     expect(await run(['keys', '--out', keyFile], {}, log, log)).toBe(0)
     const publicKey = /<name>=(\S+)/.exec(said.join('\n'))![1]!
+    // An existing key is never overwritten.
+    const pem = readFileSync(keyFile, 'utf8')
+    expect(await run(['keys', '--out', keyFile], {}, log, log)).toBe(1)
+    expect(said.at(-1)).toMatch(/exists already: shade-plugin never overwrites a key/)
+    expect(readFileSync(keyFile, 'utf8')).toBe(pem)
     // Into a folder that does not exist yet, as `--out dist` in a fresh checkout.
     expect(await run(['build', probe, '--out', join(scratch, 'dist')], {}, log, log)).toBe(0)
     const file = join(scratch, 'dist', 'dev-probe-0.0.1.shade-plugin.json')

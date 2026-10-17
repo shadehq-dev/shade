@@ -159,15 +159,14 @@ function collectionSource(collection: CollectionConfig): DataSource {
     item,
     resolve: async (ctx, parameters, { locale }) => {
       const where = filterWhere(filters, parameters)
-      // Item templates are pages of the CMS, not of the site (decision 0013).
-      if (collection.slug === 'pages') where.templateFor = { exists: false }
       const page = await listPublicEntries(ctx, collection.slug, {
         sort: parameters.sort as string,
         perPage: parameters.limit as number,
         page: 1,
         ...(Object.keys(where).length ? { where } : {}),
         ...(locale ? { locale } : {})
-      })
+      // Item templates are pages of the CMS, not of the site (decision 0013); templateFor is not a public field.
+      }, collection.slug === 'pages' ? { where: { templateFor: { exists: false } } } : {})
       const pathOf = collection.itemPages ? await itemPathsOf(ctx.db, collection.slug, locale) : null
       const slugOf = (data: Record<string, unknown>) => (collection.slugField ? data[collection.slugField] : null)
       return page.items.map((entry) => {

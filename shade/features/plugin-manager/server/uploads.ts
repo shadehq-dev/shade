@@ -70,7 +70,7 @@ const ANSWER_TYPES = ['application/json', 'text/plain']
 /** The largest answer of a plugin route SHADE passes on. */
 const MAX_ROUTE_ANSWER_BYTES = 5 * 1024 * 1024
 
-/** Fills a route pattern's `:params` back in: the worker routes on the real path. */
+/** Fills a route pattern's `:params` back in: the worker routes on the real path (`matchPluginRoute` refuses `.` and `..`). */
 function pathOf(pattern: string, params: Record<string, string>): string {
   return pattern.split('/').map(part => (part.startsWith(':') ? encodeURIComponent(params[part.slice(1)] ?? '') : part)).join('/') || '/'
 }

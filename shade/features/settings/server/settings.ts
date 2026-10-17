@@ -7,6 +7,7 @@ import { eq, sql } from 'drizzle-orm'
 import type { ServiceContext } from '../../../platform/context'
 import { conflict, notFound, parseInput, validation } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
+import { isMaskedWebhook, maskWebhook } from '../../../platform/webhooks'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { mediaTypes } from './outside'
 import { settings as settingsTable, theme as themeTable } from './settings.sql'
@@ -133,19 +134,6 @@ function readSettings(stored: unknown): SiteSettings {
   return parsed.success ? parsed.data : DEFAULT_SETTINGS
 }
 
-/**
- * The deploy webhook as the admin shows it: its origin and a mask (`https://host/••••••••`), because the rest usually
- * holds a secret token. Sending this value back keeps the stored URL.
- */
-export function maskWebhook(url: string | null): string | null {
-  if (!url) return null
-  try {
-    return `${new URL(url).origin}/••••••••`
-  } catch {
-    return '••••••••'
-  }
-}
-
 const masked = (settings: SiteSettings): SiteSettings => ({ ...settings, deployWebhookUrl: maskWebhook(settings.deployWebhookUrl) })
 
 /**
@@ -188,7 +176,7 @@ export async function updateSettings(ctx: ServiceContext, input: UpdateSiteSetti
     if (key in sent) (patch as Record<string, unknown>)[key] = parsed[key]
   }
   // The masked webhook sent back unchanged keeps the stored one.
-  if (typeof sent.deployWebhookUrl === 'string' && sent.deployWebhookUrl.endsWith('/••••••••')) delete patch.deployWebhookUrl
+  if (isMaskedWebhook(sent.deployWebhookUrl)) delete patch.deployWebhookUrl
   if (patch.defaultSeo && sent.defaultSeo && typeof sent.defaultSeo === 'object') {
     const sentSeo = sent.defaultSeo as Record<string, unknown>
     patch.defaultSeo = Object.fromEntries(Object.entries(patch.defaultSeo).filter(([key]) => key in sentSeo)) as SiteSettings['defaultSeo']

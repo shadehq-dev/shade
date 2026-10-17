@@ -79,9 +79,9 @@ async function visitorRow(db: DbOrTx, id: string) {
   return row
 }
 
-/** Visitors, newest first, by name or email. Permission `settings.read`. */
+/** Visitors, newest first, by name or email. Permission `private.read`. */
 export async function listVisitors(ctx: ServiceContext, query: z.input<typeof VisitorListQuery>): Promise<Paginated<Visitor>> {
-  assertCan(ctx.actor, 'settings.read')
+  assertCan(ctx.actor, 'private.read')
   const parsed = parseInput(VisitorListQuery, query)
   const where = parsed.search ? or(ilike(visitorsTable.name, likePattern(parsed.search)), ilike(visitorsTable.email, likePattern(parsed.search))) : undefined
   const { limit, offset } = pageOf(parsed)
@@ -183,7 +183,7 @@ export async function sendVisitorMail(ctx: ServiceContext, mail: VisitorMail): P
     const siteName = settingsIn(site, language).siteName
     const text = words[mail.kind]
     const name = mail.name.replace(/[\r\n]+/g, ' ').trim()
-    await sendEmail(ctx, { to: [mail.to], subject: text.subject(siteName).replace(/[\r\n]+/g, ' ').slice(0, 200), text: text.body(name, siteName, mail.url).join('\n') }, 'visitor-accounts')
+    await sendEmail(ctx, { to: [mail.to], subject: text.subject(siteName).replace(/[\r\n]+/g, ' ').slice(0, 200), text: text.body(name, siteName, mail.url).join('\n') }, 'visitor-accounts', { link: true })
   } catch (error) {
     console.error(`[visitors] the ${mail.kind} email could not be sent`, error)
   }

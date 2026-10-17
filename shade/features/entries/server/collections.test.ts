@@ -134,6 +134,21 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
     expect(history.items.map(v => v.note)).toEqual([null, 'Created'])
   })
 
+  it('lets the public API filter, search and sort only on public fields', async () => {
+    // A form's notify addresses are not public (publicApi.fields): they may not be probed one filter at a time.
+    const form = await createEntry(admin(), 'forms', {
+      data: { title: 'Contact', fields: [{ label: 'Name', type: 'text' }], submitLabel: 'Send', successMessage: 'Thanks', notify: 'owner@example.org' }
+    })
+    await publishEntry(admin(), 'forms', form.id, {})
+    expect((await listPublicEntries(admin(), 'forms', { where: { title: { eq: 'Contact' } } } as never)).items.map(item => item.id)).toEqual([form.id])
+    expect((await listPublicEntries(admin(), 'forms', {})).items[0]!.data.notify).toBeUndefined()
+
+    await expectCode(listPublicEntries(admin(), 'forms', { where: { notify: { contains: 'owner' } } } as never), 'VALIDATION')
+    await expectCode(listPublicEntries(admin(), 'forms', { sort: 'notify' }), 'VALIDATION')
+    expect((await listPublicEntries(admin(), 'forms', { search: 'owner@voorbeeld' })).items).toEqual([])
+    expect((await listPublicEntries(admin(), 'forms', { search: 'Contact' })).items.map(item => item.id)).toEqual([form.id])
+  })
+
   it('keeps drafts off the public API until published, and restores old versions as new ones', async () => {
     const page = await createPage('Pricing', 'pricing', [hero('h1', 'Version one')])
     await expectCode(getPublicEntry(admin(), 'pages', 'pricing'), 'NOT_FOUND')

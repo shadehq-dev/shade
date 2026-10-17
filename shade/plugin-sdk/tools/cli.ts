@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { generatePluginKeys } from '../../features/plugin-manager/server/signatures'
@@ -56,8 +56,13 @@ export async function run(argv: string[], env: NodeJS.ProcessEnv = process.env, 
         fail(`${USAGE}\nkeys needs --out, the file the private key is written to.`)
         return 1
       }
+      if (existsSync(values.out)) {
+        // A new key would make every plugin signed with the old one untrusted, and the old one is gone for good.
+        fail(`${values.out} exists already: shade-plugin never overwrites a key. Pick another --out, or move the old key away first.`)
+        return 1
+      }
       const { privateKeyPem, publicKey } = generatePluginKeys()
-      writeFileSync(values.out, privateKeyPem, { mode: 0o600 })
+      writeFileSync(values.out, privateKeyPem, { mode: 0o600, flag: 'wx' })
       log(`Private key written to ${values.out}: keep it secret, never in a repository.\nFor SHADE_TRUSTED_PLUGIN_KEYS: <name>=${publicKey}`)
       return 0
     }

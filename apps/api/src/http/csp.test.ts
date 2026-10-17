@@ -22,7 +22,8 @@ describe('admin content security policy', () => {
     expect(directives['script-src']).toEqual(['\'self\'', sha('{"imports":{}}'), sha('window.__NUXT__={}')])
     expect(directives['script-src']).not.toContain('\'unsafe-inline\'')
     expect(directives['img-src']).toContain('https://media.example')
-    expect(directives['frame-src']).toContain('https://www.example')
+    // Only the preview: never every https: page.
+    expect(directives['frame-src']).toEqual(['\'self\'', 'https://www.example'])
     expect(directives['frame-ancestors']).toEqual(['\'none\''])
     expect(directives['object-src']).toEqual(['\'none\''])
   })
@@ -30,7 +31,7 @@ describe('admin content security policy', () => {
   it('adds the outside hosts plugins declare for their admin screens', () => {
     const policy = adminPolicy({ html: '', mediaBaseUrl: '/uploads', previewOrigin: 'https://www.example.test', sources: { img: ['https://tiles.example.com'], frame: ['https://maps.example.com'], connect: ['not a host'] } })
     expect(policy).toContain(`img-src 'self' data: blob: http://localhost https://tiles.example.com`)
-    expect(policy).toContain(`frame-src 'self' https://www.example.test https: https://maps.example.com`)
+    expect(policy).toContain(`frame-src 'self' https://www.example.test https://maps.example.com;`)
     expect(policy).toContain(`connect-src 'self';`)
   })
 })

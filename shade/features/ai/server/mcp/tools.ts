@@ -364,6 +364,7 @@ export const MCP_FORBIDDEN_ACTIONS: readonly Action[] = [
   'theme.update',
   'settings.read',
   'settings.update',
+  'private.read',
   'users.read',
   'users.manage',
   'tokens.read',

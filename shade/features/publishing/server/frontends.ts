@@ -4,7 +4,7 @@ import type { ServiceContext } from '../../../platform/context'
 import type { DbOrTx } from '../../../platform/db'
 import { conflict, notFound, parseInput } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
-import { postWebhook } from '../../../platform/webhooks'
+import { isMaskedWebhook, maskWebhook, postWebhook } from '../../../platform/webhooks'
 import { recordAudit } from '../../audit/server/audit'
 import { FrontendInput, type Frontend } from '../shared/frontends'
 import { frontends as frontendsTable } from './frontends.sql'
@@ -21,7 +21,8 @@ function frontendOf(row: Row): Frontend {
     id: row.id,
     name: row.name,
     origin: row.origin,
-    deployWebhookUrl: row.deployWebhookUrl,
+    // Its path usually holds a token: shown masked, and sending the mask back keeps it (as the site settings' webhook).
+    deployWebhookUrl: maskWebhook(row.deployWebhookUrl),
     lastDeploy: row.lastDeployAt ? { at: row.lastDeployAt.toISOString(), ok: row.lastDeployOk ?? false, error: row.lastDeployError } : null,
     createdAt: row.createdAt.toISOString()
   }
@@ -64,7 +65,10 @@ export async function updateFrontend(ctx: ServiceContext, id: string, input: z.i
   const origin = new URL(address).origin
   await checkOrigin(ctx, origin, id)
   const row = await ctx.db.transaction(async (tx) => {
-    const [updated] = await tx.update(frontendsTable).set({ name, origin, deployWebhookUrl }).where(eq(frontendsTable.id, id)).returning()
+    const [updated] = await tx.update(frontendsTable)
+      .set({ name, origin, ...(isMaskedWebhook(input.deployWebhookUrl) ? {} : { deployWebhookUrl }) })
+      .where(eq(frontendsTable.id, id))
+      .returning()
     if (!updated) throw notFound('Frontend not found')
     await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'frontend', targetId: id, summary: `Changed the frontend ${name} (${origin})` })
     return updated

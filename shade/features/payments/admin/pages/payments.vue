@@ -22,7 +22,11 @@ const source = ref('')
 watch([status, source], () => {
   page.value = 1
 })
+// Payments hold personal data: admins only (`private.read`); a custom role with `settings.read` sees the settings.
+const mayReadList = can('private.read')
 const { data: list, refresh: refreshList } = await useFetch<Paginated<Payment>>('/api/payments', {
+  immediate: mayReadList,
+  watch: mayReadList ? undefined : false,
   query: computed(() => ({ page: page.value, perPage: 20, ...(status.value === 'all' ? {} : { status: status.value }), ...(source.value.trim() ? { source: source.value.trim() } : {}) })),
   default: () => ({ items: [], total: 0, page: 1, perPage: 20 })
 })
