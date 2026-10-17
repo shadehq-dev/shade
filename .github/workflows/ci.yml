@@ -17,23 +17,8 @@ jobs:
     name: Typecheck, lint and test
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # Integration tests (@shadecms/db/testing) create a throwaway database per test on this server.
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_USER: shade
-          POSTGRES_PASSWORD: shade
-          POSTGRES_DB: shade
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U shade -d shade"
-          --health-interval 2s
-          --health-timeout 5s
-          --health-retries 20
-    env:
-      SHADE_TEST_DATABASE_URL: postgres://shade:shade@localhost:5432/shade
+    # The tests start SHADE's test database themselves (docker compose `postgres-test`, scripts/test-database.mjs),
+    # with the setting they need (max_locks_per_transaction), which a services: container cannot take.
     steps:
       - uses: actions/checkout@v4
 
@@ -58,23 +43,7 @@ jobs:
     name: Browser tests
     runs-on: ubuntu-latest
     timeout-minutes: 35
-    # e2e/server.ts creates a fresh `shade_e2e` database on this server for the run.
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_USER: shade
-          POSTGRES_PASSWORD: shade
-          POSTGRES_DB: shade
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U shade -d shade"
-          --health-interval 2s
-          --health-timeout 5s
-          --health-retries 20
-    env:
-      E2E_DATABASE_URL: postgres://shade:shade@localhost:5432/shade
+    # The browser tests' databases are made on the same test server (docker compose `postgres-test`).
     steps:
       - uses: actions/checkout@v4
 
