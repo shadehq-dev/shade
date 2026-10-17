@@ -19,6 +19,8 @@ import { expandTemplate } from '@shadecms/shade/blocks'
 import { blockComponents } from './components'
 import PersonalBlock from './PersonalBlock.astro'
 import LiveDataBlock from './LiveDataBlock.astro'
+// Every block's styles, shared with @shadecms/client's renderer (frontend plan step 10).
+import '@shadecms/client/blocks.css'
 
 interface Props {
   blocks: BlockNode[]
@@ -69,16 +71,3 @@ const wrap = context.preview && context.wrap !== false
     ? <div data-block-id={block.id} data-block-type={block.type} style="display:contents"><Component {...props} /></div>
     : <Component {...props} />
 })}
-
-<style>
-  .shade-personal-loading {
-    display: block;
-    min-height: 1.5em;
-  }
-  .shade-unknown-block {
-    padding: var(--space-4);
-    border: 2px dashed var(--color-border);
-    color: var(--color-muted);
-    font-family: var(--font-mono);
-  }
-</style>

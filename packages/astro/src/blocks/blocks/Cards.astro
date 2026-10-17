@@ -25,7 +25,7 @@ const heading = shown.find(entry => !['image', 'richtext'].includes(entry.field!
 const sizes = props.columns === '1' ? '100vw' : `(min-width: 1024px) ${Math.round(100 / Number(props.columns))}vw, (min-width: 640px) 50vw, 100vw`
 ---
 
-<div class="shade-cards container" data-variant={variant} data-columns={props.columns}>
+<div class="shade-cards shade-container" data-variant={variant} data-columns={props.columns}>
   {items.length
     ? (
         <ul class="shade-cards__items" role="list">
@@ -55,86 +55,3 @@ const sizes = props.columns === '1' ? '100vw' : `(min-width: 1024px) ${Math.roun
       ? <p class="shade-cards__hint">Choose what the cards show in the editor.</p>
       : props.empty && <p class="shade-cards__empty">{props.empty}</p>}
 </div>
-
-<style>
-  .shade-cards {
-    padding-block: var(--space-8);
-    font-family: var(--font-body);
-    color: var(--color-text);
-  }
-  .shade-cards__items {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-6);
-  }
-  @media (min-width: 640px) {
-    .shade-cards[data-columns='2'] .shade-cards__items,
-    .shade-cards[data-columns='3'] .shade-cards__items,
-    .shade-cards[data-columns='4'] .shade-cards__items {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-  @media (min-width: 1024px) {
-    .shade-cards[data-columns='3'] .shade-cards__items {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-    .shade-cards[data-columns='4'] .shade-cards__items {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-    }
-  }
-  .shade-cards__item {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-  }
-  .shade-cards[data-variant='cards'] .shade-cards__item {
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius);
-    background: var(--color-surface);
-    overflow: hidden;
-    padding-bottom: var(--space-4);
-  }
-  .shade-cards[data-variant='cards'] .shade-cards__item > :not(.shade-cards__image) {
-    padding-inline: var(--space-4);
-  }
-  .shade-cards[data-variant='cards'] .shade-cards__item > :first-child:not(.shade-cards__image) {
-    padding-top: var(--space-4);
-  }
-  .shade-cards__image {
-    aspect-ratio: 4 / 3;
-    width: 100%;
-  }
-  .shade-cards__heading {
-    font-family: var(--font-heading);
-    font-size: var(--text-xl);
-    margin: 0;
-  }
-  .shade-cards__link {
-    color: inherit;
-    text-decoration: none;
-  }
-  .shade-cards__link:hover {
-    text-decoration: underline;
-  }
-  .shade-cards__field,
-  .shade-cards__text {
-    margin: 0;
-  }
-  .shade-cards__label {
-    display: block;
-    font-size: var(--text-sm);
-    color: var(--color-muted);
-  }
-  .shade-cards__empty,
-  .shade-cards__hint {
-    color: var(--color-muted);
-  }
-  .shade-cards__hint {
-    border: 2px dashed var(--color-border);
-    padding: var(--space-6);
-    font-family: var(--font-mono);
-  }
-</style>

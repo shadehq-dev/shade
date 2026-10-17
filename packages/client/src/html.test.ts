@@ -46,17 +46,22 @@ describe('content blocks as HTML (decision 0042)', () => {
 
   it('renders a FAQ as an accordion or a list, and leaves blocks that need site data alone', () => {
     const faq = { headline: 'Vragen', intro: '', structuredData: false, items: [{ question: 'Wat kost het?', answer: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Weinig.' }] }] } }] }
-    expect(blockHtml({ type: 'faq', variant: 'accordion', props: faq }, context)).toContain('<details class="shade-faq__item"><summary class="shade-faq__question">Wat kost het?</summary><div class="shade-faq__answer"><p>Weinig.</p></div></details>')
-    expect(blockHtml({ type: 'faq', variant: 'list', props: faq }, context)).toContain('<h3 class="shade-faq__question">Wat kost het?</h3>')
+    expect(blockHtml({ type: 'faq', variant: 'accordion', props: faq }, context)).toContain('<details class="shade-faq__item"><summary class="shade-faq__question">Wat kost het?</summary><div class="shade-faq__answer"><div class="shade-prose"><p>Weinig.</p></div></div></details>')
+    expect(blockHtml({ type: 'faq', variant: 'list', props: faq }, context)).toContain('<div class="shade-faq__item"><dt class="shade-faq__question">Wat kost het?</dt>')
     for (const type of ['form', 'cards', 'list', 'account', 'search', 'columns']) expect(blockHtml({ type, variant: undefined, props: {} }, context)).toBeNull()
   })
 
   it('gives the layout blocks as elements for the framework to fill', () => {
-    expect(layoutElement({ type: 'section', variant: undefined, props: { background: 'image', backgroundImage: { mediaId: photo.id }, padding: 'lg', width: 'full', anchor: 'prijzen' } }, context)).toEqual({
+    // The section's image is an element of its own (no inline style), its children go in the inner element.
+    const section = layoutElement({ type: 'section', variant: undefined, props: { background: 'image', backgroundImage: { mediaId: photo.id }, padding: 'lg', width: 'full', anchor: 'prijzen' } }, context)!
+    expect(section).toMatchObject({
       tag: 'section',
-      attrs: { 'class': 'shade-section', 'data-background': 'image', 'data-padding': 'lg', 'data-width': 'full', 'id': 'prijzen', 'style': 'background-image:url("https://cms.example.com/uploads/a.jpg")' }
+      attrs: { 'class': 'shade-section', 'data-background': 'image', 'data-padding': 'lg', 'data-width': 'full', 'id': 'prijzen' },
+      inner: { tag: 'div', attrs: { class: 'shade-section__inner' } }
     })
-    expect(layoutElement({ type: 'columns', variant: '3', props: { gap: 'sm', verticalAlign: 'center', stackBelow: 'md', reverseWhenStacked: false } }, context)?.attrs).toMatchObject({ 'data-columns': '3', 'data-align': 'center' })
+    expect(section.attrs.style).toBeUndefined()
+    expect(section.background).toContain('<img src="https://cms.example.com/uploads/a.jpg"')
+    expect(layoutElement({ type: 'columns', variant: '3', props: { gap: 'sm', verticalAlign: 'center', stackBelow: 'md', reverseWhenStacked: false } }, context)?.attrs).toMatchObject({ 'data-count': '3', 'data-align': 'center' })
     expect(layoutElement({ type: 'hero', variant: undefined, props: {} }, context)).toBeNull()
   })
 })

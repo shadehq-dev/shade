@@ -52,20 +52,3 @@ const position = fit === 'cover' && media?.focal ? `${Math.round(media.focal.x *
     />
   </picture>
 )}
-
-<style>
-  .shade-picture { display: block; }
-  .shade-image {
-    display: block;
-    max-width: 100%;
-    height: auto;
-    border-radius: inherit;
-  }
-  .shade-image--cover,
-  .shade-image--contain {
-    width: 100%;
-    height: 100%;
-  }
-  .shade-image--cover { object-fit: cover; }
-  .shade-image--contain { object-fit: contain; }
-</style>

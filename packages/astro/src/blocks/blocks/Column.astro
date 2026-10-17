@@ -11,12 +11,3 @@ const { children, context } = Astro.props
 <div class="shade-column">
   <BlockRenderer blocks={children} context={context} />
 </div>
-
-<style>
-  .shade-column {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-    min-width: 0;
-  }
-</style>
