@@ -254,19 +254,33 @@ async function seed(databaseUrl: string, plugins: readonly E2ePlugin[]): Promise
     await saveEntry(ctx, 'posts', post.id, { data: { title: 'New bike rack', slug: 'new-bike-rack', excerpt: 'The sky has a new rack.' }, baseVersionId: post.meta.latestVersionId, locale: 'en' })
     await publishEntry(ctx, 'posts', post.id, {})
     const news = await createEntry(ctx, 'pages', { data: { title: 'Nieuws', slug: 'nieuws', content: [
+      // Text over a photo (a background Hero, a Section with an image): the site's accessibility test checks them.
+      { id: 'news-hero', type: 'hero', variant: 'background', props: { eyebrow: '', headline: 'Nieuws', subheadline: 'Wat er speelt op de voorbeeld.', image: picture, primaryLabel: '', primaryLink: null, secondaryLabel: '', secondaryLink: null } },
       // Always up to date (decision 0014): a server island loads the posts on each visit.
       { id: 'post-cards', type: 'cards', variant: 'cards', props: { source: 'collection:posts', parameters: { sort: '-date', limit: 10 }, live: true, show: [{ field: 'title', label: '' }, { field: 'date', label: '' }], columns: '3', empty: '' } },
       { id: 'price-list', type: 'download', variant: 'card', props: { file: { mediaId: priceList.id }, title: 'Prijslijst', description: 'Alle prijzen op een rij.', label: 'Download' } },
       // A data block inside a List's item template gets its own items (known issue 1.11).
       { id: 'outer-list', type: 'list', variant: 'cards', props: { source: 'collection:posts', parameters: { sort: '-date', limit: 1 }, columns: '1', empty: '' }, children: [
         { id: 'inner-cards', type: 'cards', variant: 'cards', props: { source: 'collection:pages', parameters: { sort: 'title', limit: 10, filterSeoNoindex: 'no' }, show: [{ field: 'title', label: '' }], columns: '3', empty: 'Geen kaarten' } }
+      ] },
+      { id: 'visit', type: 'section', variant: 'default', props: { background: 'none', backgroundImage: picture, padding: 'lg', width: 'container', anchor: '' }, children: [
+        { id: 'visit-text', type: 'rich-text', variant: 'plain', props: { width: 'normal', content: text('Kom langs op de voorbeeld.') } }
       ] }
     ] } })
     await publishEntry(ctx, 'pages', news.id, {})
 
-    const navigation = await saveEntry(ctx, 'navigation', '1', { data: { items: [{ label: 'Over ons', link: toAbout, children: [] }] }, baseVersionId: null })
-    const items = navigation.data.items as { id: string }[]
-    const navigationEn = await saveEntry(ctx, 'navigation', '1', { data: { items: [{ id: items[0]!.id, label: 'About us' }] }, baseVersionId: navigation.meta.latestVersionId, locale: 'en' })
+    // A second item with a dropdown (the header's `<details>`), for the accessibility test.
+    const toNews = { kind: 'entry', collection: 'pages', id: news.id, newTab: false }
+    const toSearch = { kind: 'entry', collection: 'pages', id: searchPage.id, newTab: false }
+    const navigation = await saveEntry(ctx, 'navigation', '1', { data: { items: [
+      { label: 'Over ons', link: toAbout, children: [] },
+      { label: 'Meer', link: toNews, children: [{ label: 'Zoeken', link: toSearch }] }
+    ] }, baseVersionId: null })
+    const items = navigation.data.items as { id: string, children: { id: string }[] }[]
+    const navigationEn = await saveEntry(ctx, 'navigation', '1', { data: { items: [
+      { id: items[0]!.id, label: 'About us' },
+      { id: items[1]!.id, label: 'More', children: [{ id: items[1]!.children[0]!.id, label: 'Search' }] }
+    ] }, baseVersionId: navigation.meta.latestVersionId, locale: 'en' })
     await publishEntry(ctx, 'navigation', '1', { versionId: navigationEn.meta.latestVersionId! } as never)
     const footer = await saveEntry(ctx, 'footer', '1', { data: { copyright: '© {year} Voorbeeld', columns: [], social: [{ platform: 'github', url: 'https://github.com/shadecms' }] }, baseVersionId: null })
     await publishEntry(ctx, 'footer', '1', { versionId: footer.meta.latestVersionId! } as never)
