@@ -1,6 +1,6 @@
 import { isBinding, type BlockNode } from './types'
 import type { ImageValue, LinkValue } from '../fields'
-import type { PublicMedia } from '../features/publishing/shared/public'
+import type { PublicMedia } from '../features/media/shared'
 import type { DataItem, DataResult, ItemField } from '../features/data/shared/sources'
 import type { PublicForm } from '../features/forms/shared/forms'
 import type { BlockDefinition, BlockProps } from './define'

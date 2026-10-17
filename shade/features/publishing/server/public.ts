@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, inArray, isNotNull } from 'drizzle-orm'
-import { isVisitorAccountsOn } from '../../visitors/server/visitors'
+import { serviceStatus } from '../../services/server'
 import type { BlockTree } from '../../../blocks'
 import type { ServiceContext } from '../../../platform/context'
 import type { DbOrTx } from '../../../platform/db'
@@ -140,7 +140,7 @@ export async function getPublicSite(ctx: ServiceContext, locale?: string): Promi
     getPublishedLayout(ctx, 'navigation', other),
     getPublishedLayout(ctx, 'footer', other),
     pathIndex(ctx.db, languages),
-    isVisitorAccountsOn(ctx.db)
+    serviceStatus(ctx.db, 'visitor-accounts').then(status => status.enabled)
   ])
   const clientCss = await readClientCss(ctx.db)
   // The web fonts' files, where the site loads them from (the build copies them into the site).

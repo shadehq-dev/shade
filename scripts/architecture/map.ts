@@ -36,6 +36,8 @@ export const PARTS: Record<string, Part> = {
   'media': { layer: 'foundation', uses: ['audit', 'settings', 'users'], role: 'the media library' },
   'privacy': { layer: 'foundation', uses: ['audit'], role: 'the registry of personal data' },
   'retention': { layer: 'foundation', uses: ['audit', 'settings', 'services'], role: 'the registry of what is deleted after a period' },
+  // Below content: forms ask consent with their texts, and the public site data carries the categories.
+  'consent': { layer: 'foundation', role: 'consent categories' },
 
   'fields': { layer: 'content', role: 'field types' },
   // Entries store block trees and validate them with the block system (blocks fields, the content model).
@@ -49,7 +51,6 @@ export const PARTS: Record<string, Part> = {
   'publishing': { layer: 'publishing', role: 'paths, delivery, preview, frontends, schedules, reviews, releases' },
   'redirects': { layer: 'publishing', uses: ['publishing'], role: 'redirects of moved addresses' },
 
-  'consent': { layer: 'services', role: 'consent categories' },
   'scheduling': { layer: 'services', role: 'calendars and bookings' },
   'payments': { layer: 'services', role: 'payments' },
   'visitors': { layer: 'services', role: 'visitor accounts' },

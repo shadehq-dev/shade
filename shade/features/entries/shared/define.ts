@@ -1,5 +1,5 @@
 import type { FieldDescriptor } from '../../../fields'
-import type { Role } from '../../users/shared/auth'
+import type { Role } from '../../../platform/actor'
 
 /** What can be done with a collection's entries. Each verb is a permission: `collections.<slug>.<verb>`. */
 export const COLLECTION_VERBS = ['read', 'create', 'update', 'publish', 'delete'] as const

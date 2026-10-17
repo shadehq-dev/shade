@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { Via } from '../../users/shared/auth'
+import { Via } from '../../../platform/actor'
 import { Id, ListQuery, Timestamp } from '../../../platform/common'
 
 export const AuditEntry = z.object({

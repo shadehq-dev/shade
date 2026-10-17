@@ -5,7 +5,7 @@ import { Id, Slug, Timestamp } from '../../../platform/common'
 import { ContentSources } from '../../../platform/content-sources'
 import { FooterContent, NavigationContent } from '../../layout/shared'
 import { PublicMedia } from '../../media/shared'
-import { SiteSettings, ThemeTokens } from '../../settings/shared'
+import { PublicSettings, ThemeTokens } from '../../settings/shared'
 
 /*
  * Shapes of the public read API (`/api/v1/content/*`), consumed by @shadecms/sdk and the Astro site.
@@ -67,9 +67,7 @@ export const PublicPage = z.object({
 })
 export type PublicPage = z.infer<typeof PublicPage>
 
-/** Settings safe to expose publicly (no deploy webhook). */
-export const PublicSettings = SiteSettings.omit({ deployWebhookUrl: true, defaultSeo: true, translations: true })
-export type PublicSettings = z.infer<typeof PublicSettings>
+export { PublicSettings }
 
 /** Everything the site layout needs, fetched once per build. */
 export const PublicSiteData = z.object({
