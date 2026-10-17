@@ -81,6 +81,11 @@ item-page test stays in publishing, since it tests the read model. Layer lines 2
 
 ### 5. preview (9 lines, about a day)
 
+Done: `features/preview` with the protocol, `PreviewLink` and `PreviewTokenPayload` (publishing re-exports the
+last two), and the theme screen with its custom CSS card (texts under `preview.theme`). `preview-layout.ts` stayed in
+publishing: it is the body of publishing's `/preview/layout` route and uses layout, which in turn uses preview, so
+moving it would have made the two parts use each other. Layer lines 26 to 17, front-door lines 38 to 29.
+
 - New content part `features/preview`: the preview protocol (`bridge.ts`, `preview-layout.ts`), `PreviewLink` and
   `PreviewTokenPayload`. Uses blocks, media and settings. Issuing preview tokens (`publishing/server/preview.ts`)
   stays in publishing for now.

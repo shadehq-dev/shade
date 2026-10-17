@@ -1,7 +1,7 @@
 import * as z from 'zod'
 import { BlockId, BlockTree } from '../../../blocks'
 import { Id } from '../../../platform/common'
-import { PublicMedia } from './public'
+import { PublicMedia } from '../../media/shared'
 import { ClientCss, ThemeTokens } from '../../settings/shared'
 
 /*

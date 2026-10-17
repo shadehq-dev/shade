@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { ClientCss } from '../../shared/theme'
+import type { ClientCss } from '../../../settings/shared'
 
 /**
  * The client's own CSS (decision 0018), on the Theme screen: written on the site after the theme and the blocks'
@@ -25,7 +25,7 @@ async function save() {
   try {
     await $fetch('/api/theme/css', { method: 'PUT', body: { css: css.value } })
     await refresh()
-    toast.add({ title: t('settings.theme.css.saved'), description: t('settings.siteWillRebuild'), color: 'success' })
+    toast.add({ title: t('preview.theme.css.saved'), description: t('settings.siteWillRebuild'), color: 'success' })
   } catch (failure) {
     error.value = apiFormErrors(failure)[0]?.message ?? apiErrorMessage(failure)
   } finally {
@@ -35,8 +35,8 @@ async function save() {
 </script>
 
 <template>
-  <UPageCard :title="t('settings.theme.css.title')" :description="t('settings.theme.css.description')" variant="subtle">
-    <UFormField :label="t('settings.theme.css.label')" :error="error" :help="t('settings.theme.css.help')">
+  <UPageCard :title="t('preview.theme.css.title')" :description="t('preview.theme.css.description')" variant="subtle">
+    <UFormField :label="t('preview.theme.css.label')" :error="error" :help="t('preview.theme.css.help')">
       <UTextarea
         v-model="css"
         :rows="10"
@@ -48,7 +48,7 @@ async function save() {
     <div v-if="!readonly" class="flex justify-end">
       <UButton
         type="button"
-        :label="t('settings.theme.css.save')"
+        :label="t('preview.theme.css.save')"
         :loading="saving"
         @click="save"
       />

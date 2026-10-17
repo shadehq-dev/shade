@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { pagesCollection } from '../../../../entries/shared'
-import type { PreviewLink } from '../../../../publishing/shared/public'
+import type { PreviewLink } from '../../../../preview/shared'
 import type { PageWithDraft } from '../../../shared/pages'
 
 /**
