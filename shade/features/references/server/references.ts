@@ -1,0 +1,51 @@
+import type { DbOrTx } from '../../../platform/db'
+
+/*
+ * "Who uses this?" (decision 0051). A part low on the map sometimes has to know what refers to its data: media, which
+ * entries use an image; settings, whether there is any content before the default language may change. The parts that
+ * hold those references (entries, for every collection, plugins' own included) sit above them, so they answer here:
+ * each registers its answer when it loads, and the asking part reads them all without importing the answering one.
+ * Registering a name again replaces its answer (a module evaluated again in development).
+ */
+
+/** An entry using a media item: in its working copy (`latest`), its published version, or both. */
+export interface MediaUser {
+  collection: string
+  id: string
+  title: string
+  in: ('latest' | 'published')[]
+  /** Field paths holding the reference. */
+  locations: string[]
+}
+
+const mediaUsers = new Map<string, (db: DbOrTx, mediaId: string) => Promise<MediaUser[]>>()
+
+/** Adds an answer to "which entries use this media item?". */
+export function registerMediaUsers(name: string, find: (db: DbOrTx, mediaId: string) => Promise<MediaUser[]>): void {
+  mediaUsers.set(name, find)
+}
+
+/** Every registered answer's media users, in registration order. */
+export async function findMediaUsers(db: DbOrTx, mediaId: string): Promise<MediaUser[]> {
+  const users: MediaUser[] = []
+  for (const find of mediaUsers.values()) users.push(...await find(db, mediaId))
+  return users
+}
+
+const contentChecks = new Map<string, (db: DbOrTx) => Promise<boolean>>()
+
+/** Adds an answer to "is there any content?" (stored entries, whatever their language). */
+export function registerContentCheck(name: string, check: (db: DbOrTx) => Promise<boolean>): void {
+  contentChecks.set(name, check)
+}
+
+/** Whether any registered check finds content. */
+export async function hasContent(db: DbOrTx): Promise<boolean> {
+  for (const check of contentChecks.values()) if (await check(db)) return true
+  return false
+}
+
+/** The names of the registered answers, for checking that SHADE's own are there once it has loaded. */
+export function referenceSources(): { mediaUsers: string[], contentChecks: string[] } {
+  return { mediaUsers: [...mediaUsers.keys()], contentChecks: [...contentChecks.keys()] }
+}

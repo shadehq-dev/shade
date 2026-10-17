@@ -11,7 +11,7 @@ import { assertCan } from '../../../platform/permissions'
 import type { StorageDriver } from './storage'
 import { likePattern, normalizeUuid, pageOf, toIso } from '../../../platform/service-helpers'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server'
-import { findMediaUsers } from '../../entries/server/refs'
+import { findMediaUsers } from '../../references/server'
 import { readLanguages, setMediaTypes, settings as settingsTable, theme as themeTable } from '../../settings/server'
 import './hooks'
 import { media as mediaTable, mediaLocales, mediaOrphans } from './media.sql'
@@ -579,9 +579,6 @@ export const MEDIA_ORPHANS_JOB = {
     await deleteOrphanedFiles(ctx)
   }
 }
-
-// Re-exported for the media service's callers; the scanner lives with the blocks field type, which needs it too.
-export { findMediaReferences } from '../../../fields/blocks/server'
 
 // The theme checks its web fonts are WOFF2 files in the library (settings asks, media answers; decision 0048).
 setMediaTypes(async (db, ids) => new Map(ids.length

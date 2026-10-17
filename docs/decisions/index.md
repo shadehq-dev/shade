@@ -79,3 +79,4 @@ points to the newer one.
 | [0048](0048-layers-and-front-doors.md) | Layers, front doors and the architecture test | Accepted |
 | [0049](0049-one-site-address.md) | One place for the site's address, and the API's configuration | Accepted |
 | [0050](0050-plugin-sdk-surface.md) | What the plugin SDK gives a plugin | Accepted |
+| [0051](0051-references.md) | "Who uses this?" answered by the parts that know (the references registry) | Accepted |

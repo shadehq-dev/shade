@@ -1,0 +1,29 @@
+import { describe, expect, it } from 'vitest'
+import type { DbOrTx } from '../../../platform/db'
+import { findMediaUsers, hasContent, referenceSources, registerContentCheck, registerMediaUsers, type MediaUser } from './references'
+
+const db = {} as DbOrTx
+const user = (collection: string, id: string): MediaUser => ({ collection, id, title: id, in: ['latest'], locations: ['image'] })
+
+describe('references (decision 0051)', () => {
+  it('gathers every answer, and a name registered again replaces its answer', async () => {
+    registerMediaUsers('test-a', async (_db, id) => id === 'm1' ? [user('posts', 'p1')] : [])
+    registerMediaUsers('test-b', async () => [user('team', 't1')])
+    expect(await findMediaUsers(db, 'm1')).toEqual(expect.arrayContaining([user('posts', 'p1'), user('team', 't1')]))
+    registerMediaUsers('test-b', async () => [])
+    expect(await findMediaUsers(db, 'm2')).not.toContainEqual(user('team', 't1'))
+  })
+
+  it('finds content when any check does', async () => {
+    registerContentCheck('test-empty', async () => false)
+    const before = await hasContent(db)
+    registerContentCheck('test-full', async () => true)
+    expect(await hasContent(db)).toBe(true)
+    registerContentCheck('test-full', async () => before)
+  })
+
+  it('has the answers of the entries part once SHADE has loaded', async () => {
+    await import('../../../exports/core')
+    expect(referenceSources()).toMatchObject({ mediaUsers: expect.arrayContaining(['entries']), contentChecks: expect.arrayContaining(['entries']) })
+  })
+})
