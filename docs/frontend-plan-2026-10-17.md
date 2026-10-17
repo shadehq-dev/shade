@@ -343,6 +343,19 @@ Shared pieces first, so the screens then use them instead of each building their
     - The workspace submodules moved to the merged commits.
     - The layer map artifact checked: the architecture test must stay at 0 layer lines throughout.
 
+    **Done.** The final screenshots (69, the same set as the baseline) were compared with it side by side and sent to
+    Dimitri. They show:
+    - the pager gone from single-page lists;
+    - the Admin and Extensions sidebar groups;
+    - the page editor's notice on phones, and its outline title no longer cut off;
+    - the entry editor's navbar fitting on phones;
+    - the consent banner no longer taking the focus;
+    - the site otherwise unchanged by the style merge.
+
+    One new finding: the header's dropdowns showed the browser's triangle (the site's test content had no dropdown
+    before step 15). They have a chevron now, turned when open. The architecture baseline stayed at 0 layer lines and
+    0 cycles; no step of this plan touched it.
+
 ## Files most touched
 - **Admin:**
   - `apps/admin/app/layouts/default.vue`;
