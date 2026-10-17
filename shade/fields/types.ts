@@ -1,8 +1,6 @@
 import type * as z from 'zod'
-import type { CollectionConfig } from '../features/entries/shared/define'
-import type { EntrySchemaMode } from '../features/entries/shared/zod'
 import type { FieldDescriptor } from './descriptor'
-import type { ColumnPlan, ColumnType, TablePlan } from '../features/entries/shared/plan'
+import type { ColumnPlan, ColumnType, EntrySchemaMode, TablePlan } from './plan'
 
 /*
  * A field type is one folder under shade/fields/<kind>/ (decision 0009): `shared.ts` (descriptor, validation,
@@ -63,8 +61,8 @@ export interface ValidateContext {
   /** `collection "x", field "a.b"`, for messages. */
   label: string
   problems: string[]
-  /** Every collection of the content model, by slug. */
-  collections: ReadonlyMap<string, CollectionConfig>
+  /** Every collection of the content model, by slug: what a field may check of another collection. */
+  collections: ReadonlyMap<string, { singleton?: boolean }>
   /** Registered block types, when known. */
   blockTypes?: ReadonlySet<string>
 }

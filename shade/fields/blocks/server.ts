@@ -1,4 +1,4 @@
-import { getBlock } from '../../blocks/registry'
+import { blockFields } from './catalog'
 import type { FieldDescriptor } from '../descriptor'
 import { IMAGES } from '../image/server'
 import type { ServerFieldType } from '../server-types'
@@ -31,7 +31,7 @@ export function blockFieldAt(tree: unknown, location: string): FieldDescriptor |
     const segment = segments[at]!
     if (Array.isArray(node)) node = node[Number(segment)]
     else if (segment === 'children') node = (node as { children?: unknown } | null)?.children
-    else if (segment === 'props') return fieldIn(getBlock(String((node as { type?: unknown } | null)?.type))?.fields ?? [], segments.slice(at + 1))
+    else if (segment === 'props') return fieldIn(blockFields(String((node as { type?: unknown } | null)?.type)) ?? [], segments.slice(at + 1))
     else return null
   }
   return null

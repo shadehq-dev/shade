@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
-import type { BlockNode } from '../../../blocks/types'
+import type { BlockNode } from '../types'
 import { FIELD_BLOCKS_OPS } from './ops'
 
 /**

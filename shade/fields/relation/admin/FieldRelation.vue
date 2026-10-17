@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import type { Entry } from '../../../features/entries/shared/entries'
 import type { FieldOf } from '../../descriptor'
 import type { Paginated } from '../../../platform/common'
+
+/** What the picker shows of a linked entry (the collections API's entries). */
+interface LinkedEntry { id: string, data: Record<string, unknown>, meta: { status: 'draft' | 'published' } }
 
 /**
  * Picks one (or many) entries of `field.to`. Options come from `GET /api/collections/<to>?search=` (the target's
@@ -15,7 +17,7 @@ const { t } = useI18n()
 const target = computed(() => useCollections().bySlug.get(props.field.to))
 const titleField = computed(() => target.value?.titleField ?? target.value?.fields.find(field => field.kind === 'text')?.name)
 
-const labelOf = (entry: Entry) => {
+const labelOf = (entry: LinkedEntry) => {
   const value = titleField.value ? entry.data[titleField.value] : null
   const title = typeof value === 'string' && value.trim() ? value : t('common.untitled')
   return entry.meta.status === 'draft' ? t('app.fields.relation.draft', { title }) : title
@@ -23,7 +25,7 @@ const labelOf = (entry: Entry) => {
 
 const search = ref('')
 const debouncedSearch = refDebounced(search, 250)
-const { data: results } = useFetch<Paginated<Entry>>(() => `/api/collections/${props.field.to}`, {
+const { data: results } = useFetch<Paginated<LinkedEntry>>(() => `/api/collections/${props.field.to}`, {
   query: computed(() => ({ perPage: 20, ...(debouncedSearch.value ? { search: debouncedSearch.value } : {}) })),
   default: () => ({ items: [], total: 0, page: 1, perPage: 20 })
 })
@@ -36,7 +38,7 @@ watch([results, selectedIds], async () => {
   const missing = selectedIds.value.filter(id => !known.value.has(id))
   await Promise.all(missing.map(async (id) => {
     try {
-      known.value.set(id, labelOf(await $fetch<Entry>(`/api/collections/${props.field.to}/${id}`)))
+      known.value.set(id, labelOf(await $fetch<LinkedEntry>(`/api/collections/${props.field.to}/${id}`)))
     } catch {
       known.value.set(id, t('app.fields.relation.missing'))
     }

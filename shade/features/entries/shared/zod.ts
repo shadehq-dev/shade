@@ -1,17 +1,12 @@
-import type { FieldDescriptor } from '../../../fields'
+import type { EntrySchemaMode, FieldDescriptor } from '../../../fields'
 import { fieldType } from '../../../fields'
 import { Id } from '../../../platform/common'
 import * as z from 'zod'
 import type { CollectionConfig } from './define'
 import type { InferFields } from './infer'
 
-export type EntrySchemaMode
-  /** Full validation for publishing: required fields must be present. */
-  = | 'publish'
-  /** Drafts may be incomplete: required becomes optional, formats are still checked. */
-    | 'draft'
-  /** Partial update: every field optional, provided values fully checked. */
-    | 'patch'
+// Field types validate in these modes (decision 0052); here for the engine's own callers.
+export type { EntrySchemaMode }
 
 /**
  * Builds the Zod schema that validates an entry's data — the runtime twin of `InferFields`.
