@@ -3,7 +3,7 @@ import { BlockTree } from '../../../blocks'
 import { PublicConsentCategory } from '../../consent/shared/consent'
 import { Id, Slug, Timestamp } from '../../../platform/common'
 import { ContentSources } from '../../../platform/content-sources'
-import { FooterContent, NavigationContent } from '../../layout/shared/layout'
+import { FooterContent, NavigationContent } from '../../layout/shared'
 import { PublicMedia } from '../../media/shared'
 import { SiteSettings, ThemeTokens } from '../../settings/shared'
 

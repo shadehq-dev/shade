@@ -1,7 +1,7 @@
 import { columnName, propertyName, tableName } from '../shared'
 import type { DbOrTx } from '../../../platform/db'
 import type { FieldDescriptor } from '../../../fields'
-import { fieldType } from '../../../fields/shared'
+import { fieldType } from '../../../fields'
 import { serverFieldType } from '../../../fields/server'
 import { asc, eq, inArray } from 'drizzle-orm'
 import { childTable, column, type Side } from './model'

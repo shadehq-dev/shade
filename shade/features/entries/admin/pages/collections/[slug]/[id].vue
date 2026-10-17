@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { buildEntrySchema, toTranslation } from '../../../../shared'
-import { hasTranslatable } from '../../../../../../fields/shared'
+import { hasTranslatable } from '../../../../../../fields'
 import type { DropdownMenuItem } from '@nuxt/ui'
 import type { Entry } from '../../../../shared/entries'
 import type { ValidationIssue } from '../../../../../../platform/common'

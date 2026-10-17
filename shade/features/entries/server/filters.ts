@@ -7,7 +7,7 @@ import type { PgColumn, PgTable } from 'drizzle-orm/pg-core'
 import { validation } from '../../../platform/errors'
 import { likePattern, normalizeUuid } from '../../../platform/service-helpers'
 import { column, type Model } from './model'
-import { fieldType } from '../../../fields/shared'
+import { fieldType } from '../../../fields'
 import { serverFieldType, type FilterValueType } from '../../../fields/server'
 
 /*

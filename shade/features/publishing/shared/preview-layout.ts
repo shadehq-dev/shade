@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { FooterContent, NavigationContent } from '../../layout/shared/layout'
+import { FooterContent, NavigationContent } from '../../layout/shared'
 
 /** What the preview bridge posts to `/preview/layout` (decision 0008): the token and the unsaved layout. */
 export const PreviewLayoutBody = z.object({

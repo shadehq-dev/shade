@@ -1,5 +1,5 @@
 import type { PublicBlockType } from '../blocks'
-import type { DataResult } from '../features/data/shared/sources'
+import type { DataResult } from '../features/data/shared'
 import type { EntryFilter, PublicEntry } from '../features/entries/shared'
 import type { PublicMedia, PublicPage, PublicPageSummary, PublicSiteData } from '../features/publishing/shared'
 import type { ApiErrorBody, ErrorCode, Paginated, ValidationIssue } from '../platform/common'

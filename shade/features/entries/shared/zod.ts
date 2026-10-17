@@ -1,5 +1,5 @@
 import type { FieldDescriptor } from '../../../fields'
-import { fieldType } from '../../../fields/shared'
+import { fieldType } from '../../../fields'
 import { Id } from '../../../platform/common'
 import * as z from 'zod'
 import type { CollectionConfig } from './define'
