@@ -115,8 +115,8 @@ const columns = computed<TableColumn<ApiToken>[]>(() => [
     header: t('users.tokens.columns.scope'),
     cell: ({ row }) => {
       const grants = Object.entries(row.original.grants ?? {})
-      const badge = h(UBadge, { variant: 'subtle', color: row.original.scope === 'mcp' ? 'info' : row.original.scope === 'data' ? 'primary' : row.original.scope === 'build' ? 'success' : 'neutral' }, () => row.original.scope)
-      return grants.length ? h('div', { class: 'flex flex-col gap-1' }, [badge, h('span', { class: 'text-xs text-muted' }, grants.map(([slug, access]) => `${slug}: ${t(`users.tokens.access.${access}`)}`).join(', '))]) : badge
+      const badge = h(UBadge, { variant: 'subtle', color: row.original.scope === 'mcp' ? 'info' : row.original.scope === 'data' ? 'primary' : row.original.scope === 'build' ? 'success' : 'neutral' }, () => t(`users.tokens.scopeNames.${row.original.scope}`))
+      return grants.length ? h('div', { class: 'flex flex-col gap-1' }, [badge, h('span', { class: 'text-xs text-muted' }, grants.map(([slug, access]) => `${useCollections().bySlug.get(slug)?.labels.plural ?? slug}: ${t(`users.tokens.access.${access}`)}`).join(', '))]) : badge
     }
   },
   { accessorKey: 'prefix', header: t('users.tokens.columns.token'), cell: ({ row }) => h('code', { class: 'text-muted' }, `${row.original.prefix}…`) },
@@ -140,7 +140,7 @@ const columns = computed<TableColumn<ApiToken>[]>(() => [
       const at = row.original.expiresAt
       if (!at) return t('users.tokens.never')
       return h('div', { class: 'flex items-center gap-2' }, [
-        h('span', new Date(at).toLocaleDateString()),
+        h('span', formatDate(at, 'date')),
         new Date(at).getTime() < Date.now() ? h(UBadge, { color: 'error', variant: 'subtle' }, () => t('users.tokens.expired')) : null
       ])
     }
@@ -257,7 +257,7 @@ const columns = computed<TableColumn<ApiToken>[]>(() => [
             <UFormField :label="t('users.tokens.actsAs')" name="userId" :help="t('users.tokens.actsAsHelp')">
               <USelect
                 v-model="state.userId"
-                :items="owners.map(u => ({ label: `${u.name} (${u.role})`, value: u.id }))"
+                :items="owners.map(u => ({ label: `${u.name} (${t(`users.roles.${u.role}`)})`, value: u.id }))"
                 value-key="value"
                 :placeholder="t('users.tokens.me')"
                 class="w-full"

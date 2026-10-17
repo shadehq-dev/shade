@@ -65,14 +65,14 @@ const open = computed({
 
 const UButton = resolveComponent('UButton')
 const columns = computed<TableColumn<AuditEntry>[]>(() => [
-  { accessorKey: 'createdAt', header: t('audit.columns.when'), cell: ({ row }) => new Date(row.original.createdAt).toLocaleString() },
+  { accessorKey: 'createdAt', header: t('audit.columns.when'), cell: ({ row }) => formatDate(row.original.createdAt) },
   { accessorKey: 'actorName', header: t('audit.columns.who'), cell: ({ row }) => row.original.actorName ?? t('audit.nobody') },
   { accessorKey: 'via', header: t('audit.columns.via'), cell: ({ row }) => t(`audit.via.${row.original.via}`) },
   { accessorKey: 'summary', header: t('audit.columns.what') },
   {
     id: 'details',
     header: '',
-    cell: ({ row }) => h(UButton, { 'icon': 'i-lucide-info', 'color': 'neutral', 'variant': 'ghost', 'size': 'sm', 'aria-label': t('audit.details'), 'onClick': () => (selected.value = row.original) })
+    cell: ({ row }) => h(UButton, { 'icon': 'i-lucide-info', 'color': 'neutral', 'variant': 'ghost', 'size': 'sm', 'aria-label': `${t('audit.details')}: ${row.original.summary}`, 'onClick': () => (selected.value = row.original) })
   }
 ])
 </script>
@@ -145,7 +145,7 @@ const columns = computed<TableColumn<AuditEntry>[]>(() => [
             <dt class="text-muted">
               {{ t('audit.columns.when') }}
             </dt>
-            <dd>{{ new Date(selected.createdAt).toLocaleString() }}</dd>
+            <dd>{{ formatDate(selected.createdAt) }}</dd>
             <dt class="text-muted">
               {{ t('audit.columns.who') }}
             </dt>

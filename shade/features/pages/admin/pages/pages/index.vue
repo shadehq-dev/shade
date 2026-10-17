@@ -197,7 +197,7 @@ const columns = computed<TableColumn<PageSummary>[]>(() => [
   {
     id: 'actions',
     cell: ({ row }) => h('div', { class: 'text-right' }, h(UDropdownMenu, { items: rowActions(row.original), content: { align: 'end' } }, () =>
-      h(UButton, { 'icon': 'i-lucide-ellipsis-vertical', 'color': 'neutral', 'variant': 'ghost', 'aria-label': t('common.actions.more') })
+      h(UButton, { 'icon': 'i-lucide-ellipsis-vertical', 'color': 'neutral', 'variant': 'ghost', 'aria-label': `${t('common.actions.more')}: ${row.original.title}` })
     ))
   }
 ])
@@ -285,6 +285,7 @@ const createOpen = ref(false)
             v-model="search"
             icon="i-lucide-search"
             :placeholder="t('pages.list.searchPlaceholder')"
+            :aria-label="t('pages.list.searchPlaceholder')"
             class="-ms-1 max-w-sm"
           />
           <USelect

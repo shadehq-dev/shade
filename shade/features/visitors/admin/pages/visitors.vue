@@ -155,6 +155,7 @@ const columns = computed<TableColumn<Visitor>[]>(() => [
             v-model="search"
             icon="i-lucide-search"
             :placeholder="t('visitors.search')"
+            :aria-label="t('visitors.search')"
             class="max-w-sm"
           />
           <ListError v-if="error" :error="error" @retry="refresh()" />

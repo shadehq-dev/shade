@@ -82,6 +82,7 @@ function pick(type: string) {
         v-model="search"
         icon="i-lucide-search"
         :placeholder="t('pages.editor.picker.searchPlaceholder')"
+        :aria-label="t('pages.editor.picker.searchPlaceholder')"
         class="mb-4 w-full"
         autofocus
         @keydown.enter.prevent="matches[0] && pick(matches[0].type)"

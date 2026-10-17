@@ -18,7 +18,7 @@ test('changes your own name, and your email once the new address confirms it', a
   await expect(page).not.toHaveURL(/\/login/)
 
   await page.goto('/account')
-  await page.getByLabel('Name').fill('Self Renamed')
+  await page.getByLabel('Name', { exact: true }).fill('Self Renamed')
   await page.getByRole('button', { name: 'Save name' }).click()
   await expect(page.getByText('Name saved').first()).toBeVisible()
   expect((await (await page.request.get('/api/auth/me')).json()).name).toBe('Self Renamed')

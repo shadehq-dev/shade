@@ -109,7 +109,7 @@ const columns = computed<TableColumn<FormSubmission>[]>(() => [
     header: t('forms.submissions.status'),
     cell: ({ row }) => row.original.read ? '' : h(UBadge, { variant: 'subtle', color: 'primary' }, () => t('forms.submissions.new'))
   },
-  { accessorKey: 'createdAt', header: t('forms.submissions.sent'), cell: ({ row }) => new Date(row.original.createdAt).toLocaleString() },
+  { accessorKey: 'createdAt', header: t('forms.submissions.sent'), cell: ({ row }) => formatDate(row.original.createdAt) },
   { id: 'page', header: t('forms.submissions.sentFrom'), cell: ({ row }) => row.original.pageTitle ?? '' },
   ...fieldColumns.value.map((label, index): TableColumn<FormSubmission> => ({
     id: `field-${index}`,
@@ -120,7 +120,7 @@ const columns = computed<TableColumn<FormSubmission>[]>(() => [
     ? [{
         id: 'consent',
         header: t('forms.submissions.consent'),
-        cell: ({ row }: { row: { original: FormSubmission } }) => row.original.consent ? `${row.original.consent.text} (${new Date(row.original.consent.at).toLocaleString()})` : ''
+        cell: ({ row }: { row: { original: FormSubmission } }) => row.original.consent ? `${row.original.consent.text} (${formatDate(row.original.consent.at)})` : ''
       }]
     : []),
   {

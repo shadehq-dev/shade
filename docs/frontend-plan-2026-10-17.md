@@ -199,6 +199,22 @@ Shared pieces first, so the screens then use them instead of each building their
    - **Rows by keyboard:** entry rows get a real link in the title, and commerce order rows a link or button.
    - **Row actions name their row:** roles, plugin backups, audit details, and pages and users "More".
    - **The locales test** keeps both languages in step.
+
+   **Done:**
+   - `formatDate` (`apps/admin/app/utils/dates.ts`) is in the plugin host along with `refDebounced`, ahead of step 9.
+   - The error page uses the admin's language.
+   - The token screen shows scope, role and collection names instead of codes.
+   - Search inputs, the passkey name and the collapsed user menu have accessible names.
+   - Entry titles are links.
+   - Row actions name their row.
+   - A document's kind comes from its type (fonts said "PDF").
+
+   **Left as they are:**
+   - **The audit log's action codes stay:** the screen notes that summaries are recorded in English, and the codes
+     are its filter values.
+   - **The `Re:` reply prefix stays:** it is the same in both languages.
+
+   Three tests now look up a link or label exactly, since the new names also contain the text they searched for.
 9. **Plugin admin screens** (each plugin repo, plus core's admin host):
    - **Analytics:**
      - loading and error states;

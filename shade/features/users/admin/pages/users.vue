@@ -174,7 +174,7 @@ const columns = computed<TableColumn<User>[]>(() => [
     ? [{
         id: 'actions',
         cell: ({ row }: { row: { original: User } }) => h('div', { class: 'text-right' }, h(UDropdownMenu, { items: rowActions(row.original), content: { align: 'end' } }, () =>
-          h(UButton, { 'icon': 'i-lucide-ellipsis-vertical', 'color': 'neutral', 'variant': 'ghost', 'class': 'ml-auto', 'aria-label': t('common.actions.more') })
+          h(UButton, { 'icon': 'i-lucide-ellipsis-vertical', 'color': 'neutral', 'variant': 'ghost', 'class': 'ml-auto', 'aria-label': `${t('common.actions.more')}: ${row.original.name}` })
         ))
       }]
     : [])
@@ -215,6 +215,7 @@ const columns = computed<TableColumn<User>[]>(() => [
           v-model="search"
           icon="i-lucide-search"
           :placeholder="t('users.list.searchPlaceholder')"
+          :aria-label="t('users.list.searchPlaceholder')"
           class="max-w-sm"
         />
       </div>

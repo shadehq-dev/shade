@@ -304,7 +304,12 @@ onMounted(async () => {
         </li>
       </ul>
       <form class="flex flex-wrap gap-2" @submit.prevent="addKey">
-        <UInput v-model="newKeyName" :placeholder="t('users.security.passkeyNamePlaceholder')" class="min-w-48 flex-1" />
+        <UInput
+          v-model="newKeyName"
+          :placeholder="t('users.security.passkeyNamePlaceholder')"
+          :aria-label="t('users.security.passkeyName')"
+          class="min-w-48 flex-1"
+        />
         <UButton
           type="submit"
           icon="i-lucide-plus"

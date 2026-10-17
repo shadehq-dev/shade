@@ -26,10 +26,10 @@ export const ADMIN_VUE_IMPORTS = [
  */
 export const ADMIN_HOST_IMPORTS = [
   // Nuxt, Nuxt UI, i18n, VueUse
-  '$fetch', 'createError', 'definePageMeta', 'navigateTo', 'useAsyncData', 'useColorMode', 'useEventListener', 'useFetch',
+  '$fetch', 'createError', 'definePageMeta', 'navigateTo', 'refDebounced', 'useAsyncData', 'useColorMode', 'useEventListener', 'useFetch',
   'useHead', 'useI18n', 'useNuxtApp', 'useOverlay', 'useRoute', 'useRouter', 'useSeoMeta', 'useState', 'useToast',
   // SHADE
-  'apiErrorMessage', 'apiErrorOf', 'apiFormErrors', 'slugify', 'timeAgo', 'useCan', 'useConfirm', 'useLabel',
+  'apiErrorMessage', 'apiErrorOf', 'apiFormErrors', 'formatDate', 'slugify', 'timeAgo', 'useCan', 'useConfirm', 'useLabel',
   'useLanguages', 'useMedia', 'usePluginSwitch', 'useSession', 'useUnsavedGuard'
 ] as const
 

@@ -168,7 +168,13 @@
         "read": "Lezen",
         "write": "Lezen en schrijven"
       },
-      "revoked": "{name} ingetrokken"
+      "revoked": "{name} ingetrokken",
+      "scopeNames": {
+        "build": "Bouwen",
+        "read": "Lezen",
+        "mcp": "MCP",
+        "data": "Data"
+      }
     },
     "security": {
       "title": "Beveiliging",

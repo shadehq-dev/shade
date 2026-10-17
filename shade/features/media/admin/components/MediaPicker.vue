@@ -117,6 +117,7 @@ async function choose() {
             v-model="search"
             icon="i-lucide-search"
             :placeholder="t('media.searchPlaceholder')"
+            :aria-label="t('media.searchPlaceholder')"
             class="min-w-0 flex-1"
           />
           <UFileUpload
