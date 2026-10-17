@@ -1,7 +1,7 @@
 import type { FieldDescriptor } from '../../../fields'
 import type { CollectionConfig } from './define'
 import { childTableName, columnName, MAX_IDENTIFIER_LENGTH, tableName, versionsTableName } from './naming'
-import { fieldType, isTranslatable } from '../../../fields/shared'
+import { fieldType, isTranslatable } from '../../../fields'
 
 /*
  * The generator works in two steps, both pure functions:

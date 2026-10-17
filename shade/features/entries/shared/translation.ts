@@ -1,4 +1,4 @@
-import { fieldType, hasTranslatable, isTranslatable } from '../../../fields/shared'
+import { fieldType, hasTranslatable, isTranslatable } from '../../../fields'
 import type { FieldDescriptor } from '../../../fields'
 
 type Data = Record<string, unknown>

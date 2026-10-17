@@ -13,7 +13,7 @@ import { type FieldDescriptor, buildEntrySchema, getCollection, type CollectionC
 import { resolveModel } from '../../entries/server'
 import { UpdatePluginSettingsInput, type PluginInfo } from '../shared/plugins'
 import type { UploadedPluginInfo } from '../shared/uploads'
-import { deliverMissedPaymentStatuses } from '../../payments/server/payments'
+import { deliverMissedPaymentStatuses } from '../../payments/server'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
 import './kept-data'
 import { readyServices } from '../../services/server'

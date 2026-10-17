@@ -1,6 +1,6 @@
 import * as z from 'zod'
 import type { FieldDescriptor } from '../../entries/shared'
-import { RedirectTarget } from '../../redirects/shared/redirects'
+import { RedirectTarget } from '../../redirects/shared'
 import type { UploadedPluginInfo } from './uploads'
 
 /** A plugin of the catalog as the Plugins page sees it (decision 0011). */

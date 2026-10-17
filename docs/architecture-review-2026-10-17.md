@@ -61,6 +61,10 @@ door) to 109 (39 layer, 70 door), no cycles.
 
 **Step 5a**: decided after the review: schedules and releases publish the version chosen (0035 and 0038 amended).
 
+**Third front-door pass** (after the review): the shared half of the fields registry joins `fields/index.ts`,
+publishing's shared types its shared front door, and `data`, `layout`, `pages`, `payments` and `redirects` get the
+front doors they lacked. Door lines 70 to 48; layer lines stay 39 (design questions, not imports).
+
 **Step 6** (plugin SDK, decision 0050): `tables` left the server SDK (`userReference`, `isSitePath`,
 `collectionReferences` and `getPaymentById` on a transaction instead; tests keep `tables` from `testing`), and a
 plugin's code reads only its own settings (`ctx.plugin`). The three official plugins changed with it.

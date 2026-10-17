@@ -1,8 +1,7 @@
-import type { FieldDescriptor } from '../../../fields'
+import { fieldType, type FieldDescriptor, type SharedFieldType } from '../../../fields'
 import type { CollectionConfig } from './define'
 import { planCollection, type TablePlan } from './plan'
 import { columnName, RESERVED_NAMES, snakeCase, tableName } from './naming'
-import { fieldType, type SharedFieldType } from '../../../fields/shared'
 import { fieldSchema } from './zod'
 
 // Same pattern as the block registry: filled once at startup (API) or at import time (admin, site).
