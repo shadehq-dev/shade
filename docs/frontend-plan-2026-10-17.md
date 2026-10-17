@@ -89,6 +89,8 @@ The goal: every screen and block correct, consistent, accessible and responsive,
        visible labels);
      - select placeholders were below 4.5:1 contrast;
      - the visitors screen's link was told apart by colour only.
+   - **vue-tsc stays at 3.3.11, pinned exactly.** 3.3.13 reports `.value` errors on plain values in the plugins' admin
+     templates (the workspace's typecheck with every plugin loaded); 3.3.11 does not. Try again with the next release.
 2. **SvelteKit package:** `peerDependencies` for `svelte >=5` and `@sveltejs/kit >=2`, plus a `./preview` subpath like Next and Nuxt have. Optionally, `@sveltejs/kit` as a devDependency so its types are checked; that adds a dependency, so ask Dimitri first. Upper bounds on the other peer ranges (`next <17`, `nuxt <5`, `react <20`, `vue <4`).
 3. **Majors, one PR each, kept only when every check passes:**
    - **`@vueuse/core` and `@vueuse/nuxt` 15:** apply the migration notes.
