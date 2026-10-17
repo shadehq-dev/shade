@@ -1,4 +1,4 @@
-import { pluginKey, shortKeyProblem } from '../../../platform/plugins/names'
+import { pluginKey, repeatProblems, shortKeyProblem } from '../../../platform/plugins/names'
 import { registerPluginSlot } from '../../../platform/plugins/slots'
 import { registerPersonalData, unregisterPersonalData, type PersonalDataSource } from './privacy'
 
@@ -25,6 +25,7 @@ registerPluginSlot({
       if (problem) problems.push(problem)
       if (!source.erase && !source.keepReason) problems.push(`personal data source "${source.key}" needs erase or a keepReason`)
     }
+    problems.push(...repeatProblems('personal data source', (plugin.personalData ?? []).map(source => source.key)))
   },
   reset: () => {
     for (const key of registered) unregisterPersonalData(key)

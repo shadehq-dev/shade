@@ -5,8 +5,22 @@
  *   sends out passes it. It adds the plugin's identity, a token the plugin never sees, and hands the request to the
  *   API's bridge: calls to `shade.bridge` go to `/rpc`, everything else (the plugin's `fetch`) to `/egress`, with the
  *   address it wanted.
+ * - The inbound worker: one per plugin, in front of its socket. Only SHADE knows the secret it asks for, so no other
+ *   process on the server can call the plugin's routes or hooks as some editor (second architecture review). The
+ *   secret is taken off before the plugin sees the request.
  * - The `shade` module: what a plugin imports to call SHADE (`connect(env)`).
  */
+
+export const INBOUND_SOURCE = `
+export default {
+  async fetch(request, env) {
+    if (request.headers.get('x-shade-inbound') !== env.SECRET) return new Response('Forbidden', { status: 403 })
+    const headers = new Headers(request.headers)
+    headers.delete('x-shade-inbound')
+    return env.PLUGIN.fetch(new Request(request, { headers }))
+  }
+}
+`
 
 export const GATE_SOURCE = `
 export default {

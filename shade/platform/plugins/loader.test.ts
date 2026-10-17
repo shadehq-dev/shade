@@ -4,7 +4,7 @@ import { pgTable, serial, text } from 'drizzle-orm/pg-core'
 import * as z from 'zod'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineBlock } from '../../blocks/define'
-import { getBlock } from '../../blocks/registry'
+import { getBlock, registerBlock, unregisterBlock } from '../../blocks/registry'
 import { MCP_TOOLS } from '../../features/ai/server/mcp/tools'
 import { createTestDatabase, TEST_DATABASE_URL } from '../db/testing'
 import { createHookRunner } from '../hooks'
@@ -14,7 +14,7 @@ import type { ShadePlugin } from './define'
 // Through the entry that loads every feature's slot first, as the API does.
 import { activeMcpTools, loadPlugins, matchPluginRoute, pluginContentSources, setUploadedPlugins, startPluginJobs, validatePlugin } from '../../exports/plugins'
 import { setPluginSwitch } from './switch'
-import { retentionTargets } from '../../features/retention/server/retention'
+import { registerRetention, retentionTargets, unregisterRetention } from '../../features/retention/server/retention'
 import { clearCollections, getCollection } from '../../features/entries/shared'
 import { publicConsentCategories } from '../../features/consent/server/consent'
 
@@ -46,6 +46,9 @@ const tool = (name: string, action: string, readOnly = true) => ({
   spec: { name, description: 'test', action: action as never, readOnly, input: z.object({}), handler: async () => null },
   exposure: 'safe-for-ai' as const
 })
+
+/** A retention kind, as plugins declare it. */
+const retentionKind = { key: 'items', label: 'x', defaultDays: 30, minDays: 7, purge: async () => 0 }
 
 const block = (type: string) => defineBlock({
   type,
@@ -234,6 +237,46 @@ describe('loadPlugins', () => {
     expect(getBlock('all-or-nothing.card')).toBeUndefined()
   })
 
+  it('refuses what a plugin declares twice, before anything registers (second architecture review)', () => {
+    const twice = (extra: Partial<ShadePlugin>) => () => validatePlugin(testPlugin('twice', extra))
+    expect(twice({ blocks: { definitions: [block('twice.card'), block('twice.card')] } })).toThrow(/block type "twice\.card" is declared twice/)
+    expect(twice({ retention: [retentionKind, retentionKind] })).toThrow(/retention kind "items" is declared twice/)
+    expect(twice({ jobs: [{ name: 'tidy', intervalMs: 1000, run: async () => {} }, { name: 'tidy', intervalMs: 5000, run: async () => {} }] })).toThrow(/job "tidy" is declared twice/)
+    expect(twice({ db: { tables: {}, collectionTables: { pages: {} } } as never })).toThrow(/collection table "pages" must start with "twice-"/)
+  })
+
+  it('keeps the plugins loaded before when registering fails halfway', async () => {
+    const before = testPlugin('before', { blocks: { definitions: [block('before.card')] } })
+    await loadPlugins([before], { db: unusedDb, migrate: false, pluginsDir })
+    // Taken outside any plugin, so validation cannot see it: the retention registry throws while registering.
+    registerRetention({ ...retentionKind, key: 'broken.items' })
+    try {
+      const broken = testPlugin('broken', { blocks: { definitions: [block('broken.card')] }, retention: [retentionKind] })
+      await expect(loadPlugins([before, broken], { db: unusedDb, migrate: false, pluginsDir })).rejects.toThrow(/already registered/)
+      expect(getBlock('before.card')).toBeDefined()
+      expect(getBlock('broken.card')).toBeUndefined()
+      expect(can({ role: 'editor' }, 'before.items.read' as never)).toBe(true)
+      expect(listActions()).not.toContain('broken.items.read')
+    } finally {
+      unregisterRetention('broken.items')
+    }
+  })
+
+  it('leaves no routes of an uploaded plugin whose slot fails', async () => {
+    const loaded = await loadPlugins([], { db: unusedDb, migrate: false, pluginsDir })
+    // Taken outside any plugin: setting the uploaded plugins' blocks throws.
+    registerBlock(block('upload.card'))
+    try {
+      const route = { method: 'GET' as const, path: '/stats', auth: 'public' as const, handler: async () => null }
+      const uploadedBlock = { ...block('upload.card'), template: [{ type: 'hero' }] }
+      const upload = { name: 'upload', version: '1.0.0', description: 'x', sandbox: true, server: { routes: [route] }, blocks: { definitions: [uploadedBlock] } }
+      expect(() => setUploadedPlugins([upload as never])).toThrow(/already registered/)
+      expect(matchPluginRoute(loaded.routes, 'GET', 'upload', '/stats')).toBeNull()
+    } finally {
+      unregisterBlock('upload.card')
+    }
+  })
+
   it('refuses to migrate a plugin without generated migrations', async () => {
     const table = pgTable('no_migrations_items', { id: serial('id').primaryKey() })
     await expect(loadPlugins([testPlugin('no-migrations', { db: { tables: { table }, migrationsFolder: 'migrations' } })], { db: unusedDb, migrate: true, pluginsDir }))
@@ -354,7 +397,7 @@ describe('content security sources', () => {
       testPlugin('csp-video', { contentSecurity: { site: { frame: ['https://video.example.com', 'https://maps.example.com'] } } })
     ], { db: unusedDb, migrate: false, pluginsDir })
     expect(pluginContentSources('site')).toEqual({ img: ['https://tiles.example.com'], frame: ['https://maps.example.com', 'https://video.example.com'] })
-    setPluginSwitch(['csp-maps'], [])
+    setPluginSwitch(['csp-maps', 'csp-video'], ['csp-video'])
     try {
       expect(pluginContentSources('site')).toEqual({ frame: ['https://video.example.com', 'https://maps.example.com'] })
       expect(pluginContentSources('admin')).toEqual({ img: ['https://tiles.example.com'] })

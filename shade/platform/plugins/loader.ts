@@ -10,7 +10,7 @@ import { runMigrations } from '../db/migrate'
 import { createHookRunner, type HookRunner } from '../hooks'
 import { listActions, registerActions, unregisterActions } from '../permissions'
 import { KERNEL_PARTS, type AnyPlugin, type PluginRoute, type ShadePlugin } from './define'
-import { namespaceProblem, pluginKey, shortKeyProblem, snakeName } from './names'
+import { namespaceProblem, pluginKey, repeatProblems, shortKeyProblem, snakeName } from './names'
 import { pluginSlots } from './slots'
 import { isPluginOn, setPluginServices } from './switch'
 import { ContentSources, mergeContentSources } from '../content-sources'
@@ -76,13 +76,19 @@ export function setUploadedPlugins(plugins: readonly ShadePlugin[], onHookError:
     }
     validatePlugin(plugin)
   }
+  // All or nothing: the slots first, back to the plugins before when one throws; the route table only after.
+  try {
+    for (const slot of pluginSlots()) slot.uploaded?.(plugins)
+  } catch (error) {
+    for (const slot of pluginSlots()) slot.uploaded?.(uploaded)
+    throw error
+  }
   if (routeTable) {
     for (const [key, entry] of routeTable) if (uploaded.some(plugin => plugin.name === entry.plugin)) routeTable.delete(key)
     for (const plugin of plugins) {
       for (const route of plugin.server?.routes ?? []) routeTable.set(`${route.method} /${plugin.name}${route.path}`, { plugin: plugin.name, route })
     }
   }
-  for (const slot of pluginSlots()) slot.uploaded?.(plugins)
   uploaded = plugins
   setPluginServices(installedPlugins().map(plugin => [plugin.name, plugin.services ?? []] as const))
   uploadedHooks = createHookRunner(plugins, onHookError)
@@ -208,6 +214,7 @@ export function validatePlugin(plugin: ShadePlugin): void {
     const problem = shortKeyProblem('job', job.name)
     if (problem) problems.push(problem)
   }
+  problems.push(...repeatProblems('job', (plugin.jobs ?? []).map(job => job.name)))
   for (const [role, granted] of Object.entries(plugin.permissions?.grants ?? {})) {
     for (const action of granted ?? []) {
       if (!actions.has(action)) problems.push(`grant of "${action}" to ${role} is not one of the plugin's own actions`)
@@ -300,6 +307,33 @@ export async function loadPlugins(all: readonly AnyPlugin[], options: LoadPlugin
     }
   }
 
+  let registered: ReturnType<typeof registerCatalog>
+  try {
+    registered = registerCatalog(plugins)
+  } catch (error) {
+    // All or nothing: what validation could not foresee throws here, and the plugins loaded before come back.
+    registerCatalog(catalog)
+    throw error
+  }
+  const { routes, jobs } = registered
+  catalog = plugins
+  setPluginServices(installedPlugins().map(plugin => [plugin.name, plugin.services ?? []] as const))
+  routeTable = routes
+
+  const onHookError = options.onHookError ?? ((pluginName, hook, error) => console.error(`[plugins] ${pluginName} hook ${hook} failed`, error))
+  const loadedHooks = createHookRunner(plugins, onHookError)
+  // Uploaded plugins hear the same events, after the built-in ones (setUploadedPlugins).
+  const hooks: HookRunner = {
+    async run(ctx, name, payload) {
+      await loadedHooks.run(ctx, name, payload)
+      await uploadedHooks.run(ctx, name, payload)
+    }
+  }
+  return { plugins, routes, hooks, jobs }
+}
+
+/** Forgets what the last load registered and registers `plugins`: actions, routes, jobs and every slot's part. */
+function registerCatalog(plugins: readonly ShadePlugin[]): { routes: Map<string, { plugin: string, route: PluginRoute }>, jobs: BackgroundJob[] } {
   const routes = new Map<string, { plugin: string, route: PluginRoute }>()
   const jobs: BackgroundJob[] = []
   const slots = pluginSlots()
@@ -316,20 +350,7 @@ export async function loadPlugins(all: readonly AnyPlugin[], options: LoadPlugin
     for (const slot of slots) slot.register?.(plugin)
   }
   for (const slot of slots) slot.finish?.(plugins)
-  catalog = plugins
-  setPluginServices(installedPlugins().map(plugin => [plugin.name, plugin.services ?? []] as const))
-  routeTable = routes
-
-  const onHookError = options.onHookError ?? ((pluginName, hook, error) => console.error(`[plugins] ${pluginName} hook ${hook} failed`, error))
-  const loadedHooks = createHookRunner(plugins, onHookError)
-  // Uploaded plugins hear the same events, after the built-in ones (setUploadedPlugins).
-  const hooks: HookRunner = {
-    async run(ctx, name, payload) {
-      await loadedHooks.run(ctx, name, payload)
-      await uploadedHooks.run(ctx, name, payload)
-    }
-  }
-  return { plugins, routes, hooks, jobs }
+  return { routes, jobs }
 }
 
 /**

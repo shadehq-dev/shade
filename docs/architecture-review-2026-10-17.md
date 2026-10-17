@@ -48,6 +48,11 @@ data), the address collisions (language codes, the site's paths, item paths insi
 publishes the latest version at that moment, and later edits go live with it. The reviewer's concern stands as a
 question for the product: edits after scheduling go live without a new review.
 
+**Step 4** (plugin loading): bugs 12, 13 and 14 fixed. Loads are all or nothing (repeats and foreign collection
+tables refused while validating, the previous plugins registered again when registering fails, uploaded plugins'
+routes swapped last); names the switch doesn't know are off; each worker's port is behind an inbound worker that
+asks for a secret; an update with new routes or hooks asks for consent again.
+
 | # | What | Where | Checked |
 | --- | --- | --- | --- |
 | 1 | **The public API filters, searches and sorts on hidden fields.** `listPublicEntries` builds its where, search and order clauses over every field of the model, while only the output is limited to `publicApi.fields`. A visitor can probe a hidden field's value one filter at a time. | `entries/server/collections.ts` ~945–1005 | read |

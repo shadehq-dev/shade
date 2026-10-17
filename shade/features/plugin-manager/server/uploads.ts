@@ -237,6 +237,11 @@ function consentOf(file: PluginFile, installed: UploadedRow | undefined, signatu
     : null
   const blocks = file.blocks.map(block => block.label)
   const adminPages = file.adminPages.map(page => page.title.en)
+  // A new route (a public one most of all) or hook is more the plugin can do, so an update asks again.
+  const routeKey = (route: { method: string, path: string, auth: string }) => `${route.method} ${route.path} ${route.auth}`
+  const routesBefore = new Set((installed?.manifest.routes ?? []).map(routeKey))
+  const hooksBefore = new Set<string>(installed?.manifest.hooks ?? [])
+  const newRoutesOrHooks = file.routes.some(route => !routesBefore.has(routeKey(route))) || file.hooks.some(hook => !hooksBefore.has(hook))
   return {
     name: file.name,
     version: file.version,
@@ -250,7 +255,7 @@ function consentOf(file: PluginFile, installed: UploadedRow | undefined, signatu
     adminPages,
     installed: before,
     asksForMore: !before || file.capabilities.some(capability => !before.capabilities.includes(capability)) || hosts.some(host => !before.hosts.includes(host))
-      || blocks.some(block => !before.blocks.includes(block)) || adminPages.some(page => !before.adminPages.includes(page)),
+      || blocks.some(block => !before.blocks.includes(block)) || adminPages.some(page => !before.adminPages.includes(page)) || newRoutesOrHooks,
     signature,
     losesSignature: !!installed?.signedBy && (signature.status !== 'trusted' || signature.key !== installed.signedBy)
   }

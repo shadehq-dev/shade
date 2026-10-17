@@ -9,17 +9,23 @@
 
 let known: readonly string[] = []
 let on = new Set<string>()
+/** Whether the switch is set: before, nothing is off (tests, scripts); after, only known plugins that are on are on. */
+let switched = false
 /** The foundation services each plugin of the catalog needs (decision 0012), set by the plugin loader. */
 let services = new Map<string, readonly string[]>()
-/** Sets the known plugin names and the ones that are on. */
+/** Sets the known plugin names and the ones that are on. No names resets it: nothing is off (as tests do between runs). */
 export function setPluginSwitch(names: readonly string[], enabled: Iterable<string>): void {
   known = [...names]
   on = new Set(enabled)
+  switched = known.length > 0
 }
 
-/** True unless `name` is a known plugin that is off. */
+/**
+ * True for a known plugin that is on. A name the catalog does not know (a plugin that failed to load, or was removed)
+ * is off, so nothing of it stays reachable. Before the switch is set, everything is on.
+ */
 export function isPluginOn(name: string): boolean {
-  return !known.includes(name) || on.has(name)
+  return !switched || (known.includes(name) && on.has(name))
 }
 
 /**
