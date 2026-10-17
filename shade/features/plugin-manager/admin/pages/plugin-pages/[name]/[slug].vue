@@ -15,7 +15,7 @@ const { t, locale } = useI18n()
 const toast = useToast()
 
 const path = computed(() => `/api/plugins/uploads/${String(route.params.name)}/pages/${String(route.params.slug)}`)
-const { data: page } = await useFetch<UploadedPluginPage>(path)
+const { data: page, error, refresh } = await useFetch<UploadedPluginPage>(path)
 const text = (value: { en: string, nl?: string } | null | undefined) => (value ? (locale.value === 'nl' ? value.nl : undefined) ?? value.en : '')
 useSeoMeta({ title: () => text(page.value?.title) })
 
@@ -57,8 +57,10 @@ async function save() {
     </template>
 
     <template #body>
+      <!-- A page that could not be loaded says so instead of staying blank. -->
+      <ListError v-if="error" :error="error" @retry="refresh()" />
       <form
-        v-if="page"
+        v-else-if="page"
         class="mx-auto flex w-full max-w-2xl flex-col gap-4"
         data-testid="plugin-page"
         @submit.prevent="save"

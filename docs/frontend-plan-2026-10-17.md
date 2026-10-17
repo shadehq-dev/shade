@@ -226,6 +226,11 @@ Shared pieces first, so the screens then use them instead of each building their
    - **Admin host:** add `refDebounced` to `ADMIN_HOST_IMPORTS` (`shade/shade/features/plugin-manager/shared/admin-host.ts`), and document it in the plugins guide.
    - **Uploaded plugin pages:** an error state instead of a blank page.
 
+   **Done.** Found along the way: the admin's names (`formatDate`, `apiErrorMessage`, …) reach an installed package's
+   script but not its template. A template calls them through a binding of the script; the plugin guide now says so.
+   The appointments time zone already came from settings: `'Europe/Amsterdam'` is only the fallback before they
+   load.
+
 ## Phase 3: Site, Astro and the framework packages
 10. **One set of block markup and styles:**
     - **Astro sets the markup:** `html.ts` (`packages/client/src/html.ts`) is brought in line with the Astro components: wrappers, class names, `data-*` attributes (`data-count`, `data-variant`, `data-stack`, `data-reverse`), Hero/CTA secondary buttons, Features icons, the FAQ `<dl>`, Download, the Spacer variant, Grid cards.
