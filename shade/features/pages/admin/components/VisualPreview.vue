@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { BRIDGE_PROTOCOL_VERSION, type AdminToPreviewMessage, type BridgePayload } from '../../../publishing/shared/bridge'
+import { BRIDGE_PROTOCOL_VERSION, type AdminToPreviewMessage, type BridgePayload } from '../../../preview/shared'
 
 type Device = 'desktop' | 'tablet' | 'mobile'
 

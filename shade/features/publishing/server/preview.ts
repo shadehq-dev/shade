@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
-import { PreviewTokenPayload } from '../shared/public'
+import { PreviewTokenPayload } from '../../preview/shared'
 
 /** Preview links are valid for 10 minutes. */
 export const PREVIEW_TOKEN_TTL_SECONDS = 10 * 60

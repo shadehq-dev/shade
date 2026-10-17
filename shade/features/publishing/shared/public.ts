@@ -7,6 +7,7 @@ import { FooterContent, NavigationContent } from '../../layout/shared'
 import { PublicMedia } from '../../media/shared'
 import { PublicSettings, ThemeTokens } from '../../settings/shared'
 import { PublicPageSummary } from '../../paths/shared'
+import { PreviewLink, PreviewTokenPayload } from '../../preview/shared'
 
 /*
  * Shapes of the public read API (`/api/v1/content/*`), consumed by @shadecms/sdk and the Astro site.
@@ -52,7 +53,7 @@ export const PublicPage = z.object({
 })
 export type PublicPage = z.infer<typeof PublicPage>
 
-export { PublicPageSummary, PublicSettings }
+export { PreviewLink, PreviewTokenPayload, PublicPageSummary, PublicSettings }
 
 /** Everything the site layout needs, fetched once per build. */
 export const PublicSiteData = z.object({
@@ -84,22 +85,3 @@ export const PublicSiteData = z.object({
   blockTemplates: z.record(z.string(), BlockTree).default({})
 })
 export type PublicSiteData = z.infer<typeof PublicSiteData>
-
-/** Payload inside a signed preview token. */
-export const PreviewTokenPayload = z.object({
-  pageId: Id,
-  versionId: Id,
-  /** Language to preview; missing for the default language. Hidden languages can be previewed. */
-  locale: z.string().max(10).optional(),
-  /** Expiry, seconds since epoch. */
-  exp: z.number().int()
-})
-export type PreviewTokenPayload = z.infer<typeof PreviewTokenPayload>
-
-export const PreviewLink = z.object({
-  token: z.string(),
-  /** `${previewUrl}/preview?token=…` */
-  url: z.url(),
-  expiresAt: Timestamp
-})
-export type PreviewLink = z.infer<typeof PreviewLink>

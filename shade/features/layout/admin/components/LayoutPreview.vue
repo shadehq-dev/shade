@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { BRIDGE_PROTOCOL_VERSION } from '../../../publishing/shared/bridge'
-import type { PreviewLink } from '../../../publishing/shared/public'
+import { BRIDGE_PROTOCOL_VERSION, type PreviewLink } from '../../../preview/shared'
 
 /**
  * The layout's live preview (decision 0008): beside the header or footer editor, the home page in the site's

@@ -1,0 +1,72 @@
+{
+  "preview": {
+    "theme": {
+      "title": "Thema",
+      "saved": "Thema opgeslagen",
+      "saveFailed": "Het thema kon niet worden opgeslagen",
+      "reset": {
+        "button": "Standaardwaarden herstellen",
+        "title": "Het thema terugzetten naar de standaardwaarden?",
+        "description": "Alle kleuren, lettertypen en maten gaan terug naar de standaardwaarden. Er wordt pas iets opgeslagen als je op Opslaan klikt.",
+        "confirm": "Terugzetten"
+      },
+      "colors": {
+        "title": "Kleuren",
+        "pick": "Kleur kiezen: {name}",
+        "primary": "Primair",
+        "primaryContrast": "Tekst op primair",
+        "secondary": "Secundair",
+        "accent": "Accent",
+        "background": "Achtergrond",
+        "surface": "Oppervlak",
+        "text": "Tekst",
+        "muted": "Gedempte tekst",
+        "border": "Rand"
+      },
+      "fonts": {
+        "title": "Lettertypen",
+        "description": "CSS-lettertypestacks. Zet voor een weblettertype de familienaam vooraan, bijv. \"Inter\", system-ui, sans-serif.",
+        "heading": "Koppen",
+        "body": "Hoofdtekst",
+        "mono": "Monospace"
+      },
+      "sizing": {
+        "title": "Maten",
+        "baseFontSize": "Basislettergrootte (px)",
+        "typeScaleRatio": "Verhouding typeschaal",
+        "spacingUnit": "Ruimte-eenheid (px)",
+        "radius": "Hoekradius (px)",
+        "containerWidth": "Containerbreedte (px)"
+      },
+      "preview": {
+        "unavailable": "Geen voorbeeld"
+      },
+      "css": {
+        "title": "Eigen CSS",
+        "description": "Je eigen CSS, bovenop het thema en de blokken op elke pagina. Het voorbeeld laat het zien terwijl je typt.",
+        "label": "CSS",
+        "help": "Gebruik de themavariabelen, zoals var(--color-primary). De opbouw van blokken kan veranderen met updates; alleen bestanden en lettertypen van de site zelf.",
+        "save": "CSS opslaan",
+        "saved": "Eigen CSS opgeslagen"
+      },
+      "webFonts": {
+        "title": "Weblettertypen",
+        "description": "Upload .woff2-bestanden in de mediabibliotheek en geef elk een familienaam; gebruik die naam daarna in de lettertypen hierboven, bijv. \"Inter\", system-ui, sans-serif. De site levert de bestanden zelf. Controleer of de licentie van het lettertype gebruik op een website toestaat.",
+        "family": "Familie",
+        "weight": "Gewicht",
+        "style": "Stijl",
+        "add": "Weblettertype toevoegen",
+        "remove": "{family} verwijderen",
+        "weights": {
+          "variable": "Elk gewicht (variabel)",
+          "normal": "Normaal",
+          "bold": "Vet"
+        },
+        "styles": {
+          "normal": "Rechtop",
+          "italic": "Cursief"
+        }
+      }
+    }
+  }
+}

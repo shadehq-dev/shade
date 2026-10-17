@@ -1,7 +1,6 @@
 import type { BlockTree } from '../../../../blocks'
-import type { Media } from '../../../media/shared'
-import { PreviewToAdminMessage, type AdminToPreviewMessage, type BridgePayload } from '../../../publishing/shared/bridge'
-import type { PublicMedia } from '../../../publishing/shared/public'
+import type { Media, PublicMedia } from '../../../media/shared'
+import { PreviewToAdminMessage, type AdminToPreviewMessage, type BridgePayload } from '../../../preview/shared'
 import type { Editor } from './useEditor'
 
 /** What `VisualPreview` exposes. */
