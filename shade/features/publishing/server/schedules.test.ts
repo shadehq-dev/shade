@@ -7,7 +7,7 @@ import * as tables from '../../../exports/tables'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../platform/db/testing'
 import { registerCollectionActions, resetPermissions } from '../../../platform/permissions'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
-import { createEntry, getEntry, publishEntry } from '../../entries/server/collections'
+import { createEntry, getEntry, publishEntry, saveEntry } from '../../entries/server/collections'
 import { builtinCollections, clearCollections, registerCollections } from '../../entries/shared'
 import { createPage, deletePage, getPage } from '../../pages/server/pages'
 import { localParts } from '../../scheduling/server/time'
@@ -74,6 +74,26 @@ describe.skipIf(!TEST_DATABASE_URL)('scheduled publishing', () => {
     const audit = await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'collections.pages.publish'))
     expect(audit[0]).toMatchObject({ actorId: eva.id, via: 'cli' })
     expect(audit[0]!.summary).toContain('Scheduled')
+  })
+
+  it('publishes the version saved when it was scheduled; later edits wait (decision 0035, amended)', async () => {
+    const eva = await editor()
+    const post = await createEntry(as(eva), 'posts', { data: { title: 'Scheduled', slug: 'scheduled', date: '2026-12-01' } })
+    const scheduled = await createSchedule(as(eva), { target: { type: 'entry', collection: 'posts', id: post.id }, action: 'publish', ...inMinutes(10) })
+    expect(scheduled.versionId).toBe(post.meta.latestVersionId)
+    const target = { type: 'entry', collection: 'posts', id: post.id } as const
+    expect((await listSchedules(system(), target))[0]).toMatchObject({ hasNewerEdits: false })
+
+    // Edited after scheduling: the schedule says so, and those edits do not go live with it.
+    await saveEntry(system(), 'posts', post.id, { data: { title: 'Edited later' }, baseVersionId: post.meta.latestVersionId })
+    expect((await listSchedules(system(), target))[0]).toMatchObject({ hasNewerEdits: true })
+    await runDueSchedules(system(), new Date(Date.now() + 11 * 60_000))
+    const live = await getEntry(system(), 'posts', post.id)
+    expect(live.meta).toMatchObject({ status: 'published', publishedVersionId: post.meta.latestVersionId, hasUnpublishedChanges: true })
+
+    // Nothing saved yet: nothing to schedule. An older schedule without a version publishes the latest.
+    await test.db.update(tables.scheduledPublications).set({ versionId: null })
+    expect((await listSchedules(system(), target))[0]).toMatchObject({ versionId: null, hasNewerEdits: false })
   })
 
   it('moves a page’s schedule saved before onto the pages collection (migration 0005, cleanup step 4)', async () => {

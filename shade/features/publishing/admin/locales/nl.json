@@ -24,7 +24,7 @@
       "time": "Tijd",
       "timeZone": "In de tijdzone van de site ({zone}).",
       "siteTimeZone": "In de tijdzone van de site.",
-      "latest": "Gepubliceerd wordt de nieuwste versie op dat moment.",
+      "latest": "Gepubliceerd wordt de versie die nu is opgeslagen; latere wijzigingen wachten op een nieuwe planning.",
       "submit": "Inplannen",
       "scheduled": "Ingepland",
       "failed": "Kon niet inplannen",
@@ -37,7 +37,8 @@
         "failed": "mislukt",
         "canceled": "geannuleerd",
         "pending": "gepland"
-      }
+      },
+      "newer": "Daarna gewijzigd: die wijzigingen gaan niet mee. Plan opnieuw om ze mee te nemen."
     },
     "reviews": {
       "title": "Beoordelen",
@@ -120,7 +121,8 @@
       "memberPublish": "De nieuwste versie wordt gepubliceerd als de release live gaat.",
       "memberUnpublish": "Het gaat offline als de release live gaat.",
       "openRelease": "Release openen",
-      "removeFromRelease": "Uit release halen"
+      "removeFromRelease": "Uit release halen",
+      "newer": "Gewijzigd na het toevoegen: die wijzigingen gaan niet mee. Voeg opnieuw toe om ze mee te nemen."
     },
     "frontends": {
       "title": "Andere frontends",

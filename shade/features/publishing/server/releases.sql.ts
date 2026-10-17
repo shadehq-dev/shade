@@ -27,6 +27,8 @@ export const releaseItems = pgTable('release_items', {
   entryId: text('entry_id').notNull(),
   /** `publish` or `unpublish`. */
   action: text('action').notNull().default('publish'),
+  /** The version a publish puts live: the latest when it was added (0038, amended). Null: unpublish, or older rows (the latest then). */
+  versionId: text('version_id'),
   addedBy: uuid('added_by').references(() => users.id, { onDelete: 'set null' }),
   addedAt: timestamp('added_at', { withTimezone: true }).notNull().defaultNow()
 }, t => [

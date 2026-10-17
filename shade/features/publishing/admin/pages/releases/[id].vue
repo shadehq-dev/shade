@@ -182,6 +182,9 @@ async function destroy() {
               <span v-if="item.status !== 'missing' && settled(item) && release.status === 'open'" class="text-xs text-dimmed">
                 {{ t('publishing.releases.nothingToDo') }}
               </span>
+              <span v-if="item.hasNewerEdits && release.status === 'open'" class="text-xs text-warning" data-testid="release-item-newer">
+                {{ t('publishing.releases.newer') }}
+              </span>
               <UButton
                 v-if="manage"
                 class="ms-auto"

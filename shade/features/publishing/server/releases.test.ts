@@ -5,7 +5,7 @@ import * as tables from '../../../exports/tables'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../platform/db/testing'
 import { registerCollectionActions, resetPermissions } from '../../../platform/permissions'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
-import { createEntry, getEntry } from '../../entries/server/collections'
+import { createEntry, getEntry, saveEntry } from '../../entries/server/collections'
 import { builtinCollections, clearCollections, registerCollections } from '../../entries/shared'
 import { createPage, deletePage, getPage, publishPage } from '../../pages/server/pages'
 import { localParts } from '../../scheduling/server/time'
@@ -90,6 +90,18 @@ describe.skipIf(!TEST_DATABASE_URL)('releases', () => {
     await expect(addToRelease(eva, release.id, { collection: 'pages', id: sale.id })).rejects.toMatchObject({ code: 'CONFLICT' })
     await expect(deleteRelease(eva, release.id)).rejects.toMatchObject({ code: 'CONFLICT' })
     expect(await releaseOfItem(eva, { collection: 'pages', id: sale.id })).toBeNull()
+  })
+
+  it('publishes the version saved when an item was added; later edits wait (decision 0038, amended)', async () => {
+    const news = await post('Pinned', 'pinned')
+    const release = await createRelease(eva, { name: 'Pinned', description: '' })
+    const added = await addToRelease(eva, release.id, { collection: 'posts', id: news.id })
+    expect(added.items[0]).toMatchObject({ versionId: news.meta.latestVersionId, hasNewerEdits: false })
+
+    await saveEntry(eva, 'posts', news.id, { data: { title: 'Edited later' }, baseVersionId: news.meta.latestVersionId })
+    expect((await getRelease(eva, release.id)).items[0]).toMatchObject({ hasNewerEdits: true })
+    await publishRelease(eva, release.id)
+    expect((await getEntry(eva, 'posts', news.id)).meta).toMatchObject({ status: 'published', publishedVersionId: news.meta.latestVersionId, hasUnpublishedChanges: true })
   })
 
   it('publishes nothing when one item cannot go live, and says which and why', async () => {

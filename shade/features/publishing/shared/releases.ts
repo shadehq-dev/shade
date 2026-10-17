@@ -44,6 +44,10 @@ export interface ReleaseItem {
   status: 'draft' | 'published' | 'missing'
   /** Whether its latest version differs from the live one (for `publish`: there is something to publish). */
   hasUnpublishedChanges: boolean
+  /** The version a publish puts live (null: unpublish, or added before versions were kept). */
+  versionId: string | null
+  /** The page or entry was edited after it was added: those edits are not part of the release. */
+  hasNewerEdits: boolean
   addedBy: { id: string, name: string } | null
   addedAt: string
 }

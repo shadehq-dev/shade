@@ -47,4 +47,8 @@ export interface Schedule {
   ranAt: string | null
   /** Why it failed or was canceled. */
   error: string | null
+  /** The version a publish puts live (null: unpublish, a release, or one scheduled before versions were kept). */
+  versionId: string | null
+  /** The page or entry was edited after scheduling: those edits are not part of it (only listed per item). */
+  hasNewerEdits: boolean
 }
