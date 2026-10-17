@@ -178,6 +178,17 @@ Shared pieces first, so the screens then use them instead of each building their
    - **VisualToolbar:** shows history and preview from `xl`, not `2xl`.
    - **The page editor below `lg`:** a notice with a link to the text view (`EditorTextView.vue`), instead of three squeezed panels.
    - **The theme screen below `lg`:** says the preview needs a wider screen.
+
+   **Done:**
+   - **Entry editor:** the language select and status get a row of their own below `md`, and Save and Publish show
+     only their icons on phones, keeping their names for screen readers.
+   - **Filters:** toolbars wrap instead of scrolling filters out of sight (one setting in the admin's `app.config.ts`).
+     Filters in the body take the full width on phones, and the media list hides its size columns.
+   - **Page editor and theme:** a notice below `lg`. The outline's title no longer gives way to the language select.
+
+   **Not changed, on purpose:** the visual editor's toolbar already moves history and preview into a menu below `2xl`,
+   because 1280px is too narrow for them; the audit misread that as missing. At 1280×720 the sidebar's Admin group
+   is reached by scrolling, with the footer always in view.
 8. **Texts and accessibility:**
    - **Dates:** one locale-aware date helper used everywhere, replacing the 10 `toLocaleString()` calls. Core screens and the plugins get it through the admin host.
    - **Error page:** `error.vue` passes the locale.

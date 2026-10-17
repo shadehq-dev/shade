@@ -201,8 +201,8 @@ async function onDeleted(id: string) {
               size="sm"
               :label="t('media.noAlt')"
             />
-            <span class="w-24 shrink-0 text-right text-muted">{{ isImageMime(item.mime) ? `${item.width} × ${item.height}` : 'PDF' }}</span>
-            <span class="w-20 shrink-0 text-right text-muted">{{ fileSize(item.size) }}</span>
+            <span class="hidden w-24 shrink-0 text-right text-muted sm:block">{{ isImageMime(item.mime) ? `${item.width} × ${item.height}` : 'PDF' }}</span>
+            <span class="hidden w-20 shrink-0 text-right text-muted sm:block">{{ fileSize(item.size) }}</span>
             <span class="w-28 shrink-0 text-right text-muted">{{ new Date(item.createdAt).toLocaleDateString() }}</span>
           </button>
         </li>

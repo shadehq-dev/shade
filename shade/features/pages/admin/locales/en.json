@@ -203,6 +203,10 @@
       "noPreview": {
         "title": "No preview",
         "description": "There is no Preview address in Settings, so there is no live preview here. The page shows on the frontends that read it."
+      },
+      "narrow": {
+        "title": "The preview needs a wider screen",
+        "description": "On a screen this narrow you see the page's blocks. The live preview and the block settings appear from 1024 pixels wide, for example a tablet held sideways."
       }
     },
     "changes": {

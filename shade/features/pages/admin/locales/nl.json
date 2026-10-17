@@ -203,6 +203,10 @@
       "noPreview": {
         "title": "Geen voorbeeld",
         "description": "Er is geen voorbeeldadres ingesteld bij Instellingen, dus er is hier geen live voorbeeld. De pagina verschijnt op de frontends die haar lezen."
+      },
+      "narrow": {
+        "title": "De voorvertoning heeft een breder scherm nodig",
+        "description": "Op een scherm zo smal zie je de blokken van de pagina. De live voorvertoning en de blokinstellingen verschijnen vanaf 1024 pixels breed, bijvoorbeeld een tablet in liggende stand."
       }
     },
     "changes": {

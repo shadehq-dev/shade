@@ -269,9 +269,45 @@ const moreActions = computed<DropdownMenuItem[]>(() => [
     ? [{ type: 'separator' as const }, { label: t('common.actions.delete'), icon: 'i-lucide-trash', color: 'error' as const, onSelect: remove }]
     : [])
 ])
+
+const [DefineStatus, ReuseStatus] = createReusableTemplate()
+/** From md the navbar has room for the language and the status; narrower, they get a row of their own. */
+const wide = useMediaQuery('(min-width: 768px)')
 </script>
 
 <template>
+  <!-- The language select and the status: in the navbar from md, in a row of their own on narrower screens. -->
+  <DefineStatus>
+    <USelect
+      v-if="languageItems.length"
+      :model-value="language ?? languages?.default"
+      :items="languageItems"
+      icon="i-lucide-languages"
+      :aria-label="t('entries.edit.language')"
+      class="w-44"
+      data-testid="entry-language"
+      @update:model-value="switchLanguage(String($event))"
+    />
+    <UBadge
+      v-if="dirty"
+      color="warning"
+      variant="subtle"
+      :label="t('entries.edit.unsaved')"
+    />
+    <UBadge
+      v-else-if="drafts && entry?.meta.status === 'published' && entry.meta.hasUnpublishedChanges"
+      color="neutral"
+      variant="subtle"
+      :label="t('entries.edit.unpublishedChanges')"
+    />
+    <UBadge
+      v-else-if="drafts && entry"
+      :color="entry.meta.status === 'published' ? 'success' : 'neutral'"
+      variant="subtle"
+      class="capitalize"
+      :label="entry.meta.status === 'published' ? t('entries.status.published') : t('entries.status.draft')"
+    />
+  </DefineStatus>
   <UDashboardPanel :id="`entry-${collection?.slug}-${id}`">
     <template #header>
       <UDashboardNavbar :title="title">
@@ -287,39 +323,14 @@ const moreActions = computed<DropdownMenuItem[]>(() => [
           <UDashboardSidebarCollapse v-else />
         </template>
         <template #right>
-          <USelect
-            v-if="languageItems.length"
-            :model-value="language ?? languages?.default"
-            :items="languageItems"
-            icon="i-lucide-languages"
-            :aria-label="t('entries.edit.language')"
-            class="w-44"
-            data-testid="entry-language"
-            @update:model-value="switchLanguage(String($event))"
-          />
-          <UBadge
-            v-if="dirty"
-            color="warning"
-            variant="subtle"
-            :label="t('entries.edit.unsaved')"
-          />
-          <UBadge
-            v-else-if="drafts && entry?.meta.status === 'published' && entry.meta.hasUnpublishedChanges"
-            color="neutral"
-            variant="subtle"
-            :label="t('entries.edit.unpublishedChanges')"
-          />
-          <UBadge
-            v-else-if="drafts && entry"
-            :color="entry.meta.status === 'published' ? 'success' : 'neutral'"
-            variant="subtle"
-            class="capitalize"
-            :label="entry.meta.status === 'published' ? t('entries.status.published') : t('entries.status.draft')"
-          />
+          <ReuseStatus v-if="wide" />
           <UButton
             color="neutral"
             variant="outline"
+            icon="i-lucide-save"
             :label="drafts ? t('entries.edit.saveDraft') : t('common.actions.save')"
+            :aria-label="drafts ? t('entries.edit.saveDraft') : t('common.actions.save')"
+            :ui="{ label: 'hidden sm:inline', leadingIcon: 'sm:hidden' }"
             :loading="saving"
             :disabled="!dirty || !verb(isNew ? 'create' : 'update')"
             @click="save"
@@ -329,6 +340,8 @@ const moreActions = computed<DropdownMenuItem[]>(() => [
           <UButton
             v-if="drafts && verb('publish')"
             :label="t('entries.actions.publish')"
+            :aria-label="t('entries.actions.publish')"
+            :ui="{ label: 'hidden sm:inline' }"
             icon="i-lucide-upload"
             :disabled="isNew && !dirty"
             @click="publish"
@@ -350,6 +363,9 @@ const moreActions = computed<DropdownMenuItem[]>(() => [
           </UDropdownMenu>
         </template>
       </UDashboardNavbar>
+      <UDashboardToolbar v-if="!wide">
+        <ReuseStatus />
+      </UDashboardToolbar>
     </template>
 
     <template #body>
