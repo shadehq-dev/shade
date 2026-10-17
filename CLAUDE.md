@@ -1,6 +1,6 @@
 # SHADE
 
-SHADE (Self-Hostable Adaptive Data Engine) is a self-hosted, block-based CMS. Content is edited in a Nuxt admin app and rendered by a fully static Astro site. Each client gets their own instance (one Docker deployment on Coolify). Clients own their instance outright: no license keys, no external services, and any competent developer must be able to take it over.
+SHADE (Self-Hostable Adaptive Data Engine) is a self-hosted, block-based CMS. Content is edited in a Nuxt admin app and read over the API by sites: SHADE's own static Astro site (`shade-site`) or any other frontend. Each client gets their own instance (one Docker deployment on Coolify). Clients own their instance outright: no license keys, no external services, and any competent developer must be able to take it over.
 
 ## Working mode
 Claude implements features end to end: logic, admin UI, tests and docs. Dimitri reviews the PRs and makes the product decisions.
@@ -10,15 +10,16 @@ Claude implements features end to end: logic, admin UI, tests and docs. Dimitri 
 - shade-docs: content/4.project/1.roadmap.md lists the remaining steps in order; tick them off there, in the step's docs PR, as they land.
 - Ask before adding a dependency.
 - Commit, push and merge only when asked. One PR per step, each leaving typecheck and tests green.
-- `pnpm lint` checks style and the folder rules (no server code in shared/admin/site parts); CI runs it.
+- `pnpm lint` checks style and the folder rules (no server code in shared/admin parts). CI is off until GitHub Actions is back (roadmap: CI back on): run typecheck, lint, `pnpm test` and `pnpm test:e2e` locally.
+- A change to what the site or the plugins use (packages, `e2e/`, the plugin SDK, admin modules) is also checked from the SHADE workspace: its `pnpm typecheck` (plugins, the site's `astro check`, the plugins' admin screens) and `pnpm test`, and the site's `pnpm test:e2e` in `site/`.
 - Test what you build: Postgres integration tests for services, Playwright tests (`e2e/`, `pnpm test:e2e`) for admin screens.
 - Write admin text through translation keys, Dutch and English (0019): `t('<feature>.…')` with the texts in the feature's `admin/locales/{en,nl}.json` (the shell's in `apps/admin/i18n/locales`, a module's in its manifest's `admin.locales`). `apps/admin/scripts/locales.test.ts` checks that every key exists and both languages match.
 
 ## Direction (accepted, being implemented)
-Decisions 0009–0019, 0033, 0043–0045 describe where the codebase is going; the roadmap's step 15 (shade-docs: content/4.project/1.roadmap.md) is the order of work. The stack below describes the code as it is today.
-- One `@shadecms/shade` package (folder `shade/`) organised by feature: each feature has `shared/`, `server/`, `admin/`, `site/` parts; one folder per field type (0009).
+Decisions 0009–0019, 0033, 0044–0049 describe where the codebase is going; the roadmap's step 15 (shade-docs: content/4.project/1.roadmap.md) is the order of work. The stack below describes the code as it is today.
+- One `@shadecms/shade` package (folder `shade/`) organised by feature: each feature has `shared/`, `server/`, `admin/` parts (site parts left with the site, 0047); one folder per field type (0009).
 - The API as its own Hono app, `apps/api` (0033, which replaced 0010's one Nuxt app).
-- A bare, headless core hosted by RG Digital; the website becomes an official plugin (0043).
+- A bare, headless core hosted by RG Digital; SHADE's own site is a frontend in its own repository (0047, which replaced 0043's website plugin).
 - Every plugin installed, none built in: signed by a trusted key with full access, otherwise sandboxed; core never knows a plugin (0044; `pnpm lint` checks it: scripts/plugin-names.mjs). The official plugins live in their own repositories (`shadecms/shade-plugin-appointments`, `shadecms/shade-plugin-commerce`, `shadecms/shade-plugin-analytics`), on top of shared services in core (0012).
 - Data sources and data blocks; item templates (0013). Personal pages via Astro server islands (0014).
 - Multi-language in the base (0015). Better Auth for editors and visitors (0016).
@@ -34,7 +35,7 @@ Decisions 0009–0019, 0033, 0043–0045 describe where the codebase is going; t
   - platform/: service context, errors, permissions, hooks, database client and migrations, module loader.
   - features/<name>/shared: browser-safe types and input schemas. features/<name>/server: tables (`*.sql.ts`), services, tests. features/<name>/admin: the feature's admin screens (pages, components, composables), mounted by apps/admin/modules/shade-features.ts.
   - fields/<kind>: one folder per field type (shared.ts, server.ts, admin/); the content engine looks types up instead of switching over kinds.
-  - blocks/: block definitions (Zod props, editor fields, variants, Astro component) — single source of truth.
+  - blocks/: block definitions (Zod props, editor fields, variants) — single source of truth. Their Astro components are in `@shadecms/astro`, their HTML for other frameworks in `@shadecms/client`.
   - sdk/: typed read client for the public API. exports/: the `schema` and `core` entry points for the apps.
   - plugin-sdk/: `@shadecms/plugin-sdk`, what a plugin may use of SHADE, and the `shade-plugin` command (build, sign, keys, init, collections). Plugins live in their own repositories and reach an instance as signed packages; core's tests use the fixture plugins in `platform/plugins/fixtures` (package-probe, test-consent). See shade-docs: content/3.developers/3.plugins.md.
 - packages/: sites in other frameworks (decision 0042): `@shadecms/client` (framework-free: read client, blocks as HTML, `blocks.css`, preview bridge), `@shadecms/astro` (the `shade()` integration SHADE's own site uses), `@shadecms/next`, `@shadecms/sveltekit`, `@shadecms/nuxt`. See shade-docs: content/3.developers/7.frameworks.md.

@@ -35,7 +35,10 @@ export default defineNuxtModule({
     // load at runtime (usePluginPackages). Manifests import server code; only plain data from them reaches the browser.
     const { devPluginFolders, loadDevPlugins } = await import('@shadecms/shade/plugins')
     const repoRoot = resolve(nuxt.options.rootDir, '../..')
-    const dev = nuxt.options.dev ? await loadDevPlugins(devPluginFolders(process.env.SHADE_DEV_PLUGINS ?? '', repoRoot)) : []
+    // `nuxt typecheck` (prepare) loads them too, so their screens are type-checked with the app (the SHADE workspace's
+    // `pnpm typecheck` names its plugins).
+    const forTypes = !nuxt.options.dev && nuxt.options._prepare
+    const dev = nuxt.options.dev || forTypes ? await loadDevPlugins(devPluginFolders(process.env.SHADE_DEV_PLUGINS ?? '', repoRoot)) : []
     const plugins = dev.map(({ plugin }) => plugin)
     const dirs = Object.fromEntries(dev.map(({ plugin, dir }) => [plugin.name, dir]))
     // Manifest paths are relative to the plugin's folder.
@@ -116,6 +119,8 @@ export default defineNuxtModule({
       ].join('\n')
     })
 
+    // For types the runtime config stays as in a build: its types are generated from these values, not the plugins'.
+    if (forTypes) return
     nuxt.options.runtimeConfig.public.pluginSidebar = sidebar
     // Collection definitions are plain data, so plugin collections can reach the SPA like the content model.
     nuxt.options.runtimeConfig.public.pluginCollections = JSON.parse(JSON.stringify(plugins.flatMap(plugin => plugin.collections ?? [])))
