@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNotNull } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNotNull } from 'drizzle-orm'
 import { isVisitorAccountsOn } from '../../visitors/server/visitors'
 import type { BlockTree } from '../../../blocks/types'
 import type { ServiceContext } from '../../../platform/context'
@@ -58,6 +58,8 @@ async function pathIndex(db: DbOrTx, languages: Languages): Promise<PathIndex> {
     .from(pagesTable)
     .innerJoin(pagesVersions, eq(pagesTable.publishedVersionId, pagesVersions.id))
     .where(and(isNotNull(pagesTable.publishedVersionId), isNotNull(pagesVersions.slug)))
+    // Two live pages with one slug are refused at publish; should old data hold two, the first published keeps it.
+    .orderBy(asc(pagesTable.publishedAt), asc(pagesTable.id))
     .then(rows => rows.filter(row => !row.templateFor))
   const translated = published.length && languages.visible.length
     ? await db.select({ parentId: pagesVersionsLocales.parentId, locale: pagesVersionsLocales.locale, slug: pagesVersionsLocales.slug, title: pagesVersionsLocales.title })
@@ -81,7 +83,9 @@ async function pathIndex(db: DbOrTx, languages: Languages): Promise<PathIndex> {
   // Translated slugs claim their path first; a fallback slug that collides with one is left out in that language.
   for (const code of [languages.default, ...languages.visible]) {
     const map = new Map<string, string>()
-    for (const [id, page] of index.pages) if (code === languages.default || byVersion.get(page.versionId)?.[code]?.slug) map.set(page.slugs[code]!, id)
+    for (const [id, page] of index.pages) {
+      if ((code === languages.default || byVersion.get(page.versionId)?.[code]?.slug) && !map.has(page.slugs[code]!)) map.set(page.slugs[code]!, id)
+    }
     for (const [id, page] of index.pages) if (!map.has(page.slugs[code]!)) map.set(page.slugs[code]!, id)
     index.bySlug.set(code, map)
   }
@@ -278,9 +282,10 @@ function itemTitle(entry: PublicEntry): string {
   return String((titleField ? entry.data[titleField] : null) ?? '')
 }
 
-/** The item template whose path the slug is under, and the item's own slug. */
+/** The item template whose path the slug is under, and the item's own slug. The longest path wins (`news/archive` before `news`). */
 function templateFor(index: PathIndex, locale: string, slug: string): { template: ItemTemplate, own: string } | null {
-  for (const template of index.templates.values()) {
+  const templates = [...index.templates.values()].sort((a, b) => (b.bases[locale]?.length ?? 0) - (a.bases[locale]?.length ?? 0))
+  for (const template of templates) {
     const base = `${template.bases[locale]}/`
     if (slug.startsWith(base) && slug.length > base.length) return { template, own: slug.slice(base.length) }
   }
@@ -432,13 +437,15 @@ export async function getPreviewPage(ctx: ServiceContext, token: string, secret:
 
 /**
  * A preview link for the admin's "Preview" button.
- * - Permission: `site.read`. NOT_FOUND for an unknown page or a version of another page.
+ * - Permission: `site.read` and `collections.pages.read`: the link shows the page's draft. NOT_FOUND for an unknown
+ *   page or a version of another page.
  * - Version: `versionId`, or the page's latest version (VALIDATION "Save a draft first" when none).
  * - `locale`: one of the site's languages (VALIDATION otherwise); the default when missing.
  * - url = `${previewUrl}/preview?token=…` (decision 0047); CONFLICT without a Preview address. No audit entry.
  */
 export async function createPreviewLink(ctx: ServiceContext, pageId: string, versionId: string | undefined, secret: string, locale?: string): Promise<PreviewLink> {
   assertCan(ctx.actor, 'site.read')
+  assertCan(ctx.actor, 'collections.pages.read')
   const settings = await readSiteSettings(ctx.db)
   if (!settings.previewUrl) throw conflict('There is no Preview address: set it in Settings to see a live preview')
   if (locale && locale !== settings.languages.default && !settings.languages.others.some(other => other.code === locale)) {
@@ -455,7 +462,7 @@ export async function createPreviewLink(ctx: ServiceContext, pageId: string, ver
 
 /**
  * A preview link to the home page in `locale`, for the header and footer editors' live preview (decision 0008).
- * NOT_FOUND when there is no home page yet. Permission: `site.read`.
+ * NOT_FOUND when there is no home page yet. Permission: `site.read`, `collections.pages.read`.
  */
 export async function createLayoutPreviewLink(ctx: ServiceContext, secret: string, locale?: string): Promise<PreviewLink> {
   assertCan(ctx.actor, 'site.read')
@@ -466,7 +473,8 @@ export async function createLayoutPreviewLink(ctx: ServiceContext, secret: strin
 
 /**
  * A preview link for the theme editor: the home page (or else the most recently changed page) as it is now, in
- * the default language. Permissions `theme.read`, `site.read`. NOT_FOUND when the site has no pages yet.
+ * the default language. Permissions `theme.read`, `site.read`, `collections.pages.read`. NOT_FOUND when the site has
+ * no pages yet.
  */
 export async function createThemePreviewLink(ctx: ServiceContext, secret: string): Promise<PreviewLink> {
   assertCan(ctx.actor, 'theme.read')

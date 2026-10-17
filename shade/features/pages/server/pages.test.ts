@@ -11,7 +11,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import type { ServiceContext } from '../../../platform/context'
 import { registerCollectionActions, resetPermissions } from '../../../platform/permissions'
 
-import { getSingleton, publishEntry, saveEntry } from '../../entries/server/collections'
+import { createEntry, getEntry, getSingleton, publishEntry, saveEntry } from '../../entries/server/collections'
+import { createCustomRole } from '../../users/server/roles'
 import { getPublishedLayout } from '../../layout/server/layout'
 import { getPublicPage, listPublicPages } from '../../publishing/server/public'
 // Moved pages redirect through the moved-address check, which listens to entries (loaded by the API's core entry).
@@ -86,6 +87,41 @@ describe.skipIf(!TEST_DATABASE_URL)('pages, layout and site facades', () => {
     await expectCode(createPage(admin(), { title: 'Preview', slug: 'preview/x' }), 'VALIDATION')
     const page = await createPage(admin(), { title: 'Accountancy', slug: 'accountancy' })
     await expectCode(updatePageMeta(admin(), page.id, { slug: 'pagefind' }), 'VALIDATION')
+  })
+
+  it('never gives two live pages one address, or a collection two live templates', async () => {
+    // "About" is live at /about; a draft renames it, which frees the slug among the latest versions only.
+    const about = await createPage(admin(), { title: 'About', slug: 'about' })
+    await publishPage(admin(), about.id, {})
+    const renamed = await createEntry(admin(), 'pages', { data: { title: 'Placeholder', slug: 'placeholder' } })
+    await saveEntry(admin(), 'pages', about.id, { data: { title: 'About', slug: 'about-us', content: [] }, baseVersionId: (await getEntry(admin(), 'pages', about.id)).meta.latestVersionId })
+    const second = await updatePageMeta(admin(), renamed.id, { slug: 'about' })
+    const error = await expectCode(publishPage(admin(), second.id, {}), 'VALIDATION')
+    expect(error.issues).toEqual([{ path: 'data.slug', message: 'Another published page has the address "about": change one of the two first' }])
+    // Once the rename is live, the address is free.
+    await publishPage(admin(), about.id, {})
+    await publishPage(admin(), second.id, {})
+
+    // The same for item templates: the live one counts until its change is published.
+    const first = await createEntry(admin(), 'pages', { data: { title: 'Post', slug: 'post-template', templateFor: 'posts', itemPath: 'news' } })
+    await publishEntry(admin(), 'pages', first.id, {})
+    await saveEntry(admin(), 'pages', first.id, { data: { title: 'Post', slug: 'post-template', templateFor: null, itemPath: null }, baseVersionId: (await getEntry(admin(), 'pages', first.id)).meta.latestVersionId })
+    const other = await createEntry(admin(), 'pages', { data: { title: 'Other', slug: 'other-template', templateFor: 'posts', itemPath: 'blog' } })
+    const template = await expectCode(publishEntry(admin(), 'pages', other.id, {}), 'VALIDATION')
+    expect(template.issues).toEqual([{ path: 'data.templateFor', message: '"Post" is the live template for these items: publish its change first' }])
+    await publishEntry(admin(), 'pages', first.id, {})
+    await publishEntry(admin(), 'pages', other.id, {})
+  })
+
+  it('saves page settings for someone who may not publish, and leaves publishing to the next publish', async () => {
+    const page = await createPage(admin(), { title: 'About', slug: 'about' })
+    await publishPage(admin(), page.id, {})
+    await createCustomRole(admin(), { key: 'writer', name: 'Writer', description: '', actions: ['site.read', 'collections.pages.read', 'collections.pages.update'] })
+    const writer = context({ id: SYSTEM_ACTOR_ID, role: 'editor', name: 'Wendy', customRole: 'writer' })
+    // No refusal after the save: the change waits, the live page stays as it was.
+    const saved = await updatePageMeta(writer, page.id, { title: 'About us' })
+    expect(saved).toMatchObject({ title: 'About us', status: 'published' })
+    expect((await getEntry(admin(), 'pages', page.id)).meta).toMatchObject({ publishedVersionId: page.draft!.id, hasUnpublishedChanges: true })
   })
 
   it('creates, saves, publishes and lists pages', async () => {

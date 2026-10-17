@@ -39,6 +39,15 @@ outside `shade/` that nothing checks.
 `private.read` covers the visitor list, payments and the email log, and frontends' webhooks are shown masked. For
 bug 3, link emails (`sendEmail(…, { link: true })`) are never kept for a retry.
 
+**Step 2**: bug 5 fixed; the workspace's `pnpm typecheck` checks the site and the plugins' admin screens.
+
+**Step 3** (publishing): bug 15 fixed (preview links need `collections.pages.read`), and from section 2 the
+duplicate live slugs and templates (a publish check among published versions, the first published wins in old
+data), the address collisions (language codes, the site's paths, item paths inside one another) and
+`updatePageMeta` (no auto-publish without publish permission). **Bug 8 is not a bug**: decision 0035 says a schedule
+publishes the latest version at that moment, and later edits go live with it. The reviewer's concern stands as a
+question for the product: edits after scheduling go live without a new review.
+
 | # | What | Where | Checked |
 | --- | --- | --- | --- |
 | 1 | **The public API filters, searches and sorts on hidden fields.** `listPublicEntries` builds its where, search and order clauses over every field of the model, while only the output is limited to `publicApi.fields`. A visitor can probe a hidden field's value one filter at a time. | `entries/server/collections.ts` ~945–1005 | read |

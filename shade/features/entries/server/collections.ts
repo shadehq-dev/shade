@@ -7,7 +7,7 @@ import type { FieldDescriptor } from '../shared/fields'
 import type { PublicMedia } from '../../media/shared'
 import type { Action } from '../../../platform/actions'
 import { ListQuery, type Paginated, type ValidationIssue } from '../../../platform/common'
-import { and, asc, count, desc, eq, getTableColumns, inArray, type SQL } from 'drizzle-orm'
+import { and, asc, count, desc, eq, getTableColumns, inArray, ne, type SQL } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { ServiceContext } from '../../../platform/context'
 import { conflict, notFound, parseInput, validation } from '../../../platform/errors'
@@ -586,6 +586,23 @@ export async function publishEntry(ctx: ServiceContext, slug: string, id: string
   return publish(ctx, model, id, input, true)
 }
 
+/**
+ * The slug must be free among what is live, not only among the latest versions: a page renamed in a draft keeps its old
+ * slug live until it is published, and another page publishing that slug would give two pages one address.
+ */
+async function publishedSlugIssues(tx: DbOrTx, model: Model, key: Key, data: Record<string, unknown>): Promise<ValidationIssue[]> {
+  const field = model.config.slugField
+  const value = field ? data[field] : undefined
+  if (!field || !model.versions || typeof value !== 'string' || !value) return []
+  const main = model.main.table
+  const versions = model.versions.table
+  const [other] = await tx.select({ id: idColumn(model) }).from(main)
+    .innerJoin(versions, eq(column(main, 'published_version_id'), column(versions, 'id')))
+    .where(and(eq(column(versions, columnName(field)), value), ne(idColumn(model), key)))
+    .limit(1)
+  return other ? [{ path: `data.${field}`, message: `Another published ${model.config.labels.singular.toLowerCase()} has the address "${value}": change one of the two first` }] : []
+}
+
 async function publish(ctx: ServiceContext, model: Model, id: string, input: z.input<typeof PublishEntryInput>, hooks: boolean): Promise<Entry> {
   const slug = model.slug
   const key = keyOf(model, id)
@@ -606,7 +623,12 @@ async function publish(ctx: ServiceContext, model: Model, id: string, input: z.i
 
     const data = validateData(model, snapshot, 'publish')
     const refs = collectReferences(model.fields, data)
-    const issues = [...await missingReferenceIssues(tx, refs), ...await altTextIssues(tx, refs), ...await publishCheckIssues(tx, slug, { id: String(key), data })]
+    const issues = [
+      ...await missingReferenceIssues(tx, refs),
+      ...await altTextIssues(tx, refs),
+      ...await publishedSlugIssues(tx, model, key, data),
+      ...await publishCheckIssues(tx, slug, { id: String(key), data })
+    ]
     if (issues.length) throw validation('This version cannot be published yet', issues)
 
     await tx.update(model.main.table)

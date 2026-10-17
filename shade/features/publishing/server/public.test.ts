@@ -14,6 +14,8 @@ import { createEntry, getPublicEntry, listPublicEntries, publishEntry, saveEntry
 import { createLocalStorage } from '../../media/server/storage'
 import { createPreviewLink, createThemePreviewLink, getPreviewPage, getPublicMedia, getPublicPage, getPublicSite, listPublicPages } from './public'
 import { getTheme, updateSettings, updateTheme } from '../../settings/server/settings'
+import { createCustomRole } from '../../users/server/roles'
+import { itemPathsOverlap } from '../../pages/server/pages'
 
 const SECRET = 'a-preview-secret-that-is-long-enough'
 
@@ -49,6 +51,12 @@ describe.skipIf(!TEST_DATABASE_URL)('public read models', () => {
   afterEach(async () => {
     await test.drop()
   })
+
+  async function expectIssues(promise: Promise<unknown>): Promise<unknown> {
+    const error = await promise.then(() => null, (caught: unknown) => caught) as { code?: string, issues?: unknown } | null
+    expect(error?.code).toBe('VALIDATION')
+    return error!.issues
+  }
 
   const admin = (): ServiceContext => ({
     db: test.db,
@@ -194,6 +202,33 @@ describe.skipIf(!TEST_DATABASE_URL)('public read models', () => {
 
     await expect(getPreviewPage(admin(), `${link.token}x`, SECRET)).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
     await expect(createPreviewLink(admin(), page.id, undefined, SECRET, 'fr')).rejects.toMatchObject({ code: 'VALIDATION' })
+
+    // A preview shows the draft: a role that may not read pages gets no link (second architecture review).
+    await createCustomRole(admin(), { key: 'site-only', name: 'Site only', description: '', actions: ['site.read'] })
+    await createCustomRole(admin(), { key: 'page-reader', name: 'Page reader', description: '', actions: ['site.read', 'collections.pages.read'] })
+    const as = (customRole: string): ServiceContext => ({ ...admin(), actor: { id: SYSTEM_ACTOR_ID, role: 'editor', name: 'Pia', customRole } })
+    await expect(createPreviewLink(as('site-only'), page.id, undefined, SECRET)).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    expect((await createPreviewLink(as('page-reader'), page.id, undefined, SECRET)).url).toMatch(/preview\?token=/)
+  })
+
+  it('keeps page and item addresses apart from the languages, the site and each other', async () => {
+    // nl is the default, en and de (hidden) the others: /en/… and /de/… are theirs.
+    const slug = async (value: string) => (await expectIssues(createEntry(admin(), 'pages', { data: { title: 'X', slug: value, content: [] } })))
+    expect(await slug('en/about')).toEqual([{ path: 'data.slug', message: '"en" is the address of a language of the site' }])
+    expect(await slug('de')).toEqual([{ path: 'data.slug', message: '"de" is the address of a language of the site' }])
+    await createEntry(admin(), 'pages', { data: { title: 'English', slug: 'english', content: [] } })
+
+    const template = (itemPath: string) => createEntry(admin(), 'pages', { data: { title: 'Bericht', slug: `t-${itemPath.replace('/', '-')}`, templateFor: 'posts', itemPath, content: [] } })
+    expect(await expectIssues(template('en'))).toEqual([{ path: 'data.itemPath', message: '"en" is the address of a language of the site' }])
+    expect(await expectIssues(template('preview/x'))).toEqual([{ path: 'data.itemPath', message: '"preview" is used by the site itself' }])
+    await template('nieuws')
+
+    // Item paths may not contain one another, by whole segments.
+    expect(itemPathsOverlap('news', 'news/archive')).toBe(true)
+    expect(itemPathsOverlap('news/archive', 'news')).toBe(true)
+    expect(itemPathsOverlap('news', 'news')).toBe(true)
+    expect(itemPathsOverlap('news', 'newsletter')).toBe(false)
+    expect(itemPathsOverlap('news/a', 'news/b')).toBe(false)
   })
 
   it('previews the theme on the home page, or the latest page', async () => {
