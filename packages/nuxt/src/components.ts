@@ -22,7 +22,7 @@ function renderBlock(block: RenderBlock, context: HtmlContext, components: Shade
   const Own = components?.[block.type]
   let content: VNodeChild
   if (Own) {
-    content = h(Own, { block, context }, { default: children })
+    content = h(Own, { key: block.id, block, context }, { default: children })
   } else if (block.type === '#template') {
     content = children()
   } else {
@@ -31,8 +31,8 @@ function renderBlock(block: RenderBlock, context: HtmlContext, components: Shade
       // A section's image goes first, its children in its inner element (the markup of SHADE's Astro components).
       const background = layout.background ? [h('div', { class: 'shade-section__background', innerHTML: layout.background })] : []
       content = layout.html !== undefined
-        ? h(layout.tag, { ...layout.attrs, innerHTML: layout.html })
-        : h(layout.tag, layout.attrs, [...background, ...(layout.inner ? [h(layout.inner.tag, layout.inner.attrs, children())] : children())])
+        ? h(layout.tag, { key: block.id, ...layout.attrs, innerHTML: layout.html })
+        : h(layout.tag, { key: block.id, ...layout.attrs }, [...background, ...(layout.inner ? [h(layout.inner.tag, layout.inner.attrs, children())] : children())])
     } else {
       const html = blockHtml(block, context)
       if (html === null) return null
@@ -90,6 +90,11 @@ export const ShadePreview = defineComponent({
     site: { type: Object as PropType<Site>, required: true },
     /** The CMS's origin, the only one allowed to talk to the preview. */
     cmsOrigin: { type: String, required: true },
+    /** The layout editor's unsaved header or footer: the site renders its own header and footer, so it shows them. */
+    onLayout: { type: Function as PropType<(layout: { navigation?: unknown, footer?: unknown }, token: string | null) => Promise<void> | void>, default: undefined },
+    data: blocksProps.data,
+    alternates: blocksProps.alternates,
+    icon: blocksProps.icon,
     components: { type: Object as PropType<ShadeComponents>, default: undefined }
   },
   setup(props) {
@@ -105,10 +110,11 @@ export const ShadePreview = defineComponent({
           media.value = { ...media.value, ...added }
           // Let Vue render before the bridge redraws its outlines.
           await nextTick()
-        }
+        },
+        ...(props.onLayout ? { onLayout: props.onLayout } : {})
       }).stop
     })
     onBeforeUnmount(() => stop())
-    return () => h(ShadeBlocks, { page: props.page, site: props.site, blocks: content.value ?? props.page.content, media: media.value, preview: true, ...(props.components ? { components: props.components } : {}) })
+    return () => h(ShadeBlocks, { page: props.page, site: props.site, blocks: content.value ?? props.page.content, media: media.value, preview: true, data: props.data, alternates: props.alternates, icon: props.icon, ...(props.components ? { components: props.components } : {}) })
   }
 })

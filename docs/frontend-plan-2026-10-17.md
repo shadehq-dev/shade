@@ -304,6 +304,8 @@ Shared pieces first, so the screens then use them instead of each building their
     - **Nuxt:** stable vnode keys.
     - **`ShadePreview` in all three:** passes `onLayout`.
     - **Guide:** the frameworks guide documents including `blocks.css` and the theme CSS in Next and SvelteKit.
+
+    **Done.** The previews also pass on `data`, `alternates` and `icon` (from step 11).
 14. **Plugins' site components:**
     - **Booking:**
       - a live region only for the status message, not the whole list of times;
