@@ -33,5 +33,16 @@ export function shortKeyProblem(what: string, key: string): string | null {
   return isShortKey(key) ? null : `${what} "${key}" must be a short key (lowercase letters, digits and dashes), without the plugin's name`
 }
 
+/**
+ * Keys a plugin declares twice, as problems (`block type "x" is declared twice`): the registries refuse a repeat, and
+ * finding it while validating keeps a load all or nothing.
+ */
+export function repeatProblems(what: string, keys: readonly string[]): string[] {
+  const seen = new Set<string>()
+  const twice = new Set<string>()
+  for (const key of keys) (seen.has(key) ? twice : seen).add(key)
+  return [...twice].map(key => `${what} "${key}" is declared twice`)
+}
+
 /** The registered name of a short key: `<plugin>.<key>`. */
 export const pluginKey = (plugin: string, key: string): string => `${plugin}.${key}`

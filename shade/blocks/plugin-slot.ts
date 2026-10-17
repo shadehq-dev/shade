@@ -1,4 +1,4 @@
-import { namespaceProblem } from '../platform/plugins/names'
+import { namespaceProblem, repeatProblems } from '../platform/plugins/names'
 import { registerPluginSlot } from '../platform/plugins/slots'
 import type { BlockDefinition } from './define'
 import { getBlock, registerBlock, setRuntimeBlocks, unregisterBlock } from './registry'
@@ -26,6 +26,7 @@ registerPluginSlot({
       // Uploaded plugins (decision 0040): no components of their own.
       if (plugin.sandbox && !block.template) problems.push(`block "${block.type}" must be built from existing blocks`)
     }
+    problems.push(...repeatProblems('block type', (plugin.blocks?.definitions ?? []).map(block => block.type)))
   },
   // A type registered through this slot earlier is the catalog loading again, not a clash.
   conflicts: plugin => (plugin.blocks?.definitions ?? []).filter(block => getBlock(block.type) && !registered.includes(block.type)).map(block => `block type "${block.type}" is already registered`),

@@ -9,7 +9,7 @@ import { serve, type ServerType } from '@hono/node-server'
 import type { BridgeContext, SandboxCaller, SandboxRouteRequest } from '@shadecms/shade/core'
 import type { SandboxHook } from '@shadecms/shade/schema'
 import { createBridge } from './bridge'
-import { GATE_SOURCE, SHADE_MODULE_SOURCE } from './workers'
+import { GATE_SOURCE, INBOUND_SOURCE, SHADE_MODULE_SOURCE } from './workers'
 
 /*
  * The sandbox for uploaded plugins (decisions 0034, 0040): one workerd child process per plugin that is on, its worker
@@ -85,6 +85,8 @@ interface Running {
   code: string
   port: number
   token: string
+  /** What the inbound worker asks of every request to the plugin. */
+  inbound: string
   process: ChildProcess
   dir: string
   samples: { at: number, cpuMs: number }[]
@@ -105,19 +107,20 @@ async function freePort(): Promise<number> {
 }
 
 /**
- * workerd's configuration (Cap'n Proto text) for one plugin: its worker, its gate and its socket; the bridge outside.
- * `memoryMb` caps the V8 heap of the process.
+ * workerd's configuration (Cap'n Proto text) for one plugin: its worker, its gate, its socket behind the inbound
+ * worker; the bridge outside. `memoryMb` caps the V8 heap of the process.
  */
-export function configOf(bridgePort: number, plugin: { name: string, port: number, token: string }, compatibilityDate: string, memoryMb: number): string {
+export function configOf(bridgePort: number, plugin: { name: string, port: number, token: string, inbound: string }, compatibilityDate: string, memoryMb: number): string {
   return `using Workerd = import "/workerd/workerd.capnp";
 const config :Workerd.Config = (
   services = [
     (name = "plugin", worker = .plugin),
     (name = "gate", worker = .gate),
+    (name = "inbound", worker = .inbound),
     (name = "bridge", external = (address = "127.0.0.1:${bridgePort}", http = ())),
   ],
   sockets = [
-    (name = "${plugin.name}", address = "127.0.0.1:${plugin.port}", http = (), service = "plugin"),
+    (name = "${plugin.name}", address = "127.0.0.1:${plugin.port}", http = (), service = "inbound"),
   ],
   v8Flags = [ "--max-old-space-size=${Math.max(16, Math.floor(memoryMb))}" ],
 );
@@ -135,6 +138,11 @@ const gate :Workerd.Worker = (
   compatibilityDate = "${compatibilityDate}",
   bindings = [ (name = "BRIDGE", service = "bridge"), (name = "TOKEN", text = "${plugin.token}") ],
   globalOutbound = "bridge",
+);
+const inbound :Workerd.Worker = (
+  modules = [ (name = "inbound.js", esModule = embed "inbound.js") ],
+  compatibilityDate = "${compatibilityDate}",
+  bindings = [ (name = "PLUGIN", service = "plugin"), (name = "SECRET", text = "${plugin.inbound}") ],
 );
 `
 }
@@ -226,10 +234,12 @@ export class SandboxHost implements SandboxCaller {
     const dir = mkdtempSync(join(tmpdir(), `shade-sandbox-${plugin.name}-`))
     const port = await freePort()
     const token = randomBytes(24).toString('base64url')
+    const inbound = randomBytes(24).toString('base64url')
     writeFileSync(join(dir, 'plugin.js'), plugin.code)
     writeFileSync(join(dir, 'gate.js'), GATE_SOURCE)
+    writeFileSync(join(dir, 'inbound.js'), INBOUND_SOURCE)
     writeFileSync(join(dir, 'shade.js'), SHADE_MODULE_SOURCE)
-    writeFileSync(join(dir, 'config.capnp'), configOf(this.bridgePort, { name: plugin.name, port, token }, workerd.compatibilityDate, this.limits.memoryMb))
+    writeFileSync(join(dir, 'config.capnp'), configOf(this.bridgePort, { name: plugin.name, port, token, inbound }, workerd.compatibilityDate, this.limits.memoryMb))
 
     const child = spawn(workerd.default, ['serve', join(dir, 'config.capnp')], { stdio: ['ignore', 'pipe', 'pipe'], env: sandboxEnv(process.env) })
     const log = (chunk: Buffer) => {
@@ -237,7 +247,7 @@ export class SandboxHost implements SandboxCaller {
     }
     child.stdout?.on('data', log)
     child.stderr?.on('data', log)
-    const running: Running = { name: plugin.name, code: plugin.code, port, token, process: child, dir, samples: [] }
+    const running: Running = { name: plugin.name, code: plugin.code, port, token, inbound, process: child, dir, samples: [] }
     child.on('exit', (code) => {
       if (this.running.get(plugin.name) === running) {
         console.error(`[sandbox] the ${plugin.name} plugin stopped (${code}); it is unavailable until the next change`)
@@ -253,7 +263,7 @@ export class SandboxHost implements SandboxCaller {
     const deadline = Date.now() + START_TIMEOUT_MS
     for (;;) {
       try {
-        await fetch(`http://127.0.0.1:${running.port}/__shade/ready`, { signal: AbortSignal.timeout(1000) })
+        await fetch(`http://127.0.0.1:${running.port}/__shade/ready`, { headers: { 'x-shade-inbound': running.inbound }, signal: AbortSignal.timeout(1000) })
         return
       } catch {
         if (this.running.get(running.name) !== running || Date.now() > deadline) throw new Error(`[sandbox] the ${running.name} plugin did not start`)
@@ -331,20 +341,23 @@ export class SandboxHost implements SandboxCaller {
     this.bridge = undefined
   }
 
-  private portOf(plugin: string): number | null {
-    return this.running.get(plugin)?.port ?? null
+  /** Where a running plugin answers, and the secret its inbound worker asks for. */
+  private addressOf(plugin: string): { port: number, inbound: string } | null {
+    const running = this.running.get(plugin)
+    return running ? { port: running.port, inbound: running.inbound } : null
   }
 
   async route(plugin: string, request: SandboxRouteRequest): Promise<Response> {
-    const port = this.portOf(plugin)
-    if (!port) return Response.json({ error: { code: 'NOT_FOUND', message: 'The plugin is not running' } }, { status: 503 })
+    const address = this.addressOf(plugin)
+    if (!address) return Response.json({ error: { code: 'NOT_FOUND', message: 'The plugin is not running' } }, { status: 503 })
     const query = new URLSearchParams()
     for (const [key, value] of Object.entries(request.query)) for (const one of [value].flat()) query.append(key, one)
     const headers = new Headers()
     for (const [name, value] of Object.entries(request.headers)) if (value) headers.set(name, value)
     if (request.actor) headers.set('x-shade-actor', JSON.stringify(request.actor))
+    headers.set('x-shade-inbound', address.inbound)
     try {
-      return await fetch(`http://127.0.0.1:${port}${request.path}${query.size ? `?${query}` : ''}`, {
+      return await fetch(`http://127.0.0.1:${address.port}${request.path}${query.size ? `?${query}` : ''}`, {
         method: request.method,
         headers,
         ...(request.body !== undefined && request.method !== 'GET' ? { body: request.body } : {}),
@@ -357,11 +370,11 @@ export class SandboxHost implements SandboxCaller {
   }
 
   async hook(plugin: string, hook: SandboxHook, payload: unknown): Promise<void> {
-    const port = this.portOf(plugin)
-    if (!port) return
-    const answer = await fetch(`http://127.0.0.1:${port}/__shade/hooks/${hook}`, {
+    const address = this.addressOf(plugin)
+    if (!address) return
+    const answer = await fetch(`http://127.0.0.1:${address.port}/__shade/hooks/${hook}`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', 'x-shade-inbound': address.inbound },
       body: JSON.stringify(payload),
       signal: AbortSignal.timeout(CALL_TIMEOUT_MS)
     })

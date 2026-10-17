@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { isAvailable, pluginOf, setPluginSwitch } from './switch'
+import { isAvailable, isPluginOn, pluginOf, setPluginSwitch } from './switch'
 
 describe('pluginOf (architecture review, bug 4)', () => {
   afterEach(() => setPluginSwitch([], []))
@@ -13,5 +13,22 @@ describe('pluginOf (architecture review, bug 4)', () => {
     expect(isAvailable('shop-extra-items')).toBe(true)
     expect(isAvailable('shop-items')).toBe(false)
     expect(pluginOf('posts')).toBeUndefined()
+  })
+})
+
+describe('isPluginOn (second architecture review)', () => {
+  afterEach(() => setPluginSwitch([], []))
+
+  it('is on for known plugins that are on, and off for names the catalog does not know', () => {
+    // Not set (tests, scripts): nothing is off.
+    expect(isPluginOn('anything')).toBe(true)
+    setPluginSwitch(['shop', 'blog'], ['shop'])
+    expect(isPluginOn('shop')).toBe(true)
+    expect(isPluginOn('blog')).toBe(false)
+    // A plugin that failed to load, or was removed: nothing of it stays reachable.
+    expect(isPluginOn('ghost')).toBe(false)
+    // No names: the switch is reset.
+    setPluginSwitch([], [])
+    expect(isPluginOn('ghost')).toBe(true)
   })
 })

@@ -1,4 +1,4 @@
-import { namespaceProblem } from '../../../platform/plugins/names'
+import { namespaceProblem, repeatProblems } from '../../../platform/plugins/names'
 import { registerPluginSlot } from '../../../platform/plugins/slots'
 import { hasDataSource, registerDataSource, unregisterDataSource, type DataSource } from './sources'
 
@@ -20,6 +20,7 @@ registerPluginSlot({
       const problem = namespaceProblem(plugin.name, 'data source', source.name, 'dot')
       if (problem) problems.push(problem)
     }
+    problems.push(...repeatProblems('data source', (plugin.dataSources ?? []).map(source => source.name)))
   },
   // A name registered through this slot earlier is the catalog loading again, not a clash.
   conflicts: plugin => (plugin.dataSources ?? []).filter(source => hasDataSource(source.name) && !registered.includes(source.name)).map(source => `data source "${source.name}" is already registered`),

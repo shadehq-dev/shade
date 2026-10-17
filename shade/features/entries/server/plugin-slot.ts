@@ -1,4 +1,4 @@
-import { namespaceProblem } from '../../../platform/plugins/names'
+import { namespaceProblem, repeatProblems } from '../../../platform/plugins/names'
 import { registerPluginSlot } from '../../../platform/plugins/slots'
 import type { CollectionConfig } from '../shared'
 import { contentModelProblems, registerContentModel } from './content-model'
@@ -33,6 +33,12 @@ registerPluginSlot({
       const problem = namespaceProblem(plugin.name, 'collection', collection.slug, 'dash')
       if (problem) problems.push(problem)
       if (!plugin.db?.collectionTables?.[collection.slug]) problems.push(`collection "${collection.slug}" has no tables: run shade-plugin collections and its db:generate, and declare db.collectionTables`)
+    }
+    problems.push(...repeatProblems('collection', (plugin.collections ?? []).map(collection => collection.slug)))
+    // Tables only for the plugin's own collections: registering another's would throw halfway through a load.
+    for (const slug of Object.keys(plugin.db?.collectionTables ?? {})) {
+      const problem = namespaceProblem(plugin.name, 'collection table', slug, 'dash')
+      if (problem) problems.push(problem)
     }
   },
   // The content model as a whole: built-in and plugins' collections that refer to each other and to blocks.

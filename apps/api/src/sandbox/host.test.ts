@@ -111,6 +111,15 @@ describe.skipIf(!TEST_DATABASE_URL)('the sandbox', () => {
     expect(seen).toEqual(['https://api.example.test/ok'])
   })
 
+  it('answers only SHADE: another process on the server gets 403 from the plugin\'s port', async () => {
+    const { port } = (host as unknown as { running: Map<string, { port: number }> }).running.get('counter')!
+    const forged = await fetch(`http://127.0.0.1:${port}/count`, { headers: { 'x-shade-actor': JSON.stringify({ id: 'u1', role: 'admin' }) } })
+    expect(forged.status).toBe(403)
+    expect((await fetch(`http://127.0.0.1:${port}/count`, { headers: { 'x-shade-inbound': 'a guess' } })).status).toBe(403)
+    // SHADE's own calls still arrive, without the secret.
+    expect(await (await call('/count')).json()).toMatchObject({ actor: null })
+  })
+
   it('passes hooks to the plugin', async () => {
     await host.hook('counter', 'onPublish', { pageId: 'p1', slug: 'about' })
     const heard = (await test.db.select().from(tables.uploadedPluginData)).find(row => row.key === 'heard')
@@ -153,7 +162,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the sandbox', () => {
 
 describe('sandbox limits (decision 0040)', () => {
   it('caps the V8 heap of each plugin process', () => {
-    expect(configOf(4000, { name: 'counter', port: 5000, token: 't' }, '2026-10-14', 128)).toContain('v8Flags = [ "--max-old-space-size=128" ]')
+    expect(configOf(4000, { name: 'counter', port: 5000, token: 't', inbound: 'i' }, '2026-10-14', 128)).toContain('v8Flags = [ "--max-old-space-size=128" ]')
   })
 
   it('averages CPU over the window and checks resident memory at once', () => {

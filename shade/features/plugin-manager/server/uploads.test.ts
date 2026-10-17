@@ -263,6 +263,12 @@ describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
     await installPluginFile(as(), { file: file(), confirmName: 'weather' })
     const same = await checkPluginFile(as(), file({ version: '1.0.1' }))
     expect(same).toMatchObject({ installed: { version: '1.0.0' }, asksForMore: false })
+    // A new route, a route made public or a new hook is more the plugin can do (second architecture review).
+    const limit = { limit: 60, windowMs: 60_000 }
+    const routes = [{ method: 'GET', path: '/forecast', auth: 'public', rateLimit: limit }]
+    expect(await checkPluginFile(as(), file({ routes: [...routes, { method: 'POST', path: '/reset', auth: 'public', rateLimit: limit }] }))).toMatchObject({ asksForMore: true })
+    expect(await checkPluginFile(as(), file({ hooks: ['onPublish', 'onUnpublish'] }))).toMatchObject({ asksForMore: true })
+    expect(await checkPluginFile(as(), file({ routes, hooks: [] }))).toMatchObject({ asksForMore: false })
     const more = await checkPluginFile(as(), file({ version: '2.0.0', capabilities: ['network:request', 'content:read'] }))
     expect(more).toMatchObject({ asksForMore: true, capabilities: ['content:read', 'network:request'] })
     await installPluginFile(as(), { file: file({ version: '2.0.0', capabilities: ['network:request', 'content:read'] }), confirmName: 'weather' })

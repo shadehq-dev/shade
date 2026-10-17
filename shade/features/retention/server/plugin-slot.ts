@@ -1,4 +1,4 @@
-import { pluginKey, shortKeyProblem } from '../../../platform/plugins/names'
+import { pluginKey, repeatProblems, shortKeyProblem } from '../../../platform/plugins/names'
 import { registerPluginSlot } from '../../../platform/plugins/slots'
 import { registerRetention, unregisterRetention, type RetentionTarget } from './retention'
 
@@ -25,6 +25,7 @@ registerPluginSlot({
       if (problem) problems.push(problem)
       if (target.defaultDays < target.minDays) problems.push(`retention kind "${target.key}": its default is below its minimum`)
     }
+    problems.push(...repeatProblems('retention kind', (plugin.retention ?? []).map(target => target.key)))
   },
   reset: () => {
     for (const key of registered) unregisterRetention(key)
