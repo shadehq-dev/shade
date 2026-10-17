@@ -17,7 +17,8 @@ import { credential, setPasswordOf } from './passwords'
 import { getCollection } from '../../entries/shared'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
 import './kept-data'
-import { apiTokens, authAccounts, authSessions, authTwoFactors, customRoles, users as usersTable } from './users.sql'
+import { apiTokens, authAccounts, authSessions, authTwoFactors } from './users.sql'
+import { customRoles, users as usersTable } from '../../../platform/identity/identity.sql'
 
 /** API tokens record `last_used_at` at most this often. */
 const TOKEN_TOUCH_INTERVAL_MS = 60_000

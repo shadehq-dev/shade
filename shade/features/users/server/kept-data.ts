@@ -4,7 +4,8 @@ import { setEditorLanguages } from '../../email/server'
 import { registerPersonalData } from '../../privacy/server'
 import { registerRetention } from '../../retention/server'
 import { auditLog } from '../../audit/server'
-import { apiTokens, authSessions, authVerifications, users as usersTable } from './users.sql'
+import { apiTokens, authSessions, authVerifications } from './users.sql'
+import { users as usersTable } from '../../../platform/identity/identity.sql'
 
 /*
  * What users keep about editors, and for how long (decisions 0019, 0026): their accounts, what they did (the audit

@@ -48,6 +48,9 @@ Done: layer lines 39 to 29, and front-door lines 48 to 41 with them.
 
 ### 2. Identity in platform (2 lines, about half a day)
 
+Done: in `platform/identity/identity.sql.ts`, without a migration (`drizzle-kit generate` finds no change).
+Layer lines 29 to 27, front-door lines 41 to 39.
+
 - The `users` table and the `role` and `via` enums (and `custom_roles`, if `users` refers to it) move from
   `users/server/users.sql.ts` to `platform/db/identity.sql.ts`. Sign-in tables (`auth_*`), tokens and all user
   management stay in `users`.

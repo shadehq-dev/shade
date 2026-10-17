@@ -23,6 +23,13 @@ export const RoleKey = z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/, 'Use 
 export const TokenGrants = z.record(z.string().regex(/^[a-z][a-z0-9-]*$/).max(100), z.enum(['read', 'write']))
 export type TokenGrants = z.infer<typeof TokenGrants>
 
+/** A user as other parts show them (the audit screen's people): who, not what they may do. */
+export interface UserSummary {
+  id: string
+  name: string
+  email: string
+}
+
 /** The authenticated principal performing a call. Carried in `ServiceContext.actor`. */
 export const Actor = z.object({
   id: Id,

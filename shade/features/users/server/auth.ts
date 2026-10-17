@@ -8,7 +8,8 @@ import type { Database } from '../../../platform/db'
 import { recordAudit } from '../../audit/server'
 import { createVault } from '../../../platform/vault'
 import { hashPassword, verifyPassword } from './crypto'
-import { authAccounts, authPasskeys, authSessions, authTwoFactors, authVerifications, users } from './users.sql'
+import { authAccounts, authPasskeys, authSessions, authTwoFactors, authVerifications } from './users.sql'
+import { users } from '../../../platform/identity/identity.sql'
 import { INTERNAL_NETWORKS } from '../../../platform/internal-networks'
 
 /** How long an editor's session lasts without activity. */

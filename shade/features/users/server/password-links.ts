@@ -10,7 +10,8 @@ import { readSiteSettings } from '../../settings/server'
 import { ConfirmEmailChangeInput, ForgotPasswordInput, RequestEmailChangeInput, ResetPasswordInput } from '../shared/auth'
 import { verifyPassword } from './crypto'
 import { setPasswordOf } from './passwords'
-import { authAccounts, authVerifications, users as usersTable } from './users.sql'
+import { authAccounts, authVerifications } from './users.sql'
+import { users as usersTable } from '../../../platform/identity/identity.sql'
 
 /*
  * Links for editors. Password links (known issue 3.5): "forgot your password" and invitations. Both email a one-time link to
