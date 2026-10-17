@@ -6,6 +6,7 @@ import { ContentSources } from '../../../platform/content-sources'
 import { FooterContent, NavigationContent } from '../../layout/shared'
 import { PublicMedia } from '../../media/shared'
 import { PublicSettings, ThemeTokens } from '../../settings/shared'
+import { PublicPageSummary } from '../../paths/shared'
 
 /*
  * Shapes of the public read API (`/api/v1/content/*`), consumed by @shadecms/sdk and the Astro site.
@@ -26,22 +27,6 @@ export const PublicSeo = z.object({
   canonical: z.url()
 })
 export type PublicSeo = z.infer<typeof PublicSeo>
-
-/** One published page in one of the site's visible languages (a page in three languages is three summaries). */
-export const PublicPageSummary = z.object({
-  id: Id,
-  /** Language code. */
-  locale: z.string(),
-  /** The slug in that language (the default language's slug when it was not translated). */
-  slug: Slug,
-  /** Site path: `/about` in the default language, `/en/about` in others; `/` and `/en` for the home page. */
-  path: z.string(),
-  title: z.string(),
-  noindex: z.boolean(),
-  publishedAt: Timestamp,
-  updatedAt: Timestamp
-})
-export type PublicPageSummary = z.infer<typeof PublicPageSummary>
 
 export const PublicPage = z.object({
   id: Id,
@@ -67,7 +52,7 @@ export const PublicPage = z.object({
 })
 export type PublicPage = z.infer<typeof PublicPage>
 
-export { PublicSettings }
+export { PublicPageSummary, PublicSettings }
 
 /** Everything the site layout needs, fetched once per build. */
 export const PublicSiteData = z.object({

@@ -69,6 +69,10 @@ its folder would have put it out of step with itself; the layer's name lives onl
 
 ### 4. paths (1 line, about half a day)
 
+Done: `features/paths`, with `PublicPageSummary` in its shared half. The address sources stay registered by
+publishing's read model, so publishing's front door keeps giving `publicAddresses` (redirects use it there); the
+item-page test stays in publishing, since it tests the read model. Layer lines 27 to 26, front-door lines 39 to 38.
+
 - New content part `features/paths`: `addresses.ts` and `items.ts` from publishing (`languagesOf`, `pathOf`, the
   address-source registry, `publicAddresses`, `itemTemplates`, `itemPathsOf`). Uses entries and settings.
 - The two `Languages` types become one: publishing's `{ default, visible }` is renamed `PublicLanguages` (it is the

@@ -17,13 +17,12 @@ import { settingsIn, type SiteSettings } from '../../settings/shared'
 import { getTheme, publicLanguage, readClientCss, readSiteSettings } from '../../settings/server'
 import { getPublicMedia, publicMediaById, media as mediaTable } from '../../media/server'
 import type { PreviewLink, PublicPage, PublicPageSummary, PublicSiteData } from '../shared/public'
-import { hasAddresses, languagesOf, pathOf, publicAddresses, registerAddressSource, type Languages, type PublicAddress } from './addresses'
-import { itemTemplates, type ItemTemplate } from './items'
+import { hasAddresses, itemTemplates, languagesOf, pathOf, publicAddresses, registerAddressSource, type ItemTemplate, type PublicAddress, type PublicLanguages } from '../../paths/server'
 import { publicConsentCategories } from '../../consent/server/consent'
 import { pluginContentSources, pluginsOn } from '../../../platform/plugins/loader'
 import { signPreviewToken, verifyPreviewToken } from './preview'
 
-export { pathOf } from './addresses'
+export { pathOf } from '../../paths/server'
 
 /*
  * Read models for the public API (the site build and /preview). Callers are API tokens with the `read` scope,
@@ -40,7 +39,7 @@ type Seo = { title?: string | null, description?: string | null, image?: { media
 
 /** Published pages and their slug and path in every public language. Item templates are not pages there. */
 interface PathIndex {
-  languages: Languages
+  languages: PublicLanguages
   /** Item templates by collection (decision 0013). */
   templates: Map<string, ItemTemplate>
   pages: Map<string, { versionId: string, noindex: boolean, publishedAt: Date, updatedAt: Date, titles: Record<string, string>, slugs: Record<string, string> }>
@@ -48,7 +47,7 @@ interface PathIndex {
   bySlug: Map<string, Map<string, string>>
 }
 
-async function pathIndex(db: DbOrTx, languages: Languages): Promise<PathIndex> {
+async function pathIndex(db: DbOrTx, languages: PublicLanguages): Promise<PathIndex> {
   const published = await db
     .select({ id: pagesTable.id, publishedAt: pagesTable.publishedAt, versionId: pagesVersions.id, slug: pagesVersions.slug, title: pagesVersions.title, noindex: pagesVersions.seoNoindex, versionCreatedAt: pagesVersions.versionCreatedAt, templateFor: pagesVersions.templateFor })
     .from(pagesTable)
@@ -97,7 +96,7 @@ function pathIn(index: PathIndex, pageId: string, locale: string): string | unde
 }
 
 /** A public language: the default when missing; NOT_FOUND for hidden or unknown codes. */
-function publicLocale(languages: Languages, locale: string | undefined): string {
+function publicLocale(languages: PublicLanguages, locale: string | undefined): string {
   if (!locale || locale === languages.default) return languages.default
   if (!languages.visible.includes(locale)) throw notFound(`The site has no language "${locale}"`)
   return locale
@@ -255,7 +254,7 @@ registerAddressSource({
 // ─── item pages (decision 0013) ──────────────────────────────────────────────────────────────────
 
 /** Every published item of a collection in a language (the read API's own listing, 100 at a time). */
-async function allItems(ctx: ServiceContext, collection: string, locale: string, languages: Languages): Promise<PublicEntry[]> {
+async function allItems(ctx: ServiceContext, collection: string, locale: string, languages: PublicLanguages): Promise<PublicEntry[]> {
   const items: PublicEntry[] = []
   const other = locale === languages.default ? undefined : locale
   for (let page = 1; ; page++) {

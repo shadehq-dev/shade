@@ -2,7 +2,7 @@ import { and, asc, eq, inArray, isNotNull } from 'drizzle-orm'
 import type { DbOrTx } from '../../../platform/db'
 import { readSiteSettings } from '../../settings/server'
 import { isAvailable } from '../../../platform/plugins/switch'
-import { languagesOf, pathOf, type Languages } from './addresses'
+import { languagesOf, pathOf, type PublicLanguages } from './addresses'
 import { pages as pagesTable, pagesVersions, pagesVersionsLocales } from '../../entries/server'
 
 /*
@@ -21,7 +21,7 @@ export interface ItemTemplate {
 }
 
 /** Published item templates by collection. */
-export async function itemTemplates(db: DbOrTx, languages: Languages): Promise<Map<string, ItemTemplate>> {
+export async function itemTemplates(db: DbOrTx, languages: PublicLanguages): Promise<Map<string, ItemTemplate>> {
   const rows = await db
     .select({ id: pagesTable.id, versionId: pagesVersions.id, collection: pagesVersions.templateFor, base: pagesVersions.itemPath })
     .from(pagesTable)

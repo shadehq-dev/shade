@@ -1,6 +1,6 @@
 import type { ServiceContext } from '../../../platform/context'
 import type { SiteSettings } from '../../settings/shared'
-import type { PublicPageSummary } from '../shared/public'
+import type { PublicPageSummary } from '../shared'
 
 /*
  * Public addresses (decision 0048, cleanup step 4): the one place that says where entries live on the site. A
@@ -11,15 +11,15 @@ import type { PublicPageSummary } from '../shared/public'
  */
 
 /** The public languages: the default and the visible others. */
-export interface Languages { default: string, visible: string[] }
+export interface PublicLanguages { default: string, visible: string[] }
 
-export const languagesOf = (settings: SiteSettings): Languages => ({
+export const languagesOf = (settings: SiteSettings): PublicLanguages => ({
   default: settings.languages.default,
   visible: settings.languages.others.filter(other => other.visible).map(other => other.code)
 })
 
 /** Site path of a slug: `/about` in the default language, `/en/about` in others. */
-export function pathOf(languages: Languages, locale: string, slug: string): string {
+export function pathOf(languages: PublicLanguages, locale: string, slug: string): string {
   if (locale === languages.default) return slug ? `/${slug}` : '/'
   return slug ? `/${locale}/${slug}` : `/${locale}`
 }
@@ -36,7 +36,7 @@ export interface AddressSource {
   /** Whether it gives the entries of `collection` addresses. */
   covers: (collection: string) => boolean
   /** The addresses of every entry it covers, in every public language. Reads as the caller (`ctx`). */
-  list: (ctx: ServiceContext, languages: Languages) => Promise<PublicAddress[]>
+  list: (ctx: ServiceContext, languages: PublicLanguages) => Promise<PublicAddress[]>
 }
 
 const sources = new Map<string, AddressSource>()
@@ -55,7 +55,7 @@ export function hasAddresses(collection: string): boolean {
 }
 
 /** Every public address of every source, in every public language, sorted by path. */
-export async function publicAddresses(ctx: ServiceContext, languages: Languages): Promise<PublicAddress[]> {
+export async function publicAddresses(ctx: ServiceContext, languages: PublicLanguages): Promise<PublicAddress[]> {
   const taken = new Set<string>()
   const out: PublicAddress[] = []
   for (const source of sources.values()) {
