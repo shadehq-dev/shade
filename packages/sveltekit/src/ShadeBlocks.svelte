@@ -5,14 +5,14 @@
    * for any type it renders itself. Blocks that need data SHADE's Astro site resolves itself (forms, data blocks,
    * personal blocks, search) render nothing unless the site gives a component for them.
    */
-  import { prepareBlocks, type HtmlContext } from '@shadecms/client'
+  import { htmlContext, prepareBlocks, type HtmlContext } from '@shadecms/client'
   import ShadeBlock from './ShadeBlock.svelte'
   import type { ShadeBlocksProps } from './types'
 
-  let { page, site, blocks, media, preview = false, components }: ShadeBlocksProps = $props()
+  let { page, site, blocks, media, preview = false, data, alternates, icon, components }: ShadeBlocksProps = $props()
 
-  const context: HtmlContext = $derived({ media: { ...page.media, ...media }, links: { ...site.links, ...page.links }, locale: page.locale })
-  const prepared = $derived(prepareBlocks(blocks ?? page.content, { templates: site.blockTemplates, preview }))
+  const context: HtmlContext = $derived(htmlContext({ page, site, media, data, alternates, icon }))
+  const prepared = $derived(prepareBlocks(blocks ?? page.content, { templates: site.blockTemplates, preview, data }))
 </script>
 
 {#each prepared as block (block.id)}

@@ -1,5 +1,5 @@
-import { expandTemplate, type BlockTemplates } from '@shadecms/shade/blocks'
-import type { BlockNode } from '@shadecms/shade/schema'
+import { bindItem, expandTemplate, type BlockTemplates } from '@shadecms/shade/blocks'
+import type { BlockNode, DataResult } from '@shadecms/shade/schema'
 
 /*
  * What every framework's block renderer does the same way (decision 0042): fill in blocks built from existing blocks,
@@ -26,6 +26,8 @@ export interface PrepareOptions {
   templates?: BlockTemplates
   /** True on the preview route: blocks are marked for the editor. */
   preview?: boolean
+  /** The items of the page's data blocks by block id: a List block's children repeat for each (`#item` blocks). */
+  data?: Record<string, DataResult>
 }
 
 function prepare(nodes: readonly BlockNode[], options: PrepareOptions, mark: boolean): RenderBlock[] {
@@ -42,12 +44,17 @@ function prepare(nodes: readonly BlockNode[], options: PrepareOptions, mark: boo
         ...(mark ? { selectId: node.id } : {})
       }
     }
+    // A List: its blocks once per item of its source, with the item's values bound in (`#item` blocks, `<li>`).
+    const listItems = node.type === 'list' ? options.data?.[node.id]?.items ?? [] : null
+    const children = listItems
+      ? listItems.map((item, index) => ({ id: `${node.id}#${index}`, type: '#item', variant: undefined, props: {}, children: prepare(bindItem(node.children ?? [], item), options, false) }))
+      : prepare(node.children ?? [], options, mark)
     return {
       id: node.id,
       type: node.type,
       variant: node.variant,
       props: node.props,
-      children: prepare(node.children ?? [], options, mark),
+      children,
       ...(mark ? { selectId: node.id } : {})
     }
   })

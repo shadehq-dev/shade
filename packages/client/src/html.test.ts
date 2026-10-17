@@ -48,7 +48,7 @@ describe('content blocks as HTML (decision 0042)', () => {
     const faq = { headline: 'Vragen', intro: '', structuredData: false, items: [{ question: 'Wat kost het?', answer: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Weinig.' }] }] } }] }
     expect(blockHtml({ type: 'faq', variant: 'accordion', props: faq }, context)).toContain('<details class="shade-faq__item"><summary class="shade-faq__question">Wat kost het?</summary><div class="shade-faq__answer"><div class="shade-prose"><p>Weinig.</p></div></div></details>')
     expect(blockHtml({ type: 'faq', variant: 'list', props: faq }, context)).toContain('<div class="shade-faq__item"><dt class="shade-faq__question">Wat kost het?</dt>')
-    for (const type of ['form', 'cards', 'list', 'account', 'search', 'columns']) expect(blockHtml({ type, variant: undefined, props: {} }, context)).toBeNull()
+    for (const type of ['form', 'list', 'account', 'search', 'columns']) expect(blockHtml({ type, variant: undefined, props: {} }, context)).toBeNull()
   })
 
   it('gives the layout blocks as elements for the framework to fill', () => {
