@@ -22,27 +22,36 @@ const dutch = (context.locale ?? 'nl').startsWith('nl')
 </section>
 
 <script>
-  // Pagefind's UI ships with the index; load it once, then mount every search box on the page.
-  const boxes = document.querySelectorAll<HTMLElement>('[data-search]')
-  if (boxes.length) {
+  // Pagefind's UI ships with the index; load it once, then mount every search box on the page, and those the preview
+  // swaps in later (the `shade:content` event).
+  type PagefindUI = new (options: Record<string, unknown>) => unknown
+  let loading: Promise<PagefindUI> | null = null
+  const load = () => loading ??= new Promise<PagefindUI>((resolve) => {
     const style = document.createElement('link')
     style.rel = 'stylesheet'
     style.href = '/pagefind/pagefind-ui.css'
     document.head.append(style)
     const script = document.createElement('script')
     script.src = '/pagefind/pagefind-ui.js'
-    script.onload = () => {
-      const PagefindUI = (window as unknown as { PagefindUI: new (options: Record<string, unknown>) => unknown }).PagefindUI
-      for (const box of boxes) {
-        new PagefindUI({
-          element: `#${box.id}`,
-          showSubResults: true,
-          showImages: false,
-          resetStyles: false,
-          ...(box.dataset.placeholder ? { translations: { placeholder: box.dataset.placeholder } } : {})
-        })
-      }
-    }
+    script.onload = () => resolve((window as unknown as { PagefindUI: PagefindUI }).PagefindUI)
     document.head.append(script)
+  })
+  const mount = async () => {
+    const boxes = [...document.querySelectorAll<HTMLElement>('[data-search]:not([data-ready])')]
+    if (!boxes.length) return
+    const Pagefind = await load()
+    for (const box of boxes) {
+      if (box.dataset.ready !== undefined) continue
+      box.dataset.ready = ''
+      new Pagefind({
+        element: `#${box.id}`,
+        showSubResults: true,
+        showImages: false,
+        resetStyles: false,
+        ...(box.dataset.placeholder ? { translations: { placeholder: box.dataset.placeholder } } : {})
+      })
+    }
   }
+  void mount()
+  document.addEventListener('shade:content', () => void mount())
 </script>

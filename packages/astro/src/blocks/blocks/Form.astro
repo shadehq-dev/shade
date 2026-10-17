@@ -95,52 +95,58 @@ const autocomplete = { email: 'email', phone: 'tel' } as Record<string, string>
   const loadedAt = Date.now()
   const api = document.querySelector<HTMLMetaElement>('meta[name="shade-visitor-api"]')?.content ?? ''
 
-  for (const form of document.querySelectorAll<HTMLFormElement>('form[data-shade-form]')) {
-    const words = JSON.parse(form.dataset.words ?? '{}') as Record<string, string>
-    const status = form.querySelector<HTMLElement>('.shade-form__status')!
-    const button = form.querySelector<HTMLButtonElement>('button[type="submit"]')!
-    form.addEventListener('submit', async (event) => {
-      event.preventDefault()
-      if (!form.reportValidity()) return
-      const values: Record<string, string | boolean> = {}
-      for (const element of form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('[name]')) {
-        if (element.name === 'website' || element.name === 'consent') continue
-        values[element.name] = element.dataset.kind === 'checkbox' ? (element as HTMLInputElement).checked : element.value
-      }
-      button.disabled = true
-      status.dataset.state = ''
-      status.textContent = words.sending ?? ''
-      try {
-        const response = await fetch(`${api}/api/v1/visitor/forms/${form.dataset.shadeForm}/submit`, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({
-            values,
-            website: form.querySelector<HTMLInputElement>('[name="website"]')?.value ?? '',
-            elapsedMs: Date.now() - loadedAt,
-            ...(form.dataset.pageId ? { pageId: form.dataset.pageId } : {}),
-            // The consent the visitor ticked, as the text they saw: kept with the submission (known issue 2.8).
-            ...(() => {
-              const box = form.querySelector<HTMLInputElement>('input[name="consent"]')
-              const text = box?.checked ? form.querySelector(`label[for="${box.id}"]`)?.textContent?.trim() : ''
-              return text ? { consent: text } : {}
-            })()
-          })
-        })
-        if (response.ok) {
-          form.reset()
-          status.dataset.state = 'success'
-          status.textContent = form.dataset.success ?? ''
-        } else {
-          status.dataset.state = 'error'
-          status.textContent = (response.status === 429 ? words.tooMany : words.failed) ?? ''
+  // Every form on the page, once; again when the preview swaps new content in (the `shade:content` event).
+  const setUpForms = () => {
+    for (const form of document.querySelectorAll<HTMLFormElement>('form[data-shade-form]:not([data-ready])')) {
+      form.dataset.ready = ''
+      const words = JSON.parse(form.dataset.words ?? '{}') as Record<string, string>
+      const status = form.querySelector<HTMLElement>('.shade-form__status')!
+      const button = form.querySelector<HTMLButtonElement>('button[type="submit"]')!
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault()
+        if (!form.reportValidity()) return
+        const values: Record<string, string | boolean> = {}
+        for (const element of form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('[name]')) {
+          if (element.name === 'website' || element.name === 'consent') continue
+          values[element.name] = element.dataset.kind === 'checkbox' ? (element as HTMLInputElement).checked : element.value
         }
-      } catch {
-        status.dataset.state = 'error'
-        status.textContent = words.offline ?? ''
-      } finally {
-        button.disabled = false
-      }
-    })
+        button.disabled = true
+        status.dataset.state = ''
+        status.textContent = words.sending ?? ''
+        try {
+          const response = await fetch(`${api}/api/v1/visitor/forms/${form.dataset.shadeForm}/submit`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({
+              values,
+              website: form.querySelector<HTMLInputElement>('[name="website"]')?.value ?? '',
+              elapsedMs: Date.now() - loadedAt,
+              ...(form.dataset.pageId ? { pageId: form.dataset.pageId } : {}),
+              // The consent the visitor ticked, as the text they saw: kept with the submission (known issue 2.8).
+              ...(() => {
+                const box = form.querySelector<HTMLInputElement>('input[name="consent"]')
+                const text = box?.checked ? form.querySelector(`label[for="${box.id}"]`)?.textContent?.trim() : ''
+                return text ? { consent: text } : {}
+              })()
+            })
+          })
+          if (response.ok) {
+            form.reset()
+            status.dataset.state = 'success'
+            status.textContent = form.dataset.success ?? ''
+          } else {
+            status.dataset.state = 'error'
+            status.textContent = (response.status === 429 ? words.tooMany : words.failed) ?? ''
+          }
+        } catch {
+          status.dataset.state = 'error'
+          status.textContent = words.offline ?? ''
+        } finally {
+          button.disabled = false
+        }
+      })
+    }
   }
+  setUpForms()
+  document.addEventListener('shade:content', setUpForms)
 </script>

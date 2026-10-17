@@ -71,7 +71,7 @@ export const ShadeBlocks = defineComponent({
   props: blocksProps,
   setup(props) {
     return () => {
-      const context: HtmlContext = htmlContext({ page: props.page, site: props.site, media: props.media, data: props.data, alternates: props.alternates, icon: props.icon })
+      const context: HtmlContext = htmlContext({ page: { ...props.page, content: props.blocks ?? props.page.content }, site: props.site, media: props.media, data: props.data, alternates: props.alternates, icon: props.icon })
       return prepareBlocks(props.blocks ?? props.page.content, { templates: props.site.blockTemplates, preview: props.preview, data: props.data })
         .map(block => renderBlock(block, context, props.components))
     }

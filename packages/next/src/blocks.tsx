@@ -101,7 +101,7 @@ function renderBlock(block: RenderBlock, context: HtmlContext, components: Shade
  * personal blocks, search) render nothing unless the site gives a component for them. Works as a server component.
  */
 export function ShadeBlocks({ page, site, blocks, media, preview, data, alternates, icon, components }: ShadeBlocksProps): ReactNode {
-  const context: HtmlContext = htmlContext({ page, site, media, data, alternates, icon })
+  const context: HtmlContext = htmlContext({ page: { ...page, content: blocks ?? page.content }, site, media, data, alternates, icon })
   const prepared = prepareBlocks(blocks ?? page.content, { templates: site.blockTemplates, preview, data })
   return createElement(Fragment, null, ...prepared.map(block => renderBlock(block, context, components)))
 }

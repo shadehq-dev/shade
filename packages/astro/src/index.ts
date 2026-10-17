@@ -1,4 +1,4 @@
-import type { RenderContext } from '@shadecms/shade/blocks'
+import { mainHeadingBlock, type RenderContext } from '@shadecms/shade/blocks'
 import type { DataResult, PublicForm, PublicPage, PublicSiteData } from '@shadecms/shade/schema'
 
 /**
@@ -31,6 +31,8 @@ export function renderContext(page: PublicPage, site: PublicSiteData, options: R
     alternates: page.alternates,
     visitorAccounts: site.visitorAccounts,
     blockTemplates: site.blockTemplates,
-    accountPath: page.locale === site.settings.languages.default ? '/account' : `/${page.locale}/account`
+    accountPath: page.locale === site.settings.languages.default ? '/account' : `/${page.locale}/account`,
+    // One h1 per page: its first Hero's (none: the page gives one of its own).
+    headingBlockId: mainHeadingBlock(page.content ?? []) ?? ''
   }
 }
