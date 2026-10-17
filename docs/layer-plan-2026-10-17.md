@@ -17,11 +17,11 @@ front-door lines are a separate cleanup and not part of this plan.
 
 ```
 platform     kernel + identity (users table, roles, via, user summary)
-foundation   audit · settings · connections (was: services) · users · email · media · privacy · retention
+foundation   audit · settings · services · users · email · media · privacy · retention
              · consent (moved down) · references (new)
 content      fields · blocks · entries · data · pages · layout · forms · paths (new) · preview (new)
 publishing   publishing (workflow, delivery, frontends) · redirects · rendering (new)
-services     scheduling · payments · visitors · ai · plugin-manager
+capabilities scheduling · payments · visitors · ai · plugin-manager (the layer was: services)
 ```
 
 ## Steps
@@ -57,10 +57,15 @@ Layer lines 29 to 27, front-door lines 41 to 39.
 - A `UserSummary` type (id, name, email) in `platform/actor`, for the audit screen.
 - Audit then uses no users code: it is the true bottom of foundation.
 
-### 3. Rename the `services` part to `connections` (0 lines, an hour)
+### 3. Rename the services layer to `capabilities` (0 lines, an hour)
 
 The foundation part "the store of service settings and secrets" shares its name with the services layer, which makes
-the map read as if services were split from platform. Folder, map, imports and docs; nothing else changes.
+the map read as if services were split from platform.
+
+Done, differently than first planned: the layer is renamed, not the part. The part's code is all about services
+(`registerService`, `serviceStatus`, the `service_settings` table, decision 0012's foundation services), so renaming
+its folder would have put it out of step with itself; the layer's name lives only in the map and the docs. Its parts
+(payments, scheduling, visitor accounts, AI, the plugin manager) are abilities an instance switches on.
 
 ### 4. paths (1 line, about half a day)
 
