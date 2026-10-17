@@ -7,8 +7,9 @@ time or with one click."
 - **A release is a named list of pages and entries** ("Spring campaign"), each to be **published** or
   **unpublished**. Editors prepare the content as usual and add it to a release from the editor (**Add to
   release**) or remove it on the release's screen. A page or entry is in at most one open release.
-- **What goes live is the latest version at that moment**, as with scheduled publishing (0035): editing after adding
-  needs no second step.
+- **What goes live is the version saved when it was added** (amended October 2026, with 0035; first: the latest
+  version at that moment). Edits made after adding are not part of it: the release marks the item "edited since",
+  and adding it again takes the newer version.
 - **All or nothing.** Publishing a release publishes and unpublishes every item in one database transaction. When
   one item cannot go live (required fields empty, missing alt text, no permission, deleted), nothing goes live and
   the release lists which items failed and why. Deploys and plugin hooks run once, after the commit.
@@ -23,7 +24,6 @@ time or with one click."
 
 ## Not now
 - Reverting a whole release in one step (each page and entry keeps its history and can be rolled back).
-- Pinning a version per item (the latest version goes live).
 - Releases of media, the theme or settings.
 
 ## Consequences

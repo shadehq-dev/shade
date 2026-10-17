@@ -16,6 +16,8 @@ export const scheduledPublications = pgTable('scheduled_publications', {
   targetId: text('target_id').notNull(),
   /** `publish` or `unpublish`. */
   action: text('action').notNull(),
+  /** The version a publish puts live: the latest when it was scheduled (0035, amended). Null: unpublish, a release, or older rows (the latest then). */
+  versionId: text('version_id'),
   runAt: timestamp('run_at', { withTimezone: true }).notNull(),
   /** `pending`, `done`, `failed` or `canceled`. */
   status: text('status').notNull().default('pending'),

@@ -39,7 +39,7 @@ const userIdOf = (ctx: ServiceContext) => (ctx.actor && ctx.actor.id !== SYSTEM_
 const actionOn = (collection: string, verb: 'read' | 'publish') =>
   `collections.${collection}.${verb}` as Action
 
-interface ItemState { title: string, status: ReleaseItem['status'], hasUnpublishedChanges: boolean }
+interface ItemState { title: string, status: ReleaseItem['status'], hasUnpublishedChanges: boolean, latestVersionId: string | null, publishedVersionId: string | null }
 
 /** The item now. NOT_FOUND when it is gone; VALIDATION for a collection without drafts. */
 async function stateOf(ctx: ServiceContext, collection: string, id: string): Promise<ItemState> {
@@ -47,7 +47,13 @@ async function stateOf(ctx: ServiceContext, collection: string, id: string): Pro
   if (!config) throw notFound('Collection not found')
   if (config.drafts === false) throw validation('Entries of this collection are live when saved: they cannot be in a release')
   const entry = await getEntry(ctx, collection, id)
-  return { title: titleOf(resolveModel(collection), entry.data), status: entry.meta.status === 'published' ? 'published' : 'draft', hasUnpublishedChanges: entry.meta.hasUnpublishedChanges }
+  return {
+    title: titleOf(resolveModel(collection), entry.data),
+    status: entry.meta.status === 'published' ? 'published' : 'draft',
+    hasUnpublishedChanges: entry.meta.hasUnpublishedChanges,
+    latestVersionId: entry.meta.latestVersionId,
+    publishedVersionId: entry.meta.publishedVersionId
+  }
 }
 
 async function namesOf(ctx: ServiceContext, ids: readonly (string | null)[]): Promise<Map<string, string>> {
@@ -123,7 +129,7 @@ export async function getRelease(ctx: ServiceContext, id: string): Promise<Relea
     ...release!,
     items: await Promise.all(items.map(async (item): Promise<ReleaseItem> => {
       const state = await stateOf(ctx, item.collection, item.entryId)
-        .catch((): ItemState => ({ title: '', status: 'missing', hasUnpublishedChanges: false }))
+        .catch((): ItemState => ({ title: '', status: 'missing', hasUnpublishedChanges: false, latestVersionId: null, publishedVersionId: null }))
       return {
         id: item.id,
         collection: item.collection,
@@ -132,6 +138,8 @@ export async function getRelease(ctx: ServiceContext, id: string): Promise<Relea
         action: item.action as ReleaseItemAction,
         status: state.status,
         hasUnpublishedChanges: state.hasUnpublishedChanges,
+        versionId: item.versionId,
+        hasNewerEdits: !!item.versionId && state.status !== 'missing' && state.latestVersionId !== item.versionId,
         addedBy: person(names, item.addedBy),
         addedAt: item.addedAt.toISOString()
       }
@@ -200,6 +208,8 @@ export async function releaseOfItem(ctx: ServiceContext, query: z.input<typeof R
  * Adds a page or entry to an open release, to publish or unpublish it.
  * - Permission: `releases.manage` and reading the item. NOT_FOUND (release, item); VALIDATION for a collection
  *   without drafts; CONFLICT when the release is published or the item is already in an open release.
+ * - A publish keeps the latest version now: that is what goes live (decision 0038, amended October 2026); edits made
+ *   later are not part of it until the item is added again. VALIDATION when nothing was saved yet.
  * - Audit `releases.add`.
  */
 export async function addToRelease(ctx: ServiceContext, releaseId: string, input: z.input<typeof AddToReleaseInput>): Promise<ReleaseWithItems> {
@@ -211,8 +221,10 @@ export async function addToRelease(ctx: ServiceContext, releaseId: string, input
   const state = await stateOf(ctx, collection, id)
   const existing = await releaseOfItem(ctx, { collection, id })
   if (existing) throw conflict(`Already in the release "${existing.release.name}"`)
+  if (action === 'publish' && !state.latestVersionId) throw validation('Nothing to publish yet: save first')
+  const versionId = action === 'publish' ? state.latestVersionId : null
   await ctx.db.transaction(async (tx) => {
-    await tx.insert(releaseItems).values({ releaseId, collection, entryId: id, action, addedBy: userIdOf(ctx) })
+    await tx.insert(releaseItems).values({ releaseId, collection, entryId: id, action, versionId, addedBy: userIdOf(ctx) })
     await recordAudit(tx, ctx, { action: 'releases.add', targetType: collection, targetId: id, summary: `Added "${state.title}" to the release "${release.name}" (${action})`, meta: { releaseId, action } })
   })
   return getRelease(ctx, releaseId)
@@ -245,8 +257,10 @@ function reasonOf(error: unknown): string {
 async function runItem(ctx: ServiceContext, item: ItemRow, note: string): Promise<void> {
   const state = await stateOf(ctx, item.collection, item.entryId)
   if (item.action === 'publish') {
-    if (state.status === 'published' && !state.hasUnpublishedChanges) return
-    await publishEntry(ctx, item.collection, item.entryId, { note })
+    // The version kept when it was added; older rows have none: the latest then.
+    const version = item.versionId ?? state.latestVersionId
+    if (state.status === 'published' && state.publishedVersionId === version) return
+    await publishEntry(ctx, item.collection, item.entryId, { note, ...(item.versionId ? { versionId: item.versionId } : {}) })
     return
   }
   if (state.status !== 'published') return

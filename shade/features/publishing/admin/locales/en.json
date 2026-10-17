@@ -24,7 +24,7 @@
       "time": "Time",
       "timeZone": "In the site's time zone ({zone}).",
       "siteTimeZone": "In the site's time zone.",
-      "latest": "What is published is the latest version at that moment.",
+      "latest": "What is published is the version saved now; edits made later wait for a new schedule.",
       "submit": "Schedule",
       "scheduled": "Scheduled",
       "failed": "Could not schedule",
@@ -37,7 +37,8 @@
         "failed": "failed",
         "canceled": "canceled",
         "pending": "pending"
-      }
+      },
+      "newer": "Edited since: those edits are not included. Schedule again to include them."
     },
     "reviews": {
       "title": "Reviews",
@@ -120,7 +121,8 @@
       "memberPublish": "Its latest version is published when the release goes live.",
       "memberUnpublish": "It is taken off the site when the release goes live.",
       "openRelease": "Open the release",
-      "removeFromRelease": "Remove from release"
+      "removeFromRelease": "Remove from release",
+      "newer": "Edited since it was added: those edits are not included. Add it again to include them."
     },
     "frontends": {
       "title": "Other frontends",

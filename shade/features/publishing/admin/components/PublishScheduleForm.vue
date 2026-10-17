@@ -44,7 +44,10 @@ async function submit() {
     <ul v-if="schedules.pending.value.length" class="flex flex-col divide-y divide-default rounded-md ring ring-default" data-testid="publish-schedule-pending">
       <li v-for="item in schedules.pending.value" :key="item.id" class="flex items-center gap-2 px-3 py-2">
         <UIcon :name="item.action === 'publish' ? 'i-lucide-upload' : 'i-lucide-eye-off'" class="size-4 shrink-0 text-muted" />
-        <span class="flex-1">{{ label(item) }}</span>
+        <span class="flex-1">
+          {{ label(item) }}
+          <span v-if="item.hasNewerEdits" class="block text-xs text-warning" data-testid="publish-schedule-newer">{{ t('publishing.schedule.newer') }}</span>
+        </span>
         <UButton
           color="neutral"
           variant="ghost"

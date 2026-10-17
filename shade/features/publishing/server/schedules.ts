@@ -44,19 +44,23 @@ const where = (target: ScheduleTarget) => and(
 )
 
 /** Permission to publish it, and that it exists (entries: of a collection with drafts; releases: still open). */
-async function checkTarget(ctx: ServiceContext, target: ScheduleTarget, action: ScheduleAction): Promise<void> {
+/** Checks what is scheduled; returns the version a publish of a page or entry puts live (its latest now). */
+async function checkTarget(ctx: ServiceContext, target: ScheduleTarget, action: ScheduleAction): Promise<string | null> {
   if (target.type === 'release') {
     assertCan(ctx.actor, 'releases.manage')
     if (action !== 'publish') throw validation('A release can only be scheduled to publish')
     const release = await getRelease(ctx, target.id)
     if (release.status !== 'open') throw conflict('This release is already published')
-    return
+    return null
   }
   const collection = getCollection(target.collection)
   if (!collection) throw notFound('Collection not found')
   if (collection.drafts === false) throw validation('Entries of this collection are live when saved: there is nothing to schedule')
   assertCan(ctx.actor, actionFor(target, 'publish'))
-  await getEntry(ctx, target.collection, target.id)
+  const entry = await getEntry(ctx, target.collection, target.id)
+  if (action !== 'publish') return null
+  if (!entry.meta.latestVersionId) throw validation('Nothing to publish yet: save first')
+  return entry.meta.latestVersionId
 }
 
 async function namesOf(ctx: ServiceContext, rows: readonly Row[]): Promise<Map<string, string>> {
@@ -66,7 +70,8 @@ async function namesOf(ctx: ServiceContext, rows: readonly Row[]): Promise<Map<s
   return new Map(users.map(user => [user.id, user.name]))
 }
 
-function scheduleOf(row: Row, timeZone: string, names: ReadonlyMap<string, string>): Schedule {
+/** `latest`: the item's latest version now, when known (one item's list), to say whether it was edited since. */
+function scheduleOf(row: Row, timeZone: string, names: ReadonlyMap<string, string>, latest?: string | null): Schedule {
   return {
     id: row.id,
     target: targetOf(row),
@@ -77,7 +82,9 @@ function scheduleOf(row: Row, timeZone: string, names: ReadonlyMap<string, strin
     createdBy: row.createdBy ? { id: row.createdBy, name: names.get(row.createdBy) ?? '' } : null,
     createdAt: row.createdAt.toISOString(),
     ranAt: row.ranAt?.toISOString() ?? null,
-    error: row.error
+    error: row.error,
+    versionId: row.versionId,
+    hasNewerEdits: !!row.versionId && latest !== undefined && latest !== row.versionId
   }
 }
 
@@ -87,11 +94,13 @@ function scheduleOf(row: Row, timeZone: string, names: ReadonlyMap<string, strin
  *   NOT_FOUND when it does not exist; VALIDATION for a collection without drafts.
  * - The date and time are in the site's time zone; VALIDATION unless they lie in the future, at most a year ahead.
  * - Replaces a pending schedule of the same action for the same item (canceled, "Replaced").
+ * - A publish keeps the latest version now: that is what goes live (decision 0035, amended October 2026); edits
+ *   made later wait for a new schedule or a publish. VALIDATION when nothing was saved yet.
  * - Audit `publishing.schedule`.
  */
 export async function createSchedule(ctx: ServiceContext, input: z.input<typeof CreateScheduleInput>): Promise<Schedule> {
   const { target, action, date, time } = parseInput(CreateScheduleInput, input)
-  await checkTarget(ctx, target, action)
+  const versionId = await checkTarget(ctx, target, action)
   const { timeZone } = await readSiteSettings(ctx.db)
   const runAt = zonedInstant(date, time, timeZone)
   const now = Date.now()
@@ -107,6 +116,7 @@ export async function createSchedule(ctx: ServiceContext, input: z.input<typeof 
       collection: target.type === 'entry' ? target.collection : '',
       targetId: target.id,
       action,
+      versionId,
       runAt,
       createdBy: userIdOf(ctx)
     }).returning()
@@ -133,7 +143,8 @@ export async function listSchedules(ctx: ServiceContext, query: z.input<typeof S
   const { timeZone } = await readSiteSettings(ctx.db)
   const rows = [...pending, ...past]
   const names = await namesOf(ctx, rows)
-  return rows.map(row => scheduleOf(row, timeZone, names))
+  const latest = target.type === 'entry' ? await getEntry(ctx, target.collection, target.id).then(entry => entry.meta.latestVersionId, () => null) : undefined
+  return rows.map(row => scheduleOf(row, timeZone, names, row.status === 'pending' ? latest : undefined))
 }
 
 /** Everything pending, soonest first, as far as the user may read it. Any signed-in user. */
@@ -203,7 +214,8 @@ export async function runDueSchedules(ctx: ServiceContext, now = new Date()): Pr
         if (target.type === 'release') {
           await publishRelease(as, target.id, { note: NOTE })
         } else if (row.action === 'publish') {
-          await publishEntry(as, target.collection, target.id, { note: NOTE })
+          // The version kept when it was scheduled; older rows have none: the latest then.
+          await publishEntry(as, target.collection, target.id, { note: NOTE, ...(row.versionId ? { versionId: row.versionId } : {}) })
         } else {
           await unpublishEntry(as, target.collection, target.id)
         }
