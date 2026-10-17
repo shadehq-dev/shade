@@ -89,7 +89,7 @@ watch([debouncedSearch, status, where], () => {
   page.value = 1
 })
 
-const { data, status: fetchStatus, refresh } = useFetch<Paginated<Entry>>(() => `/api/collections/${slug.value}`, {
+const { data, status: fetchStatus, error, refresh } = useFetch<Paginated<Entry>>(() => `/api/collections/${slug.value}`, {
   query: computed(() => ({
     page: page.value,
     sort: sort.value,
@@ -364,7 +364,9 @@ const hasQuery = computed(() => !!debouncedSearch.value || status.value !== 'any
     </template>
 
     <template #body>
+      <ListError v-if="error" :error="error" @retry="refresh()" />
       <UTable
+        v-else
         v-model:row-selection="rowSelection"
         :data="data.items"
         :columns="columns"
@@ -372,16 +374,19 @@ const hasQuery = computed(() => !!debouncedSearch.value || status.value !== 'any
         :get-row-id="(row: Entry) => row.id"
         class="cursor-pointer"
         @select="(_e: Event, row: { original: Entry }) => navigateTo(`/collections/${collection?.slug}/${row.original.id}`)"
-      />
-      <UEmpty
-        v-if="!loading && !data.items.length"
-        :icon="collection?.admin?.icon ?? 'i-lucide-database'"
-        :title="hasQuery ? t('entries.list.empty.noMatches') : t('entries.list.empty.none', { name: collection?.labels.plural.toLowerCase() })"
-        :description="hasQuery ? t('entries.list.empty.tryAnother') : undefined"
-      />
-      <div class="flex justify-end">
-        <UPagination v-model:page="page" :items-per-page="data.perPage" :total="data.total" />
-      </div>
+      >
+        <template #loading>
+          <ListLoading />
+        </template>
+        <template #empty>
+          <ListEmpty
+            :icon="collection?.admin?.icon ?? 'i-lucide-database'"
+            :title="hasQuery ? t('entries.list.empty.noMatches') : t('entries.list.empty.none', { name: collection?.labels.plural.toLowerCase() })"
+            :description="hasQuery ? t('entries.list.empty.tryAnother') : undefined"
+          />
+        </template>
+      </UTable>
+      <ListPager v-model:page="page" :total="data.total" :per-page="data.perPage" />
     </template>
   </UDashboardPanel>
 </template>

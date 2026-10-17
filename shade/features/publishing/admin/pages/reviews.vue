@@ -15,7 +15,7 @@ const { load: loadDefinitions } = useBlockDefinitions()
 const { bySlug } = useCollections()
 useSeoMeta({ title: () => t('publishing.reviews.title') })
 
-const { data: queue, refresh } = await useFetch<ReviewQueue>('/api/reviews', { default: () => ({ requests: [], aiChanges: [] }) })
+const { data: queue, error, refresh } = await useFetch<ReviewQueue>('/api/reviews', { default: () => ({ requests: [], aiChanges: [] }) })
 
 const editorOf = useEditorUrl()
 const apiOf = (collection: string, id: string) => `/api/collections/${collection}/${id}`
@@ -97,9 +97,8 @@ async function revertAiChange(change: AiChange) {
 
     <template #body>
       <div class="mx-auto flex w-full max-w-3xl flex-col gap-6">
-        <p v-if="!queue.requests.length && !queue.aiChanges.length" class="text-sm text-muted">
-          {{ t('publishing.reviews.empty') }}
-        </p>
+        <ListError v-if="error" :error="error" @retry="refresh()" />
+        <ListEmpty v-else-if="!queue.requests.length && !queue.aiChanges.length" icon="i-lucide-list-checks" :title="t('publishing.reviews.empty')" />
 
         <section v-if="queue.requests.length" class="flex flex-col gap-3" data-testid="review-requests">
           <h2 class="font-semibold text-highlighted">
@@ -201,7 +200,7 @@ async function revertAiChange(change: AiChange) {
 
       <USlideover v-model:open="diffOpen" :title="t('publishing.reviews.compareTitle', { title: diffTitle })" :ui="{ content: 'max-w-2xl' }">
         <template #body>
-          <UEmpty v-if="diff === null" icon="i-lucide-loader-circle" />
+          <ListLoading v-if="diff === null" />
           <p v-else-if="!diff.length" class="text-sm">
             {{ t('ai.changes.diff.none') }}
           </p>

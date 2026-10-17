@@ -166,6 +166,7 @@
         "update": "Bijwerken",
         "cancel": "Annuleren"
       }
-    }
+    },
+    "none": "Er zijn nog geen plugins geïnstalleerd."
   }
 }

@@ -20,7 +20,7 @@ const can = useCan()
 const toast = useToast()
 const confirm = useConfirm()
 
-const { data: tokens, refresh } = await useFetch<ApiToken[]>('/api/tokens', { default: () => [] })
+const { data: tokens, error, refresh } = await useFetch<ApiToken[]>('/api/tokens', { default: () => [] })
 /** Every user, page by page (the API pages by 100), for the owner names and the **Acts as** list. */
 const { data: users } = await useAsyncData('token-users', async () => {
   const all: User[] = []
@@ -178,7 +178,12 @@ const columns = computed<TableColumn<ApiToken>[]>(() => [
         variant="subtle"
         :description="t('users.tokens.info')"
       />
-      <UTable :data="tokens" :columns="columns" :empty="t('users.tokens.empty')" />
+      <ListError v-if="error" :error="error" @retry="refresh()" />
+      <UTable v-else :data="tokens" :columns="columns">
+        <template #empty>
+          <ListEmpty icon="i-lucide-key-round" :title="t('users.tokens.empty')" />
+        </template>
+      </UTable>
 
       <UModal v-model:open="createOpen" :title="t('users.tokens.createTitle')">
         <template #body>

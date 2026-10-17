@@ -28,7 +28,7 @@ watch(pendingOnly, () => {
   page.value = 1
 })
 
-const { data, refresh } = await useFetch<Paginated<AiChange>>('/api/ai-changes', {
+const { data, error, refresh } = await useFetch<Paginated<AiChange>>('/api/ai-changes', {
   query: { pendingOnly, page, perPage: 20 },
   default: () => ({ items: [], total: 0, page: 1, perPage: 20 })
 })
@@ -133,17 +133,20 @@ const columns = computed<TableColumn<AiChange>[]>(() => [
     </template>
 
     <template #body>
-      <UTable :data="data.items" :columns="columns" :empty="t('ai.changes.empty')" />
-      <div class="flex justify-end">
-        <UPagination v-model:page="page" :items-per-page="data.perPage" :total="data.total" />
-      </div>
+      <ListError v-if="error" :error="error" @retry="refresh()" />
+      <UTable v-else :data="data.items" :columns="columns">
+        <template #empty>
+          <ListEmpty icon="i-lucide-sparkles" :title="t('ai.changes.empty')" />
+        </template>
+      </UTable>
+      <ListPager v-model:page="page" :total="data.total" :per-page="data.perPage" />
 
       <USlideover v-model:open="diffOpen" :title="t('ai.changes.diffTitle')" :ui="{ content: 'max-w-2xl' }">
         <template #body>
           <p class="mb-4 text-sm text-muted">
             {{ diffChange?.previousVersionId ? t('ai.changes.comparing', { title: diffChange?.title ?? '' }) : t('ai.changes.createdByAi') }}
           </p>
-          <UEmpty v-if="diff === null" icon="i-lucide-loader-circle" />
+          <ListLoading v-if="diff === null" />
           <p v-else-if="!diff.length" class="text-sm">
             {{ t('ai.changes.diff.none') }}
           </p>

@@ -36,7 +36,7 @@ watch([debouncedSearch, role], () => {
   page.value = 1
 })
 
-const { data, status, refresh } = useFetch<Paginated<User>>('/api/users', {
+const { data, status, error, refresh } = useFetch<Paginated<User>>('/api/users', {
   query: { search: debouncedSearch, page, role },
   default: () => ({ items: [], total: 0, page: 1, perPage: 20 })
 })
@@ -210,13 +210,21 @@ const columns = computed<TableColumn<User>[]>(() => [
         />
       </div>
 
+      <ListError v-if="error" :error="error" @retry="refresh()" />
       <UTable
+        v-else
         :data="data.items"
         :columns="columns"
         :loading="status === 'pending'"
-        :empty="search ? t('users.list.noMatches') : activeTab.empty"
         class="shrink-0"
-      />
+      >
+        <template #loading>
+          <ListLoading />
+        </template>
+        <template #empty>
+          <ListEmpty icon="i-lucide-users" :title="search ? t('users.list.noMatches') : activeTab.empty" />
+        </template>
+      </UTable>
 
       <UserFormModal
         v-model:open="formOpen"
@@ -231,13 +239,7 @@ const columns = computed<TableColumn<User>[]>(() => [
         @saved="toast.add({ title: t('users.list.passwordSet', { name: selected?.name }), color: 'success' })"
       />
 
-      <div v-if="data.total > data.perPage" class="flex justify-end">
-        <UPagination
-          v-model:page="page"
-          :items-per-page="data.perPage"
-          :total="data.total"
-        />
-      </div>
+      <ListPager v-model:page="page" :total="data.total" :per-page="data.perPage" />
     </template>
   </UDashboardPanel>
 </template>

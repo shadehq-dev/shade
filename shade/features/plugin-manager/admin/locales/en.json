@@ -166,6 +166,7 @@
         "update": "Update",
         "cancel": "Cancel"
       }
-    }
+    },
+    "none": "No plugins are installed yet."
   }
 }

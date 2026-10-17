@@ -16,7 +16,7 @@ const { reload: reloadSwitch } = usePluginSwitch()
 
 useSeoMeta({ title: () => t('plugins.title') })
 
-const { data: plugins, refresh } = await useFetch<PluginInfo[]>('/api/plugins/catalog', { default: () => [] })
+const { data: plugins, error, refresh } = await useFetch<PluginInfo[]>('/api/plugins/catalog', { default: () => [] })
 const manage = computed(() => can('plugins.manage'))
 const busy = ref<string | null>(null)
 const settingsOf = ref<PluginInfo | null>(null)
@@ -114,6 +114,8 @@ const servicePath = (service: string) => (service === 'visitor-accounts' ? '/vis
         </p>
         <PluginPackagesPanel v-if="manage" @changed="refresh" />
         <PluginUploadPanel v-if="manage" @installed="refresh" />
+        <ListError v-if="error" :error="error" @retry="refresh()" />
+        <ListEmpty v-else-if="!plugins.length" icon="i-lucide-puzzle" :title="t('plugins.none')" />
         <UCard v-for="plugin in plugins" :key="plugin.name" :data-testid="`plugin-${plugin.name}`">
           <div class="flex items-start gap-4">
             <div class="min-w-0 flex-1">

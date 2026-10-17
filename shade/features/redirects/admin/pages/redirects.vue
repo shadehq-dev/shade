@@ -23,7 +23,7 @@ const page = ref(1)
 watch(search, () => {
   page.value = 1
 })
-const { data, refresh } = await useFetch<Paginated<Redirect>>('/api/redirects', {
+const { data, error, refresh } = await useFetch<Paginated<Redirect>>('/api/redirects', {
   query: { search, page, perPage: 50 },
   default: () => ({ items: [], total: 0, page: 1, perPage: 50 })
 })
@@ -146,10 +146,13 @@ const columns = computed<TableColumn<Redirect>[]>(() => [
       <p class="text-sm text-muted">
         {{ t('redirects.intro') }}
       </p>
-      <UTable :data="data.items" :columns="columns" :empty="t('redirects.empty')" />
-      <div class="flex justify-end">
-        <UPagination v-model:page="page" :items-per-page="data.perPage" :total="data.total" />
-      </div>
+      <ListError v-if="error" :error="error" @retry="refresh()" />
+      <UTable v-else :data="data.items" :columns="columns">
+        <template #empty>
+          <ListEmpty icon="i-lucide-signpost" :title="t('redirects.empty')" />
+        </template>
+      </UTable>
+      <ListPager v-model:page="page" :total="data.total" :per-page="data.perPage" />
 
       <UModal v-model:open="createOpen" :title="editing ? t('redirects.editTitle', { from: editing.from }) : t('redirects.new')">
         <template #body>

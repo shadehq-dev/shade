@@ -21,7 +21,12 @@
     "time": {
       "justNow": "just now"
     },
-    "untitled": "Untitled"
+    "untitled": "Untitled",
+    "loading": "Loading…",
+    "list": {
+      "loadFailed": "This could not be loaded.",
+      "noAccess": "You do not have access to this list."
+    }
   },
   "app": {
     "userMenu": {

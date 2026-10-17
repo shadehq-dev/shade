@@ -21,7 +21,12 @@
     "time": {
       "justNow": "zojuist"
     },
-    "untitled": "Zonder titel"
+    "untitled": "Zonder titel",
+    "loading": "Laden…",
+    "list": {
+      "loadFailed": "Dit kon niet worden geladen.",
+      "noAccess": "Je hebt geen toegang tot deze lijst."
+    }
   },
   "app": {
     "userMenu": {

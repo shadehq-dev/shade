@@ -24,7 +24,7 @@ watch([status, source], () => {
 })
 // Payments hold personal data: admins only (`private.read`); a custom role with `settings.read` sees the settings.
 const mayReadList = can('private.read')
-const { data: list, refresh: refreshList } = await useFetch<Paginated<Payment>>('/api/payments', {
+const { data: list, error: listError, refresh: refreshList } = await useFetch<Paginated<Payment>>('/api/payments', {
   immediate: mayReadList,
   watch: mayReadList ? undefined : false,
   query: computed(() => ({ page: page.value, perPage: 20, ...(status.value === 'all' ? {} : { status: status.value }), ...(source.value.trim() ? { source: source.value.trim() } : {}) })),
@@ -179,13 +179,16 @@ const columns = computed<TableColumn<Payment>[]>(() => [
               class="w-48"
             />
           </div>
-          <UTable :data="list.items" :columns="columns" :empty="t('payments.list.empty')" />
-          <UPagination
-            v-if="list.total > list.perPage"
-            v-model:page="page"
-            :items-per-page="list.perPage"
-            :total="list.total"
-          />
+          <ListEmpty v-if="!mayReadList" icon="i-lucide-lock" :description="t('common.list.noAccess')" />
+          <ListError v-else-if="listError" :error="listError" @retry="refreshList()" />
+          <template v-else>
+            <UTable :data="list.items" :columns="columns">
+              <template #empty>
+                <ListEmpty icon="i-lucide-credit-card" :title="t('payments.list.empty')" />
+              </template>
+            </UTable>
+            <ListPager v-model:page="page" :total="list.total" :per-page="list.perPage" />
+          </template>
         </section>
       </div>
     </template>

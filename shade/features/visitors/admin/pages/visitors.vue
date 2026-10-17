@@ -21,9 +21,9 @@ const page = ref(1)
 watch(search, () => {
   page.value = 1
 })
-const { data: list, refresh } = await useFetch<Paginated<Visitor>>('/api/visitors', {
-  query: { search, page, perPage: 25 },
-  default: () => ({ items: [], total: 0, page: 1, perPage: 25 })
+const { data: list, error, refresh } = await useFetch<Paginated<Visitor>>('/api/visitors', {
+  query: { search, page, perPage: 20 },
+  default: () => ({ items: [], total: 0, page: 1, perPage: 20 })
 })
 
 async function setEnabled(enabled: boolean) {
@@ -154,7 +154,12 @@ const columns = computed<TableColumn<Visitor>[]>(() => [
             :placeholder="t('visitors.search')"
             class="max-w-sm"
           />
-          <UTable :data="list.items" :columns="columns" :empty="t('visitors.empty')" />
+          <ListError v-if="error" :error="error" @retry="refresh()" />
+          <UTable v-else :data="list.items" :columns="columns">
+            <template #empty>
+              <ListEmpty icon="i-lucide-users" :title="t('visitors.empty')" />
+            </template>
+          </UTable>
           <UModal :open="!!renaming" :title="t('visitors.help.rename')" @update:open="(open: boolean) => !open && (renaming = null)">
             <template #body>
               <form class="flex flex-col gap-3" @submit.prevent="saveName">
@@ -172,12 +177,7 @@ const columns = computed<TableColumn<Visitor>[]>(() => [
               </form>
             </template>
           </UModal>
-          <UPagination
-            v-if="list.total > list.perPage"
-            v-model:page="page"
-            :items-per-page="list.perPage"
-            :total="list.total"
-          />
+          <ListPager v-model:page="page" :total="list.total" :per-page="list.perPage" />
         </section>
       </div>
     </template>

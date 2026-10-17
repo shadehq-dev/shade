@@ -10,7 +10,7 @@ const toast = useToast()
 const can = useCan()
 useSeoMeta({ title: () => t('publishing.releases.title') })
 
-const { data: releases } = await useFetch<Release[]>('/api/releases', { default: () => [] })
+const { data: releases, error, refresh } = await useFetch<Release[]>('/api/releases', { default: () => [] })
 const open = computed(() => releases.value.filter(release => release.status === 'open'))
 const published = computed(() => releases.value.filter(release => release.status === 'published'))
 const when = (iso: string) => new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso))
@@ -62,9 +62,8 @@ async function create() {
           <h2 class="font-semibold text-highlighted">
             {{ t('publishing.releases.open') }}
           </h2>
-          <p v-if="!open.length" class="text-sm text-muted">
-            {{ t('publishing.releases.noneOpen') }}
-          </p>
+          <ListError v-if="error" :error="error" @retry="refresh()" />
+          <ListEmpty v-else-if="!open.length" icon="i-lucide-package" :title="t('publishing.releases.noneOpen')" />
           <UCard v-for="release in open" :key="release.id" :data-testid="`release-${release.id}`">
             <div class="flex flex-col gap-1 text-sm">
               <div class="flex flex-wrap items-center gap-2">
