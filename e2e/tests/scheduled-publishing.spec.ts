@@ -36,8 +36,9 @@ test('schedules a page to be published, and the job publishes it', async ({ page
   await pending.getByRole('button', { name: 'Cancel' }).click()
   await expect(dialog.getByText('Nothing is scheduled.')).toBeVisible()
 
-  // A publish in a minute or two.
-  const soon = inAmsterdam(1)
+  // A publish in two or three minutes. The time is cut to the minute: one minute ahead could already have passed
+  // when the form is sent (at hh:mm:55, under load), and the server rightly refuses a time in the past.
+  const soon = inAmsterdam(2)
   await dialog.getByLabel('What').click()
   await page.getByRole('option', { name: 'Publish', exact: true }).click()
   await dialog.getByLabel('Day').fill(soon.date)

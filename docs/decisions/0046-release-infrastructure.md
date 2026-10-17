@@ -45,16 +45,19 @@ the images live and who builds them) and fills in where the plugin SDK and packa
 - A client who leaves gets the image and the packages they use as files (0043, point 6), so they never depend on our
   registries.
 - The GitHub workflows change `runs-on` to the runner's label and run less per push.
-- What the second architecture review (October 2026, step 8) left for this decision, because it needs published
-  packages or a runner:
-  - **CI for every repository**: shade-site, the three plugins, the workspace and the docs have no workflow. Each
-    gets one on the runner: typecheck, lint, tests, and its browser tests against SHADE's test CMS.
-  - **Lockfiles per repository**: shade-site and the plugins depend on SHADE's packages as `workspace:*`, so they
-    install only inside the workspace. With the packages on Verdaccio they pin versions and lock on their own.
-  - **A slim site image**: the site's runner image copies and installs the whole workspace; with published packages
-    it installs `@shadecms/site` alone (`pnpm deploy`).
-  Done already, without this decision: the base images pinned to digests, and the workspace checking the site and the
-  plugins' admin screens (`pnpm typecheck`).
+- The second architecture review (October 2026, step 8) did what it could before this decision:
+  - **CI for every repository**: shade-site, the three plugins, the workspace and the docs have a workflow like
+    SHADE's. The site's and the plugins' check out the SHADE workspace with their own commit in it (they install only
+    there) and run the workspace's checks plus their own browser tests; they need a repository secret,
+    `SHADE_WORKSPACE_TOKEN` (a token that may read the shadecms repositories). They run once Actions runs again; with
+    this decision they move to the runner (`runs-on`).
+  - **Locking**: the workspace's `pnpm-lock.yaml` locks the site and the plugins (their CI installs with
+    `--frozen-lockfile` from it). Lockfiles of their own come with published packages, when they stop being
+    `workspace:*`.
+  - **A slimmer site image**: the runner installs only the site's dependencies and those of the SHADE packages it
+    uses, not the admin's, the API's or the plugins' (2.1 GB to 1.7 GB). Copying the site out on its own (`pnpm deploy`) waits for
+    published packages: the plugin SDK still reaches into SHADE's own files by relative path.
+  - The base images are pinned to digests.
 
 ## Revisit when
 - The server can't carry builds next to the instances (then a separate build server, or GitHub's paid minutes).

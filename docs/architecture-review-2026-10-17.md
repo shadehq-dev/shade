@@ -72,9 +72,11 @@ such tools are never exposed) and the sidebar's icon (a design choice).
 
 **Step 8**: the framework packages share `shadeFromEnv` and `findPage` from `@shadecms/client` (a malformed `%` in a
 path is no page instead of a 500); the API's and the site's base images are pinned to digests; `.dockerignore` leaves
-out test sessions; the site's test CMS no longer shares a port with SHADE's browser tests. CI for the other
-repositories, their lockfiles and a slim site image are part of decision 0046 (they need published packages and the
-runner).
+out test sessions; the site's test CMS no longer shares a port with SHADE's browser tests. Then, in a second round:
+CI workflows for shade-site, the plugins, the workspace and the docs (shade's own now lets the tests start their
+database, with the lock setting it needs); the workspace's lockfile as the lock of the site and the plugins until
+their packages are published; the site's runner image from 2.1 to 1.7 GB (only the dependencies the site builds
+with). Copying the site out on its own, and lockfiles of their own, wait for published packages (decision 0046).
 
 | # | What | Where | Checked |
 | --- | --- | --- | --- |
