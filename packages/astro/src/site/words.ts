@@ -3,8 +3,8 @@
  * Dutch for Dutch pages, English otherwise (decision 0019), following the page's own language.
  */
 const WORDS = {
-  nl: { skipToContent: 'Naar de inhoud', menu: 'Menu', mainNavigation: 'Hoofdmenu', language: 'Taal' },
-  en: { skipToContent: 'Skip to content', menu: 'Menu', mainNavigation: 'Main', language: 'Language' }
+  nl: { skipToContent: 'Naar de inhoud', menu: 'Menu', mainNavigation: 'Hoofdmenu', language: 'Taal', newTab: '(opent in een nieuw tabblad)' },
+  en: { skipToContent: 'Skip to content', menu: 'Menu', mainNavigation: 'Main', language: 'Language', newTab: '(opens in a new tab)' }
 } as const
 
 export type SiteWords = (typeof WORDS)[keyof typeof WORDS]

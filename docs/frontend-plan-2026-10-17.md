@@ -282,6 +282,23 @@ Shared pieces first, so the screens then use them instead of each building their
     - **Preview:**
       - after a fragment update, forms and search re-initialise (an event that `Form.astro` and `Search.astro` listen for);
       - check whether `/preview` binds item templates the way `fragment.astro` assumes, and fix the route that doesn't.
+
+    **Done:**
+    - **Header:** Escape and outside clicks close the phone menu and the dropdowns, with the focus returned; one
+      dropdown open at a time; a focus style; `aria-current="page"` for the current language too.
+    - **Footer:** social links say they open a new tab, through `.shade-visually-hidden`.
+    - **Consent banner:**
+      - no focus on load;
+      - the primary button uses `--color-primary-contrast`;
+      - a theme shadow;
+      - `inset-inline-start`.
+    - **Headings:** one h1 per page, through `headingBlockId` in both renderers (`mainHeadingBlock`), and a hidden h1
+      for pages without a Hero.
+    - **Language switcher:** named "Taal" or "Language" when it has no label.
+    - **Head tags:** `og:locale` and `theme-color`.
+    - **Preview:** forms and search set up again on `shade:content`.
+    - **`/preview` already bound item templates** (the API's `getPreviewPage` binds the sample item), so the two
+      routes agree. The Cart heading follows in step 14.
 13. **Framework packages:**
     - **Next:** `ShadePreview` resets its state when `page` changes.
     - **Nuxt:** stable vnode keys.

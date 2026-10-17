@@ -11,7 +11,7 @@
 
   let { page, site, blocks, media, preview = false, data, alternates, icon, components }: ShadeBlocksProps = $props()
 
-  const context: HtmlContext = $derived(htmlContext({ page, site, media, data, alternates, icon }))
+  const context: HtmlContext = $derived(htmlContext({ page: { ...page, content: blocks ?? page.content }, site, media, data, alternates, icon }))
   const prepared = $derived(prepareBlocks(blocks ?? page.content, { templates: site.blockTemplates, preview, data }))
 </script>
 

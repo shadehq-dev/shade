@@ -214,3 +214,14 @@ describe('blocks with the site\'s data (frontend plan step 11)', () => {
     expect(renderTree(prepareBlocks([lonely], { data }), htmlWithData)).toContain('<p class="shade-list__empty">Nog niets</p>')
   })
 })
+
+describe('one h1 per page (frontend plan step 12)', () => {
+  it('gives the h1 to the page\'s first Hero and an h2 to a later one, in both renderers', async () => {
+    const props = SAMPLES.hero![0]!
+    for (const [headingBlockId, tag] of [['b1', 'h1'], ['other', 'h2']] as const) {
+      const expected = normalise(await container.renderToString(blockComponents.hero!, { props: { id: 'b1', variant: 'centered', props, children: [], context: { ...context, headingBlockId } } }))
+      expect(expected).toContain(`<${tag} class="shade-hero__headline">`)
+      expect(normalise(blockHtml({ id: 'b1', type: 'hero', variant: 'centered', props }, { ...html, headingBlockId })!)).toBe(expected)
+    }
+  })
+})

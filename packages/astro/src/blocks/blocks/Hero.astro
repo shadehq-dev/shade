@@ -7,9 +7,11 @@ import Button from '../parts/Button.astro'
 
 type Props = BlockComponentProps<typeof hero>
 
-const { variant, props, context } = Astro.props
+const { id, variant, props, context } = Astro.props
 const hasImage = resolveImage(props.image, context) !== null
 const sizes = variant === 'split' ? '(min-width: 768px) 50vw, 100vw' : '100vw'
+// The page's first Hero holds its one h1; a later one is a section heading.
+const Heading = context.headingBlockId !== undefined && context.headingBlockId !== id ? 'h2' : 'h1'
 ---
 
 <section class="shade-hero" data-variant={variant} data-image={hasImage ? '' : undefined}>
@@ -19,7 +21,7 @@ const sizes = variant === 'split' ? '(min-width: 768px) 50vw, 100vw' : '100vw'
   <div class="shade-hero__inner">
     <div class="shade-hero__text">
       {props.eyebrow && <p class="shade-hero__eyebrow">{props.eyebrow}</p>}
-      <h1 class="shade-hero__headline">{props.headline}</h1>
+      <Heading class="shade-hero__headline">{props.headline}</Heading>
       {props.subheadline && <p class="shade-hero__subheadline">{props.subheadline}</p>}
       <div class="shade-hero__actions">
         <Button label={props.primaryLabel} link={props.primaryLink} context={context} />

@@ -80,7 +80,7 @@ const languageName = (code: string) => {
                   href={alternates[code] ?? (code === languages.default ? '/' : `/${code}`)}
                   hreflang={code}
                   lang={code}
-                  aria-current={code === site.locale ? 'true' : undefined}
+                  aria-current={code === site.locale ? 'page' : undefined}
                   title={languageName(code)}
                 >{code.toUpperCase()}</a>
               </li>
@@ -97,15 +97,46 @@ const languageName = (code: string) => {
     const header = button.closest('.site-header')!
     button.hidden = false
     header.classList.add('site-header--scripted')
-    button.addEventListener('click', () => {
-      const open = button.getAttribute('aria-expanded') !== 'true'
+    const setOpen = (open: boolean) => {
       button.setAttribute('aria-expanded', String(open))
       header.classList.toggle('site-header--open', open)
+    }
+    button.addEventListener('click', () => setOpen(button.getAttribute('aria-expanded') !== 'true'))
+    // Escape closes the menu and gives the focus back to its button; so does a click outside the header.
+    header.addEventListener('keydown', (event) => {
+      if ((event as KeyboardEvent).key === 'Escape' && button.getAttribute('aria-expanded') === 'true') {
+        setOpen(false)
+        button.focus()
+      }
+    })
+    document.addEventListener('click', (event) => {
+      if (!header.contains(event.target as Node)) setOpen(false)
     })
   }
+
+  // Dropdowns: one open at a time; Escape or a click elsewhere closes them (the summary keeps the focus).
+  const dropdowns = [...document.querySelectorAll<HTMLDetailsElement>('.site-header__dropdown')]
+  for (const dropdown of dropdowns) {
+    dropdown.addEventListener('toggle', () => {
+      if (dropdown.open) for (const other of dropdowns) if (other !== dropdown) other.open = false
+    })
+    dropdown.addEventListener('keydown', (event) => {
+      if ((event as KeyboardEvent).key === 'Escape' && dropdown.open) {
+        dropdown.open = false
+        dropdown.querySelector('summary')?.focus()
+      }
+    })
+  }
+  document.addEventListener('click', (event) => {
+    for (const dropdown of dropdowns) if (dropdown.open && !dropdown.contains(event.target as Node)) dropdown.open = false
+  })
 </script>
 
 <style>
+  .site-header :is(a, summary, button):focus-visible {
+    outline: 3px solid var(--color-accent);
+    outline-offset: 2px;
+  }
   .site-header {
     position: relative;
     border-bottom: 1px solid var(--color-border);

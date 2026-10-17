@@ -63,11 +63,12 @@ const words = locale.toLowerCase().startsWith('nl')
     }
     let choice: ConsentChoice | null = load()
 
-    const show = (open: boolean) => {
+    /** `focus`: when the visitor opened it (Privacy settings); on page load it waits its turn after the skip link. */
+    const show = (open: boolean, focus = true) => {
       banner.hidden = !open
       reopen.hidden = open || !choice
       for (const box of boxes) box.checked = choice?.granted.includes(box.value) ?? false
-      if (open) banner.querySelector<HTMLElement>('input, button')?.focus()
+      if (open && focus) banner.querySelector<HTMLElement>('input, button')?.focus()
     }
     const decide = (granted: string[]) => {
       choice = makeChoice(keys, granted)
@@ -94,7 +95,7 @@ const words = locale.toLowerCase().startsWith('nl')
       has: (key: string) => choice?.granted.includes(key) ?? false,
       open: () => show(true)
     }
-    show(!choice)
+    show(!choice, false)
   }
 </script>
 
@@ -113,7 +114,7 @@ const words = locale.toLowerCase().startsWith('nl')
     border-radius: var(--radius);
     background: var(--color-background);
     color: var(--color-text);
-    box-shadow: 0 8px 32px rgb(0 0 0 / 0.15);
+    box-shadow: 0 8px 32px color-mix(in srgb, var(--color-text) 15%, transparent);
   }
 
   .shade-consent[hidden],
@@ -173,12 +174,12 @@ const words = locale.toLowerCase().startsWith('nl')
 
   .shade-consent__button--primary {
     background: var(--color-primary);
-    color: var(--color-background);
+    color: var(--color-primary-contrast);
   }
 
   .shade-consent__reopen {
     position: fixed;
-    left: var(--space-4);
+    inset-inline-start: var(--space-4);
     bottom: var(--space-4);
     z-index: 80;
     font-size: var(--text-sm);

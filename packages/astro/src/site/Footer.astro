@@ -8,6 +8,7 @@
 import Icon from '../blocks/parts/Icon.astro'
 import { resolveLink } from '@shadecms/shade/blocks'
 import type { PublicSiteData } from '@shadecms/shade/schema'
+import { siteWords } from './words'
 
 interface Props {
   site: PublicSiteData
@@ -15,6 +16,7 @@ interface Props {
 
 const { site } = Astro.props
 const context = { media: {}, links: site.links, preview: false }
+const words = siteWords(site.locale)
 const buildYear = String(new Date().getFullYear())
 /** The copyright split around `{year}`: the year goes between the parts, in a span the script updates. */
 const copyright = site.footer.copyright.split('{year}')
@@ -63,6 +65,7 @@ const PLATFORMS: Record<string, string> = {
               {ICONS[social.platform]
                 ? <Icon name={ICONS[social.platform]} label={PLATFORMS[social.platform] ?? social.platform} />
                 : PLATFORMS[social.platform] ?? social.platform}
+              <span class="shade-visually-hidden">{words.newTab}</span>
             </a>
           </li>
         ))}

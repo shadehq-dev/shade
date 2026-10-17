@@ -5,6 +5,7 @@
  */
 import type { languageSwitcher } from '@shadecms/shade/blocks'
 import type { BlockComponentProps } from '@shadecms/shade/blocks'
+import { siteWords } from '../../site/words'
 
 type Props = BlockComponentProps<typeof languageSwitcher>
 
@@ -22,7 +23,7 @@ const nameOf = (code: string) => {
 ---
 
 {codes.length > 1 && (
-  <nav class="shade-languages shade-container" data-variant={variant} aria-label={props.label || undefined}>
+  <nav class="shade-languages shade-container" data-variant={variant} aria-label={props.label || siteWords(context.locale ?? 'nl').language}>
     {props.label && <span class="shade-languages__label">{props.label}</span>}
     <ul>
       {codes.map(code => (

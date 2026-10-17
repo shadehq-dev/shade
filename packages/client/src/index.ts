@@ -12,7 +12,7 @@
  */
 export { createShadeClient, ShadeApiError } from '@shadecms/shade/sdk'
 export type { CollectionClient, CollectionListOptions, ShadeClient, ShadeClientOptions } from '@shadecms/shade/sdk'
-export { expandTemplate, fontFacesCss, resolveImage, resolveLink, themeToCss } from '@shadecms/shade/blocks'
+export { expandTemplate, fontFacesCss, mainHeadingBlock, resolveImage, resolveLink, themeToCss } from '@shadecms/shade/blocks'
 export type { BlockTemplates, PublicBlockType, RenderContext, ResolvedLink } from '@shadecms/shade/blocks'
 export type { BlockNode, DataItem, DataResult, ImageValue, ItemField, LinkValue, PublicMedia, PublicPage, PublicPageSummary, PublicSiteData } from '@shadecms/shade/schema'
 export { prepareBlocks } from './blocks'

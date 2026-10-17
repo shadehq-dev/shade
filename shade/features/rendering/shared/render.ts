@@ -38,6 +38,11 @@ export interface RenderContext {
    * selects the block they make up.
    */
   wrap?: boolean
+  /**
+   * The block that holds the page's one `h1` (its first Hero, `mainHeadingBlock`); other Heroes use `h2`. Unset: every
+   * Hero is an `h1`.
+   */
+  headingBlockId?: string
 }
 
 type VariantOf<D> = D extends BlockDefinition<infer _P, infer V> ? V : string
@@ -124,6 +129,19 @@ export function bindTemplate(nodes: readonly BlockNode[], item: Pick<DataItem, '
     const children = node.children && !getBlock(node.type)?.itemTemplate ? bindTemplate(node.children, item) : node.children
     return { ...node, props, ...(children ? { children } : {}) }
   })
+}
+
+/**
+ * The block whose heading is the page's `h1`: its first Hero, looking inside layout blocks too, or null when it has
+ * none (the site then gives the page an `h1` of its own, for screen readers).
+ */
+export function mainHeadingBlock(nodes: readonly BlockNode[]): string | null {
+  for (const node of nodes) {
+    if (node.type === 'hero') return node.id
+    const inner = node.children ? mainHeadingBlock(node.children) : null
+    if (inner) return inner
+  }
+  return null
 }
 
 /** The render context for one item: the page's media and links plus the item's own. */

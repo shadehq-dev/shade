@@ -1,4 +1,4 @@
-import { displayValue, itemContext, resolveImage, resolveLink, type RenderContext } from '@shadecms/shade/blocks'
+import { displayValue, itemContext, mainHeadingBlock, resolveImage, resolveLink, type RenderContext } from '@shadecms/shade/blocks'
 import type { DataResult, ImageValue, ItemField, LinkValue, PublicMedia, PublicPage, PublicSiteData } from '@shadecms/shade/schema'
 import type { RenderBlock } from './blocks'
 
@@ -22,6 +22,8 @@ export type HtmlContext = Pick<RenderContext, 'media' | 'links'> & {
   data?: Record<string, DataResult>
   /** The current page's path in each visible language, for the Language switcher. */
   alternates?: Record<string, string>
+  /** The block holding the page's one `h1` (its first Hero); other Heroes use `h2`. Unset: every Hero is an `h1`. */
+  headingBlockId?: string
 }
 
 /**
@@ -29,7 +31,7 @@ export type HtmlContext = Pick<RenderContext, 'media' | 'links'> & {
  * when the site resolved them, its data blocks' items (their media and links too) and the page's other languages.
  */
 export function htmlContext(options: {
-  page: Pick<PublicPage, 'media' | 'links' | 'locale'>
+  page: Pick<PublicPage, 'media' | 'links' | 'locale'> & { content?: PublicPage['content'] }
   site: Pick<PublicSiteData, 'links'>
   /** Media added since the page was read (the preview's). */
   media?: Record<string, PublicMedia>
@@ -42,6 +44,8 @@ export function htmlContext(options: {
     media: Object.assign({}, options.page.media, options.media, ...items.map(item => item.media)),
     links: Object.assign({}, options.site.links, options.page.links, ...items.map(item => item.links)),
     locale: options.page.locale,
+    // One h1 per page: its first Hero's (none: the site gives the page one of its own).
+    ...(options.page.content ? { headingBlockId: mainHeadingBlock(options.page.content) ?? '' } : {}),
     ...(options.data ? { data: options.data } : {}),
     ...(options.alternates ? { alternates: options.alternates } : {}),
     ...(options.icon ? { icon: options.icon } : {})
@@ -206,9 +210,10 @@ export function blockHtml(block: Pick<RenderBlock, 'type' | 'variant' | 'props'>
       const sizes = variant === 'split' ? '(min-width: 768px) 50vw, 100vw' : '100vw'
       const background = variant === 'background' ? imageHtml(media, { className: 'shade-hero__background', fit: 'cover', sizes, priority: true }) : ''
       const aside = variant !== 'background' && media ? `<div class="shade-hero__media">${imageHtml(media, { sizes, priority: true })}</div>` : ''
+      const heading = context.headingBlockId !== undefined && context.headingBlockId !== block.id ? 'h2' : 'h1'
       return `<section${attrs({ 'class': 'shade-hero', 'data-variant': variant, 'data-image': media ? '' : null })}>${background}`
         + `<div class="shade-hero__inner"><div class="shade-hero__text">${text(p.eyebrow, 'p', 'shade-hero__eyebrow')}`
-        + `<h1 class="shade-hero__headline">${escapeHtml(p.headline)}</h1>${text(p.subheadline, 'p', 'shade-hero__subheadline')}`
+        + `<${heading} class="shade-hero__headline">${escapeHtml(p.headline)}</${heading}>${text(p.subheadline, 'p', 'shade-hero__subheadline')}`
         + `<div class="shade-hero__actions">${button(p.primaryLabel, p.primaryLink, 'primary', context)}${button(p.secondaryLabel, p.secondaryLink, 'secondary', context)}</div></div>`
         + `${aside}</div></section>`
     }
@@ -263,7 +268,8 @@ export function blockHtml(block: Pick<RenderBlock, 'type' | 'variant' | 'props'>
       const alternates = context.alternates ?? {}
       const codes = Object.keys(alternates)
       if (codes.length < 2) return ''
-      return `<nav${attrs({ 'class': 'shade-languages shade-container', 'data-variant': variant, 'aria-label': filled(p.label) ? p.label : null })}>${text(p.label, 'span', 'shade-languages__label')}<ul>`
+      const name = filled(p.label) ? p.label : (context.locale ?? 'nl').toLowerCase().startsWith('nl') ? 'Taal' : 'Language'
+      return `<nav${attrs({ 'class': 'shade-languages shade-container', 'data-variant': variant, 'aria-label': name })}>${text(p.label, 'span', 'shade-languages__label')}<ul>`
         + codes.map(code => `<li><a${attrs({ 'href': alternates[code], 'hreflang': code, 'lang': code, 'aria-current': code === context.locale ? 'page' : null })}>${escapeHtml(languageName(code))}</a></li>`).join('')
         + '</ul></nav>'
     }
