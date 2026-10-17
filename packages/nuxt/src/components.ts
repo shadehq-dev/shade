@@ -28,7 +28,9 @@ function renderBlock(block: RenderBlock, context: HtmlContext, components: Shade
   } else {
     const layout = layoutElement(block, context)
     if (layout) {
-      content = h(layout.tag, layout.attrs, children())
+      // A section's image goes first, its children in its inner element (the markup of SHADE's Astro components).
+      const background = layout.background ? [h('div', { class: 'shade-section__background', innerHTML: layout.background })] : []
+      content = h(layout.tag, layout.attrs, [...background, ...(layout.inner ? [h(layout.inner.tag, layout.inner.attrs, children())] : children())])
     } else {
       const html = blockHtml(block, context)
       if (html === null) return null

@@ -46,33 +46,3 @@ const dutch = (context.locale ?? 'nl').startsWith('nl')
     document.head.append(script)
   }
 </script>
-
-<style>
-  .shade-search {
-    max-width: 48rem;
-    margin-inline: auto;
-    padding: var(--space-12) var(--space-4);
-    font-family: var(--font-body);
-  }
-  .shade-search__headline {
-    font-family: var(--font-heading);
-    font-size: var(--text-2xl);
-    margin: 0 0 var(--space-4);
-  }
-  .shade-search__hint {
-    color: var(--color-muted);
-    border: 2px dashed var(--color-border);
-    padding: var(--space-6);
-  }
-  /* Pagefind's own variables, from the theme. */
-  .shade-search__box {
-    --pagefind-ui-scale: 0.9;
-    --pagefind-ui-primary: var(--color-primary);
-    --pagefind-ui-text: var(--color-text);
-    --pagefind-ui-background: var(--color-background);
-    --pagefind-ui-border: var(--color-border);
-    --pagefind-ui-tag: var(--color-surface);
-    --pagefind-ui-border-radius: var(--radius);
-    --pagefind-ui-font: var(--font-body);
-  }
-</style>

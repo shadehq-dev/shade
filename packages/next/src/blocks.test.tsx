@@ -23,8 +23,8 @@ describe('ShadeBlocks for Next.js (decision 0042)', () => {
     const html = renderToStaticMarkup(<ShadeBlocks page={page} site={site} />)
     expect(html).toContain('<h1 class="shade-hero__headline">Welkom</h1>')
     expect(html).toContain('href="/over-ons"')
-    expect(html).toContain('<div class="shade-columns" data-columns="2"')
-    expect(html).toMatch(/<div class="shade-column"><div class="shade-block"><div class="shade-spacer" data-size="sm"/)
+    expect(html).toContain('<div class="shade-columns" data-count="2"')
+    expect(html).toMatch(/<div class="shade-column"><div class="shade-block"><div class="shade-spacer" data-variant="default" data-size="sm"/)
     expect(html).toContain('<h2 class="shade-cta__headline">Nu: Zeilcursus</h2>')
     // A form needs data the site resolves itself: nothing without a component of the site's own.
     expect(html).not.toContain('form')

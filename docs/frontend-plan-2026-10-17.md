@@ -239,6 +239,17 @@ Shared pieces first, so the screens then use them instead of each building their
     - **Container-width Section** gets a working `max-width` (it currently targets `display: contents` children).
     - **Focus styles:** one block focus style, using theme variables.
     - **A parity test:** each block, with sample props and every variant, is rendered by Astro's container API (`astro/container`) and by `html.ts`; the test compares normalised markup, so drift fails the build.
+
+    **Done**, together with step 11's images (the parity test needs both):
+    - **The stylesheet:** the 22 style blocks are in `blocks.css`, which `BlockRenderer.astro` imports. Every selector
+      starts with `.shade-`, so nothing leaks once they are no longer scoped.
+    - **`html.ts`:** writes the same markup, `<picture>` images included. A site supplies icons through `iconsFrom`
+      rather than `@shadecms/client` depending on an icon set.
+    - **Section backgrounds:** `layoutElement` gives a section's background and inner element, and the Next, Nuxt and
+      SvelteKit packages render them.
+    - **The parity test:** `packages/astro/src/blocks/parity.test.ts` (20 tests, every variant) runs in its own Vitest
+      project, with a stand-in adapter for the server islands. It catches a changed class.
+    - **The site:** looks the same as before (screenshots), and its 45 browser tests pass.
 11. **Missing renderers and images in `html.ts`:**
     - **Three missing blocks:** `list`, `cards` (data items through `HtmlContext.data`) and `language-switcher` (`HtmlContext.alternates`).
     - **`form`, `search` and `account`** need scripts or a visitor session. They render a documented placeholder, and the frameworks guide says to supply a component.

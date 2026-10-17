@@ -8,29 +8,3 @@ const { variant, props } = Astro.props
 ---
 
 <div class="shade-spacer" data-variant={variant} data-size={props.size} aria-hidden="true"></div>
-
-<style>
-  .shade-spacer {
-    display: flex;
-    align-items: center;
-    height: var(--space-8);
-  }
-  .shade-spacer[data-size='xs'] {
-    height: var(--space-2);
-  }
-  .shade-spacer[data-size='sm'] {
-    height: var(--space-4);
-  }
-  .shade-spacer[data-size='lg'] {
-    height: var(--space-16);
-  }
-  .shade-spacer[data-size='xl'] {
-    height: var(--space-24);
-  }
-  .shade-spacer[data-variant='divider']::after {
-    content: '';
-    flex: 1;
-    height: 1px;
-    background: var(--color-border);
-  }
-</style>

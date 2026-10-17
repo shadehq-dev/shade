@@ -18,5 +18,6 @@ export type { BlockNode, ImageValue, LinkValue, PublicMedia, PublicPage, PublicP
 export { prepareBlocks } from './blocks'
 export { findPage, shadeFromEnv, slugOfSegments } from './pages'
 export type { PrepareOptions, RenderBlock } from './blocks'
-export { blockHtml, escapeHtml, imageHtml, layoutElement, richTextToHtml, safeHref } from './html'
+export { blockHtml, escapeHtml, iconsFrom, imageHtml, layoutElement, richTextToHtml, safeHref } from './html'
+export type { IconSet, ImageOptions, LayoutElement } from './html'
 export type { HtmlContext } from './html'

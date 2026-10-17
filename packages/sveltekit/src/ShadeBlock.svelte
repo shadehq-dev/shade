@@ -23,7 +23,15 @@
   {:else if block.type === '#template'}
     {@render children()}
   {:else if layout}
-    <svelte:element this={layout.tag} {...layout.attrs}>{@render children()}</svelte:element>
+    <!-- A section's image goes first, its children in its inner element (the markup of SHADE's Astro components). -->
+    <svelte:element this={layout.tag} {...layout.attrs}>
+      {#if layout.background}<div class="shade-section__background">{@html layout.background}</div>{/if}
+      {#if layout.inner}
+        <svelte:element this={layout.inner.tag} {...layout.inner.attrs}>{@render children()}</svelte:element>
+      {:else}
+        {@render children()}
+      {/if}
+    </svelte:element>
   {:else if html !== null}
     <div class="shade-block">{@html html}</div>
   {/if}
