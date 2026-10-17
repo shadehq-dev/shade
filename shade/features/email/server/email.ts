@@ -128,10 +128,13 @@ const reasonOf = (error: unknown) => (error instanceof Error ? error.message : S
  *   told; it carries on as if the email went out later.
  * - `retry: false` (the test email) is never retried: its failure is thrown, so the admin sees what is wrong with
  *   the settings. The source is only a label: no source changes how an email is sent.
+ * - `link: true` marks a message that carries a sign-in, reset or confirmation link. It is never stored: a delivery
+ *   failure is logged as `failed` without the message (the person asks for a new link), so the log never holds a
+ *   working link.
  * - A refusal before sending (not set up, an invalid message) is logged as `failed` too, then thrown, so the Email
  *   screen shows mails that never left.
  */
-export async function sendEmail(ctx: ServiceContext, input: z.input<typeof EmailMessage>, source: string, options: { retry?: boolean } = {}): Promise<void> {
+export async function sendEmail(ctx: ServiceContext, input: z.input<typeof EmailMessage>, source: string, options: { retry?: boolean, link?: boolean } = {}): Promise<void> {
   const refused = async (error: unknown) => {
     const raw = (input ?? {}) as { to?: unknown, subject?: unknown }
     await ctx.db.insert(emailLog).values({
@@ -154,7 +157,7 @@ export async function sendEmail(ctx: ServiceContext, input: z.input<typeof Email
   try {
     await (await driverFor(ctx, settings)).send({ ...message, from: { name: settings.fromName, address: settings.fromAddress } })
   } catch (error) {
-    const retry = options.retry !== false
+    const retry = options.retry !== false && !options.link
     await ctx.db.insert(emailLog).values({
       to: message.to,
       subject: message.subject,
@@ -163,7 +166,11 @@ export async function sendEmail(ctx: ServiceContext, input: z.input<typeof Email
       error: reasonOf(error),
       ...(retry ? { message, nextAttemptAt: new Date(Date.now() + EMAIL_RETRY_DELAYS_MS[0]) } : {})
     })
-    if (!retry) throw error
+    if (options.retry === false) throw error
+    if (!retry) {
+      console.warn(`[email] ${source} email with a link could not be sent; it is not kept: ${reasonOf(error)}`)
+      return
+    }
     console.warn(`[email] ${source} email could not be sent, will try again: ${reasonOf(error)}`)
     return
   }
@@ -230,9 +237,9 @@ export async function sendTestEmail(ctx: ServiceContext, input: z.input<typeof S
   return { ok: true }
 }
 
-/** The email log, newest first. Permission: `settings.read`. */
+/** The email log, newest first: who got what. Permission: `private.read`. */
 export async function listEmailLog(ctx: ServiceContext, query: z.input<typeof EmailLogQuery>): Promise<Paginated<EmailLogEntry>> {
-  assertCan(ctx.actor, 'settings.read')
+  assertCan(ctx.actor, 'private.read')
   const parsed = parseInput(EmailLogQuery, query)
   const { limit, offset } = pageOf(parsed)
   const where = parsed.status ? eq(emailLog.status, parsed.status) : undefined

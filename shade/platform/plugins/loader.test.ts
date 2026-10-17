@@ -287,6 +287,12 @@ describe('matchPluginRoute', () => {
   it('captures :param segments', async () => {
     const routes = await routesOf('match-b')
     expect(matchPluginRoute(routes, 'GET', 'match-b', '/items/a%20b')?.params).toEqual({ id: 'a b' })
+    expect(matchPluginRoute(routes, 'GET', 'match-b', '/items/v1.2')?.params).toEqual({ id: 'v1.2' })
+  })
+
+  it('refuses params that are folder steps or malformed: a worker would get another path', async () => {
+    const routes = await routesOf('match-d')
+    for (const id of ['..', '.', '%2E%2E', '%2e', '.%2E', '%']) expect(matchPluginRoute(routes, 'GET', 'match-d', `/items/${id}`), id).toBeNull()
   })
 
   it('returns null for unknown plugin, path or method', async () => {

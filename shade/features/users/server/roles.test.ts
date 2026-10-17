@@ -17,7 +17,7 @@ const PASSWORD = 'a-long-enough-password'
 
 describe('what a custom role may hold', () => {
   it('keeps users, tokens, the audit log, settings and plugins with admins', () => {
-    for (const action of ['users.manage', 'users.read', 'tokens.manage', 'audit.read', 'settings.update', 'plugins.manage', 'plugins.read']) expect(isAssignable(action)).toBe(false)
+    for (const action of ['users.manage', 'users.read', 'tokens.manage', 'audit.read', 'settings.update', 'plugins.manage', 'plugins.read', 'private.read']) expect(isAssignable(action)).toBe(false)
     for (const action of ['collections.pages.update', 'collections.posts.publish', 'settings.read', 'bookings.read']) expect(isAssignable(action)).toBe(true)
   })
 })
@@ -69,6 +69,16 @@ describe.skipIf(!TEST_DATABASE_URL)('custom roles', () => {
     expect(await actionsOf('old-media')).toEqual(['media.read'])
   })
   const blogEditor = { key: 'blog-editor', name: 'Blog editor', description: 'Only posts', actions: ['collections.posts.read', 'collections.posts.create', 'collections.posts.update', 'media.read', 'media.upload'] }
+
+  it('lets a role read the settings, but not the records with personal data behind them', async () => {
+    // Visitors, payments and the email log need private.read, which stays with admins (architecture review 2, bug 4).
+    await createCustomRole(admin(), { key: 'office', name: 'Office', description: '', actions: ['settings.read', 'site.read'] })
+    await expect(createCustomRole(admin(), { key: 'snoop', name: 'Snoop', description: '', actions: ['private.read'] })).rejects.toMatchObject({ code: 'VALIDATION' })
+    const actor = { id: SYSTEM_ACTOR_ID, role: 'editor' as const, name: 'Olga', customRole: 'office' }
+    expect(can(actor, 'settings.read')).toBe(true)
+    expect(can(actor, 'private.read')).toBe(false)
+    expect(can({ role: 'admin' }, 'private.read')).toBe(true)
+  })
 
   it('gives an editor exactly the role\'s actions instead of the editor defaults', async () => {
     const role = await createCustomRole(admin(), blogEditor)

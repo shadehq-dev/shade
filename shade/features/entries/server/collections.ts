@@ -947,6 +947,28 @@ function publicModel(ctx: ServiceContext, slug: string): Model {
   return model
 }
 
+/** The model as the public API may query it: only `publicApi.fields` (all fields when it is not set). */
+function publicView(model: Model): Model {
+  const fields = model.config.publicApi && model.config.publicApi.fields
+  if (!fields) return model
+  const allowed = new Set<string>(fields)
+  return {
+    ...model,
+    fields: model.fields.filter(field => allowed.has(field.name)),
+    titleField: model.titleField && allowed.has(model.titleField) ? model.titleField : null
+  }
+}
+
+/** The collection's default sort, unless it sorts on a field the public API hides. */
+function publicDefaultSort(model: Model): string {
+  const fallback = model.drafts ? '-publishedAt' : '-updatedAt'
+  const sort = model.config.admin?.defaultSort
+  if (!sort) return fallback
+  const name = sort.replace(/^-/, '').split('.')[0]!
+  const hidden = model.fields.some(field => field.name === name) && !publicView(model).fields.some(field => field.name === name)
+  return hidden ? fallback : sort
+}
+
 /** Media and page links referenced by published data, resolved like `getPublicPage`; `publicApi.fields` applied. */
 async function toPublicEntries(ctx: ServiceContext, model: Model, rows: PublishedRow[], locale?: string): Promise<PublicEntry[]> {
   const allowed = model.config.publicApi && model.config.publicApi.fields ? new Set<string>(model.config.publicApi.fields) : null
@@ -985,19 +1007,25 @@ async function toPublicEntries(ctx: ServiceContext, model: Model, rows: Publishe
  * Published entries for the site build (read token).
  * - The collection must have `publicApi` (else NOT_FOUND — do not reveal it exists). Permission: read.
  * - Reads the **versions** table joined on `published_version_id` (published content only, never drafts).
- * - Returns only `publicApi.fields` when set. Media (`getPublicMedia`) and page links resolved per entry.
+ * - Returns only `publicApi.fields` when set, and filters, searches and sorts only on those.
+ * - `internal.where`: a filter of SHADE's own server code on any field (data sources leave item templates out); never
+ *   from a request.
+ * - Media (`getPublicMedia`) and page links resolved per entry.
  */
 export async function listPublicEntries(
   ctx: ServiceContext,
   slug: string,
-  query: PublicEntryListOptions
+  query: PublicEntryListOptions,
+  internal: { where?: EntryFilter } = {}
 ): Promise<Paginated<PublicEntry>> {
   const model = publicModel(ctx, slug)
   const parsed = parseInput(ParsedPublicEntryListQuery, query)
   const locale = await publicLanguage(ctx.db, parsed.locale)
   const fieldsTable = model.versions?.table ?? model.main.table
-  const condition = and(whereSql(model, fieldsTable, parsed.where), searchSql(model, fieldsTable, parsed.search))
-  const order = orderSql(model, fieldsTable, model.main.table, parsed.sort ?? model.config.admin?.defaultSort ?? (model.drafts ? '-publishedAt' : '-updatedAt'), idColumn(model))
+  // Filters, search and sort see only the public fields: a hidden field may not be probed one filter at a time.
+  const visible = publicView(model)
+  const condition = and(whereSql(visible, fieldsTable, parsed.where), searchSql(visible, fieldsTable, parsed.search), whereSql(model, fieldsTable, internal.where))
+  const order = orderSql(visible, fieldsTable, model.main.table, parsed.sort ?? publicDefaultSort(model), idColumn(model))
   const rows = await readPublished(ctx.db, model, condition, order, pageOf(parsed), locale)
   const total = await countPublished(ctx.db, model, condition)
   await populate(ctx, model.fields, rows.map(row => row.data), parsed.depth, true)

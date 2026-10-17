@@ -19,6 +19,11 @@ export const CORE_ACTIONS = [
 
   'settings.read',
   'settings.update',
+  /**
+   * Read records that hold personal data: visitors, payments, the email log. Admins only, never part of a custom role
+   * (`settings.read` is, for the settings screens).
+   */
+  'private.read',
 
   'users.read',
   'users.manage',

@@ -333,6 +333,20 @@ export async function loadPlugins(all: readonly AnyPlugin[], options: LoadPlugin
 }
 
 /**
+ * A `:param` segment, decoded; `null` for one that is malformed or names a folder step (`.`, `..`, also as `%2E%2E`):
+ * passed on to a plugin's worker as a path, it would reach another of its routes.
+ */
+function paramValue(segment: string): string | null {
+  let value: string
+  try {
+    value = decodeURIComponent(segment)
+  } catch {
+    return null
+  }
+  return value === '.' || value === '..' ? null : value
+}
+
+/**
  * Finds the route for a request: exact method, `:param` segments captured into `params`.
  * @returns `null` when nothing matches (the dispatcher answers 404).
  */
@@ -351,7 +365,9 @@ export function matchPluginRoute(
     const matches = parts.every((part, index) => {
       const segment = wanted[index]!
       if (part.startsWith(':')) {
-        params[part.slice(1)] = decodeURIComponent(segment)
+        const value = paramValue(segment)
+        if (value === null) return false
+        params[part.slice(1)] = value
         return true
       }
       return part === segment

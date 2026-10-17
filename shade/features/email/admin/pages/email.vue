@@ -20,7 +20,11 @@ const logStatus = ref<'all' | EmailLogEntry['status']>('all')
 watch(logStatus, () => {
   logPage.value = 1
 })
+// The log holds who got what: admins only (`private.read`); a custom role with `settings.read` sees the settings.
+const mayReadLog = can('private.read')
 const { data: log, refresh: refreshLog } = await useFetch<Paginated<EmailLogEntry>>('/api/email/log', {
+  immediate: mayReadLog,
+  watch: mayReadLog ? undefined : false,
   query: computed(() => ({ perPage: 20, page: logPage.value, ...(logStatus.value !== 'all' ? { status: logStatus.value } : {}) })),
   default: () => ({ items: [], total: 0, page: 1, perPage: 20 })
 })

@@ -69,3 +69,21 @@ export async function postWebhook(url: string, options: WebhookOptions): Promise
     return { ok: false, status: null, error: error instanceof Error && error.name === 'TimeoutError' ? 'The webhook did not answer within 10 seconds' : 'The webhook could not be reached' }
   }
 }
+
+/**
+ * The deploy webhook as the admin shows it: its origin and a mask (`https://host/••••••••`), because the rest usually
+ * holds a secret token. Sending this value back keeps the stored URL.
+ */
+export function maskWebhook(url: string | null): string | null {
+  if (!url) return null
+  try {
+    return `${new URL(url).origin}/••••••••`
+  } catch {
+    return '••••••••'
+  }
+}
+
+/** Whether a webhook sent back is the mask `maskWebhook` showed: then the stored URL stays. */
+export function isMaskedWebhook(url: unknown): boolean {
+  return typeof url === 'string' && url.endsWith('••••••••')
+}

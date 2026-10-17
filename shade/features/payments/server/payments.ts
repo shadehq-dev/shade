@@ -234,9 +234,9 @@ export async function deliverMissedPaymentStatuses(ctx: ServiceContext, source: 
 
 // ─── reading and refunds ─────────────────────────────────────────────────────────────────────────
 
-/** Payments, newest first, by status or plugin. Permission: `settings.read`. */
+/** Payments, newest first, by status or plugin. Permission: `private.read`. */
 export async function listPayments(ctx: ServiceContext, query: z.input<typeof PaymentListQuery>): Promise<Paginated<Payment>> {
-  assertCan(ctx.actor, 'settings.read')
+  assertCan(ctx.actor, 'private.read')
   const parsed = parseInput(PaymentListQuery, query)
   const conditions: SQL[] = []
   if (parsed.status) conditions.push(eq(paymentsTable.status, parsed.status))

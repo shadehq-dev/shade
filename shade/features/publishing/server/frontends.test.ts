@@ -42,7 +42,10 @@ describe.skipIf(!TEST_DATABASE_URL)('frontends', () => {
     await expect(createFrontend(as('admin'), { name: 'Bad', address: 'ftp://app.example.org' })).rejects.toMatchObject({ code: 'VALIDATION' })
 
     const changed = await updateFrontend(as('admin'), app.id, { name: 'Voorbeeld app', address: 'https://app.example.org', deployWebhookUrl: 'https://deploy.example.test/hook' })
-    expect(changed).toMatchObject({ name: 'Voorbeeld app', deployWebhookUrl: 'https://deploy.example.test/hook' })
+    // The webhook's path usually holds a token: shown masked, and sending the mask back keeps it.
+    expect(changed).toMatchObject({ name: 'Voorbeeld app', deployWebhookUrl: 'https://deploy.example.test/••••••••' })
+    await updateFrontend(as('admin'), app.id, { name: 'Voorbeeld app', address: 'https://app.example.org', deployWebhookUrl: changed.deployWebhookUrl })
+    expect((await test.db.select().from(tables.frontends))[0]!.deployWebhookUrl).toBe('https://deploy.example.test/hook')
     expect(await frontendOrigins(test.db)).toEqual(['https://app.example.org'])
     expect((await listFrontends(as('admin'))).map(frontend => frontend.name)).toEqual(['Voorbeeld app'])
 

@@ -112,6 +112,17 @@ describe.skipIf(!TEST_DATABASE_URL)('email service', () => {
     expect(JSON.stringify(await test.db.select().from(tables.emailLog))).not.toContain('Persoonlijke tekst')
   })
 
+  it('never keeps an email with a sign-in or reset link, not even to try again', async () => {
+    await updateEmailSettings(context(), { ...settings, smtpPassword: 'geheim123' })
+    failWith = 'Connection refused'
+    // The caller carries on (the person asks for a new link); the log shows the failure without the message.
+    await sendEmail(context(), { to: ['ann@example.org'], subject: 'Nieuw wachtwoord', text: 'https://cms.example.org/reset?token=geheim' }, 'password-reset', { link: true })
+    const rows = await test.db.select().from(tables.emailLog)
+    expect(rows).toMatchObject([{ subject: 'Nieuw wachtwoord', source: 'password-reset', status: 'failed', message: null, nextAttemptAt: null }])
+    expect(JSON.stringify(rows)).not.toContain('token=geheim')
+    expect(await retryEmails(context(), new Date(Date.now() + 60 * 60_000))).toEqual({ sent: 0, failed: 0 })
+  })
+
   it('does not lose an email when the provider is down: it tries again later, then gives up', async () => {
     await updateEmailSettings(context(), { ...settings, smtpPassword: 'geheim123' })
     const minute = 60_000
