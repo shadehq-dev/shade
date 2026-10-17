@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNotNull } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNotNull } from 'drizzle-orm'
 import type { DbOrTx } from '../../../platform/db'
 import { readSiteSettings } from '../../settings/server/settings'
 import { isAvailable } from '../../../platform/plugins/switch'
@@ -27,6 +27,8 @@ export async function itemTemplates(db: DbOrTx, languages: Languages): Promise<M
     .from(pagesTable)
     .innerJoin(pagesVersions, eq(pagesTable.publishedVersionId, pagesVersions.id))
     .where(and(isNotNull(pagesVersions.templateFor), isNotNull(pagesVersions.itemPath)))
+    // Two live templates for one collection are refused at publish; should old data hold two, the first one wins.
+    .orderBy(asc(pagesTable.publishedAt), asc(pagesTable.id))
   const translated = rows.length && languages.visible.length
     ? await db.select({ parentId: pagesVersionsLocales.parentId, locale: pagesVersionsLocales.locale, base: pagesVersionsLocales.itemPath })
         .from(pagesVersionsLocales)
@@ -35,7 +37,7 @@ export async function itemTemplates(db: DbOrTx, languages: Languages): Promise<M
   const templates = new Map<string, ItemTemplate>()
   for (const row of rows) {
     // A switched-off plugin's collection has no item pages (decision 0011).
-    if (!row.collection || !row.base || !isAvailable(row.collection)) continue
+    if (!row.collection || !row.base || !isAvailable(row.collection) || templates.has(row.collection)) continue
     const bases: Record<string, string> = { [languages.default]: row.base }
     for (const code of languages.visible) bases[code] = translated.find(entry => entry.parentId === row.versionId && entry.locale === code)?.base || row.base
     templates.set(row.collection, { collection: row.collection, pageId: row.id, versionId: row.versionId, bases })

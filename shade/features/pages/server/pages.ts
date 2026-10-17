@@ -5,13 +5,13 @@ import type { ListQuery, Paginated } from '../../../platform/common'
 import type { ServiceContext } from '../../../platform/context'
 import { conflict, isShadeError, parseInput, validation } from '../../../platform/errors'
 import { onCoreEvent } from '../../../platform/events'
-import { assertCan } from '../../../platform/permissions'
+import { assertCan, can } from '../../../platform/permissions'
 import { likePattern, pageOf, toIso, toIsoOrNull } from '../../../platform/service-helpers'
 import { getCollection } from '../../entries/shared'
 import type { Entry, EntryVersion } from '../../entries/shared/entries'
 import { toTranslation } from '../../entries/shared/translation'
 import { createEntry, deleteEntry, getEntry, getEntryVersion, listEntryVersions, publishEntry, restoreEntryVersion, saveEntry, uncheckedEntries, unpublishEntry } from '../../entries/server/collections'
-import { registerSaveCheck, pages as pagesTable } from '../../entries/server'
+import { registerPublishCheck, registerSaveCheck, pages as pagesTable, pagesVersions } from '../../entries/server'
 import { readLanguages } from '../../settings/server/settings'
 import { CreatePageInput, PageListQuery, PublishInput, RestoreVersionInput, SaveDraftInput, SavePageLanguageInput, UpdatePageMetaInput, type Page, type PageSeo, type PageSummary, type PageVersion, type PageVersionSummary, type PageWithDraft, type PageSeoPatch } from '../shared/pages'
 import './hooks'
@@ -175,6 +175,40 @@ registerSaveCheck(PAGES, async (_tx, { data }) => {
   return first && RESERVED_SLUGS.has(first) ? [{ path: 'slug', message: `"${first}" is used by the site itself` }] : []
 })
 
+/** The path's segments, for comparing addresses: `news/archive` → ['news', 'archive']. */
+const segmentsOf = (path: string) => path.split('/').filter(Boolean)
+
+/** Whether one item path contains the other, by whole segments: `news` and `news/archive` do, `news` and `newsletter` not. */
+export function itemPathsOverlap(a: string, b: string): boolean {
+  const [short, long] = [segmentsOf(a), segmentsOf(b)].sort((x, y) => x.length - y.length) as [string[], string[]]
+  return short.length > 0 && short.every((part, index) => long[index] === part)
+}
+
+/**
+ * Addresses that would collide with others (second architecture review): a page's slug or an item path may not
+ * start with a language's code (`/en/…` is that language's site), an item path not with a path the site uses itself,
+ * and two item paths may not contain one another (`news` and `news/archive`: the items of one would hide the other's).
+ */
+registerSaveCheck(PAGES, async (tx, { id, data }) => {
+  const issues: { path: string, message: string }[] = []
+  const languages = await readLanguages(tx)
+  const codes = new Set(languages.others.map(other => other.code))
+  const slug = typeof data.slug === 'string' ? segmentsOf(data.slug) : []
+  if (slug[0] && codes.has(slug[0])) issues.push({ path: 'slug', message: `"${slug[0]}" is the address of a language of the site` })
+  const itemPath = typeof data.templateFor === 'string' && data.templateFor && typeof data.itemPath === 'string' ? segmentsOf(data.itemPath) : []
+  if (itemPath[0]) {
+    if (codes.has(itemPath[0])) issues.push({ path: 'itemPath', message: `"${itemPath[0]}" is the address of a language of the site` })
+    else if (RESERVED_SLUGS.has(itemPath[0])) issues.push({ path: 'itemPath', message: `"${itemPath[0]}" is used by the site itself` })
+    else {
+      const others = await tx.select({ title: pagesTable.title, itemPath: pagesTable.itemPath }).from(pagesTable)
+        .where(and(sql`${pagesTable.templateFor} IS NOT NULL`, sql`${pagesTable.itemPath} IS NOT NULL`, id ? sql`${pagesTable.id} <> ${id}` : undefined))
+      const clash = others.find(other => itemPathsOverlap(other.itemPath ?? '', data.itemPath as string))
+      if (clash) issues.push({ path: 'itemPath', message: `The items of "${clash.title}" are at "${clash.itemPath}": item paths may not contain one another` })
+    }
+  }
+  return issues
+})
+
 /**
  * An item template is for a collection with item pages (VALIDATION otherwise), and each collection has one
  * template (CONFLICT when another page already is).
@@ -189,13 +223,26 @@ registerSaveCheck(PAGES, async (tx, { id, data }) => {
   return []
 })
 
+/**
+ * And among the live pages: a page that stopped being the template in a draft is still the live one until that draft
+ * is published, so another page may not go live as a second template for the same items.
+ */
+registerPublishCheck(PAGES, async (tx, { id, data }) => {
+  const collection = typeof data.templateFor === 'string' && data.templateFor ? data.templateFor : null
+  if (!collection) return []
+  const [other] = await tx.select({ title: pagesVersions.title }).from(pagesTable)
+    .innerJoin(pagesVersions, eq(pagesTable.publishedVersionId, pagesVersions.id))
+    .where(and(eq(pagesVersions.templateFor, collection), sql`${pagesTable.id} <> ${id}`)).limit(1)
+  return other ? [{ path: 'data.templateFor', message: `"${other.title}" is the live template for these items: publish its change first` }] : []
+})
+
 /** The rules' issues under the page API's own field names (`slug`, `template.collection`), as the editor shows them. */
 async function asPageInput<T>(write: Promise<T>): Promise<T> {
   try {
     return await write
   } catch (error) {
     if (!isShadeError(error) || error.code !== 'VALIDATION' || !error.issues) throw error
-    const paths: Record<string, string> = { 'data.slug': 'slug', 'data.templateFor': 'template.collection' }
+    const paths: Record<string, string> = { 'data.slug': 'slug', 'data.templateFor': 'template.collection', 'data.itemPath': 'template.path' }
     throw validation(error.message, error.issues.map(issue => ({ ...issue, path: paths[issue.path] ?? issue.path })))
   }
 }
@@ -219,8 +266,8 @@ export async function createPage(ctx: ServiceContext, input: z.input<typeof Crea
  * - Permission: `collections.pages.update`. NOT_FOUND / CONFLICT (slug taken, template taken).
  * - `seo` is merged into the existing SEO object.
  * - Saved as a new version (note "Updated page settings"). When the page was live without other pending changes,
- *   that version is published right away (`collections.pages.publish`, with its deploy), so the live site follows;
- *   otherwise the change goes live with the next publish. Once live, a moved page's old path redirects to the new
+ *   that version is published right away (when the caller has `collections.pages.publish`, with its deploy), so the
+ *   live site follows; otherwise the change goes live with the next publish. Once live, a moved page's old path redirects to the new
  *   one (the moved-address check on `entry.published`).
  */
 export async function updatePageMeta(ctx: ServiceContext, id: string, input: z.input<typeof UpdatePageMetaInput>): Promise<Page> {
@@ -234,7 +281,9 @@ export async function updatePageMeta(ctx: ServiceContext, id: string, input: z.i
     seo: fromSeo(changes.seo, data.seo),
     ...(changes.template !== undefined ? { templateFor: changes.template?.collection ?? null, itemPath: changes.template?.path ?? null } : {})
   }
-  const liveAndClean = current.meta.status === 'published' && !current.meta.hasUnpublishedChanges
+  // Decided before saving: someone who may update but not publish saves, and the change waits for a publish, instead
+  // of a refusal after the save went through.
+  const liveAndClean = current.meta.status === 'published' && !current.meta.hasUnpublishedChanges && can(ctx.actor, 'collections.pages.publish')
   let saved = await asPageInput(saveEntry(ctx, PAGES, current.id, {
     data: next as unknown as Record<string, unknown>,
     baseVersionId: current.meta.latestVersionId,
