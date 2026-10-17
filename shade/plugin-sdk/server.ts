@@ -60,7 +60,7 @@ export {
 export { listPublicEntries } from '../features/entries/server/collections'
 export type { PublishCheck } from '../features/entries/server/publish-checks'
 export type { DataSource } from '../features/data/server/sources'
-export { itemPathsOf } from '../features/publishing/server/items'
+export { itemPathsOf } from '../features/paths/server'
 export { isSitePath } from '../features/redirects/server'
 export { readSiteSettings } from '../features/settings/server/settings'
 export { getPluginSettings } from '../features/plugin-manager/server/plugins'

@@ -43,12 +43,13 @@ export const PARTS: Record<string, Part> = {
   // Entries store block trees and validate them with the block system (blocks fields, the content model).
   'entries': { layer: 'content', uses: ['fields', 'blocks'], role: 'the collections engine' },
   'blocks': { layer: 'content', uses: ['fields'], role: 'the block system' },
-  'data': { layer: 'content', uses: ['entries', 'blocks', 'fields'], role: 'data sources' },
+  'data': { layer: 'content', uses: ['entries', 'blocks', 'fields', 'paths'], role: 'data sources' },
   'pages': { layer: 'content', uses: ['entries', 'blocks', 'data', 'fields'], role: 'pages and the visual editor' },
   'layout': { layer: 'content', uses: ['entries'], role: 'navigation and footer' },
   'forms': { layer: 'content', uses: ['entries', 'fields'], role: 'forms and their submissions' },
+  'paths': { layer: 'content', uses: ['entries'], role: 'where entries live on the site: public addresses and item paths' },
 
-  'publishing': { layer: 'publishing', role: 'paths, delivery, preview, frontends, schedules, reviews, releases' },
+  'publishing': { layer: 'publishing', role: 'delivery, preview, frontends, schedules, reviews, releases' },
   'redirects': { layer: 'publishing', uses: ['publishing'], role: 'redirects of moved addresses' },
 
   'scheduling': { layer: 'capabilities', role: 'calendars and bookings' },
