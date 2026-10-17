@@ -46,7 +46,8 @@
       "perLanguage": {
         "title": "In {language}",
         "description": "Leave a field empty to use the default language's text."
-      }
+      },
+      "savedApart": "Saved on their own"
     }
   }
 }

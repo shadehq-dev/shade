@@ -3,6 +3,9 @@ import type { TableColumn } from '@nuxt/ui'
 import type { EmailLogEntry, EmailSettingsView } from '../../shared/email'
 import type { Paginated } from '../../../../platform/common'
 
+// The route refuses what the sidebar hides (the API refuses it anyway).
+definePageMeta({ can: 'settings.update' })
+
 /**
  * The email service (decisions 0012, 0020): which driver sends the site's email (SMTP or Brevo), the sender,
  * the driver's settings, a test email, and the log of what was sent. Secrets are never shown: a field says
@@ -33,6 +36,8 @@ const blank = () => ({ driver: 'smtp' as 'smtp' | 'brevo', fromName: '', fromAdd
 const state = reactive(structuredClone(toRaw(view.value?.settings) ?? blank()))
 const secrets = reactive<{ smtpPassword: string, brevoApiKey: string }>({ smtpPassword: '', brevoApiKey: '' })
 const saving = ref(false)
+// Asks before leaving with changes that are not saved (frontend plan step 5): the settings, or a secret typed in.
+useUnsavedGuard(computed(() => JSON.stringify(toRaw(state)) !== JSON.stringify(view.value?.settings ?? blank()) || !!secrets.smtpPassword || !!secrets.brevoApiKey))
 const testTo = ref('')
 const testing = ref(false)
 const readonly = computed(() => !can('settings.update'))

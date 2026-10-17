@@ -3,6 +3,9 @@ import type { TableColumn } from '@nuxt/ui'
 import type { Paginated } from '../../../../platform/common'
 import type { FormSubmission, SubmissionForm } from '../../shared/forms'
 
+// The route refuses what the sidebar hides (the API refuses it anyway).
+definePageMeta({ can: 'collections.forms.read' })
+
 /**
  * What visitors sent through the forms of the form builder (decision 0012): pick a form, read its submissions
  * (newest first, one column per field), download them as CSV, or delete one when someone asks.

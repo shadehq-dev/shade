@@ -88,6 +88,7 @@ async function revoke(token: ApiToken) {
   try {
     await $fetch(`/api/tokens/${token.id}`, { method: 'DELETE' })
     await refresh()
+    toast.add({ title: t('users.tokens.revoked', { name: token.name }), color: 'success' })
   } catch (error) {
     toast.add({ title: t('users.tokens.revokeFailed'), description: apiErrorMessage(error), color: 'error' })
   }
@@ -270,7 +271,15 @@ const columns = computed<TableColumn<ApiToken>[]>(() => [
                 class="w-full"
               />
             </UFormField>
-            <UButton type="submit" :label="t('users.tokens.submit')" class="w-fit self-end" />
+            <div class="flex justify-end gap-2">
+              <UButton
+                color="neutral"
+                variant="ghost"
+                :label="t('common.actions.cancel')"
+                @click="createOpen = false"
+              />
+              <UButton type="submit" :label="t('users.tokens.submit')" />
+            </div>
           </UForm>
         </template>
       </UModal>

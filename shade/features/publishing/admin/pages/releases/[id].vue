@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import type { ReleaseItem, ReleaseWithItems } from '../../../shared/releases'
 
+// The route refuses what the sidebar hides (the API refuses it anyway).
+definePageMeta({ can: 'releases.read' })
+
 /**
  * One release (decision 0038): what it publishes and unpublishes, *Publish now* (all or nothing; when an item cannot
  * go live, nothing does and the reasons are shown), a scheduled time, renaming and deleting. Published releases are

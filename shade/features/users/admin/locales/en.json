@@ -167,7 +167,8 @@
         "none": "No access",
         "read": "Read",
         "write": "Read and write"
-      }
+      },
+      "revoked": "{name} revoked"
     },
     "security": {
       "title": "Security",
@@ -266,7 +267,8 @@
         "trigger": "Deploy now",
         "report": "Report builds (build token)",
         "manage": "Manage"
-      }
+      },
+      "deleted": "{name} deleted"
     }
   }
 }

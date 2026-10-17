@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import type { ErasedPersonalData, PersonalData } from '../../shared/privacy'
 
+// The route refuses what the sidebar hides (the API refuses it anyway).
+definePageMeta({ can: 'settings.update' })
+
 /**
  * Personal data of one person (decision 0019): look up an email address, see what SHADE and its plugins keep, hand
  * it over as a JSON file, and delete what may be deleted when the person asks. Admins only.

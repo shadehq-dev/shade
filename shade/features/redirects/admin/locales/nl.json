@@ -35,6 +35,10 @@
       "page": "Hernoemde pagina",
       "item": "Verplaatste itempagina",
       "plugin": "Plugin uitgezet"
-    }
+    },
+    "fromPlaceholder": "/oude-pagina",
+    "toPlaceholder": "/nieuwe-pagina",
+    "removed": "Doorverwijzing van {from} verwijderd",
+    "removeDescription": "Bezoekers van dit adres krijgen de niet-gevonden-pagina zodra de site is bijgewerkt, tenzij er een pagina staat."
   }
 }

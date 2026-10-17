@@ -2,6 +2,9 @@
 import type { FormSubmitEvent } from '@nuxt/ui'
 import { DEFAULT_SETTINGS, SiteSettings } from '../../shared/settings'
 
+// The route refuses what the sidebar hides (the API refuses it anyway).
+definePageMeta({ can: 'settings.read' })
+
 const { t } = useI18n()
 const { nameOf, reload: reloadLanguages } = useLanguages()
 
@@ -46,6 +49,9 @@ function changes(next: SiteSettings): Partial<SiteSettings> {
   }
   return out
 }
+
+// Asks before leaving with changes that are not saved (frontend plan step 5).
+useUnsavedGuard(computed(() => Object.keys(changes(state)).length > 0))
 
 async function onSubmit(event: FormSubmitEvent<SiteSettings>) {
   const patch = changes(event.data)
@@ -261,6 +267,9 @@ async function onSubmit(event: FormSubmitEvent<SiteSettings>) {
             </UFormField>
           </UPageCard>
         </UForm>
+
+        <!-- The navbar's Save is for the form above; the cards below save on their own, and say so. -->
+        <USeparator :label="t('settings.settings.savedApart')" />
 
         <!-- Saved on its own: other sites showing this content (decision 0041). -->
         <FrontendsCard />

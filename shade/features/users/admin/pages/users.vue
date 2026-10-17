@@ -5,6 +5,8 @@ import type { Paginated } from '../../../../platform/common'
 
 definePageMeta({ can: 'users.read' })
 const { t } = useI18n()
+/** Adding, changing and removing users needs `users.manage`; `users.read` only lists them. */
+const manage = useCan()('users.manage')
 useSeoMeta({ title: () => t('users.list.title') })
 
 const UBadge = resolveComponent('UBadge')
@@ -168,12 +170,14 @@ const columns = computed<TableColumn<User>[]>(() => [
     header: t('users.list.columns.lastLogin'),
     cell: ({ row }) => (row.original.lastLoginAt ? timeAgo(row.original.lastLoginAt) : t('users.list.never'))
   },
-  {
-    id: 'actions',
-    cell: ({ row }) => h('div', { class: 'text-right' }, h(UDropdownMenu, { items: rowActions(row.original), content: { align: 'end' } }, () =>
-      h(UButton, { 'icon': 'i-lucide-ellipsis-vertical', 'color': 'neutral', 'variant': 'ghost', 'class': 'ml-auto', 'aria-label': t('common.actions.more') })
-    ))
-  }
+  ...(manage
+    ? [{
+        id: 'actions',
+        cell: ({ row }: { row: { original: User } }) => h('div', { class: 'text-right' }, h(UDropdownMenu, { items: rowActions(row.original), content: { align: 'end' } }, () =>
+          h(UButton, { 'icon': 'i-lucide-ellipsis-vertical', 'color': 'neutral', 'variant': 'ghost', 'class': 'ml-auto', 'aria-label': t('common.actions.more') })
+        ))
+      }]
+    : [])
 ])
 </script>
 
@@ -185,7 +189,12 @@ const columns = computed<TableColumn<User>[]>(() => [
           <UDashboardSidebarCollapse />
         </template>
         <template #right>
-          <UButton :label="role === 'ai' ? t('users.list.newAiAccount') : t('users.list.newUser')" icon="i-lucide-plus" @click="openCreate" />
+          <UButton
+            v-if="manage"
+            :label="role === 'ai' ? t('users.list.newAiAccount') : t('users.list.newUser')"
+            icon="i-lucide-plus"
+            @click="openCreate"
+          />
         </template>
       </UDashboardNavbar>
     </template>

@@ -225,7 +225,7 @@ const bulkActions = computed<DropdownMenuItem[]>(() => [
           disabled: !verb('publish'),
           onSelect: async () => {
             const items = selected.value.filter(item => item.meta.status === 'published')
-            if (items.length && await confirm({ title: t('entries.list.bulk.unpublish.confirm', { label: label(items.length) }), confirmLabel: t('entries.actions.unpublish') })) {
+            if (items.length && await confirm({ title: t('entries.list.bulk.unpublish.confirm', { label: label(items.length) }), confirmLabel: t('entries.actions.unpublish'), danger: true })) {
               await bulk('unpublish', items, entry => post(entryUrl(entry.id, '/unpublish')))
             }
           }

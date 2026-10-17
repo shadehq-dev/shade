@@ -46,7 +46,8 @@
       "perLanguage": {
         "title": "In het {language}",
         "description": "Laat een veld leeg om de tekst van de standaardtaal te gebruiken."
-      }
+      },
+      "savedApart": "Apart opgeslagen"
     }
   }
 }

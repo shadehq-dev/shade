@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import type { Release } from '../../../shared/releases'
 
+// The route refuses what the sidebar hides (the API refuses it anyway).
+definePageMeta({ can: 'releases.read' })
+
 /**
  * Releases (decision 0038): open ones, with how many pages and entries they hold and when they go live, and the ones
  * published before. *New release* starts one; pages and entries are added from their editor.
@@ -118,14 +121,15 @@ async function create() {
 
       <UModal v-model:open="creating" :title="t('publishing.releases.new')">
         <template #body>
-          <div class="flex flex-col gap-3">
+          <!-- A form, so Enter in the name creates the release; the button in the footer submits it. -->
+          <form id="release-create" class="flex flex-col gap-3" @submit.prevent="name.trim() && create()">
             <UFormField :label="t('publishing.releases.name')" name="name" required>
               <UInput v-model="name" class="w-full" :placeholder="t('publishing.releases.namePlaceholder')" />
             </UFormField>
             <UFormField :label="t('publishing.releases.description')" name="description">
               <UTextarea v-model="description" :rows="2" class="w-full" />
             </UFormField>
-          </div>
+          </form>
         </template>
         <template #footer>
           <div class="flex w-full justify-end gap-2">
@@ -136,10 +140,11 @@ async function create() {
               @click="creating = false"
             />
             <UButton
+              type="submit"
+              form="release-create"
               :label="t('publishing.releases.create')"
               :loading="busy"
               :disabled="!name.trim()"
-              @click="create"
             />
           </div>
         </template>

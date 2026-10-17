@@ -3,6 +3,9 @@ import type { FormSubmitEvent, TableColumn } from '@nuxt/ui'
 import { CreateRedirectInput, type Redirect } from '../../shared/redirects'
 import type { Paginated } from '../../../../platform/common'
 
+// The route refuses what the sidebar hides (the API refuses it anyway).
+definePageMeta({ can: 'redirects.read' })
+
 /**
  * The site's redirects (decision 0012): old paths that send visitors elsewhere. Renamed pages add theirs when
  * published; editors add, edit and remove others here. Editing saves the same From path again, which replaces it.
@@ -62,11 +65,12 @@ async function onCreate(event: FormSubmitEvent<CreateRedirectInput>) {
 }
 
 async function remove(redirect: Redirect) {
-  const ok = await confirm({ title: t('redirects.removeTitle', { from: redirect.from }), confirmLabel: t('common.actions.remove'), danger: true })
+  const ok = await confirm({ title: t('redirects.removeTitle', { from: redirect.from }), description: t('redirects.removeDescription'), confirmLabel: t('common.actions.remove'), danger: true })
   if (!ok) return
   try {
     await $fetch(`/api/redirects/${redirect.id}`, { method: 'DELETE' })
     await refresh()
+    toast.add({ title: t('redirects.removed', { from: redirect.from }), description: t('redirects.siteWillRebuild'), color: 'success' })
   } catch (error) {
     toast.add({ title: t('redirects.removeFailed'), description: apiErrorMessage(error), color: 'error' })
   }
@@ -170,7 +174,7 @@ const columns = computed<TableColumn<Redirect>[]>(() => [
             >
               <UInput
                 v-model="state.from"
-                placeholder="/oude-pagina"
+                :placeholder="t('redirects.fromPlaceholder')"
                 class="w-full font-mono"
                 :disabled="!!editing"
               />
@@ -181,7 +185,7 @@ const columns = computed<TableColumn<Redirect>[]>(() => [
               required
               :help="t('redirects.toHelp')"
             >
-              <UInput v-model="state.to" placeholder="/nieuwe-pagina" class="w-full font-mono" />
+              <UInput v-model="state.to" :placeholder="t('redirects.toPlaceholder')" class="w-full font-mono" />
             </UFormField>
             <UFormField :label="t('redirects.columns.status')" name="status">
               <USelect
@@ -194,7 +198,15 @@ const columns = computed<TableColumn<Redirect>[]>(() => [
             <UFormField :label="t('redirects.columns.note')" name="note" :help="t('redirects.noteHelp')">
               <UInput v-model="state.note" class="w-full" />
             </UFormField>
-            <UButton type="submit" :label="t('common.actions.save')" class="w-fit self-end" />
+            <div class="flex justify-end gap-2">
+              <UButton
+                color="neutral"
+                variant="ghost"
+                :label="t('common.actions.cancel')"
+                @click="createOpen = false"
+              />
+              <UButton type="submit" :label="t('common.actions.save')" />
+            </div>
           </UForm>
         </template>
       </UModal>

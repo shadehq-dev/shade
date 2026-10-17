@@ -3,6 +3,9 @@ import type { DropdownMenuItem, TableColumn } from '@nuxt/ui'
 import type { PageStatus, PageSummary } from '../../../shared/pages'
 import type { Paginated } from '../../../../../platform/common'
 
+// The route refuses what the sidebar hides (the API refuses it anyway).
+definePageMeta({ can: 'collections.pages.read' })
+
 const { t, locale } = useI18n()
 
 useSeoMeta({ title: () => t('pages.title') })
@@ -114,7 +117,8 @@ function rowActions(summary: PageSummary): DropdownMenuItem[] {
         const ok = await confirm({
           title: t('pages.list.unpublish.confirmTitle', { title: summary.title }),
           description: t('pages.list.unpublish.confirmDescription'),
-          confirmLabel: t('pages.list.actions.unpublish')
+          confirmLabel: t('pages.list.actions.unpublish'),
+          danger: true
         })
         if (ok && await unpublish(summary)) {
           toast.add({ title: t('pages.list.unpublish.done', { title: summary.title }), color: 'success' })
@@ -231,7 +235,7 @@ const bulkActions = computed<DropdownMenuItem[]>(() => [
         toast.add({ title: t('pages.list.bulk.noneSelectedPublished') })
         return
       }
-      if (await confirm({ title: t('pages.list.bulk.unpublishTitle', { count: items.length }, items.length), confirmLabel: t('pages.list.actions.unpublish') })) {
+      if (await confirm({ title: t('pages.list.bulk.unpublishTitle', { count: items.length }, items.length), confirmLabel: t('pages.list.actions.unpublish'), danger: true })) {
         await bulk((done, total) => t('pages.list.bulk.unpublished', { done, total }, total), unpublish, items)
       }
     }

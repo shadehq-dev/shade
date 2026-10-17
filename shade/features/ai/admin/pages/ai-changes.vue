@@ -4,6 +4,9 @@ import type { AiChange } from '../../../publishing/shared'
 import type { Paginated } from '../../../../platform/common'
 import { diffEntryData, type FieldChange } from '../../../entries/shared'
 
+// The route refuses what the sidebar hides (the API refuses it anyway).
+definePageMeta({ can: 'site.read' })
+
 /**
  * Changes the AI made through MCP, to pages and to the entries of other collections (decision 23), for review:
  * awaiting review (still the latest version, not published) or all. Each can be opened in its editor, compared with

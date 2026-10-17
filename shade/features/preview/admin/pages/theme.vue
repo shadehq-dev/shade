@@ -28,6 +28,7 @@ const { data: saved, refresh } = await useFetch<ThemeTokens>('/api/theme', { def
 const state = reactive<ThemeTokens>(structuredClone(toRaw(saved.value)))
 watch(saved, value => Object.assign(state, structuredClone(toRaw(value))))
 const dirty = computed(() => JSON.stringify(state) !== JSON.stringify(saved.value))
+useUnsavedGuard(dirty)
 
 const colorFields = computed<{ key: keyof ThemeTokens['colors'], label: string }[]>(() => [
   { key: 'primary', label: t('preview.theme.colors.primary') },
@@ -61,7 +62,8 @@ async function reset() {
   const ok = await confirm({
     title: t('preview.theme.reset.title'),
     description: t('preview.theme.reset.description'),
-    confirmLabel: t('preview.theme.reset.confirm')
+    confirmLabel: t('preview.theme.reset.confirm'),
+    danger: true
   })
   if (ok) Object.assign(state, structuredClone(DEFAULT_THEME))
 }

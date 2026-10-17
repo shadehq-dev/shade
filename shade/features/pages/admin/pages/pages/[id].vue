@@ -3,6 +3,9 @@ import { pagesCollection } from '../../../../entries/shared'
 import type { PreviewLink } from '../../../../preview/shared'
 import type { PageWithDraft } from '../../../shared/pages'
 
+// The route refuses what the sidebar hides (the API refuses it anyway).
+definePageMeta({ can: 'collections.pages.read' })
+
 /**
  * Visual page editor: outline (left), live preview (center), inspector (right).
  * State lives in `provideEditor()`; child components use `useEditor()`. The preview follows unsaved changes

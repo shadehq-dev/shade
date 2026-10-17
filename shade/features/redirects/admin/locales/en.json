@@ -35,6 +35,10 @@
       "page": "Renamed page",
       "item": "Moved item page",
       "plugin": "Plugin switched off"
-    }
+    },
+    "fromPlaceholder": "/old-page",
+    "toPlaceholder": "/new-page",
+    "removed": "Redirect of {from} removed",
+    "removeDescription": "Visitors of this address get the not-found page once the site has rebuilt, unless a page lives there."
   }
 }

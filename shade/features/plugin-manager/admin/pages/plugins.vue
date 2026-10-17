@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import type { PluginBackupSummary, PluginInfo } from '../../shared/plugins'
 
+// The route refuses what the sidebar hides (the API refuses it anyway).
+definePageMeta({ can: 'plugins.read' })
+
 /**
  * The plugin catalog (decision 0011): every plugin with its state, a switch to turn it on or off, and its
  * settings. Admins only (`plugins.read` to see, `plugins.manage` to change). A plugin that needs setup cannot be
