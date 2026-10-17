@@ -30,7 +30,6 @@ export interface PluginPackageSummary {
   /** The SHADE versions it works with. */
   shade: string
   signedBy: string
-  /** `built-in`: it replaces a plugin SHADE ships; `installed`: it updates an installed package. */
   /** `installed`: an earlier version of the package; `development`: the plugin loaded from its own folder. */
   replaces: 'development' | 'installed' | null
   previousVersion: string | null
@@ -61,7 +60,7 @@ export function importedModules(code: string): string[] {
  * - VALIDATION: not a package (the issues say where), made for another SHADE version, or importing a module the
  *   instance doesn't share (a library that should have been bundled, or a part of zod or drizzle SHADE doesn't share).
  * - FORBIDDEN: not signed with a key this instance trusts. Full access needs a signature; there is no unsigned way.
- * - CONFLICT-free by design: a package may replace a built-in plugin of the same name, or update an installed one;
+ * - CONFLICT-free by design: a package may replace the development folder of the same name, or update an installed one;
  *   a sandboxed (uploaded) plugin of the same name must be removed first (VALIDATION).
  */
 function checkPackage(file: unknown, trusted: readonly TrustedPluginKey[]): { pkg: PluginPackageFile, signedBy: string } {

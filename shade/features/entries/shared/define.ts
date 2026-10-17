@@ -5,7 +5,7 @@ import type { Role } from '../../users/shared/auth'
 export const COLLECTION_VERBS = ['read', 'create', 'update', 'publish', 'delete'] as const
 export type CollectionVerb = (typeof COLLECTION_VERBS)[number]
 
-/** Permission name for a verb on a collection. Typed through `ActionRegistry` (see @shadecms/config). */
+/** Permission name for a verb on a collection. Typed through `ActionRegistry` (`platform/actions.ts`). */
 export type CollectionAction<S extends string = string> = `collections.${S}.${CollectionVerb}`
 
 /**
@@ -73,7 +73,7 @@ export function defineCollection<const S extends string, const F extends readonl
   return config
 }
 
-/** The instance's content model (`@shadecms/config/collections`). */
+/** The instance's content model (the built-in collections and the plugins'). */
 export interface ContentConfig<C extends readonly CollectionConfig[] = readonly CollectionConfig[]> {
   collections: C
 }

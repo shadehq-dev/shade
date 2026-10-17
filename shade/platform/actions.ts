@@ -1,6 +1,6 @@
 /**
  * Every permission-checked operation of SHADE itself. Modules add their own (see `ActionRegistry`). Services call `assertCan(actor, '<action>')` first;
- * `ROLE_PERMISSIONS` in @shadecms/core maps roles to these.
+ * `ROLE_PERMISSIONS` (`permissions.ts`) maps roles to these.
  */
 export const CORE_ACTIONS = [
   /**

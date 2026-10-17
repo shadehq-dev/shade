@@ -207,7 +207,7 @@ export function createRuntime(config: Config): Runtime {
       const version = await uploadedPluginsVersion(db)
       if (version !== uploadedVersion) {
         const rows = await listUploadedPluginRows(db)
-        // One plugin that no longer passes the checks (a built-in plugin took its name) is left out, not all of them.
+        // One plugin that no longer passes the checks (an installed package took its name) is left out, not all of them.
         const accepted: ShadePlugin[] = []
         for (const row of rows) {
           const plugin = uploadedPluginOf(row, sandbox)

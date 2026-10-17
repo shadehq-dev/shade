@@ -76,8 +76,8 @@ function visible(items: SidebarLink[]): NavigationMenuItem[] {
 
 // Plugin entries, declared in each plugin's manifest. Their labels are translation keys (plain text also works);
 // entries of plugins that are off disappear because their `requires` action is refused.
-// Installed packages' entries (roadmap 15.3) come from the API, SHADE's own plugins' from the build; a package that
-// replaces one of SHADE's plugins replaces its entries too.
+// Installed packages' entries (roadmap 15.3) come from the API, development plugins' from the build; a package that
+// replaces a development plugin replaces its entries too.
 const packages = usePluginPackages().packages
 const pluginSidebar = computed<ClientPluginSidebarEntry[]>(() => {
   const installed = (packages.value ?? []).flatMap(pkg => pkg.sidebar.map(entry => ({ plugin: pkg.name, ...entry })))

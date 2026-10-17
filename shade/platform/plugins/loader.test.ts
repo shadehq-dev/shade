@@ -191,7 +191,7 @@ describe('the SHADE versions a plugin works with (decision 0044)', () => {
 describe('loadPlugins', () => {
   it('rejects duplicate plugin names', async () => {
     await expect(loadPlugins([testPlugin('twice'), testPlugin('twice')], { db: unusedDb, migrate: false, pluginsDir }))
-      .rejects.toThrow(/in the catalog twice/)
+      .rejects.toThrow(/is given twice/)
   })
 
   it('registers actions and grants (can() sees them afterwards)', async () => {

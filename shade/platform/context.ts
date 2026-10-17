@@ -33,8 +33,11 @@ export interface ServiceContext {
   publicUrl?: string
   /** Where visitors reach `/api/v1/visitor` (SHADE_VISITOR_URL, else PUBLIC_URL), for links in visitor emails. */
   visitorUrl?: string
-  /** Mollie's API address (`MOLLIE_API_URL`); its default otherwise. Changed for tests (a local stand-in). */
-  mollieApiUrl?: string
+  /**
+   * Base URLs of outside services by name, instead of their defaults: `mollie` (`MOLLIE_API_URL`). Tests point them at
+   * a local stand-in.
+   */
+  providerUrls?: Readonly<Record<string, string>>
   /** Keys uploaded plugins may be signed with (`SHADE_TRUSTED_PLUGIN_KEYS`, decision 0040); none when not set. */
   trustedPluginKeys?: readonly { name: string, publicKey: string }[]
 }

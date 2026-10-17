@@ -1,5 +1,5 @@
 /*
- * The plugin SDK, site part (`@shadecms/shade/plugin/site`, decision 0031): the Astro components a plugin's `site/`
+ * The plugin SDK, site part (`@shadecms/plugin-sdk/site`, decision 0031): the Astro components a plugin's `site/`
  * part may render, with the browser-safe names of the shared part.
  */
 export * from './shared'

@@ -36,7 +36,7 @@ const DEFAULT_MAX_BLOCKS = 500
  * gate before anything is written to `page_versions`.
  *
  * Checks, in order:
- * 1. **Structure** — `BlockTree.safeParse(input)` from @shadecms/schema (ids, type names, props is an object).
+ * 1. **Structure** — `BlockTree.safeParse(input)` from `blocks/types.ts` (ids, type names, props is an object).
  *    On failure, return those issues immediately; later checks assume the shape.
  * 2. **Unique ids** — every `id` appears once across the whole tree (including children).
  * 3. **Known types** — `getBlock(node.type)` exists. Unknown types are an issue, not silently dropped.

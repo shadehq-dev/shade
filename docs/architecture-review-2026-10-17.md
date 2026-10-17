@@ -65,6 +65,11 @@ door) to 109 (39 layer, 70 door), no cycles.
 `collectionReferences` and `getPaymentById` on a transaction instead; tests keep `tables` from `testing`), and a
 plugin's code reads only its own settings (`ctx.plugin`). The three official plugins changed with it.
 
+**Step 7** (words): no "built-in" plugins in code or messages, the loader's `startPlugins`, the dead package names,
+analytics and the own site out of core's comments, `providerUrls` instead of `mollieApiUrl`, stale comments. Left
+as they are: `builtinCollections` (core's collections are built in), the MCP `exposure: 'admin-only'` (it is checked:
+such tools are never exposed) and the sidebar's icon (a design choice).
+
 | # | What | Where | Checked |
 | --- | --- | --- | --- |
 | 1 | **The public API filters, searches and sorts on hidden fields.** `listPublicEntries` builds its where, search and order clauses over every field of the model, while only the output is limited to `publicApi.fields`. A visitor can probe a hidden field's value one filter at a time. | `entries/server/collections.ts` ~945–1005 | read |

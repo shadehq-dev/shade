@@ -870,7 +870,7 @@ async function restore(ctx: ServiceContext, model: Model, id: string, versionId:
  * the hooks itself, with the caller's context. Everything else is the same as the public functions:
  * validation, conflicts, references, deploys, and audit entries in the real user's name.
  *
- * Not exported from `@shadecms/core` (see src/index.ts): routes, MCP and modules only see the checked functions.
+ * Not exported from `@shadecms/shade/core` (`exports/core.ts`): routes, MCP and modules only see the checked functions.
  */
 export const uncheckedEntries = {
   list: (ctx: ServiceContext, slug: string, query: EntryListOptions) => list(ctx, resolveModel(slug), query),

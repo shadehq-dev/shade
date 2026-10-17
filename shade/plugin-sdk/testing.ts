@@ -1,5 +1,5 @@
 /*
- * The plugin SDK's test harness (`@shadecms/shade/plugin/testing`, decision 0031): a test database and the switches
+ * The plugin SDK's test harness (`@shadecms/plugin-sdk/testing`, decision 0031): a test database and the switches
  * a plugin's tests set up core with. Tests drive core's services through the public core entry
  * (`@shadecms/shade/core`); the rest of core stays out of reach for them too.
  */

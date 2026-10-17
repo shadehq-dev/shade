@@ -5,7 +5,7 @@ import type { PluginFile } from '../shared/uploads'
 
 /**
  * Plugins an admin uploaded (decision 0034), run in the sandbox. Their switch and settings are rows of `plugins`
- * like a built-in plugin's.
+ * like an installed package's.
  */
 export const uploadedPlugins = pgTable('uploaded_plugins', {
   name: text('name').primaryKey(),

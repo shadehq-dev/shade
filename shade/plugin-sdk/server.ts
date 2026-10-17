@@ -1,5 +1,5 @@
 /*
- * The plugin SDK (`@shadecms/shade/plugin`, decision 0031): everything a plugin's manifest and `server/` part may
+ * The plugin SDK (`@shadecms/plugin-sdk/server`, decision 0031): everything a plugin's manifest and `server/` part may
  * use from core. Plugins import this and their own folder, nothing else of core; lint and `sdk.test.ts` check it.
  * What is exported here is a promise to plugin authors: add or remove names deliberately, with the plugins guide.
  */

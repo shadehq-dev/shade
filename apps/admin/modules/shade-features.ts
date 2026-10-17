@@ -12,7 +12,7 @@ import type { NuxtPage } from 'nuxt/schema'
  * - `composables/` and `utils/` auto-imported,
  * - `locales/`     the feature's admin texts (`en.json`, `nl.json`), keys prefixed with the feature name.
  * Field types' editor components (`shade/fields/<kind>/admin/`) are auto-imported the same way.
- * Plugins get the same treatment once they move into folders (roadmap step 6).
+ * Plugins' admin parts are mounted by modules/shade-plugins.ts.
  */
 export default defineNuxtModule({
   meta: { name: 'shade-features' },

@@ -1,4 +1,4 @@
-// Pure configuration: imports only @shadecms/schema so the admin SPA can use it (`useCan`)
+// Pure configuration: browser-safe imports only, so the admin SPA can use it (`useCan`)
 // without pulling database code into the browser bundle.
 import type { Actor, Role } from './actor'
 import { CORE_ACTIONS, type Action, type CoreAction, type PluginActionName } from './actions'
@@ -172,6 +172,6 @@ export function registerCollectionActions(
       roleGrants[role]?.push(...granted.map(verb => `collections.${collection.slug}.${verb}`))
     }
   }
-  // Collection actions are typed per instance through ActionRegistry (see @shadecms/config/collections).
+  // Collection actions are typed per instance through ActionRegistry (`platform/actions.ts`).
   registerActions('collections', actions as never[], roleGrants as never)
 }

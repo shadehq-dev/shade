@@ -76,7 +76,7 @@ export default createConfigForNuxt({
     rules: restrict(INSIDE, NO_PLUGINS, SHARED_RULE)
   },
   {
-    files: ['shade/features/*/admin/**', 'shade/features/*/site/**', 'shade/fields/*/admin/**', 'shade/plugin-sdk/site.ts'],
+    files: ['shade/features/*/admin/**', 'shade/fields/*/admin/**', 'shade/plugin-sdk/site.ts'],
     rules: restrict(INSIDE, NO_PLUGINS, BROWSER_RULE)
   },
   {
