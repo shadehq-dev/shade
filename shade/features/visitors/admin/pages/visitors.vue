@@ -3,6 +3,9 @@ import type { TableColumn } from '@nuxt/ui'
 import type { Paginated } from '../../../../platform/common'
 import type { Visitor, VisitorAccountSettingsView } from '../../shared/visitors'
 
+// The route refuses what the sidebar hides (the API refuses it anyway).
+definePageMeta({ can: 'private.read' })
+
 /**
  * Visitor accounts (decisions 0012, 0016): switching them on (needs email), and the people who signed up. Per
  * visitor an admin can help: send the confirmation email again, confirm the address by hand, correct the name, sign
@@ -171,7 +174,13 @@ const columns = computed<TableColumn<Visitor>[]>(() => [
                     autofocus
                   />
                 </UFormField>
-                <div class="flex justify-end">
+                <div class="flex justify-end gap-2">
+                  <UButton
+                    color="neutral"
+                    variant="ghost"
+                    :label="t('common.actions.cancel')"
+                    @click="renaming = null"
+                  />
                   <UButton type="submit" :label="t('common.actions.save')" :disabled="!newName.trim()" />
                 </div>
               </form>

@@ -3,6 +3,9 @@ import type { FieldDescriptor } from '../../../../../entries/shared'
 import type { ValidationIssue } from '../../../../../../platform/common'
 import type { UploadedPluginPage } from '../../../../shared/uploads'
 
+// The route refuses what the sidebar hides (the API refuses it anyway).
+definePageMeta({ can: 'plugins.manage' })
+
 /**
  * An admin page of an uploaded plugin (decision 0040): a form described with fields in the plugin file, rendered with
  * the standard field components. What is saved goes to the plugin's own storage; no plugin code runs here.
@@ -21,6 +24,8 @@ const values = ref<Record<string, unknown>>({})
 watch(page, (value) => {
   values.value = structuredClone(toRaw(value?.values ?? {}))
 }, { immediate: true })
+// Asks before leaving with changes that are not saved (frontend plan step 5).
+useUnsavedGuard(computed(() => JSON.stringify(values.value) !== JSON.stringify(page.value?.values ?? {})))
 const issues = ref<ValidationIssue[]>([])
 const saving = ref(false)
 provideFieldContext(issues, values)

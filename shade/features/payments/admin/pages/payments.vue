@@ -3,6 +3,9 @@ import type { TableColumn } from '@nuxt/ui'
 import type { Payment, PaymentSettingsView } from '../../shared/payments'
 import type { Paginated } from '../../../../platform/common'
 
+// The route refuses what the sidebar hides (the API refuses it anyway).
+definePageMeta({ can: 'settings.update' })
+
 /**
  * The payments service (decisions 0006, 0012): the Mollie API key plugins take payments with, whether payments
  * run in test mode, and the payments taken (filtered by status and plugin). The key is never shown: the field says
@@ -33,6 +36,8 @@ const { data: list, error: listError, refresh: refreshList } = await useFetch<Pa
 const statusItems = computed(() => [{ label: t('payments.filters.allStatuses'), value: 'all' }, ...(['open', 'pending', 'paid', 'failed', 'canceled', 'expired'] as const).map(value => ({ label: t(`payments.status.${value}`), value }))])
 
 const apiKey = ref('')
+// A key typed in and not saved: ask before leaving (frontend plan step 5).
+useUnsavedGuard(computed(() => !!apiKey.value))
 const saving = ref(false)
 const readonly = computed(() => !can('settings.update'))
 

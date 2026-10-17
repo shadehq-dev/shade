@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import type { CustomRole } from '../../shared/roles'
 
+// The route refuses what the sidebar hides (the API refuses it anyway).
+definePageMeta({ can: 'users.manage' })
+
 /**
  * Custom roles (decision 0036): named sets of actions for editors, e.g. "Blog editor: only posts". An editor with
  * one has exactly its actions instead of the editor defaults. Admins only (`users.manage`). What stays with admins
@@ -104,6 +107,7 @@ async function remove(role: CustomRole) {
   try {
     await $fetch(`/api/roles/${role.key}`, { method: 'DELETE' })
     await refresh()
+    toast.add({ title: t('users.customRoles.deleted', { name: role.name }), color: 'success' })
   } catch (error) {
     toast.add({ title: t('users.customRoles.deleteFailed'), description: apiErrorMessage(error), color: 'error' })
   }

@@ -4,6 +4,9 @@ import type { Paginated } from '../../../../platform/common'
 import type { UserSummary } from '../../../../platform/actor'
 import type { AuditEntry } from '../../shared/audit'
 
+// The route refuses what the sidebar hides (the API refuses it anyway).
+definePageMeta({ can: 'audit.read' })
+
 /**
  * The audit log (known issue 3.6): who did what and when, newest first, searchable by summary and filterable by
  * person, action, days and where it came from (admin, API, AI, system). A row opens its details: the action, the

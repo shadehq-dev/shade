@@ -3,6 +3,9 @@ import type { Media } from '../../shared/media'
 import type { Paginated } from '../../../../platform/common'
 import { ALLOWED_UPLOAD_MIME, isImageMime } from '../../shared/media'
 
+// The route refuses what the sidebar hides (the API refuses it anyway).
+definePageMeta({ can: 'media.read' })
+
 const { t } = useI18n()
 
 useSeoMeta({ title: () => t('media.title') })

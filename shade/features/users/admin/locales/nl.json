@@ -167,7 +167,8 @@
         "none": "Geen toegang",
         "read": "Lezen",
         "write": "Lezen en schrijven"
-      }
+      },
+      "revoked": "{name} ingetrokken"
     },
     "security": {
       "title": "Beveiliging",
@@ -266,7 +267,8 @@
         "trigger": "Nu deployen",
         "report": "Builds melden (buildtoken)",
         "manage": "Beheren"
-      }
+      },
+      "deleted": "{name} verwijderd"
     }
   }
 }

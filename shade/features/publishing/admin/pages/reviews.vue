@@ -3,6 +3,9 @@ import type { AiChange } from '../../../publishing/shared/ai-changes'
 import { diffEntryData, type FieldChange } from '../../../entries/shared'
 import type { ReviewQueue, ReviewRequest } from '../../shared/reviews'
 
+// The route refuses what the sidebar hides (the API refuses it anyway).
+definePageMeta({ can: 'site.read' })
+
 /**
  * What waits for review (decision 0037), for those who may publish it: review requests from writers, and the AI's
  * changes nobody reviewed yet, in the same comparison (field by field, block by block). A request is approved

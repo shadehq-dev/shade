@@ -210,7 +210,7 @@ async function publish() {
 }
 
 async function unpublish() {
-  const ok = await confirm({ title: t('entries.edit.unpublishConfirm', { name: collection.value?.labels.singular.toLowerCase() }), confirmLabel: t('entries.actions.unpublish') })
+  const ok = await confirm({ title: t('entries.edit.unpublishConfirm', { name: collection.value?.labels.singular.toLowerCase() }), confirmLabel: t('entries.actions.unpublish'), danger: true })
   if (!ok) return
   try {
     entry.value = await $fetch<Entry>(`${entryPath.value}/unpublish`, { method: 'POST' })

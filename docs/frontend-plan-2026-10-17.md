@@ -141,6 +141,23 @@ Shared pieces first, so the screens then use them instead of each building their
    - **"New user" and "New role" buttons:** gated by `can()`.
    - **Admin routes:** `definePageMeta({ can })` on every admin screen, not just theme, tokens and users, so the route refuses what the sidebar hides.
    - **`danger` confirmations:** used for unpublish and theme reset too; the redirect delete gets a description.
+
+   **Done, with three differences from the plan:**
+   - **Modal buttons stay at the end of the form**, where most modals already had Cancel and the primary action.
+     The three without Cancel (redirects, the token form, renaming a visitor) got one. The release form is a
+     `<form>`, so Enter creates the release.
+   - **"New role" needs no gate:** the Roles screen as a whole needs `users.manage`. "New user" and the users' row
+     actions now need `users.manage` on a screen that `users.read` opens.
+   - **The plugin settings slideover gets no leave guard:** it is a panel, not a route. Commerce stock follows in
+     step 9.
+
+   Also done:
+   - 18 screens refuse, by route, what the sidebar hides.
+   - Unsaved guards on settings, theme, email, payments and uploaded plugins' pages.
+   - The Settings form is set apart from its cards that save on their own.
+   - Success messages after removing a redirect, revoking a token and deleting a role.
+   - The redirect placeholders translated.
+   - `e2e/tests/unsaved.spec.ts` covers the guard.
 6. **Sidebar** (`apps/admin/app/layouts/default.vue`):
    - The Admin group becomes collapsible, like Content.
    - Collection groups remember whether they're open (per browser) instead of all starting open.
