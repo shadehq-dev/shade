@@ -11,3 +11,7 @@
 !**/.env.example
 docs
 *.log
+# Test runs: signed-in test sessions and their results.
+e2e/.auth
+e2e/test-results
+e2e/report

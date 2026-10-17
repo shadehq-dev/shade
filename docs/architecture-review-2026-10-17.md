@@ -70,6 +70,12 @@ analytics and the own site out of core's comments, `providerUrls` instead of `mo
 as they are: `builtinCollections` (core's collections are built in), the MCP `exposure: 'admin-only'` (it is checked:
 such tools are never exposed) and the sidebar's icon (a design choice).
 
+**Step 8**: the framework packages share `shadeFromEnv` and `findPage` from `@shadecms/client` (a malformed `%` in a
+path is no page instead of a 500); the API's and the site's base images are pinned to digests; `.dockerignore` leaves
+out test sessions; the site's test CMS no longer shares a port with SHADE's browser tests. CI for the other
+repositories, their lockfiles and a slim site image are part of decision 0046 (they need published packages and the
+runner).
+
 | # | What | Where | Checked |
 | --- | --- | --- | --- |
 | 1 | **The public API filters, searches and sorts on hidden fields.** `listPublicEntries` builds its where, search and order clauses over every field of the model, while only the output is limited to `publicApi.fields`. A visitor can probe a hidden field's value one filter at a time. | `entries/server/collections.ts` ~945–1005 | read |

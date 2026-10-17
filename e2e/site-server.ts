@@ -62,9 +62,10 @@ function testServer(): string {
 const siteDir = resolve(process.env.SHADE_SITE_DIR ?? join(root, '..', 'site'))
 const serverEntry = `${root}apps/api/dist/server.mjs`
 const uploads = `${root}e2e/.data/site-uploads`
-const apiPort = process.env.SITE_API_PORT ?? '4311'
+// Above the browser tests' own servers (4310 and on, servers.ts), so a site run and SHADE's run never share a port.
+const apiPort = process.env.SITE_API_PORT ?? '4341'
 const sitePort = process.env.SITE_PORT ?? '4322'
-const molliePort = Number(process.env.SITE_MOLLIE_PORT ?? '4313')
+const molliePort = Number(process.env.SITE_MOLLIE_PORT ?? '4343')
 const apiUrl = `http://localhost:${apiPort}`
 const siteUrl = `http://localhost:${sitePort}`
 const appSecret = randomBytes(48).toString('base64')

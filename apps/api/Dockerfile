@@ -8,8 +8,10 @@
 # `all` runs both in one process (development, small sites, self-hosting): the default when SHADE_API_ROLE is not set.
 #
 # Debian slim, not Alpine: workerd, the sandbox for uploaded plugins (decision 0034), needs glibc.
+# The base is pinned to a digest, so every build of a version is the same image (decision 0017); to take Node's
+# patches, look up the tag's digest (`docker buildx imagetools inspect node:22-bookworm-slim`) and update both lines.
 
-FROM node:22-bookworm-slim AS build
+FROM node:22-bookworm-slim@sha256:c3de60bf2f9dd0ac6370e6117950ff62d6e339527e7472301c9c78a017978392 AS build
 WORKDIR /repo
 RUN corepack enable
 COPY . .
@@ -27,7 +29,7 @@ RUN pnpm --filter @shadecms/admin build \
  && printf '{"private":true,"type":"module","dependencies":{"sharp":"%s","workerd":"%s"}}\n' "$SHARP" "$WORKERD" > /out/app/package.json \
  && (cd /out/app && npm install --omit=dev --no-audit --no-fund)
 
-FROM node:22-bookworm-slim AS runtime
+FROM node:22-bookworm-slim@sha256:c3de60bf2f9dd0ac6370e6117950ff62d6e339527e7472301c9c78a017978392 AS runtime
 # workerd will not start without the system's CA certificates, which slim leaves out.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates \
