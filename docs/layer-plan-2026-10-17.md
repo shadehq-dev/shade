@@ -121,6 +121,12 @@ Entries and blocks register their finders at startup, like address sources. Deci
 
 ### 8. Field kinds, with a decision record (10 lines, 1–2 days)
 
+Done (decision 0052), differently in two places: the blocks field kind stays under `fields/` (field kinds are a
+fixed, typed table, so it cannot register itself) and only its editor moved to `shade/blocks/admin`; the block
+tree types moved down into fields instead, and its server half finds block fields through `setBlockFields`. The
+line below about plugins was wrong: plugins cannot add field kinds, today or after this step. Layer lines 10 to 0,
+front-door lines 23 to 15.
+
 - **Field kinds describe; entries plans.** `fields/types.ts` only needs types from entries (`ColumnPlan`,
   `ColumnType`, `TablePlan`, `EntrySchemaMode`, `CollectionConfig`): the column and schema types move into fields
   (they describe what a field produces), and a field kind's checks get a narrow view of the model instead of
@@ -129,9 +135,12 @@ Entries and blocks register their finders at startup, like address sources. Deci
   kind; blocks already may use fields, so the dependency turns the right way round.
 - **The relation field's picker** (`fields/relation/admin/FieldRelation.vue`, which lists entries) moves into
   entries' admin and is registered as the relation kind's editor, the way plugins supply field editors.
-- Afterwards a plugin's field kind plugs in exactly as a core one does. Decision 0052 records it.
+- ~~Afterwards a plugin's field kind plugs in exactly as a core one does.~~ Plugins cannot add field kinds (see above).
+  Decision 0052 records it.
 
 ### 9. Close
+
+Done with step 8: the layer baseline is empty, decision 0048's map is the code's, and the layer map artifact shows it.
 
 - The layer baseline is empty: the architecture test forbids every crossing instead of tolerating known ones.
 - Update `map.ts`'s comments and roles, decision 0048, the review document and the layer map artifact.

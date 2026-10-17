@@ -1,5 +1,6 @@
 import type { BlockDefinition } from './define'
 import { builtinBlocks } from './definitions'
+import { setBlockFields } from '../fields'
 
 // Any concrete definition is assignable here; the registry does not need prop-level typing.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -49,3 +50,6 @@ export function getBlock(type: string): BlockDefinition | undefined {
 export function listBlocks(): BlockDefinition[] {
   return [...registry.values(), ...runtime.values()]
 }
+
+// The blocks field finds paths inside block trees through the registry (decision 0052): fields sit below blocks.
+setBlockFields(type => getBlock(type)?.fields)

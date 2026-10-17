@@ -1,4 +1,4 @@
-import { BlockTree } from '../../blocks/types'
+import { BlockTree } from './tree'
 import { REQUIRED, type BaseField } from '../base'
 import type { SharedFieldType } from '../types'
 

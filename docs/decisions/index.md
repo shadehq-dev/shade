@@ -80,3 +80,4 @@ points to the newer one.
 | [0049](0049-one-site-address.md) | One place for the site's address, and the API's configuration | Accepted |
 | [0050](0050-plugin-sdk-surface.md) | What the plugin SDK gives a plugin | Accepted |
 | [0051](0051-references.md) | "Who uses this?" answered by the parts that know (the references registry) | Accepted |
+| [0052](0052-field-kinds-and-blocks.md) | Field kinds describe, the engine plans; the blocks field is the block system's | Accepted |

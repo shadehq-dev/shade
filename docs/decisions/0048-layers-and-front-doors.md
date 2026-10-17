@@ -38,6 +38,9 @@ shortcut looked small. The structure needs to be checked like behaviour is: by a
 - New code has to fit the map from the start; a shortcut needs a change to the map that someone approves.
 - Once the baseline is empty, the layers can become workspace packages, so `package.json` enforces them too.
 - Apps (`apps/*`) and packages (`packages/*`) are outside the test for now; they follow when core is clean.
+- October 2026, after the layer plan (`docs/layer-plan-2026-10-17.md`): the baseline has no layer lines and no cycles
+  left, only imports past a front door. The map gained identity (in platform), consent and references (foundation),
+  paths and preview (content) and rendering (publishing), and the services layer is named capabilities.
 
 ## Revisit when
 - The rules outgrow the test (then dependency-cruiser or a similar tool, whose baselines work the same way).

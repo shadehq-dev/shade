@@ -1,5 +1,5 @@
 import type { ComputedRef, InjectionKey, Ref } from 'vue'
-import type { SerializedBlockDefinition } from '../../../blocks'
+import type { SerializedBlockDefinition } from '..'
 
 /** What FieldBlocks gives its rows (FieldBlocksItem): the tree operations on its value and shared state. */
 export interface FieldBlocksOps {

@@ -1,16 +1,5 @@
 {
-  "layer": [
-    "fields/blocks/admin/FieldBlocks.vue -> blocks/index.ts",
-    "fields/blocks/admin/FieldBlocks.vue -> blocks/types.ts",
-    "fields/blocks/admin/FieldBlocksItem.vue -> blocks/types.ts",
-    "fields/blocks/admin/ops.ts -> blocks/index.ts",
-    "fields/blocks/server.ts -> blocks/registry.ts",
-    "fields/blocks/shared.ts -> blocks/types.ts",
-    "fields/relation/admin/FieldRelation.vue -> features/entries/shared/entries.ts",
-    "fields/types.ts -> features/entries/shared/define.ts",
-    "fields/types.ts -> features/entries/shared/plan.ts",
-    "fields/types.ts -> features/entries/shared/zod.ts"
-  ],
+  "layer": [],
   "door": [
     "features/ai/server/mcp/tools.ts -> blocks/service.ts",
     "features/ai/server/mcp/tools.ts -> features/media/server/media.ts",
@@ -26,15 +15,7 @@
     "features/publishing/server/public.ts -> features/consent/server/consent.ts",
     "features/publishing/server/public.ts -> fields/blocks/server.ts",
     "features/publishing/server/schedules.ts -> features/users/server/users.ts",
-    "features/publishing/shared/public.ts -> features/consent/shared/consent.ts",
-    "fields/blocks/admin/FieldBlocks.vue -> blocks/types.ts",
-    "fields/blocks/admin/FieldBlocksItem.vue -> blocks/types.ts",
-    "fields/blocks/server.ts -> blocks/registry.ts",
-    "fields/blocks/shared.ts -> blocks/types.ts",
-    "fields/relation/admin/FieldRelation.vue -> features/entries/shared/entries.ts",
-    "fields/types.ts -> features/entries/shared/define.ts",
-    "fields/types.ts -> features/entries/shared/plan.ts",
-    "fields/types.ts -> features/entries/shared/zod.ts"
+    "features/publishing/shared/public.ts -> features/consent/shared/consent.ts"
   ],
   "cycle": []
 }
