@@ -31,6 +31,11 @@ export interface ShadeBlocksProps {
 
 export interface ShadePreviewProps extends Omit<ShadeBlocksProps, 'blocks' | 'media' | 'preview'> {
   page: ShadeBlocksProps['page'] & { id: string }
+  /**
+   * The layout editor's unsaved header or footer (`navigation`, `footer`): the site renders its own header and footer,
+   * so it shows them. Without it, layout edits show after saving.
+   */
+  onLayout?: (layout: { navigation?: unknown, footer?: unknown }, token: string | null) => Promise<void> | void
   /** The CMS's origin, the only one allowed to talk to the preview. */
   cmsOrigin: string
 }

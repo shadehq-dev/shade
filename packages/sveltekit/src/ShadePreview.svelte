@@ -10,7 +10,7 @@
   import ShadeBlocks from './ShadeBlocks.svelte'
   import type { ShadePreviewProps } from './types'
 
-  let { page, site, components, cmsOrigin }: ShadePreviewProps = $props()
+  let { page, site, components, cmsOrigin, onLayout, data, alternates, icon }: ShadePreviewProps = $props()
 
   let content = $state<BlockNode[] | undefined>(undefined)
   let media = $state<Record<string, PublicMedia>>({})
@@ -24,10 +24,11 @@
         media = { ...media, ...added }
         // Let Svelte render before the bridge redraws its outlines.
         await tick()
-      }
+      },
+      ...(onLayout ? { onLayout } : {})
     })
     return () => bridge.stop()
   })
 </script>
 
-<ShadeBlocks {page} {site} blocks={content ?? page.content} {media} preview {components} />
+<ShadeBlocks {page} {site} blocks={content ?? page.content} {media} preview {data} {alternates} {icon} {components} />
