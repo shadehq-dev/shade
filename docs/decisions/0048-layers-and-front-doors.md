@@ -10,8 +10,8 @@ files in 12 parts. Rules in the docs alone did not stop this: every feature was 
 shortcut looked small. The structure needs to be checked like behaviour is: by a test that fails.
 
 ## Decision
-1. **Layers.** Core's parts sit in six layers, lowest first: platform, foundation, content, publishing, services,
-   entry points. A part may use any part in a lower layer and the parts of its own layer it lists; platform uses
+1. **Layers.** Core's parts sit in six layers, lowest first: platform, foundation, content, publishing, capabilities
+   (named services until the layer plan of October 2026: the foundation part `services` shares the name), entry points. A part may use any part in a lower layer and the parts of its own layer it lists; platform uses
    nothing. `scripts/architecture/map.ts` is the map: every part, its layer, what it may use and what it is for.
 2. **Front doors.** A part is entered through `index.ts`, `shared/index.ts` or `server/index.ts` in its folder;
    its other files are internal. Platform's modules are all front doors (the kernel's API); the entry points

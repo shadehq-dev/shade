@@ -14,7 +14,7 @@
  * named as their folders are today. Change it in a pull request like any other rule.
  */
 
-export const LAYERS = ['platform', 'foundation', 'content', 'publishing', 'services', 'entry'] as const
+export const LAYERS = ['platform', 'foundation', 'content', 'publishing', 'capabilities', 'entry'] as const
 export type Layer = (typeof LAYERS)[number]
 
 export interface Part {
@@ -51,12 +51,12 @@ export const PARTS: Record<string, Part> = {
   'publishing': { layer: 'publishing', role: 'paths, delivery, preview, frontends, schedules, reviews, releases' },
   'redirects': { layer: 'publishing', uses: ['publishing'], role: 'redirects of moved addresses' },
 
-  'scheduling': { layer: 'services', role: 'calendars and bookings' },
-  'payments': { layer: 'services', role: 'payments' },
-  'visitors': { layer: 'services', role: 'visitor accounts' },
-  'ai': { layer: 'services', role: 'MCP tools and AI changes' },
+  'scheduling': { layer: 'capabilities', role: 'calendars and bookings' },
+  'payments': { layer: 'capabilities', role: 'payments' },
+  'visitors': { layer: 'capabilities', role: 'visitor accounts' },
+  'ai': { layer: 'capabilities', role: 'MCP tools and AI changes' },
   // Payments it delivers missed statuses of; scheduling's calendars a plugin owns it backs up and removes.
-  'plugin-manager': { layer: 'services', uses: ['payments', 'scheduling'], role: 'installing and switching plugins' },
+  'plugin-manager': { layer: 'capabilities', uses: ['payments', 'scheduling'], role: 'installing and switching plugins' },
 
   'exports': { layer: 'entry', role: 'the package\'s entry points' },
   'plugin-sdk': { layer: 'entry', uses: ['exports'], role: 'the plugin SDK' },
