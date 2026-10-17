@@ -263,7 +263,7 @@ async function seed(databaseUrl: string, plugins: readonly E2ePlugin[]): Promise
       { id: 'outer-list', type: 'list', variant: 'cards', props: { source: 'collection:posts', parameters: { sort: '-date', limit: 1 }, columns: '1', empty: '' }, children: [
         { id: 'inner-cards', type: 'cards', variant: 'cards', props: { source: 'collection:pages', parameters: { sort: 'title', limit: 10, filterSeoNoindex: 'no' }, show: [{ field: 'title', label: '' }], columns: '3', empty: 'Geen kaarten' } }
       ] },
-      { id: 'visit', type: 'section', variant: 'default', props: { background: 'none', backgroundImage: picture, padding: 'lg', width: 'container', anchor: '' }, children: [
+      { id: 'visit', type: 'section', variant: 'default', props: { background: 'image', backgroundImage: picture, padding: 'lg', width: 'container', anchor: '' }, children: [
         { id: 'visit-text', type: 'rich-text', variant: 'plain', props: { width: 'normal', content: text('Kom langs op de voorbeeld.') } }
       ] }
     ] } })
