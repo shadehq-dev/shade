@@ -92,7 +92,8 @@ async function deployNow() {
 <template>
   <div v-if="can('deploy.read')" class="flex items-center gap-2 px-2.5 py-1.5 text-sm">
     <UPopover :content="{ side: 'right', align: 'end' }">
-      <button type="button" class="flex min-w-0 flex-1 items-center gap-2 text-left" :aria-label="t('publishing.deployStatus.log')">
+      <!-- The name starts with the status it shows (WCAG 2.5.3: the visible text is part of the name). -->
+      <button type="button" class="flex min-w-0 flex-1 items-center gap-2 text-left" :aria-label="`${status.label}: ${t('publishing.deployStatus.log')}`">
         <UIcon :name="status.icon" class="size-4 shrink-0" :class="[status.class, latest?.status === 'pending' && 'animate-spin']" />
         <span v-if="!collapsed" class="flex-1 truncate text-muted">{{ status.label }}</span>
       </button>

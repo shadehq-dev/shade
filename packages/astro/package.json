@@ -17,16 +17,16 @@
     "typecheck": "tsc -p tsconfig.json && astro check --root . --tsconfig tsconfig.astro.json"
   },
   "dependencies": {
-    "@iconify-json/lucide": "1.2.137",
+    "@iconify-json/lucide": "^1.2.145",
     "@shadecms/client": "workspace:*",
     "@shadecms/shade": "workspace:*",
     "pagefind": "1.5.2"
   },
   "peerDependencies": {
-    "astro": "^7.3.5"
+    "astro": "^7.4.0"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.10",
-    "astro": "^7.3.5"
+    "astro": "^7.4.0"
   }
 }

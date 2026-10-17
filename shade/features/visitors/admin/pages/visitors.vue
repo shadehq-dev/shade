@@ -141,7 +141,7 @@ const columns = computed<TableColumn<Visitor>[]>(() => [
           />
           <p v-if="!settings?.emailReady" class="text-sm text-muted">
             {{ t('visitors.needsEmail') }}
-            <ULink to="/email" class="text-primary">
+            <ULink to="/email" class="text-primary underline underline-offset-2">
               {{ t('visitors.setUpEmail') }}
             </ULink>
           </p>

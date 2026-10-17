@@ -4,6 +4,22 @@ import { dirname, join, relative, resolve, sep } from 'node:path'
 import { addTemplate, addTypeTemplate, defineNuxtModule, extendPages } from 'nuxt/kit'
 import { ADMIN_LOCALES } from './shade-features'
 
+/**
+ * Nuxt UI components that need a package Nuxt UI leaves optional (UChart: @tanstack/charts since 4.12). The plugin host
+ * imports every component, so one whose package is not installed would break the admin's build: it is left out.
+ */
+const OPTIONAL_PACKAGES: Record<string, string> = { UChart: '@tanstack/charts' }
+
+/** Whether the optional package `name` needs is installed where its file would import it from. */
+function optionalPackageInstalled(name: string, file: string): boolean {
+  const pkg = OPTIONAL_PACKAGES[name]
+  if (!pkg) return true
+  for (let dir = dirname(file); dir !== dirname(dir); dir = dirname(dir)) {
+    if (existsSync(join(dir, 'node_modules', pkg, 'package.json'))) return true
+  }
+  return false
+}
+
 export interface ClientPluginSidebarEntry {
   plugin: string
   label: string
@@ -102,6 +118,7 @@ export default defineNuxtModule({
         const byName = new Map<string, (typeof app.components)[number]>()
         for (const component of [...app.components].sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0))) {
           if (component.mode === 'server' || component.island || byName.has(component.pascalName)) continue
+          if (!optionalPackageInstalled(component.pascalName, component.filePath)) continue
           byName.set(component.pascalName, component)
         }
         const entries = [...byName.values()].map(component =>
