@@ -30,7 +30,7 @@ watch([debouncedSearch, status], () => {
   page.value = 1
 })
 
-const { data, status: fetchStatus, refresh } = useFetch<Paginated<PageSummary>>('/api/pages', {
+const { data, status: fetchStatus, error, refresh } = useFetch<Paginated<PageSummary>>('/api/pages', {
   query: computed(() => ({
     page: page.value,
     sort: sort.value,
@@ -305,22 +305,27 @@ const createOpen = ref(false)
     </template>
 
     <template #body>
+      <ListError v-if="error" :error="error" @retry="refresh()" />
       <UTable
+        v-else
         v-model:row-selection="rowSelection"
         :data="data.items"
         :columns="columns"
         :loading="loading"
         :get-row-id="(row: PageSummary) => row.id"
-      />
-      <UEmpty
-        v-if="!loading && !data.items.length"
-        icon="i-lucide-file-text"
-        :title="search || status !== 'all' ? t('pages.list.empty.filteredTitle') : t('pages.list.empty.title')"
-        :description="search || status !== 'all' ? t('pages.list.empty.filteredDescription') : t('pages.list.empty.description')"
-      />
-      <div class="flex justify-end">
-        <UPagination v-model:page="page" :items-per-page="data.perPage" :total="data.total" />
-      </div>
+      >
+        <template #loading>
+          <ListLoading />
+        </template>
+        <template #empty>
+          <ListEmpty
+            icon="i-lucide-file-text"
+            :title="search || status !== 'all' ? t('pages.list.empty.filteredTitle') : t('pages.list.empty.title')"
+            :description="search || status !== 'all' ? t('pages.list.empty.filteredDescription') : t('pages.list.empty.description')"
+          />
+        </template>
+      </UTable>
+      <ListPager v-model:page="page" :total="data.total" :per-page="data.perPage" />
       <EditorCreatePageModal v-model:open="createOpen" />
     </template>
   </UDashboardPanel>

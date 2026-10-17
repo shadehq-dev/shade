@@ -29,11 +29,11 @@ const unreadOnly = ref(false)
 watch([formId, unreadOnly], () => {
   page.value = 1
 })
-const { data: submissions, refresh } = await useFetch<Paginated<FormSubmission>>(() => `/api/forms/${formId.value}/submissions`, {
-  query: { page, perPage: 25, unreadOnly },
+const { data: submissions, error, refresh } = await useFetch<Paginated<FormSubmission>>(() => `/api/forms/${formId.value}/submissions`, {
+  query: { page, perPage: 20, unreadOnly },
   immediate: !!formId.value,
   watch: [formId],
-  default: () => ({ items: [], total: 0, page: 1, perPage: 25 })
+  default: () => ({ items: [], total: 0, page: 1, perPage: 20 })
 })
 
 const items = computed(() => forms.value.map(form => ({
@@ -177,15 +177,15 @@ const columns = computed<TableColumn<FormSubmission>[]>(() => [
     </template>
 
     <template #body>
-      <UEmpty v-if="!items.length" icon="i-lucide-clipboard-list" :description="t('forms.submissions.noForms')" />
+      <ListEmpty v-if="!items.length" icon="i-lucide-clipboard-list" :description="t('forms.submissions.noForms')" />
+      <ListError v-else-if="error" :error="error" @retry="refresh()" />
       <template v-else>
-        <UTable :data="submissions.items" :columns="columns" :empty="t('forms.submissions.empty')" />
-        <UPagination
-          v-if="submissions.total > submissions.perPage"
-          v-model:page="page"
-          :items-per-page="submissions.perPage"
-          :total="submissions.total"
-        />
+        <UTable :data="submissions.items" :columns="columns">
+          <template #empty>
+            <ListEmpty icon="i-lucide-inbox" :title="t('forms.submissions.empty')" />
+          </template>
+        </UTable>
+        <ListPager v-model:page="page" :total="submissions.total" :per-page="submissions.perPage" />
       </template>
     </template>
   </UDashboardPanel>

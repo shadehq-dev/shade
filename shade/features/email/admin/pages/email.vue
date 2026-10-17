@@ -14,7 +14,7 @@ const toast = useToast()
 useSeoMeta({ title: () => t('email.title') })
 
 const { data: view, refresh } = await useFetch<EmailSettingsView>('/api/email/settings')
-/** The log: newest first, 20 per page, optionally one status. */
+/** The log: newest first, 50 per page, optionally one status. */
 const logPage = ref(1)
 const logStatus = ref<'all' | EmailLogEntry['status']>('all')
 watch(logStatus, () => {
@@ -22,11 +22,11 @@ watch(logStatus, () => {
 })
 // The log holds who got what: admins only (`private.read`); a custom role with `settings.read` sees the settings.
 const mayReadLog = can('private.read')
-const { data: log, refresh: refreshLog } = await useFetch<Paginated<EmailLogEntry>>('/api/email/log', {
+const { data: log, error: logError, refresh: refreshLog } = await useFetch<Paginated<EmailLogEntry>>('/api/email/log', {
   immediate: mayReadLog,
   watch: mayReadLog ? undefined : false,
-  query: computed(() => ({ perPage: 20, page: logPage.value, ...(logStatus.value !== 'all' ? { status: logStatus.value } : {}) })),
-  default: () => ({ items: [], total: 0, page: 1, perPage: 20 })
+  query: computed(() => ({ perPage: 50, page: logPage.value, ...(logStatus.value !== 'all' ? { status: logStatus.value } : {}) })),
+  default: () => ({ items: [], total: 0, page: 1, perPage: 50 })
 })
 
 const blank = () => ({ driver: 'smtp' as 'smtp' | 'brevo', fromName: '', fromAddress: '', smtp: { host: '', port: 587, secure: false, username: '' } })
@@ -246,17 +246,22 @@ const columns = computed<TableColumn<EmailLogEntry>[]>(() => [
               :aria-label="t('email.log.status')"
             />
           </div>
-          <!-- Focusable, so the log scrolls by keyboard too. -->
-          <UTable
-            :data="log.items"
-            :columns="columns"
-            :empty="t('email.log.empty')"
-            tabindex="0"
-            :aria-label="t('email.log.title')"
-          />
-          <div v-if="log.total > log.perPage" class="flex justify-end">
-            <UPagination v-model:page="logPage" :items-per-page="log.perPage" :total="log.total" />
-          </div>
+          <ListEmpty v-if="!mayReadLog" icon="i-lucide-lock" :description="t('common.list.noAccess')" />
+          <ListError v-else-if="logError" :error="logError" @retry="refreshLog()" />
+          <template v-else>
+            <!-- Focusable, so the log scrolls by keyboard too. -->
+            <UTable
+              :data="log.items"
+              :columns="columns"
+              tabindex="0"
+              :aria-label="t('email.log.title')"
+            >
+              <template #empty>
+                <ListEmpty icon="i-lucide-mail" :title="t('email.log.empty')" />
+              </template>
+            </UTable>
+            <ListPager v-model:page="logPage" :total="log.total" :per-page="log.perPage" />
+          </template>
         </section>
       </div>
     </template>

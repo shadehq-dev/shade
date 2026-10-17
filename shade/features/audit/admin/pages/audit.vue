@@ -41,7 +41,7 @@ const query = computed(() => ({
   page: page.value,
   perPage: 50
 }))
-const { data: list } = await useFetch<Paginated<AuditEntry>>('/api/audit', {
+const { data: list, error, refresh } = await useFetch<Paginated<AuditEntry>>('/api/audit', {
   query,
   default: () => ({ items: [], total: 0, page: 1, perPage: 50 })
 })
@@ -127,13 +127,13 @@ const columns = computed<TableColumn<AuditEntry>[]>(() => [
         <p class="text-xs text-muted">
           {{ t('audit.filters.englishNote') }}
         </p>
-        <UTable :data="list.items" :columns="columns" :empty="t('audit.empty')" />
-        <UPagination
-          v-if="list.total > list.perPage"
-          v-model:page="page"
-          :items-per-page="list.perPage"
-          :total="list.total"
-        />
+        <ListError v-if="error" :error="error" @retry="refresh()" />
+        <UTable v-else :data="list.items" :columns="columns">
+          <template #empty>
+            <ListEmpty icon="i-lucide-scroll-text" :title="t('audit.empty')" />
+          </template>
+        </UTable>
+        <ListPager v-model:page="page" :total="list.total" :per-page="list.perPage" />
       </div>
 
       <USlideover v-model:open="open" :title="t('audit.details')">

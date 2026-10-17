@@ -124,6 +124,14 @@ Shared pieces first, so the screens then use them instead of each building their
    - **Applied to all 12 list screens**, including Media's list view (no empty bordered box) and Releases, Reviews and Roles (currently a bare `<p>`).
    - **Payments and Email without `private.read`:** they show "you can't see this" instead of "no payments".
    - **Slideover loading:** a spinner with text, shared, replacing the textless `UEmpty` loader in `ai-changes.vue` and `reviews.vue`.
+
+   **Done.**
+   - **The pieces:** `ListEmpty`, `ListPager`, `ListError` (with `role="alert"`) and `ListLoading` in
+     `apps/admin/app/components/list/`.
+   - **Where:** all 16 list screens, plus the plugins screen's empty catalogue.
+   - **Page sizes:** 20 rows for content (forms and visitors were 25) and 50 for logs and rules (the email log was 20).
+   - **Tested:** `e2e/tests/lists.spec.ts` checks the single empty state without a pager, and a failed request with
+     a working retry.
 5. **Forms, modals and permissions:**
    - **Modal footers:** every modal gets Cancel plus a primary action in `#footer`: redirects, tokens, visitors, UserForm, UserPassword, EditorCreatePage, PluginSettings.
    - **Releases create** becomes a form, so Enter submits.

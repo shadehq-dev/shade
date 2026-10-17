@@ -36,7 +36,7 @@ watch([debouncedSearch, type, missingAlt, sort], () => {
   page.value = 1
 })
 
-const { data, status, refresh } = await useFetch<Paginated<Media>>('/api/media', {
+const { data, status, error, refresh } = await useFetch<Paginated<Media>>('/api/media', {
   query: computed(() => ({
     page: page.value,
     perPage: 48,
@@ -177,7 +177,9 @@ async function onDeleted(id: string) {
         class="min-h-28 w-full"
       />
 
-      <ul v-if="view === 'list'" class="flex flex-col divide-y divide-default rounded-md border border-default" data-testid="media-list">
+      <ListError v-if="error" :error="error" @retry="refresh()" />
+      <!-- No bordered box around an empty list: the empty state below says it. -->
+      <ul v-else-if="view === 'list' && data.items.length" class="flex flex-col divide-y divide-default rounded-md border border-default" data-testid="media-list">
         <li v-for="item in data.items" :key="item.id">
           <button type="button" class="flex w-full items-center gap-3 p-2 text-left text-sm hover:bg-elevated" @click="selected = item">
             <img
@@ -203,7 +205,7 @@ async function onDeleted(id: string) {
         </li>
       </ul>
 
-      <div v-else class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+      <div v-else-if="data.items.length" class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
         <button
           v-for="item in data.items"
           :key="item.id"
@@ -238,16 +240,14 @@ async function onDeleted(id: string) {
         </button>
       </div>
 
-      <UEmpty
-        v-if="status !== 'pending' && !data.items.length"
+      <ListEmpty
+        v-else-if="status !== 'pending'"
         icon="i-lucide-images"
         :title="filtered ? t('media.library.empty.filteredTitle') : t('media.library.empty.title')"
         :description="filtered ? t('media.library.empty.filteredDescription') : t('media.library.empty.description')"
       />
 
-      <div v-if="data.total > data.perPage" class="flex justify-end">
-        <UPagination v-model:page="page" :items-per-page="data.perPage" :total="data.total" />
-      </div>
+      <ListPager v-model:page="page" :total="data.total" :per-page="data.perPage" />
 
       <MediaDetailSlideover
         v-model:open="detailOpen"

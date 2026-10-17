@@ -12,7 +12,7 @@ const confirm = useConfirm()
 
 useSeoMeta({ title: () => t('users.customRoles.pageTitle') })
 
-const { data: roles, refresh } = await useFetch<CustomRole[]>('/api/roles', { default: () => [] })
+const { data: roles, error, refresh } = await useFetch<CustomRole[]>('/api/roles', { default: () => [] })
 const { data: assignable } = await useFetch<string[]>('/api/roles/actions', { default: () => [] })
 
 const collections = computed(() => useCollections().bySlug)
@@ -128,9 +128,8 @@ async function remove(role: CustomRole) {
         <p class="text-sm text-muted">
           {{ t('users.customRoles.intro') }}
         </p>
-        <p v-if="!roles.length" class="text-sm text-muted">
-          {{ t('users.customRoles.none') }}
-        </p>
+        <ListError v-if="error" :error="error" @retry="refresh()" />
+        <ListEmpty v-else-if="!roles.length" icon="i-lucide-user-cog" :title="t('users.customRoles.none')" />
         <UCard v-for="role in roles" :key="role.key" :data-testid="`role-${role.key}`">
           <div class="flex items-start gap-4">
             <div class="min-w-0 flex-1">
