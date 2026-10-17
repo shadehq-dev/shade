@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs'
-import { sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../platform/context'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../platform/db/testing'
@@ -7,7 +5,6 @@ import { noopHooks } from '../../../platform/hooks'
 import { registerCollectionActions, resetPermissions } from '../../../platform/permissions'
 import { builtinCollections, clearCollections, registerCollections } from '../../entries/shared'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
-import { settings as settingsTable } from './settings.sql'
 import { DEFAULT_SETTINGS } from '../shared/settings'
 import { DEFAULT_THEME } from '../shared/theme'
 import { getPublicSettings, getSettings, getTheme, readSiteSettings, updateSettings, updateTheme } from './settings'
@@ -77,24 +74,5 @@ describe.skipIf(!TEST_DATABASE_URL)('theme and site settings', () => {
     expect(settings).not.toHaveProperty('deployWebhookUrl')
     expect(settings).not.toHaveProperty('defaultSeo')
     expect(await getPublicSettings(context('ai'))).toMatchObject({ siteUrl: 'https://example.org' })
-  })
-
-  it('turns the own-site switch into the Preview address (migration 0006, decision 0047)', async () => {
-    const migration = readFileSync(new URL('../../../platform/db/migrations/0006_settings_preview_address_replaces_own_site.sql', import.meta.url), 'utf8')
-    const stored = async (values: Record<string, unknown>) => {
-      await test.db.delete(settingsTable)
-      await test.db.insert(settingsTable).values({ id: 1, values: { ...DEFAULT_SETTINGS, previewUrl: undefined, siteUrl: 'https://example.org', ...values } as never })
-      await test.db.execute(sql.raw(migration))
-      return (await test.db.select().from(settingsTable))[0]!.values as Record<string, unknown>
-    }
-    // With its own site (or before the switch existed) it previews where it did: on the Site URL.
-    expect(await stored({ ownSite: true })).toMatchObject({ previewUrl: 'https://example.org' })
-    expect(await stored({})).toMatchObject({ previewUrl: 'https://example.org' })
-    // Without one, no preview; the switch itself is gone either way.
-    const without = await stored({ ownSite: false })
-    expect(without).toMatchObject({ previewUrl: null })
-    expect(without).not.toHaveProperty('ownSite')
-    // A Preview address set already stays.
-    expect(await stored({ previewUrl: 'https://preview.example.org' })).toMatchObject({ previewUrl: 'https://preview.example.org' })
   })
 })

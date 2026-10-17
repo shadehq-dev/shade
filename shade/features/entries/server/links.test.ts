@@ -1,6 +1,4 @@
 import '../../../blocks'
-import { readFileSync } from 'node:fs'
-import { sql } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { BlockNode } from '../../../blocks/types'
 import type { ServiceContext } from '../../../platform/context'
@@ -72,24 +70,5 @@ describe.skipIf(!TEST_DATABASE_URL)('links to entries', () => {
     const form = await createEntry(admin(), 'forms', { data: { title: 'Contact' } })
     await expect(createEntry(admin(), 'pages', { data: { title: 'B', slug: 'b', content: [cta({ kind: 'entry', collection: 'forms', id: form.id, newTab: false })] } }))
       .rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'data.content.0.props.primaryLink', message: 'Entries of "forms" have no address to link to' }] })
-  })
-
-  it('moves links saved before into entry links (migration 0003)', async () => {
-    const pageId = '11111111-1111-4111-8111-111111111111'
-    await test.db.execute(sql.raw(`
-      CREATE TABLE link_probe (link_kind text, link_page_id uuid, link_collection text, link_entry_id uuid, link_url text, content jsonb);
-      INSERT INTO link_probe VALUES
-        ('page', '${pageId}', NULL, NULL, NULL, '[{"type":"cta","props":{"primaryLink":{"kind":"page","pageId":"${pageId}","anchor":"team","newTab":true},"secondaryLink":{"kind":"url","url":"/x","newTab":false}}}]'),
-        ('url', NULL, NULL, NULL, 'https://example.org', '{"kind":"page","note":"no pageId: not a link"}');
-    `))
-    const migration = readFileSync(new URL('../../../platform/db/migrations/0003_links_move_page_links_to_entries.sql', import.meta.url), 'utf8')
-    for (const statement of migration.split('--> statement-breakpoint')) await test.db.execute(sql.raw(statement))
-    const rows = (await test.db.execute(sql.raw('SELECT * FROM link_probe ORDER BY link_kind'))) as unknown as Record<string, unknown>[]
-    expect(rows[0]).toMatchObject({ link_kind: 'entry', link_collection: 'pages', link_entry_id: pageId })
-    expect(rows[0]!.content).toEqual([{ type: 'cta', props: {
-      primaryLink: { kind: 'entry', collection: 'pages', id: pageId, anchor: 'team', newTab: true },
-      secondaryLink: { kind: 'url', url: '/x', newTab: false }
-    } }])
-    expect(rows[1]).toMatchObject({ link_kind: 'url', link_collection: null, link_url: 'https://example.org', content: { kind: 'page', note: 'no pageId: not a link' } })
   })
 })

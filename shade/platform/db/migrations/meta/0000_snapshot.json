@@ -1,5 +1,5 @@
 {
-  "id": "2e2a6f04-3ce2-4152-822e-b895fcee71b0",
+  "id": "0119ad43-3d3e-42d6-9c36-a8f460a1a16f",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -136,259 +136,6 @@
         }
       },
       "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.analytics_daily": {
-      "name": "analytics_daily",
-      "schema": "",
-      "columns": {
-        "site": {
-          "name": "site",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "day": {
-          "name": "day",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "path": {
-          "name": "path",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "views": {
-          "name": "views",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "visitors": {
-          "name": "visitors",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {
-        "analytics_daily_site_day_path_pk": {
-          "name": "analytics_daily_site_day_path_pk",
-          "columns": [
-            "site",
-            "day",
-            "path"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.analytics_referrers": {
-      "name": "analytics_referrers",
-      "schema": "",
-      "columns": {
-        "site": {
-          "name": "site",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "day": {
-          "name": "day",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "host": {
-          "name": "host",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "views": {
-          "name": "views",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        }
-      },
-      "indexes": {
-        "analytics_referrers_day_idx": {
-          "name": "analytics_referrers_day_idx",
-          "columns": [
-            {
-              "expression": "day",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {
-        "analytics_referrers_site_day_host_pk": {
-          "name": "analytics_referrers_site_day_host_pk",
-          "columns": [
-            "site",
-            "day",
-            "host"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.analytics_seen": {
-      "name": "analytics_seen",
-      "schema": "",
-      "columns": {
-        "site": {
-          "name": "site",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "day": {
-          "name": "day",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "hash": {
-          "name": "hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "path": {
-          "name": "path",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {
-        "analytics_seen_site_day_hash_path_pk": {
-          "name": "analytics_seen_site_day_hash_path_pk",
-          "columns": [
-            "site",
-            "day",
-            "hash",
-            "path"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.analytics_sites": {
-      "name": "analytics_sites",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "origin": {
-          "name": "origin",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "key": {
-          "name": "key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "last_hit_at": {
-          "name": "last_hit_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "analytics_sites_created_by_users_id_fk": {
-          "name": "analytics_sites_created_by_users_id_fk",
-          "tableFrom": "analytics_sites",
-          "tableTo": "users",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "analytics_sites_origin_unique": {
-          "name": "analytics_sites_origin_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "origin"
-          ]
-        },
-        "analytics_sites_key_unique": {
-          "name": "analytics_sites_key_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "key"
-          ]
-        }
-      },
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -893,8 +640,14 @@
           "primaryKey": false,
           "notNull": false
         },
-        "link_page_id": {
-          "name": "link_page_id",
+        "link_collection": {
+          "name": "link_collection",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "link_entry_id": {
+          "name": "link_entry_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
@@ -943,19 +696,6 @@
         }
       },
       "foreignKeys": {
-        "footer_columns_links_link_page_id_pages_id_fk": {
-          "name": "footer_columns_links_link_page_id_pages_id_fk",
-          "tableFrom": "footer_columns_links",
-          "tableTo": "pages",
-          "columnsFrom": [
-            "link_page_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
         "footer_columns_links_parent_fk": {
           "name": "footer_columns_links_parent_fk",
           "tableFrom": "footer_columns_links",
@@ -976,7 +716,7 @@
       "checkConstraints": {
         "footer_columns_links_link_kind_check": {
           "name": "footer_columns_links_link_kind_check",
-          "value": "\"footer_columns_links\".\"link_kind\" in ('page', 'url')"
+          "value": "\"footer_columns_links\".\"link_kind\" in ('entry', 'url')"
         }
       },
       "isRLSEnabled": false
@@ -1497,8 +1237,14 @@
           "primaryKey": false,
           "notNull": false
         },
-        "link_page_id": {
-          "name": "link_page_id",
+        "link_collection": {
+          "name": "link_collection",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "link_entry_id": {
+          "name": "link_entry_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
@@ -1547,19 +1293,6 @@
         }
       },
       "foreignKeys": {
-        "footer_versions_columns_links_link_page_id_pages_id_fk": {
-          "name": "footer_versions_columns_links_link_page_id_pages_id_fk",
-          "tableFrom": "footer_versions_columns_links",
-          "tableTo": "pages",
-          "columnsFrom": [
-            "link_page_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
         "footer_versions_columns_links_parent_fk": {
           "name": "footer_versions_columns_links_parent_fk",
           "tableFrom": "footer_versions_columns_links",
@@ -2774,8 +2507,14 @@
           "primaryKey": false,
           "notNull": false
         },
-        "cta_link_page_id": {
-          "name": "cta_link_page_id",
+        "cta_link_collection": {
+          "name": "cta_link_collection",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cta_link_entry_id": {
+          "name": "cta_link_entry_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
@@ -2854,19 +2593,6 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "navigation_cta_link_page_id_pages_id_fk": {
-          "name": "navigation_cta_link_page_id_pages_id_fk",
-          "tableFrom": "navigation",
-          "tableTo": "pages",
-          "columnsFrom": [
-            "cta_link_page_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
         "navigation_latest_version_id_navigation_versions_id_fk": {
           "name": "navigation_latest_version_id_navigation_versions_id_fk",
           "tableFrom": "navigation",
@@ -2930,7 +2656,7 @@
         },
         "navigation_cta_link_kind_check": {
           "name": "navigation_cta_link_kind_check",
-          "value": "\"navigation\".\"cta_link_kind\" in ('page', 'url')"
+          "value": "\"navigation\".\"cta_link_kind\" in ('entry', 'url')"
         }
       },
       "isRLSEnabled": false
@@ -2970,8 +2696,14 @@
           "primaryKey": false,
           "notNull": false
         },
-        "link_page_id": {
-          "name": "link_page_id",
+        "link_collection": {
+          "name": "link_collection",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "link_entry_id": {
+          "name": "link_entry_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
@@ -3020,19 +2752,6 @@
         }
       },
       "foreignKeys": {
-        "navigation_items_link_page_id_pages_id_fk": {
-          "name": "navigation_items_link_page_id_pages_id_fk",
-          "tableFrom": "navigation_items",
-          "tableTo": "pages",
-          "columnsFrom": [
-            "link_page_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
         "navigation_items_parent_fk": {
           "name": "navigation_items_parent_fk",
           "tableFrom": "navigation_items",
@@ -3053,7 +2772,7 @@
       "checkConstraints": {
         "navigation_items_link_kind_check": {
           "name": "navigation_items_link_kind_check",
-          "value": "\"navigation_items\".\"link_kind\" in ('page', 'url')"
+          "value": "\"navigation_items\".\"link_kind\" in ('entry', 'url')"
         }
       },
       "isRLSEnabled": false
@@ -3093,8 +2812,14 @@
           "primaryKey": false,
           "notNull": false
         },
-        "link_page_id": {
-          "name": "link_page_id",
+        "link_collection": {
+          "name": "link_collection",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "link_entry_id": {
+          "name": "link_entry_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
@@ -3143,19 +2868,6 @@
         }
       },
       "foreignKeys": {
-        "navigation_items_children_link_page_id_pages_id_fk": {
-          "name": "navigation_items_children_link_page_id_pages_id_fk",
-          "tableFrom": "navigation_items_children",
-          "tableTo": "pages",
-          "columnsFrom": [
-            "link_page_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
         "navigation_items_children_parent_fk": {
           "name": "navigation_items_children_parent_fk",
           "tableFrom": "navigation_items_children",
@@ -3176,7 +2888,7 @@
       "checkConstraints": {
         "navigation_items_children_link_kind_check": {
           "name": "navigation_items_children_link_kind_check",
-          "value": "\"navigation_items_children\".\"link_kind\" in ('page', 'url')"
+          "value": "\"navigation_items_children\".\"link_kind\" in ('entry', 'url')"
         }
       },
       "isRLSEnabled": false
@@ -3451,8 +3163,14 @@
           "primaryKey": false,
           "notNull": false
         },
-        "cta_link_page_id": {
-          "name": "cta_link_page_id",
+        "cta_link_collection": {
+          "name": "cta_link_collection",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cta_link_entry_id": {
+          "name": "cta_link_entry_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
@@ -3526,19 +3244,6 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
-        },
-        "navigation_versions_cta_link_page_id_pages_id_fk": {
-          "name": "navigation_versions_cta_link_page_id_pages_id_fk",
-          "tableFrom": "navigation_versions",
-          "tableTo": "pages",
-          "columnsFrom": [
-            "cta_link_page_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3582,8 +3287,14 @@
           "primaryKey": false,
           "notNull": false
         },
-        "link_page_id": {
-          "name": "link_page_id",
+        "link_collection": {
+          "name": "link_collection",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "link_entry_id": {
+          "name": "link_entry_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
@@ -3632,19 +3343,6 @@
         }
       },
       "foreignKeys": {
-        "navigation_versions_items_link_page_id_pages_id_fk": {
-          "name": "navigation_versions_items_link_page_id_pages_id_fk",
-          "tableFrom": "navigation_versions_items",
-          "tableTo": "pages",
-          "columnsFrom": [
-            "link_page_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
         "navigation_versions_items_parent_fk": {
           "name": "navigation_versions_items_parent_fk",
           "tableFrom": "navigation_versions_items",
@@ -3700,8 +3398,14 @@
           "primaryKey": false,
           "notNull": false
         },
-        "link_page_id": {
-          "name": "link_page_id",
+        "link_collection": {
+          "name": "link_collection",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "link_entry_id": {
+          "name": "link_entry_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
@@ -3750,19 +3454,6 @@
         }
       },
       "foreignKeys": {
-        "navigation_versions_items_children_link_page_id_pages_id_fk": {
-          "name": "navigation_versions_items_children_link_page_id_pages_id_fk",
-          "tableFrom": "navigation_versions_items_children",
-          "tableTo": "pages",
-          "columnsFrom": [
-            "link_page_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
         "navigation_versions_items_children_parent_fk": {
           "name": "navigation_versions_items_children_parent_fk",
           "tableFrom": "navigation_versions_items_children",
@@ -6521,6 +6212,12 @@
           "notNull": true,
           "default": "'publish'"
         },
+        "version_id": {
+          "name": "version_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "added_by": {
           "name": "added_by",
           "type": "uuid",
@@ -6927,6 +6624,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "version_id": {
+          "name": "version_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "run_at": {
           "name": "run_at",
