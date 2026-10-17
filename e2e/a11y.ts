@@ -6,6 +6,9 @@ import { expect, type Page } from '@playwright/test'
  * wrong: the rule, how many elements, and the first few selectors. `exclude` leaves out parts we do not own.
  */
 export async function expectAccessible(page: Page, options: { exclude?: string[] } = {}): Promise<void> {
+  // The admin is a single-page app: it sets the page's language and title once it has mounted, which under load can
+  // be after the network went quiet. Checked before that, every screen lacks both.
+  await page.waitForFunction('!!document.documentElement.lang && !!document.title')
   let builder = new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
   for (const selector of options.exclude ?? []) builder = builder.exclude(selector)
   const { violations } = await builder.analyze()
