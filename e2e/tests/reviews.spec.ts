@@ -43,7 +43,9 @@ test('a writer submits for review, a reviewer sends back and then approves', asy
   // The reviewer sends it back.
   await page.goto('/reviews')
   const card = page.getByTestId(`review-${id}`)
-  await expect(card.getByText('Ready for the weekend')).toBeVisible()
+  // The screen loads its whole queue (requests and the AI's changes) before it renders: with three workers busy that
+  // first load can take longer than the default 5 seconds. The request itself is in by now (Wendy saw it waiting).
+  await expect(card.getByText('Ready for the weekend')).toBeVisible({ timeout: 15_000 })
   await card.getByRole('button', { name: 'Compare' }).click()
   await expect(page.getByRole('dialog', { name: `Changes in ${title}` })).toBeVisible()
   await page.keyboard.press('Escape')
