@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { TableColumn } from '@nuxt/ui'
 import type { Paginated } from '../../../../platform/common'
-import type { User } from '../../../users/shared/auth'
+import type { UserSummary } from '../../../../platform/actor'
 import type { AuditEntry } from '../../shared/audit'
 
 /**
@@ -47,7 +47,7 @@ const { data: list } = await useFetch<Paginated<AuditEntry>>('/api/audit', {
 })
 
 // The people (editors, admins, AI users) and the actions recorded so far, for the filters.
-const { data: people } = await useFetch<Paginated<User>>('/api/users', { query: { perPage: 100 }, default: () => ({ items: [], total: 0, page: 1, perPage: 100 }) })
+const { data: people } = await useFetch<Paginated<UserSummary>>('/api/users', { query: { perPage: 100 }, default: () => ({ items: [], total: 0, page: 1, perPage: 100 }) })
 const { data: actions } = await useFetch<string[]>('/api/audit/actions', { default: () => [] })
 const personItems = computed(() => [{ label: t('audit.filters.everyone'), value: 'all' }, ...people.value.items.map(user => ({ label: user.name, value: user.id }))])
 const actionItems = computed(() => [{ label: t('audit.filters.allActions'), value: 'all' }, ...actions.value.map(value => ({ label: value, value }))])

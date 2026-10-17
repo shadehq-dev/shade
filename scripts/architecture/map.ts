@@ -26,7 +26,7 @@ export interface Part {
 }
 
 export const PARTS: Record<string, Part> = {
-  'platform': { layer: 'platform', role: 'the kernel: database, context, errors, permissions, hooks, jobs, vault, registries' },
+  'platform': { layer: 'platform', role: 'the kernel: database, context, errors, permissions, hooks, jobs, vault, registries, identity' },
 
   'audit': { layer: 'foundation', role: 'the audit log' },
   'settings': { layer: 'foundation', uses: ['audit', 'users'], role: 'site settings and languages' },

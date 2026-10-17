@@ -2,8 +2,6 @@
   "layer": [
     "blocks/render.ts -> features/data/shared/sources.ts",
     "blocks/render.ts -> features/forms/shared/forms.ts",
-    "features/audit/admin/pages/audit.vue -> features/users/shared/auth.ts",
-    "features/audit/server/audit.sql.ts -> features/users/server/users.sql.ts",
     "features/data/server/sources.ts -> features/publishing/server/items.ts",
     "features/layout/admin/components/LayoutPreview.vue -> features/publishing/shared/bridge.ts",
     "features/layout/admin/components/LayoutPreview.vue -> features/publishing/shared/public.ts",
@@ -35,8 +33,6 @@
     "blocks/render.ts -> features/forms/shared/forms.ts",
     "features/ai/server/mcp/tools.ts -> blocks/service.ts",
     "features/ai/server/mcp/tools.ts -> features/media/server/media.ts",
-    "features/audit/admin/pages/audit.vue -> features/users/shared/auth.ts",
-    "features/audit/server/audit.sql.ts -> features/users/server/users.sql.ts",
     "features/data/server/sources.ts -> features/publishing/server/items.ts",
     "features/entries/server/collections.generated.sql.ts -> features/media/server/media.sql.ts",
     "features/entries/server/filters.ts -> fields/server.ts",

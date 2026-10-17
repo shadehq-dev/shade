@@ -6,7 +6,7 @@ import { conflict, notFound, parseInput, validation } from '../../../platform/er
 import { assertCan, listActions, setCustomRoles } from '../../../platform/permissions'
 import { recordAudit } from '../../audit/server'
 import { CreateCustomRoleInput, isAssignable, UpdateCustomRoleInput, type CustomRole } from '../shared/roles'
-import { customRoles, users as usersTable } from './users.sql'
+import { customRoles, users as usersTable } from '../../../platform/identity/identity.sql'
 
 /*
  * Custom roles (decision 0036): named sets of actions for editors, kept in `custom_roles`. The permission check reads
