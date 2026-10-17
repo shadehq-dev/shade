@@ -318,6 +318,9 @@ Shared pieces first, so the screens then use them instead of each building their
       - responsive rows.
     - **AddToCart:** stock and "added" messages kept apart.
     - **OrderStatus:** says so when it gives up.
+
+    **Done** (shade-plugin-commerce#9, shade-plugin-appointments#11). OrderStatus also says so when the address has
+    no order (no id, or a 404). The commerce blocks use `shade-container` (step 10's class).
 15. **Accessibility tests extended:** `shade-site/e2e/a11y.spec.ts` gets:
     - a background Hero and a Section with a background image;
     - the language switcher and the cart;
