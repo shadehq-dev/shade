@@ -18,6 +18,8 @@ export default defineAppConfig({
     inputTags: subtle,
     inputDate: subtle,
     inputTime: subtle,
-    pinInput: subtle
+    pinInput: subtle,
+    // Filters wrap onto a second line on narrow screens instead of scrolling out of sight (frontend plan step 7).
+    dashboardToolbar: { slots: { root: 'flex-wrap py-1.5', left: 'flex-wrap', right: 'flex-wrap' } }
   }
 })

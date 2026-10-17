@@ -66,7 +66,8 @@
           "normal": "Rechtop",
           "italic": "Cursief"
         }
-      }
+      },
+      "narrow": "De live voorvertoning van het thema verschijnt vanaf 1024 pixels breed, bijvoorbeeld een tablet in liggende stand."
     }
   }
 }

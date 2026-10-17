@@ -22,7 +22,7 @@ const languageItems = computed(() => {
     :items="languageItems"
     icon="i-lucide-languages"
     :aria-label="t('entries.edit.language')"
-    class="w-36"
+    class="w-28"
     @update:model-value="editor.setLanguage($event === languages?.default ? null : String($event))"
   />
 </template>

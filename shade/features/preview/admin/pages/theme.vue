@@ -172,6 +172,14 @@ useEventListener(window, 'message', (event: MessageEvent) => {
           class="flex w-full shrink-0 flex-col gap-6 overflow-y-auto p-4 sm:p-6 lg:w-[30rem] lg:border-e lg:border-default"
           @submit="onSubmit"
         >
+          <!-- The live preview is beside the form from lg; narrower, there is no room for it. -->
+          <UAlert
+            class="shrink-0 lg:hidden"
+            color="neutral"
+            variant="subtle"
+            icon="i-lucide-monitor"
+            :description="t('preview.theme.narrow')"
+          />
           <UPageCard :title="t('preview.theme.colors.title')" variant="subtle">
             <div class="grid gap-4 sm:grid-cols-3">
               <UFormField

@@ -99,18 +99,18 @@ const columns = computed<TableColumn<AuditEntry>[]>(() => [
           />
           <!-- Visible labels, like the dates': a select's name must hold the value it shows (WCAG 2.5.3). -->
           <UFormField :label="t('audit.filters.person')" class="flex items-center gap-2">
-            <USelect v-model="actorId" :items="personItems" class="w-48" />
+            <USelect v-model="actorId" :items="personItems" class="w-full sm:w-48" />
           </UFormField>
           <UFormField :label="t('audit.action')" class="flex items-center gap-2">
             <USelectMenu
               v-model="action"
               :items="actionItems"
               value-key="value"
-              class="w-64"
+              class="w-full sm:w-64"
             />
           </UFormField>
           <UFormField :label="t('audit.columns.via')" class="flex items-center gap-2">
-            <USelect v-model="via" :items="viaItems" class="w-48" />
+            <USelect v-model="via" :items="viaItems" class="w-full sm:w-48" />
           </UFormField>
           <UFormField :label="t('audit.filters.from')" class="flex items-center gap-2">
             <UInput v-model="from" type="date" :max="to || undefined" />

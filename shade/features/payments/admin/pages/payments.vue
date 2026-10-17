@@ -175,13 +175,13 @@ const columns = computed<TableColumn<Payment>[]>(() => [
               v-model="status"
               :items="statusItems"
               :aria-label="t('payments.list.status')"
-              class="w-48"
+              class="w-full sm:w-48"
             />
             <UInput
               v-model="source"
               :placeholder="t('payments.filters.plugin')"
               :aria-label="t('payments.list.source')"
-              class="w-48"
+              class="w-full sm:w-48"
             />
           </div>
           <ListEmpty v-if="!mayReadList" icon="i-lucide-lock" :description="t('common.list.noAccess')" />

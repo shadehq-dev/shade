@@ -173,7 +173,7 @@ const columns = computed<TableColumn<FormSubmission>[]>(() => [
           value-key="value"
           :placeholder="t('forms.submissions.chooseForm')"
           :aria-label="t('forms.submissions.form')"
-          class="w-64"
+          class="w-full sm:w-64"
         />
         <USwitch v-model="unreadOnly" :label="t('forms.submissions.unreadOnly')" />
       </UDashboardToolbar>

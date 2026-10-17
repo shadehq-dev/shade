@@ -142,7 +142,8 @@ async function saveBeforeRestore(): Promise<boolean> {
     resizable
   >
     <template #header>
-      <UDashboardNavbar :title="t('pages.editor.outline')">
+      <!-- min-w-0 lets a long title give way to the language select instead of the other way round. -->
+      <UDashboardNavbar :title="t('pages.editor.outline')" :ui="{ title: 'min-w-0' }">
         <template #leading>
           <UButton
             icon="i-lucide-arrow-left"
@@ -158,6 +159,15 @@ async function saveBeforeRestore(): Promise<boolean> {
       </UDashboardNavbar>
     </template>
     <template #body>
+      <!-- The preview and the inspector are panels beside the outline: below lg there is no room for them. -->
+      <UAlert
+        class="mb-3 shrink-0 lg:hidden"
+        color="neutral"
+        variant="subtle"
+        icon="i-lucide-monitor"
+        :title="t('pages.editor.narrow.title')"
+        :description="t('pages.editor.narrow.description')"
+      />
       <VisualOutline :definitions="byType" />
     </template>
   </UDashboardPanel>
