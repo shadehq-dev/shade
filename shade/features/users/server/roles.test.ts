@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs'
-import { eq, sql } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../platform/context'
 import * as tables from '../../../exports/tables'
@@ -57,17 +55,6 @@ describe.skipIf(!TEST_DATABASE_URL)('custom roles', () => {
   })
   const admin = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })
 
-  it('renames the page actions roles hold when pages became a collection (migration 0001, cleanup step 4)', async () => {
-    await test.db.insert(tables.customRoles).values([
-      { key: 'old-writer', name: 'Writer', actions: ['pages.read', 'pages.update', 'media.read'] },
-      { key: 'old-media', name: 'Media', actions: ['media.read'] }
-    ])
-    const migration = readFileSync(new URL('../../../platform/db/migrations/0001_pages_actions_to_collection_actions.sql', import.meta.url), 'utf8')
-    await test.db.execute(sql.raw(migration))
-    const actionsOf = async (key: string) => (await test.db.select().from(tables.customRoles).where(eq(tables.customRoles.key, key)))[0]!.actions
-    expect(await actionsOf('old-writer')).toEqual(['collections.pages.read', 'collections.pages.update', 'media.read', 'site.read'])
-    expect(await actionsOf('old-media')).toEqual(['media.read'])
-  })
   const blogEditor = { key: 'blog-editor', name: 'Blog editor', description: 'Only posts', actions: ['collections.posts.read', 'collections.posts.create', 'collections.posts.update', 'media.read', 'media.upload'] }
 
   it('lets a role read the settings, but not the records with personal data behind them', async () => {

@@ -1,6 +1,5 @@
 import '../../../blocks'
-import { readFileSync } from 'node:fs'
-import { eq, sql } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../platform/context'
 import * as tables from '../../../exports/tables'
@@ -94,13 +93,6 @@ describe.skipIf(!TEST_DATABASE_URL)('scheduled publishing', () => {
     // Nothing saved yet: nothing to schedule. An older schedule without a version publishes the latest.
     await test.db.update(tables.scheduledPublications).set({ versionId: null })
     expect((await listSchedules(system(), target))[0]).toMatchObject({ versionId: null, hasNewerEdits: false })
-  })
-
-  it('moves a page’s schedule saved before onto the pages collection (migration 0005, cleanup step 4)', async () => {
-    const page = await createPage(system(), { title: 'Oud schema', slug: 'oud-schema' })
-    await test.db.insert(tables.scheduledPublications).values({ targetType: 'page', collection: '', targetId: page.id, action: 'publish', runAt: new Date(Date.now() + 60 * 60_000) })
-    await test.db.execute(sql.raw(readFileSync(new URL('../../../platform/db/migrations/0005_schedules_target_page_entries.sql', import.meta.url), 'utf8')))
-    expect((await listSchedules(system(), { type: 'entry', collection: 'pages', id: page.id }))[0]).toMatchObject({ target: { type: 'entry', collection: 'pages', id: page.id }, status: 'pending' })
   })
 
   it('unpublishes an entry at its time, and keeps one pending schedule per action', async () => {

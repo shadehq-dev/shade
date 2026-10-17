@@ -1,3 +1,5 @@
+-- Every table of core, from scratch (October 2026: migrations 0000-0008 folded into one, after the second
+-- architecture review). Its timestamp is 0008's, so a database that ran 0008 takes it as applied.
 CREATE TYPE "public"."entry_status" AS ENUM('draft', 'published');--> statement-breakpoint
 CREATE TYPE "public"."deploy_status" AS ENUM('pending', 'sent', 'failed');--> statement-breakpoint
 CREATE TYPE "public"."api_token_scope" AS ENUM('read', 'mcp', 'data', 'build');--> statement-breakpoint
@@ -19,43 +21,6 @@ CREATE TABLE "rate_limits" (
 	"window_start" timestamp with time zone NOT NULL,
 	"count" integer DEFAULT 0 NOT NULL,
 	CONSTRAINT "rate_limits_key_window_start_pk" PRIMARY KEY("key","window_start")
-);
---> statement-breakpoint
-CREATE TABLE "analytics_daily" (
-	"site" text DEFAULT '' NOT NULL,
-	"day" date NOT NULL,
-	"path" text NOT NULL,
-	"views" integer DEFAULT 0 NOT NULL,
-	"visitors" integer DEFAULT 0 NOT NULL,
-	CONSTRAINT "analytics_daily_site_day_path_pk" PRIMARY KEY("site","day","path")
-);
---> statement-breakpoint
-CREATE TABLE "analytics_referrers" (
-	"site" text DEFAULT '' NOT NULL,
-	"day" date NOT NULL,
-	"host" text NOT NULL,
-	"views" integer DEFAULT 0 NOT NULL,
-	CONSTRAINT "analytics_referrers_site_day_host_pk" PRIMARY KEY("site","day","host")
-);
---> statement-breakpoint
-CREATE TABLE "analytics_seen" (
-	"site" text DEFAULT '' NOT NULL,
-	"day" date NOT NULL,
-	"hash" text NOT NULL,
-	"path" text NOT NULL,
-	CONSTRAINT "analytics_seen_site_day_hash_path_pk" PRIMARY KEY("site","day","hash","path")
-);
---> statement-breakpoint
-CREATE TABLE "analytics_sites" (
-	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-	"name" text NOT NULL,
-	"origin" text NOT NULL,
-	"key" text NOT NULL,
-	"created_by" uuid,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"last_hit_at" timestamp with time zone,
-	CONSTRAINT "analytics_sites_origin_unique" UNIQUE("origin"),
-	CONSTRAINT "analytics_sites_key_unique" UNIQUE("key")
 );
 --> statement-breakpoint
 CREATE TABLE "audit_log" (
@@ -111,11 +76,12 @@ CREATE TABLE "footer_columns_links" (
 	"parent_id" uuid NOT NULL,
 	"label" text,
 	"link_kind" text,
-	"link_page_id" uuid,
+	"link_collection" text,
+	"link_entry_id" uuid,
 	"link_url" text,
 	"link_anchor" text,
 	"link_new_tab" boolean DEFAULT false NOT NULL,
-	CONSTRAINT "footer_columns_links_link_kind_check" CHECK ("footer_columns_links"."link_kind" in ('page', 'url'))
+	CONSTRAINT "footer_columns_links_link_kind_check" CHECK ("footer_columns_links"."link_kind" in ('entry', 'url'))
 );
 --> statement-breakpoint
 CREATE TABLE "footer_columns_links_locales" (
@@ -170,7 +136,8 @@ CREATE TABLE "footer_versions_columns_links" (
 	"parent_id" uuid NOT NULL,
 	"label" text,
 	"link_kind" text,
-	"link_page_id" uuid,
+	"link_collection" text,
+	"link_entry_id" uuid,
 	"link_url" text,
 	"link_anchor" text,
 	"link_new_tab" boolean DEFAULT false NOT NULL
@@ -300,7 +267,8 @@ CREATE TABLE "navigation" (
 	"id" integer PRIMARY KEY DEFAULT 1 NOT NULL,
 	"cta_label" text,
 	"cta_link_kind" text,
-	"cta_link_page_id" uuid,
+	"cta_link_collection" text,
+	"cta_link_entry_id" uuid,
 	"cta_link_url" text,
 	"cta_link_anchor" text,
 	"cta_link_new_tab" boolean DEFAULT false NOT NULL,
@@ -313,7 +281,7 @@ CREATE TABLE "navigation" (
 	"created_by" uuid,
 	"updated_by" uuid,
 	CONSTRAINT "navigation_singleton" CHECK ("navigation"."id" = 1),
-	CONSTRAINT "navigation_cta_link_kind_check" CHECK ("navigation"."cta_link_kind" in ('page', 'url'))
+	CONSTRAINT "navigation_cta_link_kind_check" CHECK ("navigation"."cta_link_kind" in ('entry', 'url'))
 );
 --> statement-breakpoint
 CREATE TABLE "navigation_items" (
@@ -322,11 +290,12 @@ CREATE TABLE "navigation_items" (
 	"parent_id" integer NOT NULL,
 	"label" text,
 	"link_kind" text,
-	"link_page_id" uuid,
+	"link_collection" text,
+	"link_entry_id" uuid,
 	"link_url" text,
 	"link_anchor" text,
 	"link_new_tab" boolean DEFAULT false NOT NULL,
-	CONSTRAINT "navigation_items_link_kind_check" CHECK ("navigation_items"."link_kind" in ('page', 'url'))
+	CONSTRAINT "navigation_items_link_kind_check" CHECK ("navigation_items"."link_kind" in ('entry', 'url'))
 );
 --> statement-breakpoint
 CREATE TABLE "navigation_items_children" (
@@ -335,11 +304,12 @@ CREATE TABLE "navigation_items_children" (
 	"parent_id" uuid NOT NULL,
 	"label" text,
 	"link_kind" text,
-	"link_page_id" uuid,
+	"link_collection" text,
+	"link_entry_id" uuid,
 	"link_url" text,
 	"link_anchor" text,
 	"link_new_tab" boolean DEFAULT false NOT NULL,
-	CONSTRAINT "navigation_items_children_link_kind_check" CHECK ("navigation_items_children"."link_kind" in ('page', 'url'))
+	CONSTRAINT "navigation_items_children_link_kind_check" CHECK ("navigation_items_children"."link_kind" in ('entry', 'url'))
 );
 --> statement-breakpoint
 CREATE TABLE "navigation_items_children_locales" (
@@ -371,7 +341,8 @@ CREATE TABLE "navigation_versions" (
 	"parent_id" integer NOT NULL,
 	"cta_label" text,
 	"cta_link_kind" text,
-	"cta_link_page_id" uuid,
+	"cta_link_collection" text,
+	"cta_link_entry_id" uuid,
 	"cta_link_url" text,
 	"cta_link_anchor" text,
 	"cta_link_new_tab" boolean DEFAULT false NOT NULL
@@ -383,7 +354,8 @@ CREATE TABLE "navigation_versions_items" (
 	"parent_id" uuid NOT NULL,
 	"label" text,
 	"link_kind" text,
-	"link_page_id" uuid,
+	"link_collection" text,
+	"link_entry_id" uuid,
 	"link_url" text,
 	"link_anchor" text,
 	"link_new_tab" boolean DEFAULT false NOT NULL
@@ -395,7 +367,8 @@ CREATE TABLE "navigation_versions_items_children" (
 	"parent_id" uuid NOT NULL,
 	"label" text,
 	"link_kind" text,
-	"link_page_id" uuid,
+	"link_collection" text,
+	"link_entry_id" uuid,
 	"link_url" text,
 	"link_anchor" text,
 	"link_new_tab" boolean DEFAULT false NOT NULL
@@ -705,6 +678,7 @@ CREATE TABLE "release_items" (
 	"collection" text NOT NULL,
 	"entry_id" text NOT NULL,
 	"action" text DEFAULT 'publish' NOT NULL,
+	"version_id" text,
 	"added_by" uuid,
 	"added_at" timestamp with time zone DEFAULT now() NOT NULL
 );
@@ -741,6 +715,7 @@ CREATE TABLE "scheduled_publications" (
 	"collection" text DEFAULT '' NOT NULL,
 	"target_id" text NOT NULL,
 	"action" text NOT NULL,
+	"version_id" text,
 	"run_at" timestamp with time zone NOT NULL,
 	"status" text DEFAULT 'pending' NOT NULL,
 	"created_by" uuid,
@@ -963,14 +938,12 @@ CREATE TABLE "visitors" (
 	CONSTRAINT "visitors_email_unique" UNIQUE("email")
 );
 --> statement-breakpoint
-ALTER TABLE "analytics_sites" ADD CONSTRAINT "analytics_sites_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "audit_log" ADD CONSTRAINT "audit_log_actor_id_users_id_fk" FOREIGN KEY ("actor_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "footer" ADD CONSTRAINT "footer_latest_version_id_footer_versions_id_fk" FOREIGN KEY ("latest_version_id") REFERENCES "public"."footer_versions"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "footer" ADD CONSTRAINT "footer_published_version_id_footer_versions_id_fk" FOREIGN KEY ("published_version_id") REFERENCES "public"."footer_versions"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "footer" ADD CONSTRAINT "footer_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "footer" ADD CONSTRAINT "footer_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "footer_columns" ADD CONSTRAINT "footer_columns_parent_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."footer"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "footer_columns_links" ADD CONSTRAINT "footer_columns_links_link_page_id_pages_id_fk" FOREIGN KEY ("link_page_id") REFERENCES "public"."pages"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "footer_columns_links" ADD CONSTRAINT "footer_columns_links_parent_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."footer_columns"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "footer_columns_links_locales" ADD CONSTRAINT "footer_columns_links_locales_parent_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."footer_columns_links"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "footer_columns_locales" ADD CONSTRAINT "footer_columns_locales_parent_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."footer_columns"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -979,7 +952,6 @@ ALTER TABLE "footer_social" ADD CONSTRAINT "footer_social_parent_fk" FOREIGN KEY
 ALTER TABLE "footer_versions" ADD CONSTRAINT "footer_versions_version_author_id_users_id_fk" FOREIGN KEY ("version_author_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "footer_versions" ADD CONSTRAINT "footer_versions_parent_id_footer_id_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."footer"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "footer_versions_columns" ADD CONSTRAINT "footer_versions_columns_parent_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."footer_versions"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "footer_versions_columns_links" ADD CONSTRAINT "footer_versions_columns_links_link_page_id_pages_id_fk" FOREIGN KEY ("link_page_id") REFERENCES "public"."pages"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "footer_versions_columns_links" ADD CONSTRAINT "footer_versions_columns_links_parent_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."footer_versions_columns"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "footer_versions_columns_links_locales" ADD CONSTRAINT "footer_versions_columns_links_locales_parent_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."footer_versions_columns_links"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "footer_versions_columns_locales" ADD CONSTRAINT "footer_versions_columns_locales_parent_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."footer_versions_columns"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -997,24 +969,18 @@ ALTER TABLE "forms_versions" ADD CONSTRAINT "forms_versions_parent_id_forms_id_f
 ALTER TABLE "forms_versions_fields" ADD CONSTRAINT "forms_versions_fields_parent_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."forms_versions"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "forms_versions_fields_locales" ADD CONSTRAINT "forms_versions_fields_locales_parent_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."forms_versions_fields"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "forms_versions_locales" ADD CONSTRAINT "forms_versions_locales_parent_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."forms_versions"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "navigation" ADD CONSTRAINT "navigation_cta_link_page_id_pages_id_fk" FOREIGN KEY ("cta_link_page_id") REFERENCES "public"."pages"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "navigation" ADD CONSTRAINT "navigation_latest_version_id_navigation_versions_id_fk" FOREIGN KEY ("latest_version_id") REFERENCES "public"."navigation_versions"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "navigation" ADD CONSTRAINT "navigation_published_version_id_navigation_versions_id_fk" FOREIGN KEY ("published_version_id") REFERENCES "public"."navigation_versions"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "navigation" ADD CONSTRAINT "navigation_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "navigation" ADD CONSTRAINT "navigation_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "navigation_items" ADD CONSTRAINT "navigation_items_link_page_id_pages_id_fk" FOREIGN KEY ("link_page_id") REFERENCES "public"."pages"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "navigation_items" ADD CONSTRAINT "navigation_items_parent_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."navigation"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "navigation_items_children" ADD CONSTRAINT "navigation_items_children_link_page_id_pages_id_fk" FOREIGN KEY ("link_page_id") REFERENCES "public"."pages"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "navigation_items_children" ADD CONSTRAINT "navigation_items_children_parent_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."navigation_items"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "navigation_items_children_locales" ADD CONSTRAINT "navigation_items_children_locales_parent_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."navigation_items_children"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "navigation_items_locales" ADD CONSTRAINT "navigation_items_locales_parent_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."navigation_items"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "navigation_locales" ADD CONSTRAINT "navigation_locales_parent_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."navigation"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "navigation_versions" ADD CONSTRAINT "navigation_versions_version_author_id_users_id_fk" FOREIGN KEY ("version_author_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "navigation_versions" ADD CONSTRAINT "navigation_versions_parent_id_navigation_id_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."navigation"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "navigation_versions" ADD CONSTRAINT "navigation_versions_cta_link_page_id_pages_id_fk" FOREIGN KEY ("cta_link_page_id") REFERENCES "public"."pages"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "navigation_versions_items" ADD CONSTRAINT "navigation_versions_items_link_page_id_pages_id_fk" FOREIGN KEY ("link_page_id") REFERENCES "public"."pages"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "navigation_versions_items" ADD CONSTRAINT "navigation_versions_items_parent_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."navigation_versions"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "navigation_versions_items_children" ADD CONSTRAINT "navigation_versions_items_children_link_page_id_pages_id_fk" FOREIGN KEY ("link_page_id") REFERENCES "public"."pages"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "navigation_versions_items_children" ADD CONSTRAINT "navigation_versions_items_children_parent_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."navigation_versions_items"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "navigation_versions_items_children_locales" ADD CONSTRAINT "navigation_versions_items_children_locales_parent_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."navigation_versions_items_children"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "navigation_versions_items_locales" ADD CONSTRAINT "navigation_versions_items_locales_parent_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."navigation_versions_items"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -1071,7 +1037,6 @@ ALTER TABLE "visitor_accounts" ADD CONSTRAINT "visitor_accounts_visitor_id_visit
 ALTER TABLE "visitor_sessions" ADD CONSTRAINT "visitor_sessions_visitor_id_visitors_id_fk" FOREIGN KEY ("visitor_id") REFERENCES "public"."visitors"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "idempotency_keys_created_at_idx" ON "idempotency_keys" USING btree ("created_at");--> statement-breakpoint
 CREATE INDEX "rate_limits_window_start_idx" ON "rate_limits" USING btree ("window_start");--> statement-breakpoint
-CREATE INDEX "analytics_referrers_day_idx" ON "analytics_referrers" USING btree ("day");--> statement-breakpoint
 CREATE INDEX "audit_log_created_at_idx" ON "audit_log" USING btree ("created_at");--> statement-breakpoint
 CREATE INDEX "audit_log_actor_id_idx" ON "audit_log" USING btree ("actor_id");--> statement-breakpoint
 CREATE INDEX "audit_log_target_idx" ON "audit_log" USING btree ("target_type","target_id");--> statement-breakpoint
