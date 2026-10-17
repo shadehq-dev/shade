@@ -5,9 +5,9 @@ import type { ServiceContext } from '../../../platform/context'
 import { conflict, notFound, parseInput, unauthorized, validation } from '../../../platform/errors'
 import { assertCan, can } from '../../../platform/permissions'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server'
-import { listAiChanges } from '../../ai/server/ai-changes'
 import { getEntry, publishEntry, resolveModel, titleOf } from '../../entries/server'
 import { getCollection } from '../../entries/shared'
+import type { AiChange } from '../shared/ai-changes'
 import { ApproveReviewInput, ReviewTargetQuery, SendBackReviewInput, SubmitReviewInput, type ReviewQueue, type ReviewRequest, type ReviewStatus } from '../shared/reviews'
 import { users as usersTable } from '../../users/server'
 import { reviewRequests } from './reviews.sql'
@@ -95,6 +95,16 @@ export async function listReviewRequests(ctx: ServiceContext, query: z.input<typ
 }
 
 /**
+ * How the queue lists unreviewed AI changes (at most 100, oldest first as the AI change list gives them). The ai
+ * part registers it when it loads: it sits above publishing, so reviews cannot import it. Not registered: none.
+ */
+let pendingAiChanges: ((ctx: ServiceContext) => Promise<AiChange[]>) | null = null
+
+export function registerPendingAiChanges(list: (ctx: ServiceContext) => Promise<AiChange[]>): void {
+  pendingAiChanges = list
+}
+
+/**
  * What waits for this reviewer: pending review requests and unreviewed AI changes of what they may publish, oldest
  * request first. Any signed-in user; an empty queue for those who may publish nothing.
  */
@@ -106,7 +116,7 @@ export async function getReviewQueue(ctx: ServiceContext): Promise<ReviewQueue> 
   const names = await namesOf(ctx, rows)
   const requests = await Promise.all(rows.map(row => requestOf(ctx, row, names)))
   // The AI change list needs `site.read`; a role that reviews only posts sees its requests without it.
-  const ai = can(ctx.actor, 'site.read') ? (await listAiChanges(ctx, { pendingOnly: true, perPage: 100 })).items : []
+  const ai = can(ctx.actor, 'site.read') && pendingAiChanges ? await pendingAiChanges(ctx) : []
   return { requests, aiChanges: ai.filter(change => can(ctx.actor, actionOn(change.collection, 'publish'))) }
 }
 
