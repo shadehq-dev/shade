@@ -1,3 +1,4 @@
+import { registerMediaUsers, type MediaUser } from '../../references/server'
 import { columnName, getCollection, listCollections, tableName } from '../shared'
 import type { DbOrTx } from '../../../platform/db'
 import type { FieldDescriptor } from '../../../fields'
@@ -215,20 +216,12 @@ export async function findReferrers(db: DbOrTx, targetSlug: string, id: string):
 }
 
 /** An entry that uses a media item, in its working copy (`latest`) and/or its published version. */
-export interface MediaUser {
-  collection: string
-  id: string
-  title: string
-  in: ('latest' | 'published')[]
-  /** Field paths holding the reference. */
-  locations: string[]
-}
 
 /**
  * Entries of every registered collection whose working copy or published version references media `id`
  * (image/file fields, `mediaId` inside block trees). Older history does not count.
  */
-export async function findMediaUsers(db: DbOrTx, id: string): Promise<MediaUser[]> {
+async function findMediaUsers(db: DbOrTx, id: string): Promise<MediaUser[]> {
   const users: MediaUser[] = []
   for (const config of listCollections()) {
     const model = resolveModel(config.slug)
@@ -341,3 +334,6 @@ function blockColumns(fields: readonly FieldDescriptor[], prefix: string[] = [])
     return field.kind === 'blocks' ? [columnName(...prefix, field.name)] : []
   })
 }
+
+// Media asks which entries use an item (decision 0051).
+registerMediaUsers('entries', findMediaUsers)

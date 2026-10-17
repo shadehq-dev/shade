@@ -41,6 +41,8 @@ export * from '../features/publishing/server/releases'
 export * from '../features/publishing/server/frontends'
 export * from '../features/layout/server/layout'
 export * from '../features/media/server/media'
+// The media references in a block tree (the blocks field's scanner), for the apps.
+export { findMediaReferences } from '../fields/blocks/server'
 export * from '../features/pages/server/pages'
 export * from '../features/publishing/server/public'
 export * from '../features/settings/server/settings'

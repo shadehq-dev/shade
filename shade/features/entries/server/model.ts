@@ -1,6 +1,7 @@
+import { registerContentCheck } from '../../references/server'
 import { getCollection, propertyName, type CollectionConfig } from '../shared'
 import type { FieldDescriptor } from '../../../fields'
-import { getTableColumns, getTableName } from 'drizzle-orm'
+import { getTableColumns, getTableName, sql } from 'drizzle-orm'
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core'
 import { notFound } from '../../../platform/errors'
 import { collectionTables as collectionTablesTable } from './collections.generated.sql'
@@ -112,3 +113,13 @@ export function childTable(side: Side, path: readonly string[]): PgTable {
   if (!table) throw new Error(`Child table for "${path.join('.')}" is missing. Regenerate with \`pnpm db:collections\`.`)
   return table
 }
+
+// Settings asks whether there is content before the default language may change (decision 0051): any entry of any
+// collection.
+registerContentCheck('entries', async (db) => {
+  for (const table of Object.values(collectionMainTables())) {
+    const [row] = await db.select({ found: sql<number>`1` }).from(table).limit(1)
+    if (row) return true
+  }
+  return false
+})

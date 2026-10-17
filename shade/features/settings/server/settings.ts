@@ -1,8 +1,8 @@
 import type { DbOrTx } from '../../../platform/db'
-import { collectionMainTables } from '../../entries/server/model'
+import { hasContent } from '../../references/server'
 import { DEFAULT_SETTINGS, PublicSettings, SiteSettings, UpdateSiteSettingsInput, type Languages } from '../shared/settings'
 import { ClientCss, DEFAULT_THEME, ThemeTokens } from '../shared/theme'
-import { eq, sql } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import type { ServiceContext } from '../../../platform/context'
 import { conflict, notFound, parseInput, validation } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
@@ -208,15 +208,6 @@ export async function updateSettings(ctx: ServiceContext, input: UpdateSiteSetti
   })
   if (changed.some(path => path !== 'deployWebhookUrl')) ctx.deploy.request('update site settings', ctx.actor?.id)
   return masked(next)
-}
-
-/** True when any collection has an entry (the default language is then fixed). */
-async function hasContent(tx: DbOrTx): Promise<boolean> {
-  for (const table of Object.values(collectionMainTables())) {
-    const [row] = await tx.select({ found: sql<number>`1` }).from(table).limit(1)
-    if (row) return true
-  }
-  return false
 }
 
 /** The site settings without a permission check, for other services (public read models). */

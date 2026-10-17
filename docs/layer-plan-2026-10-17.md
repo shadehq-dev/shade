@@ -107,6 +107,10 @@ Layer lines 17 to 14, front-door lines 29 to 26.
 
 ### 7. references, with a decision record (4 lines, about a day)
 
+Done: `features/references` (decision 0051). The users part's check asks platform's permission registry instead
+(a collection is known by its actions), so the registry holds two questions: media users and whether there is
+content. Layer lines 14 to 10, front-door lines 26 to 23.
+
 A foundation registry for "who uses this?" and "is there content?", filled by the parts that know:
 
 - media's usage list (today `findMediaUsers` from entries and `findMediaReferences` from the blocks field);

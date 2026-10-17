@@ -29,13 +29,15 @@ export const PARTS: Record<string, Part> = {
   'platform': { layer: 'platform', role: 'the kernel: database, context, errors, permissions, hooks, jobs, vault, registries, identity' },
 
   'audit': { layer: 'foundation', role: 'the audit log' },
-  'settings': { layer: 'foundation', uses: ['audit', 'users'], role: 'site settings and languages' },
+  'settings': { layer: 'foundation', uses: ['audit', 'users', 'references'], role: 'site settings and languages' },
   'services': { layer: 'foundation', uses: ['audit', 'users'], role: 'the store of service settings and secrets' },
   'users': { layer: 'foundation', uses: ['audit', 'settings', 'email', 'privacy', 'retention'], role: 'editors, roles, tokens, sign-in' },
   'email': { layer: 'foundation', uses: ['audit', 'settings', 'services', 'privacy', 'retention'], role: 'sending email and its log' },
-  'media': { layer: 'foundation', uses: ['audit', 'settings', 'users'], role: 'the media library' },
+  'media': { layer: 'foundation', uses: ['audit', 'settings', 'users', 'references'], role: 'the media library' },
   'privacy': { layer: 'foundation', uses: ['audit'], role: 'the registry of personal data' },
   'retention': { layer: 'foundation', uses: ['audit', 'settings', 'services'], role: 'the registry of what is deleted after a period' },
+  // Who uses what, answered by the parts that know (decision 0051): uses nothing but platform.
+  'references': { layer: 'foundation', role: 'who uses what: media users, whether there is content' },
   // Below content: forms ask consent with their texts, and the public site data carries the categories.
   'consent': { layer: 'foundation', role: 'consent categories' },
 

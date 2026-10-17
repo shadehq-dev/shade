@@ -8,13 +8,12 @@ import type { ServiceContext } from '../../../platform/context'
 import type { EditorAuth } from './auth'
 import { generateToken, hashPassword, hashToken } from './crypto'
 import { conflict, notFound, parseInput, unauthorized, validation } from '../../../platform/errors'
-import { assertCan, customRoleOf } from '../../../platform/permissions'
+import { assertCan, customRoleOf, listActions } from '../../../platform/permissions'
 import { isUniqueViolation, likePattern, normalizeUuid, pageOf, toIso, toIsoOrNull } from '../../../platform/service-helpers'
 import { recordAudit } from '../../audit/server'
 import { isEmailConfigured } from '../../email/server'
 import { sendInvitation } from './password-links'
 import { credential, setPasswordOf } from './passwords'
-import { getCollection } from '../../entries/shared'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
 import './kept-data'
 import { apiTokens, authAccounts, authSessions, authTwoFactors } from './users.sql'
@@ -622,7 +621,9 @@ export async function createApiToken(ctx: ServiceContext, input: z.input<typeof 
   if (scope === 'data') {
     const slugs = Object.keys(grants)
     if (!slugs.length) throw validation('Invalid input', [{ path: 'grants', message: 'Choose at least one collection' }])
-    const unknown = slugs.filter(slug => !getCollection(slug) || slug === 'pages')
+    // A collection is known by its actions (registered with it), which the token's grants are checked against.
+    const actions = new Set(listActions())
+    const unknown = slugs.filter(slug => !actions.has(`collections.${slug}.read`) || slug === 'pages')
     if (unknown.length) throw validation('Invalid input', [{ path: 'grants', message: `Not a collection: ${unknown.join(', ')}` }])
   } else if (Object.keys(grants).length) {
     throw validation('Invalid input', [{ path: 'grants', message: 'Only data tokens have collections' }])
