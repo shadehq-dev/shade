@@ -50,8 +50,9 @@ export const PARTS: Record<string, Part> = {
   'preview': { layer: 'content', uses: ['blocks'], role: 'the preview protocol, preview links and the theme screen' },
   'paths': { layer: 'content', uses: ['entries'], role: 'where entries live on the site: public addresses and item paths' },
 
-  'publishing': { layer: 'publishing', role: 'delivery, preview tokens, frontends, schedules, reviews, releases' },
+  'publishing': { layer: 'publishing', uses: ['rendering'], role: 'delivery, preview tokens, frontends, schedules, reviews, releases' },
   'redirects': { layer: 'publishing', uses: ['publishing'], role: 'redirects of moved addresses' },
+  'rendering': { layer: 'publishing', role: 'how blocks render the public site: render context, links, images, data items' },
 
   'scheduling': { layer: 'capabilities', role: 'calendars and bookings' },
   'payments': { layer: 'capabilities', role: 'payments' },

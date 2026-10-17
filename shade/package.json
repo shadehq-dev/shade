@@ -9,7 +9,7 @@
     "./schema": "./exports/schema.ts",
     "./collections": "./features/entries/shared/index.ts",
     "./collections/generate": "./features/entries/server/generate/index.ts",
-    "./blocks": "./blocks/index.ts",
+    "./blocks": "./exports/blocks.ts",
     "./db": "./platform/db/index.ts",
     "./db/testing": "./platform/db/testing.ts",
     "./tables": "./exports/tables.ts",

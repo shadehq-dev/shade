@@ -1,4 +1,6 @@
 import '../../../blocks'
+// The ai part registers its pending changes with the review queue when it loads, as it does in the API.
+import '../../ai/server/ai-changes'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { BlockNode } from '../../../blocks/types'
 import type { ServiceContext } from '../../../platform/context'

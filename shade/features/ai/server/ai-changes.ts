@@ -11,6 +11,7 @@ import { columnName, listCollections } from '../../entries/shared'
 import { getEntry, restoreEntryVersion } from '../../entries/server'
 import { column, resolveModel, type Model } from '../../entries/server'
 import { users as usersTable } from '../../users/server'
+import { registerPendingAiChanges } from '../../publishing/server'
 
 /** Routes pass the query already parsed (`pendingOnly` a boolean); tests and MCP may pass the raw string. */
 const ParsedAiChangeQuery = AiChangeQuery.extend({ pendingOnly: z.union([z.boolean(), z.stringbool()]).optional() })
@@ -112,6 +113,9 @@ export async function listAiChanges(ctx: ServiceContext, query: z.input<typeof P
   const items = results.flatMap(result => result.items).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(offset, offset + limit)
   return { items, total: results.reduce((sum, result) => sum + result.total, 0), page: parsed.page, perPage: parsed.perPage }
 }
+
+// The review queue shows the pending AI changes (decision 0037); publishing asks for them through this hook.
+registerPendingAiChanges(async ctx => (await listAiChanges(ctx, { pendingOnly: true, perPage: 100 })).items)
 
 /**
  * Undoes an AI change by restoring the version before it, so the revert is itself a new, auditable version.

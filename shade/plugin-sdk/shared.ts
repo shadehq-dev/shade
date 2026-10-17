@@ -3,7 +3,7 @@
  * `admin/` parts may use from core. Types and input schemas only; the server part re-exports all of it.
  */
 export { defineBlock } from '../blocks/define'
-export { displayValue, itemContext, type BlockComponentProps, type RenderContext } from '../blocks/render'
+export { displayValue, itemContext, type BlockComponentProps, type RenderContext } from '../features/rendering/shared'
 export type { BlockNode, BlockTree } from '../blocks/types'
 export { Id, ListQuery, Timestamp, type Paginated } from '../platform/common'
 export { ConsentText, GivenConsent } from '../features/consent/shared/consent'

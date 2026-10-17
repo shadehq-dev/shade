@@ -1,11 +1,8 @@
-import { isBinding, type BlockNode } from './types'
-import type { ImageValue, LinkValue } from '../fields'
-import type { PublicMedia } from '../features/media/shared'
-import type { DataItem, DataResult, ItemField } from '../features/data/shared/sources'
-import type { PublicForm } from '../features/forms/shared/forms'
-import type { BlockDefinition, BlockProps } from './define'
-import { getBlock } from './registry'
-import type { BlockTemplates } from './templates'
+import { getBlock, isBinding, type BlockDefinition, type BlockNode, type BlockProps, type BlockTemplates } from '../../../blocks'
+import type { ImageValue, LinkValue } from '../../../fields'
+import type { PublicMedia } from '../../media/shared'
+import type { DataItem, DataResult, ItemField } from '../../data/shared'
+import type { PublicForm } from '../../forms/shared'
 
 /** Data every block component needs besides its own props. Built by the site per page. */
 export interface RenderContext {

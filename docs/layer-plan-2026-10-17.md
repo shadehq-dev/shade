@@ -95,6 +95,11 @@ moving it would have made the two parts use each other. Layer lines 26 to 17, fr
 
 ### 6. rendering and the AI review hook (3 lines, about half a day)
 
+Done: `features/rendering/shared`, and `@shadecms/shade/blocks` now points at `exports/blocks.ts`, which gives the
+blocks and their rendering together, so the frameworks' packages, the site and plugins import as before. Reviews
+have `registerPendingAiChanges`; the ai part registers when it loads (`exports/core.ts` loads it in the API).
+Layer lines 17 to 14, front-door lines 29 to 26.
+
 - `blocks/render.ts` becomes a part `rendering` in the publishing layer: it renders the public site, so it may use
   data items, forms and media. The plugin SDK (`plugin-sdk/shared.ts`) re-exports it from there.
 - Reviews get a hook for pending changes from elsewhere (`registerReviewSource`); ai registers its pending AI
