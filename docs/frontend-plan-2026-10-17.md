@@ -163,6 +163,15 @@ Shared pieces first, so the screens then use them instead of each building their
    - Collection groups remember whether they're open (per browser) instead of all starting open.
    - The sidebar body scrolls inside the viewport (checked in a screenshot at 1440×900 and 1280×720).
    - Plugin entries go in their own "Plugins" group instead of always under Content.
+
+   **Done.** One change from the plan: content groups start open and only Admin starts closed. Editors use Layout and
+   Content every day; closing those too made everyday screens a click further away.
+   - **Groups remembered:** which groups are open is remembered per browser once someone changes it. The current
+     screen's group opens without that being remembered.
+   - **Extensions:** plugins' screens are under "Extensions", since "Plugins" is already the admin screen's name.
+   - **Search** lists screens inside groups too.
+   - **Tests:** `e2e/tests/sidebar.spec.ts` checks it at 1280×720. Two tests now open the Admin group or match a link
+     name exactly.
 7. **Responsive:**
    - **Navbar actions:** the entry editor's 7 navbar controls and the analytics selects fold into a menu below `md`.
    - **Fixed filter widths become `w-full sm:w-…`:** audit, entries range filters, forms, redirects, payments, media list columns, and commerce.

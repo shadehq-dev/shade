@@ -14,12 +14,12 @@ test('switches a plugin on and off', async ({ page }) => {
   await page.goto('/plugins')
   const card = page.getByTestId('plugin-dev-probe')
   await expect(card.getByRole('switch', { name: 'Probe on' })).not.toBeChecked()
-  await expect(sidebar.getByRole('link', { name: 'Probe' })).toHaveCount(0)
+  await expect(sidebar.getByRole('link', { name: 'Probe', exact: true })).toHaveCount(0)
   expect((await page.request.get('/api/plugins/dev-probe/notes')).status()).toBe(404)
 
   await card.getByRole('switch', { name: 'Probe on' }).click()
   await expect(card.getByText('On', { exact: true })).toBeVisible()
-  await expect(sidebar.getByRole('link', { name: 'Probe' })).toBeVisible()
+  await expect(sidebar.getByRole('link', { name: 'Probe', exact: true })).toBeVisible()
   // Its table, made by the package's own migration.
   const notes = await page.request.get('/api/plugins/dev-probe/notes')
   expect(notes.status()).toBe(200)
@@ -33,7 +33,7 @@ test('switches a plugin on and off', async ({ page }) => {
   if (await confirm.count()) await confirm.fill('dev-probe')
   await dialog.getByRole('button', { name: 'Switch off' }).click()
   await expect(card.getByRole('switch', { name: 'Probe on' })).not.toBeChecked()
-  await expect(sidebar.getByRole('link', { name: 'Probe' })).toHaveCount(0)
+  await expect(sidebar.getByRole('link', { name: 'Probe', exact: true })).toHaveCount(0)
   expect((await page.request.get('/api/plugins/dev-probe/notes')).status()).toBe(404)
   // Its admin page is gone too, not just its sidebar entry.
   await page.goto('/plugins/dev-probe/probe')

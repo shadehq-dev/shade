@@ -59,7 +59,8 @@
       "reviews": "Beoordelen",
       "releases": "Releases",
       "privacy": "Persoonsgegevens",
-      "audit": "Auditlog"
+      "audit": "Auditlog",
+      "extensions": "Uitbreidingen"
     },
     "dashboard": {
       "title": "Dashboard",

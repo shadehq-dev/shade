@@ -113,7 +113,7 @@ const moduleLinks = computed<SidebarLink[]>(() => pluginSidebar.value.map(entry 
 const collectionLinks = computed<SidebarLink[]>(() => useCollections().groups.map(group => ({
   label: group.label,
   icon: 'i-lucide-database',
-  defaultOpen: true,
+  value: `collections:${group.label}`,
   children: group.collections
     .filter(collection => can(`collections.${collection.slug}.read` as Action))
     .map(collection => ({
@@ -123,20 +123,54 @@ const collectionLinks = computed<SidebarLink[]>(() => useCollections().groups.ma
     }))
 })).filter(group => group.children.length > 0))
 
-const contentLinks = computed(() => visible([
-  ...content().map(link => (badges.value[String(link.to)] ? { ...link, badge: String(badges.value[String(link.to)]) } : link)),
-  ...collectionLinks.value,
-  aiChanges(),
-  ...moduleLinks.value
-]))
+/** The plugins' own screens, in a group of their own instead of among the content (frontend plan step 6). */
+const pluginGroup = computed<SidebarLink[]>(() => {
+  const children = visible(moduleLinks.value)
+  return children.length ? [{ label: t('app.nav.extensions'), icon: 'i-lucide-blocks', value: 'extensions', children }] : []
+})
+const contentLinks = computed(() => [
+  ...visible([
+    ...content().map(link => (badges.value[String(link.to)] ? { ...link, badge: String(badges.value[String(link.to)]) } : link)),
+    ...collectionLinks.value,
+    aiChanges()
+  ]),
+  ...pluginGroup.value
+])
 const adminLinks = computed(() => {
   const links = admin()
   const at = links.findIndex(link => link.to === '/plugins') + 1
   return visible([...links.slice(0, at), ...pluginPageLinks(), ...links.slice(at)])
 })
+/** The admin screens as one group that opens and closes, so the sidebar fits a laptop screen. */
+const adminGroup = computed<NavigationMenuItem[]>(() => adminLinks.value.length
+  ? [{ label: t('app.nav.admin'), icon: 'i-lucide-settings-2', value: 'admin', children: adminLinks.value }]
+  : [])
 
+/**
+ * Which groups are open (frontend plan step 6): remembered per browser once someone opens or closes one. Until then
+ * the content groups are open (editors use them every day) and Admin is closed, so the sidebar fits a laptop screen.
+ * The group of the current screen opens too, without that being remembered.
+ */
+const storedGroups = useLocalStorage<string[] | null>('shade:sidebar-open', null)
+const route = useRoute()
+/** Groups holding the current screen, opened for it; closing one by hand takes it out. */
+const currentGroups = ref<string[]>([])
+watch([() => route.path, contentLinks, adminGroup], () => {
+  currentGroups.value = [...contentLinks.value, ...adminGroup.value]
+    .filter(item => item.value && item.children?.some(child => child.to && route.path.startsWith(String(child.to))))
+    .map(item => String(item.value))
+}, { immediate: true })
+const openGroups = computed<string[]>({
+  get: () => [...new Set([...(storedGroups.value ?? contentLinks.value.filter(item => item.value).map(item => String(item.value))), ...currentGroups.value])],
+  set: (value) => {
+    currentGroups.value = currentGroups.value.filter(group => value.includes(group))
+    storedGroups.value = value
+  }
+})
+
+const flat = (items: NavigationMenuItem[]): NavigationMenuItem[] => items.flatMap(item => item.children?.length ? flat(item.children) : [item])
 const groups = computed<CommandPaletteGroup[]>(() => [
-  { id: 'content', label: t('app.nav.content'), items: contentLinks.value.map(({ label, icon, to }) => ({ label, icon, to })) },
+  { id: 'content', label: t('app.nav.content'), items: flat(contentLinks.value).map(({ label, icon, to }) => ({ label, icon, to })) },
   { id: 'admin', label: t('app.nav.admin'), items: adminLinks.value.map(({ label, icon, to }) => ({ label, icon, to })) }
 ].filter(group => group.items.length > 0))
 </script>
@@ -162,6 +196,7 @@ const groups = computed<CommandPaletteGroup[]>(() => [
         <UDashboardSearchButton :collapsed="collapsed" class="bg-transparent ring-default" />
 
         <UNavigationMenu
+          v-model="openGroups"
           :collapsed="collapsed"
           :items="contentLinks"
           orientation="vertical"
@@ -169,16 +204,15 @@ const groups = computed<CommandPaletteGroup[]>(() => [
           popover
         />
 
-        <div v-if="adminLinks.length" class="mt-auto flex flex-col gap-1">
-          <p v-if="!collapsed" class="px-2.5 text-xs font-medium text-dimmed">
-            {{ t('app.nav.admin') }}
-          </p>
-          <USeparator v-else />
+        <div v-if="adminGroup.length" class="mt-auto flex flex-col gap-1">
+          <USeparator v-if="collapsed" />
           <UNavigationMenu
+            v-model="openGroups"
             :collapsed="collapsed"
-            :items="adminLinks"
+            :items="adminGroup"
             orientation="vertical"
             tooltip
+            popover
           />
         </div>
       </template>
