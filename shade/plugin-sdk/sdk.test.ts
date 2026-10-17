@@ -19,8 +19,10 @@ const SERVER = [
   'conflict', 'createCheckout', 'createdAt', 'definePlugin', 'ensureCalendar', 'forbidden', 'getPaymentById',
   'getPluginSettings', 'id', 'isShadeError', 'itemPathsOf', 'languageGroups', 'likePattern', 'listPublicEntries',
   'localParts', 'normalizeUuid', 'notFound', 'pageOf', 'parseInput', 'readSiteSettings', 'recordAudit',
-  'refundPayment', 'reserveSlot', 'sendEmail', 'tables', 'toIso', 'toIsoOrNull', 'unauthorized', 'updateCalendar',
+  'refundPayment', 'reserveSlot', 'sendEmail', 'toIso', 'toIsoOrNull', 'unauthorized', 'updateCalendar',
   'validation', 'zonedInstant',
+  // Instead of core's tables (decision 0050): a column referring to an editor, and the site's addresses.
+  'collectionReferences', 'isSitePath', 'userReference',
   // The columns of collections' tables (shade-plugin collections).
   'auditColumns', 'childColumns', 'entryId', 'linkKindCheck', 'localeColumns', 'publishingColumns', 'singletonCheck',
   'singletonId', 'versionColumns', 'versionIntegerParent', 'versionUuidParent'
@@ -29,7 +31,7 @@ const SERVER = [
 const TESTING = [
   'TEST_DATABASE_URL', 'builtinCollections', 'clearCollections', 'createTestDatabase', 'createVault', 'isPluginOn',
   'loadPlugins', 'noopHooks', 'registerCollectionActions', 'registerCollections', 'resetPermissions',
-  'setPluginSwitch', 'validatePlugin',
+  'setPluginSwitch', 'tables', 'validatePlugin',
   // A plugin's texts in both admin languages.
   'checkPluginTexts',
   // Core's services, for driving an instance in a plugin's tests.

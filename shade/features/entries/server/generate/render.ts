@@ -73,9 +73,10 @@ export function renderDrizzleSchema(plans: readonly CollectionPlan[], options: {
   const pgCore = [...used.pgCore].sort()
   imports.push(`import { ${[...pgCore, 'type AnyPgColumn'].join(', ')} } from 'drizzle-orm/pg-core'`)
   if (plugin) {
-    const names = [...used.helpers, ...(used.coreTables.size ? ['tables'] : [])].sort()
+    // Core's tables a collection points at (media), from the SDK's `collectionReferences` (decision 0050).
+    const names = [...used.helpers, ...(used.coreTables.size ? ['collectionReferences'] : [])].sort()
     if (names.length) imports.push(`import {\n${names.map(name => `  ${name}`).join(',\n')}\n} from '@shadecms/plugin-sdk/server'`)
-    if (used.coreTables.size) imports.push('', `const { ${[...used.coreTables].sort().join(', ')} } = tables`)
+    if (used.coreTables.size) imports.push('', `const { ${[...used.coreTables].sort().join(', ')} } = collectionReferences`)
     return [PLUGIN_HEADER, ...imports, '', ...body].join('\n')
   }
   if (used.helpers.size) {

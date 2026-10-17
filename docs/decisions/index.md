@@ -78,3 +78,4 @@ points to the newer one.
 | [0047](0047-website-plugin.md) | SHADE's own site as a frontend, analytics as a plugin | Accepted (rewritten after the architecture review) |
 | [0048](0048-layers-and-front-doors.md) | Layers, front doors and the architecture test | Accepted |
 | [0049](0049-one-site-address.md) | One place for the site's address, and the API's configuration | Accepted |
+| [0050](0050-plugin-sdk-surface.md) | What the plugin SDK gives a plugin | Accepted |

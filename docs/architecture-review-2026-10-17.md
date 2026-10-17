@@ -59,6 +59,12 @@ descriptor and value types moved from entries into the fields part (`fields/desc
 front door `fields/index.ts`; `ImageValue` into `platform/common`). The baseline went from 373 lines (76 layer, 297
 door) to 109 (39 layer, 70 door), no cycles.
 
+**Step 5a**: decided after the review: schedules and releases publish the version chosen (0035 and 0038 amended).
+
+**Step 6** (plugin SDK, decision 0050): `tables` left the server SDK (`userReference`, `isSitePath`,
+`collectionReferences` and `getPaymentById` on a transaction instead; tests keep `tables` from `testing`), and a
+plugin's code reads only its own settings (`ctx.plugin`). The three official plugins changed with it.
+
 | # | What | Where | Checked |
 | --- | --- | --- | --- |
 | 1 | **The public API filters, searches and sorts on hidden fields.** `listPublicEntries` builds its where, search and order clauses over every field of the model, while only the output is limited to `publicApi.fields`. A visitor can probe a hidden field's value one filter at a time. | `entries/server/collections.ts` ~945–1005 | read |

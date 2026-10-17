@@ -7,6 +7,8 @@
 import '../blocks'
 
 export { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../platform/db/testing'
+// Core's tables, to seed and check an instance in tests; plugin code itself uses the services (decision 0050).
+export * as tables from '../exports/tables'
 export { noopHooks } from '../platform/hooks'
 export { createVault } from '../platform/vault'
 export { registerCollectionActions, resetPermissions } from '../platform/permissions'

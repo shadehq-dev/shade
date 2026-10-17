@@ -1,4 +1,4 @@
-import { getPluginSettings, notFound, unauthorized, type ServiceContext } from '@shadecms/shade/core'
+import { asPlugin, getPluginSettings, notFound, unauthorized, type ServiceContext } from '@shadecms/shade/core'
 import { isPluginOn, matchPluginRoute, type PluginRequest, type PluginRoute } from '@shadecms/shade/plugins'
 import type { Context } from 'hono'
 import { contextFromSession, contextFromToken, requestMeta } from '../middleware/auth'
@@ -61,7 +61,7 @@ export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/
     if (route.crossOrigin) c.set('crossOrigin', true)
     // A handler answers JSON, or a whole Response of its own (a small HTML page, a file).
     const run = async () => {
-      const result = await route.handler(ctx, request)
+      const result = await route.handler(asPlugin(ctx, match.plugin), request)
       return result instanceof Response ? result : c.json(result ?? null)
     }
     return route.idempotent ? withIdempotency(c, rawBody ?? '', run) : run()

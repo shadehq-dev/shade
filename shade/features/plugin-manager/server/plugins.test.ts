@@ -1,7 +1,7 @@
 // Every feature's plugin slot, as the API loads them (decision 0048).
 import '../../../exports/plugin-slots'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import type { ServiceContext } from '../../../platform/context'
+import { asPlugin, type ServiceContext } from '../../../platform/context'
 import * as tables from '../../../exports/tables'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../platform/db/testing'
 import { noopHooks } from '../../../platform/hooks'
@@ -78,6 +78,9 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin switch and settings', () => {
     const [row] = await test.db.select().from(tables.plugins)
     expect(JSON.stringify(row)).not.toContain('live_abc123')
     expect(await getPluginSettings(admin(), 'billing')).toEqual({ apiKey: 'live_abc123', mode: 'live' })
+    // A plugin's code (ctx.plugin) gets its own settings only (decision 0050).
+    expect(await getPluginSettings(asPlugin(admin(), 'billing'), 'billing')).toMatchObject({ apiKey: 'live_abc123' })
+    await expect(getPluginSettings(asPlugin(admin(), 'snooper'), 'billing')).rejects.toMatchObject({ code: 'FORBIDDEN' })
 
     // Leaving a secret out keeps it; invalid values are refused.
     await updatePluginSettings(admin(), 'billing', { values: { mode: 'test' } })

@@ -1,7 +1,7 @@
 import { and, count, desc, eq, inArray, lt, or, sql, type SQL } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { Paginated } from '../../../platform/common'
-import type { ServiceContext } from '../../../platform/context'
+import { asPlugin, type ServiceContext } from '../../../platform/context'
 import type { DbOrTx } from '../../../platform/db'
 import { conflict, notFound, parseInput, validation } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
@@ -204,7 +204,7 @@ export async function handlePaymentWebhook(ctx: ServiceContext, request: { rawBo
   if (updated!.handledStatus === status) return
   const handler = handlers.get(row.source)
   if (!handler || !isPluginOn(row.source)) return
-  await handler(ctx, toPayment(updated!))
+  await handler(asPlugin(ctx, row.source), toPayment(updated!))
   await ctx.db.update(paymentsTable).set({ handledStatus: status }).where(eq(paymentsTable.id, row.id))
 }
 
@@ -221,7 +221,7 @@ export async function deliverMissedPaymentStatuses(ctx: ServiceContext, source: 
   let delivered = 0
   for (const row of due) {
     try {
-      await handler(ctx, toPayment(row))
+      await handler(asPlugin(ctx, source), toPayment(row))
       await ctx.db.update(paymentsTable).set({ handledStatus: row.status }).where(eq(paymentsTable.id, row.id))
       delivered++
     } catch (error) {
@@ -250,7 +250,7 @@ export async function listPayments(ctx: ServiceContext, query: z.input<typeof Pa
 }
 
 /** One payment, for its plugin. No permission check (plugins check their own). NOT_FOUND. */
-export async function getPaymentById(ctx: ServiceContext, id: string): Promise<Payment> {
+export async function getPaymentById(ctx: { db: DbOrTx }, id: string): Promise<Payment> {
   const key = normalizeUuid(id)
   const [row] = key ? await ctx.db.select().from(paymentsTable).where(eq(paymentsTable.id, key)) : []
   if (!row) throw notFound('Payment not found')
