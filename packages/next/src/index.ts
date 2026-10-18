@@ -4,7 +4,8 @@ import { findPage as findPageAt, shadeFromEnv as fromEnv, type PublicPage, type 
  * `@shadecms/next`: SHADE for a Next.js site (decision 0042).
  * - `ShadeBlocks`: a page's blocks, as a server component; a site's own components per block type.
  * - `ShadeTree`: a page of the new website editor, resolved by `@shadecms/render`'s `resolvePage` (decision 0063), with
- *   its client islands as client components; `shadeMetadata(headData(…))` for `generateMetadata`.
+ *   its client islands as client components; `shadeMetadata(headData(…))` for `generateMetadata`, `ShadeJsonLd` for
+ *   its structured data, `await shadeNoStore(result)` for a page that is the visitor's own.
  * - `@shadecms/next/preview`: `ShadePreview`, the draft in SHADE's visual editor (a client component).
  * - `shadeFromEnv()` and `findPage()`: the read client and a page for a catch-all route.
  * - Everything of `@shadecms/client`. Import `@shadecms/client/blocks.css` once, and the theme's CSS
@@ -13,10 +14,10 @@ import { findPage as findPageAt, shadeFromEnv as fromEnv, type PublicPage, type 
 export * from '@shadecms/client'
 export { ShadeBlocks } from './blocks'
 export type { ShadeBlockProps, ShadeBlocksProps, ShadeComponents } from './blocks'
-export { ShadeTree, shadeMetadata } from './tree'
+export { ShadeJsonLd, shadeMetadata, shadeNoStore, ShadeTree } from './tree'
 export type { ShadeMetadata } from './tree'
 export { ShadeClientIsland, ShadeWidgets } from './island'
-export { headData, pageSources, renderServerIsland, resolvePage } from '@shadecms/render'
+export { cacheHeaders, headData, pageSources, renderServerIsland, resolvePage, sitemapXml } from '@shadecms/render'
 export type { HeadData, HeadInput, LibraryComponent, RenderInput, RenderResult, ResolvedNode } from '@shadecms/render'
 
 /** The read client from `SHADE_API_URL` and `SHADE_API_TOKEN` (a read token), on the server only. */

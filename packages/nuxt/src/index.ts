@@ -14,7 +14,7 @@ export { ShadeBlocks, ShadePreview } from './components'
 export type { ShadeComponents } from './components'
 export { ShadeClientIsland, shadeHead, ShadeTree } from './tree'
 export type { ShadeHeadInput } from './tree'
-export { headData, pageSources, renderServerIsland, resolvePage } from '@shadecms/render'
+export { cacheHeaders, headData, pageSources, renderServerIsland, resolvePage, sitemapXml } from '@shadecms/render'
 export type { HeadData, HeadInput, LibraryComponent, RenderInput, RenderResult, ResolvedNode } from '@shadecms/render'
 
 /** The read client from `SHADE_API_URL` and `SHADE_API_TOKEN` (a read token), on the server only. */

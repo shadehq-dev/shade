@@ -1,5 +1,6 @@
-import { createRuntime, ExpressionError, LINK_SCHEMES, type PlainValue, type Runtime } from '@shadecms/expressions'
+import { createRuntime, ExpressionError, LINK_SCHEMES, type PlainValue, type Runtime } from '@shadecms/expressions/evaluation'
 import type { EventName, RouteMethod } from '@shadecms/tree'
+import { addressOf } from './attributes'
 import { RENDER_LIMITS } from './limits'
 import { HANDLER_ATTRIBUTE, type ClientIslandData, type ResolvedNode, type StateType, type TemplateAction, type TemplateEvent, type TemplateValue } from './resolved'
 import { evaluateLive, evaluateTemplate, type Handler, type LiveScope, type TemplateIssue } from './template'
@@ -37,11 +38,14 @@ export interface IslandError {
 }
 
 /**
- * The default for `onError`: an error with the island's key and what failed (never the values), thrown outside the
- * island so the page goes on, and so `reportErrors` (`@shadecms/client`, decision 0054) sends it to the error log
- * when the site has turned that on.
+ * The default for `onError`: in the browser, an error with the island's key and what failed (never the values),
+ * thrown outside the island so the page goes on, and so `reportErrors` (`@shadecms/client`, decision 0054) sends it
+ * to the error log when the site has turned that on. On a server (no `window`: a framework rendering the island's
+ * first view) nothing is thrown: an error thrown there would be an uncaught exception that stops the server. The
+ * server's first view is reported by `resolvePage` instead, as issues of the island.
  */
 export function reportIslandError(error: IslandError): void {
+  if (typeof window === 'undefined') return
   const failure = new Error(`SHADE island ${error.island}: ${error.place} failed (${error.code}${error.path ? ` at ${error.path}` : ''})`)
   failure.name = 'ShadeIslandError'
   queueMicrotask(() => {
@@ -144,7 +148,8 @@ export function createIsland(data: ClientIslandData, options: IslandOptions = {}
             break
           }
           case 'navigate': {
-            const url = runtime.url(value(action.to, { ...scope, state }), LINK_SCHEMES)
+            // A link field's value goes to its address (an entry's is resolved on the server: none here).
+            const url = runtime.url(addressOf(value(action.to, { ...scope, state }), { runtime, locale: data.locale }), LINK_SCHEMES)
             if (!url) throw new ExpressionError('empty', 'There is no address to go to')
             ;(options.navigate ?? ((target: string) => globalThis.location.assign(target)))(url)
             break

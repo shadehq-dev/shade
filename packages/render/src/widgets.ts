@@ -15,12 +15,16 @@ import type { AttributeValues, TemplateNode } from './resolved'
  * | `shade:dialog`     | a button that opens a modal `<dialog>`, labelled by its title | `shade-dialog`: open, close, focus  |
  * | `shade:tabs`       | `tablist`, `tab` and `tabpanel`, linked by ids               | `shade-tabs`: arrows, Home, End     |
  * | `shade:menu`       | a menu button and a `menu` of links                          | `shade-menu`: arrows, Escape, Tab   |
+ * | `shade:skip-link`  | a link to the main content, shown when it has focus          | none: the browser's own             |
  *
  * Their ids are reserved: `shade:` can't be a library component's or a plugin's name, and the library can't define
  * one. The website plugin's component lookup (C5) answers for them with `WIDGETS`.
  */
 
-export type WidgetName = 'shade:disclosure' | 'shade:accordion' | 'shade:dialog' | 'shade:tabs' | 'shade:tab' | 'shade:menu' | 'shade:menu-item'
+export type WidgetName = 'shade:disclosure' | 'shade:accordion' | 'shade:dialog' | 'shade:tabs' | 'shade:tab' | 'shade:menu' | 'shade:menu-item' | 'shade:skip-link'
+
+/** The heading levels a dialog's title may have: the only tags its `level` property can name. */
+export const DIALOG_LEVELS: readonly string[] = ['2', '3', '4']
 
 const text = { type: 'text', required: true } as const
 
@@ -43,7 +47,7 @@ export const WIDGETS: Readonly<Record<WidgetName, ComponentInterface>> = {
     tags: ['details', 'div', 'summary']
   },
   'shade:dialog': {
-    props: { label: text, title: text, closeLabel: { type: 'text' }, level: { type: 'choice', choices: ['2', '3', '4'] } },
+    props: { label: text, title: text, closeLabel: { type: 'text' }, level: { type: 'choice', choices: DIALOG_LEVELS } },
     slots: { content: {} },
     phrasing: false,
     interactive: true,
@@ -77,6 +81,14 @@ export const WIDGETS: Readonly<Record<WidgetName, ComponentInterface>> = {
     phrasing: false,
     interactive: true,
     tags: ['a', 'li']
+  },
+  'shade:skip-link': {
+    props: { label: { type: 'text' }, target: { type: 'text', translatable: false } },
+    slots: {},
+    root: 'a',
+    phrasing: true,
+    interactive: true,
+    tags: ['a']
   }
 }
 
@@ -97,6 +109,15 @@ export interface WidgetPart {
   /** For a menu item: its checked link and whether it opens a new tab. */
   href?: string
   newTab?: boolean
+}
+
+/**
+ * A skip link: the first thing a keyboard reaches on the page, to its main content (WCAG's bypass blocks), hidden
+ * until it has focus (`render.css`). It belongs at the top of the layout's header part, its target the main
+ * element's id.
+ */
+export function skipLinkMarkup(marks: AttributeValues, target: string, label: TemplateNode[]): TemplateNode {
+  return widgetElement('a', { class: 'shade-skip-link', href: `#${target}`, ...marks }, label)
 }
 
 /** A disclosure: `<details>` with its summary; `name` when it is one of an exclusive accordion's. */

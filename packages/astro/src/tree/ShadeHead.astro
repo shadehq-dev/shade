@@ -1,5 +1,9 @@
 ---
-/** A page's head data (`headData` of `@shadecms/render`, decision 0063): its title, meta and links, in `<head>`. */
+/**
+ * A page's head data (`headData` of `@shadecms/render`, decision 0063): its title, meta, links and structured data,
+ * in `<head>`. Each structured data object is `scriptJson`'s output (no `<`, `>` or `&` in it, so nothing can end
+ * its script), written as the script's text.
+ */
 import type { HeadData } from '@shadecms/render'
 
 interface Props {
@@ -12,3 +16,4 @@ const { head } = Astro.props
 <title>{head.title}</title>
 {head.meta.map(meta => <meta name={meta.name} property={meta.property} content={meta.content} />)}
 {head.links.map(link => <link rel={link.rel} href={link.href} hreflang={link.hreflang} />)}
+{(head.jsonLd ?? []).map(json => <script type="application/ld+json" set:html={json} />)}

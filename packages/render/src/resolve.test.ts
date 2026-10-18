@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { ComponentInterface, TreeNode } from '@shadecms/tree'
 import { RENDER_LIMITS } from './limits'
 import { pageHtml } from './page'
-import { renderServerIsland, resolvePage, type LibraryComponent, type RenderInput } from './resolve'
+import { cacheHeaders, renderServerIsland, resolvePage, serverIslandPayload, type LibraryComponent, type RenderInput } from './resolve'
 import type { ResolvedServerIsland } from './resolved'
 import { bound, el, ex, lit, text, tree } from './test-helpers'
 import { WIDGETS } from './widgets'
@@ -79,10 +79,46 @@ describe('resolvePage: URLs (every URL place through the runtime\'s url)', () =>
       ? { url: 'https://cms.example/a.jpg', width: 1200, height: 800, alt: 'Sky', variants: [{ url: 'https://cms.example/a-640.webp', width: 640 }, { url: 'javascript:x', width: 1 }] }
       : id === '22222222-2222-4222-8222-222222222222' ? { url: 'javascript:alert(1)' } : undefined
     expect(html([el('i', 'img', { src: { mediaId: '11111111-1111-4111-8111-111111111111' } })], { media }))
-      .toBe('<img src="https://cms.example/a.jpg" srcset="https://cms.example/a-640.webp 640w" sizes="100vw" width="1200" height="800" alt="Sky" loading="lazy">')
-    expect(html([el('i', 'img', { src: { mediaId: '22222222-2222-4222-8222-222222222222' } })], { media })).toBe('<img>')
-    expect(html([el('i', 'img', { src: 'data:image/png;base64,AAAA' })])).toBe('<img>')
-    expect(html([el('i', 'img', { src: 'https://evil.example/pixel.gif' })])).toBe('<img>')
+      .toBe('<img src="https://cms.example/a.jpg" srcset="https://cms.example/a-640.webp 640w, https://cms.example/a.jpg 1200w" sizes="100vw" width="1200" height="800" alt="Sky" loading="lazy">')
+    expect(html([el('i', 'img', { src: { mediaId: '22222222-2222-4222-8222-222222222222' } })], { media })).toBe('<img alt="">')
+    expect(html([el('i', 'img', { src: 'data:image/png;base64,AAAA' })])).toBe('<img alt="">')
+    expect(html([el('i', 'img', { src: 'https://evil.example/pixel.gif' })])).toBe('<img alt="">')
+  })
+
+  it('offers a media library image\'s other formats in a picture, with the sizes the tree gives', () => {
+    const PHOTO = '33333333-3333-4333-8333-333333333333'
+    const media = (id: string) => id === PHOTO
+      ? {
+          url: 'https://cms.example/b.jpg',
+          type: 'image/jpeg',
+          width: 1600,
+          alt: 'Bikes',
+          variants: [
+            { url: 'https://cms.example/b-800.jpg', width: 800, type: 'image/jpeg' },
+            { url: 'https://cms.example/b-800.webp', width: 800, type: 'image/webp' },
+            { url: 'https://cms.example/b-800.avif', width: 800, type: 'image/avif' },
+            { url: 'javascript:alert(1)', width: 400, type: 'image/avif' },
+            { url: 'https://cms.example/b-400.x', width: 400, type: 'text/html' }
+          ]
+        }
+      : undefined
+    expect(html([el('i', 'img', { src: { mediaId: PHOTO }, sizes: '(min-width: 60rem) 50vw, 100vw' })], { media })).toBe(
+      '<picture><source type="image/avif" srcset="https://cms.example/b-800.avif 800w" sizes="(min-width: 60rem) 50vw, 100vw">'
+      + '<source type="image/webp" srcset="https://cms.example/b-800.webp 800w" sizes="(min-width: 60rem) 50vw, 100vw">'
+      + '<img src="https://cms.example/b.jpg" sizes="(min-width: 60rem) 50vw, 100vw" srcset="https://cms.example/b-800.jpg 800w, https://cms.example/b.jpg 1600w" width="1600" alt="Bikes" loading="lazy"></picture>'
+    )
+    // In edit mode the picture carries its image's markers too.
+    expect(html([el('i', 'img', { src: { mediaId: PHOTO } })], { media, edit: true })).toMatch(/^<picture data-shade-node="i"><source [^>]+><source [^>]+><img [^>]*data-shade-node="i"/)
+  })
+
+  it('requires alt text, and an empty one marks an image as decorative', () => {
+    const decorative = render([el('i', 'img', { src: '/uploads/line.png', alt: { en: '' } })])
+    expect(pageHtml(decorative)).toBe('<img src="/uploads/line.png" alt="">')
+    expect(decorative.issues).toEqual([])
+    // Without alt text (none written, none in the media library): written as decorative, never its file name read out, and reported.
+    const missing = render([el('i', 'img', { src: '/uploads/chart.png' })])
+    expect(pageHtml(missing)).toBe('<img src="/uploads/chart.png" alt="">')
+    expect(missing.issues).toEqual([{ code: 'attribute', nodeId: 'i', place: 'attributes.alt', reason: 'An image needs alt text, or an empty one when it is decorative' }])
   })
 })
 
@@ -211,10 +247,35 @@ describe('resolvePage: islands', () => {
     const result = render(visitorTree(), { serverIslands: 'defer' })
     expect(pageHtml(result)).toBe('<shade-island data-shade-island="si"></shade-island>')
     const island = result.nodes[0] as ResolvedServerIsland
-    expect(island.payload?.visitorFields).toEqual(['name'])
-    expect(pageHtml({ nodes: renderServerIsland(island.payload!, { visitor: { name: 'Ada', email: 'ada@example.com' } }).nodes })).toBe('<p>Hello Ada</p>')
-    expect(pageHtml({ nodes: renderServerIsland(island.payload!, { visitor: null }).nodes })).toBe('<p>Sign in</p>')
-    expect(JSON.stringify(island.payload)).not.toContain('ada@example.com')
+    const payload = serverIslandPayload(result, island.key)!
+    expect(payload.visitorFields).toEqual(['name'])
+    expect(pageHtml({ nodes: renderServerIsland(payload, { visitor: { name: 'Ada', email: 'ada@example.com' } }).nodes })).toBe('<p>Hello Ada</p>')
+    expect(pageHtml({ nodes: renderServerIsland(payload, { visitor: null }).nodes })).toBe('<p>Sign in</p>')
+    expect(JSON.stringify(payload)).not.toContain('ada@example.com')
+    // Deferred, the page itself holds nothing of the visitor.
+    expect(result.personal).toBe(false)
+  })
+
+  // A payload holds both branches of a condition on the visitor (`Members only…`): a framework's page data (Nuxt's
+  // `useAsyncData`, a SvelteKit `load`) serialises what it is given, so the payload is never in the result's data.
+  it('keeps a deferred island\'s payload out of the result\'s data, so no serialisation sends it to the browser', () => {
+    const secret = [{ id: 'si', type: 'island', render: 'server', children: [{ id: 'if', type: 'if', condition: bound('visitor.name == "admin"'), then: [el('p', 'p', {}, [text('t', 'admin only secret')])], else: [] }] } as TreeNode]
+    const result = render(secret, { serverIslands: 'defer' })
+    expect(JSON.stringify(result)).not.toContain('admin only secret')
+    expect(JSON.stringify(structuredClone(result))).not.toContain('admin only secret')
+    expect(serverIslandPayload({ ...result }, 'si')).toBeUndefined()
+    expect(serverIslandPayload(structuredClone(result), 'si')).toBeUndefined()
+    expect(JSON.stringify(serverIslandPayload(result, 'si'))).toContain('admin only secret')
+  })
+
+  it('says when the page is the visitor\'s own, for the cache headers', () => {
+    const signedIn = render(visitorTree(), { visitor: { name: 'Ada' } })
+    expect(signedIn.personal).toBe(true)
+    expect(cacheHeaders(signedIn)).toEqual({ 'cache-control': 'private, no-store' })
+    for (const result of [render(visitorTree()), render(visitorTree(), { visitor: { name: 'Ada' }, edit: true }), render([el('p', 'p', {}, [text('t', 'Hi')])], { visitor: { name: 'Ada' } })]) {
+      expect(result.personal).toBe(false)
+      expect(cacheHeaders(result)).toEqual({})
+    }
   })
 
   const counter = (children: TreeNode[], state: Record<string, unknown> = { count: { type: 'number', initial: lit(0) } }): TreeNode => ({ id: 'ci', type: 'island', render: 'client', state, children } as TreeNode)
@@ -277,7 +338,7 @@ describe('resolvePage: widgets', () => {
 
   it('gives the tree\'s checks the widgets\' interfaces', () => {
     const interfaces: ComponentInterface[] = Object.values(WIDGETS)
-    expect(interfaces.length).toBe(7)
+    expect(interfaces.length).toBe(8)
   })
 
   it('renders a disclosure and an exclusive accordion as details and summary', () => {
@@ -285,17 +346,17 @@ describe('resolvePage: widgets', () => {
       .toBe('<details class="shade-disclosure"><summary class="shade-disclosure__summary">More</summary><div class="shade-disclosure__content"><p>Inside</p></div></details>')
     const items = [widget('a', 'shade:disclosure', { summary: lit({ en: 'A' }), open: lit(true) }), widget('b', 'shade:disclosure', { summary: lit({ en: 'B' }) })]
     expect(html([widget('acc', 'shade:accordion', { exclusive: lit(true) }, { items })]))
-      .toBe('<div class="shade-accordion"><details class="shade-disclosure" name="shade:1" open><summary class="shade-disclosure__summary">A</summary><div class="shade-disclosure__content"></div></details><details class="shade-disclosure" name="shade:1"><summary class="shade-disclosure__summary">B</summary><div class="shade-disclosure__content"></div></details></div>')
+      .toBe('<div class="shade-accordion"><details class="shade-disclosure" name="shade:page:1" open><summary class="shade-disclosure__summary">A</summary><div class="shade-disclosure__content"></div></details><details class="shade-disclosure" name="shade:page:1"><summary class="shade-disclosure__summary">B</summary><div class="shade-disclosure__content"></div></details></div>')
   })
 
   it('renders tabs with their roles, states and relations', () => {
     const tabs = [widget('t1', 'shade:tab', { label: lit({ en: 'One' }) }, { content: [text('c1', 'First')] }), widget('t2', 'shade:tab', { label: lit({ en: 'Two' }) }, { content: [text('c2', 'Second')] })]
     expect(html([widget('tabs', 'shade:tabs', { label: lit({ en: 'Pick' }) }, { tabs })])).toBe(
       '<shade-tabs class="shade-tabs"><div role="tablist" class="shade-tabs__list" aria-label="Pick">'
-      + '<button type="button" role="tab" id="shade:1-tab-1" class="shade-tabs__tab" aria-controls="shade:1-panel-1" aria-selected="true" tabindex="0">One</button>'
-      + '<button type="button" role="tab" id="shade:1-tab-2" class="shade-tabs__tab" aria-controls="shade:1-panel-2" aria-selected="false" tabindex="-1">Two</button></div>'
-      + '<div role="tabpanel" id="shade:1-panel-1" class="shade-tabs__panel" aria-labelledby="shade:1-tab-1" tabindex="0">First</div>'
-      + '<div role="tabpanel" id="shade:1-panel-2" class="shade-tabs__panel" aria-labelledby="shade:1-tab-2" tabindex="0" hidden>Second</div></shade-tabs>'
+      + '<button type="button" role="tab" id="shade:page:1-tab-1" class="shade-tabs__tab" aria-controls="shade:page:1-panel-1" aria-selected="true" tabindex="0">One</button>'
+      + '<button type="button" role="tab" id="shade:page:1-tab-2" class="shade-tabs__tab" aria-controls="shade:page:1-panel-2" aria-selected="false" tabindex="-1">Two</button></div>'
+      + '<div role="tabpanel" id="shade:page:1-panel-1" class="shade-tabs__panel" aria-labelledby="shade:page:1-tab-1" tabindex="0">First</div>'
+      + '<div role="tabpanel" id="shade:page:1-panel-2" class="shade-tabs__panel" aria-labelledby="shade:page:1-tab-2" tabindex="0" hidden>Second</div></shade-tabs>'
     )
     // A tab outside tabs is refused.
     expect(codes([tabs[0]!])).toEqual(['widget'])
@@ -303,10 +364,10 @@ describe('resolvePage: widgets', () => {
 
   it('renders a dialog and a menu, refusing a menu item whose link is not allowed', () => {
     expect(html([widget('d', 'shade:dialog', { label: lit({ en: 'Open' }), title: lit({ en: 'Terms' }) }, { content: [text('c', 'Read')] })]))
-      .toBe('<shade-dialog class="shade-dialog"><button type="button" class="shade-dialog__open" aria-haspopup="dialog" aria-controls="shade:1">Open</button><dialog id="shade:1" class="shade-dialog__dialog" aria-labelledby="shade:1-title"><div class="shade-dialog__header"><h2 id="shade:1-title" class="shade-dialog__title">Terms</h2><button type="button" class="shade-dialog__close">Close</button></div><div class="shade-dialog__body">Read</div></dialog></shade-dialog>')
+      .toBe('<shade-dialog class="shade-dialog"><button type="button" class="shade-dialog__open" aria-haspopup="dialog" aria-controls="shade:page:1">Open</button><dialog id="shade:page:1" class="shade-dialog__dialog" aria-labelledby="shade:page:1-title"><div class="shade-dialog__header"><h2 id="shade:page:1-title" class="shade-dialog__title">Terms</h2><button type="button" class="shade-dialog__close">Close</button></div><div class="shade-dialog__body">Read</div></dialog></shade-dialog>')
     const items = [widget('m1', 'shade:menu-item', { label: lit({ en: 'Docs' }), link: lit({ kind: 'url', url: 'https://example.com/docs', newTab: true }) })]
     expect(html([widget('m', 'shade:menu', { label: lit({ en: 'More' }) }, { items })]))
-      .toBe('<shade-menu class="shade-menu"><button type="button" id="shade:1-button" class="shade-menu__button" aria-haspopup="menu" aria-expanded="false" aria-controls="shade:1-menu">More</button><ul role="menu" id="shade:1-menu" class="shade-menu__list" aria-labelledby="shade:1-button" hidden><li role="none"><a role="menuitem" class="shade-menu__item" href="https://example.com/docs" tabindex="-1" target="_blank" rel="noopener noreferrer">Docs</a></li></ul></shade-menu>')
+      .toBe('<shade-menu class="shade-menu"><button type="button" id="shade:page:1-button" class="shade-menu__button" aria-haspopup="menu" aria-expanded="false" aria-controls="shade:page:1-menu">More</button><ul role="menu" id="shade:page:1-menu" class="shade-menu__list" aria-labelledby="shade:page:1-button" hidden><li role="none"><a role="menuitem" class="shade-menu__item" href="https://example.com/docs" tabindex="-1" target="_blank" rel="noopener noreferrer">Docs</a></li></ul></shade-menu>')
     const bad = [widget('m1', 'shade:menu-item', { label: lit({ en: 'X' }), link: lit({ kind: 'url', url: 'javascript:alert(1)' }) })]
     expect(codes([widget('m', 'shade:menu', { label: lit({ en: 'More' }) }, { items: bad })])).toEqual(['property', 'widget'])
   })

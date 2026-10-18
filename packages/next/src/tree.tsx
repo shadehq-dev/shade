@@ -13,6 +13,27 @@ export function ShadeTree({ result }: { result: Pick<RenderResult, 'nodes'> }): 
   return createElement(Fragment, null, renderNodes(result.nodes, ShadeClientIsland), createElement(ShadeWidgets))
 }
 
+/**
+ * A page's structured data (`headData`'s `jsonLd`) as `<script type="application/ld+json">`, which Next's `Metadata`
+ * has no field for: put it in the page. Each is `scriptJson`'s output (no `<`, `>` or `&` in it, so nothing can end
+ * the script), which is why this is the one place a script's text is written as it is.
+ */
+export function ShadeJsonLd({ head }: { head: Pick<HeadData, 'jsonLd'> }): ReactNode {
+  return createElement(Fragment, null, ...(head.jsonLd ?? []).map((json, index) => createElement('script', { key: index, type: 'application/ld+json', dangerouslySetInnerHTML: { __html: json } })))
+}
+
+/**
+ * Keeps a page that is the visitor's own (`result.personal`: a server island rendered for them) out of every shared
+ * cache: call it in the page before rendering. It makes the route dynamic (`connection()`), which Next answers with
+ * `Cache-Control: private, no-cache, no-store`, also on a route that would otherwise be static or revalidated.
+ */
+export async function shadeNoStore(result: Pick<RenderResult, 'personal'>): Promise<void> {
+  if (!result.personal) return
+  // Loaded only when needed, so this module stays importable wherever `ShadeTree` is.
+  const { connection } = await import('next/server')
+  await connection()
+}
+
 /** Next's `Metadata` fields for a page's head data (`headData`): return it from `generateMetadata`. */
 export interface ShadeMetadata {
   title: string

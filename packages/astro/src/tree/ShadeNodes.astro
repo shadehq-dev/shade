@@ -1,11 +1,13 @@
 ---
 /**
  * Resolved nodes of `@shadecms/render` (decision 0063) as Astro elements. Recursive. Text is written as an
- * expression, which Astro escapes; attributes as the core checked them, never an `on…` one; never `set:html`.
- * Client islands are custom elements patched in the browser (`ShadeClientIsland`); a server island renders inline
- * when it was resolved with the visitor, or per request with `server:defer` (`ShadeServerIsland`).
+ * expression, which Astro escapes; attributes as the core checked them, never an `on…` one; never `set:html`. An
+ * element whose tag can't be written, or an attribute whose name can't, is left out (`isWritableTag`,
+ * `writableAttributes`), as in every renderer. Client islands are custom elements patched in the browser
+ * (`ShadeClientIsland`); a server island renders inline when it was resolved with the visitor, or per request with
+ * `server:defer` (`ShadeServerIsland`), from the payload the page's result holds for it (never part of its nodes).
  */
-import type { ResolvedNode } from '@shadecms/render'
+import { isWritableTag, writableAttributes, type ResolvedNode, type ServerIslandPayload } from '@shadecms/render'
 import ShadeClientIsland from './ShadeClientIsland.astro'
 import ShadeServerIsland from './ShadeServerIsland.astro'
 import type { VisitorApi } from './visitor'
@@ -13,25 +15,29 @@ import type { VisitorApi } from './visitor'
 interface Props {
   nodes: readonly ResolvedNode[]
   visitorApi?: VisitorApi | undefined
+  /** A deferred server island's payload, by its key (`serverIslandPayload` of the page's result). */
+  payloadOf?: ((key: string) => ServerIslandPayload | undefined) | undefined
 }
 
-const { nodes, visitorApi } = Astro.props
+const { nodes, visitorApi, payloadOf } = Astro.props
 const VOID = new Set(['area', 'br', 'col', 'hr', 'img', 'input', 'source', 'track', 'wbr'])
-const attributesOf = (attributes: Record<string, string | true>) => Object.fromEntries(Object.entries(attributes).filter(([name]) => !/^on/i.test(name)))
 ---
 
 {nodes.map((node) => {
   if (node.kind === 'text') return node.text
   if (node.kind === 'element') {
+    if (!isWritableTag(node.tag)) return null
     const Tag = node.tag
-    return VOID.has(node.tag) ? <Tag {...attributesOf(node.attributes)} /> : <Tag {...attributesOf(node.attributes)}><Astro.self nodes={node.children} visitorApi={visitorApi} /></Tag>
+    return VOID.has(node.tag) ? <Tag {...writableAttributes(node.attributes)} /> : <Tag {...writableAttributes(node.attributes)}><Astro.self nodes={node.children} visitorApi={visitorApi} payloadOf={payloadOf} /></Tag>
   }
   if (node.kind === 'client-island') return <ShadeClientIsland node={node} />
-  if (node.children) return <shade-island {...attributesOf(node.attributes)}><Astro.self nodes={node.children} visitorApi={visitorApi} /></shade-island>
-  if (!node.payload) return <shade-island {...attributesOf(node.attributes)}></shade-island>
+  const attributes = writableAttributes(node.attributes)
+  if (node.children) return <shade-island {...attributes}><Astro.self nodes={node.children} visitorApi={visitorApi} payloadOf={payloadOf} /></shade-island>
+  const payload = payloadOf?.(node.key)
+  if (!payload) return <shade-island {...attributes}></shade-island>
   return (
-    <ShadeServerIsland server:defer payload={node.payload} attributes={attributesOf(node.attributes)} visitorApi={visitorApi}>
-      <shade-island slot="fallback" {...attributesOf(node.attributes)}></shade-island>
+    <ShadeServerIsland server:defer payload={payload} attributes={attributes} visitorApi={visitorApi}>
+      <shade-island slot="fallback" {...attributes}></shade-island>
     </ShadeServerIsland>
   )
 })}

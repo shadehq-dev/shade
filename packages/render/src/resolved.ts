@@ -1,5 +1,6 @@
-import type { Expression, PlainValue } from '@shadecms/expressions'
+import type { Expression, PlainValue } from '@shadecms/expressions/evaluation'
 import type { AttributeSpec, EventKey, EventName, RouteMethod } from '@shadecms/tree'
+import type { RichTextMode } from './richtext'
 
 /*
  * What the rendering core gives the renderers (decision 0063): a **resolved tree** of plain elements and texts, in
@@ -41,9 +42,11 @@ export interface ResolvedText {
 
 /**
  * A server island (decision 0014). `children` are its content resolved for this request's visitor; null when it is a
- * placeholder, rendered later from `payload` (Astro's `server:defer`). The payload holds content meant for some
- * visitors only (a condition on the visitor keeps both branches until the visitor is known), so it never reaches the
- * browser unencrypted: Astro encrypts server island props; the other frameworks render islands at once.
+ * placeholder, rendered later from its payload (Astro's `server:defer`). The payload holds content meant for some
+ * visitors only (a condition on the visitor keeps both branches until the visitor is known), so it is never part of
+ * the nodes: `serverIslandPayload(result, key)` reads it from the result it was resolved in, and no serialisation of a
+ * result (a framework's page data, JSON, a structured clone) carries it. Astro encrypts it as `server:defer`'s props;
+ * the other frameworks render islands at once.
  */
 export interface ResolvedServerIsland {
   kind: 'server-island'
@@ -51,7 +54,6 @@ export interface ResolvedServerIsland {
   /** The wrapper's attributes: `data-shade-island`, and the edit-mode markers. */
   attributes: AttributeValues
   children: ResolvedNode[] | null
-  payload?: ServerIslandPayload
 }
 
 /** A client island: rendered with its first state on the server, hydrated in the browser with `island`. */
@@ -122,7 +124,8 @@ export interface TemplateElement extends Omit<ResolvedElement, 'children'> {
 export type TemplateNode
   = | TemplateElement
     | ResolvedText
-    | { kind: 'live-text', value: LiveValue }
+    /** A text an expression gives later; `rich` when it may be a rich text document, and how much of one fits there. */
+    | { kind: 'live-text', value: LiveValue, rich?: { mode: RichTextMode, links: boolean, headings: boolean } }
     | { kind: 'if', condition: LiveValue, then: TemplateNode[], else: TemplateNode[] }
     | { kind: 'each', source: LiveValue, item: string, index?: string, key: LiveValue, children: TemplateNode[], empty: TemplateNode[] }
     /**

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { toHtml } from './html'
+import { placeInside, TOP } from '@shadecms/tree'
 import { MAX_EMBED_DEPTH, MAX_EMBED_NODES, sanitizeEmbed } from './sanitize'
 import { decodeEntities, tokenize } from './tokenize'
 
@@ -111,7 +112,7 @@ describe('sanitizeEmbed (decision 0063)', () => {
   it('drops event handlers, styles and unknown attributes, keeping the allowed ones', () => {
     expect(clean('<p class="lead shade-consent site-header" title="T" onclick="x()" style="color:red" data-x="1" data-shade-node="n">x</p>'))
       .toBe('<p class="lead" title="T" data-x="1">x</p>')
-    expect(clean('<td colspan="2" rowspan="x">x</td>')).toBe('<td colspan="2">x</td>')
+    expect(clean('<table><tr><td colspan="2" rowspan="x">x</td></tr></table>')).toBe('<table><tbody><tr><td colspan="2">x</td></tr></tbody></table>')
   })
 
   it('never lets an id clobber the page, and opens new tabs without the opener', () => {
@@ -130,8 +131,35 @@ describe('sanitizeEmbed (decision 0063)', () => {
   })
 
   it('closes what is left open and ignores end tags that close nothing', () => {
-    expect(clean('<div><p>One<p>Two</div></span>')).toBe('<div><p>One<p>Two</p></p></div>')
-    expect(clean('<ul><li>a<li>b</ul>')).toBe('<ul><li>a<li>b</li></li></ul>')
+    expect(clean('<div><p>One<p>Two</div></span>')).toBe('<div><p>One</p><p>Two</p></div>')
+    expect(clean('<ul><li>a<li>b</ul>')).toBe('<ul><li>a</li><li>b</li></ul>')
+  })
+
+  // What a browser would build differently from the elements given would make a framework's hydration mismatch, and
+  // put edit mode's markers on the wrong nodes (decision 0063): the tree's own nesting rules apply.
+  it('gives only elements a browser builds as they are: the tree\'s nesting rules, as a browser applies them', () => {
+    // A link in a link: unwrapped (no interactive content in a link), its text kept.
+    expect(clean('<a href="/a">one <a href="/b">two</a> three</a>')).toBe('<a href="/a">one two three</a>')
+    // A block in a paragraph closes it, as in a browser.
+    expect(clean('<p>Intro<div>Block</div>after</p>')).toBe('<p>Intro</p><div>Block</div>after')
+    // Rows and cells straight in a table get the row group and row a browser adds; text between rows is left out.
+    expect(clean('<table> <td>a</td><td>b</td> <tr><th>c</th></tr></table>')).toBe('<table><tbody><tr><td>a</td><td>b</td></tr><tr><th>c</th></tr></tbody></table>')
+    expect(clean('<table><caption>T</caption><tr><td>x</td></tr><tbody><tr><td>y</td></tr></tbody></table>'))
+      .toBe('<table><caption>T</caption><tbody><tr><td>x</td></tr></tbody><tbody><tr><td>y</td></tr></tbody></table>')
+    // A list item outside a list, a term outside a description list, text between a list's items: not kept as such.
+    expect(clean('<li>loose</li><dt>term</dt><ul> <li>a</li> stray <li>b</li></ul>')).toBe('looseterm<ul><li>a</li><li>b</li></ul>')
+    // A heading in a table header cell, a summary outside its details, a disclosure in a link.
+    expect(clean('<table><tr><th><h2>H</h2></th></tr></table><summary>S</summary><a href="/x"><details>D</details></a>'))
+      .toBe('<table><tbody><tr><th>H</th></tr></tbody></table>S<a href="/x">D</a>')
+    const result = sanitizeEmbed('<a href="/a"><a href="/b">x</a></a><p><div>y</div></p>')
+    expect(result.removed).toEqual(expect.arrayContaining(['<a> where it can\'t stand']))
+  })
+
+  it('obeys where the embed itself stands', () => {
+    const inParagraph = placeInside(TOP, { id: 'p', type: 'element', tag: 'p' }, 'children')
+    expect(toHtml(sanitizeEmbed('<div><b>Bold</b> text</div><p>More</p>', { place: inParagraph }).nodes)).toBe('<b>Bold</b> textMore')
+    const inLink = placeInside(TOP, { id: 'a', type: 'element', tag: 'a', attributes: { href: { kind: 'literal', value: '/x' } } }, 'children')
+    expect(toHtml(sanitizeEmbed('<a href="/y">inner</a> <span>ok</span>', { place: inLink }).nodes)).toBe('inner <span>ok</span>')
   })
 
   it('stays within its limits', () => {

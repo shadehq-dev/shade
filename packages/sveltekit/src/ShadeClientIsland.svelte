@@ -1,12 +1,13 @@
 <script lang="ts">
   /**
    * A client island (decision 0063): its state in a rune, its view rendered by Svelte, its events caught on its
-   * wrapper and run by `@shadecms/render`'s islands' runtime, its plugin routes called with `callVisitorRoute`
-   * (decision 0053).
+   * wrapper and run by `@shadecms/render`'s islands' runtime (`@shadecms/render/island`: the runtime alone, never the
+   * resolver), its plugin routes called with `callVisitorRoute` (decision 0053). SvelteKit keeps a route's components
+   * between its pages: new island data (the next page, a refresh) makes a new island, and the effect below moves its
+   * subscription and its listener over to it.
    */
-  import { callVisitorRoute } from '@shadecms/client'
-  import { createIsland, listenIsland, type ResolvedClientIsland } from '@shadecms/render'
-  import { onMount } from 'svelte'
+  import { callVisitorRoute } from '@shadecms/client/visitor'
+  import { createIsland, listenIsland, writableAttributes, type ResolvedClientIsland } from '@shadecms/render/island'
   import ShadeNode from './ShadeNode.svelte'
 
   let { node }: { node: ResolvedClientIsland } = $props()
@@ -21,13 +22,15 @@
   let root: HTMLElement | undefined = $state()
   const keyOf = (child: (typeof view)[number], index: number) => (child.kind === 'element' && child.key !== undefined ? `k:${child.key}` : `i:${index}`)
 
-  onMount(() => {
+  $effect(() => {
     const current = island
+    const element = root
+    // A count of changes of whichever island it is, never the island's own version: a new island starts again at 0.
     const unsubscribe = current.subscribe(() => {
-      version = current.version()
+      version += 1
     })
-    const stop = root ? listenIsland(root, current) : () => {}
-    if (root) void current.start(root)
+    const stop = element ? listenIsland(element, current) : () => {}
+    if (element) void current.start(element)
     return () => {
       unsubscribe()
       stop()
@@ -35,4 +38,4 @@
   })
 </script>
 
-<shade-island {...node.attributes} bind:this={root}>{#each view as child, index (keyOf(child, index))}<ShadeNode node={child} />{/each}</shade-island>
+<shade-island {...writableAttributes(node.attributes)} bind:this={root}>{#each view as child, index (keyOf(child, index))}<ShadeNode node={child} />{/each}</shade-island>

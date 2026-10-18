@@ -1,14 +1,25 @@
-import { isVoid } from '@shadecms/tree'
-import type { ResolvedNode } from '../resolved'
+import { isVoidTag, isWritableTag, writableAttributes } from '../names'
+import type { AttributeValues, ResolvedNode } from '../resolved'
 
 /*
- * Brings a part of the page in line with resolved nodes, changing only what differs: for renderers without a
- * framework's own rendering in the browser (Astro's client islands). Elements are kept where their tag (and their
- * loop key) stay, so an input keeps its focus and what was typed while the island's state changes around it. Text is
- * set as text and attributes as attributes, never as HTML; an `on…` attribute is never set.
+ * Brings a part of the page in line with resolved nodes, changing only what the island's view changed: for renderers
+ * without a framework's own rendering in the browser (Astro's client islands). Like React, Vue and Svelte, it leaves
+ * alone what the view doesn't control:
+ * - elements are kept where their tag (and their loop key) stay, so an input keeps its focus and what was typed;
+ * - an attribute is set or removed only when the view's value for it changed since the last view, so what the browser
+ *   or a widget changed in between stays (a `<details>` the visitor opened, the tab a `shade-tabs` selected, an open
+ *   dialog, a menu shown);
+ * - a form control's live value (`value`, `checked`, `selected`) is set only for the attributes the island's state
+ *   sets (`bound`), so what a visitor typed in a field the state doesn't hold stays.
+ * Text is set as text and attributes as attributes, never as HTML; an `on…` attribute is never set, and an element
+ * whose tag can't be written is left out.
  */
 
 const KEYS = new WeakMap<Node, string>()
+/** The attributes each element was given by the last view that touched it. */
+const VIEWS = new WeakMap<Element, AttributeValues>()
+
+const writable = (node: ResolvedNode): boolean => node.kind === 'text' || (node.kind === 'element' && isWritableTag(node.tag))
 
 const isSame = (dom: Node, node: ResolvedNode): boolean => {
   if (node.kind === 'text') return dom.nodeType === Node.TEXT_NODE
@@ -20,9 +31,9 @@ const isSame = (dom: Node, node: ResolvedNode): boolean => {
 
 function create(node: ResolvedNode, document: Document): Node {
   if (node.kind === 'text') return document.createTextNode(node.text)
-  if (node.kind !== 'element') return document.createComment('')
-  const element = document.createElement(node.tag)
-  update(element, node)
+  const element = document.createElement((node as ResolvedNode & { kind: 'element' }).tag)
+  VIEWS.set(element, {})
+  update(element, node as ResolvedNode & { kind: 'element' })
   return element
 }
 
@@ -34,25 +45,36 @@ function syncProperty(element: Element, name: string, value: string | true | und
   if (name === 'selected' && 'selected' in element) control.selected = value !== undefined
 }
 
+/** What an element's attributes were before: the last view's, or (the first time) what the page holds. */
+function previous(element: Element): AttributeValues {
+  const known = VIEWS.get(element)
+  if (known) return known
+  const out: AttributeValues = {}
+  for (const attribute of element.attributes) out[attribute.name] = attribute.value
+  return out
+}
+
 function update(element: Element, node: ResolvedNode & { kind: 'element' }): void {
   if (node.key !== undefined) KEYS.set(element, node.key)
-  for (const attribute of [...element.attributes]) {
-    if (!Object.hasOwn(node.attributes, attribute.name)) {
-      element.removeAttribute(attribute.name)
-      syncProperty(element, attribute.name, undefined)
-    }
+  const before = previous(element)
+  const next = writableAttributes(node.attributes)
+  for (const name of Object.keys(before)) {
+    if (!Object.hasOwn(next, name)) element.removeAttribute(name)
   }
-  for (const [name, value] of Object.entries(node.attributes)) {
-    if (/^on/i.test(name)) continue
+  for (const [name, value] of Object.entries(next)) {
     const text = value === true ? '' : value
-    if (element.getAttribute(name) !== text) element.setAttribute(name, text)
-    syncProperty(element, name, value)
+    const was = Object.hasOwn(before, name) ? before[name] : undefined
+    if (was === undefined || (was === true ? '' : was) !== text) element.setAttribute(name, text)
   }
-  if (!isVoid(node.tag)) patchChildren(element, node.children)
+  // The live values the island's state sets, every time (as React's controlled inputs): only those.
+  for (const name of node.bound ?? []) syncProperty(element, name, Object.hasOwn(next, name) ? next[name] : undefined)
+  VIEWS.set(element, next)
+  if (!isVoidTag(node.tag)) patchChildren(element, node.children)
 }
 
 /** Makes `parent`'s children match `nodes`. */
-export function patchChildren(parent: Element, nodes: readonly ResolvedNode[]): void {
+export function patchChildren(parent: Element, all: readonly ResolvedNode[]): void {
+  const nodes = all.filter(writable)
   const document = parent.ownerDocument
   for (const child of [...parent.childNodes]) if (child.nodeType === Node.COMMENT_NODE) parent.removeChild(child)
   const existing = [...parent.childNodes]
@@ -72,7 +94,7 @@ export function patchChildren(parent: Element, nodes: readonly ResolvedNode[]): 
       const candidate = existing[position]
       if (candidate && isSame(candidate, node)) match = candidate
     }
-    if (match && !isSame(match, node)) match = undefined
+    if (match && (used.has(match) || !isSame(match, node))) match = undefined
     let dom: Node
     if (match) {
       used.add(match)

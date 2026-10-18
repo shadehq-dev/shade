@@ -9,7 +9,8 @@ import { bound, el, ex, lit, text, tree } from './test-helpers'
 /** The first client island of a page with these nodes in one island with this state. */
 function islandOf(children: TreeNode[], state: Record<string, unknown>, input: Record<string, unknown> = {}): ClientIslandData {
   const result = resolvePage({ tree: tree({ id: 'ci', type: 'island', render: 'client', state, children } as TreeNode), locale: 'en', ...input })
-  expect(result.issues).toEqual([])
+  // What fails in the first view is reported as the island's issue (resolve.test.ts); the rest must be clean.
+  expect(result.issues.filter(issue => issue.island === undefined)).toEqual([])
   return result.islands[0]!
 }
 

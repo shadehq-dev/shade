@@ -1,6 +1,6 @@
 import { experimental_AstroContainer as AstroContainer } from 'astro/container'
 import { describe, expect, it, vi } from 'vitest'
-import { headData, resolvePage } from '@shadecms/render'
+import { headData, resolvePage, serverIslandPayload, type ResolvedNode } from '@shadecms/render'
 import { FIXTURES, normalizeHtml } from '@shadecms/render/conformance'
 import ShadeHead from './ShadeHead.astro'
 import ShadeServerIsland from './ShadeServerIsland.astro'
@@ -31,9 +31,10 @@ describe('deferred server islands', () => {
   // here directly, as Astro does when the browser asks for it.
   it('render their payload per request, for the visitor the session names', async () => {
     const fixture = FIXTURES.find(entry => entry.name === 'islands')!
-    const island = resolvePage({ ...fixture.input, serverIslands: 'defer' }).nodes.find(node => node.kind === 'server-island')!
+    const result = resolvePage({ ...fixture.input, serverIslands: 'defer' })
+    const island = result.nodes.find(node => node.kind === 'server-island')!
     expect(island.children).toBeNull()
-    const props = { payload: island.payload!, attributes: island.attributes, visitorApi: { SHADE_API_URL: 'https://cms.example' } }
+    const props = { payload: serverIslandPayload(result, island.key)!, attributes: island.attributes, visitorApi: { SHADE_API_URL: 'https://cms.example' } }
     expect(normalizeHtml(await container.renderToString(ShadeServerIsland, { props }))).toBe('<shade-island data-shade-island="si"><p>Hello guest</p></shade-island>')
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ user: { name: 'Ada', email: 'ada@example.com' } }))))
     try {
@@ -45,10 +46,33 @@ describe('deferred server islands', () => {
   })
 })
 
+describe('ShadeTree for Astro: what it is given', () => {
+  it('leaves out an element whose tag can\'t be written, instead of cutting it short', async () => {
+    const nodes = [{ kind: 'element', tag: 'h1><img src=x onerror=alert(1)>', attributes: {}, children: [{ kind: 'text', text: 'x' }] }, { kind: 'element', tag: 'p', attributes: { 'onclick': 'x()', 'a"b': '1', 'title': 'ok' }, children: [] }] as ResolvedNode[]
+    expect(normalizeHtml(await container.renderToString(ShadeTree, { props: { result: { nodes } } }))).toBe('<p title="ok"></p>')
+  })
+
+  it('sends a page that is the visitor\'s own with no-store', async () => {
+    const island = { id: 'si', type: 'island', render: 'server', children: [] }
+    const fixture = FIXTURES.find(entry => entry.name === 'islands')!
+    const personal = await container.renderToResponse(ShadeTree, { props: { result: resolvePage({ ...fixture.input, tree: { version: 2, nodes: [island] }, visitor: { name: 'Ada' } }) } })
+    expect(personal.headers.get('cache-control')).toBe('private, no-store')
+    const shared = await container.renderToResponse(ShadeTree, { props: { result: resolvePage({ ...fixture.input, tree: { version: 2, nodes: [island] }, visitor: null }) } })
+    expect(shared.headers.get('cache-control')).toBeNull()
+  })
+})
+
 describe('ShadeHead', () => {
   it('writes the head data', async () => {
     const html = await container.renderToString(ShadeHead, { props: { head: headData({ title: 'Over <ons>', canonical: 'https://example.org/over' }) } })
     expect(normalizeHtml(html)).toBe('<title>Over &lt;ons&gt;</title><meta content="Over &lt;ons&gt;" property="og:title"><meta content="website" property="og:type"><meta content="https://example.org/over" property="og:url"><link href="https://example.org/over" rel="canonical">')
+  })
+
+  it('writes structured data as scripts nothing in them can end', async () => {
+    const head = headData({ title: 'x', structuredData: [{ '@type': 'Thing', 'name': '</script><script>alert(1)</script>' }] })
+    const html = await container.renderToString(ShadeHead, { props: { head } })
+    expect(html).toContain(`<script type="application/ld+json">${head.jsonLd![0]}</script>`)
+    expect(html.match(/<script/g)).toHaveLength(1)
   })
 })
 

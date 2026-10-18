@@ -1,11 +1,18 @@
+import { isRecord, type PlainValue } from '@shadecms/expressions'
 import { LanguageCode, urlProblem, WEB_SCHEMES } from '@shadecms/tree'
+import { scriptJson } from './page'
 
 /*
  * Head data (decision 0063, editor plan "What the web packages own"): a page's title, description, canonical address,
- * its addresses in the other languages (`hreflang`) and Open Graph, checked once here and written by each framework
- * through its own head API (Astro's `<head>`, Next's `Metadata`, Nuxt's `useHead`, Svelte's `<svelte:head>`). Text is
- * plain text (the frameworks escape it); every address is an absolute http(s) URL, or left out and reported.
+ * its addresses in the other languages (`hreflang`), Open Graph and its structured data (JSON-LD), checked once here
+ * and written by each framework through its own head API (Astro's `<head>`, Next's `Metadata` and a JSON-LD script,
+ * Nuxt's `useHead`, Svelte's `<svelte:head>`). Text is plain text (the frameworks escape it); every address is an
+ * absolute http(s) URL, or left out and reported. Structured data is plain JSON written by `scriptJson` (editor plan
+ * rule 3's escaped JSON-LD writer): no text in it can end its script element.
  */
+
+/** The most structured data one page carries, written: past it, the rest is left out. */
+export const MAX_STRUCTURED_DATA = 100_000
 
 export interface HeadInput {
   title: string
@@ -24,6 +31,8 @@ export interface HeadInput {
   image?: { url: string, alt?: string, width?: number, height?: number }
   /** Keep search engines out (a preview, a page for signed-in visitors). */
   noindex?: boolean
+  /** Structured data (schema.org's JSON-LD objects: `{ '@context': 'https://schema.org', '@type': 'Event', … }`). */
+  structuredData?: readonly Record<string, PlainValue>[]
 }
 
 export interface HeadMeta {
@@ -43,8 +52,35 @@ export interface HeadData {
   language?: string
   meta: HeadMeta[]
   links: HeadLink[]
+  /**
+   * Each structured data object as the content of a `<script type="application/ld+json">`: JSON with `<`, `>`, `&`
+   * and the line separators escaped (`scriptJson`), so it can be written as the script's text as it is.
+   */
+  jsonLd?: string[]
   /** What was left out, and why. */
   issues: string[]
+}
+
+/** Whether a value is plain JSON (no functions, classes, cycles or numbers JSON can't hold), at most 32 levels deep. */
+function isPlainJson(value: unknown): boolean {
+  const stack: [unknown, number][] = [[value, 0]]
+  let seen = 0
+  while (stack.length) {
+    const [next, depth] = stack.pop()!
+    if (++seen > 10_000 || depth > 32) return false
+    if (next === null || typeof next === 'string' || typeof next === 'boolean') continue
+    if (typeof next === 'number') {
+      if (!Number.isFinite(next)) return false
+      continue
+    }
+    if (Array.isArray(next)) {
+      for (const item of next) stack.push([item, depth + 1])
+      continue
+    }
+    if (!isRecord(next) || (Object.getPrototypeOf(next) !== Object.prototype && Object.getPrototypeOf(next) !== null)) return false
+    for (const item of Object.values(next)) stack.push([item, depth + 1])
+  }
+  return true
 }
 
 /** Text for the head: no control characters, whitespace collapsed, at most `max` characters. */
@@ -117,5 +153,20 @@ export function headData(input: HeadInput): HeadData {
       meta.push({ name: 'twitter:card', content: 'summary_large_image' })
     }
   }
-  return { title, ...(lang ? { language: lang } : {}), meta, links, issues }
+  const jsonLd: string[] = []
+  let written = 0
+  for (const [index, data] of (input.structuredData ?? []).entries()) {
+    if (!isRecord(data) || !isPlainJson(data)) {
+      issues.push(`Structured data ${index + 1} is not plain JSON`)
+      continue
+    }
+    const json = scriptJson(data)
+    if (written + json.length > MAX_STRUCTURED_DATA) {
+      issues.push(`Structured data ${index + 1} is past the ${MAX_STRUCTURED_DATA} characters a page carries`)
+      continue
+    }
+    written += json.length
+    jsonLd.push(json)
+  }
+  return { title, ...(lang ? { language: lang } : {}), meta, links, ...(jsonLd.length ? { jsonLd } : {}), issues }
 }

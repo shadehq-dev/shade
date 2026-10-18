@@ -1,16 +1,20 @@
-import { evaluate, ExpressionError, isRecord, type PlainValue, type Runtime } from '@shadecms/expressions'
-import { isEventAttribute } from '@shadecms/tree'
-import { attributeValue, type MediaResolver } from './attributes'
+import { evaluate, ExpressionError, isRecord, type PlainValue, type Runtime } from '@shadecms/expressions/evaluation'
+import { attributeValue, type LinkResolver, type MediaResolver } from './attributes'
 import { limitError, RENDER_LIMITS } from './limits'
 import { HANDLER_ATTRIBUTE, type LiveValue, type ResolvedNode, type TemplateEvent, type TemplateNode } from './resolved'
+import { isRichText, richTextNodes } from './richtext'
 
 /*
  * Evaluating a template (resolved.ts): what a client island shows for its state, and what a deferred server island
  * shows for its visitor. The same interpreter and runtime as the server (`@shadecms/expressions`), so an island shows
  * in the browser what the server rendered for the same values. Every live attribute is checked against its spec
  * again (URLs through the runtime's `url`), event handler attributes are refused even if a template held one, and an
- * expression that fails shows nothing in its place and is reported, never a value of its own.
+ * expression that fails shows nothing in its place and is reported, never a value of its own. Browser-safe: no
+ * schema of the tree is loaded (the islands' runtime uses it).
  */
+
+/** An event handler attribute (`onclick`): never written, whatever a template holds. */
+const isEventAttribute = (name: string): boolean => /^on/i.test(name)
 
 /** The names a template reads that are only known when it is evaluated: `state`, `event`, a live loop's item. */
 export type LiveScope = Record<string, unknown>
@@ -35,6 +39,7 @@ export interface EvaluateOptions {
   locale: string
   defaultLocale?: string
   media?: MediaResolver
+  links?: LinkResolver
   /** Collects the handlers of elements with events (client islands); without it, events are left out. */
   handlers?: Handler[]
   onIssue?: (issue: TemplateIssue) => void
@@ -56,13 +61,19 @@ export function evaluateLive(value: LiveValue, scope: LiveScope, runtime: Runtim
 /**
  * The resolved nodes of `template` for the values in `scope`. Iterative over the template's lists, bounded by the
  * render limits: a live loop gives at most `RENDER_LIMITS.items` items, and the whole at most `RENDER_LIMITS.nodes`
- * nodes (past them, `limitError` is thrown and the caller shows nothing).
+ * nodes and `RENDER_LIMITS.text` characters of texts and attribute values (past them, `limitError` is thrown and the
+ * caller shows nothing).
  */
 export function evaluateTemplate(template: readonly TemplateNode[], scope: LiveScope, options: EvaluateOptions): ResolvedNode[] {
-  const context = { runtime: options.runtime, locale: options.locale, defaultLocale: options.defaultLocale, media: options.media }
+  const context = { runtime: options.runtime, locale: options.locale, defaultLocale: options.defaultLocale, media: options.media, links: options.links }
   let budget = RENDER_LIMITS.nodes
+  let textBudget = RENDER_LIMITS.text
   const spend = () => {
     if (--budget < 0) throw limitError(`A template gives more than ${RENDER_LIMITS.nodes} nodes`)
+  }
+  const spendText = (text: string) => {
+    textBudget -= text.length
+    if (textBudget < 0) throw limitError(`A template gives more than ${RENDER_LIMITS.text} characters of text`)
   }
   const fail = (error: unknown, place: string) => {
     if (!(error instanceof ExpressionError)) throw error
@@ -83,16 +94,29 @@ export function evaluateTemplate(template: readonly TemplateNode[], scope: LiveS
       spend()
       switch (node.kind) {
         case 'text':
+          spendText(node.text)
           out.push(node)
           break
         case 'live-text': {
           const result = live(node.value, current, 'text')
           if (!result.ok) break
           if (result.value === null || result.value === undefined) break
+          if (node.rich && isRichText(result.value)) {
+            out.push(...richTextNodes(result.value, {
+              ...node.rich,
+              runtime: options.runtime,
+              spend: (text) => {
+                spend()
+                if (text !== undefined) spendText(text)
+              }
+            }))
+            break
+          }
           if (typeof result.value !== 'string') {
             fail(new ExpressionError('type', 'A text is needed here'), 'text')
             break
           }
+          spendText(result.value)
           out.push({ kind: 'text', text: result.value })
           break
         }
@@ -112,6 +136,7 @@ export function evaluateTemplate(template: readonly TemplateNode[], scope: LiveS
           const attributes: Record<string, string | true> = {}
           for (const [name, value] of Object.entries(node.attributes)) if (!isEventAttribute(name) && !bound.has(name)) attributes[name] = value
           for (const [name, value] of bound) if (value !== null) attributes[name] = value
+          for (const value of Object.values(attributes)) if (typeof value === 'string') spendText(value)
           if (node.events?.length && options.handlers) {
             attributes[HANDLER_ATTRIBUTE] = String(options.handlers.length)
             options.handlers.push({ events: node.events, scope: current })

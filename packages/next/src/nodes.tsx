@@ -1,11 +1,13 @@
 import { createElement, Fragment, type ReactNode } from 'react'
-import type { AttributeValues, ResolvedElement, ResolvedNode } from '@shadecms/render'
+import { isWritableTag, writableAttributes, type AttributeValues, type ResolvedElement, type ResolvedNode } from '@shadecms/render/island'
 
 /*
  * Resolved nodes (`@shadecms/render`, decision 0063) as React elements: shared by the server component (`ShadeTree`)
  * and the client islands. The core decided and checked everything; this only writes it React's way: attribute names
  * in React's spelling, form controls' first values as `defaultValue` and `defaultChecked` (and the island's live
- * ones controlled), and text as children, which React escapes. Never `dangerouslySetInnerHTML`.
+ * ones controlled: an input's value or checked, a select's selected options), and text as children, which React
+ * escapes. Never `dangerouslySetInnerHTML`. An element whose tag can't be written, or an attribute whose name can't,
+ * is left out (`isWritableTag`, `writableAttributes`), as in every renderer.
  */
 
 /** HTML attribute names React spells differently. */
@@ -33,16 +35,13 @@ const REACT_NAMES: Readonly<Record<string, string>> = {
 
 const noop = () => {}
 
-/** Every option's value in a select (through optgroups) that is selected. */
-function selectedValues(select: ResolvedElement): string[] {
-  const out: string[] = []
+/** A select's options (through optgroups). */
+function optionsOf(select: ResolvedElement): ResolvedElement[] {
+  const out: ResolvedElement[] = []
   const visit = (nodes: readonly ResolvedNode[]) => {
     for (const node of nodes) {
       if (node.kind !== 'element') continue
-      if (node.tag === 'option' && node.attributes.selected !== undefined) {
-        const value = node.attributes.value
-        out.push(typeof value === 'string' ? value : node.children.map(child => (child.kind === 'text' ? child.text : '')).join(''))
-      }
+      if (node.tag === 'option') out.push(node)
       if (node.tag === 'optgroup') visit(node.children)
     }
   }
@@ -50,12 +49,18 @@ function selectedValues(select: ResolvedElement): string[] {
   return out
 }
 
+/** An option's value: its `value`, or its text. */
+const optionValue = (option: ResolvedElement): string => {
+  const value = option.attributes.value
+  return typeof value === 'string' ? value : option.children.map(child => (child.kind === 'text' ? child.text : '')).join('')
+}
+
 /** An element's attributes as React props. */
-export function reactProps(tag: string, attributes: AttributeValues, element?: ResolvedElement): Record<string, unknown> {
+export function reactProps(tag: string, given: AttributeValues, element?: ResolvedElement): Record<string, unknown> {
+  const attributes = writableAttributes(given)
   const props: Record<string, unknown> = {}
   const controlled = new Set(element?.bound ?? [])
   for (const [name, value] of Object.entries(attributes)) {
-    if (/^on/i.test(name)) continue
     if (tag === 'option' && name === 'selected') continue
     const live = controlled.has(name)
     if ((name === 'value' && (tag === 'input' || tag === 'textarea')) || (name === 'checked' && tag === 'input')) {
@@ -66,9 +71,28 @@ export function reactProps(tag: string, attributes: AttributeValues, element?: R
     }
     props[Object.hasOwn(REACT_NAMES, name) ? REACT_NAMES[name]! : name] = value
   }
+  // A live value the state turned off is still controlled: off (React would otherwise leave the field as it is).
+  if (controlled.has('checked') && tag === 'input' && !Object.hasOwn(attributes, 'checked')) {
+    props.checked = false
+    props.onChange = noop
+  }
+  if (controlled.has('value') && (tag === 'input' || tag === 'textarea') && !Object.hasOwn(attributes, 'value')) {
+    props.value = ''
+    props.onChange = noop
+  }
   if (element && tag === 'select') {
-    const values = selectedValues(element)
-    if (values.length) props.defaultValue = attributes.multiple !== undefined ? values : values[0]
+    // React selects options through the select: `defaultValue` from the options written selected, or `value` (kept
+    // in line with the island's state) when an option's `selected` is the state's.
+    const options = optionsOf(element)
+    const selected = options.filter(option => option.attributes.selected !== undefined).map(optionValue)
+    const multiple = attributes.multiple !== undefined
+    const choice = multiple ? selected : selected[0]
+    if (options.some(option => option.bound?.includes('selected'))) {
+      props.value = choice ?? (multiple ? [] : options[0] ? optionValue(options[0]) : '')
+      props.onChange = noop
+    } else if (selected.length) {
+      props.defaultValue = choice
+    }
   }
   return props
 }
@@ -84,6 +108,7 @@ export function renderNode(node: ResolvedNode, key: string | number, Island?: Is
     case 'text':
       return node.text
     case 'element': {
+      if (!isWritableTag(node.tag)) return null
       const props = { ...reactProps(node.tag, node.attributes, node), key: node.key ?? key }
       if (VOID.has(node.tag)) return createElement(node.tag, props)
       if (node.tag === 'textarea') return createElement('textarea', { ...props, defaultValue: node.children.map(child => (child.kind === 'text' ? child.text : '')).join('') })
@@ -92,7 +117,8 @@ export function renderNode(node: ResolvedNode, key: string | number, Island?: Is
     case 'server-island':
       return createElement('shade-island', { ...reactProps('shade-island', node.attributes), key }, ...(node.children ?? []).map((child, index) => renderNode(child, index, Island)))
     case 'client-island':
-      return Island ? createElement(Island, { node, key }) : null
+      // Keyed by the island: another island in the same place (the next page of a route) is a new component.
+      return Island ? createElement(Island, { node, key: `island:${node.key}` }) : null
   }
 }
 

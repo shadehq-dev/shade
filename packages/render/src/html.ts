@@ -1,12 +1,16 @@
-import { isVoid } from '@shadecms/tree'
+import { isVoidTag, isWritableTag, writableAttributes } from './names'
 import type { AttributeValues, ResolvedNode } from './resolved'
 import { ISLAND_TAG } from './resolved'
+
+export { isVoidTag, isWritableAttribute, isWritableTag, writableAttributes } from './names'
 
 /*
  * The core's own HTML writer, for the conformance suite and for renderers without components of their own. Each
  * framework renderer writes the same markup with its framework's components; the conformance suite checks they agree.
  * Text and attribute values are escaped here and nowhere else; names come from allow-lists and are checked again
- * before they are written, so nothing a tree holds can open a tag or an attribute.
+ * before they are written (`isWritableTag`, `writableAttributes`, which every renderer uses too), so nothing a tree
+ * or its data holds can open a tag or an attribute: an element whose tag fails the check is left out with what is in
+ * it, an attribute whose name fails is left off, in every renderer alike, and nothing throws.
  */
 
 const TEXT_ESCAPES: Readonly<Record<string, string>> = { '&': '&amp;', '<': '&lt;', '>': '&gt;' }
@@ -18,17 +22,10 @@ export const escapeText = (text: string): string => text.replace(/[&<>]/g, char 
 /** A value as a double-quoted attribute value's inside: `&`, `<`, `>`, `"` and `'` escaped. */
 export const escapeAttribute = (value: string): string => value.replace(/[&<>"']/g, char => ATTRIBUTE_ESCAPES[char]!)
 
-/** Tag and attribute names the writer accepts: what the allow-lists and the renderer's own markup use. */
-const TAG_NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/
-const ATTRIBUTE_NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/
-
-/** `name="value"` pairs, each name checked (never `on…`), each value escaped; `true` as the bare name. */
+/** `name="value"` pairs, each name checked (never `on…`: left off), each value escaped; `true` as the bare name. */
 export function attributesHtml(attributes: AttributeValues): string {
   let out = ''
-  for (const [name, value] of Object.entries(attributes)) {
-    if (!ATTRIBUTE_NAME.test(name) || /^on/i.test(name)) throw new Error(`Refusing to write the attribute ${name.slice(0, 40)}`)
-    out += value === true ? ` ${name}` : ` ${name}="${escapeAttribute(value)}"`
-  }
+  for (const [name, value] of Object.entries(writableAttributes(attributes))) out += value === true ? ` ${name}` : ` ${name}="${escapeAttribute(value)}"`
   return out
 }
 
@@ -51,9 +48,9 @@ export function toHtml(nodes: readonly ResolvedNode[], options: { islandView?: (
         out += escapeText(next.text)
         break
       case 'element': {
-        if (!TAG_NAME.test(next.tag)) throw new Error(`Refusing to write the tag ${next.tag.slice(0, 40)}`)
+        if (!isWritableTag(next.tag)) break
         out += `<${next.tag}${attributesHtml(next.attributes)}>`
-        if (isVoid(next.tag) && next.tag !== ISLAND_TAG) break
+        if (isVoidTag(next.tag) && next.tag !== ISLAND_TAG) break
         stack.push(`</${next.tag}>`)
         for (let index = next.children.length - 1; index >= 0; index--) stack.push(next.children[index]!)
         break

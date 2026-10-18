@@ -6,7 +6,7 @@
  * (decision 0053). Astro has no framework in the browser here: the islands' runtime is the same one the other
  * renderers use.
  */
-import { initialView, scriptJson, type ResolvedClientIsland } from '@shadecms/render'
+import { initialView, scriptJson, writableAttributes, type ResolvedClientIsland } from '@shadecms/render'
 import ShadeNodes from './ShadeNodes.astro'
 
 interface Props {
@@ -14,13 +14,13 @@ interface Props {
 }
 
 const { node } = Astro.props
-const attributes = Object.fromEntries(Object.entries(node.attributes).filter(([name]) => !/^on/i.test(name)))
+const attributes = writableAttributes(node.attributes)
 ---
 
 <shade-island {...attributes}><ShadeNodes nodes={initialView(node.island)} /></shade-island><script type="application/json" data-shade-island-data set:html={scriptJson(node.island)} />
 
 <script>
-  import { callVisitorRoute } from '@shadecms/client'
+  import { callVisitorRoute } from '@shadecms/client/visitor'
   import { defineIslands } from '@shadecms/render/dom'
 
   defineIslands({ callRoute: (plugin, route, options) => callVisitorRoute(plugin, route, options) })

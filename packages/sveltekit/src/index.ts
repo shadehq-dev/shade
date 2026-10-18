@@ -5,7 +5,8 @@ import { findPage as findPageAt, shadeFromEnv as fromEnv, type PublicPage, type 
  * - `ShadeBlocks`: a page's blocks; a site's own components per block type.
  * - `ShadePreview`: the draft in SHADE's visual editor.
  * - `ShadeTree`: a page of the new website editor, resolved by `@shadecms/render`'s `resolvePage` (decision 0063), with
- *   its client islands hydrated by Svelte; `ShadeHead` writes its `headData` in `<svelte:head>`.
+ *   its client islands hydrated by Svelte; `ShadeHead` writes its `headData` in `<svelte:head>`;
+ *   `setHeaders(cacheHeaders(result))` in the `load` function for a page that is the visitor's own.
  * - `shadeFromEnv(env)` (pass `$env/dynamic/private`) and `findPage()` for a catch-all route (`[...slug]`).
  * - Everything of `@shadecms/client`. Import `@shadecms/client/blocks.css` once, and the theme's CSS
  *   (`themeToCss(site.theme)`) in the root layout.
@@ -16,7 +17,7 @@ export { default as ShadePreview } from './ShadePreview.svelte'
 export { default as ShadeTree } from './ShadeTree.svelte'
 export { default as ShadeHead } from './ShadeHead.svelte'
 export { default as ShadeClientIsland } from './ShadeClientIsland.svelte'
-export { headData, pageSources, renderServerIsland, resolvePage } from '@shadecms/render'
+export { cacheHeaders, headData, pageSources, renderServerIsland, resolvePage, sitemapXml } from '@shadecms/render'
 export type { HeadData, HeadInput, LibraryComponent, RenderInput, RenderResult, ResolvedNode } from '@shadecms/render'
 export type { ShadeBlockProps, ShadeBlocksProps, ShadeComponents, ShadePreviewProps } from './types'
 

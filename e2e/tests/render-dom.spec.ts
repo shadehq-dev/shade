@@ -21,8 +21,11 @@ const ORIGIN = 'http://render.test'
 
 const IMPORTS = {
   '@shadecms/render/dom': '/m/packages/render/src/dom/index.ts',
+  '@shadecms/render/island': '/m/packages/render/src/island-entry.ts',
   '@shadecms/render': '/m/packages/render/src/index.ts',
+  '@shadecms/tree/html': '/m/packages/tree/src/html.ts',
   '@shadecms/tree': '/m/packages/tree/src/index.ts',
+  '@shadecms/expressions/evaluation': '/m/packages/expressions/src/evaluation.ts',
   '@shadecms/expressions': '/m/packages/expressions/src/index.ts',
   '@shadecms/styles': '/m/packages/styles/src/index.ts',
   'zod': '/z/index.js'

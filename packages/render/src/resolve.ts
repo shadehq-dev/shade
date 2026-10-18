@@ -24,12 +24,14 @@ import {
   LOAD_ACTIONS,
   migrateTree,
   NodeTree,
+  placeInside,
   PluginName,
   propertyProblem,
   RoutePath,
   SourceLiteral,
   tagSpec,
   textIn,
+  TOP,
   type Action,
   type ComponentInterface,
   type ComponentNode,
@@ -37,11 +39,14 @@ import {
   type EventHandler,
   type IslandNode,
   type JsonValue,
+  type Place,
   type TreeNode,
   type Value
 } from '@shadecms/tree'
-import { attributeValue, mediaUrl, type AttributeContext, type MediaResolver } from './attributes'
+import { addressOf, attributeValue, mediaUrl, type AttributeContext, type LinkResolver, type MediaFile, type MediaResolver } from './attributes'
+import { createIsland } from './island'
 import { limitError, RENDER_LIMITS, RenderLimitError } from './limits'
+import { boundProperty } from './properties'
 import {
   ISLAND_ATTRIBUTE,
   type AttributeValues,
@@ -57,9 +62,10 @@ import {
   type TemplateNode,
   type TemplateValue
 } from './resolved'
+import { isRichText, richTextNodes, type RichTextMode } from './richtext'
 import { sanitizeEmbed } from './sanitize'
 import { evaluateTemplate, type TemplateIssue } from './template'
-import { dialogMarkup, disclosureMarkup, isWidgetName, menuMarkup, tabsMarkup, WIDGETS, type WidgetName, type WidgetPart } from './widgets'
+import { dialogMarkup, DIALOG_LEVELS, disclosureMarkup, isWidgetName, menuMarkup, skipLinkMarkup, tabsMarkup, WIDGETS, type WidgetName, type WidgetPart } from './widgets'
 
 /*
  * The rendering core (decision 0063, editor plan B4): a stored tree, its components, the page's data and language in;
@@ -98,14 +104,18 @@ export interface LibraryComponent {
   defaultVariant?: string
 }
 
-/** Resolves an entry link (`{ kind: 'entry', collection, id }`) to its address, or undefined when it has none. */
-export type LinkResolver = (link: { collection: string, id: string, anchor?: string | undefined }) => string | undefined
+export type { LinkResolver } from './attributes'
 
 export interface RenderInput {
   /** The page's tree (or a layout part's), as stored. */
   tree: unknown
   /** The id its local styles are keyed by (decision 0062). Default `page`. */
   treeId?: string
+  /**
+   * What the ids SHADE's widgets give their parts start with (`shade:<idScope>:1`), so two renders on one document
+   * (a header part and the page) never give the same id. Default `treeId`: give every part its own.
+   */
+  idScope?: string
   /** The components instances name, by name (the website plugin's library; `shade:` widgets are built in). */
   components?: Readonly<Record<string, LibraryComponent>>
   /** The page's own entry (an item template's item, decision 0021). */
@@ -114,17 +124,17 @@ export interface RenderInput {
   site?: Record<string, PlainValue>
   /**
    * The signed-in visitor's allow-listed projection, made by the caller on the server (editor plan rule 2), or null (the
-   * default) for nobody. Read only inside server islands. A page rendered with a visitor is that visitor's: never
-   * cache it for others.
+   * default) for nobody. Read only inside server islands. A page rendered with a visitor is that visitor's: the result
+   * says so (`personal`) and the packages send it with `Cache-Control: private, no-store`.
    */
   visitor?: Record<string, PlainValue> | null
   /**
    * How server islands render (decision 0014):
    * - `render` (default): now, with `visitor`;
    * - `defer`: as placeholders with a payload, rendered per request by `renderServerIsland` (Astro's `server:defer`).
-   *   The payload holds what only some visitors may see (both branches of a condition on the visitor), so a deferred
-   *   result must never reach the browser readable: Astro encrypts server island props; don't pass one to a
-   *   framework's page data, which is sent to the browser as it is.
+   *   The payload holds what only some visitors may see (both branches of a condition on the visitor), so it is never
+   *   part of the result's data: `serverIslandPayload(result, key)` reads it from the result object itself, and a
+   *   result serialised into a framework's page data (or copied) carries none. Astro encrypts it as the island's props.
    * Edit mode always renders, for nobody.
    */
   serverIslands?: 'render' | 'defer'
@@ -145,6 +155,9 @@ export interface RenderInput {
   edit?: boolean
 }
 
+/** Ids of SHADE's widgets' parts: what `idScope` may hold. */
+const ID_SCOPE = /^[A-Za-z0-9][\w.:-]{0,63}$/
+
 export type RenderIssueCode
   = | 'structure' | 'tag' | 'attribute' | 'expression' | 'component' | 'recursion' | 'property' | 'slot' | 'island'
     | 'state' | 'event' | 'embed' | 'widget' | 'too-large' | 'too-deep'
@@ -157,6 +170,8 @@ export interface RenderIssue {
   instance?: string
   /** What of the node: `attributes.href`, `value`, `condition`, `source`, `props.title`. */
   place?: string
+  /** The client island it is in, by key, for what failed in its first view. */
+  island?: string
   /** For an expression: its error's code (`url`, `type`, `empty`…) and the part of the expression that failed. */
   error?: string
   path?: string
@@ -172,7 +187,29 @@ export interface RenderResult {
   classes: string[]
   /** The local styles' keys written (`page:hero`), sorted. */
   localStyles: string[]
+  /**
+   * Whether the page holds something of the visitor: a server island rendered for a signed-in visitor. Then it is that
+   * visitor's page and never for a shared cache: send it with `Cache-Control: private, no-store` (`cacheHeaders`).
+   */
+  personal: boolean
   issues: RenderIssue[]
+}
+
+/** Deferred server islands' payloads, by the result they were resolved in: never part of the result's own data. */
+const PAYLOADS = new WeakMap<RenderResult, ReadonlyMap<string, ServerIslandPayload>>()
+
+/**
+ * The payload of a deferred server island (`serverIslands: 'defer'`) of the result it was resolved in, by the
+ * island's key; undefined for any other object, a copy of the result or one that went through a framework's page
+ * data, so a payload can't reach the browser by being serialised with the page.
+ */
+export function serverIslandPayload(result: RenderResult, key: string): ServerIslandPayload | undefined {
+  return PAYLOADS.get(result)?.get(key)
+}
+
+/** The headers a page's response needs: `Cache-Control: private, no-store` for a page that is the visitor's own. */
+export function cacheHeaders(result: Pick<RenderResult, 'personal'>): Record<string, string> {
+  return result.personal ? { 'cache-control': 'private, no-store' } : {}
 }
 
 // The context of one place in the tree.
@@ -220,6 +257,11 @@ interface Ctx {
   accordion?: string | undefined
   /** A tabs or menu widget gathering its parts. */
   collect?: WidgetPart[] | undefined
+  /**
+   * Where the output stands in the page, by the elements around it (the tree's nesting `Place`): what an embed and
+   * rich text may give here, so a browser builds exactly what is given.
+   */
+  place: Place
 }
 
 const EMPTY_SET: ReadonlySet<string> = new Set()
@@ -254,7 +296,13 @@ export function resolvePage(input: RenderInput): RenderResult {
   const classes = new Set<string>()
   const localStyles = new Set<string>()
   const islands: ClientIslandData[] = []
-  const done = (nodes: ResolvedNode[]): RenderResult => ({ nodes, islands, classes: [...classes].sort(), localStyles: [...localStyles].sort(), issues })
+  const payloads = new Map<string, ServerIslandPayload>()
+  let personal = false
+  const done = (nodes: ResolvedNode[]): RenderResult => {
+    const result: RenderResult = { nodes, islands, classes: [...classes].sort(), localStyles: [...localStyles].sort(), personal, issues }
+    if (payloads.size) PAYLOADS.set(result, payloads)
+    return result
+  }
 
   let runtime: Runtime
   try {
@@ -269,13 +317,18 @@ export function resolvePage(input: RenderInput): RenderResult {
     return done([])
   }
 
-  const attributeContext: AttributeContext = { runtime, locale: input.locale, defaultLocale: input.defaultLocale, media: input.media }
+  const attributeContext: AttributeContext = { runtime, locale: input.locale, defaultLocale: input.defaultLocale, media: input.media, links: input.links }
   const components = new Map<string, { ok: true, nodes: TreeNode[] } | { ok: false, reason: string }>()
   let budget: number = RENDER_LIMITS.nodes
   let textBudget: number = RENDER_LIMITS.text
   let captures = 0
   let ids = 0
   const serverIslands = input.edit ? 'render' : input.serverIslands ?? 'render'
+  // The widgets' ids, scoped to this render: a part's tree id unless the caller names one. Characters an id list
+  // (`aria-controls`) can't hold become `-`.
+  const givenScope = input.idScope ?? input.treeId ?? 'page'
+  const idScope = ID_SCOPE.test(givenScope) ? givenScope : (givenScope.replace(/[^\w.:-]/g, '-').replace(/^[^A-Za-z0-9]+/, '').slice(0, 64) || 'page')
+  if (idScope !== givenScope) issues.push({ code: 'structure', reason: 'The id scope holds characters an id can\'t: they were replaced by -' })
 
   const where = (ctx: Ctx, nodeId: string | undefined): Pick<RenderIssue, 'nodeId' | 'instance'> => ({
     ...(nodeId ? { nodeId } : {}),
@@ -292,6 +345,23 @@ export function resolvePage(input: RenderInput): RenderResult {
   }
   const spendText = (text: string) => {
     textBudget -= text.length
+    if (textBudget < 0) throw limitError(`The page gives more than ${RENDER_LIMITS.text} characters of text`)
+  }
+  /**
+   * The text a value holds (its strings, and a little for everything else), spent from the same budget: what an
+   * island's data carries to the browser (first state, the fields its live expressions read).
+   */
+  const spendValue = (value: unknown) => {
+    const stack: unknown[] = [value]
+    while (stack.length) {
+      const next = stack.pop()
+      if (typeof next === 'string') spendText(next)
+      else {
+        textBudget -= 1
+        if (Array.isArray(next)) stack.push(...next)
+        else if (isRecord(next)) for (const [key, inner] of Object.entries(next)) stack.push(key, inner)
+      }
+    }
     if (textBudget < 0) throw limitError(`The page gives more than ${RENDER_LIMITS.text} characters of text`)
   }
 
@@ -372,6 +442,7 @@ export function resolvePage(input: RenderInput): RenderResult {
 
   const liveValue = (expression: Expression, ctx: Ctx): LiveValue => {
     const projected = projection(expression, ctx)
+    if (projected) spendValue(projected)
     return { live: expression, ...(projected ? { with: projected } : {}) }
   }
 
@@ -402,8 +473,9 @@ export function resolvePage(input: RenderInput): RenderResult {
     if (!input.edit) return {}
     return { 'data-shade-node': nodeId, ...(ctx.frame.instance.length ? { 'data-shade-instance': ctx.frame.instance.join('/') } : {}) }
   }
-  // A colon no id in a tree or an embed can hold, so a widget's ids never meet one an editor gave.
-  const nextId = () => `shade:${++ids}`
+  // A colon no id in a tree or an embed can hold, so a widget's ids never meet one an editor gave; the scope keeps
+  // two renders on one page (a header part and the page) apart.
+  const nextId = () => `shade:${idScope}:${++ids}`
 
   /** Adds `extra` classes to the top elements of `nodes` (an instance's variant and own classes). */
   const addClasses = (nodes: TemplateNode[], extra: readonly string[]): TemplateNode[] => nodes.map((node) => {
@@ -445,7 +517,7 @@ export function resolvePage(input: RenderInput): RenderResult {
         const content = Object.hasOwn(slots.content, node.name) ? slots.content[node.name]! : []
         if (!content.length) return resolveNodes(node.fallback ?? [], ctx)
         // The slot's content reads the names around the instance; it stands in this island, if any.
-        const outer: Ctx = { ...slots.outer, island: slots.outer.island ?? ctx.island, inLive: ctx.inLive || slots.outer.inLive, path: ctx.path }
+        const outer: Ctx = { ...slots.outer, island: slots.outer.island ?? ctx.island, inLive: ctx.inLive || slots.outer.inLive, path: ctx.path, place: ctx.place }
         const resolved = resolveNodes(content, outer)
         return ctx.capture !== undefined ? [{ kind: 'scope', restore: ctx.capture, children: resolved }] : resolved
       }
@@ -453,6 +525,13 @@ export function resolvePage(input: RenderInput): RenderResult {
       case 'embed': return resolveEmbed(node, ctx)
     }
   }
+
+  /** How much of a rich text document fits where the output stands (richtext.ts). */
+  const richAt = (place: Place): { mode: RichTextMode, links: boolean, headings: boolean } => ({
+    mode: place.content === 'flow' ? 'block' : place.content === 'phrasing' ? 'inline' : 'text',
+    links: !place.noInteractive && !place.forbidden.has('a'),
+    headings: !place.forbidden.has('h2')
+  })
 
   const resolveText = (value: Value<Record<string, string>>, ctx: Ctx, nodeId: string): TemplateNode[] => {
     if (value.kind === 'literal') {
@@ -462,14 +541,50 @@ export function resolvePage(input: RenderInput): RenderResult {
     }
     const resolved = resolveValue(value, ctx, nodeId, 'value')
     if (resolved.kind === 'failed') return []
-    if (resolved.kind === 'live') return [{ kind: 'live-text', value: resolved.value }]
+    if (resolved.kind === 'live') return [{ kind: 'live-text', value: resolved.value, rich: richAt(ctx.place) }]
     if (resolved.value === null || resolved.value === undefined) return []
+    if (isRichText(resolved.value)) {
+      // A rich text document, from its schema's nodes and marks, as much of it as may stand here.
+      const nodes = richTextNodes(resolved.value, {
+        ...richAt(ctx.place),
+        runtime,
+        spend: (text) => {
+          spend()
+          if (text !== undefined) spendText(text)
+        }
+      })
+      const mark = marks(ctx, nodeId)
+      return Object.keys(mark).length ? nodes.map(child => child.kind === 'element' ? { ...child, attributes: { ...child.attributes, ...mark } } : child) : nodes
+    }
     if (typeof resolved.value !== 'string') {
       report(ctx, nodeId, { code: 'expression', place: 'value', error: 'type', reason: 'A text is needed here' })
       return []
     }
     spendText(resolved.value)
     return resolved.value ? [{ kind: 'text', text: resolved.value }] : []
+  }
+
+  /** The sources of a media library image: its own format's sizes, and each other format's (avif before webp). */
+  const imageSources = (url: string, file: MediaFile): { own: string[], formats: [string, string[]][] } => {
+    const own: string[] = []
+    const formats = new Map<string, string[]>()
+    for (const variant of file.variants ?? []) {
+      try {
+        const address = runtime.url(variant.url, ['https'])
+        if (!address || address.includes(',') || !Number.isInteger(variant.width) || variant.width <= 0) continue
+        const candidate = `${address} ${variant.width}w`
+        const type = variant.type
+        if (type !== undefined && (typeof type !== 'string' || !/^image\/[a-z0-9.+-]{1,40}$/.test(type))) continue
+        if (!type || type === file.type) own.push(candidate)
+        else formats.set(type, [...formats.get(type) ?? [], candidate])
+      } catch {
+        // An address the media library shouldn't give: that size is left out.
+      }
+    }
+    // The original as the largest of its own format, when the others are in `srcset` too.
+    if (own.length && Number.isInteger(file.width) && file.width! > 0 && !url.includes(',')) own.push(`${url} ${file.width}w`)
+    const rank = (type: string) => (type === 'image/avif' ? 0 : type === 'image/webp' ? 1 : 2)
+    return { own, formats: [...formats].sort(([a], [b]) => rank(a) - rank(b)) }
   }
 
   const resolveElement = (node: ElementNode, ctx: Ctx): TemplateNode[] => {
@@ -479,7 +594,7 @@ export function resolvePage(input: RenderInput): RenderResult {
     }
     const attributes: AttributeValues = {}
     const live: LiveAttribute[] = []
-    let image: { url: string, file: NonNullable<ReturnType<MediaResolver>> } | null = null
+    let image: { url: string, file: MediaFile } | null = null
     for (const [name, value] of Object.entries(node.attributes ?? {})) {
       const spec = attributeSpec(node.tag, name)
       if (!spec || isEventAttribute(name)) {
@@ -497,37 +612,47 @@ export function resolvePage(input: RenderInput): RenderResult {
         continue
       }
       try {
+        if (value.kind === 'literal') {
+          // What the save gate checked, again: this tree may never have passed it.
+          const problem = attributeProblem(spec, resolved.value)
+          if (problem) throw new ExpressionError(spec.kind === 'url' || spec.kind === 'image' ? 'url' : 'type', `The attribute ${problem}`)
+        }
         if (spec.kind === 'image' && isRecord(resolved.value) && typeof resolved.value.mediaId === 'string') {
-          const problem = value.kind === 'literal' ? attributeProblem(spec, resolved.value) : null
-          if (problem) throw new ExpressionError('url', `The attribute ${problem}`)
           image = mediaUrl({ mediaId: resolved.value.mediaId }, attributeContext)
           attributes[name] = image.url
+          spendText(image.url)
           continue
         }
         const written = attributeValue(spec, resolved.value, attributeContext, value.kind === 'literal')
         if (written !== null) attributes[name] = written
+        if (typeof written === 'string') spendText(written)
       } catch (error) {
         failed(ctx, node.id, `attributes.${name}`, error)
       }
     }
+    let picture: [string, string[]][] = []
     if (node.tag === 'img' && image) {
-      // From the media library: the other sizes, the dimensions, lazy loading, the alt text it has.
-      const sizes = (image.file.variants ?? []).flatMap((variant) => {
-        try {
-          const url = runtime.url(variant.url, ['https'])
-          return url && !url.includes(',') && Number.isInteger(variant.width) && variant.width > 0 ? [`${url} ${variant.width}w`] : []
-        } catch {
-          return []
-        }
-      })
-      if (sizes.length) {
-        attributes.srcset = sizes.join(', ')
-        attributes.sizes = '100vw'
+      // From the media library: the other sizes and formats, the dimensions, lazy loading, the alt text it has.
+      const sources = imageSources(image.url, image.file)
+      picture = sources.formats
+      if (sources.own.length) {
+        attributes.srcset = sources.own.join(', ')
+        attributes.sizes ??= '100vw'
+        spendText(attributes.srcset)
       }
       if (attributes.width === undefined && Number.isInteger(image.file.width) && image.file.width! > 0) attributes.width = String(image.file.width)
       if (attributes.height === undefined && Number.isInteger(image.file.height) && image.file.height! > 0) attributes.height = String(image.file.height)
-      if (attributes.alt === undefined && typeof image.file.alt === 'string' && image.file.alt) attributes.alt = image.file.alt
+      if (attributes.alt === undefined && typeof image.file.alt === 'string' && image.file.alt) {
+        attributes.alt = image.file.alt
+        spendText(image.file.alt)
+      }
       if (attributes.loading === undefined) attributes.loading = 'lazy'
+    }
+    if (node.tag === 'img' && attributes.alt === undefined && !live.some(attribute => attribute.name === 'alt')) {
+      // Alt text is required; an empty one (`alt=""`) marks an image as decorative. Without either, the image is
+      // written as decorative, so a screen reader never reads out its file name, and the editor is told.
+      report(ctx, node.id, { code: 'attribute', place: 'attributes.alt', reason: 'An image needs alt text, or an empty one when it is decorative' })
+      attributes.alt = ''
     }
     const own = (node.classes ?? []).filter(name => ClassId.safeParse(name).success)
     for (const name of own) classes.add(name)
@@ -538,18 +663,36 @@ export function resolvePage(input: RenderInput): RenderResult {
       attributes[LOCAL_STYLE_ATTRIBUTE] = key
       localStyles.add(key)
     }
-    Object.assign(attributes, marks(ctx, node.id))
+    const mark = marks(ctx, node.id)
+    Object.assign(attributes, mark)
 
     const events = node.events?.length ? resolveEvents(node, ctx) : undefined
+    const inner: Ctx = { ...ctx, place: placeInside(ctx.place, node, 'children') }
     const element: TemplateElement = {
       kind: 'element',
       tag: node.tag,
       attributes,
-      children: isVoid(node.tag) ? [] : resolveNodes(node.children ?? [], ctx),
+      children: isVoid(node.tag) ? [] : resolveNodes(node.children ?? [], inner),
       ...(live.length ? { live } : {}),
       ...(events?.length ? { events } : {})
     }
-    return [element]
+    if (!picture.length) return [element]
+    // Other formats of a media library image: a `<picture>` with a source per format, the image itself last.
+    const sizes = typeof attributes.sizes === 'string' ? attributes.sizes : '100vw'
+    return [{
+      kind: 'element',
+      tag: 'picture',
+      attributes: { ...mark },
+      children: [
+        ...picture.map(([type, candidates]): TemplateNode => {
+          spend()
+          const srcset = candidates.join(', ')
+          spendText(srcset)
+          return { kind: 'element', tag: 'source', attributes: { type, srcset, sizes }, children: [] }
+        }),
+        element
+      ]
+    }]
   }
 
   const resolveEvents = (node: ElementNode, ctx: Ctx): TemplateEvent[] => {
@@ -607,6 +750,17 @@ export function resolvePage(input: RenderInput): RenderResult {
           }
           const to = templateValue(action.to.expression, ctx, nodeId, `events.${handler.on}`)
           if (!to) return null
+          if ('value' in to && isRecord(to.value)) {
+            // A link field's value known now: its address, resolved here (the browser can't resolve an entry's).
+            try {
+              const address = runtime.url(addressOf(to.value, attributeContext), LINK_SCHEMES)
+              if (!address) return refuse('A link needs an address')
+              out.push({ action: 'navigate', to: { value: address } })
+            } catch {
+              return refuse('The address is not allowed')
+            }
+            break
+          }
           out.push({ action: 'navigate', to })
           break
         }
@@ -738,8 +892,19 @@ export function resolvePage(input: RenderInput): RenderResult {
       }
       if (given?.kind === 'binding') {
         const resolved = resolveValue(given, ctx, node.id, `props.${name}`)
-        if (resolved.kind === 'live') live[name] = resolved.value
-        else values[name] = resolved.kind === 'static' ? resolved.value ?? emptyValue(property) : emptyValue(property)
+        if (resolved.kind === 'live') {
+          live[name] = resolved.value
+          continue
+        }
+        if (resolved.kind === 'failed') {
+          values[name] = emptyValue(property)
+          continue
+        }
+        // What the binding gave, held to the property's type (properties.ts): an entry, a data source or a tree past
+        // the save gate may give anything, and a widget builds its markup from its properties.
+        const checked = boundProperty(property, resolved.value)
+        if (!checked.ok) report(ctx, node.id, { code: 'property', place: `props.${name}`, reason: `${name} ${checked.problem}` })
+        values[name] = checked.ok ? checked.value ?? emptyValue(property) : emptyValue(property)
         continue
       }
       if (given) {
@@ -800,7 +965,8 @@ export function resolvePage(input: RenderInput): RenderResult {
       island: ctx.island,
       inLive: ctx.inLive,
       capture,
-      path: [...ctx.path, node.id]
+      path: [...ctx.path, node.id],
+      place: ctx.place
     }
     let resolved = resolveNodes(stored.nodes, inner)
     if (top.length) resolved = addClasses(resolved, top)
@@ -811,8 +977,14 @@ export function resolvePage(input: RenderInput): RenderResult {
   /** A text property as nodes: a widget's label. */
   const labelNodes = (value: unknown, live: LiveValue | undefined): TemplateNode[] => {
     if (live) return [{ kind: 'live-text', value: live }]
-    return typeof value === 'string' && value ? [{ kind: 'text', text: value }] : []
+    if (typeof value !== 'string' || !value) return []
+    spendText(value)
+    return [{ kind: 'text', text: value }]
   }
+
+  /** The place inside a widget's own elements (`details` then `div`), for its slots' content. */
+  const insideTags = (place: Place, tags: readonly string[]): Place =>
+    tags.reduce((at, tag) => placeInside(at, { id: 'widget', type: 'element', tag } as TreeNode, 'children'), place)
 
   const resolveWidget = (node: ComponentNode, ctx: Ctx): TemplateNode[] => {
     const name = node.component as WidgetName
@@ -822,14 +994,17 @@ export function resolvePage(input: RenderInput): RenderResult {
       return []
     }
     const { values, live } = resolveProps(node, ui, {}, ctx)
-    const slot = (slotName: string, inner: Partial<Ctx> = {}) => resolveNodes(node.slots && Object.hasOwn(node.slots, slotName) ? node.slots[slotName]! : [], { ...ctx, accordion: undefined, collect: undefined, ...inner })
+    // A slot's content stands inside the widget's own elements (a `div` in a `details`, in a `dialog`, a tab's panel).
+    const container: Record<string, readonly string[]> = { 'shade:disclosure': ['details', 'div'], 'shade:accordion': ['div'], 'shade:dialog': ['dialog', 'div'], 'shade:tab': ['div'] }
+    const slotPlace = insideTags(ctx.place, Object.hasOwn(container, name) ? container[name]! : [])
+    const slot = (slotName: string, inner: Partial<Ctx> = {}) => resolveNodes(node.slots && Object.hasOwn(node.slots, slotName) ? node.slots[slotName]! : [], { ...ctx, accordion: undefined, collect: undefined, place: slotPlace, ...inner })
     const nodeMarks = marks(ctx, node.id)
     const needsId = name === 'shade:dialog' || name === 'shade:tabs' || name === 'shade:menu'
     if (needsId && ctx.inLive) {
       report(ctx, node.id, { code: 'widget', reason: `${name} can't stand in a part that repeats or changes in the browser` })
       return []
     }
-    if (Object.keys(live).length && name !== 'shade:disclosure' && name !== 'shade:dialog' && name !== 'shade:tab' && name !== 'shade:menu-item') {
+    if (Object.keys(live).length && name !== 'shade:disclosure' && name !== 'shade:dialog' && name !== 'shade:tab' && name !== 'shade:menu-item' && name !== 'shade:skip-link') {
       report(ctx, node.id, { code: 'widget', reason: `${name}'s properties are fixed when it renders` })
     }
     const label = (prop: string) => labelNodes(values[prop], live[prop])
@@ -841,7 +1016,9 @@ export function resolvePage(input: RenderInput): RenderResult {
         return [{ kind: 'element', tag: 'div', attributes: { class: 'shade-accordion', ...nodeMarks }, children: slot('items', values.exclusive === true ? { accordion: nextId() } : {}) }]
       case 'shade:dialog': {
         const closeLabel = live.closeLabel ? label('closeLabel') : labelNodes(values.closeLabel || (input.locale.startsWith('nl') ? 'Sluiten' : 'Close'), undefined)
-        return [dialogMarkup(nextId(), nodeMarks, label('label'), label('title'), closeLabel, typeof values.level === 'string' ? values.level : '2', slot('content'))]
+        // The heading's level names a tag: only one of the levels the widget declares, whatever a binding gave.
+        const level = typeof values.level === 'string' && DIALOG_LEVELS.includes(values.level) ? values.level : '2'
+        return [dialogMarkup(nextId(), nodeMarks, label('label'), label('title'), closeLabel, level, slot('content'))]
       }
       case 'shade:tabs':
       case 'shade:menu': {
@@ -852,8 +1029,18 @@ export function resolvePage(input: RenderInput): RenderResult {
         const own = parts.filter(part => part.widget === want)
         if (!own.length) return []
         return name === 'shade:tabs'
-          ? [tabsMarkup(nextId(), nodeMarks, typeof values.label === 'string' && values.label ? values.label : undefined, own)]
+          ? [tabsMarkup(nextId(), nodeMarks, typeof values.label === 'string' && values.label ? (spendText(values.label), values.label) : undefined, own)]
           : [menuMarkup(nextId(), nodeMarks, label('label'), own)]
+      }
+      case 'shade:skip-link': {
+        // To the page's main content: an id the editor gave it (`main` by default), never a URL.
+        const target = typeof values.target === 'string' && values.target ? values.target : 'main'
+        if (!/^[A-Za-z][\w-]{0,63}$/.test(target)) {
+          report(ctx, node.id, { code: 'widget', place: 'props.target', reason: 'A skip link goes to an id on the page' })
+          return []
+        }
+        const text = live.label ? label('label') : labelNodes(values.label || (input.locale.startsWith('nl') ? 'Naar de inhoud' : 'Skip to content'), undefined)
+        return [skipLinkMarkup(nodeMarks, target, text)]
       }
       case 'shade:tab':
       case 'shade:menu-item': {
@@ -916,16 +1103,20 @@ export function resolvePage(input: RenderInput): RenderResult {
         ? { ...ctx, island, live: new Set([...ctx.live, 'visitor']) }
         : { ...ctx, island, values: { ...ctx.values, visitor: input.edit ? null : input.visitor ?? null } }
       const template = resolveNodes(node.children, inner)
-      if (!deferred) return [{ kind: 'server-island', key, attributes, children: template as ResolvedNode[] }]
-      const payload: ServerIslandPayload = {
+      if (!deferred) {
+        // Rendered for a signed-in visitor: the page is theirs, never for a shared cache.
+        if (!input.edit && input.visitor) personal = true
+        return [{ kind: 'server-island', key, attributes, children: template as ResolvedNode[] }]
+      }
+      payloads.set(key, {
         key,
         template,
         visitorFields: [...island.visitorFields].sort(),
         locale: input.locale,
         ...(input.timeZone ? { timeZone: input.timeZone } : {}),
         ...islandTranslations(island)
-      }
-      return [{ kind: 'server-island', key, attributes, children: null, payload }]
+      })
+      return [{ kind: 'server-island', key, attributes, children: null }]
     }
 
     const states: Record<string, StateType> = {}
@@ -939,6 +1130,7 @@ export function resolvePage(input: RenderInput): RenderResult {
       }
       states[name] = type
       state[name] = initial.value as PlainValue
+      spendValue(initial.value)
     }
     const island: IslandContext = { render: 'client', frame: ctx.frame, deferred: false, states, visitorFields: new Set(), translations: new Set() }
     const inner: Ctx = { ...ctx, island, live: new Set([...ctx.live, 'state']) }
@@ -970,7 +1162,7 @@ export function resolvePage(input: RenderInput): RenderResult {
       report(ctx, node.id, { code: 'embed', reason: problem })
       return []
     }
-    const { nodes, removed } = sanitizeEmbed(node.html)
+    const { nodes, removed } = sanitizeEmbed(node.html, { place: ctx.place })
     // What the sanitiser took out, for the editor: tag, attribute and scheme names only.
     if (removed.length) report(ctx, node.id, { code: 'embed', reason: `Removed from the embed: ${removed.slice(0, 10).map(entry => entry.slice(0, 40)).join(', ')}${removed.length > 10 ? '…' : ''}` })
     const mark = marks(ctx, node.id)
@@ -979,6 +1171,7 @@ export function resolvePage(input: RenderInput): RenderResult {
         spend()
         if (child.kind === 'text') spendText(child.text)
         if (child.kind === 'element') {
+          for (const value of Object.values(child.attributes)) if (typeof value === 'string') spendText(value)
           if (typeof child.attributes.class === 'string') for (const name of child.attributes.class.split(' ')) classes.add(name)
           count(child.children)
         }
@@ -995,16 +1188,26 @@ export function resolvePage(input: RenderInput): RenderResult {
     liveProps: EMPTY_SET,
     island: null,
     inLive: false,
-    path: []
+    path: [],
+    place: TOP
   }
   try {
     const nodes = resolveNodes(stored.nodes, top)
+    // Each client island's first view, as the renderers will show it: what fails there is the page's issue too (on
+    // the server, the islands' runtime reports nothing itself).
+    for (const island of islands) {
+      createIsland(island, {
+        onError: error => issues.push({ code: 'expression', island: island.key, place: error.place, error: error.code, ...(error.path ? { path: error.path } : {}) })
+      }).view()
+    }
     // Outside islands nothing is live, so the template is plain resolved nodes.
     return done(nodes as ResolvedNode[])
   } catch (error) {
     if (!(error instanceof RenderLimitError)) throw error
     issues.push({ code: 'too-large', reason: error.message })
     islands.length = 0
+    payloads.clear()
+    personal = false
     return done([])
   }
 }
