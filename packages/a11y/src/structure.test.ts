@@ -1,0 +1,131 @@
+import { describe, expect, it } from 'vitest'
+import { checkPage, each, el, entry, iff, inMain, issuesOf, rulesOf, slot, txt, use } from './test-helpers'
+
+const summary = (text = 'More', id?: string) => el('summary', {}, [txt(text)], id ? { id } : {})
+
+describe('what must come first', () => {
+  it('passes a details element with its summary first', () => {
+    expect(rulesOf(checkPage(inMain(el('details', {}, [summary(), el('p', {}, [txt('Body')])]))))).toEqual([])
+  })
+
+  it('refuses a summary after other content, pointing at the summary', () => {
+    const report = checkPage(inMain(el('details', {}, [el('p', {}, [txt('Body')]), summary('More', 'late')])))
+    expect(issuesOf(report, 'summary-first')).toMatchObject([{ severity: 'error', nodeId: 'late' }])
+  })
+
+  it('refuses text before the summary, but not spaces', () => {
+    expect(issuesOf(checkPage(inMain(el('details', {}, [txt('Hello'), summary()]))), 'summary-first')).toHaveLength(1)
+    expect(issuesOf(checkPage(inMain(el('details', {}, [txt('   '), summary()]))), 'summary-first')).toEqual([])
+  })
+
+  it('checks every branch: an If before the summary that may show something breaks it', () => {
+    const report = checkPage(inMain(el('details', {}, [iff(entry('x'), [el('p', {}, [txt('Note')])]), summary('More', 's')])))
+    expect(issuesOf(report, 'summary-first').map(issue => issue.nodeId)).toEqual(['s'])
+    // A summary in both branches is first either way.
+    expect(issuesOf(checkPage(inMain(el('details', {}, [iff(entry('x'), [summary('A')], [summary('B')]), el('p', {}, [txt('Body')])]))), 'summary-first')).toEqual([])
+  })
+
+  it('refuses a second summary, and one that repeats with a list', () => {
+    expect(issuesOf(checkPage(inMain(el('details', {}, [summary('A'), summary('B', 'second')]))), 'summary-first')).toMatchObject([{ nodeId: 'second' }])
+    expect(issuesOf(checkPage(inMain(el('details', {}, [each([summary('A', 'item')])]))), 'summary-first').map(issue => issue.nodeId)).toContain('item')
+  })
+
+  it('sees through components: a summary from a slot, behind the component\'s own content', () => {
+    const components = { disclosure: { nodes: [el('details', {}, [el('p', {}, [txt('Intro')]), slot('title')], { id: 'details' })] } }
+    const report = checkPage({ page: inMain(use('disclosure', { slots: { title: [summary('Open', 'title')] } })), components })
+    expect(issuesOf(report, 'summary-first')).toMatchObject([{ nodeId: 'title', treeId: 'page-1' }])
+  })
+
+  it('warns about a details element without a summary', () => {
+    expect(issuesOf(checkPage(inMain(el('details', {}, [el('p', {}, [txt('Body')])], { id: 'd' }))), 'details-summary')).toMatchObject([{ severity: 'warning', nodeId: 'd' }])
+  })
+
+  it('checks a fieldset\'s legend and a table\'s caption the same way', () => {
+    const legendLate = el('fieldset', {}, [el('label', {}, [txt('Name'), el('input', { name: 'fullName' })]), el('legend', {}, [txt('You')], { id: 'legend' })])
+    expect(issuesOf(checkPage(inMain(el('form', {}, [legendLate]))), 'legend-first')).toMatchObject([{ nodeId: 'legend' }])
+    const noLegend = el('fieldset', {}, [el('label', {}, [txt('Name'), el('input', { name: 'fullName' })])], { id: 'group' })
+    expect(issuesOf(checkPage(inMain(el('form', {}, [noLegend]))), 'fieldset-legend')).toMatchObject([{ severity: 'warning', nodeId: 'group' }])
+    const row = el('tbody', {}, [el('tr', {}, [el('td', {}, [txt('1')])])])
+    expect(issuesOf(checkPage(inMain(el('table', {}, [row, el('caption', {}, [txt('Scores')], { id: 'caption' })]))), 'caption-first')).toMatchObject([{ nodeId: 'caption' }])
+    expect(rulesOf(checkPage(inMain(el('table', {}, [el('caption', {}, [txt('Scores')]), row]))))).toEqual([])
+    // A table without a caption is fine.
+    expect(rulesOf(checkPage(inMain(el('table', {}, [row]))))).toEqual([])
+  })
+})
+
+describe('ids', () => {
+  it('refuses an id used twice on the page', () => {
+    const report = checkPage(inMain(el('p', { id: 'intro' }, [txt('A')], { id: 'first' }), el('p', { id: 'intro' }, [txt('B')], { id: 'second' })))
+    expect(issuesOf(report, 'duplicate-id')).toMatchObject([{ severity: 'error', nodeId: 'second', related: [{ nodeId: 'first' }] }])
+  })
+
+  it('refuses an id in a component used twice, and one that repeats with a list\'s items', () => {
+    const components = { field: { nodes: [el('div', { id: 'search' }, [txt('x')], { id: 'box' })] } }
+    const twice = checkPage({ page: inMain(use('field', {}, 'one'), use('field', {}, 'two')), components })
+    expect(issuesOf(twice, 'duplicate-id')).toMatchObject([{ nodeId: 'box', component: 'field', instances: [{ nodeId: 'two' }] }])
+    expect(issuesOf(twice, 'duplicate-id')[0]!.message).toContain('a component used more than once')
+    expect(issuesOf(checkPage(inMain(each([el('p', { id: 'row' }, [txt('x')], { id: 'row-p' })]))), 'duplicate-id')).toMatchObject([{ nodeId: 'row-p' }])
+  })
+
+  it('refuses an id in the layout that the page uses too', () => {
+    const report = checkPage({ page: inMain(el('div', { id: 'menu' }, [txt('x')], { id: 'page-menu' })), layout: { before: [[el('div', { id: 'menu' }, [txt('y')], { id: 'layout-menu' })]] } })
+    expect(issuesOf(report, 'duplicate-id')).toMatchObject([{ nodeId: 'page-menu', treeId: 'page-1', related: [{ treeId: 'before-0', nodeId: 'layout-menu' }] }])
+  })
+
+  it('allows the same id in the two branches of one If', () => {
+    expect(issuesOf(checkPage(inMain(iff(entry('x'), [el('p', { id: 'note' }, [txt('A')])], [el('p', { id: 'note' }, [txt('B')])]))), 'duplicate-id')).toEqual([])
+  })
+
+  it('refuses references to ids that are not on the page', () => {
+    const report = checkPage(inMain(
+      el('p', { 'aria-describedby': 'help' }, [txt('x')], { id: 'described' }),
+      el('form', {}, [el('label', { for: 'nowhere' }, [txt('Name')], { id: 'label' }), el('input', { 'name': 'fullName', 'aria-label': 'Name' })])
+    ))
+    expect(issuesOf(report, 'id-reference')).toMatchObject([{ nodeId: 'described' }, { nodeId: 'label' }])
+    expect(rulesOf(checkPage(inMain(el('p', { 'aria-describedby': 'help' }, [txt('x')]), el('p', { id: 'help' }, [txt('Help')]))))).toEqual([])
+  })
+})
+
+describe('landmarks', () => {
+  it('refuses a second main, and warns about none', () => {
+    const report = checkPage([el('main', {}, [el('h1', {}, [txt('A')])]), el('main', {}, [], { id: 'second' })])
+    expect(issuesOf(report, 'main-one')).toMatchObject([{ severity: 'error', nodeId: 'second' }])
+    const none = checkPage([el('h1', {}, [txt('A')])])
+    expect(issuesOf(none, 'main-missing')).toMatchObject([{ severity: 'warning' }])
+    expect(issuesOf(none, 'main-missing')[0]!.message).toContain('unless the layout adds one')
+  })
+
+  it('refuses a main in a page the layout already puts in main', () => {
+    const report = checkPage({ page: [el('main', {}, [el('h1', {}, [txt('A')])], { id: 'own' })], layout: { main: true } })
+    expect(issuesOf(report, 'main-one')).toMatchObject([{ nodeId: 'own' }])
+    expect(issuesOf(report, 'main-one')[0]!.message).toContain('layout already')
+    expect(rulesOf(checkPage({ page: [el('h1', {}, [txt('A')])], layout: { main: true } }), { keep: ['main-missing'] })).toEqual([])
+  })
+
+  it('counts a main inside a component', () => {
+    const report = checkPage({ page: [el('main', {}, [el('h1', {}, [txt('A')])]), use('shell', {}, 'shell')], components: { shell: { nodes: [el('main', {}, [txt('x')], { id: 'inner' })] } } })
+    expect(issuesOf(report, 'main-one')).toMatchObject([{ nodeId: 'inner', instances: [{ nodeId: 'shell' }] }])
+  })
+
+  it('needs a label on each nav when there is more than one', () => {
+    const one = checkPage(inMain(el('nav', {}, [el('a', { href: '/' }, [txt('Home')])])))
+    expect(issuesOf(one, 'nav-label')).toEqual([])
+    const two = checkPage({
+      page: inMain(el('nav', { 'aria-label': 'Main' }, [el('a', { href: '/' }, [txt('Home')])])),
+      layout: { after: [[el('footer', {}, [el('nav', {}, [el('a', { href: '/privacy' }, [txt('Privacy')])], { id: 'footer-nav' })])]] }
+    })
+    expect(issuesOf(two, 'nav-label')).toMatchObject([{ severity: 'error', nodeId: 'footer-nav', treeId: 'after-0' }])
+  })
+
+  it('counts a nav in a component used twice, and warns about two navs with one label', () => {
+    const components = { menu: { nodes: [el('nav', { 'aria-label': 'Menu' }, [el('a', { href: '/' }, [txt('Home')])], { id: 'menu-nav' })] } }
+    const report = checkPage({ page: inMain(use('menu', {}, 'top'), use('menu', {}, 'bottom')), components })
+    expect(issuesOf(report, 'nav-label')).toEqual([])
+    expect(issuesOf(report, 'nav-label-unique')).toMatchObject([{ severity: 'warning', nodeId: 'menu-nav', instances: [{ nodeId: 'bottom' }] }])
+  })
+
+  it('doesn\'t ask for labels on navs in the two branches of one If', () => {
+    const nav = (text: string) => el('nav', {}, [el('a', { href: '/' }, [txt(text)])])
+    expect(issuesOf(checkPage(inMain(iff(entry('x'), [nav('A')], [nav('B')]))), 'nav-label')).toEqual([])
+  })
+})

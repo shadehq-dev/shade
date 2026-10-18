@@ -1,0 +1,142 @@
+import { directElements, earlierTogether, firstNodes, presence, repeated, together } from './branches'
+import { show, type RuleContext } from './context'
+import { quote } from './report'
+import type { RenderedElement } from './render'
+import { attributeText, elementName, idList, inLanguage, MAYBE, NO, perLanguage, YES } from './text'
+import type { RuleId } from './rules'
+
+/*
+ * The page's structure: what the tree's nesting rules (decision 0060) leave to the checker.
+ * - **What comes first:** a details element's summary, a fieldset's legend and a table's caption must be its first
+ *   child, through every branch (an If before the summary that may render something breaks it);
+ * - **ids** unique on the rendered page: across the page, its layout, its components (a component with an id used
+ *   twice repeats it) and the items of a list (an id inside an Each repeats with every item). Two uses in different
+ *   branches of one If never meet, so they're allowed;
+ * - **references** (`aria-labelledby`, `aria-describedby`, a label's `for`, a cell's `headers`, an input's `list`)
+ *   name ids that are on the page;
+ * - **landmarks:** one `main` (counting the layout's, when it wraps the page), and a label on each navigation when
+ *   there is more than one.
+ */
+
+const FIRST_CHILD: readonly { parent: string, child: string, rule: RuleId, missing?: RuleId, missingMessage?: string }[] = [
+  { parent: 'details', child: 'summary', rule: 'summary-first', missing: 'details-summary', missingMessage: 'This <details> has no <summary>: browsers show "Details" in the visitor\'s language. Add a summary that says what it opens' },
+  { parent: 'fieldset', child: 'legend', rule: 'legend-first', missing: 'fieldset-legend', missingMessage: 'This <fieldset> has no <legend>: add one that names the group of fields' },
+  { parent: 'table', child: 'caption', rule: 'caption-first' }
+]
+
+function checkFirstChildren(context: RuleContext): void {
+  const { page, reporter } = context
+  for (const element of page.elements) {
+    if (element.synthetic) continue
+    const spec = FIRST_CHILD.find(item => item.parent === element.tag)
+    if (!spec) continue
+    const own = directElements(element.children).filter(child => child.tag === spec.child && !child.synthetic)
+    if (!own.length) {
+      if (spec.missing) reporter.add(spec.missing, element, spec.missingMessage!)
+      continue
+    }
+    const first = firstNodes(element.children)
+    const wrong = first.nodes.some(node => node.kind !== 'element' || node.tag !== spec.child || node.synthetic)
+    if (wrong) {
+      reporter.add(spec.rule, own[0]!, `This ${show(spec.child)} must be the first thing in its ${show(spec.parent)}, in every branch: move it to the top, before any text, element, condition or list that may show first`)
+    }
+    own.forEach((child, index) => {
+      if (repeated(child.choices) && !repeated(element.choices)) {
+        reporter.add(spec.rule, child, `This ${show(spec.child)} repeats with a list's items: a ${show(spec.parent)} has one`)
+        return
+      }
+      const before = earlierTogether(own, index)
+      if (before) reporter.add(spec.rule, child, `A ${show(spec.parent)} has one ${show(spec.child)}, and this is a second one: only the first counts`, { related: [before.ref] })
+    })
+  }
+}
+
+function checkIds(context: RuleContext): void {
+  const { page, reporter } = context
+  for (const [id, elements] of page.ids) {
+    elements.forEach((element, index) => {
+      if (repeated(element.choices)) {
+        reporter.add('duplicate-id', element, `The id ${quote(id)} repeats with every item of its list: ids must be unique on the page. Leave it out, or move the element out of the list`)
+        return
+      }
+      const first = earlierTogether(elements, index)
+      if (!first) return
+      const where = first.ref.instances.length || element.ref.instances.length ? ' (a component used more than once repeats its ids)' : ''
+      reporter.add('duplicate-id', element, `The id ${quote(id)} is used more than once on the page${where}: ids must be unique`, { related: [first.ref] })
+    })
+  }
+}
+
+const REFERENCES: readonly { attribute: string, tags?: readonly string[], what: string }[] = [
+  { attribute: 'aria-labelledby', what: 'label' },
+  { attribute: 'aria-describedby', what: 'description' },
+  { attribute: 'for', tags: ['label', 'output'], what: 'field' },
+  { attribute: 'headers', tags: ['th', 'td'], what: 'header cell' },
+  { attribute: 'list', tags: ['input'], what: 'list of suggestions' }
+]
+
+function checkReferences(context: RuleContext): void {
+  const { page, reporter } = context
+  for (const element of page.elements) {
+    if (element.synthetic) continue
+    for (const reference of REFERENCES) {
+      if (reference.tags && !reference.tags.includes(element.tag)) continue
+      for (const id of idList(element, reference.attribute)) {
+        if (!page.ids.has(id)) reporter.add('id-reference', element, `${reference.attribute} names the id ${quote(id)}, which is not on the page, so this element's ${reference.what} is missing`)
+      }
+    }
+  }
+}
+
+function checkLandmarks(context: RuleContext, layoutGiven: boolean): void {
+  const { page, reporter, languages } = context
+
+  const mains = page.elements.filter(element => element.tag === 'main' && element.synthetic !== 'island')
+  mains.forEach((main, index) => {
+    if (repeated(main.choices) && !main.synthetic) {
+      reporter.add('main-one', main, 'This <main> repeats with every item of its list: a page has one main landmark')
+      return
+    }
+    const other = earlierTogether(mains, index)
+    if (!other) return
+    // Report on the editor's node, not on the layout's own <main> around the page.
+    const [target, first] = main.synthetic ? [other, main] : [main, other]
+    if (target.synthetic) return
+    if (first.synthetic) reporter.add('main-one', target, 'The layout already puts the page in <main>: use <section> or <div> here')
+    else reporter.add('main-one', target, 'A page has one <main>, and this is a second one: use <section> or <div>', { related: [first.ref] })
+  })
+  const hasMain = presence(page.nodes, node => node.kind === 'element' && node.tag === 'main' && node.synthetic !== 'island' ? YES : 'descend')
+  const layout = layoutGiven ? '' : ' (unless the layout adds one)'
+  if (hasMain === NO) reporter.add('main-missing', null, `The page has no <main>${layout}: put its main content in one, so visitors can jump to it`)
+  else if (hasMain === MAYBE) reporter.add('main-missing', null, `The page has a <main> only in some branches${layout}: give it one in every branch`)
+
+  const navs = page.elements.filter(element => element.tag === 'nav' && !element.synthetic)
+  const several = navs.some((nav, index) => repeated(nav.choices) || earlierTogether(navs, index) !== undefined)
+  if (!several) return
+  for (const nav of navs) {
+    perLanguage(languages, (language) => {
+      const name = elementName(nav, page, language, false)
+      if (name === NO) return 'The page has more than one <nav>, and this one has no label: give each a label (aria-label) that says what it is, such as "Main" or "Footer"'
+      if (name === MAYBE) return 'The page has more than one <nav>, and this one\'s label is missing in some branches'
+      return null
+    }, (message, language) => reporter.add('nav-label', nav, `${message}${inLanguage(language)}`, { language: language?.code ?? undefined }))
+  }
+  for (const language of languages) {
+    const seen = new Map<string, RenderedElement>()
+    for (const nav of navs) {
+      const label = attributeText(nav, 'aria-label', language)
+      if (typeof label !== 'string' || !label.trim()) continue
+      const key = label.trim().toLowerCase()
+      const first = seen.get(key)
+      if (first && together(nav, first)) reporter.add('nav-label-unique', nav, `Two navigations have the label ${quote(label)}: give each its own${inLanguage(languages.length > 1 ? language : null)}`, { related: [first.ref], language: languages.length > 1 ? language.code ?? undefined : undefined })
+      else if (!first) seen.set(key, nav)
+    }
+  }
+}
+
+export function checkStructure(context: RuleContext, options: { layoutGiven: boolean }): void {
+  checkFirstChildren(context)
+  checkIds(context)
+  checkReferences(context)
+  checkLandmarks(context, options.layoutGiven)
+}

@@ -1,0 +1,210 @@
+import { describe, expect, it } from 'vitest'
+import { checkAccessibility } from './check'
+import { canPublish, type AccessibilityReport } from './model'
+import { RULE_IDS, RULES } from './rules'
+import { all, checkPage, el, embed, inMain, issuesOf, txt, use } from './test-helpers'
+
+/*
+ * The report: errors block publishing and warnings don't; each issue once, with how often it occurs; in document
+ * order; at most `maxIssues` of each.
+ */
+
+describe('the report', () => {
+  it('gives { errors, warnings }, and only errors block publishing', () => {
+    const clean = checkPage(inMain(el('p', {}, [txt('Hello')])))
+    expect(clean).toEqual({ errors: [], warnings: [] })
+    expect(canPublish(clean)).toBe(true)
+
+    const warned = checkPage(inMain(embed('<p>Raw</p>')))
+    expect(warned.errors).toEqual([])
+    expect(warned.warnings.map(issue => issue.rule)).toEqual(['embed-unchecked'])
+    expect(canPublish(warned)).toBe(true)
+
+    const failed = checkPage(inMain(el('img', { src: '/media/a.jpg' })))
+    expect(failed.errors.map(issue => issue.rule)).toEqual(['image-alt'])
+    expect(canPublish(failed)).toBe(false)
+  })
+
+  it('gives every issue its rule\'s severity, and every rule a title', () => {
+    const report = checkPage([el('h2', {}, []), el('img', { src: '/media/a.jpg' }), embed('<p>x</p>')])
+    for (const issue of all(report)) expect(issue.severity).toBe(RULES[issue.rule].severity)
+    expect(report.errors.every(issue => issue.severity === 'error')).toBe(true)
+    expect(report.warnings.every(issue => issue.severity === 'warning')).toBe(true)
+    for (const rule of RULE_IDS) expect(RULES[rule].title.length).toBeGreaterThan(10)
+  })
+
+  it('lists an issue in a component used three times once, with its occurrences and the first instance', () => {
+    const report = checkPage({
+      page: inMain(use('avatar', {}, 'a1'), use('avatar', {}, 'a2'), use('avatar', {}, 'a3')),
+      components: { avatar: { nodes: [el('img', { src: '/media/face.jpg' }, undefined, { id: 'face' })] } }
+    })
+    expect(issuesOf(report, 'image-alt')).toMatchObject([{ nodeId: 'face', occurrences: 3, instances: [{ nodeId: 'a1' }] }])
+  })
+
+  it('lists issues in document order', () => {
+    const report = checkPage(inMain(el('img', { src: '/media/1.jpg' }, undefined, { id: 'first' }), el('p', {}, [el('a', { href: '/' }, [], { id: 'second' })]), el('img', { src: '/media/2.jpg' }, undefined, { id: 'third' })))
+    expect(report.errors.map(issue => issue.nodeId)).toEqual(['first', 'second', 'third'])
+  })
+
+  it('lists at most maxIssues of each, and still blocks publishing past them', () => {
+    const images = Array.from({ length: 12 }, (_, index) => el('img', { src: `/media/${index}.jpg` }))
+    const report = checkPage({ page: inMain(...images), limits: { maxIssues: 5 } })
+    expect(report.errors).toHaveLength(6)
+    expect(report.errors[5]).toMatchObject({ rule: 'truncated', severity: 'error' })
+    expect(report.errors[5]!.message).toContain('7 more errors')
+    expect(canPublish(report)).toBe(false)
+    // Warnings past the cap end with a warning: leaving some out never blocks.
+    const warned = checkPage({ page: inMain(...Array.from({ length: 8 }, () => embed('<p>x</p>'))), limits: { maxIssues: 3 } })
+    expect(warned.errors).toEqual([])
+    expect(warned.warnings.at(-1)).toMatchObject({ rule: 'truncated', severity: 'warning' })
+  })
+
+  it('quotes an editor\'s text on one line and cut short, as plain text', () => {
+    const long = `Alt\ntext ${'x'.repeat(200)}.jpg`
+    const report = checkPage(inMain(el('img', { src: '/media/a.jpg', alt: long })))
+    const [issue] = issuesOf(report, 'image-alt-text')
+    expect(issue!.message).not.toContain('\n')
+    expect(issue!.message.length).toBeLessThan(200)
+  })
+})
+
+/** The input errors of a report, for the tests below. */
+const inputErrors = (report: AccessibilityReport) => report.errors.map(issue => issue.rule)
+
+describe('failing closed', () => {
+  const page = (tree: unknown) => checkAccessibility({ page: { id: 'page-1', tree: tree as never } })
+
+  it('refuses what isn\'t a tree, instead of passing it unchecked', () => {
+    for (const tree of [null, 'nodes', [], {}, { version: 2 }, { version: 2, nodes: [{ id: 'x', type: 'script' }] }, { version: 99, nodes: [] }]) {
+      const report = page(tree)
+      expect(inputErrors(report), JSON.stringify(tree)).toEqual(['input'])
+      expect(canPublish(report)).toBe(false)
+    }
+    expect(inputErrors(checkAccessibility(undefined as never))).toEqual(['input'])
+    expect(inputErrors(checkAccessibility({ page: { id: '../x', tree: { version: 2, nodes: [] } } }))).toEqual(['input'])
+  })
+
+  it('refuses a tree that never passed validateTree: a tag or an attribute off the allow-lists', () => {
+    const script = page({ version: 2, nodes: [{ id: 's', type: 'element', tag: 'script', children: [] }] })
+    expect(script.errors).toMatchObject([{ rule: 'input', nodeId: 's' }])
+    const handler = page({ version: 2, nodes: [{ id: 'b', type: 'element', tag: 'button', attributes: { onclick: { kind: 'literal', value: 'steal()' } }, children: [{ id: 't', type: 'text', value: { kind: 'literal', value: { en: 'Go' } } }] }] })
+    expect(handler.errors.map(issue => issue.rule)).toContain('input')
+    expect(canPublish(handler)).toBe(false)
+  })
+
+  it('refuses a tree holding __proto__, a tree too deep or too large, and a getter that throws', () => {
+    expect(inputErrors(page(JSON.parse('{"version":2,"nodes":[],"__proto__":{"polluted":true}}')))).toEqual(['input'])
+    let deep: unknown = { id: 'leaf', type: 'text', value: { kind: 'literal', value: { en: 'x' } } }
+    for (let level = 0; level < 5000; level++) deep = { id: `d${level}`, type: 'element', tag: 'div', children: [deep] }
+    expect(inputErrors(page({ version: 2, nodes: [deep] }))).toEqual(['input'])
+    const trap = {
+      version: 2,
+      get nodes(): never {
+        throw new Error('trap')
+      }
+    }
+    expect(inputErrors(page(trap))).toEqual(['input'])
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined()
+  })
+
+  it('reads a tree of an earlier schema version through its migration', () => {
+    const v1 = { version: 1, nodes: [{ id: 'm', type: 'element', tag: 'main', children: [{ id: 'i', type: 'element', tag: 'img', attributes: { src: { kind: 'literal', value: '/media/a.jpg' } } }] }] }
+    expect(page(v1).errors.map(issue => issue.rule)).toEqual(['image-alt'])
+  })
+
+  it('refuses styles that don\'t validate, and languages that aren\'t codes', () => {
+    const tree = { version: 2, nodes: [] }
+    const styles = checkAccessibility({ page: { id: 'page-1', tree: tree as never }, styles: { version: 1, base: 'desktop-first', breakpoints: [], variables: [], classes: [{ id: 'x', name: 'X', rules: [{ declarations: { color: { kind: 'keyword', value: 'red;}body{display:none' } } }] }] } as never })
+    expect(inputErrors(styles)).toEqual(['input'])
+    expect(styles.errors[0]!.message).toContain('styles don\'t validate')
+    expect(inputErrors(checkAccessibility({ page: { id: 'page-1', tree: tree as never }, languages: { default: '<script>' } }))).toEqual(['input'])
+  })
+
+  it('refuses an instance of a component the library doesn\'t have, also without a library', () => {
+    const tree = { version: 2, nodes: [{ id: 'c', type: 'component', component: 'card' }] }
+    expect(inputErrors(page(tree))).toEqual(['component-missing'])
+    expect(inputErrors(checkAccessibility({ page: { id: 'page-1', tree: tree as never }, components: {} }))).toEqual(['component-missing'])
+    // A library's inherited keys are never read.
+    const inherited = Object.create({ card: { tree: { version: 2, nodes: [] } } }) as Record<string, never>
+    expect(inputErrors(checkAccessibility({ page: { id: 'page-1', tree: tree as never }, components: inherited }))).toEqual(['component-missing'])
+    // A lookup that gives something that isn't an entry.
+    expect(inputErrors(checkAccessibility({ page: { id: 'page-1', tree: tree as never }, components: () => 'card' as never }))).toEqual(['component-missing'])
+  })
+
+  it('refuses a component whose tree can\'t be read', () => {
+    const tree = { version: 2, nodes: [{ id: 'c', type: 'component', component: 'card' }] }
+    const report = checkAccessibility({ page: { id: 'page-1', tree: tree as never }, components: { card: { tree: { version: 2, nodes: [{ id: 'x', type: 'element', tag: 'script' }] } as never } } })
+    expect(report.errors).toMatchObject([{ rule: 'input', component: 'card' }])
+  })
+
+  it('refuses a component that contains itself, directly or through another', () => {
+    const self = { version: 2 as const, nodes: [{ id: 'again', type: 'component' as const, component: 'loop' }] }
+    const report = checkAccessibility({ page: { id: 'page-1', tree: { version: 2, nodes: [{ id: 'c', type: 'component', component: 'loop' }] } }, components: { loop: { tree: self } } })
+    expect(report.errors.map(issue => issue.rule)).toEqual(['component-cycle'])
+    const a = { version: 2 as const, nodes: [{ id: 'to-b', type: 'component' as const, component: 'b' }] }
+    const b = { version: 2 as const, nodes: [{ id: 'to-a', type: 'component' as const, component: 'a' }] }
+    const twoStep = checkAccessibility({ page: { id: 'page-1', tree: { version: 2, nodes: [{ id: 'c', type: 'component', component: 'a' }] } }, components: { a: { tree: a }, b: { tree: b } } })
+    expect(twoStep.errors).toMatchObject([{ rule: 'component-cycle', message: expect.stringContaining('a → b → a') }])
+  })
+
+  it('refuses, quickly, a library built to multiply (ten instances of a component holding ten of another…)', () => {
+    const components: Record<string, { tree: { version: 2, nodes: unknown[] } }> = {}
+    for (let level = 0; level < 7; level++) {
+      const inner = level === 6
+        ? [{ id: 'leaf', type: 'text', value: { kind: 'literal', value: { en: 'x' } } }]
+        : Array.from({ length: 10 }, (_, index) => ({ id: `i${index}`, type: 'component', component: `l${level + 1}` }))
+      components[`l${level}`] = { tree: { version: 2, nodes: inner } }
+    }
+    const started = performance.now()
+    const report = checkAccessibility({ page: { id: 'page-1', tree: { version: 2, nodes: [{ id: 'c', type: 'component', component: 'l0' }] } }, components: components as never })
+    expect(report.errors.map(issue => issue.rule)).toEqual(['too-large'])
+    expect(performance.now() - started).toBeLessThan(2000)
+  })
+
+  it('refuses components nested deeper than the limit', () => {
+    const components: Record<string, { tree: { version: 2, nodes: unknown[] } }> = {}
+    for (let level = 0; level < 20; level++) components[`c${level}`] = { tree: { version: 2, nodes: level === 19 ? [] : [{ id: 'n', type: 'component', component: `c${level + 1}` }] } }
+    const report = checkAccessibility({ page: { id: 'page-1', tree: { version: 2, nodes: [{ id: 'top', type: 'component', component: 'c0' }] } }, components: components as never })
+    expect(report.errors.map(issue => issue.rule)).toEqual(['too-large'])
+  })
+
+  it('checks a page with 900 component instances, styles and two modes in well under the limit', () => {
+    const section = (index: number) => ({
+      id: `s${index}`,
+      type: 'component',
+      component: 'teaser',
+      props: { title: { kind: 'literal', value: { en: `Teaser ${index}` } } },
+      classes: ['card']
+    })
+    const page = { version: 2 as const, nodes: [{ id: 'main', type: 'element' as const, tag: 'main', children: [{ id: 'h1', type: 'element' as const, tag: 'h1', children: [{ id: 't', type: 'text' as const, value: { kind: 'literal' as const, value: { en: 'Title' } } }] }, ...Array.from({ length: 900 }, (_, index) => section(index))] }] }
+    const teaser = { version: 2 as const, nodes: [{ id: 'root', type: 'element', tag: 'article', children: [
+      { id: 'h', type: 'element', tag: 'h2', children: [{ id: 'ht', type: 'text', value: { kind: 'binding', expression: { type: 'path', root: 'props', keys: ['title'] } } }] },
+      { id: 'p', type: 'element', tag: 'p', children: [{ id: 'pt', type: 'text', value: { kind: 'literal', value: { en: 'Body' } } }] },
+      { id: 'a', type: 'element', tag: 'a', attributes: { href: { kind: 'literal', value: '/more' } }, classes: ['link'], children: [{ id: 'at', type: 'text', value: { kind: 'literal', value: { en: 'More' } } }] }
+    ] }] }
+    const styles = {
+      version: 1 as const,
+      base: 'desktop-first' as const,
+      breakpoints: [{ id: 'tablet', width: 991 }, { id: 'mobile', width: 767 }],
+      variables: [{ id: 'colors', modes: ['light', 'dark'] as ('light' | 'dark')[], variables: [{ name: 'ink', type: 'color' as const, values: { light: { kind: 'color' as const, hex: '#111111' }, dark: { kind: 'color' as const, hex: '#eeeeee' } } }, { name: 'paper', type: 'color' as const, values: { light: { kind: 'color' as const, hex: '#ffffff' }, dark: { kind: 'color' as const, hex: '#111111' } } }] }],
+      classes: [
+        { id: 'card', name: 'Card', rules: [{ declarations: { 'background-color': { kind: 'var' as const, name: 'paper' }, 'color': { kind: 'var' as const, name: 'ink' } } }, { state: 'hover' as const, declarations: { 'background-color': { kind: 'var' as const, name: 'paper' } } }] },
+        { id: 'link', name: 'Link', rules: [{ state: 'hover' as const, declarations: { 'text-decoration-line': { kind: 'keyword' as const, value: 'underline' } } }, { state: 'focus-visible' as const, declarations: { 'outline-style': { kind: 'keyword' as const, value: 'solid' } } }] }
+      ]
+    }
+    const started = performance.now()
+    const report = checkAccessibility({ page: { id: 'page-1', tree: page as never }, components: { teaser: { tree: teaser as never } }, styles: styles as never })
+    const took = performance.now() - started
+    expect(report).toEqual({ errors: [], warnings: [] })
+    expect(took).toBeLessThan(3000)
+  })
+
+  it('turns an exception inside the check into an error, never an empty report', () => {
+    const tree = { version: 2, nodes: [{ id: 'c', type: 'component', component: 'card' }] }
+    const report = checkAccessibility({ page: { id: 'page-1', tree: tree as never }, components: () => {
+      throw new Error('the library is down')
+    } })
+    expect(report.errors).toMatchObject([{ rule: 'internal', message: expect.stringContaining('the library is down') }])
+    expect(canPublish(report)).toBe(false)
+  })
+})

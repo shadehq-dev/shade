@@ -1,0 +1,17 @@
+{
+  "name": "@shadecms/a11y",
+  "license": "FSL-1.1-ALv2",
+  "private": true,
+  "type": "module",
+  "description": "The website editor's accessibility checker (decision 0065): checks a node tree with its components and styles, inside components and through every branch, and returns errors that block publishing and warnings that don't. Framework-free.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@shadecms/styles": "workspace:*",
+    "@shadecms/tree": "workspace:*"
+  }
+}

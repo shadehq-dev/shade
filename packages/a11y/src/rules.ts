@@ -1,0 +1,87 @@
+/*
+ * Every rule the checker has, with its severity, in one place (decision 0065). **Errors block publishing; warnings are
+ * shown and don't.** The line between them:
+ * - an **error** is a failure of WCAG 2.1 AA (decision 0019) the checker can see in the tree and the styles, a rule the
+ *   editor plan names (heading order, one `h1`, labelled navigations, a focus style wherever a hover style exists),
+ *   or a page the checker can't read (it fails closed: what it can't check is never let through);
+ * - a **warning** is a heuristic (an alt text that looks like a file name), something the checker can't see into (an
+ *   embed, text over a background image), or a best practice WCAG doesn't require (a fieldset's legend).
+ * Changing a rule's severity is changing its line here; the tests read this table.
+ */
+
+export type Severity = 'error' | 'warning'
+
+export interface RuleSpec {
+  severity: Severity
+  /** What the rule asks, in plain English, for the editor's list of rules. */
+  title: string
+  /** The WCAG 2.2 success criteria it checks, when there are any. */
+  wcag?: readonly string[]
+}
+
+const error = (title: string, ...wcag: string[]): RuleSpec => ({ severity: 'error', title, ...(wcag.length ? { wcag } : {}) })
+const warning = (title: string, ...wcag: string[]): RuleSpec => ({ severity: 'warning', title, ...(wcag.length ? { wcag } : {}) })
+
+export const RULES = {
+  // The check itself: fail closed.
+  'input': error('The page, its components and styles can be read'),
+  'too-large': error('The page is small enough to check'),
+  'component-missing': error('Every component the page uses exists'),
+  'component-cycle': error('No component contains itself'),
+  'internal': error('The check ran to the end'),
+  // Ends a list cut at `maxIssues`: an error among the errors (they still block), a warning among the warnings.
+  'truncated': error('Not every issue is listed'),
+
+  // Headings.
+  'heading-order': error('Heading levels go down one at a time (no h2 followed by an h4)', '1.3.1'),
+  'heading-one': error('A page has one h1, counting its components and repeated content', '1.3.1'),
+  'heading-missing': warning('A page has an h1', '2.4.6'),
+  'heading-empty': error('Headings have text', '1.3.1', '2.4.6'),
+
+  // Images and media.
+  'image-alt': error('Images have alt text, or are marked decorative with an empty alt', '1.1.1'),
+  'image-alt-language': warning('An image is decorative in every language or in none', '1.1.1'),
+  'image-alt-text': warning('Alt text describes the image, not its file', '1.1.1'),
+  'media-captions': warning('Videos have captions', '1.2.2'),
+  'embed-unchecked': warning('Raw HTML is checked by hand: the checker can\'t see into it'),
+
+  // Names.
+  'link-name': error('Links have an accessible name', '2.4.4', '4.1.2'),
+  'link-empty': error('Links are not empty', '2.4.4', '4.1.2'),
+  'button-name': error('Buttons have an accessible name', '4.1.2'),
+  'button-empty': error('Buttons are not empty', '4.1.2'),
+  'form-label': error('Form fields have a label', '1.3.1', '3.3.2', '4.1.2'),
+  'aria-hidden-focus': error('Nothing hidden from screen readers can take focus', '4.1.2'),
+
+  // Structure.
+  'summary-first': error('A details element\'s summary is its first child', '1.3.1'),
+  'legend-first': error('A fieldset\'s legend is its first child', '1.3.1'),
+  'caption-first': error('A table\'s caption is its first child', '1.3.1'),
+  'details-summary': warning('A details element has a summary', '4.1.2'),
+  'fieldset-legend': warning('A fieldset has a legend that names the group', '1.3.1'),
+  'duplicate-id': error('Ids are unique on the rendered page', '1.3.1', '4.1.2'),
+  'id-reference': error('Labels and descriptions refer to ids that are on the page', '1.3.1', '4.1.2'),
+
+  // Landmarks.
+  'main-one': error('A page has at most one main landmark', '1.3.1'),
+  'main-missing': warning('A page has a main landmark', '1.3.1', '2.4.1'),
+  'nav-label': error('When a page has more than one navigation, each has a label', '1.3.1', '2.4.1'),
+  'nav-label-unique': warning('Navigations have different labels', '2.4.1'),
+
+  // Styles.
+  'contrast': error('Text contrasts with its background in every mode: 4.5:1, or 3:1 for large text', '1.4.3'),
+  'contrast-unknown': warning('Text contrast can be computed (not over a background image)', '1.4.3'),
+  'focus-style': error('An interactive element with a hover style has a visible focus style', '2.4.7'),
+  'focus-removed': error('An interactive element keeps a visible focus indicator', '2.4.7'),
+
+  // Language.
+  'lang-fallback': warning('Text shown in another language than the page\'s is marked with its language', '3.1.2'),
+  'lang-mismatch': warning('A language mark matches the text it marks', '3.1.2')
+} as const satisfies Record<string, RuleSpec>
+
+export type RuleId = keyof typeof RULES
+
+export const RULE_IDS = Object.keys(RULES) as RuleId[]
+
+/** The severity of a rule (own keys only). */
+export const severityOf = (rule: RuleId): Severity => RULES[rule].severity
