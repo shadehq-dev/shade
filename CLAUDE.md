@@ -39,6 +39,7 @@ Decisions 0009–0019, 0033, 0044–0049 describe where the codebase is going; t
   - sdk/: typed read client for the public API. exports/: the `schema` and `core` entry points for the apps.
   - plugin-sdk/: `@shadecms/plugin-sdk`, what a plugin may use of SHADE, and the `shade-plugin` command (build, sign, keys, init, collections). Plugins live in their own repositories and reach an instance as signed packages; core's tests use the fixture plugins in `platform/plugins/fixtures` (package-probe, test-consent). See shade-docs: content/3.developers/3.plugins.md.
 - packages/: sites in other frameworks (decision 0042): `@shadecms/client` (framework-free: read client, blocks as HTML, `blocks.css`, preview bridge), `@shadecms/astro` (the `shade()` integration SHADE's own site uses), `@shadecms/next`, `@shadecms/sveltekit`, `@shadecms/nuxt`. See shade-docs: content/3.developers/7.frameworks.md.
+  - `@shadecms/tree` (`packages/tree`): the new website editor's typed node tree (decision 0060): node types, validation, schema versions, tree operations, comparison per node; framework-free, not used by the pages feature until platform step 6.
 - Decisions and their reasons: docs/decisions/. Read them before proposing a change of direction.
 
 ## Architecture rules

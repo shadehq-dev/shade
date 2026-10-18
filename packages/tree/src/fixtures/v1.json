@@ -1,0 +1,135 @@
+{
+  "version": 1,
+  "nodes": [
+    {
+      "id": "header",
+      "type": "element",
+      "tag": "header",
+      "classes": ["site-header"],
+      "locks": { "structure": true, "properties": ["tag"], "styles": true },
+      "children": [
+        {
+          "id": "nav",
+          "type": "element",
+          "tag": "nav",
+          "attributes": { "aria-label": { "kind": "literal", "value": { "nl": "Hoofdmenu", "en": "Main menu" } } },
+          "children": [
+            {
+              "id": "home",
+              "type": "element",
+              "tag": "a",
+              "attributes": { "href": { "kind": "literal", "value": "/" } },
+              "children": [{ "id": "home-text", "type": "text", "value": { "kind": "literal", "value": { "nl": "Home" } } }]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "main",
+      "type": "element",
+      "tag": "main",
+      "children": [
+        {
+          "id": "title",
+          "type": "element",
+          "tag": "h1",
+          "children": [{ "id": "title-text", "type": "text", "value": { "kind": "binding", "expression": { "expr": "entry.title" } } }]
+        },
+        {
+          "id": "has-products",
+          "type": "if",
+          "condition": { "kind": "binding", "expression": { "expr": "entry.showProducts" } },
+          "then": [
+            {
+              "id": "products",
+              "type": "element",
+              "tag": "ul",
+              "children": [
+                {
+                  "id": "each-product",
+                  "type": "each",
+                  "source": { "kind": "binding", "expression": { "expr": "entry.products" } },
+                  "item": "product",
+                  "index": "position",
+                  "key": { "expr": "product.id" },
+                  "children": [
+                    {
+                      "id": "product",
+                      "type": "element",
+                      "tag": "li",
+                      "children": [
+                        {
+                          "id": "card",
+                          "type": "component",
+                          "component": "card",
+                          "variant": "raised",
+                          "props": {
+                            "title": { "kind": "binding", "expression": { "expr": "product.name" } },
+                            "size": { "kind": "literal", "value": "small" }
+                          },
+                          "slots": {
+                            "body": [{ "id": "price", "type": "text", "value": { "kind": "binding", "expression": { "expr": "product.price" } } }]
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  "empty": [{ "id": "none", "type": "element", "tag": "li", "children": [{ "id": "none-text", "type": "text", "value": { "kind": "literal", "value": { "nl": "Geen producten", "en": "No products" } } }] }]
+                }
+              ]
+            }
+          ],
+          "else": [{ "id": "soon", "type": "element", "tag": "p", "children": [{ "id": "soon-text", "type": "text", "value": { "kind": "literal", "value": { "nl": "Binnenkort" } } }] }]
+        },
+        {
+          "id": "account",
+          "type": "island",
+          "render": "server",
+          "children": [{ "id": "greeting", "type": "element", "tag": "p", "children": [{ "id": "greeting-text", "type": "text", "value": { "kind": "binding", "expression": { "expr": "visitor.name" } } }] }]
+        },
+        {
+          "id": "menu",
+          "type": "island",
+          "render": "client",
+          "state": { "open": { "type": "boolean", "initial": { "kind": "literal", "value": false } } },
+          "children": [
+            {
+              "id": "toggle",
+              "type": "element",
+              "tag": "button",
+              "attributes": { "type": { "kind": "literal", "value": "button" }, "aria-label": { "kind": "literal", "value": { "nl": "Menu" } } },
+              "children": [{ "id": "toggle-text", "type": "text", "value": { "kind": "literal", "value": { "nl": "Menu" } } }]
+            }
+          ]
+        },
+        {
+          "id": "photo",
+          "type": "element",
+          "tag": "img",
+          "attributes": {
+            "src": { "kind": "literal", "value": { "mediaId": "0b9e7c1e-3f6a-4f0e-9a43-2f5d1c9b7a10" } },
+            "alt": { "kind": "literal", "value": { "nl": "Een foto", "en": "A photo" } },
+            "loading": { "kind": "literal", "value": "lazy" }
+          }
+        },
+        {
+          "id": "news",
+          "type": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "id": "each-post",
+              "type": "each",
+              "source": { "kind": "literal", "value": { "source": "collection:posts", "parameters": { "order": "newest", "limit": 3 } } },
+              "item": "post",
+              "key": { "expr": "post.id" },
+              "children": [{ "id": "post", "type": "element", "tag": "li", "children": [{ "id": "post-title", "type": "text", "value": { "kind": "binding", "expression": { "expr": "post.title" } } }] }]
+            }
+          ]
+        },
+        { "id": "map", "type": "embed", "html": "<iframe src=\"https://www.openstreetmap.org/export/embed.html\" title=\"Map\" loading=\"lazy\"></iframe>" }
+      ]
+    }
+  ]
+}
