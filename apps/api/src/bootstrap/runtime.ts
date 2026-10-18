@@ -14,7 +14,7 @@ import {
   uploadedPluginOf,
   uploadedPluginsVersion,
   RETENTION_JOB,
-  ALERTS_JOB,
+  alertsJob,
   EMAIL_RETRY_JOB,
   noopHooks,
   recordError,
@@ -40,6 +40,7 @@ import { SandboxHost, slowReloadWarning } from '../sandbox/host'
 import { importPluginPackages, unpackPluginPackages } from '../plugin-packages'
 import { registerPluginModules } from '../plugin-modules'
 import { baseContext } from '../http/context'
+import { hookFailures, jobFailures, sandboxCrashes, type ReportError } from './capture'
 
 /** What asked for a reload of the uploaded plugins, and how long its own steps before it took (in milliseconds). */
 export interface ReloadCause {
@@ -95,7 +96,7 @@ export interface Runtime {
   hooks: HookRunner
   /**
    * Records an error in the error log (decision 0054); the capture point logs it to the console itself. Never throws.
-   * `hooks: false` while the plugins load: the `errors.reported` hook waits for them, so it would wait for itself.
+   * `hooks: false` while the plugins load: the `onErrorReported` hook waits for them, so it would wait for itself.
    */
   reportError(report: ErrorReport, options?: { hooks?: boolean }): Promise<void>
   /** Flushes pending work and closes connections (graceful shutdown). */
@@ -150,11 +151,9 @@ export function createRuntime(config: Config): Runtime {
     }
     return site
   }
-  const onHookError = (plugin: string, hook: string, error: unknown) => {
-    console.error(`[plugins] ${plugin} hook ${hook} failed`, error)
-    // A failing forwarder is only logged: recording it would report it to itself again.
-    if (hook !== 'errors.reported') void runtime.reportError({ source: 'hook', plugin, scope: hook, error })
-  }
+  // What fails is recorded in the error log (decision 0054; capture.ts).
+  const report: ReportError = error => runtime.reportError(error)
+  const onHookError = hookFailures(report)
 
   const runtime: Runtime = {
     config,
@@ -228,10 +227,7 @@ export function createRuntime(config: Config): Runtime {
           await stopUploadedPlugin(baseContext(runtime, 'cli'), name, reason)
           await runtime.reloadUploadedPlugins({ action: `stopping ${name} over its limits` })
         },
-        onCrash: (name, code) => {
-          const crash = Object.assign(new Error(`The uploaded ${name} plugin stopped (exit code ${code ?? 'none'})`), { name: 'SandboxCrash' })
-          void runtime.reportError({ source: 'sandbox', plugin: name, error: crash })
-        }
+        onCrash: sandboxCrashes(report)
       })
       const steps: Record<string, number> = { ...cause?.steps }
       let at = Date.now()
@@ -290,19 +286,19 @@ export function createRuntime(config: Config): Runtime {
       const { jobs } = await runtime.plugins()
       // Core jobs (retention, decision 0026; email retries, known issue 3.8; left-behind media files; scheduled publishing,
       // decision 0035; security alerts, decision 0054) run next to the plugins' jobs, with the same single-runner lock.
-      const all = [RETENTION_JOB, EMAIL_RETRY_JOB, MEDIA_ORPHANS_JOB, SCHEDULES_JOB, ALERTS_JOB, ...jobs]
+      const all = [RETENTION_JOB, EMAIL_RETRY_JOB, MEDIA_ORPHANS_JOB, SCHEDULES_JOB, alertsJob(runtime.db), ...jobs]
       stopJobs = startPluginJobs(all, name => ({
         ...baseContext(runtime, 'cli'),
         actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name }
-      }), (name, error) => {
-        console.error(`[plugins] job ${name} failed`, error)
-        const plugin = jobs.find(job => job.name === name)?.plugin ?? null
-        void runtime.reportError({ source: 'job', plugin, scope: name, error })
-      })
+      }), jobFailures(report, jobs))
     },
-    async reportError(report, options = {}) {
-      const ctx = baseContext(runtime, 'api')
-      await recordError(options.hooks === false ? Object.create(ctx, { hooks: { value: noopHooks } }) as ServiceContext : ctx, report)
+    async reportError(error, options = {}) {
+      try {
+        const ctx = baseContext(runtime, 'api')
+        await recordError(options.hooks === false ? Object.create(ctx, { hooks: { value: noopHooks } }) as ServiceContext : ctx, error)
+      } catch (failure) {
+        console.error('[errors] could not record an error', failure)
+      }
     },
     hooks: {
       // Hooks run after the change committed: a failure (including plugins that cannot load) is logged and never

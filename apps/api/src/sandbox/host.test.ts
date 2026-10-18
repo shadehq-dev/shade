@@ -1,7 +1,8 @@
-import { noopHooks } from '@shadecms/shade/core'
+import { noopHooks, recordError } from '@shadecms/shade/core'
 import * as tables from '@shadecms/shade/tables'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadecms/shade/db/testing'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { sandboxCrashes } from '../bootstrap/capture'
 import { configOf, overLimit, sandboxEnv, SandboxHost, slowReloadWarning, type ProcessUsage } from './host'
 
 /*
@@ -71,7 +72,11 @@ describe.skipIf(!TEST_DATABASE_URL)('the sandbox', () => {
       sampler: pid => usage.get(pid) ?? null,
       // Rounds are run by hand below.
       watchIntervalMs: 3_600_000,
-      onLimit: (plugin, reason) => void stopped.push([plugin, reason])
+      onLimit: (plugin, reason) => void stopped.push([plugin, reason]),
+      // What the runtime does with a crash (decision 0054): the error log, here the test database's.
+      onCrash: sandboxCrashes(async (report) => {
+        await recordError({ db: test.db, hooks: noopHooks, actor: null, via: 'api' } as never, report)
+      })
     })
     await host.sync([{ name: 'counter', code: CODE }])
   }, 60_000)
@@ -151,6 +156,16 @@ describe.skipIf(!TEST_DATABASE_URL)('the sandbox', () => {
     expect(stopped).toEqual([['busy', 'it used 100% CPU for a minute (the limit is 50%)']])
     expect((await host.route('busy', { method: 'GET', path: '/count', query: {}, headers: {}, actor: null })).status).toBe(503)
     expect((await call('/count')).status).toBe(200)
+  })
+
+  it('records a plugin process that stops by itself in the error log as source sandbox (decision 0054)', async () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {})
+    process.kill(host.pids.counter!)
+    await vi.waitFor(async () => expect(await test.db.select().from(tables.errorLog)).toMatchObject([{ source: 'sandbox', plugin: 'counter', name: 'SandboxCrash' }]), { timeout: 10_000 })
+    expect(host.plugins).toEqual([])
+    // The watchdog's stop of `busy` above was no crash: it is not in the log.
+    expect((await test.db.select().from(tables.errorLog)).map(row => row.plugin)).toEqual(['counter'])
+    quiet.mockRestore()
   })
 
   it('stops the plugin when it is no longer on', async () => {

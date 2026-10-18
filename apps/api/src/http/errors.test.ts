@@ -21,9 +21,9 @@ describe.skipIf(!TEST_DATABASE_URL)('the error log over HTTP (decision 0054)', (
   })
 
   /** The real app on the test database, with two routes that fail the way a bug and a refusal do. */
-  function app() {
+  function app(overrides: Record<string, unknown> = {}) {
     const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32) }))
-    Object.assign(runtime, { db: test.db, siteOrigin: async () => SITE, plugins: async () => ({ plugins: [], routes: new Map(), hooks: { run: async () => {} }, jobs: [] }) })
+    Object.assign(runtime, { db: test.db, siteOrigin: async () => SITE, plugins: async () => ({ plugins: [], routes: new Map(), hooks: { run: async () => {} }, jobs: [] }), ...overrides })
     const app = createApp(runtime)
     app.post('/test/boom', async (c) => {
       await c.req.json()
@@ -51,8 +51,12 @@ describe.skipIf(!TEST_DATABASE_URL)('the error log over HTTP (decision 0054)', (
     })
     expect(res.status).toBe(500)
     expect(await res.json()).toEqual({ error: { code: 'INTERNAL', message: 'Internal server error' } })
-    const rows = await test.db.select().from(tables.errorLog)
-    expect(rows).toMatchObject([{ source: 'api', name: 'Error', message: 'Saving failed', method: 'POST', path: '/test/boom', requestId: expect.any(String), count: 1 }])
+    // Recorded after the answer (not waited for).
+    const rows = await vi.waitFor(async () => {
+      const found = await test.db.select().from(tables.errorLog)
+      expect(found).toMatchObject([{ source: 'api', name: 'Error', message: 'Saving failed', method: 'POST', path: '/test/boom', requestId: expect.any(String), count: 1 }])
+      return found
+    })
     const stored = JSON.stringify(rows)
     for (const secret of ['ann@example.org', 'geheim-wachtwoord', 'session_token', '203.0.113.31']) expect(stored).not.toContain(secret)
   })
@@ -61,8 +65,24 @@ describe.skipIf(!TEST_DATABASE_URL)('the error log over HTTP (decision 0054)', (
     const res = await app().request('/test/refuse', { method: 'POST' })
     expect(res.status).toBe(403)
     await app().request('/test/refuse', { method: 'POST' })
-    expect(await test.db.select().from(tables.permissionRefusals)).toMatchObject([{ actorId: '22222222-2222-4222-8222-222222222222', count: 2, lastAction: 'settings.update' }])
+    await vi.waitFor(async () => expect(await test.db.select().from(tables.permissionRefusals)).toMatchObject([{ actorId: '22222222-2222-4222-8222-222222222222', count: 2, lastAction: 'settings.update' }]))
     expect(await test.db.select().from(tables.errorLog)).toEqual([])
+  })
+
+  it('answers a 500 and a refusal at once, without waiting for the error log', async () => {
+    let calls = 0
+    const hung = app({ reportError: () => {
+      calls++
+      return new Promise<void>(() => {})
+    }, db: { insert: () => {
+      calls++
+      return { values: () => ({ onConflictDoUpdate: () => new Promise(() => {}) }) }
+    } } })
+    const started = Date.now()
+    expect((await hung.request('/test/boom', { method: 'POST', body: '{}', headers: { 'content-type': 'application/json' } })).status).toBe(500)
+    expect((await hung.request('/test/refuse', { method: 'POST' })).status).toBe(403)
+    expect(Date.now() - started).toBeLessThan(2_000)
+    expect(calls).toBe(2)
   })
 
   it('takes a site error from the site\'s origin only, and keeps the page\'s path only', async () => {

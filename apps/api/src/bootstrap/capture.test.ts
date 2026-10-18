@@ -1,0 +1,101 @@
+import { createHookRunner, type HookHandlers } from '@shadecms/shade/core'
+import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadecms/shade/db/testing'
+import type { BackgroundJob } from '@shadecms/shade/plugins'
+import * as tables from '@shadecms/shade/tables'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { loadConfig } from '../config'
+import { baseContext } from '../http/context'
+import { hookFailures, onUnhandledRejection, sandboxCrashes } from './capture'
+import { createRuntime, type Runtime } from './runtime'
+
+/*
+ * The capture points of the API process (decision 0054), each on a real runtime whose error log is a test database:
+ * what fails ends up in the log with its source, and a failing forwarder never feeds itself.
+ */
+describe.skipIf(!TEST_DATABASE_URL)('where the API catches what fails (decision 0054)', () => {
+  let test: TestDatabase
+  let runtime: Runtime
+  beforeEach(async () => {
+    test = await createTestDatabase()
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    // Nothing listens on port 1: the runtime's own pool is never used, its error log is the test database.
+    runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32) }))
+    Object.assign(runtime, { db: test.db })
+  })
+  afterEach(async () => {
+    await runtime.close()
+    vi.restoreAllMocks()
+    await test.drop()
+  })
+
+  /** The runtime with these plugins loaded: their hooks run through the runtime's hook runner and its `onError`. */
+  function withPlugins(plugins: { name: string, hooks?: HookHandlers }[], jobs: BackgroundJob[] = []) {
+    const hooks = createHookRunner(plugins, hookFailures(report => runtime.reportError(report)))
+    Object.assign(runtime, { plugins: async () => ({ plugins: [], routes: new Map(), hooks, jobs }) })
+  }
+  const logged = () => test.db.select().from(tables.errorLog)
+
+  it('records a plugin hook that throws as source hook, with the plugin and the hook', async () => {
+    withPlugins([{ name: 'shop', hooks: { onPublish: async () => {
+      throw new Error('The shop could not rebuild its feed')
+    } } }])
+    await runtime.hooks.run(baseContext(runtime, 'admin'), 'onPublish', { page: {}, version: {} } as never)
+    await vi.waitFor(async () => expect(await logged()).toMatchObject([{ source: 'hook', plugin: 'shop', scope: 'onPublish', message: 'The shop could not rebuild its feed', count: 1 }]))
+  })
+
+  it('records nothing for an onErrorReported handler that throws, so a broken forwarder never reports itself', async () => {
+    const forwarded: string[] = []
+    withPlugins([{ name: 'forwarder', hooks: { onErrorReported: async (_ctx, { group }) => {
+      forwarded.push(group.message)
+      throw new Error('GlitchTip is down')
+    } } }])
+    await runtime.reportError({ source: 'api', error: new Error('Saving failed') })
+    await vi.waitFor(() => expect(console.error).toHaveBeenCalledWith('[plugins] forwarder hook onErrorReported failed', expect.any(Error)))
+    // Give a loop the time it would need, then: still the one error, heard once.
+    await new Promise(resolve => setTimeout(resolve, 200))
+    expect(await logged()).toMatchObject([{ source: 'api', message: 'Saving failed', count: 1 }])
+    expect(forwarded).toEqual(['Saving failed'])
+  })
+
+  it('records a job that throws as source job, with its plugin', async () => {
+    let runs = 0
+    withPlugins([], [{ name: 'shop.sync', plugin: 'shop', intervalMs: 20, run: async () => {
+      runs++
+      throw new Error('The stock sync failed')
+    } }])
+    await runtime.startJobs()
+    await vi.waitFor(async () => expect(await logged()).toMatchObject([{ source: 'job', plugin: 'shop', scope: 'shop.sync', message: 'The stock sync failed' }]), { timeout: 5_000 })
+    expect(runs).toBeGreaterThan(0)
+    expect(console.error).toHaveBeenCalledWith('[plugins] job shop.sync failed', expect.any(Error))
+  })
+
+  it('records an uploaded plugin\'s process that stopped by itself as source sandbox', async () => {
+    // The sandbox calls this when a plugin's process exits on its own (sandbox/host.test.ts stops one for real).
+    sandboxCrashes(report => runtime.reportError(report))('counter', 3)
+    await vi.waitFor(async () => expect(await logged()).toMatchObject([{ source: 'sandbox', plugin: 'counter', name: 'SandboxCrash', message: 'The uploaded counter plugin stopped (exit code 3)' }]))
+  })
+
+  it('records an unhandled rejection, then stops the process with exit code 1', async () => {
+    const order: string[] = []
+    const exit = vi.fn(() => void order.push('exit'))
+    await onUnhandledRejection(new Error('Nobody waited for this'), async (report) => {
+      await runtime.reportError(report)
+      order.push('recorded')
+    }, { exit })
+    expect(order).toEqual(['recorded', 'exit'])
+    expect(exit).toHaveBeenCalledWith(1)
+    expect(await logged()).toMatchObject([{ source: 'api', scope: 'unhandled rejection', message: 'Nobody waited for this' }])
+  })
+
+  it('stops the process even when the error log does not answer, after a short wait', async () => {
+    const exit = vi.fn()
+    const started = Date.now()
+    await onUnhandledRejection('a plain string', () => new Promise(() => {}), { exit, waitMs: 50 })
+    expect(exit).toHaveBeenCalledWith(1)
+    expect(Date.now() - started).toBeLessThan(1_000)
+    // A report that fails is no reason to keep running either.
+    const failing = vi.fn()
+    await onUnhandledRejection('again', () => Promise.reject(new Error('database gone')), { exit: failing, waitMs: 50 })
+    expect(failing).toHaveBeenCalledWith(1)
+  })
+})

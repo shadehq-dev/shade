@@ -20,13 +20,14 @@ export const ERROR_STATUS: Record<ErrorCode, ContentfulStatusCode> = {
  * malformed JSON) keeps its status; anything else is logged with the request id, recorded in the error log (decision
  * 0054: the request's id, method and path, never its query string, body, headers or address) and answered with a
  * generic 500 — never a stack trace. A permission refusal (`assertCan`) is counted for the actor, for the surge alert.
+ * Neither is waited for (both never throw): a slow or broken database must not hold up the answer.
  */
-export const onError: ErrorHandler<AppEnv> = async (error, c) => {
+export const onError: ErrorHandler<AppEnv> = (error, c) => {
   const runtime = c.get('runtime') as AppEnv['Variables']['runtime'] | undefined
   if (isShadeError(error)) {
     const action = refusedAction(error)
     const actor = (c.get('ctx') as ServiceContext | undefined)?.actor
-    if (action && actor && runtime) await countPermissionRefusal(runtime.db, actor, action)
+    if (action && actor && runtime) void countPermissionRefusal(runtime.db, actor, action)
     const body: ApiErrorBody = {
       error: { code: error.code, message: error.message, ...(error.issues ? { issues: error.issues } : {}) }
     }
@@ -34,6 +35,6 @@ export const onError: ErrorHandler<AppEnv> = async (error, c) => {
   }
   if (error instanceof HTTPException) return error.getResponse()
   console.error(`[${c.var.requestId ?? '-'}] ${c.req.method} ${c.req.path}`, error)
-  await runtime?.reportError({ source: 'api', error, request: { id: c.var.requestId ?? null, method: c.req.method, path: c.req.path } })
+  void runtime?.reportError({ source: 'api', error, request: { id: c.var.requestId ?? null, method: c.req.method, path: c.req.path } })
   return c.json({ error: { code: 'INTERNAL', message: 'Internal server error' } }, 500)
 }

@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { eq } from 'drizzle-orm'
 import sharp from 'sharp'
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as z from 'zod'
 import { CORE_ACTIONS } from '../../../../platform/actions'
 import type { ServiceContext } from '../../../../platform/context'
@@ -23,7 +23,7 @@ import { createUser } from '../../../users/server/users'
 import type { User } from '../../../users/shared/auth'
 import { createDraftEntryTool, getEntryTool, listCollectionsTool, listEntriesTool, updateDraftEntryTool } from './collection-tools'
 import { handleMcpHttpRequest } from './http'
-import { createMcpServer } from './server'
+import { createMcpServer, type McpServerOptions } from './server'
 import { defineTool, type McpToolSpec } from './spec'
 import {
   addBlockTool,
@@ -403,16 +403,18 @@ describe.skipIf(!TEST_DATABASE_URL)('MCP tools (runtime)', () => {
     let server: Server
     let url: string
     let contextFactory: () => ServiceContext
+    let options: McpServerOptions
     let nextId = 1
 
     beforeEach(async () => {
       contextFactory = mcp
+      options = {}
       // What the admin route does: parse the body, then hand the Node request and response to the MCP handler.
       server = createServer((req, res) => {
         let raw = ''
         req.on('data', (chunk: Buffer) => (raw += chunk.toString()))
         req.on('end', () => {
-          void handleMcpHttpRequest(req, res, raw ? JSON.parse(raw) : undefined, () => contextFactory())
+          void handleMcpHttpRequest(req, res, raw ? JSON.parse(raw) : undefined, () => contextFactory(), options)
         })
       })
       await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
@@ -473,12 +475,34 @@ describe.skipIf(!TEST_DATABASE_URL)('MCP tools (runtime)', () => {
       const denied = await callTool('update_draft_entry', { collection: 'footer', id: '1', data: {}, baseVersionId: null })
       expect(denied.isError).toBe(true)
       expect(denied.content[0]!.text).toMatch(/^FORBIDDEN: .*collections\.footer\.update/)
+      // Counted for the ai user, like a refusal over the API (decision 0054), and not an error for the log.
+      await vi.waitFor(async () => expect(await test.db.select().from(tables.permissionRefusals)).toMatchObject([{ actorId: ai.id, count: 1, lastAction: 'collections.footer.update' }]))
 
       const page = await pageWithBlocks()
       const invalid = await callTool('add_block', { pageId: page.id, type: 'hero', props: { headline: 42 }, position: { parentId: null, index: 0 } })
       expect(invalid.isError).toBe(true)
       expect(invalid.content[0]!.text).toMatch(/^VALIDATION: /)
       expect((await getPage(admin(), page.id)).draft!.id).toBe(page.latestVersionId)
+      expect(await test.db.select().from(tables.errorLog)).toEqual([])
+    })
+
+    it('records a tool that fails inside in the error log, and tells the model only "Internal error"', async () => {
+      const failing = vi.spyOn(console, 'error').mockImplementation(() => {})
+      options = { tools: [...MCP_TOOLS, defineTool({
+        name: 'explode',
+        description: 'test',
+        action: 'site.read',
+        readOnly: true,
+        input: z.object({}),
+        handler: async () => {
+          throw new TypeError('Cannot read properties of undefined (reading "blocks")')
+        }
+      }) as McpToolSpec] }
+      const result = await callTool('explode')
+      expect(result).toMatchObject({ isError: true, content: [{ text: 'Internal error' }] })
+      await vi.waitFor(async () => expect(await test.db.select().from(tables.errorLog)).toMatchObject([{ source: 'api', scope: 'mcp:explode', name: 'TypeError', message: 'Cannot read properties of undefined (reading "blocks")' }]))
+      expect(await test.db.select().from(tables.permissionRefusals)).toEqual([])
+      failing.mockRestore()
     })
   })
 })
