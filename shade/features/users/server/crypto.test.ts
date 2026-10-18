@@ -30,6 +30,7 @@ describe('hashPassword / verifyPassword', () => {
     'scrypt$N=1000,r=8,p=1$c2FsdHNhbHRzYWx0c2FsdA==$aGFzaA==', // N not a power of two
     'scrypt$N=1073741824,r=8,p=1$c2FsdHNhbHRzYWx0c2FsdA==$aGFzaA==', // memory bomb
     'scrypt$N=1024,r=0,p=1$c2FsdHNhbHRzYWx0c2FsdA==$aGFzaA==',
+    'scrypt$N=131072,r=1,p=1$c2FsdHNhbHRzYWx0c2FsdA==$aGFzaA==', // parameters scrypt refuses (N too large for r)
     'scrypt$N=1024,r=8,p=1$!!!$aGFzaA==',
     'scrypt$N=1024,r=8,p=1$c2FsdHNhbHRzYWx0c2FsdA==$'
   ])('returns false for malformed hash %j', async (hash) => {

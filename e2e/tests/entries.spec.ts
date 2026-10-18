@@ -44,6 +44,46 @@ test('publishes when Publish is clicked while the save is still on its way', asy
   expect(footer.meta.publishedVersionId).toBe(footer.meta.latestVersionId)
 })
 
+test('keeps the footer title in view next to the "Unpublished changes" badge, wide and narrow', async ({ page }) => {
+  // Published, then changed again: the badge reads "Unpublished changes", its longest text.
+  type Footer = { id: string, data: Record<string, unknown>, meta: { latestVersionId: string | null } }
+  const read = async () => await (await page.request.get('/api/collections/footer/singleton')).json() as Footer
+  const save = async (copyright: string) => {
+    const footer = await read()
+    expect((await page.request.put(`/api/collections/footer/${footer.id}`, { data: { data: { ...footer.data, copyright }, baseVersionId: footer.meta.latestVersionId } })).ok()).toBe(true)
+    return footer.id
+  }
+  const id = await save(`© {year} Werkplaats ${Date.now()}`)
+  expect((await page.request.post(`/api/collections/footer/${id}/publish`)).ok()).toBe(true)
+  await save(`© {year} Werkplaats later ${Date.now()}`)
+
+  // The footer shares the screen with its preview: at 1280 px its editor is under 500 px wide. At 390 px, a phone.
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto('/collections/footer/singleton')
+    const editor = page.locator('[id$="-panel-entry-footer-singleton"]')
+    const badge = editor.getByText('Unpublished changes', { exact: true })
+    await expect(badge).toBeVisible()
+    const title = editor.getByRole('heading', { name: 'Footer' })
+    await expect(title).toBeVisible()
+    const titleBox = (await title.boundingBox())!
+    // The whole word, not squeezed to nothing.
+    expect(titleBox.width).toBeGreaterThanOrEqual(await title.evaluate(element => element.scrollWidth))
+    expect(titleBox.width).toBeGreaterThan(20)
+    // Nothing on top of the title, the badge or each other.
+    const boxes = [titleBox, (await badge.boundingBox())!]
+    for (const name of ['Collapse sidebar', 'Expand sidebar', 'Save draft', 'Publish']) {
+      const button = editor.getByRole('button', { name, exact: true })
+      if (await button.isVisible()) boxes.push((await button.boundingBox())!)
+    }
+    const overlap = (a: typeof titleBox, b: typeof titleBox) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+    for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) expect(overlap(a, b)).toBe(false)
+    // Everything fits the screen: no horizontal scrolling.
+    expect(await page.locator('html').evaluate(element => element.scrollWidth)).toBeLessThanOrEqual(width)
+  }
+  await page.setViewportSize({ width: 1280, height: 720 })
+})
+
 test('keeps what is typed while the save is on its way', async ({ page }) => {
   // A post, not the footer: an unpublished change to the footer would show in the next tests.
   const stamp = Date.now()

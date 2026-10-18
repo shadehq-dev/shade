@@ -20,10 +20,44 @@ const SALT_LENGTH = 16
  */
 const MAX = { N: 2 ** 20, r: 32, p: 16, keyLength: 128 } as const
 
+/**
+ * How many passwords are hashed at once in this process. Each hash takes about 128 MiB (128·N·r bytes); a burst of
+ * sign-ins without a limit makes the allocation fail ("Deriving bits failed") instead of waiting its turn. The API
+ * sets it from PASSWORD_HASH_CONCURRENCY at start (`limitPasswordHashing`); the rest wait in line, first come first.
+ */
+export const DEFAULT_PASSWORD_HASH_CONCURRENCY = 2
+let hashLimit = DEFAULT_PASSWORD_HASH_CONCURRENCY
+let hashing = 0
+const waiting: (() => void)[] = []
+
+/** Sets how many passwords may be hashed at once (at least 1). Those waiting start when a place frees up. */
+export function limitPasswordHashing(concurrency: number): void {
+  if (!Number.isInteger(concurrency) || concurrency < 1) throw new Error('The password hashing limit must be a whole number of at least 1')
+  hashLimit = concurrency
+  while (hashing < hashLimit && waiting.length) {
+    hashing++
+    waiting.shift()!()
+  }
+}
+
+async function inTurn<T>(task: () => Promise<T>): Promise<T> {
+  if (hashing < hashLimit) hashing++
+  else await new Promise<void>(resolve => waiting.push(resolve))
+  try {
+    return await task()
+  } finally {
+    // A place that frees up goes straight to the next in line (so a newcomer cannot take it in between), unless the
+    // limit was lowered meanwhile.
+    const next = hashing <= hashLimit ? waiting.shift() : undefined
+    if (next) next()
+    else hashing--
+  }
+}
+
 function scrypt(password: string, salt: Buffer, keyLength: number, options: ScryptOptions): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
+  return inTurn(() => new Promise((resolve, reject) => {
     scryptCallback(password, salt, keyLength, options, (error, key) => (error ? reject(error) : resolve(key)))
-  })
+  }))
 }
 
 /** scrypt needs 128·N·r bytes; Node's default `maxmem` (32 MiB) is below that for N=2^17. */
@@ -45,7 +79,10 @@ const HASH_PATTERN = /^scrypt\$N=(\d+),r=(\d+),p=(\d+)\$([A-Za-z0-9+/]+=*)\$([A-
 /**
  * Checks `password` against a hash produced by `hashPassword`.
  * Parses the parameters from the stored string, recomputes, compares in constant time.
- * Returns false (never throws) for malformed hashes.
+ * Returns false for a wrong password and for malformed hashes, including parameters scrypt refuses. Anything else
+ * that goes wrong (the memory for the hash could not be allocated, say) is thrown, not reported as a wrong password:
+ * a sign-in then fails as a server error (recorded in the error log, decision 0054) instead of telling an editor
+ * their correct password is wrong.
  */
 export async function verifyPassword(password: string, hash: string): Promise<boolean> {
   const match = HASH_PATTERN.exec(hash)
@@ -56,12 +93,14 @@ export async function verifyPassword(password: string, hash: string): Promise<bo
   const powerOfTwo = N > 1 && (N & (N - 1)) === 0
   if (!powerOfTwo || N > MAX.N || r < 1 || r > MAX.r || p < 1 || p > MAX.p) return false
   if (salt.length === 0 || expected.length === 0 || expected.length > MAX.keyLength) return false
+  let actual: Buffer
   try {
-    const actual = await scrypt(password, salt, expected.length, { N, r, p, maxmem: maxmem(N, r) })
-    return timingSafeEqual(actual, expected)
-  } catch {
-    return false
+    actual = await scrypt(password, salt, expected.length, { N, r, p, maxmem: maxmem(N, r) })
+  } catch (error) {
+    if ((error as { code?: string }).code === 'ERR_CRYPTO_INVALID_SCRYPT_PARAMS') return false
+    throw error
   }
+  return timingSafeEqual(actual, expected)
 }
 
 /**

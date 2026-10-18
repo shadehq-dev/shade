@@ -294,8 +294,15 @@ const moreActions = computed<DropdownMenuItem[]>(() => [
 ])
 
 const [DefineStatus, ReuseStatus] = createReusableTemplate()
-/** From md the navbar has room for the language and the status; narrower, they get a row of their own. */
-const wide = useMediaQuery('(min-width: 768px)')
+/**
+ * The language and the status go in the navbar when the editor itself is wide enough (896 px), otherwise in a row of
+ * their own: measured on the editor, not the window, since the navigation and the footer share the screen with their
+ * preview (at 1280 px the footer's editor is under 500 px wide). The title keeps its room this way; the buttons' labels
+ * give way below 576 px of editor (container query `@xl` on the header).
+ */
+const header = useTemplateRef<HTMLElement>('header')
+const { width: headerWidth } = useElementSize(header)
+const wide = computed(() => headerWidth.value >= 896)
 </script>
 
 <template>
@@ -333,62 +340,64 @@ const wide = useMediaQuery('(min-width: 768px)')
   </DefineStatus>
   <UDashboardPanel :id="`entry-${collection?.slug}-${id}`">
     <template #header>
-      <UDashboardNavbar :title="title">
-        <template #leading>
-          <UButton
-            v-if="!collection?.singleton"
-            icon="i-lucide-arrow-left"
-            color="neutral"
-            variant="ghost"
-            :to="`/collections/${collection?.slug}`"
-            :aria-label="t('common.actions.back')"
-          />
-          <UDashboardSidebarCollapse v-else />
-        </template>
-        <template #right>
-          <ReuseStatus v-if="wide" />
-          <UButton
-            color="neutral"
-            variant="outline"
-            icon="i-lucide-save"
-            :label="drafts ? t('entries.edit.saveDraft') : t('common.actions.save')"
-            :aria-label="drafts ? t('entries.edit.saveDraft') : t('common.actions.save')"
-            :ui="{ label: 'hidden sm:inline', leadingIcon: 'sm:hidden' }"
-            :loading="saving"
-            :disabled="!dirty || !verb(isNew ? 'create' : 'update')"
-            @click="save"
-          />
-          <PublishSchedule v-if="drafts && !isNew && entry && verb('publish')" :target="{ type: 'entry', collection: slug, id: entry.id }" />
-          <ReleaseAdd v-if="drafts && !isNew && entry && can('releases.manage')" :id="entry.id" :collection="slug" />
-          <UButton
-            v-if="drafts && verb('publish')"
-            :label="t('entries.actions.publish')"
-            :aria-label="t('entries.actions.publish')"
-            :ui="{ label: 'hidden sm:inline' }"
-            icon="i-lucide-upload"
-            :disabled="isNew && !dirty"
-            @click="publish"
-          />
-          <!-- Writers who may not publish submit for review instead (decision 0037). -->
-          <ReviewSubmit
-            v-else-if="drafts && !isNew && entry && verb('update')"
-            :id="entry.id"
-            :collection="slug"
-            :save="saveFirst"
-          />
-          <UDropdownMenu v-if="moreActions.length" :items="moreActions" :content="{ align: 'end' }">
+      <div ref="header" class="@container">
+        <UDashboardNavbar :title="title">
+          <template #leading>
             <UButton
-              icon="i-lucide-ellipsis-vertical"
+              v-if="!collection?.singleton"
+              icon="i-lucide-arrow-left"
               color="neutral"
               variant="ghost"
-              :aria-label="t('common.actions.moreActions')"
+              :to="`/collections/${collection?.slug}`"
+              :aria-label="t('common.actions.back')"
             />
-          </UDropdownMenu>
-        </template>
-      </UDashboardNavbar>
-      <UDashboardToolbar v-if="!wide">
-        <ReuseStatus />
-      </UDashboardToolbar>
+            <UDashboardSidebarCollapse v-else />
+          </template>
+          <template #right>
+            <ReuseStatus v-if="wide" />
+            <UButton
+              color="neutral"
+              variant="outline"
+              icon="i-lucide-save"
+              :label="drafts ? t('entries.edit.saveDraft') : t('common.actions.save')"
+              :aria-label="drafts ? t('entries.edit.saveDraft') : t('common.actions.save')"
+              :ui="{ label: 'hidden @xl:inline', leadingIcon: '@xl:hidden' }"
+              :loading="saving"
+              :disabled="!dirty || !verb(isNew ? 'create' : 'update')"
+              @click="save"
+            />
+            <PublishSchedule v-if="drafts && !isNew && entry && verb('publish')" :target="{ type: 'entry', collection: slug, id: entry.id }" />
+            <ReleaseAdd v-if="drafts && !isNew && entry && can('releases.manage')" :id="entry.id" :collection="slug" />
+            <UButton
+              v-if="drafts && verb('publish')"
+              :label="t('entries.actions.publish')"
+              :aria-label="t('entries.actions.publish')"
+              :ui="{ label: 'hidden @xl:inline' }"
+              icon="i-lucide-upload"
+              :disabled="isNew && !dirty"
+              @click="publish"
+            />
+            <!-- Writers who may not publish submit for review instead (decision 0037). -->
+            <ReviewSubmit
+              v-else-if="drafts && !isNew && entry && verb('update')"
+              :id="entry.id"
+              :collection="slug"
+              :save="saveFirst"
+            />
+            <UDropdownMenu v-if="moreActions.length" :items="moreActions" :content="{ align: 'end' }">
+              <UButton
+                icon="i-lucide-ellipsis-vertical"
+                color="neutral"
+                variant="ghost"
+                :aria-label="t('common.actions.moreActions')"
+              />
+            </UDropdownMenu>
+          </template>
+        </UDashboardNavbar>
+        <UDashboardToolbar v-if="!wide">
+          <ReuseStatus />
+        </UDashboardToolbar>
+      </div>
     </template>
 
     <template #body>

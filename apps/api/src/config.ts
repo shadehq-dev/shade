@@ -26,6 +26,11 @@ const Env = z.object({
   DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
   /** Signs sessions and preview tokens. Long, random, stable. */
   APP_SECRET: z.string().min(32, 'APP_SECRET must be at least 32 characters'),
+  /**
+   * How many passwords this process hashes at once (sign-ins, password changes); the rest wait their turn. Each takes
+   * about 128 MiB: without a limit a burst of sign-ins runs out of memory and they fail.
+   */
+  PASSWORD_HASH_CONCURRENCY: z.coerce.number().int().min(1).max(16).default(2),
 
   /** Public URL of the admin and API, without trailing slash. */
   PUBLIC_URL: z.url().default('http://localhost:3000'),

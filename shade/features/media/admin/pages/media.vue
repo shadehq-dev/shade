@@ -94,8 +94,12 @@ const detailOpen = computed({
   }
 })
 
+/**
+ * A save, crop or replacement came back: the list shows the new version, and so does the panel while it still shows
+ * this item. An answer that arrives after the panel was closed (or another item opened) leaves the panel as it is.
+ */
 function onUpdated(media: Media) {
-  selected.value = media
+  if (selected.value?.id === media.id) selected.value = media
   remember([media])
   data.value = { ...data.value, items: data.value.items.map(item => (item.id === media.id ? media : item)) }
 }
