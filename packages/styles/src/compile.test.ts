@@ -4,7 +4,7 @@ import type { StyleSheet } from './model'
 import { classSelector, cssIdentifier } from './serialize'
 import { siteStyles, withDeclarations } from './test-helpers'
 import { validateStyles } from './validate'
-import { hex, keyword, px, rem } from './values'
+import { hex, keyword, px, ref, rem } from './values'
 
 function css(styles: unknown, options = {}): string {
   const result = compileStyles(styles, options)
@@ -112,11 +112,57 @@ describe('compileStyles', () => {
   it('escapes a class id that starts with a digit', () => {
     expect(cssIdentifier('2col')).toBe('\\32 col')
     expect(cssIdentifier('-1x')).toBe('-\\31 x')
-    expect(cssIdentifier('-')).toBe('\\-')
+    expect(cssIdentifier('-')).toBe('\\2d ')
     expect(cssIdentifier('--wide')).toBe('--wide')
     const styles = siteStyles()
     styles.classes.push({ id: '2col', name: 'Two columns', rules: [{ declarations: { display: keyword('grid') } }] })
     expect(css(styles)).toContain(`${classSelector('2col')}{display:grid}`)
+  })
+
+  it('compiles every edge class id the validator takes, each escaped only as cssProblem accepts', () => {
+    const selectors = { '-': '.\\2d ', '1a': '.\\31 a', '-1': '.-\\31 ', '--x': '.--x', '_': '._', '-_': '.-_', '9': '.\\39 ' }
+    const styles = siteStyles()
+    for (const id of Object.keys(selectors)) styles.classes.push({ id, name: id, rules: [{ declarations: { display: keyword('grid') } }, { state: 'hover', pseudo: 'before', declarations: { color: hex('#000') } }] })
+    expect(validateStyles(styles).ok).toBe(true)
+    const output = css(styles)
+    for (const [id, selector] of Object.entries(selectors)) {
+      expect(classSelector(id)).toBe(selector)
+      expect(output).toContain(`${selector}{display:grid}`)
+      expect(output).toContain(`${selector}:where(:hover)::before{color:#000}`)
+    }
+    expect(cssProblem(output)).toBeNull()
+    // A lone dash, or a digit (after a dash or not), unescaped is not an identifier, so the last check refuses it.
+    for (const head of ['.-', '.-1', '.1a', '.\\-']) expect(cssProblem(`${head}{display:grid}`), head).not.toBeNull()
+  })
+
+  it('writes an alias of a variable that changes with the mode in every data-shade-mode block', () => {
+    const styles = siteStyles()
+    // `accent` (one mode) refers to `brand` (light and dark), `ring` to `accent`, `glow` (a shadow) to `ring`;
+    // declared only on :root they would keep the root's brand inside [data-shade-mode=dark].
+    styles.variables[1]!.variables.push(
+      { name: 'accent', type: 'color', values: { light: ref('brand') } },
+      { name: 'ring', type: 'color', values: { light: ref('accent') } },
+      { name: 'glow', type: 'shadow', values: { light: { kind: 'shadow', layers: [{ x: px(0), y: px(0), blur: px(4), color: ref('ring') }] } } },
+      { name: 'plain', type: 'color', values: { light: ref('gray-50') } }
+    )
+    const output = css(styles)
+    for (const mode of ['light', 'dark']) {
+      const block = new RegExp(String.raw`\[data-shade-mode=${mode}\]\{([^}]*)\}`).exec(output)![1]!
+      expect(block, mode).toContain('--accent:var(--brand)')
+      expect(block, mode).toContain('--ring:var(--accent)')
+      expect(block, mode).toContain('--glow:0px 0px 4px var(--ring)')
+      // `gray-50` is the same in every mode, so an alias of it needs no redeclaring.
+      expect(block, mode).not.toContain('--plain:')
+    }
+    expect(output).toContain('[data-shade-mode=dark]{--brand:#60a5fa;--surface:var(--gray-900);--text:var(--gray-50);--accent:var(--brand);--ring:var(--accent);--glow:0px 0px 4px var(--ring)}')
+    // prefers-color-scheme changes the values on :root itself, where the aliases are declared, so it needs none.
+    expect(output).toContain('@media (prefers-color-scheme:dark){:root:not([data-shade-mode]){--brand:#60a5fa;--surface:var(--gray-900);--text:var(--gray-50)}}')
+    expect(cssProblem(output)).toBeNull()
+  })
+
+  it('writes no data-shade-mode block for an alias when no variable changes with the mode', () => {
+    const styles: StyleSheet = { version: 1, base: 'mobile-first', breakpoints: [], classes: [], variables: [{ id: 'one', modes: ['light'], variables: [{ name: 'a', type: 'color', values: { light: hex('#000') } }, { name: 'b', type: 'color', values: { light: ref('a') } }] }] }
+    expect(css(styles)).toBe(':root{--a:#000;--b:var(--a)}')
   })
 
   it('resolves media images when compiling, and warns about one that is gone', () => {
@@ -197,7 +243,17 @@ describe('cssProblem: the last check on the output', () => {
       'a nested at-rule': '@media (max-width:1px){@media (max-width:2px){.a{color:red}}}',
       'a container query on a name it never writes': '@container x (min-width:1px){.a{color:red}}',
       'a block inside a rule': '.a{color:red;.b{color:red}}',
-      'text after the last block': '.a{color:red}x'
+      'text after the last block': '.a{color:red}x',
+      'a class under shade-': '.shade-consent{display:none}',
+      'a class under shade-, in another case': '.SHADE-consent{display:none}',
+      'a class under site-, with a state and a pseudo-element': '.Site-header:where(:hover)::before{display:none}',
+      'a custom property under shade-': ':root{--shade-accent:#000}',
+      'a custom property under shade- in a mode': '[data-shade-mode=dark]{--brand:#000;--shade-accent:#000}',
+      'a rule reading a reserved custom property': '.a{color:var(--shade-accent)}',
+      'a variable reading a reserved custom property, in another case': ':root{--a:var(--SHADE-accent)}',
+      '!important': '.a{color:red!important}',
+      '! important with a space': '.a{color:red ! important}',
+      '!important on a custom property': ':root{--a:#000 !IMPORTANT}'
     }
     for (const [what, sample] of Object.entries(bad)) expect(cssProblem(sample), what).not.toBeNull()
   })
@@ -210,6 +266,9 @@ describe('cssProblem: the last check on the output', () => {
     expect(output).toContain('@container c-card-grid (min-width:480px) and (max-width:900px){')
     expect(cssProblem(output)).toBeNull()
     expect(cssProblem('.a{background-image:url("/a;b.webp")}')).toBeNull()
+    // Reserved prefixes count only at the start: a class or variable that holds one further on passes, as does a ! in an address.
+    expect(cssProblem('.my-shade-x{color:#000}.x--shade-y{color:#000}.--site-z{color:#000}:root{--my-shade-x:#000;--a:var(--my-shade-x)}')).toBeNull()
+    expect(cssProblem('.a{background-image:url("/a!b.webp")}')).toBeNull()
   })
 })
 

@@ -78,13 +78,18 @@ tree, keyed by class and node id. Node ids are unique within one tree only (its 
    - **Modes:** each collection's default mode on `:root`; the other modes' own values under
      `prefers-color-scheme` when no mode is picked; and under `[data-shade-mode=…]` every value that differs between
      a collection's modes, the default mode's included. So `data-shade-mode` works on `<html>` and on any element
-     inside another mode (the editor previewing one section in light inside a dark page).
+     inside another mode (the editor previewing one section in light inside a dark page). A custom property holding
+     `var()` is resolved on the element that declares it, so each mode's block also declares every variable that
+     refers to one in that block, directly or through others (an alias `accent` of `brand`, a shadow in `brand`'s
+     colour): declared only on `:root`, it would keep the root's mode inside the section.
    - **The last check** (`cssProblem`) on the output refuses anything the compiler should never write: a `<`, an
      at-rule but its `@media` and `@container` queries, `expression(`, a `url()` but a quoted safe address, a
-     backslash but a hex escape, unbalanced braces, and any block outside the compiler's grammar: a head that isn't
-     one of its selectors (`:root`, a mode's, a class or a node's local styles with a listed state in `:where()` and a
-     listed pseudo-element) or queries, an at-rule inside another, a custom property outside the variables' blocks,
-     a property off the allow-list. A failure there throws, as it can only be a bug.
+     backslash but a hex escape, a `!` (so no `!important`), unbalanced braces, and any block outside the compiler's
+     grammar: a head that isn't one of its selectors (`:root`, a mode's, a class or a node's local styles with a
+     listed state in `:where()` and a listed pseudo-element) or queries, an at-rule inside another, a custom property
+     outside the variables' blocks, a property off the allow-list. SHADE's prefixes hold there too: no class head
+     under `shade-` or `site-` and no custom property under `shade-`, declared or read with `var()`, in any case. A
+     failure there throws, as it can only be a bug.
 6. **The cascade is the order** (`cascade.ts`). Every selector has the same specificity (one class or attribute; a
    state wrapped in `:where()`; a pseudo-element), so the order alone decides:
    1. states outermost: no state, then hover, focus, focus-visible, active, disabled (a hover colour set at the base
@@ -112,7 +117,7 @@ tree, keyed by class and node id. Node ids are unique within one tree only (its 
    id in another tree included), every set of states that can hold together, breakpoint, container width and
    property of a sample site, desktop-first and mobile-first.
 8. **Rendering** (B4): an element's `class` attribute holds its class ids as they are (a selector escapes a leading
-   digit); a node with local styles gets `data-shade-style="<tree id>:<node id>"` (`localStyleKey`), which only
+   digit, `\32 col`, and writes the id `-` as `\2d `, hex escapes only); a node with local styles gets `data-shade-style="<tree id>:<node id>"` (`localStyleKey`), which only
    renderers can write, since the tree refuses every `data-shade-*` attribute (0060). A page picks a mode with
    `data-shade-mode` on `<html>`, or on any element for the part inside it.
 9. **The theme becomes the default variables** (`themeVariables`, `themeStyleSheet`): today's tokens (0018) are a

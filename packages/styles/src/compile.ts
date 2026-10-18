@@ -1,11 +1,14 @@
 import { cascadeOrder, type PlacedRule } from './cascade'
-import { DEFAULT_FLUID_RANGE, MODES, PSEUDO_ELEMENTS, STATES, type Mode, type StyleSheet } from './model'
+import { DEFAULT_FLUID_RANGE, MODES, PSEUDO_ELEMENTS, STATES, type Mode, type StyleSheet, type Variable } from './model'
+import { isReserved, RESERVED_CLASS_PREFIXES, RESERVED_VARIABLE_PREFIXES } from './names'
 import { PROPERTY_ORDER, propertySpec } from './properties'
 import {
   breakpointQuery, classSelector, containerName, containerQuery, localSelector, MODE_ATTRIBUTE, ruleSelector, valueCss,
   type ResolveMedia, type ValueContext
 } from './serialize'
 import { validateStyles, type StyleIssue } from './validate'
+import type { StyleValue } from './values'
+import { variableValue } from './variables'
 
 /*
  * The compiler: a site's styles in, one ordered, minified CSS file out, written once at publish (decision 0062).
@@ -15,8 +18,8 @@ import { validateStyles, type StyleIssue } from './validate'
  * The file, in order:
  * 1. the variables as custom properties: each collection's default mode on `:root`, then the other modes under
  *    `prefers-color-scheme` (when no mode is picked) and under `[data-shade-mode=…]` (when one is, on `<html>` or on
- *    any element: each mode's block holds every value that differs between modes, the default mode's too, so a light
- *    section inside a dark page is light);
+ *    any element: each mode's block holds every value that differs between modes, the default mode's too, and every
+ *    variable referring to one of those, so a light section inside a dark page is light, aliases included);
  * 2. every rule in cascade order (`cascade.ts`), consecutive rules under the same media or container query sharing
  *    one block.
  */
@@ -57,31 +60,84 @@ const block = (selector: string, declarations: readonly string[]) => declaration
  * The variables as custom properties, per mode. `:root` holds every default, and `prefers-color-scheme` the values a
  * mode has of its own (on `:root`, where the defaults are). `[data-shade-mode=…]` may be on any element, inside
  * another mode's, so it holds the mode's value (its own, else its collection's default) of every variable whose value
- * differs between its collection's modes.
+ * differs between its collection's modes, and of every variable that refers to one of those, directly or through
+ * others (`modeBlockVariables`): a custom property holding `var()` is resolved on the element that declares it, so an
+ * alias declared only on `:root` would keep the root's mode inside a section of another.
  */
 export function variablesCss(styles: StyleSheet): string {
   const defaults: string[] = []
   const scheme = new Map<Mode, string[]>(MODES.map(mode => [mode, []]))
-  const picked = new Map<Mode, string[]>(MODES.map(mode => [mode, []]))
   const context = valueContext(styles, {})
+  const declaration = (variable: Variable, value: StyleValue) => `--${variable.name}:${valueCss(value, '', context)}`
   for (const collection of styles.variables) {
     const [defaultMode, ...others] = collection.modes
     for (const variable of collection.variables) {
-      const declaration = (mode: Mode) => `--${variable.name}:${valueCss(variable.values[mode] ?? variable.values[defaultMode!]!, '', context)}`
-      defaults.push(declaration(defaultMode!))
+      defaults.push(declaration(variable, variable.values[defaultMode!]!))
       for (const mode of others) {
-        if (variable.values[mode]) scheme.get(mode)!.push(declaration(mode))
+        const value = variable.values[mode]
+        if (value) scheme.get(mode)!.push(declaration(variable, value))
       }
-      const written = collection.modes.map(declaration)
-      if (new Set(written).size > 1) collection.modes.forEach((mode, index) => picked.get(mode)!.push(written[index]!))
     }
   }
   let css = block(':root', defaults)
   for (const [mode, declarations] of scheme) {
     if (declarations.length) css += `@media (prefers-color-scheme:${mode}){${block(`:root:not([${MODE_ATTRIBUTE}])`, declarations)}}`
   }
-  for (const [mode, declarations] of picked) css += block(`[${MODE_ATTRIBUTE}=${mode}]`, declarations)
+  const picked = modeBlockVariables(styles, declaration)
+  for (const mode of MODES) {
+    const declarations: string[] = []
+    for (const collection of styles.variables) {
+      for (const variable of collection.variables) {
+        if (picked.get(mode)!.has(variable.name)) declarations.push(declaration(variable, variableValue({ variable, collection }, mode)))
+      }
+    }
+    css += block(`[${MODE_ATTRIBUTE}=${mode}]`, declarations)
+  }
   return css
+}
+
+/**
+ * The names of the variables each `[data-shade-mode=…]` block declares: those written differently in their
+ * collection's modes (in the blocks of those modes), then, until nothing changes, every variable whose value in the
+ * mode refers to one already in that mode's block (a `var()`, a shadow's or gradient's colour).
+ */
+function modeBlockVariables(styles: StyleSheet, declaration: (variable: Variable, value: StyleValue) => string): Map<Mode, Set<string>> {
+  const picked = new Map<Mode, Set<string>>(MODES.map(mode => [mode, new Set()]))
+  for (const collection of styles.variables) {
+    for (const variable of collection.variables) {
+      const written = collection.modes.map(mode => declaration(variable, variableValue({ variable, collection }, mode)))
+      if (new Set(written).size > 1) collection.modes.forEach(mode => picked.get(mode)!.add(variable.name))
+    }
+  }
+  for (const mode of MODES) {
+    const names = picked.get(mode)!
+    if (!names.size) continue
+    let grew = true
+    while (grew) {
+      grew = false
+      for (const collection of styles.variables) {
+        for (const variable of collection.variables) {
+          if (names.has(variable.name)) continue
+          if (referencedVariables(variableValue({ variable, collection }, mode)).some(name => names.has(name))) {
+            names.add(variable.name)
+            grew = true
+          }
+        }
+      }
+    }
+  }
+  return picked
+}
+
+/** The variables a value names: a `var()`, or the colours of a shadow's layers or a gradient's stops, or a list's items. */
+function referencedVariables(value: StyleValue): string[] {
+  switch (value.kind) {
+    case 'var': return [value.name]
+    case 'list': return value.items.flatMap(referencedVariables)
+    case 'shadow': return value.layers.flatMap(layer => layer.color.kind === 'var' ? [layer.color.name] : [])
+    case 'gradient': return value.stops.flatMap(stop => stop.color.kind === 'var' ? [stop.color.name] : [])
+    default: return []
+  }
 }
 
 function valueContext(styles: StyleSheet, options: CompileOptions): ValueContext {
@@ -146,15 +202,19 @@ function rulesCss(styles: StyleSheet, options: CompileOptions, warnings: Compile
  * `prefers-color-scheme` one, a mode's), a rule's (a class or a node's local styles, a state in `:where()`, a
  * pseudo-element), and the `@media` and `@container` queries rules stand under, one level deep. Declarations: custom
  * properties on the variables' heads; on a rule's, a property from the allow-list or a container class's `container`.
+ * A class is its id as it is, with a leading digit escaped (`\32 col`, `-\31 x`), or, for the id `-`, `\2d `. No class
+ * is under SHADE's reserved class prefixes and no custom property under its variable prefixes (decision 0062).
  */
 const IDENT_CHARS = '[A-Za-z0-9_-]'
-const CLASS_HEAD = String.raw`\.(?:-?\\3[0-9] ${IDENT_CHARS}*|\\-|[A-Za-z_-]${IDENT_CHARS}*)`
+const CLASS_HEAD = String.raw`\.(?:-?\\3[0-9] ${IDENT_CHARS}*|\\2d |-[A-Za-z_-]${IDENT_CHARS}*|[A-Za-z_]${IDENT_CHARS}*)`
 const LOCAL_HEAD = String.raw`\[data-shade-style="${IDENT_CHARS}{1,64}:${IDENT_CHARS}{1,64}"\]`
 const RULE_HEAD = new RegExp(String.raw`^(?:${CLASS_HEAD}|${LOCAL_HEAD})(?::where\(:(?:${STATES.join('|')})\))?(?:::(?:${PSEUDO_ELEMENTS.join('|')}))?$`)
 const VARIABLE_HEADS: ReadonlySet<string> = new Set([':root', `:root:not([${MODE_ATTRIBUTE}])`, ...MODES.map(mode => `[${MODE_ATTRIBUTE}=${mode}]`)])
 const WIDTH = String.raw`\((?:min|max)-width:\d{1,5}px\)`
 const AT_HEAD = new RegExp(String.raw`^(?:@media (?:${WIDTH}|\(prefers-color-scheme:(?:${MODES.join('|')})\))|@container c-${IDENT_CHARS}{1,64} ${WIDTH}(?: and ${WIDTH})?)$`)
 const CUSTOM_PROPERTY = /^--[a-z][a-z0-9-]{0,63}$/
+/** A `var()` reading a custom property under SHADE's variable prefixes, in any case (declaring one is `grammarProblem`'s). */
+const RESERVED_REFERENCE = new RegExp(String.raw`var\(--(?:${RESERVED_VARIABLE_PREFIXES.join('|')})`, 'i')
 /** A quoted safe address, as `valueCss` writes one (`isSafeImageUrl`). */
 const SAFE_URL = /url\("(?:\/(?!\/)|https:\/\/)[A-Za-z0-9._~!$&*+,;=:@/%?#-]*"\)/g
 
@@ -181,6 +241,7 @@ function grammarProblem(css: string): string | null {
     }
     const variables = VARIABLE_HEADS.has(head)
     if (!variables && !RULE_HEAD.test(head)) return `a selector the compiler never writes: ${head.slice(0, 60)}`
+    if (head.startsWith('.') && isReserved(head.slice(1), RESERVED_CLASS_PREFIXES)) return `a class under SHADE's reserved prefixes: ${head.slice(0, 60)}`
     const close = css.indexOf('}', open)
     if (close < 0) return 'a block is left open'
     const body = css.slice(open + 1, close)
@@ -191,6 +252,7 @@ function grammarProblem(css: string): string | null {
       const property = declaration.slice(0, colon)
       const allowed = variables ? CUSTOM_PROPERTY.test(property) : property === 'container' || propertySpec(property) !== undefined
       if (!allowed) return `a property the compiler never writes there: ${property.slice(0, 60)}`
+      if (variables && isReserved(property.slice(2), RESERVED_VARIABLE_PREFIXES)) return `a custom property under SHADE's reserved prefixes: ${property}`
     }
     at = close + 1
   }
@@ -200,7 +262,8 @@ function grammarProblem(css: string): string | null {
 /**
  * Why `css` isn't something this compiler could have written, or null. A last check on the output, independent of
  * the writer: no `<` (so it can never close a `<style>` element), no at-rule but `@media` and `@container`, no
- * `expression(`, no `url(` but a quoted safe address, no backslash but a hex escape, braces that balance, and every
+ * `expression(`, no `url(` but a quoted safe address, no backslash but a hex escape, no `!` (so no `!important`), no
+ * custom property under SHADE's reserved prefixes (declared or read), braces that balance, and every
  * block in the compiler's grammar (`grammarProblem`): only its selectors and queries, and only allow-listed
  * properties (custom properties only in the variables' blocks), so an injected `}*{…}` or `}body{…}` is refused.
  */
@@ -212,10 +275,13 @@ export function cssProblem(css: string): string | null {
   if (/@(?!media |container )/.test(withoutUrls)) return 'it contains an at-rule other than @media or @container'
   if (/expression\s*\(|javascript:|behavior\s*:|-moz-binding/i.test(withoutUrls)) return 'it contains a script-like value'
   if (/\\(?![0-9a-f]{1,6} )/.test(withoutUrls)) return 'it contains a backslash that is not a hex escape'
+  // Strings escape `!`, and no keyword, name or number holds one.
+  if (withoutUrls.includes('!')) return 'it contains ! (as in !important)'
   // Strings (font families, local styles' keys, `content`) hold only letters, digits, spaces, dashes, underscores,
   // a key's colon and hex escapes, so once they are taken out, no quote may be left and braces can be counted.
   const withoutStrings = withoutUrls.replace(/"(?:[A-Za-z0-9 _:-]|\\[0-9a-f]{1,6} )*"/g, '')
   if (/["']/.test(withoutStrings)) return 'it contains a quote outside a string'
+  if (RESERVED_REFERENCE.test(withoutStrings)) return 'it reads a custom property under SHADE\'s reserved prefixes'
   let depth = 0
   for (const character of withoutStrings) {
     if (character === '{') depth++

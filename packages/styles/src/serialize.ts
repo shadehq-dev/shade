@@ -28,11 +28,14 @@ export function formatNumber(value: number): string {
 
 const length = (value: LengthValue) => `${formatNumber(value.value)}${value.unit}`
 
-/** `ident` as a CSS identifier: a leading digit (or a dash and a digit) escaped, as a class id may start with one. */
+/**
+ * `ident` as a CSS identifier: a leading digit (or a dash and a digit) escaped, as a class id may start with one, and
+ * a lone dash (which is not an identifier) as the hex escape `\2d `. Only hex escapes, which `cssProblem` accepts.
+ */
 export function cssIdentifier(ident: string): string {
   if (/^[0-9]/.test(ident)) return `\\3${ident[0]} ${ident.slice(1)}`
   if (/^-[0-9]/.test(ident)) return `-\\3${ident[1]} ${ident.slice(2)}`
-  if (ident === '-') return '\\-'
+  if (ident === '-') return '\\2d '
   return ident
 }
 
