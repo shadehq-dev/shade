@@ -1,0 +1,37 @@
+---
+/**
+ * Resolved nodes of `@shadecms/render` (decision 0063) as Astro elements. Recursive. Text is written as an
+ * expression, which Astro escapes; attributes as the core checked them, never an `on…` one; never `set:html`.
+ * Client islands are custom elements patched in the browser (`ShadeClientIsland`); a server island renders inline
+ * when it was resolved with the visitor, or per request with `server:defer` (`ShadeServerIsland`).
+ */
+import type { ResolvedNode } from '@shadecms/render'
+import ShadeClientIsland from './ShadeClientIsland.astro'
+import ShadeServerIsland from './ShadeServerIsland.astro'
+import type { VisitorApi } from './visitor'
+
+interface Props {
+  nodes: readonly ResolvedNode[]
+  visitorApi?: VisitorApi | undefined
+}
+
+const { nodes, visitorApi } = Astro.props
+const VOID = new Set(['area', 'br', 'col', 'hr', 'img', 'input', 'source', 'track', 'wbr'])
+const attributesOf = (attributes: Record<string, string | true>) => Object.fromEntries(Object.entries(attributes).filter(([name]) => !/^on/i.test(name)))
+---
+
+{nodes.map((node) => {
+  if (node.kind === 'text') return node.text
+  if (node.kind === 'element') {
+    const Tag = node.tag
+    return VOID.has(node.tag) ? <Tag {...attributesOf(node.attributes)} /> : <Tag {...attributesOf(node.attributes)}><Astro.self nodes={node.children} visitorApi={visitorApi} /></Tag>
+  }
+  if (node.kind === 'client-island') return <ShadeClientIsland node={node} />
+  if (node.children) return <shade-island {...attributesOf(node.attributes)}><Astro.self nodes={node.children} visitorApi={visitorApi} /></shade-island>
+  if (!node.payload) return <shade-island {...attributesOf(node.attributes)}></shade-island>
+  return (
+    <ShadeServerIsland server:defer payload={node.payload} attributes={attributesOf(node.attributes)} visitorApi={visitorApi}>
+      <shade-island slot="fallback" {...attributesOf(node.attributes)}></shade-island>
+    </ShadeServerIsland>
+  )
+})}

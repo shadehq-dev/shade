@@ -19,13 +19,16 @@ const testAdapter: AstroIntegration = {
   }
 }
 
-/** The Astro package's component tests: Astro compiles the `.astro` files and renders them (`astro/container`). */
+/**
+ * The Astro package's component tests (the blocks' parity test, the node tree's conformance suite): Astro compiles the
+ * `.astro` files and renders them (`astro/container`).
+ */
 export default getViteConfig({
   root,
   test: {
     name: 'astro',
     root,
-    include: ['src/blocks/**/*.test.ts'],
+    include: ['src/blocks/**/*.test.ts', 'src/tree/**/*.test.ts'],
     environment: 'node'
   }
 }, { root, adapter: testAdapter })

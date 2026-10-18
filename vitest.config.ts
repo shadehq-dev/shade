@@ -5,7 +5,7 @@ import { testSlot } from './scripts/test-slot.mjs'
 
 const INCLUDE = ['shade/**/*.test.ts', 'apps/api/src/**/*.test.ts', 'apps/admin/scripts/**/*.test.ts', 'packages/*/src/**/*.test.ts', 'packages/*/src/**/*.test.tsx', 'scripts/**/*.test.ts']
 // The SvelteKit package's tests need Svelte's compiler, the Astro components' tests Astro's: their own projects below.
-const EXCLUDE = ['packages/sveltekit/**', 'packages/astro/src/blocks/**', '**/node_modules/**']
+const EXCLUDE = ['packages/sveltekit/**', 'packages/astro/src/blocks/**', 'packages/astro/src/tree/**', '**/node_modules/**']
 
 /** Test files that need Postgres (they make a test database), and the rest. Decided by what a file uses. */
 const files = INCLUDE.flatMap(pattern => globSync(pattern, { exclude: EXCLUDE })).map(file => file.replaceAll('\\', '/'))
@@ -17,7 +17,7 @@ const database = files.filter(needsDatabase)
  * - `unit`: no database, seconds (`pnpm test:unit`);
  * - `db`: Postgres integration tests (`pnpm test:db`), on the test container or SHADE_TEST_DATABASE_URL;
  * - `sveltekit`: the SvelteKit package;
- * - `astro`: the Astro package's components (the block parity test).
+ * - `astro`: the Astro package's components (the block parity test, the node tree's conformance suite).
  * One file or a name: `pnpm test <path or part of it>`, `pnpm test -t "<test name>"`. Only what changed since main:
  * `pnpm test:changed`.
  */

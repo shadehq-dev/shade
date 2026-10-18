@@ -1,0 +1,14 @@
+---
+/** A page's head data (`headData` of `@shadecms/render`, decision 0063): its title, meta and links, in `<head>`. */
+import type { HeadData } from '@shadecms/render'
+
+interface Props {
+  head: HeadData
+}
+
+const { head } = Astro.props
+---
+
+<title>{head.title}</title>
+{head.meta.map(meta => <meta name={meta.name} property={meta.property} content={meta.content} />)}
+{head.links.map(link => <link rel={link.rel} href={link.href} hreflang={link.hreflang} />)}
