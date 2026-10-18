@@ -1,0 +1,165 @@
+import type { Expression, PlainValue } from '@shadecms/expressions'
+import type { AttributeSpec, EventKey, EventName, RouteMethod } from '@shadecms/tree'
+
+/*
+ * What the rendering core gives the renderers (decision 0063): a **resolved tree** of plain elements and texts, in
+ * which every binding, condition, loop, component, slot and variant is already decided on the server, every attribute
+ * value is checked and written as a string, and texts are texts (each framework escapes them where it shows them; the
+ * core's `toHtml` does the same). Raw HTML never appears: an embed is sanitised into elements too, so no renderer ever
+ * sets HTML from a string.
+ *
+ * Islands are the only parts that are not decided once:
+ * - a **server island** is rendered per request with the visitor (decision 0014): resolved with the visitor at once
+ *   (`children`), or left as a placeholder with a **payload** to render later (`renderServerIsland`);
+ * - a **client island** carries a **template** and its first state: what the browser needs to render it again when
+ *   its state changes, and nothing else (`ClientIslandData`).
+ *
+ * A template is the same resolved nodes plus the few that depend on what is only known later (state, an event, the
+ * visitor in a deferred server island): live texts, live attributes, live If and Each, and scope frames for components
+ * whose properties are live. Everything else in it is resolved already.
+ */
+
+/** An element's attributes in output order: a checked string, or `true` for a boolean attribute that is present. */
+export type AttributeValues = Record<string, string | true>
+
+export interface ResolvedElement {
+  kind: 'element'
+  tag: string
+  attributes: AttributeValues
+  children: ResolvedNode[]
+  /** An Each item's key, on the elements of a live loop's items (for the frameworks' keyed lists). */
+  key?: string
+  /** Attributes a client island's state sets (React keeps them controlled, the others patch them). */
+  bound?: string[]
+}
+
+export interface ResolvedText {
+  kind: 'text'
+  /** The text itself, never HTML: renderers escape it. */
+  text: string
+}
+
+/**
+ * A server island (decision 0014). `children` are its content resolved for this request's visitor; null when it is a
+ * placeholder, rendered later from `payload` (Astro's `server:defer`). The payload holds content meant for some
+ * visitors only (a condition on the visitor keeps both branches until the visitor is known), so it never reaches the
+ * browser unencrypted: Astro encrypts server island props; the other frameworks render islands at once.
+ */
+export interface ResolvedServerIsland {
+  kind: 'server-island'
+  key: string
+  /** The wrapper's attributes: `data-shade-island`, and the edit-mode markers. */
+  attributes: AttributeValues
+  children: ResolvedNode[] | null
+  payload?: ServerIslandPayload
+}
+
+/** A client island: rendered with its first state on the server, hydrated in the browser with `island`. */
+export interface ResolvedClientIsland {
+  kind: 'client-island'
+  key: string
+  attributes: AttributeValues
+  island: ClientIslandData
+}
+
+export type ResolvedNode = ResolvedElement | ResolvedText | ResolvedServerIsland | ResolvedClientIsland
+
+/** The tag every island's wrapper has (`shade-island { display: contents }` in `render.css`). */
+export const ISLAND_TAG = 'shade-island'
+/** The wrapper's attribute holding the island's key. */
+export const ISLAND_ATTRIBUTE = 'data-shade-island'
+/** The attribute of an element inside a client island that answers events: its index in the island's handlers. */
+export const HANDLER_ATTRIBUTE = 'data-shade-on'
+
+// Templates.
+
+/** A value known on the server. */
+export interface StaticValue {
+  value: PlainValue
+}
+
+/**
+ * A value an expression gives later. `with` holds the values of the names it reads that were known on the server,
+ * projected to the fields it reads (`{ entry: { title: '…' } }`); the rest (state, an event, a live loop's item, the
+ * visitor) comes from the scope it is evaluated in.
+ */
+export interface LiveValue {
+  live: Expression
+  with?: Record<string, PlainValue>
+}
+
+export type TemplateValue = StaticValue | LiveValue
+
+export const isLive = (value: TemplateValue): value is LiveValue => 'live' in value
+
+/** An attribute whose value is only known later: its spec (kind, schemes, range), checked again when evaluated. */
+export interface LiveAttribute {
+  name: string
+  spec: AttributeSpec
+  value: LiveValue
+}
+
+export type TemplateAction
+  = | { action: 'setState', state: string, value: TemplateValue }
+    | { action: 'toggleState', state: string }
+    | { action: 'navigate', to: TemplateValue }
+    | { action: 'submitForm', form: string }
+    | { action: 'callRoute', plugin: string, route: string, method: RouteMethod, body: Record<string, TemplateValue> }
+    | { action: 'playInteraction', interaction: string }
+
+export interface TemplateEvent {
+  on: EventName
+  key?: EventKey
+  actions: TemplateAction[]
+}
+
+export interface TemplateElement extends Omit<ResolvedElement, 'children'> {
+  children: TemplateNode[]
+  live?: LiveAttribute[]
+  events?: TemplateEvent[]
+}
+
+export type TemplateNode
+  = | TemplateElement
+    | ResolvedText
+    | { kind: 'live-text', value: LiveValue }
+    | { kind: 'if', condition: LiveValue, then: TemplateNode[], else: TemplateNode[] }
+    | { kind: 'each', source: LiveValue, item: string, index?: string, key: LiveValue, children: TemplateNode[], empty: TemplateNode[] }
+    /**
+     * A component's scope inside a live part: `capture` keeps the scope around it (for its slots' content, which
+     * reads the names around the instance), `restore` goes back to one, `props` are its live properties.
+     */
+    | { kind: 'scope', capture?: number, restore?: number, props?: Record<string, LiveValue>, children: TemplateNode[] }
+    | ResolvedServerIsland
+    | ResolvedClientIsland
+
+/** What `evaluateTemplate` needs of the page: its language and texts, as the server rendered it with. */
+export interface RuntimeSettings {
+  locale: string
+  timeZone?: string
+  /** The site's texts the island's expressions translate (only the keys they name, unless a key is computed). */
+  translations?: Record<string, string>
+}
+
+/** The state types a client island declares. */
+export type StateType = { type: 'text' | 'number' | 'boolean' } | { type: 'list', items: 'text' | 'number' | 'boolean' }
+
+/**
+ * What a client island needs to hydrate: its key, its state's first values and types, its template, and the page's
+ * language. Plain JSON: the frameworks pass it to the browser their own way. It holds the fields its live
+ * expressions read and nothing else of the entry, the site, the props or the loops around it, and never the visitor.
+ */
+export interface ClientIslandData extends RuntimeSettings {
+  key: string
+  state: Record<string, PlainValue>
+  types: Record<string, StateType>
+  template: TemplateNode[]
+}
+
+/** What a deferred server island renders from when its request comes (with the visitor). */
+export interface ServerIslandPayload extends RuntimeSettings {
+  key: string
+  template: TemplateNode[]
+  /** The visitor's fields its expressions read (`name`, `email`): the most the island's request needs to project. */
+  visitorFields: string[]
+}
