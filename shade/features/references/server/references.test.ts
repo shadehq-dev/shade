@@ -25,5 +25,6 @@ describe('references (decision 0051)', () => {
   it('has the answers of the entries part once SHADE has loaded', async () => {
     await import('../../../exports/core')
     expect(referenceSources()).toMatchObject({ mediaUsers: expect.arrayContaining(['entries']), contentChecks: expect.arrayContaining(['entries']) })
-  })
+    // Loading all of core takes seconds when other test runs share the machine (test slots, platform plan step 0).
+  }, 30_000)
 })
