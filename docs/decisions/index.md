@@ -102,6 +102,9 @@ replaced.
 - One rendering core, `@shadecms/render`, turns a tree with its components, data, visitor and language into plain
   elements, client island templates and head data; the Astro, Next, Nuxt and SvelteKit packages render it and own
   routing, SEO, images and SHADE's accessible widgets (0063).
+- Interactions are data beside the trees (a trigger, target nodes, a timeline), run by one small runtime on the Web
+  Animations API that honours reduced motion, binds clicks only to elements that are already interactive and keeps
+  flashing under WCAG 2.3.1, `@shadecms/interactions` (0064, proposed).
 - *History:* none replaced. The editor plan's later steps record 0063–0068.
 
 **Operations, releases and licence**
@@ -191,3 +194,4 @@ platform plan step 8; each record is written with its step. Decisions 0064 and 0
 | [0061](0061-expressions-typed-tree.md) | Expressions are a typed tree, never code | Accepted, amended by [0063](0063-rendering-core.md) |
 | [0062](0062-styles-and-the-css-compiler.md) | Styles are classes, variables and breakpoints, compiled once | Accepted |
 | [0063](0063-rendering-core.md) | One rendering core; the packages own routing, SEO, images and accessible widgets | Accepted |
+| [0064](0064-interactions-runtime.md) | Interactions are data, run by one small runtime | Proposed |
