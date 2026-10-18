@@ -167,8 +167,26 @@ async function handleSaveError(error: unknown, action: 'save' | 'publish'): Prom
 /** Pending changes are saved before a review request (decision 0037); false when saving failed. */
 const saveFirst = async () => !dirty.value || await save()
 
+/** The save under way, if any. */
+let inFlight: Promise<boolean> | null = null
+
+/**
+ * Saves the form. A save asked for while one is under way (Publish clicked right after Save draft, Ctrl+S twice)
+ * waits for it and then saves what changed meanwhile, instead of being dropped: a publish right after a save
+ * used to do nothing at all while the save was still on its way.
+ */
 async function save(): Promise<boolean> {
-  if (saving.value) return false
+  if (inFlight) {
+    const ok = await inFlight
+    return !ok || !dirty.value ? ok : save()
+  }
+  inFlight = send().finally(() => {
+    inFlight = null
+  })
+  return inFlight
+}
+
+async function send(): Promise<boolean> {
   saving.value = true
   issues.value = []
   try {
@@ -180,14 +198,18 @@ async function save(): Promise<boolean> {
       return true
     }
     const baseVersionId = entry.value?.meta.latestVersionId ?? null
+    const sent = data.value
     const saved = await $fetch<Entry>(entryPath.value, {
       method: 'PUT',
       body: language.value
-        ? { data: toTranslation(collection.value!.fields, data.value, loaded.value, missing.value), baseVersionId, locale: language.value }
-        : { data: data.value, baseVersionId }
+        ? { data: toTranslation(collection.value!.fields, sent, loaded.value, missing.value), baseVersionId, locale: language.value }
+        : { data: sent, baseVersionId }
     })
+    // Changes typed while saving stay in the form, unsaved (EntryForm emits a new object for every change).
+    const typed = data.value
     show(saved)
-    dirty.value = false
+    if (typed !== sent) data.value = typed
+    dirty.value = typed !== sent
     toast.add({ title: drafts.value ? t('entries.edit.draftSaved') : t('entries.edit.saved'), color: 'success' })
     return true
   } catch (error) {
@@ -199,6 +221,7 @@ async function save(): Promise<boolean> {
 }
 
 async function publish() {
+  // The form stays dirty while a save is under way: save() then waits for it, and the version just saved is published.
   if (dirty.value && !(await save())) return
   if (isNew.value) return
   try {
