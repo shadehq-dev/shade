@@ -1,6 +1,10 @@
+import { MAX_JSON_DEPTH, MAX_JSON_VALUES } from '@shadecms/expressions'
+
 /*
  * Size limits, checked on the raw input before any schema reads it. A tree arrives from the editor, the API or the
  * AI; a deeply nested or huge one must be refused cheaply, without recursion that a crafted input could overflow.
+ * The expressions in it (decision 0061) have their own, tighter limits (`readExpression`), so this check allows for
+ * one expression's depth and size on top of the nodes'.
  */
 
 export interface TreeLimits {
@@ -8,10 +12,17 @@ export interface TreeLimits {
   maxNodes?: number
   /** The deepest a node may be (0 = top level). Default 64. */
   maxDepth?: number
+  /**
+   * The most expression parts (`@shadecms/expressions`' nodes) in all of a tree's bindings, keys and actions together.
+   * Default 50,000. Checking expressions is the costliest part of `validateTree`; this bounds it on top of the size
+   * check, so a tree within the node limits can't make a save or a read spend seconds of CPU.
+   */
+  maxExpressionParts?: number
 }
 
 export const DEFAULT_MAX_NODES = 5000
 export const DEFAULT_MAX_DEPTH = 64
+export const DEFAULT_MAX_EXPRESSION_PARTS = 50_000
 
 /** JSON levels one node level may take (node → list → node, with values and slots in between). */
 const LEVELS_PER_NODE = 4
@@ -26,8 +37,9 @@ const VALUES_PER_NODE = 64
 export function inputProblem(input: unknown, limits: TreeLimits = {}): { code: 'too-large' | 'structure', message: string } | null {
   const maxNodes = limits.maxNodes ?? DEFAULT_MAX_NODES
   const maxDepth = limits.maxDepth ?? DEFAULT_MAX_DEPTH
-  const depthLimit = (maxDepth + 2) * LEVELS_PER_NODE
-  const valueLimit = (maxNodes + 1) * VALUES_PER_NODE
+  // An event's action list holds an expression three levels below the element's (events, a handler, its actions).
+  const depthLimit = (maxDepth + 2) * LEVELS_PER_NODE + MAX_JSON_DEPTH + 8
+  const valueLimit = (maxNodes + 1) * VALUES_PER_NODE + MAX_JSON_VALUES
   const stack: { value: unknown, depth: number }[] = [{ value: input, depth: 0 }]
   let values = 0
   while (stack.length) {

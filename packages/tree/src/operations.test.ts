@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ComponentInterface, ComponentLookup } from './components'
-import type { ElementNode, NodeTree, TreeNode } from './nodes'
+import { SCHEMA_VERSION, type ElementNode, type NodeTree, type TreeNode } from './nodes'
 import { diffTrees } from './diff'
 import { duplicateNode, insertNode, moveNode, removeNode, TreeOperationError, updateNode } from './operations'
 import { el, lit, text, tree } from './test-helpers'
@@ -264,7 +264,7 @@ describe('untrusted nodes and the size limits', () => {
   })
 
   it('walks, finds, changes and compares a tree deeper than the call stack', () => {
-    const deep = { version: 1 as const, nodes: [chain(50_000)] }
+    const deep: NodeTree = { version: SCHEMA_VERSION, nodes: [chain(50_000)] }
     expect(findNode(deep, 'd0')?.ancestors).toHaveLength(49_999)
     expect(idsIn(deep.nodes).size).toBe(50_000)
     const removed = removeNode(deep, 'd0')

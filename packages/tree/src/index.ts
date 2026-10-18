@@ -7,7 +7,9 @@
  *   `NodeTree`, each with optional `locks` (C6); their strict schemas; `childLists` and friends to walk any node's lists.
  * - **Values** (`values.ts`): a literal or a binding; text per language (decision 0015); links, media images and data
  *   sources (decision 0013).
- * - **Expressions** (`expression.ts`): a PLACEHOLDER for B2's AST, the scope a binding sees, and the checker hook.
+ * - **Expressions** (`expression.ts`): `@shadecms/expressions`' AST in bindings (decision 0061), the scope a binding
+ *   sees, the checker hook and `createExpressionChecker`, which types expressions where they stand.
+ * - **Events and actions** (`events.ts`): what elements inside client islands do when clicked, typed in or submitted.
  * - **HTML** (`html.ts`): the allowed tags and attributes; **URLs** (`urls.ts`): the scheme allow-lists;
  *   **embeds** (`embed.ts`): the first check on raw HTML.
  * - **Rules** (`nesting.ts`): what may stand where, shared by validation and the operations.
@@ -16,12 +18,10 @@
  * - `validateTree`: the gate before a tree is stored; `migrateTree` and `readTree`: schema versions.
  * - `insertNode`, `moveNode`, `removeNode`, `duplicateNode`, `updateNode`: immutable tree operations.
  * - `diffTrees`: what changed, node by node, for reviews.
- *
- * Not in the tree yet: island actions and the events that run them (B2 defines them, editor plan C4 adds them to
- * client islands with a schema version whose migration only raises the version).
  */
 export * from './names'
 export * from './expression'
+export * from './events'
 export * from './values'
 export * from './urls'
 export * from './html'

@@ -1,0 +1,227 @@
+import { t } from '@shadecms/expressions'
+import { describe, expect, it } from 'vitest'
+import { diffTrees } from './diff'
+import type { Action, EventHandler } from './events'
+import { createExpressionChecker } from './expression'
+import type { ElementNode, IslandNode, StateDeclaration, TreeNode } from './nodes'
+import { insertNode, moveNode, TreeOperationError } from './operations'
+import { el, ex, lit, text, tree } from './test-helpers'
+import { validateTree, type IssueCode, type ValidateTreeOptions } from './validate'
+
+/*
+ * Events and actions (decision 0061): only inside client islands, only on elements that answer them, naming only the
+ * island's state, its forms, visitor routes and interactions that exist. Each check is proven to refuse here.
+ */
+
+const expressions = createExpressionChecker({
+  entry: t.object({ title: t.text, slug: t.text, count: t.number, subtitle: t.optional(t.text), website: t.url, numbers: t.list(t.number), items: t.list(t.object({ id: t.number })) }),
+  sources: () => t.object({ id: t.number })
+})
+const options: ValidateTreeOptions = {
+  expressions,
+  visitorRoutes: (plugin, method, route) => plugin === 'wishlist' && (method === 'POST' || method === 'GET') && route === '/items',
+  interactions: id => id === 'reveal'
+}
+
+const STATE: Record<string, StateDeclaration> = {
+  open: { type: 'boolean', initial: lit(false) },
+  query: { type: 'text', initial: lit('') },
+  count: { type: 'number', initial: lit(0) },
+  tags: { type: 'list', items: 'text', initial: lit(['a']) }
+}
+
+const client = (children: TreeNode[], state = STATE): IslandNode => ({ id: 'island', type: 'island', render: 'client', state, children })
+const on = (event: EventHandler['on'], ...actions: Action[]): EventHandler => ({ on: event, actions })
+const button = (...events: EventHandler[]): ElementNode => ({ ...el('button', { type: 'button' }, [text('Go')]), events })
+
+function issues(nodes: TreeNode[], extra: ValidateTreeOptions = {}) {
+  const result = validateTree(tree(...nodes), { ...options, ...extra })
+  return result.ok ? [] : result.issues
+}
+const codes = (nodes: TreeNode[], extra: ValidateTreeOptions = {}): IssueCode[] => issues(nodes, extra).map(issue => issue.code)
+
+describe('events: where they stand', () => {
+  it('are accepted on elements inside a client island', () => {
+    expect(codes([client([button(on('click', { action: 'toggleState', state: 'open' }))])])).toEqual([])
+    expect(codes([client([el('div', {}, [el('p', {}, [button(on('click', { action: 'toggleState', state: 'open' }))])])])])).toEqual([])
+  })
+
+  it('are refused outside an island and inside a server island: they run in the browser, on a client island\'s state', () => {
+    const clicking = button(on('click', { action: 'toggleState', state: 'open' }))
+    expect(codes([clicking])).toEqual(['event'])
+    expect(codes([{ id: 's', type: 'island', render: 'server', children: [clicking] }])).toEqual(['event'])
+    expect(issues([clicking])[0]?.message).toMatch(/run only inside a client island/)
+  })
+
+  it('are refused on elements that don\'t answer them, so an action never hangs on a div', () => {
+    const div: ElementNode = { ...el('div', {}, [text('x')]), events: [on('click', { action: 'toggleState', state: 'open' })] }
+    expect(codes([client([div])])).toEqual(['event'])
+    expect(issues([client([div])])[0]?.message).toMatch(/<div> does not answer click/)
+    const form: ElementNode = { ...el('form', { id: 'f' }, [text('x')]), events: [on('submit', { action: 'toggleState', state: 'open' })] }
+    expect(codes([client([form])])).toEqual([])
+    const span: ElementNode = { ...el('span', {}, [text('x')]), events: [on('load', { action: 'toggleState', state: 'open' })] }
+    expect(codes([client([span])])).toEqual([])
+    const input: ElementNode = { ...el('input', { 'type': 'text', 'aria-label': { en: 'Search' } }), events: [on('submit', { action: 'toggleState', state: 'open' })] }
+    expect(codes([client([input])])).toEqual(['event'])
+  })
+
+  it('are refused by the tree operations outside a client island, so the editor offers what the API accepts', () => {
+    const clicking = button(on('click', { action: 'toggleState', state: 'open' }))
+    const page = tree(client([]), el('section'))
+    expect(insertNode(page, clicking, { parentId: 'island', index: 0 }).nodes[0]).toMatchObject({ children: [clicking] })
+    const refused = (run: () => unknown) => {
+      try {
+        run()
+        return null
+      } catch (error) {
+        return error instanceof TreeOperationError ? error.code : error
+      }
+    }
+    expect(refused(() => insertNode(page, clicking, { parentId: null, index: 0 }))).toBe('event')
+    const inIsland = insertNode(page, el('div', {}, [clicking], 'wrap'), { parentId: 'island', index: 0 })
+    expect(refused(() => moveNode(inIsland, 'wrap', { parentId: null, index: 0 }))).toBe('event')
+  })
+
+  it('never allow an on* attribute, whatever the island', () => {
+    expect(codes([client([el('button', { onclick: 'alert(1)' }, [text('x')])])])).toEqual(['event-attribute'])
+  })
+
+  it('list each event once, narrow only a keydown to a key, and keep to the limits', () => {
+    const twice = button(on('click', { action: 'toggleState', state: 'open' }), on('click', { action: 'setState', state: 'count', value: ex('1') }))
+    expect(codes([client([twice])])).toEqual(['event'])
+    const keys: ElementNode = { ...el('input', { 'type': 'text', 'aria-label': { en: 'Search' } }), events: [{ on: 'keydown', key: 'Enter', actions: [{ action: 'toggleState', state: 'open' }] }, { on: 'keydown', key: 'Escape', actions: [{ action: 'toggleState', state: 'open' }] }] }
+    expect(codes([client([keys])])).toEqual([])
+    expect(codes([client([button({ on: 'click', key: 'Enter', actions: [{ action: 'toggleState', state: 'open' }] })])])).toEqual(['structure'])
+    expect(codes([client([button({ on: 'click', actions: [] })])])).toEqual(['structure'])
+    expect(codes([client([button({ on: 'hover' as 'click', actions: [{ action: 'toggleState', state: 'open' }] })])])).toEqual(['structure'])
+    const many = Array.from({ length: 17 }, (): Action => ({ action: 'toggleState', state: 'open' }))
+    expect(codes([client([button(on('click', ...many))])])).toEqual(['structure'])
+  })
+})
+
+describe('actions', () => {
+  it('setState names declared state and gives a value of its type, reading the island\'s scope and the event', () => {
+    expect(codes([client([button(on('click', { action: 'setState', state: 'count', value: ex('state.count + 1') }))])])).toEqual([])
+    expect(codes([client([el('input', { 'type': 'text', 'aria-label': { en: 'Search' } })].map(node => ({ ...node, events: [on('input', { action: 'setState', state: 'query', value: ex('trim(event.value)') })] })))])).toEqual([])
+    expect(codes([client([button(on('click', { action: 'setState', state: 'missing', value: ex('1') }))])])).toEqual(['action'])
+    const wrong = issues([client([button(on('click', { action: 'setState', state: 'count', value: ex('entry.title') }))])])
+    expect(wrong).toMatchObject([{ code: 'expression', path: 'nodes.0.children.0.events.0.actions.0.value', message: 'A number is needed here, not text' }])
+    expect(codes([client([button(on('click', { action: 'setState', state: 'tags', value: ex('slice(state.tags, 1)') }))])])).toEqual([])
+    expect(codes([client([button(on('click', { action: 'setState', state: 'open', value: ex('visitor.loggedIn') }))])])).toEqual(['expression'])
+  })
+
+  it('setState keeps exactly the state\'s type: never nothing, a list\'s items of its type, never a data source', () => {
+    const set = (state: string, formula: string) => issues([client([button(on('click', { action: 'setState', state, value: ex(formula) }))], { ...STATE, numbers: { type: 'list', items: 'number', initial: lit([1]) } })])
+    // Nothing, where every other expression reads the state as text that is there.
+    expect(set('query', 'null')).toMatchObject([{ code: 'expression', message: expect.stringMatching(/Text or a URL is needed here, not nothing/) }])
+    expect(set('query', 'entry.subtitle')).toMatchObject([{ code: 'expression', message: expect.stringMatching(/may be nothing/) }])
+    expect(set('query', 'entry.subtitle ?? \'\'')).toEqual([])
+    expect(set('query', 'entry.website')).toEqual([])
+    // A list of records, or of text, where a list of numbers is kept.
+    expect(set('numbers', 'entry.items')).toMatchObject([{ code: 'expression', path: 'nodes.0.children.0.events.0.actions.0.value', message: 'A list of numbers is kept here, not a list of records' }])
+    expect(set('numbers', 'state.tags')).toMatchObject([{ code: 'expression', message: 'A list of numbers is kept here, not a list of text' }])
+    expect(set('numbers', 'entry.numbers')).toEqual([])
+    expect(set('numbers', 'slice(state.numbers, 1)')).toEqual([])
+    expect(set('tags', 'entry.numbers')).toMatchObject([{ code: 'expression' }])
+    // A data source is fetched by the renderer, never kept in state.
+    const withSource = createExpressionChecker({ entry: t.object({ feed: t.source(t.number) }) })
+    expect(codes([client([button(on('click', { action: 'setState', state: 'numbers', value: ex('entry.feed') }))], { numbers: { type: 'list', items: 'number', initial: lit([1]) } })], { expressions: withSource })).toEqual(['expression'])
+  })
+
+  it('reads event only in actions', () => {
+    expect(issues([client([el('p', {}, [text({ kind: 'binding', expression: ex('event.value') })])])])).toMatchObject([{ code: 'expression', message: 'event is only available in the actions of an event' }])
+  })
+
+  it('toggleState turns on/off state only', () => {
+    expect(codes([client([button(on('click', { action: 'toggleState', state: 'query' }))])])).toEqual(['action'])
+    expect(codes([client([button(on('click', { action: 'toggleState', state: 'nope' }))])])).toEqual(['action'])
+  })
+
+  it('navigate goes through the link scheme allow-list, written or bound', () => {
+    expect(codes([client([button(on('click', { action: 'navigate', to: lit('/thanks') }))])])).toEqual([])
+    expect(codes([client([button(on('click', { action: 'navigate', to: lit('https://example.com/x') }))])])).toEqual([])
+    for (const url of ['javascript:alert(1)', 'data:text/html,x', 'java\tscript:alert(1)', '//evil.example', '/\\evil']) {
+      expect(codes([client([button(on('click', { action: 'navigate', to: lit(url) }))])]), url).toEqual(['structure'])
+    }
+    expect(codes([client([button(on('click', { action: 'navigate', to: { kind: 'binding', expression: ex('\'/shop/\' + entry.slug') } }))])])).toEqual([])
+    expect(codes([client([button(on('click', { action: 'navigate', to: { kind: 'binding', expression: ex('entry.count') } }))])])).toEqual(['expression'])
+  })
+
+  it('navigate refuses a bound target that may be nothing, and a known bound URL off the allow-list', () => {
+    const go = (formula: string) => issues([client([button(on('click', { action: 'navigate', to: { kind: 'binding', expression: ex(formula) } }))])])
+    expect(go('entry.subtitle')).toMatchObject([{ code: 'expression', message: expect.stringMatching(/may be nothing/) }])
+    expect(go('entry.website')).toEqual([])
+    expect(go('\'javascript:alert(1)\'')).toMatchObject([{ code: 'expression', path: 'nodes.0.children.0.events.0.actions.0.to.expression', message: expect.stringMatching(/javascript: are not allowed/) }])
+    expect(go('entry.count > 1 ? \'/a\' : \'JavaScript:alert(1)\'')).toMatchObject([{ path: 'nodes.0.children.0.events.0.actions.0.to.expression.else' }])
+    expect(go('\'javascript:\' + entry.slug')).toMatchObject([{ path: 'nodes.0.children.0.events.0.actions.0.to.expression.left' }])
+    expect(go('\'data:text/html,\' + entry.slug')).toMatchObject([{ code: 'expression' }])
+    expect(go('entry.subtitle ?? \'vbscript:x\'')).toMatchObject([{ code: 'expression', path: 'nodes.0.children.0.events.0.actions.0.to.expression.right' }])
+  })
+
+  it('load runs only what changes the island or reads: no redirect, form or changing route call no visitor started', () => {
+    const loading = (...actions: Action[]): ElementNode => ({ ...el('span', {}, [text('x')]), events: [on('load', ...actions)] })
+    const form = el('form', { id: 'signup' }, [el('button', { type: 'submit' }, [text('Send')])])
+    const call = (method: 'GET' | 'POST'): Action => ({ action: 'callRoute', plugin: 'wishlist', route: '/items', method })
+    expect(codes([client([loading({ action: 'setState', state: 'count', value: ex('1') }, { action: 'toggleState', state: 'open' }, { action: 'playInteraction', interaction: 'reveal' }, call('GET'))])])).toEqual([])
+    expect(issues([client([loading(call('POST'))])])).toMatchObject([{ code: 'action', path: 'nodes.0.children.0.events.0.actions.0', message: expect.stringMatching(/a POST route call can't run on load/) }])
+    expect(codes([client([loading({ action: 'navigate', to: lit('https://example.com') })])])).toEqual(['action'])
+    expect(codes([client([form, loading({ action: 'submitForm', form: 'signup' })])])).toEqual(['action'])
+    // The same actions on a click, which the visitor starts, are fine.
+    expect(codes([client([form, button(on('click', { action: 'submitForm', form: 'signup' }, { action: 'navigate', to: lit('https://example.com') }, call('POST')))])])).toEqual([])
+  })
+
+  it('submitForm names a form of the island by its id', () => {
+    const form = el('form', { id: 'signup' }, [el('button', { type: 'submit' }, [text('Send')])])
+    expect(codes([client([form, button(on('click', { action: 'submitForm', form: 'signup' }))])])).toEqual([])
+    expect(codes([client([form, button(on('click', { action: 'submitForm', form: 'other' }))])])).toEqual(['action'])
+    expect(codes([el('form', { id: 'outside' }), client([button(on('click', { action: 'submitForm', form: 'outside' }))])])).toEqual(['action'])
+  })
+
+  it('callRoute calls a plugin\'s visitor route that exists, sending checked data, and never leaves the plugin\'s routes', () => {
+    const call = (route: string, extra: Partial<Extract<Action, { action: 'callRoute' }>> = {}): Action => ({ action: 'callRoute', plugin: 'wishlist', route, method: 'POST', ...extra })
+    expect(codes([client([button(on('click', call('/items', { body: { slug: ex('entry.slug'), tags: ex('state.tags') } })))])])).toEqual([])
+    expect(codes([client([button(on('click', call('/other')))])])).toEqual(['action'])
+    expect(codes([client([button(on('click', call('/items', { method: 'DELETE' })))])])).toEqual(['action'])
+    // Deny by default: without the plugins' routes, no call is saved.
+    expect(codes([client([button(on('click', call('/items')))])], { visitorRoutes: undefined })).toEqual(['action'])
+    for (const route of ['/../auth/sign-out', '/items/..', '/items?x=1', '/items#x', '/items\\..\\auth', '/items%5c', 'items', '/items/%2e%2e']) {
+      expect(codes([client([button(on('click', call(route)))])]), route).toEqual(['structure'])
+    }
+    expect(codes([client([button(on('click', { ...call('/items'), plugin: '../auth' } as Action))])])).toEqual(['structure'])
+    expect(codes([client([button(on('click', call('/items', { body: { slug: ex('entry.missing') } })))])])).toEqual(['expression'])
+    expect(codes([client([button(on('click', call('/items', { body: { constructor: ex('1') } })))])])).toEqual(['structure'])
+  })
+
+  it('playInteraction names an interaction the page has', () => {
+    expect(codes([client([button(on('click', { action: 'playInteraction', interaction: 'reveal' }))])])).toEqual([])
+    expect(codes([client([button(on('click', { action: 'playInteraction', interaction: 'missing' }))])])).toEqual(['action'])
+    expect(codes([client([button(on('click', { action: 'playInteraction', interaction: 'reveal' }))])], { interactions: undefined })).toEqual(['action'])
+    expect(codes([client([button(on('click', { action: 'playInteraction', interaction: '__proto__' }))])])).toEqual(['structure'])
+  })
+
+  it('refuses an action that is not one of the six, or an expression in it that is not an expression', () => {
+    expect(codes([client([button(on('click', { action: 'runScript', code: 'alert(1)' } as unknown as Action))])])).toEqual(['structure'])
+    expect(codes([client([button(on('click', { action: 'setState', state: 'count', value: { expr: 'state.count + 1' } } as unknown as Action))])])).toEqual(['structure'])
+    expect(codes([client([button(on('click', { action: 'toggleState', state: 'open', extra: true } as unknown as Action))])])).toEqual(['structure'])
+  })
+})
+
+describe('island state', () => {
+  it('types a list\'s items, and checks the first value against them', () => {
+    expect(codes([client([], { tags: { type: 'list', items: 'number', initial: lit([1, 2]) } })])).toEqual([])
+    expect(codes([client([], { tags: { type: 'list', items: 'number', initial: lit(['a']) } })])).toEqual(['state'])
+    expect(codes([client([], { tags: { type: 'list', initial: lit([1]) } })])).toEqual(['state'])
+    expect(codes([client([], { open: { type: 'boolean', items: 'text', initial: lit(false) } })])).toEqual(['structure'])
+  })
+})
+
+describe('events in reviews and locks', () => {
+  it('are compared as a field of the element, and can be locked', () => {
+    const same = (...events: EventHandler[]): ElementNode => ({ ...el('button', { type: 'button' }, [text('Go', 'go')], 'b'), events })
+    const before = tree(client([same(on('click', { action: 'toggleState', state: 'open' }))]))
+    const after = tree(client([same(on('click', { action: 'setState', state: 'open', value: ex('true') }))]))
+    expect(diffTrees(before, after)).toMatchObject([{ kind: 'changed', fields: ['events'] }])
+    const locked: ElementNode = { ...button(on('click', { action: 'toggleState', state: 'open' })), locks: { properties: ['events'] } }
+    expect(codes([client([locked])])).toEqual([])
+  })
+})

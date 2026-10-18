@@ -87,3 +87,4 @@ points to the newer one.
 | [0053](0053-plugin-routes-for-signed-in-visitors.md) | Plugin routes for signed-in visitors | Accepted |
 | [0054](0054-error-log-and-security-alerts.md) | An error log and security alerts in core | Accepted |
 | [0060](0060-typed-node-tree.md) | Pages are a typed node tree (`@shadecms/tree`) | Accepted |
+| [0061](0061-expressions-typed-tree.md) | Expressions are a typed tree, never code (`@shadecms/expressions`) | Proposed |

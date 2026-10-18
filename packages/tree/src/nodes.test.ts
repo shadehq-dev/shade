@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { embedProblem, MAX_EMBED } from './embed'
 import { ClassId, ComponentName, createNodeId, Name, NodeId, OBJECT_MEMBERS } from './names'
 import { childLists, childrenIn, hasList, listNames, NODE_TYPES, TreeNode, withChildrenIn } from './nodes'
-import { el, lit, text } from './test-helpers'
+import { bound, el, ex, lit, text } from './test-helpers'
 import { acceptsValue, SourceLiteral, textIn } from './values'
 
 describe('nodes', () => {
@@ -12,7 +12,7 @@ describe('nodes', () => {
       text('b'),
       { id: 'c', type: 'component', component: 'acme.booking', variant: 'compact', props: { title: lit({ en: 'Book' }) }, slots: { footer: [text('c')] }, classes: ['card'] },
       { id: 'i', type: 'if', condition: lit(true), then: [], else: [] },
-      { id: 'e', type: 'each', source: { kind: 'binding', expression: { expr: 'entry.items' } }, item: 'item', index: 'position', key: { expr: 'item.id' }, children: [], empty: [] },
+      { id: 'e', type: 'each', source: bound('entry.items'), item: 'item', index: 'position', key: ex('item.id'), children: [], empty: [] },
       { id: 's', type: 'slot', name: 'body', fallback: [] },
       { id: 'l', type: 'island', render: 'client', state: { open: { type: 'boolean', initial: lit(false) } }, children: [] },
       { id: 'm', type: 'embed', html: '<iframe src="https://maps.example/embed" title="Map"></iframe>' }
@@ -22,15 +22,15 @@ describe('nodes', () => {
   })
 
   it('refuse a binding written where only an expression stands, and an Each\'s source that is neither a binding nor a data source', () => {
-    const each = { id: 'e', type: 'each', source: lit([]), item: 'item', key: { expr: 'item.id' }, children: [] }
+    const each = { id: 'e', type: 'each', source: lit([]), item: 'item', key: ex('item.id'), children: [] }
     expect(TreeNode.safeParse(each).success).toBe(false)
     expect(TreeNode.safeParse({ ...each, source: lit('collection:posts') }).success).toBe(false)
     expect(TreeNode.safeParse({ ...each, source: lit({ source: 'collection:posts' }) }).success).toBe(true)
-    expect(TreeNode.safeParse({ ...each, source: { kind: 'binding', expression: { expr: 'x' } }, key: { kind: 'binding', expression: { expr: 'x' } } }).success).toBe(false)
+    expect(TreeNode.safeParse({ ...each, source: bound('x'), key: bound('x') }).success).toBe(false)
   })
 
   it('refuse names and references outside their patterns', () => {
-    expect(TreeNode.safeParse({ id: 'e', type: 'each', source: { kind: 'binding', expression: { expr: 'x' } }, item: 'Item', key: { expr: 'x' }, children: [] }).success).toBe(false)
+    expect(TreeNode.safeParse({ id: 'e', type: 'each', source: bound('x'), item: 'Item', key: ex('x'), children: [] }).success).toBe(false)
     expect(TreeNode.safeParse({ id: 'c', type: 'component', component: '../evil' }).success).toBe(false)
     expect(TreeNode.safeParse({ id: 'has space', type: 'text', value: lit({ en: 'x' }) }).success).toBe(false)
     expect(TreeNode.safeParse({ ...el('DIV') }).success).toBe(false)
@@ -47,7 +47,7 @@ describe('nodes', () => {
     expect(ComponentName.safeParse('constructor').success).toBe(false)
     expect(ComponentName.safeParse('acme.constructor').success).toBe(false)
     expect(ComponentName.safeParse('acme.booking').success).toBe(true)
-    const each = { id: 'e', type: 'each', source: { kind: 'binding', expression: { expr: 'x' } }, item: 'toString', key: { expr: 'x' }, children: [] }
+    const each = { id: 'e', type: 'each', source: bound('x'), item: 'toString', key: ex('x'), children: [] }
     expect(TreeNode.safeParse(each).success).toBe(false)
     expect(TreeNode.safeParse({ id: 'c', type: 'component', component: 'card', props: { constructor: lit(1) } }).success).toBe(false)
     expect(TreeNode.safeParse({ id: 'c', type: 'component', component: 'card', slots: { valueOf: [] } }).success).toBe(false)

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ComponentInterface, ComponentLookup } from './components'
 import type { TreeNode } from './nodes'
-import { bound, el, lit, pathChecker, text, tree } from './test-helpers'
+import { bound, el, ex, lit, pathChecker, text, tree } from './test-helpers'
 import { validateTree, type IssueCode, type ValidateTreeOptions } from './validate'
 
 /** The issue codes `validateTree` reports for these nodes. */
@@ -222,7 +222,7 @@ describe('validateTree: nesting', () => {
 
   it('looks through If, Each and islands for the nearest element', () => {
     const checker = pathChecker()
-    const each = (children: TreeNode[]): TreeNode => ({ id: 'e', type: 'each', source: { kind: 'binding', expression: { expr: 'entry.items' } }, item: 'product', key: { expr: 'product.id' }, children })
+    const each = (children: TreeNode[]): TreeNode => ({ id: 'e', type: 'each', source: bound('entry.items'), item: 'product', key: ex('product.id'), children })
     expect(codes([el('ul', {}, [each([el('li', {}, [text('x')])])])], { expressions: checker })).toEqual([])
     expect(codes([el('ul', {}, [each([el('div')])])], { expressions: checker })).toEqual(['nesting'])
   })
@@ -261,30 +261,30 @@ describe('validateTree: bindings and scope', () => {
     const nodes: TreeNode[] = [
       text(bound('entry.title')),
       { id: 'i', type: 'if', condition: bound('entry.featured'), then: [] },
-      { id: 'e', type: 'each', source: { kind: 'binding', expression: { expr: 'entry.items' } }, item: 'product', key: { expr: 'product.id' }, children: [] }
+      { id: 'e', type: 'each', source: bound('entry.items'), item: 'product', key: ex('product.id'), children: [] }
     ]
     expect(codes(nodes, { expressions: checker })).toEqual([])
     expect(checker.calls).toEqual([
       { expr: 'entry.title', expected: 'text' },
       { expr: 'entry.featured', expected: 'boolean' },
       { expr: 'entry.items', expected: 'list' },
-      { expr: 'product.id', expected: 'text' }
+      { expr: 'product.id', expected: 'key' }
     ])
   })
 
   it('puts an Each\'s item in scope inside it, not outside it and not in its empty branch', () => {
     const checker = pathChecker()
-    const each: TreeNode = { id: 'e', type: 'each', source: { kind: 'binding', expression: { expr: 'entry.items' } }, item: 'product', index: 'position', key: { expr: 'product.id' }, children: [text(bound('product.name')), text(bound('position'))], empty: [text(bound('product.name'))] }
+    const each: TreeNode = { id: 'e', type: 'each', source: bound('entry.items'), item: 'product', index: 'position', key: ex('product.id'), children: [text(bound('product.name')), text(bound('position'))], empty: [text(bound('product.name'))] }
     expect(issues([each, text(bound('product.name'))], { expressions: checker }).map(issue => issue.path)).toEqual(['nodes.0.empty.0.value.expression', 'nodes.1.value.expression'])
   })
 
   it('refuses item names that clash with a root or an outer item', () => {
     const checker = pathChecker()
-    const inner: TreeNode = { id: 'in', type: 'each', source: { kind: 'binding', expression: { expr: 'product.variants' } }, item: 'product', key: { expr: 'product.id' }, children: [] }
-    const outer: TreeNode = { id: 'out', type: 'each', source: { kind: 'binding', expression: { expr: 'entry.items' } }, item: 'product', key: { expr: 'product.id' }, children: [inner] }
+    const inner: TreeNode = { id: 'in', type: 'each', source: bound('product.variants'), item: 'product', key: ex('product.id'), children: [] }
+    const outer: TreeNode = { id: 'out', type: 'each', source: bound('entry.items'), item: 'product', key: ex('product.id'), children: [inner] }
     expect(codes([outer], { expressions: checker })).toEqual(['name'])
     for (const name of ['entry', 'visitor', 'state', 'props', 'site', 'page', 'true']) {
-      const clash: TreeNode = { id: 'c', type: 'each', source: { kind: 'binding', expression: { expr: 'entry.items' } }, item: name, key: { expr: 'entry.id' }, children: [] }
+      const clash: TreeNode = { id: 'c', type: 'each', source: bound('entry.items'), item: name, key: ex('entry.id'), children: [] }
       expect(codes([clash], { expressions: checker }), name).toEqual(['name'])
     }
   })

@@ -4,7 +4,7 @@ import type { Scope } from './expression'
 import { isDomPropertyName } from './html'
 import { placeInside, TOP } from './nesting'
 import type { TreeNode } from './nodes'
-import { bound, el, lit, pathChecker, text, tree } from './test-helpers'
+import { bound, el, ex, lit, pathChecker, text, tree } from './test-helpers'
 import { validateTree, type IssueCode, type ValidateTreeOptions } from './validate'
 
 // The rules added with B1's review: islands where only some tags may stand, tables, description lists, summaries,
@@ -123,7 +123,7 @@ describe('names every object already has', () => {
 
   it('refuses them as item names and properties', () => {
     const checker = pathChecker()
-    const each: TreeNode = { id: 'e', type: 'each', source: bound('entry.items'), item: 'constructor', key: { expr: 'entry.id' }, children: [] }
+    const each: TreeNode = { id: 'e', type: 'each', source: bound('entry.items'), item: 'constructor', key: ex('entry.id'), children: [] }
     expect(codes([each], { expressions: checker })).toEqual(['structure'])
   })
 
@@ -141,25 +141,25 @@ describe('Each over a data source', () => {
   it('accepts a source written in the tree, and gives the checker its items to type', () => {
     const items: Scope['items'][number][] = []
     const checker = pathChecker()
-    const each: TreeNode = { id: 'e', type: 'each', source: lit(posts), item: 'post', key: { expr: 'post.id' }, children: [text(bound('post.title'))] }
+    const each: TreeNode = { id: 'e', type: 'each', source: lit(posts), item: 'post', key: ex('post.id'), children: [text(bound('post.title'))] }
     const result = validateTree(tree(each), { expressions: (expression, context) => {
       items.push(...context.scope.items)
       return checker(expression, context)
     } })
     expect(result.ok).toBe(true)
-    expect(checker.calls).toEqual([{ expr: 'post.id', expected: 'text' }, { expr: 'post.title', expected: 'text' }])
-    expect(items[0]).toEqual({ name: 'post', index: undefined, nodeId: 'e', from: lit(posts) })
+    expect(checker.calls).toEqual([{ expr: 'post.id', expected: 'key' }, { expr: 'post.title', expected: 'text' }])
+    expect(items[0]).toEqual({ name: 'post', index: undefined, nodeId: 'e', from: lit(posts), scope: { roots: ['entry', 'site'], items: [], state: [] } })
   })
 
   it('refuses a malformed source', () => {
-    const each = (source: unknown): TreeNode => ({ id: 'e', type: 'each', source: lit(source), item: 'post', key: { expr: 'post.id' }, children: [] }) as TreeNode
+    const each = (source: unknown): TreeNode => ({ id: 'e', type: 'each', source: lit(source), item: 'post', key: ex('post.id'), children: [] }) as TreeNode
     expect(codes([each({ source: 'posts' })], { expressions: pathChecker() })).toEqual(['structure'])
     expect(validateTree(JSON.parse('{"version":1,"nodes":[{"id":"e","type":"each","source":{"kind":"literal","value":{"source":"collection:posts","parameters":{"__proto__":1}}},"item":"post","key":{"expr":"post.id"},"children":[]}]}'))).toMatchObject({ ok: false, issues: [{ code: 'structure' }] })
   })
 
   it('lets a component\'s source property feed an Each in its tree, as a list', () => {
     const checker = pathChecker()
-    const each: TreeNode = { id: 'e', type: 'each', source: bound('props.feed'), item: 'post', key: { expr: 'post.id' }, children: [] }
+    const each: TreeNode = { id: 'e', type: 'each', source: bound('props.feed'), item: 'post', key: ex('post.id'), children: [] }
     expect(codes([each], { expressions: checker, kind: 'component' })).toEqual([])
     expect(checker.calls[0]).toEqual({ expr: 'props.feed', expected: 'list' })
     const library: Record<string, ComponentInterface> = { feed: { props: { feed: { type: 'source' } }, slots: {} } }
