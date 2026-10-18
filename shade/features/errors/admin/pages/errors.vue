@@ -130,11 +130,12 @@ const fields = computed(() => {
   ] as [string, string][]
 })
 
+// The alerts job runs every minute: the list follows without a reload.
+let timer: ReturnType<typeof setInterval> | undefined
 onMounted(() => {
-  // The alerts job runs every minute: the list follows without a reload.
-  const timer = setInterval(() => void refreshAlerts(), 60_000)
-  onBeforeUnmount(() => clearInterval(timer))
+  timer = setInterval(() => void refreshAlerts(), 60_000)
 })
+onBeforeUnmount(() => clearInterval(timer))
 </script>
 
 <template>
