@@ -1,6 +1,6 @@
 # 0053 — Plugin routes for signed-in visitors
 
-**Status: Proposed** (October 2026). Step 1 of the platform plan (`docs/platform-plan-2026-10-18.md`).
+**Status: Accepted** (October 2026). Step 1 of the platform plan (`docs/platform-plan-2026-10-18.md`).
 
 ## Context
 A plugin's routes for visitors were `auth: 'public'` only (`shade/platform/plugins/define.ts`, `PluginRoute.auth`),

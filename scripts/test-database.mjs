@@ -28,8 +28,9 @@ export function testDatabaseUrl() {
 export function ensureTestDatabase() {
   if (configuredTestDatabaseUrl()) return
   // Always the compose project `shade`: a worktree's folder has another name, and would otherwise start a second
-  // container on the same port instead of using the one that runs.
-  const started = spawnSync('docker', ['compose', '-p', 'shade', '-f', `${root}docker-compose.yml`, 'up', '-d', '--wait', 'postgres-test'], { stdio: 'inherit' })
+  // container on the same port instead of using the one that runs. `--no-recreate`: a checkout whose compose file
+  // differs never replaces the running container, which holds every other checkout's test databases.
+  const started = spawnSync('docker', ['compose', '-p', 'shade', '-f', `${root}docker-compose.yml`, 'up', '-d', '--wait', '--no-recreate', 'postgres-test'], { stdio: 'inherit' })
   if (started.status !== 0) {
     throw new Error('Could not start the test database (docker compose up postgres-test). Start Docker, or set SHADE_TEST_DATABASE_URL to a Postgres server whose user may create databases.')
   }
