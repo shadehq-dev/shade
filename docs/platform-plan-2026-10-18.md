@@ -451,8 +451,15 @@ The architecture test then refuses any part of core importing them before they m
 **When:** before the first client launches. With no client data yet, moving the tables' ownership needs no
 migration per instance (the same reasoning as commerce's `0000_baseline`).
 
+**Styles (B3, decision 0062):** the plugin stores a site's styles beside its trees. Saving runs `validateStyles` and
+stores the copy it gives back; publishing runs `compileStyles`. Local styles are keyed by tree id and node id, so
+saving a tree removes, in the same transaction, the local styles of its nodes that are gone
+(`styleReferences(…).orphanLocalStyles`), and deleting a tree removes all of its own.
+
 **Tests:**
 - core's suite without the website plugin: the admin, the read API and the blocks field with no pages;
+- styles: saving refuses invalid styles; saving a tree without a node removes that node's local styles, and a new
+  node given its id doesn't get them back; deleting a page removes its local styles;
 - the plugin's own unit, Postgres and e2e tests (layout, theme, redirects, deploys), moved from core;
 - the site's e2e with the plugin installed;
 - the architecture test.
