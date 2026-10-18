@@ -86,7 +86,8 @@ async function inTurn<T>(line: PasswordHashLine, task: () => Promise<T>): Promis
           resolve()
         },
         timer: setTimeout(() => {
-          waiting.splice(waiting.indexOf(self), 1)
+          const at = waiting.indexOf(self)
+          if (at >= 0) waiting.splice(at, 1)
           reject(busy())
         }, PASSWORD_HASH_LINE.waitMs)
       }

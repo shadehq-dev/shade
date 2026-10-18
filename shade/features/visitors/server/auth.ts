@@ -94,8 +94,12 @@ export function createVisitorAuth(options: VisitorAuthOptions) {
     // could not be checked, a database that is down) is thrown on to the API's error handler, which answers 500 or 503
     // and records it in the error log (decision 0054), instead of Better Auth only logging it to the console.
     onAPIError: {
+      // Failures on the server's side go on to the API's error handler and the error log (decision 0054): anything
+      // that isn't an APIError, and Better Auth's own 5xx answers (a failed session read, an account it could not
+      // create), wrapped so Better Auth doesn't answer them itself. Refusals (4xx) stay Better Auth's answers.
       onError: (error) => {
         if (!isAPIError(error)) throw error
+        if (error.statusCode >= 500) throw new Error(error.message, { cause: error })
       }
     },
     databaseHooks: {

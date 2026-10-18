@@ -7,6 +7,7 @@ import { createApp } from '../../bootstrap/app'
 import { createRuntime } from '../../bootstrap/runtime'
 import { loadConfig } from '../../config'
 import { baseContext } from '../context'
+import { resetUnavailableReports } from '../errors'
 
 /**
  * node:crypto, with scrypt failing the way Node does when the memory for a hash cannot be allocated (`failing`), or
@@ -41,6 +42,7 @@ describe.skipIf(!TEST_DATABASE_URL)('signing in when the password cannot be chec
   beforeEach(async () => {
     test = await createTestDatabase()
     vi.spyOn(console, 'error').mockImplementation(() => {})
+    resetUnavailableReports()
   })
   afterEach(async () => {
     scryptControl.failing = false
@@ -135,6 +137,27 @@ describe.skipIf(!TEST_DATABASE_URL)('signing in when the password cannot be chec
     expect(await failedSignIns()).toEqual([])
     // The visitors behind the editor (failed quickly, not to wait for fifty real hashes).
     scryptControl.failing = true
+    await Promise.allSettled([running, ...line])
+  })
+
+  it('records a burst of 503s once, and tells every caller when to try again', async () => {
+    const api = await app()
+    await visitor()
+    limitPasswordHashing(1)
+    scryptControl.held = true
+    const running = hashPassword('running', { line: 'visitors' })
+    const line = Array.from({ length: PASSWORD_HASH_LINE.maxWaiting }, (_, i) => hashPassword(`visitor ${i}`, { line: 'visitors' }))
+
+    const answers = [await visitorLogin(api, PASSWORD), await visitorLogin(api, PASSWORD), await visitorLogin(api, PASSWORD)]
+    expect(answers.map(res => res.status)).toEqual([503, 503, 503])
+    expect(answers.map(res => res.headers.get('retry-after'))).toEqual(['5', '5', '5'])
+    // One row in the error log for the burst, its count 1: the other two were not reported.
+    await vi.waitFor(async () => expect(await test.db.select().from(tables.errorLog)).toMatchObject([{ count: 1 }]))
+    await new Promise(resolve => setTimeout(resolve, 100))
+    expect(await test.db.select().from(tables.errorLog)).toMatchObject([{ count: 1 }])
+
+    scryptControl.failing = true
+    releaseHashes()
     await Promise.allSettled([running, ...line])
   })
 })

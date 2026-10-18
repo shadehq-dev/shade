@@ -26,6 +26,15 @@ export const ERROR_STATUS: Record<ErrorCode, ContentfulStatusCode> = {
  * instead, for the plugin refusal alert (decision 0055). None of it is waited for (all never throw): a slow or broken
  * database must not hold up the answer.
  */
+/** When an UNAVAILABLE (503) was last reported: a flood of them is reported once a few seconds, not once a request. */
+let unavailableReportedAt = 0
+const UNAVAILABLE_REPORT_INTERVAL_MS = 5000
+
+/** For tests: the next UNAVAILABLE is reported again. */
+export function resetUnavailableReports(): void {
+  unavailableReportedAt = 0
+}
+
 export const onError: ErrorHandler<AppEnv> = (error, c) => {
   const runtime = c.get('runtime') as AppEnv['Variables']['runtime'] | undefined
   const report = () => {
@@ -33,7 +42,16 @@ export const onError: ErrorHandler<AppEnv> = (error, c) => {
     void runtime?.reportError({ source: 'api', error, request: { id: c.var.requestId ?? null, method: c.req.method, path: c.req.path } })
   }
   if (isShadeError(error)) {
-    if (error.code === 'UNAVAILABLE') report()
+    if (error.code === 'UNAVAILABLE') {
+      // Reported at most once per interval: during the flood that causes them, a write per refused request would only
+      // add load on the database.
+      const now = Date.now()
+      if (now - unavailableReportedAt >= UNAVAILABLE_REPORT_INTERVAL_MS) {
+        unavailableReportedAt = now
+        report()
+      }
+      c.header('Retry-After', '5')
+    }
     const action = refusedAction(error)
     const plugin = refusedPlugin(error)
     const actor = (c.get('ctx') as ServiceContext | undefined)?.actor
