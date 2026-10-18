@@ -14,7 +14,12 @@ import {
   uploadedPluginOf,
   uploadedPluginsVersion,
   RETENTION_JOB,
+  ALERTS_JOB,
   EMAIL_RETRY_JOB,
+  noopHooks,
+  recordError,
+  type ErrorReport,
+  type ServiceContext,
   MEDIA_ORPHANS_JOB,
   SCHEDULES_JOB,
   readSiteSettings,
@@ -88,6 +93,11 @@ export interface Runtime {
   previewOrigin(): Promise<string>
   /** Hook runner that waits for the plugins to load. */
   hooks: HookRunner
+  /**
+   * Records an error in the error log (decision 0054); the capture point logs it to the console itself. Never throws.
+   * `hooks: false` while the plugins load: the `errors.reported` hook waits for them, so it would wait for itself.
+   */
+  reportError(report: ErrorReport, options?: { hooks?: boolean }): Promise<void>
   /** Flushes pending work and closes connections (graceful shutdown). */
   close(): Promise<void>
 }
@@ -107,11 +117,17 @@ export function createRuntime(config: Config): Runtime {
 
   async function loadInstalledAndDevPlugins(): Promise<{ list: ShadePlugin[], dirs: Record<string, string> }> {
     const { packages, skipped } = await pluginPackagesForStart(db, config.trustedPluginKeys)
-    for (const { name, detail } of skipped) console.warn(`[plugins] not loading the ${name} package: ${detail}`)
+    for (const { name, detail } of skipped) {
+      console.warn(`[plugins] not loading the ${name} package: ${detail}`)
+      await runtime.reportError({ source: `plugin:${name}`, plugin: name, error: loadFailure(`The ${name} package was not loaded: ${detail}`) }, { hooks: false })
+    }
     registerPluginModules([config.PLUGIN_PACKAGES_DIR])
     const unpacked = unpackPluginPackages(packages, config.PLUGIN_PACKAGES_DIR)
     const { loaded: installed, refused } = await importPluginPackages(unpacked)
-    for (const { name, detail } of refused) console.warn(`[plugins] not loading the ${name} package: ${detail}`)
+    for (const { name, detail } of refused) {
+      console.warn(`[plugins] not loading the ${name} package: ${detail}`)
+      await runtime.reportError({ source: `plugin:${name}`, plugin: name, error: loadFailure(`The ${name} package was not loaded: ${detail}`) }, { hooks: false })
+    }
     // The Plugins screen says why (listPluginPackages).
     leftOutPackages = Object.fromEntries([...skipped, ...refused].map(({ name, ...why }) => [name, why]))
     installedPackages = installed.map(({ plugin, pkg }) => ({ plugin, pkg }))
@@ -134,7 +150,11 @@ export function createRuntime(config: Config): Runtime {
     }
     return site
   }
-  const onHookError = (plugin: string, hook: string, error: unknown) => console.error(`[plugins] ${plugin} hook ${hook} failed`, error)
+  const onHookError = (plugin: string, hook: string, error: unknown) => {
+    console.error(`[plugins] ${plugin} hook ${hook} failed`, error)
+    // A failing forwarder is only logged: recording it would report it to itself again.
+    if (hook !== 'errors.reported') void runtime.reportError({ source: 'hook', plugin, scope: hook, error })
+  }
 
   const runtime: Runtime = {
     config,
@@ -186,6 +206,10 @@ export function createRuntime(config: Config): Runtime {
           pluginDirs: dirs,
           onHookError
         })
+      }).catch(async (error: unknown) => {
+        // Start-up stops here; the log keeps why.
+        await runtime.reportError({ source: 'api', scope: 'loading the plugins', error }, { hooks: false })
+        throw error
       }).then(async (loaded) => {
         await runtime.reloadUploadedPlugins({ action: 'starting the uploaded plugins' })
         switchTimer = setInterval(() => {
@@ -203,6 +227,10 @@ export function createRuntime(config: Config): Runtime {
         onLimit: async (name, reason) => {
           await stopUploadedPlugin(baseContext(runtime, 'cli'), name, reason)
           await runtime.reloadUploadedPlugins({ action: `stopping ${name} over its limits` })
+        },
+        onCrash: (name, code) => {
+          const crash = Object.assign(new Error(`The uploaded ${name} plugin stopped (exit code ${code ?? 'none'})`), { name: 'SandboxCrash' })
+          void runtime.reportError({ source: 'sandbox', plugin: name, error: crash })
         }
       })
       const steps: Record<string, number> = { ...cause?.steps }
@@ -222,7 +250,9 @@ export function createRuntime(config: Config): Runtime {
             setUploadedPlugins([...accepted, plugin], onHookError)
             accepted.push(plugin)
           } catch (error) {
-            reportOnce(`uploaded:${row.name}`, `[plugins] the uploaded ${row.name} plugin cannot be loaded`, error)
+            if (reportOnce(`uploaded:${row.name}`, `[plugins] the uploaded ${row.name} plugin cannot be loaded`, error)) {
+              await runtime.reportError({ source: `plugin:${row.name}`, plugin: row.name, error }, { hooks: false })
+            }
           }
         }
         setUploadedPlugins(accepted, onHookError)
@@ -241,7 +271,7 @@ export function createRuntime(config: Config): Runtime {
         for (const [name, ms] of Object.entries(timing.startMs)) steps[`starting ${name}`] = ms
       } catch (error) {
         step('the sync that failed (queue and starts)')
-        reportOnce('sandbox', '[sandbox] uploaded plugins could not start', error)
+        if (reportOnce('sandbox', '[sandbox] uploaded plugins could not start', error)) await runtime.reportError({ source: 'sandbox', error }, { hooks: false })
       }
       const warning = slowReloadWarning(cause?.action ?? 'the regular re-read of the plugins', steps)
       if (warning) console.warn(warning)
@@ -259,11 +289,20 @@ export function createRuntime(config: Config): Runtime {
       if (stopJobs || !config.serveAdmin) return
       const { jobs } = await runtime.plugins()
       // Core jobs (retention, decision 0026; email retries, known issue 3.8; left-behind media files; scheduled publishing,
-      // decision 0035) run next to the plugins' jobs, with the same single-runner lock.
-      stopJobs = startPluginJobs([RETENTION_JOB, EMAIL_RETRY_JOB, MEDIA_ORPHANS_JOB, SCHEDULES_JOB, ...jobs], name => ({
+      // decision 0035; security alerts, decision 0054) run next to the plugins' jobs, with the same single-runner lock.
+      const all = [RETENTION_JOB, EMAIL_RETRY_JOB, MEDIA_ORPHANS_JOB, SCHEDULES_JOB, ALERTS_JOB, ...jobs]
+      stopJobs = startPluginJobs(all, name => ({
         ...baseContext(runtime, 'cli'),
         actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name }
-      }))
+      }), (name, error) => {
+        console.error(`[plugins] job ${name} failed`, error)
+        const plugin = jobs.find(job => job.name === name)?.plugin ?? null
+        void runtime.reportError({ source: 'job', plugin, scope: name, error })
+      })
+    },
+    async reportError(report, options = {}) {
+      const ctx = baseContext(runtime, 'api')
+      await recordError(options.hooks === false ? Object.create(ctx, { hooks: { value: noopHooks } }) as ServiceContext : ctx, report)
     },
     hooks: {
       // Hooks run after the change committed: a failure (including plugins that cannot load) is logged and never
@@ -298,11 +337,17 @@ const PLUGIN_SWITCH_REFRESH_MS = 5000
 
 const reported = new Set<string>()
 
-/** Logs a recurring failure once per process instead of on every request. */
-function reportOnce(key: string, message: string, error: unknown): void {
-  if (reported.has(key)) return
+/** Logs a recurring failure once per process instead of on every request. True the first time. */
+function reportOnce(key: string, message: string, error: unknown): boolean {
+  if (reported.has(key)) return false
   reported.add(key)
   console.error(message, error)
+  return true
+}
+
+/** A plugin the loader left out, as an error for the log (`plugin:<name>`). */
+function loadFailure(message: string): Error {
+  return Object.assign(new Error(message), { name: 'PluginLoadError' })
 }
 
 /**

@@ -1,9 +1,10 @@
-import { FormSubmitInput } from '@shadecms/shade/schema'
+import { FormSubmitInput, SiteErrorInput } from '@shadecms/shade/schema'
 import { frontendOrigins } from '@shadecms/shade/core'
 import { matchPluginRoute } from '@shadecms/shade/plugins'
 import type { Context, Hono } from 'hono'
 import { cors } from 'hono/cors'
 import type { Config } from '../config'
+import * as errors from '../http/controllers/errors'
 import * as forms from '../http/controllers/forms'
 import * as payments from '../http/controllers/payments'
 import { pluginDispatcher } from '../http/controllers/plugins'
@@ -66,6 +67,8 @@ export function visitorRoutes(app: Hono<AppEnv>, config: Config, document?: Desc
     .on(['GET', 'POST'], '/auth/*', visitors.auth)
     // The form builder's forms (decision 0012): five submissions per visitor per ten minutes.
     .post('/forms/:id/submit', doc({ summary: 'Sends a form', body: FormSubmitInput }), rateLimit({ limit: 5, windowMs: 10 * 60_000, key: 'ip', name: 'forms.submit' }), forms.submit)
+    // Browser errors from the site's own pages (decision 0054): the site's origin only, 16 KB, 30 per IP per ten minutes.
+    .post('/errors', doc({ summary: 'Reports a browser error from the site (no body, cookie or address is kept)', body: SiteErrorInput }), errors.siteOrigin, errors.siteLimit, rateLimit({ limit: 30, windowMs: 10 * 60_000, key: 'ip', name: 'errors.report' }), errors.report)
     // A signed-in visitor's own data (GDPR articles 15 and 20).
     .get('/account/data', doc({ summary: 'A signed-in visitor\'s own data, as JSON', auth: 'visitorSession' }), rateLimit({ limit: 10, windowMs: 60 * 60_000, key: 'ip', name: 'visitor.data' }), privacy.ownData)
     // The payment provider's webhook: 300 a minute per IP, far above what a shop needs, so nobody can make the API

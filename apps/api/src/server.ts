@@ -15,6 +15,12 @@ async function main(): Promise<void> {
   loadEnvFiles()
   const config = loadConfig()
   const runtime = createRuntime(config)
+  // A promise nobody waited for that failed (decision 0054): logged and recorded in the error log, and the process
+  // keeps serving instead of stopping every request in flight.
+  process.on('unhandledRejection', (reason) => {
+    console.error('[shade] unhandled rejection', reason)
+    void runtime.reportError({ source: 'api', scope: 'unhandled rejection', error: reason })
+  })
   await start(runtime)
   const app = createApp(runtime)
 

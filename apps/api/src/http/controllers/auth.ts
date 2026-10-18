@@ -19,7 +19,7 @@ import { ChangePasswordInput, ConfirmEmailChangeInput, ForgotPasswordInput, Logi
 import type { Next } from 'hono'
 import type { Ctx } from '../env'
 import { body } from '../input'
-import { forwardAuthHeaders } from '../middleware/auth'
+import { forwardAuthHeaders, requestMeta } from '../middleware/auth'
 import { applyRateLimit } from '../middleware/protection'
 
 /** Ten attempts per IP per quarter hour: enough for typos, too few for guessing. */
@@ -53,7 +53,8 @@ export async function login(c: Ctx) {
   const input = await body(c, LoginInput)
   const limited = await signInLimit(c, 'auth.login') ?? await accountLimit(c, 'auth.login-account', input.email, 20, 15 * 60_000)
   if (limited) return limited
-  const result = await signIn(c.var.ctx, c.var.runtime.auth, input, c.req.raw.headers)
+  // A refusal is audited with the IP hashed (decision 0054).
+  const result = await signIn(c.var.ctx, c.var.runtime.auth, input, c.req.raw.headers, { ip: requestMeta(c).ip })
   forwardAuthHeaders(c, result.headers)
   return c.json(result.value)
 }
@@ -62,7 +63,7 @@ export async function twoFactor(c: Ctx) {
   const input = await body(c, TwoFactorCodeInput)
   const limited = await signInLimit(c, 'auth.two-factor')
   if (limited) return limited
-  const result = await verifyTwoFactor(c.var.ctx, c.var.runtime.auth, input, c.req.raw.headers)
+  const result = await verifyTwoFactor(c.var.ctx, c.var.runtime.auth, input, c.req.raw.headers, { ip: requestMeta(c).ip })
   forwardAuthHeaders(c, result.headers)
   return c.json(result.value)
 }
