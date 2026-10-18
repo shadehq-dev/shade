@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { expect, test } from '../test'
 import { withHiddenEnglish } from '../helpers'
 
@@ -21,6 +22,40 @@ test('uploads an image and sets its alt text', async ({ page }) => {
     .toMatchObject({ alt: 'Een blauwe lucht in de schemering', translations: { en: { alt: 'A blue sky at dusk' } } })
   await detail.getByRole('button', { name: 'Close' }).click()
   await expect(page.getByRole('button', { name: 'sky.png', exact: true })).toBeVisible()
+})
+
+test('keeps the panel closed when a save is answered after closing it', async ({ page }) => {
+  const [item] = await (await page.request.post('/api/media', {
+    multipart: { file: { name: 'slow-save.png', mimeType: 'image/png', buffer: readFileSync('fixtures/sky.png') } }
+  })).json() as { id: string }[]
+  await page.goto('/media')
+  await page.getByRole('button', { name: 'slow-save.png, no alt text' }).click()
+  const detail = page.getByRole('dialog', { name: 'slow-save.png' })
+
+  // The save's answer is held back until the panel is closed.
+  let release!: () => void
+  const closed = new Promise<void>(resolve => (release = resolve))
+  let saved!: () => void
+  const answered = new Promise<void>(resolve => (saved = resolve))
+  await page.route(`**/api/media/${item!.id}`, async (route) => {
+    if (route.request().method() !== 'PATCH') return route.fallback()
+    const response = await route.fetch()
+    await closed
+    await route.fulfill({ response })
+    saved()
+  })
+  await detail.getByLabel('Alt text', { exact: true }).fill('Een rustige werkplaats')
+  await detail.getByRole('button', { name: 'Save' }).click()
+  await detail.getByRole('button', { name: 'Close' }).click()
+  await expect(detail).toBeHidden()
+  release()
+  await answered
+  await expect(page.getByText('Saved').first()).toBeVisible()
+
+  // The panel stays closed, and the list has the new alt text.
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'slow-save.png', exact: true })).toBeVisible()
+  await page.unroute(`**/api/media/${item!.id}`)
 })
 
 test('keeps a PDF as a document and links it from a Download block', async ({ page }) => {

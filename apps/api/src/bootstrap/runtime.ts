@@ -8,6 +8,7 @@ import {
   createVault,
   refreshPluginSwitch,
   loadCustomRoles,
+  limitPasswordHashing,
   pluginPackagesForStart,
   listUploadedPluginRows,
   stopUploadedPlugin,
@@ -106,6 +107,8 @@ export interface Runtime {
 
 export function createRuntime(config: Config): Runtime {
   const { db, close: closeDb } = createDbWithClose(config)
+  // A password hash takes about 128 MiB: only so many at once in this process (crypto.ts).
+  limitPasswordHashing(config.PASSWORD_HASH_CONCURRENCY)
   let storage: StorageDriver | undefined
   let auth: EditorAuth | undefined
   let visitorAuth: VisitorAuth | undefined

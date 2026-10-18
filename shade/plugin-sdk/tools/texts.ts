@@ -51,7 +51,7 @@ export function definitionTexts(blocks: readonly unknown[], collections: readonl
 
 // Written so that they never match themselves: this file is server code too.
 const MESSAGE_PATTERNS = [
-  /\b(?:conflict|validation|notFound|forbidden|unauthorized)\('((?:[^'\\]|\\.)*)'/g,
+  /\b(?:conflict|validation|notFound|forbidden|unauthorized|serviceUnavailable)\('((?:[^'\\]|\\.)*)'/g,
   /\bmessage:[ ]'((?:[^'\\]|\\.)*)'/g
 ]
 

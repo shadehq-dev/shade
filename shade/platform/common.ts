@@ -39,8 +39,11 @@ export interface Paginated<T> {
   perPage: number
 }
 
-/** Machine-readable error codes shared by core (`ShadeError`) and API clients. */
-export const ErrorCode = z.enum(['NOT_FOUND', 'FORBIDDEN', 'UNAUTHORIZED', 'VALIDATION', 'CONFLICT', 'RATE_LIMITED'])
+/**
+ * Machine-readable error codes shared by core (`ShadeError`) and API clients. `UNAVAILABLE` (503): the server is too
+ * busy for the request just now (too many passwords waiting to be checked), to be tried again shortly.
+ */
+export const ErrorCode = z.enum(['NOT_FOUND', 'FORBIDDEN', 'UNAUTHORIZED', 'VALIDATION', 'CONFLICT', 'RATE_LIMITED', 'UNAVAILABLE'])
 export type ErrorCode = z.infer<typeof ErrorCode>
 
 export const ValidationIssue = z.object({

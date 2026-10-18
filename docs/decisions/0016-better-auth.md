@@ -57,4 +57,10 @@ for Postgres and configurable table names, and is already familiar to the mainta
 - Better Auth's rate limits are on. CORS sends cookies for the site's origin only, on these endpoints only.
 - On the site: a static `/account` page (sign up, sign in, forgot and reset password, sign out, delete). Its script talks to the endpoints with the visitor's cookie, so nothing personal is ever built into a page. Personal parts of other pages come with server islands (0014).
 - `account`, `preview`, `pagefind`, `_astro` and `_server-islands` are no longer allowed as page slugs.
+- Password hashes (October 2026): both instances share the process's places (`PASSWORD_HASH_CONCURRENCY`, 2 by
+  default; each hash takes about 128 MiB) but wait in lines of their own, and a freed place goes to the editors' line
+  first, so a flood of visitor sign-ins never keeps an editor out for longer than one hash. Each line holds at most 50,
+  none waits longer than 10 seconds; past either the request fails with 503 (`UNAVAILABLE`, recorded in the error log,
+  0054), never as a wrong password. Errors that are not Better Auth's own refusals (a password that cannot be checked,
+  a database that is down) are passed on to the API's error handler (`onAPIError`) and recorded there too.
 

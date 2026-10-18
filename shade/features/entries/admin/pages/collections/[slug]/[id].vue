@@ -167,8 +167,26 @@ async function handleSaveError(error: unknown, action: 'save' | 'publish'): Prom
 /** Pending changes are saved before a review request (decision 0037); false when saving failed. */
 const saveFirst = async () => !dirty.value || await save()
 
+/** The save under way, if any. */
+let inFlight: Promise<boolean> | null = null
+
+/**
+ * Saves the form. A save asked for while one is under way (Publish clicked right after Save draft, Ctrl+S twice)
+ * waits for it and then saves what changed meanwhile, instead of being dropped: a publish right after a save
+ * used to do nothing at all while the save was still on its way.
+ */
 async function save(): Promise<boolean> {
-  if (saving.value) return false
+  if (inFlight) {
+    const ok = await inFlight
+    return !ok || !dirty.value ? ok : save()
+  }
+  inFlight = send().finally(() => {
+    inFlight = null
+  })
+  return inFlight
+}
+
+async function send(): Promise<boolean> {
   saving.value = true
   issues.value = []
   try {
@@ -180,14 +198,18 @@ async function save(): Promise<boolean> {
       return true
     }
     const baseVersionId = entry.value?.meta.latestVersionId ?? null
+    const sent = data.value
     const saved = await $fetch<Entry>(entryPath.value, {
       method: 'PUT',
       body: language.value
-        ? { data: toTranslation(collection.value!.fields, data.value, loaded.value, missing.value), baseVersionId, locale: language.value }
-        : { data: data.value, baseVersionId }
+        ? { data: toTranslation(collection.value!.fields, sent, loaded.value, missing.value), baseVersionId, locale: language.value }
+        : { data: sent, baseVersionId }
     })
+    // Changes typed while saving stay in the form, unsaved (EntryForm emits a new object for every change).
+    const typed = data.value
     show(saved)
-    dirty.value = false
+    if (typed !== sent) data.value = typed
+    dirty.value = typed !== sent
     toast.add({ title: drafts.value ? t('entries.edit.draftSaved') : t('entries.edit.saved'), color: 'success' })
     return true
   } catch (error) {
@@ -199,6 +221,7 @@ async function save(): Promise<boolean> {
 }
 
 async function publish() {
+  // The form stays dirty while a save is under way: save() then waits for it, and the version just saved is published.
   if (dirty.value && !(await save())) return
   if (isNew.value) return
   try {
@@ -271,12 +294,81 @@ const moreActions = computed<DropdownMenuItem[]>(() => [
 ])
 
 const [DefineStatus, ReuseStatus] = createReusableTemplate()
-/** From md the navbar has room for the language and the status; narrower, they get a row of their own. */
-const wide = useMediaQuery('(min-width: 768px)')
+/**
+ * The language and the status go in the navbar when the editor itself is wide enough (896 px), otherwise in a row of
+ * their own: measured on the editor, not the window, since the navigation and the footer share the screen with their
+ * preview (at 1280 px the footer's editor is 480 px wide). From 576 px of editor the title keeps at least `TITLE_MIN`
+ * (or its whole text, if shorter), and the buttons show their labels only while that fits: the title is the last to
+ * give way. Narrower, the buttons show icons only and the title takes what is left. Until the editor is measured, its
+ * width is guessed from the window, so the status does not jump on load.
+ */
+const TITLE_MIN = 160
+const header = useTemplateRef<HTMLElement>('header')
+const { width: headerWidth } = useElementSize(header, { width: guessEditorWidth(), height: 0 })
+const wide = computed(() => headerWidth.value >= 896)
+/** A part of the navbar (`root`, `left`, `title`, `right`), not of the status row below it. */
+function navbarPart(name: string): HTMLElement | null {
+  const root = header.value?.querySelector<HTMLElement>('[data-slot="root"]') ?? null
+  if (name === 'root' || !root) return root
+  return root.querySelector<HTMLElement>(name === 'title' ? '[data-slot="title"]' : `:scope > [data-slot="${name}"]`)
+}
+const { width: buttonsWidth } = useElementSize(() => navbarPart('right'), undefined, { box: 'border-box' })
+/** The title's minimum width: `TITLE_MIN`, or its whole text when that is shorter. */
+const titleMin = ref(TITLE_MIN)
+const roomForLabels = ref(true)
+const labels = computed(() => headerWidth.value >= 576 && roomForLabels.value)
+/** How much wider the buttons are with their labels, measured when the labels last gave way. */
+let labelsWidth = Infinity
+
+/**
+ * The editor's width before it is measured: the window, less the sidebar (15rem unless resized) from `lg` up, and
+ * less the preview (35rem) for the navigation and the footer.
+ */
+function guessEditorWidth(): number {
+  if (!import.meta.client) return 0
+  const width = window.innerWidth
+  if (width < 1024) return width
+  const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+  const sidebar = document.getElementById('dashboard-sidebar-default')?.offsetWidth ?? 15 * rem
+  const preview = slug === 'navigation' || slug === 'footer' ? 35 * rem : 0
+  return width - sidebar - preview
+}
+
+/** The room the navbar leaves the title next to the leading button and the buttons, as they are now. */
+function titleRoom(): number | null {
+  const root = navbarPart('root')
+  const left = navbarPart('left')
+  const right = navbarPart('right')
+  if (!root || !left || !right) return null
+  const px = (value: string) => Number.parseFloat(value) || 0
+  const rootStyle = getComputedStyle(root)
+  const leading = [...left.children].filter(child => child.getAttribute('data-slot') !== 'title') as HTMLElement[]
+  const leadingWidth = leading.reduce((sum, element) => sum + element.offsetWidth + px(getComputedStyle(left).columnGap), 0)
+  return root.clientWidth - px(rootStyle.paddingLeft) - px(rootStyle.paddingRight) - px(rootStyle.columnGap) - leadingWidth - right.offsetWidth
+}
+
+watch([headerWidth, buttonsWidth, title], async () => {
+  await nextTick()
+  const titleText = navbarPart('title')
+  const room = titleRoom()
+  if (!titleText || room === null) return
+  // The whole text's width, whatever the title's box is (it is at least `titleMin` wide).
+  const range = document.createRange()
+  range.selectNodeContents(titleText)
+  titleMin.value = Math.min(TITLE_MIN, Math.ceil(range.getBoundingClientRect().width))
+  if (labels.value && room < titleMin.value) {
+    const withLabels = navbarPart('right')!.offsetWidth
+    roomForLabels.value = false
+    await nextTick()
+    labelsWidth = withLabels - (navbarPart('right')?.offsetWidth ?? 0)
+  } else if (!roomForLabels.value && room - labelsWidth >= titleMin.value) {
+    roomForLabels.value = true
+  }
+}, { flush: 'post' })
 </script>
 
 <template>
-  <!-- The language select and the status: in the navbar from md, in a row of their own on narrower screens. -->
+  <!-- The language select and the status: in the navbar on a wide editor (896 px), otherwise in a row of their own. -->
   <DefineStatus>
     <USelect
       v-if="languageItems.length"
@@ -310,62 +402,64 @@ const wide = useMediaQuery('(min-width: 768px)')
   </DefineStatus>
   <UDashboardPanel :id="`entry-${collection?.slug}-${id}`">
     <template #header>
-      <UDashboardNavbar :title="title">
-        <template #leading>
-          <UButton
-            v-if="!collection?.singleton"
-            icon="i-lucide-arrow-left"
-            color="neutral"
-            variant="ghost"
-            :to="`/collections/${collection?.slug}`"
-            :aria-label="t('common.actions.back')"
-          />
-          <UDashboardSidebarCollapse v-else />
-        </template>
-        <template #right>
-          <ReuseStatus v-if="wide" />
-          <UButton
-            color="neutral"
-            variant="outline"
-            icon="i-lucide-save"
-            :label="drafts ? t('entries.edit.saveDraft') : t('common.actions.save')"
-            :aria-label="drafts ? t('entries.edit.saveDraft') : t('common.actions.save')"
-            :ui="{ label: 'hidden sm:inline', leadingIcon: 'sm:hidden' }"
-            :loading="saving"
-            :disabled="!dirty || !verb(isNew ? 'create' : 'update')"
-            @click="save"
-          />
-          <PublishSchedule v-if="drafts && !isNew && entry && verb('publish')" :target="{ type: 'entry', collection: slug, id: entry.id }" />
-          <ReleaseAdd v-if="drafts && !isNew && entry && can('releases.manage')" :id="entry.id" :collection="slug" />
-          <UButton
-            v-if="drafts && verb('publish')"
-            :label="t('entries.actions.publish')"
-            :aria-label="t('entries.actions.publish')"
-            :ui="{ label: 'hidden sm:inline' }"
-            icon="i-lucide-upload"
-            :disabled="isNew && !dirty"
-            @click="publish"
-          />
-          <!-- Writers who may not publish submit for review instead (decision 0037). -->
-          <ReviewSubmit
-            v-else-if="drafts && !isNew && entry && verb('update')"
-            :id="entry.id"
-            :collection="slug"
-            :save="saveFirst"
-          />
-          <UDropdownMenu v-if="moreActions.length" :items="moreActions" :content="{ align: 'end' }">
+      <div ref="header" :style="{ '--title-min': `${titleMin}px` }">
+        <UDashboardNavbar :title="title" :ui="{ title: headerWidth >= 576 ? 'min-w-(--title-min)' : '' }">
+          <template #leading>
             <UButton
-              icon="i-lucide-ellipsis-vertical"
+              v-if="!collection?.singleton"
+              icon="i-lucide-arrow-left"
               color="neutral"
               variant="ghost"
-              :aria-label="t('common.actions.moreActions')"
+              :to="`/collections/${collection?.slug}`"
+              :aria-label="t('common.actions.back')"
             />
-          </UDropdownMenu>
-        </template>
-      </UDashboardNavbar>
-      <UDashboardToolbar v-if="!wide">
-        <ReuseStatus />
-      </UDashboardToolbar>
+            <UDashboardSidebarCollapse v-else />
+          </template>
+          <template #right>
+            <ReuseStatus v-if="wide" />
+            <UButton
+              color="neutral"
+              variant="outline"
+              icon="i-lucide-save"
+              :label="drafts ? t('entries.edit.saveDraft') : t('common.actions.save')"
+              :aria-label="drafts ? t('entries.edit.saveDraft') : t('common.actions.save')"
+              :ui="labels ? { leadingIcon: 'hidden' } : { label: 'hidden' }"
+              :loading="saving"
+              :disabled="!dirty || !verb(isNew ? 'create' : 'update')"
+              @click="save"
+            />
+            <PublishSchedule v-if="drafts && !isNew && entry && verb('publish')" :target="{ type: 'entry', collection: slug, id: entry.id }" />
+            <ReleaseAdd v-if="drafts && !isNew && entry && can('releases.manage')" :id="entry.id" :collection="slug" />
+            <UButton
+              v-if="drafts && verb('publish')"
+              :label="t('entries.actions.publish')"
+              :aria-label="t('entries.actions.publish')"
+              :ui="labels ? {} : { label: 'hidden' }"
+              icon="i-lucide-upload"
+              :disabled="isNew && !dirty"
+              @click="publish"
+            />
+            <!-- Writers who may not publish submit for review instead (decision 0037). -->
+            <ReviewSubmit
+              v-else-if="drafts && !isNew && entry && verb('update')"
+              :id="entry.id"
+              :collection="slug"
+              :save="saveFirst"
+            />
+            <UDropdownMenu v-if="moreActions.length" :items="moreActions" :content="{ align: 'end' }">
+              <UButton
+                icon="i-lucide-ellipsis-vertical"
+                color="neutral"
+                variant="ghost"
+                :aria-label="t('common.actions.moreActions')"
+              />
+            </UDropdownMenu>
+          </template>
+        </UDashboardNavbar>
+        <UDashboardToolbar v-if="!wide" data-testid="entry-status-row">
+          <ReuseStatus />
+        </UDashboardToolbar>
+      </div>
     </template>
 
     <template #body>

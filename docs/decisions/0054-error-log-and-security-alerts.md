@@ -30,7 +30,10 @@ instead of each client's. Two security signals were missing too:
    (`live_…`, `test_…`, `sk_live_…`, `sk_test_…`) are taken out of messages, stacks and paths.
 2. **Where errors are caught**, each still logged to the console as well (`apps/api/src/bootstrap/capture.ts` holds
    the process's handlers):
-   - `onError`: every 500, with the request's id, method and path;
+   - `onError`: every 500, and every 503 (`UNAVAILABLE`: the server too busy, such as too many passwords waiting to
+     be checked), with the request's id, method and path. The visitors' Better Auth endpoints pass on every error that
+     is not one of Better Auth's own refusals (`onAPIError`), so a password that cannot be checked reaches it too,
+     instead of only Better Auth's console log;
    - MCP tool calls: an error that is not a `ShadeError` (`source: 'api'`, `scope: 'mcp:<tool>'`); the model still
      only reads "Internal error";
    - the hook runner's `onError` (`source: 'hook'`); a failing `onErrorReported` handler is only logged, so it is
@@ -132,6 +135,7 @@ instead of each client's. Two security signals were missing too:
 | Kept message, stack, path | 2,000, 10,000 and 500 characters | `MAX_MESSAGE`, `MAX_STACK`, `MAX_PATH` |
 | Error groups kept | 30 days after last seen, at least 7 | retention kind `error-log` |
 | Wait for the log on an unhandled rejection | 1 second, then exit code 1 | `UNHANDLED_REJECTION_WAIT_MS` (`capture.ts`) |
+| Passwords waiting to be checked | 50 per line (editors, visitors), 10 seconds each, then 503 in the log | `PASSWORD_HASH_LINE` (`crypto.ts`) |
 
 ## Earlier decisions and what changes
 - **0012** (foundation services): the error log joins the foundation services. Its rule "a service is built together
