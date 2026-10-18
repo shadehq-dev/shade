@@ -189,7 +189,7 @@ describe('the interactions runtime (decision 0064)', () => {
     expect(last(page.title).currentTime).toBeCloseTo(1000)
   })
 
-  it('honours reduced motion: drops movement and keeps opacity and colours, shows the end, or skips', () => {
+  it('honours reduced motion: drops movement, keeps opacity and colours and goes straight to the end, shows the whole end, or skips', () => {
     const page = samplePage()
     page.reduceMotion(true)
     startInteractions(pageOf(
@@ -199,6 +199,8 @@ describe('the interactions runtime (decision 0064)', () => {
       interaction({ id: 'moveOnly', targets: ['button'], steps: [step({ targets: ['button'], keyframes: [{ translate: [0, 'px', 10, 'px'] }, { scale: 2 }] })] })
     ), page.host)
     expect(last(page.title).keyframes).toEqual([{ opacity: 0, color: 'var(--brand)' }, { opacity: 1, color: 'var(--accent)' }])
+    // Nothing fades or changes colour over time either: straight to the end state.
+    expect(last(page.title).options).toEqual({ duration: 0, iterations: 1, direction: 'normal', fill: 'both' })
     expect(last(page.panel).options).toEqual({ duration: 0, iterations: 2, direction: 'alternate', fill: 'both' })
     expect(last(page.panel).keyframes[0]).toHaveProperty('translate')
     expect(page.box.animations).toHaveLength(0)
@@ -336,6 +338,91 @@ describe('the interactions runtime (decision 0064)', () => {
     expect(states(page.title)).toEqual(['idle', 'idle', 'running'])
   })
 
+  it('keeps one run on targets that repeated trigger elements share, never rebuilding them every scroll frame', () => {
+    const page = samplePage()
+    page.cards[0]!.card.rect = { top: 100, height: 300 }
+    page.cards[1]!.card.rect = { top: 500, height: 300 }
+    // Both cards follow the scroll and both animate the page's one title: the second card's run takes it over, once.
+    startInteractions(pageOf(interaction({ id: 'drift', trigger: { on: 'scrollProgress', node: 'card', start: 0, end: 1 }, steps: [step({ duration: 1000 })] })), page.host)
+    const built = page.title.animations.length
+    expect(built).toBeLessThanOrEqual(2)
+    for (let y = 1; y <= 5; y++) {
+      page.cards[1]!.card.rect = { top: 500 - y * 50, height: 300 }
+      page.scrollTo(y * 50)
+      page.frame()
+    }
+    expect(page.title.animations.length).toBe(built)
+    expect(last(page.title).currentTime).toBeCloseTo((800 - 250) / (800 + 300) * 1000)
+    expect(states(page.title).filter(state => state !== 'idle')).toHaveLength(1)
+  })
+
+  it('lets runs that share only some targets keep the rest, and takes a shared target back only when played again', () => {
+    const page = samplePage()
+    // Each card follows the scroll with its own image and the page's one title.
+    startInteractions(pageOf(interaction({ id: 'drift', targets: ['title', 'cardImage'], trigger: { on: 'scrollProgress', node: 'card', start: 0, end: 1 }, steps: [step({ targets: ['title', 'cardImage'], duration: 1000 })] })), page.host)
+    const counts = () => [page.title, ...page.cards.map(card => card.image)].map(element => element.animations.length)
+    const built = counts()
+    for (let y = 1; y <= 5; y++) {
+      page.scrollTo(y * 50)
+      page.frame()
+    }
+    expect(counts()).toEqual(built)
+    expect(states(page.title).filter(state => state !== 'idle')).toHaveLength(1)
+    for (const { image } of page.cards) expect(states(image).filter(state => state !== 'idle')).toHaveLength(1)
+  })
+
+  it('plays a shared target from the trigger element hovered last', () => {
+    const page = samplePage()
+    startInteractions(pageOf(interaction({ id: 'lift', targets: ['title'], trigger: { on: 'hover', node: 'card' } })), page.host)
+    const [first, second] = page.cards
+    first!.card.dispatchEvent(event('pointerenter'))
+    first!.card.dispatchEvent(event('pointerleave'))
+    second!.card.dispatchEvent(event('pointerenter'))
+    second!.card.dispatchEvent(event('pointerleave'))
+    expect(states(page.title)).toEqual(['idle', 'running'])
+    // The first card hovered again takes the title back, once.
+    first!.card.dispatchEvent(event('pointerenter'))
+    expect(states(page.title)).toEqual(['idle', 'idle', 'running'])
+    expect(last(page.title).playbackRate).toBe(1)
+  })
+
+  it('keeps one run on targets that repeated inView elements share while the scroll looks at them again', () => {
+    const page = samplePage()
+    startInteractions(pageOf(interaction({ id: 'seen', trigger: { on: 'inView', node: 'card', threshold: 0.9, once: false } })), page.host)
+    const [observer] = page.observers()
+    for (const { card } of page.cards) card.rect = { top: 700, height: 300 }
+    observer!.report(page.cards[0]!.card, 0.1)
+    observer!.report(page.cards[1]!.card, 0.1)
+    const built = page.title.animations.length
+    expect(built).toBeLessThanOrEqual(2)
+    // Partly in view, both are looked at again on every frame: neither rebuilds the title's animations.
+    for (let y = 1; y <= 5; y++) {
+      page.scrollTo(y)
+      page.frame()
+    }
+    expect(page.title.animations.length).toBe(built)
+  })
+
+  it('counts a zero-height trigger as in view while its top is on the screen', () => {
+    const page = samplePage()
+    page.box.rect = { top: 300, height: 0 }
+    startInteractions(pageOf(interaction({ id: 'mark', trigger: { on: 'inView', node: 'box', threshold: 0.5, once: false } })), page.host)
+    const [observer] = page.observers()
+    // The observer reports an element with no area at the edge of the screen or inside it as fully in view.
+    observer!.report(page.box, 1)
+    expect(states(page.title)).toEqual(['running'])
+    // Scrolling while it stays on the screen doesn't play it back.
+    page.box.rect = { top: 200, height: 0 }
+    page.scrollTo(100)
+    page.frame()
+    expect(last(page.title).calls).not.toContain('reverse')
+    // Off the top of the screen, it has left: it plays back.
+    page.box.rect = { top: -10, height: 0 }
+    page.scrollTo(310)
+    page.frame()
+    expect(last(page.title).calls).toContain('reverse')
+  })
+
   it('cleans up on stop: no listener, observer, frame or animation is left', () => {
     const page = samplePage()
     const runtime = startInteractions(pageOf(
@@ -415,7 +502,8 @@ describe('the interactions runtime (decision 0064)', () => {
       interaction({ id: 'bar', trigger: { on: 'scrollProgress', start: 0, end: 1 }, targets: ['box'], steps: [step({ targets: ['box'], duration: 1000 })] })
     ), page.host)
     const moves = (animation: FakeAnimation) => animation.keyframes.some(frame => 'translate' in frame)
-    // Hover, then the visitor asks for less motion, then hover again: the movement is gone, from where it stood.
+    // Hover, then the visitor asks for less motion, then hover again: the movement is gone, and it goes straight to
+    // the end.
     page.title.dispatchEvent(event('pointerenter'))
     last(page.title).currentTime = 300
     page.title.dispatchEvent(event('pointerleave'))
@@ -424,7 +512,7 @@ describe('the interactions runtime (decision 0064)', () => {
     page.title.dispatchEvent(event('pointerenter'))
     expect(page.title.animations).toHaveLength(2)
     expect(moves(last(page.title))).toBe(false)
-    expect(last(page.title).currentTime).toBe(300)
+    expect(last(page.title).options).toMatchObject({ duration: 0 })
     expect(last(page.title).calls).toEqual(['pause', 'play'])
     expect(page.title.animations[0]!.playState).toBe('idle')
     // A toggle opened with motion closes without it, and still closes (the toggle's place is kept).

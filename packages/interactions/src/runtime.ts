@@ -55,7 +55,12 @@ export const BLUR_UNITS = ['px', 'rem'] as const
 export type BlurUnit = typeof BLUR_UNITS[number]
 export const DIRECTIONS = ['normal', 'alternate'] as const
 export type Direction = typeof DIRECTIONS[number]
-/** What an interaction does under `prefers-reduced-motion: reduce`. There is no choice that ignores it. */
+/**
+ * What an interaction does under `prefers-reduced-motion: reduce`. Nothing animates over time then: `opacity` (the
+ * default) keeps the opacity and colour changes, drops movement (translate, scale, rotate, blur) and goes straight to
+ * the end state; `end` goes straight to the whole end state, movement's included; `skip` plays nothing. There is no
+ * choice that ignores the setting.
+ */
 export const REDUCED_MOTION = ['opacity', 'end', 'skip'] as const
 export type ReducedMotion = typeof REDUCED_MOTION[number]
 export const TRIGGERS = ['load', 'hover', 'click', 'inView', 'scrollProgress', 'action'] as const
@@ -545,7 +550,11 @@ interface Prepared {
 /** The animations of one interaction from one element, kept together so they play, reverse and seek as one. */
 class Run {
   animations: Animation[] = []
+  /** The element of each of `animations`, in the same order. */
+  private elements: Element[] = []
   built = false
+  /** Another run of this interaction took some of its elements (`giveUp`): playing it again takes them back. */
+  private taken = false
   /** For `inView`: it has been seen, and played forward. */
   shown = false
   /** The elements it animates. */
@@ -576,10 +585,12 @@ class Run {
   build(paused: boolean): boolean {
     this.cancel()
     this.built = true
+    this.taken = false
     const reduced = this.host.matchMedia(REDUCED_QUERY).matches
     const mode = this.item.page.reducedMotion
     this.reduced = reduced
-    this.atOnce = reduced && mode === 'end'
+    // Under reduced motion nothing animates over time: what is kept goes straight to the end state.
+    this.atOnce = reduced
     if (reduced && mode === 'skip') return false
     const movement = !reduced || mode === 'end'
     const planned: { element: Element, frames: Keyframe[], timing: KeyframeAnimationOptions }[] = []
@@ -602,19 +613,17 @@ class Run {
       for (const node of step.targets) for (const element of this.find(node)) planned.push({ element, frames, timing })
     }
     this.animated = new Set(planned.map(({ element }) => element))
-    // Another run of this interaction on the same elements (a play from an element whose targets were the page's)
-    // gives way, so animations never pile up on an element.
-    for (const [key, other] of this.item.runs) {
-      if (other !== this && [...other.animated].some(element => this.animated.has(element))) {
-        other.cancel()
-        this.item.runs.delete(key)
-      }
-    }
+    // Another run of this interaction on the same elements (repeated trigger elements whose targets are the page's
+    // one title, a play from an element whose targets were the page's) gives those elements up, and keeps the rest
+    // and its place: animations never pile up on an element, and two runs never take an element back and forth on
+    // every scroll frame (only playing a run again, never seeking it, takes its elements back).
+    for (const other of new Set(this.item.runs.values())) if (other !== this) other.giveUp(this.animated)
     try {
       for (const { element, frames, timing } of planned) {
         const animation = element.animate(frames, timing)
         if (paused) animation.pause()
         this.animations.push(animation)
+        this.elements.push(element)
       }
     } catch (error) {
       this.cancel()
@@ -643,7 +652,7 @@ class Run {
   /** Plays towards the end from where it is. */
   forward(): void {
     this.refresh()
-    if (!this.animations.length) {
+    if (!this.animations.length || this.taken) {
       this.build(false)
       return
     }
@@ -683,8 +692,29 @@ class Run {
   cancel(): void {
     for (const animation of this.animations) animation.cancel()
     this.animations = []
+    this.elements = []
     this.animated = new Set()
     this.forwardNext = true
+  }
+
+  /** Cancels its animations of `elements`, which another run animates now, keeping the others as they are. */
+  giveUp(elements: ReadonlySet<Element>): void {
+    if (![...this.animated].some(element => elements.has(element))) return
+    const animations: Animation[] = []
+    const kept: Element[] = []
+    this.animations.forEach((animation, index) => {
+      const element = this.elements[index]!
+      if (elements.has(element)) {
+        animation.cancel()
+      } else {
+        animations.push(animation)
+        kept.push(element)
+      }
+    })
+    this.animations = animations
+    this.elements = kept
+    this.animated = new Set(kept)
+    this.taken = true
   }
 
   finished(): Promise<void> {
@@ -883,8 +913,15 @@ export function startInteractions(input: unknown, given: Partial<InteractionHost
           const screen = host.window.innerHeight
           for (const element of [...near]) {
             const box = element.getBoundingClientRect()
+            if (box.height <= 0) {
+              // An element with no height has no part to see: as the observer does, it is wholly in view while its
+              // top is on the screen (edges included), and not at all otherwise.
+              const inside = box.top >= 0 && box.top <= screen
+              judge(element, inside, inside)
+              continue
+            }
             const visible = Math.max(0, Math.min(box.top + box.height, screen) - Math.max(box.top, 0))
-            judge(element, visible > 0, enough(visible, box.height, box.height > 0 ? visible / box.height : 1, screen))
+            judge(element, visible > 0, enough(visible, box.height, visible / box.height, screen))
           }
         })
         observed = triggers(item, trigger.node)
