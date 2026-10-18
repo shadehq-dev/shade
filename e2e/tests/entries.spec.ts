@@ -1,4 +1,5 @@
 import { expect, test } from '../test'
+import { e2eAuthFile } from '../servers'
 
 test('edits and publishes the footer', async ({ page }) => {
   const copyright = `© {year} Sky ${Date.now()}`
@@ -57,7 +58,7 @@ test('keeps the footer title in view next to the "Unpublished changes" badge, wi
   expect((await page.request.post(`/api/collections/footer/${id}/publish`)).ok()).toBe(true)
   await save(`© {year} Werkplaats later ${Date.now()}`)
 
-  // The footer shares the screen with its preview: at 1280 px its editor is under 500 px wide. At 390 px, a phone.
+  // The footer shares the screen with its preview: at 1280 px its editor is 480 px wide. At 390 px, a phone.
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 800 })
     await page.goto('/collections/footer/singleton')
@@ -82,6 +83,57 @@ test('keeps the footer title in view next to the "Unpublished changes" badge, wi
     expect(await page.locator('html').evaluate(element => element.scrollWidth)).toBeLessThanOrEqual(width)
   }
   await page.setViewportSize({ width: 1280, height: 720 })
+})
+
+test('lets the button labels give way before a long title between 576 and 896 px of editor, and places the status from the start', async ({ browser }) => {
+  // Dutch: its labels are the longer ones.
+  const context = await browser.newContext({ storageState: e2eAuthFile(test.info().parallelIndex), locale: 'nl-NL' })
+  const page = await context.newPage()
+  // Notes whether the status ever got a row of its own, from the first render of each page on (a script in the page:
+  // the tests are typed without the DOM).
+  await page.addInitScript(`
+    window.statusRowSeen = false
+    new MutationObserver(() => {
+      if (document.querySelector('[data-testid="entry-status-row"]')) window.statusRowSeen = true
+    }).observe(document, { childList: true, subtree: true })
+  `)
+  const statusRowSeen = () => page.evaluate('window.statusRowSeen')
+  const stamp = Date.now()
+  const title = `Een heel lange titel voor een bericht over de voorbeeld en de werkplaats ${stamp}`
+  const post = await (await page.request.post('/api/collections/posts', { data: { data: { title, slug: `lange-titel-${stamp}` } } })).json() as { id: string }
+  const editor = page.locator(`[id$="-panel-entry-posts-${post.id}"]`)
+  const heading = editor.getByRole('heading', { name: title })
+  const saveLabel = editor.getByText('Concept opslaan', { exact: true })
+
+  // Below 1024 px the sidebar is a drawer, so the editor is as wide as the window. At 600 px the labels would leave
+  // the title under 160 px: they give way, the title keeps at least that. At 860 px there is room for both.
+  for (const { width, labels } of [{ width: 600, labels: false }, { width: 860, labels: true }]) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto(`/collections/posts/${post.id}`)
+    await expect(heading).toBeVisible()
+    await expect(editor.getByTestId('entry-status-row')).toBeVisible()
+    await expect(editor.getByRole('button', { name: 'Concept opslaan' })).toBeVisible()
+    if (labels) await expect(saveLabel).toBeVisible()
+    else await expect(saveLabel).toBeHidden()
+    const titleBox = (await heading.boundingBox())!
+    expect(titleBox.width).toBeGreaterThanOrEqual(160)
+    // Still too long to show whole: the title truncates, last.
+    expect(await heading.evaluate(element => element.scrollWidth > element.clientWidth)).toBe(true)
+    // The buttons sit beside the title, inside the editor, and nothing scrolls sideways.
+    const buttons = (await editor.locator('[data-slot="root"] > [data-slot="right"]').first().boundingBox())!
+    expect(buttons.x).toBeGreaterThanOrEqual(titleBox.x + titleBox.width)
+    expect(buttons.x + buttons.width).toBeLessThanOrEqual(width)
+    expect(await page.locator('html').evaluate(element => element.scrollWidth)).toBeLessThanOrEqual(width)
+  }
+
+  // A wide editor (1280 px window, 1040 px editor) shows the status in its navbar from the first render: no row that
+  // comes and goes on load.
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto(`/collections/posts/${post.id}`)
+  await expect(heading).toBeVisible()
+  await expect(editor.getByText('concept', { exact: true })).toBeVisible()
+  expect(await statusRowSeen()).toBe(false)
+  await context.close()
 })
 
 test('keeps what is typed while the save is on its way', async ({ page }) => {

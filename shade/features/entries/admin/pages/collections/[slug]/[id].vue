@@ -297,16 +297,78 @@ const [DefineStatus, ReuseStatus] = createReusableTemplate()
 /**
  * The language and the status go in the navbar when the editor itself is wide enough (896 px), otherwise in a row of
  * their own: measured on the editor, not the window, since the navigation and the footer share the screen with their
- * preview (at 1280 px the footer's editor is under 500 px wide). The title keeps its room this way; the buttons' labels
- * give way below 576 px of editor (container query `@xl` on the header).
+ * preview (at 1280 px the footer's editor is 480 px wide). From 576 px of editor the title keeps at least `TITLE_MIN`
+ * (or its whole text, if shorter), and the buttons show their labels only while that fits: the title is the last to
+ * give way. Narrower, the buttons show icons only and the title takes what is left. Until the editor is measured, its
+ * width is guessed from the window, so the status does not jump on load.
  */
+const TITLE_MIN = 160
 const header = useTemplateRef<HTMLElement>('header')
-const { width: headerWidth } = useElementSize(header)
+const { width: headerWidth } = useElementSize(header, { width: guessEditorWidth(), height: 0 })
 const wide = computed(() => headerWidth.value >= 896)
+/** A part of the navbar (`root`, `left`, `title`, `right`), not of the status row below it. */
+function navbarPart(name: string): HTMLElement | null {
+  const root = header.value?.querySelector<HTMLElement>('[data-slot="root"]') ?? null
+  if (name === 'root' || !root) return root
+  return root.querySelector<HTMLElement>(name === 'title' ? '[data-slot="title"]' : `:scope > [data-slot="${name}"]`)
+}
+const { width: buttonsWidth } = useElementSize(() => navbarPart('right'), undefined, { box: 'border-box' })
+/** The title's minimum width: `TITLE_MIN`, or its whole text when that is shorter. */
+const titleMin = ref(TITLE_MIN)
+const roomForLabels = ref(true)
+const labels = computed(() => headerWidth.value >= 576 && roomForLabels.value)
+/** How much wider the buttons are with their labels, measured when the labels last gave way. */
+let labelsWidth = Infinity
+
+/**
+ * The editor's width before it is measured: the window, less the sidebar (15rem unless resized) from `lg` up, and
+ * less the preview (35rem) for the navigation and the footer.
+ */
+function guessEditorWidth(): number {
+  if (!import.meta.client) return 0
+  const width = window.innerWidth
+  if (width < 1024) return width
+  const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+  const sidebar = document.getElementById('dashboard-sidebar-default')?.offsetWidth ?? 15 * rem
+  const preview = slug === 'navigation' || slug === 'footer' ? 35 * rem : 0
+  return width - sidebar - preview
+}
+
+/** The room the navbar leaves the title next to the leading button and the buttons, as they are now. */
+function titleRoom(): number | null {
+  const root = navbarPart('root')
+  const left = navbarPart('left')
+  const right = navbarPart('right')
+  if (!root || !left || !right) return null
+  const px = (value: string) => Number.parseFloat(value) || 0
+  const rootStyle = getComputedStyle(root)
+  const leading = [...left.children].filter(child => child.getAttribute('data-slot') !== 'title') as HTMLElement[]
+  const leadingWidth = leading.reduce((sum, element) => sum + element.offsetWidth + px(getComputedStyle(left).columnGap), 0)
+  return root.clientWidth - px(rootStyle.paddingLeft) - px(rootStyle.paddingRight) - px(rootStyle.columnGap) - leadingWidth - right.offsetWidth
+}
+
+watch([headerWidth, buttonsWidth, title], async () => {
+  await nextTick()
+  const titleText = navbarPart('title')
+  const room = titleRoom()
+  if (!titleText || room === null) return
+  // The whole text's width, whatever the title's box is (it is at least `titleMin` wide).
+  const range = document.createRange()
+  range.selectNodeContents(titleText)
+  titleMin.value = Math.min(TITLE_MIN, Math.ceil(range.getBoundingClientRect().width))
+  if (labels.value && room < titleMin.value) {
+    const withLabels = navbarPart('right')!.offsetWidth
+    roomForLabels.value = false
+    await nextTick()
+    labelsWidth = withLabels - (navbarPart('right')?.offsetWidth ?? 0)
+  } else if (!roomForLabels.value && room - labelsWidth >= titleMin.value) {
+    roomForLabels.value = true
+  }
+}, { flush: 'post' })
 </script>
 
 <template>
-  <!-- The language select and the status: in the navbar from md, in a row of their own on narrower screens. -->
+  <!-- The language select and the status: in the navbar on a wide editor (896 px), otherwise in a row of their own. -->
   <DefineStatus>
     <USelect
       v-if="languageItems.length"
@@ -340,8 +402,8 @@ const wide = computed(() => headerWidth.value >= 896)
   </DefineStatus>
   <UDashboardPanel :id="`entry-${collection?.slug}-${id}`">
     <template #header>
-      <div ref="header" class="@container">
-        <UDashboardNavbar :title="title">
+      <div ref="header" :style="{ '--title-min': `${titleMin}px` }">
+        <UDashboardNavbar :title="title" :ui="{ title: headerWidth >= 576 ? 'min-w-(--title-min)' : '' }">
           <template #leading>
             <UButton
               v-if="!collection?.singleton"
@@ -361,7 +423,7 @@ const wide = computed(() => headerWidth.value >= 896)
               icon="i-lucide-save"
               :label="drafts ? t('entries.edit.saveDraft') : t('common.actions.save')"
               :aria-label="drafts ? t('entries.edit.saveDraft') : t('common.actions.save')"
-              :ui="{ label: 'hidden @xl:inline', leadingIcon: '@xl:hidden' }"
+              :ui="labels ? { leadingIcon: 'hidden' } : { label: 'hidden' }"
               :loading="saving"
               :disabled="!dirty || !verb(isNew ? 'create' : 'update')"
               @click="save"
@@ -372,7 +434,7 @@ const wide = computed(() => headerWidth.value >= 896)
               v-if="drafts && verb('publish')"
               :label="t('entries.actions.publish')"
               :aria-label="t('entries.actions.publish')"
-              :ui="{ label: 'hidden @xl:inline' }"
+              :ui="labels ? {} : { label: 'hidden' }"
               icon="i-lucide-upload"
               :disabled="isNew && !dirty"
               @click="publish"
@@ -394,7 +456,7 @@ const wide = computed(() => headerWidth.value >= 896)
             </UDropdownMenu>
           </template>
         </UDashboardNavbar>
-        <UDashboardToolbar v-if="!wide">
+        <UDashboardToolbar v-if="!wide" data-testid="entry-status-row">
           <ReuseStatus />
         </UDashboardToolbar>
       </div>

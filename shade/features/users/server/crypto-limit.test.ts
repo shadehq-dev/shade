@@ -1,3 +1,4 @@
+import { isShadeError } from '../../../platform/errors'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 /**
@@ -9,7 +10,9 @@ const scryptControl = vi.hoisted(() => ({
   failing: false,
   running: 0,
   most: 0,
-  waiting: [] as (() => void)[]
+  waiting: [] as (() => void)[],
+  /** The passwords in the order their hashes started. */
+  order: [] as string[]
 }))
 
 vi.mock('node:crypto', async (importOriginal) => {
@@ -17,6 +20,7 @@ vi.mock('node:crypto', async (importOriginal) => {
   type Callback = (error: Error | null, key: Buffer) => void
   const scrypt = (password: string, salt: Buffer, keyLength: number, options: import('node:crypto').ScryptOptions, callback: Callback) => {
     const control = scryptControl
+    control.order.push(password)
     control.running++
     control.most = Math.max(control.most, control.running)
     const run = () => {
@@ -36,16 +40,20 @@ vi.mock('node:crypto', async (importOriginal) => {
   return { ...actual, scrypt, default: { ...actual, scrypt } }
 })
 
-const { DEFAULT_PASSWORD_HASH_CONCURRENCY, hashPassword, limitPasswordHashing, verifyPassword } = await import('./crypto')
+const { DEFAULT_PASSWORD_HASH_CONCURRENCY, hashPassword, limitPasswordHashing, PASSWORD_HASH_LINE, passwordHashing, verifyPassword } = await import('./crypto')
 
 /** Lets the event loop run until `check` holds (scrypt itself runs on Node's thread pool). */
 const until = (check: () => boolean) => vi.waitFor(() => expect(check()).toBe(true), { timeout: 10_000 })
 
 describe('password hashing limit', () => {
-  afterEach(() => {
-    Object.assign(scryptControl, { held: false, failing: false, running: 0, most: 0 })
+  afterEach(async () => {
+    vi.useRealTimers()
+    // Whatever a test left in line runs out at once (failing), so the next test starts with no hash under way.
+    Object.assign(scryptControl, { held: false, failing: true })
     for (const run of scryptControl.waiting.splice(0)) run()
-    limitPasswordHashing?.(DEFAULT_PASSWORD_HASH_CONCURRENCY)
+    await until(() => passwordHashing().running === 0)
+    Object.assign(scryptControl, { failing: false, running: 0, most: 0, order: [] })
+    limitPasswordHashing(DEFAULT_PASSWORD_HASH_CONCURRENCY)
   })
 
   it('hashes two passwords at once by default, the rest in turn', async () => {
@@ -94,5 +102,112 @@ describe('password hashing limit', () => {
     scryptControl.failing = false
     expect(await verifyPassword('correct horse battery staple', hash)).toBe(true)
     expect(await verifyPassword('correct horse battery stapler', hash)).toBe(false)
+  })
+
+  /** A refusal for a hash that could not wait its turn: UNAVAILABLE (503), not a wrong password. */
+  const busy = { code: 'UNAVAILABLE', message: 'Too many passwords are being checked at once. Try again in a moment.' }
+  /** Lets promise callbacks and Node's pending callbacks run; with fake timers, setImmediate stays real. */
+  const settle = () => new Promise(resolve => setImmediate(resolve))
+  /**
+   * Lets the held hash finish and waits until the next one has started. Polled on the real clock: `vi.waitFor` would
+   * move fake timers on, and so time out the hashes waiting.
+   */
+  async function finishFirst() {
+    const started = scryptControl.order.length
+    scryptControl.waiting.shift()!()
+    const deadline = Date.now() + 10_000
+    while (scryptControl.order.length === started) {
+      if (Date.now() > deadline) throw new Error('The next hash did not start')
+      await settle()
+    }
+    await settle()
+  }
+
+  it('keeps at most 50 waiting in each line, refuses the next as UNAVAILABLE, and lets editors go first', async () => {
+    const hash = await hashPassword('correct horse battery staple')
+    limitPasswordHashing(1)
+    scryptControl.held = true
+    const first = hashPassword('first', { line: 'visitors' })
+    const visitors = Array.from({ length: PASSWORD_HASH_LINE.maxWaiting }, (_, i) => hashPassword(`visitor ${i}`, { line: 'visitors' }))
+    expect(PASSWORD_HASH_LINE.maxWaiting).toBe(50)
+    expect(passwordHashing()).toEqual({ running: 1, editors: 0, visitors: 50 })
+
+    // The 51st visitor is refused at once: a busy server, never a wrong password.
+    await expect(hashPassword('one too many', { line: 'visitors' })).rejects.toMatchObject(busy)
+    const refused = await verifyPassword('correct horse battery staple', hash, { line: 'visitors' }).catch((error: unknown) => error)
+    expect(isShadeError(refused) && refused.code).toBe('UNAVAILABLE')
+
+    // Editors wait in their own line, and the place that frees up goes to them before the visitors who came first.
+    const editor = verifyPassword('correct horse battery staple', hash)
+    const editorHash = hashPassword('editor', { line: 'editors' })
+    expect(passwordHashing()).toEqual({ running: 1, editors: 2, visitors: 50 })
+    await finishFirst()
+    expect(scryptControl.order.slice(-1)).toEqual(['correct horse battery staple'])
+    await finishFirst()
+    expect(scryptControl.order.slice(-1)).toEqual(['editor'])
+    await finishFirst()
+    expect(scryptControl.order.slice(-1)).toEqual(['visitor 0'])
+    expect(await editor).toBe(true)
+    expect(await editorHash).toMatch(/^scrypt\$/)
+    expect(await first).toMatch(/^scrypt\$/)
+
+    // A full editors' line refuses editors the same way, whatever the visitors' line holds.
+    scryptControl.failing = true
+    const editors = Array.from({ length: PASSWORD_HASH_LINE.maxWaiting }, (_, i) => hashPassword(`editor ${i}`))
+    await expect(hashPassword('one editor too many')).rejects.toMatchObject(busy)
+    scryptControl.held = false
+    for (const run of scryptControl.waiting.splice(0)) run()
+    await Promise.allSettled([...visitors, ...editors])
+    expect(passwordHashing()).toEqual({ running: 0, editors: 0, visitors: 0 })
+  })
+
+  it('refuses a hash that waited 10 seconds as UNAVAILABLE and takes it out of the line', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    limitPasswordHashing(1)
+    scryptControl.held = true
+    const first = hashPassword('first')
+    const editor = hashPassword('editor')
+    const visitor = hashPassword('visitor', { line: 'visitors' })
+    const settled = vi.fn()
+    editor.then(settled, settled)
+    visitor.then(settled, settled)
+
+    await vi.advanceTimersByTimeAsync(PASSWORD_HASH_LINE.waitMs - 1)
+    expect(settled).not.toHaveBeenCalled()
+    expect(passwordHashing()).toEqual({ running: 1, editors: 1, visitors: 1 })
+    await vi.advanceTimersByTimeAsync(1)
+    await expect(editor).rejects.toMatchObject(busy)
+    await expect(visitor).rejects.toMatchObject(busy)
+    expect(PASSWORD_HASH_LINE.waitMs).toBe(10_000)
+    expect(passwordHashing()).toEqual({ running: 1, editors: 0, visitors: 0 })
+
+    // The one that was running is not timed out (only waiting is), and its place is free again afterwards.
+    scryptControl.held = false
+    scryptControl.waiting.shift()!()
+    expect(await first).toMatch(/^scrypt\$/)
+    expect(passwordHashing()).toEqual({ running: 0, editors: 0, visitors: 0 })
+    expect(await hashPassword('next')).toMatch(/^scrypt\$/)
+    expect(scryptControl.order).toEqual(['first', 'next'])
+  })
+
+  it('times a hash out only while it waits: one that started in time is not refused', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    limitPasswordHashing(1)
+    scryptControl.held = true
+    const first = hashPassword('first')
+    const second = hashPassword('second', { line: 'visitors' })
+    await vi.advanceTimersByTimeAsync(PASSWORD_HASH_LINE.waitMs - 1)
+    await finishFirst()
+    expect(scryptControl.order).toEqual(['first', 'second'])
+    // A third joins the line just after; the second's ten seconds pass without touching it or the second.
+    const third = hashPassword('third', { line: 'visitors' })
+    await vi.advanceTimersByTimeAsync(2)
+    expect(passwordHashing()).toEqual({ running: 1, editors: 0, visitors: 1 })
+    scryptControl.held = false
+    scryptControl.waiting.shift()!()
+    expect(await first).toMatch(/^scrypt\$/)
+    expect(await second).toMatch(/^scrypt\$/)
+    expect(await third).toMatch(/^scrypt\$/)
+    expect(scryptControl.order).toEqual(['first', 'second', 'third'])
   })
 })

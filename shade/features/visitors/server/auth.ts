@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { betterAuth } from 'better-auth'
+import { isAPIError } from 'better-auth/api'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import type { Database } from '../../../platform/db'
 import { hashPassword, verifyPassword } from '../../users/server'
@@ -41,7 +42,8 @@ export const VISITOR_FRESH_SECONDS = 60 * 60
  * reset by email, and deleting one's own account. A separate instance from the editors': own tables (`visitor_*`),
  * own cookie (`shade_visitor.*`), own signing key, mounted only on the public role at `/api/v1/visitor/auth/*`.
  * - Visitors can sign in only after confirming their email; the link signs them in.
- * - Built-in rate limiting; telemetry off.
+ * - Rate limiting by the API (Postgres), not Better Auth's; telemetry off.
+ * - Errors that are not Better Auth's own refusals reach the API's error handler and the error log.
  * - Deleting one's own account needs a session younger than an hour (`freshAge`), or the password; it is audited
  *   like an admin's delete, without the address.
  */
@@ -72,9 +74,10 @@ export function createVisitorAuth(options: VisitorAuthOptions) {
       requireEmailVerification: true,
       minPasswordLength: 10,
       maxPasswordLength: 256,
+      // Visitors' hashes wait in a line of their own, after the editors' (crypto.ts).
       password: {
-        hash: hashPassword,
-        verify: ({ hash, password }) => verifyPassword(password, hash)
+        hash: password => hashPassword(password, { line: 'visitors' }),
+        verify: ({ hash, password }) => verifyPassword(password, hash, { line: 'visitors' })
       },
       sendResetPassword: async ({ user, url: link }) => options.sendMail({ kind: 'reset', to: user.email, name: user.name, url: link })
     },
@@ -87,6 +90,14 @@ export function createVisitorAuth(options: VisitorAuthOptions) {
     // the proxy. The API limits these routes with SHADE's own limiter instead (Postgres, shared by every process;
     // `visitor.auth.*` in apps/api/src/http/controllers/visitors.ts).
     rateLimit: { enabled: false },
+    // Better Auth answers its own refusals (a wrong password, an unconfirmed address). Anything else (a password that
+    // could not be checked, a database that is down) is thrown on to the API's error handler, which answers 500 or 503
+    // and records it in the error log (decision 0054), instead of Better Auth only logging it to the console.
+    onAPIError: {
+      onError: (error) => {
+        if (!isAPIError(error)) throw error
+      }
+    },
     databaseHooks: {
       user: {
         delete: {

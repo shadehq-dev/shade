@@ -1,4 +1,4 @@
-import { createEditorAuth, createUser, SYSTEM_ACTOR_ID } from '@shadecms/shade/core'
+import { createEditorAuth, createUser, createVisitorAuth, DEFAULT_PASSWORD_HASH_CONCURRENCY, hashPassword, limitPasswordHashing, PASSWORD_HASH_LINE, passwordHashing, SYSTEM_ACTOR_ID } from '@shadecms/shade/core'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadecms/shade/db/testing'
 import * as tables from '@shadecms/shade/tables'
 import { eq } from 'drizzle-orm'
@@ -8,19 +8,33 @@ import { createRuntime } from '../../bootstrap/runtime'
 import { loadConfig } from '../../config'
 import { baseContext } from '../context'
 
-/** node:crypto, with scrypt failing the way Node does when the memory for a hash cannot be allocated, when asked. */
-const scryptControl = vi.hoisted(() => ({ failing: false }))
+/**
+ * node:crypto, with scrypt failing the way Node does when the memory for a hash cannot be allocated (`failing`), or
+ * every hash held until the test lets it go (`held`), when asked.
+ */
+const scryptControl = vi.hoisted(() => ({ failing: false, held: false, waiting: [] as (() => void)[] }))
 vi.mock('node:crypto', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:crypto')>()
   const scrypt = ((...args: Parameters<typeof actual.scrypt>) => {
     const callback = args.at(-1) as (error: Error | null, key: Buffer) => void
-    if (scryptControl.failing) setImmediate(() => callback(new Error('Deriving bits failed'), Buffer.alloc(0)))
-    else (actual.scrypt as (...rest: unknown[]) => void)(...args)
+    const run = () => {
+      if (scryptControl.failing) setImmediate(() => callback(new Error('Deriving bits failed'), Buffer.alloc(0)))
+      else (actual.scrypt as (...rest: unknown[]) => void)(...args)
+    }
+    if (scryptControl.held) scryptControl.waiting.push(run)
+    else run()
   }) as typeof actual.scrypt
   return { ...actual, scrypt, default: { ...actual, scrypt } }
 })
 
+/** Lets every held hash go, and those that start after them. */
+function releaseHashes() {
+  scryptControl.held = false
+  for (const run of scryptControl.waiting.splice(0)) run()
+}
+
 const PASSWORD = 'a long enough password'
+const SITE = 'https://www.example.test'
 
 describe.skipIf(!TEST_DATABASE_URL)('signing in when the password cannot be checked', () => {
   let test: TestDatabase
@@ -30,6 +44,8 @@ describe.skipIf(!TEST_DATABASE_URL)('signing in when the password cannot be chec
   })
   afterEach(async () => {
     scryptControl.failing = false
+    releaseHashes()
+    limitPasswordHashing(DEFAULT_PASSWORD_HASH_CONCURRENCY)
     vi.restoreAllMocks()
     await test.drop()
   })
@@ -40,6 +56,8 @@ describe.skipIf(!TEST_DATABASE_URL)('signing in when the password cannot be chec
     const auth = createEditorAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: 'http://localhost:3000' })
     Object.assign(runtime, { db: test.db, plugins: async () => ({ plugins: [], routes: new Map(), hooks: { run: async () => {} }, jobs: [] }) })
     Object.defineProperty(runtime, 'auth', { value: auth })
+    const visitorAuth = createVisitorAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: 'http://localhost:3000', siteOrigin: async () => SITE, sendMail: async () => {} })
+    Object.defineProperty(runtime, 'visitorAuth', { value: visitorAuth })
     await createUser({ ...baseContext(runtime, 'cli'), actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' } }, { email: 'ann@example.com', name: 'Ann', role: 'editor', password: PASSWORD })
     return createApp(runtime)
   }
@@ -47,6 +65,18 @@ describe.skipIf(!TEST_DATABASE_URL)('signing in when the password cannot be chec
     method: 'POST',
     body: JSON.stringify({ email: 'ann@example.com', password }),
     headers: { 'content-type': 'application/json', 'x-forwarded-for': '203.0.113.7' }
+  })
+  /** A visitor with a confirmed address and PASSWORD, and visitor accounts on. */
+  async function visitor() {
+    await test.db.insert(tables.serviceSettings).values({ name: 'visitor-accounts', settings: { enabled: true } })
+    const [row] = await test.db.insert(tables.visitors).values({ email: 'vera@example.com', name: 'Vera', emailVerified: true }).returning()
+    await test.db.insert(tables.visitorAccounts).values({ accountId: row!.id, providerId: 'credential', userId: row!.id, password: await hashPassword(PASSWORD) })
+  }
+  // Each from an address of its own: the visitor sign-in budget is per IP.
+  const visitorLogin = (api: Awaited<ReturnType<typeof app>>, password: string, ip = '203.0.113.9') => api.request('/api/v1/visitor/auth/sign-in/email', {
+    method: 'POST',
+    body: JSON.stringify({ email: 'vera@example.com', password }),
+    headers: { 'content-type': 'application/json', 'origin': SITE, 'x-forwarded-for': ip }
   })
   const failedSignIns = () => test.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'users.login-failed'))
 
@@ -65,5 +95,46 @@ describe.skipIf(!TEST_DATABASE_URL)('signing in when the password cannot be chec
     const wrong = await login(api, 'not the password at all')
     expect(wrong.status).toBe(401)
     expect(await failedSignIns()).toHaveLength(1)
+  })
+
+  it('answers a visitor signing in a server error recorded in the error log too, not "wrong password"', async () => {
+    const api = await app()
+    await visitor()
+    scryptControl.failing = true
+    const res = await visitorLogin(api, PASSWORD)
+    expect(res.status).toBe(500)
+    expect(await res.json()).toEqual({ error: { code: 'INTERNAL', message: 'Internal server error' } })
+    await vi.waitFor(async () => expect(await test.db.select().from(tables.errorLog)).toMatchObject([{ source: 'api', message: 'Deriving bits failed', method: 'POST', path: '/api/v1/visitor/auth/sign-in/email' }]))
+
+    // Once hashing works again the right password signs in, and a wrong one is Better Auth's own refusal, not logged.
+    scryptControl.failing = false
+    expect((await visitorLogin(api, PASSWORD)).status).toBe(200)
+    expect((await visitorLogin(api, 'not the password at all')).status).toBe(401)
+    expect(await test.db.select().from(tables.errorLog)).toHaveLength(1)
+  })
+
+  it('answers 503 when the line of visitors is full, recorded in the error log, while an editor still gets in', async () => {
+    const api = await app()
+    await visitor()
+    limitPasswordHashing(1)
+    scryptControl.held = true
+    // One hash running and a full line of visitors waiting behind it.
+    const running = hashPassword('running', { line: 'visitors' })
+    const line = Array.from({ length: PASSWORD_HASH_LINE.maxWaiting }, (_, i) => hashPassword(`visitor ${i}`, { line: 'visitors' }))
+
+    const res = await visitorLogin(api, PASSWORD)
+    expect(res.status).toBe(503)
+    expect(await res.json()).toEqual({ error: { code: 'UNAVAILABLE', message: 'Too many passwords are being checked at once. Try again in a moment.' } })
+    await vi.waitFor(async () => expect(await test.db.select().from(tables.errorLog)).toMatchObject([{ source: 'api', message: 'Too many passwords are being checked at once. Try again in a moment.', path: '/api/v1/visitor/auth/sign-in/email' }]))
+
+    // The editors' line is not full: an editor waits their turn (ahead of the visitors) and signs in.
+    const editor = login(api, PASSWORD)
+    await vi.waitFor(() => expect(passwordHashing()).toEqual({ running: 1, editors: 1, visitors: PASSWORD_HASH_LINE.maxWaiting }))
+    releaseHashes()
+    expect((await editor).status).toBe(200)
+    expect(await failedSignIns()).toEqual([])
+    // The visitors behind the editor (failed quickly, not to wait for fifty real hashes).
+    scryptControl.failing = true
+    await Promise.allSettled([running, ...line])
   })
 })
