@@ -1,10 +1,8 @@
 # 0016 — Better Auth for editors and visitors
 
-**Status: Accepted, amended by [0039](0039-versioned-api.md), [0053](0053-plugin-routes-for-signed-in-visitors.md), [0054](0054-error-log-and-security-alerts.md)**
+**Status: Accepted, amended by [0039](0039-versioned-api.md), [0053](0053-plugin-routes-for-signed-in-visitors.md), [0054](0054-error-log-and-security-alerts.md), [0069](0069-better-auth-within-bounds.md)**
 
-**Amended by** [0039](0039-versioned-api.md) (visitor sign-in moved to `/api/v1/visitor/auth/*`), [0053](0053-plugin-routes-for-signed-in-visitors.md) (cookies over CORS also for the plugins' visitor routes; the dispatcher keeps visitors out of the admin too) and [0054](0054-error-log-and-security-alerts.md) (failed sign-ins are audited as `users.login-failed`).
-
-Will change with platform plan step 8 (decision 0069, "Better Auth kept within bounds").
+**Amended by** [0039](0039-versioned-api.md) (visitor sign-in moved to `/api/v1/visitor/auth/*`), [0053](0053-plugin-routes-for-signed-in-visitors.md) (cookies over CORS also for the plugins' visitor routes; the dispatcher keeps visitors out of the admin too) and [0054](0054-error-log-and-security-alerts.md) (failed sign-ins are audited as `users.login-failed`). Also [0069](0069-better-auth-within-bounds.md) (only reviewed parts of Better Auth, listed by a test; permissions stay SHADE's and only the users and visitors parts' auth files import it; pinned to an exact version with its advisories checked before each release; SHADE's own sign-in and sign-up limits in front, an IPv6 /64 as one address; a visitor's password reset ends every session; the way out).
 
 ## Context
 Editors had a hand-written login (sessions, passwords, API tokens, last-admin guard). Visitor accounts are

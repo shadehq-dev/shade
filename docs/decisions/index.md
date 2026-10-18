@@ -94,11 +94,14 @@ replaced.
 **Users, security and privacy**
 - Better Auth for editors and visitors, with SHADE's own roles and permissions (0016); custom roles (0036); API,
   read, data and MCP tokens (0016, 0041).
+- Better Auth kept within bounds: only its reviewed parts (core, two-factor, passkeys; never the OIDC provider, MCP or
+  device authorisation plugins), imported only by the users and visitors parts' auth files, pinned to an exact version
+  whose advisories are checked before each release, behind SHADE's own sign-in and sign-up limits (0069, proposed).
 - An error log and security alerts in core, emailed to admins (0054).
 - Retention per kind of data (0026); a consent banner in core, for plugins (0027); GDPR by default (0019).
 - Visitor groups, declared by plugins and enforced by core: layered access for the people using a client's system on
   its frontend (0070, proposed).
-- *History:* none replaced. 0016 changes with platform plan step 8 (0069).
+- *History:* none replaced. 0016 is amended by 0069.
 
 **Website editor**
 - Pages become a typed node tree, `@shadecms/tree` (0060); expressions are a typed tree, never code,
@@ -116,7 +119,7 @@ replaced.
 
 **Operations, releases and licence**
 - One image for every client, updated from a private registry (0017, 0043). Where releases are built and published:
-  0046, proposed.
+  0046, proposed; each release checks Better Auth's security advisories first (0069).
 - The docs in their own repository, `shade-docs`; the decision records stay here (0045).
 - FSL-1.1-ALv2 for all of SHADE, each release Apache-2.0 after two years; the name is RG Digital's (0023). SHADE
   became SHADE (0024).
@@ -158,7 +161,7 @@ Proposed.
 | [0013](0013-data-sources-and-data-blocks.md) | Data sources, data blocks and item templates | Accepted |
 | [0014](0014-personal-pages-astro.md) | Personal pages with Astro server islands and on-demand routes | Accepted, amended by [0060](0060-typed-node-tree.md) |
 | [0015](0015-multi-language.md) | Multi-language is part of the base | Accepted |
-| [0016](0016-better-auth.md) | Better Auth for editors and visitors | Accepted, amended by [0039](0039-versioned-api.md), [0053](0053-plugin-routes-for-signed-in-visitors.md), [0054](0054-error-log-and-security-alerts.md) |
+| [0016](0016-better-auth.md) | Better Auth for editors and visitors | Accepted, amended by [0039](0039-versioned-api.md), [0053](0053-plugin-routes-for-signed-in-visitors.md), [0054](0054-error-log-and-security-alerts.md), [0069](0069-better-auth-within-bounds.md) |
 | [0017](0017-one-image-every-client.md) | One image for every client, updated from a registry | Accepted, amended by [0043](0043-headless-core-hosted.md), [0044](0044-installed-plugins.md) |
 | [0018](0018-layered-design.md) | Layered design: theme first, client CSS on top | Accepted, amended by [0062](0062-styles-and-the-css-compiler.md) |
 | [0019](0019-dutch-and-european-market.md) | Built for the Dutch and European market | Accepted, amended by [0065](0065-accessibility-checked-on-the-tree.md) |
@@ -188,7 +191,7 @@ Proposed.
 | [0043](0043-headless-core-hosted.md) | A bare, headless core, hosted by RG Digital | Replaced in part by [0047](0047-site-as-a-frontend.md) (point 3) |
 | [0044](0044-installed-plugins.md) | Installed plugins: signed with full access, or sandboxed | Accepted, amended by [0053](0053-plugin-routes-for-signed-in-visitors.md), [0055](0055-plugins-act-as-themselves.md), [0056](0056-where-plugins-appear-in-the-admin.md) |
 | [0045](0045-docs-repository.md) | The docs in their own repository | Accepted |
-| [0046](0046-release-infrastructure.md) | Releases from RG Digital's own server: package registry, image registry, build runner | Proposed |
+| [0046](0046-release-infrastructure.md) | Releases from RG Digital's own server: package registry, image registry, build runner | Proposed; amended by [0069](0069-better-auth-within-bounds.md) |
 | [0047](0047-site-as-a-frontend.md) | SHADE's own site as a frontend, analytics as a plugin | Accepted, amended by [0053](0053-plugin-routes-for-signed-in-visitors.md) |
 | [0048](0048-layers-and-front-doors.md) | Layers, front doors and the architecture test | Accepted, amended by [0056](0056-where-plugins-appear-in-the-admin.md) |
 | [0049](0049-one-site-address.md) | One place for the site's address, and the API's configuration | Accepted |
@@ -205,4 +208,5 @@ Proposed.
 | [0063](0063-rendering-core.md) | One rendering core; the packages own routing, SEO, images and accessible widgets | Accepted |
 | [0064](0064-interactions-runtime.md) | Interactions are data, run by one small runtime | Accepted |
 | [0065](0065-accessibility-checked-on-the-tree.md) | Accessibility is checked on the tree and blocks publishing | Accepted |
+| [0069](0069-better-auth-within-bounds.md) | Better Auth kept within bounds | Proposed |
 | [0070](0070-visitor-groups-declared-by-plugins.md) | Visitor groups, declared by plugins and enforced by core | Proposed |
