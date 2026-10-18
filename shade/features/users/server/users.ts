@@ -1,11 +1,10 @@
 import type { DbOrTx } from '../../../platform/db'
 import { AdminLocale, ChangePasswordInput, UpdateOwnProfileInput, CreateApiTokenInput, SetOwnLocaleInput, CreateUserInput, LoginInput, PasswordConfirmInput, TwoFactorCodeInput, UpdateUserInput, UserListQuery, type Actor, type ApiToken, type ApiTokenScope, type CreatedApiToken, type LoginResponse, type TwoFactorSetup, type User } from '../shared/auth'
 import type { Paginated } from '../../../platform/common'
-import { APIError } from 'better-auth/api'
 import { and, asc, count, desc, eq, ilike, isNull, lt, or } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { ServiceContext } from '../../../platform/context'
-import type { EditorAuth } from './auth'
+import { isAuthRefusal, type AuthRefusal, type EditorAuth } from './auth'
 import { generateToken, hashPassword, hashToken } from './crypto'
 import { conflict, notFound, parseInput, unauthorized, validation } from '../../../platform/errors'
 import { assertCan, customRoleOf, listActions, assertSignedIn } from '../../../platform/permissions'
@@ -131,7 +130,7 @@ export async function signIn(ctx: ServiceContext, auth: EditorAuth, input: Login
   try {
     result = await auth.api.signInEmail({ body: { email, password, rememberMe: true }, headers, returnHeaders: true })
   } catch (error) {
-    if (error instanceof APIError) {
+    if (isAuthRefusal(error)) {
       await signInFailed(ctx, { email, method: 'password', ip: request.ip })
       throw invalidLogin()
     }
@@ -156,7 +155,7 @@ export async function verifyTwoFactor(ctx: ServiceContext, auth: EditorAuth, inp
       ? await auth.api.verifyBackupCode({ body: { code, trustDevice }, headers, returnHeaders: true })
       : await auth.api.verifyTOTP({ body: { code, trustDevice }, headers, returnHeaders: true })
   } catch (error) {
-    if (error instanceof APIError) {
+    if (isAuthRefusal(error)) {
       await signInFailed(ctx, { email: null, method: backup ? 'backup-code' : 'two-factor', ip: request.ip })
       throw unauthorized('Invalid code')
     }
@@ -181,7 +180,7 @@ async function signInFailed(ctx: ServiceContext, attempt: { email: string | null
 }
 
 /** A wrong password is a field error; anything else (no or stale session) means signing in again. */
-const passwordError = (error: APIError) => (error.body as { code?: string } | undefined)?.code === 'INVALID_PASSWORD'
+const passwordError = (error: AuthRefusal) => (error.body as { code?: string } | undefined)?.code === 'INVALID_PASSWORD'
   ? validation('Invalid input', [{ path: 'password', message: 'Password is incorrect' }])
   : unauthorized()
 
@@ -197,7 +196,7 @@ export async function startTwoFactor(ctx: ServiceContext, auth: EditorAuth, inpu
     if (setup.method !== 'totp') throw new Error('Expected an authenticator app setup')
     return { totpURI: setup.totpURI, backupCodes: setup.backupCodes }
   } catch (error) {
-    if (error instanceof APIError) throw passwordError(error)
+    if (isAuthRefusal(error)) throw passwordError(error)
     throw error
   }
 }
@@ -211,7 +210,7 @@ export async function confirmTwoFactor(ctx: ServiceContext, auth: EditorAuth, in
   try {
     result = await auth.api.verifyTOTP({ body: { code }, headers, returnHeaders: true })
   } catch (error) {
-    if (error instanceof APIError) throw validation('Invalid input', [{ path: 'code', message: 'Invalid code' }])
+    if (isAuthRefusal(error)) throw validation('Invalid input', [{ path: 'code', message: 'Invalid code' }])
     throw error
   }
   await recordAudit(ctx.db, ctx, { action: 'users.security', targetType: 'user', targetId: actor.id, summary: 'Turned on two-factor' })
@@ -226,7 +225,7 @@ export async function disableTwoFactor(ctx: ServiceContext, auth: EditorAuth, in
   try {
     await auth.api.disableTwoFactor({ body: { password }, headers })
   } catch (error) {
-    if (error instanceof APIError) throw passwordError(error)
+    if (isAuthRefusal(error)) throw passwordError(error)
     throw error
   }
   await recordAudit(ctx.db, ctx, { action: 'users.security', targetType: 'user', targetId: actor.id, summary: 'Turned off two-factor' })
@@ -599,7 +598,7 @@ export async function changePassword(
       const result = await auth.api.changePassword({ body: { currentPassword, newPassword, revokeOtherSessions: true }, headers, returnHeaders: true })
       issued = result.headers
     } catch (error) {
-      if (error instanceof APIError) throw wrongCurrent()
+      if (isAuthRefusal(error)) throw wrongCurrent()
       throw error
     }
   } else {

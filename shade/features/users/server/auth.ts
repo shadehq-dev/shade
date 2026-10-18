@@ -50,6 +50,8 @@ export interface EditorAuthOptions {
  * - No telemetry: nothing leaves the client's server.
  * - Only the passkey endpoints are reachable over HTTP (PUBLIC_AUTH_PATHS); everything else goes through the API's
  *   own routes, which call `auth.api` and add SHADE's rules.
+ * - Only reviewed parts of Better Auth (decision 0069): its core, two-factor and passkeys. `scripts/better-auth.test.ts`
+ *   lists the plugins loaded here and fails when one is added without updating it and 0069.
  */
 export function createEditorAuth(options: EditorAuthOptions) {
   const { db } = options
@@ -174,3 +176,10 @@ function signInMethod(path: string | undefined): string {
 }
 
 export type EditorAuth = ReturnType<typeof createEditorAuth>
+
+/**
+ * Better Auth's own refusal (a wrong password or code, a stale session), as opposed to a failure. Only the users and
+ * visitors parts' auth files import Better Auth (decision 0069), so the users service asks here.
+ */
+export type AuthRefusal = APIError
+export const isAuthRefusal = (error: unknown): error is AuthRefusal => error instanceof APIError
