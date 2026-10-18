@@ -331,6 +331,10 @@ describe('evaluate: every function', () => {
     expect(fails('long + long', nl, scope)).toMatch(/^range@: \+ gives a text longer than 100000 characters/)
     expect(fails('replace(long, \'x\', \'yy\')', nl, scope)).toMatch(/^range@/)
     expect(fails('join(list)', nl, { list: [scope.long, scope.long] })).toMatch(/^range@/)
+    // A case can take more characters than the text had: 60,000 ß are 120,000 characters in uppercase.
+    expect(fails('upper(sharp)', nl, { sharp: 'ß'.repeat(60_000) })).toMatch(/^range@: upper gives a text longer than 100000 characters/)
+    expect(fails('lower(dotted)', en, { dotted: 'İ'.repeat(60_000) })).toMatch(/^range@: lower gives a text longer than 100000 characters/)
+    expect(run('upper(sharp)', nl, { sharp: 'ß'.repeat(1000) })).toHaveLength(2000)
   })
 })
 

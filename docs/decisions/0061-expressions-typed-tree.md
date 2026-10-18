@@ -56,8 +56,9 @@ a checker, and left what an expression is, and the actions a client island runs,
    `javascript:`, `vbscript:`, `data:`, `file:`, `blob:` even when a list names them) live in this package, and the
    tree re-exports them, so one set of rules applies three times: to URLs written in a tree when it is saved; to the
    URL texts an expression gives that are known when it is saved (`knownUrlProblem`: a literal, a ternary's or a
-   `??`'s literal branch, a literal start such as `'javascript:' + x`, joined literals such as `'java' + 'script:x'`);
-   and to whatever an expression gives when it runs, through the runtime's `url(value, schemes)`, which gives the URL,
+   `??`'s literal branch, a literal start such as `'javascript:' + x`, joined literals such as `'java' + 'script:x'`;
+   an expression with more than `MAX_KNOWN_URLS`, 64, such texts is refused, `TOO_MANY_URLS`, never checked only in
+   part); and to whatever an expression gives when it runs, through the runtime's `url(value, schemes)`, which gives the URL,
    null for nothing, or throws (`url`). Escaping alone never makes a URL safe.
 7. **Compilers to template code.** `compileExpression` writes one JavaScript expression that calls the same runtime
    (`fx_.path('entry', entry, 'title')`), so compiled and interpreted expressions mean the same (a test compares
@@ -170,6 +171,8 @@ visitor's projection) shaped to trip the interpreter.
 | An action reaching what the island doesn't hold (another island's state, a form elsewhere) | Actions name only the island's declared state and its own forms | `events.test.ts`: "setState names declared state…", "submitForm names a form of the island…" |
 | `navigate` to `javascript:` or another scheme, also obfuscated | The link scheme allow-list, with whitespace and backslashes refused; a bound target is never nothing, its known texts pass the allow-list when saved, and the islands' runtime checks what it gives with `url` before going (B4) | `events.test.ts`: "navigate goes through the link scheme allow-list…", "navigate refuses a bound target that may be nothing, and a known bound URL off the allow-list" |
 | A bound `href` or `src` that is a `javascript:` or `data:` URL: written as a literal in the formula, in a ternary's branch, as a `??` fallback, as a literal start (`'javascript:' + x`) | `knownUrlProblem` through the checker, with the attribute's own schemes, when the tree is saved | `bindings.test.ts`: "refuses a bound URL whose text is known when saved…", "uses each attribute's own schemes…"; `urls.test.ts`: "knownUrlProblem…" |
+| Hiding a `javascript:` branch behind more known texts than the check looks at (a ternary of 64 harmless URLs and one script URL) | Past `MAX_KNOWN_URLS` (64) known texts, `knownUrlProblem` refuses the expression (`TOO_MANY_URLS`) instead of checking the first 64 | `urls.test.ts`: "fails closed past the cap: a javascript: branch after 64 harmless ones is refused", "checks every text up to the cap…" |
+| A text past the result limit from a function that lengthens it (`upper` of 60,000 `ß` is 120,000 characters) | `replace`, `join`, `upper` and `lower` check their result against `LIMITS.result` | `evaluate.test.ts`: "limits the texts it builds" |
 | A `javascript:` URL from data or the visitor at run time: state set from `event.value`, an entry's text an editor controls, in a client island's compiled code | `compileTemplate` wraps URL attributes in the runtime's `url`, which refuses it in the browser too (escaping alone wouldn't); the interpreter's callers call `url` (B4) | `compile.test.ts`: "wraps a URL attribute in the runtime's url…"; `urls.test.ts`: "the runtime's url…"; the fuzz run checks every value it gives |
 | Setting `style`, `srcdoc`, `formaction` or `srcset` through compiled template code | Refused by `compileTemplate`, as the tree refuses them | `compile.test.ts`: "refuses attributes no expression sets…" |
 | Denial of service on save and read: loops nested in loops, each over a large expression, with thousands of bindings under them (29 seconds of CPU for an 870 KB tree within the node limits) | Each loop's item is typed once and remembered; a budget of 50,000 expression parts per tree | `bindings.test.ts`: "types each loop's item once: a tree at the node and depth limits…" (11 s before, 70 ms after), "refuses a tree whose expressions together pass the budget…" |
@@ -198,6 +201,10 @@ The review of this step asked for fixes that needed a product choice; each took 
   fetches or submits to (`src`, `action`, `poster`, `data`…) https only; a renderer passes the attribute's own list
   when it is wider (the tree's).
 - **Script and data schemes never pass**, even when an allow-list names them (`NEVER_SCHEMES`).
+- **Too many known URLs are refused:** an expression whose texts known when saved are more than 64 (a long ternary
+  of addresses, or ternaries joined with `+`, whose combinations multiply) is refused with "Too many possible URLs
+  to check; simplify the expression" rather than checked in part, which let a `javascript:` branch after the 64th
+  through. Every limit in the package refuses past it; none passes what it didn't check.
 - **Dates are strict:** `24:00`, a 30 February and offsets past 23:59 are not dates (`Date.parse` rolled them over).
 - **CLAUDE.md** still doesn't list `@shadecms/expressions` among the packages: that file is Dimitri's to change.
 

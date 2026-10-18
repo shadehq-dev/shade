@@ -131,7 +131,10 @@ function list(value: unknown, name: string): unknown[] {
   throw new ExpressionError(value === null ? 'empty' : 'type', `${name} needs a list, not ${kindOf(value)}`)
 }
 
-/** A result text, within `LIMITS.result`. */
+/**
+ * A result text, within `LIMITS.result`. Every function that can give a longer text than it was given checks it:
+ * `replace` and `join`, and `upper` and `lower`, since a case can take more characters (`ß` is `SS`).
+ */
 function result(value: string, name: string): string {
   if (value.length > LIMITS.result) throw new ExpressionError('range', `${name} gives a text longer than ${LIMITS.result} characters`)
   return value
@@ -262,8 +265,8 @@ const FUNCTION_LIST: ExpressionFunction[] = [
   },
 
   // Text.
-  simple({ name: 'lower', group: 'text', description: 'The text in lowercase.', parameters: [{ name: 'text', kinds: ['text', 'url'] }], result: t.text, run: ([value], context) => text(value, 'lower', 'text').toLocaleLowerCase(context.locale) }),
-  simple({ name: 'upper', group: 'text', description: 'The text in uppercase.', parameters: [{ name: 'text', kinds: ['text', 'url'] }], result: t.text, run: ([value], context) => text(value, 'upper', 'text').toLocaleUpperCase(context.locale) }),
+  simple({ name: 'lower', group: 'text', description: 'The text in lowercase.', parameters: [{ name: 'text', kinds: ['text', 'url'] }], result: t.text, run: ([value], context) => result(text(value, 'lower', 'text').toLocaleLowerCase(context.locale), 'lower') }),
+  simple({ name: 'upper', group: 'text', description: 'The text in uppercase.', parameters: [{ name: 'text', kinds: ['text', 'url'] }], result: t.text, run: ([value], context) => result(text(value, 'upper', 'text').toLocaleUpperCase(context.locale), 'upper') }),
   simple({ name: 'trim', group: 'text', description: 'The text without spaces at its start and end.', parameters: [{ name: 'text', kinds: ['text', 'url'] }], result: t.text, run: ([value]) => text(value, 'trim', 'text').trim() }),
   simple({
     name: 'startsWith',

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import { binary, conditional, lit, path, readExpression, type Expression } from './ast'
 import { ExpressionError } from './errors'
 import { evaluate } from './evaluate'
 import { parseFormula } from './formula'
 import { createRuntime } from './runtime'
-import { knownUrlProblem, LINK_SCHEMES, MEDIA_SCHEMES, SITE_ONLY, urlProblem, urlStartProblem } from './urls'
+import { knownUrlProblem, LINK_SCHEMES, MAX_KNOWN_URLS, MEDIA_SCHEMES, SITE_ONLY, TOO_MANY_URLS, urlProblem, urlStartProblem } from './urls'
 
 /*
  * URLs (editor plan rule 3): the scheme allow-list, applied to what an expression gives when it is saved (the texts
@@ -17,6 +18,14 @@ const parse = (formula: string) => {
 }
 
 const runtime = createRuntime({ locale: 'en' })
+
+/** A balanced ternary over `leaves`, each branch chosen by its own condition (`b0`, `b1`...). */
+const balanced = (leaves: readonly Expression[], from = 0): Expression => {
+  if (leaves.length === 1) return leaves[0]!
+  const half = Math.ceil(leaves.length / 2)
+  return conditional(path(`b${from}`), balanced(leaves.slice(0, half), from + 1), balanced(leaves.slice(half), from + half))
+}
+const safe = (count: number) => Array.from({ length: count }, (_, index) => lit(`/page-${index}`))
 
 describe('urlProblem', () => {
   it('refuses script, data and local schemes even when an allow-list names them', () => {
@@ -56,10 +65,31 @@ describe('knownUrlProblem', () => {
     }
   })
 
-  it('stays small for an expression with many branches', () => {
+  it('stays small for an expression with many branches, refusing it rather than checking only some', () => {
     let formula = '\'/a\''
     for (let index = 0; index < 10; index++) formula = `(b ? ${formula} : '/b') + (c ? '/c' : '/d')`
-    expect(knownUrlProblem(parse(formula), LINK_SCHEMES)).toBeNull()
+    const started = performance.now()
+    expect(knownUrlProblem(parse(formula), LINK_SCHEMES)).toEqual({ at: '', message: TOO_MANY_URLS })
+    expect(performance.now() - started).toBeLessThan(500)
+  })
+
+  it('fails closed past the cap: a javascript: branch after 64 harmless ones is refused', () => {
+    // The probe: 64 safe literals and one javascript: one, in a balanced ternary the tree accepts.
+    const probe = balanced([...safe(MAX_KNOWN_URLS), lit('javascript:alert(1)')])
+    expect(readExpression(probe).ok).toBe(true)
+    expect(knownUrlProblem(probe, LINK_SCHEMES)).toEqual({ at: '', message: TOO_MANY_URLS })
+    // Wherever the bad branch stands, and through ?? and + too.
+    expect(knownUrlProblem(balanced([lit('javascript:alert(1)'), ...safe(MAX_KNOWN_URLS)]), LINK_SCHEMES)).toEqual({ at: '', message: TOO_MANY_URLS })
+    expect(knownUrlProblem(binary('??', path('a'), balanced(safe(MAX_KNOWN_URLS + 1))), LINK_SCHEMES)).toEqual({ at: '', message: TOO_MANY_URLS })
+    expect(knownUrlProblem(binary('+', balanced(safe(MAX_KNOWN_URLS + 1)), path('a')), LINK_SCHEMES)).toEqual({ at: '', message: TOO_MANY_URLS })
+    expect(knownUrlProblem(binary('+', balanced(safe(9)), balanced(safe(8))), LINK_SCHEMES)).toEqual({ at: '', message: TOO_MANY_URLS })
+  })
+
+  it('checks every text up to the cap, the last one included', () => {
+    expect(knownUrlProblem(balanced(safe(MAX_KNOWN_URLS)), LINK_SCHEMES)).toBeNull()
+    expect(knownUrlProblem(balanced([...safe(MAX_KNOWN_URLS - 1), lit('javascript:alert(1)')]), LINK_SCHEMES)).toMatchObject({ message: expect.stringMatching(/javascript: are not allowed/) })
+    // A start followed by data needs none of the right side's texts: its many branches are left to the runtime.
+    expect(knownUrlProblem(binary('+', binary('+', lit('/shop/'), path('a')), balanced(safe(MAX_KNOWN_URLS + 1))), LINK_SCHEMES)).toBeNull()
   })
 })
 

@@ -97,28 +97,46 @@ interface KnownText {
   path: string
 }
 
-const MAX_KNOWN = 64
+/**
+ * The most texts of one expression checked when it is saved. Past it, the expression is refused (`TOO_MANY_URLS`),
+ * never passed with only some of its texts checked: a `javascript:` branch after 64 harmless ones is refused too.
+ */
+export const MAX_KNOWN_URLS = 64
+export const TOO_MANY_URLS = `Too many possible URLs to check (more than ${MAX_KNOWN_URLS}); simplify the expression`
 const join = (path: string, key: string) => path ? `${path}.${key}` : key
 
-/** The texts `node` may give that are known without data: what flows straight to its result. */
-function knownTexts(node: Expression, path: string): KnownText[] {
+/**
+ * The texts `node` may give that are known without data: what flows straight to its result. Null when they are more
+ * than `MAX_KNOWN_URLS`: the caller refuses then, so a text past the cap is never left unchecked. Each list stays
+ * within the cap, so the work does too, however many branches the expression has.
+ */
+function knownTexts(node: Expression, path: string): KnownText[] | null {
+  const both = (a: KnownText[] | null, b: () => KnownText[] | null): KnownText[] | null => {
+    if (!a) return null
+    const rest = b()
+    return rest && a.length + rest.length <= MAX_KNOWN_URLS ? [...a, ...rest] : null
+  }
   switch (node.type) {
     case 'literal':
       return typeof node.value === 'string' ? [{ text: node.value, whole: true, path }] : []
     case 'conditional':
-      return [...knownTexts(node.then, join(path, 'then')), ...knownTexts(node.else, join(path, 'else'))].slice(0, MAX_KNOWN)
+      return both(knownTexts(node.then, join(path, 'then')), () => knownTexts(node.else, join(path, 'else')))
     case 'binary': {
-      if (node.operator === '??') return [...knownTexts(node.left, join(path, 'left')), ...knownTexts(node.right, join(path, 'right'))].slice(0, MAX_KNOWN)
+      if (node.operator === '??') return both(knownTexts(node.left, join(path, 'left')), () => knownTexts(node.right, join(path, 'right')))
       if (node.operator !== '+') return []
+      const lefts = knownTexts(node.left, join(path, 'left'))
+      if (!lefts) return null
+      // The right side's texts count only after a whole left text; a start alone doesn't need them.
+      const rights = lefts.some(left => left.whole) ? knownTexts(node.right, join(path, 'right')) : []
+      if (!rights) return null
       const out: KnownText[] = []
-      const rights = knownTexts(node.right, join(path, 'right'))
-      for (const left of knownTexts(node.left, join(path, 'left'))) {
+      for (const left of lefts) {
         // Whatever the right side gives, the left side's text starts the result.
         out.push({ text: left.text, whole: false, path: left.path })
         if (left.whole) for (const right of rights) out.push({ text: left.text + right.text, whole: right.whole, path })
-        if (out.length >= MAX_KNOWN) break
+        if (out.length > MAX_KNOWN_URLS) return null
       }
-      return out.slice(0, MAX_KNOWN)
+      return out
     }
     default:
       return []
@@ -129,12 +147,15 @@ function knownTexts(node: Expression, path: string): KnownText[] {
  * Why a text the expression gives, known when it is saved, can't be a URL with these schemes, or null: a literal
  * `'javascript:alert(1)'`, a ternary's or a fallback's literal branch, or a literal start (`'javascript:' + x`). With
  * the part it comes from (`at`, a path inside the expression). What depends on data is checked when the expression
- * runs (the runtime's `url`).
+ * runs (the runtime's `url`). An expression with more known texts than `MAX_KNOWN_URLS` is refused
+ * (`TOO_MANY_URLS`): it fails closed, never checking only some of them.
  */
 export function knownUrlProblem(expression: Expression, schemes: readonly string[]): { message: string, at: string } | null {
-  for (const known of knownTexts(expression, '')) {
-    const problem = known.whole ? urlProblem(known.text, schemes) : urlStartProblem(known.text, schemes)
-    if (problem) return { message: problem, at: known.path }
+  const known = knownTexts(expression, '')
+  if (!known) return { message: TOO_MANY_URLS, at: '' }
+  for (const text of known) {
+    const problem = text.whole ? urlProblem(text.text, schemes) : urlStartProblem(text.text, schemes)
+    if (problem) return { message: problem, at: text.path }
   }
   return null
 }
