@@ -459,10 +459,17 @@ stores the copy it gives back; publishing runs `compileStyles`. Local styles are
 saving a tree removes, in the same transaction, the local styles of its nodes that are gone
 (`styleReferences(…).orphanLocalStyles`), and deleting a tree removes all of its own.
 
+**Accessibility (B6, decision 0065):** publishing runs `checkAccessibility` on the server with the stored page, its
+layout parts, the component library (trees, tree ids, defaults), the styles and the site's languages, and publishes
+only when it gives no errors; warnings are shown. The editor's own run is advisory. An `internal` error is reported
+through the error log (0054).
+
 **Tests:**
 - core's suite without the website plugin: the admin, the read API and the blocks field with no pages;
 - styles: saving refuses invalid styles; saving a tree without a node removes that node's local styles, and a new
   node given its id doesn't get them back; deleting a page removes its local styles;
+- accessibility: publishing a page with an accessibility error is refused with its issues, also when called
+  directly or by the AI tools; a page with warnings only is published;
 - the plugin's own unit, Postgres and e2e tests (layout, theme, redirects, deploys), moved from core;
 - the site's e2e with the plugin installed;
 - the architecture test.

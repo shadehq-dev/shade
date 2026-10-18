@@ -106,6 +106,7 @@ replaced.
   Animations API that honours reduced motion (colour and opacity only, straight to the end state), binds clicks only
   to elements that are already interactive, holds what no visitor starts to five seconds and lets nothing flash more
   than three times a second (WCAG 2.3.1), `@shadecms/interactions` (0064).
+- Accessibility is checked on the tree, `@shadecms/a11y`, and blocks publishing (0065, proposed).
 - *History:* none replaced. The editor plan's later steps record 0063–0068.
 
 **Operations, releases and licence**
@@ -196,3 +197,4 @@ platform plan step 8; each record is written with its step. Decision 0065 is bei
 | [0062](0062-styles-and-the-css-compiler.md) | Styles are classes, variables and breakpoints, compiled once | Accepted |
 | [0063](0063-rendering-core.md) | One rendering core; the packages own routing, SEO, images and accessible widgets | Accepted |
 | [0064](0064-interactions-runtime.md) | Interactions are data, run by one small runtime | Accepted |
+| [0065](0065-accessibility-checked-on-the-tree.md) | Accessibility is checked on the tree and blocks publishing | Proposed |
