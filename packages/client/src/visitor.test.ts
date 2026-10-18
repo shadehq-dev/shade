@@ -38,7 +38,7 @@ describe('callVisitorRoute', () => {
   it('refuses a plugin name or a path that would leave the plugin\'s routes', async () => {
     const { calls, fetch } = recording(Response.json(null))
     await expect(callVisitorRoute('../auth', '/sign-out', { fetch })).rejects.toThrow(TypeError)
-    for (const path of ['items', '/../auth/sign-out', '/%2E%2e/auth/sign-out', '/items?all=1']) {
+    for (const path of ['items', '/../auth/sign-out', '/%2E%2e/auth/sign-out', '/items?all=1', '/items\\..\\..\\auth\\sign-out', '/\\..\\auth', '/items%5c..%5c..%5cauth', '/items%5C..%5Cauth', '/a\\b']) {
       await expect(callVisitorRoute('wishlist', path, { fetch })).rejects.toThrow(TypeError)
     }
     expect(calls).toEqual([])

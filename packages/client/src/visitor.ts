@@ -32,8 +32,9 @@ export interface VisitorCallOptions {
  */
 export async function callVisitorRoute<T = unknown>(plugin: string, path: string, options: VisitorCallOptions = {}): Promise<T> {
   if (!/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(plugin)) throw new TypeError(`"${plugin}" is not a plugin name`)
-  // A `..` step (also as `%2e%2e`) would leave the plugin's routes once the browser resolves the address.
-  if (!path.startsWith('/') || /[?#]/.test(path) || path.split('/').some(segment => /^(\.|%2e){1,2}$/i.test(segment))) {
+  // A `..` step (also as `%2e%2e`) would leave the plugin's routes once the browser resolves the address; so would a
+  // backslash (also as `%5c`), which browsers read as `/` (`/items\..\..\auth`).
+  if (!path.startsWith('/') || /[?#\\]|%5c/i.test(path) || path.split('/').some(segment => /^(\.|%2e){1,2}$/i.test(segment))) {
     throw new TypeError(`The route "${path}" must start with / and stay within the plugin's routes (query in \`query\`)`)
   }
   const base = (options.baseUrl ?? '').replace(/\/+$/, '')
