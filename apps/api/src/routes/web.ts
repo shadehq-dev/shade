@@ -1,3 +1,4 @@
+import type { ShadePlugin } from '@shadecms/shade/plugins'
 import type { Hono } from 'hono'
 import type { Config } from '../config'
 import * as admin from '../http/controllers/admin'
@@ -6,6 +7,9 @@ import * as uploads from '../http/controllers/uploads'
 import type { AppEnv } from '../http/env'
 import { apiDocument } from '../http/openapi'
 import { routes } from '../http/router'
+
+/** The one array every failed load describes: apiDocument keeps its document per array, so the cache hits. */
+const NO_PLUGINS: readonly ShadePlugin[] = []
 
 /**
  * Outside /api: the health check (every role); the uploaded files (local storage only) and the admin's icons
@@ -21,10 +25,14 @@ export function webRoutes(app: Hono<AppEnv>, config: Config): void {
    */
   let reported = false
   app.get('/api/v1/openapi.json', async (c) => {
-    const plugins = await c.var.runtime.plugins().then(loaded => loaded.plugins, (error: unknown) => {
+    const plugins = await c.var.runtime.plugins().then((loaded) => {
+      // A load that works again ends the failure: the next one is logged too.
+      reported = false
+      return loaded.plugins
+    }, (error: unknown) => {
       if (!reported) console.error('[openapi] the plugins could not be loaded; describing only core\'s routes', error)
       reported = true
-      return []
+      return NO_PLUGINS
     })
     return c.json(apiDocument(config, plugins))
   })
