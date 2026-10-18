@@ -7,7 +7,8 @@ SHADE, the official plugins it needs and one plugin of its own. Its frontend can
 SvelteKit or Nuxt app on top of SHADE. The frontend and the client's plugin hold only what is specific to the
 client. Sign-in, permissions, validation, rate limits, audit, error tracking and privacy stay SHADE's.
 
-Agreed with Dimitri on 18 October 2026, in this order. Each step is one pull request (a few for the larger ones),
+Agreed with Dimitri on 18 October 2026, in this order; reordered the same day so the SDK's contract comes before
+website editing leaves core. Each step is one pull request (a few for the larger ones),
 with the docs PR paired as usual. Each step records its own decision. That decision says what changes in the earlier
 decisions listed under the step.
 
@@ -270,8 +271,16 @@ Each step's decision is written as `Proposed` in its first PR and becomes `Accep
   - a widget area on the dashboard;
   - a panel area in the entry editor;
   - tabs on Settings.
-- **Tests:** the loader refusing a bad slot; a fixture plugin's widget and panel showing for the right editor only;
-  a throwing widget leaving the dashboard working; axe on all three screens.
+- **The block tree editor as host components.** Core's blocks field editor (outline, block picker, inspector, block
+  form, `FieldRenderer`) becomes a documented set of components in the admin host (`ADMIN_HOST_IMPORTS`). It is
+  core's own UI for the blocks field (step 6), and what the website plugin's visual editor (step 7) is built on, so
+  the visual editor needs no wider host than this.
+- **Tests:**
+  - the loader refusing a bad slot;
+  - a fixture plugin's widget and panel showing for the right editor only;
+  - a throwing widget leaving the dashboard working;
+  - a fixture plugin page using the block tree editor;
+  - axe on all three screens.
 
 **Earlier decisions and what changes**
 - **0044**, point 6: "admin screens, compiled ahead to ES modules, loaded by the admin when opened" becomes
@@ -281,97 +290,28 @@ Each step's decision is written as `Proposed` in its first PR and becomes `Accep
 - **0040**, point 3: unchanged. Uploaded plugins keep admin pages described with fields, admins only.
 - **0031**, point 2: unchanged for uploaded plugins.
 
-## Step 5: website editing as a switchable module, off by default
+## Step 5: a public contract for the SDK and the packages
 
-**Decision to record: 0057, "Website editing is a module" (amends 0047 point 2).**
-
-Website editing means:
-- pages and the visual editor;
-- navigation and footer;
-- theme;
-- redirects;
-- live preview and deploys.
-
-Most clients' frontends don't use it, so it becomes one module of SHADE: registered like a plugin, switched on per
-instance, and off on a new instance. It stays in SHADE's repository. A full split into its own repository was weighed
-and left for later, for three reasons:
-- the visual editor would need a large new admin-host surface;
-- blocks stay in core, because collections' blocks fields, AI tools, reviews and the framework packages use them;
-- the packages would have to be released in step with a plugin.
-
-The architecture rule below keeps that move mechanical if it is ever worth it.
-
-**What changes**
-- **The module.**
-  - **What it holds:** the pages, layout, theme and redirects parts, the visual editor's screens, the website's
-    sidebar entries and dashboard cards, and the preview and deploy settings.
-  - **How it registers:** through the same slots plugins use (0031: "core features in the same shape as plugins";
-    0048 point 4): its collections, admin screens, routes, actions and its part of the read API.
-  - **What it doesn't hold:** blocks, forms, preview tokens and the paths registry stay in core, since every
-    frontend and plugin can use them.
-- **The switch.**
-  - **Where it lives:** *Website editing* in Settings: admin only, audited, off on a new instance.
-  - **When it's off:**
-    - the module's screens, sidebar entries and dashboard cards are gone;
-    - its actions are unavailable, as a switched-off plugin's are (`platform/plugins/switch.ts`, generalised to a
-      core module);
-    - its read API answers 404.
-  - **When it's turned back on:** everything is as it was, because nothing is deleted.
-- **The default dashboard** shows the collections and the plugins' widgets (step 4). Pages appear only with the
-  module on.
-- **A new architecture rule: the module is a leaf.** Nothing else in core may import it; only the entry points may.
-  The three dependencies the import map shows today move to a registry or a hook:
-  - `ai` → `pages`, `layout`: the MCP tools for pages and the layout, registered by the module with the AI tool
-    registry (the `mcp` slot);
-  - `publishing` → `layout`: the layout in the delivery read model, added by the module through a read-model hook;
-  - `plugin-manager` → `redirects`: what happens to redirects when a plugin is switched, done by redirects listening
-    to the plugin switch's hook.
-
-  The rule goes into `scripts/architecture/map.ts`, so the test refuses any new import.
-- **Tests:**
-  - the switch, both ways, with the data kept;
-  - the screens, sidebar, routes and actions in both states;
-  - the read API's 404 when off;
-  - the architecture test with the leaf rule;
-  - core's e2e run with the module on.
-  - SHADE's site and its e2e switch the module on in their test CMS.
-
-**Earlier decisions and what changes**
-- **0047**, point 2: "The own-site switch goes. Theme, redirects, navigation and footer are always there." is
-  replaced:
-  - website editing is a module, off by default and switched on for clients with a site;
-  - 0047's reason still holds for live preview and deploys, which depend on whether a site answers;
-  - point 1 ("The CMS keeps … pages …, blocks, layout, theme, redirects") becomes "SHADE's repository keeps …"; the
-    parts stay in core's code, behind the module.
-- **0043**, point 3, website as a plugin: its first draft is partly back, as a module in core rather than a plugin.
-  The reasons 0047 gave against a plugin (the coupling) were fixed by the architecture cleanup. The reasons left
-  are the visual editor's admin surface, the blocks and the release friction.
-- **0042**, section 1: the index note gains "website editing is a module (0057), off unless switched on".
-- **0032**, point 6: "a switch per feature still to be designed" is answered for website editing. Other switches
-  stay open.
-- **0031**, point 2 ("core features in the same shape as plugins"): followed by the module.
-- **0048**: gains the leaf rule for the module.
-- **0008** (layout edited with the pages) and **0049** (Site URL): unchanged within the module. The Site URL stays in
-  core, because emails, CORS and visitor accounts need it without website editing.
-
-**When:** before the first client launches. With no client data yet, changing the default and the module's
-ownership of tables needs no migration per instance.
-
-## Step 6: a public contract for the SDK and the packages
-
-**Decision to record: 0058, "The SDK's promise to plugin authors"**, together with moving **0046** from Proposed to
+**Decision to record: 0057, "The SDK's promise to plugin authors"**, together with moving **0046** from Proposed to
 Accepted.
+
+This comes before the website split (steps 6 and 7): the website plugin will be the SDK's largest user, and its
+packages are released on their own, so both need a contract and a registry first.
 
 **What changes**
 - **The SDK's names are the contract.** `sdk.test.ts` names `@shadecms/plugin-sdk`'s exports. From SHADE 1.0, SHADE's
   version is the SDK's: removing or changing a name is a major version. A deprecated name keeps working for at least
-  one minor version, with a warning when the plugin loads.
+  one minor version, with a warning when the plugin loads. The admin host's components (step 4) are part of the
+  contract too.
 - **A changelog per release:** what was added to the SDK, deprecated or removed.
 - **A registry:**
-  - the SDK and the framework packages (`@shadecms/client`, `astro`, `next`, `nuxt`, `sveltekit`) get real versions
-    and are published to Verdaccio on RG Digital's server (0046), behind sign-in;
+  - the SDK and the framework packages get real versions and are published to Verdaccio on RG Digital's server
+    (0046), behind sign-in;
   - `shade-plugin init` depends on the published SDK version instead of the workspace link;
   - the official plugins move to it.
+- **A plugin can depend on another plugin.** The manifest gets `requires: { 'website': '^1.0' }`. The loader
+  refuses a plugin whose required plugins are missing, off, or don't match the range. Client plugins that build on
+  the website plugin (step 7) need this.
 - **A guide, "Build a client plugin":** from `shade-plugin init` through tables, routes (visitor routes from step 1),
   content services and grants (step 3), admin slots (step 4), tests, signing and installing. It also covers which
   checks are the plugin author's own (rule 4).
@@ -380,15 +320,139 @@ Accepted.
   - plugin signing (0044) stays the gate for what an instance runs.
 
 **Earlier decisions and what changes**
-- **0044**, point 5: the example `shade: "^1.4"` becomes the real rule once 1.0 is out. Point 10, "once the SDK
-  settles, each plugin depends on a published SDK version", is done.
+- **0044**, point 5: the example `shade: "^1.4"` becomes the real rule once 1.0 is out, and plugins can require
+  other plugins the same way. Point 10, "once the SDK settles, each plugin depends on a published SDK version", is
+  done.
 - **0042**, section 2: "publishing them to a registry is a later step" is done, to RG Digital's registry. Public npm
   stays later (0046 Revisit, 0023 point 5).
 - **0046**: Proposed becomes Accepted, for the package registry at least. The image registry and build runner follow
   with *Before launch*.
 - **0031** consequences: `sdk.test.ts` lists the names, and those names are now the public promise.
-- **0023**, point 5, and **0047**, point 3: unchanged. The licence stays FSL, and the packages are released with
-  SHADE.
+- **0023**, point 5: unchanged; the licence stays FSL.
+
+## Step 6: blocks come from the parts that use them
+
+**Decision to record: 0058, "Core has the block system; the blocks come from plugins" (amends 0052).**
+
+Blocks are data: a tree of typed nodes. Core keeps the machinery that stores, checks, compares and edits such a
+tree. Which blocks exist, how they look and how they render belongs to whoever defines them: the website plugin for
+the standard set, and any plugin for its own.
+
+**What changes**
+- **Core keeps the block system:**
+  - definitions and the registry (`shade/blocks/define.ts`, `registry.ts`, the `blocks` plugin slot);
+  - the tree, its operations and nesting rules (`tree/`, `nesting.ts`);
+  - validation (`validate.ts`);
+  - the blocks field kind (0052);
+  - block comparison for reviews and AI changes;
+  - the AI tools, generic over registered blocks;
+  - the block tree editor (step 4).
+- **Core loses the standard blocks.** `shade/blocks/definitions` (hero, section, columns, cards, list, FAQ, forms and
+  the rest, 17 in all) move into a package of their own inside SHADE's repository for now:
+  - `theme.ts` and `templates.ts` (the blocks' theme tokens and page templates) go with them;
+  - so do their renderers: the Astro components in `@shadecms/astro`, `html.ts` and `blocks.css` in
+    `@shadecms/client`;
+  - the package registers its blocks through the `blocks` slot, like any plugin.
+- **The framework packages split in two:**
+  - **`@shadecms/client` keeps what every frontend needs:** the read client, visitor sign-in and visitor routes
+    (step 1), the preview bridge's protocol, error reporting (step 2);
+  - **rendering moves out:** block rendering (`renderBlocks`, `blocks.css`) and the Astro, Next, Nuxt and SvelteKit
+    block components move with the blocks, and are released with them from then on.
+- **Data blocks:**
+  - data sources (0013) stay in core, since any frontend reads collections through them;
+  - the List and Cards blocks, which display them, move with the standard blocks.
+- **Tests:**
+  - core's block tests run against fixture blocks, not the standard set;
+  - the parity test (frontend plan step 10) moves with the blocks;
+  - an instance with no blocks registered works, with the blocks field showing "no blocks available".
+
+**Earlier decisions and what changes**
+- **0052** ("the blocks field is the block system's"): stays for the system; the standard blocks are no longer part
+  of it.
+- **0013**: data sources stay in core; the data blocks (List, Cards) move with the standard blocks.
+- **0042**, section 2, and **0047**, point 3 ("framework packages … released with [SHADE]"): `@shadecms/client` and
+  the framework packages' read and preview parts stay with SHADE. Block rendering is released with the blocks.
+- **0018** (layered design, theme first): the theme's tokens for blocks move with the blocks. The rule ("theme
+  first, client CSS on top") holds within the website plugin.
+- **0041** ("blocks as data"): unchanged and now literally true: core serves block trees as data, and renderers live
+  with whoever defined the blocks.
+
+## Step 7: website editing as an official plugin
+
+**Decision to record: 0059, "Website editing is an official plugin" (replaces 0047 points 1–2; 0043 point 3 is back).**
+
+**What moves to `shadecms/shade-plugin-website`**, a repository of its own with its history, in the workspace like
+the other plugins:
+- **The collections:** pages, navigation, footer and posts (`shade/features/entries/shared/builtin`). They become the
+  plugin's collections with generated tables, as commerce's are (`shade-plugin collections`).
+- **The visual editor,** built on core's block tree editor (step 4), with its live preview frame.
+- **The website's features:**
+  - theme (its screen and settings);
+  - redirects;
+  - item templates and item pages (0021);
+  - deploys and the deploy status;
+  - the Preview address.
+- **The standard blocks and their renderers** (step 6), with the Astro, Next, Nuxt and SvelteKit components, released
+  with the plugin.
+- **Its part of the read API:** the page read model, layout and theme, contributed through a read-API slot. The
+  public routes stay under `/api/v1/content`.
+
+**What stays in core:**
+- the block system;
+- forms and the form builder: systems collect submissions too, and the Form block moves with the standard blocks;
+- data sources;
+- the paths registry (where entries live, for any collection);
+- preview tokens and the bridge protocol;
+- the Site URL (emails, CORS and visitor accounts need it);
+- visitor accounts, consent, privacy, retention, media.
+
+**What core gains so a plugin can do this** (each through the SDK, permission-checked and part of step 5's contract):
+- a read-API slot: a plugin adds its read models under `/api/v1/content`, with the same token and caching rules as
+  core's;
+- the paths registry and item paths for a plugin's collections;
+- preview tokens, and the bridge's messages for a plugin's editor;
+- a deploy trigger, so a plugin can ask for a rebuild after publishing.
+
+**The three dependencies on the website's parts** that the import map shows today go first, as the cleanup did for
+references and paths:
+- `ai` → `pages`, `layout`: the plugin registers its MCP tools through the `mcp` slot;
+- `publishing` → `layout`: the layout reaches delivery through the read-API slot;
+- `plugin-manager` → `redirects`: redirects listen to the plugin switch's hook.
+
+The architecture test then refuses any part of core importing them before they move.
+
+**Defaults:**
+- A new instance has no website plugin; you install it for clients with a site.
+- `shade-site` and its e2e install it.
+- So does core's test CMS for the site tests (`siteE2eConfig`), as the plugins' tests do (`SHADE_E2E_PLUGINS`).
+
+**When:** before the first client launches. With no client data yet, moving the tables' ownership needs no
+migration per instance (the same reasoning as commerce's `0000_baseline`).
+
+**Tests:**
+- core's suite without the website plugin: the admin, the read API and the blocks field with no pages;
+- the plugin's own unit, Postgres and e2e tests (the page editor, layout, theme, redirects, preview), moved from
+  core;
+- the site's e2e with the plugin installed;
+- the architecture test.
+
+**Earlier decisions and what changes**
+- **0047**:
+  - points 1 and 2 ("The CMS keeps … pages …, blocks, layout, theme, redirects"; "The own-site switch goes … always
+    there") are replaced: website editing is an official plugin, installed for clients with a site;
+  - the first draft in 0047's history is what this realises, now that the coupling 0047 found is gone;
+  - its reasoning about live preview and deploys (they depend on whether a site answers) moves into the plugin;
+  - point 3 (packages with SHADE): see step 6.
+- **0043**, point 3 (the website out of core): back, as an official plugin.
+- **0008** (layout in the visual builder): unchanged, now within the plugin.
+- **0021** (posts and item pages): posts and item pages move into the plugin. Core keeps item paths, through the
+  paths registry.
+- **0035–0038** (scheduled publishing, custom roles, reviews, releases): unchanged. They work on any collection,
+  the plugin's included.
+- **0042**, section 1: the index note gains "website editing is an official plugin (0059)".
+- **0032**, point 6: answered for website editing.
+- **0049**: the Site URL stays in core.
+- **0012** and **0044**: core still never knows a plugin. `scripts/plugin-names.mjs` gains `website`.
 
 ---
 
@@ -400,18 +464,21 @@ Accepted.
 | 0054 | An error log and security alerts in core | 0012, 0026, 0016, 0002 | 0019, 0029 (forwarding is opt-in) |
 | 0055 | Plugins act as themselves, with permissions they declare | 0050 pt 1, 0031 pts 1–2, 0044 pts 2–3, 0036 | 0050 "What this is not" |
 | 0056 | Where plugins appear in the admin | 0044 pt 6, 0048 pt 4 | 0040 pt 3, 0044 pt 9 |
-| 0057 | Website editing is a module | 0047 pts 1–2, 0043 pt 3, 0042 §1 (index note), 0032 pt 6, 0048 | 0008, 0049, blocks in core |
-| 0058 | The SDK's promise to plugin authors | 0044 pts 5, 10, 0042 §2, 0046, 0031 | 0023 pt 5, 0047 pt 3 |
+| 0057 | The SDK's promise to plugin authors | 0044 pts 5, 10, 0042 §2, 0046, 0031 | 0023 pt 5 |
+| 0058 | Core has the block system; the blocks come from plugins | 0052, 0013, 0042 §2, 0047 pt 3, 0018 | 0041 |
+| 0059 | Website editing is an official plugin | 0047 pts 1–2, 0043 pt 3, 0021, 0042 §1, 0032 pt 6 | 0008, 0035–0038, 0049, 0012 |
 
 ## Effort, roughly
 - Step 1: 2–3 days.
 - Step 2: 3–4 days, plus a day for the forwarding plugin.
 - Step 3: 2–3 days, including moving the official plugins' jobs.
-- Step 4: 3–4 days.
-- Step 5: 3–4 days, including the three dependencies and the leaf rule.
-- Step 6: 2 days of code and docs. Publishing waits on 0046's server.
+- Step 4: 4–5 days, including the block tree editor as host components.
+- Step 5: 2–3 days of code and docs. Publishing waits on 0046's server.
+- Step 6: 4–5 days.
+- Step 7: about two weeks: the three dependencies, the read-API slot, moving pages, layout, theme, redirects, posts and
+  the visual editor with their tests, the new repository, and the site and workspace on top.
 
-About three to four weeks in all, in about 11 PRs plus their docs PRs.
+About six weeks in all, in about 16 PRs across SHADE, the new plugin, the site and the docs.
 
 ## Proposal: how SHADE describes itself
 
@@ -420,7 +487,8 @@ clients get. Proposed wording, for Dimitri to decide:
 
 > SHADE (Self-Hostable Adaptive Data Engine) is a self-hosted platform for client systems: collections, accounts,
 > permissions, audit, error tracking and privacy built in, extended by signed plugins, with any frontend on top.
-> Website editing (pages, a visual editor, layout, theme) is a module that clients with a site switch on.
+> Website editing (pages, a visual editor, layout, theme and the standard blocks) is an official plugin that
+> clients with a site install.
 
 If accepted, it changes the first paragraph of `CLAUDE.md`, the docs' home and getting-started pages, and the
-README. That happens in the PR of step 5, when the module makes it true.
+README. That happens in the PR of step 7, when the plugin makes it true.
