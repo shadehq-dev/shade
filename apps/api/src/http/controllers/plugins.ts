@@ -1,4 +1,4 @@
-import { asPlugin, forbidden, getPluginSettings, isVisitorAccountsOn, notFound, pluginActor, resolveVisitorSession, unauthorized, type ServiceContext } from '@shadecms/shade/core'
+import { asPlugin, forbidden, isVisitorAccountsOn, readPluginSettings, notFound, pluginActor, resolveVisitorSession, unauthorized, type ServiceContext } from '@shadecms/shade/core'
 import { DEFAULT_VISITOR_RATE_LIMIT, isPluginOn, matchPluginRoute, VISITOR_ROUTE_IP_LIMIT, type PluginRequest, type PluginRoute, type PluginVisitor } from '@shadecms/shade/plugins'
 import type { Context } from 'hono'
 import { contextFromSession, contextFromToken, forwardAuthHeaders, requestMeta } from '../middleware/auth'
@@ -71,7 +71,7 @@ export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/
     const rawBody = hasBody ? await c.req.text() : undefined
     if (route.webhook) {
       // The signing secret is one of the plugin's secret settings; while it is empty every call is refused.
-      const secret = (await getPluginSettings(ctx, match.plugin))[route.webhook.secret]
+      const secret = (await readPluginSettings(ctx, match.plugin))[route.webhook.secret]
       const refused = applyWebhookSignature(c, rawBody ?? '', route.webhook.header, typeof secret === 'string' ? secret : undefined)
       if (refused) return refused
     }

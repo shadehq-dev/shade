@@ -180,11 +180,18 @@ async function deliverSubmission(ctx: ServiceContext, row: typeof formSubmission
     const connected = await ctx.db.select({ plugin: formPluginConnections.plugin }).from(formPluginConnections)
       .where(eq(formPluginConnections.formId, row.formId)).orderBy(asc(formPluginConnections.plugin))
     const submission = toPluginSubmission(row, formTitle)
-    await Promise.all(connected.map(async ({ plugin }) => {
-      // Claimed first: the submission's row shows it under way, and nothing sends it again meanwhile.
-      const [claimed] = await ctx.db.insert(formSubmissionDeliveries).values({ submissionId: row.id, plugin, status: 'sending', at: new Date() })
-        .onConflictDoNothing().returning()
-      if (claimed) await deliver(ctx, plugin, submission)
+    // Settled one by one: one plugin's failure never cuts the others short, and every delivery is recorded before
+    // settleFormDeliveries returns.
+    await Promise.allSettled(connected.map(async ({ plugin }) => {
+      try {
+        // Claimed first: the submission's row shows it under way, and nothing sends it again meanwhile.
+        const [claimed] = await ctx.db.insert(formSubmissionDeliveries).values({ submissionId: row.id, plugin, status: 'sending', at: new Date() })
+          .onConflictDoNothing().returning()
+        if (claimed) await deliver(ctx, plugin, submission)
+      } catch (error) {
+        console.error(`[forms] submission ${row.id} could not be sent to ${plugin}`, error)
+        await recordError(ctx, { source: `plugin:${plugin}`, plugin, scope: 'forms.onSubmission', error }).catch(() => null)
+      }
     }))
   } catch (error) {
     console.error(`[forms] submission ${row.id} could not be sent to its plugins`, error)

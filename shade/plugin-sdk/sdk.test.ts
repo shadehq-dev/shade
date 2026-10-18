@@ -37,7 +37,7 @@ const SERVER = [
 
 const TESTING = [
   'TEST_DATABASE_URL', 'builtinCollections', 'clearCollections', 'createTestDatabase', 'createVault', 'isPluginOn',
-  'loadPlugins', 'noopHooks', 'registerCollectionActions', 'registerCollections', 'resetPermissions',
+  'loadPlugins', 'noopHooks', 'pluginContext', 'registerCollectionActions', 'registerCollections', 'resetPermissions',
   'setPluginSwitch', 'tables', 'validatePlugin',
   // A plugin's texts in both admin languages.
   'checkPluginTexts',

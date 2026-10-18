@@ -276,15 +276,25 @@ export async function updatePluginSettings(ctx: ServiceContext, name: string, in
 }
 
 /**
- * A plugin's settings with secrets decrypted, for the plugin's own server code and the route dispatcher
- * (webhook signing secrets). No permission check: never return this to a client.
- * - Code of a plugin (decision 0050) gets its own settings only: another plugin's name is FORBIDDEN. The plugin is
- *   the one core made the context for (`pluginOfContext`, decision 0055), whatever `ctx.plugin` its code set on a
- *   context derived from it; on a context core did not make for a plugin, `ctx.plugin` when set.
+ * A plugin's settings with secrets decrypted, for the plugin's own server code (the plugin SDK's
+ * `getPluginSettings`). No permission check: never return this to a client.
+ * - Only on a context core made for that plugin (`asPlugin`, `asPluginItself`; `pluginOfContext`, decision 0055):
+ *   any other context is FORBIDDEN, so plugin code can't name another plugin through a copied context
+ *   (`{ ...ctx, plugin }`), leave the name out (`{ ...ctx, plugin: undefined }`) or build one (`{ db, vault }`).
+ *   Plugin tests make such a context with `pluginContext` from `@shadecms/plugin-sdk/testing`.
  */
 export async function getPluginSettings(ctx: Pick<ServiceContext, 'db' | 'vault' | 'plugin'>, name: string): Promise<Record<string, unknown>> {
-  const caller = pluginOfContext(ctx) ?? ctx.plugin
-  if (caller && caller !== name) throw forbidden(`The ${caller} plugin may read only its own settings`)
+  const caller = pluginOfContext(ctx)
+  if (caller !== name) throw forbidden(caller ? `The ${caller} plugin may read only its own settings` : 'Only the plugin itself may read its settings')
+  return readPluginSettings(ctx, name)
+}
+
+/**
+ * Any plugin's settings with secrets decrypted, for core's own code (the route dispatcher's webhook signing secrets).
+ * Not in the plugin SDK: plugin code reads its settings with `getPluginSettings`. No permission check: never return
+ * this to a client.
+ */
+export async function readPluginSettings(ctx: Pick<ServiceContext, 'db' | 'vault'>, name: string): Promise<Record<string, unknown>> {
   const plugin = pluginNamed(name)
   const [row] = await ctx.db.select().from(pluginsTable).where(eq(pluginsTable.name, name))
   const values: Record<string, unknown> = { ...row?.settings }
