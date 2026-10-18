@@ -1,0 +1,13 @@
+{
+  "name": "@shadecms/styles",
+  "license": "FSL-1.1-ALv2",
+  "private": true,
+  "type": "module",
+  "description": "The website editor's styles: classes, local styles, variables with modes, breakpoints, container queries, typed CSS values, the CSS compiler, origin rules and contrast (decision 0062). Framework-free, no dependencies.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  }
+}
