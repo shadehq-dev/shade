@@ -12,10 +12,12 @@ import { noopHooks } from '../../../platform/hooks'
 import { resetPermissions, setCustomRoles } from '../../../platform/permissions'
 import { definePlugin } from '../../../platform/plugins/define'
 import { setPluginSwitch } from '../../../platform/plugins/switch'
+import { refreshPluginSwitch } from '../../plugin-manager/server/plugins'
+import { setPluginEnabled, uninstallPlugin } from '../../plugin-manager/server/turn-off'
 import { clearCollections } from '../../entries/shared'
 import { createEntry, deleteEntry, publishEntry } from '../../entries/server/collections'
 import type { PluginFormSubmission } from '../shared/forms'
-import { connectFormPlugin, disconnectFormPlugin, listFormPlugins, resendFormSubmission } from './deliveries'
+import { connectFormPlugin, disconnectFormPlugin, listFormPlugins, resendFormSubmission, settleFormDeliveries, SUBMISSION_HANDLER_TIMEOUT_MS } from './deliveries'
 import { listFormSubmissions, submitForm } from './forms'
 
 /*
@@ -27,11 +29,19 @@ import { listFormSubmissions, submitForm } from './forms'
 /** What each plugin's handler received, and as whom. */
 const received: { plugin: string, actor: Actor | null, ctxPlugin: string | undefined, submission: PluginFormSubmission }[] = []
 let failing = false
+/** While set, the leads handler waits for it before it answers (one that never settles: a handler that hangs). */
+let hold: Promise<void> | null = null
+/** Called each time the leads handler starts. */
+let started: () => void = () => {}
+/** The real clock's timer, for waits while the fake timers are on. */
+const realSetTimeout = globalThis.setTimeout
 const leads = definePlugin({
   name: 'leads',
   version: '1.0.0',
   description: 'Test only',
   forms: { onSubmission: async (ctx, submission) => {
+    started()
+    if (hold) await hold
     if (failing) throw new Error('The CRM is down')
     received.push({ plugin: 'leads', actor: ctx.actor, ctxPlugin: ctx.plugin, submission })
   } }
@@ -68,11 +78,14 @@ describe.skipIf(!TEST_DATABASE_URL)('form submissions for plugins (decision 0055
   beforeEach(async () => {
     received.length = 0
     failing = false
+    hold = null
+    started = () => {}
     setPluginSwitch(['leads', 'mailer', 'quiet'], ['leads', 'mailer', 'quiet'])
     await test.db.delete(tables.formSubmissions)
     await test.db.delete(tables.formPluginConnections)
     await test.db.delete(tables.auditLog)
     await test.db.delete(tables.errorLog)
+    await test.db.delete(tables.plugins)
   })
 
   const admin: Actor = { id: '00000000-0000-0000-0000-000000000000', role: 'admin', name: 'Ann' }
@@ -99,7 +112,12 @@ describe.skipIf(!TEST_DATABASE_URL)('form submissions for plugins (decision 0055
     await publishEntry(ctx(), 'forms', entry.id, {})
     return entry.id
   }
-  const submit = (id: string, name = 'Ann') => submitForm(ctx(null), id, { values: { f0: name, f1: 'ann@example.org' }, elapsedMs: 9000 }, { ip: null })
+  /** A visitor's submission, and the deliveries it started in the background. */
+  const submit = async (id: string, name = 'Ann') => {
+    const answer = await submitForm(ctx(null), id, { values: { f0: name, f1: 'ann@example.org' }, elapsedMs: 9000 }, { ip: null })
+    await settleFormDeliveries()
+    return answer
+  }
   const audit = async (action: string) => (await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, action)))
   const deliveries = async () => (await test.db.select().from(tables.formSubmissionDeliveries)).map(row => ({ plugin: row.plugin, status: row.status, attempts: row.attempts }))
 
@@ -192,7 +210,163 @@ describe.skipIf(!TEST_DATABASE_URL)('form submissions for plugins (decision 0055
     await expect(disconnectFormPlugin(ctx(), id, 'leads')).rejects.toMatchObject({ code: 'NOT_FOUND' })
   })
 
-  it('connects only a plugin that can receive submissions, only by whoever may change forms, never a plugin itself', async () => {
+  it('answers the visitor before any plugin, and records a handler that never answers as failed after its timeout', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const id = await form()
+    await connectFormPlugin(ctx(), id, { plugin: 'leads' })
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      hold = new Promise(() => {})
+      const reached = new Promise<void>((resolve) => {
+        started = resolve
+      })
+      const answer = submitForm(ctx(null), id, { values: { f0: 'Ann', f1: 'ann@example.org' }, elapsedMs: 9000 }, { ip: null })
+      // The visitor gets their answer while the handler is still busy (waiting on the real clock).
+      const blocked = new Promise<'blocked'>(resolve => realSetTimeout(() => resolve('blocked'), 3000))
+      expect(await Promise.race([answer, blocked])).toEqual({ ok: true })
+      await reached
+      expect(await deliveries()).toEqual([{ plugin: 'leads', status: 'sending', attempts: 1 }])
+      expect((await listFormSubmissions(ctx(), id, {})).items[0]!.deliveries).toMatchObject([{ plugin: 'leads', status: 'sending' }])
+      await vi.advanceTimersByTimeAsync(SUBMISSION_HANDLER_TIMEOUT_MS)
+      await settleFormDeliveries()
+    } finally {
+      vi.useRealTimers()
+      vi.restoreAllMocks()
+    }
+    expect(SUBMISSION_HANDLER_TIMEOUT_MS).toBe(10_000)
+    expect(await deliveries()).toEqual([{ plugin: 'leads', status: 'failed', attempts: 1 }])
+    expect(await test.db.select().from(tables.errorLog)).toMatchObject([{ source: 'hook', plugin: 'leads', scope: 'forms.onSubmission', message: 'The plugin did not answer within 10 seconds' }])
+    expect(received).toEqual([])
+  })
+
+  it('sends again only what failed: never one sent before the plugin was connected, never one it received', async () => {
+    const id = await form()
+    await submit(id, 'Before')
+    await connectFormPlugin(ctx(), id, { plugin: 'leads' })
+    await submit(id, 'After')
+    const rows = await test.db.select().from(tables.formSubmissions)
+    const before = rows.find(row => row.answers[0]!.value === 'Before')!
+    const after = rows.find(row => row.answers[0]!.value === 'After')!
+    // Nothing was sent of it, so there is nothing to send again: the connection is no consent for older submissions.
+    await expect(resendFormSubmission(ctx(), id, before.id, { plugin: 'leads' })).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    // Received already: sending it again would give the plugin it twice.
+    await expect(resendFormSubmission(ctx(), id, after.id, { plugin: 'leads' })).rejects.toMatchObject({ code: 'CONFLICT' })
+    expect(received.map(entry => entry.submission.id)).toEqual([after.id])
+    expect(await audit('forms.resend')).toEqual([])
+  })
+
+  it('delivers once when two people send a failed submission again at the same time', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const id = await form()
+    await connectFormPlugin(ctx(), id, { plugin: 'leads' })
+    failing = true
+    await submit(id)
+    failing = false
+    const [row] = await test.db.select().from(tables.formSubmissions)
+    // The first resend holds the delivery while its handler runs; the second finds it taken.
+    let release: () => void = () => {}
+    hold = new Promise((resolve) => {
+      release = resolve
+    })
+    const reached = new Promise<void>((resolve) => {
+      started = resolve
+    })
+    const first = resendFormSubmission(ctx(), id, row!.id, { plugin: 'leads' })
+    await reached
+    await expect(resendFormSubmission(ctx(), id, row!.id, { plugin: 'leads' })).rejects.toMatchObject({ code: 'CONFLICT' })
+    release()
+    expect(await first).toEqual({ delivered: true })
+    hold = null
+    // Once delivered, neither of two more gets through.
+    const both = await Promise.allSettled([
+      resendFormSubmission(ctx(), id, row!.id, { plugin: 'leads' }),
+      resendFormSubmission(ctx(), id, row!.id, { plugin: 'leads' })
+    ])
+    expect(both.map(result => result.status)).toEqual(['rejected', 'rejected'])
+    expect(received).toHaveLength(1)
+    expect(await deliveries()).toEqual([{ plugin: 'leads', status: 'delivered', attempts: 2 }])
+    vi.restoreAllMocks()
+  })
+
+  it('delivers once when two resends of a failed submission race, without waiting on each other', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const id = await form()
+    await connectFormPlugin(ctx(), id, { plugin: 'leads' })
+    failing = true
+    await submit(id)
+    failing = false
+    const [row] = await test.db.select().from(tables.formSubmissions)
+    const both = await Promise.allSettled([
+      resendFormSubmission(ctx(), id, row!.id, { plugin: 'leads' }),
+      resendFormSubmission(ctx(), id, row!.id, { plugin: 'leads' })
+    ])
+    expect(both.map(result => result.status).sort()).toEqual(['fulfilled', 'rejected'])
+    expect(both.find(result => result.status === 'rejected')).toMatchObject({ reason: { code: 'CONFLICT' } })
+    expect(received).toHaveLength(1)
+    vi.restoreAllMocks()
+  })
+
+  it('forgets a plugin’s connections when it is uninstalled: installed and switched on again, it receives nothing', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const id = await form()
+    await connectFormPlugin(ctx(), id, { plugin: 'leads' })
+    await connectFormPlugin(ctx(), id, { plugin: 'mailer' })
+    // A submission it failed on, and one it received: what it was sent stays on record, what failed goes with it.
+    failing = true
+    await submit(id, 'Failed')
+    failing = false
+    await submit(id, 'Received')
+    received.length = 0
+    await test.db.insert(tables.plugins).values([{ name: 'leads', enabled: false }, { name: 'mailer', enabled: true }, { name: 'quiet', enabled: true }])
+    await refreshPluginSwitch(test.db)
+    expect(await uninstallPlugin(ctx(), 'leads', { confirm: 'leads' })).toMatchObject({ plugin: 'leads' })
+    expect(await test.db.select({ plugin: tables.formPluginConnections.plugin }).from(tables.formPluginConnections)).toEqual([{ plugin: 'mailer' }])
+    expect((await deliveries()).filter(entry => entry.plugin === 'leads')).toEqual([{ plugin: 'leads', status: 'delivered', attempts: 1 }])
+    // Recorded in the uninstall's audit entry.
+    expect(await audit('plugins.uninstall')).toMatchObject([{ targetId: 'leads', meta: { formConnections: 1, failedDeliveries: 1 } }])
+
+    // Installed (still in the catalog) and switched on again: it starts fresh, connected to no form.
+    await setPluginEnabled(ctx(), 'leads', { enabled: true })
+    await refreshPluginSwitch(test.db)
+    expect(await listFormPlugins(ctx(), id)).toMatchObject({ connected: [{ plugin: 'mailer' }], available: ['leads'] })
+    await submit(id, 'Later')
+    expect(received.map(entry => entry.plugin)).toEqual(['mailer'])
+    expect((await deliveries()).filter(entry => entry.plugin === 'leads')).toHaveLength(1)
+    const failed = (await test.db.select().from(tables.formSubmissions)).find(row => row.answers[0]!.value === 'Failed')!
+    await expect(resendFormSubmission(ctx(), id, failed.id, { plugin: 'leads' })).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    vi.restoreAllMocks()
+  })
+
+  it('leaves connecting, disconnecting and sending again to admins, not to editors who may change forms', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const id = await form()
+    await connectFormPlugin(ctx(), id, { plugin: 'leads' })
+    failing = true
+    await submit(id)
+    failing = false
+    const [row] = await test.db.select().from(tables.formSubmissions)
+    setCustomRoles([{ key: 'forms-all', actions: ['collections.forms.read', 'collections.forms.update', 'collections.forms.delete'] }])
+    try {
+      const editors: Actor[] = [
+        { id: '11111111-1111-4111-8111-111111111111', role: 'editor', name: 'Ed' },
+        { id: '22222222-2222-4222-8222-222222222222', role: 'editor', name: 'Fien', customRole: 'forms-all' }
+      ]
+      for (const editor of editors) {
+        // They see which plugins receive the form's submissions, and change nothing about it.
+        expect((await listFormPlugins(ctx(editor), id)).connected).toMatchObject([{ plugin: 'leads' }])
+        await expect(connectFormPlugin(ctx(editor), id, { plugin: 'mailer' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+        await expect(disconnectFormPlugin(ctx(editor), id, 'leads')).rejects.toMatchObject({ code: 'FORBIDDEN' })
+        await expect(resendFormSubmission(ctx(editor), id, row!.id, { plugin: 'leads' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+      }
+    } finally {
+      setCustomRoles([])
+      vi.restoreAllMocks()
+    }
+    expect(received).toEqual([])
+    expect((await listFormPlugins(ctx(), id)).connected).toMatchObject([{ plugin: 'leads' }])
+  })
+
+  it('connects only a plugin that can receive submissions, only by an admin, never a plugin itself', async () => {
     const id = await form()
     await expect(connectFormPlugin(ctx(), id, { plugin: 'quiet' })).rejects.toMatchObject({ code: 'VALIDATION' })
     await expect(connectFormPlugin(ctx(), id, { plugin: 'nobody' })).rejects.toMatchObject({ code: 'VALIDATION' })
@@ -201,7 +375,7 @@ describe.skipIf(!TEST_DATABASE_URL)('form submissions for plugins (decision 0055
     // A plugin acting as itself never reaches the forms: not to connect itself, not to read the list.
     await expect(connectFormPlugin(ctx(pluginActor('leads')), id, { plugin: 'leads' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(listFormPlugins(ctx(pluginActor('leads')), id)).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    // Someone who may read the submissions but not change forms sees the plugins and cannot connect or send again.
+    // Someone who may only read the submissions sees the plugins and cannot connect or send again.
     setCustomRoles([{ key: 'inbox', actions: ['collections.forms.read'] }])
     try {
       const reader: Actor = { id: '11111111-1111-4111-8111-111111111111', role: 'editor', name: 'Ed', customRole: 'inbox' }

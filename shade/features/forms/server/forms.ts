@@ -13,7 +13,7 @@ import { readSiteSettings } from '../../settings/server'
 import { FormSubmissionQuery, FormSubmitInput, MarkSubmissionInput, toPublicForm, type FormData, type FormSubmission, type PublicForm, type PublicFormField, type SubmissionForm } from '../shared/forms'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
 import './kept-data'
-import { deliverSubmission, deliveriesOf } from './deliveries'
+import { deliveriesOf, sendSubmissionToPlugins } from './deliveries'
 import { formSubmissions } from './forms.sql'
 
 /*
@@ -95,9 +95,10 @@ function checkValue(field: PublicFormField, raw: unknown, issues: { path: string
  * - honeypot or filled in under 3 seconds → pretend success, store nothing; the route's rate limit per IP;
  * - a form with a consent checkbox refuses a submission without it (VALIDATION on `consent`);
  * - only a keyed hash of the IP is kept.
- * The submission is emailed to the form's addresses after it is stored (reply-to: the first email field); a
- * failure is logged, never shown to the visitor. Then each plugin connected to the form receives it, as the plugin
- * itself (decision 0055, `deliveries.ts`); a plugin that fails is logged too, and the submission is kept.
+ * Once it is stored and committed, each plugin connected to the form receives it in the background, as the plugin
+ * itself (decision 0055, `deliveries.ts`): the answer never waits for a plugin, and one that fails or takes longer
+ * than its timeout is recorded as a failed delivery and in the error log; the submission is kept. It is emailed to
+ * the form's addresses (reply-to: the first email field); a failure is logged, never shown to the visitor.
  */
 export async function submitForm(ctx: ServiceContext, id: string, input: z.input<typeof FormSubmitInput>, meta: { ip: string | null }): Promise<{ ok: true }> {
   const parsed = parseInput(FormSubmitInput, input)
@@ -133,6 +134,8 @@ export async function submitForm(ctx: ServiceContext, id: string, input: z.input
     await recordAudit(tx, ctx, { action: 'forms.submit', targetType: 'form', targetId: form.id, summary: `Received a submission of "${form.title}"` })
     return inserted!
   })
+  // Stored and committed: the connected plugins get it in the background (decision 0055), never holding up the answer.
+  sendSubmissionToPlugins(ctx, row, form.title)
 
   if (notify.length) {
     try {
@@ -159,7 +162,6 @@ export async function submitForm(ctx: ServiceContext, id: string, input: z.input
       console.error(`[forms] the submission of ${row.id} could not be emailed`, error)
     }
   }
-  await deliverSubmission(ctx, row, form.title)
   return { ok: true }
 }
 

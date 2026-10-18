@@ -213,7 +213,21 @@ describe.skipIf(!TEST_DATABASE_URL)('the plugin SDK’s content services (decisi
     }
     // Always the plugin core called, never another one, and only in code core called for a plugin.
     expect(actAsPlugin(context(pluginActor(writer.name), idle.name)).actor).toEqual(pluginActor(idle.name))
-    expect(() => actAsPlugin({ ...asWriter(), plugin: undefined })).toThrow('ctx.plugin is not set')
+    expect(() => actAsPlugin({ ...asWriter(), plugin: undefined })).toThrow('the context SHADE gave')
+  })
+
+  it('never lets a plugin’s code pick the plugin actAsPlugin acts as', async () => {
+    const own = context({ id: '11111111-1111-4111-8111-111111111111', role: 'editor', name: 'Ed' }, idle.name)
+    // A plugin naming another one in a context of its own making is refused: through the prototype, or copied.
+    expect(() => actAsPlugin(Object.create(own, { plugin: { value: writer.name } }) as SdkContext)).toThrow('the context SHADE gave')
+    expect(() => actAsPlugin({ ...own, plugin: writer.name })).toThrow('the context SHADE gave')
+    expect(() => actAsPlugin({ ...own })).toThrow('the context SHADE gave')
+    expect(() => actAsPlugin({ db: test.db, actor: null, via: 'api', plugin: writer.name } as unknown as SdkContext)).toThrow('the context SHADE gave')
+    // What core made stays the plugin's own, also when its code derives a context from it (a transaction's).
+    expect(actAsPlugin(own).actor).toEqual(pluginActor(idle.name))
+    expect(actAsPlugin(Object.create(own, { db: { value: test.db } }) as SdkContext).actor).toEqual(pluginActor(idle.name))
+    // And the context actAsPlugin gives is one core made: asking again gives the same plugin.
+    expect(actAsPlugin(actAsPlugin(own)).actor).toEqual(pluginActor(idle.name))
   })
 
   it('runs another plugin’s hook as that plugin, with its own uses and its own name in the audit log', async () => {

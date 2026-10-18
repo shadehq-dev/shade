@@ -8,7 +8,7 @@ import { uuid, type PgColumn } from 'drizzle-orm/pg-core'
 import { media } from '../features/media/server'
 import { users } from '../features/users/server'
 import { visitors } from '../features/visitors/server/visitors.sql'
-import { asPluginItself, type ServiceContext } from '../platform/context'
+import { asPluginItself, pluginOfContext, type ServiceContext } from '../platform/context'
 import { unauthorized } from '../platform/errors'
 import type { PluginVisitor } from '../platform/plugins/define'
 // Every part of the manifest (each feature's slot declares its own, decision 0048).
@@ -41,14 +41,19 @@ export type { ServiceContext } from '../platform/context'
  * plugin's jobs, its public and visitor routes and its payment handlers. A data source gets its caller's context (a
  * read token, the preview, an editor) and uses this when it reads with the plugin's grants instead:
  * `listEntries(actAsPlugin(ctx), 'shop-products', …)`.
- * - Only ever the plugin of `ctx` (`ctx.plugin`, set by core when it calls the plugin's code), never another one;
- *   it throws when `ctx.plugin` is not set.
+ * - Only ever the plugin core made `ctx` for when it called the plugin's code, never another one. It throws for a
+ *   context core did not make (a copy such as `{ ...ctx }`, or one made up), and for one whose `ctx.plugin` the
+ *   plugin's code changed: `ctx.plugin` is not what decides. A context derived with `Object.create(ctx, …)` (a
+ *   transaction's) is fine.
  * - Not for work an editor started (session routes, hooks an editor caused): keep their context there, so they do
  *   only what they may themselves.
  */
 export function actAsPlugin<C extends ServiceContext>(ctx: C): C {
-  if (!ctx.plugin) throw new Error('actAsPlugin needs the context SHADE gave the plugin’s code: ctx.plugin is not set')
-  return asPluginItself(ctx, ctx.plugin)
+  const plugin = pluginOfContext(ctx)
+  if (!plugin || ctx.plugin !== plugin) {
+    throw new Error('actAsPlugin needs the context SHADE gave the plugin’s code, unchanged: not a copy, and not another ctx.plugin')
+  }
+  return asPluginItself(ctx, plugin)
 }
 export { SHADE_VERSION } from '../platform/version'
 export { assertCan } from '../platform/permissions'

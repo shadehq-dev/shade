@@ -44,7 +44,10 @@ export const formPluginConnections = pgTable('form_plugin_connections', {
 export const formSubmissionDeliveries = pgTable('form_submission_deliveries', {
   submissionId: uuid('submission_id').notNull().references(() => formSubmissions.id, { onDelete: 'cascade' }),
   plugin: text('plugin').notNull(),
-  /** `delivered` or `failed`. */
+  /**
+   * `sending` (claimed: the handler runs, so nothing sends it again meanwhile), `delivered` or `failed`. A `sending`
+   * long past the handler's timeout was cut off and counts as failed.
+   */
   status: text('status').notNull(),
   attempts: integer('attempts').notNull().default(1),
   at: timestamp('at', { withTimezone: true }).notNull().defaultNow()

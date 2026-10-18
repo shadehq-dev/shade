@@ -8,7 +8,7 @@ import { getBlock, registerBlock, unregisterBlock } from '../../blocks/registry'
 import { MCP_FORBIDDEN_ACTIONS, MCP_TOOLS } from '../../features/ai/server/mcp/tools'
 import { createTestDatabase, TEST_DATABASE_URL } from '../db/testing'
 import { createHookRunner } from '../hooks'
-import type { ServiceContext } from '../context'
+import { pluginOfContext, type ServiceContext } from '../context'
 import { can, isForbiddenToPlugins, listActions, PLUGIN_GRANTABLE_MCP_FORBIDDEN, pluginGrantsOf, resetPermissions } from '../permissions'
 import { CORE_ACTIONS } from '../actions'
 import { pluginActor } from '../actor'
@@ -750,6 +750,7 @@ describe('jobs run as their plugin, never as an admin (decision 0055)', () => {
     try {
       const fakeDb = { transaction: async (work: (tx: unknown) => Promise<void>) => work({ execute: async () => [{ locked: true }] }) }
       const seen: Record<string, ServiceContext['actor']> = {}
+      let made: { plugin: string | null, ctxPlugin: string | undefined, inTransaction: boolean } | undefined
       const admin = { id: '00000000-0000-0000-0000-000000000000', role: 'admin', name: 'system' } as const
       const stop = startPluginJobs([
         { name: 'retention.purge', intervalMs: 100, run: async (ctx) => {
@@ -757,12 +758,15 @@ describe('jobs run as their plugin, never as an admin (decision 0055)', () => {
         } },
         { name: 'demo.sync', plugin: 'demo', intervalMs: 100, run: async (ctx) => {
           seen.plugin = ctx.actor
+          made = { plugin: pluginOfContext(ctx), ctxPlugin: ctx.plugin, inTransaction: ctx.db !== fakeDb as unknown }
         } }
       ], () => ({ db: fakeDb, actor: admin }) as unknown as ServiceContext)
       await vi.advanceTimersByTimeAsync(100)
       stop()
       expect(seen.core).toEqual(admin)
       expect(seen.plugin).toEqual(pluginActor('demo'))
+      // A context core made for the plugin (so actAsPlugin takes it), on the job's transaction.
+      expect(made).toEqual({ plugin: 'demo', ctxPlugin: 'demo', inTransaction: true })
       expect(can(seen.plugin, 'users.manage')).toBe(false)
       expect(can(seen.plugin, 'site.read')).toBe(false)
     } finally {

@@ -73,13 +73,16 @@ test('connects a plugin to a form, shows what it was sent, sends a failed one ag
   await expect(page.getByText('lead-probe now receives the submissions of this form').first()).toBeVisible()
   await expect(plugins.getByTestId('form-plugin-lead-probe')).toBeVisible()
 
-  // The visitor's submission is kept whatever the plugin does; this one fails once, and is sent again.
+  // The visitor's submission is kept whatever the plugin does; this one fails once, and is sent again. The plugin
+  // gets it after the visitor's answer, so the screen shows it once the delivery is recorded.
   expect((await submit('fail-once')).ok()).toBe(true)
   expect((await submit('bob')).ok()).toBe(true)
-  await page.reload()
   const failed = page.getByRole('row', { name: /fail-once@example\.test/ })
-  await expect(failed.getByTestId('delivery-lead-probe')).toContainText('lead-probe: not delivered')
-  await expect(page.getByRole('row', { name: /bob@example\.test/ }).getByTestId('delivery-lead-probe')).toContainText('lead-probe: delivered')
+  await expect(async () => {
+    await page.reload()
+    await expect(failed.getByTestId('delivery-lead-probe')).toContainText('lead-probe: not delivered', { timeout: 1000 })
+    await expect(page.getByRole('row', { name: /bob@example\.test/ }).getByTestId('delivery-lead-probe')).toContainText('lead-probe: delivered', { timeout: 1000 })
+  }).toPass()
   await failed.getByRole('button', { name: 'Send to lead-probe again' }).click()
   await expect(page.getByText('Sent to lead-probe').first()).toBeVisible()
   await expect(failed.getByTestId('delivery-lead-probe')).toContainText('lead-probe: delivered')
@@ -98,4 +101,56 @@ test('connects a plugin to a form, shows what it was sent, sends a failed one ag
   await page.reload()
   await expect(page.getByRole('row', { name: /cas@example\.test/ })).toBeVisible()
   await expect(page.getByRole('row', { name: /cas@example\.test/ }).getByTestId('delivery-lead-probe')).toHaveCount(0)
+})
+
+test('shows an editor which plugins receive a form, and leaves connecting them and sending again to admins', async ({ page, browser }) => {
+  const stamp = Date.now()
+  const created = await (await page.request.post('/api/collections/forms', { data: { data: {
+    title: `Aanvraag ${stamp}`,
+    fields: [{ label: 'Naam', type: 'text', required: true }, { label: 'E-mail', type: 'email', required: true }],
+    submitLabel: 'Verstuur',
+    successMessage: 'Dank je!'
+  } } })).json() as { id: string }
+  expect((await page.request.post(`/api/collections/forms/${created.id}/publish`, { data: {} })).ok()).toBe(true)
+  expect((await page.request.post(`/api/forms/${created.id}/plugins`, { data: { plugin: 'lead-probe' } })).ok()).toBe(true)
+  // A submission the plugin fails on: an admin could send it again, an editor cannot. From an address of its own, so
+  // the suite's submissions stay under the route's rate limit (five per address in ten minutes).
+  expect((await page.request.post(`/api/v1/visitor/forms/${created.id}/submit`, {
+    data: { values: { f0: 'fail-once', f1: `dina-${stamp}@example.test` }, elapsedMs: 9000 },
+    headers: { 'x-forwarded-for': '203.0.113.59' }
+  })).ok()).toBe(true)
+  await page.goto(`/form-submissions?form=${created.id}`)
+  const row = page.getByRole('row', { name: new RegExp(`dina-${stamp}@example\\.test`) })
+  await expect(async () => {
+    await page.reload()
+    await expect(row.getByTestId('delivery-lead-probe')).toContainText('lead-probe: not delivered', { timeout: 1000 })
+  }).toPass()
+  await expect(row.getByRole('button', { name: 'Send to lead-probe again' })).toBeVisible()
+
+  // An editor, who may change forms, from an address of their own (the sign-in rate limit).
+  const email = `forms-editor-${stamp}@shade.test`
+  const password = `pw-${crypto.randomUUID()}`
+  expect((await page.request.post('/api/users', { data: { email, name: 'Dina Editor', role: 'editor', password } })).ok()).toBe(true)
+  const context = await browser.newContext({ storageState: { cookies: [], origins: [] }, extraHTTPHeaders: { 'x-forwarded-for': '203.0.113.58' } })
+  const editor = await context.newPage()
+  await editor.goto('/login')
+  await editor.getByLabel('Email').fill(email)
+  await editor.getByLabel('Password').fill(password)
+  await editor.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await expect(editor).not.toHaveURL(/\/login/)
+  await editor.goto(`/form-submissions?form=${created.id}`)
+  const plugins = editor.getByTestId('form-plugins')
+  await expect(plugins.getByTestId('form-plugin-lead-probe')).toBeVisible()
+  await expect(plugins).toContainText('Only admins connect plugins to a form')
+  await expect(plugins.getByRole('button', { name: 'Disconnect lead-probe' })).toHaveCount(0)
+  await expect(plugins.getByRole('combobox', { name: 'Choose a plugin' })).toHaveCount(0)
+  const editorRow = editor.getByRole('row', { name: new RegExp(`dina-${stamp}@example\\.test`) })
+  await expect(editorRow.getByTestId('delivery-lead-probe')).toContainText('lead-probe: not delivered')
+  await expect(editorRow.getByRole('button', { name: 'Send to lead-probe again' })).toHaveCount(0)
+  // Nor through the API.
+  const [submission] = (await (await editor.request.get(`/api/forms/${created.id}/submissions`)).json() as { items: { id: string }[] }).items
+  expect((await editor.request.delete(`/api/forms/${created.id}/plugins/lead-probe`)).status()).toBe(403)
+  expect((await editor.request.post(`/api/forms/${created.id}/plugins`, { data: { plugin: 'lead-probe' } })).status()).toBe(403)
+  expect((await editor.request.post(`/api/forms/${created.id}/submissions/${submission!.id}/resend`, { data: { plugin: 'lead-probe' } })).status()).toBe(403)
+  await context.close()
 })

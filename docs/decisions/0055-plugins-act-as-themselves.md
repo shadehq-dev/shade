@@ -34,8 +34,18 @@ what it would do with core's content when nobody was signed in.
    - **Its data sources** run with the context of whoever asked for them (a read token, the preview, an editor),
      through `asPlugin` (`features/data/server/sources.ts`), which sets `ctx.plugin` and swaps only a foreign plugin
      actor. A source that needs the plugin's own grants, such as one listing the plugin's own collection, asks for
-     them with the SDK's `actAsPlugin(ctx)`: the context of `ctx.plugin`'s own actor, never another plugin's
+     them with the SDK's `actAsPlugin(ctx)`: the context of the plugin's own actor, never another plugin's
      (`plugin-sdk/server.ts`).
+   - **Which plugin a context is for is core's record, not `ctx.plugin`.** `ctx.plugin` is only a property, which a
+     plugin's code can set on a context of its own making (`Object.create(ctx, { plugin: { value: 'other' } })`,
+     `{ ...ctx, plugin: 'other' }`). `asPlugin` and `asPluginItself` record each context they make, with its plugin,
+     in a module-level `WeakMap` (`platform/context.ts`), and `pluginOfContext(ctx)` reads it: the nearest context
+     core made along the prototypes, so one derived with `Object.create(ctx, { db: { value: tx } })` (a
+     transaction's) is still the plugin's. `actAsPlugin` throws for a context core did not make (a copy, or one made
+     up) and for one whose `ctx.plugin` differs from the record. `getPluginSettings` gives the settings of the
+     recorded plugin only, whatever `ctx.plugin` says, and falls back to `ctx.plugin` only on a context core made for
+     no plugin. A plugin's jobs get such a context too (`startPluginJobs` makes it with `asPluginItself`, on the
+     job's transaction).
    - **Personal data sources, guards and `onEnable`/`onDisable`** get the caller's context unchanged: the admin who
      looks up, erases or exports a person's data, opens the turn-off flow or switches the plugin on or off (or the
      visitor's base context for their own export), with no `ctx.plugin` and their own rights.
@@ -122,19 +132,35 @@ what it would do with core's content when nobody was signed in.
      (`onSubmission`), which `shade-plugin build` writes into the package and the install consent words "Can receive
      the submissions of forms you connect to it" ("Kan de inzendingen ontvangen van formulieren die je eraan
      koppelt"); an update that adds it asks again. Uploaded plugins may not have it;
-   - on the Form submissions screen, whoever may change forms (`collections.forms.update`, which also decides where a
-     form's submissions are emailed) connects specific forms to such a plugin and disconnects them
+   - on the Form submissions screen, an **admin** connects specific forms to such a plugin and disconnects them
      (`connectFormPlugin`, `disconnectFormPlugin`, `features/forms/server/deliveries.ts`, audited as `forms.connect`
      and `forms.disconnect`; table `form_plugin_connections`, migration `0004_forms_plugin_connections`). That is the
-     consent per form. A plugin without the ability cannot be connected;
-   - when a visitor submits a connected form, after the submission is stored and committed, each connected plugin's
-     handler runs as the plugin's own actor (`asPluginItself`) with the submission's fields (`PluginFormSubmission`,
-     exported by the SDK): the form's id and name, each field's id, label and value, the page, the consent and when;
+     consent per form. The permission is `plugins.manage`, not `collections.forms.update` (see "Decided with
+     Dimitri"): an editor who may change forms sees which plugins receive a form's submissions, and the screen shows
+     them no controls to change it. A plugin without the ability cannot be connected;
+   - when a visitor submits a connected form, the submission is stored and committed and the visitor gets their
+     answer; each connected plugin's handler then runs **in the background** (`sendSubmissionToPlugins`, not awaited
+     by `submitForm`), side by side, as the plugin's own actor (`asPluginItself`) with the submission's fields
+     (`PluginFormSubmission`, exported by the SDK): the form's id and name, each field's id, label and value, the
+     page, the consent and when. A handler has **10 seconds** (`SUBMISSION_HANDLER_TIMEOUT_MS`); one that takes longer
+     is recorded as failed, with "The plugin did not answer within 10 seconds" in the error log. The API waits for
+     the deliveries under way before it closes (`settleFormDeliveries`);
+   - each delivery is a row of `form_submission_deliveries` (gone with the submission): `sending` while its handler
+     runs, then `delivered` or `failed`. A `sending` row a minute past the timeout was cut off (the process stopped)
+     and counts as failed;
    - a failing handler never loses the submission: the error goes to the error log (source `hook`, scope
-     `forms.onSubmission`, decision 0054), the delivery is recorded as failed (`form_submission_deliveries`, gone with
-     the submission), and the submission's row offers to send it to the plugin again (`resendFormSubmission`,
-     `collections.forms.update`, audited as `forms.resend` with whether it got through). A plugin that is off receives
-     nothing and can be sent the submission again once it is on;
+     `forms.onSubmission`, decision 0054), the delivery is recorded as failed, and the submission's row offers an
+     admin to send it to the plugin again (`resendFormSubmission`, `plugins.manage`, audited as `forms.resend` with
+     whether it got through). Only a failed delivery can be sent again: a submission never sent to the plugin (one
+     from before it was connected: connecting is no consent for those) is NOT_FOUND, one it received or one being sent
+     is CONFLICT. The resend claims the delivery with a conditional update (`failed` → `sending`) before it calls the
+     handler, so two resends at once deliver it once. A plugin that is off receives nothing (its delivery fails) and
+     can be sent the submission again once it is on;
+   - **uninstalling a plugin forgets its forms**: in `uninstallPlugin`'s transaction, through the forms part's front
+     door (`forgetFormPlugin`, `features/forms/server/index.ts`), its connections go, with its deliveries that did not
+     get through; what it did receive stays on the submissions' record. The uninstall's audit entry says how many
+     (`formConnections`, `failedDeliveries`). Installed and switched on again, it receives nothing until an admin
+     connects it to a form again;
    - whatever a plugin keeps of a submission is personal data it must register in its `personalData`; the loader
      already refuses tables referring to visitor accounts without one. Plugins never get `collections.forms.*`
      grants: a plugin sees the submissions of the forms an admin connected to it, never the others, the form's
@@ -152,6 +178,13 @@ Choices this step first made the safer way, decided by Dimitri on 18 October 202
   load.
 - **Forms.** `collections.forms.*` stays never grantable. Plugins get form submissions another way: the forms an
   admin connects to them (point 7), because leads matter now.
+- **Who connects forms to plugins: admins only**, the safer choice; it can be relaxed later. Connecting, disconnecting
+  and sending a submission again need `plugins.manage`, not `collections.forms.update`: connecting sends visitors'
+  personal data to a plugin, which is for whoever decides which plugins run, as installing one was. `plugins.manage`
+  rather than a new forms action because it already is what that takes: only admins hold it, no custom role can
+  (`plugins.` stays with admins, decision 0036) and no plugin can be granted it (`plugins.` is never grantable,
+  point 2). Relaxing it later means a new action of the forms part (such as `forms.plugins`) that admins can put in a
+  custom role, still outside the plugins' grants.
 - **Refusals for alerts.** Counted per plugin, with an alert of its own naming the plugin at 10 refusals within an
   hour (point 6).
 
@@ -212,6 +245,10 @@ Still open, not among the answers: **`site.read`** stays grantable with words th
   visitor routes and its job.
 - `sdk.test.ts` lists the eleven new names (`actAsPlugin` among them); the SDK also exports the type
   `PluginFormSubmission`. The plugins guide describes `uses`, the content services, `actAsPlugin` and `forms`.
+- A plugin's code that copies its context (`{ ...ctx }`) can no longer call `actAsPlugin` with the copy; deriving one
+  with `Object.create(ctx, …)` still works. None of the official plugins calls `actAsPlugin` yet.
+- A form's plugins receive its submissions a moment after the visitor's answer, not before it: the submissions
+  screen may show a delivery as "sending" until the handler is done. Editors no longer connect plugins to forms.
 
 ## Threat model
 | An attacker tries | What stops it | Proven by |
@@ -219,7 +256,8 @@ Still open, not among the answers: **`site.read`** stays grantable with words th
 | A plugin's job or public route doing more with core's content than the admin agreed to | `can` gives a plugin actor exactly its `uses`; nothing by default | `loader.test.ts`: "gives the plugin's actor exactly its uses …"; `plugin-sdk/content.test.ts`: "refuses a plugin's actor without the grant …"; `apps/api/src/routes/plugin-actor.test.ts`: "lets it write what its uses list … refuses what they do not (403)" |
 | A job keeping an admin's rights | `startPluginJobs` replaces the factory's actor with the plugin's | `loader.test.ts`: "hands a plugin's job its own actor …"; `plugin-actor.test.ts`: "runs its job as the plugin's actor …" |
 | A payment handler running as nobody, or as the admin who switched the plugin on | `asPluginItself` gives it the plugin's own actor | `payments.test.ts`: "… tells the plugin each change once, as the plugin itself", "passes on a status that came in while the plugin was off as the plugin itself, not as the admin who switched it on" |
-| A data source reading more than its plugin's grants, or as another plugin | `actAsPlugin` gives only `ctx.plugin`'s own actor, which holds exactly its `uses` | `plugin-sdk/content.test.ts`: "lets a data source read with the plugin's own grants through actAsPlugin, and with nothing more" |
+| A data source reading more than its plugin's grants, or as another plugin | `actAsPlugin` gives only the recorded plugin's own actor, which holds exactly its `uses` | `plugin-sdk/content.test.ts`: "lets a data source read with the plugin's own grants through actAsPlugin, and with nothing more" |
+| A plugin's code naming another plugin in a context of its own making, to act with its grants or read its settings (`Object.create(ctx, { plugin: … })`, `{ ...ctx, plugin: … }`) | Core records the contexts it makes (`pluginOfContext`): `actAsPlugin` refuses a context it did not make or whose `ctx.plugin` changed; `getPluginSettings` goes by the record | `plugin-sdk/content.test.ts`: "never lets a plugin's code pick the plugin actAsPlugin acts as"; `plugins.test.ts`: "keeps secrets encrypted …"; `loader.test.ts`: "hands a plugin's job its own actor …" |
 | Plugin B's hook using plugin A's grants, and being audited as A, when A's own work fires it | `asPlugin` swaps a foreign plugin actor for B's own | `loader.test.ts`: "runs another plugin's hook as that plugin …"; `plugin-sdk/content.test.ts`: "runs another plugin's hook as that plugin, with its own uses and its own name in the audit log" |
 | A manifest asking for admins' actions (users, roles, tokens, settings, theme, plugins, the logs, deploys) or the rest of what MCP never reaches (deleting media, redirects, releases) | `pluginUseProblem` refuses them at load; `can` refuses them for a plugin actor whatever was set | `loader.test.ts`: "can never grant what stays with admins … the rest of MCP's forbidden list"; `permissions.test.ts`: "hold exactly what their plugin was granted …" |
 | A plugin uploading media or publishing and deleting pages without the admin knowing | Only with `media.upload`, `collections.pages.publish` or `collections.pages.delete` in its signed `uses`, each worded on the consent; audited as `plugin:<name>` | `plugin-sdk/content.test.ts`: "uploads media as the plugin itself only with media.upload …", "publishes and deletes the site's pages as the plugin itself only when its uses list them"; `uses-words.test.ts`: "words uploading media and publishing and deleting the site's pages plainly …" |
@@ -232,7 +270,11 @@ Still open, not among the answers: **`site.read`** stays grantable with words th
 | A plugin actor getting into services meant for any signed-in user (own account, the admin's plugin list and files, the review queue) | `assertSignedIn` refuses the `plugin` role | `users.test.ts`: "refuses a plugin acting as itself where any signed-in user may go"; `plugins.test.ts`, `packages.test.ts`, `reviews.test.ts` |
 | Anyone on the internet raising the accounts' alert by making a public route try what its `uses` leave out | A plugin actor's refusals are counted per plugin, for its own alert, never per account | `apps/api/src/http/errors.test.ts`: "counts a refusal of a plugin acting as itself for the plugin, never for the accounts' alert …"; `alerts.test.ts`: "raises an alert naming the plugin …" |
 | A broken or pushed plugin being refused unseen | The `plugin-refusals` rule alerts every active admin at 10 refusals of one plugin within an hour, throttled, switchable and audited when switched off | `alerts.test.ts`: "raises an alert naming the plugin …", "counts a plugin's refusal reported from its job or hook …", "skips the plugin refusal rule when an admin switched it off", "throttles the plugin-refusals rule …" |
-| A plugin reading form submissions it was never given | Only the forms an admin connected to it reach its handler; connecting needs `collections.forms.update` and is audited; a plugin actor can never connect itself | `forms/server/deliveries.test.ts`: "sends a plugin nothing of a form that is not connected to it", "connects only a plugin that can receive submissions, only by whoever may change forms, never a plugin itself" |
+| A plugin reading form submissions it was never given | Only the forms an admin connected to it reach its handler; connecting needs `plugins.manage` and is audited; a plugin actor can never connect itself | `forms/server/deliveries.test.ts`: "sends a plugin nothing of a form that is not connected to it", "connects only a plugin that can receive submissions, only by an admin, never a plugin itself" |
+| An editor (or a custom role with `collections.forms.update`) sending visitors' submissions to a plugin, or sending them again | Connecting, disconnecting and sending again need `plugins.manage`; the screen shows editors no controls | `deliveries.test.ts`: "leaves connecting, disconnecting and sending again to admins …"; e2e `forms.spec.ts`: "shows an editor which plugins receive a form …" |
+| A plugin, once uninstalled and installed again, still receiving the forms it was connected to, or being sent what failed before | `uninstallPlugin` removes its connections and failed deliveries in its transaction, audited | `deliveries.test.ts`: "forgets a plugin's connections when it is uninstalled …" |
+| Sending a plugin submissions from before it was connected, or one it already received, or one twice through two resends at once | A resend needs a failed delivery, claimed with a conditional update before the handler runs | `deliveries.test.ts`: "sends again only what failed …", "delivers once when two people send a failed submission again at the same time", "delivers once when two resends … race …" |
+| A slow or hanging plugin holding up the visitor's answer, or the API | Delivery runs after the answer, in the background, with 10 seconds per handler; a timeout is a failed delivery | `deliveries.test.ts`: "answers the visitor before any plugin, and records a handler that never answers as failed after its timeout" |
 | A plugin quietly starting to receive submissions in an update | `formSubmissions` is in the signed list; the consent words it and asks again | `packages.test.ts`: "lists receiving form submissions on the consent, and asks again …", "lists receiving form submissions, and refuses code that receives them …" |
 | A failing plugin losing a visitor's submission | The submission is stored and committed first; the error goes to the error log and the submission can be sent again (audited) | `deliveries.test.ts`: "keeps the submission when the handler fails …"; e2e `forms.spec.ts` |
 | A submission handler running with more than the plugin's own grants | It runs as the plugin's own actor (`asPluginItself`) | `deliveries.test.ts`: "sends each submission of a connected form once, as the plugin itself …" |
@@ -246,4 +288,6 @@ Still open, not among the answers: **`site.read`** stays grantable with words th
 ## What this is not
 The SDK is still a contract, not a sandbox (0050, "What this is not"). A trusted plugin runs with full access in the
 API's process: it could import core's files or make up an actor of its own. `uses` makes the honest path the easy one
-and shows the admin what the plugin says it does on its own; it does not stop code that sets out to do more.
+and shows the admin what the plugin says it does on its own; it does not stop code that sets out to do more. Core's
+record of the contexts it made (`pluginOfContext`) keeps the SDK's own calls from taking a plugin's word for which
+plugin it is; it is no wall against code that reaches past the SDK.

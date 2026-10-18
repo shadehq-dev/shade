@@ -177,5 +177,8 @@
   "Error not found": "Fout niet gevonden",
   "Error reports are taken from the site only": "Foutmeldingen worden alleen van de site aangenomen",
   "Cannot receive form submissions": "Kan geen formulierinzendingen ontvangen",
-  "The plugin is not connected to this form": "De plugin is niet aan dit formulier gekoppeld"
+  "The plugin is not connected to this form": "De plugin is niet aan dit formulier gekoppeld",
+  "This submission was never sent to the plugin: there is nothing to send again": "Deze inzending is nooit naar de plugin gestuurd: er is niets om opnieuw te sturen",
+  "The plugin already received this submission": "De plugin heeft deze inzending al ontvangen",
+  "The submission is being sent to the plugin": "De inzending wordt naar de plugin gestuurd"
 }

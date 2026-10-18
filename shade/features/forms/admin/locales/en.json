@@ -37,6 +37,7 @@
       "plugins": {
         "title": "Plugins",
         "help": "Each new submission of this form is sent to these plugins, with everything the visitor filled in. Connect only plugins you trust with that.",
+        "adminsOnly": "Only admins connect plugins to a form, disconnect them and send them a submission again.",
         "none": "No plugin receives the submissions of this form.",
         "off": "Off: receives nothing",
         "choose": "Choose a plugin",
@@ -49,6 +50,7 @@
         "column": "Plugins",
         "delivered": "delivered",
         "notDelivered": "not delivered",
+        "sending": "sending",
         "resend": "Send to {plugin} again",
         "resent": "Sent to {plugin}",
         "resendFailed": "{plugin} could not receive it: see Errors"

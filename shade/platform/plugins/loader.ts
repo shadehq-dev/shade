@@ -4,8 +4,7 @@ import { existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { getTableName, sql } from 'drizzle-orm'
 import { CORE_ACTIONS } from '../actions'
-import { pluginActor } from '../actor'
-import type { ServiceContext } from '../context'
+import { asPluginItself, type ServiceContext } from '../context'
 import type { Database } from '../db'
 import { runMigrations } from '../db/migrate'
 import { createHookRunner, type HookRunner } from '../hooks'
@@ -126,7 +125,10 @@ export function startPluginJobs(
       try {
         await ctx.db.transaction(async (tx) => {
           const [row] = await tx.execute<{ locked: boolean }>(sql`select pg_try_advisory_xact_lock(hashtext(${job.name})) as locked`)
-          if (row?.locked) await job.run({ ...ctx, db: tx as unknown as Database, ...(job.plugin ? { plugin: job.plugin, actor: pluginActor(job.plugin) } : {}) })
+          if (!row?.locked) return
+          const run: ServiceContext = { ...ctx, db: tx as unknown as Database }
+          // A plugin's job: a context core made for the plugin, acting as itself (so `actAsPlugin` takes it too).
+          await job.run(job.plugin ? asPluginItself(run, job.plugin) : run)
         })
       } catch (error) {
         onError(job.name, error)

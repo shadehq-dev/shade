@@ -37,6 +37,7 @@
       "plugins": {
         "title": "Plugins",
         "help": "Elke nieuwe inzending van dit formulier gaat naar deze plugins, met alles wat de bezoeker invulde. Koppel alleen plugins die je dat toevertrouwt.",
+        "adminsOnly": "Alleen beheerders koppelen plugins aan een formulier, ontkoppelen ze en sturen ze een inzending opnieuw.",
         "none": "Geen plugin ontvangt de inzendingen van dit formulier.",
         "off": "Uit: ontvangt niets",
         "choose": "Kies een plugin",
@@ -49,6 +50,7 @@
         "column": "Plugins",
         "delivered": "afgeleverd",
         "notDelivered": "niet afgeleverd",
+        "sending": "wordt verstuurd",
         "resend": "Opnieuw naar {plugin} sturen",
         "resent": "Naar {plugin} gestuurd",
         "resendFailed": "{plugin} kon hem niet ontvangen: zie Fouten"

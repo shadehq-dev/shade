@@ -14,7 +14,8 @@ definePageMeta({ can: 'collections.forms.read' })
  * The selector lists every form, and deleted forms that still have submissions (decision 8): those can be read,
  * downloaded and deleted all at once.
  * Plugins that can receive submissions are connected to a form here, and disconnected (decision 0055): connecting is
- * the consent per form. Each submission shows what its plugins were sent, and one that failed can be sent again.
+ * the consent per form, and only admins (`plugins.manage`) do it. Each submission shows what its plugins were sent,
+ * and an admin can send one that failed again; editors see where the submissions go and change nothing about it.
  */
 const { t } = useI18n()
 const can = useCan()
@@ -56,7 +57,9 @@ const { data: formPlugins, refresh: refreshPlugins } = await useFetch<FormPlugin
 // A deleted form has no plugins (its address answers 404): nothing to show or send again.
 const connectedPlugins = computed(() => current.value && !current.value.deleted ? formPlugins.value?.connected ?? [] : [])
 const availablePlugins = computed(() => current.value && !current.value.deleted ? formPlugins.value?.available ?? [] : [])
-const showPlugins = computed(() => connectedPlugins.value.length > 0 || availablePlugins.value.length > 0)
+// Connecting, disconnecting and sending again are for admins (decision 0055): editors see where submissions go.
+const managesPlugins = computed(() => can('plugins.manage'))
+const showPlugins = computed(() => connectedPlugins.value.length > 0 || (availablePlugins.value.length > 0 && managesPlugins.value))
 const pluginToConnect = ref<string | undefined>()
 const connectedNames = computed(() => new Set(connectedPlugins.value.map(connection => connection.plugin)))
 
@@ -81,6 +84,12 @@ async function disconnect(plugin: string) {
   } catch (error) {
     toast.add({ title: t('forms.submissions.plugins.failed'), description: apiErrorMessage(error), color: 'error' })
   }
+}
+
+/** How a delivery went, in a word. */
+function deliveryWord(status: FormSubmission['deliveries'][number]['status']): string {
+  if (status === 'delivered') return t('forms.submissions.plugins.delivered')
+  return status === 'sending' ? t('forms.submissions.plugins.sending') : t('forms.submissions.plugins.notDelivered')
 }
 
 /** Sends a submission to a plugin again, after it failed. */
@@ -172,8 +181,9 @@ const columns = computed<TableColumn<FormSubmission>[]>(() => [
         id: 'plugins',
         header: t('forms.submissions.plugins.column'),
         cell: ({ row }: { row: { original: FormSubmission } }) => h('div', { class: 'flex flex-col items-start gap-1' }, row.original.deliveries.map(delivery => h('div', { 'class': 'flex items-center gap-1', 'data-testid': `delivery-${delivery.plugin}` }, [
-          h(UBadge, { variant: 'subtle', color: delivery.status === 'delivered' ? 'success' : 'error' }, () => `${delivery.plugin}: ${delivery.status === 'delivered' ? t('forms.submissions.plugins.delivered') : t('forms.submissions.plugins.notDelivered')}`),
-          delivery.status === 'failed' && can('collections.forms.update') && connectedNames.value.has(delivery.plugin)
+          // Not delivered as an outline: the error colour on its own subtle tint is below 4.5:1 (WCAG 1.4.3).
+          h(UBadge, { variant: delivery.status === 'failed' ? 'outline' : 'subtle', color: { delivered: 'success', failed: 'error', sending: 'neutral' }[delivery.status] }, () => `${delivery.plugin}: ${deliveryWord(delivery.status)}`),
+          delivery.status === 'failed' && managesPlugins.value && connectedNames.value.has(delivery.plugin)
             ? h(UButton, { icon: 'i-lucide-send', color: 'neutral', variant: 'ghost', size: 'xs', label: t('forms.submissions.plugins.resend', { plugin: delivery.plugin }), onClick: () => resend(row.original, delivery.plugin) })
             : null
         ])))
@@ -265,7 +275,7 @@ const columns = computed<TableColumn<FormSubmission>[]>(() => [
               :label="t('forms.submissions.plugins.off')"
             />
             <UButton
-              v-if="can('collections.forms.update')"
+              v-if="managesPlugins"
               :label="t('forms.submissions.plugins.disconnect')"
               :aria-label="t('forms.submissions.plugins.disconnectLabel', { plugin: connection.plugin })"
               color="neutral"
@@ -279,7 +289,10 @@ const columns = computed<TableColumn<FormSubmission>[]>(() => [
         <p v-else class="mt-3 text-sm text-muted">
           {{ t('forms.submissions.plugins.none') }}
         </p>
-        <div v-if="availablePlugins.length && can('collections.forms.update')" class="mt-3 flex flex-wrap items-center gap-2">
+        <p v-if="!managesPlugins" class="mt-3 text-sm text-muted">
+          {{ t('forms.submissions.plugins.adminsOnly') }}
+        </p>
+        <div v-else-if="availablePlugins.length" class="mt-3 flex flex-wrap items-center gap-2">
           <USelect
             v-model="pluginToConnect"
             :items="availablePlugins"

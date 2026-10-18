@@ -82,6 +82,12 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin switch and settings', () => {
     // A plugin's code (ctx.plugin) gets its own settings only (decision 0050).
     expect(await getPluginSettings(asPlugin(admin(), 'billing'), 'billing')).toMatchObject({ apiKey: 'live_abc123' })
     await expect(getPluginSettings(asPlugin(admin(), 'snooper'), 'billing')).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    // The plugin is the one core made the context for, never the ctx.plugin its code set itself (decision 0055).
+    const snooper = asPlugin(admin(), 'snooper')
+    await expect(getPluginSettings(Object.create(snooper, { plugin: { value: 'billing' } }), 'billing')).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(getPluginSettings(Object.create(snooper, { plugin: { value: undefined } }), 'billing')).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    // A context core derived from the plugin's (its own database handle, as in a transaction) is still the plugin's.
+    expect(await getPluginSettings(Object.create(asPlugin(admin(), 'billing'), { db: { value: test.db } }), 'billing')).toMatchObject({ apiKey: 'live_abc123' })
 
     // Leaving a secret out keeps it; invalid values are refused.
     await updatePluginSettings(admin(), 'billing', { values: { mode: 'test' } })

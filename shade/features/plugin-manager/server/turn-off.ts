@@ -12,6 +12,7 @@ import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server'
 import { getCollection } from '../../entries/shared'
 import { isEmailConfigured, languageGroups, sendEmail } from '../../email/server'
 import { getEntry, saveEntry, uncheckedEntries, findBlockUsers, resolveModel } from '../../entries/server'
+import { forgetFormPlugin } from '../../forms/server'
 import { SetPluginEnabledInput, UninstallPluginInput, TurnOffPluginInput, type PluginBackupSummary, type PluginImpact, type PluginInfo } from '../shared/plugins'
 import { pluginInfo, pluginRedirectNote, switchPlugin } from './plugins'
 import { listPublicPages } from '../../publishing/server'
@@ -268,7 +269,9 @@ async function collectPluginData(ctx: ServiceContext, plugin: ShadePlugin): Prom
  *   their versions and translations); their item pages were already gone when it was switched off, redirected
  *   if the admin chose so.
  * - The plugin's `onUninstall` runs after the backup, before anything is removed; if it throws, nothing is.
- * - Audit `plugins.uninstall` with the backup id.
+ * - Its form connections go, with its deliveries that did not get through (decision 0055): installed again, it receives
+ *   no submissions until an admin connects it to a form again.
+ * - Audit `plugins.uninstall` with the backup id and how many form connections and failed deliveries went.
  */
 export async function uninstallPlugin(ctx: ServiceContext, name: string, input: z.input<typeof UninstallPluginInput>): Promise<PluginBackupSummary> {
   assertCan(ctx.actor, 'plugins.manage')
@@ -295,13 +298,16 @@ export async function uninstallPlugin(ctx: ServiceContext, name: string, input: 
     for (const collection of plugin.collections ?? []) {
       if (getCollection(collection.slug)) await tx.delete(resolveModel(collection.slug).main.table)
     }
+    // The forms connected to it (decision 0055): installed again, it receives no submissions until an admin connects
+    // it again, and nothing that failed before is sent to it.
+    const forms = await forgetFormPlugin(tx, name)
     await tx.delete(pluginsTable).where(eq(pluginsTable.name, name))
     await recordAudit(tx, ctx, {
       action: 'plugins.uninstall',
       targetType: 'plugin',
       targetId: name,
       summary: `Uninstalled the ${name} plugin (${backup.rows} rows backed up)`,
-      meta: { backupId: saved!.id, rows: backup.rows }
+      meta: { backupId: saved!.id, rows: backup.rows, ...forms }
     })
     return summaryOf(saved!)
   })

@@ -1,6 +1,6 @@
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import type * as z from 'zod'
-import type { ServiceContext } from '../../../platform/context'
+import { pluginOfContext, type ServiceContext } from '../../../platform/context'
 import type { DbOrTx } from '../../../platform/db'
 import { conflict, forbidden, fromZodError, notFound, parseInput } from '../../../platform/errors'
 import { assertCan, assertSignedIn } from '../../../platform/permissions'
@@ -278,10 +278,13 @@ export async function updatePluginSettings(ctx: ServiceContext, name: string, in
 /**
  * A plugin's settings with secrets decrypted, for the plugin's own server code and the route dispatcher
  * (webhook signing secrets). No permission check: never return this to a client.
- * - Code of a plugin (`ctx.plugin`, decision 0050) gets its own settings only: another plugin's name is FORBIDDEN.
+ * - Code of a plugin (decision 0050) gets its own settings only: another plugin's name is FORBIDDEN. The plugin is
+ *   the one core made the context for (`pluginOfContext`, decision 0055), whatever `ctx.plugin` its code set on a
+ *   context derived from it; on a context core did not make for a plugin, `ctx.plugin` when set.
  */
 export async function getPluginSettings(ctx: Pick<ServiceContext, 'db' | 'vault' | 'plugin'>, name: string): Promise<Record<string, unknown>> {
-  if (ctx.plugin && ctx.plugin !== name) throw forbidden(`The ${ctx.plugin} plugin may read only its own settings`)
+  const caller = pluginOfContext(ctx) ?? ctx.plugin
+  if (caller && caller !== name) throw forbidden(`The ${caller} plugin may read only its own settings`)
   const plugin = pluginNamed(name)
   const [row] = await ctx.db.select().from(pluginsTable).where(eq(pluginsTable.name, name))
   const values: Record<string, unknown> = { ...row?.settings }

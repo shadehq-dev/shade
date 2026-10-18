@@ -23,6 +23,7 @@ import {
   MEDIA_ORPHANS_JOB,
   SCHEDULES_JOB,
   readSiteSettings,
+  settleFormDeliveries,
   type DeployTrigger,
   type EditorAuth,
   type HookRunner,
@@ -318,6 +319,8 @@ export function createRuntime(config: Config): Runtime {
       if (switchTimer) clearInterval(switchTimer)
       await sandbox?.close()
       if (deploy) await deploy.flush()
+      // Form submissions still being sent to plugins (decision 0055): each handler has at most its timeout.
+      await settleFormDeliveries()
       await closeDb()
     }
   }
