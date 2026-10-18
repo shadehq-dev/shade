@@ -207,6 +207,20 @@ describe('embeds', () => {
     expect(codes([embed('<img src=x onerror=alert(1)>')], { embeds: true })).toEqual(['structure'])
   })
 
+  it('refuse script URLs with a tab, LF or CR in the scheme, or written with character references', () => {
+    const link = (href: string) => embed(`<a href="${href}">x</a>`)
+    for (const href of ['javascript:alert(1)', 'java\nscript:alert(1)', 'java\tscript:alert(1)', 'java\r\nscript:alert(1)', 'VBScript:x',
+      'jav&#x61;script:alert(1)', 'jav&#97;script:alert(1)', 'jav&#X61script:alert(1)', 'jav&#x0000061;script:alert(1)',
+      'javascript&colon;alert(1)', 'java&Tab;script:alert(1)', 'java&NewLine;script:alert(1)', 'java&#x0A;script&#58;alert(1)']) {
+      expect(codes([link(href)], { embeds: true }), href).toEqual(['structure'])
+    }
+  })
+
+  it('keep allowing ordinary HTML with character references', () => {
+    expect(codes([embed('<a href="https://example.com/?q=a&amp;b">x</a>')], { embeds: true })).toEqual([])
+    expect(codes([embed('<p>Tom &amp; Jerry &#169; &#x1F600; &#99999999999;</p>')], { embeds: true })).toEqual([])
+  })
+
   it('stand only where flow content may, outside links, buttons and forms', () => {
     expect(codes([el('p', {}, [embed()])], { embeds: true })).toEqual(['nesting'])
     expect(codes([el('ul', {}, [embed()])], { embeds: true })).toEqual(['nesting'])

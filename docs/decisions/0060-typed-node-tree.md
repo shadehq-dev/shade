@@ -32,7 +32,8 @@ it, and core's blocks field stores it (platform step 6). So its types come first
      its state: a client island's content reaches the browser as it is, so it never reads the visitor. Islands don't
      nest, and don't stand where only some tags or only text may (a list, a table row, a select);
    - `embed`: raw HTML (editor plan rule 1), behind a separate permission (`validateTree`'s `embeds`), refused when
-     the stored string holds `<script`, an `on…=` attribute, a `javascript:`/`vbscript:` URL or `srcdoc`, at most
+     the stored string holds `<script`, an `on…=` attribute, a `javascript:`/`vbscript:` URL (also with a tab or
+     newline in the scheme, or written with character references such as `&#x61;`) or `srcdoc`, at most
      20,000 characters, and sanitised by every renderer (B4). It stands only where flow content may, outside links,
      buttons and forms.
 
@@ -69,8 +70,9 @@ it, and core's blocks field stores it (platform step 6). So its types come first
      lists, tables (rows only in `thead`, `tbody` or `tfoot`), description lists (`dt`/`dd` in a `div` only directly
      in a `dl`) and selects holding only their own children, nothing in void elements;
    - component instances against their component's interface (properties, slots, allowed components, variants), and
-     **seen through both ways**: an instance counts as the tag it renders as, with the tags and interactive content
-     it holds (a card holding a link can't stand in a link, a component holding a form not in a form), and what an
+     **seen through both ways**: an instance counts as the tag it renders as, with the tags, interactive content,
+     islands and embeds it holds (a card holding a link can't stand in a link, a component holding a form or an
+     embed not in a form, one holding an island not in an island), and what an
      instance puts in a slot is checked where the slot stands in the component's tree (no link in a link
      component's slot). `describeComponent` computes this part of the interface from a component's tree; C5 stores
      it with the component. Without the components, every instance is refused;
@@ -132,7 +134,8 @@ the API with a crafted tree.
   `validateTree`, `migrateTree` and every tree operation; the operations refuse trees past their limits; every walk is
   iterative.
 - **Content that leaks or breaks the page structure.** The content rules keep the browser's DOM equal to the tree
-  (no reparenting that moves the editor's node markers, no link in a link, also through components); conditions
+  (no reparenting that moves the editor's node markers, no link in a link and no island in an island, also through
+  components); conditions
   remove content on the server instead of hiding it.
 - **Personal data reaching the browser.** `visitor` is in scope only in server islands; client islands get their own
   state only.

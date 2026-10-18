@@ -80,13 +80,20 @@ export interface ComponentInterface {
   interactive?: boolean
   /** Every tag it renders, so an ancestor's rules see them: a component holding a form can't stand in a form. */
   tags?: readonly string[]
+  /** Whether it holds an island (in its own tree or a component's it uses): then it can't stand in an island. Absent: no. */
+  islands?: boolean
+  /**
+   * Whether it holds an embed (in its own tree or a component's it uses): an embed may hold a form, so then it can't
+   * stand in a form. Absent: no.
+   */
+  embeds?: boolean
 }
 
 /** Finds a component by name, or undefined when there is none (an issue for `validateTree`). */
 export type ComponentLookup = (name: ComponentName) => ComponentInterface | undefined
 
 /** The part of a `ComponentInterface` that `describeComponent` computes from a component's tree. */
-export type ComponentShape = Required<Pick<ComponentInterface, 'phrasing' | 'interactive' | 'tags'>> & {
+export type ComponentShape = Required<Pick<ComponentInterface, 'phrasing' | 'interactive' | 'tags' | 'islands' | 'embeds'>> & {
   root?: string
   slots: Record<Name, ComponentSlot>
 }
@@ -108,11 +115,12 @@ function slotAt(place: Place): ComponentSlot {
  * `ComponentInterface`, for C5 to store with the component (its properties, slot allow lists and variants are the
  * component's own). `rules.components` finds the components its tree uses, so it sees through them too. Iterative.
  *
- * - `root`: the tag of its top element, when everything at its top (through If, Each and islands) is an element of
- *   one tag; `phrasing`: whether everything at its top may stand in phrasing content (a slot there counts, its
+ * - `root`: the tag of its top element, when everything at its top (through If and Each) is an element of one tag,
+ *   and no island stands there (an island renders a wrapper element of its own); `phrasing`: whether everything at its top may stand in phrasing content (a slot there counts, its
  *   content being checked where the instance stands);
  * - `interactive`: whether anything in it is interactive content (an embed counts: it may hold anything);
  * - `tags`: every allowed tag in it, and those its components render;
+ * - `islands`, `embeds`: whether it holds an island or an embed, itself or in a component it uses;
  * - `slots`: for each Slot node, the place it stands at (the first, when a name is placed twice).
  */
 export function describeComponent(tree: NodeTree | readonly TreeNode[], rules: TreeRules = {}): ComponentShape {
@@ -121,6 +129,8 @@ export function describeComponent(tree: NodeTree | readonly TreeNode[], rules: T
   const tags = new Set<string>()
   const slots: Record<Name, ComponentSlot> = {}
   let interactive = false
+  let islands = false
+  let embeds = false
 
   const stack: { node: TreeNode, place: Place }[] = nodes.toReversed().map(node => ({ node, place: TOP }))
   while (stack.length) {
@@ -134,10 +144,16 @@ export function describeComponent(tree: NodeTree | readonly TreeNode[], rules: T
         const facts = componentFacts(node, inComponent)
         for (const tag of facts.tags) tags.add(tag)
         if (facts.interactive) interactive = true
+        if (facts.islands) islands = true
+        if (facts.embeds) embeds = true
         break
       }
       case 'embed':
         interactive = true
+        embeds = true
+        break
+      case 'island':
+        islands = true
         break
       case 'slot':
         if (!Object.hasOwn(slots, node.name)) slots[node.name] = slotAt(place)
@@ -152,11 +168,14 @@ export function describeComponent(tree: NodeTree | readonly TreeNode[], rules: T
     }
   }
 
-  // What stands at the top, through If, Each and islands (they render no element of their own around it).
+  // What stands at the top, through If and Each (they render no element of their own around it) and islands (which
+  // do: with one at the top, the component has no one root tag, but its content still decides whether it is phrasing).
   const top: TreeNode[] = []
   const open = nodes.toReversed()
+  let islandAtTop = false
   while (open.length) {
     const node = open.pop()!
+    if (node.type === 'island') islandAtTop = true
     if (node.type === 'if' || node.type === 'each' || node.type === 'island') {
       for (const [, children] of childLists(node).toReversed()) open.push(...children.toReversed())
     } else {
@@ -168,7 +187,7 @@ export function describeComponent(tree: NodeTree | readonly TreeNode[], rules: T
     if (node.type === 'component') return componentFacts(node, inComponent).tag ?? null
     return null
   })
-  const root = topTags.length && topTags.every(tag => tag !== null && tag === topTags[0]) ? topTags[0]! : undefined
+  const root = !islandAtTop && topTags.length && topTags.every(tag => tag !== null && tag === topTags[0]) ? topTags[0]! : undefined
   const phrasing = top.every((node) => {
     switch (node.type) {
       case 'element': return tagSpec(node.tag)?.phrasing ?? false
@@ -178,5 +197,5 @@ export function describeComponent(tree: NodeTree | readonly TreeNode[], rules: T
     }
   })
 
-  return { ...(root ? { root } : {}), phrasing, interactive, tags: [...tags].sort(), slots }
+  return { ...(root ? { root } : {}), phrasing, interactive, tags: [...tags].sort(), islands, embeds, slots }
 }

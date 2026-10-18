@@ -14,9 +14,10 @@ import { childLists, type ElementNode, type ListName, type TreeNode } from './no
  * are transparent: their children stand where they stand.
  *
  * Components are seen through, both ways, by their interface (components.ts): an instance counts as the tag it
- * renders as, with the tags and interactive content it holds (a card holding a link can't stand in a link), and the
- * nodes in one of its slots stand where that slot stands in the component's own tree (in a link component's slot, no
- * link). `describeComponent` computes both from a component's tree.
+ * renders as, with the tags, interactive content, islands and embeds it holds (a card holding a link can't stand in a
+ * link, one holding an island not in an island, one holding an embed not in a form), and the nodes in one of its
+ * slots stand where that slot stands in the component's own tree (in a link component's slot, no link).
+ * `describeComponent` computes both from a component's tree.
  */
 
 /** What a tree is: a page (or layout part), or a component's own tree, the only place a Slot node may stand. */
@@ -90,6 +91,10 @@ interface ComponentFacts {
   interactive: boolean
   /** Every tag it renders: its root and the tags inside it. */
   tags: readonly string[]
+  /** Whether it holds an island. */
+  islands: boolean
+  /** Whether it holds an embed (which may hold anything, a form too). */
+  embeds: boolean
 }
 
 export function componentFacts(node: TreeNode & { type: 'component' }, rules: TreeRules): ComponentFacts {
@@ -102,7 +107,9 @@ export function componentFacts(node: TreeNode & { type: 'component' }, rules: Tr
     spec,
     phrasing: found?.phrasing ?? spec?.phrasing ?? false,
     interactive: found?.interactive ?? !!spec?.interactive,
-    tags: [...(tag ? [tag] : []), ...(found?.tags ?? [])]
+    tags: [...(tag ? [tag] : []), ...(found?.tags ?? [])],
+    islands: found?.islands ?? false,
+    embeds: found?.embeds ?? false
   }
 }
 
@@ -170,9 +177,13 @@ export function placementProblem(place: Place, node: TreeNode, rules: TreeRules 
         const by = place.forbidden.get(tag)
         if (by) return { code: 'nesting', message: `${what} renders ${show(tag)}, which cannot be inside ${show(by)}` }
       }
+      if (facts.embeds && place.forbidden.has('form')) {
+        return { code: 'nesting', message: `${what} holds an embed, which may hold a form and cannot be inside ${show(place.forbidden.get('form')!)}` }
+      }
       if (place.noInteractive && facts.interactive) {
         return { code: 'interactive', message: `${what} is interactive and cannot be inside ${place.noInteractive}: no interactive element inside another` }
       }
+      if (place.island && facts.islands) return { code: 'island', message: `${what} holds an island, and an island cannot be inside another island` }
       return null
     }
     case 'slot':

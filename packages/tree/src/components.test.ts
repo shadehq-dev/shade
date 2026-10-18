@@ -12,6 +12,8 @@ import { validateTree, type IssueCode, type ValidateTreeOptions } from './valida
  */
 
 const slot = (name: string): TreeNode => ({ id: `slot-${name}`, type: 'slot', name })
+const island = (render: 'server' | 'client', children: TreeNode[] = [], id = `island-${render}`): TreeNode => ({ id, type: 'island', render, children })
+const embed: TreeNode = { id: 'embed', type: 'embed', html: '<iframe src="https://maps.example/embed" title="Map"></iframe>' }
 
 /** Component trees, by name, and the library of their interfaces. */
 const trees: Record<string, TreeNode[]> = {
@@ -23,7 +25,14 @@ const trees: Record<string, TreeNode[]> = {
   'item': [el('li', {}, [slot('body')])],
   'badge': [el('span', {}, [slot('text')])],
   'signup': [el('form', {}, [el('label', {}, [slot('label'), el('input', { name: 'email' })])])],
-  'wrapped-link': [el('div', {}, [{ id: 'inner', type: 'component', component: 'link', slots: { label: [slot('label')] } }])]
+  'wrapped-link': [el('div', {}, [{ id: 'inner', type: 'component', component: 'link', slots: { label: [slot('label')] } }])],
+  'with-island': [el('div', {}, [island('server', [text('Hello')])])],
+  'wrapped-island': [el('section', {}, [{ id: 'inner', type: 'component', component: 'with-island', slots: {} }])],
+  'islanded': [island('client', [el('div', {}, [slot('body')])])],
+  'island-item': [island('client', [el('li', {}, [text('x')])])],
+  'with-embed': [el('div', {}, [embed])],
+  'form-box': [el('form', {}, [slot('body')])],
+  'wrapped-embed': [el('section', {}, [{ id: 'inner', type: 'component', component: 'with-embed', slots: {} }])]
 }
 
 const library: Record<string, ComponentInterface> = {}
@@ -47,6 +56,15 @@ describe('describeComponent', () => {
     expect(library.item).toMatchObject({ root: 'li' })
     expect(library.signup).toMatchObject({ root: 'form', interactive: true, tags: ['form', 'input', 'label'] })
     expect(library['wrapped-link']).toMatchObject({ root: 'div', interactive: true, tags: ['a', 'div'] })
+    expect(library.link).toMatchObject({ islands: false, embeds: false })
+  })
+
+  it('finds the islands and embeds a component holds, also through the components it uses', () => {
+    expect(library['with-island']).toMatchObject({ islands: true, embeds: false })
+    expect(library['wrapped-island']).toMatchObject({ islands: true, embeds: false })
+    expect(library['with-embed']).toMatchObject({ islands: false, embeds: true, interactive: true })
+    expect(library['wrapped-embed']).toMatchObject({ islands: false, embeds: true, interactive: true })
+    expect(library.islanded?.slots.body).toMatchObject({ island: 'client' })
   })
 
   it('finds where each slot stands', () => {
@@ -59,7 +77,13 @@ describe('describeComponent', () => {
     expect(library['wrapped-link']?.slots.label).toMatchObject({ noInteractive: '<a> in component "link"', forbidden: { a: 'a' } })
   })
 
-  it('sees through If, Each and islands at the top, and gives no root to mixed content', () => {
+  it('gives no root to a component with an island at its top: the island renders a wrapper of its own', () => {
+    expect(library['island-item']).toMatchObject({ phrasing: false, islands: true })
+    expect(library['island-item']?.root).toBeUndefined()
+    expect(describeComponent([island('client', [el('span')])])).toMatchObject({ phrasing: true })
+  })
+
+  it('sees through If and Each at the top, and gives no root to mixed content', () => {
     const conditional = describeComponent([{ id: 'if', type: 'if', condition: lit(true), then: [el('span')], else: [el('span')] }])
     expect(conditional).toMatchObject({ root: 'span', phrasing: true, interactive: false })
     expect(describeComponent([el('span'), el('div')])).toMatchObject({ phrasing: false })
@@ -112,6 +136,40 @@ describe('an instance counts as what it renders and holds', () => {
   })
 })
 
+describe('islands don\'t nest through components', () => {
+  it('refuses a component holding an island inside an island, also through a component it uses', () => {
+    expect(codes([island('client', [instance('with-island')])])).toEqual(['island'])
+    expect(codes([island('server', [instance('wrapped-island')])])).toEqual(['island'])
+    expect(codes([island('client', [instance('plain-card')])])).toEqual([])
+    expect(codes([instance('with-island')])).toEqual([])
+  })
+
+  it('refuses a component holding an island in a slot that stands in an island', () => {
+    expect(codes([instance('islanded', { body: [instance('with-island')] })])).toEqual(['island'])
+    expect(codes([instance('islanded', { body: [island('server')] })])).toEqual(['island'])
+    expect(codes([instance('islanded', { body: [instance('plain-card')] })])).toEqual([])
+  })
+
+  it('refuses a component with an island at its top where only some tags may stand', () => {
+    expect(codes([instance('list', { items: [instance('island-item')] })])).toEqual(['nesting'])
+    expect(codes([el('ul', {}, [instance('island-item')])])).toEqual(['nesting'])
+  })
+})
+
+describe('a component holding an embed', () => {
+  it('cannot stand in a form, also through a component it uses, or in a form component\'s slot', () => {
+    expect(codes([el('form', {}, [instance('with-embed')])])).toEqual(['nesting'])
+    expect(codes([el('form', {}, [el('div', {}, [instance('wrapped-embed')])])])).toEqual(['nesting'])
+    expect(codes([instance('form-box', { body: [instance('with-embed')] })])).toEqual(['nesting'])
+    expect(codes([instance('form-box', { body: [instance('plain-card')] })])).toEqual([])
+    expect(codes([el('section', {}, [instance('with-embed')])])).toEqual([])
+  })
+
+  it('cannot stand in a link, as it may hold interactive content', () => {
+    expect(codes([el('a', { href: '/x' }, [instance('with-embed')])])).toEqual(['interactive'])
+  })
+})
+
 describe('the tree operations follow the same rules', () => {
   const refused = (run: () => unknown) => {
     try {
@@ -132,5 +190,14 @@ describe('the tree operations follow the same rules', () => {
     const withAnchor = insertNode(tree(), el('a', { href: '/x' }, [], 'anchor'), { parentId: null, index: 0 }, rules)
     expect(refused(() => insertNode(withAnchor, instance('button', {}, 'b2'), { parentId: 'anchor', index: 0 }, rules))).toBe('interactive')
     expect(refused(() => insertNode(withAnchor, instance('card', {}, 'c2'), { parentId: 'anchor', index: 0 }, rules))).toBe('nesting')
+  })
+
+  it('refuse a component holding an island in an island, and one holding an embed in a form', () => {
+    const rules = { components: lookup }
+    const withIsland = insertNode(tree(), island('client', [], 'isle'), { parentId: null, index: 0 }, rules)
+    expect(refused(() => insertNode(withIsland, instance('with-island', {}, 'w'), { parentId: 'isle', index: 0 }, rules))).toBe('island')
+    const withForm = insertNode(tree(), el('form', {}, [], 'f'), { parentId: null, index: 0 }, rules)
+    expect(refused(() => insertNode(withForm, instance('with-embed', {}, 'e'), { parentId: 'f', index: 0 }, rules))).toBe('nesting')
+    expect(insertNode(withForm, instance('plain-card', {}, 'p'), { parentId: 'f', index: 0 }, rules).nodes).toHaveLength(1)
   })
 })
