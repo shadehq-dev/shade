@@ -1,0 +1,222 @@
+# 0063 — One rendering core; the packages own routing, SEO, images and accessible widgets
+
+**Status: Proposed** (October 2026). Step B4 of the website editor plan (`docs/website-editor-plan-2026-10-18.md`),
+which the plan named as needing this decision. It builds on the node tree (0060), the expressions (0061) and the
+styles (0062), and renders what they describe in Astro, Next, Nuxt and SvelteKit.
+
+## Context
+The node tree (0060) is only data: nothing evaluated its bindings, decided its conditions, repeated its loops,
+expanded its components or rendered its islands. 0061 gave expressions an interpreter and a runtime and left it to
+this step to call the runtime's `url` on every URL place it fills; 0060 left the embed's sanitiser, media images and
+data sources to it. The editor plan wants one rendering core shared by four framework packages "so they behave the
+same", with a conformance suite in place of frontend plan step 10's block parity test, and the accessible widgets
+(dialog, tabs, menu, accordion, disclosure) provided by the packages so that editors choose meaning, never ARIA.
+
+The research behind the plan found the builders weakest exactly where rendering happens: content hidden instead of
+removed (Bubble), code running from fields (Bricks, Oxygen, Builder.io), and widgets whose semantics editors had to
+assemble themselves (Figma Sites). Four renderers written apart would drift on all of these.
+
+## Decision
+1. **A new framework-free package, `@shadecms/render`** (`packages/render`), set up like `packages/tree`. It depends
+   on `@shadecms/tree`, `@shadecms/expressions` and `@shadecms/styles` (workspace packages; no new dependency). Its
+   `dom` entry is the browser side; its `conformance` entry the suite.
+2. **`resolvePage(input)` resolves a page on the server** into a **resolved tree** of plain elements and texts
+   (`resolved.ts`). It takes the stored tree (read again: migrated, its shape checked), the component library
+   (components as data, keyed by name, with their interface, defaults, variants and tree id; the website plugin
+   stores it), the page's entry, the site, the visitor's allow-listed projection, the data sources' items (fetched by
+   the caller first; `pageSources` lists the ones the tree and its components name), the language with the site's
+   default, the time zone and texts, a media resolver, a link resolver and the local styles' keys. It gives the
+   nodes, the client islands' data, the style classes the elements carry and the local styles written (the CSS is
+   `compileStyles`', linked once by the caller), and the **issues**: what wasn't rendered and where, with an
+   expression's error code and path but never the data's values (0054). It never throws for a tree or data.
+   - **Bindings** are evaluated by `@shadecms/expressions`' interpreter on one runtime per render; a binding that
+     fails shows nothing in its place and is reported.
+   - **Every URL place** goes through the runtime's `url` with the attribute's own schemes, literal or bound: links,
+     quotations, media, a resolved media library image's address (https or the site), its `srcset`, a menu item's
+     link, `navigate`'s target. Every attribute value is checked against its spec again (`attributes.ts`).
+   - **If/Else** keeps the branch that holds; the other is never rendered. **Each** repeats its children per item of
+     a list or a data source (a source that is gone gives its `empty` branch), its item and index in scope, its key
+     for the frameworks' keyed lists.
+   - **Component instances** render their component's tree with their properties (literal per language, bound, or
+     the component's defaults, then the property's empty value), their slots' content in the scope it was written in
+     (an outer loop's item stays readable in a slot), the slot's fallback when it is empty, and their variant's
+     classes and their own on the component's top elements. A component's local styles are keyed by its tree id.
+   - **Text** is chosen in the page's language, the default language's where it is missing (0015), and stays text:
+     every renderer escapes it, and `toHtml` (the core's own writer) does too.
+   - **Embeds** are sanitised into elements (point 5): no renderer ever sets HTML from a string.
+   - **Tags and attributes** come from the tree's allow-lists again; an `on…` attribute is refused even in a tree
+     that skipped the save gate; events are answered only inside a client island of the same tree.
+3. **Islands** (0014, 0060):
+   - a **server island** reads `visitor`, the projection the caller made on the server (editor plan rule 2); outside
+     server islands `visitor` is not in scope at all. It renders with that visitor by default; with
+     `serverIslands: 'defer'` it is a placeholder with a **payload**, the island's template with everything that
+     doesn't depend on the visitor already resolved, rendered per request by `renderServerIsland(payload, {
+     visitor })`, which reads only the visitor fields the payload names. A payload holds what only some visitors may
+     see (both branches of a condition on the visitor), so it must never reach the browser readable: Astro's
+     `server:defer` encrypts it; the other frameworks render islands at once;
+   - a **client island** becomes `ClientIslandData`: its state's first values and types, and a **template**: the
+     island's content with everything decided on the server except what depends on its state, an event or a live
+     loop's item (live texts, live attributes, live If and Each, scope frames for components with live properties and
+     their slots). Each live expression carries only the fields it reads of the names known on the server
+     (`entry.title` gives `{ entry: { title } }`), so the browser gets the state and those fields and nothing else
+     of the entry, the site, the props or the loops around it, and never the visitor;
+   - **the islands' runtime** (`createIsland`, `listenIsland`) is shared by all four renderers: it evaluates the
+     template with the same interpreter (in the browser too, no `eval`), checks every live attribute against its
+     spec and every live URL with `url`, and runs 0061's actions. `setState` keeps exactly the state's type,
+     `navigate` goes only to a URL on the links' allow-list (checked when it runs), `submitForm` submits a form of the
+     island, `callRoute` goes through the caller's `callVisitorRoute` (0053), `playInteraction` dispatches
+     `shade:interaction` for B5. An action that fails stops the rest and is reported (`reportIslandError`, which
+     throws outside the island so `reportErrors` of 0054 sends it, with the island's key and the error's code only).
+     Events are caught once on the island's wrapper and found by the element's `data-shade-on` index, so no framework
+     binds handlers of its own.
+   - Islands render inside a `<shade-island>` wrapper (`display: contents` in `render.css`).
+4. **Edit mode** (`edit: true`) adds `data-shade-node="<node id>"` to every element, and `data-shade-instance` with
+   the component instances around it (`hero/button`); a widget's elements carry the widget instance's id, an embed's
+   top elements the embed's. Nothing else changes (a test strips the markers and compares). Server islands render
+   for nobody in edit mode.
+5. **The embed sanitiser** (`sanitizeEmbed`) builds elements from a strict allow-list, with its own tokenizer that
+   reads tags, attributes, comments, character references and raw text elements as browsers do, and no dependency.
+   Scripts, styles, `iframe`, `object`, `embed`, `svg`, `math`, `template`, `noscript`, forms and their controls,
+   media, `base`, `meta` and `link` go with their content; unknown tags are unwrapped. Attributes per tag only; no
+   `on…`, `style`, `srcset` or `srcdoc`; URLs through the scheme allow-lists (links, https or site images, the web
+   for quotations); ids that would clobber the DOM and classes under `shade-` or `site-` dropped; a new tab gets
+   `rel="noopener noreferrer"`. At most 2,000 nodes and 32 levels. What it removed is reported to the editor. It is
+   tested against known XSS vectors (OWASP's list, mutation XSS, parser differentials) and 2,000 random mixes of them.
+6. **Render limits** (`limits.ts`): components nest at most 16 deep and a component inside itself (directly or
+   through others) is refused at once; a loop renders at most 1,000 items; a render resolves at most 20,000 nodes and
+   2,000,000 characters of text. Past a limit the part (a loop, an instance) or the render gives nothing and an
+   issue, never part of what it should have been.
+7. **Head data** (`headData`): title, description, canonical, `hreflang` (with `x-default`) and Open Graph, every
+   address an absolute http(s) URL (an Open Graph image https), text without control characters; written by each
+   framework's own head API: Astro's `<ShadeHead>` in `<head>`, Next's `Metadata` (`shadeMetadata`, for
+   `generateMetadata`), Nuxt's `useHead(shadeHead(…))`, Svelte's `<ShadeHead>` in `<svelte:head>`.
+8. **The four renderers** render the resolved tree with their own components and hydration, and keep the old block
+   rendering beside it until editor plan C9:
+   - **Astro** (`@shadecms/astro/tree`: `ShadeTree`, `ShadeHead`): elements as dynamic tags, deferred server islands
+     with `server:defer` (`ShadeServerIsland`, which asks the API's visitor session for the fields the island reads,
+     `name` and `email` at most), client islands as their first view followed by their data as JSON
+     (`scriptJson`, which nothing can end) and patched in place by `@shadecms/render/dom`'s `<shade-island>`;
+   - **Next** (`ShadeTree` a server component, `ShadeClientIsland` a client component on `useSyncExternalStore`);
+   - **Nuxt** (`ShadeTree` and `ShadeClientIsland` as render functions; the module registers `ShadeTree`, adds
+     `render.css` and tells Vue that `shade-…` tags are custom elements);
+   - **SvelteKit** (`ShadeTree`, `ShadeNode`, `ShadeClientIsland` on runes, `ShadeHead`).
+   None of them sets HTML from a string (`set:html`, `v-html`, `innerHTML`, `dangerouslySetInnerHTML`, `{@html}`);
+   Astro's island data is JSON in a `type="application/json"` script, which the CSP integration leaves unhashed.
+9. **Accessible widgets** as components a tree names by a **reserved id**, `shade:<name>` (point 10): editors choose
+   what something is, the core writes ARIA's pattern for it, and one framework-free set of custom elements
+   (`defineWidgets` in `@shadecms/render/dom`) gives the behaviour, the same for all four frameworks. That was
+   smaller than four implementations and equally safe: the markup is the core's, checked once, and the script reads
+   only its own markup.
+   - `shade:disclosure` (`<details>`), `shade:accordion` (disclosures sharing a `name`, one open at a time): no script;
+   - `shade:dialog`: a button that opens a modal `<dialog>` labelled by its title (`showModal`: focus moves in and
+     stays in, Escape closes), a close button, a click on the backdrop closes, focus back on the button;
+   - `shade:tabs` with `shade:tab`: `tablist`, `tab` and `tabpanel` linked by ids, the arrows, Home and End;
+   - `shade:menu` with `shade:menu-item`: the menu button pattern for a menu of links, the arrows, Home, End,
+     Escape (focus back) and Tab.
+   `WIDGETS` holds their interfaces for the tree's checks (`ComponentLookup`) and the editor. Ids come from one counter
+   per render (`shade-1`); widgets that need ids can't stand in a live part of a client island.
+10. **The conformance suite** (`@shadecms/render/conformance`): fixture trees with the HTML every renderer must give
+    (elements and text, bindings and URLs, conditions and loops, components, an embed full of vectors, islands, edit
+    mode, languages, form controls, widgets), run against the core (exactly) and the four renderers (after
+    `normalizeHtml`, which drops only what a framework adds of its own: comments, scripts, React's image preload
+    hints, attribute order and spelling of booleans). It replaces frontend plan step 10's block parity test for the
+    node tree. A Playwright test (`e2e/tests/render-dom.spec.ts`) runs the widgets and the islands' DOM runtime in a
+    real browser, with axe on the widgets.
+
+## Earlier decisions and what changes
+- **0060** (the node tree):
+  - `ComponentName` also takes `shade:<name>` (one lowercase name after the colon): SHADE's widgets. A widening;
+    every stored tree still reads, and no library, plugin or code component can take such a name.
+  - "sanitised by every renderer (B4)": done by one sanitiser in the core, into elements, so no renderer sets HTML.
+  - "resolving media images and data sources … is B4's": media images through the caller's media resolver, their
+    address checked again; data sources fetched by the caller (`pageSources`) and looked up while rendering.
+- **0061** (expressions): "The rendering core (B4) … compiles client islands with `compileTemplate`" is replaced:
+  client islands are **interpreted** in the browser with the same `evaluate` and runtime, from a template that is
+  data. Pages arrive as data at request time, so compiling them would need `eval` or `new Function`, which editor plan
+  rule 1 forbids. `compileTemplate` stays for writing a tree out as code (a frontend's own repository, C9). "B4 must
+  call the runtime's `url` for interpreted URL places and `navigate`": done, in `attributes.ts` and the islands'
+  runtime, proven by the conformance suite and the browser test.
+- **0062** (styles): unchanged. Elements carry their class ids in `class` and `data-shade-style="<tree id>:<node
+  id>"` for local styles; a component's nodes are keyed by the component's tree id. The core reports the classes used;
+  `render.css` holds the widgets' and islands' own `shade-` classes.
+- **0014** (server islands): Astro's `server:defer` stays the way to render personal parts of a static page; the
+  other frameworks render server islands with the visitor at once.
+- **0053** (visitor routes): unchanged; `callRoute` goes through `callVisitorRoute`, whose own checks still hold.
+- **0054** (the error log): render issues and island errors carry codes and paths, never the data's values; the
+  islands' default reporter throws so `reportErrors` picks it up when the site turned it on.
+- **0042** and the frontend plan's step 10: the block renderers stay as they are until C9; the conformance suite
+  takes over the parity test's role for the node tree.
+
+## Consequences
+- The website plugin (platform step 7, C5) stores the component library in `LibraryComponent`'s shape (interface,
+  defaults, variants with their classes and default props, tree id) and answers the tree's `ComponentLookup` for
+  `shade:` widgets with `WIDGETS`. Platform step 6 serves stored trees to the sites; the packages' catch-all routes
+  then call `resolvePage` with the page's data (`findPage` and friends stay the blocks' until then).
+- Editor plan C1 builds on edit mode's markers; C4 on the islands' runtime; B5's interactions listen for
+  `shade:interaction`; B6 checks what the widgets do not (alt texts, contrast).
+- Sites link `@shadecms/render/render.css` once, next to the compiled styles. Pages with client islands or widgets
+  load the islands' runtime or `defineWidgets`: in Astro through the components' bundled scripts, in the other
+  frameworks through their client components.
+- A page rendered with a visitor is that visitor's: it is never cached for others. A result resolved with
+  `serverIslands: 'defer'` is only for Astro's `server:defer`.
+- The e2e typecheck gains the DOM library (the browser test imports the core's sources).
+- No dependency was added; the lockfile gains the new workspace package and the framework packages' link to it.
+
+## Threat model
+Attackers: an editor with fewer rights than the page needs, a compromised editor account, the AI tools writing what
+a prompt injection asked for, anyone who can store a crafted tree past the save gate (a bug, a direct database
+write, an old version), data shaped to trip the renderer (an entry, a plugin's answer, a visitor's own name), and a
+visitor tampering with what reaches their browser.
+
+| An attacker tries | What stops it | Proven by |
+| --- | --- | --- |
+| Script in a text, a title or an attribute (`<script>`, `"><img onerror>`) | Text stays text in every renderer (frameworks escape children; `toHtml` escapes); attribute values written as values | `resolve.test.ts`: "writes text as text…"; the conformance fixtures "elements and text", "bindings and URLs" in the core and the four renderers |
+| A `javascript:`, `data:` or `//host` URL, bound or stored past the save gate, also with a tab in the scheme | Every URL place through the runtime's `url` with its own schemes, literal or bound; resolved media addresses and `srcset` checked again | `resolve.test.ts`: "refuses a bound javascript: href…", "refuses script and data URLs written in a stored tree…", "checks other URL places with their own schemes…", "resolves media library images and checks their address again"; fixture "bindings and URLs" |
+| A script URL typed by a visitor into an island's state, then `navigate` or an `href` bound to it | The islands' runtime checks `navigate`'s target and every live URL attribute with `url` in the browser | `island.test.ts`: "navigates only to URLs on the links' allow-list…", "checks live URL attributes in the browser too"; `render-dom.spec.ts`: "navigates only to URLs on the links' allow-list…" |
+| Raw HTML in an embed: scripts, `on…`, `iframe`, `style`, forms, `svg`/`math` mutation XSS, character-reference tricks | A strict allow-list sanitiser into elements; nothing is ever written as HTML; text and values escaped on output | `sanitize.test.ts`: "keeps nothing that runs, loads or styles, for every known vector", "survives any input: random fragments…", "refuses script URLs however they are written…"; fixture "embed" |
+| A tag or attribute the allow-list refuses, stored past the save gate (`script`, `iframe`, `onclick`, `style`, `srcdoc`) | Tags and attributes checked against the tree's allow-lists again when rendering | `resolve.test.ts`: "refuses tags and attributes off the allow-lists, also in a tree that skipped the save gate" |
+| An event handler attribute through island data tampered with in the browser | Template evaluation and every writer refuse `on…` names | `island.test.ts`: "never writes an event handler attribute, even from island data that was tampered with"; `toHtml` throws for one |
+| Members-only content reaching everyone (hidden, not removed) | If keeps only the branch that holds; the other isn't in the output | `resolve.test.ts`: "removes the branch that doesn't hold…"; fixture "conditions and loops" |
+| The visitor's data in a static part or a client island (which reaches the browser as it is) | `visitor` is in scope only in server islands; client island data never holds it | `resolve.test.ts`: "reads the visitor only inside a server island", "never gives a client island the visitor"; fixture "islands" |
+| More of the entry than an island shows reaching the browser (a secret field next to the title) | Live expressions carry only the fields they read; the rest is resolved on the server | `resolve.test.ts`: "renders a client island with its first state, and gives the browser only the fields…"; `island.test.ts`: "calls a plugin's visitor route…" (no `secret` in the data) |
+| A deferred server island's payload (both branches of a visitor condition) read in the browser | Rendering with the visitor is the default; `defer` only on request, for Astro's encrypted `server:defer` props; the per-request render reads only the fields the payload names, of `name` and `email` | `resolve.test.ts`: "renders a server island with the visitor the caller gives" (no payload without `defer`), "defers a server island when asked…"; `tree.test.ts` (Astro): "render their payload per request…", "gives a deferred server island only the allowed fields it reads" |
+| Island data closing its script element (`</script>` in an entry's text) | `scriptJson` escapes `<`, `>`, `&` and the line separators | `head.test.ts`: "writes JSON that can't end the script element…"; `tree.test.ts` (Astro): "writes a client island's data after it as JSON nothing can end" |
+| Acting in the visitor's name without them (a `POST` or a redirect on `load`), or on another island's state | `LOAD_ACTIONS` checked again; actions only on the island's declared state, of exactly its type; events only in a client island of the same tree | `resolve.test.ts`: "refuses a load event that would act in the visitor's name", "refuses events outside client islands…"; `island.test.ts`: "reads what was typed, and refuses a value that doesn't fit the state…" |
+| Denial of service: a component that places itself, a chain of components, a loop over a huge list, loops in loops | Recursion refused at once; nesting, items, nodes and text limited; past a limit nothing of that part, never part of it | `resolve.test.ts`: "refuses a component that places itself, and components nested past the limit", "refuses a loop past its limit…", "stops a render that resolves to too many nodes…"; `sanitize.test.ts`: "stays within its limits" |
+| A crafted stored tree (an unknown shape, a newer version, `__proto__`) | Read again with `migrateTree` and the tree's strict schema before anything renders | `resolve.test.ts`: "refuses a tree that is not a node tree" |
+| A failing render leaking data into the error log (a visitor's name in an error message) | Issues and island errors carry codes, places and paths only | `resolve.test.ts`: "reports failures without the data's values"; `island.test.ts`: "…reporting it without the value" |
+| An embed's ids clobbering the page's DOM (`id="cookie"`), or its classes restyling SHADE's own parts | Ids that are DOM property names and `shade-`/`site-` classes dropped | `sanitize.test.ts`: "never lets an id clobber the page…", "drops event handlers, styles and unknown attributes…" |
+| A widget made inaccessible or a trap for focus | ARIA's patterns in the core's markup; focus moved and returned by the widgets' script; axe in a real browser | `render-dom.spec.ts`: the widgets' tests and "the widgets pass axe (WCAG 2.1 AA)" |
+| One framework drifting from the others (an attribute dropped, an escape missed) | One core; the conformance suite runs every fixture against all four | the four `tree.test` files and `conformance.test.ts` |
+
+**Not covered here:** who may embed or change what (C6), what a trusted plugin's visitor route does (0053), styles
+(0062), the accessibility of what editors build (B6), and keeping a page rendered for a visitor out of a shared
+cache (the site's hosting; the Astro server island sends `no-store`).
+
+## Choices made
+Product choices this step had to make; each took the safer or the smaller side, and each is Dimitri's to confirm:
+- **Client islands are interpreted, not compiled** (see 0061 above): compiling data at request time needs `eval`.
+- **Server islands render with the visitor by default**; deferring is asked for (`serverIslands: 'defer'`), so a
+  payload can't end up in a framework's page data by accident. Without a visitor they render for nobody.
+- **Variants are classes (and default props)** on the component's top elements: styles only select classes and
+  local styles (0062), so a variant can't be an attribute. C5 may add more.
+- **Widgets are one set of custom elements**, not four framework implementations; disclosures and accordions use
+  `<details>` and need no script. Widget ids are reserved as `shade:<name>`, which needed 0060's name pattern widened.
+- **The visitor fields a deferred Astro island may read** are `name` and `email`; a wider projection is the caller's
+  to pass when it renders islands at once.
+- **Rich text, link and image properties have no place to render through yet**: the tree types a text node as text
+  and an `href` as a URL, so neither takes a rich text document or a link record. The rich text sanitiser built from
+  its schema comes with the place that renders it (C5's starter components, with a schema version if the tree
+  changes).
+- **Images**: the core writes `srcset` (from the media library's variants), `sizes="100vw"`, the dimensions, the
+  media library's alt text when the element has none, and `loading="lazy"`; the frameworks' own image components
+  (`next/image`, `astro:assets`) are not used, since media are already resized by SHADE.
+- **Routing stays the packages' existing `findPage`** until platform step 6 serves stored trees.
+
+## Revisit when
+- Platform step 6 serves node trees: each package's catch-all route gains `resolvePage` with the page's data.
+- B5 lands: `playInteraction` hands over to its runtime instead of dispatching an event.
+- A widget is needed that the set lacks (a combobox, a carousel): add it to `WIDGETS` with ARIA's pattern and a test
+  in the browser, never by letting editors write roles.
+- Pages need server islands without Astro's `server:defer` in a static Next, Nuxt or SvelteKit site: a per-request
+  route that renders `renderServerIsland`, with the payload kept on the server.

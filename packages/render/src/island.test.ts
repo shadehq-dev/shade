@@ -124,4 +124,21 @@ describe('client islands (decision 0063)', () => {
     } as TreeNode], { tags: { type: 'list', items: 'text', initial: lit(['a', 'b']) } }, { components: { badge } })
     expect(toHtml(createIsland(data).view())).toBe('<span>A (calm)/a</span><span>B (calm)/b</span>')
   })
+
+  it('never writes an event handler attribute, even from island data that was tampered with', () => {
+    const forged: ClientIslandData = {
+      key: 'x',
+      locale: 'en',
+      state: { to: 'alert(1)' },
+      types: { to: { type: 'text' } },
+      template: [{
+        kind: 'element',
+        tag: 'a',
+        attributes: { onclick: 'alert(1)', href: '/ok' },
+        live: [{ name: 'onmouseover', spec: { kind: 'string' }, value: { live: ex('state.to') } }],
+        children: [{ kind: 'text', text: 'x' }]
+      }]
+    }
+    expect(toHtml(createIsland(forged, { onError: () => {} }).view())).toBe('<a href="/ok">x</a>')
+  })
 })
