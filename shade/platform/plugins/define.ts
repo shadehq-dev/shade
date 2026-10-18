@@ -1,4 +1,5 @@
 import type { PgTable } from 'drizzle-orm/pg-core'
+import type * as z from 'zod'
 import type { Action, PluginActionName } from '../actions'
 import type { Role } from '../actor'
 import type { ContentSources } from '../content-sources'
@@ -19,24 +20,53 @@ export interface PluginRequest {
   rawBody?: string
   headers: Record<string, string | undefined>
   ip: string | null
+  /**
+   * The signed-in visitor, on `auth: 'visitor'` routes only (decision 0053): their account's id and verified email
+   * address. Not an actor: `ctx.actor` stays null and a visitor holds no permissions. Pass it to `ownedBy` to read
+   * only the visitor's own rows.
+   */
+  visitor?: PluginVisitor
 }
+
+/** A signed-in visitor as a plugin's visitor route sees them (decision 0053). The email address is verified. */
+export interface PluginVisitor {
+  id: string
+  email: string
+}
+
+/** Who may call a plugin route; see `PluginRoute.auth`. */
+export type PluginRouteAuth = 'session' | 'token' | 'public' | 'visitor'
+
+/** The plugin routes' auth modes, for the loader's check of a manifest written in plain JavaScript. */
+export const PLUGIN_ROUTE_AUTHS: readonly PluginRouteAuth[] = ['session', 'token', 'public', 'visitor']
+
+/** A visitor route's rate limit when it declares none (decision 0053): 60 a minute per visitor. */
+export const DEFAULT_VISITOR_RATE_LIMIT = { limit: 60, windowMs: 60_000, key: 'visitor' } as const
 
 export interface PluginRoute {
   method: HttpMethod
   /**
    * Path under the plugin's prefix, e.g. `/submissions/:id`. Prefix by auth mode:
-   * `session`/`token` → `/api/plugins/<name>` (admin role), `public` → `/api/v1/visitor/<name>` (public role).
+   * `session`/`token` → `/api/plugins/<name>` (admin role), `public`/`visitor` → `/api/v1/visitor/<name>` (public
+   * role).
    */
   path: string
   /**
    * - `session`: admin users (cookie), like core admin routes. The default.
    * - `token`: read-scope API token (the site build).
-   * - `public`: no authentication (e.g. a contact form posted by visitors). The handler must validate,
-   *   rate limit and protect against spam itself; `ctx.actor` is null.
+   * - `public`: no authentication (e.g. a contact form posted by visitors). The handler must validate and protect
+   *   against spam itself; `ctx.actor` is null. Needs a `rateLimit`.
+   * - `visitor`: a visitor signed in with a confirmed address (decision 0053), handed over as `request.visitor`;
+   *   anyone else gets 401. `ctx.actor` is null. Only plugins with full access (installed packages); the site's
+   *   browser sends the session cookie, and a request that changes something must come from the site's origin.
    */
-  auth?: 'session' | 'token' | 'public'
-  /** Per-route rate limit (visitor routes should always set one). Applied by the dispatcher. */
-  rateLimit?: { limit: number, windowMs: number, key: 'ip' | 'token' }
+  auth?: PluginRouteAuth
+  /**
+   * Per-route rate limit, applied by the dispatcher. Public routes must declare one. Visitor routes get 60 a minute
+   * per visitor (`DEFAULT_VISITOR_RATE_LIMIT`) unless they declare their own; `key: 'visitor'` counts per signed-in
+   * visitor and is for visitor routes only.
+   */
+  rateLimit?: { limit: number, windowMs: number, key: 'ip' | 'token' | 'visitor' }
   /** Require an `Idempotency-Key` header and replay stored responses for retries (checkout, payments). */
   idempotent?: boolean
   /**
@@ -51,6 +81,12 @@ export interface PluginRoute {
    * script they include (decision 0047). Otherwise the API's answers are same-origin.
    */
   crossOrigin?: boolean
+  /**
+   * How a public or visitor route appears in the API's OpenAPI document (decision 0053), so frontends get types for
+   * it: a summary, and the schemas its handler parses the query and body with. Only described; the handler still
+   * parses.
+   */
+  doc?: { summary: string, description?: string, query?: z.ZodObject, body?: z.ZodType }
   /**
    * Parse input with a schema, call the plugin's service, return. Same rules as core routes. The answer is sent as
    * JSON; a `Response` is sent as it is (a small HTML page, a file).
@@ -133,7 +169,7 @@ export interface ShadePlugin<N extends string = string> {
   }
 
   server?: {
-    /** Mounted under `/api/plugins/<name>` (session/token) or `/api/v1/visitor/<name>` (public). */
+    /** Mounted under `/api/plugins/<name>` (session/token) or `/api/v1/visitor/<name>` (public/visitor). */
     routes: PluginRoute[]
   }
 

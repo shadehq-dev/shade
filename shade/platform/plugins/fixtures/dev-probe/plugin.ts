@@ -6,5 +6,5 @@ export default definePlugin({
   version: '0.0.1',
   shade: '*',
   description: 'Loaded from a folder',
-  server: { routes: [{ method: 'GET', path: '/hello', auth: 'public', handler: async () => ({ hello: 'from a folder' }) }] }
+  server: { routes: [{ method: 'GET', path: '/hello', auth: 'public', rateLimit: { limit: 60, windowMs: 60_000, key: 'ip' }, handler: async () => ({ hello: 'from a folder' }) }] }
 })

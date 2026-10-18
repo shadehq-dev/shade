@@ -17,6 +17,7 @@ import { setPluginSwitch } from './switch'
 import { registerRetention, retentionTargets, unregisterRetention } from '../../features/retention/server/retention'
 import { clearCollections, getCollection } from '../../features/entries/shared'
 import { publicConsentCategories } from '../../features/consent/server/consent'
+import { visitorReference } from '../../plugin-sdk/server'
 
 const pluginsDir = fileURLToPath(new URL('./fixtures', import.meta.url))
 const unusedDb = {} as never
@@ -35,7 +36,7 @@ function testPlugin(name: string, extra: Partial<ShadePlugin> = {}): ShadePlugin
       routes: [
         { method: 'GET', path: '/items', handler: async () => [] },
         { method: 'GET', path: '/items/:id', handler: async () => null },
-        { method: 'POST', path: '/items', auth: 'public', handler: async () => null }
+        { method: 'POST', path: '/items', auth: 'public', rateLimit: { limit: 10, windowMs: 60_000, key: 'ip' }, handler: async () => null }
       ]
     },
     ...extra
@@ -119,8 +120,47 @@ describe('validatePlugin', () => {
       server: { routes: [{ method: 'GET', path: '/script.js', auth: 'session', crossOrigin: true, handler }] }
     }))).toThrow(/only public routes may be cross-origin/)
     expect(() => validatePlugin(testPlugin('my-shop', {
-      server: { routes: [{ method: 'GET', path: '/script.js', auth: 'public', crossOrigin: true, handler }] }
+      server: { routes: [{ method: 'GET', path: '/script.js', auth: 'public', crossOrigin: true, rateLimit: { limit: 600, windowMs: 60_000, key: 'ip' }, handler }] }
     }))).not.toThrow()
+  })
+
+  it('requires a rate limit on public routes, and counts per visitor only on visitor routes (decision 0053)', () => {
+    const handler = async () => null
+    const routes = (...list: NonNullable<ShadePlugin['server']>['routes']) => ({ server: { routes: list } })
+    expect(() => validatePlugin(testPlugin('my-shop', routes({ method: 'GET', path: '/stock', auth: 'public', handler }))))
+      .toThrow(/GET \/stock: a public route needs a rate limit/)
+    expect(() => validatePlugin(testPlugin('my-shop', routes({ method: 'GET', path: '/stock', auth: 'public', rateLimit: { limit: 60, windowMs: 60_000, key: 'visitor' }, handler }))))
+      .toThrow(/only visitor routes can be limited per visitor/)
+    expect(() => validatePlugin(testPlugin('my-shop', routes({ method: 'GET', path: '/mine', auth: 'session', rateLimit: { limit: 60, windowMs: 60_000, key: 'visitor' }, handler }))))
+      .toThrow(/only visitor routes can be limited per visitor/)
+    // A visitor route gets the default limit when it declares none.
+    expect(() => validatePlugin(testPlugin('my-shop', routes(
+      { method: 'GET', path: '/mine', auth: 'visitor', handler },
+      { method: 'POST', path: '/mine', auth: 'visitor', rateLimit: { limit: 5, windowMs: 60_000, key: 'visitor' }, handler }
+    )))).not.toThrow()
+  })
+
+  it('rejects an auth mode it does not know, and a visitor route that is a webhook', () => {
+    const handler = async () => null
+    expect(() => validatePlugin(testPlugin('my-shop', { server: { routes: [{ method: 'GET', path: '/x', auth: 'visitors' as never, handler }] } })))
+      .toThrow(/auth "visitors" is not one of session, token, public, visitor/)
+    expect(() => validatePlugin(testPlugin('my-shop', { server: { routes: [{ method: 'POST', path: '/hook', auth: 'visitor', webhook: { header: 'x-signature', secret: 'secret' }, handler }] } })))
+      .toThrow(/a visitor route cannot be a webhook/)
+  })
+
+  it('refuses a table referring to visitor accounts unless a personal data source erases it (decision 0053)', () => {
+    const notes = pgTable('my_shop_notes', { id: serial('id').primaryKey(), visitorId: visitorReference('visitor_id').notNull() })
+    const db = { tables: { notes }, migrationsFolder: 'migrations' }
+    const source = { key: 'notes', label: 'x', find: async () => [], erase: async () => 0 }
+    expect(() => validatePlugin(testPlugin('my-shop', { db }))).toThrow(/table "my_shop_notes" refers to visitor accounts/)
+    // Listed nowhere, or only in a source that keeps its records, is not enough.
+    expect(() => validatePlugin(testPlugin('my-shop', { db, personalData: [source] }))).toThrow(/refers to visitor accounts/)
+    expect(() => validatePlugin(testPlugin('my-shop', { db, personalData: [{ key: 'notes', label: 'x', find: async () => [], keepReason: 'x', tables: [notes] }] })))
+      .toThrow(/refers to visitor accounts/)
+    expect(() => validatePlugin(testPlugin('my-shop', { db, personalData: [{ ...source, tables: [notes] }] }))).not.toThrow()
+    // A table without a visitor column needs nothing.
+    const items = pgTable('my_shop_items', { id: serial('id').primaryKey() })
+    expect(() => validatePlugin(testPlugin('my-shop', { db: { tables: { items }, migrationsFolder: 'migrations' } }))).not.toThrow()
   })
 
   it('rejects collection slugs without the plugin prefix and lists every problem at once', () => {
@@ -262,12 +302,20 @@ describe('loadPlugins', () => {
     }
   })
 
+  it('refuses visitor routes in an uploaded plugin: they keep public and session routes (decision 0053)', async () => {
+    const loaded = await loadPlugins([], { db: unusedDb, migrate: false, pluginsDir })
+    const route = { method: 'GET' as const, path: '/mine', auth: 'visitor' as const, handler: async () => null }
+    const upload = { name: 'upload-visitor', version: '1.0.0', description: 'x', sandbox: true, server: { routes: [route] } }
+    expect(() => setUploadedPlugins([upload as never])).toThrow(/may only have public and session routes/)
+    expect(matchPluginRoute(loaded.routes, 'GET', 'upload-visitor', '/mine')).toBeNull()
+  })
+
   it('leaves no routes of an uploaded plugin whose slot fails', async () => {
     const loaded = await loadPlugins([], { db: unusedDb, migrate: false, pluginsDir })
     // Taken outside any plugin: setting the uploaded plugins' blocks throws.
     registerBlock(block('upload.card'))
     try {
-      const route = { method: 'GET' as const, path: '/stats', auth: 'public' as const, handler: async () => null }
+      const route = { method: 'GET' as const, path: '/stats', auth: 'public' as const, rateLimit: { limit: 60, windowMs: 60_000, key: 'ip' as const }, handler: async () => null }
       const uploadedBlock = { ...block('upload.card'), template: [{ type: 'hero' }] }
       const upload = { name: 'upload', version: '1.0.0', description: 'x', sandbox: true, server: { routes: [route] }, blocks: { definitions: [uploadedBlock] } }
       expect(() => setUploadedPlugins([upload as never])).toThrow(/already registered/)

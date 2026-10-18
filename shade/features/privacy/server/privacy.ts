@@ -1,3 +1,4 @@
+import type { PgTable } from 'drizzle-orm/pg-core'
 import type { ServiceContext } from '../../../platform/context'
 import { parseInput, unauthorized } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
@@ -21,9 +22,30 @@ export interface PersonalDataSource {
   erase?: (ctx: ServiceContext, email: string) => Promise<number>
   /** Admin translation key: why the records are kept (e.g. bookkeeping law). */
   keepReason?: string
+  /**
+   * The plugin's tables this source finds and erases. A plugin table with a column referring to an account
+   * (`visitorReference`) must be listed in a source that erases, or the plugin does not load (decision 0053).
+   */
+  tables?: readonly PgTable[]
 }
 
 const sources = new Map<string, PersonalDataSource>()
+
+/**
+ * Tables whose rows are people's own accounts (visitors, decision 0053), registered by the part that owns them. A
+ * plugin table referring to one holds that person's data, so the plugin must say how it is found and erased.
+ */
+const accountTables = new Set<PgTable>()
+
+/** Adds a table of people's accounts (the visitors part's `visitors`). */
+export function registerAccountTable(table: PgTable): void {
+  accountTables.add(table)
+}
+
+/** True for a table of people's accounts. */
+export function isAccountTable(table: unknown): boolean {
+  return accountTables.has(table as PgTable)
+}
 
 /** Adds a source. Throws for a key that is taken, and for a source that neither erases nor says why it keeps. */
 export function registerPersonalData(source: PersonalDataSource): void {

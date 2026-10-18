@@ -14,6 +14,8 @@ import '../features/payments/server/plugin-slot'
 import '../features/plugin-manager/server/plugin-slot'
 import '../features/privacy/server/plugin-slot'
 import '../features/retention/server/plugin-slot'
+// The accounts a plugin's visitor columns refer to, which the personal data slot checks (decision 0053).
+import '../features/visitors/server/account-table'
 import '../features/entries/server/hooks'
 import '../features/media/server/hooks'
 import '../features/pages/server/hooks'

@@ -3,9 +3,13 @@
  * use from core. Plugins import this and their own folder, nothing else of core; lint and `sdk.test.ts` check it.
  * What is exported here is a promise to plugin authors: add or remove names deliberately, with the plugins guide.
  */
-import { uuid } from 'drizzle-orm/pg-core'
+import { eq, sql, type SQL } from 'drizzle-orm'
+import { uuid, type PgColumn } from 'drizzle-orm/pg-core'
 import { media } from '../features/media/server'
 import { users } from '../features/users/server'
+import { visitors } from '../features/visitors/server/visitors.sql'
+import { unauthorized } from '../platform/errors'
+import type { PluginVisitor } from '../platform/plugins/define'
 // Every part of the manifest (each feature's slot declares its own, decision 0048).
 import '../exports/plugin-slots'
 
@@ -20,6 +24,7 @@ export {
   type PluginRequest,
   type PluginRoute,
   type PluginSidebarEntry,
+  type PluginVisitor,
   type ShadePlugin
 } from '../platform/plugins/define'
 export type { PluginMcpTool } from '../features/ai/server/mcp/plugin-slot'
@@ -41,6 +46,26 @@ export { createdAt, id } from '../platform/db/columns'
 export const collectionReferences = { media }
 /** A column referring to an editor (`created_by`, `updated_by`), set to null when the editor is deleted. */
 export const userReference = (name: string) => uuid(name).references(() => users.id, { onDelete: 'set null' })
+/**
+ * A column referring to a visitor's account (decision 0053), such as the owner of a wishlist. The rows go with the
+ * account (on delete cascade), and the table must be in the `tables` of one of the plugin's `personalData` sources
+ * that erases, or the plugin does not load.
+ */
+export const visitorReference = (name: string) => uuid(name).references(() => visitors.id, { onDelete: 'cascade' })
+/**
+ * The where-clause for "only this visitor's rows" on a `visitorReference` column (decision 0053):
+ * - with a visitor route's `request.visitor`, the rows of that account;
+ * - with `{ email }` (a `personalData` source's `find` and `erase`), the rows of the account with that address.
+ * Without a visitor (a public route, a missing session) it throws UNAUTHORIZED instead of matching every row.
+ */
+export function ownedBy(column: PgColumn, visitor: Pick<PluginVisitor, 'id'> | Pick<PluginVisitor, 'email'> | null | undefined): SQL {
+  if (visitor && 'id' in visitor && typeof visitor.id === 'string' && visitor.id) return eq(column, visitor.id)
+  if (visitor && 'email' in visitor && typeof visitor.email === 'string' && visitor.email.trim()) {
+    // Addresses are stored lowercase.
+    return sql`${column} in (select ${visitors.id} from ${visitors} where ${visitors.email} = ${visitor.email.trim().toLowerCase()})`
+  }
+  throw unauthorized('Sign in first')
+}
 // The columns of collections' tables, for the file `shade-plugin collections` generates from a plugin's collections.
 export {
   auditColumns,
