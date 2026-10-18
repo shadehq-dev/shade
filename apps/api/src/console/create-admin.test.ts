@@ -1,7 +1,8 @@
 import { Readable } from 'node:stream'
 import { describe, expect, it } from 'vitest'
 import { readDatabaseUrl } from '../config'
-import { parseCreateAdminArgs, readFirstLine } from './create-admin'
+import { CreateUserInput, Password } from '@shadecms/shade/schema'
+import { describeDatabase, parseCreateAdminArgs, problemWith, readFirstLine } from './create-admin'
 
 describe('the database address', () => {
   it('is read through the API config, as the API reads it', () => {
@@ -25,6 +26,30 @@ describe('parseCreateAdminArgs', () => {
     [['--email', 'a@example.org', '--name', 'A', 'extra']]
   ])('rejects %j', (argv) => {
     expect(() => parseCreateAdminArgs(argv)).toThrow(/usage|required/)
+  })
+
+  it('leaves a missing email or name to be asked for on a terminal', () => {
+    expect(parseCreateAdminArgs([], { interactive: true })).toEqual({ passwordStdin: false })
+    expect(parseCreateAdminArgs(['--name', 'Ann'], { interactive: true })).toEqual({ name: 'Ann', passwordStdin: false })
+    // A piped password means no terminal to ask on.
+    expect(() => parseCreateAdminArgs(['--password-stdin'], { interactive: true })).toThrow(/required/)
+  })
+})
+
+describe('the answers', () => {
+  it('are checked with the rules the API uses', () => {
+    expect(problemWith(CreateUserInput.shape.email, 'ann@example.com')).toBeNull()
+    expect(problemWith(CreateUserInput.shape.email, 'ann')).not.toBeNull()
+    expect(problemWith(CreateUserInput.shape.name, '')).not.toBeNull()
+    expect(problemWith(Password, 'short')).toBe('At least 12 characters')
+    expect(problemWith(Password, 'twelve chars')).toBeNull()
+  })
+})
+
+describe('describeDatabase', () => {
+  it('names the database without its credentials', () => {
+    expect(describeDatabase('postgres://shade:secret@localhost:5432/shade')).toBe('localhost:5432/shade')
+    expect(describeDatabase('not a url')).toBe('the database in DATABASE_URL')
   })
 })
 
