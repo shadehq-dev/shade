@@ -1,0 +1,112 @@
+/*
+ * Typed CSS values. No value is ever free text: each is a tagged object the compiler writes out itself, so nothing an
+ * editor types can close a declaration, a rule or the `<style>` element, load a stylesheet or run an expression.
+ * Which kinds, units and keywords a property takes is the allow-list's (`properties.ts`).
+ */
+
+/** Units for lengths. `%` and `fr` are only allowed where a property says so. */
+export const LENGTH_UNITS = ['px', 'rem', 'em', 'ch', 'ex', 'vw', 'vh', 'svh', 'lvh', 'dvh', 'vmin', 'vmax', 'cqi', 'cqb', '%', 'fr'] as const
+export type LengthUnit = typeof LENGTH_UNITS[number]
+
+/** Lengths without percentages or fractions: what a size variable and most sizes take. */
+export const ABSOLUTE_UNITS = ['px', 'rem', 'em', 'ch', 'ex', 'vw', 'vh', 'svh', 'lvh', 'dvh', 'vmin', 'vmax', 'cqi', 'cqb'] as const satisfies readonly LengthUnit[]
+/** The units a fluid value's ends may use: pixels or root ems, which the compiler can convert between. */
+export const FLUID_UNITS = ['px', 'rem'] as const satisfies readonly LengthUnit[]
+
+export const ANGLE_UNITS = ['deg', 'turn'] as const
+export const TIME_UNITS = ['ms', 's'] as const
+
+/** The generic font families and system names written without quotes; every other family is quoted. */
+export const GENERIC_FONTS = ['serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui', 'ui-serif', 'ui-sans-serif', 'ui-monospace', 'ui-rounded', 'emoji', 'math', '-apple-system', 'BlinkMacSystemFont'] as const
+
+/** A font family name: letters, digits, spaces, dashes and underscores. The compiler quotes it. */
+export const FONT_FAMILY = /^[A-Za-z0-9][A-Za-z0-9 _-]{0,62}$/
+
+export interface LengthValue { kind: 'length', value: number, unit: LengthUnit }
+export interface NumberValue { kind: 'number', value: number }
+export interface AngleValue { kind: 'angle', value: number, unit: typeof ANGLE_UNITS[number] }
+export interface TimeValue { kind: 'time', value: number, unit: typeof TIME_UNITS[number] }
+/** `#rgb`, `#rgba`, `#rrggbb` or `#rrggbbaa`; written in lowercase. */
+export interface ColorValue { kind: 'color', hex: string }
+/** One of the property's keywords (`flex`, `center`, `none`), or `inherit`, `initial` or `unset`. */
+export interface KeywordValue { kind: 'keyword', value: string }
+/** A reference to a defined variable of a type the property takes: `var(--color-primary)`. */
+export interface VarValue { kind: 'var', name: string }
+/**
+ * A size that grows with the viewport: `min` at `minViewport` pixels wide and below, `max` at `maxViewport` and above,
+ * linear in between. Compiled to `clamp()`. Without the viewports, the sheet's `fluid` range is used.
+ */
+export interface FluidValue {
+  kind: 'fluid'
+  min: LengthValue
+  max: LengthValue
+  minViewport?: number | undefined
+  maxViewport?: number | undefined
+}
+/** A font stack, most preferred first: `["Inter", "system-ui", "sans-serif"]`. */
+export interface FontValue { kind: 'font', families: string[] }
+/** A colour in a shadow or gradient: a colour or a colour variable. */
+export type ColorLike = ColorValue | VarValue
+export interface ShadowLayer {
+  x: LengthValue
+  y: LengthValue
+  blur?: LengthValue | undefined
+  spread?: LengthValue | undefined
+  color: ColorLike
+  inset?: boolean | undefined
+}
+/** One or more shadows (`box-shadow`, a shadow variable). */
+export interface ShadowValue { kind: 'shadow', layers: ShadowLayer[] }
+/**
+ * A background image: a media library image (its address resolved by the compiler's `resolveMedia`) or a path on
+ * the site. Never another host, a `data:` or a `javascript:` address.
+ */
+export type ImageValue = { kind: 'image', mediaId: string } | { kind: 'image', path: string }
+/** A linear gradient: an angle in degrees and its colour stops, each at an optional percentage. */
+export interface GradientValue {
+  kind: 'gradient'
+  angle: number
+  stops: { color: ColorLike, at?: number | undefined }[]
+}
+/** A grid track size: a length (`fr` allowed), a keyword (`auto`, `min-content`, `max-content`) or `minmax()`. */
+export type TrackSize = LengthValue | KeywordValue | { kind: 'minmax', min: LengthValue | KeywordValue, max: LengthValue | KeywordValue }
+/** Grid tracks: `1fr 2fr`, or `repeat(auto-fit, minmax(16rem, 1fr))` with `repeat`. */
+export interface TracksValue {
+  kind: 'tracks'
+  repeat?: number | 'auto-fill' | 'auto-fit' | undefined
+  tracks: TrackSize[]
+}
+/** Where a grid item stands: from line `start` to line `end`, or spanning `span` tracks (from `start`). */
+export interface PlacementValue { kind: 'placement', start?: number | undefined, end?: number | undefined, span?: number | undefined }
+/** An aspect ratio: `16 / 9`. */
+export interface RatioValue { kind: 'ratio', width: number, height: number }
+/** A pseudo-element's `content`: written as a CSS string with every character but letters, digits and spaces escaped. */
+export interface StringValue { kind: 'string', value: string }
+/** Several values of the property's kinds, where it takes a list (`translate`, `transition-property`). */
+export interface ListValue { kind: 'list', items: SingleValue[] }
+
+export type SingleValue
+  = | LengthValue | NumberValue | AngleValue | TimeValue | ColorValue | KeywordValue | VarValue | FluidValue | FontValue
+    | ShadowValue | ImageValue | GradientValue | TracksValue | PlacementValue | RatioValue | StringValue
+
+/** Every value a declaration may hold. */
+export type StyleValue = SingleValue | ListValue
+export type ValueKind = StyleValue['kind']
+
+/** Keywords every property takes. */
+export const GLOBAL_KEYWORDS = ['inherit', 'initial', 'unset'] as const
+
+/** `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`. */
+export const HEX_COLOR = /^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/
+
+/** The largest number (in absolute value) a value may hold, so it is never written with an exponent. */
+export const MAX_NUMBER = 100_000
+
+/** Shorthands for writing values in code and tests. */
+export const px = (value: number): LengthValue => ({ kind: 'length', value, unit: 'px' })
+export const rem = (value: number): LengthValue => ({ kind: 'length', value, unit: 'rem' })
+export const length = (value: number, unit: LengthUnit): LengthValue => ({ kind: 'length', value, unit })
+export const num = (value: number): NumberValue => ({ kind: 'number', value })
+export const hex = (value: string): ColorValue => ({ kind: 'color', hex: value })
+export const keyword = (value: string): KeywordValue => ({ kind: 'keyword', value })
+export const ref = (name: string): VarValue => ({ kind: 'var', name })

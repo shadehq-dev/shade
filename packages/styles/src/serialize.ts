@@ -1,0 +1,162 @@
+import type { Breakpoint, BreakpointBase, ContainerQuery, PseudoElement, State } from './model'
+import { propertySpec } from './properties'
+import { GENERIC_FONTS, type ColorLike, type FluidValue, type LengthValue, type SingleValue, type StyleValue, type TrackSize } from './values'
+
+/*
+ * Writing validated values, selectors and conditions as CSS. Everything here is built from typed parts; the only
+ * text that reaches CSS is a font family name (letters, digits, spaces, dashes, quoted), a `content` string (every
+ * character but letters, digits and spaces escaped) and an image address (checked again here).
+ */
+
+/** The attribute a renderer puts on a node with local styles (`data-shade-style="<node id>"`). The tree refuses every `data-shade-*` attribute, so only renderers write it. */
+export const LOCAL_STYLE_ATTRIBUTE = 'data-shade-style'
+/** The attribute that picks a variable mode explicitly (`<html data-shade-mode="dark">`). */
+export const MODE_ATTRIBUTE = 'data-shade-mode'
+
+/** A number as CSS writes it: at most four decimals, no exponent, no leading zero (`.5`), no `-0`. */
+export function formatNumber(value: number): string {
+  const rounded = Math.round(value * 10_000) / 10_000
+  if (rounded === 0) return '0'
+  return String(rounded).replace(/^(-?)0\./, '$1.')
+}
+
+const length = (value: LengthValue) => `${formatNumber(value.value)}${value.unit}`
+
+/** `ident` as a CSS identifier: a leading digit (or a dash and a digit) escaped, as a class id may start with one. */
+export function cssIdentifier(ident: string): string {
+  if (/^[0-9]/.test(ident)) return `\\3${ident[0]} ${ident.slice(1)}`
+  if (/^-[0-9]/.test(ident)) return `-\\3${ident[1]} ${ident.slice(2)}`
+  if (ident === '-') return '\\-'
+  return ident
+}
+
+/** The selector of a class: `.card`. Elements carry the class id itself in their `class` attribute. */
+export const classSelector = (id: string): string => `.${cssIdentifier(id)}`
+/** The selector of a node's local styles: `[data-shade-style="a1B2"]`. */
+export const localSelector = (nodeId: string): string => `[${LOCAL_STYLE_ATTRIBUTE}="${nodeId}"]`
+/** The name a container class's elements get as a query container: `c-card`. Always a valid identifier. */
+export const containerName = (classId: string): string => `c-${classId}`
+
+/**
+ * A rule's full selector. A state is wrapped in `:where()`, so every selector this package writes has the same
+ * specificity (one class or attribute, plus the pseudo-element) and the cascade is decided by order alone
+ * (`cascade.ts`), which is what the origin rules follow.
+ */
+export function ruleSelector(base: string, state?: State, pseudo?: PseudoElement): string {
+  return `${base}${state ? `:where(:${state})` : ''}${pseudo ? `::${pseudo}` : ''}`
+}
+
+/** A breakpoint's media query: `@media (max-width:991px)` desktop-first, `@media (min-width:768px)` mobile-first. */
+export function breakpointQuery(breakpoint: Breakpoint, base: BreakpointBase): string {
+  return `@media (${base === 'desktop-first' ? 'max' : 'min'}-width:${breakpoint.width}px)`
+}
+
+/** A container query: `@container c-card (min-width:400px) and (max-width:799px)`. */
+export function containerQuery(query: ContainerQuery): string {
+  const parts = [
+    query.minWidth === undefined ? null : `(min-width:${query.minWidth}px)`,
+    query.maxWidth === undefined ? null : `(max-width:${query.maxWidth}px)`
+  ].filter(Boolean)
+  return `@container ${containerName(query.container)} ${parts.join(' and ')}`
+}
+
+/** A CSS string with every character but ASCII letters, digits and spaces written as a hex escape. */
+export function cssString(text: string): string {
+  let out = '"'
+  for (const character of text) {
+    out += /^[A-Za-z0-9 ]$/.test(character) ? character : `\\${character.codePointAt(0)!.toString(16)} `
+  }
+  return `${out}"`
+}
+
+/**
+ * An image address that may stand in `url("…")`: a path on the site, or an https address with no quote,
+ * parenthesis, backslash, space or control character. Checked again on what `resolveMedia` gives, never trusted.
+ */
+const SAFE_IMAGE_URL = /^(?:\/(?!\/)|https:\/\/[A-Za-z0-9.-]+(?::\d{1,5})?(?:\/|$))[A-Za-z0-9._~!$&*+,;=:@/%?#-]*$/
+export const isSafeImageUrl = (url: string): boolean => url.length <= 2000 && SAFE_IMAGE_URL.test(url) && !/(^|\/)\.\.?(\/|$)/.test(url)
+
+/** Turns a media library id into the image's address when compiling; null when it doesn't exist. */
+export type ResolveMedia = (mediaId: string) => string | null | undefined
+
+export interface ValueContext {
+  /** The viewport range fluid values grow over unless they name their own. */
+  fluid: { minViewport: number, maxViewport: number }
+  resolveMedia?: ResolveMedia | undefined
+}
+
+const ROOT_EM = 16
+const toPixels = (value: LengthValue) => value.unit === 'rem' ? value.value * ROOT_EM : value.value
+
+/**
+ * A fluid value as `clamp()`: the line from (`minViewport`, `min`) to (`maxViewport`, `max`), written as
+ * `intercept rem + slope vw`, held between the two ends. Works when the size shrinks with the viewport too.
+ */
+export function fluidCss(value: FluidValue, range: ValueContext['fluid']): string {
+  const from = value.minViewport ?? range.minViewport
+  const to = value.maxViewport ?? range.maxViewport
+  const low = toPixels(value.min)
+  const high = toPixels(value.max)
+  if (low === high) return length(value.min)
+  const slope = (high - low) / (to - from)
+  const intercept = low - slope * from
+  const vw = formatNumber(slope * 100)
+  const preferred = `${formatNumber(intercept / ROOT_EM)}rem ${vw.startsWith('-') ? `- ${vw.slice(1)}` : `+ ${vw}`}vw`
+  const [lower, upper] = low < high ? [value.min, value.max] : [value.max, value.min]
+  return `clamp(${length(lower)},${preferred},${length(upper)})`
+}
+
+const colorLike = (value: ColorLike) => value.kind === 'var' ? `var(--${value.name})` : value.hex.toLowerCase()
+
+function track(value: TrackSize): string {
+  if (value.kind === 'minmax') return `minmax(${track(value.min)},${track(value.max)})`
+  return value.kind === 'keyword' ? value.value : length(value)
+}
+
+/**
+ * One validated value as CSS, or null when it can't be written (an image whose media no longer resolves). `property`
+ * picks a list's separator.
+ */
+export function valueCss(value: StyleValue, property: string, context: ValueContext): string | null {
+  if (value.kind === 'list') {
+    const items = value.items.map(item => singleCss(item, context))
+    if (items.includes(null)) return null
+    return items.join(propertySpec(property)?.list?.separator ?? ' ')
+  }
+  return singleCss(value, context)
+}
+
+function singleCss(value: SingleValue, context: ValueContext): string | null {
+  switch (value.kind) {
+    case 'keyword': return value.value
+    case 'length': return length(value)
+    case 'number': return formatNumber(value.value)
+    case 'angle':
+    case 'time': return `${formatNumber(value.value)}${value.unit}`
+    case 'color': return value.hex.toLowerCase()
+    case 'var': return `var(--${value.name})`
+    case 'fluid': return fluidCss(value, context.fluid)
+    case 'font': return value.families.map(family => (GENERIC_FONTS as readonly string[]).includes(family) ? family : `"${family}"`).join(',')
+    case 'shadow': return value.layers.map(layer => [
+      layer.inset ? 'inset' : null, length(layer.x), length(layer.y),
+      layer.blur || layer.spread ? length(layer.blur ?? { kind: 'length', value: 0, unit: 'px' }) : null,
+      layer.spread ? length(layer.spread) : null, colorLike(layer.color)
+    ].filter(Boolean).join(' ')).join(',')
+    case 'image': {
+      const url = 'mediaId' in value ? context.resolveMedia?.(value.mediaId) : value.path
+      return typeof url === 'string' && isSafeImageUrl(url) ? `url("${url}")` : null
+    }
+    case 'gradient': return `linear-gradient(${formatNumber(value.angle)}deg,${value.stops.map(stop => `${colorLike(stop.color)}${stop.at === undefined ? '' : ` ${formatNumber(stop.at)}%`}`).join(',')})`
+    case 'tracks': {
+      const tracks = value.tracks.map(track).join(' ')
+      return value.repeat === undefined ? tracks : `repeat(${value.repeat},${tracks})`
+    }
+    case 'placement': {
+      const start = value.start === undefined ? null : String(value.start)
+      const end = value.span !== undefined ? `span ${value.span}` : value.end === undefined ? null : String(value.end)
+      return start && end ? `${start}/${end}` : (start ?? end)!
+    }
+    case 'ratio': return `${formatNumber(value.width)}/${formatNumber(value.height)}`
+    case 'string': return cssString(value.value)
+  }
+}

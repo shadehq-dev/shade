@@ -1,0 +1,26 @@
+/**
+ * `@shadecms/styles`: the website editor's styles (decision 0062, editor plan B3). Framework-free, with no
+ * dependencies. Styles live beside the node trees (`@shadecms/tree`), keyed by class id and node id.
+ *
+ * - **The model** (`model.ts`): classes and local styles, each with rules per breakpoint or container query, state
+ *   and pseudo-element; variables in collections with light and dark modes; breakpoints from a chosen base.
+ * - **Values** (`values.ts`): typed CSS values, never free text; **properties** (`properties.ts`): the allow-list of
+ *   CSS properties and what each takes.
+ * - `validateStyles`: the gate before styles are stored; `compileStyles`: one ordered, minified CSS file at publish.
+ * - **The cascade** (`cascade.ts`): the one order rules are written and read in; **origins** (`origin.ts`): where a
+ *   value comes from, for the editor's indicators.
+ *
+ * Renderers (B4) write an element's class ids in its `class` attribute, and `data-shade-style="<node id>"` on a node
+ * with local styles (`LOCAL_STYLE_ATTRIBUTE`).
+ */
+export * from './names'
+export * from './limits'
+export * from './values'
+export * from './model'
+export * from './properties'
+export * from './validate'
+export * from './serialize'
+export * from './cascade'
+export * from './variables'
+export * from './compile'
+export * from './origin'
