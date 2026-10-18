@@ -1,6 +1,8 @@
 # Platform plan (October 2026)
 
-The plan to make SHADE a secure base for client-specific software, not only for websites. A client's software is
+The plan to make SHADE a secure base for client-specific software. Most of RG Digital's clients get systems and
+extensions, not websites (Dimitri, 18 October 2026), so the platform is the core and website editing is the optional
+part. A client's software is
 SHADE, the official plugins it needs and one plugin of its own. Its frontend can be SHADE's site, or any Next.js,
 SvelteKit or Nuxt app on top of SHADE. The frontend and the client's plugin hold only what is specific to the
 client. Sign-in, permissions, validation, rate limits, audit, error tracking and privacy stay SHADE's.
@@ -37,7 +39,8 @@ Four things hold it back:
 4. **The admin and the instance are shaped around a website.**
    - Plugins add pages and sidebar entries, but nothing on the dashboard, in the entry editor or in settings.
    - The dashboard shows pages only.
-   - An instance without a website still shows Pages, Theme, Redirects and the layout.
+   - Every instance shows Pages and the visual editor, navigation and footer, Theme, Redirects, and live preview and
+     deploys (0047 point 2: "always there"), although most clients' frontends never use them.
 
 A fifth point is the contract with plugin authors outside RG Digital:
 - the SDK and the framework packages are `private`;
@@ -278,32 +281,81 @@ Each step's decision is written as `Proposed` in its first PR and becomes `Accep
 - **0040**, point 3: unchanged. Uploaded plugins keep admin pages described with fields, admins only.
 - **0031**, point 2: unchanged for uploaded plugins.
 
-## Step 5: app mode
+## Step 5: website editing as a switchable module, off by default
 
-**Decision to record: 0057, "Website and app instances" (amends 0047 point 2).**
+**Decision to record: 0057, "Website editing is a module" (amends 0047 point 2).**
+
+Website editing means:
+- pages and the visual editor;
+- navigation and footer;
+- theme;
+- redirects;
+- live preview and deploys.
+
+Most clients' frontends don't use it, so it becomes one module of SHADE: registered like a plugin, switched on per
+instance, and off on a new instance. It stays in SHADE's repository. A full split into its own repository was weighed
+and left for later, for three reasons:
+- the visual editor would need a large new admin-host surface;
+- blocks stay in core, because collections' blocks fields, AI tools, reviews and the framework packages use them;
+- the packages would have to be released in step with a plugin.
+
+The architecture rule below keeps that move mechanical if it is ever worth it.
 
 **What changes**
-- **A setting, `kind`,** in Settings, admin only and audited:
-  - `website` is the default, and today's behaviour;
-  - `app` hides the website's parts in the admin: Pages, navigation and footer, Theme, Redirects, the live preview,
-    and the deploy status when there's no deploy webhook. Their actions become unavailable, as a switched-off
-    plugin's do (`platform/plugins/switch.ts`, generalised to groups of core actions).
-- **Nothing is deleted:** switching back shows everything as it was.
-- **Reviews, releases and scheduled publishing stay,** because they work on any collection.
-- **The dashboard in app mode** shows the collections and the plugins' widgets (step 4) instead of pages.
-- **Tests:** the sidebar, routes and actions in both kinds; switching back and forth keeps the data; e2e of an app
-  instance's dashboard.
+- **The module.**
+  - **What it holds:** the pages, layout, theme and redirects parts, the visual editor's screens, the website's
+    sidebar entries and dashboard cards, and the preview and deploy settings.
+  - **How it registers:** through the same slots plugins use (0031: "core features in the same shape as plugins";
+    0048 point 4): its collections, admin screens, routes, actions and its part of the read API.
+  - **What it doesn't hold:** blocks, forms, preview tokens and the paths registry stay in core, since every
+    frontend and plugin can use them.
+- **The switch.**
+  - **Where it lives:** *Website editing* in Settings: admin only, audited, off on a new instance.
+  - **When it's off:**
+    - the module's screens, sidebar entries and dashboard cards are gone;
+    - its actions are unavailable, as a switched-off plugin's are (`platform/plugins/switch.ts`, generalised to a
+      core module);
+    - its read API answers 404.
+  - **When it's turned back on:** everything is as it was, because nothing is deleted.
+- **The default dashboard** shows the collections and the plugins' widgets (step 4). Pages appear only with the
+  module on.
+- **A new architecture rule: the module is a leaf.** Nothing else in core may import it; only the entry points may.
+  The three dependencies the import map shows today move to a registry or a hook:
+  - `ai` → `pages`, `layout`: the MCP tools for pages and the layout, registered by the module with the AI tool
+    registry (the `mcp` slot);
+  - `publishing` → `layout`: the layout in the delivery read model, added by the module through a read-model hook;
+  - `plugin-manager` → `redirects`: what happens to redirects when a plugin is switched, done by redirects listening
+    to the plugin switch's hook.
+
+  The rule goes into `scripts/architecture/map.ts`, so the test refuses any new import.
+- **Tests:**
+  - the switch, both ways, with the data kept;
+  - the screens, sidebar, routes and actions in both states;
+  - the read API's 404 when off;
+  - the architecture test with the leaf rule;
+  - core's e2e run with the module on.
+  - SHADE's site and its e2e switch the module on in their test CMS.
 
 **Earlier decisions and what changes**
-- **0047**, point 2: "The own-site switch goes. Theme, redirects, navigation and footer are always there." becomes
-  "an instance is a website (the default) or an app; an app hides the website's parts without deleting them". The
-  reason 0047 gave still holds for live preview and deploys: they depend on whether a site answers, not on the
-  switch.
-- **0042**, section 1: the history note in the decisions index gains "an app instance (0057) hides what the old
-  switch hid, on purpose rather than by default".
-- **0032**, point 6: "a switch per feature still to be designed" is answered for the website parts. Other per-feature
-  switches stay open.
-- **0043**: no change. Its superseded consequence about `ownSite` stays as history.
+- **0047**, point 2: "The own-site switch goes. Theme, redirects, navigation and footer are always there." is
+  replaced:
+  - website editing is a module, off by default and switched on for clients with a site;
+  - 0047's reason still holds for live preview and deploys, which depend on whether a site answers;
+  - point 1 ("The CMS keeps … pages …, blocks, layout, theme, redirects") becomes "SHADE's repository keeps …"; the
+    parts stay in core's code, behind the module.
+- **0043**, point 3, website as a plugin: its first draft is partly back, as a module in core rather than a plugin.
+  The reasons 0047 gave against a plugin (the coupling) were fixed by the architecture cleanup. The reasons left
+  are the visual editor's admin surface, the blocks and the release friction.
+- **0042**, section 1: the index note gains "website editing is a module (0057), off unless switched on".
+- **0032**, point 6: "a switch per feature still to be designed" is answered for website editing. Other switches
+  stay open.
+- **0031**, point 2 ("core features in the same shape as plugins"): followed by the module.
+- **0048**: gains the leaf rule for the module.
+- **0008** (layout edited with the pages) and **0049** (Site URL): unchanged within the module. The Site URL stays in
+  core, because emails, CORS and visitor accounts need it without website editing.
+
+**When:** before the first client launches. With no client data yet, changing the default and the module's
+ownership of tables needs no migration per instance.
 
 ## Step 6: a public contract for the SDK and the packages
 
@@ -348,7 +400,7 @@ Accepted.
 | 0054 | An error log and security alerts in core | 0012, 0026, 0016, 0002 | 0019, 0029 (forwarding is opt-in) |
 | 0055 | Plugins act as themselves, with permissions they declare | 0050 pt 1, 0031 pts 1–2, 0044 pts 2–3, 0036 | 0050 "What this is not" |
 | 0056 | Where plugins appear in the admin | 0044 pt 6, 0048 pt 4 | 0040 pt 3, 0044 pt 9 |
-| 0057 | Website and app instances | 0047 pt 2, 0042 §1 (index note), 0032 pt 6 | 0043 |
+| 0057 | Website editing is a module | 0047 pts 1–2, 0043 pt 3, 0042 §1 (index note), 0032 pt 6, 0048 | 0008, 0049, blocks in core |
 | 0058 | The SDK's promise to plugin authors | 0044 pts 5, 10, 0042 §2, 0046, 0031 | 0023 pt 5, 0047 pt 3 |
 
 ## Effort, roughly
@@ -356,7 +408,19 @@ Accepted.
 - Step 2: 3–4 days, plus a day for the forwarding plugin.
 - Step 3: 2–3 days, including moving the official plugins' jobs.
 - Step 4: 3–4 days.
-- Step 5: 1–2 days.
+- Step 5: 3–4 days, including the three dependencies and the leaf rule.
 - Step 6: 2 days of code and docs. Publishing waits on 0046's server.
 
-About three weeks in all, in about 10 PRs plus their docs PRs.
+About three to four weeks in all, in about 11 PRs plus their docs PRs.
+
+## Proposal: how SHADE describes itself
+
+CLAUDE.md and the docs call SHADE "a self-hosted, block-based CMS". After this plan that undersells what most
+clients get. Proposed wording, for Dimitri to decide:
+
+> SHADE (Self-Hostable Adaptive Data Engine) is a self-hosted platform for client systems: collections, accounts,
+> permissions, audit, error tracking and privacy built in, extended by signed plugins, with any frontend on top.
+> Website editing (pages, a visual editor, layout, theme) is a module that clients with a site switch on.
+
+If accepted, it changes the first paragraph of `CLAUDE.md`, the docs' home and getting-started pages, and the
+README. That happens in the PR of step 5, when the module makes it true.
