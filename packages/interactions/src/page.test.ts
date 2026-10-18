@@ -1,5 +1,5 @@
 import { LOCAL_STYLE_ATTRIBUTE, NODE_ID, TREE_ID, isName, px, ref } from '@shadecms/styles'
-import { InteractionId, SCHEMA_VERSION, removeNode, validateTree, type NodeTree } from '@shadecms/tree'
+import { InteractionId, MAX_LOAD_INTERACTION_MS, SCHEMA_VERSION, removeNode, validateTree, type NodeTree } from '@shadecms/tree'
 import { describe, expect, it } from 'vitest'
 import type { Interaction, SiteInteractions } from './model'
 import {
@@ -8,7 +8,7 @@ import {
 } from './page'
 import { PAGE_NAME, readPageInteractions, type PageInteractions } from './runtime'
 import { el, fadeIn, ms, num, pageTree, sheet, siteOptions, siteStyles } from './test-helpers'
-import { validateInteractions } from './validate'
+import { MAX_SELF_STARTED_MS, validateInteractions } from './validate'
 
 const styles = siteStyles()
 
@@ -158,6 +158,32 @@ describe('interactions and the node tree agree', () => {
         expect(result.ok, `${id} on ${on}`).toBe(false)
       }
     }
+  })
+
+  it('on what load may play in all: interactionLookup gives each one\'s time, and a chain is held to five seconds', () => {
+    const site = sheet([
+      fadeIn({ id: 'openMenu', trigger: { on: 'action' }, animation: { kind: 'keyframes', keyframes: [{ opacity: num(0) }, { opacity: num(1) }], timing: { duration: ms(3000) } } }),
+      fadeIn({ id: 'wave', trigger: { on: 'action' }, animation: { kind: 'timeline', steps: [{ at: ms(500), keyframes: [{ opacity: num(1) }], timing: { duration: ms(400), delay: ms(100), iterations: 2 } }] } })
+    ])
+    expect(validateInteractions(site, siteOptions()).ok).toBe(true)
+    expect(MAX_LOAD_INTERACTION_MS).toBe(MAX_SELF_STARTED_MS)
+    const lookup = interactionLookup(site, 'page-1')
+    expect(lookup('openMenu')).toEqual({ duration: 3000 })
+    expect(lookup('wave')).toEqual({ duration: 1400 })
+    expect(lookup('missing')).toBe(false)
+    const chain = (on: 'click' | 'load', ...ids: string[]): NodeTree => ({
+      version: SCHEMA_VERSION,
+      nodes: [{
+        id: 'menu',
+        type: 'island',
+        render: 'client',
+        children: [{ ...el('toggle', 'button', { type: 'button' }, [{ id: 't', type: 'text', value: { kind: 'literal', value: { en: 'Menu' } } }]), events: [{ on, actions: ids.map(interaction => ({ action: 'playInteraction' as const, interaction })) }] }]
+      }]
+    })
+    expect(validateTree(chain('load', 'openMenu', 'wave'), { interactions: lookup }).ok).toBe(true)
+    expect(validateTree(chain('load', 'openMenu', 'openMenu'), { interactions: lookup }).ok).toBe(false)
+    expect(validateTree(chain('load', ...Array.from({ length: 16 }, () => 'wave')), { interactions: lookup }).ok).toBe(false)
+    expect(validateTree(chain('click', 'openMenu', 'openMenu'), { interactions: lookup }).ok).toBe(true)
   })
 
   it('on what an interaction id is', () => {

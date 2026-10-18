@@ -1,11 +1,12 @@
 import { breakpointsInOrder, type LengthValue, type StyleSheet } from '@shadecms/styles'
-import type { NodeTree } from '@shadecms/tree'
+import type { InteractionInfo, NodeTree } from '@shadecms/tree'
 import type { BreakpointScope, Interaction, InteractionKeyframe, SiteInteractions, Timing } from './model'
 import { milliseconds } from './model'
 import {
   INTERACTION_ATTRIBUTE, PAGE_INTERACTIONS_ID, PAGE_VERSION, PLAYABLE_TRIGGERS,
   type PageInteraction, type PageInteractions, type PageKeyframe, type PageStep, type PageTrigger, type TranslateUnit, type WidthBand
 } from './runtime'
+import { flashSteps } from './flashes'
 import { nodesById } from './validate'
 
 /*
@@ -29,13 +30,22 @@ import { nodesById } from './validate'
  * What `playInteraction` in a tree may name: `validateTree`'s `interactions` option for that tree. Only the tree's
  * `action` interactions, the ones the runtime's `play(id)` plays: a hover, a click or a scroll interaction starts only
  * as its trigger says, so an island's `load` can't start twenty seconds of a hover's motion, and a tree never names an
- * interaction that would fail each time it runs.
+ * interaction that would fail each time it runs. For each it gives how long it runs (`{ duration }`, in milliseconds),
+ * so the tree holds what one `load` plays to `MAX_LOAD_INTERACTION_MS` in all; false for any other id.
  */
-export function interactionLookup(interactions: SiteInteractions, treeId: string): (id: string) => boolean {
-  const ids = new Set((Object.hasOwn(interactions.trees, treeId) ? interactions.trees[treeId]! : [])
+export function interactionLookup(interactions: SiteInteractions, treeId: string): (id: string) => false | InteractionInfo {
+  const durations = new Map((Object.hasOwn(interactions.trees, treeId) ? interactions.trees[treeId]! : [])
     .filter(interaction => PLAYABLE_TRIGGERS.includes(interaction.trigger.on))
-    .map(interaction => interaction.id))
-  return id => ids.has(id)
+    .map(interaction => [interaction.id, interactionDuration(interaction)] as const))
+  return (id) => {
+    const duration = durations.get(id)
+    return duration === undefined ? false : { duration }
+  }
+}
+
+/** How long an interaction runs, in milliseconds: until its last step ends. */
+export function interactionDuration(interaction: Pick<Interaction, 'targets' | 'animation'>): number {
+  return flashSteps(interaction).reduce((most, step) => Math.max(most, step.start + step.duration * step.iterations), 0)
 }
 
 /** The value of `data-shade-interaction` on a node: `page-1:hero01`. */
