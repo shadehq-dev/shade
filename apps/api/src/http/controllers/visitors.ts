@@ -39,17 +39,24 @@ export async function destroy(c: Ctx) {
 
 /**
  * Visitor accounts (routes/visitor.ts; decision 0016): Better Auth's own endpoints, while an admin has switched them
- * on. Rate-limited here, in Postgres for every process: each action (sign-in, sign-up, reset …) 10 times a minute per
- * IP, reading the session 120 times.
+ * on. Rate-limited here, in Postgres for every process, before Better Auth sees the request (decision 0069): each
+ * action (sign-in, sign-up, reset …) 10 times a minute per IP (an IPv6 address by its /64), reading the session 120
+ * times. The action is read from the path as a router would match it (repeated slashes as one, any case), so another
+ * spelling of `sign-in` never gets a budget of its own.
  */
 export async function auth(c: Ctx) {
   const { runtime } = c.var
   if (!await isVisitorAccountsOn(runtime.db)) return c.json({ error: { code: 'NOT_FOUND', message: 'Not found' } }, 404)
-  const segment = c.req.path.slice(`${VISITOR_AUTH_PATH}/`.length).split('/')[0] ?? ''
+  const segment = visitorAuthAction(c.req.path)
   const action = /^[a-z-]{1,40}$/.test(segment) ? segment : 'other'
   const limited = await applyRateLimit(c, c.req.method === 'GET'
     ? { limit: 120, windowMs: 60_000, key: 'ip', name: 'visitor.auth.read' }
     : { limit: 10, windowMs: 60_000, key: 'ip', name: `visitor.auth.${action}`, audit: 'api' })
   if (limited) return limited
   return runtime.visitorAuth.handler(c.req.raw)
+}
+
+/** The first segment after the visitor auth path, with repeated slashes taken as one and in lower case. */
+export function visitorAuthAction(path: string): string {
+  return path.slice(VISITOR_AUTH_PATH.length).replace(/\/{2,}/g, '/').split('/')[1]?.toLowerCase() ?? ''
 }

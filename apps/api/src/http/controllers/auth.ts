@@ -101,9 +101,13 @@ export async function logout(c: Ctx) {
 
 export const me = async (c: Ctx) => c.json(await getCurrentUser(c.var.ctx))
 
-/** Better Auth's own endpoints, for the paths the browser needs (passkeys); everything else stays unreachable. */
+/**
+ * Better Auth's own endpoints, for the paths the browser needs (passkeys); everything else stays unreachable. The path
+ * is read as a router would match it (repeated slashes as one, any case, no trailing slash), so another spelling of a
+ * sign-in endpoint is still counted by SHADE's limit, before Better Auth sees it (decision 0069).
+ */
 export async function betterAuth(c: Ctx, next: Next) {
-  const path = c.req.path.slice('/api/auth'.length)
+  const path = editorAuthPath(c.req.path)
   if (!PUBLIC_AUTH_PATHS.some(prefix => path.startsWith(prefix))) return next()
   const limitName = PASSKEY_SIGN_IN_LIMITS[path.replace(/\/+$/, '')]
   if (limitName) {
@@ -111,6 +115,11 @@ export async function betterAuth(c: Ctx, next: Next) {
     if (limited) return limited
   }
   return c.var.runtime.auth.handler(c.req.raw)
+}
+
+/** The path after `/api/auth`, with repeated slashes taken as one and in lower case. */
+export function editorAuthPath(path: string): string {
+  return path.slice('/api/auth'.length).replace(/\/{2,}/g, '/').toLowerCase()
 }
 
 // The editor's admin language, so emails to them use it (decision 0019).
