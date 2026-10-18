@@ -50,6 +50,7 @@ import { PREVIEW_FILE, SITE_TOKEN_FILE } from './site-paths'
 import { startFakeMollie } from './fake-mollie'
 import { startSiteImages } from './site-images'
 import { ensureTestDatabase, testDatabaseUrl } from '../scripts/test-database.mjs'
+import { nameSuffix, portOffset } from '../scripts/test-slot.mjs'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 /** The Postgres server of the run: E2E_DATABASE_URL, else the tests' server (the test container, started if needed). */
@@ -62,10 +63,11 @@ function testServer(): string {
 const siteDir = resolve(process.env.SHADE_SITE_DIR ?? join(root, '..', 'site'))
 const serverEntry = `${root}apps/api/dist/server.mjs`
 const uploads = `${root}e2e/.data/site-uploads`
-// Above the browser tests' own servers (4310 and on, servers.ts), so a site run and SHADE's run never share a port.
-const apiPort = process.env.SITE_API_PORT ?? '4341'
-const sitePort = process.env.SITE_PORT ?? '4322'
-const molliePort = Number(process.env.SITE_MOLLIE_PORT ?? '4343')
+// Above the browser tests' own servers (4310 and on, servers.ts), so a site run and SHADE's run never share a port;
+// 100 higher per test slot (scripts/test-slot.mjs), so checkouts never share one either.
+const apiPort = process.env.SITE_API_PORT ?? String(4341 + portOffset())
+const sitePort = process.env.SITE_PORT ?? String(4322 + portOffset())
+const molliePort = Number(process.env.SITE_MOLLIE_PORT ?? 4343 + portOffset())
 const apiUrl = `http://localhost:${apiPort}`
 const siteUrl = `http://localhost:${sitePort}`
 const appSecret = randomBytes(48).toString('base64')
@@ -78,7 +80,7 @@ process.on('exit', stop)
 
 async function prepareDatabase(serverUrl: string): Promise<string> {
   const url = new URL(serverUrl)
-  const name = `${url.pathname.slice(1) || 'shade'}_site`
+  const name = `${url.pathname.slice(1) || 'shade'}_site${nameSuffix()}`
   const server = createDb(serverUrl, { max: 1 })
   try {
     await server.$client.unsafe(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`)

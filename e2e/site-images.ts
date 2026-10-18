@@ -13,12 +13,16 @@ import { spawnSync, type ChildProcess } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { nameSuffix, portOffset } from '../scripts/test-slot.mjs'
 
 const HOST = 'host.docker.internal'
-export const STATIC_PORT = process.env.SITE_STATIC_PORT ?? '4323'
-export const RUNNER_PORT = process.env.SITE_RUNNER_PORT ?? '4324'
-const IMAGES_API_PORT = process.env.SITE_IMAGES_API_PORT ?? '4314'
-const CONTAINERS = ['shade-e2e-site-static', 'shade-e2e-site-runner']
+export const STATIC_PORT = process.env.SITE_STATIC_PORT ?? String(4323 + portOffset())
+export const RUNNER_PORT = process.env.SITE_RUNNER_PORT ?? String(4324 + portOffset())
+const IMAGES_API_PORT = process.env.SITE_IMAGES_API_PORT ?? String(4314 + portOffset())
+// Named per test slot (scripts/test-slot.mjs), so checkouts never remove or replace each other's.
+const STATIC = `shade-e2e-site-static${nameSuffix(undefined, '-')}`
+const RUNNER = `shade-e2e-site-runner${nameSuffix(undefined, '-')}`
+const CONTAINERS = [STATIC, RUNNER]
 /** The decoy secrets file put in the build context while the images build (see startSiteImages). */
 export const DECOY_ENV = '.env.e2e-decoy'
 
@@ -59,23 +63,23 @@ export async function startSiteImages(options: {
     docker(['build', '-f', dockerfile, '--target', 'static', ...hostGateway,
       '--build-arg', `SHADE_API_URL=${apiUrl}`,
       '--secret', 'id=shade_api_token,env=SHADE_API_TOKEN',
-      '-t', 'shade-e2e-site-static', '.'], { env, cwd: workspace })
+      '-t', STATIC, '.'], { env, cwd: workspace })
     // The runner: the code without content; it builds the site from the CMS when it starts.
-    docker(['build', '-f', dockerfile, '--target', 'runner', '-t', 'shade-e2e-site-runner', '.'], { cwd: workspace })
+    docker(['build', '-f', dockerfile, '--target', 'runner', '-t', RUNNER, '.'], { cwd: workspace })
   } finally {
     rmSync(decoy, { force: true })
   }
-  docker(['run', '-d', '--name', 'shade-e2e-site-static', ...hostGateway, '-p', `${STATIC_PORT}:8080`,
+  docker(['run', '-d', '--name', STATIC, ...hostGateway, '-p', `${STATIC_PORT}:8080`,
     '-e', `VISITOR_API_URL=${apiUrl}`,
-    'shade-e2e-site-static'])
+    STATIC])
 
   // The runner: the code without content (built above); it builds the site from the CMS when it starts.
-  docker(['run', '-d', '--name', 'shade-e2e-site-runner', ...hostGateway, '-p', `${RUNNER_PORT}:8080`,
+  docker(['run', '-d', '--name', RUNNER, ...hostGateway, '-p', `${RUNNER_PORT}:8080`,
     '-e', `SHADE_API_URL=${apiUrl}`,
     '-e', 'SHADE_API_TOKEN',
     '-e', `VISITOR_API_URL=${apiUrl}`,
     '-e', `SITE_REBUILD_TOKEN=${randomBytes(24).toString('base64url')}`,
-    'shade-e2e-site-runner'], { env })
+    RUNNER], { env })
 
   await waitFor(`http://localhost:${STATIC_PORT}/`)
   // The runner's first build takes a while.

@@ -1,6 +1,7 @@
 import { globSync, readFileSync } from 'node:fs'
 import { defineConfig } from 'vitest/config'
 import { testDatabaseUrl } from './scripts/test-database.mjs'
+import { testSlot } from './scripts/test-slot.mjs'
 
 const INCLUDE = ['shade/**/*.test.ts', 'apps/api/src/**/*.test.ts', 'apps/admin/scripts/**/*.test.ts', 'packages/*/src/**/*.test.ts', 'packages/*/src/**/*.test.tsx', 'scripts/**/*.test.ts']
 // The SvelteKit package's tests need Svelte's compiler, the Astro components' tests Astro's: their own projects below.
@@ -42,7 +43,7 @@ export default defineConfig({
         // Their server: SHADE_TEST_DATABASE_URL (environment or .env), else the `postgres-test` container, started
         // first (scripts/test-database.mjs).
         globalSetup: ['scripts/test-database-setup.ts'],
-        env: { SHADE_TEST_DATABASE_URL: testDatabaseUrl() }
+        env: { SHADE_TEST_DATABASE_URL: testDatabaseUrl(), SHADE_TEST_SLOT: String(testSlot()) }
       }
     }, 'packages/sveltekit/vitest.config.ts', 'packages/astro/vitest.config.ts']
   }
