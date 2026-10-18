@@ -100,6 +100,33 @@ describe.skipIf(!TEST_DATABASE_URL)('visitor accounts', () => {
     expect((await post('/sign-in/email', { email: 'ann@example.org', password: 'een-lang-wachtwoord' })).ok).toBe(false)
   })
 
+  it('signs out whoever signed up with someone else’s address once the owner resets the password (decision 0069)', async () => {
+    // Someone signs up with Ann's address and a password of their own, before she does.
+    await post('/sign-up/email', { name: 'Not Ann', email: 'ann@example.org', password: 'het-wachtwoord-van-een-ander' })
+    // They can't sign in while the address is unconfirmed.
+    expect((await post('/sign-in/email', { email: 'ann@example.org', password: 'het-wachtwoord-van-een-ander' })).status).toBe(403)
+    // Ann follows the confirmation link that reached her inbox: the address is hers, the password isn't, and the
+    // stranger signs in with it.
+    const confirmed = await get(new URL(mails[0]!.url).pathname.replace('/api/v1/visitor/auth', '') + new URL(mails[0]!.url).search)
+    const anns = cookiesOf(confirmed)
+    const strangers = cookiesOf(await post('/sign-in/email', { email: 'ann@example.org', password: 'het-wachtwoord-van-een-ander' }))
+    expect(strangers).toMatch(/^shade_visitor\.session_token=/)
+
+    // A reset proves the mailbox: every session ends, the stranger's included, and their password no longer works.
+    await post('/request-password-reset', { email: 'ann@example.org', redirectTo: `${SITE}/account` })
+    const reset = mails.find(mail => mail.kind === 'reset')!
+    const landing = await get(new URL(reset.url).pathname.replace('/api/v1/visitor/auth', '') + new URL(reset.url).search)
+    const token = new URL(landing.headers.get('location')!).searchParams.get('token')!
+    expect((await post('/reset-password', { token, newPassword: 'anns-eigen-wachtwoord' })).ok).toBe(true)
+
+    const sessionOf = async (cookie: string) => await (await get('/get-session', { cookie })).json() as unknown
+    expect(await sessionOf(strangers)).toBeNull()
+    expect(await sessionOf(anns)).toBeNull()
+    expect(await test.db.$count(tables.visitorSessions)).toBe(0)
+    expect((await post('/sign-in/email', { email: 'ann@example.org', password: 'het-wachtwoord-van-een-ander' })).ok).toBe(false)
+    expect((await post('/sign-in/email', { email: 'ann@example.org', password: 'anns-eigen-wachtwoord' })).ok).toBe(true)
+  })
+
   it('keeps visitors out of the admin: an editor session is not a visitor session, and the other way round', async () => {
     await post('/sign-up/email', { name: 'Ann', email: 'ann@example.org', password: 'een-lang-wachtwoord' })
     await test.db.update(tables.visitors).set({ emailVerified: true })

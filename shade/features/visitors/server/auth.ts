@@ -46,6 +46,9 @@ export const VISITOR_FRESH_SECONDS = 60 * 60
  * - Errors that are not Better Auth's own refusals reach the API's error handler and the error log.
  * - Deleting one's own account needs a session younger than an hour (`freshAge`), or the password; it is audited
  *   like an admin's delete, without the address.
+ * - A password reset ends every session of the account (decision 0069): the reset proves the mailbox, so whoever
+ *   signed up with someone else's address before them is signed out with the old password.
+ * - Only Better Auth's core, no plugins (decision 0069; `scripts/better-auth.test.ts` checks the list).
  */
 export function createVisitorAuth(options: VisitorAuthOptions) {
   const url = new URL(options.baseURL)
@@ -74,6 +77,8 @@ export function createVisitorAuth(options: VisitorAuthOptions) {
       requireEmailVerification: true,
       minPasswordLength: 10,
       maxPasswordLength: 256,
+      // A reset proves the mailbox: every other session of the account ends (decision 0069, pre-account hijacking).
+      revokeSessionsOnPasswordReset: true,
       // Visitors' hashes wait in a line of their own, after the editors' (crypto.ts).
       password: {
         hash: password => hashPassword(password, { line: 'visitors' }),
