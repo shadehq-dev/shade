@@ -90,7 +90,7 @@ export const tree = (...nodes: TreeNode[]): NodeTree => ({ version: SCHEMA_VERSI
 export interface TestComponent {
   nodes: TreeNode[]
   props?: Record<string, ComponentProperty>
-  /** What the library stores besides the tree; `tree: undefined` makes it a code component. */
+  /** What the library stores besides the tree; `{ tree: undefined, code: true }` makes it a code component. */
   entry?: ComponentEntry
 }
 

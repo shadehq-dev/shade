@@ -1,5 +1,6 @@
+import { validateTree } from '@shadecms/tree'
 import { describe, expect, it } from 'vitest'
-import { checkPage, each, el, entry, iff, inMain, issuesOf, rulesOf, slot, txt, use } from './test-helpers'
+import { checkPage, each, el, entry, iff, inMain, interfaces, issuesOf, rulesOf, slot, tree, txt, use, type TestComponent } from './test-helpers'
 
 const summary = (text = 'More', id?: string) => el('summary', {}, [txt(text)], id ? { id } : {})
 
@@ -127,5 +128,42 @@ describe('landmarks', () => {
   it('doesn\'t ask for labels on navs in the two branches of one If', () => {
     const nav = (text: string) => el('nav', {}, [el('a', { href: '/' }, [txt(text)])])
     expect(issuesOf(checkPage(inMain(iff(entry('x'), [nav('A')], [nav('B')]))), 'nav-label')).toEqual([])
+  })
+})
+
+describe('nesting on the rendered page', () => {
+  /** A page that was valid against the components as they were when it was saved, checked with them as they are now. */
+  function changedComponents(page: ReturnType<typeof inMain>, before: Record<string, TestComponent>, after: Record<string, TestComponent>) {
+    const saved = validateTree(tree(...page), { kind: 'page', components: interfaces(before), expressions: () => null })
+    expect(saved.ok).toBe(true)
+    return checkPage({ page, components: after, unchecked: true })
+  }
+
+  it('refuses a link in a link when a component inside a link now renders one', () => {
+    const page = inMain(el('p', {}, [el('a', { href: '/news' }, [txt('News: '), use('teaser', {}, 'teaser-1')], { id: 'outer' })]))
+    const report = changedComponents(page, { teaser: { nodes: [el('span', {}, [txt('Read')])] } }, { teaser: { nodes: [el('a', { href: '/read' }, [txt('Read')], { id: 'inner' })] } })
+    expect(issuesOf(report, 'nesting')).toMatchObject([{ severity: 'error', nodeId: 'inner', component: 'teaser', instances: [{ nodeId: 'teaser-1' }] }])
+    expect(issuesOf(report, 'nesting')[0]!.message).toContain('cannot be inside another <a>')
+  })
+
+  it('refuses a link the page put in a slot of a component that is now a button', () => {
+    const page = inMain(use('cta', { slots: { label: [el('a', { href: '/buy' }, [txt('Buy')], { id: 'slotted' })] } }))
+    const report = changedComponents(page, { cta: { nodes: [el('div', {}, [slot('label')])] } }, { cta: { nodes: [el('button', { type: 'button' }, [slot('label')])] } })
+    expect(issuesOf(report, 'nesting')).toMatchObject([{ nodeId: 'slotted', treeId: 'page-1' }])
+    expect(issuesOf(report, 'nesting')[0]!.message).toContain('no interactive element inside another')
+  })
+
+  it('refuses a heading in a heading, and passes the page once the component is fixed', () => {
+    const page = inMain(el('h2', {}, [txt('Plans '), use('badge', {}, 'badge-1')]))
+    const report = changedComponents(page, { badge: { nodes: [el('span', {}, [txt('new')])] } }, { badge: { nodes: [el('h3', {}, [txt('new')], { id: 'badge-heading' })] } })
+    expect(issuesOf(report, 'nesting')).toMatchObject([{ nodeId: 'badge-heading' }])
+    expect(rulesOf(checkPage({ page, components: { badge: { nodes: [el('span', {}, [txt('new')])] } } }))).toEqual([])
+  })
+
+  it('reads every branch, and passes what the tree allows', () => {
+    const page = inMain(el('p', {}, [el('a', { href: '/x' }, [iff(entry('x'), [use('teaser')], [txt('Plain')])])]))
+    const report = changedComponents(page, { teaser: { nodes: [el('em', {}, [txt('Read')])] } }, { teaser: { nodes: [el('button', { type: 'button' }, [txt('Read')], { id: 'in-branch' })] } })
+    expect(issuesOf(report, 'nesting')).toMatchObject([{ nodeId: 'in-branch' }])
+    expect(rulesOf(checkPage(inMain(el('p', {}, [el('a', { href: '/x' }, [el('strong', {}, [txt('Bold')])])]), el('button', { type: 'button' }, [el('span', {}, [txt('Go')])]))))).toEqual([])
   })
 })

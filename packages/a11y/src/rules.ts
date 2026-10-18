@@ -28,6 +28,7 @@ export const RULES = {
   'too-large': error('The page is small enough to check'),
   'component-missing': error('Every component the page uses exists'),
   'component-cycle': error('No component contains itself'),
+  'component-variant': error('Every component variant the page uses can be checked'),
   'internal': error('The check ran to the end'),
   // Ends a list cut at `maxIssues`: an error among the errors (they still block), a warning among the warnings.
   'truncated': error('Not every issue is listed'),
@@ -44,6 +45,7 @@ export const RULES = {
   'image-alt-text': warning('Alt text describes the image, not its file', '1.1.1'),
   'media-captions': warning('Videos have captions', '1.2.2'),
   'embed-unchecked': warning('Raw HTML is checked by hand: the checker can\'t see into it'),
+  'code-component-unchecked': warning('Code components are checked in their frontend\'s repository: the checker can\'t see into them'),
 
   // Names.
   'link-name': error('Links have an accessible name', '2.4.4', '4.1.2'),
@@ -52,6 +54,7 @@ export const RULES = {
   'button-empty': error('Buttons are not empty', '4.1.2'),
   'form-label': error('Form fields have a label', '1.3.1', '3.3.2', '4.1.2'),
   'aria-hidden-focus': error('Nothing hidden from screen readers can take focus', '4.1.2'),
+  'control-keyboard': error('What answers a click is a button, or a link with an href, so a keyboard reaches it', '2.1.1', '4.1.2'),
 
   // Structure.
   'summary-first': error('A details element\'s summary is its first child', '1.3.1'),
@@ -59,6 +62,7 @@ export const RULES = {
   'caption-first': error('A table\'s caption is its first child', '1.3.1'),
   'details-summary': warning('A details element has a summary', '4.1.2'),
   'fieldset-legend': warning('A fieldset has a legend that names the group', '1.3.1'),
+  'nesting': error('Elements nest as HTML allows on the rendered page, components counted (no interactive element inside another, no heading in a heading)', '1.3.1', '4.1.2'),
   'duplicate-id': error('Ids are unique on the rendered page', '1.3.1', '4.1.2'),
   'id-reference': error('Labels and descriptions refer to ids that are on the page', '1.3.1', '4.1.2'),
 
@@ -70,7 +74,8 @@ export const RULES = {
 
   // Styles.
   'contrast': error('Text contrasts with its background in every mode: 4.5:1, or 3:1 for large text', '1.4.3'),
-  'contrast-unknown': warning('Text contrast can be computed (not over a background image)', '1.4.3'),
+  'contrast-unknown': warning('Text over a background image is checked by hand (its colour below the image is checked)', '1.4.3'),
+  'contrast-unresolved': error('Text colours and backgrounds can be computed in every mode', '1.4.3'),
   'focus-style': error('An interactive element with a hover style has a visible focus style', '2.4.7'),
   'focus-removed': error('An interactive element keeps a visible focus indicator', '2.4.7'),
 

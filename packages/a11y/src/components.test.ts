@@ -104,3 +104,37 @@ describe('the theme as the default variables', () => {
     expect(issuesOf(report, 'contrast')[0]!.message).not.toContain('mode')
   })
 })
+
+describe('properties an instance leaves unset', () => {
+  const components = {
+    'button': { nodes: [el('button', { type: 'button' }, [txt(prop('label'))], { id: 'btn' })] },
+    'figure': { nodes: [el('img', { src: '/media/dog.jpg', alt: prop('alt') }, undefined, { id: 'pic' })] },
+    'icon-link': { nodes: [el('a', { 'href': '/search', 'aria-label': prop('label') }, [el('img', { src: '/media/search.svg', alt: '' })], { id: 'icon' })] },
+    'heading': { nodes: [el('h2', {}, [txt(prop('title'))], { id: 'heading' })] },
+    // A card that passes its own property on: unset on the page, unset two components down.
+    'card': { nodes: [el('article', {}, [use('button', { props: { label: prop('cta') } }, 'card-button')])] }
+  }
+
+  it('checks a property neither set nor defaulted as empty: a label, an alt text, an aria-label, a title', () => {
+    const report = checkPage({ page: inMain(use('button'), use('figure'), use('icon-link'), use('heading')), components })
+    expect(issuesOf(report, 'button-empty')).toMatchObject([{ severity: 'error', nodeId: 'btn' }])
+    expect(issuesOf(report, 'image-alt')).toMatchObject([{ severity: 'error', nodeId: 'pic' }])
+    expect(issuesOf(report, 'link-name')).toMatchObject([{ severity: 'error', nodeId: 'icon' }])
+    expect(issuesOf(report, 'heading-empty')).toMatchObject([{ severity: 'error', nodeId: 'heading' }])
+  })
+
+  it('follows an unset property through a component that passes it on', () => {
+    const report = checkPage({ page: inMain(use('card', {}, 'card-1')), components })
+    expect(issuesOf(report, 'button-empty')).toMatchObject([{ nodeId: 'btn', instances: [{ nodeId: 'card-1' }, { nodeId: 'card-button' }] }])
+  })
+
+  it('passes them when the instance sets them or the component has a default', () => {
+    const label = { label: lit({ en: 'Search' }) }
+    expect(rulesOf(checkPage({ page: inMain(use('button', { props: label }), use('figure', { props: { alt: lit({ en: 'A dog' }) } }), use('icon-link', { props: label }), use('heading', { props: { title: lit({ en: 'Plans' }) } })), components }))).toEqual([])
+    const defaults = { label: { en: 'Go' }, alt: { en: 'A dog' }, title: { en: 'Plans' } }
+    const withDefaults = Object.fromEntries(Object.entries(components).map(([name, component]) => [name, { ...component, entry: { defaults } }]))
+    expect(rulesOf(checkPage({ page: inMain(use('button'), use('figure'), use('icon-link'), use('heading'), use('card')), components: withDefaults }))).toEqual([])
+    // A binding the checker can't know (the entry's field) is still taken to show something.
+    expect(rulesOf(checkPage({ page: inMain(use('button', { props: { label: entry('cta') } })), components }))).toEqual([])
+  })
+})

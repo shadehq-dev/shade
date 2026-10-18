@@ -1,4 +1,4 @@
-import { TREE_ID, validateStyles, type StyleSheet } from '@shadecms/styles'
+import { resolveColor, sheetModes, TREE_ID, validateStyles, type ColorInput, type StyleSheet } from '@shadecms/styles'
 import { LanguageCode, migrateTree, NodeTree, type JsonValue } from '@shadecms/tree'
 import { checkContent } from './content'
 import type { RuleContext } from './context'
@@ -42,6 +42,20 @@ function readPartTree(tree: unknown): { tree: NodeTree } | { problem: string } {
   } catch {
     return { problem: 'It is not plain data' }
   }
+}
+
+/**
+ * One of the page's own colours as the caller gives it: a hex colour, or a colour value of the styles (`{ kind:
+ * 'color', hex }`, `{ kind: 'var', name }`) that comes to a colour in every mode. Anything else is null: a colour the
+ * checker can't resolve would make every contrast unknown, so it is an input error rather than a reason to pass.
+ */
+function readColor(value: unknown, styles: Pick<StyleSheet, 'variables'>): ColorInput | null {
+  let input: ColorInput
+  if (typeof value === 'string') input = value
+  else if (isRecord(value) && value.kind === 'color' && typeof value.hex === 'string') input = { kind: 'color', hex: value.hex }
+  else if (isRecord(value) && value.kind === 'var' && typeof value.name === 'string') input = { kind: 'var', name: value.name }
+  else return null
+  return sheetModes(styles).every(mode => resolveColor(styles, input, mode) !== null) ? input : null
 }
 
 /** Plain JSON, copied, or null when it isn't (a function, a getter that throws, a BigInt). */
@@ -108,7 +122,27 @@ function run(input: CheckInput, reporter: Reporter): void {
       readable = false
     }
   }
-  const colors = isRecord(input.colors) ? plainJson(input.colors) as CheckInput['colors'] : undefined
+  // The page's own colours, each a colour that resolves in every mode.
+  let colors: { text?: ColorInput, background?: ColorInput } | undefined
+  if (input.colors !== undefined) {
+    const raw = isRecord(input.colors) ? plainJson(input.colors) : null
+    colors = {}
+    if (!isRecord(raw)) {
+      reporter.add('input', null, 'The page\'s colours are not { text, background }')
+      readable = false
+    } else {
+      for (const name of ['text', 'background'] as const) {
+        if (raw[name] === undefined) continue
+        const color = readColor(raw[name], styles ?? { variables: [] })
+        if (color === null) {
+          reporter.add('input', null, `The page's ${name} colour is not a hex colour or a colour variable of the styles that resolves in every mode, so contrast can't be computed`)
+          readable = false
+        } else {
+          colors[name] = color
+        }
+      }
+    }
+  }
 
   if (!readable) return
 
@@ -127,8 +161,17 @@ function run(input: CheckInput, reporter: Reporter): void {
       if (typeof treeId !== 'string' || !TREE_ID.test(treeId) || !isRecord(defaults)) {
         reporter.add('component-missing', null, `The component ${quote(name)} in the library has no usable tree id or defaults, so the checker can't read it`)
         entry = { tree: null }
-      } else if (found.tree === undefined) {
-        entry = { treeId, defaults: defaults as Record<string, JsonValue> }
+      } else if (found.code === true || found.tree === undefined || (found.code !== undefined && found.code !== false)) {
+        // A code component only when the library says so (the frontend's registry), and then without a tree: an
+        // entry that lost its tree, or a lookup that gives {}, is refused rather than let through unseen.
+        if (found.code === true && found.tree === undefined) {
+          entry = { treeId, defaults: defaults as Record<string, JsonValue> }
+        } else {
+          reporter.add('component-missing', null, found.code === true
+            ? `The component ${quote(name)} in the library is marked as a code component and has a tree: give it one or the other`
+            : `The component ${quote(name)} in the library has no tree and is not marked as a code component (code: true), so the checker can't see what it renders`)
+          entry = { tree: null }
+        }
       } else {
         const read = readPartTree(found.tree)
         if ('problem' in read) reporter.add('input', { ref: { treeId, nodeId: '', component: name, instances: [] }, order: -1 }, `The component ${quote(name)}'s tree can't be read: ${read.problem}`)

@@ -1,6 +1,6 @@
 import { attributeSpec, isAllowedTag, isEventAttribute, type Expression, type JsonValue, type NodeTree, type TreeNode, type Value } from '@shadecms/tree'
 import { DEFAULT_LIMITS, MAX_RENDERED_DEPTH, type ComponentEntry, type InstanceStep, type NodeLocation } from './model'
-import type { Reporter } from './report'
+import { quote, type Reporter } from './report'
 
 /*
  * The page as it renders, for the rules to read (decision 0065). The checker reaches where Webflow's audit stops:
@@ -16,10 +16,17 @@ import type { Reporter } from './report'
  * part's, or a component's, by its tree id), and the instances on the way. Slot content stays the outer tree's: a
  * page's text in a card's slot is the page's node, though it renders inside the card.
  *
- * The expansion is iterative and bounded: at most `maxRenderedNodes` rendered nodes, `maxComponentDepth` nested
- * instances and `MAX_RENDERED_DEPTH` levels. Past a limit the page is refused (`too-large`), never checked in part,
- * so a component that uses itself or a library built to multiply (ten instances of a component holding ten
- * instances of another…) can't make the check slow or let it pass. Within the limits the rules may recurse.
+ * The expansion is iterative and bounded: at most `maxRenderedNodes` rendered nodes, `WORK_PER_NODE` times as many
+ * steps (every node read is one, also those that render nothing of their own: an instance, a slot, an If whose
+ * condition is known), `maxComponentDepth` nested instances and `MAX_RENDERED_DEPTH` levels. Past a limit the page is
+ * refused (`too-large`), never checked in part, so a component that uses itself or a library built to multiply (ten
+ * instances of a component holding ten instances of another…, down to one that renders nothing) can't make the check
+ * slow or let it pass. Within the limits the rules may recurse.
+ *
+ * Inside an instance, a property it doesn't set and the component has no default for is known to be unset (it
+ * renders nothing), not unknown: a button that shows `props.label` is empty where the label is left out. An
+ * attribute that comes to nothing (null, or an unset property) is left out, as renderers leave it out (B4's contract,
+ * pinned by `fixtures/renderer-contract.json`): an `alt` bound to an unset property is no alt at all.
  */
 
 /** The choice that leads into one branch: an If's `then` or `else`, an Each's `items` (which repeat) or `empty`. */
@@ -53,6 +60,8 @@ export interface RenderedElement extends RenderedBase {
   classes: readonly string[]
   /** Its local styles' keys (decision 0062): its own `[tree id, node id]`, with an instance's on a component's top elements. */
   local: readonly (readonly [string, string])[]
+  /** The events it answers (decision 0061: `click`, `keydown`…), inside a client island. */
+  events: readonly string[]
   children: RenderedNode[]
 }
 
@@ -93,8 +102,11 @@ export interface RenderedPage {
   ids: ReadonlyMap<string, RenderedElement[]>
 }
 
-/** A library component as the expansion reads it: its tree already read and checked, or null when it couldn't be. */
-export type LoadedComponent = Omit<ComponentEntry, 'tree'> & { tree?: NodeTree | null | undefined }
+/**
+ * A library component as the expansion reads it: its tree already read and checked, null when it couldn't be, or
+ * undefined for a code component (one the library marks `code: true`).
+ */
+export type LoadedComponent = Omit<ComponentEntry, 'tree' | 'code'> & { tree?: NodeTree | null | undefined }
 
 /** What the expansion needs: the parts in order, and a way to read a component's checked tree. */
 export interface RenderInput {
@@ -134,16 +146,29 @@ interface Task {
 /** The most bindings followed through properties (`props.a` set to `props.b` set to …). */
 const MAX_HOPS = 32
 
-/** What a binding comes to when it can be known: a literal expression, or `props.<name>` set by the instance. */
+/**
+ * What a binding comes to when it can be known: a literal expression, or `props.<name>` set by the instance (or by an
+ * instance around it, through any number of components). Inside an instance, a property it doesn't set and that has
+ * no default is known to be unset (`undefined`: it renders nothing). Any other binding (an entry's field, a longer
+ * path such as `props.link.href`) is unknown.
+ */
 export function resolveBinding(expression: Expression, scope: Scope | null): Known {
   let current: Expression = expression
   let at = scope
+  // The properties read on the way out, innermost first. Where one is unset, its component's default applies; with
+  // none the value is undefined, and on the way back in the next component with a default for the property it was
+  // given uses that default (a component takes its default for an undefined value).
+  const read: { name: string, defaults: Readonly<Record<string, JsonValue>> }[] = []
   for (let hop = 0; hop < MAX_HOPS; hop++) {
     if (current.type === 'literal') return { known: true, value: current.value }
     if (current.type !== 'path' || current.root !== 'props' || current.keys.length !== 1 || !at?.props) return { known: false }
     const name = current.keys[0]!
+    read.push({ name, defaults: at.defaults })
     const set = at.props.get(name)
-    if (!set) return Object.hasOwn(at.defaults, name) ? { known: true, value: at.defaults[name] } : { known: false }
+    if (!set) {
+      const fallback = read.findLast(entry => Object.hasOwn(entry.defaults, entry.name))
+      return { known: true, value: fallback ? fallback.defaults[fallback.name] : undefined }
+    }
     if (set.value.kind === 'literal') return { known: true, value: set.value.value }
     current = set.value.expression
     at = set.scope
@@ -154,6 +179,15 @@ export function resolveBinding(expression: Expression, scope: Scope | null): Kno
 const resolve = (value: Value<unknown>, scope: Scope): Known => value.kind === 'literal' ? { known: true, value: value.value } : resolveBinding(value.expression, scope)
 
 class TooLarge extends Error {}
+
+/**
+ * The steps the expansion may take per rendered node it allows. Every node it reads is a step, so content that renders
+ * nothing of its own (an instance, a slot, a known If) still costs, and a library built to multiply is refused.
+ */
+export const WORK_PER_NODE = 4
+
+/** Whether a resolved attribute comes to nothing, so the renderer leaves it out. */
+const nothing = (value: Known): boolean => value.known && (value.value === null || value.value === undefined)
 
 /**
  * Expands the parts into the rendered page. Problems that stop part of the expansion (a missing component, one that
@@ -168,6 +202,8 @@ export function renderPage(input: RenderInput, reporter: Reporter): RenderedPage
   const nodes: RenderedNode[] = []
   let order = 0
   let keys = 0
+  let steps = 0
+  const maxSteps = maxNodes * WORK_PER_NODE
 
   const count = () => {
     if (order >= maxNodes) throw new TooLarge(`The rendered page has more than ${maxNodes} nodes, components and every branch counted: split it, or use fewer nested components`)
@@ -201,6 +237,7 @@ export function renderPage(input: RenderInput, reporter: Reporter): RenderedPage
     while (stack.length) {
       const task = stack.pop()!
       const { node, scope, out, parent, choices, root, depth } = task
+      if (++steps > maxSteps) throw new TooLarge(`The page takes more than ${maxSteps} steps to expand, every component, slot and branch counted: split it, or use fewer nested components`)
       if (depth > MAX_RENDERED_DEPTH) throw new TooLarge(`The rendered page is nested more than ${MAX_RENDERED_DEPTH} levels deep, components counted`)
       const ref = location(scope, node.id)
       switch (node.type) {
@@ -214,7 +251,10 @@ export function renderPage(input: RenderInput, reporter: Reporter): RenderedPage
             break
           }
           const attributes = new Map<string, Known>()
-          for (const [name, value] of Object.entries(node.attributes ?? {})) attributes.set(name, resolve(value, scope))
+          for (const [name, value] of Object.entries(node.attributes ?? {})) {
+            const resolved = resolve(value, scope)
+            if (!nothing(resolved)) attributes.set(name, resolved)
+          }
           const element: RenderedElement = {
             kind: 'element',
             tag: node.tag,
@@ -222,6 +262,7 @@ export function renderPage(input: RenderInput, reporter: Reporter): RenderedPage
             attributes,
             classes: [...node.classes ?? [], ...root?.classes ?? []],
             local: [...node.id === '' ? [] : [[scope.owner.treeId, node.id] as const], ...root?.local ?? []],
+            events: (node.events ?? []).map(handler => handler.on),
             children: [],
             ref,
             choices,
@@ -275,6 +316,7 @@ export function renderPage(input: RenderInput, reporter: Reporter): RenderedPage
             attributes: new Map(),
             classes: [],
             local: [],
+            events: [],
             children: [],
             ref,
             choices,
@@ -311,8 +353,16 @@ export function renderPage(input: RenderInput, reporter: Reporter): RenderedPage
           }
           if (scope.chain.length >= maxComponents) throw new TooLarge(`Components are nested more than ${maxComponents} deep here: use fewer components inside components`)
           if (entry.tree === null) break // its tree couldn't be read: reported once, where it was read
+          if (node.variant !== undefined) {
+            // C5 defines what a variant changes (classes, content). Until the library gives the checker a variant's
+            // tree, an instance of one can't be checked, so it is refused rather than checked as the default.
+            reporter.add('component-variant', anchor, `This instance uses the variant ${quote(node.variant)} of "${node.component}", which the checker can't read yet, so it can't check what it renders: use the component's default`)
+            break
+          }
           if (!entry.tree) {
-            out.push({ kind: 'opaque', what: 'code-component', ref, choices, parent, order: count() })
+            const opaque: RenderedOpaque = { kind: 'opaque', what: 'code-component', ref, choices, parent, order: count() }
+            out.push(opaque)
+            reporter.add('code-component-unchecked', opaque, `"${node.component}" is a code component, reviewed in its frontend's repository: the checker can't see into it, so check its headings, names and contrast there`)
             break
           }
           const instances = [...scope.owner.instances, { treeId: scope.owner.treeId, nodeId: node.id, component: node.component }]

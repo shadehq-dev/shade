@@ -1,5 +1,7 @@
+import type { ElementNode, TreeNode } from '@shadecms/tree'
 import { describe, expect, it } from 'vitest'
-import { checkPage, each, el, embed, entry, iff, inMain, issuesOf, lit, prop, rulesOf, slot, txt, use } from './test-helpers'
+import { checkAccessibility } from './check'
+import { checkPage, each, el, embed, entry, iff, inMain, issuesOf, lit, prop, rulesOf, slot, tree, txt, use } from './test-helpers'
 
 const IMAGE = { mediaId: '7d0c8d6e-3f3a-4c55-9a6e-0d6a8f1f2b3c' }
 const img = (attributes: Record<string, unknown> = {}, id?: string) => el('img', { src: IMAGE, ...attributes } as never, undefined, id ? { id } : {})
@@ -182,12 +184,46 @@ describe('what the checker can\'t see into', () => {
     expect(issuesOf(report, 'embed-unchecked')).toMatchObject([{ severity: 'warning', nodeId: 'map' }])
   })
 
-  it('lets a code component through as content it can\'t read', () => {
-    const report = checkPage({
-      page: inMain(el('button', { type: 'button' }, [use('code-icon')])),
-      components: { 'code-icon': { nodes: [], entry: { tree: undefined } } }
-    })
-    // With no tree the entry is a code component: it counts as content, so the button isn't empty.
+  it('lets a code component through as content it can\'t read, with a warning, only when the library marks it', () => {
+    const page = inMain(el('button', { type: 'button' }, [use('code-icon', {}, 'icon-1')]))
+    const report = checkPage({ page, components: { 'code-icon': { nodes: [], entry: { tree: undefined, code: true } } } })
+    // A code component counts as content, so the button isn't empty; it is reviewed in its frontend's repository.
+    expect(report.errors).toEqual([])
+    expect(issuesOf(report, 'code-component-unchecked')).toMatchObject([{ severity: 'warning', nodeId: 'icon-1' }])
+  })
+
+  it('refuses a library entry without a tree that isn\'t marked as a code component, and one that is both', () => {
+    // A record that lost its tree, or a lookup that gives {}, fails closed instead of passing unseen.
+    for (const entry of [{ tree: undefined }, { tree: undefined, code: false }, { tree: undefined, code: 'yes' as never }]) {
+      const report = checkPage({ page: inMain(el('p', {}, [use('card')])), components: { card: { nodes: [], entry } } })
+      expect(issuesOf(report, 'component-missing'), JSON.stringify(entry)).toMatchObject([{ severity: 'error' }])
+    }
+    const lookup = checkAccessibility({ page: { id: 'page-1', tree: tree(use('card')) }, components: () => ({}) })
+    expect(lookup.errors.map(issue => issue.rule)).toEqual(['component-missing'])
+    const both = checkPage({ page: inMain(el('p', {}, [use('card')])), components: { card: { nodes: [txt('Card')], entry: { code: true } } } })
+    expect(issuesOf(both, 'component-missing')[0]!.message).toContain('one or the other')
+  })
+})
+
+describe('what answers a click', () => {
+  const client = (children: TreeNode[]): TreeNode => ({ id: 'island', type: 'island', render: 'client', state: { open: { type: 'boolean', initial: lit(false) } }, children })
+  const onClick = (element: ElementNode, on: 'click' | 'keydown' = 'click'): ElementNode => ({ ...element, events: [{ on, actions: [{ action: 'toggleState', state: 'open' }] }] })
+
+  it('refuses an <a> without an href that answers a click or a key: a keyboard can\'t reach it', () => {
+    for (const on of ['click', 'keydown'] as const) {
+      const report = checkPage(inMain(client([el('p', {}, [onClick(el('a', {}, [txt('Open menu')], { id: 'fake' }), on)])])))
+      expect(issuesOf(report, 'control-keyboard'), on).toMatchObject([{ severity: 'error', nodeId: 'fake' }])
+      expect(issuesOf(report, 'control-keyboard')[0]!.message).toContain('make it a <button>')
+    }
+  })
+
+  it('names such an <a> as a button', () => {
+    const report = checkPage(inMain(client([el('p', {}, [onClick(el('a', {}, [], { id: 'empty' }))])])))
+    expect(rulesOf(report)).toEqual(['button-empty', 'control-keyboard'])
+  })
+
+  it('passes a button and a link with an href that answer a click', () => {
+    const report = checkPage(inMain(client([onClick(el('button', { type: 'button' }, [txt('Open')])), el('p', {}, [onClick(el('a', { href: '/menu' }, [txt('Menu')]))])])))
     expect(rulesOf(report)).toEqual([])
   })
 })

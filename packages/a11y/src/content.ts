@@ -1,4 +1,4 @@
-import { ancestors, descendants, directElements } from './branches'
+import { ancestors, descendants, directElements, MAX_COMPARISONS } from './branches'
 import { show, type RuleContext } from './context'
 import { quote } from './report'
 import type { RenderedElement } from './render'
@@ -7,7 +7,8 @@ import type { Presence } from './branches'
 
 /*
  * Content: images need alt text or are marked decorative; links, buttons and form fields need an accessible name;
- * nothing hidden from screen readers takes focus; videos have captions. Each name is computed per language, as each
+ * what answers a click is a button or a link with an href; nothing hidden from screen readers takes focus; videos
+ * have captions. Each name is computed per language, as each
  * language's page shows it, and through every branch: a link whose only text is in an If is empty when the condition
  * is false.
  *
@@ -81,11 +82,19 @@ const KINDS: Record<Kind, { name: 'link-name' | 'button-name', empty: 'link-empt
   button: { name: 'button-name', empty: 'button-empty', fix: 'Give it text that says what it does, an image inside it alt text, or an aria-label' }
 }
 
+/** Events that make an element a control someone operates (decision 0061's events). */
+const CONTROL_EVENTS = new Set(['click', 'keydown'])
+
+/** An `<a>` without an href that answers a click or a key: it acts as a button, but a keyboard can't reach it. */
+export const isLinkWithoutHref = (element: RenderedElement): boolean =>
+  !element.synthetic && element.tag === 'a' && !element.attributes.has('href') && element.events.some(event => CONTROL_EVENTS.has(event))
+
 /** Whether an element is a link or a button for the naming rules, and what names it besides its content. */
 function kindOf(element: RenderedElement): { kind: Kind, value?: boolean, defaultName?: boolean } | null {
   if (element.synthetic) return null
   switch (element.tag) {
-    case 'a': return element.attributes.has('href') ? { kind: 'link' } : null
+    // An <a> that answers a click without an href acts as a button: named as one (and `control-keyboard` refuses it).
+    case 'a': return element.attributes.has('href') ? { kind: 'link' } : isLinkWithoutHref(element) ? { kind: 'button' } : null
     case 'button':
     case 'summary': return { kind: 'button' }
     case 'input': {
@@ -125,14 +134,27 @@ function checkNames(context: RuleContext): void {
   }
 }
 
+function checkKeyboard(context: RuleContext): void {
+  const { page, reporter } = context
+  for (const element of page.elements) {
+    if (!isLinkWithoutHref(element)) continue
+    reporter.add('control-keyboard', element, 'This <a> answers a click but has no href, so a keyboard can\'t reach it and screen readers don\'t announce it as a control: make it a <button>, or give it an href if it goes somewhere')
+  }
+}
+
 const UNLABELLED_INPUTS = new Set(['hidden', 'submit', 'reset', 'button'])
 
 function checkLabels(context: RuleContext): void {
   const { page, reporter, languages } = context
+  // The labels pointing at each id, at most `MAX_COMPARISONS` per id (a field has one; more than that is a page built
+  // to make this slow, and its duplicate ids are errors anyway).
   const labelsFor = new Map<string, RenderedElement[]>()
   for (const element of page.elements) {
     const target = element.tag === 'label' && !element.synthetic ? literal(element, 'for') : undefined
-    if (target) labelsFor.set(target, [...labelsFor.get(target) ?? [], element])
+    if (!target) continue
+    let list = labelsFor.get(target)
+    if (!list) labelsFor.set(target, list = [])
+    if (list.length < MAX_COMPARISONS) list.push(element)
   }
   for (const field of page.elements) {
     if (field.synthetic || !['input', 'select', 'textarea'].includes(field.tag)) continue
@@ -178,6 +200,7 @@ function checkMedia(context: RuleContext): void {
 export function checkContent(context: RuleContext): void {
   checkImages(context)
   checkNames(context)
+  checkKeyboard(context)
   checkLabels(context)
   checkHiddenFocus(context)
   checkMedia(context)

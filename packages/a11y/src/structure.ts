@@ -1,12 +1,17 @@
+import { placeInside, placementProblem, TOP, type AttributeLiteral, type ElementNode, type Place, type TreeNode, type Value } from '@shadecms/tree'
 import { directElements, earlierTogether, firstNodes, presence, repeated, together } from './branches'
 import { show, type RuleContext } from './context'
 import { quote } from './report'
-import type { RenderedElement } from './render'
+import type { RenderedElement, RenderedNode } from './render'
 import { attributeText, elementName, idList, inLanguage, MAYBE, NO, perLanguage, YES } from './text'
 import type { RuleId } from './rules'
 
 /*
  * The page's structure: what the tree's nesting rules (decision 0060) leave to the checker.
+ * - **Nesting on the rendered page:** the tree's own rules (`placementProblem`, `placeInside`), applied again to the
+ *   page with its components expanded and its slots filled. A page is validated against the component interfaces of
+ *   the day it was saved; when a component changes later (a card that now holds a link, a button component whose
+ *   slot the page filled with a link), only the rendered page shows the link in a link or the heading in a heading;
  * - **What comes first:** a details element's summary, a fieldset's legend and a table's caption must be its first
  *   child, through every branch (an If before the summary that may render something breaks it);
  * - **ids** unique on the rendered page: across the page, its layout, its components (a component with an id used
@@ -23,6 +28,57 @@ const FIRST_CHILD: readonly { parent: string, child: string, rule: RuleId, missi
   { parent: 'fieldset', child: 'legend', rule: 'legend-first', missing: 'fieldset-legend', missingMessage: 'This <fieldset> has no <legend>: add one that names the group of fields' },
   { parent: 'table', child: 'caption', rule: 'caption-first' }
 ]
+
+/** A value the nesting rules read only as there: an attribute the checker can't know. */
+const UNKNOWN_VALUE: Value<AttributeLiteral> = { kind: 'binding', expression: { type: 'path', root: 'entry', keys: ['value'] } }
+
+/** A rendered element as the tree's nesting rules read it: its tag and the attributes it has (no children, no events). */
+function asTreeNode(element: RenderedElement): ElementNode {
+  const attributes: Record<string, Value<AttributeLiteral>> = {}
+  for (const [name, value] of element.attributes) attributes[name] = value.known ? { kind: 'literal', value: value.value as AttributeLiteral } : UNKNOWN_VALUE
+  return { id: element.ref.nodeId || 'main', type: 'element', tag: element.tag, attributes }
+}
+
+const EMBED: TreeNode = { id: 'embed', type: 'embed', html: '' }
+
+function checkNesting(context: RuleContext): void {
+  const { page, reporter } = context
+  const stack: { node: RenderedNode, place: Place }[] = page.nodes.toReversed().map(node => ({ node, place: TOP }))
+  while (stack.length) {
+    const { node, place } = stack.pop()!
+    let inner: readonly RenderedNode[] = []
+    let next = place
+    switch (node.kind) {
+      case 'element': {
+        inner = node.children
+        // An island's wrapper stands where the island does, which the tree checked; what is in it stands in the same place.
+        if (node.synthetic === 'island') break
+        const tree = asTreeNode(node)
+        const problem = placementProblem(place, tree)
+        if (problem && (problem.code === 'nesting' || problem.code === 'interactive')) {
+          reporter.add('nesting', node, `${problem.message}. This shows on the page with its components and slot content in place: change the component or what the page puts in it`)
+        }
+        next = placeInside(place, tree, 'children')
+        break
+      }
+      case 'opaque': {
+        if (node.what !== 'embed') break
+        const problem = placementProblem(place, EMBED)
+        if (problem) reporter.add('nesting', node, `${problem.message}. This shows on the page with its components and slot content in place`)
+        break
+      }
+      case 'if':
+        inner = [...node.then, ...node.else]
+        break
+      case 'each':
+        inner = [...node.items, ...node.empty]
+        break
+      case 'text':
+        break
+    }
+    for (let index = inner.length - 1; index >= 0; index--) stack.push({ node: inner[index]!, place: next })
+  }
+}
 
 function checkFirstChildren(context: RuleContext): void {
   const { page, reporter } = context
@@ -135,6 +191,7 @@ function checkLandmarks(context: RuleContext, layoutGiven: boolean): void {
 }
 
 export function checkStructure(context: RuleContext, options: { layoutGiven: boolean }): void {
+  checkNesting(context)
   checkFirstChildren(context)
   checkIds(context)
   checkReferences(context)

@@ -1,4 +1,4 @@
-import { MAYBE, NO, presence, YES, type Presence } from './branches'
+import { exclusive, MAYBE, NO, presence, YES, type Presence } from './branches'
 import type { Known, RenderedElement, RenderedNode, RenderedPage } from './render'
 
 /*
@@ -99,21 +99,42 @@ export function contentName(list: readonly RenderedNode[], language: Language): 
 
 const names = new WeakMap<readonly RenderedNode[], Map<string, Presence>>()
 
+/** The most ids one `aria-labelledby` is read for (HTML allows a list; a real one names one to three). */
+const MAX_LABELLED_BY = 16
+
+/** How many elements with one id `referenced` looks at before it takes the first. */
+const MAX_TARGETS = 256
+
 /**
- * The accessible name of an element in `language`, as far as the tree shows it: `aria-labelledby` (the elements it
- * names, by their label or content), `aria-label`, its content (when `fromContent`: links, buttons, headings), and
- * `title` last.
+ * The element an id reference finds, as `getElementById` does: the first with that id that can be on the page with
+ * `from` (one in a branch that never shows with it doesn't name it). At most `MAX_TARGETS` are compared, then the
+ * first is taken, so thousands of references to one id stay linear.
+ */
+export function referenced(page: RenderedPage, id: string, from: RenderedElement): RenderedElement | undefined {
+  const targets = page.ids.get(id)
+  if (!targets?.length) return undefined
+  const limit = Math.min(targets.length, MAX_TARGETS)
+  for (let at = 0; at < limit; at++) {
+    const target = targets[at]!
+    if (target === from || !exclusive(from.choices, target.choices)) return target
+  }
+  return targets[0]
+}
+
+/**
+ * The accessible name of an element in `language`, as far as the tree shows it: `aria-labelledby` (the element each
+ * id finds, by its label or content), `aria-label`, its content (when `fromContent`: links, buttons, headings), and
+ * `title` last. It stops at the first that gives a name in every branch.
  */
 export function elementName(element: RenderedElement, page: RenderedPage, language: Language, fromContent: boolean): Presence {
   let best: Presence = NO
-  const labelledBy = idList(element, 'aria-labelledby')
-  for (const id of labelledBy) {
-    for (const target of page.ids.get(id) ?? []) {
-      const name = hasText(target, 'aria-label', language) ? YES : contentName(target.children, language)
-      if (name > best) best = name
-    }
+  for (const id of idList(element, 'aria-labelledby').slice(0, MAX_LABELLED_BY)) {
+    const target = referenced(page, id, element)
+    if (!target) continue
+    const name = hasText(target, 'aria-label', language) ? YES : contentName(target.children, language)
+    if (name === YES) return YES
+    if (name > best) best = name
   }
-  if (best === YES) return YES
   if (hasText(element, 'aria-label', language)) return YES
   if (fromContent) {
     const name = contentName(element.children, language)
@@ -126,7 +147,7 @@ export function elementName(element: RenderedElement, page: RenderedPage, langua
 
 /** Whether an element has no content at all: no children, or only texts known to be blank in every language. */
 export function isEmpty(list: readonly RenderedNode[]): boolean {
-  return list.every(node => node.kind === 'text' && node.value.known && (node.value.value === null || textIsBlankEverywhere(node.value.value)))
+  return list.every(node => node.kind === 'text' && node.value.known && (node.value.value === null || node.value.value === undefined || textIsBlankEverywhere(node.value.value)))
 }
 
 function textIsBlankEverywhere(value: unknown): boolean {

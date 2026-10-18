@@ -11,12 +11,11 @@ import {
   sheetModes,
   WCAG_MINIMUMS,
   type ColorInput,
-  type Declarations,
   type Mode,
-  type PlacedRule,
   type Rgba,
   type State,
   type StyleContext,
+  type StyleRule,
   type StyleSheet,
   type StyleValue
 } from '@shadecms/styles'
@@ -24,29 +23,40 @@ import { ancestors, knownBlank } from './branches'
 import { isFocusable, isSet } from './content'
 import { show, type RuleContext } from './context'
 import { quote } from './report'
-import type { RenderedElement } from './render'
+import type { RenderedElement, RenderedText } from './render'
 import { literal, textIn } from './text'
 
 /*
  * What the styles (decision 0062) decide about accessibility: the contrast of every text against its background, and
  * a visible focus style on every interactive element.
  *
- * **Contrast** (WCAG 1.4.3, AA): for each text on the rendered page, its colour and background are computed the way
- * the browser would, from the classes and local styles of the elements around it, through the same cascade
- * (`cascadeOrder`, `ruleApplies`) the compiler writes: the colour is inherited, the background is the first opaque
- * one going up, with see-through ones composited over it and the page's background below them all. It is computed:
+ * **Contrast** (WCAG 1.4.3, AA): for each text on the rendered page (and the text an input button or a filled-in
+ * field shows), its colour and background are computed the way the browser would, from the classes and local styles
+ * of the elements around it, through the same cascade (`cascadeOrder`, `ruleApplies`) the compiler writes: the colour
+ * is inherited (`currentcolor` as a background is the text's own colour), the background is the first opaque one
+ * going up, with see-through ones composited over it and the page's background below them all. It is computed:
  * - in **every mode** the styles have (light and dark), resolving variables per mode with `@shadecms/styles`' contrast
  *   helpers;
- * - at the base, at **every breakpoint** and under every container query;
+ * - at the base, at **every breakpoint** and under every container query that can hold there (a container of its
+ *   class around the element);
  * - **on hover** (of the text and everything around it) and **on keyboard focus** of each focusable element around it,
  *   where their styles change something.
+ * A **gradient** is read as its colours: its stops and points between them (`GRADIENT_STEPS` per pair), each
+ * composited over what is below, and the worst counts. Text over a **background image** is checked against the
+ * colour below the image (what shows while it loads, or when it doesn't), which must pass like any other, and a
+ * warning says to check the image itself by hand. A colour the checker can't resolve is an error: it fails closed.
  * Large text (24px, or 18.66px bold; WCAG's definition) needs 3:1, other text 4.5:1. A font size the checker can't
  * turn into pixels (a viewport unit) counts as normal text, the stricter case, and a fluid size counts as its smallest.
- * Text over a background image can't be computed: a warning says so. Disabled controls are exempt, as WCAG has it.
+ * Disabled controls are exempt, as WCAG has it. Texts that share their nearest element share its result, so the cost
+ * is per element, not per text.
  *
- * **Focus** (WCAG 2.4.7): an interactive element whose styles change on hover must change visibly on focus too (the
- * editor plan's rule: a designer who styles hover should style focus), and no style may take the focus outline away
- * (`outline-style: none`, `outline-width: 0`) without a focus style that shows something else.
+ * **Focus** (WCAG 2.4.7): an interactive element whose styles change on hover, or that holds something whose styles
+ * change on hover (a card link with a title that changes colour), must change visibly on focus too (the editor plan's
+ * rule: a designer who styles hover should style focus), and no style may take the focus outline away (`outline-style:
+ * none`, an `outline-width` of 0, a transparent `outline-color`) without a focus style that shows something else.
+ * A focus style counts only for what it changes and shows, compared with the same element without focus, in every
+ * mode and under every condition: a transparent outline, a colour set to the one it already has, a border without a
+ * style, or a shadow with no colour show nothing.
  */
 
 /** A breakpoint, a container query or the base: the conditions styles are computed under. */
@@ -54,6 +64,8 @@ interface Condition {
   context: StyleContext
   breakpoint?: string
   container?: string
+  /** For a container query: its container's class. */
+  containerClass?: string
   /** For messages: ` at the Tablet breakpoint`. */
   where: string
 }
@@ -64,56 +76,130 @@ const UA_BOLD = new Set(['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'b', 'strong', 'th'
 const ROOT_PX = 16
 
 const isKeyword = (value: StyleValue | undefined, ...keywords: string[]): boolean => value?.kind === 'keyword' && keywords.includes(value.value)
+const GLOBAL = ['inherit', 'initial', 'unset']
 const INHERITING = ['inherit', 'unset', 'currentcolor']
+
+interface IndexedRule {
+  rule: StyleRule
+  /** Its place in the cascade. */
+  at: number
+}
 
 /** The rules, declarations and conditions of one sheet, read for many elements. */
 export class StyleIndex {
-  readonly placed: PlacedRule[]
   readonly conditions: Condition[]
   readonly modes: Mode[]
-  private readonly rules = new WeakMap<RenderedElement, PlacedRule[]>()
+  /** The rules of each class and each local style (by `treeId nodeId`), in cascade order. */
+  private readonly byClass = new Map<string, IndexedRule[]>()
+  private readonly byLocal = new Map<string, IndexedRule[]>()
+  private readonly containerClasses = new Set<string>()
+  private readonly rules = new WeakMap<RenderedElement, IndexedRule[]>()
   private readonly computed = new WeakMap<RenderedElement, Map<string, ReadonlyMap<string, StyleValue>>>()
+  private readonly above = new WeakMap<RenderedElement, ReadonlySet<string>>()
+  private readonly applying = new WeakMap<StyleRule, Map<string, boolean>>()
 
   constructor(readonly styles: StyleSheet) {
-    this.placed = cascadeOrder(styles)
+    cascadeOrder(styles).forEach(({ source, rule }, at) => {
+      if (rule.pseudo !== undefined) return
+      const [map, key] = source.kind === 'class' ? [this.byClass, source.id] : [this.byLocal, localKey(source.treeId, source.nodeId)]
+      let list = map.get(key)
+      if (!list) map.set(key, list = [])
+      list.push({ rule, at })
+    })
     this.modes = sheetModes(styles)
+    for (const query of styles.containers ?? []) this.containerClasses.add(query.container)
     this.conditions = [
       { context: {}, where: '' },
       ...breakpointsInOrder(styles).map(breakpoint => ({ context: { breakpoint: breakpoint.id }, breakpoint: breakpoint.id, where: ` at the ${breakpoint.label ?? breakpoint.id} breakpoint` })),
-      ...(styles.containers ?? []).map(query => ({ context: { containers: [query.id] }, container: query.id, where: ` under the container query ${query.label ?? query.id}` }))
+      ...(styles.containers ?? []).map(query => ({ context: { containers: [query.id] }, container: query.id, containerClass: query.container, where: ` under the container query ${query.label ?? query.id}` }))
     ]
   }
 
-  /** The rules of an element's classes and local styles, on the element itself (not its pseudo-elements). */
-  rulesOf(element: RenderedElement): PlacedRule[] {
+  /** The rules of an element's classes and local styles, on the element itself (not its pseudo-elements), in cascade order. */
+  rulesOf(element: RenderedElement): readonly IndexedRule[] {
     let found = this.rules.get(element)
     if (!found) {
-      const classes = new Set(element.classes)
-      found = this.placed.filter(({ source, rule }) => rule.pseudo === undefined && (source.kind === 'class'
-        ? classes.has(source.id)
-        : element.local.some(([treeId, nodeId]) => treeId === source.treeId && nodeId === source.nodeId)))
+      const lists = [
+        ...[...new Set(element.classes)].map(id => this.byClass.get(id)),
+        ...element.local.map(([treeId, nodeId]) => this.byLocal.get(localKey(treeId, nodeId)))
+      ].filter((list): list is IndexedRule[] => list !== undefined)
+      found = lists.length === 1 ? lists[0]! : lists.flat().sort((a, b) => a.at - b.at)
       this.rules.set(element, found)
     }
     return found
   }
 
+  /** The container classes on the elements around one (not on itself): the containers its container queries can ask. */
+  containersAbove(element: RenderedElement): ReadonlySet<string> {
+    let found = this.above.get(element)
+    if (!found) {
+      const parent = element.parent
+      if (!parent) {
+        found = EMPTY
+      } else {
+        const own = parent.classes.filter(id => this.containerClasses.has(id))
+        const outer = this.containersAbove(parent)
+        found = own.length ? new Set([...outer, ...own]) : outer
+      }
+      this.above.set(element, found)
+    }
+    return found
+  }
+
+  /** Whether a condition can hold for an element: a container query only inside a container of its class. */
+  holds(element: RenderedElement, condition: number): boolean {
+    const containerClass = this.conditions[condition]!.containerClass
+    return containerClass === undefined || this.containersAbove(element).has(containerClass)
+  }
+
   /** The winning declarations of an element under a condition, with these states holding. */
-  declarations(element: RenderedElement, condition: Condition, states: readonly State[]): ReadonlyMap<string, StyleValue> {
-    const key = `${condition.breakpoint ?? ''}|${condition.container ?? ''}|${states.join(',')}`
+  declarations(element: RenderedElement, condition: number, states: readonly State[]): ReadonlyMap<string, StyleValue> {
+    const at = this.holds(element, condition) ? condition : 0
+    const key = `${at}|${states.join(',')}`
     let byKey = this.computed.get(element)
     if (!byKey) this.computed.set(element, byKey = new Map())
     const known = byKey.get(key)
     if (known) return known
     const out = new Map<string, StyleValue>()
-    const context: StyleContext = { ...condition.context, states }
     for (const { rule } of this.rulesOf(element)) {
-      if (!ruleApplies(this.styles, rule, context)) continue
+      if (!this.applies(rule, at, states, key)) continue
       for (const [property, value] of Object.entries(rule.declarations)) out.set(property, value)
     }
     byKey.set(key, out)
     return out
   }
+
+  /** `ruleApplies`, remembered per rule, condition and states: elements share their classes' rules. */
+  private applies(rule: StyleRule, condition: number, states: readonly State[], key = `${condition}|${states.join(',')}`): boolean {
+    let byKey = this.applying.get(rule)
+    if (!byKey) this.applying.set(rule, byKey = new Map())
+    let known = byKey.get(key)
+    if (known === undefined) byKey.set(key, known = ruleApplies(this.styles, rule, { ...this.conditions[condition]!.context, states }))
+    return known
+  }
+
+  /** Whether an element has a hover rule that sets something, under a condition (or under any, when null). */
+  hovers(element: RenderedElement, condition: number | null): boolean {
+    const at = condition === null ? null : this.holds(element, condition) ? condition : 0
+    return this.rulesOf(element).some(({ rule }) => rule.state === 'hover' && Object.keys(rule.declarations).length > 0
+      && (at === null || this.applies(rule, at, HOVERED)))
+  }
+
+  /** The first condition (that can hold for `element`) and mode for which `test` is true, or null. */
+  find(element: RenderedElement, test: (condition: number, modeAt: number, mode: Mode) => boolean): { condition: Condition, mode: Mode } | null {
+    for (let condition = 0; condition < this.conditions.length; condition++) {
+      if (condition > 0 && !this.holds(element, condition)) continue
+      for (let modeAt = 0; modeAt < this.modes.length; modeAt++) {
+        if (test(condition, modeAt, this.modes[modeAt]!)) return { condition: this.conditions[condition]!, mode: this.modes[modeAt]! }
+      }
+    }
+    return null
+  }
 }
+
+const EMPTY: ReadonlySet<string> = new Set()
+const HOVERED: readonly State[] = ['hover']
+const localKey = (treeId: string, nodeId: string) => `${treeId}\u0000${nodeId}`
 
 /** The page's own colours: the options', else the theme's variables, else black on white. */
 function pageColors(styles: StyleSheet, colors: { text?: ColorInput | undefined, background?: ColorInput | undefined } | undefined) {
@@ -126,9 +212,12 @@ function pageColors(styles: StyleSheet, colors: { text?: ColorInput | undefined,
 
 const WHITE: Rgba = { r: 255, g: 255, b: 255, a: 1 }
 
+/** A value through its variables in `mode`, or null when it can't be resolved. */
+const resolved = (styles: StyleSheet, value: StyleValue, mode: Mode): StyleValue | null => value.kind === 'var' ? resolveValue(styles, value, mode).value : value
+
 /** A length in pixels, given the parent's font size; null when it can't be known (a viewport unit, a keyword). */
 function toPx(styles: StyleSheet, input: StyleValue, parent: number, mode: Mode): number | null {
-  const value = input.kind === 'var' ? resolveValue(styles, input, mode).value : input
+  const value = resolved(styles, input, mode)
   if (!value) return null
   switch (value.kind) {
     case 'length':
@@ -148,29 +237,55 @@ function toPx(styles: StyleSheet, input: StyleValue, parent: number, mode: Mode)
   }
 }
 
-/** A background layer: an element's background colour (or image), and the layers of the elements around it. */
-interface Layer {
-  value: StyleValue | 'image'
-  next: Layer | null
+/**
+ * A colour value in `mode`: `currentcolor` (directly or through a variable) is `current`; null when it can't be
+ * resolved.
+ */
+function colorIn(styles: StyleSheet, value: ColorInput, mode: Mode, current: Rgba | null): Rgba | null {
+  if (typeof value !== 'string') {
+    const at = resolved(styles, value, mode)
+    if (at && isKeyword(at, 'currentcolor')) return current
+  }
+  return resolveColor(styles, value, mode)
 }
 
-/**
- * What an element passes on to the text inside it, under one condition and set of states: the colour set nearest
- * above it, the font size and boldness per mode (null: a size that can't be turned into pixels), its background
- * layers with those around it, and whether it is hidden or exempt (a disabled control).
- */
+/** Points read between two gradient stops, besides the stops: the worst colour may lie between them. */
+export const GRADIENT_STEPS = 8
+/** The most background colours kept for one element (gradients over gradients multiply them); past it, unresolved. */
+const MAX_BACKGROUNDS = 256
+
+const mix = (a: Rgba, b: Rgba, t: number): Rgba => ({ r: a.r + (b.r - a.r) * t, g: a.g + (b.g - a.g) * t, b: a.b + (b.b - a.b) * t, a: a.a + (b.a - a.a) * t })
+
+/** The colours a gradient shows: its stops, and `GRADIENT_STEPS - 1` points between each pair. */
+function gradientColors(stops: readonly Rgba[]): Rgba[] {
+  if (stops.length < 2) return [...stops]
+  const out: Rgba[] = [stops[0]!]
+  for (let at = 1; at < stops.length; at++) {
+    for (let step = 1; step <= GRADIENT_STEPS; step++) out.push(mix(stops[at - 1]!, stops[at]!, step / GRADIENT_STEPS))
+  }
+  return out
+}
+
+/** What one element is in one mode: its text colour, the opaque colours behind it, its font size and weight. */
+interface InMode {
+  /** Null: it can't be resolved. */
+  color: Rgba | null
+  /** The opaque colours that may be behind its text (one, or a gradient's), or null when they can't be resolved. */
+  background: readonly Rgba[] | null
+  /** Whether a background image stands behind it, over `background` (its colour below the image). */
+  image: boolean
+  /** Null: a size that can't be turned into pixels. */
+  size: number | null
+  bold: boolean
+}
+
+/** What an element passes on to the text inside it, under one condition and set of states. */
 interface Computed {
-  color: ColorInput
-  size: readonly (number | null)[]
-  bold: readonly boolean[]
-  background: Layer | null
+  modes: readonly InMode[]
   hidden: boolean
   invisible: boolean
   exempt: boolean
 }
-
-/** At most this many background layers are read for one text; past them its contrast can't be known. */
-const MAX_LAYERS = 64
 
 interface Variant {
   /** For the cache: none, hover, or focus on one element (by its place in document order). */
@@ -182,9 +297,23 @@ interface Variant {
 const NONE: Variant = { key: '', states: () => [] }
 const HOVER: Variant = { key: 'hover', state: 'hover', states: () => ['hover'] }
 const FOCUS: readonly State[] = ['focus', 'focus-visible']
+const focusOn = (target: RenderedElement): Variant => ({ key: `focus:${target.order}`, state: 'focus-visible', states: other => other === target ? FOCUS : [] })
 
 /** Disabled controls are exempt from contrast (WCAG: inactive user interface components). */
 const DISABLES = new Set(['button', 'input', 'select', 'textarea', 'fieldset', 'optgroup', 'option'])
+
+/** Dedupes colours (gradients and see-through layers repeat them), or null past `MAX_BACKGROUNDS`. */
+function distinct(colors: readonly Rgba[]): Rgba[] | null {
+  const seen = new Map<string, Rgba>()
+  for (const color of colors) {
+    seen.set(`${Math.round(color.r)},${Math.round(color.g)},${Math.round(color.b)},${Math.round(color.a * 255)}`, color)
+    if (seen.size > MAX_BACKGROUNDS) return null
+  }
+  return [...seen.values()]
+}
+
+/** `top` painted over each of `below`. */
+const over = (top: Rgba, below: readonly Rgba[]): Rgba[] => top.a >= 1 ? [top] : top.a === 0 ? [...below] : below.map(color => composite(top, color))
 
 /**
  * The computed styles of the rendered page, inherited from the page down: each element is computed once per
@@ -193,14 +322,31 @@ const DISABLES = new Set(['button', 'input', 'select', 'textarea', 'fieldset', '
  */
 class Inheritance {
   private readonly cache = new WeakMap<RenderedElement, Map<string, Computed>>()
-  private readonly root: Computed
+  readonly root: Computed
 
-  constructor(private readonly index: StyleIndex, colors: { text: ColorInput }) {
-    this.root = { color: colors.text, size: index.modes.map(() => ROOT_PX), bold: index.modes.map(() => false), background: null, hidden: false, invisible: false, exempt: false }
+  constructor(private readonly index: StyleIndex, colors: { text: ColorInput, background: ColorInput }) {
+    const { styles, modes } = index
+    this.root = {
+      modes: modes.map((mode) => {
+        const base = resolveColor(styles, colors.background, mode)
+        return {
+          color: resolveColor(styles, colors.text, mode),
+          background: base ? [base.a < 1 ? composite(base, WHITE) : base] : null,
+          image: false,
+          size: ROOT_PX,
+          bold: false
+        }
+      }),
+      hidden: false,
+      invisible: false,
+      exempt: false
+    }
   }
 
   of(element: RenderedElement | null, condition: number, variant: Variant): Computed {
     if (!element) return this.root
+    // A container query that can't hold here: the element is as at the base (so is everything around it).
+    if (!this.index.holds(element, condition)) return this.of(element, 0, variant)
     const key = `${condition}|${variant.key}`
     let byKey = this.cache.get(element)
     if (!byKey) this.cache.set(element, byKey = new Map())
@@ -208,7 +354,7 @@ class Inheritance {
     if (known) return known
     const parent = this.of(element.parent, condition, variant)
     const { styles, modes } = this.index
-    const own = this.index.declarations(element, this.index.conditions[condition]!, variant.states(element))
+    const own = this.index.declarations(element, condition, variant.states(element))
 
     const color = own.get('color')
     const size = own.get('font-size')
@@ -218,21 +364,41 @@ class Inheritance {
     const visibility = own.get('visibility')
     const ua = Object.hasOwn(UA_SIZES, element.tag) ? UA_SIZES[element.tag]! : null
     const computed: Computed = {
-      color: !color || isKeyword(color, ...INHERITING) ? parent.color : isKeyword(color, 'initial') ? '#000000' : color,
-      size: modes.map((mode, at) => {
-        const above = parent.size[at]!
-        if (above === null) return null
-        if (size) return toPx(styles, size, above, mode)
-        return ua === null ? above : above * ua
+      modes: modes.map((mode, at): InMode => {
+        const above = parent.modes[at]!
+        const ink = !color || isKeyword(color, ...INHERITING) ? above.color : isKeyword(color, 'initial') ? { r: 0, g: 0, b: 0, a: 1 } : colorIn(styles, color, mode, above.color)
+        // The background: its colour (`currentcolor`: the text's own), then its image or gradient over it.
+        let behind = above.background
+        let covered = above.image
+        if (background && !isKeyword(background, ...GLOBAL)) {
+          const fill = colorIn(styles, background, mode, ink)
+          behind = fill && behind ? over(fill, behind) : null
+          if (fill && fill.a >= 1) covered = false
+        }
+        if (image && !isKeyword(image, 'none', ...GLOBAL)) {
+          const value = resolved(styles, image, mode)
+          if (value?.kind === 'gradient') {
+            const stops = value.stops.map(stop => colorIn(styles, stop.color, mode, ink))
+            if (stops.some(stop => stop === null) || !behind) {
+              behind = null
+            } else {
+              const below = behind
+              behind = distinct(gradientColors(stops as Rgba[]).flatMap(top => over(top, below)))
+              if ((stops as Rgba[]).every(stop => stop.a >= 1)) covered = false
+            }
+          } else if (value?.kind === 'image') {
+            covered = true
+          } else {
+            behind = null
+          }
+        }
+        const sizeValue = above.size === null ? null : size ? toPx(styles, size, above.size, mode) : ua === null ? above.size : above.size * ua
+        const weightValue = weight ? resolved(styles, weight, mode) : null
+        const bold = weightValue && !isKeyword(weightValue, 'inherit', 'unset')
+          ? weightValue.kind === 'number' ? weightValue.value >= 700 : isKeyword(weightValue, 'bold', 'bolder')
+          : UA_BOLD.has(element.tag) || above.bold
+        return { color: ink, background: behind, image: covered, size: sizeValue, bold }
       }),
-      bold: modes.map((mode, at) => {
-        const value = weight?.kind === 'var' ? resolveValue(styles, weight, mode).value : weight
-        if (value && !isKeyword(value, 'inherit', 'unset')) return value.kind === 'number' ? value.value >= 700 : isKeyword(value, 'bold', 'bolder')
-        return UA_BOLD.has(element.tag) || parent.bold[at]!
-      }),
-      background: image && !isKeyword(image, 'none', 'initial', 'unset', 'inherit')
-        ? { value: 'image', next: parent.background }
-        : background && !isKeyword(background, 'inherit', 'initial', 'unset') ? { value: background, next: parent.background } : parent.background,
       hidden: parent.hidden || isKeyword(own.get('display'), 'none'),
       invisible: visibility && !isKeyword(visibility, 'inherit', 'unset') ? isKeyword(visibility, 'hidden', 'collapse') : parent.invisible,
       exempt: parent.exempt || element.tag === 'option' || (DISABLES.has(element.tag) && isSet(element, 'disabled'))
@@ -242,82 +408,123 @@ class Inheritance {
   }
 }
 
-/** The background behind a text: its layers composited down to the page; `image` or null when it can't be known. */
-function backgroundOf(styles: StyleSheet, layer: Layer | null, page: ColorInput, mode: Mode): Rgba | 'image' | null {
-  const layers: Rgba[] = []
-  let read = 0
-  for (let at = layer; at; at = at.next) {
-    if (at.value === 'image') return 'image'
-    if (++read > MAX_LAYERS) return null
-    const resolved = resolveColor(styles, at.value, mode)
-    if (!resolved) return null
-    if (resolved.a === 0) continue
-    layers.push(resolved)
-    if (resolved.a >= 1) break
+/** Input types that show their value as text: buttons, and fields when they are filled in. */
+const BUTTON_INPUTS = new Set(['submit', 'reset', 'button'])
+const TEXT_INPUTS = new Set(['text', 'email', 'search', 'tel', 'url', 'number', 'password'])
+
+/** What a text holder shows, for the message; null when nothing (blank), undefined when it can't be known. */
+function shownBy(holder: RenderedText | RenderedElement, context: RuleContext): string | null | undefined {
+  const language = context.languages[0]!
+  if (holder.kind === 'text') {
+    if (knownBlank(holder)) return null
+    return textIn(holder.value, language) ?? undefined
   }
-  const base = resolveColor(styles, page, mode)
-  if (!base) return null
-  let result = base.a < 1 ? composite(base, WHITE) : base
-  for (const top of layers.reverse()) result = composite(top, result)
-  return result
+  const type = literal(holder, 'type') ?? 'text'
+  const value = holder.attributes.get('value')
+  if (!value) return BUTTON_INPUTS.has(type) && type !== 'button' ? (type === 'submit' ? 'Submit' : 'Reset') : null
+  const text = textIn(value, language)
+  return text === null ? undefined : text.trim() ? text : null
 }
 
-function checkContrast(context: RuleContext, index: StyleIndex, colors: { text: ColorInput, background: ColorInput }): void {
-  const { page, reporter, languages } = context
-  const { styles, modes } = index
-  const inheritance = new Inheritance(index, colors)
-  const hovers = (element: RenderedElement) => index.rulesOf(element).some(({ rule }) => rule.state === 'hover')
-  // Keyboard focus on one focusable element whose styles change on focus: its own variant.
-  const focusVariants = new Map<RenderedElement, Variant | null>()
-  const focusOf = (element: RenderedElement): Variant | null => {
-    if (focusVariants.has(element)) return focusVariants.get(element)!
-    const changes = isFocusable(element) && index.rulesOf(element).some(({ rule }) => rule.state === 'focus' || rule.state === 'focus-visible')
-    const variant: Variant | null = changes ? { key: `focus:${element.order}`, state: 'focus-visible', states: other => other === element ? FOCUS : [] } : null
-    focusVariants.set(element, variant)
-    return variant
+/** The inputs whose value shows as text: input buttons, and text fields with a value. */
+function textInputs(context: RuleContext): RenderedElement[] {
+  return context.page.elements.filter((element) => {
+    if (element.synthetic || element.tag !== 'input') return false
+    const type = literal(element, 'type') ?? 'text'
+    return BUTTON_INPUTS.has(type) || (TEXT_INPUTS.has(type) && element.attributes.has('value'))
+  })
+}
+
+interface Worst {
+  ratio: number
+  required: number
+  condition: Condition
+  variant: Variant
+  large: boolean
+  image: boolean
+}
+
+/** The contrast found for the texts of one element: the worst per mode, and whether some can't be computed. */
+interface Verdict {
+  worst: Map<Mode, Worst>
+  image: boolean
+  unresolved: boolean
+}
+
+function checkContrast(context: RuleContext, index: StyleIndex, inheritance: Inheritance, focusable: (element: RenderedElement) => Variant | null): void {
+  const { page, reporter } = context
+  const { modes } = index
+  // Whether an element or one around it has a hover rule, and the focus variants of the focusable elements around it.
+  const hoverAround = new WeakMap<RenderedElement, boolean>()
+  const hovered = (element: RenderedElement | null): boolean => {
+    if (!element) return false
+    let known = hoverAround.get(element)
+    if (known === undefined) hoverAround.set(element, known = index.hovers(element, null) || hovered(element.parent))
+    return known
+  }
+  const focusAround = new WeakMap<RenderedElement, readonly Variant[]>()
+  const focuses = (element: RenderedElement | null): readonly Variant[] => {
+    if (!element) return []
+    let known = focusAround.get(element)
+    if (!known) {
+      const own = focusable(element)
+      const outer = focuses(element.parent)
+      known = own ? [own, ...outer] : outer
+      focusAround.set(element, known)
+    }
+    return known
   }
 
-  for (const text of page.texts) {
-    if (knownBlank(text)) continue
-    if (inheritance.of(text.parent, 0, NONE).exempt) continue
-    const chain = ancestors(text)
-    const variants: Variant[] = [NONE, ...chain.some(hovers) ? [HOVER] : [], ...chain.map(focusOf).filter((variant): variant is Variant => variant !== null)]
+  const verdicts = new Map<RenderedElement | null, Verdict | null>()
+  const verdictOf = (element: RenderedElement | null): Verdict | null => {
+    if (verdicts.has(element)) return verdicts.get(element)!
+    let verdict: Verdict | null = null
+    if (!inheritance.of(element, 0, NONE).exempt) {
+      verdict = { worst: new Map(), image: false, unresolved: false }
+      const variants: Variant[] = [NONE, ...hovered(element) ? [HOVER] : [], ...focuses(element)]
+      index.conditions.forEach((condition, conditionAt) => {
+        // A container query that can't hold here is the base, already read; at the page's top only the base is.
+        if (conditionAt > 0 && (!element || !index.holds(element, conditionAt))) return
+        for (const variant of variants) {
+          const computed = inheritance.of(element, conditionAt, variant)
+          if (computed.hidden || computed.invisible) continue
+          modes.forEach((mode, modeAt) => {
+            const style = computed.modes[modeAt]!
+            if (!style.color || !style.background) {
+              verdict!.unresolved = true
+              return
+            }
+            if (style.image) verdict!.image = true
+            const large = style.size !== null && isLargeText(style.size, style.bold)
+            const required = large ? WCAG_MINIMUMS.AA.largeText : WCAG_MINIMUMS.AA.text
+            let ratio = Infinity
+            for (const background of style.background) ratio = Math.min(ratio, contrastRatio(style.color, background))
+            if (ratio >= required) return
+            const known = verdict!.worst.get(mode)
+            if (!known || ratio / required < known.ratio / known.required) verdict!.worst.set(mode, { ratio, required, condition, variant, large, image: style.image })
+          })
+        }
+      })
+    }
+    verdicts.set(element, verdict)
+    return verdict
+  }
 
-    const worst = new Map<Mode, { ratio: number, required: number, condition: Condition, variant: Variant, large: boolean }>()
-    let unknown: 'image' | 'color' | null = null
-    index.conditions.forEach((condition, conditionAt) => {
-      for (const variant of variants) {
-        const computed = inheritance.of(text.parent, conditionAt, variant)
-        if (computed.hidden || computed.invisible) continue
-        modes.forEach((mode, modeAt) => {
-          const background = backgroundOf(styles, computed.background, colors.background, mode)
-          const foreground = resolveColor(styles, computed.color, mode)
-          if (background === 'image') {
-            unknown = 'image'
-            return
-          }
-          if (!background || !foreground) {
-            unknown ??= 'color'
-            return
-          }
-          const size = computed.size[modeAt]
-          const large = typeof size === 'number' && isLargeText(size, computed.bold[modeAt])
-          const required = large ? WCAG_MINIMUMS.AA.largeText : WCAG_MINIMUMS.AA.text
-          const ratio = contrastRatio(foreground, background)
-          if (ratio >= required) return
-          const known = worst.get(mode)
-          if (!known || ratio / required < known.ratio / known.required) worst.set(mode, { ratio, required, condition, variant, large })
-        })
-      }
-    })
-
-    const shown = textIn(text.value, languages[0]!)
-    const what = shown?.trim() ? `The text ${quote(shown)}` : 'This text'
-    for (const [mode, found] of worst) {
+  const holders: (RenderedText | RenderedElement)[] = [...page.texts, ...textInputs(context)].sort((a, b) => a.order - b.order)
+  for (const holder of holders) {
+    const shown = shownBy(holder, context)
+    if (shown === null) continue
+    const verdict = verdictOf(holder.kind === 'text' ? holder.parent : holder)
+    if (!verdict) continue
+    const what = holder.kind === 'element'
+      ? `The text${shown?.trim() ? ` ${quote(shown)}` : ''} of this <input type="${literal(holder, 'type') ?? 'text'}">`
+      : shown?.trim() ? `The text ${quote(shown)}` : 'This text'
+    for (const [mode, found] of verdict.worst) {
       const ratio = Math.floor(found.ratio * 100) / 100
       const inMode = modes.length > 1 ? ` in ${mode} mode` : ''
       const state = found.variant.state === 'hover' ? ' on hover' : found.variant.state === 'focus-visible' ? ' on keyboard focus' : ''
-      reporter.add('contrast', text, `${what} has a contrast of ${ratio}:1 with its background${inMode}${found.condition.where}${state}, below the ${found.required}:1 ${found.large ? 'large text' : 'text'} needs: make the text or its background darker or lighter`, {
+      const below = found.image ? ' (the colour below its background image, which shows while the image loads or when it doesn\'t)' : ''
+      reporter.add('contrast', holder, `${what} has a contrast of ${ratio}:1 with its background${below}${inMode}${found.condition.where}${state}, below the ${found.required}:1 ${found.large ? 'large text' : 'text'} needs: make the text or its background darker or lighter`, {
         mode,
         ratio,
         required: found.required,
@@ -326,61 +533,177 @@ function checkContrast(context: RuleContext, index: StyleIndex, colors: { text: 
         ...(found.variant.state ? { state: found.variant.state } : {})
       })
     }
-    if (unknown === 'image' && !worst.size) {
-      reporter.add('contrast-unknown', text, `${what} stands on a background image, so its contrast can't be computed: check it by hand in every mode, or give the text a background colour`)
-    } else if (unknown === 'color' && !worst.size) {
-      reporter.add('contrast-unknown', text, `${what} has a colour or background the checker can't resolve (a missing variable, or currentcolor as a background), so its contrast can't be computed`)
+    if (verdict.unresolved) {
+      reporter.add('contrast-unresolved', holder, `${what} has a colour or background the checker can't resolve in every mode (a variable that comes to no colour, or too many see-through gradients over one another), so its contrast can't be computed: give it colours the styles resolve`)
+    }
+    if (verdict.image && !verdict.worst.size) {
+      reporter.add('contrast-unknown', holder, `${what} stands on a background image: its colour below the image passes, but check the text over the image by hand in every mode, or give the text a background colour of its own`)
     }
   }
 }
 
-/** Declarations that show focus. `outline: false` leaves the outline out, for what replaces a removed one. */
-function showsChange(declarations: Declarations, options: { outline: boolean } = { outline: true }): boolean {
-  return Object.entries(declarations).some(([property, value]) => {
-    if (isKeyword(value, 'inherit', 'initial', 'unset')) return false
-    if (property.startsWith('outline-')) {
-      if (!options.outline || property === 'outline-offset') return false
-      if (property === 'outline-style') return !isKeyword(value, 'none')
-      if (property === 'outline-width') return !(value.kind === 'length' && value.value === 0)
-      return true
-    }
-    if (property === 'box-shadow' || property === 'background-image' || property === 'text-decoration-line') return !isKeyword(value, 'none')
-    return property === 'color' || property === 'background-color' || property.startsWith('text-decoration-')
-      || /^border-(top|right|bottom|left)-(color|style|width)$/.test(property)
-  })
+/** Whether two colours look different: a channel changes by at least `MIN_CHANGE` of 255, or the opacity by a tenth. */
+export const MIN_CHANGE = 16
+const differ = (a: Rgba | null, b: Rgba | null): boolean => !!a && !!b && (Math.abs(a.r - b.r) >= MIN_CHANGE || Math.abs(a.g - b.g) >= MIN_CHANGE || Math.abs(a.b - b.b) >= MIN_CHANGE || Math.abs(a.a - b.a) >= 0.1)
+const same = (a: StyleValue | undefined, b: StyleValue | undefined): boolean => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
+
+const SIDES = ['top', 'right', 'bottom', 'left'] as const
+
+/** A width in pixels in `mode`: keywords are 1 to 5px, an unknown length (a viewport unit) counts as more than 0. */
+function widthOf(styles: StyleSheet, value: StyleValue | undefined, mode: Mode, fallback: number): number {
+  if (!value || isKeyword(value, ...GLOBAL)) return fallback
+  const at = resolved(styles, value, mode)
+  if (!at) return 0
+  if (at.kind === 'keyword') return at.value === 'thin' ? 1 : at.value === 'thick' ? 5 : 3
+  if (at.kind === 'length') return at.value === 0 ? 0 : at.value
+  return 1
 }
 
-const outlineRemoved = (declarations: ReadonlyMap<string, StyleValue>): boolean => {
+/**
+ * An element without and with keyboard focus, in one mode under one condition: its winning declarations, and its
+ * computed text colour and background (which inherit and composite).
+ */
+interface FocusLook {
+  base: ReadonlyMap<string, StyleValue>
+  focused: ReadonlyMap<string, StyleValue>
+  colors: { base: InMode, focused: InMode }
+}
+
+/** Whether the focus outline shows, in `mode`: a style other than none, a width above 0, a colour that isn't transparent. */
+function outlineShows(styles: StyleSheet, declarations: ReadonlyMap<string, StyleValue>, mode: Mode, ink: Rgba | null): boolean {
   const style = declarations.get('outline-style')
-  const width = declarations.get('outline-width')
-  return isKeyword(style, 'none') || (width?.kind === 'length' && width.value === 0)
+  if (isKeyword(style, 'none')) return false
+  if (widthOf(styles, declarations.get('outline-width'), mode, 3) === 0) return false
+  const color = declarations.get('outline-color')
+  if (color && !isKeyword(color, ...GLOBAL)) {
+    const resolvedColor = colorIn(styles, color, mode, ink)
+    if (!resolvedColor || resolvedColor.a === 0) return false
+  }
+  return true
 }
 
-function checkFocus(context: RuleContext, index: StyleIndex): void {
+/**
+ * Whether an element's focus styles change something that shows, compared with the element without focus.
+ * `outline: false` leaves the outline out (for what replaces a removed one).
+ */
+function focusShows(styles: StyleSheet, element: RenderedElement, look: FocusLook, mode: Mode, options: { outline: boolean }): boolean {
+  const { base, focused, colors } = look
+  // What inherits and composites: the text colour and the background behind it.
+  if (differ(colors.base.color, colors.focused.color)) return true
+  const before = colors.base.background
+  const after = colors.focused.background
+  if (before && after && (before.length !== after.length || before.some((color, at) => differ(color, after[at]!)))) return true
+  const changed = (property: string) => !same(base.get(property), focused.get(property)) && !isKeyword(focused.get(property), ...GLOBAL)
+  if (options.outline && ['outline-style', 'outline-width', 'outline-color'].some(changed) && outlineShows(styles, focused, mode, colors.focused.color)) return true
+  if (changed('box-shadow')) {
+    const value = focused.get('box-shadow')
+    const shadow = value ? resolved(styles, value, mode) : null
+    if (shadow?.kind === 'shadow' && shadow.layers.some((layer) => {
+      const color = colorIn(styles, layer.color, mode, colors.focused.color)
+      const extent = [layer.x, layer.y, layer.blur, layer.spread].some(length => length !== undefined && length.value !== 0)
+      return !!color && color.a > 0 && extent
+    })) return true
+  }
+  for (const side of SIDES) {
+    if (![`border-${side}-style`, `border-${side}-width`, `border-${side}-color`].some(changed)) continue
+    const style = focused.get(`border-${side}-style`)
+    if (!style || isKeyword(style, 'none', ...GLOBAL)) continue
+    if (widthOf(styles, focused.get(`border-${side}-width`), mode, 3) === 0) continue
+    const colorValue = focused.get(`border-${side}-color`)
+    const color = colorValue && !isKeyword(colorValue, ...GLOBAL) ? colorIn(styles, colorValue, mode, colors.focused.color) : colors.focused.color
+    if (color && color.a > 0) return true
+  }
+  // An underline that comes or goes (a link has one unless its styles take it away), or one that changes.
+  const line = (declarations: ReadonlyMap<string, StyleValue>) => {
+    const value = declarations.get('text-decoration-line')
+    return value && !isKeyword(value, ...GLOBAL) ? JSON.stringify(value) : element.tag === 'a' ? 'underline' : 'none'
+  }
+  if (line(base) !== line(focused)) return true
+  if (line(focused) !== 'none' && ['text-decoration-style', 'text-decoration-thickness'].some(changed)) return true
+  if (line(focused) !== 'none' && changed('text-decoration-color')) {
+    const value = focused.get('text-decoration-color')!
+    const prior = base.get('text-decoration-color')
+    const now = colorIn(styles, value, mode, colors.focused.color)
+    const was = prior && !isKeyword(prior, ...GLOBAL) ? colorIn(styles, prior, mode, colors.base.color) : colors.base.color
+    if (differ(now, was)) return true
+  }
+  if (changed('background-image') && !isKeyword(focused.get('background-image'), 'none')) return true
+  return false
+}
+
+/** Whether the outline is taken away in `mode`: `outline-style: none`, a width of 0 or a transparent colour. */
+const outlineRemoved = (styles: StyleSheet, declarations: ReadonlyMap<string, StyleValue>, mode: Mode, ink: Rgba | null): boolean =>
+  ['outline-style', 'outline-width', 'outline-color'].some(property => declarations.has(property)) && !outlineShows(styles, declarations, mode, ink)
+
+/** The most elements inside one focusable element whose hover styles are read for it. */
+const MAX_HOVER_INSIDE = 8
+
+function checkFocus(context: RuleContext, index: StyleIndex, inheritance: Inheritance): void {
   const { page, reporter } = context
-  const focus: State[] = ['focus', 'focus-visible']
+  const { styles, modes } = index
+
+  // Elements with a hover style inside a focusable one (a card link whose title changes colour): the focusable one
+  // must show focus, as the styles can't style its child on its focus.
+  const hoverInside = new Map<RenderedElement, RenderedElement[]>()
+  for (const element of page.elements) {
+    if (element.synthetic || isFocusable(element) || !index.hovers(element, null)) continue
+    const control = ancestors(element).find(isFocusable)
+    if (!control) continue
+    const list = hoverInside.get(control) ?? []
+    if (list.length < MAX_HOVER_INSIDE) list.push(element)
+    hoverInside.set(control, list)
+  }
+
   for (const element of page.elements) {
     if (!isFocusable(element)) continue
-    const rules = index.rulesOf(element)
-    if (!rules.length) continue
+    const inside = hoverInside.get(element) ?? []
+    if (!index.rulesOf(element).length && !inside.length) continue
     const what = element.tag === 'input' ? `<input type="${literal(element, 'type') ?? 'text'}">` : show(element.tag)
-    const focusRules = rules.filter(({ rule }) => rule.state === 'focus' || rule.state === 'focus-visible')
-    const hover = rules.some(({ rule }) => rule.state === 'hover' && Object.keys(rule.declarations).length > 0)
-    if (hover && !focusRules.some(({ rule }) => showsChange(rule.declarations))) {
-      reporter.add('focus-style', element, `This ${what} changes on hover but not on keyboard focus: give its class a focus-visible style (an outline, a shadow or a colour) so keyboard users see where they are`)
+    const focus = focusOn(element)
+    const look = (condition: number, modeAt: number): FocusLook => ({
+      base: index.declarations(element, condition, []),
+      focused: index.declarations(element, condition, FOCUS),
+      colors: { base: inheritance.of(element, condition, NONE).modes[modeAt]!, focused: inheritance.of(element, condition, focus).modes[modeAt]! }
+    })
+
+    // A hover style (its own, or of something inside) needs a focus style that shows, wherever the hover style holds.
+    const missing = index.find(element, (condition, modeAt, mode) =>
+      (index.hovers(element, condition) || inside.some(child => index.hovers(child, condition)))
+      && !focusShows(styles, element, look(condition, modeAt), mode, { outline: true }))
+    if (missing) {
+      const { condition, mode } = missing
+      const where = `${modes.length > 1 ? ` in ${mode} mode` : ''}${condition.where}`
+      const message = index.hovers(element, null)
+        ? `This ${what} changes on hover but shows nothing on keyboard focus${where}: give its class a focus-visible style that shows (an outline, a shadow, or a colour that differs) so keyboard users see where they are`
+        : `Something inside this ${what} changes on hover, but the ${what} shows nothing on keyboard focus${where}: give the ${what}'s class a focus-visible style that shows (an outline, a shadow, or a colour that differs)`
+      reporter.add('focus-style', element, message, { mode, ...(condition.breakpoint ? { breakpoint: condition.breakpoint } : condition.container ? { container: condition.container } : {}) })
     }
-    for (const condition of index.conditions) {
-      if (!outlineRemoved(index.declarations(element, condition, focus))) continue
-      const replaced = focusRules.some(({ rule }) => ruleApplies(index.styles, rule, { ...condition.context, states: focus }) && showsChange(rule.declarations, { outline: false }))
-      if (replaced) continue
-      reporter.add('focus-removed', element, `The styles take away this ${what}'s focus outline${condition.where} (outline none or 0) and show nothing else on focus: keep the outline, or give it a focus-visible style that shows focus another way`, condition.breakpoint ? { breakpoint: condition.breakpoint } : condition.container ? { container: condition.container } : {})
-      break
+
+    // No style takes the focus outline away without something else showing focus.
+    const removed = index.find(element, (condition, modeAt, mode) => {
+      const current = look(condition, modeAt)
+      return outlineRemoved(styles, current.focused, mode, current.colors.focused.color) && !focusShows(styles, element, current, mode, { outline: false })
+    })
+    if (removed) {
+      const { condition, mode } = removed
+      reporter.add('focus-removed', element, `The styles take away this ${what}'s focus outline${modes.length > 1 ? ` in ${mode} mode` : ''}${condition.where} (outline none, 0 or transparent) and show nothing else on focus: keep the outline, or give it a focus-visible style that shows focus another way`, { mode, ...(condition.breakpoint ? { breakpoint: condition.breakpoint } : condition.container ? { container: condition.container } : {}) })
     }
   }
 }
 
 export function checkStyles(context: RuleContext, styles: StyleSheet, colors: { text?: ColorInput | undefined, background?: ColorInput | undefined } | undefined): void {
   const index = new StyleIndex(styles)
-  checkContrast(context, index, pageColors(styles, colors))
-  checkFocus(context, index)
+  const inheritance = new Inheritance(index, pageColors(styles, colors))
+  // Keyboard focus on one focusable element whose styles change on focus: its own variant.
+  const variants = new WeakMap<RenderedElement, Variant | null>()
+  const focusable = (element: RenderedElement): Variant | null => {
+    let variant = variants.get(element)
+    if (variant === undefined) {
+      const changes = isFocusable(element) && index.rulesOf(element).some(({ rule }) => rule.state === 'focus' || rule.state === 'focus-visible')
+      variants.set(element, variant = changes ? focusOn(element) : null)
+    }
+    return variant
+  }
+  checkContrast(context, index, inheritance, focusable)
+  checkFocus(context, index, inheritance)
 }

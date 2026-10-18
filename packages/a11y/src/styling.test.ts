@@ -90,11 +90,17 @@ describe('contrast', () => {
     expect(issue!.ratio).toBeLessThan(4.1)
   })
 
-  it('warns, without blocking, about text on a background image', () => {
-    const styles = site([style('photo', [{ declarations: { 'background-image': { kind: 'image', path: '/media/hero.jpg' }, 'color': hex('#ffffff') } }])])
+  it('checks text on a background image against the colour below the image, and warns to check the image by hand', () => {
+    const photo = { 'background-image': { kind: 'image' as const, path: '/media/hero.jpg' }, 'color': hex('#ffffff') }
+    // With a dark colour below the photo (what shows while it loads), the text passes with a warning.
+    const styles = site([style('photo', [{ declarations: { ...photo, 'background-color': hex('#111111') } }])])
     const report = checkPage({ page: inMain(el('div', {}, [p('On the photo', [], 'photo-text')], { classes: ['photo'] })), styles })
     expect(issuesOf(report, 'contrast')).toEqual([])
     expect(issuesOf(report, 'contrast-unknown')).toMatchObject([{ severity: 'warning', nodeId: 'photo-text' }])
+    // Without one, white text stands on the page's white until the image loads (or when it doesn't): an error.
+    const bare = checkPage({ page: inMain(el('div', {}, [p('On the photo', [], 'photo-text')], { classes: ['photo'] })), styles: site([style('photo', [{ declarations: photo }])]) })
+    expect(issuesOf(bare, 'contrast')).toMatchObject([{ severity: 'error', nodeId: 'photo-text', ratio: 1 }, { mode: 'dark' }])
+    expect(issuesOf(bare, 'contrast')[0]!.message).toContain('below its background image')
   })
 
   it('starts from the theme\'s text and background variables, in every mode', () => {
@@ -197,5 +203,155 @@ describe('focus styles', () => {
     const components = { cta: { nodes: [el('button', { type: 'button' }, [slot('label')], { id: 'cta-button' })] } }
     const report = checkPage({ page: inMain(use('cta', { classes: ['primary'], slots: { label: [txt('Buy')] } }, 'cta-1')), components, styles: site([style('primary', [base, hover])]) })
     expect(issuesOf(report, 'focus-style')).toMatchObject([{ nodeId: 'cta-button', component: 'cta', instances: [{ nodeId: 'cta-1' }] }])
+  })
+})
+
+describe('backgrounds the old check could be gamed with', () => {
+  const gradient = (...colors: string[]) => ({ kind: 'gradient' as const, angle: 180, stops: colors.map(color => ({ color: hex(color) })) })
+  const on = (classes: string[], text = 'Text', id = 'text') => inMain(el('div', {}, [p(text, [], id)], { classes }))
+
+  it('reads a gradient as its colours: a one-colour gradient is that colour', () => {
+    const styles = site([style('wrap', [{ declarations: { 'background-image': gradient('#ffffff', '#ffffff'), 'color': hex('#fefefe') } }])])
+    const report = checkPage({ page: on(['wrap']), styles })
+    expect(issuesOf(report, 'contrast')).toMatchObject([{ severity: 'error', nodeId: 'text', ratio: 1 }, { mode: 'dark' }])
+    expect(issuesOf(report, 'contrast-unknown')).toEqual([])
+  })
+
+  it('takes the worst point of a gradient, also between its stops, in every mode', () => {
+    // White text on a dark gradient passes; grey text on black to white fails somewhere along it.
+    expect(issuesOf(checkPage({ page: on(['dark']), styles: site([style('dark', [{ declarations: { 'background-image': gradient('#000000', '#1e3a8a'), 'color': hex('#ffffff') } }])]) }), 'contrast')).toEqual([])
+    const crossing = checkPage({ page: on(['ramp']), styles: site([style('ramp', [{ declarations: { 'background-image': gradient('#000000', '#ffffff'), 'color': hex('#777777') } }])]) })
+    expect(failing(crossing)).toEqual(['text'])
+    // A gradient stop that is a variable is resolved per mode: fine in light mode, unreadable in dark mode.
+    const styles = site([style('modal', [{ declarations: { 'background-image': { kind: 'gradient', angle: 0, stops: [{ color: ref('surface') }, { color: ref('surface') }] }, 'color': hex('#111111') } }])])
+    expect(issuesOf(checkPage({ page: on(['modal']), styles }), 'contrast')).toMatchObject([{ mode: 'dark' }])
+  })
+
+  it('reads a see-through gradient over what is below it, and refuses what it can\'t compute', () => {
+    const over = checkPage({ page: on(['veil']), styles: site([style('veil', [{ declarations: { 'background-color': hex('#000000'), 'background-image': gradient('#ffffff00', '#ffffff10'), 'color': hex('#ffffff') } }])]) })
+    expect(issuesOf(over, 'contrast')).toEqual([])
+    // Two see-through gradients of eight colours over one another: too many colours to read, so an error, not a pass.
+    const channel = (value: number) => (value % 256).toString(16).padStart(2, '0')
+    const busy = (shift: number) => gradient(...Array.from({ length: 8 }, (_, at) => `#${channel(at * 31 + shift)}${channel(at * 67 + shift)}4080`))
+    const styles = site([style('a', [{ declarations: { 'background-image': busy(0) } }]), style('b', [{ declarations: { 'background-image': busy(90) } }])])
+    const report = checkPage({ page: inMain(el('div', {}, [el('div', {}, [p('Busy', [], 'busy')], { classes: ['b'] })], { classes: ['a'] })), styles })
+    expect(issuesOf(report, 'contrast-unresolved')).toMatchObject([{ severity: 'error', nodeId: 'busy' }])
+  })
+
+  it('reads a currentcolor background as the text\'s own colour: 1:1', () => {
+    const styles = site([style('x', [{ declarations: { 'color': hex('#777777'), 'background-color': keyword('currentcolor') } }])])
+    const report = checkPage({ page: inMain(p('Hidden', ['x'], 'hidden')), styles })
+    expect(issuesOf(report, 'contrast')).toMatchObject([{ severity: 'error', nodeId: 'hidden', ratio: 1 }, { mode: 'dark' }])
+  })
+
+  it('checks a container query\'s styles only inside a container of its class', () => {
+    const styles = site([
+      { id: 'grid', name: 'Grid', container: 'inline-size', rules: [] },
+      style('faint', [{ container: 'narrow', declarations: { color: hex('#eeeeee') } }])
+    ], { containers: [{ id: 'narrow', container: 'grid', maxWidth: 400 }] })
+    expect(issuesOf(checkPage({ page: inMain(p('Outside', ['faint'])), styles }), 'contrast')).toEqual([])
+    const inside = checkPage({ page: inMain(el('div', {}, [p('Inside', ['faint'], 'inside')], { classes: ['grid'] })), styles })
+    expect(issuesOf(inside, 'contrast')).toMatchObject([{ nodeId: 'inside', container: 'narrow' }, { mode: 'dark' }])
+  })
+})
+
+describe('the text of inputs', () => {
+  it('checks the text an input button shows, and a filled-in field\'s', () => {
+    const styles = site([style('pale', [{ declarations: { color: hex('#eeeeee') } }])])
+    const report = checkPage({ page: inMain(el('form', {}, [
+      el('input', { type: 'submit' }, undefined, { id: 'submit', classes: ['pale'] }),
+      el('label', {}, [txt('Name'), el('input', { name: 'full-name', value: 'Ada' }, undefined, { id: 'field', classes: ['pale'] })]),
+      el('input', { type: 'submit', disabled: true }, undefined, { id: 'off', classes: ['pale'] }),
+      el('input', { type: 'hidden', name: 'token', value: 'x' }, undefined, { classes: ['pale'] })
+    ])), styles })
+    expect(failing(report)).toEqual(['submit', 'field'])
+    expect(issuesOf(report, 'contrast')[0]!.message).toContain('"Submit"')
+  })
+})
+
+describe('focus styles that show nothing', () => {
+  const hover = { state: 'hover' as const, declarations: { 'text-decoration-line': keyword('underline') } }
+  const link = (classes: string[]) => inMain(el('p', {}, [el('a', { href: '/x' }, [txt('Go')], { id: 'link', classes })]))
+  const rules = (report: ReturnType<typeof checkPage>) => rulesOf(report).filter(rule => rule.startsWith('focus'))
+
+  it('doesn\'t count a transparent outline, a colour set to the one it has, or one barely different', () => {
+    const transparent = site([style('l', [hover, { state: 'focus-visible', declarations: { 'outline-color': keyword('transparent') } }])])
+    expect(rules(checkPage({ page: link(['l']), styles: transparent }))).toEqual(['focus-style', 'focus-removed'])
+    const same = site([style('l', [{ declarations: { color: hex('#1d4ed8') } }, hover, { state: 'focus-visible', declarations: { color: hex('#1d4ed8') } }])])
+    expect(rules(checkPage({ page: link(['l']), styles: same }))).toEqual(['focus-style'])
+    const barely = site([style('l', [{ declarations: { color: hex('#1d4ed8') } }, hover, { state: 'focus-visible', declarations: { color: hex('#1f50da') } }])])
+    expect(rules(checkPage({ page: link(['l']), styles: barely }))).toEqual(['focus-style'])
+    // A colour that differs does count.
+    const differs = site([style('l', [{ declarations: { color: hex('#1d4ed8') } }, hover, { state: 'focus-visible', declarations: { color: hex('#7c2d12') } }])])
+    expect(rules(checkPage({ page: link(['l']), styles: differs }))).toEqual([])
+  })
+
+  it('doesn\'t count a border without a style, or a shadow without colour', () => {
+    const border = site([style('l', [hover, { state: 'focus-visible', declarations: { 'border-bottom-color': hex('#000000') } }])])
+    expect(rules(checkPage({ page: link(['l']), styles: border }))).toEqual(['focus-style'])
+    const shadow = site([style('l', [hover, { state: 'focus-visible', declarations: { 'box-shadow': { kind: 'shadow', layers: [{ x: px(0), y: px(0), spread: px(3), color: hex('#00000000') }] } } }])])
+    expect(rules(checkPage({ page: link(['l']), styles: shadow }))).toEqual(['focus-style'])
+    const real = site([style('l', [hover, { state: 'focus-visible', declarations: { 'border-bottom-style': keyword('solid'), 'border-bottom-width': px(2), 'border-bottom-color': hex('#000000') } }])])
+    expect(rules(checkPage({ page: link(['l']), styles: real }))).toEqual([])
+  })
+
+  it('resolves variables per mode: an outline colour transparent in dark mode only, a width that comes to 0', () => {
+    const variables: StyleSheet['variables'] = [{
+      id: 'c',
+      modes: ['light', 'dark'],
+      variables: [{ name: 'ring', type: 'color', values: { light: hex('#1d4ed8'), dark: keyword('transparent') } }, { name: 'none', type: 'size', values: { light: px(0) } }]
+    }]
+    const styles = site([style('l', [hover, { state: 'focus-visible', declarations: { 'outline-style': keyword('solid'), 'outline-color': ref('ring') } }])], { variables })
+    const report = checkPage({ page: link(['l']), styles })
+    expect(issuesOf(report, 'focus-style')).toMatchObject([{ mode: 'dark' }])
+    expect(issuesOf(report, 'focus-style')[0]!.message).toContain('in dark mode')
+    const zero = site([style('l', [{ declarations: { 'outline-width': ref('none') } }])], { variables })
+    expect(issuesOf(checkPage({ page: link(['l']), styles: zero }), 'focus-removed')).toHaveLength(1)
+  })
+
+  it('refuses a hover style on something inside a link when the link shows nothing on focus', () => {
+    const title = style('title', [{ state: 'hover', declarations: { color: hex('#1d4ed8') } }])
+    const card = (classes: string[]) => inMain(el('a', { href: '/post' }, [el('h2', {}, [txt('Post')], { classes: ['title'] }), el('p', {}, [txt('Summary')])], { id: 'card', classes }))
+    const report = checkPage({ page: card([]), styles: site([title]) })
+    expect(issuesOf(report, 'focus-style')).toMatchObject([{ severity: 'error', nodeId: 'card' }])
+    expect(issuesOf(report, 'focus-style')[0]!.message).toContain('Something inside this <a>')
+    const shown = site([title, style('card', [{ state: 'focus-visible', declarations: { 'outline-style': keyword('solid'), 'outline-width': px(2) } }])])
+    expect(rules(checkPage({ page: card(['card']), styles: shown }))).toEqual([])
+  })
+
+  it('checks focus at every breakpoint where the hover style holds', () => {
+    const styles = site([style('l', [
+      { declarations: { color: hex('#111111') } },
+      hover,
+      { state: 'focus-visible', declarations: { color: hex('#7c2d12') } },
+      { breakpoint: 'mobile', state: 'focus-visible', declarations: { color: hex('#111111') } }
+    ])])
+    expect(issuesOf(checkPage({ page: link(['l']), styles }), 'focus-style')).toMatchObject([{ breakpoint: 'mobile' }])
+  })
+})
+
+describe('the cost of contrast at the style sheet\'s limits', () => {
+  it('checks 45,000 texts with 8 breakpoints, 32 container queries and 2000 classes of 20 rules in seconds, not minutes', () => {
+    const breakpoints = Array.from({ length: 8 }, (_, at) => ({ id: `b${at}`, width: 1400 - at * 100 }))
+    const containers = Array.from({ length: 32 }, (_, at) => ({ id: `q${at}`, container: 'c0', minWidth: 100 + at }))
+    const states = [undefined, 'hover', 'focus', 'focus-visible', 'active', 'disabled'] as const
+    const classes: StyleClass[] = Array.from({ length: 2000 }, (_, at) => ({
+      id: `c${at}`,
+      name: `c${at}`,
+      ...(at === 0 ? { container: 'inline-size' as const } : {}),
+      rules: Array.from({ length: 20 }, (_, rule) => {
+        const state = states[Math.floor(rule / 9) % 6]
+        return { ...(rule % 9 ? { breakpoint: `b${(rule % 9) - 1}` } : {}), ...(state ? { state } : {}), declarations: { color: hex('#111111') } }
+      })
+    }))
+    const styles: StyleSheet = { version: 1, base: 'desktop-first', breakpoints, containers, variables: [], classes }
+    const leaf = Array.from({ length: 50 }, (_, at) => el('span', {}, Array.from({ length: 18 }, () => txt('x')), { id: `s${at}`, classes: ['c1'] }))
+    const page = [el('main', {}, [el('h1', {}, [txt('Title')]), ...Array.from({ length: 50 }, () => use('leaf'))], { classes: ['c0'] })]
+    const started = performance.now()
+    const report = checkPage({ page, components: { leaf: { nodes: leaf } }, styles })
+    const took = performance.now() - started
+    expect(report).toEqual({ errors: [], warnings: [] })
+    // This took 13 to 24 seconds before texts shared their element's result and rules were indexed by class.
+    expect(took).toBeLessThan(4000)
   })
 })

@@ -3,15 +3,18 @@
  * reads `@shadecms/tree`'s node trees and `@shadecms/styles`' styles and depends on nothing else.
  *
  * `checkAccessibility({ page, layout, components, styles, languages })` gives `{ errors, warnings }`. **Errors block
- * publishing** (`canPublish`); warnings are shown and don't. The editor runs it as an editor works; the publish
- * service runs it on every publish, and only that run decides.
+ * publishing** (`canPublish`); warnings are shown and don't. The editor runs it as an editor works (in a Web Worker);
+ * the publish service runs it on every publish (in a worker thread, with a time budget), and only that run decides.
  *
  * - **Where it looks** (`render.ts`): the rendered page: inside components (their trees, with the instance's slot
- *   content and properties), and through every branch of every If and Each, which `branches.ts` reads (what can show
- *   together, what repeats, what is there in every branch).
- * - **The rules** (`rules.ts`, `RULES`, with their severities): headings (`headings.ts`), first children, ids,
- *   references and landmarks (`structure.ts`), alt texts, names, labels and hidden focus (`content.ts`), the
- *   language of parts (`language.ts`), contrast in every mode and focus styles (`styling.ts`).
+ *   content and properties, an unset property rendering nothing), and through every branch of every If and Each, which
+ *   `branches.ts` reads (what can show together, what repeats, what is there in every branch). Bounded in work.
+ * - **The rules** (`rules.ts`, `RULES`, with their severities): headings (`headings.ts`), nesting on the rendered
+ *   page, first children, ids, references and landmarks (`structure.ts`), alt texts, names, labels, controls a
+ *   keyboard can reach and hidden focus (`content.ts`), the language of parts (`language.ts`), contrast in every mode
+ *   (gradients and the colour below images too) and focus styles that show (`styling.ts`).
+ * - **The renderers' contract** (`fixtures/renderer-contract.json`, exported as `@shadecms/a11y/renderer-contract.json`):
+ *   what the checker assumes B4 renders, for B4's conformance suite to run against every renderer.
  * - **The issues** (`model.ts`): each with its rule, severity and message, the node it concerns in the tree that holds
  *   it, and the component instances the page reaches it through.
  */

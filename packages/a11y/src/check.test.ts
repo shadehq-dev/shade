@@ -208,3 +208,88 @@ describe('failing closed', () => {
     expect(canPublish(report)).toBe(false)
   })
 })
+
+describe('bounded work', () => {
+  const literal = <T>(value: T) => ({ kind: 'literal' as const, value })
+  const text = (id: string) => ({ id, type: 'text', value: literal({ en: 'x' }) })
+  const instance = (id: string, component: string) => ({ id, type: 'component' as const, component })
+  /** A library where c0 is `leaf` and each cN holds `width` instances of c(N-1). */
+  function multiplying(leaf: unknown[], width: number, depth: number) {
+    const components: Record<string, { tree: { version: 2, nodes: unknown[] } }> = { c0: { tree: { version: 2, nodes: leaf } } }
+    for (let level = 1; level <= depth; level++) components[`c${level}`] = { tree: { version: 2, nodes: Array.from({ length: width }, (_, index) => instance(`i${index}`, `c${level - 1}`)) } }
+    return components
+  }
+
+  it('refuses, quickly, a library that multiplies components rendering nothing (an empty tree, an If known to be false)', () => {
+    const leaves = {
+      'an empty tree': [],
+      'an If that is false': [{ id: 'never', type: 'if', condition: literal(false), then: [text('t')] }],
+      'an If that is true with nothing in it': [{ id: 'empty', type: 'if', condition: literal(true), then: [] }],
+      'an empty slot': [{ id: 's', type: 'slot', name: 'body' }]
+    }
+    for (const [what, leaf] of Object.entries(leaves)) {
+      const started = performance.now()
+      // 30^5: 24 million instances if nothing stopped it.
+      const report = checkAccessibility({ page: { id: 'page-1', tree: { version: 2, nodes: [instance('top', 'c5')] } }, components: multiplying(leaf, 30, 5) as never })
+      expect(report.errors.map(issue => issue.rule), what).toEqual(['too-large'])
+      expect(performance.now() - started, what).toBeLessThan(2000)
+    }
+  })
+
+  it('resolves twenty thousand references to one id in linear time, in three languages', () => {
+    // A button that names itself by its own id, used 20,000 times (well under the node limit).
+    const button = { id: 'btn', type: 'element', tag: 'button', attributes: { 'type': literal('button'), 'id': literal('x'), 'aria-labelledby': literal('x') }, children: [text('label')] }
+    const components = {
+      button: { tree: { version: 2, nodes: [button] } },
+      row: { tree: { version: 2, nodes: Array.from({ length: 1000 }, (_, index) => instance(`b${index}`, 'button')) } }
+    }
+    const started = performance.now()
+    const report = checkAccessibility({ page: { id: 'page-1', tree: { version: 2, nodes: Array.from({ length: 20 }, (_, index) => instance(`r${index}`, 'row')) } }, components: components as never, languages: { default: 'en', others: ['nl', 'de'] } })
+    expect(performance.now() - started).toBeLessThan(3000)
+    expect(report.errors.map(issue => issue.rule)).toEqual(['duplicate-id'])
+    expect(report.errors[0]!.occurrences).toBe(19_999)
+  })
+
+  it('reads fifteen thousand labels pointing at one id in linear time', () => {
+    const field = [
+      { id: 'label', type: 'element', tag: 'label', attributes: { for: literal('email') }, children: [text('label-text')] },
+      { id: 'input', type: 'element', tag: 'input', attributes: { id: literal('email'), name: literal('email') } }
+    ]
+    const components = {
+      field: { tree: { version: 2, nodes: field } },
+      form: { tree: { version: 2, nodes: Array.from({ length: 1000 }, (_, index) => instance(`f${index}`, 'field')) } }
+    }
+    const started = performance.now()
+    const report = checkAccessibility({ page: { id: 'page-1', tree: { version: 2, nodes: Array.from({ length: 15 }, (_, index) => instance(`r${index}`, 'form')) } }, components: components as never })
+    expect(performance.now() - started).toBeLessThan(3000)
+    expect(report.errors.map(issue => issue.rule)).toEqual(['duplicate-id'])
+  })
+})
+
+describe('failing closed on the rest of the input', () => {
+  const page = { id: 'page-1', tree: { version: 2 as const, nodes: [] } }
+  const styles = {
+    version: 1 as const,
+    base: 'desktop-first' as const,
+    breakpoints: [],
+    variables: [{ id: 'colors', modes: ['light' as const, 'dark' as const], variables: [{ name: 'paper', type: 'color' as const, values: { light: { kind: 'color' as const, hex: '#ffffff' }, dark: { kind: 'color' as const, hex: '#111111' } } }, { name: 'gap', type: 'size' as const, values: { light: { kind: 'length' as const, value: 4, unit: 'px' as const } } }] }],
+    classes: []
+  }
+
+  it('refuses page colours that aren\'t colours it can resolve in every mode', () => {
+    for (const colors of [{ text: 'red' }, { background: { kind: 'var', name: 'missing' } }, { background: { kind: 'var', name: 'gap' } }, { text: { kind: 'keyword', value: 'currentcolor' } }, { text: 42 }, 'black']) {
+      const report = checkAccessibility({ page, styles, colors: colors as never })
+      expect(report.errors.map(issue => issue.rule), JSON.stringify(colors)).toEqual(['input'])
+    }
+    expect(checkAccessibility({ page, styles, colors: { text: '#111111', background: { kind: 'var', name: 'paper' } } }).errors).toEqual([])
+    // Without styles, a variable can't resolve either.
+    expect(checkAccessibility({ page, colors: { background: { kind: 'var', name: 'paper' } } }).errors.map(issue => issue.rule)).toEqual(['input'])
+  })
+
+  it('refuses an instance of a component variant, which it can\'t read yet', () => {
+    const tree = { version: 2 as const, nodes: [{ id: 'c', type: 'component' as const, component: 'card', variant: 'wide' }] }
+    const report = checkAccessibility({ page: { id: 'page-1', tree }, components: { card: { tree: { version: 2, nodes: [] } } } })
+    expect(report.errors).toMatchObject([{ rule: 'component-variant', nodeId: 'c' }])
+    expect(canPublish(report)).toBe(false)
+  })
+})

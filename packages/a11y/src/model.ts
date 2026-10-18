@@ -18,15 +18,19 @@ export interface TreePart {
 }
 
 /**
- * One component of the library, by the name instances use (`card`, `appointments.booking`):
- * - `tree`: the component's own tree (a library component, editor plan C5). Without it the component is a code
- *   component, registered in a frontend's repository and reviewed there: the checker can't see inside it and lets
- *   it through as content it can't read (it counts as text where a name is needed);
+ * One component of the library, by the name instances use (`card`, `appointments.booking`). Exactly one of:
+ * - `tree`: the component's own tree (a library component, editor plan C5);
+ * - `code: true`: a code component, registered in a frontend's repository (the frontend's registry says so) and
+ *   reviewed there. The checker can't see inside it: it lets it through as content it can't read (it counts as text
+ *   where a name is needed) with a `code-component-unchecked` warning.
+ * An entry with neither is refused (`component-missing`): a record that lost its tree never passes as a code component.
  * - `treeId`: the id its local styles are keyed by (decision 0062): the component's record. Default: its name;
- * - `defaults`: the values of properties an instance doesn't set, so a text bound to `props.label` is known.
+ * - `defaults`: the values of properties an instance doesn't set, so a text bound to `props.label` is known. A
+ *   property neither set nor defaulted renders nothing, and is checked as empty.
  */
 export interface ComponentEntry {
   tree?: NodeTree | undefined
+  code?: boolean | undefined
   treeId?: string | undefined
   defaults?: Readonly<Record<string, JsonValue>> | undefined
 }
@@ -68,8 +72,10 @@ export interface CheckInput {
   /** The site's languages (decision 0015): every text is checked in each, as each language's page shows it. */
   languages?: { default: string, others?: readonly string[] | undefined } | undefined
   /**
-   * The page's own colours, what text and background are where no style sets them. Default: the variables
-   * `color-text` and `color-background` when the styles have them (the theme's), else black on white.
+   * The page's own colours, what text and background are where no style sets them: a hex colour (`#111111`) or a
+   * colour value of the styles (`{ kind: 'var', name: 'ink' }`) that resolves in every mode, else an `input` error.
+   * Default: the variables `color-text` and `color-background` when the styles have them (the theme's), else black
+   * on white.
    */
   colors?: { text?: ColorInput | undefined, background?: ColorInput | undefined } | undefined
   limits?: CheckLimits | undefined
