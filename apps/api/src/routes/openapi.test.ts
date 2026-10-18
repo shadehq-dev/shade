@@ -28,7 +28,8 @@ describe.skipIf(!TEST_DATABASE_URL)('the versioned API and its OpenAPI document 
 
   function app() {
     const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32) }))
-    Object.assign(runtime, { db: test.db, siteOrigin: async () => 'https://www.example.test' })
+    // No plugins: the document adds the visitor routes of those that are on (plugin-visitor-routes.test.ts).
+    Object.assign(runtime, { db: test.db, siteOrigin: async () => 'https://www.example.test', plugins: async () => ({ plugins: [], routes: new Map(), jobs: [] }) })
     return createApp(runtime)
   }
 
@@ -51,7 +52,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the versioned API and its OpenAPI document 
     expect(submit.security).toEqual([])
     expect(submit.requestBody?.content['application/json']?.schema).toMatchObject({ type: 'object' })
 
-    // Only v1 is described; the unversioned aliases and the plugins' own routes are not.
+    // Only v1 is described, not the unversioned aliases nor the plugins' catch-all (their routes are, one by one).
     expect(Object.keys(doc.paths).every(path => path.startsWith('/api/v1/'))).toBe(true)
     expect(Object.keys(doc.paths).some(path => path.startsWith('/api/v1/visitor/{name}'))).toBe(false)
   })

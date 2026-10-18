@@ -1,3 +1,4 @@
+import { isPluginOn, type ShadePlugin } from '@shadecms/shade/plugins'
 import { Hono } from 'hono'
 import * as z from 'zod'
 import type { Config } from '../config'
@@ -10,7 +11,8 @@ import type { DescribedRoute } from './router'
 /*
  * The OpenAPI document of the versioned API (decision 0039), built from the routes' own descriptions (`doc(...)` in
  * routes/content.ts and routes/visitor.ts) and the Zod schemas the controllers parse with (Zod's own JSON Schema
- * export). Responses are described in words for now; their shapes are in `@shadecms/shade/schema`.
+ * export), plus the visitor routes of the plugins that are on (decision 0053), from their manifests. Responses are
+ * described in words for now; their shapes are in `@shadecms/shade/schema`.
  */
 
 type JsonSchema = Record<string, unknown>
@@ -49,13 +51,38 @@ function operationOf(route: DescribedRoute): JsonSchema {
   }
 }
 
-/** The document for these described routes. */
-export function buildOpenApi(described: readonly DescribedRoute[]): JsonSchema {
+/**
+ * The visitor routes of the plugins loaded at start that are on (decision 0053), under `/api/v1/visitor/<plugin>`:
+ * public routes open to anyone, visitor routes under the `visitorSession` scheme. Uploaded plugins' routes stay out.
+ */
+export function pluginRoutesDescribed(plugins: readonly ShadePlugin[]): DescribedRoute[] {
+  const described: DescribedRoute[] = []
+  for (const plugin of plugins) {
+    if (plugin.sandbox || !isPluginOn(plugin.name)) continue
+    for (const route of plugin.server?.routes ?? []) {
+      if (route.auth !== 'public' && route.auth !== 'visitor') continue
+      described.push({
+        method: route.method,
+        path: `/api/v1/visitor/${plugin.name}${route.path}`,
+        tag: pluginTag(plugin.name),
+        auth: route.auth === 'visitor' ? 'visitorSession' : 'none',
+        doc: { summary: `${route.method} ${route.path}`, ...route.doc }
+      })
+    }
+  }
+  return described
+}
+
+const pluginTag = (name: string) => `Plugin: ${name}`
+
+/** The document for these described routes; `plugins` give the tags of their routes. */
+export function buildOpenApi(described: readonly DescribedRoute[], plugins: readonly ShadePlugin[] = []): JsonSchema {
   const paths: Record<string, Record<string, JsonSchema>> = {}
   for (const route of described) {
     const path = route.path.replace(/:(\w+)/g, '{$1}')
     paths[path] = { ...paths[path], [route.method.toLowerCase()]: operationOf(route) }
   }
+  const tagged = new Set(described.map(route => route.tag))
   return {
     openapi: '3.1.0',
     info: {
@@ -66,7 +93,12 @@ export function buildOpenApi(described: readonly DescribedRoute[]): JsonSchema {
     tags: [
       { name: 'Content', description: 'Read published content. Needs an API token with read scope: `Authorization: Bearer <token>`.' },
       { name: 'Visitor', description: 'Called by visitors\' browsers on the site; CORS allows the site\'s origin.' },
-      { name: 'Data', description: 'Manage collections from other systems (decision 0041). Needs a data token: `Authorization: Bearer <token>`; it reaches only the collections it was given, read or write.' }
+      { name: 'Data', description: 'Manage collections from other systems (decision 0041). Needs a data token: `Authorization: Bearer <token>`; it reaches only the collections it was given, read or write.' },
+      // A plugin's routes, under its name: called by visitors' browsers like the Visitor routes (decision 0053).
+      ...plugins.filter(plugin => tagged.has(pluginTag(plugin.name))).map(plugin => ({
+        name: pluginTag(plugin.name),
+        description: `${plugin.description} Routes under \`visitorSession\` need a signed-in visitor; a request that changes something must come from the site's origin.`
+      }))
     ],
     paths,
     components: {
@@ -79,19 +111,20 @@ export function buildOpenApi(described: readonly DescribedRoute[]): JsonSchema {
   }
 }
 
-let cached: JsonSchema | null = null
+let cached: DescribedRoute[] | null = null
 
 /**
  * The whole v1 document, whichever role this process serves: the route files are run once against a scratch app to
- * collect their descriptions.
+ * collect their descriptions; the plugins' routes are added on every call, so switching one on or off shows.
  */
-export function apiDocument(config: Config): JsonSchema {
-  if (cached) return cached
-  const described: DescribedRoute[] = []
-  const scratch = new Hono<AppEnv>()
-  contentRoutes(scratch, config, described)
-  visitorRoutes(scratch, config, described)
-  dataRoutes(scratch, config, described)
-  cached = buildOpenApi(described)
-  return cached
+export function apiDocument(config: Config, plugins: readonly ShadePlugin[] = []): JsonSchema {
+  if (!cached) {
+    const described: DescribedRoute[] = []
+    const scratch = new Hono<AppEnv>()
+    contentRoutes(scratch, config, described)
+    visitorRoutes(scratch, config, described)
+    dataRoutes(scratch, config, described)
+    cached = described
+  }
+  return buildOpenApi([...cached, ...pluginRoutesDescribed(plugins)], plugins)
 }

@@ -14,8 +14,11 @@ import { routes } from '../http/router'
 export function webRoutes(app: Hono<AppEnv>, config: Config): void {
   /** Liveness probe for Docker/Coolify. Does not touch the database. */
   app.get('/health', c => c.json({ ok: true, role: config.SHADE_API_ROLE }))
-  /** What the public and visitor routes take, for clients in any framework. Public, like the routes it describes. */
-  app.get('/api/v1/openapi.json', c => c.json(apiDocument(config)))
+  /**
+   * What the public and visitor routes take, the plugins' included, for clients in any framework. Public, like the
+   * routes it describes.
+   */
+  app.get('/api/v1/openapi.json', async c => c.json(apiDocument(config, (await c.var.runtime.plugins()).plugins)))
 
   if (!config.serveAdmin) return
   if (config.STORAGE_DRIVER === 'local') {
