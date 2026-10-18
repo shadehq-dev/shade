@@ -58,4 +58,24 @@ export interface InstalledPluginPackage {
   installedBy: string | null
   /** Whether this version runs in this process already; false until the API restarts (installs and updates). */
   active: boolean
+  /** Why the API left this version out when it started, or null: it runs, or waits for a restart. */
+  leftOut: { reason: PluginPackageLeftOutReason, detail: string } | null
+}
+
+/**
+ * Why the API left an installed package out at start (it runs without it):
+ * - `invalid`: the stored file is not a package this SHADE reads.
+ * - `signature`: not (or no longer) signed by a key this instance trusts, or changed after it was signed.
+ * - `shade`: made for other SHADE versions than this one.
+ * - `modules`: it imports modules this SHADE doesn't share.
+ * - `abilities`: its code can do more than its signed list of abilities, what the admin agreed to (decision 0053).
+ */
+export const PLUGIN_PACKAGE_LEFT_OUT_REASONS = ['invalid', 'signature', 'shade', 'modules', 'abilities'] as const
+export type PluginPackageLeftOutReason = typeof PLUGIN_PACKAGE_LEFT_OUT_REASONS[number]
+
+/** A package version the API left out at start, why, and the details in English (for the log, and shown as is). */
+export interface PluginPackageLeftOut {
+  version: string
+  reason: PluginPackageLeftOutReason
+  detail: string
 }

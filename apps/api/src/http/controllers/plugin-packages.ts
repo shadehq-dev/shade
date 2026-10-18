@@ -32,7 +32,7 @@ export async function install(c: Ctx) {
   const { file, acceptAbilities } = await body(c, InstallBody)
   return c.json(await installPluginPackage(c.var.ctx, file, acceptAbilities), 201)
 }
-export const index = async (c: Ctx) => c.json(await listPluginPackages(c.var.ctx, c.var.runtime.loadedPackages()))
+export const index = async (c: Ctx) => c.json(await listPluginPackages(c.var.ctx, c.var.runtime.loadedPackages(), c.var.runtime.leftOutPackages()))
 
 export async function destroy(c: Ctx) {
   await removePluginPackage(c.var.ctx, param(c, 'name'))

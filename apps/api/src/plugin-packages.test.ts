@@ -35,10 +35,10 @@ describe('loading installed packages (decisions 0044, 0053)', () => {
     // The admin consented to a public route only: the visitor route was never shown, so the package does not load.
     const hiding = await importPluginPackages(unpackPluginPackages([pkg('1.0.1', { publicRoutes: ['GET /count'] })], join(root, 'hiding')))
     expect(hiding.loaded).toEqual([])
-    expect(hiding.refused).toEqual([{ name: 'wish-list', reason: expect.stringContaining('visitorRoutes GET /mine') }])
+    expect(hiding.refused).toEqual([{ name: 'wish-list', version: '1.0.1', reason: 'abilities', detail: expect.stringContaining('visitorRoutes GET /mine') }])
 
     // A package built before the list existed may do none of it.
     const old = await importPluginPackages(unpackPluginPackages([pkg('1.0.2')], join(root, 'old')))
-    expect(old.refused).toEqual([{ name: 'wish-list', reason: expect.stringContaining('visitorRoutes GET /mine; publicRoutes GET /count') }])
+    expect(old.refused).toEqual([{ name: 'wish-list', version: '1.0.2', reason: 'abilities', detail: expect.stringContaining('visitorRoutes GET /mine; publicRoutes GET /count') }])
   })
 })

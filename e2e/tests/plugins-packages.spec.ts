@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from '../test'
 import { toasts } from '../helpers'
+import { e2eAuthFile } from '../servers'
 
 /*
  * Plugin packages with full access (decision 0044). e2e/server.ts installs `dev-probe` 0.0.1, signed by a key the test
@@ -111,4 +112,29 @@ test('a package installed with full access runs on the instance, and an update w
   await panel.getByRole('button', { name: 'Remove dev-probe' }).click()
   await expect(panel.getByTestId('plugin-package-dev-probe')).toHaveCount(0)
   await expect(restart).toBeVisible()
+})
+
+test('an installed package the API left out at start says why, in English and in Dutch', async ({ page, browser }) => {
+  // e2e/server.ts installs tampered-probe, changed after it was signed: the API started without it.
+  await page.goto('/plugins')
+  const panel = page.getByTestId('plugin-packages')
+  const item = panel.getByTestId('plugin-package-tampered-probe')
+  await expect(item).toContainText('Not running')
+  const why = item.getByTestId('plugin-package-left-out')
+  await expect(why).toContainText('SHADE left it out when it started: it is not signed with a key this instance trusts, or it was changed after it was signed.')
+  // The API's own details, as in its log.
+  await expect(why).toContainText('Not signed by shade-tests-packages as it is now')
+  // The package that runs says nothing of the kind.
+  await expect(panel.getByTestId('plugin-package-dev-probe').getByTestId('plugin-package-left-out')).toHaveCount(0)
+
+  const context = await browser.newContext({ storageState: e2eAuthFile(test.info().parallelIndex), locale: 'nl-NL' })
+  try {
+    const dutch = await context.newPage()
+    await dutch.goto('/plugins')
+    const dutchItem = dutch.getByTestId('plugin-package-tampered-probe')
+    await expect(dutchItem).toContainText('Draait niet')
+    await expect(dutchItem.getByTestId('plugin-package-left-out')).toContainText('SHADE heeft het bij het starten overgeslagen: het is niet ondertekend met een sleutel die deze installatie vertrouwt')
+  } finally {
+    await context.close()
+  }
 })

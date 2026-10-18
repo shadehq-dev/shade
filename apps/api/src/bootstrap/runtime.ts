@@ -29,6 +29,7 @@ import {
 } from '@shadecms/shade/core'
 import { createDb, type Database } from '@shadecms/shade/db'
 import { isPluginOn, loadDevPlugins, loadPlugins, setUploadedPlugins, startPluginJobs, withDevPlugins, type LoadedPlugins, type ShadePlugin } from '@shadecms/shade/plugins'
+import type { PluginPackageLeftOut } from '@shadecms/shade/schema'
 import type { Config } from '../config'
 import { SandboxHost, slowReloadWarning } from '../sandbox/host'
 import { importPluginPackages, unpackPluginPackages } from '../plugin-packages'
@@ -67,6 +68,8 @@ export interface Runtime {
   loadedPackages(): Readonly<Record<string, string>>
   /** The same packages with their manifests and files: their admin screens and site parts (roadmap 15.3). */
   installedPackages(): readonly LoadedPluginPackage[]
+  /** The installed packages this process left out at start: name → the version and why (decisions 0044, 0053). */
+  leftOutPackages(): Readonly<Record<string, PluginPackageLeftOut>>
   /**
    * Re-reads the uploaded plugins and which plugins are on, and brings the sandbox in line (decision 0034). Runs at
    * start, every few seconds, and right after an admin installs, removes or switches one. `cause` names what asked
@@ -100,14 +103,17 @@ export function createRuntime(config: Config): Runtime {
   let switchTimer: ReturnType<typeof setInterval> | undefined
   let loadedPackages: Record<string, string> = {}
   let installedPackages: LoadedPluginPackage[] = []
+  let leftOutPackages: Record<string, PluginPackageLeftOut> = {}
 
   async function loadInstalledAndDevPlugins(): Promise<{ list: ShadePlugin[], dirs: Record<string, string> }> {
     const { packages, skipped } = await pluginPackagesForStart(db, config.trustedPluginKeys)
-    for (const { name, reason } of skipped) console.warn(`[plugins] not loading the ${name} package: ${reason}`)
+    for (const { name, detail } of skipped) console.warn(`[plugins] not loading the ${name} package: ${detail}`)
     registerPluginModules([config.PLUGIN_PACKAGES_DIR])
     const unpacked = unpackPluginPackages(packages, config.PLUGIN_PACKAGES_DIR)
     const { loaded: installed, refused } = await importPluginPackages(unpacked)
-    for (const { name, reason } of refused) console.warn(`[plugins] not loading the ${name} package: ${reason}`)
+    for (const { name, detail } of refused) console.warn(`[plugins] not loading the ${name} package: ${detail}`)
+    // The Plugins screen says why (listPluginPackages).
+    leftOutPackages = Object.fromEntries([...skipped, ...refused].map(({ name, ...why }) => [name, why]))
     installedPackages = installed.map(({ plugin, pkg }) => ({ plugin, pkg }))
     for (const { plugin } of installed) console.info(`[plugins] installed package: ${plugin.name} ${plugin.version}`)
     loadedPackages = Object.fromEntries(installed.map(({ plugin }) => [plugin.name, plugin.version]))
@@ -245,6 +251,9 @@ export function createRuntime(config: Config): Runtime {
     },
     installedPackages() {
       return installedPackages
+    },
+    leftOutPackages() {
+      return leftOutPackages
     },
     async startJobs() {
       if (stopJobs || !config.serveAdmin) return

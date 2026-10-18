@@ -171,11 +171,17 @@ async function restart() {
           <p class="text-muted">
             {{ t('plugins.packages.signedBy', { key: item.signedBy }) }}
           </p>
+          <!-- Left out at start: why in plain words, and the API's own details (English, as in its log). -->
+          <p v-if="item.leftOut" class="mt-1 text-error" data-testid="plugin-package-left-out">
+            {{ t(`plugins.packages.leftOutReason.${item.leftOut.reason}`) }}
+            <span class="block text-xs text-muted">{{ item.leftOut.detail }}</span>
+          </p>
         </div>
+        <!-- Outlined when left out: red text on the subtle variant's tint is below 4.5:1 (WCAG 1.4.3). -->
         <UBadge
-          :color="item.active ? 'success' : 'warning'"
-          variant="subtle"
-          :label="item.active ? t('plugins.packages.active') : t('plugins.packages.waiting')"
+          :color="item.active ? 'success' : item.leftOut ? 'error' : 'warning'"
+          :variant="item.leftOut ? 'outline' : 'subtle'"
+          :label="item.active ? t('plugins.packages.active') : item.leftOut ? t('plugins.packages.leftOut') : t('plugins.packages.waiting')"
         />
         <UButton
           color="neutral"

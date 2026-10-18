@@ -74,6 +74,8 @@ async function seed(databaseUrl: string, plugins: readonly E2ePlugin[]): Promise
     const probe = JSON.parse(readFileSync(`${root}e2e/fixtures/dev-probe-0.0.1.shade-plugin.json`, 'utf8')) as Record<string, unknown>
     await db.insert(tables.pluginPackages).values({ name: 'dev-probe', version: '0.0.1', package: probe, signedBy: 'shade-tests-packages' })
     await db.insert(tables.plugins).values({ name: 'dev-probe', enabled: true, settings: {} })
+    // And one changed after it was signed (renamed): the API leaves it out at start, and the Plugins screen says why.
+    await db.insert(tables.pluginPackages).values({ name: 'tampered-probe', version: '0.0.1', package: { ...probe, name: 'tampered-probe' }, signedBy: 'shade-tests-packages' })
     // A plugin repository's browser tests: its own package (SHADE_E2E_PLUGINS, plugins.ts). Core's own run instead
     // installs its visitor-probe fixture, switched on: routes for signed-in visitors (decision 0053).
     await installE2ePlugins(db, plugins, { enabled: !e2ePluginFolders().length })

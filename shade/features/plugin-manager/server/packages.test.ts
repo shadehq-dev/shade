@@ -196,7 +196,49 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin packages with full access (decision 
     expect((await pluginPackagesForStart(test.db, trustedPluginKeys)).packages.map(item => `${item.name}@${item.version}`)).toEqual(['dev-probe@0.0.2'])
     const later = await pluginPackagesForStart(test.db, [{ name: 'rg-digital', publicKey: other.publicKey }])
     expect(later.packages).toEqual([])
-    expect(later.skipped).toEqual([{ name: 'dev-probe', reason: expect.stringMatching(/changed after it was signed|does not match/) }])
+    expect(later.skipped).toEqual([{ name: 'dev-probe', version: '0.0.2', reason: 'signature', detail: 'Not signed by rg-digital as it is now' }])
+  })
+
+  it('says why it left a package out at start, on the Plugins screen too, and asks no restart for it', async () => {
+    // Stored as they would be by an older SHADE or by hand: each fails one check.
+    const broken = {
+      'old-shade': signed({ name: 'old-shade', shade: '^99.0.0' }),
+      'pads-left': signed({ name: 'pads-left', files: { ...pkg.files, 'plugin.mjs': `import pad from "left-pad";\n${pkg.files['plugin.mjs']}` } }),
+      'not-signed': { ...pkg, name: 'not-signed' },
+      'not-a-package': { format: 2, name: 'not-a-package' }
+    }
+    await test.db.insert(tables.pluginPackages).values(Object.entries(broken).map(([name, file]) => ({ name, version: '0.0.1', package: file as Record<string, unknown>, signedBy: 'rg-digital' })))
+    try {
+      const { packages, skipped } = await pluginPackagesForStart(test.db, trustedPluginKeys)
+      expect(packages.map(item => item.name)).toEqual(['dev-probe'])
+      expect(skipped).toEqual([
+        { name: 'not-a-package', version: '0.0.1', reason: 'invalid', detail: expect.any(String) },
+        { name: 'not-signed', version: '0.0.1', reason: 'signature', detail: 'Only packages signed with a trusted key can be installed with full access' },
+        { name: 'old-shade', version: '0.0.1', reason: 'shade', detail: expect.stringMatching(/^This package works with SHADE \^99\.0\.0; this is SHADE /) },
+        { name: 'pads-left', version: '0.0.1', reason: 'modules', detail: 'This package imports modules this SHADE doesn\'t share: left-pad' }
+      ])
+
+      // The API passes them on as it left them out (the abilities check is its own: apps/api/src/plugin-packages.ts).
+      const leftOut = { ...Object.fromEntries(skipped.map(({ name, ...why }) => [name, why])), 'dev-probe': { version: '0.0.2', reason: 'abilities' as const, detail: 'its plugin.mjs can do more' } }
+      const listed = await listPluginPackages(ctx(), {}, leftOut)
+      expect(listed.packages.map(item => [item.name, item.active, item.leftOut?.reason ?? null])).toEqual([
+        ['dev-probe', false, 'abilities'],
+        ['not-a-package', false, 'invalid'],
+        ['not-signed', false, 'signature'],
+        ['old-shade', false, 'shade'],
+        ['pads-left', false, 'modules']
+      ])
+      expect(listed.packages.find(item => item.name === 'pads-left')?.leftOut).toEqual({ reason: 'modules', detail: 'This package imports modules this SHADE doesn\'t share: left-pad' })
+      // A restart would leave them out again: none is asked for.
+      expect(listed.restartPending).toBe(false)
+
+      // Another version installed since: what was left out at start no longer applies, and that one waits for a restart.
+      const later = await listPluginPackages(ctx(), {}, { ...leftOut, 'dev-probe': { ...leftOut['dev-probe'], version: '0.0.1' } })
+      expect(later.packages.find(item => item.name === 'dev-probe')).toMatchObject({ active: false, leftOut: null })
+      expect(later.restartPending).toBe(true)
+    } finally {
+      for (const name of Object.keys(broken)) await test.db.delete(tables.pluginPackages).where(eq(tables.pluginPackages.name, name))
+    }
   })
 
   it('removes a package, which stops after a restart, and restarts on request', async () => {

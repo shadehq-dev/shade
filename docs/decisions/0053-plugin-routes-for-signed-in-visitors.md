@@ -115,9 +115,14 @@ appear on the consent screen, and that an update asking for more ask again.
 - An installed plugin whose public route has no rate limit, or one counted per token, no longer loads. The official
   plugins' public routes all declare one per IP; core's fixtures (dev-probe, package-probe) were given one.
 - A package built before this step that has public or visitor routes, visitors' tables, personal data, outside
-  addresses or jobs is not loaded until it is built and signed again (the log says why). The official plugins need a
-  new release for that; the e2e packages (`e2e/fixtures/dev-probe-*`) were rebuilt and signed with a new key, with a
-  0.0.3 that adds a visitor route for the consent's "asks again".
+  addresses or jobs is not loaded until it is built and signed again (the log and the Plugins screen say why). The
+  e2e packages (`e2e/fixtures/dev-probe-*`) were rebuilt and signed with a new key, with a 0.0.3 that adds a visitor
+  route for the consent's "asks again".
+- **Before this ships**, the official plugins (appointments, commerce, analytics) must be rebuilt with this
+  `shade-plugin build` (which writes their list of abilities into the package), signed again with RG Digital's key
+  and released, and those releases installed with the SHADE release that brings this change. An instance that
+  updates SHADE while it still has the old packages keeps them installed but runs without them until they are
+  updated: the Plugins screen marks them "Not running" with the reason.
 - Plugins can build "my orders", "my bookings" and wishlists on SHADE's own sign-in. Moving commerce and
   appointments off their workarounds is left to those plugins.
 - A frontend on a domain that is neither the site's nor a subdomain of it cannot use visitor routes from the

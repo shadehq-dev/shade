@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { unlistedAbilities } from '@shadecms/shade/core'
 import { describeAbilities, hasAbilities, type DevPlugin, type ShadePlugin } from '@shadecms/shade/plugins'
-import type { PluginPackageFile } from '@shadecms/shade/schema'
+import type { PluginPackageFile, PluginPackageLeftOut } from '@shadecms/shade/schema'
 
 /*
  * Installed plugin packages at start (decision 0044): each is unpacked into `<root>/<name>@<version>/` (the folder
@@ -31,9 +31,9 @@ export function unpackPluginPackages(packages: readonly PluginPackageFile[], roo
  * version). A package whose manifest can do more than its signed list of abilities says (decision 0053: what the
  * admin consented to) is refused: left out with the reason, like a package whose signature no longer checks out.
  */
-export async function importPluginPackages(unpacked: readonly { pkg: PluginPackageFile, dir: string }[]): Promise<{ loaded: (DevPlugin & { pkg: PluginPackageFile })[], refused: { name: string, reason: string }[] }> {
+export async function importPluginPackages(unpacked: readonly { pkg: PluginPackageFile, dir: string }[]): Promise<{ loaded: (DevPlugin & { pkg: PluginPackageFile })[], refused: ({ name: string } & PluginPackageLeftOut)[] }> {
   const loaded: (DevPlugin & { pkg: PluginPackageFile })[] = []
-  const refused: { name: string, reason: string }[] = []
+  const refused: ({ name: string } & PluginPackageLeftOut)[] = []
   for (const { pkg, dir } of unpacked) {
     const plugin = ((await import(pathToFileURL(join(dir, 'plugin.mjs')).href)) as { default?: ShadePlugin }).default
     if (!plugin || plugin.name !== pkg.name || plugin.version !== pkg.version) {
@@ -41,7 +41,7 @@ export async function importPluginPackages(unpacked: readonly { pkg: PluginPacka
     }
     const unlisted = unlistedAbilities(plugin, pkg)
     if (hasAbilities(unlisted)) {
-      refused.push({ name: pkg.name, reason: `its plugin.mjs can do what its signed abilities do not list (${describeAbilities(unlisted)}); build and sign it again with shade-plugin build` })
+      refused.push({ name: pkg.name, version: pkg.version, reason: 'abilities', detail: `its plugin.mjs can do what its signed abilities do not list (${describeAbilities(unlisted)}); build and sign it again with shade-plugin build` })
       continue
     }
     loaded.push({ plugin, dir, pkg })
