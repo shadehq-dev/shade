@@ -4,12 +4,12 @@ import type { AlertRule, AlertRulesView } from '../../shared/errors'
 /**
  * Settings card: which security alert rules are on (decision 0054). Every rule is on until an admin switches it off;
  * each switch saves at once (PUT /api/errors/alert-rules, audited). Shown to admins only (`errors.read`); switching
- * also needs `settings.update`.
+ * needs `errors.manage`, and a rule switched off is emailed to every active admin.
  */
 const { t } = useI18n()
 const can = useCan()
 const toast = useToast()
-const readonly = computed(() => !can('settings.update'))
+const readonly = computed(() => !can('errors.manage'))
 
 const { data, refresh } = await useFetch<AlertRulesView>('/api/errors/alert-rules', { default: () => ({ rules: [], emailConfigured: true }) })
 const saving = ref<AlertRule | null>(null)

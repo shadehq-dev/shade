@@ -9,6 +9,6 @@ declare module '../../../platform/hooks' {
      * and whether the group is `new`, `reopened` (it was resolved) or a `repeat`. For a plugin that forwards errors to a
      * server the client chose; uploaded plugins never hear it. A failing handler is logged, never recorded again.
      */
-    'errors.reported': { group: ErrorGroup, occurrence: 'new' | 'reopened' | 'repeat' }
+    onErrorReported: { group: ErrorGroup, occurrence: 'new' | 'reopened' | 'repeat' }
   }
 }

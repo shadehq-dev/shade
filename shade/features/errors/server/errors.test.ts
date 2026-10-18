@@ -5,6 +5,7 @@ import type { ServiceContext } from '../../../platform/context'
 import * as tables from '../../../exports/tables'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../platform/db/testing'
 import { noopHooks, type HookRunner } from '../../../platform/hooks'
+import { listActions, setCustomRoles } from '../../../platform/permissions'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { isAssignable } from '../../users/shared/roles'
 import { personalDataSources } from '../../privacy/server/privacy'
@@ -26,7 +27,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the error log (decision 0054)', () => {
 
   const hooks: HookRunner = {
     run: async (_ctx, name, payload) => {
-      if (name === 'errors.reported') {
+      if (name === 'onErrorReported') {
         const { group, occurrence } = payload as { group: { count: number }, occurrence: string }
         heard.push({ occurrence, count: group.count })
       }
@@ -103,8 +104,10 @@ describe.skipIf(!TEST_DATABASE_URL)('the error log (decision 0054)', () => {
     await expect(recordError(broken, { source: 'api', error: new Error('x') })).resolves.toBeNull()
   })
 
-  it('takes made-up site errors in one overflow group past the hourly limit', async () => {
+  it('takes made-up site errors in one overflow group past the hourly limit, and keeps counting the groups it has', async () => {
     const now = new Date()
+    // A real error of the site, from before the flood.
+    await reportSiteError(context(), { name: 'TypeError', message: 'cart is undefined', path: '/winkel' }, new Date(now.getTime() - 2 * HOUR))
     await test.db.insert(tables.errorLog).values(Array.from({ length: SITE_GROUPS_PER_HOUR }, (_, index) => ({
       fingerprint: `seed-${index}`, source: 'site', name: 'Error', message: `seed ${index}`, version: '0.1.0', firstSeenAt: now, lastSeenAt: now
     })))
@@ -112,11 +115,16 @@ describe.skipIf(!TEST_DATABASE_URL)('the error log (decision 0054)', () => {
     await reportSiteError(context(), { message: 'random two', path: '/' }, now)
     const groups = await test.db.select().from(tables.errorLog).where(eq(tables.errorLog.name, 'SiteErrorOverflow'))
     expect(groups).toMatchObject([{ count: 2, source: 'site' }])
+    // The error the log already had is still counted on its own group, not in the overflow.
+    await reportSiteError(context(), { name: 'TypeError', message: 'cart is undefined', path: '/winkel' }, now)
+    const [known] = await test.db.select().from(tables.errorLog).where(eq(tables.errorLog.name, 'TypeError'))
+    expect(known).toMatchObject({ count: 2, message: 'cart is undefined' })
+    expect((await test.db.select().from(tables.errorLog).where(eq(tables.errorLog.name, 'SiteErrorOverflow')))[0]!.count).toBe(2)
     // A site report is checked like any input.
     await expect(reportSiteError(context(), { message: '', path: 'no-slash' })).rejects.toMatchObject({ code: 'VALIDATION' })
   })
 
-  it('shows the log to admins only, and changes it only with settings.update', async () => {
+  it('shows the log to admins only, and changes it only with errors.manage', async () => {
     const group = (await recordError(context(), { source: 'api', error: sameError() }))!
     await expect(listErrors(context(null), {})).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
     await expect(listErrors(context(editor), {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
@@ -125,8 +133,18 @@ describe.skipIf(!TEST_DATABASE_URL)('the error log (decision 0054)', () => {
     const readToken: Actor = { ...admin, readOnly: true }
     expect((await listErrors(context(readToken), {})).total).toBe(1)
     await expect(setErrorResolved(context(readToken), group.id, { resolved: true })).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    // No custom role can be given errors.read.
+    // No custom role can be given errors.read or errors.manage.
     expect(isAssignable('errors.read')).toBe(false)
+    expect(isAssignable('errors.manage')).toBe(false)
+    // An editor with every assignable action still cannot resolve.
+    const everything: Actor = { ...editor, customRole: 'all' }
+    setCustomRoles([{ key: 'all', actions: listActions().filter(isAssignable) }])
+    try {
+      await expect(setErrorResolved(context(everything), group.id, { resolved: true })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    } finally {
+      setCustomRoles([])
+    }
+    expect((await setErrorResolved(context(admin), group.id, { resolved: true })).resolvedAt).not.toBeNull()
     await expect(setErrorResolved(context(admin), '00000000-0000-4000-8000-000000000999', { resolved: true })).rejects.toMatchObject({ code: 'NOT_FOUND' })
   })
 

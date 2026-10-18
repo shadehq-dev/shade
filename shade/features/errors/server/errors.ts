@@ -20,8 +20,8 @@ import { cleanPath, describeError, fingerprint, MAX_MESSAGE, MAX_STACK, scrub } 
  * The error log (decision 0054). The API, the hook runner, the jobs, the plugin loader and the sandbox report what
  * fails with `recordError`; sites report their browsers' errors through `reportSiteError`. Errors are grouped by
  * fingerprint, with a count per hour and one sample, and never hold a request's body, headers, cookies or IP address.
- * Admins read them on the Errors screen (`errors.read`) and resolve them; a resolved group opens again when its error
- * happens again.
+ * Admins read them on the Errors screen (`errors.read`) and resolve them (`errors.manage`); a resolved group opens
+ * again when its error happens again.
  */
 
 /** What a capture point reports. */
@@ -46,24 +46,18 @@ const DAYS_SHOWN = 14
 /** At most this many new groups of site errors per hour; later different ones are counted in one overflow group. */
 export const SITE_GROUPS_PER_HOUR = 100
 
-/**
- * Stores one error: a new group, or one more of an existing group with its sample replaced by this one. A resolved
- * group opens again. Afterwards the `errors.reported` hook hears it (not waited for). No permission check: core's capture points call
- * it, never a request. Not audited: the log is its own record. Never throws (an error log that fails must not turn a
- * failure into another one): what goes wrong is written to the console, and null comes back.
- */
-export async function recordError(ctx: ServiceContext, report: ErrorReport, now = new Date()): Promise<ErrorGroup | null> {
-  let recorded: { row: typeof errorLog.$inferSelect, occurrence: 'new' | 'reopened' | 'repeat' }
-  try {
-    const described = describeError(report.error)
-    const sample = {
-      name: scrub(described.name, 100) || 'Error',
-      message: scrub(described.message, MAX_MESSAGE),
-      stack: described.stack ? scrub(described.stack, MAX_STACK) : null
-    }
-    const plugin = report.plugin ?? null
-    const print = fingerprint({ source: report.source, plugin, ...sample })
-    const values = {
+/** What the log keeps of a report: the scrubbed sample, the columns and the group's fingerprint. */
+function prepare(report: ErrorReport, now: Date) {
+  const described = describeError(report.error)
+  const sample = {
+    name: scrub(described.name, 100) || 'Error',
+    message: scrub(described.message, MAX_MESSAGE),
+    stack: described.stack ? scrub(described.stack, MAX_STACK) : null
+  }
+  const plugin = report.plugin ?? null
+  return {
+    print: fingerprint({ source: report.source, plugin, ...sample }),
+    values: {
       source: report.source,
       plugin,
       scope: report.scope ? report.scope.slice(0, 200) : null,
@@ -74,6 +68,19 @@ export async function recordError(ctx: ServiceContext, report: ErrorReport, now 
       version: SHADE_VERSION,
       lastSeenAt: now
     }
+  }
+}
+
+/**
+ * Stores one error: a new group, or one more of an existing group with its sample replaced by this one. A resolved
+ * group opens again. Afterwards the `onErrorReported` hook hears it (not waited for). No permission check: core's
+ * capture points call it, never a request. Not audited: the log is its own record. Never throws (an error log that
+ * fails must not turn a failure into another one): what goes wrong is written to the console, and null comes back.
+ */
+export async function recordError(ctx: ServiceContext, report: ErrorReport, now = new Date()): Promise<ErrorGroup | null> {
+  let recorded: { row: typeof errorLog.$inferSelect, occurrence: 'new' | 'reopened' | 'repeat' }
+  try {
+    const { print, values } = prepare(report, now)
     recorded = await ctx.db.transaction(async (tx) => {
       const [before] = await tx.select({ id: errorLog.id, resolvedAt: errorLog.resolvedAt }).from(errorLog).where(eq(errorLog.fingerprint, print)).for('update')
       const [row] = before
@@ -96,25 +103,32 @@ export async function recordError(ctx: ServiceContext, report: ErrorReport, now 
   const group = toGroup(recorded.row, (await dailyCounts(ctx.db, [recorded.row.id], now).catch(() => new Map())).get(recorded.row.id))
   // Not waited for: a slow forwarder must never hold up the answer to the request that failed.
   void Promise.resolve()
-    .then(() => ctx.hooks.run(ctx, 'errors.reported', { group, occurrence: recorded.occurrence }))
-    .catch(error => console.error('[errors] the errors.reported hooks failed', error))
+    .then(() => ctx.hooks.run(ctx, 'onErrorReported', { group, occurrence: recorded.occurrence }))
+    .catch(error => console.error('[errors] the onErrorReported hooks failed', error))
   return group
 }
 
 /**
  * A site's browser error (`POST /api/v1/visitor/errors`): validated, then stored as `source: 'site'` with the page's
- * path only. The route checks the site's origin, the size and the rate; past SITE_GROUPS_PER_HOUR new groups in an
- * hour, further different errors are counted in one overflow group, so nobody fills the log with made-up errors.
+ * path only. The route checks the site's origin, the size and the rate. A report of a group the log already has is
+ * always counted on it; past SITE_GROUPS_PER_HOUR new site groups in an hour, a report that would start another group
+ * is counted in one overflow group instead, so nobody fills the log with made-up errors.
  */
 export async function reportSiteError(ctx: ServiceContext, input: z.input<typeof SiteErrorInput>, now = new Date()): Promise<void> {
   const report = parseInput(SiteErrorInput, input)
-  const [recent] = await ctx.db.select({ value: count() }).from(errorLog)
-    .where(and(eq(errorLog.source, 'site'), gte(errorLog.firstSeenAt, new Date(now.getTime() - HOUR_MS))))
-  const full = (recent?.value ?? 0) >= SITE_GROUPS_PER_HOUR
-  const error = full
-    ? { name: 'SiteErrorOverflow', message: `More than ${SITE_GROUPS_PER_HOUR} different site errors in an hour: later ones are counted here` }
-    : { name: report.name || 'Error', message: report.message, stack: report.stack }
-  await recordError(ctx, { source: 'site', error, request: { path: report.path } }, now)
+  const error = { name: report.name || 'Error', message: report.message, stack: report.stack }
+  const site: ErrorReport = { source: 'site', error, request: { path: report.path } }
+  const [known] = await ctx.db.select({ id: errorLog.id }).from(errorLog).where(eq(errorLog.fingerprint, prepare(site, now).print))
+  if (!known) {
+    const [recent] = await ctx.db.select({ value: count() }).from(errorLog)
+      .where(and(eq(errorLog.source, 'site'), gte(errorLog.firstSeenAt, new Date(now.getTime() - HOUR_MS))))
+    if ((recent?.value ?? 0) >= SITE_GROUPS_PER_HOUR) {
+      const overflow = { name: 'SiteErrorOverflow', message: `More than ${SITE_GROUPS_PER_HOUR} different site errors in an hour: later ones are counted here` }
+      await recordError(ctx, { ...site, error: overflow }, now)
+      return
+    }
+  }
+  await recordError(ctx, site, now)
 }
 
 /**
@@ -197,13 +211,11 @@ export async function listErrors(ctx: ServiceContext, query: z.input<typeof Erro
 }
 
 /**
- * Resolves an error group, or opens it again. It needs `errors.read` and, since it changes something,
- * `settings.update` (both admins only, never a read token). NOT_FOUND for an unknown id. Audit `errors.resolve` or
- * `errors.reopen`.
+ * Resolves an error group, or opens it again. Permission `errors.manage` (admins only, never a custom role or a read
+ * token). NOT_FOUND for an unknown id. Audit `errors.resolve` or `errors.reopen`.
  */
 export async function setErrorResolved(ctx: ServiceContext, id: string, input: z.input<typeof ResolveErrorInput>, now = new Date()): Promise<ErrorGroup> {
-  assertCan(ctx.actor, 'errors.read')
-  assertCan(ctx.actor, 'settings.update')
+  assertCan(ctx.actor, 'errors.manage')
   const { resolved } = parseInput(ResolveErrorInput, input)
   const key = normalizeUuid(id)
   const row = await ctx.db.transaction(async (tx) => {

@@ -34,6 +34,11 @@ export const CORE_ACTIONS = [
   'audit.read',
   /** Read the error log and the security alerts (decision 0054). Admins only, never part of a custom role. */
   'errors.read',
+  /**
+   * Resolve and reopen error groups, switch security alert rules on and off (decision 0054). Admins only, never part
+   * of a custom role, never a read token's.
+   */
+  'errors.manage',
 
   'deploy.read',
   'deploy.trigger',

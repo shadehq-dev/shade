@@ -371,6 +371,7 @@ export const MCP_FORBIDDEN_ACTIONS: readonly Action[] = [
   'tokens.manage',
   'audit.read',
   'errors.read',
+  'errors.manage',
   'deploy.read',
   'deploy.trigger',
   'deploy.report'

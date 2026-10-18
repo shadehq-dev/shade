@@ -9,8 +9,8 @@ definePageMeta({ can: 'errors.read' })
 /**
  * The error log and security alerts (decision 0054): error groups, last seen first, with their source, how often they
  * happened over the last 14 days and the latest sample; Resolve, and a resolved group opens again when its error
- * happens again. Below, the security alerts the rules raised. Admins only (`errors.read`); resolving also needs
- * `settings.update`.
+ * happens again. Below, the security alerts the rules raised. Admins only (`errors.read`); resolving needs
+ * `errors.manage`.
  */
 const { t, locale } = useI18n()
 const can = useCan()
@@ -45,7 +45,7 @@ const sourceItems = computed(() => [
 const sourceLabel = (value: string) => (value.startsWith('plugin:') ? t('errors.sources.plugin', { name: value.slice('plugin:'.length) }) : t(`errors.sources.${value}`))
 const at = (iso: string) => new Date(iso).toLocaleString(locale.value, { dateStyle: 'short', timeStyle: 'short' })
 
-const mayChange = computed(() => can('settings.update'))
+const mayChange = computed(() => can('errors.manage'))
 const changing = ref<string | null>(null)
 async function setResolved(group: ErrorGroup, resolved: boolean) {
   changing.value = group.id
