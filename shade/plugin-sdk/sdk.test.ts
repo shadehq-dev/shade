@@ -25,6 +25,9 @@ const SERVER = [
   'collectionReferences', 'isSitePath', 'userReference',
   // Data that belongs to a signed-in visitor (decision 0053).
   'ownedBy', 'visitorReference',
+  // Content services, as the context's actor: the editor, or the plugin itself with its uses (decision 0055).
+  'createEntry', 'deleteEntry', 'getEntry', 'listEntries', 'publishEntry', 'saveEntry', 'unpublishEntry',
+  'getMedia', 'listMedia', 'uploadMedia',
   // The columns of collections' tables (shade-plugin collections).
   'auditColumns', 'childColumns', 'entryId', 'linkKindCheck', 'localeColumns', 'publishingColumns', 'singletonCheck',
   'singletonId', 'versionColumns', 'versionIntegerParent', 'versionUuidParent'
