@@ -178,6 +178,8 @@ importers:
         specifier: workspace:*
         version: link:../../shade
 
+  packages/expressions: {}
+
   packages/next:
     dependencies:
       '@shadecms/client':

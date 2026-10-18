@@ -1,0 +1,13 @@
+{
+  "name": "@shadecms/expressions",
+  "license": "FSL-1.1-ALv2",
+  "private": true,
+  "type": "module",
+  "description": "The website editor's expressions: a typed tree, never code (decision 0061). The AST, its type checker, one interpreter, the formula bar's grammar and compilers to template code. Framework-free, no dependencies.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  }
+}
