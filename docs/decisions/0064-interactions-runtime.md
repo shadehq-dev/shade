@@ -1,6 +1,6 @@
 # 0064 — Interactions are data, run by one small runtime
 
-**Status: Proposed** (October 2026). Step B5 of the website editor plan (`docs/website-editor-plan-2026-10-18.md`),
+**Status: Accepted** (October 2026). Step B5 of the website editor plan (`docs/website-editor-plan-2026-10-18.md`),
 which the plan named as needing this decision. It builds on the node tree (0060), the expressions' island actions
 (0061, `playInteraction`) and the styles' breakpoints and variables (0062).
 
