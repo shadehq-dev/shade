@@ -1,8 +1,13 @@
 import { px, ref } from '@shadecms/styles'
 import { describe, expect, it } from 'vitest'
-import type { Interaction } from './model'
+import { EASING_CURVES, flashing, type FlashStep } from './flashes'
+import type { Interaction, InteractionKeyframe, TimelineStep, Trigger } from './model'
+import { EASINGS } from './runtime'
 import { fadeIn, ms, num, sheet, siteOptions } from './test-helpers'
-import { MAX_ISSUES, MAX_SELF_STARTED_MS, MIN_REPEAT_MS, validateInteractions, type InteractionIssueCode } from './validate'
+import {
+  inputProblem, LIMITS, MAX_ISSUES, MAX_SELF_STARTED_MS, MAX_VALUES, MIN_REPEAT_MS, validateInteractions, validateTreeInteractions,
+  type InteractionIssueCode
+} from './validate'
 
 const options = siteOptions()
 
@@ -55,7 +60,7 @@ describe('validateInteractions (decision 0064)', () => {
   })
 
   it('refuses what is not plain JSON, too large, too deep or holds __proto__, before reading it', () => {
-    const big = sheet(Array.from({ length: 30 }, (_, index) => fadeIn({ id: `f${index}`, targets: Array.from({ length: 10_000 }, () => 'title') })))
+    const big = sheet(Array.from({ length: 40 }, (_, index) => fadeIn({ id: `f${index}`, targets: Array.from({ length: 10_000 }, () => 'title') })))
     expect(validateInteractions(big, options)).toMatchObject({ ok: false, issues: [{ code: 'too-large' }] })
     let deep: unknown = 'x'
     for (let level = 0; level < 100_000; level++) deep = [deep]
@@ -181,6 +186,68 @@ describe('validateInteractions (decision 0064)', () => {
     refused(fadeIn({ animation: { kind: 'timeline', steps: [{ at: ms(4800), keyframes: [{ opacity: num(1) }], timing: { duration: ms(300) } }] } }), 'duration')
   })
 
+  it('counts flashes per change of opacity or a colour, within a repeat, across steps and through the easing (WCAG 2.3.1)', () => {
+    /** Whether the interaction is refused for flashing (and not for anything else). */
+    const flashes = (interaction: Interaction) => {
+      const result = validateInteractions(sheet([interaction]), options)
+      if (result.ok) return false
+      expect(result.issues.map(issue => issue.code), JSON.stringify(result.issues)).toEqual(['duration'])
+      expect(result.issues[0]!.message).toMatch(/back and forth more than 3 times/)
+      return true
+    }
+    const alternating = (count: number, part: (index: number) => InteractionKeyframe = index => ({ opacity: num(index % 2) })) => Array.from({ length: count }, (_, index) => part(index))
+    const frames = (keyframes: InteractionKeyframe[], duration: number, extra: object = {}, trigger: Trigger = { on: 'load' }) =>
+      fadeIn({ trigger, animation: { kind: 'keyframes', keyframes, timing: { duration: ms(duration), ...extra } } })
+    // Each repeat slow enough, but eight keyframes inside it going back and forth: about twenty flashes a second.
+    expect(flashes(frames(alternating(8), 350, { iterations: 10 }))).toBe(true)
+    // Eight in one quick run, no repeat at all.
+    expect(flashes(frames(alternating(8), 100))).toBe(true)
+    // Sixteen back-to-back steps of 50 ms, each a single change: counted across the steps of a node.
+    const steps = (count: number, each: (index: number) => Partial<TimelineStep>): Interaction => fadeIn({
+      targets: ['title', 'cta', 'menuButton', 'panel', 'card', 'cardImage', 'summary', 'details'],
+      animation: { kind: 'timeline', steps: Array.from({ length: count }, (_, index) => ({ at: ms(index * 50), keyframes: [{ opacity: num(index % 2) }, { opacity: num(1 - index % 2) }], timing: { duration: ms(50) }, ...each(index) })) }
+    })
+    expect(flashes(steps(16, () => ({ targets: ['title'] })))).toBe(true)
+    // The same timing fading eight different nodes in, one after the other, flashes nothing.
+    const nodes = ['title', 'cta', 'menuButton', 'panel', 'card', 'cardImage', 'summary', 'details']
+    expect(flashes(steps(8, index => ({ targets: [nodes[index]!], keyframes: [{ opacity: num(0) }, { opacity: num(1) }] })))).toBe(false)
+    // Colours count as opacity does.
+    expect(flashes(frames(alternating(8, index => ({ backgroundColor: ref(index % 2 ? 'brand' : 'accent') })), 600, {}, { on: 'click', node: 'menuButton' }))).toBe(true)
+    expect(flashes(frames(alternating(4, index => ({ color: ref(index % 2 ? 'brand' : 'accent') })), 600, {}, { on: 'click', node: 'menuButton' }))).toBe(false)
+    // Two keyframes at one offset are a jump, and a repeat starting over is one too.
+    // 0 until a quarter, then 1 until half way, 0 again, then 1: three jumps.
+    const jumps = [0, 0.25, 0.25, 0.5, 0.5, 0.75, 0.75, 1].map((offset, index) => ({ offset, opacity: num(Math.floor(index / 2) % 2) }))
+    expect(flashes(frames(jumps, 400))).toBe(false)
+    expect(flashes(frames(jumps, 400, { iterations: 2 }))).toBe(true)
+    // The easing decides when keyframes are reached: `ease` crowds the middle ones together.
+    expect(flashes(frames(alternating(8), 1400, { easing: 'linear' }))).toBe(false)
+    expect(flashes(frames(alternating(8), 1400, { easing: 'ease' }))).toBe(true)
+    // What doesn't turn back isn't a flash, however quick or long.
+    expect(flashes(frames(Array.from({ length: 8 }, (_, index) => ({ opacity: num(index / 7) })), 200))).toBe(false)
+    expect(flashes(frames([{ opacity: num(0) }, { opacity: num(1) }], 100))).toBe(false)
+    expect(flashes(frames([{ opacity: num(0) }, { opacity: num(1) }], MIN_REPEAT_MS, { iterations: 10 }, { on: 'hover', node: 'card' }))).toBe(false)
+    // Opacity and a colour changing together are counted apart, each a few times.
+    expect(flashes(frames(alternating(4, index => ({ opacity: num(index % 2), backgroundColor: ref(index % 2 ? 'brand' : 'accent') })), 700))).toBe(false)
+    // Movement isn't a flash.
+    expect(flashes(frames(alternating(8, index => ({ translateX: px(index % 2 ? 4 : -4) })), 400))).toBe(false)
+    // Following the scroll, a visitor can go through it in an instant: eight changes at all are too many.
+    const scroll: Trigger = { on: 'scrollProgress', start: 0, end: 1 }
+    expect(flashes(frames(alternating(8), 20_000, {}, scroll))).toBe(true)
+    expect(flashes(frames(alternating(4), 1000, {}, scroll))).toBe(false)
+  })
+
+  it('reads the easings as their curves, and counts the turns of those that overshoot', () => {
+    for (const [name, curve] of Object.entries(EASING_CURVES)) {
+      const css = EASINGS[name as keyof typeof EASINGS]
+      if (css.startsWith('cubic-bezier(')) expect(css, name).toBe(`cubic-bezier(${curve.join(',')})`)
+    }
+    expect(Object.keys(EASING_CURVES).sort()).toEqual(Object.keys(EASINGS).sort())
+    const fade = (easing: FlashStep['easing']): FlashStep[] => [{ targets: ['title'], start: 0, duration: 200, iterations: 4, direction: 'alternate', easing, keyframes: [{ opacity: num(0) }, { opacity: num(1) }] }]
+    expect(flashing(fade('linear'))).toBeNull()
+    expect(flashing(fade('ease-out-back'))).toEqual({ node: 'title', property: 'opacity' })
+    expect(flashing(fade('ease-in-back'))).toEqual({ node: 'title', property: 'opacity' })
+  })
+
   it('checks thresholds and scroll ranges', () => {
     refused(fadeIn({ trigger: { on: 'inView', node: 'card', threshold: 2 } }), 'range')
     refused(fadeIn({ trigger: { on: 'inView', node: 'card', threshold: 0.5, once: 'no' } as never }), 'value')
@@ -197,6 +264,40 @@ describe('validateInteractions (decision 0064)', () => {
     refused(fadeIn({ scope: { base: true, breakpoints: ['(max-width: 1px)'] } }), 'reference')
     refused(fadeIn({ scope: { base: true } as never }), 'structure')
     refused(fadeIn({ reducedMotion: 'ignore' as never }), 'value')
+  })
+
+  it('fits one tree at every limit in MAX_VALUES, and validates a tree at a time', () => {
+    const length = (value: number) => ({ kind: 'length' as const, value, unit: 'px' as const })
+    const full = (index: number): InteractionKeyframe => ({
+      offset: index / 7,
+      opacity: num(1),
+      translateX: length(1),
+      translateY: length(2),
+      scale: num(1),
+      rotate: { kind: 'angle', value: 1, unit: 'deg' },
+      blur: length(1),
+      color: ref('brand'),
+      backgroundColor: ref('brand')
+    })
+    const timing = { duration: ms(100), delay: ms(10), easing: 'ease' as const, iterations: 1, direction: 'normal' as const }
+    const targets = Array.from({ length: LIMITS.targets }, (_, index) => `n${index}`)
+    const largest = (id: string): Interaction => ({
+      id,
+      label: 'x'.repeat(LIMITS.labelLength),
+      trigger: { on: 'scrollProgress', node: 'title', start: 0, end: 1 },
+      targets,
+      animation: { kind: 'timeline', steps: Array.from({ length: LIMITS.steps }, () => ({ targets, at: ms(0), keyframes: Array.from({ length: LIMITS.keyframes }, (_, index) => full(index)), timing })) },
+      scope: { base: true, breakpoints: Array.from({ length: LIMITS.breakpoints }, (_, index) => `b${index}`) },
+      reducedMotion: 'opacity'
+    })
+    const tree = sheet(Array.from({ length: LIMITS.perTree }, (_, index) => largest(`i${index}`)))
+    expect(inputProblem(tree)).toBeNull()
+    expect(MAX_VALUES).toBeGreaterThanOrEqual(300_000)
+    // A tree at a time, as saving a tree does: the copy of its interactions, or the issues with their paths.
+    const result = validateTreeInteractions('page-1', [fadeIn()], options)
+    expect(result).toEqual({ ok: true, interactions: [fadeIn()] })
+    expect(validateTreeInteractions('page-1', [fadeIn({ targets: ['gone'] })], options)).toMatchObject({ ok: false, issues: [{ code: 'reference', path: 'trees.page-1.0.targets.0' }] })
+    expect(validateTreeInteractions('a b', [], options)).toMatchObject({ ok: false, issues: [{ code: 'name' }] })
   })
 
   it('lists at most MAX_ISSUES issues, and says how many more there were', () => {

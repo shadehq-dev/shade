@@ -1,8 +1,10 @@
 import { findVariable, isName, isReserved, NODE_ID, RESERVED_VARIABLE_PREFIXES, TREE_ID, VARIABLE_NAME, type StyleSheet, type TimeValue } from '@shadecms/styles'
 import { InteractionId, walkNodes, type ElementNode, type NodeTree, type TreeNode } from '@shadecms/tree'
-import { INTERACTIONS_VERSION, type SiteInteractions } from './model'
+import { FLASH_WINDOW_MS, flashing, flashSteps, MAX_FLASHES } from './flashes'
+import { INTERACTIONS_VERSION, milliseconds, type Interaction, type SiteInteractions } from './model'
 import {
-  BLUR_UNITS, DIRECTIONS, EASING_NAMES, RANGES, REDUCED_MOTION, ROTATE_UNITS, TRANSLATE_UNITS, TRIGGERS
+  BLUR_UNITS, DIRECTIONS, EASING_NAMES, MAX_SELF_STARTED_MS, RANGES, REDUCED_MOTION, ROTATE_UNITS, SELF_STARTED_TRIGGERS, TRANSLATE_UNITS,
+  TRIGGERS, type TriggerName
 } from './runtime'
 
 /** What kind of problem an issue is, for the editor to translate and group. Its `message` says it in English. */
@@ -15,7 +17,7 @@ export type InteractionIssueCode
     | 'value' // a value of the wrong kind, an easing or direction that isn't listed, a keyframe that animates nothing
     | 'unit' // a unit the part doesn't take
     | 'range' // a number out of range, offsets out of order, a scroll range that ends before it starts
-    | 'duration' // a timeline longer than its trigger allows, or a repeat fast enough to flash
+    | 'duration' // a timeline longer than its trigger allows, a repeat too fast, or more than three flashes a second
     | 'variable' // a colour that isn't one of the styles' colour variables
     | 'reference' // a tree, node or breakpoint that doesn't exist, or that couldn't be checked
     | 'trigger' // a node that can't take its trigger: not an element, or a click on what isn't interactive
@@ -45,7 +47,10 @@ export interface ValidateInteractionsOptions {
   styles?: StyleSheet | undefined
 }
 
-/** The most of each part interactions may have; `validateInteractions` refuses more. */
+/**
+ * The most of each part interactions may have; `validateInteractions` refuses more. A tree at every limit fits in
+ * `MAX_VALUES`; a whole site may not, so they are validated a tree at a time (`validateTreeInteractions`).
+ */
 export const LIMITS = {
   trees: 5000,
   perTree: 64,
@@ -57,16 +62,23 @@ export const LIMITS = {
 } as const
 
 /**
- * How long an interaction no visitor started (`load`, `inView`, `action`, which an island may run on load) may run:
- * moving content that starts by itself stops within five seconds (WCAG 2.2.2). Hover and click may run up to
- * `RANGES.time`.
+ * How long an interaction no visitor started (`SELF_STARTED_TRIGGERS`: `load`, `inView`, `action`, which an island
+ * may run on load) may run: moving content that starts by itself stops within five seconds (WCAG 2.2.2). Hover,
+ * click and scroll progress may run up to `RANGES.time`.
  */
-export const MAX_SELF_STARTED_MS = 5000
-/** The shortest a repeated step may take each time, so nothing flashes more than three times a second (WCAG 2.3.1). */
+export { MAX_SELF_STARTED_MS }
+/**
+ * The shortest a repeated step may take each time, whatever it animates. Flashing (WCAG 2.3.1) is counted apart, per
+ * change of opacity or a colour (`flashes.ts`, `MAX_FLASHES`).
+ */
 export const MIN_REPEAT_MS = 350
+export { FLASH_WINDOW_MS, MAX_FLASHES }
 
-/** The most values (objects, lists, strings, numbers) the input may hold, and how deep it may nest. */
-export const MAX_VALUES = 200_000
+/**
+ * The most values (objects, lists, strings, numbers) the input may hold, and how deep it may nest. One tree at every
+ * limit of `LIMITS` (64 interactions of 16 steps of 8 keyframes setting every part) fits.
+ */
+export const MAX_VALUES = 320_000
 export const MAX_JSON_DEPTH = 12
 /** The most issues `validateInteractions` lists; past it, one `too-large` issue says how many more there were. */
 export const MAX_ISSUES = 200
@@ -139,9 +151,6 @@ export function nodesById(tree: NodeTree): Map<string, TreeNode> {
   })
   return nodes
 }
-
-/** A time in milliseconds. */
-export const milliseconds = (time: TimeValue): number => time.unit === 's' ? time.value * 1000 : time.value
 
 class Checker {
   readonly issues: InteractionIssue[] = []
@@ -247,7 +256,11 @@ interface Context {
  * 6. **Values**: typed as styles' (lengths, angles, times, numbers) with the units and ranges each part takes, easings
  *    and directions from their lists, offsets in order, and a keyframe that animates something.
  * 7. **Time**: a timeline lasts at most `RANGES.time`, and `MAX_SELF_STARTED_MS` when no visitor starts it; a step
- *    that repeats takes at least `MIN_REPEAT_MS` each time.
+ *    that repeats takes at least `MIN_REPEAT_MS` each time; and no node's opacity or colour flashes more than
+ *    `MAX_FLASHES` times in any second (`flashes.ts`: counted per change, through the easing, across the steps).
+ *
+ * Platform step 7 validates a tree's interactions when it saves that tree (`validateTreeInteractions`), so a site of
+ * many trees never meets `MAX_VALUES` as one document.
  */
 export function validateInteractions(untrusted: unknown, options: ValidateInteractionsOptions = {}): ValidateInteractionsResult {
   const notJson: ValidateInteractionsResult = { ok: false, issues: [{ code: 'structure', path: '', message: 'Interactions are plain JSON data' }] }
@@ -299,8 +312,21 @@ export function validateInteractions(untrusted: unknown, options: ValidateIntera
   return check.issues.length ? { ok: false, issues: check.result() } : { ok: true, interactions: input as unknown as SiteInteractions }
 }
 
+/**
+ * Validates one tree's interactions, as saving that tree does (platform step 7): `validateInteractions` of a document
+ * holding that tree only. Gives back the checked copy of its interactions.
+ */
+export function validateTreeInteractions(treeId: string, untrusted: unknown, options: ValidateInteractionsOptions = {}):
+  | { ok: true, interactions: Interaction[] }
+  | { ok: false, issues: InteractionIssue[] } {
+  if (!isName(treeId, TREE_ID)) return { ok: false, issues: [{ code: 'name', path: 'trees', message: 'Not a valid tree id' }] }
+  const result = validateInteractions({ version: INTERACTIONS_VERSION, trees: { [treeId]: untrusted } }, options)
+  return result.ok ? { ok: true, interactions: result.interactions.trees[treeId]! } : result
+}
+
 function checkInteraction(context: Context, value: unknown, path: string, ids: Set<string>): void {
   const { check } = context
+  const before = check.issues.length + check.dropped
   if (!check.shape(value, path, ['id', 'label', 'trigger', 'targets', 'animation', 'scope', 'reducedMotion'], ['id', 'trigger', 'targets', 'animation'])) return
   if (!InteractionId.safeParse(value.id).success) {
     check.add('name', join(path, 'id'), 'An interaction id: 1–64 letters, digits, - and _ (not a name such as constructor)')
@@ -316,7 +342,7 @@ function checkInteraction(context: Context, value: unknown, path: string, ids: S
   const targets = checkTargets(context, value.targets, join(path, 'targets'), null)
   const total = checkAnimation(context, value.animation, join(path, 'animation'), targets)
   if (total !== null && on) {
-    const most = on === 'hover' || on === 'click' || on === 'scrollProgress' ? RANGES.time : MAX_SELF_STARTED_MS
+    const most = SELF_STARTED_TRIGGERS.includes(on as TriggerName) ? MAX_SELF_STARTED_MS : RANGES.time
     if (total > most) {
       check.add('duration', join(path, 'animation'), most === MAX_SELF_STARTED_MS
         ? `What starts by itself stops within ${MAX_SELF_STARTED_MS / 1000} seconds (WCAG 2.2.2); this one runs ${total} ms`
@@ -325,6 +351,15 @@ function checkInteraction(context: Context, value: unknown, path: string, ids: S
   }
   if (value.scope !== undefined) checkScope(context, value.scope, join(path, 'scope'))
   if (value.reducedMotion !== undefined) check.oneOf(value.reducedMotion, REDUCED_MOTION, join(path, 'reducedMotion'), 'reduced motion choice')
+  // Flashing is worked out from the whole animation, so only once everything else about it holds.
+  if (on && check.issues.length + check.dropped === before) {
+    const found = flashing(flashSteps(value as unknown as Interaction), on === 'scrollProgress' ? Number.POSITIVE_INFINITY : FLASH_WINDOW_MS)
+    if (found) {
+      check.add('duration', join(path, 'animation'), on === 'scrollProgress'
+        ? `The ${found.property} of ${found.node} changes back and forth more than ${MAX_FLASHES} times, and a visitor can scroll through it in an instant: nothing flashes more than ${MAX_FLASHES} times a second (WCAG 2.3.1)`
+        : `The ${found.property} of ${found.node} changes back and forth more than ${MAX_FLASHES} times within a second: nothing flashes more than ${MAX_FLASHES} times a second (WCAG 2.3.1)`)
+    }
+  }
 }
 
 /** The node `id` as a trigger or target: an element of the tree. */
@@ -483,7 +518,7 @@ function checkTiming(context: Context, value: unknown, path: string, start: numb
   }
   if (duration === null || delay === null) return null
   if (iterations > 1 && duration < MIN_REPEAT_MS) {
-    check.add('duration', join(path, 'duration'), `A step that repeats takes at least ${MIN_REPEAT_MS} ms each time, so nothing flashes more than three times a second (WCAG 2.3.1)`)
+    check.add('duration', join(path, 'duration'), `A step that repeats takes at least ${MIN_REPEAT_MS} ms each time`)
   }
   return start + delay + duration * iterations
 }

@@ -8,14 +8,17 @@
  *   too; leaving plays it back), `click` (only on elements that are already interactive, which browsers also click
  *   from the keyboard; the runtime never makes a `div` clickable, adds a `tabindex` or a role), `inView` (from a
  *   threshold of the element in view), `scrollProgress` (the page's scroll, or an element's way through the viewport,
- *   between a start and an end) and `action` (only `play(id)`, for an island's `playInteraction`).
+ *   between a start and an end) and `action` (only `play(id)`, for an island's `playInteraction`, which plays no
+ *   other kind).
  * - **Targets** are found from the element that triggered: the nearest ones (the same card in a loop, the same
  *   instance of a component), else every one on the page.
- * - **Reduced motion** (`prefers-reduced-motion: reduce`), read every time something plays: `opacity` drops movement
- *   (translate, scale, rotate, blur) and keeps opacity and colours, `end` shows the end at once, `skip` plays nothing.
+ * - **Reduced motion** (`prefers-reduced-motion: reduce`), read every time something plays (an animation built before
+ *   the visitor changed it is built again, from where it was): `opacity` drops movement (translate, scale, rotate,
+ *   blur) and keeps opacity and colours, `end` shows the end at once, `skip` plays nothing.
  * - **Breakpoints**: an interaction scoped to some widths plays only there, and stops (its animations cancelled, the
  *   element back to its styles) when the page leaves them.
- * - `stop()` removes every listener and observer and cancels every animation.
+ * - `stop()` removes every listener and observer and cancels every animation. What fails while starting is reported
+ *   and leaves nothing bound; an animation the browser refuses is reported, never thrown from a listener.
  *
  * This file imports nothing, so a renderer can bundle it on its own, and nothing it reads becomes code: the JSON is
  * checked again here (`readPageInteractions`), every string from a list or a narrow pattern, every number finite and
@@ -57,6 +60,14 @@ export const REDUCED_MOTION = ['opacity', 'end', 'skip'] as const
 export type ReducedMotion = typeof REDUCED_MOTION[number]
 export const TRIGGERS = ['load', 'hover', 'click', 'inView', 'scrollProgress', 'action'] as const
 export type TriggerName = typeof TRIGGERS[number]
+/** What `play(id)`, and so an island's `playInteraction`, may play: only interactions made for it. */
+export const PLAYABLE_TRIGGERS: readonly TriggerName[] = ['action']
+/**
+ * What no visitor starts: `load`, `inView`, and `action`, which an island's `load` may run. It stops within
+ * `MAX_SELF_STARTED_MS` (WCAG 2.2.2); hover, click and scroll progress may run up to `RANGES.time`.
+ */
+export const SELF_STARTED_TRIGGERS: readonly TriggerName[] = ['load', 'inView', 'action']
+export const MAX_SELF_STARTED_MS = 5000
 
 /** The ranges every value is kept in, here and when interactions are saved (`validate.ts`). */
 export const RANGES = {
@@ -108,10 +119,17 @@ export type PageTrigger
     | { on: 'inView', node: string, threshold: number, once: boolean }
     | { on: 'scrollProgress', node?: string, start: number, end: number }
 
-/** A range of viewport widths in CSS pixels, both ends included. */
+/**
+ * A range of viewport widths in CSS pixels, drawn with the styles' own media queries, so the two never disagree and
+ * no width (991.5 px at a browser zoom) falls between two bands: `atLeast` is `(min-width)`, `below` its opposite,
+ * `atMost` is `(max-width)` and `above` its opposite. Desktop-first bands use `above` and `atMost`, mobile-first
+ * ones `atLeast` and `below`. No part: every width.
+ */
 export interface WidthBand {
-  min?: number
-  max?: number
+  atLeast?: number
+  below?: number
+  atMost?: number
+  above?: number
 }
 
 /** One interaction as the runtime reads it. */
@@ -137,13 +155,15 @@ export type InteractionErrorCode
   = | 'format' // the page's JSON isn't interactions this runtime reads
     | 'unknown' // play(id) named an interaction the page doesn't have
     | 'ambiguous' // play(id) without a tree, and two trees on the page have that id
-    | 'not-playable' // play(id) of an interaction that follows the scroll
+    | 'not-playable' // play(id) of an interaction that isn't an `action` one
     | 'not-interactive' // a click trigger on an element that isn't a button, link, summary or such
+    | 'animation' // the browser refused an animation (`element.animate()` threw)
+    | 'start' // starting the interactions failed part way; nothing was left bound
 
 export class InteractionError extends Error {
   override readonly name = 'InteractionError'
-  constructor(readonly code: InteractionErrorCode, message: string) {
-    super(message)
+  constructor(readonly code: InteractionErrorCode, message: string, cause?: unknown) {
+    super(message, cause === undefined ? undefined : { cause })
   }
 }
 
@@ -257,6 +277,14 @@ function readTrigger(value: unknown, path: string): PageTrigger {
 
 function readStep(value: unknown, path: string, targets: ReadonlySet<string>): PageStep {
   const step = record(value, path, ['targets', 'at', 'duration', 'delay', 'easing', 'iterations', 'direction', 'keyframes'])
+  const keyframes = list(step.keyframes, `${path}.keyframes`, 1, PAGE_LIMITS.keyframes).map((frame, index) => readKeyframe(frame, `${path}.keyframes.${index}`))
+  // `animate()` throws on offsets that go back, so they are refused here, before anything is bound.
+  let last = 0
+  keyframes.forEach((frame, index) => {
+    if (frame.offset === undefined) return
+    if (frame.offset < last) fail(`${path}.keyframes.${index}.offset`, 'offsets in order')
+    last = frame.offset
+  })
   return {
     targets: list(step.targets, `${path}.targets`, 1, PAGE_LIMITS.targets).map((target, index) => {
       const node = name(target, `${path}.targets.${index}`)
@@ -268,18 +296,21 @@ function readStep(value: unknown, path: string, targets: ReadonlySet<string>): P
     easing: oneOf(step.easing, EASING_NAMES, `${path}.easing`),
     iterations: number(step.iterations, `${path}.iterations`, 1, RANGES.iterations, true),
     direction: oneOf(step.direction, DIRECTIONS, `${path}.direction`),
-    keyframes: list(step.keyframes, `${path}.keyframes`, 1, PAGE_LIMITS.keyframes).map((frame, index) => readKeyframe(frame, `${path}.keyframes.${index}`))
+    keyframes
   }
 }
 
+const BAND_PARTS = ['atLeast', 'below', 'atMost', 'above'] as const
+
 function readBand(value: unknown, path: string): WidthBand {
-  const band = record(value, path, ['min', 'max'])
+  const band = record(value, path, BAND_PARTS)
   const out: WidthBand = {}
-  const min = optional(band.min, v => number(v, `${path}.min`, 0, 100_000, true))
-  const max = optional(band.max, v => number(v, `${path}.max`, 0, 100_000, true))
-  if (min !== undefined) out.min = min
-  if (max !== undefined) out.max = max
-  if (min !== undefined && max !== undefined && max < min) fail(path, 'the widest width comes after the narrowest')
+  for (const part of BAND_PARTS) {
+    const width = optional(band[part], v => number(v, `${path}.${part}`, 0, 100_000, true))
+    if (width !== undefined) out[part] = width
+  }
+  if (out.atLeast !== undefined && out.below !== undefined && out.below <= out.atLeast) fail(path, 'the band holds no width')
+  if (out.above !== undefined && out.atMost !== undefined && out.atMost <= out.above) fail(path, 'the band holds no width')
   return out
 }
 
@@ -309,7 +340,9 @@ export function readPageInteractions(value: unknown): PageInteractions {
       reducedMotion: oneOf(item.reducedMotion, REDUCED_MOTION, `${path}.reducedMotion`)
     }
     if (item.bands !== undefined) out.bands = list(item.bands, `${path}.bands`, 1, PAGE_LIMITS.bands).map((band, at) => readBand(band, `${path}.bands.${at}`))
-    if (totalTime(out.steps) > RANGES.time) fail(`${path}.steps`, `a timeline lasts at most ${RANGES.time} ms`)
+    const total = totalTime(out.steps)
+    if (total > RANGES.time) fail(`${path}.steps`, `a timeline lasts at most ${RANGES.time} ms`)
+    if (SELF_STARTED_TRIGGERS.includes(out.trigger.on) && total > MAX_SELF_STARTED_MS) fail(`${path}.steps`, `what starts by itself lasts at most ${MAX_SELF_STARTED_MS} ms`)
     return out
   })
   return { version: PAGE_VERSION, interactions }
@@ -320,12 +353,46 @@ export function totalTime(steps: readonly Pick<PageStep, 'at' | 'delay' | 'durat
   return steps.reduce((most, step) => Math.max(most, step.at + step.delay + step.duration * step.iterations), 0)
 }
 
-/** The media query of some width bands: `(min-width: 768px) and (max-width: 991px), (max-width: 767px)`. */
-export function bandsQuery(bands: readonly WidthBand[]): string {
-  return bands.map((band) => {
-    const parts = [band.min !== undefined ? `(min-width: ${band.min}px)` : '', band.max !== undefined ? `(max-width: ${band.max}px)` : ''].filter(Boolean)
-    return parts.length ? parts.join(' and ') : 'all'
-  }).join(', ')
+/**
+ * Where keyframes stand (0–1), as CSS computes it: the first at 0 and the last at 1 unless they say otherwise (a lone
+ * keyframe at 1), the ones without an offset spread evenly between their neighbours.
+ */
+export function computedOffsets(frames: readonly { offset?: number | undefined }[]): number[] {
+  const out: (number | undefined)[] = frames.map(frame => frame.offset)
+  const lastIndex = out.length - 1
+  if (lastIndex < 0) return []
+  if (lastIndex > 0 && out[0] === undefined) out[0] = 0
+  if (out[lastIndex] === undefined) out[lastIndex] = 1
+  for (let index = 1; index < lastIndex; index++) {
+    if (out[index] !== undefined) continue
+    let next = index
+    while (out[next] === undefined) next++
+    const from = out[index - 1]!
+    const to = out[next]!
+    for (let at = index; at < next; at++) out[at] = from + (to - from) * (at - index + 1) / (next - index + 1)
+    index = next
+  }
+  return out as number[]
+}
+
+/** One media query a band is drawn with, and whether the band is where it doesn't match. */
+export interface BandCondition {
+  query: string
+  not: boolean
+}
+
+/**
+ * A band's media queries, the ones the styles compile (`(max-width:991px)` desktop-first, `(min-width:768px)`
+ * mobile-first): `{ above: 767, atMost: 991 }` is where `(max-width: 767px)` doesn't match and `(max-width: 991px)`
+ * does. A width matches a query or doesn't, so bands drawn this way leave no gap between them.
+ */
+export function bandConditions(band: WidthBand): BandCondition[] {
+  const out: BandCondition[] = []
+  if (band.atLeast !== undefined) out.push({ query: `(min-width: ${band.atLeast}px)`, not: false })
+  if (band.below !== undefined) out.push({ query: `(min-width: ${band.below}px)`, not: true })
+  if (band.atMost !== undefined) out.push({ query: `(max-width: ${band.atMost}px)`, not: false })
+  if (band.above !== undefined) out.push({ query: `(max-width: ${band.above}px)`, not: true })
+  return out
 }
 
 /* -------------------------------------------------------------------------------------------------------------- */
@@ -379,9 +446,10 @@ export interface PlayOptions {
 
 export interface InteractionsRuntime {
   /**
-   * Plays an interaction from its start (an island's `playInteraction`). Throws an `InteractionError` when the page
-   * has no such interaction, when two trees have it and `tree` isn't given, or when it follows the scroll. Resolves
-   * when it has finished (at once when reduced motion or its breakpoints skip it).
+   * Plays an `action` interaction from its start (an island's `playInteraction`). Rejects, never throws, with an
+   * `InteractionError`: `unknown` when the page has no such interaction, `ambiguous` when two trees have it and `tree`
+   * isn't given, `not-playable` when it isn't an `action` interaction (the others start only as their trigger says).
+   * Resolves when it has finished (at once when reduced motion or its breakpoints skip it).
    */
   play: (id: string, options?: PlayOptions) => Promise<void>
   /** Removes every listener and observer and cancels every animation, leaving the elements as their styles say. */
@@ -434,11 +502,42 @@ function keyframe(frame: PageKeyframe, movement: boolean): Keyframe | null {
   return out
 }
 
+/**
+ * A step's keyframes for `animate()`. When reduced motion leaves some out, the others keep the offsets they had, so
+ * what is left changes at the same times (and a lone keyframe isn't moved to the end, which would play it backwards).
+ */
+function stepFrames(step: PageStep, movement: boolean): Keyframe[] {
+  const built = step.keyframes.map(frame => keyframe(frame, movement))
+  const kept = built.filter((frame): frame is Keyframe => frame !== null)
+  if (kept.length === built.length) return kept
+  const offsets = computedOffsets(step.keyframes)
+  return built.flatMap((frame, index) => frame ? [{ ...frame, offset: offsets[index]! }] : [])
+}
+
+/** Where an interaction plays: its bands, each a set of media queries that all have to say so. */
+interface Scope {
+  matches: () => boolean
+  lists: MediaQueryListLike[]
+}
+
+function scopeOf(host: InteractionHost, bands: readonly WidthBand[]): Scope {
+  const lists = new Map<string, MediaQueryListLike>()
+  const conditions = bands.map(band => bandConditions(band).map(({ query, not }) => {
+    let list = lists.get(query)
+    if (!list) lists.set(query, list = host.matchMedia(query))
+    return { list, not }
+  }))
+  return {
+    matches: () => conditions.some(band => band.every(({ list, not }) => list.matches !== not)),
+    lists: [...lists.values()]
+  }
+}
+
 interface Prepared {
   page: PageInteraction
   total: number
-  /** Its breakpoints' media query list; null when it plays at every width. */
-  media: MediaQueryListLike | null
+  /** Its breakpoints; null when it plays at every width. */
+  scope: Scope | null
   /** Its animations per element that triggered it (null: the page). */
   runs: Map<Element | null, Run>
 }
@@ -447,12 +546,19 @@ interface Prepared {
 class Run {
   animations: Animation[] = []
   built = false
+  /** For `inView`: it has been seen, and played forward. */
+  shown = false
+  /** The elements it animates. */
+  animated: ReadonlySet<Element> = new Set()
+  /** What reduced motion was when it was built, and whether that made it show the end at once. */
+  private reduced = false
+  private atOnce = false
   private forwardNext = true
 
   constructor(private readonly host: InteractionHost, private readonly item: Prepared, private readonly from: Element | null) {}
 
   /** The elements of a target node nearest to the element that triggered, else every one on the page. */
-  private elements(node: string): Element[] {
+  private find(node: string): Element[] {
     const selector = nodeSelector(this.item.page.tree, node)
     const wanted = nodeKey(this.item.page.tree, node)
     for (let scope = this.from; scope; scope = scope.parentElement) {
@@ -463,20 +569,25 @@ class Run {
     return Array.from(this.host.document.querySelectorAll(selector))
   }
 
-  /** Creates the animations, paused or playing. False when there is nothing to animate (reduced motion's `skip`). */
+  /**
+   * Creates the animations, paused or playing. False when there is nothing to animate (reduced motion's `skip`), or
+   * when the browser refused an animation, which is reported, never thrown (this runs in event listeners).
+   */
   build(paused: boolean): boolean {
     this.cancel()
     this.built = true
     const reduced = this.host.matchMedia(REDUCED_QUERY).matches
     const mode = this.item.page.reducedMotion
+    this.reduced = reduced
+    this.atOnce = reduced && mode === 'end'
     if (reduced && mode === 'skip') return false
     const movement = !reduced || mode === 'end'
-    const atOnce = reduced && mode === 'end'
+    const planned: { element: Element, frames: Keyframe[], timing: KeyframeAnimationOptions }[] = []
     for (const step of this.item.page.steps) {
-      const frames = step.keyframes.map(frame => keyframe(frame, movement)).filter((frame): frame is Keyframe => frame !== null)
+      const frames = stepFrames(step, movement)
       if (!frames.length) continue
       const start = step.at + step.delay
-      const timing: KeyframeAnimationOptions = atOnce
+      const timing: KeyframeAnimationOptions = this.atOnce
         ? { duration: 0, iterations: step.iterations, direction: step.direction, fill: 'both' }
         : {
             duration: step.duration,
@@ -488,19 +599,50 @@ class Run {
             direction: step.direction,
             fill: 'both'
           }
-      for (const node of step.targets) {
-        for (const element of this.elements(node)) {
-          const animation = element.animate(frames, timing)
-          if (paused) animation.pause()
-          this.animations.push(animation)
-        }
+      for (const node of step.targets) for (const element of this.find(node)) planned.push({ element, frames, timing })
+    }
+    this.animated = new Set(planned.map(({ element }) => element))
+    // Another run of this interaction on the same elements (a play from an element whose targets were the page's)
+    // gives way, so animations never pile up on an element.
+    for (const [key, other] of this.item.runs) {
+      if (other !== this && [...other.animated].some(element => this.animated.has(element))) {
+        other.cancel()
+        this.item.runs.delete(key)
       }
+    }
+    try {
+      for (const { element, frames, timing } of planned) {
+        const animation = element.animate(frames, timing)
+        if (paused) animation.pause()
+        this.animations.push(animation)
+      }
+    } catch (error) {
+      this.cancel()
+      this.host.onError(new InteractionError('animation', `Interaction ${this.item.page.id}: the browser refused its animation (${error instanceof Error ? error.name : 'error'})`, error))
+      return false
     }
     return this.animations.length > 0
   }
 
+  /**
+   * Builds it again, from where it stood, when the visitor's reduced-motion setting changed since it was built:
+   * reduced motion is read every time something plays, also when it plays animations built before.
+   */
+  private refresh(): void {
+    if (!this.built || this.host.matchMedia(REDUCED_QUERY).matches === this.reduced) return
+    const first = this.animations[0]
+    const rate = first?.playbackRate ?? 1
+    const time = first && typeof first.currentTime === 'number' ? first.currentTime : 0
+    const fraction = this.atOnce ? (rate < 0 ? 0 : 1) : this.item.total > 0 ? Math.min(1, Math.max(0, time / this.item.total)) : 1
+    const forwardNext = this.forwardNext
+    this.build(true)
+    this.forwardNext = forwardNext
+    for (const animation of this.animations) animation.currentTime = this.atOnce ? 0 : fraction * this.item.total
+  }
+
   /** Plays towards the end from where it is. */
   forward(): void {
+    this.refresh()
     if (!this.animations.length) {
       this.build(false)
       return
@@ -513,6 +655,7 @@ class Run {
 
   /** Plays back towards the start from where it is. */
   backward(): void {
+    this.refresh()
     for (const animation of this.animations) {
       if (animation.playbackRate > 0) animation.reverse()
       else if (animation.playState === 'paused') animation.play()
@@ -532,6 +675,7 @@ class Run {
 
   /** Shows the point `fraction` (0–1) of the way through, for the scroll. */
   seek(fraction: number): void {
+    this.refresh()
     if (!this.built && !this.build(true)) return
     for (const animation of this.animations) animation.currentTime = fraction * this.item.total
   }
@@ -539,6 +683,7 @@ class Run {
   cancel(): void {
     for (const animation of this.animations) animation.cancel()
     this.animations = []
+    this.animated = new Set()
     this.forwardNext = true
   }
 
@@ -564,8 +709,9 @@ function browserHost(): InteractionHost | null {
 const INERT: InteractionsRuntime = { play: async () => undefined, stop: () => undefined }
 
 /**
- * Starts the page's interactions (`input`: the parsed JSON `page.ts` wrote). Outside a browser, and when the JSON
- * can't be read (reported through `onError`), it gives a runtime that does nothing.
+ * Starts the page's interactions (`input`: the parsed JSON `page.ts` wrote). Outside a browser, when the JSON can't
+ * be read, and when starting fails part way (both reported through `onError`, the latter with every listener and
+ * observer bound so far removed), it gives a runtime that does nothing.
  */
 export function startInteractions(input: unknown, given: Partial<InteractionHost> = {}): InteractionsRuntime {
   const fallback = browserHost()
@@ -585,21 +731,31 @@ export function startInteractions(input: unknown, given: Partial<InteractionHost
     target.addEventListener(type, listener, options)
     cleanups.push(() => target.removeEventListener(type, listener))
   }
-  const items: Prepared[] = page.interactions.map(interaction => ({
-    page: interaction,
-    total: totalTime(interaction.steps),
-    media: interaction.bands ? host.matchMedia(bandsQuery(interaction.bands)) : null,
-    runs: new Map()
-  }))
-  const inScope = (item: Prepared) => !item.media || item.media.matches
+  const items: Prepared[] = []
+  const inScope = (item: Prepared) => !item.scope || item.scope.matches()
+  const cancelRuns = (item: Prepared) => {
+    for (const run of item.runs.values()) run.cancel()
+    item.runs.clear()
+  }
   const runOf = (item: Prepared, from: Element | null) => {
     let run = item.runs.get(from)
-    if (!run) item.runs.set(from, run = new Run(host, item, from))
+    if (!run) {
+      // The runs of elements gone from the page (an island that rendered again) go once nothing they animate is left.
+      for (const [key, other] of item.runs) {
+        if (key && !key.isConnected && ![...other.animated].some(element => element.isConnected)) {
+          other.cancel()
+          item.runs.delete(key)
+        }
+      }
+      item.runs.set(from, run = new Run(host, item, from))
+    }
     return run
   }
   const triggers = (item: Prepared, node: string) => Array.from(host.document.querySelectorAll(nodeSelector(item.page.tree, node)))
 
   const scrolled: { item: Prepared, element: Element | null }[] = []
+  /** What else looks again when the page scrolls: `inView` elements partly in view. */
+  const onScrollChecks: (() => void)[] = []
   const updateScroll = () => {
     for (const { item, element } of scrolled) {
       const trigger = item.page.trigger
@@ -616,6 +772,7 @@ export function startInteractions(input: unknown, given: Partial<InteractionHost
       const fraction = Math.min(1, Math.max(0, (progress - trigger.start) / (trigger.end - trigger.start)))
       runOf(item, element).seek(fraction)
     }
+    for (const check of onScrollChecks) check()
   }
   let frame: number | null = null
   const onScroll = () => {
@@ -627,7 +784,7 @@ export function startInteractions(input: unknown, given: Partial<InteractionHost
     }
   }
 
-  for (const item of items) {
+  const bind = (item: Prepared) => {
     const trigger = item.page.trigger
     let observer: IntersectionObserverLike | null = null
     let observed: Element[] = []
@@ -687,22 +844,49 @@ export function startInteractions(input: unknown, given: Partial<InteractionHost
       case 'inView': {
         const Observer = host.IntersectionObserver
         if (!Observer) break
-        const once = trigger.once
+        const { threshold, once } = trigger
+        /** The elements partly in view: the scroll looks at them again until enough of them is. */
+        const near = new Set<Element>()
+        // Enough is `threshold` of the element, or of the screen when the element is taller than the screen, whose
+        // share of it can never reach a high threshold: a tall section still shows.
+        const enough = (visible: number, height: number, ratio: number, screen: number) =>
+          ratio >= threshold || visible >= threshold * Math.min(height, screen)
+        const judge = (element: Element, intersecting: boolean, isEnough: boolean) => {
+          if (!inScope(item)) return
+          const run = runOf(item, element)
+          if (intersecting && isEnough) {
+            if (!run.shown) {
+              run.shown = true
+              run.forward()
+            }
+            if (once) {
+              current.unobserve(element)
+              near.delete(element)
+            }
+          } else if (!run.built) {
+            // Before it is first seen, it shows its first keyframe, so an entrance doesn't flash in first.
+            run.build(true)
+          } else if (!once && run.shown) {
+            run.shown = false
+            run.backward()
+          }
+        }
         const current = observer = new Observer((entries) => {
           for (const entry of entries) {
-            if (!inScope(item)) continue
-            const run = runOf(item, entry.target)
-            if (entry.isIntersecting && entry.intersectionRatio >= trigger.threshold) {
-              run.forward()
-              if (once) current.unobserve(entry.target)
-            } else if (!run.built) {
-              // Before it is first seen, it shows its first keyframe, so an entrance doesn't flash in first.
-              run.build(true)
-            } else if (!once) {
-              run.backward()
-            }
+            if (entry.isIntersecting) near.add(entry.target)
+            else near.delete(entry.target)
+            const screen = entry.rootBounds?.height ?? host.window.innerHeight
+            judge(entry.target, entry.isIntersecting, enough(entry.intersectionRect.height, entry.boundingClientRect.height, entry.intersectionRatio, screen))
           }
-        }, { threshold: trigger.threshold })
+        }, { threshold: threshold > 0 ? [0, threshold] : [0] })
+        onScrollChecks.push(() => {
+          const screen = host.window.innerHeight
+          for (const element of [...near]) {
+            const box = element.getBoundingClientRect()
+            const visible = Math.max(0, Math.min(box.top + box.height, screen) - Math.max(box.top, 0))
+            judge(element, visible > 0, enough(visible, box.height, box.height > 0 ? visible / box.height : 1, screen))
+          }
+        })
         observed = triggers(item, trigger.node)
         for (const element of observed) current.observe(element)
         cleanups.push(() => current.disconnect())
@@ -713,12 +897,10 @@ export function startInteractions(input: unknown, given: Partial<InteractionHost
         else for (const element of triggers(item, trigger.node)) scrolled.push({ item, element })
         break
     }
-    if (item.media) {
-      const media = item.media
-      listen(media as unknown as EventTarget, 'change', () => {
-        if (!media.matches) {
-          for (const run of item.runs.values()) run.cancel()
-          item.runs.clear()
+    if (item.scope) {
+      const onChange = () => {
+        if (!inScope(item)) {
+          cancelRuns(item)
           return
         }
         if (observer) {
@@ -729,39 +911,54 @@ export function startInteractions(input: unknown, given: Partial<InteractionHost
           }
         }
         if (trigger.on === 'scrollProgress') updateScroll()
-      })
+      }
+      for (const list of item.scope.lists) listen(list as unknown as EventTarget, 'change', onChange)
     }
-  }
-  if (scrolled.length) {
-    listen(host.window as unknown as EventTarget, 'scroll', onScroll, { passive: true })
-    listen(host.window as unknown as EventTarget, 'resize', onScroll, { passive: true })
-    updateScroll()
   }
 
   let stopped = false
+  const stop = () => {
+    if (stopped) return
+    stopped = true
+    if (frame !== null) host.cancelAnimationFrame(frame)
+    frame = null
+    for (const cleanup of cleanups.splice(0)) cleanup()
+    for (const item of items) cancelRuns(item)
+  }
+
+  try {
+    for (const interaction of page.interactions) {
+      items.push({ page: interaction, total: totalTime(interaction.steps), scope: interaction.bands ? scopeOf(host, interaction.bands) : null, runs: new Map() })
+    }
+    for (const item of items) bind(item)
+    if (scrolled.length || onScrollChecks.length) {
+      listen(host.window as unknown as EventTarget, 'scroll', onScroll, { passive: true })
+      listen(host.window as unknown as EventTarget, 'resize', onScroll, { passive: true })
+      updateScroll()
+    }
+  } catch (error) {
+    // Nothing is left half bound without a runtime to stop it.
+    stop()
+    report(new InteractionError('start', `Interactions could not start (${error instanceof Error ? error.name : 'error'}); nothing was left bound`, error))
+    return INERT
+  }
+
   return {
     play(id, options = {}) {
       if (stopped) return Promise.resolve()
       const found = items.filter(item => item.page.id === id && (options.tree === undefined || item.page.tree === options.tree))
-      if (!found.length) throw new InteractionError('unknown', `The page has no interaction ${id}`)
-      if (found.length > 1) throw new InteractionError('ambiguous', `Several trees on the page have an interaction ${id}: say which tree`)
+      if (!found.length) return Promise.reject(new InteractionError('unknown', `The page has no interaction ${id}`))
+      if (found.length > 1) return Promise.reject(new InteractionError('ambiguous', `Several trees on the page have an interaction ${id}: say which tree`))
       const item = found[0]!
-      if (item.page.trigger.on === 'scrollProgress') throw new InteractionError('not-playable', `Interaction ${id} follows the scroll; it can't be played`)
+      if (!PLAYABLE_TRIGGERS.includes(item.page.trigger.on)) {
+        return Promise.reject(new InteractionError('not-playable', `Interaction ${id} starts on ${item.page.trigger.on}; playInteraction plays only action interactions`))
+      }
       if (!inScope(item)) return Promise.resolve()
       const run = runOf(item, options.from ?? null)
       run.restart()
       return run.finished()
     },
-    stop() {
-      if (stopped) return
-      stopped = true
-      if (frame !== null) host.cancelAnimationFrame(frame)
-      for (const cleanup of cleanups.splice(0)) cleanup()
-      for (const item of items) {
-        for (const run of item.runs.values()) run.cancel()
-        item.runs.clear()
-      }
-    }
+    stop
   }
 }
 

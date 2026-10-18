@@ -60,21 +60,21 @@ describe('a page\'s interactions (decision 0064)', () => {
   })
 
   it('turn a breakpoint scope into width bands, desktop-first and mobile-first', () => {
-    // Desktop-first: tablet 991, mobile 767.
-    expect(widthBands(styles, { base: true, breakpoints: [] })).toEqual([{ min: 992 }])
-    expect(widthBands(styles, { base: false, breakpoints: ['tablet'] })).toEqual([{ min: 768, max: 991 }])
-    expect(widthBands(styles, { base: false, breakpoints: ['mobile'] })).toEqual([{ max: 767 }])
+    // Desktop-first: tablet 991, mobile 767, drawn with the styles' (max-width) queries.
+    expect(widthBands(styles, { base: true, breakpoints: [] })).toEqual([{ above: 991 }])
+    expect(widthBands(styles, { base: false, breakpoints: ['tablet'] })).toEqual([{ above: 767, atMost: 991 }])
+    expect(widthBands(styles, { base: false, breakpoints: ['mobile'] })).toEqual([{ atMost: 767 }])
     expect(widthBands(styles, { base: true, breakpoints: ['tablet', 'mobile'] })).toBeNull()
-    // Mobile-first: tablet 768, desktop 992.
+    // Mobile-first: tablet 768, desktop 992, with the styles' (min-width) queries.
     const mobile = siteStyles('mobile-first')
-    expect(widthBands(mobile, { base: true, breakpoints: [] })).toEqual([{ max: 767 }])
-    expect(widthBands(mobile, { base: false, breakpoints: ['tablet'] })).toEqual([{ min: 768, max: 991 }])
-    expect(widthBands(mobile, { base: false, breakpoints: ['desktop'] })).toEqual([{ min: 992 }])
+    expect(widthBands(mobile, { base: true, breakpoints: [] })).toEqual([{ below: 768 }])
+    expect(widthBands(mobile, { base: false, breakpoints: ['tablet'] })).toEqual([{ atLeast: 768, below: 992 }])
+    expect(widthBands(mobile, { base: false, breakpoints: ['desktop'] })).toEqual([{ atLeast: 992 }])
     // No breakpoints at all: the base is every width.
     expect(widthBands({ base: 'desktop-first', breakpoints: [] }, { base: true, breakpoints: [] })).toBeNull()
     // A breakpoint the styles no longer have is left out; with nothing left, the interaction is too.
     const site = sheet([fadeIn({ scope: { base: false, breakpoints: ['gone'] } }), fadeIn({ id: 'kept', scope: { base: false, breakpoints: ['gone', 'mobile'] } })])
-    expect(pageInteractions(site, ['page-1'], styles)!.interactions.map(item => [item.id, item.bands])).toEqual([['kept', [{ max: 767 }]]])
+    expect(pageInteractions(site, ['page-1'], styles)!.interactions.map(item => [item.id, item.bands])).toEqual([['kept', [{ atMost: 767 }]]])
   })
 
   it('serialise to JSON that cannot close the script element it stands in, and read back the same', () => {
@@ -119,13 +119,13 @@ describe('a page\'s interactions (decision 0064)', () => {
 })
 
 describe('interactions and the node tree agree', () => {
-  const island = (interaction: string): NodeTree => ({
+  const island = (interaction: string, on: 'click' | 'load' = 'click'): NodeTree => ({
     version: SCHEMA_VERSION,
     nodes: [{
       id: 'menu',
       type: 'island',
       render: 'client',
-      children: [{ ...el('toggle', 'button', { type: 'button' }, [{ id: 't', type: 'text', value: { kind: 'literal', value: { en: 'Menu' } } }]), events: [{ on: 'click', actions: [{ action: 'playInteraction', interaction }] }] }]
+      children: [{ ...el('toggle', 'button', { type: 'button' }, [{ id: 't', type: 'text', value: { kind: 'literal', value: { en: 'Menu' } } }]), events: [{ on, actions: [{ action: 'playInteraction', interaction }] }] }]
     }]
   })
 
@@ -136,6 +136,28 @@ describe('interactions and the node tree agree', () => {
     // Another tree's interaction is not this tree's.
     expect(validateTree(island('openMenu'), { interactions: interactionLookup(site, 'page-2') }).ok).toBe(false)
     expect(validateTree(island('constructor'), { interactions: interactionLookup(site, 'page-1') }).ok).toBe(false)
+  })
+
+  it('on what playInteraction may name: action interactions only, which play() plays within five seconds', () => {
+    const site = sheet([
+      fadeIn({ id: 'openMenu', trigger: { on: 'action' } }),
+      fadeIn({ id: 'lift', trigger: { on: 'hover', node: 'card' }, animation: { kind: 'keyframes', keyframes: [{ opacity: num(0) }, { opacity: num(1) }], timing: { duration: ms(2000), iterations: 10 } } }),
+      fadeIn({ id: 'bar', trigger: { on: 'scrollProgress', start: 0, end: 1 } }),
+      fadeIn({ id: 'tap', trigger: { on: 'click', node: 'menuButton' } }),
+      fadeIn({ id: 'intro' }),
+      fadeIn({ id: 'seen', trigger: { on: 'inView', node: 'card', threshold: 0.5 } })
+    ])
+    expect(validateInteractions(site, siteOptions()).ok).toBe(true)
+    const lookup = interactionLookup(site, 'page-1')
+    for (const on of ['click', 'load'] as const) {
+      expect(validateTree(island('openMenu', on), { interactions: lookup }).ok, on).toBe(true)
+      // A hover's twenty seconds from an island's load, a scroll interaction that would fail every time it runs, or
+      // what already starts by itself: refused.
+      for (const id of ['lift', 'bar', 'tap', 'intro', 'seen']) {
+        const result = validateTree(island(id, on), { interactions: lookup })
+        expect(result.ok, `${id} on ${on}`).toBe(false)
+      }
+    }
   })
 
   it('on what an interaction id is', () => {

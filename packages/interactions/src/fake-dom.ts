@@ -63,6 +63,8 @@ export class FakeElement extends EventTarget {
   /** The event types listened to, and how many listeners of each are left. */
   readonly listening = new Map<string, number>()
   rect = { top: 0, height: 100 }
+  /** Set, `animate()` throws this, as a browser does for keyframes it refuses. */
+  animateError: Error | null = null
   private readonly attributes: Map<string, string>
   /** Attributes the runtime set: it never should. */
   readonly attributeWrites: string[] = []
@@ -78,6 +80,11 @@ export class FakeElement extends EventTarget {
       this.children.push(child)
     }
     return this
+  }
+
+  /** In the page: under the `<html>` of `fakePage()`. */
+  get isConnected(): boolean {
+    return this.parentElement ? this.parentElement.isConnected : this.tagName === 'HTML'
   }
 
   getAttribute(name: string): string | null {
@@ -113,6 +120,7 @@ export class FakeElement extends EventTarget {
   }
 
   animate(keyframes: Keyframe[], options: KeyframeAnimationOptions): FakeAnimation {
+    if (this.animateError) throw this.animateError
     const animation = new FakeAnimation(this, keyframes, options)
     this.animations.push(animation)
     return animation
@@ -158,9 +166,16 @@ export class FakeMediaQueryList extends EventTarget {
 
 export class FakeObserver {
   static made: FakeObserver[] = []
+  /** Set, the next observer made throws this instead. */
+  static failNext: Error | null = null
   readonly observed = new Set<FakeElement>()
   disconnected = false
   constructor(readonly callback: (entries: IntersectionObserverEntry[]) => void, readonly options: IntersectionObserverInit) {
+    if (FakeObserver.failNext) {
+      const error = FakeObserver.failNext
+      FakeObserver.failNext = null
+      throw error
+    }
     FakeObserver.made.push(this)
   }
 
@@ -177,10 +192,21 @@ export class FakeObserver {
     this.observed.clear()
   }
 
-  /** Reports `element` at `ratio` in view, as the browser would. */
-  report(element: FakeElement, ratio: number) {
+  /**
+   * Reports `element` at `ratio` in view, as the browser would: `ratio` of its height (`rect.height`) in a screen
+   * `screen` pixels high.
+   */
+  report(element: FakeElement, ratio: number, screen = 800) {
     if (!this.observed.has(element)) return
-    this.callback([{ target: element, isIntersecting: ratio > 0, intersectionRatio: ratio } as unknown as IntersectionObserverEntry])
+    const height = element.rect.height
+    this.callback([{
+      target: element,
+      isIntersecting: ratio > 0,
+      intersectionRatio: ratio,
+      intersectionRect: { height: ratio * height },
+      boundingClientRect: { height },
+      rootBounds: { height: screen }
+    } as unknown as IntersectionObserverEntry])
   }
 }
 
@@ -201,6 +227,7 @@ export function fakePage() {
   let frames: (() => void)[] = []
   const errors: unknown[] = []
   FakeObserver.made = []
+  FakeObserver.failNext = null
   const host: InteractionHost = {
     document: { querySelectorAll: selector => html.querySelectorAll(selector) as unknown as Element[], documentElement },
     window: scroller,

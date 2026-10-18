@@ -1,11 +1,12 @@
 import { breakpointsInOrder, type LengthValue, type StyleSheet } from '@shadecms/styles'
 import type { NodeTree } from '@shadecms/tree'
 import type { BreakpointScope, Interaction, InteractionKeyframe, SiteInteractions, Timing } from './model'
+import { milliseconds } from './model'
 import {
-  INTERACTION_ATTRIBUTE, PAGE_INTERACTIONS_ID, PAGE_VERSION,
+  INTERACTION_ATTRIBUTE, PAGE_INTERACTIONS_ID, PAGE_VERSION, PLAYABLE_TRIGGERS,
   type PageInteraction, type PageInteractions, type PageKeyframe, type PageStep, type PageTrigger, type TranslateUnit, type WidthBand
 } from './runtime'
-import { milliseconds, nodesById } from './validate'
+import { nodesById } from './validate'
 
 /*
  * From a site's interactions to what one page needs (decision 0064): the interactions of the trees the page renders
@@ -14,7 +15,9 @@ import { milliseconds, nodesById } from './validate'
  * and its renderer loads no runtime.
  *
  * A renderer (B4):
- * 1. calls `pageInteractions(interactions, treeIds, styles)`; when it gives null, the page loads no runtime;
+ * 1. calls `pageInteractions(interactions, treeIds, styles)` at publish, with every tree the page can render (decided
+ *    when it is published, never per visitor: the JSON is part of the static page, 0004); when it gives null, the
+ *    page loads no runtime;
  * 2. writes `data-shade-interaction="<tree id>:<node id>"` (`interactionAttribute`) on every node of
  *    `interactionNodes(interactions, treeId)`, as it writes `data-shade-style`; the tree refuses every
  *    `data-shade-*` attribute, so only renderers write it;
@@ -22,9 +25,16 @@ import { milliseconds, nodesById } from './validate'
  *    `@shadecms/interactions/runtime`, whose `startPageInteractions()` reads it.
  */
 
-/** What `playInteraction` in a tree may name: `validateTree`'s `interactions` option for that tree. */
+/**
+ * What `playInteraction` in a tree may name: `validateTree`'s `interactions` option for that tree. Only the tree's
+ * `action` interactions, the ones the runtime's `play(id)` plays: a hover, a click or a scroll interaction starts only
+ * as its trigger says, so an island's `load` can't start twenty seconds of a hover's motion, and a tree never names an
+ * interaction that would fail each time it runs.
+ */
 export function interactionLookup(interactions: SiteInteractions, treeId: string): (id: string) => boolean {
-  const ids = new Set((Object.hasOwn(interactions.trees, treeId) ? interactions.trees[treeId]! : []).map(interaction => interaction.id))
+  const ids = new Set((Object.hasOwn(interactions.trees, treeId) ? interactions.trees[treeId]! : [])
+    .filter(interaction => PLAYABLE_TRIGGERS.includes(interaction.trigger.on))
+    .map(interaction => interaction.id))
   return id => ids.has(id)
 }
 
@@ -66,9 +76,11 @@ export function interactionReferences(interactions: SiteInteractions, treeId: st
 
 /**
  * The widths a scope covers, as bands: the base is where no breakpoint applies, a breakpoint the widths where it is
- * the one that applies. Desktop-first with breakpoints at 991 and 767: the base is 992 and up, the 991 one 768–991,
- * the 767 one up to 767; mobile-first with 768 and 992: the base up to 767, then 768–991, then 992 and up. Null when
- * the scope covers every width. Breakpoints the styles no longer have are left out.
+ * the one that applies. Drawn with the media queries the styles compile, so the runtime and the styles agree at every
+ * width, fractional ones included: desktop-first with 991 and 767 (`(max-width:991px)`, `(max-width:767px)`), the
+ * base is where the 991 query doesn't match (`{ above: 991 }`), the 991 one `{ above: 767, atMost: 991 }`, the 767
+ * one `{ atMost: 767 }`; mobile-first with 768 and 992, the base `{ below: 768 }`, then `{ atLeast: 768, below: 992 }`
+ * and `{ atLeast: 992 }`. Null when the scope covers every width. Breakpoints the styles no longer have are left out.
  */
 export function widthBands(styles: Pick<StyleSheet, 'base' | 'breakpoints'>, scope: BreakpointScope): WidthBand[] | null {
   const ordered = breakpointsInOrder(styles)
@@ -76,13 +88,13 @@ export function widthBands(styles: Pick<StyleSheet, 'base' | 'breakpoints'>, sco
   const bands: WidthBand[] = []
   const desktopFirst = styles.base === 'desktop-first'
   const first = ordered[0]
-  if (scope.base) bands.push(!first ? {} : desktopFirst ? { min: first.width + 1 } : { max: first.width - 1 })
+  if (scope.base) bands.push(!first ? {} : desktopFirst ? { above: first.width } : { below: first.width })
   ordered.forEach((breakpoint, index) => {
     if (!chosen.has(breakpoint.id)) return
     const next = ordered[index + 1]
     bands.push(desktopFirst
-      ? { ...(next ? { min: next.width + 1 } : {}), max: breakpoint.width }
-      : { min: breakpoint.width, ...(next ? { max: next.width - 1 } : {}) })
+      ? { ...(next ? { above: next.width } : {}), atMost: breakpoint.width }
+      : { atLeast: breakpoint.width, ...(next ? { below: next.width } : {}) })
   })
   const covered = (scope.base ? 1 : 0) + ordered.filter(breakpoint => chosen.has(breakpoint.id)).length
   return covered === ordered.length + 1 ? null : bands
@@ -158,9 +170,10 @@ export function pageInteraction(treeId: string, interaction: Interaction, styles
 }
 
 /**
- * What a page needs of a site's validated interactions (`validateInteractions`' copy): the interactions of `treeIds`
- * (the page's tree and the trees of the components it renders), or null when there are none, so the page loads no
- * runtime.
+ * What a page needs of a site's validated interactions (`validateInteractions`' copy): the interactions of `treeIds`,
+ * or null when there are none, so the page loads no runtime. `treeIds` is every tree the page can render (its own and
+ * its components', whatever an If shows), worked out at publish: never the trees one visitor's page showed, which
+ * would make the JSON, and the cached page, differ per visitor (0004).
  */
 export function pageInteractions(interactions: SiteInteractions, treeIds: readonly string[], styles: Pick<StyleSheet, 'base' | 'breakpoints'>): PageInteractions | null {
   const out: PageInteraction[] = []

@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { event, fakePage, node, type FakeAnimation, type FakeElement } from './fake-dom'
-import { pageInteractions, serializePageInteractions } from './page'
+import { event, fakePage, FakeObserver, node, type FakeAnimation, type FakeElement } from './fake-dom'
+import { pageInteractions, serializePageInteractions, widthBands } from './page'
 import {
-  bandsQuery, InteractionError, readPageInteractions, startInteractions, takesClicks,
-  type PageInteraction, type PageInteractions, type PageStep
+  bandConditions, computedOffsets, InteractionError, readPageInteractions, startInteractions, takesClicks,
+  type InteractionHost, type PageInteraction, type PageInteractions, type PageStep, type WidthBand
 } from './runtime'
 import { fadeIn, siteStyles } from './test-helpers'
 
@@ -154,7 +154,7 @@ describe('the interactions runtime (decision 0064)', () => {
       interaction({ id: 'peek', trigger: { on: 'inView', node: 'panel', threshold: 0.25, once: false }, targets: ['panel'], steps: [step({ targets: ['panel'] })] })
     ), page.host)
     const [reveal, peek] = page.observers()
-    expect(reveal!.options).toEqual({ threshold: 0.5 })
+    expect(reveal!.options).toEqual({ threshold: [0, 0.5] })
     reveal!.report(page.title, 0)
     expect(states(page.title)).toEqual(['paused'])
     reveal!.report(page.title, 0.3)
@@ -213,10 +213,13 @@ describe('the interactions runtime (decision 0064)', () => {
 
   it('plays only at the breakpoints it is scoped to, and stops when the page leaves them', () => {
     const page = samplePage()
-    const bands = [{ min: 768, max: 991 }]
-    const query = bandsQuery(bands)
-    expect(query).toBe('(min-width: 768px) and (max-width: 991px)')
-    page.media(query).matches = false
+    // Desktop-first, the tablet breakpoint (991, the next narrower one 767): where (max-width: 767px) doesn't match
+    // and (max-width: 991px) does.
+    const bands: WidthBand[] = [{ above: 767, atMost: 991 }]
+    expect(bandConditions(bands[0]!)).toEqual([{ query: '(max-width: 991px)', not: false }, { query: '(max-width: 767px)', not: true }])
+    // A phone: both match, so it isn't the tablet's width.
+    page.media('(max-width: 767px)').matches = true
+    page.media('(max-width: 991px)').matches = true
     startInteractions(pageOf(
       interaction({ bands }),
       interaction({ id: 'open', trigger: { on: 'click', node: 'menuButton', toggle: false }, targets: ['panel'], steps: [step({ targets: ['panel'] })], bands })
@@ -224,12 +227,40 @@ describe('the interactions runtime (decision 0064)', () => {
     expect(page.title.animations).toHaveLength(0)
     page.button.dispatchEvent(event('click'))
     expect(page.panel.animations).toHaveLength(0)
-    page.media(query).set(true)
+    page.media('(max-width: 767px)').set(false)
     page.button.dispatchEvent(event('click'))
     expect(states(page.panel)).toEqual(['running'])
-    page.media(query).set(false)
+    page.media('(max-width: 991px)').set(false)
     expect(last(page.panel).calls).toEqual(['cancel'])
-    expect(bandsQuery([{ max: 767 }, { min: 992 }, {}])).toBe('(max-width: 767px), (min-width: 992px), all')
+    expect(bandConditions({})).toEqual([])
+    expect(bandConditions({ atLeast: 768, below: 992 })).toEqual([{ query: '(min-width: 768px)', not: false }, { query: '(min-width: 992px)', not: true }])
+  })
+
+  it('leaves no width between bands, fractional ones included, and agrees with the styles\' media queries', () => {
+    // A matchMedia that answers as a browser at `width` does, for the queries the runtime and the styles write.
+    const at = (width: number): InteractionHost['matchMedia'] => (query) => {
+      const match = /^\((min|max)-width: ?(\d+)px\)$/.exec(query)
+      if (!match) return { matches: false, addEventListener: () => undefined, removeEventListener: () => undefined }
+      const limit = Number(match[2])
+      return { matches: match[1] === 'min' ? width >= limit : width <= limit, addEventListener: () => undefined, removeEventListener: () => undefined }
+    }
+    const holds = (band: WidthBand, width: number) => bandConditions(band).every(({ query, not }) => at(width)(query).matches !== not)
+    for (const base of ['desktop-first', 'mobile-first'] as const) {
+      const styles = siteStyles(base)
+      const ids = styles.breakpoints.map(breakpoint => breakpoint.id)
+      const scopes = [{ name: 'base', bands: widthBands(styles, { base: true, breakpoints: [] })! }, ...ids.map(id => ({ name: id, bands: widthBands(styles, { base: false, breakpoints: [id] })! }))]
+      // The breakpoint whose styles apply at a width, from the styles' own queries: desktop-first the narrowest
+      // `(max-width)` that matches, mobile-first the widest `(min-width)`.
+      const applying = (width: number) => {
+        const matching = styles.breakpoints.filter(breakpoint => base === 'desktop-first' ? width <= breakpoint.width : width >= breakpoint.width)
+        if (!matching.length) return 'base'
+        return matching.sort((a, b) => base === 'desktop-first' ? a.width - b.width : b.width - a.width)[0]!.id
+      }
+      for (const width of [320, 767, 767.5, 768, 768.4, 990.9, 991, 991.5, 992, 1440]) {
+        const playing = scopes.filter(scope => scope.bands.some(band => holds(band, width))).map(scope => scope.name)
+        expect(playing, `${base} at ${width}px`).toEqual([applying(width)])
+      }
+    }
   })
 
   it('plays by id for playInteraction, from the element whose action plays it', async () => {
@@ -237,11 +268,29 @@ describe('the interactions runtime (decision 0064)', () => {
     const runtime = startInteractions(pageOf(
       interaction({ id: 'zoom', trigger: { on: 'action' }, targets: ['cardImage'], steps: [step({ targets: ['cardImage'] })] }),
       interaction({ id: 'bar', trigger: { on: 'scrollProgress', start: 0, end: 1 } }),
+      interaction({ id: 'lift', trigger: { on: 'hover', node: 'card' }, targets: ['cardImage'], steps: [step({ targets: ['cardImage'], duration: 2000, iterations: 10 })] }),
+      interaction({ id: 'tap', trigger: { on: 'click', node: 'menuButton', toggle: false }, targets: ['panel'], steps: [step({ targets: ['panel'] })] }),
+      interaction({ id: 'intro', trigger: { on: 'load' }, targets: ['box'], steps: [step({ targets: ['box'] })] }),
       interaction({ tree: 'card-component', id: 'zoom', trigger: { on: 'action' } })
     ), page.host)
-    expect(() => runtime.play('nope')).toThrow(expect.objectContaining({ code: 'unknown' }))
-    expect(() => runtime.play('zoom')).toThrow(expect.objectContaining({ code: 'ambiguous' }))
-    expect(() => runtime.play('bar')).toThrow(expect.objectContaining({ code: 'not-playable' }))
+    // Errors are rejections, never throws, so `play(id).catch(report)` sees every one.
+    let thrown: unknown = null
+    let attempts: Promise<void>[] = []
+    try {
+      attempts = ['nope', 'zoom', 'bar', 'lift', 'tap', 'intro'].map(id => runtime.play(id))
+    } catch (error) {
+      thrown = error
+    }
+    expect(thrown).toBeNull()
+    const [nope, ambiguous, bar, lift, tap, intro] = attempts
+    await expect(nope).rejects.toMatchObject({ code: 'unknown' })
+    await expect(ambiguous).rejects.toMatchObject({ code: 'ambiguous' })
+    await expect(bar).rejects.toMatchObject({ code: 'not-playable' })
+    // Only `action` interactions: an island's load can't start a hover's twenty seconds, or a click's or load's motion.
+    for (const other of [lift, tap, intro]) await expect(other).rejects.toBeInstanceOf(InteractionError)
+    await expect(lift).rejects.toMatchObject({ code: 'not-playable' })
+    expect(page.cards.every(card => card.image.animations.length === 0)).toBe(true)
+    expect(page.panel.animations).toHaveLength(0)
     const [first, second] = page.cards
     const played = runtime.play('zoom', { tree: 'page-1', from: second!.more as unknown as Element })
     expect(first!.image.animations).toHaveLength(0)
@@ -255,10 +304,36 @@ describe('the interactions runtime (decision 0064)', () => {
     last(second!.image).finish()
     await played
     expect(done).toBe(true)
-    // Without an element, every one on the page.
+    // Without an element, every one on the page; the run from the second card gives way, so nothing piles up.
     void runtime.play('zoom', { tree: 'page-1' })
     expect(first!.image.animations).toHaveLength(1)
     expect(second!.image.animations).toHaveLength(2)
+    expect(states(second!.image)).toEqual(['idle', 'running'])
+  })
+
+  it('never piles animations up from plays of different elements, and forgets elements gone from the page', () => {
+    const page = samplePage()
+    const runtime = startInteractions(pageOf(interaction({ id: 'zoom', trigger: { on: 'action' }, targets: ['title'] })), page.host)
+    // Elements whose targets are the page's (the title): each play replaces the one before.
+    for (let index = 0; index < 3; index++) void runtime.play('zoom', { from: node('div', null) as unknown as Element })
+    expect(states(page.title)).toEqual(['idle', 'idle', 'running'])
+    // An island that rendered again: its old button and title are gone, and so is their run once another plays.
+    const island = () => {
+      const root = node('div', null)
+      const title = node('h1', 'page-1:title')
+      const button = node('button', null)
+      root.append(title, button)
+      return { title, button }
+    }
+    const old = island()
+    void runtime.play('zoom', { from: old.button as unknown as Element })
+    expect(states(old.title)).toEqual(['running'])
+    const fresh = island()
+    void runtime.play('zoom', { from: fresh.button as unknown as Element })
+    expect(states(old.title)).toEqual(['idle'])
+    expect(states(fresh.title)).toEqual(['running'])
+    // The page's title, still in the page, kept its run.
+    expect(states(page.title)).toEqual(['idle', 'idle', 'running'])
   })
 
   it('cleans up on stop: no listener, observer, frame or animation is left', () => {
@@ -266,7 +341,7 @@ describe('the interactions runtime (decision 0064)', () => {
     const runtime = startInteractions(pageOf(
       interaction(),
       interaction({ id: 'lift', trigger: { on: 'hover', node: 'card' }, targets: ['cardImage'], steps: [step({ targets: ['cardImage'] })] }),
-      interaction({ id: 'open', trigger: { on: 'click', node: 'menuButton', toggle: true }, targets: ['panel'], steps: [step({ targets: ['panel'] })], bands: [{ min: 768 }] }),
+      interaction({ id: 'open', trigger: { on: 'click', node: 'menuButton', toggle: true }, targets: ['panel'], steps: [step({ targets: ['panel'] })], bands: [{ atLeast: 768 }] }),
       interaction({ id: 'reveal', trigger: { on: 'inView', node: 'box', threshold: 0, once: false }, targets: ['box'], steps: [step({ targets: ['box'] })] }),
       interaction({ id: 'bar', trigger: { on: 'scrollProgress', start: 0, end: 1 }, targets: ['title'] })
     ), page.host)
@@ -289,6 +364,143 @@ describe('the interactions runtime (decision 0064)', () => {
     expect(page.pendingFrames()).toBe(0)
     expect(page.panel.animations.filter(animation => animation.playState !== 'idle')).toHaveLength(0)
     return expect(runtime.play('intro')).resolves.toBeUndefined()
+  })
+
+  it('shows a section taller than the screen once enough of the screen is filled, whatever its threshold', () => {
+    const page = samplePage()
+    page.box.rect = { top: 900, height: 2400 } // three screens of 800
+    page.title.rect = { top: 0, height: 400 }
+    startInteractions(pageOf(
+      interaction({ id: 'tall', trigger: { on: 'inView', node: 'box', threshold: 1, once: true }, targets: ['box'], steps: [step({ targets: ['box'] })] }),
+      interaction({ id: 'half', trigger: { on: 'inView', node: 'title', threshold: 0.5, once: true } })
+    ), page.host)
+    const [tall, half] = page.observers()
+    // A quarter of the screen: still its first keyframe.
+    tall!.report(page.box, 200 / 2400)
+    expect(states(page.box)).toEqual(['paused'])
+    // Filling the screen it is a third of itself in view, which a threshold of 1 never reaches: it plays all the same.
+    tall!.report(page.box, 800 / 2400)
+    expect(states(page.box)).toEqual(['running'])
+    // An element no taller than the screen keeps its own share: half of it, not half of the screen.
+    half!.report(page.title, 0.4)
+    expect(states(page.title)).toEqual(['paused'])
+    half!.report(page.title, 0.5)
+    expect(states(page.title)).toEqual(['running'])
+  })
+
+  it('looks again on scroll at what is partly in view, as the observer only reports its thresholds', () => {
+    const page = samplePage()
+    page.box.rect = { top: 600, height: 2400 }
+    startInteractions(pageOf(interaction({ id: 'tall', trigger: { on: 'inView', node: 'box', threshold: 0.9, once: false }, targets: ['box'], steps: [step({ targets: ['box'] })] })), page.host)
+    const [tall] = page.observers()
+    tall!.report(page.box, 200 / 2400)
+    expect(states(page.box)).toEqual(['paused'])
+    // No threshold is crossed while it scrolls up to fill 90% of the screen; the scroll sees it.
+    page.box.rect = { top: 50, height: 2400 }
+    page.scrollTo(550)
+    page.frame()
+    expect(states(page.box)).toEqual(['running'])
+    // Scrolled back to a sliver: it plays back (not once).
+    page.box.rect = { top: 700, height: 2400 }
+    page.scrollTo(-100)
+    page.frame()
+    expect(last(page.box).calls).toEqual(['pause', 'play', 'reverse'])
+  })
+
+  it('reads reduced motion every time something plays, also for animations built before it changed', () => {
+    const page = samplePage()
+    startInteractions(pageOf(
+      interaction({ id: 'lift', trigger: { on: 'hover', node: 'title' } }),
+      interaction({ id: 'open', trigger: { on: 'click', node: 'menuButton', toggle: true }, targets: ['panel'], steps: [step({ targets: ['panel'] })] }),
+      interaction({ id: 'bar', trigger: { on: 'scrollProgress', start: 0, end: 1 }, targets: ['box'], steps: [step({ targets: ['box'], duration: 1000 })] })
+    ), page.host)
+    const moves = (animation: FakeAnimation) => animation.keyframes.some(frame => 'translate' in frame)
+    // Hover, then the visitor asks for less motion, then hover again: the movement is gone, from where it stood.
+    page.title.dispatchEvent(event('pointerenter'))
+    last(page.title).currentTime = 300
+    page.title.dispatchEvent(event('pointerleave'))
+    expect(moves(last(page.title))).toBe(true)
+    page.reduceMotion(true)
+    page.title.dispatchEvent(event('pointerenter'))
+    expect(page.title.animations).toHaveLength(2)
+    expect(moves(last(page.title))).toBe(false)
+    expect(last(page.title).currentTime).toBe(300)
+    expect(last(page.title).calls).toEqual(['pause', 'play'])
+    expect(page.title.animations[0]!.playState).toBe('idle')
+    // A toggle opened with motion closes without it, and still closes (the toggle's place is kept).
+    page.reduceMotion(false)
+    page.button.dispatchEvent(event('click'))
+    expect(moves(last(page.panel))).toBe(true)
+    page.reduceMotion(true)
+    page.button.dispatchEvent(event('click'))
+    expect(moves(last(page.panel))).toBe(false)
+    expect(last(page.panel).calls).toEqual(['pause', 'reverse'])
+    // The scroll's animation, built at the start, follows the setting too.
+    expect(moves(last(page.box))).toBe(true)
+    page.scrollTo(100)
+    page.frame()
+    expect(moves(last(page.box))).toBe(false)
+    // And back: motion again.
+    page.reduceMotion(false)
+    page.scrollTo(200)
+    page.frame()
+    expect(moves(last(page.box))).toBe(true)
+  })
+
+  it('keeps the offsets of what reduced motion leaves, so nothing is moved to the end or plays backwards', () => {
+    const page = samplePage()
+    page.reduceMotion(true)
+    startInteractions(pageOf(
+      interaction({ steps: [step({ keyframes: [{ opacity: 0 }, { translate: [0, 'px', 10, 'px'] }] })] }),
+      interaction({ id: 'three', targets: ['panel'], steps: [step({ targets: ['panel'], keyframes: [{ opacity: 0 }, { scale: 2 }, { opacity: 0.5 }, { opacity: 1 }] })] })
+    ), page.host)
+    // Alone, a keyframe stands at 1, which would fade it from its own opacity to 0 instead of from 0.
+    expect(last(page.title).keyframes).toEqual([{ opacity: 0, offset: 0 }])
+    expect(last(page.panel).keyframes).toEqual([{ opacity: 0, offset: 0 }, { opacity: 0.5, offset: 2 / 3 }, { opacity: 1, offset: 1 }])
+    expect(computedOffsets([{}])).toEqual([1])
+    expect(computedOffsets([{}, { offset: 0.2 }, {}, {}, { offset: 0.8 }, {}])).toEqual([0, 0.2, 0.4, 0.6000000000000001, 0.8, 1])
+  })
+
+  it('reports an animation the browser refuses, and leaves the rest working and stoppable', () => {
+    const page = samplePage()
+    page.title.animateError = new TypeError('Offsets must be monotonically non-decreasing.')
+    let runtime = startInteractions(pageOf(
+      interaction({ id: 'open', trigger: { on: 'click', node: 'menuButton', toggle: false }, targets: ['panel'], steps: [step({ targets: ['panel'] })] }),
+      interaction({ id: 'broken' })
+    ), page.host)
+    expect(page.errors).toEqual([expect.objectContaining({ code: 'animation' })])
+    expect(page.title.animations).toHaveLength(0)
+    page.button.dispatchEvent(event('click'))
+    expect(states(page.panel)).toEqual(['running'])
+    runtime.stop()
+    expect([...page.button.listening.values()].every(count => count === 0)).toBe(true)
+    // From a listener it is reported too, never thrown out of it.
+    page.errors.length = 0
+    runtime = startInteractions(pageOf(interaction({ id: 'tapTitle', trigger: { on: 'click', node: 'menuButton', toggle: false } })), page.host)
+    expect(() => page.button.dispatchEvent(event('click'))).not.toThrow()
+    expect(page.errors).toEqual([expect.objectContaining({ code: 'animation' })])
+    runtime.stop()
+  })
+
+  it('removes what it bound when starting fails part way, reports it and gives a runtime that does nothing', async () => {
+    const page = samplePage()
+    FakeObserver.failNext = new Error('no observer here')
+    const runtime = startInteractions(pageOf(
+      interaction({ id: 'open', trigger: { on: 'click', node: 'menuButton', toggle: true }, targets: ['panel'], steps: [step({ targets: ['panel'] })] }),
+      interaction({ id: 'lift', trigger: { on: 'hover', node: 'card' }, targets: ['cardImage'], steps: [step({ targets: ['cardImage'] })] }),
+      interaction(),
+      interaction({ id: 'reveal', trigger: { on: 'inView', node: 'box', threshold: 0.5, once: true }, targets: ['box'], steps: [step({ targets: ['box'] })] }),
+      interaction({ id: 'zoom', trigger: { on: 'action' } })
+    ), page.host)
+    expect(page.errors).toEqual([expect.objectContaining({ code: 'start', cause: expect.objectContaining({ message: 'no observer here' }) })])
+    // The click and hover listeners bound before it failed are gone, and the load's animation is cancelled.
+    const listeners = [page.button, ...page.cards.map(item => item.card)].flatMap(element => [...element.listening.values()])
+    expect(listeners.length).toBeGreaterThan(0)
+    expect(listeners.every(count => count === 0)).toBe(true)
+    expect(states(page.title)).toEqual(['idle'])
+    page.button.dispatchEvent(event('click'))
+    expect(page.panel.animations).toHaveLength(0)
+    await expect(runtime.play('zoom')).resolves.toBeUndefined()
   })
 
   it('does nothing outside a browser, and nothing but report JSON it cannot read', () => {
@@ -344,6 +556,32 @@ describe('readPageInteractions: the page\'s JSON is checked again in the browser
     })
   })
 
+  it('refuses keyframe offsets that go back, which animate() would throw on once something is bound', () => {
+    refuses((item) => {
+      (item.steps as Record<string, unknown>[])[0]!.keyframes = [{ offset: 0.9, opacity: 0 }, { offset: 0.1, opacity: 1 }]
+    })
+    refuses((item) => {
+      (item.steps as Record<string, unknown>[])[0]!.keyframes = [{ offset: 0.5, opacity: 0 }, { opacity: 0.5 }, { offset: 0.2, opacity: 1 }]
+    })
+    const page = samplePage()
+    startInteractions({ version: 1, interactions: [
+      interaction({ id: 'open', trigger: { on: 'click', node: 'menuButton', toggle: false }, targets: ['panel'], steps: [step({ targets: ['panel'] })] }),
+      interaction({ steps: [step({ keyframes: [{ offset: 0.9, opacity: 0 }, { offset: 0.1, opacity: 1 }] })] })
+    ] }, page.host)
+    expect(page.errors).toEqual([expect.objectContaining({ code: 'format', message: expect.stringContaining('offsets in order') })])
+    expect([...page.button.listening.keys()]).toEqual([])
+    // Offsets that stay put are fine.
+    expect(() => readPageInteractions(pageOf(interaction({ steps: [step({ keyframes: [{ offset: 0, opacity: 0 }, { offset: 0.5, opacity: 1 }, { offset: 0.5, opacity: 0 }, { opacity: 1 }] })] })))).not.toThrow()
+  })
+
+  it('refuses what starts by itself for longer than five seconds, as validation does', () => {
+    for (const trigger of [{ on: 'load' }, { on: 'action' }, { on: 'inView', node: 'title', threshold: 0, once: true }] as const) {
+      expect(() => readPageInteractions(pageOf(interaction({ trigger, steps: [step({ duration: 5000 })] })))).not.toThrow()
+      expect(() => readPageInteractions(pageOf(interaction({ trigger, steps: [step({ duration: 2000, iterations: 3 })] })))).toThrow(/by itself/)
+    }
+    expect(() => readPageInteractions(pageOf(interaction({ trigger: { on: 'hover', node: 'title' }, steps: [step({ duration: 2000, iterations: 3 })] })))).not.toThrow()
+  })
+
   it('refuses numbers that are not finite or out of range, and shapes it does not know', () => {
     refuses((item) => {
       frame(item).opacity = 2
@@ -364,7 +602,16 @@ describe('readPageInteractions: the page\'s JSON is checked again in the browser
       item.reducedMotion = 'ignore'
     })
     refuses((item) => {
-      item.bands = [{ min: 900, max: 100 }]
+      item.bands = [{ atLeast: 900, below: 100 }]
+    })
+    refuses((item) => {
+      item.bands = [{ above: 991, atMost: 991 }]
+    })
+    refuses((item) => {
+      item.bands = [{ min: 768 }]
+    })
+    refuses((item) => {
+      item.bands = [{ atLeast: 767.5 }]
     })
     refuses((item) => {
       item.trigger = { on: 'scrollProgress', start: 0.5, end: 0.5 }
