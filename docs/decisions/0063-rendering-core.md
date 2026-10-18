@@ -1,6 +1,6 @@
 # 0063 — One rendering core; the packages own routing, SEO, images and accessible widgets
 
-**Status: Proposed** (October 2026). Step B4 of the website editor plan (`docs/website-editor-plan-2026-10-18.md`),
+**Status: Accepted** (October 2026). Step B4 of the website editor plan (`docs/website-editor-plan-2026-10-18.md`),
 which the plan named as needing this decision. It builds on the node tree (0060), the expressions (0061) and the
 styles (0062), and renders what they describe in Astro, Next, Nuxt and SvelteKit.
 

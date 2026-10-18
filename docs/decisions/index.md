@@ -101,7 +101,7 @@ replaced.
   (0062). No feature uses them until platform plan steps 6 and 7.
 - One rendering core, `@shadecms/render`, turns a tree with its components, data, visitor and language into plain
   elements, client island templates and head data; the Astro, Next, Nuxt and SvelteKit packages render it and own
-  routing, SEO, images and SHADE's accessible widgets (0063, proposed).
+  routing, SEO, images and SHADE's accessible widgets (0063).
 - *History:* none replaced. The editor plan's later steps record 0063–0068.
 
 **Operations, releases and licence**
@@ -128,7 +128,7 @@ plugin again, now that the coupling 0047 found is gone; forms, data sources and 
 
 ## All decisions
 Numbers 0055–0059 are reserved by the platform plan (steps 3–7), 0063–0068 by the website editor plan, and 0069 by
-platform plan step 8; each record is written with its step. Decisions 0063–0065 are being written on other branches.
+platform plan step 8; each record is written with its step. Decisions 0064 and 0065 are being written on other branches.
 
 | # | Decision | Status |
 | --- | --- | --- |
@@ -190,4 +190,4 @@ platform plan step 8; each record is written with its step. Decisions 0063–006
 | [0060](0060-typed-node-tree.md) | Pages are a typed node tree | Accepted, amended by [0061](0061-expressions-typed-tree.md), [0062](0062-styles-and-the-css-compiler.md) |
 | [0061](0061-expressions-typed-tree.md) | Expressions are a typed tree, never code | Accepted, amended by [0063](0063-rendering-core.md) |
 | [0062](0062-styles-and-the-css-compiler.md) | Styles are classes, variables and breakpoints, compiled once | Accepted |
-| [0063](0063-rendering-core.md) | One rendering core; the packages own routing, SEO, images and accessible widgets | Proposed |
+| [0063](0063-rendering-core.md) | One rendering core; the packages own routing, SEO, images and accessible widgets | Accepted |
