@@ -1,7 +1,10 @@
+import { withHiddenEnglish } from '../helpers'
 import { expect, test } from '../test'
 
 // Screens with a form ask before leaving changes that are not saved (frontend plan step 5).
-test('settings ask before leaving unsaved changes', async ({ page }) => {
+test('settings ask before leaving unsaved changes', async ({ page, request }) => {
+  // With a second language its translation fields render too; untouched, they are no change.
+  await withHiddenEnglish(request)
   await page.goto('/settings')
   const name = page.getByLabel('Site name').first()
   // The settings load after the screen: read the name once it is there, or "back as it was" compares with an empty
