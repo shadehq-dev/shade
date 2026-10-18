@@ -481,6 +481,43 @@ saving a tree removes, in the same transaction, the local styles of its nodes th
 - **0049**: the Site URL stays in core.
 - **0012** and **0044**: core still never knows a plugin. `scripts/plugin-names.mjs` gains `website`.
 
+## Step 8: Better Auth kept within bounds
+
+**Decision to change: 0016 ("Better Auth for editors and visitors"), amended in place.** Added 18 October 2026, after
+reviewing whether Better Auth still fits SHADE as a base for client systems. It does: it runs in the API's process on
+SHADE's own database (no identity server per client), and its plugins cover where SHADE is going (organisations,
+an OAuth 2.1 provider, SSO). But it moves fast and had a steady stream of security advisories in 2026, mostly in
+plugins SHADE doesn't use: device authorisation, the OIDC provider and MCP plugins (refresh-token replay, weak crypto
+defaults), an IPv6 rate-limit bypass, and pre-account hijacking when email and password sign-up is open.
+
+**What changes**
+- **Only reviewed parts of Better Auth.** SHADE uses Better Auth's core (email and password, sessions), two-factor
+  and passkeys. A test lists the Better Auth plugins SHADE loads (for editors and for visitors) and fails when one is
+  added without updating it and 0016. The OIDC provider, MCP and device authorisation plugins are never used. When
+  SHADE needs to be an identity provider for a client's own apps, it uses the OAuth 2.1 provider plugin, with its own
+  decision and review first.
+- **Better Auth never decides permissions.** Sessions come in through Better Auth; what an actor may do is SHADE's
+  `can()`, roles, API tokens, the plugin actor and the audit log. Written into 0016, and the architecture test (or a
+  lint rule) keeps Better Auth's imports to the users and visitors parts' auth files.
+- **Pinned and watched.** Better Auth stays pinned to an exact version (it is: 1.7.6). Before each release, the
+  release steps check Better Auth's GitHub security advisories against the pinned version and the plugins in use, and
+  the check is recorded in the release notes. Confirm now that 1.7.6 is past every 2026 advisory that touches the parts
+  SHADE uses (pre-account hijacking with open visitor sign-up above all), against the official GHSA pages.
+- **SHADE's own limits stay in front.** SHADE's Postgres rate limits on sign-in and sign-up (counted per address, IPv6
+  included) stay in front of Better Auth's own, so a bypass in Better Auth's limiter doesn't open sign-in.
+- **A way out stays open.** SHADE owns its users, roles and visitor tables; replacing Better Auth would mean swapping
+  the session and sign-in layer, not the accounts. 0016 says so.
+
+**Tests:** the plugin list test; a test that sign-in and sign-up are limited by SHADE's own limiter for IPv4 and IPv6
+addresses (one /64 counted as one address); the import rule.
+
+**When:** before the first client launches. It is listed under *Before launch* in the roadmap too.
+
+**Earlier decisions and what changes**
+- **0016:** gains the four rules above (reviewed parts only, permissions are SHADE's, pinned and watched, SHADE's
+  limits in front) and the way out.
+- **0046** (release infrastructure, proposed): its release steps gain the advisory check.
+
 ---
 
 ## The decisions at a glance
@@ -493,6 +530,7 @@ saving a tree removes, in the same transaction, the local styles of its nodes th
 | 0056 | Where plugins appear in the admin | 0044 pt 6, 0048 pt 4 | 0040 pt 3, 0044 pt 9 |
 | 0057 | The SDK's promise to plugin authors | 0044 pts 5, 10, 0042 §2, 0046, 0031 | 0023 pt 5 |
 | 0058 | Core keeps the node tree; components are data | 0052, 0013 | 0041, 0042 §2, 0047 pt 3 |
+| 0016 (amended) | Better Auth kept within bounds (step 8) | 0016, 0046 | 0053 |
 | 0059 | Website editing is an official plugin | 0047 pts 1–2, 0043 pt 3, 0021, 0008, 0042 §1, 0032 pt 6 | 0035–0038, 0049, 0012 |
 
 The editor's own decisions (0060–0068) are listed in the editor plan.
@@ -507,6 +545,7 @@ The editor's own decisions (0060–0068) are listed in the editor plan.
 - Step 6: 3–4 days, after the editor plan's B1.
 - Step 7: about a week and a half: the three dependencies, the read-API slot, moving pages, layout, theme, redirects
   and posts with their tests, the new repository, and the site and workspace on top.
+- Step 8: 1–2 days.
 
 Track A alone is about five weeks. With tracks B and C alongside (*Tracks* above), everything is done in about twelve
 weeks of elapsed time.
