@@ -23,15 +23,20 @@ registerPersonalData({
     .map(row => ({ ...row, createdAt: toIso(row.createdAt) }))
 })
 
-// What an editor did, by their account: the record of who changed what, kept for its retention period.
+// What an editor did, by their account: the record of who changed what, kept for its retention period. Failed
+// sign-ins with the address are found too (decision 0054), whether or not it is an account's.
 registerPersonalData({
   key: 'audit-log',
   label: 'privacy.kinds.auditLog',
   keepReason: 'privacy.kinds.auditLogKept',
-  find: async (ctx, email) => (await ctx.db.select({ action: auditLog.action, summary: auditLog.summary, createdAt: auditLog.createdAt })
-    .from(auditLog).innerJoin(usersTable, eq(usersTable.id, auditLog.actorId))
-    .where(eq(sql`lower(${usersTable.email})`, email)))
-    .map(row => ({ ...row, createdAt: toIso(row.createdAt) }))
+  find: async (ctx, email) => {
+    const own = await ctx.db.select({ action: auditLog.action, summary: auditLog.summary, createdAt: auditLog.createdAt })
+      .from(auditLog).innerJoin(usersTable, eq(usersTable.id, auditLog.actorId))
+      .where(eq(sql`lower(${usersTable.email})`, email))
+    const failed = await ctx.db.select({ action: auditLog.action, summary: auditLog.summary, createdAt: auditLog.createdAt })
+      .from(auditLog).where(and(eq(auditLog.action, 'users.login-failed'), eq(sql`${auditLog.meta}->>'email'`, email)))
+    return [...own, ...failed].map(row => ({ ...row, createdAt: toIso(row.createdAt) }))
+  }
 })
 
 // An expired API token no longer works; it stays listed (marked expired) for a while, then goes.

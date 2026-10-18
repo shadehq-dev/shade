@@ -121,16 +121,20 @@ async function loadUser(ctx: ServiceContext, userId: string): Promise<User> {
  *   identical in every case. Better Auth hashes the password even for unknown emails, so timing does not reveal
  *   which emails have accounts; inactive and ai users are refused only after the password check (auth.ts).
  * - Editors with two-factor get `twoFactorRequired` and a short-lived cookie for `verifyTwoFactor`; no session yet.
- * - New sessions set `last_login_at` and are audited as `users.login` (auth.ts).
+ * - New sessions set `last_login_at` and are audited as `users.login` (auth.ts); every refusal is audited as
+ *   `users.login-failed`, with the email address tried and the IP hashed (`request.ip`, decision 0054).
  * - `headers`: the request's headers (IP and user agent are stored with the session). Returns the cookies to set.
  */
-export async function signIn(ctx: ServiceContext, auth: EditorAuth, input: LoginInput, headers: Headers): Promise<AuthResult<LoginResponse>> {
+export async function signIn(ctx: ServiceContext, auth: EditorAuth, input: LoginInput, headers: Headers, request: { ip?: string | null } = {}): Promise<AuthResult<LoginResponse>> {
   const { email, password } = parseInput(LoginInput, input)
   let result
   try {
     result = await auth.api.signInEmail({ body: { email, password, rememberMe: true }, headers, returnHeaders: true })
   } catch (error) {
-    if (error instanceof APIError) throw invalidLogin()
+    if (error instanceof APIError) {
+      await signInFailed(ctx, { email, method: 'password', ip: request.ip })
+      throw invalidLogin()
+    }
     throw error
   }
   const response = result.response as { twoFactorRedirect?: boolean, user?: { id: string } }
@@ -141,9 +145,10 @@ export async function signIn(ctx: ServiceContext, auth: EditorAuth, input: Login
 /**
  * Second sign-in step for editors with two-factor: a code from their app (or a backup code, each usable once).
  * Needs the cookie `signIn` set. A wrong or expired code: UNAUTHORIZED "Invalid code" (repeated failures lock the
- * step for a while, Better Auth). Returns the user and the session cookie.
+ * step for a while, Better Auth). A wrong code is audited as `users.login-failed` (without an email address: the
+ * step does not know it). Returns the user and the session cookie.
  */
-export async function verifyTwoFactor(ctx: ServiceContext, auth: EditorAuth, input: TwoFactorCodeInput, headers: Headers): Promise<AuthResult<User>> {
+export async function verifyTwoFactor(ctx: ServiceContext, auth: EditorAuth, input: TwoFactorCodeInput, headers: Headers, request: { ip?: string | null } = {}): Promise<AuthResult<User>> {
   const { code, backup, trustDevice } = parseInput(TwoFactorCodeInput, input)
   let result
   try {
@@ -151,12 +156,28 @@ export async function verifyTwoFactor(ctx: ServiceContext, auth: EditorAuth, inp
       ? await auth.api.verifyBackupCode({ body: { code, trustDevice }, headers, returnHeaders: true })
       : await auth.api.verifyTOTP({ body: { code, trustDevice }, headers, returnHeaders: true })
   } catch (error) {
-    if (error instanceof APIError) throw unauthorized('Invalid code')
+    if (error instanceof APIError) {
+      await signInFailed(ctx, { email: null, method: backup ? 'backup-code' : 'two-factor', ip: request.ip })
+      throw unauthorized('Invalid code')
+    }
     throw error
   }
   const userId = (result.response as { user?: { id: string } }).user?.id
   if (!userId) throw unauthorized('Invalid code')
   return { value: await loadUser(ctx, userId), headers: result.headers }
+}
+
+/**
+ * Audits a refused sign-in (decision 0054): the address tried (lowercase) and the IP as a keyed hash, like a successful
+ * sign-in's. Kept for the audit log's period; the alert rules count them.
+ */
+async function signInFailed(ctx: ServiceContext, attempt: { email: string | null, method: string, ip?: string | null }): Promise<void> {
+  await recordAudit(ctx.db, { actor: null, via: 'admin' }, {
+    action: 'users.login-failed',
+    targetType: 'user',
+    summary: attempt.method === 'password' ? 'Failed sign-in' : 'Failed sign-in code',
+    meta: { email: attempt.email?.trim().toLowerCase() ?? null, ipHash: attempt.ip && ctx.vault ? ctx.vault.hash(attempt.ip) : null, method: attempt.method }
+  })
 }
 
 /** A wrong password is a field error; anything else (no or stale session) means signing in again. */

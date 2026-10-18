@@ -120,6 +120,22 @@ describe.skipIf(!TEST_DATABASE_URL)('users service', () => {
     expect(await sessionsOf(old.id)).toHaveLength(0)
   })
 
+  it('audits every failed sign-in with the address tried and the IP hashed (decision 0054)', async () => {
+    const ann = await create('ann@example.com', 'admin')
+    const vault = { hash: (value: string) => `hash-of-${value.length}`, seal: () => '', open: () => '' } as unknown as NonNullable<ServiceContext['vault']>
+    await expect(signInUser(Object.create(anonymous(), { vault: { value: vault } }) as ServiceContext, auth, { email: 'Ann@Example.com', password: 'wrong password' }, new Headers(), { ip: '203.0.113.5' })).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+    await expect(signInUser(anonymous(), auth, { email: 'nobody@example.com', password: PASSWORD }, new Headers())).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+    const failed = await listAudit(as(ann), { action: 'users.login-failed', order: 'asc' })
+    expect(failed.items).toMatchObject([
+      { actorId: null, targetType: 'user', summary: 'Failed sign-in', meta: { email: 'ann@example.com', ipHash: 'hash-of-11', method: 'password' } },
+      { actorId: null, meta: { email: 'nobody@example.com', ipHash: null } }
+    ])
+    expect(JSON.stringify(failed.items)).not.toContain('203.0.113.5')
+    // A successful sign-in is not a failure.
+    await signIn('ann@example.com')
+    expect((await listAudit(as(ann), { action: 'users.login-failed' })).total).toBe(2)
+  })
+
   it('expires sessions and extends them when used (sliding expiry)', async () => {
     const ann = await create('ann@example.com', 'admin')
     const { cookie } = await signIn('ann@example.com')
