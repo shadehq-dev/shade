@@ -1,18 +1,22 @@
-import { asPlugin, getPluginSettings, notFound, unauthorized, type ServiceContext } from '@shadecms/shade/core'
-import { isPluginOn, matchPluginRoute, type PluginRequest, type PluginRoute } from '@shadecms/shade/plugins'
+import { asPlugin, forbidden, getPluginSettings, isVisitorAccountsOn, notFound, resolveVisitorSession, unauthorized, type ServiceContext } from '@shadecms/shade/core'
+import { DEFAULT_VISITOR_RATE_LIMIT, isPluginOn, matchPluginRoute, type PluginRequest, type PluginRoute, type PluginVisitor } from '@shadecms/shade/plugins'
 import type { Context } from 'hono'
-import { contextFromSession, contextFromToken, requestMeta } from '../middleware/auth'
+import { contextFromSession, contextFromToken, forwardAuthHeaders, requestMeta } from '../middleware/auth'
 import { applyRateLimit, applyWebhookSignature, withIdempotency } from '../middleware/protection'
 import { baseContext } from '../context'
 import type { AppEnv } from '../env'
 
 export type PluginAuth = NonNullable<PluginRoute['auth']>
 
+/** Methods that change nothing: a visitor route's origin is only checked for the others. */
+const SAFE_METHODS = new Set(['GET', 'HEAD'])
+
 /**
  * Runs a plugin route. Two mounts with separate prefixes, so a proxy can send visitor traffic to the
  * public role by path:
  * - `/api/plugins/<plugin>/*` (admin role): routes with `auth: 'session'` or `'token'`.
- * - `/api/v1/visitor/<plugin>/*` (public role): routes with `auth: 'public'`.
+ * - `/api/v1/visitor/<plugin>/*` (public role): routes with `auth: 'public'` or `'visitor'`. A visitor route never
+ *   answers on the admin mount, so a visitor's session never reaches the admin (decisions 0016, 0053).
  * Authentication happens after matching because the route decides its own auth mode.
  * Routes of plugins that are switched off answer 404, like unknown ones (decision 0011).
  */
@@ -24,19 +28,30 @@ export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/
     const auth = match?.route.auth ?? 'session'
     if (!match || !allowed.includes(auth) || !isPluginOn(match.plugin)) throw notFound('Unknown plugin route')
     const { route } = match
+    const limitName = `${match.plugin}:${route.method} ${route.path}`
 
-    // Rate limits run before authentication, so floods are cheap to refuse.
-    if (route.rateLimit) {
-      const limited = await applyRateLimit(c, { ...route.rateLimit, name: `${match.plugin}:${route.method} ${route.path}` })
+    // Rate limits run before authentication, so floods are cheap to refuse; one per visitor needs the visitor first.
+    const limit = route.rateLimit ?? (auth === 'visitor' ? DEFAULT_VISITOR_RATE_LIMIT : undefined)
+    if (limit && limit.key !== 'visitor') {
+      const limited = await applyRateLimit(c, { limit: limit.limit, windowMs: limit.windowMs, key: limit.key, name: limitName })
       if (limited) return limited
     }
 
     let ctx: ServiceContext
+    let visitor: PluginVisitor | undefined
     if (auth === 'session') {
       ctx = await contextFromSession(c)
       if (!ctx.actor) throw unauthorized()
     } else if (auth === 'token') {
       ctx = await contextFromToken(c, 'read')
+    } else if (auth === 'visitor') {
+      visitor = await signedInVisitor(c)
+      // Not an actor: the visitor holds no permissions (decision 0053).
+      ctx = baseContext(c.var.runtime, 'api')
+      if (limit?.key === 'visitor') {
+        const limited = await applyRateLimit(c, { limit: limit.limit, windowMs: limit.windowMs, key: { visitor: visitor.id }, name: limitName })
+        if (limited) return limited
+      }
     } else {
       ctx = baseContext(c.var.runtime, 'api')
     }
@@ -57,15 +72,37 @@ export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/
       headers: c.req.header(),
       ip: requestMeta(c).ip
     }
+    if (visitor) request.visitor = visitor
     if (route.rawBody || route.webhook) request.rawBody = rawBody ?? ''
     if (route.crossOrigin) c.set('crossOrigin', true)
+    // A visitor's answers are theirs alone: never kept by a cache on the way.
+    if (visitor) c.header('cache-control', 'no-store')
     // A handler answers JSON, or a whole Response of its own (a small HTML page, a file).
     const run = async () => {
       const result = await route.handler(asPlugin(ctx, match.plugin), request)
       return result instanceof Response ? result : c.json(result ?? null)
     }
-    return route.idempotent ? withIdempotency(c, rawBody ?? '', run) : run()
+    return route.idempotent ? withIdempotency(c, rawBody ?? '', run, visitor ? `visitor:${visitor.id}` : undefined) : run()
   }
+}
+
+/**
+ * The visitor a visitor route is called by (decision 0053), or 401: visitor accounts must be on, and the session's
+ * address confirmed. A request that changes something must come from the site's own origin (403 otherwise), as
+ * Better Auth checks for its own routes: the session cookie is sent with any request to the API, so another site
+ * could otherwise post with it. A renewed session cookie is passed on.
+ */
+async function signedInVisitor(c: Context<AppEnv>): Promise<PluginVisitor> {
+  const { runtime } = c.var
+  if (!SAFE_METHODS.has(c.req.method)) {
+    const origin = c.req.header('origin')
+    if (!origin || origin !== await runtime.siteOrigin().catch(() => null)) throw forbidden('Requests from other sites are refused')
+  }
+  if (!await isVisitorAccountsOn(runtime.db)) throw unauthorized('Sign in first')
+  const session = await resolveVisitorSession(runtime.visitorAuth, c.req.raw.headers)
+  forwardAuthHeaders(c, session.headers)
+  if (!session.visitor) throw unauthorized('Sign in first')
+  return session.visitor
 }
 
 function parseJson(text: string): unknown {
