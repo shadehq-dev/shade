@@ -275,4 +275,3 @@ export const ALERTS_JOB = {
     await checkAlerts(ctx)
   }
 }
-

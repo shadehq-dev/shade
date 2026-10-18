@@ -96,7 +96,10 @@ describe.skipIf(!TEST_DATABASE_URL)('the error log (decision 0054)', () => {
   })
 
   it('never throws, even when the database is gone', async () => {
-    const broken = { ...context(), db: { transaction: async () => { throw new Error('connection refused') } } as never }
+    const gone = async () => {
+      throw new Error('connection refused')
+    }
+    const broken = { ...context(), db: { transaction: gone } as never }
     await expect(recordError(broken, { source: 'api', error: new Error('x') })).resolves.toBeNull()
   })
 

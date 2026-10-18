@@ -1,0 +1,87 @@
+{
+  "errors": {
+    "title": "Fouten",
+    "intro": "Wat er misging in de API, in plugins, in achtergrondtaken en op de site, gegroepeerd per fout. De inhoud van verzoeken, headers, cookies en adressen worden nooit bewaard.",
+    "search": "Fouten zoeken",
+    "status": "Status",
+    "statuses": {
+      "open": "Open",
+      "resolved": "Opgelost",
+      "all": "Alle"
+    },
+    "source": "Bron",
+    "allSources": "Alle bronnen",
+    "sources": {
+      "api": "API",
+      "hook": "Plugin-hook",
+      "job": "Achtergrondtaak",
+      "sandbox": "Geüploade plugin",
+      "site": "Site",
+      "plugin": "Plugin {name}"
+    },
+    "columns": {
+      "lastSeen": "Laatst gezien",
+      "source": "Bron",
+      "error": "Fout",
+      "count": "Keer",
+      "daily": "Laatste 14 dagen"
+    },
+    "daily": "{count} keer in de laatste 14 dagen",
+    "happenedAgain": "Opnieuw gebeurd",
+    "resolvedBadge": "Opgelost",
+    "details": "Details",
+    "resolve": "Oplossen",
+    "reopen": "Heropenen",
+    "resolved": "Opgelost. De fout gaat weer open als hij opnieuw gebeurt.",
+    "reopened": "Weer geopend",
+    "changeFailed": "Kon de fout niet wijzigen",
+    "empty": "Geen fouten",
+    "emptyOpen": "Geen open fouten",
+    "fields": {
+      "message": "Melding",
+      "firstSeen": "Eerst gezien",
+      "lastSeen": "Laatst gezien",
+      "count": "Keer",
+      "source": "Bron",
+      "plugin": "Plugin",
+      "scope": "Waar",
+      "request": "Verzoek",
+      "requestId": "Verzoek-id",
+      "version": "SHADE-versie",
+      "stack": "Stack"
+    },
+    "alerts": {
+      "title": "Beveiligingsmeldingen",
+      "intro": "Gemaakt door regels over aanmeldingen, limieten op verzoeken, API-tokens, plugins, rollen, geweigerde acties en nieuwe fouten. Elke actieve beheerder krijgt hooguit één e-mail per regel per uur; herhalingen binnen dat uur worden hier geteld.",
+      "empty": "Geen meldingen",
+      "times": "één keer | {count} keer",
+      "emailed": "Gemaild",
+      "notEmailed": "Niet gemaild",
+      "rules": {
+        "failed-sign-ins": "Veel mislukte aanmeldingen",
+        "rate-limited": "Herhaaldelijk geweigerd wegens te veel verzoeken",
+        "new-token": "Een nieuw API-token",
+        "plugins": "Een plugin geïnstalleerd of gestopt",
+        "admins": "Een nieuwe beheerder of een rolwijziging",
+        "permission-refusals": "Veel geweigerde acties door één account",
+        "new-error": "Een nieuwe fout"
+      },
+      "help": {
+        "failed-sign-ins": "Tien of meer mislukte aanmeldingen binnen 15 minuten, voor welke accounts ook.",
+        "rate-limited": "Drie of meer adressen binnen een uur geweigerd wegens te veel verzoeken.",
+        "new-token": "Iemand heeft een API-token gemaakt.",
+        "plugins": "Een plugin is geïnstalleerd, of een geüploade plugin is gestopt omdat hij over zijn limieten ging.",
+        "admins": "Iemand is beheerder gemaakt, of iemands rol is gewijzigd.",
+        "permission-refusals": "Eén account kreeg binnen een uur 20 of meer acties geweigerd.",
+        "new-error": "Een fout die nog niet in de log stond."
+      },
+      "settings": {
+        "title": "Beveiligingsmeldingen",
+        "description": "Welke regels een melding maken, getoond onder Fouten en gemaild naar elke actieve beheerder, hooguit één keer per regel per uur.",
+        "noEmail": "E-mail is niet ingesteld: meldingen staan alleen onder Fouten.",
+        "saved": "Meldingen bijgewerkt",
+        "saveFailed": "Kon de meldingen niet wijzigen"
+      }
+    }
+  }
+}
