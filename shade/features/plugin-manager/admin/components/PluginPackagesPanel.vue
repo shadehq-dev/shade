@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { MAX_PLUGIN_PACKAGE_BYTES, type InstalledPluginPackage } from '../../shared/packages'
+import type { PluginAbilities } from '../../../../platform/plugins/abilities'
+import { MAX_PLUGIN_PACKAGE_BYTES, PLUGIN_ABILITY_KINDS, type InstalledPluginPackage, type PluginAbilityKind } from '../../shared/packages'
 import type { UploadSettingsInfo } from '../../shared/uploads'
 
 /**
  * Plugin packages with full access (decision 0044): signed by a key this instance trusts, they run like SHADE's own
- * plugins. A chosen package is checked by the API first; the admin installs it after agreeing to full access.
- * Installs, updates and removals take effect after a restart, which this panel asks for.
+ * plugins. A chosen package is checked by the API first; the consent lists what it can do beyond the admin, in plain
+ * words, with what an update newly can marked (decision 0053), and the admin installs it after agreeing to full
+ * access and to that list. Installs, updates and removals take effect after a restart, which this panel asks for.
  */
 interface PackageSummary {
   name: string
@@ -15,6 +17,9 @@ interface PackageSummary {
   signedBy: string
   replaces: 'development' | 'installed' | null
   previousVersion: string | null
+  abilities: PluginAbilities
+  newAbilities: PluginAbilities
+  asksForMore: boolean
 }
 
 const emit = defineEmits<{ changed: [] }>()
@@ -31,6 +36,10 @@ const accepted = ref(false)
 const installing = ref(false)
 const removing = ref<string | null>(null)
 const restarting = ref(false)
+
+/** The kinds of abilities the pending package has, in the consent screen's order. */
+const abilityKinds = computed(() => PLUGIN_ABILITY_KINDS.filter(kind => pending.value?.summary.abilities[kind]?.length))
+const isNewAbility = (kind: PluginAbilityKind, name: string) => !!pending.value?.summary.previousVersion && !!pending.value.summary.newAbilities[kind]?.includes(name)
 
 async function chosen(event: Event) {
   const picked = (event.target as HTMLInputElement).files?.[0]
@@ -63,7 +72,8 @@ async function install() {
   if (!pending.value) return
   installing.value = true
   try {
-    await $fetch('/api/plugins/packages', { method: 'POST', body: { file: pending.value.file, acceptFullAccess: true } })
+    // What the admin agreed to: full access, and what the consent listed it can do.
+    await $fetch('/api/plugins/packages', { method: 'POST', body: { file: pending.value.file, acceptFullAccess: true, acceptAbilities: pending.value.summary.abilities } })
     toast.add({ title: t('plugins.packages.installed', { name: pending.value.summary.name }), color: 'success' })
     pending.value = null
     await refresh()
@@ -203,6 +213,34 @@ async function restart() {
             :title="t('plugins.packages.consent.fullAccess')"
             :description="t('plugins.packages.consent.fullAccessHelp')"
           />
+          <div data-testid="plugin-package-abilities">
+            <p class="font-medium text-highlighted">
+              {{ t('plugins.packages.consent.abilities.title') }}
+            </p>
+            <p v-if="pending.summary.previousVersion && pending.summary.asksForMore" class="mt-1 text-warning" data-testid="plugin-package-asks-more">
+              {{ t('plugins.packages.consent.abilities.more', { version: pending.summary.previousVersion }) }}
+            </p>
+            <ul v-if="abilityKinds.length" class="mt-1 flex list-disc flex-col gap-2 pl-5 text-muted">
+              <li v-for="kind in abilityKinds" :key="kind" :data-testid="`plugin-package-ability-${kind}`">
+                {{ t(`plugins.packages.consent.abilities.${kind}`) }}
+                <span class="mt-1 flex flex-wrap gap-1">
+                  <span v-for="name in pending.summary.abilities[kind]" :key="name" class="inline-flex items-center gap-1">
+                    <code class="rounded bg-elevated px-1 text-xs text-default">{{ name }}</code>
+                    <UBadge
+                      v-if="isNewAbility(kind, name)"
+                      color="warning"
+                      variant="subtle"
+                      size="sm"
+                      :label="t('plugins.packages.consent.abilities.new')"
+                    />
+                  </span>
+                </span>
+              </li>
+            </ul>
+            <p v-else class="mt-1 text-muted">
+              {{ t('plugins.packages.consent.abilities.none') }}
+            </p>
+          </div>
           <p class="text-muted">
             {{ t('plugins.packages.consent.afterRestart') }}
           </p>

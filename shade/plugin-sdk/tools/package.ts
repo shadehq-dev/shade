@@ -2,8 +2,11 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { build } from 'esbuild'
+// Every feature's part of the manifest, so the checks and the abilities below see them all.
+import '../../exports/plugin-slots'
 import { signPluginFile } from '../../features/plugin-manager/server/signatures'
 import { PluginPackageFile } from '../../features/plugin-manager/shared/packages'
+import { pluginAbilities } from '../../platform/plugins/abilities'
 import type { ShadePlugin } from '../../platform/plugins/define'
 import { validatePlugin } from '../../platform/plugins/loader'
 import { SHADE_VERSION } from '../../platform/version'
@@ -14,8 +17,9 @@ import { compileAdminPages } from './admin'
  * Its `files` mirror the plugin's folder, so installing is unpacking them: `plugin.mjs` (the manifest and server code,
  * bundled into one ES module), the migrations, the admin pages compiled for the admin to load at runtime
  * (`admin-dist/`, tools/admin.ts) with the admin texts, and the site and shared parts as sources, which the site build
- * compiles with the site (roadmap 15.3). Signed like the files of decision 0040: Ed25519 over the canonical JSON
- * without its signature.
+ * compiles with the site (roadmap 15.3). Next to them, `abilities`: what the plugin can do beyond the admin, for the
+ * consent screen (decision 0053). Signed like the files of decision 0040: Ed25519 over the canonical JSON without its
+ * signature.
  */
 
 /** A package as `PluginPackageFile` (plugin-manager/shared/packages.ts) describes it. */
@@ -89,7 +93,9 @@ export async function buildPluginPackage(folder: string): Promise<PluginPackage>
     for (const path of filesUnder(dir, folder)) files[path] = readFileSync(join(dir, path), 'utf8')
   }
   // What the instance will check on install, checked here first (paths inside the folder, plugin.mjs present).
-  return PluginPackageFile.parse({ format: 2, name: plugin.name, version: plugin.version, shade: plugin.shade, description: plugin.description, files })
+  // What it can do beyond the admin, for the consent screen; signed with the rest, and checked again when it loads.
+  const abilities = pluginAbilities(plugin)
+  return PluginPackageFile.parse({ format: 2, name: plugin.name, version: plugin.version, shade: plugin.shade, description: plugin.description, abilities, files })
 }
 
 /** The file name a package is written under. */

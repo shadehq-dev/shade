@@ -1,4 +1,5 @@
 import { inspectPluginPackage, installPluginPackage, listPluginPackages, pluginPackageFile, pluginPackagesAdmin, pluginPackagesSite, removePluginPackage, requestRestart, validation } from '@shadecms/shade/core'
+import { PluginAbilities } from '@shadecms/shade/plugins'
 import { MAX_PLUGIN_PACKAGE_BYTES } from '@shadecms/shade/schema'
 import { bodyLimit } from 'hono/body-limit'
 import * as z from 'zod'
@@ -19,12 +20,18 @@ export const fileLimit = bodyLimit({
 })
 
 const CheckBody = z.object({ file: z.unknown() })
-/** Installing gives the package full access: the admin's consent is part of the request. */
-const InstallBody = z.object({ file: z.unknown(), acceptFullAccess: z.literal(true, { message: 'Agree to give this plugin full access' }) })
+/**
+ * Installing gives the package full access: the admin's consent is part of the request, with what the consent screen
+ * listed the plugin can do (`acceptAbilities`, decision 0053), which must cover what this version newly can.
+ */
+const InstallBody = z.object({ file: z.unknown(), acceptFullAccess: z.literal(true, { message: 'Agree to give this plugin full access' }), acceptAbilities: PluginAbilities.optional() })
 
 /** What installing would do, for the consent screen; nothing is stored. */
 export const check = async (c: Ctx) => c.json(await inspectPluginPackage(c.var.ctx, (await body(c, CheckBody)).file))
-export const install = async (c: Ctx) => c.json(await installPluginPackage(c.var.ctx, (await body(c, InstallBody)).file), 201)
+export async function install(c: Ctx) {
+  const { file, acceptAbilities } = await body(c, InstallBody)
+  return c.json(await installPluginPackage(c.var.ctx, file, acceptAbilities), 201)
+}
 export const index = async (c: Ctx) => c.json(await listPluginPackages(c.var.ctx, c.var.runtime.loadedPackages()))
 
 export async function destroy(c: Ctx) {

@@ -8,7 +8,7 @@ import { noopHooks } from '../../../platform/hooks'
 import { buildPluginPackage, signPluginPackage, type PluginPackage } from '../../../plugin-sdk/tools/package'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { loadDevPlugins } from '../../../platform/plugins/dev'
-import { importedModules, inspectPluginPackage, installPluginPackage, latestRestartRequest, listPluginPackages, pluginPackageFile, pluginPackagesAdmin, pluginPackagesForStart, pluginPackagesSite, removePluginPackage, requestRestart, type LoadedPluginPackage } from './packages'
+import { importedModules, inspectPluginPackage, installPluginPackage, latestRestartRequest, listPluginPackages, pluginPackageFile, pluginPackagesAdmin, pluginPackagesForStart, pluginPackagesSite, removePluginPackage, requestRestart, unlistedAbilities, type LoadedPluginPackage } from './packages'
 import { generatePluginKeys } from './signatures'
 
 const probe = fileURLToPath(new URL('../../../platform/plugins/fixtures/dev-probe', import.meta.url))
@@ -28,6 +28,23 @@ describe('importedModules', () => {
     ].join('\n')
     expect(importedModules(tricky)).toEqual(['zod/v4'])
   })
+})
+
+describe('a package’s list of what it can do, against its manifest (decision 0053)', () => {
+  it('finds what the manifest can do that the signed list leaves out, so the API refuses to load it', async () => {
+    const dir = fileURLToPath(new URL('../../../platform/plugins/fixtures/visitor-probe', import.meta.url))
+    const [dev] = await loadDevPlugins([dir])
+    const pkg = await buildPluginPackage(dir)
+    expect(unlistedAbilities(dev!.plugin, pkg)).toEqual({})
+    // A list that hides the visitor routes and the visitors' table, as a hand-made package could.
+    const hiding = { ...pkg, abilities: { ...pkg.abilities, visitorRoutes: ['GET /notes'], visitorTables: [] } }
+    expect(unlistedAbilities(dev!.plugin, hiding)).toEqual({ visitorRoutes: ['DELETE /notes/:id', 'POST /notes'], visitorTables: ['visitor_probe_notes'] })
+    // A package made before the list existed may do none of it.
+    const { abilities: _none, ...old } = pkg
+    expect(unlistedAbilities(dev!.plugin, old)).toEqual(pkg.abilities)
+    // Listing more than the manifest does is no problem: the admin consented to more.
+    expect(unlistedAbilities(dev!.plugin, { ...pkg, abilities: { ...pkg.abilities, jobs: ['sync'] } })).toEqual({})
+  }, 60_000)
 })
 
 describe('a loaded package’s admin screens and site part (roadmap 15.3)', () => {
@@ -121,15 +138,38 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin packages with full access (decision 
     await expect(inspectPluginPackage(ctx(), { ...signed(), files: { '../x.mjs': '' } })).rejects.toMatchObject({ code: 'VALIDATION' })
     await expect(inspectPluginPackage(ctx('editor'), signed())).rejects.toMatchObject({ code: 'FORBIDDEN' })
 
-    expect(await inspectPluginPackage(ctx(), signed())).toEqual({ name: 'dev-probe', version: '0.0.1', description: 'Loaded from a folder', shade: '*', signedBy: 'rg-digital', replaces: null, previousVersion: null })
+    expect(await inspectPluginPackage(ctx(), signed())).toEqual({
+      name: 'dev-probe',
+      version: '0.0.1',
+      description: 'Loaded from a folder',
+      shade: '*',
+      signedBy: 'rg-digital',
+      replaces: null,
+      previousVersion: null,
+      // What the consent screen lists (decision 0053): a new install asks for all of it.
+      abilities: { publicRoutes: ['GET /hello'] },
+      newAbilities: { publicRoutes: ['GET /hello'] },
+      asksForMore: true
+    })
+    // A list of a kind this SHADE doesn't know could not be shown: refused (even when signed).
+    await expect(inspectPluginPackage(ctx(), signed({ abilities: { mindReading: ['all'] } as never }))).rejects.toMatchObject({ code: 'VALIDATION' })
+  })
+
+  it('installs only with consent to what it can do, and asks again when an update can do more (decision 0053)', async () => {
+    // Without the admin agreeing to its public route, nothing is installed.
+    await expect(installPluginPackage(ctx(), signed())).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'acceptAbilities', message: 'Not agreed to: publicRoutes GET /hello' }] })
+    await expect(installPluginPackage(ctx(), signed(), { visitorRoutes: ['GET /hello'] })).rejects.toMatchObject({ code: 'VALIDATION' })
+    expect(await test.db.$count(tables.pluginPackages)).toBe(0)
   })
 
   it('takes effect after a restart: listed as waiting until this process runs that version', async () => {
-    await installPluginPackage(ctx(), signed())
+    await installPluginPackage(ctx(), signed(), pkg.abilities)
     expect(await listPluginPackages(ctx(), {})).toMatchObject({ restartPending: true, packages: [{ name: 'dev-probe', version: '0.0.1', signedBy: 'rg-digital', active: false }] })
     expect(await listPluginPackages(ctx(), { 'dev-probe': '0.0.1' })).toMatchObject({ restartPending: false, packages: [{ active: true }] })
 
+    // The same abilities as the installed version: nothing new to agree to.
     const update = signed({ version: '0.0.2' })
+    expect(await inspectPluginPackage(ctx(), update)).toMatchObject({ newAbilities: {}, asksForMore: false })
     expect(await installPluginPackage(ctx(), update)).toMatchObject({ replaces: 'installed', previousVersion: '0.0.1' })
     expect(await listPluginPackages(ctx(), { 'dev-probe': '0.0.1' })).toMatchObject({ restartPending: true, packages: [{ version: '0.0.2', active: false }] })
 
@@ -138,6 +178,18 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin packages with full access (decision 
       'Installed the dev-probe package 0.0.1 (full access, signed by rg-digital)',
       'Updated the dev-probe package from 0.0.1 to 0.0.2 (full access, signed by rg-digital)'
     ]))
+    expect(audit.find(entry => entry.summary.startsWith('Installed'))?.meta).toMatchObject({ abilities: { publicRoutes: ['GET /hello'] } })
+
+    // An update that can do more: what is new is marked, and installing needs consent to it.
+    const more = signed({ version: '0.0.3', abilities: { publicRoutes: ['GET /hello'], visitorRoutes: ['GET /mine'], personalData: ['wishes'] } })
+    expect(await inspectPluginPackage(ctx(), more)).toMatchObject({ previousVersion: '0.0.2', asksForMore: true, newAbilities: { visitorRoutes: ['GET /mine'], personalData: ['wishes'] } })
+    await expect(installPluginPackage(ctx(), more)).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ message: 'Not agreed to: visitorRoutes GET /mine; personalData wishes' }] })
+    // The consent for the version before does not cover it.
+    await expect(installPluginPackage(ctx(), more, pkg.abilities)).rejects.toMatchObject({ code: 'VALIDATION' })
+    expect((await listPluginPackages(ctx(), {})).packages[0]?.version).toBe('0.0.2')
+    expect(await installPluginPackage(ctx(), more, { publicRoutes: ['GET /hello'], visitorRoutes: ['GET /mine'], personalData: ['wishes'] })).toMatchObject({ version: '0.0.3' })
+    // Back to a version that can do less: nothing to agree to.
+    expect(await installPluginPackage(ctx(), update)).toMatchObject({ version: '0.0.2', asksForMore: false })
   })
 
   it('loads at start only what still checks out against the trusted keys', async () => {

@@ -1,7 +1,8 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import type { DevPlugin, ShadePlugin } from '@shadecms/shade/plugins'
+import { unlistedAbilities } from '@shadecms/shade/core'
+import { describeAbilities, hasAbilities, type DevPlugin, type ShadePlugin } from '@shadecms/shade/plugins'
 import type { PluginPackageFile } from '@shadecms/shade/schema'
 
 /*
@@ -27,16 +28,23 @@ export function unpackPluginPackages(packages: readonly PluginPackageFile[], roo
 
 /**
  * Imports each unpacked package's plugin.mjs. Throws when its manifest isn't the package it came in (another name or
- * version).
+ * version). A package whose manifest can do more than its signed list of abilities says (decision 0053: what the
+ * admin consented to) is refused: left out with the reason, like a package whose signature no longer checks out.
  */
-export async function importPluginPackages(unpacked: readonly { pkg: PluginPackageFile, dir: string }[]): Promise<DevPlugin[]> {
-  const loaded: DevPlugin[] = []
+export async function importPluginPackages(unpacked: readonly { pkg: PluginPackageFile, dir: string }[]): Promise<{ loaded: (DevPlugin & { pkg: PluginPackageFile })[], refused: { name: string, reason: string }[] }> {
+  const loaded: (DevPlugin & { pkg: PluginPackageFile })[] = []
+  const refused: { name: string, reason: string }[] = []
   for (const { pkg, dir } of unpacked) {
     const plugin = ((await import(pathToFileURL(join(dir, 'plugin.mjs')).href)) as { default?: ShadePlugin }).default
     if (!plugin || plugin.name !== pkg.name || plugin.version !== pkg.version) {
       throw new Error(`The ${pkg.name} ${pkg.version} package's plugin.mjs is not that plugin`)
     }
-    loaded.push({ plugin, dir })
+    const unlisted = unlistedAbilities(plugin, pkg)
+    if (hasAbilities(unlisted)) {
+      refused.push({ name: pkg.name, reason: `its plugin.mjs can do what its signed abilities do not list (${describeAbilities(unlisted)}); build and sign it again with shade-plugin build` })
+      continue
+    }
+    loaded.push({ plugin, dir, pkg })
   }
-  return loaded
+  return { loaded, refused }
 }

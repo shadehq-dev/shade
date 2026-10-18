@@ -1,4 +1,7 @@
 import * as z from 'zod'
+import { PluginAbilities } from '../../../platform/plugins/abilities'
+
+export { PLUGIN_ABILITY_KINDS, type PluginAbilityKind } from '../../../platform/plugins/abilities'
 
 /*
  * A plugin package (decision 0044): one file, `<name>-<version>.shade-plugin.json`, made by `shade-plugin build` and
@@ -32,6 +35,12 @@ export const PluginPackageFile = z.object({
   /** The SHADE versions it works with, e.g. `^0.1.0`. */
   shade: z.string().min(1).max(100),
   description: z.string().max(300),
+  /**
+   * What the plugin can do beyond the admin (decision 0053), written by `shade-plugin build` from the manifest and
+   * covered by the signature: the consent screen lists it, and the API refuses the package when its manifest can do
+   * more. A package without it (built before) may do none of it.
+   */
+  abilities: PluginAbilities.optional(),
   /** Path inside the plugin's folder → contents (UTF-8 text). `plugin.mjs` is the manifest and server code. */
   files: z.record(PackagePath, z.string()).refine(files => 'plugin.mjs' in files, 'A package needs plugin.mjs'),
   signature: z.object({ key: z.string(), value: z.string() }).optional()

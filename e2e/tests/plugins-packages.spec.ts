@@ -67,6 +67,18 @@ test('a package installed with full access runs on the instance, and an update w
   })
   await expect(toasts(page).getByText('This is not a SHADE plugin package', { exact: true })).toBeVisible()
 
+  // A version that can do more (a route for signed-in visitors): the consent says so and marks what is new.
+  await panel.getByTestId('plugin-packages-file').setInputFiles(fixture('dev-probe-0.0.3.shade-plugin.json'))
+  const more = page.getByTestId('plugin-package-consent')
+  await expect(more.getByTestId('plugin-package-asks-more')).toContainText('This version can do more than 0.0.1')
+  const visitorRoutes = more.getByTestId('plugin-package-ability-visitorRoutes')
+  await expect(visitorRoutes).toContainText('Routes for signed-in visitors: it sees which visitor is signed in')
+  await expect(visitorRoutes).toContainText('GET /mine')
+  await expect(visitorRoutes).toContainText('New')
+  await expect(more.getByTestId('plugin-package-ability-publicRoutes')).not.toContainText('New')
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await expect(more).toHaveCount(0)
+
   // The update: the consent says it is full access, and installing waits for the box to be ticked.
   await panel.getByTestId('plugin-packages-file').setInputFiles(fixture('dev-probe-0.0.2.shade-plugin.json'))
   const consent = page.getByTestId('plugin-package-consent')
@@ -74,6 +86,12 @@ test('a package installed with full access runs on the instance, and an update w
   await expect(consent).toContainText('(now 0.0.1)')
   await expect(consent).toContainText('Signed by shade-tests-packages')
   await expect(consent).toContainText('This plugin gets full access')
+  // What it does beyond the admin, in plain words (decision 0053): the same as 0.0.1, so nothing is marked new.
+  const abilities = consent.getByTestId('plugin-package-abilities')
+  await expect(abilities.getByTestId('plugin-package-ability-publicRoutes')).toContainText('Routes anyone on the internet can call')
+  await expect(abilities.getByTestId('plugin-package-ability-publicRoutes')).toContainText('GET /hello')
+  await expect(abilities.getByTestId('plugin-package-ability-visitorRoutes')).toHaveCount(0)
+  await expect(abilities.getByTestId('plugin-package-asks-more')).toHaveCount(0)
   await expect(page.getByTestId('plugin-package-confirm')).toBeDisabled()
   await page.getByTestId('plugin-package-accept').click()
   await page.getByTestId('plugin-package-confirm').click()

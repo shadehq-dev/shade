@@ -164,7 +164,19 @@
         "accept": "Ik geef deze plugin volledige toegang",
         "install": "Installeren",
         "update": "Bijwerken",
-        "cancel": "Annuleren"
+        "cancel": "Annuleren",
+        "abilities": {
+          "title": "Wat hij buiten het beheer doet",
+          "more": "Deze versie kan meer dan {version}: wat nieuw is, is gemarkeerd.",
+          "none": "Niets: geen routes voor bezoekers of voor iedereen op internet, en geen gegevens van bezoekers.",
+          "new": "Nieuw",
+          "visitorRoutes": "Routes voor ingelogde bezoekers: hij ziet welke bezoeker is ingelogd",
+          "visitorTables": "Bewaart gegevens die bij bezoekersaccounts horen, in deze tabellen (verwijderd met het account)",
+          "personalData": "Bewaart persoonsgegevens, die mensen kunnen opvragen en laten wissen",
+          "publicRoutes": "Routes die iedereen op internet kan aanroepen, zonder in te loggen",
+          "outsideSources": "Laat de site of het beheer laden van deze adressen buiten SHADE",
+          "jobs": "Doet zelfstandig werk op de achtergrond"
+        }
       }
     },
     "none": "Er zijn nog geen plugins geïnstalleerd."

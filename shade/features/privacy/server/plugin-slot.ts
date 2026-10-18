@@ -46,7 +46,12 @@ registerPluginSlot({
       registerPersonalData({ ...source, key })
       registered.push(key)
     }
-  }
+  },
+  // On the consent screen: the personal data it keeps, and its tables holding visitors' data.
+  abilities: plugin => ({
+    personalData: (plugin.personalData ?? []).map(source => source.key),
+    visitorTables: Object.values(plugin.db?.tables ?? {}).filter(refersToAccount).map(table => getTableName(table))
+  })
 })
 
 /** True when one of the table's foreign keys points at a table of people's accounts (`visitorReference`). */

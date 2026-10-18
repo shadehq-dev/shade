@@ -164,7 +164,19 @@
         "accept": "I give this plugin full access",
         "install": "Install",
         "update": "Update",
-        "cancel": "Cancel"
+        "cancel": "Cancel",
+        "abilities": {
+          "title": "What it does beyond the admin",
+          "more": "This version can do more than {version}: what is new is marked.",
+          "none": "Nothing: no routes for visitors or for anyone on the internet, and no visitors’ data.",
+          "new": "New",
+          "visitorRoutes": "Routes for signed-in visitors: it sees which visitor is signed in",
+          "visitorTables": "Keeps data that belongs to visitor accounts, in these tables (deleted with the account)",
+          "personalData": "Keeps personal data, which people can ask to see and have erased",
+          "publicRoutes": "Routes anyone on the internet can call, without signing in",
+          "outsideSources": "Lets the site or the admin load from these outside addresses",
+          "jobs": "Does work in the background on its own"
+        }
       }
     },
     "none": "No plugins are installed yet."
