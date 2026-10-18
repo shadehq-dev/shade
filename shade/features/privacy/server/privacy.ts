@@ -1,3 +1,4 @@
+import { getTableName } from 'drizzle-orm'
 import type { PgTable } from 'drizzle-orm/pg-core'
 import type { ServiceContext } from '../../../platform/context'
 import { parseInput, unauthorized } from '../../../platform/errors'
@@ -32,19 +33,20 @@ export interface PersonalDataSource {
 const sources = new Map<string, PersonalDataSource>()
 
 /**
- * Tables whose rows are people's own accounts (visitors, decision 0053), registered by the part that owns them. A
- * plugin table referring to one holds that person's data, so the plugin must say how it is found and erased.
+ * Tables whose rows are people's own accounts (visitors, decision 0053), by name, registered by the part that owns
+ * them. A plugin table referring to one holds that person's data, so the plugin must say how it is found and erased.
+ * By name, not by object: a plugin package's copy of a table still counts.
  */
-const accountTables = new Set<PgTable>()
+const accountTables = new Set<string>()
 
 /** Adds a table of people's accounts (the visitors part's `visitors`). */
 export function registerAccountTable(table: PgTable): void {
-  accountTables.add(table)
+  accountTables.add(getTableName(table))
 }
 
 /** True for a table of people's accounts. */
-export function isAccountTable(table: unknown): boolean {
-  return accountTables.has(table as PgTable)
+export function isAccountTable(table: PgTable): boolean {
+  return accountTables.has(getTableName(table))
 }
 
 /** Adds a source. Throws for a key that is taken, and for a source that neither erases nor says why it keeps. */

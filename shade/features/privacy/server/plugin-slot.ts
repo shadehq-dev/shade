@@ -29,9 +29,9 @@ registerPluginSlot({
     }
     problems.push(...repeatProblems('personal data source', (plugin.personalData ?? []).map(source => source.key)))
     // A table referring to a visitor's account holds that visitor's data: a source must find and erase it (0053).
-    const erased = new Set((plugin.personalData ?? []).filter(source => source.erase).flatMap(source => source.tables ?? []))
+    const erased = new Set((plugin.personalData ?? []).filter(source => source.erase).flatMap(source => (source.tables ?? []).map(table => getTableName(table))))
     for (const table of Object.values(plugin.db?.tables ?? {})) {
-      if (refersToAccount(table) && !erased.has(table)) {
+      if (refersToAccount(table) && !erased.has(getTableName(table))) {
         problems.push(`table "${getTableName(table)}" refers to visitor accounts: list it in the tables of a personal data source that erases`)
       }
     }
