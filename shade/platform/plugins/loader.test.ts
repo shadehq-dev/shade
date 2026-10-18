@@ -124,7 +124,7 @@ describe('validatePlugin', () => {
     }))).not.toThrow()
   })
 
-  it('requires a rate limit on public routes, and counts per visitor only on visitor routes (decision 0053)', () => {
+  it('requires a rate limit on public routes, counted by what callers cannot change, with a real limit and window (decision 0053)', () => {
     const handler = async () => null
     const routes = (...list: NonNullable<ShadePlugin['server']>['routes']) => ({ server: { routes: list } })
     expect(() => validatePlugin(testPlugin('my-shop', routes({ method: 'GET', path: '/stock', auth: 'public', handler }))))
