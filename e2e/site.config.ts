@@ -1,6 +1,8 @@
 import { defineConfig, devices } from '@playwright/test'
+import { portOffset } from '../scripts/test-slot.mjs'
 
-process.env.SITE_PORT ??= '4322'
+// 4322 in test slot 0, 100 higher per slot (scripts/test-slot.mjs).
+process.env.SITE_PORT ??= String(4322 + portOffset())
 
 /**
  * The base of site browser tests: site-server.ts seeds content in two languages, builds SHADE's site (`shade-site`)

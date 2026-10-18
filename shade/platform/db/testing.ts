@@ -36,7 +36,11 @@ export interface TestDatabase {
 }
 
 const migrationsFolder = fileURLToPath(new URL('./migrations', import.meta.url))
-const TEMPLATE_PREFIX = 'shade_test_template_'
+// Per test slot (SHADE_TEST_SLOT, set by vitest.config.ts from scripts/test-slot.mjs): a checkout replaces only its own
+// old templates, never one another checkout is copying from.
+const SLOT = Number(process.env.SHADE_TEST_SLOT || 0)
+const TEMPLATE_PREFIX = `shade_test_template_${SLOT ? `s${SLOT}_` : ''}`
+const OWN_TEMPLATE = new RegExp(`^${TEMPLATE_PREFIX}[0-9a-f]{16}$`)
 /** Serialises template creation across test processes (any constant both sides agree on). */
 const TEMPLATE_LOCK = 48_210_731
 
@@ -67,6 +71,7 @@ function migratedTemplate(): Promise<string> {
         const [exists] = await admin`select 1 from pg_database where datname = ${name}`
         if (!exists) {
           for (const old of await admin`select datname from pg_database where datname like ${`${TEMPLATE_PREFIX}%`}`) {
+            if (!OWN_TEMPLATE.test(old.datname as string)) continue
             await admin.unsafe(`DROP DATABASE IF EXISTS ${old.datname as string} WITH (FORCE)`)
           }
           // Migrated under another name first, so no copy is ever made of a half-migrated template.
