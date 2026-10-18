@@ -12,8 +12,12 @@ import type { StyleValue } from './values'
  * writes the CSS in, so the indicator always tells what the browser will do.
  */
 
-/** An element as styles see it: its classes (the tree's `classes`) and its node id (for its local styles). */
+/**
+ * An element as styles see it: its classes (the tree's `classes`), and its tree's id and node id (for its local
+ * styles, which are keyed by both).
+ */
 export interface StyledElement {
+  treeId?: string | undefined
   nodeId?: string | undefined
   classes: readonly string[]
 }
@@ -21,7 +25,8 @@ export interface StyledElement {
 /**
  * What the editor is editing: a source's rule at a breakpoint (or the base) or under a container query, in a state, on
  * the element or one of its pseudo-elements. `breakpoint` is also the screen previewed; `containers` the container
- * queries that hold in the preview (the edited one always does).
+ * queries that hold in the preview (the edited one always does); `states` the states that hold with the edited one,
+ * as the browser would match them (by default `IMPLIED_STATES`: editing `focus-visible` previews `focus` too).
  */
 export interface Editing extends StyleContext {
   source: StyleSource
@@ -34,7 +39,8 @@ export interface Editing extends StyleContext {
  * - `here`: set on the edited source in exactly this context (it can be changed or cleared here);
  * - `breakpoint`: the edited source, from another breakpoint (the base or a wider screen desktop-first);
  * - `container`: the edited source, under a container query that holds;
- * - `state`: the edited source without the state being edited (a hover style starts from it);
+ * - `state`: the edited source without the state being edited, or in another state that holds with it (a hover style
+ *   starts from the stateless one; a `focus-visible` style from the `focus` one);
  * - `class`: another class on the element;
  * - `local`: the element's own local styles, which win over the class being edited;
  * - `none`: nothing sets it. For an inherited property (`inherits`), the value comes from an ancestor.
@@ -79,11 +85,16 @@ export interface Origin {
   inherits: boolean
 }
 
-const sameSource = (a: StyleSource, b: StyleSource) => a.kind === b.kind && (a.kind === 'class' ? a.id === (b as typeof a).id : a.nodeId === (b as typeof a).nodeId)
+function sameSource(a: StyleSource, b: StyleSource): boolean {
+  if (a.kind === 'class' || b.kind === 'class') return a.kind === b.kind && (a as { id: string }).id === (b as { id: string }).id
+  return a.treeId === b.treeId && a.nodeId === b.nodeId
+}
 
-/** Whether the element has this source: one of its classes in the sheet, or its own local styles. */
+/** Whether the element has this source: one of its classes in the sheet, or its own local styles (same tree and node). */
 function elementHas(styles: StyleSheet, element: StyledElement, source: StyleSource): boolean {
-  if (source.kind === 'local') return source.nodeId === element.nodeId && own(styles.local, source.nodeId) !== undefined
+  if (source.kind === 'local') {
+    return source.treeId === element.treeId && source.nodeId === element.nodeId && own(own(styles.local, source.treeId), source.nodeId) !== undefined
+  }
   return element.classes.includes(source.id)
 }
 

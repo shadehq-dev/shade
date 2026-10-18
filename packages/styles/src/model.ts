@@ -4,7 +4,9 @@ import type { StyleValue } from './values'
  * A site's styles, kept beside its node trees (decision 0062). The tree only names classes (an element's `classes`,
  * `@shadecms/tree`'s `ClassId`) and has node ids; everything about how they look is here, keyed by class id and node
  * id, the way Webstudio keeps style sources apart from instances. So the tree stays the structure only, and one class
- * can style elements on every page.
+ * can style elements on every page. Node ids are unique only within a tree, so local styles are keyed by the tree's id
+ * (the page's, component's or template's record) and then the node's: a copied page, an import or a node given
+ * another page's id never picks up that page's local styles.
  *
  * | Part          | What it is                                                                      |
  * | ------------- | ------------------------------------------------------------------------------- |
@@ -12,7 +14,7 @@ import type { StyleValue } from './values'
  * | `containers`  | container queries: a width range of a container class                          |
  * | `variables`   | colours, sizes, fonts, radii, shadows and numbers, in collections with modes    |
  * | `classes`     | named, reusable styles; their order in the list is their order in the cascade   |
- * | `local`       | one node's own styles, by node id, after every class                             |
+ * | `local`       | one node's own styles, by tree id and node id, after every class                 |
  */
 
 /** The states a rule may be for. Selectors are limited to these and the pseudo-elements: no free selectors. */
@@ -119,7 +121,8 @@ export interface StyleSheet {
   fluid?: { minViewport: number, maxViewport: number } | undefined
   variables: VariableCollection[]
   classes: StyleClass[]
-  local?: Record<string, LocalStyle> | undefined
+  /** Local styles by tree id, then node id: `{ 'page-1': { hero01: { rules } } }`. */
+  local?: Record<string, Record<string, LocalStyle>> | undefined
 }
 
 export const DEFAULT_FLUID_RANGE = { minViewport: 375, maxViewport: 1440 } as const

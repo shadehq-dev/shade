@@ -3,6 +3,7 @@ import { compileStyles, cssProblem } from './compile'
 import type { StyleSheet } from './model'
 import { classSelector, cssIdentifier } from './serialize'
 import { siteStyles, withDeclarations } from './test-helpers'
+import { validateStyles } from './validate'
 import { hex, keyword, px, rem } from './values'
 
 function css(styles: unknown, options = {}): string {
@@ -31,9 +32,10 @@ describe('compileStyles', () => {
     expect(css(siteStyles())).toBe(output)
     expect(css(reversed(siteStyles()))).toBe(output)
     const shuffledLocal = siteStyles()
-    shuffledLocal.local = { zz: { rules: [{ declarations: { color: hex('#000') } }] }, ...shuffledLocal.local }
+    const zz = { rules: [{ declarations: { color: hex('#000') } }] }
+    shuffledLocal.local = { 'page-2': { zz, aa: zz }, ...shuffledLocal.local }
     const sortedLocal = siteStyles()
-    sortedLocal.local = { ...sortedLocal.local, zz: { rules: [{ declarations: { color: hex('#000') } }] } }
+    sortedLocal.local = { ...sortedLocal.local, 'page-2': { aa: zz, zz } }
     expect(css(shuffledLocal)).toBe(css(sortedLocal))
   })
 
@@ -55,9 +57,17 @@ describe('compileStyles', () => {
     expect(output).not.toContain('prefers-color-scheme:light')
   })
 
+  it('writes the default mode under data-shade-mode too, so a mode can be picked on any element inside another', () => {
+    const output = css(siteStyles())
+    // A light section inside a dark page gets the light values back; variables the same in every mode are left out.
+    expect(output).toContain('[data-shade-mode=light]{--brand:#2563eb;--surface:var(--gray-50);--text:var(--gray-900)}')
+    expect(output).not.toMatch(/\[data-shade-mode=(light|dark)\]\{(?:[^}]*;)?--(gray-50|space-m):/)
+    expect(output.indexOf('[data-shade-mode=light]')).toBeLessThan(output.indexOf('[data-shade-mode=dark]'))
+  })
+
   it('writes a dark-first collection\'s light values under prefers-color-scheme: light', () => {
     const styles: StyleSheet = { version: 1, base: 'mobile-first', breakpoints: [], classes: [], variables: [{ id: 'night', modes: ['dark', 'light'], variables: [{ name: 'bg', type: 'color', values: { dark: hex('#000'), light: hex('#fff') } }] }] }
-    expect(css(styles)).toBe(':root{--bg:#000}@media (prefers-color-scheme:light){:root:not([data-shade-mode]){--bg:#fff}}[data-shade-mode=light]{--bg:#fff}')
+    expect(css(styles)).toBe(':root{--bg:#000}@media (prefers-color-scheme:light){:root:not([data-shade-mode]){--bg:#fff}}[data-shade-mode=light]{--bg:#fff}[data-shade-mode=dark]{--bg:#000}')
   })
 
   it('orders breakpoints by the base: max-width widest first, or min-width narrowest first', () => {
@@ -74,7 +84,7 @@ describe('compileStyles', () => {
   it('puts rules under the same query in one block, and leaves out empty rules', () => {
     const output = css(siteStyles())
     expect(output.match(/@media \(max-width:767px\)/g)).toHaveLength(1)
-    expect(output).toContain('@media (max-width:767px){.card{padding-top:1rem}[data-shade-style="hero01"]{font-size:1.75rem}}')
+    expect(output).toContain('@media (max-width:767px){.card{padding-top:1rem}[data-shade-style="page-1:hero01"]{font-size:1.75rem}}')
     expect(css(withDeclarations({}, { state: 'active' }))).not.toContain('.probe')
   })
 
@@ -96,7 +106,7 @@ describe('compileStyles', () => {
     const output = css(siteStyles()).replace(/@(media|container) [^{]*\{/g, '')
     const selectors = [...output.matchAll(/([^{}]+)\{/g)].map(match => match[1]!).filter(selector => !selector.startsWith(':root') && !selector.startsWith('[data-shade-mode'))
     expect(selectors.length).toBeGreaterThan(8)
-    for (const selector of selectors) expect(selector).toMatch(/^(\.[A-Za-z_-][\w-]*|\[data-shade-style="[\w-]+"\])(:where\(:[a-z-]+\))?(::[a-z]+)?$/)
+    for (const selector of selectors) expect(selector).toMatch(/^(\.[A-Za-z_-][\w-]*|\[data-shade-style="[\w-]+:[\w-]+"\])(:where\(:[a-z-]+\))?(::[a-z]+)?$/)
   })
 
   it('escapes a class id that starts with a digit', () => {
@@ -163,5 +173,100 @@ describe('cssProblem: the last check on the output', () => {
       'behavior': '.a{behavior:url("/x.htc")}'
     }
     for (const [what, sample] of Object.entries(bad)) expect(cssProblem(sample), what).not.toBeNull()
+  })
+
+  it('refuses blocks outside the compiler\'s grammar: injected selectors, queries and properties', () => {
+    const bad = {
+      'a block injected after a rule': '.g{display:red}*{display:none}',
+      'body': '.a{color:red}body{color:red}',
+      'the universal selector alone': '*{display:none}',
+      'another attribute': '[data-shade-node]{display:none}',
+      'a descendant': '.a .b{color:red}',
+      'a compound class': '.a.b{color:red}',
+      ':has()': '.a:has(.b){color:red}',
+      'a state off the list': '.a:where(:visited){color:red}',
+      'a state outside :where()': '.a:hover{color:red}',
+      'a pseudo-element off the list': '.a::selection{color:red}',
+      'a local style key without its tree': '[data-shade-style="hero01"]{color:red}',
+      'a custom property on a rule': '.a{--x:red}',
+      'a property on :root that is not custom': ':root{display:none}',
+      'a property off the allow-list': '.a{filter:blur(1px)}',
+      'a declaration without a value': '.a{color:}',
+      'a declaration without a property': '.a{:red}',
+      'a media query the compiler never writes': '@media screen{.a{color:red}}',
+      'a nested at-rule': '@media (max-width:1px){@media (max-width:2px){.a{color:red}}}',
+      'a container query on a name it never writes': '@container x (min-width:1px){.a{color:red}}',
+      'a block inside a rule': '.a{color:red;.b{color:red}}',
+      'text after the last block': '.a{color:red}x'
+    }
+    for (const [what, sample] of Object.entries(bad)) expect(cssProblem(sample), what).not.toBeNull()
+  })
+
+  it('passes every head and property the compiler writes', () => {
+    const styles = siteStyles()
+    styles.classes.push({ id: '2col', name: 'Two columns', rules: [{ state: 'focus-visible', pseudo: 'marker', declarations: { color: hex('#000') } }] })
+    styles.containers![0]!.maxWidth = 900
+    const output = css(styles)
+    expect(output).toContain('@container c-card-grid (min-width:480px) and (max-width:900px){')
+    expect(cssProblem(output)).toBeNull()
+    expect(cssProblem('.a{background-image:url("/a;b.webp")}')).toBeNull()
+  })
+})
+
+describe('compileStyles: input that is not plain data', () => {
+  /** Styles whose probe rule's `display` keyword reads `block` the first `safe` times, then an injection. */
+  function switching(safe: number) {
+    const styles = withDeclarations({ display: keyword('block') })
+    let reads = 0
+    const value = styles.classes.at(-1)!.rules[0]!.declarations.display!
+    Object.defineProperty(value, 'value', { enumerable: true, get: () => ++reads <= safe ? 'block' : 'red}*{display:none' })
+    return styles
+  }
+
+  it('writes from a plain copy: a getter cannot show the checks one value and the writer another', () => {
+    for (let safe = 0; safe <= 6; safe++) {
+      const result = compileStyles(switching(safe))
+      if (result.ok) {
+        expect(result.css, `safe ${safe}`).toContain('.probe{display:block}')
+        expect(result.css, `safe ${safe}`).not.toContain('*{')
+      } else {
+        expect(result.issues.map(issue => issue.code), `safe ${safe}`).toContain('keyword')
+      }
+    }
+  })
+
+  it('writes from a plain copy: a Proxy cannot either', () => {
+    for (let safe = 0; safe <= 6; safe++) {
+      const styles = withDeclarations({})
+      let reads = 0
+      styles.classes.at(-1)!.rules[0]!.declarations = new Proxy({ display: keyword('block') }, {
+        get: (target, key, receiver) => key === 'display' && ++reads > safe ? keyword('red}*{display:none') : Reflect.get(target, key, receiver)
+      })
+      const result = compileStyles(styles)
+      expect(!result.ok || !result.css.includes('*{'), `safe ${safe}`).toBe(true)
+    }
+  })
+
+  it('gives back a copy, not the caller\'s object, and refuses what is not JSON', () => {
+    const input = siteStyles()
+    const result = validateStyles(input)
+    expect(result.ok && result.styles).not.toBe(input)
+    expect(result.ok && result.styles).toEqual(input)
+    input.classes[0]!.id = 'changed'
+    expect(result.ok && result.styles.classes[0]!.id).toBe('card-grid')
+    const withBigInt = siteStyles() as unknown as Record<string, unknown>
+    withBigInt.version = 1n
+    expect(validateStyles(withBigInt)).toMatchObject({ ok: false, issues: [{ code: 'structure' }] })
+    const throwing = siteStyles()
+    Object.defineProperty(throwing, 'base', {
+      enumerable: true,
+      get: () => {
+        throw new Error('no')
+      }
+    })
+    expect(validateStyles(throwing).ok).toBe(false)
+    // toJSON can only hand over more JSON, which is then checked.
+    const sneaky = withDeclarations({ display: { kind: 'keyword', value: 'block', toJSON: () => ({ kind: 'keyword', value: 'red}*{' }) } })
+    expect(compileStyles(sneaky).ok).toBe(false)
   })
 })

@@ -11,12 +11,17 @@ import { PSEUDO_ELEMENTS, STATES, type Breakpoint, type PseudoElement, type Stat
  * 2. **Conditions**: the base (no breakpoint), then each breakpoint in cascade order (widest first desktop-first,
  *    narrowest first mobile-first), then the container queries in their listed order.
  * 3. **Sources**: the classes in their listed order, then local styles: a node's own styles win over its classes
- *    in the same state and condition.
+ *    in the same state and condition. So a class's tablet value wins over a node's own base value on a tablet, as
+ *    in Webstudio and in hand-written CSS with media queries; the origin rules say so (`class`), and the editor sets
+ *    the node's own value at the tablet to win there (decision 0062).
  * 4. Pseudo-elements last; they style other boxes, so their place only keeps the output stable.
+ *
+ * Several states can hold at once, as the browser matches them: `:focus-visible` only ever with `:focus`, and a
+ * pointer press (`:active`) with `:hover`. Among the states that hold, the later one in this order wins.
  */
 
-/** Where a rule comes from: a class (by id) or a node's local styles (by node id). */
-export type StyleSource = { kind: 'class', id: string } | { kind: 'local', nodeId: string }
+/** Where a rule comes from: a class (by id) or a node's local styles (by its tree's id and its node id). */
+export type StyleSource = { kind: 'class', id: string } | { kind: 'local', treeId: string, nodeId: string }
 
 /** A rule with where it comes from and its place in the cascade. */
 export interface PlacedRule {
@@ -44,8 +49,11 @@ export function conditionRanks(styles: StyleSheet): (rule: Pick<StyleRule, 'brea
   return rule => rule.breakpoint !== undefined ? ranks.get(`b:${rule.breakpoint}`)! : rule.container !== undefined ? ranks.get(`c:${rule.container}`)! : 0
 }
 
-/** The node ids with local styles, in the order they are written (sorted, so the output is stable). */
-export const localNodeIds = (styles: StyleSheet): string[] => Object.keys(styles.local ?? {}).sort()
+/** The nodes with local styles, in the order they are written: by tree id, then node id (sorted, so the output is stable). */
+export function localStyleNodes(styles: StyleSheet): { treeId: string, nodeId: string }[] {
+  const local = styles.local ?? {}
+  return Object.keys(local).sort().flatMap(treeId => Object.keys(local[treeId]!).sort().map(nodeId => ({ treeId, nodeId })))
+}
 
 const compareRanks = (a: PlacedRule, b: PlacedRule) => {
   for (let index = 0; index < 4; index++) {
@@ -64,7 +72,7 @@ export function cascadeOrder(styles: StyleSheet): PlacedRule[] {
   }
   styles.classes.forEach((style, index) => place({ kind: 'class', id: style.id }, index, style.rules))
   const local = styles.local ?? {}
-  localNodeIds(styles).forEach((nodeId, index) => place({ kind: 'local', nodeId }, styles.classes.length + index, local[nodeId]!.rules))
+  localStyleNodes(styles).forEach(({ treeId, nodeId }, index) => place({ kind: 'local', treeId, nodeId }, styles.classes.length + index, local[treeId]![nodeId]!.rules))
   return placed.sort(compareRanks)
 }
 
@@ -74,19 +82,45 @@ export function cascadeOrder(styles: StyleSheet): PlacedRule[] {
  */
 export interface StyleContext {
   breakpoint?: string | null | undefined
+  /** The state previewed (or edited). The states that hold with it are `states`, else `IMPLIED_STATES`'. */
   state?: State | null | undefined
+  /**
+   * Every state that holds, as the browser would match them: `['focus', 'focus-visible']` for keyboard focus,
+   * `['hover', 'active']` for a mouse press. Without it, `state` and the states it implies (`activeStates`).
+   */
+  states?: readonly State[] | undefined
   pseudo?: PseudoElement | null | undefined
   containers?: readonly string[] | undefined
 }
 
 /**
- * Whether a rule applies in a context: the same pseudo-element; no state or the context's; the base or a breakpoint at
- * or before the context's in cascade order (desktop-first, a phone also gets the tablet's styles); no container query
- * or one that holds.
+ * The states that hold with a state when nothing else is said: `:focus-visible` only ever matches a focused element,
+ * and the usual `:active` is a pointer press over the element. A keyboard press (`active` with `focus`) or a disabled
+ * element under the pointer (`disabled` with `hover`) is passed as `states`.
+ */
+export const IMPLIED_STATES: Readonly<Record<State, readonly State[]>> = {
+  'hover': ['hover'],
+  'focus': ['focus'],
+  'focus-visible': ['focus', 'focus-visible'],
+  'active': ['hover', 'active'],
+  'disabled': ['disabled']
+}
+
+/** The states that hold in a context: its `states` (with its `state`), else its `state` and what that implies. */
+export function activeStates(context: Pick<StyleContext, 'state' | 'states'>): State[] {
+  const states = new Set<State>(context.states ?? (context.state ? IMPLIED_STATES[context.state] : []))
+  if (context.state) states.add(context.state)
+  return STATES.filter(state => states.has(state))
+}
+
+/**
+ * Whether a rule applies in a context: the same pseudo-element; no state or one that holds (`activeStates`); the base
+ * or a breakpoint at or before the context's in cascade order (desktop-first, a phone also gets the tablet's styles);
+ * no container query or one that holds.
  */
 export function ruleApplies(styles: StyleSheet, rule: StyleRule, context: StyleContext): boolean {
   if ((rule.pseudo ?? null) !== (context.pseudo ?? null)) return false
-  if (rule.state !== undefined && rule.state !== context.state) return false
+  if (rule.state !== undefined && !activeStates(context).includes(rule.state)) return false
   if (rule.container !== undefined && !(context.containers ?? []).includes(rule.container)) return false
   if (rule.breakpoint === undefined) return true
   if (!context.breakpoint) return false

@@ -8,9 +8,15 @@ import { GENERIC_FONTS, type ColorLike, type FluidValue, type LengthValue, type 
  * character but letters, digits and spaces escaped) and an image address (checked again here).
  */
 
-/** The attribute a renderer puts on a node with local styles (`data-shade-style="<node id>"`). The tree refuses every `data-shade-*` attribute, so only renderers write it. */
+/**
+ * The attribute a renderer puts on a node with local styles (`data-shade-style="<tree id>:<node id>"`, from
+ * `localStyleKey`). The tree refuses every `data-shade-*` attribute, so only renderers write it.
+ */
 export const LOCAL_STYLE_ATTRIBUTE = 'data-shade-style'
-/** The attribute that picks a variable mode explicitly (`<html data-shade-mode="dark">`). */
+/**
+ * The attribute that picks a variable mode explicitly: on `<html>` for the page (`<html data-shade-mode="dark">`), or
+ * on any element for the part of the page inside it (the editor previewing one section in light inside a dark page).
+ */
 export const MODE_ATTRIBUTE = 'data-shade-mode'
 
 /** A number as CSS writes it: at most four decimals, no exponent, no leading zero (`.5`), no `-0`. */
@@ -32,8 +38,10 @@ export function cssIdentifier(ident: string): string {
 
 /** The selector of a class: `.card`. Elements carry the class id itself in their `class` attribute. */
 export const classSelector = (id: string): string => `.${cssIdentifier(id)}`
-/** The selector of a node's local styles: `[data-shade-style="a1B2"]`. */
-export const localSelector = (nodeId: string): string => `[${LOCAL_STYLE_ATTRIBUTE}="${nodeId}"]`
+/** What a renderer writes in `data-shade-style` for a node with local styles: `page-1:hero01`. */
+export const localStyleKey = (treeId: string, nodeId: string): string => `${treeId}:${nodeId}`
+/** The selector of a node's local styles: `[data-shade-style="page-1:hero01"]`. */
+export const localSelector = (treeId: string, nodeId: string): string => `[${LOCAL_STYLE_ATTRIBUTE}="${localStyleKey(treeId, nodeId)}"]`
 /** The name a container class's elements get as a query container: `c-card`. Always a valid identifier. */
 export const containerName = (classId: string): string => `c-${classId}`
 
@@ -71,10 +79,15 @@ export function cssString(text: string): string {
 
 /**
  * An image address that may stand in `url("…")`: a path on the site, or an https address with no quote,
- * parenthesis, backslash, space or control character. Checked again on what `resolveMedia` gives, never trusted.
+ * parenthesis, backslash, space or control character, no dot segment, and no percent-escaped dot, slash or backslash
+ * (which URL parsers read as a dot segment or a separator). Checked again on what `resolveMedia` gives, never trusted.
  */
 const SAFE_IMAGE_URL = /^(?:\/(?!\/)|https:\/\/[A-Za-z0-9.-]+(?::\d{1,5})?(?:\/|$))[A-Za-z0-9._~!$&*+,;=:@/%?#-]*$/
-export const isSafeImageUrl = (url: string): boolean => url.length <= 2000 && SAFE_IMAGE_URL.test(url) && !/(^|\/)\.\.?(\/|$)/.test(url)
+/** A dot segment (`/./`, `/../`), plain. */
+export const DOT_SEGMENT = /(^|\/)\.\.?(\/|$)/
+/** A percent-escaped dot, slash or backslash (`%2e`, `%2F`, `%5c`): a dot segment or a separator once decoded. */
+export const ESCAPED_SEPARATOR = /%(?:2e|2f|5c)/i
+export const isSafeImageUrl = (url: string): boolean => url.length <= 2000 && SAFE_IMAGE_URL.test(url) && !DOT_SEGMENT.test(url) && !ESCAPED_SEPARATOR.test(url)
 
 /** Turns a media library id into the image's address when compiling; null when it doesn't exist. */
 export type ResolveMedia = (mediaId: string) => string | null | undefined

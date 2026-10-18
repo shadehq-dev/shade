@@ -9,7 +9,7 @@ import { hex, keyword, num, px, ref, rem, type SingleValue, type StyleValue } fr
 const context: ValueContext = { fluid: { minViewport: 375, maxViewport: 1440 }, resolveMedia: id => `/uploads/${id}.webp` }
 
 /** A variable of each type in `siteStyles`. */
-const VARIABLE_OF = { color: 'brand', size: 'space-m', radius: 'radius-m', font: 'font-body', shadow: 'shadow-s', number: 'weight-bold' } as const
+const VARIABLE_OF = { color: 'brand', size: 'space-m', radius: 'radius-m', font: 'font-body', shadow: 'shadow-s', number: 'one' } as const
 
 /** One valid value of every kind `spec` takes. */
 function samples(spec: PropertySpec): SingleValue[] {
@@ -57,7 +57,10 @@ describe('the property allow-list', () => {
   it.each(names)('%s takes every kind its entry lists and compiles each', (name) => {
     const spec = PROPERTIES[name]!
     const values: StyleValue[] = samples(spec)
-    if (spec.list) values.push({ kind: 'list', items: [samples(spec)[0]!, samples(spec)[0]!] })
+    // A list of two of the first sample that may stand in a list (`none` stands alone).
+    const listItem = samples(spec).find(sample => !(sample.kind === 'keyword' && sample.value === 'none'))
+      ?? keyword(spec.keywords!.find(word => word !== 'none')!)
+    if (spec.list) values.push({ kind: 'list', items: [listItem, listItem] })
     expect(values.length).toBeGreaterThan(0)
     for (const value of values) {
       const rule = spec.string ? { pseudo: 'before' } : {}

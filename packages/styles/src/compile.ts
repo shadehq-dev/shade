@@ -1,6 +1,6 @@
 import { cascadeOrder, type PlacedRule } from './cascade'
-import { DEFAULT_FLUID_RANGE, MODES, type Mode, type StyleSheet } from './model'
-import { PROPERTY_ORDER } from './properties'
+import { DEFAULT_FLUID_RANGE, MODES, PSEUDO_ELEMENTS, STATES, type Mode, type StyleSheet } from './model'
+import { PROPERTY_ORDER, propertySpec } from './properties'
 import {
   breakpointQuery, classSelector, containerName, containerQuery, localSelector, MODE_ATTRIBUTE, ruleSelector, valueCss,
   type ResolveMedia, type ValueContext
@@ -14,7 +14,9 @@ import { validateStyles, type StyleIssue } from './validate'
  *
  * The file, in order:
  * 1. the variables as custom properties: each collection's default mode on `:root`, then the other modes under
- *    `prefers-color-scheme` (when no mode is picked) and under `[data-shade-mode=…]` (when one is);
+ *    `prefers-color-scheme` (when no mode is picked) and under `[data-shade-mode=…]` (when one is, on `<html>` or on
+ *    any element: each mode's block holds every value that differs between modes, the default mode's too, so a light
+ *    section inside a dark page is light);
  * 2. every rule in cascade order (`cascade.ts`), consecutive rules under the same media or container query sharing
  *    one block.
  */
@@ -35,8 +37,9 @@ export type CompileResult
     | { ok: false, issues: StyleIssue[] }
 
 /**
- * Compiles untrusted styles: validates them first (`validateStyles`) and writes nothing when they fail. The result
- * passes `cssProblem` as a last check, so a bug in the writer can't publish a stylesheet that breaks out of its rules.
+ * Compiles untrusted styles: validates them first (`validateStyles`) and writes nothing when they fail. It writes from
+ * the validator's plain copy only, never the caller's object. The result passes `cssProblem` as a last check, so a bug
+ * in the writer can't publish a stylesheet that breaks out of its rules.
  */
 export function compileStyles(input: unknown, options: CompileOptions = {}): CompileResult {
   const result = validateStyles(input)
@@ -50,26 +53,34 @@ export function compileStyles(input: unknown, options: CompileOptions = {}): Com
 
 const block = (selector: string, declarations: readonly string[]) => declarations.length ? `${selector}{${declarations.join(';')}}` : ''
 
-/** The variables as custom properties, per mode. */
+/**
+ * The variables as custom properties, per mode. `:root` holds every default, and `prefers-color-scheme` the values a
+ * mode has of its own (on `:root`, where the defaults are). `[data-shade-mode=…]` may be on any element, inside
+ * another mode's, so it holds the mode's value (its own, else its collection's default) of every variable whose value
+ * differs between its collection's modes.
+ */
 export function variablesCss(styles: StyleSheet): string {
   const defaults: string[] = []
-  const byMode = new Map<Mode, { declarations: string[], scheme: boolean }>(MODES.map(mode => [mode, { declarations: [], scheme: false }]))
+  const scheme = new Map<Mode, string[]>(MODES.map(mode => [mode, []]))
+  const picked = new Map<Mode, string[]>(MODES.map(mode => [mode, []]))
   const context = valueContext(styles, {})
   for (const collection of styles.variables) {
     const [defaultMode, ...others] = collection.modes
     for (const variable of collection.variables) {
-      defaults.push(`--${variable.name}:${valueCss(variable.values[defaultMode!]!, '', context)}`)
+      const declaration = (mode: Mode) => `--${variable.name}:${valueCss(variable.values[mode] ?? variable.values[defaultMode!]!, '', context)}`
+      defaults.push(declaration(defaultMode!))
       for (const mode of others) {
-        const value = variable.values[mode]
-        if (value) byMode.get(mode)!.declarations.push(`--${variable.name}:${valueCss(value, '', context)}`)
+        if (variable.values[mode]) scheme.get(mode)!.push(declaration(mode))
       }
+      const written = collection.modes.map(declaration)
+      if (new Set(written).size > 1) collection.modes.forEach((mode, index) => picked.get(mode)!.push(written[index]!))
     }
   }
   let css = block(':root', defaults)
-  for (const [mode, { declarations }] of byMode) {
+  for (const [mode, declarations] of scheme) {
     if (declarations.length) css += `@media (prefers-color-scheme:${mode}){${block(`:root:not([${MODE_ATTRIBUTE}])`, declarations)}}`
   }
-  for (const [mode, { declarations }] of byMode) css += block(`[${MODE_ATTRIBUTE}=${mode}]`, declarations)
+  for (const [mode, declarations] of picked) css += block(`[${MODE_ATTRIBUTE}=${mode}]`, declarations)
   return css
 }
 
@@ -110,12 +121,12 @@ function rulesCss(styles: StyleSheet, options: CompileOptions, warnings: Compile
     for (const property of properties) {
       const value = valueCss(rule.declarations[property]!, property, context)
       if (value === null) {
-        warnings.push({ path: `${source.kind === 'class' ? `class ${source.id}` : `node ${source.nodeId}`} ${property}`, message: 'An image that is no longer in the media library was left out' })
+        warnings.push({ path: `${source.kind === 'class' ? `class ${source.id}` : `node ${source.treeId}:${source.nodeId}`} ${property}`, message: 'An image that is no longer in the media library was left out' })
         continue
       }
       declarations.push(`${property}:${value}`)
     }
-    const selector = ruleSelector(source.kind === 'class' ? classSelector(source.id) : localSelector(source.nodeId), rule.state, rule.pseudo)
+    const selector = ruleSelector(source.kind === 'class' ? classSelector(source.id) : localSelector(source.treeId, source.nodeId), rule.state, rule.pseudo)
     const written = block(selector, declarations)
     if (!written) continue
     const condition = conditionOf(styles, item)
@@ -130,27 +141,87 @@ function rulesCss(styles: StyleSheet, options: CompileOptions, warnings: Compile
   return css
 }
 
+/*
+ * The grammar of what the compiler writes, for the last check. Block heads: the variables' (`:root`, the
+ * `prefers-color-scheme` one, a mode's), a rule's (a class or a node's local styles, a state in `:where()`, a
+ * pseudo-element), and the `@media` and `@container` queries rules stand under, one level deep. Declarations: custom
+ * properties on the variables' heads; on a rule's, a property from the allow-list or a container class's `container`.
+ */
+const IDENT_CHARS = '[A-Za-z0-9_-]'
+const CLASS_HEAD = String.raw`\.(?:-?\\3[0-9] ${IDENT_CHARS}*|\\-|[A-Za-z_-]${IDENT_CHARS}*)`
+const LOCAL_HEAD = String.raw`\[data-shade-style="${IDENT_CHARS}{1,64}:${IDENT_CHARS}{1,64}"\]`
+const RULE_HEAD = new RegExp(String.raw`^(?:${CLASS_HEAD}|${LOCAL_HEAD})(?::where\(:(?:${STATES.join('|')})\))?(?:::(?:${PSEUDO_ELEMENTS.join('|')}))?$`)
+const VARIABLE_HEADS: ReadonlySet<string> = new Set([':root', `:root:not([${MODE_ATTRIBUTE}])`, ...MODES.map(mode => `[${MODE_ATTRIBUTE}=${mode}]`)])
+const WIDTH = String.raw`\((?:min|max)-width:\d{1,5}px\)`
+const AT_HEAD = new RegExp(String.raw`^(?:@media (?:${WIDTH}|\(prefers-color-scheme:(?:${MODES.join('|')})\))|@container c-${IDENT_CHARS}{1,64} ${WIDTH}(?: and ${WIDTH})?)$`)
+const CUSTOM_PROPERTY = /^--[a-z][a-z0-9-]{0,63}$/
+/** A quoted safe address, as `valueCss` writes one (`isSafeImageUrl`). */
+const SAFE_URL = /url\("(?:\/(?!\/)|https:\/\/)[A-Za-z0-9._~!$&*+,;=:@/%?#-]*"\)/g
+
+/** Why the blocks of `css` (its strings and safe addresses already checked) aren't in the compiler's grammar, or null. */
+function grammarProblem(css: string): string | null {
+  let at = 0
+  let inAtRule = false
+  while (at < css.length) {
+    if (css[at] === '}') {
+      if (!inAtRule) return 'a brace closes a block it did not open'
+      inAtRule = false
+      at++
+      continue
+    }
+    const open = css.indexOf('{', at)
+    if (open < 0) return 'text after the last block'
+    const head = css.slice(at, open)
+    if (head.startsWith('@')) {
+      if (inAtRule) return 'an at-rule inside an at-rule'
+      if (!AT_HEAD.test(head)) return `an at-rule the compiler never writes: ${head.slice(0, 60)}`
+      inAtRule = true
+      at = open + 1
+      continue
+    }
+    const variables = VARIABLE_HEADS.has(head)
+    if (!variables && !RULE_HEAD.test(head)) return `a selector the compiler never writes: ${head.slice(0, 60)}`
+    const close = css.indexOf('}', open)
+    if (close < 0) return 'a block is left open'
+    const body = css.slice(open + 1, close)
+    if (body.includes('{')) return 'a block inside a rule'
+    for (const declaration of body.split(';')) {
+      const colon = declaration.indexOf(':')
+      if (colon < 1 || colon === declaration.length - 1) return 'a declaration without a property or a value'
+      const property = declaration.slice(0, colon)
+      const allowed = variables ? CUSTOM_PROPERTY.test(property) : property === 'container' || propertySpec(property) !== undefined
+      if (!allowed) return `a property the compiler never writes there: ${property.slice(0, 60)}`
+    }
+    at = close + 1
+  }
+  return inAtRule ? 'a block is left open' : null
+}
+
 /**
  * Why `css` isn't something this compiler could have written, or null. A last check on the output, independent of
  * the writer: no `<` (so it can never close a `<style>` element), no at-rule but `@media` and `@container`, no
- * `expression(`, no `url(` but a quoted safe address, no backslash but a hex escape, braces that balance.
+ * `expression(`, no `url(` but a quoted safe address, no backslash but a hex escape, braces that balance, and every
+ * block in the compiler's grammar (`grammarProblem`): only its selectors and queries, and only allow-listed
+ * properties (custom properties only in the variables' blocks), so an injected `}*{…}` or `}body{…}` is refused.
  */
 export function cssProblem(css: string): string | null {
   if (css.includes('<')) return 'it contains <'
   // Safe addresses go first: one may hold an `@` (`hero@2x.webp`), and none holds a quote, backslash or brace.
-  const withoutUrls = css.replace(/url\("(?:\/(?!\/)|https:\/\/)[A-Za-z0-9._~!$&*+,;=:@/%?#-]*"\)/g, '')
+  const withoutUrls = css.replace(SAFE_URL, '')
   if (/url\(/i.test(withoutUrls)) return 'it contains a url() that is not a quoted safe address'
   if (/@(?!media |container )/.test(withoutUrls)) return 'it contains an at-rule other than @media or @container'
   if (/expression\s*\(|javascript:|behavior\s*:|-moz-binding/i.test(withoutUrls)) return 'it contains a script-like value'
   if (/\\(?![0-9a-f]{1,6} )/.test(withoutUrls)) return 'it contains a backslash that is not a hex escape'
-  // Strings (font families, node ids, `content`) hold only letters, digits, spaces, dashes, underscores and hex
-  // escapes, so once they are taken out, no quote may be left and braces can be counted.
-  const withoutStrings = withoutUrls.replace(/"(?:[A-Za-z0-9 _-]|\\[0-9a-f]{1,6} )*"/g, '')
+  // Strings (font families, local styles' keys, `content`) hold only letters, digits, spaces, dashes, underscores,
+  // a key's colon and hex escapes, so once they are taken out, no quote may be left and braces can be counted.
+  const withoutStrings = withoutUrls.replace(/"(?:[A-Za-z0-9 _:-]|\\[0-9a-f]{1,6} )*"/g, '')
   if (/["']/.test(withoutStrings)) return 'it contains a quote outside a string'
   let depth = 0
   for (const character of withoutStrings) {
     if (character === '{') depth++
     else if (character === '}' && --depth < 0) return 'a brace closes a block it did not open'
   }
-  return depth === 0 ? null : 'a block is left open'
+  if (depth !== 0) return 'a block is left open'
+  // Strings hold no brace or semicolon, and each safe address stands as `url`, so the blocks can be read as they are.
+  return grammarProblem(css.replace(SAFE_URL, 'url'))
 }

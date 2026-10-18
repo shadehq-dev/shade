@@ -17,8 +17,13 @@ export const isObjectMember = (name: string): boolean => OBJECT_MEMBERS.has(name
 
 /** A style class's id, as an element's `classes` in the tree name it (`@shadecms/tree`'s `ClassId`): 1–64 url-safe characters. */
 export const CLASS_ID = /^[A-Za-z0-9_-]{1,64}$/
-/** A node's id, as the tree writes it (`@shadecms/tree`'s `NodeId`). Local styles are keyed by it. */
+/** A node's id, as the tree writes it (`@shadecms/tree`'s `NodeId`). Local styles are keyed by it, within their tree. */
 export const NODE_ID = /^[A-Za-z0-9_-]{1,64}$/
+/**
+ * A tree's id: the page, component or template the website plugin keeps a node tree for (its record's id). Node ids
+ * are only unique within one tree (`@shadecms/tree`'s `duplicate-id`), so local styles are keyed by tree and node.
+ */
+export const TREE_ID = /^[A-Za-z0-9_-]{1,64}$/
 /**
  * A variable's name, which is its custom property's name without the dashes (`color-primary` is `--color-primary`):
  * lowercase letters, digits and dashes, starting with a letter.
@@ -26,6 +31,18 @@ export const NODE_ID = /^[A-Za-z0-9_-]{1,64}$/
 export const VARIABLE_NAME = /^[a-z][a-z0-9-]{0,63}$/
 /** The id of a breakpoint, a container query, a variable collection or a mode: `tablet`, `card-wide`, `dark`. */
 export const KEY = /^[a-z][a-z0-9-]{0,31}$/
+
+/**
+ * The prefixes SHADE keeps for itself (decision 0062). Renderers, widgets and the editor (the consent banner's
+ * `shade-consent`, the blocks' `shade-hero`, the old site's `site-header` and `site-footer`, an editor overlay) use
+ * classes and custom properties under them, so a style class or variable can never restyle or hide them. Compared
+ * without regard to case, as a page in quirks mode matches classes.
+ */
+export const RESERVED_CLASS_PREFIXES = ['shade-', 'site-'] as const
+export const RESERVED_VARIABLE_PREFIXES = ['shade-'] as const
+
+/** Whether `name` starts with one of `prefixes`, in any case. */
+export const isReserved = (name: string, prefixes: readonly string[]): boolean => prefixes.some(prefix => name.toLowerCase().startsWith(prefix))
 
 /** Whether `value` is a string matching `pattern` and not an `Object.prototype` member. */
 export function isName(value: unknown, pattern: RegExp): value is string {

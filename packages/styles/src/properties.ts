@@ -37,6 +37,8 @@ export interface ValueSpec {
   vars?: readonly VariableType[]
   /** It takes a list of up to `max` values of the kinds above, written with `separator` between them. */
   list?: { max: number, separator: ' ' | ',' }
+  /** Its list is a position: two values, the horizontal first unless both are keywords (`left 10px`, `top left`). */
+  position?: boolean
 }
 
 export interface PropertySpec extends ValueSpec {
@@ -105,7 +107,7 @@ export const PROPERTIES: Readonly<Record<string, PropertySpec>> = Object.freeze(
   'max-height': size('size', ['none', ...SIZE_KEYWORDS.slice(1)], 0),
   'aspect-ratio': { group: 'size', keywords: ['auto'], ratio: true, number: { min: 0.01, max: 100 } },
   'object-fit': keywords('size', ['fill', 'contain', 'cover', 'none', 'scale-down']),
-  'object-position': { group: 'size', keywords: ['center', 'top', 'right', 'bottom', 'left'], length: { units: LENGTH_PERCENT }, list: { max: 2, separator: ' ' } },
+  'object-position': { group: 'size', keywords: ['center', 'top', 'right', 'bottom', 'left'], length: { units: LENGTH_PERCENT }, list: { max: 2, separator: ' ' }, position: true },
   // Spacing
   ...each(SIDES, side => [`margin-${side}`, size('spacing', ['auto'])]),
   ...each(SIDES, side => [`padding-${side}`, size('spacing', [], 0)]),
@@ -138,7 +140,7 @@ export const PROPERTIES: Readonly<Record<string, PropertySpec>> = Object.freeze(
   'background-color': colorProperty('background'),
   'background-image': { group: 'background', keywords: ['none'], image: true, gradient: true },
   'background-size': { group: 'background', keywords: ['auto', 'cover', 'contain'], length: { units: LENGTH_PERCENT, min: 0 } },
-  'background-position': { group: 'background', keywords: ['center', 'top', 'right', 'bottom', 'left'], length: { units: LENGTH_PERCENT }, list: { max: 2, separator: ' ' } },
+  'background-position': { group: 'background', keywords: ['center', 'top', 'right', 'bottom', 'left'], length: { units: LENGTH_PERCENT }, list: { max: 2, separator: ' ' }, position: true },
   'background-repeat': keywords('background', ['repeat', 'no-repeat', 'repeat-x', 'repeat-y', 'space', 'round']),
   // Border
   ...each(SIDES, side => [`border-${side}-width`, { group: 'border', keywords: ['thin', 'medium', 'thick'], length: { units: LENGTH, min: 0, max: 1000 }, vars: SIZE_VARS }]),

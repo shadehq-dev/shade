@@ -30,7 +30,8 @@ export function siteStyles(): StyleSheet {
         { name: 'radius-m', type: 'radius', values: { light: px(8) } },
         { name: 'font-body', type: 'font', values: { light: { kind: 'font', families: ['Inter', 'system-ui', 'sans-serif'] } } },
         { name: 'shadow-s', type: 'shadow', values: { light: { kind: 'shadow', layers: [{ x: px(0), y: px(1), blur: px(2), color: hex('#0000001a') }] } } },
-        { name: 'weight-bold', type: 'number', values: { light: { kind: 'number', value: 700 } } }
+        { name: 'weight-bold', type: 'number', values: { light: { kind: 'number', value: 700 } } },
+        { name: 'one', type: 'number', values: { light: { kind: 'number', value: 1 } } }
       ]
     }],
     classes: [{
@@ -54,13 +55,16 @@ export function siteStyles(): StyleSheet {
         { declarations: { 'background-color': ref('brand'), 'color': hex('#fff'), 'font-weight': ref('weight-bold') } },
         { breakpoint: 'tablet', declarations: { 'background-color': hex('#1d4ed8') } },
         { state: 'hover', declarations: { 'background-color': hex('#1e40af') } },
+        { state: 'focus', declarations: { color: hex('#e0e7ff') } },
         { state: 'focus-visible', declarations: { 'outline-style': keyword('solid'), 'outline-color': ref('brand'), 'outline-width': px(2) } },
         { state: 'disabled', declarations: { opacity: { kind: 'number', value: 0.5 } } },
         { pseudo: 'after', declarations: { content: { kind: 'string', value: '→' } } }
       ]
     }],
     local: {
-      hero01: { rules: [{ declarations: { 'background-color': hex('#ffffff'), 'font-size': ref('heading') } }, { breakpoint: 'mobile', declarations: { 'font-size': rem(1.75) } }] }
+      'page-1': {
+        hero01: { rules: [{ declarations: { 'background-color': hex('#ffffff'), 'font-size': ref('heading') } }, { breakpoint: 'mobile', declarations: { 'font-size': rem(1.75) } }] }
+      }
     }
   }
 }

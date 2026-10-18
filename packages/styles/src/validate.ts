@@ -3,8 +3,9 @@ import {
   MODES, PSEUDO_ELEMENTS, STATES, STYLES_VERSION, VARIABLE_TYPES,
   type Mode, type StyleSheet, type VariableType
 } from './model'
-import { CLASS_ID, isName, KEY, NODE_ID, VARIABLE_NAME } from './names'
+import { CLASS_ID, isName, isReserved, KEY, NODE_ID, RESERVED_CLASS_PREFIXES, RESERVED_VARIABLE_PREFIXES, TREE_ID, VARIABLE_NAME } from './names'
 import { propertySpec, type ValueSpec } from './properties'
+import { DOT_SEGMENT, ESCAPED_SEPARATOR } from './serialize'
 import {
   ABSOLUTE_UNITS, ANGLE_UNITS, FLUID_UNITS, FONT_FAMILY, GENERIC_FONTS, GLOBAL_KEYWORDS, HEX_COLOR, LENGTH_UNITS,
   MAX_NUMBER, TIME_UNITS
@@ -13,7 +14,7 @@ import {
 /** What kind of problem an issue is, for the editor to translate and group. Its `message` says it in English. */
 export type StyleIssueCode
   = | 'structure' // the shape is wrong: a missing field, a key that isn't allowed, a wrong type
-    | 'too-large' // past a size limit, or nested too deeply
+    | 'too-large' // past a size limit, nested too deeply, or more issues than are listed
     | 'version' // another version of the styles format
     | 'duplicate' // two breakpoints, classes, variables or rules with the same id or context
     | 'name' // an id or name that isn't allowed (pattern, or `constructor` and the like)
@@ -42,18 +43,25 @@ export type ValidateStylesResult
 const MEDIA_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 /**
  * A path on the site: from the root, letters, digits, `. _ ~ - /` and percent-escapes only. Not `//` (another host),
- * no `.` or `..` segments, no quotes, parentheses, backslashes or spaces, so it can never end the `url()` it stands in.
+ * no `.` or `..` segments, plain or percent-escaped (no `%2e`, nor an escaped `/` or backslash), no quotes,
+ * parentheses, backslashes or spaces, so it can never end the `url()` it stands in or climb out of its folder.
  */
 const SITE_PATH = /^\/(?!\/)(?:[A-Za-z0-9._~-]|%[0-9A-Fa-f]{2}|\/(?!\/))*$/
-const DOT_SEGMENT = /(^|\/)\.\.?(\/|$)/
 export const MAX_PATH = 500
 
 /** Why `path` can't be a site-relative image address, or null. */
 export function sitePathProblem(path: string): string | null {
   if (path.length > MAX_PATH) return `An image path may be at most ${MAX_PATH} characters`
-  if (!SITE_PATH.test(path) || DOT_SEGMENT.test(path)) return 'An image path is an address on the site (/images/hero.webp): letters, digits, . _ ~ - / only'
+  if (!SITE_PATH.test(path) || DOT_SEGMENT.test(path) || ESCAPED_SEPARATOR.test(path)) return 'An image path is an address on the site (/images/hero.webp): letters, digits, . _ ~ - / only'
   return null
 }
+
+/** The most issues `validateStyles` lists; past it, one `too-large` issue says how many more there were. */
+export const MAX_ISSUES = 200
+/** How much of a path, and of a key in a message, an issue repeats. */
+const MAX_PATH_SHOWN = 200
+const MAX_KEY_SHOWN = 40
+const shownKey = (key: string) => key.length > MAX_KEY_SHOWN ? `${key.slice(0, MAX_KEY_SHOWN)}…` : key
 
 /** The values a variable of each type takes, as the properties' specs write it. Variables never take `inherit` and friends. */
 export const VARIABLE_SPECS: Readonly<Record<VariableType, ValueSpec>> = {
@@ -76,16 +84,68 @@ const hasControl = (text: string) => [...text].some((character) => {
   return code < 0x20 || (code >= 0x7F && code <= 0x9F)
 })
 
+/** A variable as the checks know it once the collections are read: its type, its collection's modes, its values. */
+interface KnownVariable {
+  type: VariableType
+  modes: readonly Mode[]
+  values: Json
+}
+
+/** The most variables one reference is followed through (validation refuses loops; this bounds the walk anyway). */
+const MAX_CHAIN = 32
+
 /** Collects issues while walking the input. */
 class Checker {
   readonly issues: StyleIssue[] = []
-  /** Variable name → type, once the collections are read. */
-  readonly variables = new Map<string, VariableType>()
+  /** Issues past `MAX_ISSUES`, counted but not listed. */
+  dropped = 0
+  /** Variables by name, once the collections are read. */
+  variables = new Map<string, KnownVariable>()
+  /** Every mode a collection has. */
+  modes = new Set<Mode>()
   breakpoints = new Set<string>()
   containers = new Set<string>()
 
   add(code: StyleIssueCode, path: string, message: string): void {
-    this.issues.push({ code, path, message })
+    if (this.issues.length >= MAX_ISSUES) {
+      this.dropped++
+      return
+    }
+    this.issues.push({ code, path: path.length > MAX_PATH_SHOWN ? `${path.slice(0, MAX_PATH_SHOWN)}…` : path, message })
+  }
+
+  /** The issues, and one more saying how many were left out. */
+  result(): StyleIssue[] {
+    if (!this.dropped) return this.issues
+    return [...this.issues, { code: 'too-large', path: '', message: `${this.dropped} more issues were left out; fix these first` }]
+  }
+
+  /** A checker for a trial check, knowing the same variables, modes, breakpoints and container queries. */
+  trial(): Checker {
+    const trial = new Checker()
+    trial.variables = this.variables
+    trial.modes = this.modes
+    trial.breakpoints = this.breakpoints
+    trial.containers = this.containers
+    return trial
+  }
+
+  /**
+   * What the variable `name` comes to in `mode`: its value for the mode (else its collection's default's), following
+   * the variables it refers to. Undefined when the chain is broken or loops (reported elsewhere).
+   */
+  resolve(name: string, mode: Mode): unknown {
+    const seen = new Set<string>()
+    let current: unknown = { kind: 'var', name }
+    while (isRecord(current) && current.kind === 'var') {
+      const next = typeof current.name === 'string' ? current.name : ''
+      const known = this.variables.get(next)
+      if (!known || seen.has(next) || seen.size >= MAX_CHAIN || !known.modes.length) return undefined
+      seen.add(next)
+      const own = known.modes.includes(mode) ? known.values[mode] : undefined
+      current = own ?? known.values[known.modes[0]!]
+    }
+    return current
   }
 
   /** Whether `value` is an object with only `allowed` keys and every one of `required`. */
@@ -97,7 +157,7 @@ class Checker {
     let ok = true
     for (const key of Object.keys(value)) {
       if (!allowed.includes(key)) {
-        this.add('structure', join(path, key), `Unknown key ${JSON.stringify(key)}`)
+        this.add('structure', join(path, shownKey(key)), `Unknown key ${JSON.stringify(shownKey(key))}`)
         ok = false
       }
     }
@@ -153,20 +213,38 @@ const join = (path: string, key: string | number) => path ? `${path}.${key}` : S
  *
  * Checks, in order:
  * 1. **Size**: the raw input before anything reads it, and no `__proto__` keys (`limits.ts`).
- * 2. **Shape**: strict objects (an unknown key is refused, never carried along), the version, the counts in `LIMITS`.
- * 3. **Names**: ids and names from their narrow patterns (`names.ts`), never `constructor` and the like, unique.
- * 4. **References**: every breakpoint, container query and container class a rule or query names exists.
- * 5. **Declarations**: every property from the allow-list (`properties.ts`), `content` only on `::before`/`::after`,
+ * 2. **A plain copy**: the input is read once into a JSON copy, which is what is checked and given back (`styles`),
+ *    so a getter or a Proxy can't show the checks one value and the compiler another. The copy is sized again.
+ * 3. **Shape**: strict objects (an unknown key is refused, never carried along), the version, the counts in `LIMITS`.
+ * 4. **Names**: ids and names from their narrow patterns (`names.ts`), never `constructor` and the like, never under
+ *    SHADE's own prefixes (`shade-`, and `site-` for classes), unique.
+ * 5. **References**: every breakpoint, container query and container class a rule or query names exists.
+ * 6. **Declarations**: every property from the allow-list (`properties.ts`), `content` only on `::before`/`::after`,
  *    every value of a kind, unit, keyword and range its property takes, every `var()` naming a defined variable of a
- *    type it takes, images only from the media library or the site.
- * 6. **Variables**: values of their type, and no variable that refers back to itself through others.
+ *    type it takes and coming to a value the property takes in every mode, images only from the media library or
+ *    the site.
+ * 7. **Variables**: values of their type, and no variable that refers back to itself through others.
+ *
+ * At most `MAX_ISSUES` issues are listed, the last saying how many more there were.
  */
-export function validateStyles(input: unknown): ValidateStylesResult {
-  const tooLarge = inputProblem(input)
+export function validateStyles(untrusted: unknown): ValidateStylesResult {
+  const notJson: ValidateStylesResult = { ok: false, issues: [{ code: 'structure', path: '', message: 'Styles are plain JSON data' }] }
+  let tooLarge: string | null
+  try {
+    tooLarge = inputProblem(untrusted)
+  } catch {
+    return notJson // a getter or a Proxy that throws
+  }
   if (tooLarge) return { ok: false, issues: [{ code: tooLarge.includes('__proto__') ? 'structure' : 'too-large', path: '', message: tooLarge }] }
+  const copy = plainCopy(untrusted)
+  if (!copy.ok) return notJson
+  const input = copy.value
+  // Sized again: a getter may have given the copy more than it gave the first check.
+  const copyTooLarge = inputProblem(input)
+  if (copyTooLarge) return { ok: false, issues: [{ code: copyTooLarge.includes('__proto__') ? 'structure' : 'too-large', path: '', message: copyTooLarge }] }
   const check = new Checker()
   if (!check.shape(input, '', ['version', 'base', 'breakpoints', 'containers', 'fluid', 'variables', 'classes', 'local'], ['version', 'base', 'breakpoints', 'variables', 'classes'])) {
-    return { ok: false, issues: check.issues }
+    return { ok: false, issues: check.result() }
   }
   if (input.version !== STYLES_VERSION) {
     return { ok: false, issues: [{ code: 'version', path: 'version', message: `Expected styles version ${STYLES_VERSION}` }] }
@@ -183,7 +261,20 @@ export function validateStyles(input: unknown): ValidateStylesResult {
     })
   }
   if (input.local !== undefined) checkLocal(check, input.local)
-  return check.issues.length ? { ok: false, issues: check.issues } : { ok: true, styles: input as unknown as StyleSheet }
+  return check.issues.length ? { ok: false, issues: check.result() } : { ok: true, styles: input as unknown as StyleSheet }
+}
+
+/**
+ * A JSON copy of `value`, read once: no getters, prototypes, symbols, functions or `undefined` survive it. Not ok when
+ * the value can't be written as JSON (a BigInt, a cycle, a throwing getter).
+ */
+function plainCopy(value: unknown): { ok: true, value: unknown } | { ok: false } {
+  try {
+    const text = JSON.stringify(value)
+    return text === undefined ? { ok: false } : { ok: true, value: JSON.parse(text) as unknown }
+  } catch {
+    return { ok: false }
+  }
 }
 
 function checkBreakpoints(check: Checker, value: unknown): void {
@@ -230,6 +321,7 @@ function checkVariables(check: Checker, value: unknown): void {
     }
     check.label(item.label, `${path}.label`)
     const modes = checkModes(check, item.modes, `${path}.modes`)
+    for (const mode of modes ?? []) check.modes.add(mode)
     if (!check.list(item.variables, `${path}.variables`, LIMITS.variables, 'variables')) return
     count += item.variables.length
     item.variables.forEach((variable, at) => {
@@ -241,8 +333,12 @@ function checkVariables(check: Checker, value: unknown): void {
         return
       }
       if (!check.name(variable.name, `${variablePath}.name`, VARIABLE_NAME, 'variable name (lowercase letters, digits and dashes)')) return
+      if (isReserved(variable.name, RESERVED_VARIABLE_PREFIXES)) {
+        check.add('name', `${variablePath}.name`, `Variable names starting with ${RESERVED_VARIABLE_PREFIXES.join(' or ')} are SHADE's own`)
+        return
+      }
       if (check.variables.has(variable.name)) check.add('duplicate', `${variablePath}.name`, `Two variables are called ${variable.name}`)
-      check.variables.set(variable.name, variable.type as VariableType)
+      check.variables.set(variable.name, { type: variable.type as VariableType, modes: modes ?? [], values: isRecord(variable.values) ? variable.values : {} })
       if (modes) pending.push({ modes, variable, path: variablePath })
     })
   })
@@ -303,6 +399,7 @@ function checkClassesShape(check: Checker, value: unknown): Set<string> {
     const path = `classes.${index}`
     if (!check.shape(item, path, ['id', 'name', 'container', 'rules'], ['id', 'name', 'rules'])) return
     if (check.name(item.id, `${path}.id`, CLASS_ID, 'class id')) {
+      if (isReserved(item.id, RESERVED_CLASS_PREFIXES)) check.add('name', `${path}.id`, `Class ids starting with ${RESERVED_CLASS_PREFIXES.join(' or ')} are SHADE's own`)
       if (ids.has(item.id)) check.add('duplicate', `${path}.id`, `Two classes have the id ${item.id}`)
       ids.add(item.id)
     }
@@ -338,13 +435,27 @@ function checkContainers(check: Checker, value: unknown, containerClasses: Reado
 }
 
 function checkLocal(check: Checker, value: unknown): void {
-  if (!isRecord(value)) return check.add('structure', 'local', 'Expected local styles by node id')
-  const ids = Object.keys(value)
-  if (ids.length > LIMITS.localStyles) return check.add('too-large', 'local', `At most ${LIMITS.localStyles} nodes with local styles`)
-  for (const id of ids) {
-    const path = `local.${id}`
-    if (!check.name(id, path, NODE_ID, 'node id')) continue
-    if (check.shape(value[id], path, ['rules'], ['rules'])) checkRules(check, (value[id] as Json).rules, `${path}.rules`)
+  if (!isRecord(value)) return check.add('structure', 'local', 'Expected local styles by tree id, then node id')
+  const trees = Object.keys(value)
+  const tooMany = () => check.add('too-large', 'local', `At most ${LIMITS.localStyles} nodes with local styles`)
+  if (trees.length > LIMITS.localStyles) return tooMany()
+  let count = 0
+  for (const tree of trees) {
+    const treePath = `local.${shownKey(tree)}`
+    if (!check.name(tree, treePath, TREE_ID, 'tree id')) continue
+    const nodes = value[tree]
+    if (!isRecord(nodes)) {
+      check.add('structure', treePath, 'Expected local styles by node id')
+      continue
+    }
+    const ids = Object.keys(nodes)
+    count += ids.length
+    if (count > LIMITS.localStyles) return tooMany()
+    for (const id of ids) {
+      const path = `${treePath}.${shownKey(id)}`
+      if (!check.name(id, path, NODE_ID, 'node id')) continue
+      if (check.shape(nodes[id], path, ['rules'], ['rules'])) checkRules(check, (nodes[id] as Json).rules, `${path}.rules`)
+    }
   }
 }
 
@@ -375,7 +486,7 @@ function checkDeclarations(check: Checker, value: unknown, path: string, pseudo:
   const properties = Object.keys(value)
   if (properties.length > LIMITS.declarationsPerRule) return check.add('too-large', path, `At most ${LIMITS.declarationsPerRule} declarations in a rule`)
   for (const property of properties) {
-    const at = join(path, property)
+    const at = join(path, shownKey(property))
     const spec = propertySpec(property)
     if (!spec) {
       check.add('property', at, `${JSON.stringify(property.slice(0, 40))} is not a CSS property styles may set`)
@@ -403,8 +514,11 @@ function checkValue(check: Checker, value: unknown, spec: ValueSpec, path: strin
     }
     value.items.forEach((item, index) => {
       if (isRecord(item) && item.kind === 'list') check.add('value', `${path}.items.${index}`, 'A list cannot hold a list')
+      // `none` is a whole value (`translate: none`), never one of several (`none 3px`, `none, opacity`).
+      else if (isRecord(item) && item.kind === 'keyword' && item.value === 'none') check.add('keyword', `${path}.items.${index}`, 'none stands alone, not in a list')
       else checkSingle(check, item, spec, `${path}.items.${index}`, false)
     })
+    if (spec.position) checkPosition(check, value.items, path)
     return
   }
   checkSingle(check, value, spec, path, globals)
@@ -452,7 +566,7 @@ function checkSingle(check: Checker, value: unknown, spec: ValueSpec, path: stri
       return checkColor(check, value, path)
     case 'var':
       if (!spec.vars?.length) return refuse()
-      return checkVar(check, value, path, spec.vars)
+      return checkVar(check, value, path, spec.vars, spec)
     case 'fluid':
       if (!spec.fluid) return refuse()
       return checkFluid(check, value, path, spec.length?.min)
@@ -508,12 +622,27 @@ function checkColor(check: Checker, value: Json, path: string): void {
   if (typeof value.hex !== 'string' || !HEX_COLOR.test(value.hex)) check.add('value', `${path}.hex`, 'A hex colour: #rgb, #rgba, #rrggbb or #rrggbbaa')
 }
 
-function checkVar(check: Checker, value: Json, path: string, types: readonly VariableType[]): void {
+/**
+ * A `var()`: a defined variable of a type the property takes. With `spec`, what the variable comes to in every mode
+ * must also be a value the property takes (its units, keywords and range): a size variable holding `%` can't stand in
+ * `border-top-width`, nor a negative one in `padding-top`, though both are sizes.
+ */
+function checkVar(check: Checker, value: Json, path: string, types: readonly VariableType[], spec?: ValueSpec): void {
   if (!check.shape(value, path, ['kind', 'name'], ['name'])) return
   if (!check.name(value.name, `${path}.name`, VARIABLE_NAME, 'variable name')) return
-  const type = check.variables.get(value.name)
-  if (!type) check.add('variable', `${path}.name`, `No variable called ${value.name}`)
-  else if (!types.includes(type)) check.add('variable', `${path}.name`, `${value.name} is a ${type} variable; this takes ${types.join(' or ')}`)
+  const known = check.variables.get(value.name)
+  if (!known) return check.add('variable', `${path}.name`, `No variable called ${value.name}`)
+  if (!types.includes(known.type)) return check.add('variable', `${path}.name`, `${value.name} is a ${known.type} variable; this takes ${types.join(' or ')}`)
+  if (!spec) return
+  for (const mode of check.modes) {
+    const resolved = check.resolve(value.name, mode)
+    if (!isRecord(resolved)) continue
+    const trial = check.trial()
+    checkSingle(trial, resolved, { ...spec, vars: [] }, path, false)
+    if (trial.issues.length) {
+      return check.add('variable', `${path}.name`, `${value.name} comes to a value this doesn't take in ${mode} mode: ${trial.issues[0]!.message}`)
+    }
+  }
 }
 
 /** A colour or a colour variable, in a shadow or a gradient. */
@@ -592,7 +721,15 @@ function checkGradient(check: Checker, value: Json, path: string): void {
 
 const TRACK_KEYWORDS = ['auto', 'min-content', 'max-content'] as const
 const TRACK_UNITS = [...ABSOLUTE_UNITS, '%', 'fr'] as const
+/** A fixed size: a length that isn't a fraction (`16rem`, `50%`), what `repeat(auto-fit, …)` repeats. */
+const isFixed = (track: unknown) => isRecord(track) && track.kind === 'length' && track.unit !== 'fr'
+const isFraction = (track: unknown) => isRecord(track) && track.kind === 'length' && track.unit === 'fr'
 
+/**
+ * Grid tracks as CSS takes them: a fraction is never a `minmax()` minimum, and `repeat(auto-fill | auto-fit, …)`
+ * repeats fixed sizes only (a length that isn't `fr`, or a `minmax()` with one at either end), since the browser must
+ * know how many fit.
+ */
 function checkTracks(check: Checker, value: Json, path: string): void {
   if (!check.shape(value, path, ['kind', 'repeat', 'tracks'], ['tracks'])) return
   if (value.repeat !== undefined && value.repeat !== 'auto-fill' && value.repeat !== 'auto-fit' && !(Number.isInteger(value.repeat) && (value.repeat as number) >= 1 && (value.repeat as number) <= 24)) {
@@ -601,6 +738,7 @@ function checkTracks(check: Checker, value: Json, path: string): void {
   if (!Array.isArray(value.tracks) || value.tracks.length === 0 || value.tracks.length > LIMITS.tracks) {
     return check.add('value', `${path}.tracks`, `1–${LIMITS.tracks} tracks`)
   }
+  const autoRepeat = value.repeat === 'auto-fill' || value.repeat === 'auto-fit'
   const sizeOf = (track: unknown, at: string) => {
     if (isRecord(track) && track.kind === 'length') return checkLength(check, track, at, TRACK_UNITS, 0)
     if (isRecord(track) && track.kind === 'keyword') {
@@ -615,10 +753,33 @@ function checkTracks(check: Checker, value: Json, path: string): void {
       if (!check.shape(track, at, ['kind', 'min', 'max'], ['min', 'max'])) return
       sizeOf(track.min, `${at}.min`)
       sizeOf(track.max, `${at}.max`)
+      if (isFraction(track.min)) check.add('value', `${at}.min`, 'A fraction (fr) is never the smallest size of minmax()')
+      else if (autoRepeat && !isFixed(track.min) && !isFixed(track.max)) check.add('value', at, 'auto-fill and auto-fit repeat fixed sizes: minmax() needs a length (not fr) at one end')
     } else {
       sizeOf(track, at)
+      if (autoRepeat && !isFixed(track)) check.add('value', at, 'auto-fill and auto-fit repeat fixed sizes: a length (not fr or a keyword), or minmax()')
     }
   })
+}
+
+const HORIZONTAL = ['left', 'right'] as const
+const VERTICAL = ['top', 'bottom'] as const
+
+/**
+ * Two values of a position (`background-position`, `object-position`) as CSS takes them: two keywords on different
+ * axes in either order (`top left`, `center right`), or else the horizontal one first (`left 10px`, `10px top`).
+ */
+function checkPosition(check: Checker, items: readonly unknown[], path: string): void {
+  if (items.length !== 2) return
+  const axis = (item: unknown) => {
+    if (!(isRecord(item) && item.kind === 'keyword')) return 'length'
+    return includes(HORIZONTAL, item.value) ? 'x' : includes(VERTICAL, item.value) ? 'y' : 'center'
+  }
+  const [first, second] = items.map(axis)
+  const valid = first !== 'length' && second !== 'length'
+    ? first === 'center' || first !== second
+    : first !== 'y' && second !== 'x'
+  if (!valid) check.add('value', path, 'A position is a horizontal then a vertical value (left 10px, 10px top), or two keywords on different axes')
 }
 
 function checkPlacement(check: Checker, value: Json, path: string): void {

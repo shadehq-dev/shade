@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { breakpointsInOrder, type StyleContext } from './cascade'
 import { compileStyles } from './compile'
-import { STATES, type StyleSheet } from './model'
+import { STATES, type State, type StyleSheet } from './model'
 import { breakpointsReached, originOf, originsOf, type Editing, type StyledElement } from './origin'
 import { valueCss } from './serialize'
 import { siteStyles, valid } from './test-helpers'
@@ -53,12 +53,36 @@ describe('originOf', () => {
   })
 
   it('says local styles win over the class being edited', () => {
-    const hero: StyledElement = { nodeId: 'hero01', classes: ['card'] }
+    const hero: StyledElement = { treeId: 'page-1', nodeId: 'hero01', classes: ['card'] }
+    const editHero: Editing = { source: { kind: 'local', treeId: 'page-1', nodeId: 'hero01' } }
     expect(originOf(styles, hero, editCard(), 'background-color')).toMatchObject({ kind: 'local', overridden: true, value: hex('#ffffff') })
-    expect(originOf(styles, hero, { source: { kind: 'local', nodeId: 'hero01' } }, 'background-color')).toMatchObject({ kind: 'here' })
-    expect(originOf(styles, hero, { source: { kind: 'local', nodeId: 'hero01' } }, 'color')).toMatchObject({ kind: 'class', from: { source: { id: 'card' } } })
-    // Another node's local styles never apply.
-    expect(originOf(styles, { nodeId: 'other', classes: ['card'] }, editCard(), 'background-color').kind).toBe('here')
+    expect(originOf(styles, hero, editHero, 'background-color')).toMatchObject({ kind: 'here' })
+    expect(originOf(styles, hero, editHero, 'color')).toMatchObject({ kind: 'class', from: { source: { id: 'card' } } })
+    // Another node's local styles never apply, nor a node with the same id in another tree (node ids are per tree).
+    expect(originOf(styles, { treeId: 'page-1', nodeId: 'other', classes: ['card'] }, editCard(), 'background-color').kind).toBe('here')
+    expect(originOf(styles, { treeId: 'page-2', nodeId: 'hero01', classes: ['card'] }, editCard(), 'background-color').kind).toBe('here')
+    expect(originOf(styles, { nodeId: 'hero01', classes: ['card'] }, editCard(), 'background-color').kind).toBe('here')
+  })
+
+  it('says a class\'s breakpoint value wins over the node\'s own base value at that breakpoint', () => {
+    const hero: StyledElement = { treeId: 'page-1', nodeId: 'hero01', classes: ['card'] }
+    const sheet = valid({ ...siteStyles(), classes: [...siteStyles().classes.slice(0, 2), { id: 'pale', name: 'Pale', rules: [{ breakpoint: 'tablet', declarations: { 'background-color': hex('#eeeeee') } }] }] })
+    const element = { ...hero, classes: ['card', 'pale'] }
+    expect(originOf(sheet, element, { source: { kind: 'local', treeId: 'page-1', nodeId: 'hero01' } }, 'background-color')).toMatchObject({ kind: 'here', value: hex('#ffffff') })
+    expect(originOf(sheet, element, { source: { kind: 'local', treeId: 'page-1', nodeId: 'hero01' }, breakpoint: 'tablet' }, 'background-color')).toMatchObject({ kind: 'class', from: { source: { id: 'pale' } }, value: hex('#eeeeee') })
+  })
+
+  it('counts the states that hold together: keyboard focus is focus too, a press is a hover too', () => {
+    // The focus colour shows while editing keyboard focus, as the browser matches :focus with :focus-visible.
+    expect(originOf(styles, button, editButton({ state: 'focus-visible' }), 'color')).toMatchObject({ kind: 'state', from: { state: 'focus' }, value: hex('#e0e7ff') })
+    expect(originOf(styles, button, editButton({ state: 'focus' }), 'color')).toMatchObject({ kind: 'here', value: hex('#e0e7ff') })
+    // A pointer press is over the element: the hover background shows.
+    expect(originOf(styles, button, editButton({ state: 'active' }), 'background-color')).toMatchObject({ kind: 'state', from: { state: 'hover' } })
+    // Given exactly: a keyboard press is focus and active, without hover.
+    expect(originOf(styles, button, editButton({ state: 'active', states: ['focus', 'active'] }), 'background-color')).toMatchObject({ kind: 'state', from: { state: undefined } })
+    expect(originOf(styles, button, editButton({ state: 'active', states: ['focus', 'active'] }), 'color').value).toEqual(hex('#e0e7ff'))
+    // Hover alone stays hover alone.
+    expect(originOf(styles, button, editButton({ state: 'hover' }), 'color')).toMatchObject({ kind: 'state', value: hex('#fff') })
   })
 
   it('follows a variable to its value in every mode', () => {
@@ -103,7 +127,7 @@ describe('originOf', () => {
  * browser would (for this output's simple grammar: media and container queries, one class or attribute, a state, a
  * pseudo-element), and compares its winner with `originOf`'s for every element, context and property.
  */
-interface Viewing { width: number, containerWidth: number, state?: string, pseudo?: string }
+interface Viewing { width: number, containerWidth: number, states: readonly string[], pseudo?: string }
 
 function browserValues(css: string, element: StyledElement, viewing: Viewing): Map<string, string> {
   const values = new Map<string, string>()
@@ -112,11 +136,12 @@ function browserValues(css: string, element: StyledElement, viewing: Viewing): M
     return [...condition.matchAll(/\((min|max)-width:(\d+)px\)/g)].every(([, bound, px]) => bound === 'min' ? width >= Number(px) : width <= Number(px))
   }
   const selectorMatches = (selector: string) => {
-    const match = /^(?:\.([\w-]+)|\[data-shade-style="([\w-]+)"\])(?::where\(:([a-z-]+)\))?(?:::([a-z]+))?$/.exec(selector)
+    const match = /^(?:\.([\w-]+)|\[data-shade-style="([\w-]+):([\w-]+)"\])(?::where\(:([a-z-]+)\))?(?:::([a-z]+))?$/.exec(selector)
     if (!match) return false
-    const [, classId, nodeId, state, pseudo] = match
-    const source = classId ? element.classes.includes(classId) : nodeId === element.nodeId
-    return source && (!state || state === viewing.state) && (pseudo ?? undefined) === viewing.pseudo
+    const [, classId, treeId, nodeId, state, pseudo] = match
+    const source = classId ? element.classes.includes(classId) : treeId === element.treeId && nodeId === element.nodeId
+    // Every state that holds matches, as in the browser: :focus and :focus-visible together, say.
+    return source && (!state || viewing.states.includes(state)) && (pseudo ?? undefined) === viewing.pseudo
   }
   let at = 0
   let condition = ''
@@ -149,23 +174,36 @@ describe('the origin rules agree with the compiled CSS', () => {
   function check(sheet: StyleSheet, widths: Record<string, number>) {
     const result = compileStyles(sheet)
     if (!result.ok) throw new Error('invalid')
-    const css = result.css.replace(/^.*?\[data-shade-mode=dark\]\{[^}]*\}/, '')
-    const elements: StyledElement[] = [{ classes: ['card'] }, { classes: ['button'] }, { classes: ['card', 'button'] }, { nodeId: 'hero01', classes: ['card'] }, { nodeId: 'hero01', classes: [] }, { classes: ['card-grid', 'card'] }]
+    // The variables' blocks (`:root`, a mode's) match no element's selector, so the reader passes over them.
+    const css = result.css
+    const elements: StyledElement[] = [
+      { classes: ['card'] }, { classes: ['button'] }, { classes: ['card', 'button'] },
+      { treeId: 'page-1', nodeId: 'hero01', classes: ['card'] },
+      // Only local styles: edited as the node's own.
+      { treeId: 'page-1', nodeId: 'hero01', classes: [] },
+      // The same node id in another tree: none of hero01's local styles.
+      { treeId: 'page-2', nodeId: 'hero01', classes: ['button'] },
+      { classes: ['card-grid', 'card'] }
+    ]
+    // Every set of states that may hold at once: the browser matches each state in it.
+    const stateSets: State[][] = STATES.reduce<State[][]>((sets, state) => [...sets, ...sets.map(set => [...set, state])], [[]])
     let compared = 0
     for (const breakpoint of [null, ...breakpointsInOrder(sheet).map(item => item.id)]) {
-      for (const state of [undefined, ...STATES]) {
+      for (const states of stateSets) {
         for (const pseudo of [undefined, 'after'] as const) {
           for (const containerWidth of [300, 600]) {
             const containers = containerWidth >= 480 ? ['card-wide'] : []
             for (const element of elements) {
-              const browser = browserValues(css, element, { width: breakpoint ? widths[breakpoint]! : widths.base!, containerWidth, state, pseudo })
-              const editing: Editing = { source: { kind: 'class', id: element.classes[0] ?? 'card' }, breakpoint, state, pseudo, containers }
-              const origins = originsOf(sheet, element.classes.length ? element : { ...element, classes: ['card'] }, editing)
-              if (!element.classes.length) continue
+              const browser = browserValues(css, element, { width: breakpoint ? widths[breakpoint]! : widths.base!, containerWidth, states, pseudo })
+              const source = element.classes[0] !== undefined
+                ? { kind: 'class' as const, id: element.classes[0] }
+                : { kind: 'local' as const, treeId: element.treeId!, nodeId: element.nodeId! }
+              const editing: Editing = { source, breakpoint, state: states.at(-1), states, pseudo, containers }
+              const origins = originsOf(sheet, element, editing)
               for (const property of new Set([...browser.keys(), ...origins.keys()])) {
                 if (property === 'container') continue
                 const origin = origins.get(property)
-                expect(origin?.value ? valueCss(origin.value, property, { fluid: { minViewport: 375, maxViewport: 1440 } }) : undefined, `${JSON.stringify(element)} ${breakpoint} ${state} ${pseudo} ${containerWidth} ${property}`).toBe(browser.get(property))
+                expect(origin?.value ? valueCss(origin.value, property, { fluid: { minViewport: 375, maxViewport: 1440 } }) : undefined, `${JSON.stringify(element)} ${breakpoint} ${states.join('+')} ${pseudo} ${containerWidth} ${property}`).toBe(browser.get(property))
                 compared++
               }
             }
@@ -173,7 +211,7 @@ describe('the origin rules agree with the compiled CSS', () => {
         }
       }
     }
-    expect(compared).toBeGreaterThan(200)
+    expect(compared).toBeGreaterThan(5000)
   }
 
   it('desktop-first', () => check(styles, { base: 1440, tablet: 991, mobile: 767 }))

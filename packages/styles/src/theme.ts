@@ -1,4 +1,5 @@
 import { emptyStyleSheet, type BreakpointBase, type StyleSheet, type Variable, type VariableCollection } from './model'
+import { LIMITS } from './limits'
 import { FONT_FAMILY, GENERIC_FONTS, type FontValue, type LengthValue, type StyleValue } from './values'
 
 /*
@@ -10,6 +11,10 @@ import { FONT_FAMILY, GENERIC_FONTS, type FontValue, type LengthValue, type Styl
  *
  * The shape is written here rather than imported, so this package depends on nothing; it is the settings'
  * `ThemeTokens` (`shade/features/settings/shared/theme.ts`), already validated by its schema.
+ *
+ * Two things don't carry over, and `themeWarnings` says so for a theme: its web fonts (`webFonts`: their `@font-face`
+ * rules stay the theme's, written by `fontFacesCss`, as the compiler writes no at-rule but `@media` and `@container`),
+ * and a font family the styles can't name (one that isn't letters, digits, spaces, dashes and underscores).
  */
 
 export interface ThemeInput {
@@ -29,6 +34,8 @@ export interface ThemeInput {
   spacingUnit: number
   radius: number
   containerWidth: number
+  /** The theme's web fonts: not variables; their `@font-face` rules stay the theme's (`fontFacesCss`). */
+  webFonts?: readonly { family: string }[] | undefined
 }
 
 /** The type scale's steps and their power of the ratio, as `shade/blocks/theme.ts` has them. */
@@ -39,15 +46,52 @@ export const THEME_SPACE_STEPS = [1, 2, 3, 4, 6, 8, 12, 16, 24, 32] as const
 const round = (value: number, decimals = 4) => Math.round(value * 10 ** decimals) / 10 ** decimals
 const rem = (px: number): LengthValue => ({ kind: 'length', value: round(px / 16), unit: 'rem' })
 
+/** A font stack read into a typed value, with the families left out of it. */
+export interface FontStackReading {
+  font: FontValue
+  /** Families that aren't plain family names, or past the eighth; `sans-serif` stands in when none is left. */
+  dropped: string[]
+}
+
 /**
  * A theme font stack (`system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`) as a typed font value: each family
- * unquoted, and any that isn't a plain family name left out.
+ * unquoted, and any that isn't a plain family name (or past `LIMITS.fontFamilies`) left out and listed in `dropped`.
  */
-export function parseFontStack(stack: string): FontValue {
-  const families = stack.split(',')
+export function readFontStack(stack: string): FontStackReading {
+  const named = stack.split(',')
     .map(family => family.trim().replace(/^(["'])(.*)\1$/, '$2').trim())
-    .filter(family => FONT_FAMILY.test(family) || (GENERIC_FONTS as readonly string[]).includes(family))
-  return { kind: 'font', families: families.length ? families.slice(0, 8) : ['sans-serif'] }
+    .filter(family => family.length > 0)
+  const readable = named.filter(family => FONT_FAMILY.test(family) || (GENERIC_FONTS as readonly string[]).includes(family))
+  const families = readable.slice(0, LIMITS.fontFamilies)
+  const dropped = [...named.filter(family => !readable.includes(family)), ...readable.slice(LIMITS.fontFamilies)]
+  return { font: { kind: 'font', families: families.length ? families : ['sans-serif'] }, dropped }
+}
+
+/** A theme font stack as a typed font value (`readFontStack` without what it left out). */
+export function parseFontStack(stack: string): FontValue {
+  return readFontStack(stack).font
+}
+
+/** Something of a theme that the default variables don't carry over. */
+export interface ThemeWarning {
+  /** The token: `fonts.heading`, `webFonts`. */
+  token: string
+  message: string
+}
+
+/** What of `theme` the default variables leave out: font families they can't name, and the web fonts. */
+export function themeWarnings(theme: ThemeInput): ThemeWarning[] {
+  const warnings: ThemeWarning[] = []
+  for (const key of ['heading', 'body', 'mono'] as const) {
+    const { font, dropped } = readFontStack(theme.fonts[key])
+    if (dropped.length) {
+      warnings.push({ token: `fonts.${key}`, message: `Left out of the font stack: ${dropped.map(family => JSON.stringify(family.slice(0, 40))).join(', ')}; it is ${font.families.join(', ')}` })
+    }
+  }
+  if (theme.webFonts?.length) {
+    warnings.push({ token: 'webFonts', message: `${theme.webFonts.length} web fonts stay the theme's: their @font-face rules are written by the theme (fontFacesCss), not by the styles` })
+  }
+  return warnings
 }
 
 /**

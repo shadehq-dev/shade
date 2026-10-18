@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { compileStyles } from './compile'
 import { MAX_JSON_DEPTH } from './limits'
 import { siteStyles, withDeclarations } from './test-helpers'
-import { sitePathProblem, validateStyles, type StyleIssueCode } from './validate'
-import { hex, keyword, px, ref, rem } from './values'
+import { MAX_ISSUES, sitePathProblem, validateStyles, type StyleIssueCode } from './validate'
+import { hex, keyword, num, px, ref, rem } from './values'
 
 /** The issue codes `input` is refused with. */
 function codes(input: unknown): StyleIssueCode[] {
@@ -45,6 +45,26 @@ describe('validateStyles: shape and size', () => {
     expect(codes(Array.from({ length: 500_000 }, () => 1))).toEqual(['too-large'])
   })
 
+  it('lists at most MAX_ISSUES issues, and repeats only the start of a long key', () => {
+    const styles = siteStyles()
+    for (let index = 0; index < 50; index++) {
+      styles.classes.push({ id: `bad${index}`, name: 'Bad', rules: Array.from({ length: 10 }, (_, rule) => ({ breakpoint: `nope${rule}`, declarations: { color: keyword('red') } })) })
+    }
+    const result = validateStyles(styles)
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.issues).toHaveLength(MAX_ISSUES + 1)
+    expect(result.issues.at(-1)).toMatchObject({ code: 'too-large', path: '', message: expect.stringMatching(/^\d+ more issues were left out/) })
+    const long = 'x'.repeat(100_000)
+    const unknown = validateStyles({ ...siteStyles(), [long]: 1 })
+    expect(JSON.stringify(unknown).length).toBeLessThan(1000)
+    const property = validateStyles(withDeclarations({ [long]: px(1) }))
+    expect(JSON.stringify(property).length).toBeLessThan(1000)
+    const local = siteStyles()
+    local.local = { [long]: { [long]: { rules: [] } } }
+    expect(JSON.stringify(validateStyles(local)).length).toBeLessThan(1000)
+  })
+
   it('refuses more than the limits allow', () => {
     const styles = siteStyles()
     styles.breakpoints = Array.from({ length: 9 }, (_, index) => ({ id: `b${index}`, width: 100 + index }))
@@ -66,8 +86,38 @@ describe('validateStyles: names', () => {
       refusedWith(styles, 'name')
     }
     const local = siteStyles()
-    local.local = { 'constructor': { rules: [] }, 'a b': { rules: [] } }
-    expect(codes(local).filter(code => code === 'name')).toHaveLength(2)
+    local.local = { 'page-1': { 'constructor': { rules: [] }, 'a b': { rules: [] } }, 'toString': {}, 'a.b': {} }
+    expect(codes(local).filter(code => code === 'name')).toHaveLength(4)
+  })
+
+  it('keeps SHADE\'s own prefixes: no class or variable can restyle the consent banner, the blocks or the editor', () => {
+    for (const id of ['shade-consent', 'shade-consent__button--primary', 'shade-hero', 'Shade-Consent', 'SHADE-x', 'site-footer', 'site-header']) {
+      const styles = siteStyles()
+      styles.classes.push({ id, name: 'Hide', rules: [{ declarations: { display: keyword('none') } }] })
+      refusedWith(styles, 'name')
+      expect(compileStyles(styles).ok, id).toBe(false)
+    }
+    const variable = siteStyles()
+    variable.variables[0]!.variables.push({ name: 'shade-consent-bg', type: 'color', values: { light: hex('#000') } })
+    refusedWith(variable, 'name')
+    // Names that only contain the prefix, or start like it, are the editor's.
+    for (const id of ['my-shade-card', 'shaded', 'shade', 'sites', 'website-x']) {
+      const styles = siteStyles()
+      styles.classes.push({ id, name: 'Fine', rules: [] })
+      expect(codes(styles), id).toEqual([])
+    }
+  })
+
+  it('keys local styles by tree, then node', () => {
+    const flat = siteStyles() as unknown as { local: unknown }
+    flat.local = { hero01: { rules: [{ declarations: { color: hex('#000') } }] } }
+    refusedWith(flat, 'structure')
+    const notObject = siteStyles() as unknown as { local: unknown }
+    notObject.local = { 'page-1': [] }
+    refusedWith(notObject, 'structure')
+    const many = siteStyles()
+    many.local = Object.fromEntries(Array.from({ length: 3 }, (_, tree) => [`t${tree}`, Object.fromEntries(Array.from({ length: 2000 }, (_, node) => [`n${node}`, { rules: [] }]))]))
+    refusedWith(many, 'too-large')
   })
 
   it('refuses duplicates', () => {
@@ -179,6 +229,14 @@ describe('validateStyles: nothing free reaches CSS', () => {
     expect(sitePathProblem('/images/hero%20one.webp')).toBeNull()
   })
 
+  it('refuses percent-escaped dot segments and separators in image paths', () => {
+    for (const path of ['/uploads/%2e%2e/%2e%2e/api/x', '/uploads/%2E%2E/x.png', '/uploads/.%2e/x.png', '/uploads/%2e/x.png', '/uploads/..%2fapi', '/uploads/a%2Fb.png', '/uploads/a%5cb.png']) {
+      expect(sitePathProblem(path), path).not.toBeNull()
+      refusedWith(withDeclarations({ 'background-image': { kind: 'image', path } }), 'url')
+    }
+    expect(sitePathProblem('/uploads/a.b.c%20d.webp')).toBeNull()
+  })
+
   it('allows content only on ::before and ::after, as text without control characters', () => {
     refusedWith(withDeclarations({ content: { kind: 'string', value: 'x' } }), 'property')
     refusedWith(withDeclarations({ content: { kind: 'string', value: 'x' } }, { pseudo: 'placeholder' }), 'property')
@@ -206,5 +264,73 @@ describe('validateStyles: nothing free reaches CSS', () => {
     refusedWith(withDeclarations({ 'font-size': { kind: 'fluid', min: rem(1), max: rem(2), minViewport: 1200, maxViewport: 400 } }), 'range')
     refusedWith(withDeclarations({ translate: { kind: 'list', items: [px(1), px(2), px(3)] } }), 'value')
     refusedWith(withDeclarations({ translate: { kind: 'list', items: [{ kind: 'list', items: [px(1)] }] } }), 'value')
+  })
+})
+
+describe('validateStyles: values CSS would drop', () => {
+  const fr = (value: number) => ({ kind: 'length', value, unit: 'fr' })
+  const columns = (value: unknown) => withDeclarations({ 'grid-template-columns': value })
+
+  it('refuses auto-fill and auto-fit of sizes that are not fixed, and fr as a minmax() minimum', () => {
+    refusedWith(columns({ kind: 'tracks', repeat: 'auto-fit', tracks: [fr(1)] }), 'value')
+    refusedWith(columns({ kind: 'tracks', repeat: 'auto-fill', tracks: [keyword('auto')] }), 'value')
+    refusedWith(columns({ kind: 'tracks', repeat: 'auto-fit', tracks: [{ kind: 'minmax', min: keyword('min-content'), max: fr(1) }] }), 'value')
+    refusedWith(columns({ kind: 'tracks', tracks: [{ kind: 'minmax', min: fr(1), max: px(100) }] }), 'value')
+    refusedWith(columns({ kind: 'tracks', repeat: 3, tracks: [{ kind: 'minmax', min: fr(1), max: fr(2) }] }), 'value')
+    // What CSS takes.
+    for (const value of [
+      { kind: 'tracks', repeat: 'auto-fit', tracks: [{ kind: 'minmax', min: rem(16), max: fr(1) }] },
+      { kind: 'tracks', repeat: 'auto-fill', tracks: [px(100), { kind: 'length', value: 20, unit: '%' }] },
+      { kind: 'tracks', repeat: 'auto-fill', tracks: [{ kind: 'minmax', min: keyword('auto'), max: px(200) }] },
+      { kind: 'tracks', repeat: 3, tracks: [fr(1), keyword('auto'), { kind: 'minmax', min: keyword('min-content'), max: fr(1) }] },
+      { kind: 'tracks', tracks: [fr(1), fr(2)] }
+    ]) expect(codes(columns(value)), JSON.stringify(value)).toEqual([])
+  })
+
+  it('refuses none inside a list, where CSS takes it only on its own', () => {
+    refusedWith(withDeclarations({ translate: { kind: 'list', items: [keyword('none'), px(3)] } }), 'keyword')
+    refusedWith(withDeclarations({ 'transition-property': { kind: 'list', items: [keyword('none'), keyword('opacity')] } }), 'keyword')
+    refusedWith(withDeclarations({ scale: { kind: 'list', items: [keyword('none'), num(1)] } }), 'keyword')
+    expect(codes(withDeclarations({ translate: keyword('none') }))).toEqual([])
+    // `all` may stand in a list of transitioned properties.
+    expect(codes(withDeclarations({ 'transition-property': { kind: 'list', items: [keyword('all'), keyword('opacity')] } }))).toEqual([])
+  })
+
+  it('refuses positions CSS cannot read: two keywords on one axis, or a vertical keyword before a length', () => {
+    const position = (...items: unknown[]) => withDeclarations({ 'background-position': { kind: 'list', items } })
+    for (const items of [[keyword('left'), keyword('right')], [keyword('top'), keyword('bottom')], [keyword('top'), keyword('top')], [keyword('top'), px(10)], [px(10), keyword('left')]]) {
+      refusedWith(position(...items), 'value')
+      refusedWith(withDeclarations({ 'object-position': { kind: 'list', items } }), 'value')
+    }
+    for (const items of [[keyword('top'), keyword('left')], [keyword('left'), keyword('top')], [keyword('center'), keyword('center')], [keyword('center'), keyword('right')], [keyword('left'), px(10)], [px(10), keyword('top')], [px(10), px(20)], [keyword('center'), px(5)]]) {
+      expect(codes(position(...items)), JSON.stringify(items)).toEqual([])
+    }
+  })
+
+  it('checks what a variable comes to, in every mode, against the property\'s units and range', () => {
+    const sheet = (values: Record<string, unknown>, property: string, type = 'size') => {
+      const styles = withDeclarations({ [property]: ref('probe-var') })
+      styles.variables[0]!.variables.push({ name: 'probe-var', type, values } as never)
+      return styles
+    }
+    // A percentage where the property takes none; a negative size where it takes none.
+    refusedWith(sheet({ light: { kind: 'length', value: 50, unit: '%' } }, 'border-top-width'), 'variable')
+    refusedWith(sheet({ light: px(-4) }, 'padding-top'), 'variable')
+    // Only in dark mode, and through another variable.
+    refusedWith(sheet({ light: px(4), dark: px(-4) }, 'padding-top'), 'variable')
+    const chained = sheet({ light: ref('space-m') }, 'border-top-width')
+    chained.variables[1]!.variables[0]!.values.light = { kind: 'length', value: 10, unit: '%' }
+    refusedWith(chained, 'variable')
+    // A number variable out of the property's range or not whole.
+    refusedWith(withDeclarations({ opacity: ref('weight-bold') }), 'variable')
+    const half = sheet({ light: num(0.5) }, 'z-index', 'number')
+    refusedWith(half, 'variable')
+    // What the property takes.
+    expect(codes(sheet({ light: px(4), dark: px(8) }, 'padding-top'))).toEqual([])
+    expect(codes(withDeclarations({ 'opacity': ref('one'), 'font-weight': ref('weight-bold'), 'margin-top': ref('space-m') }))).toEqual([])
+    // A variable referring to one whose value its own type refuses: a radius may not be negative.
+    const radius = siteStyles()
+    radius.variables[1]!.variables.push({ name: 'gap-neg', type: 'size', values: { light: px(-2) } }, { name: 'radius-neg', type: 'radius', values: { light: ref('gap-neg') } })
+    refusedWith(radius, 'variable')
   })
 })
