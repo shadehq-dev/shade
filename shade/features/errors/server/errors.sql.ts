@@ -1,0 +1,74 @@
+import { index, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core'
+import { id } from '../../../platform/db/columns'
+
+/**
+ * The error log (decision 0054): one row per group of the same error (its fingerprint), with a count and one
+ * sample. Never a request's body, headers, cookies or the IP address; paths without their query string.
+ */
+export const errorLog = pgTable('error_log', {
+  id: id(),
+  /** The error's name and its top stack frames, normalised and hashed (`fingerprint.ts`). */
+  fingerprint: text('fingerprint').notNull().unique(),
+  /** `api`, `hook`, `job`, `sandbox`, `site` or `plugin:<name>`. */
+  source: text('source').notNull(),
+  plugin: text('plugin'),
+  /** The hook or job it came from. */
+  scope: text('scope'),
+  name: text('name').notNull(),
+  // The latest sample.
+  message: text('message').notNull(),
+  stack: text('stack'),
+  requestId: text('request_id'),
+  method: text('method'),
+  path: text('path'),
+  version: text('version').notNull(),
+  count: integer('count').notNull().default(1),
+  firstSeenAt: timestamp('first_seen_at', { withTimezone: true }).notNull().defaultNow(),
+  lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow(),
+  resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+  reopenedAt: timestamp('reopened_at', { withTimezone: true })
+}, t => [
+  index('error_log_last_seen_at_idx').on(t.lastSeenAt),
+  index('error_log_first_seen_at_idx').on(t.firstSeenAt)
+])
+
+/** How often each group happened per hour: the Errors screen's count over time. */
+export const errorLogHours = pgTable('error_log_hours', {
+  groupId: uuid('group_id').notNull().references(() => errorLog.id, { onDelete: 'cascade' }),
+  hour: timestamp('hour', { withTimezone: true }).notNull(),
+  count: integer('count').notNull().default(0)
+}, t => [
+  primaryKey({ columns: [t.groupId, t.hour] }),
+  index('error_log_hours_hour_idx').on(t.hour)
+])
+
+/**
+ * Permission refusals (`FORBIDDEN` from `assertCan`) per actor per hour, for the surge alert. The actor's id only,
+ * no name: the Errors screen looks the account up.
+ */
+export const permissionRefusals = pgTable('permission_refusals', {
+  actorId: uuid('actor_id').notNull(),
+  hour: timestamp('hour', { withTimezone: true }).notNull(),
+  count: integer('count').notNull().default(0),
+  /** The last action refused, for the alert. */
+  lastAction: text('last_action').notNull(),
+  lastAt: timestamp('last_at', { withTimezone: true }).notNull().defaultNow()
+}, t => [
+  primaryKey({ columns: [t.actorId, t.hour] }),
+  index('permission_refusals_hour_idx').on(t.hour)
+])
+
+/** Security alerts: a rule that fired, at most one row (and one email) per rule per hour; repeats are counted. */
+export const securityAlerts = pgTable('security_alerts', {
+  id: id(),
+  rule: text('rule').notNull(),
+  count: integer('count').notNull().default(1),
+  /** What it saw, in English, at most ten lines. */
+  items: jsonb('items').$type<string[]>().notNull(),
+  firstAt: timestamp('first_at', { withTimezone: true }).notNull().defaultNow(),
+  lastAt: timestamp('last_at', { withTimezone: true }).notNull().defaultNow(),
+  emailedAt: timestamp('emailed_at', { withTimezone: true })
+}, t => [
+  index('security_alerts_rule_idx').on(t.rule, t.firstAt),
+  index('security_alerts_last_at_idx').on(t.lastAt)
+])

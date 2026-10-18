@@ -32,6 +32,8 @@ export const CORE_ACTIONS = [
   'tokens.manage',
 
   'audit.read',
+  /** Read the error log and the security alerts (decision 0054). Admins only, never part of a custom role. */
+  'errors.read',
 
   'deploy.read',
   'deploy.trigger',
