@@ -83,7 +83,7 @@ registerPluginSlot({
 
 /**
  * `uses` that name another plugin's collection (decision 0055): a plugin's own actor may act on core's collections
- * and on its own, never on what another plugin keeps, which that plugin's admin never agreed to share.
+ * and on its own, never on another plugin's: that data is the other plugin's to offer through its own services.
  */
 function foreignCollectionUses(plugins: readonly ShadePlugin[]): string[] {
   const owners = new Map(plugins.flatMap(plugin => (plugin.collections ?? []).map(collection => [collection.slug, plugin.name] as const)))
