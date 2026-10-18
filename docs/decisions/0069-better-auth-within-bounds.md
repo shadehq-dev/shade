@@ -49,8 +49,8 @@ decides what someone may do out of it.
    Better Auth is upgraded or the advisory's workaround is in place.
 4. **SHADE's own limits stay in front.** SHADE's Postgres rate limits on signing in and signing up run before Better
    Auth sees the request, so a bypass in Better Auth's limiter doesn't open sign-in. Better Auth's own limiter is off
-   for visitors and stays behind SHADE's for editors (in each process's memory; it only sees the passkey endpoints,
-   since the API's own routes call `auth.api`). Every limit is counted per address:
+   for visitors and stays behind SHADE's for editors (its default: on in production, in each process's memory; it
+   only sees the passkey endpoints, since the API's own routes call `auth.api`). Every limit is counted per address:
    - an IPv4 address as it is; an IPv6 address by its /64 network (one connection often holds a whole /64);
    - an IPv4-mapped IPv6 address as the IPv4 address it carries, in either spelling (`::ffff:203.0.113.7`,
      `::ffff:cb00:7107`), so one client never has two budgets (`rateLimitSubject`, `apps/api/src/http/client-ip.ts`);
