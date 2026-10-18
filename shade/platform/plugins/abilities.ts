@@ -4,15 +4,15 @@ import { pluginSlots } from './slots'
 
 /*
  * What a plugin can do beyond the admin, as the install consent screen lists it (decision 0053; the platform plan's
- * security rule 2): routes for anyone and for signed-in visitors, visitors' data, outside addresses, background work,
- * and what the plugin's own actor may do (`uses`, decision 0055).
+ * security rule 2): routes for anyone and for signed-in visitors, visitors' data, the submissions of forms an admin
+ * connects to it, outside addresses, background work, and what the plugin's own actor may do (`uses`, decision 0055).
  * `shade-plugin build` writes them into the package, where the signature covers them; installing shows them and asks
  * again when an update can do more; the API refuses a package whose manifest can do more than its list says.
  * Browser-safe: the package schema (plugin-manager/shared/packages.ts) uses it.
  */
 
 /** The kinds of abilities, in the order the consent screen shows them. */
-export const PLUGIN_ABILITY_KINDS = ['visitorRoutes', 'visitorTables', 'personalData', 'publicRoutes', 'outsideSources', 'jobs', 'uses'] as const
+export const PLUGIN_ABILITY_KINDS = ['visitorRoutes', 'visitorTables', 'personalData', 'formSubmissions', 'publicRoutes', 'outsideSources', 'jobs', 'uses'] as const
 export type PluginAbilityKind = (typeof PLUGIN_ABILITY_KINDS)[number]
 
 const Names = z.array(z.string().min(1).max(300)).max(500)
@@ -22,6 +22,8 @@ const Names = z.array(z.string().min(1).max(300)).max(500)
  * - `visitorRoutes`: its routes for signed-in visitors, as `<METHOD> <path>` (the plugin sees who they are);
  * - `visitorTables`: its tables referring to visitor accounts (`visitorReference`);
  * - `personalData`: its personal data sources, by key;
+ * - `formSubmissions`: `onSubmission` when it can receive the submissions of forms an admin connects to it
+ *   (`forms.onSubmission`, decision 0055);
  * - `publicRoutes`: its routes anyone can call, as `<METHOD> <path>`;
  * - `outsideSources`: outside addresses its site parts or admin screens load from, as `<site|admin> <kind> <source>`;
  * - `jobs`: its background jobs, by name;
@@ -33,6 +35,7 @@ export const PluginAbilities = z.strictObject({
   visitorRoutes: Names.optional(),
   visitorTables: Names.optional(),
   personalData: Names.optional(),
+  formSubmissions: Names.optional(),
   publicRoutes: Names.optional(),
   outsideSources: Names.optional(),
   jobs: Names.optional(),

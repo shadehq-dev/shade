@@ -59,6 +59,22 @@ export const permissionRefusals = pgTable('permission_refusals', {
   index('permission_refusals_hour_idx').on(t.hour)
 ])
 
+/**
+ * Permission refusals of a plugin acting as itself (decision 0055), per plugin per hour, for the plugin refusal alert.
+ * Every plugin actor shares the system's id, so they are counted by the plugin's name instead.
+ */
+export const pluginRefusals = pgTable('plugin_refusals', {
+  plugin: text('plugin').notNull(),
+  hour: timestamp('hour', { withTimezone: true }).notNull(),
+  count: integer('count').notNull().default(0),
+  /** The last action refused, for the alert. */
+  lastAction: text('last_action').notNull(),
+  lastAt: timestamp('last_at', { withTimezone: true }).notNull().defaultNow()
+}, t => [
+  primaryKey({ columns: [t.plugin, t.hour] }),
+  index('plugin_refusals_hour_idx').on(t.hour)
+])
+
 /** Security alerts: a rule that fired, at most one row (and one email) per rule per hour; repeats are counted. */
 export const securityAlerts = pgTable('security_alerts', {
   id: id(),

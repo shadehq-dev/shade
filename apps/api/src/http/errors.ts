@@ -1,4 +1,4 @@
-import { countPermissionRefusal, isShadeError, refusedAction, type ServiceContext } from '@shadecms/shade/core'
+import { countPermissionRefusal, countPluginRefusal, isShadeError, refusedAction, refusedPlugin, type ServiceContext } from '@shadecms/shade/core'
 import type { ApiErrorBody, ErrorCode } from '@shadecms/shade/schema'
 import type { ErrorHandler } from 'hono'
 import { HTTPException } from 'hono/http-exception'
@@ -19,18 +19,20 @@ export const ERROR_STATUS: Record<ErrorCode, ContentfulStatusCode> = {
  * App-wide error handler: ShadeError → status + `ApiErrorBody`; Hono's HTTPException (body limit,
  * malformed JSON) keeps its status; anything else is logged with the request id, recorded in the error log (decision
  * 0054: the request's id, method and path, never its query string, body, headers or address) and answered with a
- * generic 500 — never a stack trace. A permission refusal (`assertCan`) is counted for the actor, for the surge alert,
- * unless the actor is a plugin acting as itself.
+ * generic 500 — never a stack trace. A permission refusal (`assertCan`) is counted for the actor, for the surge alert;
+ * a plugin acting as itself is counted for the plugin instead, for the plugin refusal alert (decision 0055).
  * Neither is waited for (both never throw): a slow or broken database must not hold up the answer.
  */
 export const onError: ErrorHandler<AppEnv> = (error, c) => {
   const runtime = c.get('runtime') as AppEnv['Variables']['runtime'] | undefined
   if (isShadeError(error)) {
     const action = refusedAction(error)
+    const plugin = refusedPlugin(error)
     const actor = (c.get('ctx') as ServiceContext | undefined)?.actor
-    // A plugin acting as itself is not counted (decision 0055): anyone on the internet can make a public route try
-    // what its uses leave out, and the alert is about accounts.
-    if (action && actor && actor.role !== 'plugin' && runtime) void countPermissionRefusal(runtime.db, actor, action)
+    // A plugin acting as itself is no account (decision 0055): anyone on the internet can make a public route try what
+    // its uses leave out, so it is counted for its own alert, never for the accounts' one.
+    if (action && plugin && runtime) void countPluginRefusal(runtime.db, plugin, action)
+    else if (action && actor && actor.role !== 'plugin' && runtime) void countPermissionRefusal(runtime.db, actor, action)
     const body: ApiErrorBody = {
       error: { code: error.code, message: error.message, ...(error.issues ? { issues: error.issues } : {}) }
     }

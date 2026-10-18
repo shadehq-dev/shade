@@ -1,6 +1,7 @@
 import type { GivenConsent } from '../../consent/shared/consent'
-import { boolean, index, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core'
+import { boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 import { createdAt, id } from '../../../platform/db/columns'
+import { forms } from '../../entries/server'
 
 /**
  * What visitors sent through a form (decision 0012). The labels are kept with the values, so a submission still
@@ -22,4 +23,31 @@ export const formSubmissions = pgTable('form_submissions', {
   createdAt: createdAt()
 }, t => [
   index('form_submissions_form_created_idx').on(t.formId, t.createdAt)
+])
+
+/**
+ * The plugins an admin connected to a form (decision 0055): each receives the form's submissions
+ * (`forms.onSubmission`). Connecting is the consent per form; it goes with the form.
+ */
+export const formPluginConnections = pgTable('form_plugin_connections', {
+  formId: uuid('form_id').notNull().references(() => forms.id, { onDelete: 'cascade' }),
+  plugin: text('plugin').notNull(),
+  connectedAt: timestamp('connected_at', { withTimezone: true }).notNull().defaultNow()
+}, t => [
+  primaryKey({ columns: [t.formId, t.plugin] })
+])
+
+/**
+ * What each connected plugin was sent of a submission: delivered, or failed (its error is in the error log). Goes
+ * with the submission, so erasing or purging a submission leaves nothing of it here.
+ */
+export const formSubmissionDeliveries = pgTable('form_submission_deliveries', {
+  submissionId: uuid('submission_id').notNull().references(() => formSubmissions.id, { onDelete: 'cascade' }),
+  plugin: text('plugin').notNull(),
+  /** `delivered` or `failed`. */
+  status: text('status').notNull(),
+  attempts: integer('attempts').notNull().default(1),
+  at: timestamp('at', { withTimezone: true }).notNull().defaultNow()
+}, t => [
+  primaryKey({ columns: [t.submissionId, t.plugin] })
 ])

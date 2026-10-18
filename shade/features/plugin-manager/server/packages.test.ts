@@ -61,6 +61,17 @@ describe('a package’s list of what it can do, against its manifest (decision 0
     // A signed list that leaves out a grant its manifest declares: the API leaves the package out.
     expect(unlistedAbilities(dev!.plugin, { ...pkg, abilities: { ...pkg.abilities, uses: ['collections.posts.read'] } })).toEqual({ uses: ['collections.posts.create'] })
   }, 60_000)
+
+  it('lists receiving form submissions, and refuses code that receives them when its signed list does not say so (decision 0055)', async () => {
+    const dir = fileURLToPath(new URL('../../../platform/plugins/fixtures/lead-probe', import.meta.url))
+    const [dev] = await loadDevPlugins([dir])
+    const pkg = await buildPluginPackage(dir)
+    // `shade-plugin build` writes it into the list the signature covers.
+    expect(pkg.abilities).toEqual({ formSubmissions: ['onSubmission'] })
+    expect(unlistedAbilities(dev!.plugin, pkg)).toEqual({})
+    const { abilities: _none, ...old } = pkg
+    expect(unlistedAbilities(dev!.plugin, old)).toEqual({ formSubmissions: ['onSubmission'] })
+  }, 60_000)
 })
 
 describe('a loaded package’s admin screens and site part (roadmap 15.3)', () => {
@@ -220,6 +231,20 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin packages with full access (decision 
     const publish = signed({ version: '0.0.5', abilities: { publicRoutes: ['GET /hello'], uses: ['collections.posts.publish', 'collections.posts.read', 'media.read'] } })
     expect(await inspectPluginPackage(ctx(), publish)).toMatchObject({ newAbilities: { uses: ['collections.posts.publish'] } })
     await expect(installPluginPackage(ctx(), publish, { publicRoutes: ['GET /hello'], uses: ['collections.posts.read', 'media.read'] })).rejects.toMatchObject({ code: 'VALIDATION' })
+    // Back to the version the next tests expect.
+    expect(await installPluginPackage(ctx(), signed({ version: '0.0.2' }))).toMatchObject({ version: '0.0.2', asksForMore: false })
+  })
+
+  it('lists receiving form submissions on the consent, and asks again when an update starts to (decision 0055)', async () => {
+    const leads = signed({ version: '0.0.6', abilities: { publicRoutes: ['GET /hello'], formSubmissions: ['onSubmission'] } })
+    expect(await inspectPluginPackage(ctx(), leads)).toMatchObject({
+      abilities: { publicRoutes: ['GET /hello'], formSubmissions: ['onSubmission'] },
+      previousVersion: '0.0.2',
+      asksForMore: true,
+      newAbilities: { formSubmissions: ['onSubmission'] }
+    })
+    await expect(installPluginPackage(ctx(), leads, pkg.abilities)).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ message: 'Not agreed to: formSubmissions onSubmission' }] })
+    expect(await installPluginPackage(ctx(), leads, { publicRoutes: ['GET /hello'], formSubmissions: ['onSubmission'] })).toMatchObject({ version: '0.0.6' })
     // Back to the version the next tests expect.
     expect(await installPluginPackage(ctx(), signed({ version: '0.0.2' }))).toMatchObject({ version: '0.0.2', asksForMore: false })
   })

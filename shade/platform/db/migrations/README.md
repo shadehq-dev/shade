@@ -8,6 +8,8 @@ Applied in order by `pnpm db:migrate` (or at start with `MIGRATE_ON_START=true`)
 | `0000_baseline` | Every table of core, from scratch | Core's history restarted twice: when commerce left core (roadmap 15.5), and after the second architecture review (October 2026), which folded 0000-0008 into one. Its timestamp is 0008's, so a database that ran 0008 takes it as applied; an older one is recreated |
 | `0001_errors_error_log_and_security_alerts` | Adds `error_log`, `error_log_hours`, `permission_refusals` and `security_alerts` (with `actor_ids`, the accounts an alert is about) | The error log and security alerts in core (decision 0054, platform plan step 2) |
 | `0002_audit_actor_plugin` | Adds `audit_log.actor_plugin`, the plugin that acted as itself | The audit log names a plugin's own work by the actor's role, not by a name anyone may choose (decision 0055, platform plan step 3) |
+| `0003_errors_plugin_refusals` | Adds `plugin_refusals`, the permission refusals of a plugin acting as itself per plugin and hour | A plugin that keeps being refused raises an alert naming it (decision 0055, platform plan step 3) |
+| `0004_forms_plugin_connections` | Adds `form_plugin_connections` (the plugins connected to a form) and `form_submission_deliveries` (what each was sent of a submission) | Plugins receive the submissions of the forms an admin connects to them (decision 0055, platform plan step 3) |
 
 ## Adding one
 - Change a table (`*.sql.ts`), then `pnpm --filter @shadecms/shade db:generate --name <part>_<what_changes>`, so the

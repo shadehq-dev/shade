@@ -9,7 +9,7 @@ import { MCP_FORBIDDEN_ACTIONS, MCP_TOOLS } from '../../features/ai/server/mcp/t
 import { createTestDatabase, TEST_DATABASE_URL } from '../db/testing'
 import { createHookRunner } from '../hooks'
 import type { ServiceContext } from '../context'
-import { can, isForbiddenToPlugins, listActions, pluginGrantsOf, resetPermissions } from '../permissions'
+import { can, isForbiddenToPlugins, listActions, PLUGIN_GRANTABLE_MCP_FORBIDDEN, pluginGrantsOf, resetPermissions } from '../permissions'
 import { CORE_ACTIONS } from '../actions'
 import { pluginActor } from '../actor'
 import type { ShadePlugin } from './define'
@@ -674,22 +674,27 @@ describe('a plugin acting as itself, with what it declares in uses (decision 005
     expect(can(pluginActor('fickle'), 'collections.posts.read' as never)).toBe(false)
   })
 
-  it('can never grant what stays with admins: users, roles, tokens, settings, theme, plugins, the logs, forms, MCP’s forbidden list', () => {
+  it('can never grant what stays with admins: users, roles, tokens, settings, theme, plugins, the logs, forms, the rest of MCP’s forbidden list', () => {
     const named = ['users.manage', 'users.read', 'tokens.manage', 'roles.create', 'settings.update', 'settings.read', 'plugins.manage', 'plugins.read', 'errors.manage', 'errors.read', 'audit.read', 'theme.update', 'private.read']
     // The forms collection reaches the visitors' submissions (personal data) and where notifications go.
     const forms = ['read', 'create', 'update', 'publish', 'delete'].map(verb => `collections.forms.${verb}`)
-    // Everything MCP never reaches either, uploading media and publishing and deleting pages included.
-    for (const action of [...named, ...forms, ...MCP_FORBIDDEN_ACTIONS]) {
+    // Everything MCP never reaches either, but uploading media and publishing and deleting pages (decided with Dimitri).
+    const mcp = MCP_FORBIDDEN_ACTIONS.filter(action => !PLUGIN_GRANTABLE_MCP_FORBIDDEN.includes(action))
+    expect(MCP_FORBIDDEN_ACTIONS.length - mcp.length).toBe(3)
+    for (const action of [...named, ...forms, ...mcp]) {
       expect(isForbiddenToPlugins(action), action).toBe(true)
       expect(() => validatePlugin(testPlugin('greedy', { uses: [action] as never[] })), action).toThrow(`"${action}" can never be granted to a plugin`)
     }
     // And `can` refuses them, whatever was set.
     expect(can(pluginActor('greedy'), 'users.manage')).toBe(false)
     // What a plugin may be granted of core's own actions, for the record.
-    expect(CORE_ACTIONS.filter(action => !isForbiddenToPlugins(action))).toEqual(['site.read', 'media.read', 'media.update', 'theme.read'])
-    // Other collections' publish and delete stay grantable: the content services are for them.
-    expect(isForbiddenToPlugins('collections.posts.publish')).toBe(false)
-    expect(isForbiddenToPlugins('collections.posts.delete')).toBe(false)
+    expect(CORE_ACTIONS.filter(action => !isForbiddenToPlugins(action))).toEqual(['site.read', 'media.read', 'media.upload', 'media.update', 'theme.read'])
+    // Collections' publish and delete are grantable, the site's pages included: the content services are for them.
+    for (const action of ['collections.posts.publish', 'collections.posts.delete', 'collections.pages.publish', 'collections.pages.delete']) {
+      expect(isForbiddenToPlugins(action), action).toBe(false)
+      expect(() => validatePlugin(testPlugin('publisher', { uses: [action] as never[] })), action).not.toThrow()
+    }
+    expect(() => validatePlugin(testPlugin('uploader', { uses: ['media.upload'] as never[] }))).not.toThrow()
   })
 
   it('refuses another plugin’s actions, undeclared own actions, repeats and what is not a list', () => {
@@ -728,6 +733,14 @@ describe('a plugin acting as itself, with what it declares in uses (decision 005
   it('leaves uses to plugins with full access: an uploaded plugin may not declare them (platform plan, rule 3)', () => {
     const sandboxed = testPlugin('boxed', { permissions: undefined, uses: ['collections.posts.read'] as never[], server: { routes: [] } })
     expect(() => setUploadedPlugins([sandboxed])).toThrow('may only have settings, routes, hooks, email and blocks')
+  })
+
+  it('leaves form submissions to plugins with full access, and needs an onSubmission function (decision 0055)', () => {
+    const onSubmission = async () => {}
+    const boxed = testPlugin('boxed', { permissions: undefined, forms: { onSubmission }, server: { routes: [] } } as never)
+    expect(() => setUploadedPlugins([boxed])).toThrow('may only have settings, routes, hooks, email and blocks')
+    expect(() => validatePlugin(testPlugin('leads', { forms: { onSubmission: 'yes' } } as never))).toThrow('forms needs an onSubmission function')
+    expect(() => validatePlugin(testPlugin('leads', { forms: { onSubmission } } as never))).not.toThrow()
   })
 })
 

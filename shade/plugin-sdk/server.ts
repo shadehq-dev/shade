@@ -30,6 +30,8 @@ export {
   type ShadePlugin
 } from '../platform/plugins/define'
 export type { PluginMcpTool } from '../features/ai/server/mcp/plugin-slot'
+// What a plugin's `forms.onSubmission` receives (decision 0055).
+export type { PluginFormSubmission } from '../features/forms/shared/forms'
 
 // Services: context, permissions, errors, audit, hooks.
 export type { ServiceContext } from '../platform/context'
@@ -105,8 +107,7 @@ export { listPublicEntries } from '../features/entries/server/collections'
  * transaction and is audited as the context's actor. That is the editor on session routes and in hooks an editor
  * caused (their own rights, never more), and the plugin itself in its jobs, its public and visitor routes, its
  * payment handlers and its hooks for another plugin's work, which may do what the manifest's `uses` lists
- * (`collections.posts.read`, `media.read`) and nothing else. The audit log names it `plugin:<name>`. A plugin never
- * uploads media as itself: `uploadMedia` is for code running for an editor.
+ * (`collections.posts.read`, `media.upload`) and nothing else. The audit log names it `plugin:<name>`.
  */
 export { createEntry, deleteEntry, getEntry, listEntries, publishEntry, saveEntry, unpublishEntry } from '../features/entries/server'
 export type { Entry } from '../features/entries/shared/entries'

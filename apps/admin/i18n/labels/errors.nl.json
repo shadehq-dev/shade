@@ -175,5 +175,7 @@
   "The plugin package is larger than 10 MB": "Het pluginpakket is groter dan 10 MB",
   "An error report is at most 16 KB": "Een foutmelding is hooguit 16 KB",
   "Error not found": "Fout niet gevonden",
-  "Error reports are taken from the site only": "Foutmeldingen worden alleen van de site aangenomen"
+  "Error reports are taken from the site only": "Foutmeldingen worden alleen van de site aangenomen",
+  "Cannot receive form submissions": "Kan geen formulierinzendingen ontvangen",
+  "The plugin is not connected to this form": "De plugin is niet aan dit formulier gekoppeld"
 }

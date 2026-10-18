@@ -33,6 +33,25 @@
         "description": "They are removed for good. Download them first if you need them.",
         "confirm": "Delete all",
         "done": "Submissions deleted"
+      },
+      "plugins": {
+        "title": "Plugins",
+        "help": "Each new submission of this form is sent to these plugins, with everything the visitor filled in. Connect only plugins you trust with that.",
+        "none": "No plugin receives the submissions of this form.",
+        "off": "Off: receives nothing",
+        "choose": "Choose a plugin",
+        "connect": "Connect",
+        "connected": "{plugin} now receives the submissions of this form",
+        "disconnect": "Disconnect",
+        "disconnectLabel": "Disconnect {plugin}",
+        "disconnected": "{plugin} no longer receives the submissions of this form",
+        "failed": "Could not change the plugins",
+        "column": "Plugins",
+        "delivered": "delivered",
+        "notDelivered": "not delivered",
+        "resend": "Send to {plugin} again",
+        "resent": "Sent to {plugin}",
+        "resendFailed": "{plugin} could not receive it: see Errors"
       }
     }
   }

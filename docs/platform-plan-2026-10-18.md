@@ -354,6 +354,9 @@ released on its own, so it needs a contract and a registry first.
 - **A plugin can depend on another plugin.** The manifest gets `requires: { 'website': '^1.0' }`. The loader
   refuses a plugin whose required plugins are missing, off, or don't match the range. Client plugins that build on
   the website plugin (step 7) need this.
+- **Shared collections of a required plugin** (decided with Dimitri, decision 0055): a plugin's `uses` may then list
+  the collections of plugins it requires, but only those the required plugin marks as shared; the install consent
+  names both plugins. Until this step another plugin's collection stays refused at load.
 - **A guide, "Build a client plugin":** from `shade-plugin init` through tables, routes (visitor routes from step 1),
   content services and grants (step 3), admin slots (step 4), tests, signing and installing. It also covers which
   checks are the plugin author's own (rule 4).

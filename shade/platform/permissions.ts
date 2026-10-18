@@ -42,16 +42,16 @@ export const ROLE_PERMISSIONS: Readonly<Record<Role, readonly CoreAction[]>> = {
 
 /**
  * What a plugin can never be granted in `uses` (decision 0055), whatever its manifest says: what stays with admins
- * (settings, theme, personal records) and everything MCP never reaches either (`MCP_FORBIDDEN_ACTIONS`: redirects,
- * releases, deploys, uploading and deleting media, publishing and deleting pages; `plugins/loader.test.ts` checks that
- * MCP's list stays inside this one). Actions starting with one of `PLUGIN_FORBIDDEN_PREFIXES` are refused too.
+ * (settings, theme, personal records) and what MCP never reaches either (`MCP_FORBIDDEN_ACTIONS`: redirects, releases,
+ * deploys, deleting media). Of MCP's list only `PLUGIN_GRANTABLE_MCP_FORBIDDEN` may be granted: uploading media and
+ * publishing and deleting pages, each with consent words of its own (`plugins/loader.test.ts` checks the rest of MCP's
+ * list stays inside this one). Actions starting with one of `PLUGIN_FORBIDDEN_PREFIXES` are refused too.
  */
 export const PLUGIN_FORBIDDEN_ACTIONS: readonly CoreAction[] = [
   'settings.read',
   'settings.update',
   'private.read',
   'theme.update',
-  'media.upload',
   'media.delete',
   'redirects.read',
   'redirects.manage',
@@ -62,8 +62,11 @@ export const PLUGIN_FORBIDDEN_ACTIONS: readonly CoreAction[] = [
   'deploy.report'
 ]
 
-/** Actions of pages a plugin can never be granted: MCP's forbidden list (decision 0055). */
-const PLUGIN_FORBIDDEN_COLLECTION_ACTIONS: readonly string[] = ['collections.pages.publish', 'collections.pages.delete']
+/**
+ * What MCP never reaches but a plugin's own actor may be granted, each with consent words of its own (decided with
+ * Dimitri, decision 0055): uploading media, and publishing and deleting the site's pages.
+ */
+export const PLUGIN_GRANTABLE_MCP_FORBIDDEN: readonly string[] = ['media.upload', 'collections.pages.publish', 'collections.pages.delete']
 
 /**
  * Namespaces a plugin can never be granted anything of: users and roles, tokens, the audit and error logs, plugins,
@@ -74,8 +77,7 @@ export const PLUGIN_FORBIDDEN_PREFIXES: readonly string[] = ['users.', 'roles.',
 
 /** True for an action no plugin may hold (decision 0055): `PLUGIN_FORBIDDEN_ACTIONS` and their prefixes. */
 export function isForbiddenToPlugins(action: string): boolean {
-  return (PLUGIN_FORBIDDEN_ACTIONS as readonly string[]).includes(action) || PLUGIN_FORBIDDEN_COLLECTION_ACTIONS.includes(action)
-    || PLUGIN_FORBIDDEN_PREFIXES.some(prefix => action.startsWith(prefix))
+  return (PLUGIN_FORBIDDEN_ACTIONS as readonly string[]).includes(action) || PLUGIN_FORBIDDEN_PREFIXES.some(prefix => action.startsWith(prefix))
 }
 
 const COLLECTION_ACTION = /^collections\.[a-z][a-z0-9-]*\.(?:read|create|update|publish|delete)$/
@@ -237,7 +239,7 @@ export function can(actor: Pick<Actor, 'role' | 'readOnly' | 'build' | 'customRo
 export function assertCan(actor: Actor | null | undefined, action: Action): asserts actor is Actor {
   if (!actor) throw unauthorized()
   if (!can(actor, action)) {
-    if (actor.role === 'plugin') throw permissionRefused(action, `Plugin "${actor.plugin ?? ''}" may not perform "${action}": it is not in the manifest's uses`)
+    if (actor.role === 'plugin') throw permissionRefused(action, `Plugin "${actor.plugin ?? ''}" may not perform "${action}": it is not in the manifest's uses`, actor.plugin)
     throw permissionRefused(action, `Your role (${actor.customRole && actor.role === 'editor' ? actor.customRole : actor.role}) may not perform "${action}"`)
   }
 }

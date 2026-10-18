@@ -51,3 +51,51 @@ test('shows a field only when it applies, and lets a draft have fewer items than
   await page.getByRole('button', { name: 'Remove', exact: true }).click()
   await expect(page.getByText('At least 1 needed before publishing.')).toBeVisible()
 })
+
+test('connects a plugin to a form, shows what it was sent, sends a failed one again, and disconnects it', async ({ page }) => {
+  // Core's lead-probe fixture can receive submissions (decision 0055); it fails a submission named "fail-once" once.
+  const title = `Offerte ${Date.now()}`
+  const created = await (await page.request.post('/api/collections/forms', { data: { data: {
+    title,
+    fields: [{ label: 'Naam', type: 'text', required: true }, { label: 'E-mail', type: 'email', required: true }],
+    submitLabel: 'Verstuur',
+    successMessage: 'Dank je!'
+  } } })).json() as { id: string }
+  expect((await page.request.post(`/api/collections/forms/${created.id}/publish`, { data: {} })).ok()).toBe(true)
+  const submit = (name: string) => page.request.post(`/api/v1/visitor/forms/${created.id}/submit`, { data: { values: { f0: name, f1: `${name}@example.test` }, elapsedMs: 9000 } })
+
+  await page.goto(`/form-submissions?form=${created.id}`)
+  const plugins = page.getByTestId('form-plugins')
+  await expect(plugins).toContainText('No plugin receives the submissions of this form.')
+  await plugins.getByRole('combobox', { name: 'Choose a plugin' }).click()
+  await page.getByRole('option', { name: 'lead-probe', exact: true }).click()
+  await plugins.getByRole('button', { name: 'Connect' }).click()
+  await expect(page.getByText('lead-probe now receives the submissions of this form').first()).toBeVisible()
+  await expect(plugins.getByTestId('form-plugin-lead-probe')).toBeVisible()
+
+  // The visitor's submission is kept whatever the plugin does; this one fails once, and is sent again.
+  expect((await submit('fail-once')).ok()).toBe(true)
+  expect((await submit('bob')).ok()).toBe(true)
+  await page.reload()
+  const failed = page.getByRole('row', { name: /fail-once@example\.test/ })
+  await expect(failed.getByTestId('delivery-lead-probe')).toContainText('lead-probe: not delivered')
+  await expect(page.getByRole('row', { name: /bob@example\.test/ }).getByTestId('delivery-lead-probe')).toContainText('lead-probe: delivered')
+  await failed.getByRole('button', { name: 'Send to lead-probe again' }).click()
+  await expect(page.getByText('Sent to lead-probe').first()).toBeVisible()
+  await expect(failed.getByTestId('delivery-lead-probe')).toContainText('lead-probe: delivered')
+  await expect(failed.getByRole('button', { name: 'Send to lead-probe again' })).toHaveCount(0)
+  // The failure is in the error log, the connection and the resend in the audit log.
+  const errors = await (await page.request.get('/api/errors?search=lead%20service')).json() as { items: { plugin: string, scope: string }[] }
+  expect(errors.items).toEqual(expect.arrayContaining([expect.objectContaining({ plugin: 'lead-probe', scope: 'forms.onSubmission' })]))
+  const audit = await (await page.request.get(`/api/audit?targetId=${created.id}`)).json() as { items: { action: string }[] }
+  expect(audit.items.map(entry => entry.action)).toContain('forms.connect')
+
+  // Disconnected: it receives no more.
+  await plugins.getByRole('button', { name: 'Disconnect lead-probe' }).click()
+  await expect(page.getByText('lead-probe no longer receives the submissions of this form').first()).toBeVisible()
+  await expect(plugins).toContainText('No plugin receives the submissions of this form.')
+  expect((await submit('cas')).ok()).toBe(true)
+  await page.reload()
+  await expect(page.getByRole('row', { name: /cas@example\.test/ })).toBeVisible()
+  await expect(page.getByRole('row', { name: /cas@example\.test/ }).getByTestId('delivery-lead-probe')).toHaveCount(0)
+})

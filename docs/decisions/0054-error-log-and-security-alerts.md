@@ -69,7 +69,9 @@ instead of each client's. Two security signals were missing too:
    - each failed sign-in (a refused password, a wrong two-factor or backup code) is audited as `users.login-failed`,
      with the address tried and the IP as a keyed hash, like `users.login`;
    - permission refusals (`FORBIDDEN` from `assertCan`, which now carries the action it refused) are counted per actor
-     per hour in `permission_refusals`, by the API when it answers one and by the MCP server.
+     per hour in `permission_refusals`, by the API when it answers one and by the MCP server. A plugin acting as itself
+     is no account: since decision 0055 its refusals carry the plugin and are counted per plugin per hour in
+     `plugin_refusals`, by the API and by `recordError` (a plugin's job or hook that failed on one).
 6. **Security alerts.** Rules over what core records, checked every minute by the `errors.alerts` job (as the
    system, with the other core jobs, on the admin role):
    - `failed-sign-ins`: ten or more within 15 minutes;
@@ -79,6 +81,8 @@ instead of each client's. Two security signals were missing too:
    - `admins`: a user created as an admin, a role or custom role change, an admin made active again, or a custom role
      created or changed (`roles.create`, `roles.update`);
    - `permission-refusals`: one account refused 20 or more times within an hour;
+   - `plugin-refusals` (added by decision 0055): one plugin acting as itself refused 10 or more times within an hour,
+     named in the alert ("… by the plugin shop acting as itself, the last one …");
    - `new-error`: a new error group. A site's errors are never quoted: the alert says how many new browser errors
      there are and points to the Errors screen. A server-side error is quoted, scrubbed and cut to 120 characters.
 
@@ -95,7 +99,7 @@ instead of each client's. Two security signals were missing too:
    cannot silence the alerts unseen. Without email, alerts are only listed.
 7. **Retention and privacy:**
    - error groups are kept 30 days after they last happened, at least 7 (`registerRetention`, kind `error-log`), with
-     their counts per hour, the permission refusals and the alerts;
+     their counts per hour, the permission refusals (per account and, since decision 0055, per plugin) and the alerts;
    - the failed-sign-in audit follows the audit log's period, and the Personal data screen finds those entries by the
      address tried;
    - `registerPersonalData` for the error log records that it holds no personal data, with the reason
@@ -116,6 +120,7 @@ instead of each client's. Two security signals were missing too:
 | Failed sign-ins that make a burst | 10 within 15 minutes, any accounts | `FAILED_SIGN_IN_BURST` (`alerts.ts`) |
 | Rate-limit refusals that count as repeated | 3 within an hour | `RATE_LIMITED_REPEAT` |
 | Refused actions by one account that make a surge | 20 within the hour | `REFUSAL_SURGE` |
+| Refused actions by one plugin acting as itself that make a surge (decision 0055) | 10 within the hour | `PLUGIN_REFUSAL_SURGE` |
 | One alert and one email per rule | per hour; repeats within it are counted on the alert | `ALERT_THROTTLE_MS` |
 | How often the rules are checked | every minute | `ALERTS_INTERVAL_MS`, job `errors.alerts` |
 | Lines an alert keeps, accounts it keeps | 10, 100 | `alerts.ts` |

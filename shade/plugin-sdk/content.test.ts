@@ -47,6 +47,13 @@ const writer = definePlugin({
 const idle = definePlugin({ name: 'sdk-idle', version: '1.0.0', description: 'Test only' })
 /** May read the media library, and nothing else. */
 const viewer = definePlugin({ name: 'sdk-viewer', version: '1.0.0', description: 'Test only', uses: ['media.read'] })
+/** May upload to the media library, and add, publish and delete the site's pages (decided with Dimitri, 0055). */
+const publisher = definePlugin({
+  name: 'sdk-publisher',
+  version: '1.0.0',
+  description: 'Test only',
+  uses: ['media.upload', 'collections.pages.create', 'collections.pages.publish', 'collections.pages.delete']
+})
 
 /** What the hooks below saw and did, by plugin: which actor they ran as, and what adding a post gave them. */
 const heard = new Map<string, { actor: string | undefined, created: string }>()
@@ -88,7 +95,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the plugin SDK’s content services (decisi
   let hooks: ServiceContext['hooks']
 
   beforeAll(async () => {
-    hooks = (await loadPlugins([writer, idle, viewer, mute, echo, shelf], { db: undefined as never, migrate: false })).hooks
+    hooks = (await loadPlugins([writer, idle, viewer, publisher, mute, echo, shelf], { db: undefined as never, migrate: false })).hooks
     test = await createTestDatabase()
     root = await mkdtemp(path.join(tmpdir(), 'shade-sdk-content-'))
   })
@@ -115,6 +122,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the plugin SDK’s content services (decisi
   const asWriter = () => context(pluginActor(writer.name))
   const asIdle = () => context(pluginActor(idle.name))
   const asViewer = () => context(pluginActor(viewer.name))
+  const asPublisher = () => context(pluginActor(publisher.name))
   /** The system, as core's own jobs and the CLI act: no row of `users`. */
   const system: Actor = { id: '00000000-0000-0000-0000-000000000000', role: 'admin', name: 'System' }
   const audit = async () => (await test.db.select().from(tables.auditLog).orderBy(desc(tables.auditLog.createdAt))).map(row => ({ action: row.action, actorId: row.actorId, actorName: row.actorName, actorPlugin: row.actorPlugin }))
@@ -141,20 +149,39 @@ describe.skipIf(!TEST_DATABASE_URL)('the plugin SDK’s content services (decisi
     await expect(createEntry(asWriter(), 'posts', { data: { title: 'x'.repeat(201), slug: 'too-long' } })).rejects.toMatchObject({ code: 'VALIDATION' })
   })
 
-  it('never uploads media as the plugin itself (MCP’s forbidden list), and reads the library only with media.read', async () => {
+  it('uploads media as the plugin itself only with media.upload, and reads the library only with media.read', async () => {
     await expect(uploadMedia(asWriter(), { filename: 'chart.png', data: await photo() })).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(uploadMedia(asIdle(), { filename: 'chart.png', data: await photo() })).rejects.toMatchObject({ code: 'FORBIDDEN' })
     // Whoever may upload still can in the plugin's code: here the system, audited as itself.
     const media = await uploadMedia(context(system), { filename: 'chart.png', data: await photo() })
     expect(await audit()).toEqual([{ action: 'media.upload', actorId: null, actorName: 'System', actorPlugin: null }])
+    // A plugin whose uses list media.upload uploads as itself, audited with its name and no account.
+    await test.db.delete(tables.auditLog)
+    const own = await uploadMedia(asPublisher(), { filename: 'own.png', data: await photo() })
+    expect(await audit()).toEqual([{ action: 'media.upload', actorId: null, actorName: 'plugin:sdk-publisher', actorPlugin: 'sdk-publisher' }])
+    // Uploading is not looking around the library.
+    await expect(getMedia(asPublisher(), own.id)).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(listMedia(asWriter(), {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(getMedia(asWriter(), media.id)).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    expect((await listMedia(asViewer(), {})).total).toBe(1)
+    expect((await listMedia(asViewer(), {})).total).toBe(2)
     expect((await getMedia(asViewer(), media.id)).filename).toBe('chart.png')
     // An editor's context in the same plugin's code reads it with the editor's own rights.
     const editor = context({ id: '11111111-1111-4111-8111-111111111111', role: 'editor', name: 'Ed' })
-    expect((await listMedia(editor, {})).total).toBe(1)
+    expect((await listMedia(editor, {})).total).toBe(2)
     expect((await getMedia(editor, media.id)).filename).toBe('chart.png')
+  })
+
+  it('publishes and deletes the site’s pages as the plugin itself only when its uses list them', async () => {
+    const page = await createEntry(asPublisher(), 'pages', { data: { title: 'Opening hours', slug: 'opening-hours' } })
+    await publishEntry(asPublisher(), 'pages', page.id, {})
+    // Another plugin may not, whatever it may do with posts.
+    await expect(unpublishEntry(asWriter(), 'pages', page.id)).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(deleteEntry(asWriter(), 'pages', page.id)).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await unpublishEntry(asPublisher(), 'pages', page.id)
+    await deleteEntry(asPublisher(), 'pages', page.id)
+    const entries = await audit()
+    expect(entries.map(entry => entry.action).sort()).toEqual(['collections.pages.create', 'collections.pages.delete', 'collections.pages.publish', 'collections.pages.unpublish'])
+    expect(entries.every(entry => entry.actorName === 'plugin:sdk-publisher' && entry.actorPlugin === 'sdk-publisher')).toBe(true)
   })
 
   it('keeps an editor to their own rights in the plugin’s code: the plugin’s grants never add to them', async () => {
