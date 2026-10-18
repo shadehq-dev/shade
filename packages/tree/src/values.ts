@@ -1,6 +1,6 @@
 import * as z from 'zod'
 import { Expression } from './expression'
-import { LanguageCode } from './names'
+import { isObjectMember, LanguageCode } from './names'
 import { LINK_SCHEMES, urlProblem } from './urls'
 
 /*
@@ -15,11 +15,22 @@ import { LINK_SCHEMES, urlProblem } from './urls'
  * - `text`: plain text (escaped when rendered); `richtext`: a rich text document (sanitised from its schema);
  * - `number`, `boolean`;
  * - `url`: a URL that passes the scheme allow-list (`urls.ts`) when rendered too, not only when saved;
- * - `link`: a `LinkLiteral`; `image`: an `ImageLiteral`;
- * - `list`: what an Each loops over.
+ * - `link`: a `LinkLiteral`; `image`: an `ImageLiteral` (a media library image, resolved by the renderer);
+ * - `list`: what an Each loops over: a list of items;
+ * - `source`: a data source with its parameters (`SourceLiteral`, decision 0013), what a component property of type
+ *   `source` holds. A source counts as a list (`acceptsValue`): an Each over it loops over the items the renderer
+ *   fetches from it.
  */
-export const VALUE_TYPES = ['text', 'richtext', 'number', 'boolean', 'url', 'link', 'image', 'list'] as const
+export const VALUE_TYPES = ['text', 'richtext', 'number', 'boolean', 'url', 'link', 'image', 'list', 'source'] as const
 export type ValueType = typeof VALUE_TYPES[number]
+
+/**
+ * Whether a value of type `actual` may stand where `expected` is needed: the same type, or a `source` where a `list`
+ * is expected (an Each reads a source's items). B2's type checker uses it, so the rule lives with the types.
+ */
+export function acceptsValue(expected: ValueType, actual: ValueType): boolean {
+  return expected === actual || (expected === 'list' && actual === 'source')
+}
 
 /** A value written in the tree. */
 export interface Literal<T> {
@@ -69,7 +80,8 @@ export const Translated: z.ZodType<Translated> = z.record(LanguageCode, z.string
 
 /** The text in `language`, falling back to `fallback` (the site's default language), else ''. */
 export function textIn(text: Translated, language: LanguageCode, fallback?: LanguageCode): string {
-  return text[language] ?? (fallback ? text[fallback] : undefined) ?? ''
+  const own = (code: LanguageCode | undefined) => code !== undefined && Object.hasOwn(text, code) ? text[code] : undefined
+  return own(language) ?? own(fallback) ?? ''
 }
 
 /** Plain JSON, as a component property's literal holds it before its type is known. */
@@ -84,7 +96,10 @@ export type LinkLiteral
   = | { kind: 'entry', collection: string, id: string, anchor?: string | undefined, newTab?: boolean | undefined }
     | { kind: 'url', url: string, newTab?: boolean | undefined }
 
-/** An image from the media library, by id (core's `ImageValue`). */
+/**
+ * An image from the media library, by id (core's `ImageValue`). The renderer (B4) resolves it to the file's address
+ * (and its sizes), so a tree never holds a path to a file that may move, nor an image from another host.
+ */
 export interface ImageLiteral {
   mediaId: string
 }
@@ -111,3 +126,28 @@ export const ImageLiteral: z.ZodType<ImageLiteral> = z.strictObject({ mediaId: z
 
 /** A data source's name, as core's data sources name them (decision 0013): `collection:posts`, `commerce.products`. */
 export const SourceName = z.string().max(100).regex(/^(collection:[a-z][a-z0-9-]*|[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*)$/)
+
+/** The most parameters one source takes. */
+export const MAX_SOURCE_PARAMETERS = 32
+
+/**
+ * A data source with its parameters (decision 0013): `{ source: 'collection:posts', parameters: { order: 'newest',
+ * limit: 6 } }`. What an Each loops over when it names a source itself, and what a component property of type
+ * `source` holds. The parameters are the source's to define and check (core's data sources, when the tree is saved
+ * through core); the tree checks their shape only. The renderer (B4) resolves a source on the server as core resolves
+ * a List block's: published content and public fields only, at most 100 items, each item the source's item shape;
+ * a source that is gone gives no items, so an Each over it shows its `empty` branch.
+ */
+export interface SourceLiteral {
+  source: string
+  parameters?: Record<string, JsonValue> | undefined
+}
+
+const ParameterName = z.string().min(1).max(64).regex(/^[A-Za-z][\w-]*$/).refine(name => !isObjectMember(name), 'This name is reserved')
+
+export const SourceLiteral: z.ZodType<SourceLiteral> = z.strictObject({
+  source: SourceName,
+  parameters: z.record(ParameterName, z.json() as z.ZodType<JsonValue>)
+    .refine(parameters => Object.keys(parameters).length <= MAX_SOURCE_PARAMETERS, `A source takes at most ${MAX_SOURCE_PARAMETERS} parameters`)
+    .optional()
+})

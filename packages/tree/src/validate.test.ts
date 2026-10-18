@@ -197,7 +197,7 @@ describe('validateTree: nesting', () => {
   })
 
   it('allows a label around its input, but not a label in a label', () => {
-    expect(codes([el('label', {}, [text('Name '), el('input', { name: 'name' })])])).toEqual([])
+    expect(codes([el('label', {}, [text('Name '), el('input', { name: 'full-name' })])])).toEqual([])
     expect(codes([el('label', {}, [el('label')])])).toEqual(['nesting'])
     expect(codes([el('form', {}, [el('form')])])).toEqual(['nesting'])
   })
@@ -289,11 +289,21 @@ describe('validateTree: bindings and scope', () => {
     }
   })
 
-  it('lets visitor be read only inside an island, and state only inside a client island that declares it', () => {
+  it('lets visitor be read only inside a server island, and state only inside a client island that declares it', () => {
     const checker = pathChecker()
     expect(codes([text(bound('visitor.name'))], { expressions: checker })).toEqual(['expression'])
     const server: TreeNode = { id: 's', type: 'island', render: 'server', children: [text(bound('visitor.name'))] }
     expect(codes([server], { expressions: checker })).toEqual([])
+    // A client island's content reaches the browser as it is: the visitor is never in its scope.
+    const clientVisitor: TreeNode = { id: 'cv', type: 'island', render: 'client', children: [text(bound('visitor.email'))] }
+    expect(codes([clientVisitor], { expressions: checker })).toEqual(['expression'])
+    const scopes: string[][] = []
+    const recorder = pathChecker()
+    validateTree(tree({ id: 'c0', type: 'island', render: 'client', children: [text(bound('entry.title'))] }), { expressions: (expression, context) => {
+      scopes.push([...context.scope.roots])
+      return recorder(expression, context)
+    } })
+    expect(scopes).toEqual([['entry', 'site', 'state']])
     const serverState: TreeNode = { id: 's2', type: 'island', render: 'server', children: [text(bound('state.open'))] }
     expect(codes([serverState], { expressions: checker })).toEqual(['expression'])
     const client: TreeNode = { id: 'c', type: 'island', render: 'client', state: { open: { type: 'boolean', initial: lit(false) } }, children: [text(bound('state.open')), text(bound('state.missing'))] }

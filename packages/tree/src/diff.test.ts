@@ -64,4 +64,10 @@ describe('changedFields', () => {
     const after: TreeNode = { ...before, props: { title: lit({ nl: 'A', en: 'B' }) }, slots: { body: [text('x')] } }
     expect(changedFields(before, after)).toEqual(['props.size', 'props.title.en'])
   })
+
+  it('reports locks by what they lock, with the names locks use for fields', () => {
+    const before: TreeNode = { ...el('a', { href: '/x' }), locks: { properties: ['attributes.href'] } }
+    const after: TreeNode = { ...before, attributes: { href: lit('/y') }, locks: { properties: ['attributes.href'], structure: true } }
+    expect(changedFields(before, after)).toEqual(['attributes.href', 'locks.structure'])
+  })
 })

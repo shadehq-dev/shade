@@ -11,7 +11,7 @@ const FIXTURES: Record<number, unknown> = { 1: v1 }
 const components: ComponentLookup = name => name === 'card'
   ? { props: { title: { type: 'text' }, size: { type: 'choice', choices: ['small', 'large'] } }, slots: { body: { content: 'phrasing' } }, variants: ['raised'], root: 'article' }
   : undefined
-const options = () => ({ components, expressions: pathChecker(), languages: { default: 'nl', others: ['en'] } })
+const options = () => ({ components, expressions: pathChecker(), languages: { default: 'nl', others: ['en'] }, embeds: true })
 
 /**
  * The shape of the migration B2 will write when it replaces the expression placeholder with its AST: every `{ expr }`

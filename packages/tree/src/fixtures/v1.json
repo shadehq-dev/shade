@@ -6,6 +6,7 @@
       "type": "element",
       "tag": "header",
       "classes": ["site-header"],
+      "locks": { "structure": true, "properties": ["tag"], "styles": true },
       "children": [
         {
           "id": "nav",
@@ -107,11 +108,27 @@
           "type": "element",
           "tag": "img",
           "attributes": {
-            "src": { "kind": "literal", "value": "/uploads/photo.jpg" },
+            "src": { "kind": "literal", "value": { "mediaId": "0b9e7c1e-3f6a-4f0e-9a43-2f5d1c9b7a10" } },
             "alt": { "kind": "literal", "value": { "nl": "Een foto", "en": "A photo" } },
             "loading": { "kind": "literal", "value": "lazy" }
           }
-        }
+        },
+        {
+          "id": "news",
+          "type": "element",
+          "tag": "ul",
+          "children": [
+            {
+              "id": "each-post",
+              "type": "each",
+              "source": { "kind": "literal", "value": { "source": "collection:posts", "parameters": { "order": "newest", "limit": 3 } } },
+              "item": "post",
+              "key": { "expr": "post.id" },
+              "children": [{ "id": "post", "type": "element", "tag": "li", "children": [{ "id": "post-title", "type": "text", "value": { "kind": "binding", "expression": { "expr": "post.title" } } }] }]
+            }
+          ]
+        },
+        { "id": "map", "type": "embed", "html": "<iframe src=\"https://www.openstreetmap.org/export/embed.html\" title=\"Map\" loading=\"lazy\"></iframe>" }
       ]
     }
   ]

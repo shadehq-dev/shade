@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ComponentInterface, ComponentLookup } from './components'
 import type { ElementNode, NodeTree, TreeNode } from './nodes'
+import { diffTrees } from './diff'
 import { duplicateNode, insertNode, moveNode, removeNode, TreeOperationError, updateNode } from './operations'
 import { el, lit, text, tree } from './test-helpers'
 import { validateTree } from './validate'
@@ -228,5 +229,48 @@ describe('the operations and validateTree agree', () => {
       accepted++
     }
     expect(accepted).toBeGreaterThan(50)
+  })
+})
+
+/** A chain of `levels` divs as plain JSON, built without recursion. */
+function chain(levels: number, prefix = 'd'): TreeNode {
+  let node: TreeNode = el('div', {}, [], `${prefix}0`)
+  for (let level = 1; level < levels; level++) node = el('div', {}, [node], `${prefix}${level}`)
+  return node
+}
+
+describe('untrusted nodes and the size limits', () => {
+  it('refuses a node nested 20,000 levels deep without overflowing the stack', () => {
+    const deep = chain(20_000)
+    expect(refused(() => insertNode(sample(), deep, { parentId: null, index: 0 }))).toBe('too-large')
+    expect(refused(() => updateNode(sample(), 'section', { attributes: { title: lit(deep as never) } }))).toBe('too-large')
+  })
+
+  it('refuses a node with a __proto__ key before its schema reads it', () => {
+    const node = JSON.parse('{"id":"p","type":"element","tag":"div","attributes":{"__proto__":{"kind":"literal","value":"x"}}}')
+    expect(refused(() => insertNode(sample(), node, { parentId: null, index: 0 }))).toBe('structure')
+  })
+
+  it('refuses an insert, a move or a duplicate past maxNodes or maxDepth', () => {
+    // The sample has 12 nodes, 3 levels deep at most (section > h2 > text).
+    expect(refused(() => insertNode(sample(), el('div'), { parentId: null, index: 0 }, { maxNodes: 12 }))).toBe('too-large')
+    expect(insertNode(sample(), el('div'), { parentId: null, index: 0 }, { maxNodes: 13 }).nodes).toHaveLength(4)
+    expect(refused(() => insertNode(sample(), chain(3, 'c'), { parentId: 'body', index: 0 }, { maxDepth: 3 }))).toBe('too-large')
+    expect(refused(() => insertNode(sample(), el('span'), { parentId: 'body-text', index: 0 }, { maxDepth: 1 }))).toBe('list')
+    expect(refused(() => moveNode(sample(), 'section', { parentId: 'then-div', index: 0 }, { maxDepth: 3 }))).toBe('too-large')
+    expect(findNode(moveNode(sample(), 'section', { parentId: 'then-div', index: 0 }, { maxDepth: 4 }), 'title-text')?.ancestors).toHaveLength(4)
+    expect(refused(() => duplicateNode(sample(), 'section', { maxNodes: 16 }))).toBe('too-large')
+    expect(duplicateNode(sample(), 'section', { maxNodes: 17 }).tree.nodes).toHaveLength(4)
+  })
+
+  it('walks, finds, changes and compares a tree deeper than the call stack', () => {
+    const deep = { version: 1 as const, nodes: [chain(50_000)] }
+    expect(findNode(deep, 'd0')?.ancestors).toHaveLength(49_999)
+    expect(idsIn(deep.nodes).size).toBe(50_000)
+    const removed = removeNode(deep, 'd0')
+    expect(findNode(removed, 'd0')).toBeNull()
+    expect(findNode(removed, 'd1')?.node).toMatchObject({ children: [] })
+    expect(diffTrees(deep, removed)).toEqual([{ kind: 'removed', node: expect.objectContaining({ id: 'd0' }), from: { parentId: 'd1', list: 'children' } }])
+    expect(validateTree(deep)).toMatchObject({ ok: false, issues: [{ code: 'too-large' }] })
   })
 })

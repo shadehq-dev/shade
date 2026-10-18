@@ -6,15 +6,30 @@ import * as z from 'zod'
  * used as an object key, a CSS class part or a template variable without escaping.
  */
 
+/**
+ * The members every object has from `Object.prototype` (`constructor`, `toString`, `hasOwnProperty`, `valueOf`,
+ * `__proto__`…), and `prototype`. A name in the tree often becomes a key in a record (a component's props, a library
+ * keyed by component name, styles keyed by class id); as one of these it would read the prototype's member where
+ * there should be nothing. Every name and reference below refuses them, and code reading a record by a name from the
+ * tree uses `Object.hasOwn` all the same.
+ */
+export const OBJECT_MEMBERS: ReadonlySet<string> = new Set([...Object.getOwnPropertyNames(Object.prototype), 'prototype'])
+
+/** Whether `name` is one of `OBJECT_MEMBERS`. */
+export const isObjectMember = (name: string): boolean => OBJECT_MEMBERS.has(name)
+
+const notObjectMember = (name: string) => !isObjectMember(name)
+const RESERVED = 'This name is reserved (constructor, prototype, toString and the like)'
+
 /** A node's id: unique within one tree, 1–64 url-safe characters. New ones come from `createNodeId`. */
-export const NodeId = z.string().min(1).max(64).regex(/^[A-Za-z0-9_-]+$/)
+export const NodeId = z.string().min(1).max(64).regex(/^[A-Za-z0-9_-]+$/).refine(notObjectMember, RESERVED)
 export type NodeId = string
 
 /**
  * A name an editor chooses for something expressions read: an Each's item and index, a slot, a component property,
  * an island's state. camelCase, starting with a lowercase letter: `product`, `heroImage`.
  */
-export const Name = z.string().min(1).max(64).regex(/^[a-z][A-Za-z0-9]*$/, 'A name such as product or heroImage')
+export const Name = z.string().min(1).max(64).regex(/^[a-z][A-Za-z0-9]*$/, 'A name such as product or heroImage').refine(notObjectMember, RESERVED)
 export type Name = string
 
 /**
@@ -23,10 +38,11 @@ export type Name = string
  * (editor plan C5); the tree only stores the name.
  */
 export const ComponentName = z.string().min(1).max(64).regex(/^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)?$/)
+  .refine(name => name.split('.').every(notObjectMember), RESERVED)
 export type ComponentName = string
 
 /** A style class's id. The classes themselves (selectors, states, breakpoints) are B3's and live outside the tree. */
-export const ClassId = z.string().min(1).max(64).regex(/^[A-Za-z0-9_-]+$/)
+export const ClassId = z.string().min(1).max(64).regex(/^[A-Za-z0-9_-]+$/).refine(notObjectMember, RESERVED)
 export type ClassId = string
 
 /** A language code, as SHADE's settings write it (decision 0015): `nl`, `en`, `nl-BE`. */

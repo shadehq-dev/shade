@@ -1,12 +1,12 @@
 import type { ComponentInterface, ComponentProperty } from './components'
 import { RESERVED_NAMES, type Expression, type ExpressionChecker, type Scope, type ScopeRoot } from './expression'
-import { attributeSpec, BINDABLE_ATTRIBUTES, isEventAttribute, isVoid, TAGS, type AttributeSpec } from './html'
-import { inputProblem, DEFAULT_MAX_DEPTH, DEFAULT_MAX_NODES, type TreeLimits } from './limits'
-import { ClassId, LanguageCode, type NodeId } from './names'
+import { attributeSpec, BINDABLE_ATTRIBUTES, isDomPropertyName, isEventAttribute, isVoid, tagSpec, type AttributeSpec } from './html'
+import { inputProblem, DEFAULT_MAX_DEPTH, DEFAULT_MAX_NODES } from './limits'
+import { ClassId, LanguageCode, Name, type NodeId } from './names'
 import { placeInside, placementProblem, TOP, type Place, type TreeRules } from './nesting'
-import { childLists, NodeTree, SCHEMA_VERSION, type ListName, type StateDeclaration, type TreeNode } from './nodes'
-import { urlProblem } from './urls'
-import { ImageLiteral, LinkLiteral, SourceName, type JsonValue, type Translated, type Value, type ValueType } from './values'
+import { childLists, NodeTree, SCHEMA_VERSION, type ListName, type NodeType, type StateDeclaration, type TreeNode } from './nodes'
+import { SITE_ONLY, urlProblem } from './urls'
+import { ImageLiteral, LinkLiteral, SourceLiteral, type JsonValue, type Translated, type Value, type ValueType } from './values'
 
 /** What kind of problem an issue is, for the editor to translate and group. Its `message` says it in English. */
 export type IssueCode
@@ -17,15 +17,17 @@ export type IssueCode
     | 'tag' // a tag that isn't allowed
     | 'attribute' // an attribute the tag doesn't take
     | 'event-attribute' // an `on*` attribute: never allowed
-    | 'attribute-value' // a value of the wrong kind or out of range
+    | 'attribute-value' // a value of the wrong kind or out of range, or an id or name that would clobber the DOM
     | 'url' // a URL refused by the scheme allow-list
     | 'language' // text in a language the site doesn't have, or without the default language
     | 'nesting' // a node where the content rules don't allow it
     | 'interactive' // an interactive element inside another
     | 'void' // children in a void element
     | 'slot' | 'island' | 'component' | 'property' | 'state'
+    | 'embed' // a raw HTML embed saved without the permission to embed
+    | 'lock' // a lock on a field the node doesn't have
     | 'name' // an Each's item or index name that clashes with a name already in scope
-    | 'binding-not-allowed' // a binding where only a literal may stand (`target`, `rel`, a data source)
+    | 'binding-not-allowed' // a binding where only a literal may stand (`target`, `rel`, an id, a data source)
     | 'binding-unchecked' // a binding without an expression checker to check it (deny by default)
     | 'expression' // the expression checker refused it
 
@@ -39,7 +41,7 @@ export interface TreeIssue {
   message: string
 }
 
-export interface ValidateTreeOptions extends TreeRules, TreeLimits {
+export interface ValidateTreeOptions extends TreeRules {
   /**
    * The site's languages (decision 0015). With them, every text must have the default language's and may only have
    * these languages'; without them, a text needs at least one language.
@@ -47,6 +49,12 @@ export interface ValidateTreeOptions extends TreeRules, TreeLimits {
   languages?: { default: LanguageCode, others?: readonly LanguageCode[] }
   /** B2's type checker. Without it, every binding is refused (`binding-unchecked`). */
   expressions?: ExpressionChecker
+  /**
+   * Whether whoever saves may embed raw HTML (editor plan rule 1: a separate permission). Without it, every `embed`
+   * node is refused. The API passes it from the saver's role; keeping embeds unchanged from the stored version when
+   * someone without the permission saves is editor plan C6's.
+   */
+  embeds?: boolean
 }
 
 export type ValidateTreeResult
@@ -63,22 +71,28 @@ const ID_TOKEN = /^[A-Za-z][\w-]{0,63}$/
  * issue instead of stopping at the first; this is the gate before a tree is stored, and the API runs it on every save.
  *
  * Checks, in order:
- * 1. **Size**: the raw input, before any parsing, and no `__proto__` keys (`limits.ts`).
+ * 1. **Size**: the raw input, before any parsing, and no `__proto__` keys (`limits.ts`). The walk below recurses, at
+ *    most as deep as these limits allow.
  * 2. **Version**: the current `SCHEMA_VERSION`; an older tree goes through `migrateTree` first (`readTree` does both).
- * 3. **Structure**: the strict schema of `nodes.ts`. On failure those issues are returned alone.
+ * 3. **Structure**: the strict schema of `nodes.ts` (names never `constructor` and the like, an embed's first check).
+ *    On failure those issues are returned alone.
  * 4. **Per node**, walking every list:
  *    - unique ids, the node count and depth;
  *    - nesting (`nesting.ts`): allowed tags, content models, required parents, no interactive element inside another,
- *      slots only in a component's tree, no island in an island, a slot's allowed components;
+ *      slots only in a component's tree, no island in an island or where only some tags may stand, a slot's allowed
+ *      components and where it stands in its component;
  *    - elements: allowed attributes per tag, never `on*`, values of the right kind, URLs through the scheme allow-list,
- *      no children in void elements;
+ *      ids and names that don't clobber the DOM, no children in void elements;
  *    - text per language against the site's languages;
  *    - component instances against their component (`components`; without it every instance is refused): known
  *      properties of the right type, required ones set, known slots and variants;
  *    - If, Each, islands: an Each's item and index names don't clash with names in scope, a server island holds no
  *      state, state values fit their type;
+ *    - embeds only with the permission (`embeds`);
+ *    - locks only on fields the node has;
  *    - bindings: only where a binding may stand, each passed to `expressions` with the type expected there and the
- *      scope (`expression.ts`), so a binding can't read `visitor` outside an island or `state` outside a client one.
+ *      scope (`expression.ts`), so a binding can't read `visitor` outside a server island or `state` outside a client
+ *      one.
  *
  * Issue messages name what is wrong in plain English, because editors and the AI both read them.
  */
@@ -154,7 +168,8 @@ export function validateTree(input: unknown, options: ValidateTreeOptions = {}):
       return
     }
     const problem = attributeProblem(spec, value.value)
-    if (problem) report(spec.kind === 'url' && typeof value.value === 'string' ? 'url' : 'attribute-value', `${path}.value`, nodeId, `${name}: ${problem}`)
+    const isUrl = (spec.kind === 'url' || spec.kind === 'image') && typeof value.value === 'string'
+    if (problem) report(isUrl ? 'url' : 'attribute-value', `${path}.value`, nodeId, `${name}: ${problem}`)
     else if (spec.kind === 'text') checkText(value.value as Translated, `${path}.value`, nodeId)
   }
 
@@ -195,6 +210,23 @@ export function validateTree(input: unknown, options: ValidateTreeOptions = {}):
     })
   }
 
+  /** Each locked field must be one the node's type has: `tag`, `attributes.href` for an attribute the tag takes. */
+  const checkLocks = (node: TreeNode, path: string) => {
+    node.locks?.properties?.forEach((field, index) => {
+      const [base = '', key] = field.split('.') as [string, string | undefined]
+      const own = LOCKABLE[node.type]
+      let known = own.includes(base) && (key === undefined || Object.hasOwn(LOCKABLE_RECORDS, base))
+      if (known && key !== undefined) {
+        if (node.type === 'element' && base === 'attributes') known = !isEventAttribute(key) && attributeSpec(node.tag, key) !== undefined
+        else if (node.type === 'component' && base === 'props') {
+          const found = options.components?.(node.component)
+          known = found ? Object.hasOwn(found.props, key) : Name.safeParse(key).success
+        } else if (node.type === 'island' && base === 'state') known = !!node.state && Object.hasOwn(node.state, key)
+      }
+      if (!known) report('lock', `${path}.locks.properties.${index}`, node.id, `A ${node.type} node has no field ${field} to lock`)
+    })
+  }
+
   /** Names an Each may not take here: the roots and the items and indexes already in scope. */
   const takenNames = (scope: Scope) => new Set<string>([...RESERVED_NAMES, ...scope.items.flatMap(item => item.index ? [item.name, item.index] : [item.name])])
 
@@ -211,11 +243,12 @@ export function validateTree(input: unknown, options: ValidateTreeOptions = {}):
 
       const problem = placementProblem(place, node, options)
       if (problem) report(problem.code, path, node.id, problem.message)
+      checkLocks(node, path)
 
       let inner = scope
       switch (node.type) {
         case 'element': {
-          if (!TAGS[node.tag]) return
+          if (!tagSpec(node.tag)) return
           for (const [name, value] of Object.entries(node.attributes ?? {})) checkAttribute(node.tag, name, value, scope, `${path}.attributes.${name}`, node.id)
           if (Object.keys(node.attributes ?? {}).length > MAX_ATTRIBUTES) report('attribute', `${path}.attributes`, node.id, `An element may have at most ${MAX_ATTRIBUTES} attributes`)
           if (isVoid(node.tag) && node.children?.length) {
@@ -238,11 +271,12 @@ export function validateTree(input: unknown, options: ValidateTreeOptions = {}):
           checkValue(node.condition, 'boolean', scope, `${path}.condition`, node.id, () => {})
           break
         case 'each': {
-          checkExpression(node.source.expression, 'list', scope, `${path}.source.expression`, node.id)
+          // A data source written in the tree has been checked by its schema; a binding must give a list or a source.
+          if (node.source.kind === 'binding') checkExpression(node.source.expression, 'list', scope, `${path}.source.expression`, node.id)
           const taken = takenNames(scope)
           if (taken.has(node.item)) report('name', `${path}.item`, node.id, `The name ${node.item} is already in use here; choose another for the items`)
           if (node.index !== undefined && (taken.has(node.index) || node.index === node.item)) report('name', `${path}.index`, node.id, `The name ${node.index} is already in use here; choose another for the position`)
-          inner = { ...scope, items: [...scope.items, { name: node.item, index: node.index, nodeId: node.id }] }
+          inner = { ...scope, items: [...scope.items, { name: node.item, index: node.index, nodeId: node.id, from: node.source }] }
           checkExpression(node.key, 'text', inner, `${path}.key`, node.id)
           break
         }
@@ -256,10 +290,15 @@ export function validateTree(input: unknown, options: ValidateTreeOptions = {}):
           const state = Object.entries(node.state ?? {})
           if (node.render === 'server' && state.length) report('state', `${path}.state`, node.id, 'Only a client island holds state')
           for (const [name, declaration] of state) checkState(name, declaration, scope, `${path}.state.${name}`, node.id)
-          const roots: ScopeRoot[] = [...scope.roots, 'visitor', ...(node.render === 'client' ? ['state' as const] : [])]
+          // A server island renders per visitor on the server: it may read the visitor. A client island's content
+          // reaches the browser as it is: it reads its state, never the visitor.
+          const roots: ScopeRoot[] = [...scope.roots, node.render === 'server' ? 'visitor' : 'state']
           inner = { ...scope, roots, state: node.render === 'client' ? state.map(([name]) => name) : [] }
           break
         }
+        case 'embed':
+          if (!options.embeds) report('embed', path, node.id, 'Raw HTML embeds need the permission to embed')
+          break
       }
 
       for (const [list, children] of childLists(node)) {
@@ -279,7 +318,7 @@ export function validateTree(input: unknown, options: ValidateTreeOptions = {}):
 
 const MAX_ATTRIBUTES = 64
 
-const ATTRIBUTE_TYPES = { text: 'text', string: 'text', url: 'url', number: 'number', boolean: 'boolean' } as const satisfies Partial<Record<AttributeSpec['kind'], ValueType>>
+const ATTRIBUTE_TYPES = { text: 'text', string: 'text', url: 'url', image: 'image', number: 'number', boolean: 'boolean' } as const satisfies Partial<Record<AttributeSpec['kind'], ValueType>>
 const STATE_TYPES = { text: 'text', number: 'number', boolean: 'boolean', list: 'list' } as const satisfies Record<StateDeclaration['type'], ValueType>
 /** The type a binding must give for a property, or null when the property is literal only. */
 const PROPERTY_TYPES: Record<ComponentProperty['type'], ValueType | null> = {
@@ -294,6 +333,20 @@ const PROPERTY_TYPES: Record<ComponentProperty['type'], ValueType | null> = {
   class: null
 }
 
+/** The fields a lock may name, per node type (`locks.properties`); see `LOCKABLE_RECORDS` for dotted ones. */
+const LOCKABLE: Record<NodeType, readonly string[]> = {
+  element: ['tag', 'attributes'],
+  text: ['value'],
+  component: ['component', 'variant', 'props'],
+  if: ['condition'],
+  each: ['source', 'item', 'index', 'key'],
+  slot: ['name'],
+  island: ['render', 'state'],
+  embed: ['html']
+}
+/** Fields that are records, whose single entries a lock may name: `attributes.href`, `props.title`, `state.open`. */
+const LOCKABLE_RECORDS = { attributes: true, props: true, state: true } as const
+
 const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
 
 function isTranslated(value: unknown, check: (text: unknown) => boolean): boolean {
@@ -301,6 +354,13 @@ function isTranslated(value: unknown, check: (text: unknown) => boolean): boolea
 }
 
 const isRichText = (value: unknown) => isObject(value) && value.type === 'doc' && (value.content === undefined || Array.isArray(value.content))
+
+/** An id or a name: the token pattern, and never a property of the document, a form or the window (`html.ts`). */
+function nameProblem(value: unknown, what: 'an id' | 'a name'): string | null {
+  if (typeof value !== 'string' || !ID_TOKEN.test(value)) return `takes ${what}: a letter, then letters, digits, - or _`
+  if (isDomPropertyName(value)) return `${value} is the name of a property of the page or a form; choose another (such as ${value}-field)`
+  return null
+}
 
 /** Why `value` is not a valid literal for an attribute of this spec, or null. */
 export function attributeProblem(spec: AttributeSpec, value: unknown): string | null {
@@ -311,6 +371,9 @@ export function attributeProblem(spec: AttributeSpec, value: unknown): string | 
       return typeof value === 'string' && value.length <= (spec.max ?? 2000) ? null : 'takes a string'
     case 'url':
       return typeof value === 'string' ? urlProblem(value, spec.schemes) : 'takes a URL'
+    case 'image':
+      if (typeof value === 'string') return urlProblem(value, SITE_ONLY)
+      return ImageLiteral.safeParse(value).success ? null : 'takes an image from the media library or an address on the site'
     case 'number':
       if (typeof value !== 'number' || !Number.isFinite(value)) return 'takes a number'
       if (spec.integer && !Number.isInteger(value)) return 'takes a whole number'
@@ -319,7 +382,9 @@ export function attributeProblem(spec: AttributeSpec, value: unknown): string | 
     case 'boolean':
       return typeof value === 'boolean' ? null : 'is on or off (true or false)'
     case 'id':
-      return typeof value === 'string' && ID_TOKEN.test(value) ? null : 'takes an id: a letter, then letters, digits, - or _'
+      return nameProblem(value, 'an id')
+    case 'name':
+      return nameProblem(value, 'a name')
     case 'ids':
       return typeof value === 'string' && value.split(' ').every(id => ID_TOKEN.test(id)) ? null : 'takes ids separated by single spaces'
     case 'enum':
@@ -357,7 +422,7 @@ export function propertyProblem(property: ComponentProperty, value: JsonValue): 
     case 'image':
       return ImageLiteral.safeParse(value).success ? null : 'takes an image from the media library'
     case 'source':
-      return SourceName.safeParse(value).success ? null : 'takes a data source'
+      return SourceLiteral.safeParse(value).success ? null : 'takes a data source with its settings ({ source, parameters })'
     case 'class':
       return ClassId.safeParse(value).success ? null : 'takes a style class'
   }

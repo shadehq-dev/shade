@@ -28,13 +28,19 @@ interface Placed extends Parent {
 
 const parentKey = (placed: Parent) => `${placed.parentId ?? ''}\u0000${placed.list}`
 
+/** Every node by id with where it stands, in tree order (iterative: a deep tree can't overflow the stack). */
 function flatten(tree: NodeTree): Map<string, Placed> {
   const out = new Map<string, Placed>()
-  const visit = (nodes: readonly TreeNode[], parentId: string | null, list: ListName) => nodes.forEach((node, index) => {
-    out.set(node.id, { node, parentId, list, index })
-    for (const [inner, children] of childLists(node)) visit(children, node.id, inner)
-  })
-  visit(tree.nodes, null, 'children')
+  const stack: Placed[] = tree.nodes.map((node, index) => ({ node, parentId: null, list: 'children' as ListName, index })).reverse()
+  while (stack.length) {
+    const placed = stack.pop()!
+    out.set(placed.node.id, placed)
+    const lists = childLists(placed.node)
+    for (let at = lists.length - 1; at >= 0; at--) {
+      const [list, children] = lists[at]!
+      for (let index = children.length - 1; index >= 0; index--) stack.push({ node: children[index]!, parentId: placed.node.id, list, index })
+    }
+  }
   return out
 }
 
@@ -73,7 +79,7 @@ function same(a: unknown, b: unknown): boolean {
 const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
 
 /** Fields that are a record of values, compared key by key. */
-const RECORDS = new Set(['attributes', 'props', 'state'])
+const RECORDS = new Set(['attributes', 'props', 'state', 'locks'])
 
 /**
  * What differs in a value: '' for the whole value, or the languages whose text differs when both are literal text per

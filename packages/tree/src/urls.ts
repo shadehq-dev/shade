@@ -7,8 +7,15 @@
 
 /** Schemes a link may use (`href`): the web, email and phone. */
 export const LINK_SCHEMES = ['http', 'https', 'mailto', 'tel'] as const
-/** Schemes media and quotations may use (`src`, `poster`, `cite`): the web only. */
+/** Schemes a quotation's source may use (`cite`): the web. It is never fetched, only shown. */
 export const WEB_SCHEMES = ['http', 'https'] as const
+/**
+ * Schemes media may use (`src` of audio, video, source and track, a video's `poster`): https only, besides addresses
+ * on the site. The browser fetches them with the page, so plain http would be mixed content.
+ */
+export const MEDIA_SCHEMES = ['https'] as const
+/** No scheme at all: only an address on the site (an image's `src`, besides a media library image). */
+export const SITE_ONLY = [] as const
 
 /** The longest URL accepted. */
 export const MAX_URL = 2000
@@ -27,14 +34,15 @@ function hasUnsafeCharacter(url: string): boolean {
 
 /**
  * Why `url` may not be used with these schemes, or null when it may. Relative URLs (`/about`, `#top`, `?page=2`,
- * `./x`, `../x`) are always allowed; anything else needs a scheme from the list, and `http(s)` an authority
- * (`https://host`).
+ * `./x`, `../x`) are always allowed: they stay on the site. Anything else needs a scheme from the list, and `http(s)`
+ * an authority (`https://host`). With no schemes (`SITE_ONLY`), only relative URLs are.
  */
 export function urlProblem(url: string, schemes: readonly string[]): string | null {
   if (url.length === 0) return 'A URL cannot be empty'
   if (url.length > MAX_URL) return `A URL may be at most ${MAX_URL} characters`
   if (hasUnsafeCharacter(url)) return 'A URL cannot contain spaces, control characters or backslashes'
   if (RELATIVE.test(url)) return null
+  if (schemes.length === 0) return 'Only an address on the site is allowed here, starting with /'
   const scheme = SCHEME.exec(url)?.[1]?.toLowerCase()
   if (!scheme) return 'A URL must start with a scheme (such as https://), /, #, ? or ./'
   if (!schemes.includes(scheme)) return `URLs with ${scheme}: are not allowed here (allowed: ${schemes.map(s => `${s}:`).join(', ')})`
