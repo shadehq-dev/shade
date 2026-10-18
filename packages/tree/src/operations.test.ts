@@ -205,7 +205,7 @@ describe('the operations and validateTree agree', () => {
       const list = found?.type === 'if' ? (random(2) ? 'then' : 'else') : 'children'
       const node = make(`r${step}`)
       const position = { parentId: parent, list: list as 'children', index: random(3) }
-      let next: NodeTree | null = null
+      let next: NodeTree
       try {
         next = insertNode(current, node, position)
       } catch (error) {
@@ -213,12 +213,12 @@ describe('the operations and validateTree agree', () => {
         if (['not-found', 'list'].includes(error.code)) continue
         // Refused by the operation: placing it by hand must fail validation too.
         const forced = structuredClone(current) as NodeTree
-        const target = parent === null ? forced.nodes : (() => {
+        if (parent === null) {
+          forced.nodes.unshift(node)
+        } else {
           const host = findNode(forced, parent)!.node as TreeNode & Record<string, TreeNode[] | undefined>
-          host[list] ??= []
-          return host[list]!
-        })()
-        target.splice(0, 0, node)
+          host[list] = [node, ...host[list] ?? []]
+        }
         expect(validateTree(forced).ok, `step ${step}: ${error.message}`).toBe(false)
         continue
       }
