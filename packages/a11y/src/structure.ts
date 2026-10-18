@@ -3,7 +3,7 @@ import { directElements, earlierTogether, firstNodes, presence, repeated, togeth
 import { show, type RuleContext } from './context'
 import { quote } from './report'
 import type { RenderedElement, RenderedNode } from './render'
-import { attributeText, elementName, idList, inLanguage, MAYBE, NO, perLanguage, YES } from './text'
+import { attributeText, elementName, idList, inLanguage, MAYBE, NO, perLanguage, referenced, YES } from './text'
 import type { RuleId } from './rules'
 
 /*
@@ -139,6 +139,7 @@ function checkReferences(context: RuleContext): void {
       if (reference.tags && !reference.tags.includes(element.tag)) continue
       for (const id of idList(element, reference.attribute)) {
         if (!page.ids.has(id)) reporter.add('id-reference', element, `${reference.attribute} names the id ${quote(id)}, which is not on the page, so this element's ${reference.what} is missing`)
+        else if (!referenced(page, id, element)) reporter.add('id-reference', element, `${reference.attribute} names the id ${quote(id)}, which is only in a branch that never shows with this element (the other side of an If, or a list's empty content), so this element's ${reference.what} is missing`)
       }
     }
   }

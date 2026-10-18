@@ -107,8 +107,9 @@ const MAX_TARGETS = 256
 
 /**
  * The element an id reference finds, as `getElementById` does: the first with that id that can be on the page with
- * `from` (one in a branch that never shows with it doesn't name it). At most `MAX_TARGETS` are compared, then the
- * first is taken, so thousands of references to one id stay linear.
+ * `from`, or undefined when none can (one in a branch that never shows with it doesn't name it). At most
+ * `MAX_TARGETS` are compared; only when there are more is the first taken, so thousands of references to one id stay
+ * linear.
  */
 export function referenced(page: RenderedPage, id: string, from: RenderedElement): RenderedElement | undefined {
   const targets = page.ids.get(id)
@@ -118,7 +119,7 @@ export function referenced(page: RenderedPage, id: string, from: RenderedElement
     const target = targets[at]!
     if (target === from || !exclusive(from.choices, target.choices)) return target
   }
-  return targets[0]
+  return targets.length > MAX_TARGETS ? targets[0] : undefined
 }
 
 /**

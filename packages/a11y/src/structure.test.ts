@@ -85,6 +85,24 @@ describe('ids', () => {
     expect(issuesOf(report, 'id-reference')).toMatchObject([{ nodeId: 'described' }, { nodeId: 'label' }])
     expect(rulesOf(checkPage(inMain(el('p', { 'aria-describedby': 'help' }, [txt('x')]), el('p', { id: 'help' }, [txt('Help')]))))).toEqual([])
   })
+
+  it('refuses a reference whose only targets are in a branch that never shows with it', () => {
+    // If x then the label (and a button named by a span), else the field and the span: never on the page together.
+    const report = checkPage(inMain(el('form', {}, [iff(entry('x'), [
+      el('label', { for: 'email' }, [txt('Email')], { id: 'label' }),
+      el('button', { 'type': 'button', 'aria-labelledby': 'send-label' }, [], { id: 'button' })
+    ], [
+      el('input', { id: 'email', name: 'email', type: 'email' }),
+      el('span', { id: 'send-label' }, [txt('Send')])
+    ])])))
+    expect(issuesOf(report, 'id-reference')).toMatchObject([{ nodeId: 'label' }, { nodeId: 'button' }])
+    expect(issuesOf(report, 'id-reference')[0]!.message).toContain('only in a branch that never shows with this element')
+    // The button gets no name from a span that never shows with it.
+    expect(issuesOf(report, 'button-empty')).toMatchObject([{ nodeId: 'button' }])
+    // A target in a branch that can show with it (or outside the If) is found.
+    const together = checkPage(inMain(el('form', {}, [iff(entry('x'), [el('label', { for: 'email' }, [txt('Email')])]), el('input', { id: 'email', name: 'email', type: 'email' })])))
+    expect(issuesOf(together, 'id-reference')).toEqual([])
+  })
 })
 
 describe('landmarks', () => {

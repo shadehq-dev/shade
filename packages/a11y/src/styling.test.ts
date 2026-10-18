@@ -1,4 +1,5 @@
 import { hex, keyword, px, ref, type Declarations, type StyleClass, type StyleSheet } from '@shadecms/styles'
+import type { TreeNode } from '@shadecms/tree'
 import { describe, expect, it } from 'vitest'
 import { checkPage, each, el, entry, iff, inMain, issuesOf, rulesOf, slot, txt, use } from './test-helpers'
 
@@ -353,5 +354,87 @@ describe('the cost of contrast at the style sheet\'s limits', () => {
     expect(report).toEqual({ errors: [], warnings: [] })
     // This took 13 to 24 seconds before texts shared their element's result and rules were indexed by class.
     expect(took).toBeLessThan(4000)
+  })
+})
+
+describe('focus styles that only look like a change', () => {
+  const hover = { state: 'hover' as const, declarations: { color: hex('#1e40af') } }
+  const link = (classes: string[]) => inMain(el('p', {}, [el('a', { href: '/x' }, [txt('Go')], { id: 'link', classes })]))
+  const focusRules = (declarations: Declarations) => rulesOf(checkPage({ page: link(['l']), styles: site([style('l', [{ declarations: { 'color': hex('#111111'), 'background-color': hex('#ffffff') } }, hover, { state: 'focus-visible', declarations }])]) })).filter(rule => rule.startsWith('focus'))
+  const gradient = (...colors: string[]) => ({ kind: 'gradient' as const, angle: 90, stops: colors.map(color => ({ color: hex(color) })) })
+
+  // Focus styles that show nothing: the link stays with a hover style and no focus style that shows.
+  it.each<[string, Declarations]>([
+    ['a see-through gradient', { 'background-image': gradient('#ff000000', '#0000ff00') }],
+    ['a gradient of the colour already behind', { 'background-image': gradient('#ffffff', '#ffffff') }],
+    ['a gradient of colours too near the one behind to see', { 'background-image': gradient('#fefefe', '#ffffff') }],
+    ['text-decoration-style: solid, the default', { 'text-decoration-style': keyword('solid') }],
+    ['text-decoration-thickness: auto, the default', { 'text-decoration-thickness': keyword('auto') }],
+    ['text-decoration-line: underline, a link\'s own', { 'text-decoration-line': keyword('underline') }],
+    ['a link\'s own underline written with its keys in another order', { 'text-decoration-line': { value: 'underline', kind: 'keyword' } as never }]
+  ])('doesn\'t count %s', (_, declarations) => {
+    expect(focusRules(declarations)).toEqual(['focus-style'])
+  })
+
+  it.each<[string, Declarations]>([
+    ['a gradient that shows a colour that wasn\'t there', { 'background-image': gradient('#ffffff', '#dbeafe') }],
+    ['another text-decoration-style', { 'text-decoration-style': keyword('wavy') }],
+    ['another text-decoration-thickness', { 'text-decoration-thickness': px(3) }],
+    ['an outline', { 'outline-style': keyword('solid'), 'outline-width': px(2) }],
+    ['another colour', { color: hex('#7c2d12') }]
+  ])('counts %s', (_, declarations) => {
+    expect(focusRules(declarations)).toEqual([])
+  })
+})
+
+describe('the cost of focus and gradients at the limits', () => {
+  it('checks 480 nested focusable elements, with hover and focus styles, 8 breakpoints and 32 container queries, quickly', () => {
+    const breakpoints = Array.from({ length: 8 }, (_, at) => ({ id: `b${at}`, width: 1400 - at * 100 }))
+    const containers = Array.from({ length: 32 }, (_, at) => ({ id: `q${at}`, container: 'grid', minWidth: 100 + at }))
+    const styles: StyleSheet = {
+      version: 1,
+      base: 'desktop-first',
+      breakpoints,
+      containers,
+      variables: [],
+      classes: [
+        { id: 'grid', name: 'Grid', container: 'inline-size', rules: [] },
+        style('f', [
+          { declarations: { 'color': hex('#111111'), 'background-color': hex('#ffffff') } },
+          { state: 'hover', declarations: { 'background-color': hex('#eeeeee') } },
+          { state: 'focus-visible', declarations: { 'outline-style': keyword('solid'), 'outline-width': px(2) } }
+        ])
+      ]
+    }
+    const chain = (inner: TreeNode) => {
+      let node = inner
+      for (let at = 0; at < 48; at++) node = el('div', { tabindex: 0 }, [node], { classes: ['f'] })
+      return node
+    }
+    const components: Record<string, { nodes: TreeNode[] }> = { c9: { nodes: [chain(el('span', {}, [txt('Deep')]))] } }
+    for (let level = 8; level >= 0; level--) components[`c${level}`] = { nodes: [chain(use(`c${level + 1}`))] }
+    const page = [el('main', {}, [el('h1', {}, [txt('Title')]), use('c0')], { classes: ['grid'] })]
+    const started = performance.now()
+    const report = checkPage({ page, components, styles })
+    const took = performance.now() - started
+    expect(report).toEqual({ errors: [], warnings: [] })
+    // This took about 20 seconds while every focus variant recomputed everything above its element.
+    expect(took).toBeLessThan(5000)
+  })
+
+  it('refuses see-through gradients over see-through gradients without compositing them all', () => {
+    const breakpoints = Array.from({ length: 8 }, (_, at) => ({ id: `b${at}`, width: 1400 - at * 100 }))
+    const channel = (value: number) => (value % 256).toString(16).padStart(2, '0')
+    const busy = (shift: number) => ({ kind: 'gradient' as const, angle: 0, stops: Array.from({ length: 8 }, (_, at) => ({ color: hex(`#${channel(at * 31 + shift)}${channel(at * 67 + shift)}4080`) })) })
+    const styles: StyleSheet = { ...site([style('a', [{ declarations: { 'background-image': busy(0) } }]), style('b', [{ declarations: { 'background-image': busy(90) } }])]), breakpoints }
+    const row = { nodes: Array.from({ length: 500 }, () => el('p', {}, [txt('Busy')], { classes: ['b'] })) }
+    const page = [el('main', {}, [el('h1', {}, [txt('Title')]), ...Array.from({ length: 10 }, () => use('row'))], { classes: ['a'] })]
+    const started = performance.now()
+    const report = checkPage({ page, components: { row }, styles })
+    const took = performance.now() - started
+    expect(report.errors.map(issue => issue.rule)).toContain('contrast-unresolved')
+    // 57 colours composited over 57 for each of 5000 texts and 9 conditions took over 30 seconds before the work was
+    // bounded first.
+    expect(took).toBeLessThan(5000)
   })
 })
