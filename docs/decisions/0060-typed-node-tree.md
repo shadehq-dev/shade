@@ -1,6 +1,6 @@
 # 0060 — Pages are a typed node tree
 
-**Status: Proposed** (October 2026). Step B1 of the website editor plan (`docs/website-editor-plan-2026-10-18.md`),
+**Status: Accepted** (October 2026). Step B1 of the website editor plan (`docs/website-editor-plan-2026-10-18.md`),
 which the plan named as needing this decision. Its types are the contract B2–B6 and platform step 6 build on.
 
 ## Context

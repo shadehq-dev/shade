@@ -1,6 +1,6 @@
 # 0054 — An error log and security alerts in core
 
-**Status: Proposed** (October 2026). Step 2 of the platform plan (`docs/platform-plan-2026-10-18.md`), agreed with
+**Status: Accepted** (October 2026). Step 2 of the platform plan (`docs/platform-plan-2026-10-18.md`), agreed with
 Dimitri on 18 October 2026. Becomes Accepted when the step lands.
 
 ## Context
