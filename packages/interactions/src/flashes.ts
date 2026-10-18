@@ -3,18 +3,24 @@ import { computedOffsets, type Direction, type Easing } from './runtime'
 
 /*
  * No flashing (WCAG 2.3.1, decision 0064): an interaction may not make anything flash more than three times in any
- * second. A flash is a pair of opposing changes of what a visitor sees as light and dark, which an interaction makes
- * through `opacity`, `color` or `backgroundColor`. Movement (translate, scale, rotate, blur) isn't counted here; a
- * repeat that moves fast is held back by `MIN_REPEAT_MS`.
+ * second. A flash is a pair of opposing changes of what a visitor sees as light and dark at a place, which an
+ * interaction makes through `opacity`, `color` or `backgroundColor`, and through movement that hides a node: `scale`
+ * reaching (nearly) 0, a `blur` or a translate far enough to hide it count as opacity 0 does (`HIDING`). Smaller
+ * movement isn't counted here; a repeat that moves fast is held back by `MIN_REPEAT_MS`.
  *
- * Worked out per element node and per property, from the keyframes as the browser plays them:
- * - **A change** is a stretch where the value only rises or only falls (an opacity), or moves from one colour to
- *   another. Keyframes that keep going the same way are one change, however many there are; a value that turns back
- *   starts a new one. A jump counts too: two keyframes at one offset, a repeat starting over (`normal` direction), and
- *   the element's own value giving way to the first keyframe when the interaction starts.
+ * Worked out per element node, from the keyframes as the browser plays them:
+ * - **A change** of one part is a stretch where the value only rises or only falls (an opacity), or moves from one
+ *   colour to another, or between shown and hidden. Keyframes that keep going the same way are one change, however
+ *   many there are; a value that turns back starts a new one. A jump counts too: two keyframes at one offset, a repeat
+ *   starting over (`normal` direction), and the element's own value giving way to the first keyframe when the
+ *   interaction starts.
  * - **When** each change starts: the step's start (`at` plus `delay`), the iteration, and the point of the iteration
  *   at which the keyframe is reached, through the easing, which can turn back by itself (the `-back` easings overshoot,
  *   and so add changes). Keyframes without an offset are spread evenly, as CSS does.
+ * - **Together**: a node's changes of every part are counted as one list, since the visitor sees them as one. Within an
+ *   interaction a node also shows what its ancestors among the targets do (a card's fade fades its image), so their
+ *   changes join its own. Changes of different parts or nodes that start within `FOLD_MS` of the first of a group are
+ *   seen as one change; two of one part of one node always count as two, however close.
  * - **Every step** animating a node adds its changes, even where a later step's animation would cover an earlier
  *   one's, so counting never depends on how the browser stacks them.
  * - **Too many**: eight changes (four flashes) starting within less than a second. An interaction that follows the
@@ -28,6 +34,18 @@ export const MAX_FLASHES = 3
 export const FLASH_WINDOW_MS = 1000
 /** Changes that make more than `MAX_FLASHES` flashes: a flash is two of them. */
 const TOO_MANY_CHANGES = 2 * (MAX_FLASHES + 1)
+/** Changes of other parts or nodes starting less than this many milliseconds after the first of a group are seen with it, as one. */
+export const FOLD_MS = 8
+
+/**
+ * Movement that hides a node, and so counts as opacity 0: a scale of at most `scale`; a blur of at least `blur` (by
+ * unit); a translate, on either axis, of at least `translate` (by unit): its own size, the screen's, or a long way.
+ */
+export const HIDING = {
+  scale: 0.1,
+  blur: { px: 8, rem: 0.5 },
+  translate: { 'px': 1000, 'rem': 62.5, 'em': 62.5, '%': 100, 'vw': 100, 'vh': 100 }
+} as const
 
 /** The control points of each easing (`EASINGS` writes them as CSS), to know when keyframes are reached. */
 export const EASING_CURVES: Record<Easing, readonly [number, number, number, number]> = {
@@ -43,8 +61,9 @@ export const EASING_CURVES: Record<Easing, readonly [number, number, number, num
   'ease-out-back': [0.34, 1.56, 0.64, 1]
 }
 
-export const FLASH_PROPERTIES = ['opacity', 'color', 'backgroundColor'] as const
-export type FlashProperty = typeof FLASH_PROPERTIES[number]
+/** The parts of a keyframe that change what a node shows; `translate` is `translateX` and `translateY` together. */
+export const FLASH_PARTS = ['opacity', 'color', 'backgroundColor', 'scale', 'blur', 'translate'] as const
+export type FlashPart = typeof FLASH_PARTS[number]
 
 /** One step as the flash count reads it: times in milliseconds, defaults filled in. */
 export interface FlashStep {
@@ -75,7 +94,10 @@ export function flashSteps(interaction: Pick<Interaction, 'targets' | 'animation
     : animation.steps.map(item => step(item.targets ?? interaction.targets, item.at ? milliseconds(item.at) : 0, item.keyframes, item.timing))
 }
 
-/** A value: an opacity, a colour variable's name, or null for the element's own value, which isn't known here. */
+/**
+ * A value: an opacity, a colour variable's name, 1 or 0 for shown or hidden by movement, or null for the element's own
+ * value, which isn't known here.
+ */
 type Value = number | string | null
 
 interface Frame {
@@ -83,26 +105,37 @@ interface Frame {
   value: Value
 }
 
-function valueOf(frame: InteractionKeyframe, property: FlashProperty): Value | undefined {
-  switch (property) {
+const shown = (hidden: boolean) => hidden ? 0 : 1
+const far = (length: { value: number, unit: string } | undefined) =>
+  length !== undefined && Math.abs(length.value) >= (HIDING.translate as Record<string, number>)[length.unit]!
+
+function valueOf(frame: InteractionKeyframe, part: FlashPart): Value | undefined {
+  switch (part) {
     case 'opacity':
       return frame.opacity?.value
     case 'color':
       return frame.color?.name
     case 'backgroundColor':
       return frame.backgroundColor?.name
+    case 'scale':
+      return frame.scale && shown(frame.scale.value <= HIDING.scale)
+    case 'blur':
+      return frame.blur && shown(frame.blur.value >= (HIDING.blur as Record<string, number>)[frame.blur.unit]!)
+    case 'translate':
+      // A translate part left out is 0.
+      return frame.translateX || frame.translateY ? shown(far(frame.translateX) || far(frame.translateY)) : undefined
   }
 }
 
 /**
- * The keyframes of one property, as the browser takes them: the ones that set it, at their computed offsets, with
- * the element's own value at 0 and 1 where none sets it there. Null when no keyframe sets it.
+ * The keyframes of one part, as the browser takes them: the ones that set it, at their computed offsets, with the
+ * element's own value at 0 and 1 where none sets it there. Null when no keyframe sets it.
  */
-function propertyFrames(keyframes: readonly InteractionKeyframe[], property: FlashProperty): Frame[] | null {
+function partFrames(keyframes: readonly InteractionKeyframe[], part: FlashPart): Frame[] | null {
   const offsets = computedOffsets(keyframes)
   const frames: Frame[] = []
   keyframes.forEach((frame, index) => {
-    const value = valueOf(frame, property)
+    const value = valueOf(frame, part)
     if (value !== undefined) frames.push({ offset: offsets[index]!, value })
   })
   if (!frames.length) return null
@@ -192,7 +225,7 @@ function changesBetween(frames: readonly Frame[], from: number, to: number): { a
   return out.flatMap(item => item.change === null ? [] : [{ at: up ? item.start : item.end, change: item.change }])
 }
 
-/** The changes of one step's property, in time order, those that keep going one way joined. */
+/** The changes of one step's part, in time order, those that keep going one way joined. */
 function stepChanges(step: FlashStep, frames: readonly Frame[]): number[] {
   const changes: { time: number, change: string }[] = []
   const first = frames.filter(frame => frame.offset === 0).at(-1)!.value
@@ -236,36 +269,85 @@ function stepChanges(step: FlashStep, frames: readonly Frame[]): number[] {
   return joined.map(item => item.time)
 }
 
+/** A change: when it starts, and the node and part it is a change of. */
+interface Change {
+  time: number
+  source: string
+}
+
 /**
- * The first node and property of these steps that flash more than `MAX_FLASHES` times in a second (`window`: the
- * span eight changes must not start within; `Infinity` for an interaction that follows the scroll), or null.
+ * How many changes a visitor sees, as their start times in order: a change of another part or node that starts within
+ * `FOLD_MS` of the first of a group joins it; one of a part the group already has starts a new group.
  */
-export function flashing(steps: readonly FlashStep[], window: number = FLASH_WINDOW_MS): { node: string, property: FlashProperty } | null {
-  for (const property of FLASH_PROPERTIES) {
-    const byNode = new Map<string, number[]>()
+function folded(changes: readonly Change[]): number[] {
+  const out: number[] = []
+  let group: { start: number, sources: Set<string> } | null = null
+  for (const { time, source } of [...changes].sort((x, y) => x.time - y.time)) {
+    if (group && time - group.start < FOLD_MS && !group.sources.has(source)) {
+      group.sources.add(source)
+      continue
+    }
+    group = { start: time, sources: new Set([source]) }
+    out.push(time)
+  }
+  return out
+}
+
+/** A node that flashes too often, and the parts whose changes were counted for it (its own and its ancestors'). */
+export interface Flashing {
+  node: string
+  parts: FlashPart[]
+}
+
+/**
+ * The first node of these steps that flashes more than `MAX_FLASHES` times in a second, or null. `window`: the span
+ * eight changes must not start within (`Infinity` for an interaction that follows the scroll). `ancestors`: a node's
+ * ancestors in its tree (absent: none are known), whose changes it shows too.
+ */
+export function flashing(
+  steps: readonly FlashStep[],
+  window: number = FLASH_WINDOW_MS,
+  ancestors: (node: string) => Iterable<string> = () => []
+): Flashing | null {
+  const byNode = new Map<string, { changes: Change[], parts: Set<FlashPart> }>()
+  for (const part of FLASH_PARTS) {
     const starts = new Set<string>()
     for (const step of steps) {
-      const frames = propertyFrames(step.keyframes, property)
+      const frames = partFrames(step.keyframes, part)
       if (!frames) continue
       const times = stepChanges(step, frames)
       // The element's own value gives way to the first keyframe when the interaction starts (it is filled backwards).
       const startsWithOwn = frames.filter(frame => frame.offset === 0).at(-1)!.value === null
       for (const node of step.targets) {
-        let list = byNode.get(node)
-        if (!list) byNode.set(node, list = [])
-        list.push(...times)
+        let entry = byNode.get(node)
+        if (!entry) byNode.set(node, entry = { changes: [], parts: new Set() })
+        const source = `${node}:${part}`
+        const before = entry.changes.length
+        for (const time of times) entry.changes.push({ time, source })
         if (!startsWithOwn && !starts.has(node)) {
-          // Once per node: every step's first keyframe shows from the start, as one change.
+          // Once per node and part: every step's first keyframe shows from the start, as one change.
           starts.add(node)
-          list.push(0)
+          entry.changes.push({ time: 0, source })
         }
+        if (entry.changes.length > before) entry.parts.add(part)
       }
     }
-    for (const [node, times] of byNode) {
-      times.sort((a, b) => a - b)
-      for (let index = 0; index + TOO_MANY_CHANGES - 1 < times.length; index++) {
-        if (times[index + TOO_MANY_CHANGES - 1]! - times[index]! < window) return { node, property }
-      }
+  }
+  for (const [node, own] of byNode) {
+    const changes = [...own.changes]
+    const parts = new Set(own.parts)
+    const seen = new Set<string>([node])
+    for (const ancestor of ancestors(node)) {
+      if (seen.has(ancestor)) continue
+      seen.add(ancestor)
+      const entry = byNode.get(ancestor)
+      if (!entry) continue
+      changes.push(...entry.changes)
+      for (const part of entry.parts) parts.add(part)
+    }
+    const times = folded(changes)
+    for (let index = 0; index + TOO_MANY_CHANGES - 1 < times.length; index++) {
+      if (times[index + TOO_MANY_CHANGES - 1]! - times[index]! < window) return { node, parts: FLASH_PARTS.filter(part => parts.has(part)) }
     }
   }
   return null

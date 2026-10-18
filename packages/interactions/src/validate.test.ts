@@ -226,14 +226,67 @@ describe('validateInteractions (decision 0064)', () => {
     expect(flashes(frames(Array.from({ length: 8 }, (_, index) => ({ opacity: num(index / 7) })), 200))).toBe(false)
     expect(flashes(frames([{ opacity: num(0) }, { opacity: num(1) }], 100))).toBe(false)
     expect(flashes(frames([{ opacity: num(0) }, { opacity: num(1) }], MIN_REPEAT_MS, { iterations: 10 }, { on: 'hover', node: 'card' }))).toBe(false)
-    // Opacity and a colour changing together are counted apart, each a few times.
+    // Opacity and a colour changing together are one change each time.
     expect(flashes(frames(alternating(4, index => ({ opacity: num(index % 2), backgroundColor: ref(index % 2 ? 'brand' : 'accent') })), 700))).toBe(false)
-    // Movement isn't a flash.
+    // Movement that doesn't hide the node isn't a flash.
     expect(flashes(frames(alternating(8, index => ({ translateX: px(index % 2 ? 4 : -4) })), 400))).toBe(false)
     // Following the scroll, a visitor can go through it in an instant: eight changes at all are too many.
     const scroll: Trigger = { on: 'scrollProgress', start: 0, end: 1 }
     expect(flashes(frames(alternating(8), 20_000, {}, scroll))).toBe(true)
     expect(flashes(frames(alternating(4), 1000, {}, scroll))).toBe(false)
+  })
+
+  it('counts what a node shows together: opacity, colours, movement that hides it, and its ancestors\' changes (WCAG 2.3.1)', () => {
+    const flashes = (interaction: Interaction) => {
+      const result = validateInteractions(sheet([interaction]), options)
+      if (result.ok) return false
+      expect(result.issues.map(issue => issue.code), JSON.stringify(result.issues)).toEqual(['duration'])
+      expect(result.issues[0]!.message).toMatch(/back and forth more than 3 times/)
+      return true
+    }
+    const linear = (duration: number, extra: object = {}) => ({ duration: ms(duration), easing: 'linear' as const, ...extra })
+    const alternating = (count: number, part: (index: number) => InteractionKeyframe) => Array.from({ length: count }, (_, index) => part(index))
+    /** Six opacity keyframes in a second (five changes), and four background ones from 100 ms (four, with the start). */
+    const fade = (targets: string[]): TimelineStep => ({ targets, keyframes: alternating(6, index => ({ opacity: num(1 - index % 2) })), timing: linear(1000) })
+    const background = (targets: string[], at = 100): TimelineStep => ({ targets, at: ms(at), keyframes: alternating(4, index => ({ backgroundColor: ref(index % 2 ? 'accent' : 'brand') })), timing: linear(600) })
+    const timeline = (targets: string[], ...steps: TimelineStep[]): Interaction => fadeIn({ targets, animation: { kind: 'timeline', steps } })
+    // Each on its own stays within three flashes a second; on one node, together, they don't.
+    expect(flashes(timeline(['title'], fade(['title'])))).toBe(false)
+    expect(flashes(timeline(['title'], background(['title'])))).toBe(false)
+    expect(flashes(timeline(['title'], fade(['title']), background(['title'])))).toBe(true)
+    expect(flashes(timeline(['title', 'cta'], fade(['title']), background(['cta'])))).toBe(false)
+    // A node shows its ancestors' changes too: a card's fade and its image's background add up, within an interaction.
+    expect(flashes(timeline(['card', 'cardImage'], fade(['card']), background(['cardImage'])))).toBe(true)
+    expect(flashes(timeline(['card', 'cardImage'], fade(['cardImage']), background(['card'])))).toBe(true)
+    const nested = validateInteractions(sheet([timeline(['card', 'cardImage'], fade(['card']), background(['cardImage']))]), options)
+    expect(nested.ok ? '' : nested.issues[0]!.message).toMatch(/^What cardImage shows \(its opacity, background colour/)
+    // Two interactions are counted apart: each plays from its own trigger.
+    expect(validateInteractions(sheet([
+      timeline(['card'], fade(['card'])),
+      { ...timeline(['cardImage'], background(['cardImage'])), id: 'tint' }
+    ]), options).ok).toBe(true)
+    // Changes that start within a few milliseconds of each other are seen as one.
+    const both = (at: number): Interaction => timeline(['title'],
+      { targets: ['title'], keyframes: alternating(7, index => ({ opacity: num(index % 2) })), timing: linear(1400) },
+      { targets: ['title'], at: ms(at), keyframes: alternating(7, index => ({ backgroundColor: ref(index % 2 ? 'accent' : 'brand') })), timing: linear(1400) })
+    expect(flashes(both(0))).toBe(false)
+    expect(flashes(both(3))).toBe(false)
+    expect(flashes(both(40))).toBe(true)
+    // Scale reaching 0, and blur or translate far enough to hide the node, count as opacity 0 does.
+    const frames = (keyframes: InteractionKeyframe[], duration: number, extra: object = {}) =>
+      fadeIn({ animation: { kind: 'keyframes', keyframes, timing: { duration: ms(duration), ...extra } } })
+    expect(flashes(frames(alternating(8, index => ({ scale: num(index % 2) })), 350, { iterations: 10 }))).toBe(true)
+    expect(flashes(frames(alternating(8, index => ({ scale: num(index % 2 ? 1 : 0.8) })), 350, { iterations: 10 }))).toBe(false)
+    expect(flashes(frames(alternating(8, index => ({ blur: px(index % 2 ? 0 : 40) })), 400))).toBe(true)
+    expect(flashes(frames(alternating(8, index => ({ blur: px(index % 2 ? 0 : 2) })), 400))).toBe(false)
+    expect(flashes(frames(alternating(8, index => ({ translateX: { kind: 'length', value: index % 2 ? 0 : 100, unit: 'vw' } })), 400))).toBe(true)
+    expect(flashes(frames(alternating(8, index => ({ translateY: { kind: 'length', value: index % 2 ? 0 : -120, unit: '%' } })), 400))).toBe(true)
+    expect(flashes(frames(alternating(8, index => ({ translateX: px(index % 2 ? 4 : -4) })), 400))).toBe(false)
+    // Hiding by scale and by opacity are one count: four changes of each, interleaved, are eight.
+    const scaleThenFade = timeline(['title'],
+      { targets: ['title'], keyframes: alternating(5, index => ({ scale: num(index % 2) })), timing: linear(800) },
+      { targets: ['title'], at: ms(100), keyframes: alternating(5, index => ({ opacity: num(1 - index % 2) })), timing: linear(800) })
+    expect(flashes(scaleThenFade)).toBe(true)
   })
 
   it('reads the easings as their curves, and counts the turns of those that overshoot', () => {
@@ -244,8 +297,8 @@ describe('validateInteractions (decision 0064)', () => {
     expect(Object.keys(EASING_CURVES).sort()).toEqual(Object.keys(EASINGS).sort())
     const fade = (easing: FlashStep['easing']): FlashStep[] => [{ targets: ['title'], start: 0, duration: 200, iterations: 4, direction: 'alternate', easing, keyframes: [{ opacity: num(0) }, { opacity: num(1) }] }]
     expect(flashing(fade('linear'))).toBeNull()
-    expect(flashing(fade('ease-out-back'))).toEqual({ node: 'title', property: 'opacity' })
-    expect(flashing(fade('ease-in-back'))).toEqual({ node: 'title', property: 'opacity' })
+    expect(flashing(fade('ease-out-back'))).toEqual({ node: 'title', parts: ['opacity'] })
+    expect(flashing(fade('ease-in-back'))).toEqual({ node: 'title', parts: ['opacity'] })
   })
 
   it('checks thresholds and scroll ranges', () => {

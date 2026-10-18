@@ -1,6 +1,6 @@
 import { findVariable, isName, isReserved, NODE_ID, RESERVED_VARIABLE_PREFIXES, TREE_ID, VARIABLE_NAME, type StyleSheet, type TimeValue } from '@shadecms/styles'
 import { InteractionId, walkNodes, type ElementNode, type NodeTree, type TreeNode } from '@shadecms/tree'
-import { FLASH_WINDOW_MS, flashing, flashSteps, MAX_FLASHES } from './flashes'
+import { FLASH_WINDOW_MS, flashing, flashSteps, MAX_FLASHES, type FlashPart } from './flashes'
 import { INTERACTIONS_VERSION, milliseconds, type Interaction, type SiteInteractions } from './model'
 import {
   BLUR_UNITS, DIRECTIONS, EASING_NAMES, MAX_SELF_STARTED_MS, RANGES, REDUCED_MOTION, ROTATE_UNITS, SELF_STARTED_TRIGGERS, TRANSLATE_UNITS,
@@ -69,7 +69,7 @@ export const LIMITS = {
 export { MAX_SELF_STARTED_MS }
 /**
  * The shortest a repeated step may take each time, whatever it animates. Flashing (WCAG 2.3.1) is counted apart, per
- * change of opacity or a colour (`flashes.ts`, `MAX_FLASHES`).
+ * change of what a node shows (`flashes.ts`, `MAX_FLASHES`).
  */
 export const MIN_REPEAT_MS = 350
 export { FLASH_WINDOW_MS, MAX_FLASHES }
@@ -150,6 +150,33 @@ export function nodesById(tree: NodeTree): Map<string, TreeNode> {
     nodes.set(node.id, node)
   })
   return nodes
+}
+
+/** Each node's parent's id (null at the top), by node id. */
+function parentsById(tree: NodeTree): Map<string, string | null> {
+  const parents = new Map<string, string | null>()
+  walkNodes(tree, (node, { parentId }) => {
+    parents.set(node.id, parentId)
+  })
+  return parents
+}
+
+/** A node's ancestors, nearest first. */
+function* ancestorsIn(parents: ReadonlyMap<string, string | null>, node: string): Generator<string> {
+  const seen = new Set<string>([node])
+  for (let parent = parents.get(node) ?? null; parent !== null && !seen.has(parent); parent = parents.get(parent) ?? null) {
+    seen.add(parent)
+    yield parent
+  }
+}
+
+const FLASH_PART_NAMES: Record<FlashPart, string> = {
+  opacity: 'opacity',
+  color: 'colour',
+  backgroundColor: 'background colour',
+  scale: 'scale',
+  blur: 'blur',
+  translate: 'position'
 }
 
 class Checker {
@@ -235,6 +262,8 @@ interface Context {
   options: ValidateInteractionsOptions
   /** The tree's nodes by id; null when the tree couldn't be found or checked (already reported). */
   nodes: Map<string, TreeNode> | null
+  /** Each node's parent's id, by node id; empty without the tree. */
+  parents: ReadonlyMap<string, string | null>
 }
 
 /**
@@ -256,8 +285,9 @@ interface Context {
  * 6. **Values**: typed as styles' (lengths, angles, times, numbers) with the units and ranges each part takes, easings
  *    and directions from their lists, offsets in order, and a keyframe that animates something.
  * 7. **Time**: a timeline lasts at most `RANGES.time`, and `MAX_SELF_STARTED_MS` when no visitor starts it; a step
- *    that repeats takes at least `MIN_REPEAT_MS` each time; and no node's opacity or colour flashes more than
- *    `MAX_FLASHES` times in any second (`flashes.ts`: counted per change, through the easing, across the steps).
+ *    that repeats takes at least `MIN_REPEAT_MS` each time; and nothing a node shows flashes more than `MAX_FLASHES`
+ *    times in any second (`flashes.ts`: its opacity, colours and hiding movement counted together, with its animated
+ *    ancestors', per change, through the easing, across the steps).
  *
  * Platform step 7 validates a tree's interactions when it saves that tree (`validateTreeInteractions`), so a site of
  * many trees never meets `MAX_VALUES` as one document.
@@ -297,16 +327,20 @@ export function validateInteractions(untrusted: unknown, options: ValidateIntera
     const interactions = input.trees[treeId]
     if (!check.list(interactions, path, 0, LIMITS.perTree, 'interactions per tree')) continue
     let nodes: Map<string, TreeNode> | null = null
+    let parents: ReadonlyMap<string, string | null> = new Map()
     if (!options.trees) {
       check.add('reference', path, 'Interactions cannot be checked: no trees were given')
     } else {
       const tree = options.trees(treeId)
       if (!tree) check.add('reference', path, `There is no tree ${treeId}`)
-      else nodes = nodesById(tree)
+      else {
+        nodes = nodesById(tree)
+        parents = parentsById(tree)
+      }
     }
     const ids = new Set<string>()
     interactions.forEach((interaction, index) => {
-      checkInteraction({ check, options, nodes }, interaction, join(path, index), ids)
+      checkInteraction({ check, options, nodes, parents }, interaction, join(path, index), ids)
     })
   }
   return check.issues.length ? { ok: false, issues: check.result() } : { ok: true, interactions: input as unknown as SiteInteractions }
@@ -353,11 +387,16 @@ function checkInteraction(context: Context, value: unknown, path: string, ids: S
   if (value.reducedMotion !== undefined) check.oneOf(value.reducedMotion, REDUCED_MOTION, join(path, 'reducedMotion'), 'reduced motion choice')
   // Flashing is worked out from the whole animation, so only once everything else about it holds.
   if (on && check.issues.length + check.dropped === before) {
-    const found = flashing(flashSteps(value as unknown as Interaction), on === 'scrollProgress' ? Number.POSITIVE_INFINITY : FLASH_WINDOW_MS)
+    const found = flashing(
+      flashSteps(value as unknown as Interaction),
+      on === 'scrollProgress' ? Number.POSITIVE_INFINITY : FLASH_WINDOW_MS,
+      node => ancestorsIn(context.parents, node)
+    )
     if (found) {
+      const what = `What ${found.node} shows (its ${found.parts.map(part => FLASH_PART_NAMES[part]).join(', ')}, with its animated ancestors')`
       check.add('duration', join(path, 'animation'), on === 'scrollProgress'
-        ? `The ${found.property} of ${found.node} changes back and forth more than ${MAX_FLASHES} times, and a visitor can scroll through it in an instant: nothing flashes more than ${MAX_FLASHES} times a second (WCAG 2.3.1)`
-        : `The ${found.property} of ${found.node} changes back and forth more than ${MAX_FLASHES} times within a second: nothing flashes more than ${MAX_FLASHES} times a second (WCAG 2.3.1)`)
+        ? `${what} changes back and forth more than ${MAX_FLASHES} times, and a visitor can scroll through it in an instant: nothing flashes more than ${MAX_FLASHES} times a second (WCAG 2.3.1)`
+        : `${what} changes back and forth more than ${MAX_FLASHES} times within a second: nothing flashes more than ${MAX_FLASHES} times a second (WCAG 2.3.1)`)
     }
   }
 }

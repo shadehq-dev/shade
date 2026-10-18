@@ -16,7 +16,7 @@
 export * from './model'
 export * from './validate'
 export * from './page'
-export { EASING_CURVES, FLASH_PROPERTIES, flashing, flashSteps, type FlashProperty, type FlashStep } from './flashes'
+export { EASING_CURVES, FLASH_PARTS, flashing, flashSteps, FOLD_MS, HIDING, type FlashPart, type Flashing, type FlashStep } from './flashes'
 export type {
   BandCondition, Direction, Easing, InteractionErrorCode, PageInteraction, PageInteractions, PageKeyframe, PageStep,
   PageTrigger, ReducedMotion, TriggerName, WidthBand
