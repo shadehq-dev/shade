@@ -9,6 +9,9 @@
  * - **One interpreter** (`evaluate.ts`) on **one runtime** (`runtime.ts`), which compiled code calls too.
  * - **Compilers** (`compile.ts`): template code for Astro and JSX, Vue and Svelte.
  * - **The formula bar's grammar** (`formula.ts`): `parseFormula` and `printFormula`, which round-trip.
+ * - **URLs** (`urls.ts`): the scheme allow-lists and `urlProblem`, shared with the tree; `knownUrlProblem` checks the
+ *   URL texts an expression gives that are known when it is saved, the runtime's `url` the rest when it runs.
+ * - **Dates** (`dates.ts`): ISO days and moments, read strictly.
  *
  * `@shadecms/tree` stores expressions in its bindings and calls the checker through `createExpressionChecker`.
  */
@@ -22,4 +25,6 @@ export * from './runtime'
 export * from './evaluate'
 export * from './compile'
 export * from './formula'
+export * from './urls'
+export * from './dates'
 export { isRecord, type PlainValue } from './values'

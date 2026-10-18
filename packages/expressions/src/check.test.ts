@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { checkExpression, closest, type TypeScope } from './check'
 import { parseFormula } from './formula'
 import { FUNCTIONS } from './functions'
-import { describeType, t, type Expected } from './types'
+import { assignable, describeType, t, type Expected } from './types'
 
 const product = t.object({ id: t.text, name: t.text, price: t.money, stock: t.number, tags: t.list(t.text), featured: t.boolean })
 const scope: TypeScope = {
@@ -181,6 +181,21 @@ describe('checkExpression: where it stands', () => {
   it('refuses a malformed expression before typing it', () => {
     expect(checkExpression({ type: 'path', root: '__proto__', keys: [] }, scope)).toMatchObject({ ok: false, issues: [{ code: 'structure' }] })
     expect(checkExpression('entry.title', scope)).toMatchObject({ ok: false, issues: [{ code: 'structure' }] })
+  })
+
+  it('assignable: exactly the kept type, down to a list\'s items, with a URL counted as text', () => {
+    expect(assignable(t.text, t.text)).toBe(true)
+    expect(assignable(t.url, t.text)).toBe(true)
+    expect(assignable(t.text, t.url)).toBe(false)
+    expect(assignable(t.null, t.text)).toBe(false)
+    expect(assignable(t.optional(t.text), t.text)).toBe(false)
+    expect(assignable(t.text, t.optional(t.text))).toBe(true)
+    expect(assignable(t.list(t.number), t.list(t.number))).toBe(true)
+    expect(assignable(t.list(t.object({ id: t.number })), t.list(t.number))).toBe(false)
+    expect(assignable(t.list(t.text), t.list(t.number))).toBe(false)
+    expect(assignable(t.source(t.number), t.list(t.number))).toBe(false)
+    expect(assignable(t.object({ a: t.text }), t.object({ a: t.text }))).toBe(true)
+    expect(assignable(t.object({ a: t.text, b: t.text }), t.object({ a: t.text }))).toBe(false)
   })
 
   it('never finds a root on the scope\'s prototype', () => {

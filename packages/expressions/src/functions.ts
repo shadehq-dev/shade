@@ -1,12 +1,14 @@
 import { LIMITS, type Expression } from './ast'
+import { ISO_DATE, ISO_DATE_TIME, readDay, readMoment } from './dates'
 import { ExpressionError } from './errors'
 import { describeType, fits, mayBeEmpty, optional, required, t, unify, type ExpressionType, type TypeKind } from './types'
 import { isRecord, kindOf } from './values'
 
 /*
  * The approved functions: the only calls an expression can make. Each is pure (no clock, no randomness, no network,
- * no access to the page), takes plain data and gives plain data, and checks its arguments twice: their types when the
- * expression is saved (`check`), and their values when it runs (`run`), since data can differ from its declared type.
+ * no access to the page), takes plain data and gives plain data, and checks its arguments twice: their count and types
+ * when the expression is saved (`check`), and their count (`arity`, by the runtime) and values when it runs (`run`),
+ * since data can differ from its declared type and compiled code can be written by hand.
  * The registry is a Map, so a name like `constructor` finds nothing.
  */
 
@@ -41,6 +43,8 @@ export interface ExpressionFunction {
   signature: string
   /** What it does, in a sentence. */
   description: string
+  /** The fewest and the most arguments it takes, checked again by the runtime when it runs. */
+  arity: readonly [number, number]
   /** The result's type for these arguments, or what is wrong with them. */
   check: (args: readonly CheckedArgument[], context: { translations?: ReadonlySet<string> }) => ExpressionType | ArgumentProblem
   /** The result for these values. Throws `ExpressionError` for values it can't take. */
@@ -92,11 +96,12 @@ export function hint(actual: ExpressionType, kinds: readonly TypeKind[]): string
 }
 
 /** A function whose parameters have fixed types. */
-function simple(spec: Omit<ExpressionFunction, 'check' | 'signature'> & { parameters: readonly Parameter[], result: ExpressionType }): ExpressionFunction {
+function simple(spec: Omit<ExpressionFunction, 'check' | 'signature' | 'arity'> & { parameters: readonly Parameter[], result: ExpressionType }): ExpressionFunction {
   return {
     name: spec.name,
     group: spec.group,
     description: spec.description,
+    arity: [spec.parameters.filter(parameter => !parameter.optional).length, spec.parameters.length],
     signature: `${spec.name}(${spec.parameters.map(parameter => parameter.optional ? `${parameter.name}?` : parameter.name).join(', ')})`,
     check: args => checkParameters(spec.name, spec.parameters, args) ?? spec.result,
     run: spec.run
@@ -135,25 +140,27 @@ function result(value: string, name: string): string {
 /** Characters, not UTF-16 halves: slicing or counting never splits an emoji. */
 const characters = (value: string) => Array.from(value)
 
-const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/
-const ISO_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?(Z|[+-]\d{2}:\d{2})?$/
-
-/** A date value's moment, and whether it has a time. Times without an offset are UTC. */
+/** A date value's moment, and whether it has a time. Times without an offset are UTC; see dates.ts. */
 export function readDate(value: unknown, name: string): { date: Date, time: boolean } {
   if (typeof value === 'string') {
-    const day = ISO_DATE.exec(value)
-    if (day) {
-      const date = new Date(Date.UTC(Number(day[1]), Number(day[2]) - 1, Number(day[3])))
-      if (date.getUTCDate() === Number(day[3])) return { date, time: false }
-    } else if (ISO_DATE_TIME.test(value)) {
-      const date = new Date(/Z|[+-]\d{2}:\d{2}$/.test(value) ? value : `${value}Z`)
-      if (!Number.isNaN(date.getTime())) return { date, time: true }
-    }
+    const day = ISO_DATE.test(value) ? readDay(value) : null
+    if (day !== null) return { date: new Date(day), time: false }
+    const moment = ISO_DATE_TIME.test(value) ? readMoment(value) : null
+    if (moment !== null) return { date: new Date(moment), time: true }
   }
   throw new ExpressionError(value === null ? 'empty' : 'type', `${name} needs a date (such as 2026-10-18 or 2026-10-18T09:30:00Z), not ${typeof value === 'string' ? `"${value.slice(0, 40)}"` : kindOf(value)}`)
 }
 
 const DATE_STYLES = ['short', 'medium', 'long', 'full', 'datetime', 'time'] as const
+
+/**
+ * `n` times 10 to the `places`, by moving the decimal point in its text: exact where multiplying isn't. A number
+ * written with an exponent already (`1e-7`, `1e+21`) has its exponent raised, never a second one added.
+ */
+function shift(n: number, places: number): number {
+  const [mantissa, exponent = '0'] = String(n).split('e')
+  return Number(`${mantissa}e${Number(exponent) + places}`)
+}
 
 // The registry.
 
@@ -236,6 +243,7 @@ const FUNCTION_LIST: ExpressionFunction[] = [
     name: 'translate',
     group: 'format',
     signature: 'translate(key)',
+    arity: [1, 1],
     description: 'The site\'s own text for a key, in the page\'s language.',
     check: (args, context) => {
       const problem = checkParameters('translate', [{ name: 'key', kinds: ['text'] }], args)
@@ -284,6 +292,7 @@ const FUNCTION_LIST: ExpressionFunction[] = [
     name: 'length',
     group: 'list',
     signature: 'length(listOrText)',
+    arity: [1, 1],
     description: 'How many items a list has, or characters a text.',
     check: (args) => {
       const problem = arity('length', args, 1, 1, 'a list or a text')
@@ -297,6 +306,7 @@ const FUNCTION_LIST: ExpressionFunction[] = [
     name: 'isEmpty',
     group: 'list',
     signature: 'isEmpty(listOrText)',
+    arity: [1, 1],
     description: 'Whether a list has no items, a text no characters, or a value is nothing.',
     check: (args) => {
       const problem = arity('isEmpty', args, 1, 1, 'a list or a text')
@@ -316,6 +326,7 @@ const FUNCTION_LIST: ExpressionFunction[] = [
     name,
     group: 'list',
     signature: `${name}(list)`,
+    arity: [1, 1],
     description: `The ${name} item of a list, or nothing when it is empty.`,
     check: (args) => {
       const problem = arity(name, args, 1, 1, 'a list')
@@ -333,6 +344,7 @@ const FUNCTION_LIST: ExpressionFunction[] = [
     name: 'slice',
     group: 'list',
     signature: 'slice(listOrText, start, end?)',
+    arity: [2, 3],
     description: 'Part of a list or a text, from start up to (not including) end; negative counts from the end.',
     check: (args) => {
       const problem = arity('slice', args, 2, 3, 'a list or a text, a start and an optional end') ?? numberArgs('slice', args, 1)
@@ -351,6 +363,7 @@ const FUNCTION_LIST: ExpressionFunction[] = [
     name: 'includes',
     group: 'list',
     signature: 'includes(listOrText, value)',
+    arity: [2, 2],
     description: 'Whether a list holds the value, or a text holds the other text.',
     check: (args) => {
       const problem = arity('includes', args, 2, 2, 'a list or a text, and a value')
@@ -372,6 +385,7 @@ const FUNCTION_LIST: ExpressionFunction[] = [
     name: 'join',
     group: 'list',
     signature: 'join(list, separator?)',
+    arity: [1, 2],
     description: 'A list of texts as one text, with a separator between them (", " by default).',
     check: (args) => {
       const problem = arity('join', args, 1, 2, 'a list of text and an optional separator')
@@ -394,6 +408,7 @@ const FUNCTION_LIST: ExpressionFunction[] = [
     name,
     group: 'math',
     signature: `${name}(a, b, …) or ${name}(list)`,
+    arity: [1, LIMITS.args],
     description: `The ${name === 'min' ? 'smallest' : 'largest'} of some numbers, or of a list of numbers.`,
     check: (args) => {
       const first = args[0]?.type
@@ -401,10 +416,16 @@ const FUNCTION_LIST: ExpressionFunction[] = [
       return arity(name, args, 2, LIMITS.args, `2 to ${LIMITS.args} numbers or one list of numbers`) ?? numberArgs(name, args, 0) ?? t.number
     },
     run: (args) => {
-      const values = args.length === 1 && Array.isArray(args[0]) ? args[0] : args
+      if (args.length === 1 && !Array.isArray(args[0])) throw new ExpressionError('arguments', `${name} takes 2 to ${LIMITS.args} numbers or one list of numbers`)
+      const values = args.length === 1 ? args[0] as unknown[] : args
       if (!values.length) throw new ExpressionError('empty', `${name} of an empty list`)
-      const numbers = values.map((value, index) => number(value, name, `number ${index + 1}`))
-      return name === 'min' ? Math.min(...numbers) : Math.max(...numbers)
+      // A loop, not Math.min(...values): a list of data can be longer than a call's arguments may be.
+      let out = number(values[0], name, 'number 1')
+      for (let index = 1; index < values.length; index++) {
+        const value = number(values[index], name, `number ${index + 1}`)
+        if (name === 'min' ? value < out : value > out) out = value
+      }
+      return Object.is(out, -0) ? 0 : out
     }
   })),
   simple({
@@ -417,7 +438,7 @@ const FUNCTION_LIST: ExpressionFunction[] = [
       const n = number(value, 'round', 'number')
       const places = decimals === undefined ? 0 : integer(decimals, 'round', 'decimals', 0, 10)
       // Shifting through the exponent avoids 1.005 * 100 = 100.49999…
-      const rounded = Number(`${Math.round(Number(`${n}e${places}`))}e-${places}`)
+      const rounded = shift(Math.round(shift(n, places)), -places)
       if (!Number.isFinite(rounded)) throw new ExpressionError('range', 'round gives a number out of range')
       return Object.is(rounded, -0) ? 0 : rounded
     }

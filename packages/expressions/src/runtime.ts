@@ -1,6 +1,8 @@
 import { LIMITS } from './ast'
+import { ISO_DATE_TIME, readMoment } from './dates'
 import { ExpressionError } from './errors'
 import { findFunction, type RunContext } from './functions'
+import { LINK_SCHEMES, NEVER_SCHEMES, SCHEME_NAME, urlProblem } from './urls'
 import { kindOf, plain, readKey } from './values'
 
 /*
@@ -42,6 +44,14 @@ export interface Runtime {
   neg: (a: unknown) => number
   /** One of the approved functions. */
   call: (name: string, ...args: unknown[]) => unknown
+  /**
+   * A value that stands where a URL goes (an `href`, a `src`, `navigate`'s target), checked against the scheme
+   * allow-list `schemes` (default the links' `LINK_SCHEMES`) with the rules of `urlProblem`: the URL, trimmed, or null
+   * for nothing (the attribute is left out). Anything else throws `ExpressionError` (`url`, `type`): never a
+   * `javascript:` link, whatever the data or the visitor typed. `compileTemplate` wraps URL attributes in it; the
+   * interpreter's callers (B4's renderers and the islands' runtime) call it on what a URL place gets.
+   */
+  url: (value: unknown, schemes?: readonly string[]) => string | null
 }
 
 const SCALARS = new Set(['string', 'number', 'boolean'])
@@ -52,15 +62,39 @@ function scalar(value: unknown, operator: string): string | number | boolean | n
   throw new ExpressionError('type', `${operator} compares text, numbers, dates or on/off values, not ${kindOf(value)}`)
 }
 
-const DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?(Z|[+-]\d{2}:\d{2})?$/
-const moment = (value: string) => Date.parse(/Z|[+-]\d{2}:\d{2}$/.test(value) ? value : `${value}Z`)
+/**
+ * Two texts that both look like dates with a time, as their moments (`2026-10-18T10:00+02:00` is
+ * `2026-10-18T08:00Z`), or null when they don't both look like one. One that looks like it but isn't a real moment
+ * (a month 13, a 99:99) is an error, never compared some other way.
+ */
+function moments(a: string, b: string, operator: string): [number, number] | null {
+  if (!ISO_DATE_TIME.test(a) || !ISO_DATE_TIME.test(b)) return null
+  const x = readMoment(a)
+  const y = readMoment(b)
+  if (x === null || y === null) throw new ExpressionError('type', `${operator} compares dates with a time, and "${(x === null ? a : b).slice(0, 40)}" is not a real date and time`)
+  return [x, y]
+}
+
+/**
+ * Whether two values are the same: scalars by value, and two dates with a time by moment, as `<=` and `>=` compare
+ * them, so `a == b` is exactly `a <= b && a >= b`.
+ */
+function same(a: unknown, b: unknown, operator: string): boolean {
+  const x = scalar(a, operator)
+  const y = scalar(b, operator)
+  if (typeof x === 'string' && typeof y === 'string') {
+    const both = moments(x, y, operator)
+    if (both) return both[0] === both[1]
+  }
+  return x === y
+}
 
 /** -1, 0 or 1: numbers by value, texts by character, dates with a time by moment (whatever their offset). */
 function order(a: unknown, b: unknown, operator: string): number {
   if (a === null || a === undefined || b === null || b === undefined) throw new ExpressionError('empty', `${operator} needs two values, not nothing`)
   if (typeof a === 'number' && typeof b === 'number') return a < b ? -1 : a > b ? 1 : 0
   if (typeof a === 'string' && typeof b === 'string') {
-    const [x, y] = DATE_TIME.test(a) && DATE_TIME.test(b) ? [moment(a), moment(b)] : [a, b]
+    const [x, y] = moments(a, b, operator) ?? [a, b]
     return x < y ? -1 : x > y ? 1 : 0
   }
   throw new ExpressionError('type', `${operator} compares two numbers, two texts or two dates, not ${kindOf(a)} and ${kindOf(b)}`)
@@ -124,8 +158,8 @@ export function createRuntime(context: RuntimeContext): Runtime {
     },
     get: (value, ...keys) => get(value, keys, 'the value'),
     test,
-    eq: (a, b) => scalar(a, '==') === scalar(b, '=='),
-    ne: (a, b) => scalar(a, '!=') !== scalar(b, '!='),
+    eq: (a, b) => same(a, b, '=='),
+    ne: (a, b) => !same(a, b, '!='),
     lt: (a, b) => order(a, b, '<') < 0,
     le: (a, b) => order(a, b, '<=') <= 0,
     gt: (a, b) => order(a, b, '>') > 0,
@@ -164,8 +198,22 @@ export function createRuntime(context: RuntimeContext): Runtime {
     call: (name, ...args) => {
       const fn = typeof name === 'string' ? findFunction(name) : undefined
       if (!fn) throw new ExpressionError('unknown-function', `${String(name).slice(0, 64)} is not an approved function`)
+      // The checker refused a wrong count when the expression was saved; data and hand-written code are checked again.
+      const [least, most] = fn.arity
+      if (args.length < least || args.length > most) throw new ExpressionError('arguments', `${fn.signature} takes ${least === most ? least : `${least} to ${most}`} argument${most === 1 ? '' : 's'}, not ${args.length}`)
       const values = args.map((arg, index) => plain(arg, `${fn.name}'s argument ${index + 1}`))
       return plain(fn.run(values, run), `${fn.name}'s result`)
+    },
+    url: (value, schemes = LINK_SCHEMES) => {
+      if (!Array.isArray(schemes) || schemes.some(scheme => typeof scheme !== 'string' || !SCHEME_NAME.test(scheme) || NEVER_SCHEMES.has(scheme))) {
+        throw new ExpressionError('structure', 'The schemes of a URL are a list of allowed schemes such as https')
+      }
+      if (value === null || value === undefined) return null
+      if (typeof value !== 'string') throw new ExpressionError('type', `A URL is needed here, not ${kindOf(value)}`)
+      const url = value.trim()
+      const problem = urlProblem(url, schemes)
+      if (problem) throw new ExpressionError('url', problem)
+      return url
     }
   }
   // Frozen without a prototype: compiled code can call these and reach nothing else.

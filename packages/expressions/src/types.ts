@@ -74,6 +74,29 @@ export function sameType(a: ExpressionType, b: ExpressionType): boolean {
 }
 
 /**
+ * Whether a value of `actual` may be stored where exactly `wanted` is kept (a client island's state): the same type,
+ * down to a list's items and a record's fields, with a URL counted as text; nothing only where `wanted` may be
+ * nothing. Stricter than `fits`, which looks at the kind alone.
+ */
+export function assignable(actual: ExpressionType, wanted: ExpressionType): boolean {
+  if (actual.kind === 'null') return wanted.kind === 'optional' || wanted.kind === 'null'
+  if (actual.kind === 'optional') return wanted.kind === 'optional' && assignable(actual.type, wanted.type)
+  if (wanted.kind === 'optional') return assignable(actual, wanted.type)
+  if (textual(actual.kind) && textual(wanted.kind)) return wanted.kind === 'text' || actual.kind === 'url'
+  if (actual.kind !== wanted.kind) return false
+  switch (actual.kind) {
+    case 'list':
+    case 'source': return assignable(actual.item, (wanted as typeof actual).item)
+    case 'object': {
+      const fields = (wanted as typeof actual).fields
+      const keys = Object.keys(fields)
+      return keys.length === Object.keys(actual.fields).length && keys.every(key => Object.hasOwn(actual.fields, key) && assignable(actual.fields[key]!, fields[key]!))
+    }
+    default: return true
+  }
+}
+
+/**
  * The one type both `a` and `b` fit, for a ternary's branches and `??`: the same type, text for text and a URL,
  * optional when one of them may be nothing. Null when they don't have one.
  */

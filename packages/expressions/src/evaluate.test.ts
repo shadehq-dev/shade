@@ -118,6 +118,34 @@ describe('evaluate: every operator', () => {
     expect(fails('entry.subtitle < \'x\'')).toMatch(/^empty@/)
   })
 
+  it('refuses a date with a time that isn\'t a real one, never comparing it some other way', () => {
+    for (const operator of ['<', '<=', '>', '>=', '==', '!=']) {
+      expect(fails(`'2026-13-45T99:99Z' ${operator} '2026-01-01T00:00Z'`), operator).toBe(`type@: ${operator} compares dates with a time, and "2026-13-45T99:99Z" is not a real date and time`)
+    }
+    expect(fails('\'2026-01-01T00:00Z\' >= \'2026-02-30T10:00Z\'')).toMatch(/"2026-02-30T10:00Z" is not a real date and time/)
+    expect(fails('\'2026-01-01T24:00Z\' == \'2026-01-02T00:00Z\'')).toMatch(/^type@/)
+    expect(fails('\'2026-01-01T10:00+24:00\' == \'2026-01-02T00:00Z\'')).toMatch(/^type@/)
+    // formatDate reads them as strictly: a 30 February is not rolled over into March.
+    expect(fails('formatDate(\'2026-02-30T10:00Z\')')).toMatch(/^type@: formatDate needs a date/)
+    expect(run('formatDate(\'2028-02-29T10:00Z\', \'long\')', en)).toBe('29 February 2028')
+    expect(run('formatDate(\'0099-01-01\', \'long\')', en)).toBe('1 January 99')
+  })
+
+  it('== and != compare dates with a time by moment too, so a == b is exactly a <= b && a >= b', () => {
+    const a = '\'2026-10-18T14:30:00Z\''
+    const b = '\'2026-10-18T16:30+02:00\''
+    expect(run(`${a} == ${b}`)).toBe(true)
+    expect(run(`${a} != ${b}`)).toBe(false)
+    expect(run(`${a} <= ${b} && ${a} >= ${b}`)).toBe(true)
+    expect(run(`${a} == '2026-10-18T14:30:00.000Z'`)).toBe(true)
+    expect(run(`${a} == '2026-10-18T14:31Z'`)).toBe(false)
+    // Without an offset a time is UTC, as everywhere else.
+    expect(run(`${a} == '2026-10-18T14:30'`)).toBe(true)
+    // Days and other texts are compared character by character.
+    expect(run('\'2026-10-18\' == \'2026-10-18\'')).toBe(true)
+    expect(run('\'2026-10-18\' == \'2026-10-18T00:00Z\'')).toBe(false)
+  })
+
   it('&& || ! take on/off values only, and && and || stop early', () => {
     expect(run('entry.featured && !state.open')).toBe(true)
     expect(run('state.open || entry.featured')).toBe(true)
@@ -263,6 +291,32 @@ describe('evaluate: every function', () => {
     expect(run('abs(-3)')).toBe(3)
     expect(fails('round(2, 11)')).toMatch(/^range@/)
     expect(fails('abs(\'3\')')).toMatch(/^type@/)
+  })
+
+  it('rounds tiny and huge numbers, written with an exponent, as any other', () => {
+    expect(run('round(0.0000001)')).toBe(0)
+    expect(run('round(0.00000015, 7)')).toBe(0.0000002)
+    expect(run('round(1.5e-7, 2)')).toBe(0)
+    expect(run('round(1e21)')).toBe(1e21)
+    expect(run('round(1.5e21, 3)')).toBe(1.5e21)
+    expect(run('round(-0.0000001)')).toBe(0)
+    expect(run('round(123456789.987654, 4)')).toBe(123456789.9877)
+  })
+
+  it('takes the min and max of a list longer than a call may have arguments', () => {
+    const many = Array.from({ length: 300_000 }, (_, index) => (index * 7919) % 300_001)
+    expect(fails('min(x)', nl, { x: many })).toEqual({ value: 0 })
+    expect(fails('max(x)', nl, { x: many })).toEqual({ value: many.reduce((a, b) => Math.max(a, b)) })
+    expect(fails('min(x)', nl, { x: [...many, 'one'] })).toMatch(/^type@: min's number 300001 must be a number/)
+  })
+
+  it('checks a call\'s number of arguments again when it runs', () => {
+    expect(() => nl.call('formatNumber', 1, 2, 3)).toThrow(expect.objectContaining({ code: 'arguments', message: 'formatNumber(number, decimals?) takes 1 to 2 arguments, not 3' }))
+    expect(() => nl.call('upper')).toThrow(expect.objectContaining({ code: 'arguments' }))
+    expect(() => nl.call('min', 5)).toThrow(expect.objectContaining({ code: 'arguments', message: 'min takes 2 to 8 numbers or one list of numbers' }))
+    expect(() => nl.call('min', 1, 2, 3, 4, 5, 6, 7, 8, 9)).toThrow(expect.objectContaining({ code: 'arguments' }))
+    expect(fails('formatNumber(1, 2, 3)')).toMatch(/^arguments@: formatNumber\(number, decimals\?\) takes 1 to 2 arguments, not 3/)
+    expect(nl.call('min', 5, 3)).toBe(3)
   })
 
   it('refuses a function that isn\'t approved, whatever the runtime is asked', () => {

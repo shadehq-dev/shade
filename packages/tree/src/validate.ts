@@ -1,12 +1,13 @@
+import { expressionParts } from '@shadecms/expressions'
 import type { ComponentInterface, ComponentProperty } from './components'
-import type { Action, EventHandler, RouteMethod } from './events'
-import { RESERVED_NAMES, type Expression, type ExpressionChecker, type Scope, type ScopeRoot, type ScopeState } from './expression'
+import { LOAD_ACTIONS, type Action, type EventHandler, type EventName, type RouteMethod } from './events'
+import { RESERVED_NAMES, stateType, type Expression, type ExpressionChecker, type ExpressionPlace, type Scope, type ScopeRoot, type ScopeState } from './expression'
 import { attributeSpec, BINDABLE_ATTRIBUTES, isDomPropertyName, isEventAttribute, isVoid, tagSpec, type AttributeSpec } from './html'
-import { inputProblem, DEFAULT_MAX_DEPTH, DEFAULT_MAX_NODES } from './limits'
+import { inputProblem, DEFAULT_MAX_DEPTH, DEFAULT_MAX_EXPRESSION_PARTS, DEFAULT_MAX_NODES } from './limits'
 import { ClassId, LanguageCode, Name, type NodeId } from './names'
 import { placeInside, placementProblem, TOP, type Place, type TreeRules } from './nesting'
 import { childLists, NodeTree, SCHEMA_VERSION, type ElementNode, type ListName, type NodeType, type StateDeclaration, type TreeNode } from './nodes'
-import { SITE_ONLY, urlProblem } from './urls'
+import { LINK_SCHEMES, SITE_ONLY, urlProblem } from './urls'
 import { ImageLiteral, LinkLiteral, SourceLiteral, type JsonValue, type Translated, type Value, type ValueType } from './values'
 
 /** What kind of problem an issue is, for the editor to translate and group. Its `message` says it in English. */
@@ -103,18 +104,20 @@ const ID_TOKEN = /^[A-Za-z][\w-]{0,63}$/
  *      state, state values fit their type;
  *    - embeds only with the permission (`embeds`);
  *    - locks only on fields the node has;
- *    - bindings: only where a binding may stand, each passed to `expressions` with the type expected there and the
- *      scope (`expression.ts`), so a binding can't read `visitor` outside a server island or `state` outside a client
- *      one;
+ *    - bindings: only where a binding may stand, each passed to `expressions` with the type expected there, the
+ *      scope (`expression.ts`) and, for a URL, its schemes, so a binding can't read `visitor` outside a server island
+ *      or `state` outside a client one, nor give a known `javascript:` URL; at most `maxExpressionParts` parts in all;
  *    - events (events.ts): only inside client islands and on elements that answer them (`placementProblem`), each
- *      event once, actions on the island's declared state (a toggle on on/off state, a value of the state's type),
- *      forms the island holds, visitor routes (`visitorRoutes`) and interactions (`interactions`) that exist.
+ *      event once, actions on the island's declared state (a toggle on on/off state, a value of exactly the state's
+ *      type), a `navigate` target that is never nothing, forms the island holds, visitor routes (`visitorRoutes`) and
+ *      interactions (`interactions`) that exist; on `load`, which no visitor starts, only `LOAD_ACTIONS`.
  *
  * Issue messages name what is wrong in plain English, because editors and the AI both read them.
  */
 export function validateTree(input: unknown, options: ValidateTreeOptions = {}): ValidateTreeResult {
   const maxNodes = options.maxNodes ?? DEFAULT_MAX_NODES
   const maxDepth = options.maxDepth ?? DEFAULT_MAX_DEPTH
+  const maxParts = options.maxExpressionParts ?? DEFAULT_MAX_EXPRESSION_PARTS
 
   // 1. Size.
   const raw = inputProblem(input, options)
@@ -153,12 +156,23 @@ export function validateTree(input: unknown, options: ValidateTreeOptions = {}):
     if (!Object.hasOwn(text, options.languages.default)) report('language', path, nodeId, `Text in the default language (${options.languages.default}) is required`)
   }
 
-  const checkExpression = (expression: Expression, expected: ValueType, scope: Scope, path: string, nodeId: string) => {
+  /** Expression parts checked so far, against `maxParts`. */
+  let parts = 0
+  let overBudget = false
+
+  const checkExpression = (expression: Expression, expected: ValueType, scope: Scope, path: string, nodeId: string, place: Omit<ExpressionPlace, 'expected' | 'scope'> = {}) => {
     if (!options.expressions) {
       report('binding-unchecked', path, nodeId, 'Bindings cannot be saved without the expression checker')
       return
     }
-    const problems = options.expressions(expression, { expected, scope })
+    // The budget: past it, the tree is refused once and no more expressions are checked.
+    parts += expressionParts(expression).length
+    if (parts > maxParts) {
+      if (!overBudget) report('too-large', path, nodeId, `A tree's expressions may have at most ${maxParts} parts together`)
+      overBudget = true
+      return
+    }
+    const problems = options.expressions(expression, { expected, scope, ...place })
     if (!problems) return
     for (const problem of typeof problems === 'string' ? [{ message: problems }] : 'message' in problems ? [problems] : problems) {
       report('expression', problem.at ? `${path}.${problem.at}` : path, nodeId, problem.message)
@@ -183,7 +197,7 @@ export function validateTree(input: unknown, options: ValidateTreeOptions = {}):
     }
     if (value.kind === 'binding') {
       if (!BINDABLE_ATTRIBUTES.has(spec.kind)) report('binding-not-allowed', path, nodeId, `${name} cannot be bound; choose its value`)
-      else checkExpression(value.expression, ATTRIBUTE_TYPES[spec.kind as keyof typeof ATTRIBUTE_TYPES], scope, `${path}.expression`, nodeId)
+      else checkExpression(value.expression, ATTRIBUTE_TYPES[spec.kind as keyof typeof ATTRIBUTE_TYPES], scope, `${path}.expression`, nodeId, spec.kind === 'url' ? { schemes: spec.schemes } : {})
       return
     }
     const problem = attributeProblem(spec, value.value)
@@ -233,17 +247,23 @@ export function validateTree(input: unknown, options: ValidateTreeOptions = {}):
   }
 
   /**
-   * One action of an event, inside the client island `island` (placement is `placementProblem`'s). Its expressions
-   * may read `event`, the element it runs for, besides the island's scope.
+   * One action of an event `on`, inside the client island `island` (placement is `placementProblem`'s). Its
+   * expressions may read `event`, the element it runs for, besides the island's scope.
    */
-  const checkAction = (action: Action, island: IslandContext, outer: Scope, path: string, nodeId: string) => {
+  const checkAction = (action: Action, on: EventName, island: IslandContext, outer: Scope, path: string, nodeId: string) => {
     const scope: Scope = { ...outer, roots: [...outer.roots, 'event'] }
     const state = (name: string) => scope.state.find(declared => declared.name === name)
+    // `load` runs without the visitor doing anything: it may change the island, never leave the page, send a form
+    // or change something on the server in the visitor's name.
+    if (on === 'load' && !LOAD_ACTIONS.has(action.action === 'callRoute' ? `callRoute ${action.method}` : action.action)) {
+      const what = action.action === 'callRoute' ? `a ${action.method} route call` : action.action
+      report('action', path, nodeId, `${what} can't run on load: no visitor started it (on load: set or toggle state, play an interaction, or GET a route)`)
+    }
     switch (action.action) {
       case 'setState': {
         const declared = state(action.state)
         if (!declared) report('action', `${path}.state`, nodeId, `The island has no state ${action.state}`)
-        else checkExpression(action.value, STATE_TYPES[declared.type], scope, `${path}.value`, nodeId)
+        else checkExpression(action.value, STATE_TYPES[declared.type], scope, `${path}.value`, nodeId, { type: stateType(declared) })
         break
       }
       case 'toggleState': {
@@ -253,7 +273,7 @@ export function validateTree(input: unknown, options: ValidateTreeOptions = {}):
         break
       }
       case 'navigate':
-        if (action.to.kind === 'binding') checkExpression(action.to.expression, 'url', scope, `${path}.to.expression`, nodeId)
+        if (action.to.kind === 'binding') checkExpression(action.to.expression, 'url', scope, `${path}.to.expression`, nodeId, { required: true, schemes: LINK_SCHEMES })
         break
       case 'submitForm':
         if (!island.forms.has(action.form)) report('action', `${path}.form`, nodeId, `The island has no form with the id ${action.form}`)
@@ -277,7 +297,7 @@ export function validateTree(input: unknown, options: ValidateTreeOptions = {}):
       if (handlers.findIndex(other => other.on === handler.on && other.key === handler.key) !== index) {
         report('event', `${path}.${index}`, nodeId, `The ${handler.on}${handler.key ? ` (${handler.key})` : ''} event is listed twice; put its actions in one list`)
       }
-      handler.actions.forEach((action, at) => checkAction(action, island, scope, `${path}.${index}.actions.${at}`, nodeId))
+      handler.actions.forEach((action, at) => checkAction(action, handler.on, island, scope, `${path}.${index}.actions.${at}`, nodeId))
     })
   }
 
@@ -349,7 +369,8 @@ export function validateTree(input: unknown, options: ValidateTreeOptions = {}):
           const taken = takenNames(scope)
           if (taken.has(node.item)) report('name', `${path}.item`, node.id, `The name ${node.item} is already in use here; choose another for the items`)
           if (node.index !== undefined && (taken.has(node.index) || node.index === node.item)) report('name', `${path}.index`, node.id, `The name ${node.index} is already in use here; choose another for the position`)
-          inner = { ...scope, items: [...scope.items, { name: node.item, index: node.index, nodeId: node.id, from: node.source }] }
+          // The Each's own scope goes with its item, so the checker types the item once, where the Each stands.
+          inner = { ...scope, items: [...scope.items, { name: node.item, index: node.index, nodeId: node.id, from: node.source, scope }] }
           checkExpression(node.key, 'key', inner, `${path}.key`, node.id)
           break
         }

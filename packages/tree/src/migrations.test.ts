@@ -111,6 +111,22 @@ describe('the migration from version 1 to 2 (decision 0061)', () => {
     const constructor = { version: 1, nodes: [{ id: 't', type: 'text', value: { kind: 'binding', expression: { expr: 'entry.constructor' } } }] }
     expect(migrateTree(constructor)).toMatchObject({ ok: false, issues: [{ code: 'version', message: expect.stringMatching(/reserved/) }] })
   })
+
+  it('refuses a version 1 expression that isn\'t exactly { expr: text }, saying which key or shape is wrong', () => {
+    const text = (expression: unknown) => ({ version: 1, nodes: [{ id: 't', type: 'text', value: { kind: 'binding', expression } }] })
+    expect(migrateTree(text({ expr: 'entry.title', extra: 1 }))).toEqual({ ok: false, issues: [{ code: 'version', path: 'nodes.0.value.expression.extra', message: 'Migrating from version 1: A version 1 expression holds only expr, not extra' }] })
+    expect(migrateTree(text({ expr: 42 }))).toEqual({ ok: false, issues: [{ code: 'version', path: 'nodes.0.value.expression.expr', message: 'Migrating from version 1: A version 1 expression\'s expr is the formula\'s text, not number' }] })
+    expect(migrateTree(text({}))).toMatchObject({ ok: false, issues: [{ path: 'nodes.0.value.expression.expr', message: expect.stringMatching(/not undefined/) }] })
+    expect(migrateTree(text('entry.title'))).toMatchObject({ ok: false, issues: [{ path: 'nodes.0.value.expression', message: expect.stringMatching(/is \{ expr: '<formula>' \}, not string/) }] })
+    expect(migrateTree(text(['entry.title']))).toMatchObject({ ok: false, issues: [{ message: expect.stringMatching(/not a list/) }] })
+    // Already an AST: version 1 never wrote one, so it isn't guessed to be one.
+    expect(migrateTree(text({ type: 'path', root: 'entry', keys: ['title'] }))).toMatchObject({ ok: false, issues: [{ path: 'nodes.0.value.expression.type' }] })
+    const each = (key: unknown) => ({ version: 1, nodes: [{ id: 'e', type: 'each', source: { kind: 'binding', expression: { expr: 'entry.items' } }, item: 'item', key, children: [] }] })
+    expect(migrateTree(each({ expr: 'item.id', other: true }))).toMatchObject({ ok: false, issues: [{ path: 'nodes.0.key.other' }] })
+    expect(migrateTree(each({ expr: 'item.id' }))).toMatchObject({ ok: true })
+    // A literal never holds an expression, so its insides are left as they are.
+    expect(migrateTree({ version: 1, nodes: [{ id: 't', type: 'text', value: { kind: 'literal', value: { en: 'x' } } }] })).toMatchObject({ ok: true })
+  })
 })
 
 describe('migrateTree', () => {

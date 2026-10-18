@@ -44,8 +44,12 @@ const isRecord = (value: unknown): value is Record<string, unknown> => !!value &
  * literal that happens to look like a placeholder stays as it is.
  */
 export function expressionsToAst(stored: Record<string, unknown>): Record<string, unknown> {
+  // Version 1 stored exactly `{ expr: '<formula>' }` here; anything else is not something it wrote, and is not guessed at.
   const expression = (value: unknown, path: string): unknown => {
-    if (!isRecord(value) || Object.keys(value).length !== 1 || typeof value.expr !== 'string') return value
+    if (!isRecord(value)) throw new MigrationError(path, 'A version 1 expression is { expr: \'<formula>\' }, not ' + (Array.isArray(value) ? 'a list' : value === null ? 'null' : typeof value))
+    const extra = Object.keys(value).find(key => key !== 'expr')
+    if (extra !== undefined) throw new MigrationError(`${path}.${extra}`, `A version 1 expression holds only expr, not ${extra.slice(0, 40)}`)
+    if (typeof value.expr !== 'string') throw new MigrationError(`${path}.expr`, `A version 1 expression's expr is the formula's text, not ${Array.isArray(value.expr) ? 'a list' : value.expr === null ? 'null' : typeof value.expr}`)
     const parsed = parseFormula(value.expr)
     if (!parsed.ok) throw new MigrationError(path, `The expression "${value.expr.slice(0, 80)}" can't be read: ${parsed.problem.message}`)
     return parsed.expression

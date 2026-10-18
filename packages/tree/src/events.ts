@@ -21,7 +21,11 @@ import { valueOf, type Value } from './values'
  * Actions run one after the other; one that fails (a route that answers an error, a URL refused when it is known)
  * stops the rest and is reported, never skipped silently. `validateTree` checks that events stand only inside client
  * islands, on elements that can have them, and that actions name state the island declares, forms it holds, visitor
- * routes and interactions that exist.
+ * routes and interactions that exist. `load` runs without a visitor's gesture, so it only takes `LOAD_ACTIONS`.
+ *
+ * A `navigate` target is a URL through the link allow-list: a literal when the tree is saved, a binding's known texts
+ * then too (`knownUrlProblem`), and whatever it gives when it runs (the islands' runtime calls the expressions'
+ * runtime `url` with `LINK_SCHEMES` before it goes anywhere).
  */
 
 /** The events an element may answer. */
@@ -40,6 +44,13 @@ export const EVENT_TAGS: Readonly<Record<Exclude<EventName, 'load'>, readonly st
   input: ['input', 'textarea'],
   keydown: ['input', 'textarea', 'select', 'button', 'a', 'summary']
 }
+
+/**
+ * What `load` may run: actions that only change the island or read. Never `navigate` (a redirect no one asked for),
+ * `submitForm` or a route call that changes something (`POST`, `PUT`, `PATCH`, `DELETE`: a request made in the
+ * visitor's name, with their session, that they didn't start). A route call is named with its method.
+ */
+export const LOAD_ACTIONS: ReadonlySet<string> = new Set(['setState', 'toggleState', 'playInteraction', 'callRoute GET'])
 
 /** The keys a `keydown` may be narrowed to. */
 export const EVENT_KEYS = ['Enter', 'Escape', ' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'Tab'] as const

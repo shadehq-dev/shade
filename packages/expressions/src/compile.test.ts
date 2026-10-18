@@ -127,6 +127,36 @@ describe('compileTemplate', () => {
     expect(() => compileTemplate(expression, 'svelte', { kind: 'attribute', name: 'title" onload="x' })).toThrow(/can't be bound/)
   })
 
+  it('wraps a URL attribute in the runtime\'s url with its schemes, since escaping doesn\'t make a URL safe', () => {
+    const script = parse('\'javascript:alert(1)\'')
+    const code = compileExpression(script)
+    expect(compileTemplate(script, 'vue', { kind: 'attribute', name: 'href' })).toBe(`:href="fx_.url(${code}, ['http', 'https', 'mailto', 'tel'])"`)
+    expect(compileTemplate(script, 'jsx', { kind: 'attribute', name: 'src' })).toBe(`src={fx_.url(${code}, ['https'])}`)
+    expect(compileTemplate(script, 'svelte', { kind: 'attribute', name: 'cite' })).toBe(`cite={fx_.url(${code}, ['http', 'https'])}`)
+    expect(compileTemplate(script, 'svelte', { kind: 'attribute', name: 'poster', schemes: [] })).toBe(`poster={fx_.url(${code}, [])}`)
+    expect(compileTemplate(script, 'jsx', { kind: 'attribute', name: 'href' }, { runtime: 'shadeFx' })).toBe(`href={shadeFx.url(${compileExpression(script, { runtime: 'shadeFx' })}, ['http', 'https', 'mailto', 'tel'])}`)
+    for (const name of ['action', 'poster', 'data', 'ping', 'background', 'formtarget']) {
+      const place = compileTemplate(script, 'jsx', { kind: 'attribute', name })
+      expect(place.includes('fx_.url('), name).toBe(name !== 'formtarget')
+    }
+    // Run in the browser, the wrapped code refuses the script link and lets a good one through.
+    const inner = (template: string) => template.slice('href={'.length, -1)
+    expect(() => runCompiled(inner(compileTemplate(script, 'jsx', { kind: 'attribute', name: 'href' })))).toThrow(expect.objectContaining({ code: 'url' }))
+    const fromState = inner(compileTemplate(parse('state.query'), 'jsx', { kind: 'attribute', name: 'href' }))
+    expect(() => runCompiled(fromState, { state: { query: ' JavaScript:alert(1)' } })).toThrow(expect.objectContaining({ code: 'url' }))
+    expect(runCompiled(fromState, { state: { query: '/search?q=x' } })).toBe('/search?q=x')
+    expect(runCompiled(fromState, { state: { query: null } })).toBeNull()
+  })
+
+  it('refuses attributes no expression sets, and schemes no allow-list holds', () => {
+    for (const name of ['style', 'srcdoc', 'formaction', 'srcset', 'imagesrcset', 'http-equiv', 'onload', 'ONCLICK', 'xlink:href', 'formAction']) {
+      expect(() => compileTemplate(expression, 'vue', { kind: 'attribute', name }), name).toThrow(/can't be bound/)
+    }
+    for (const schemes of [['javascript'], ['data'], ['https', 'vbscript'], ['HTTPS'], ['https\'])+alert(1)//']]) {
+      expect(() => compileTemplate(expression, 'vue', { kind: 'attribute', name: 'href', schemes }), schemes.join()).toThrow(ExpressionError)
+    }
+  })
+
   it('keeps a Vue attribute closed whatever the text holds', () => {
     const vue = compileTemplate(parse('\'" onmouseover="alert(1)\''), 'vue', { kind: 'attribute', name: 'title' })
     expect(vue.match(/"/g)).toHaveLength(2)

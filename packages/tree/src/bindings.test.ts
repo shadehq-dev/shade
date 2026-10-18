@@ -1,7 +1,8 @@
-import { t, type ExpressionType } from '@shadecms/expressions'
+import { binary, conditional, lit as literal, path, t, type Expression, type ExpressionType } from '@shadecms/expressions'
 import { describe, expect, it } from 'vitest'
 import type { ComponentLookup } from './components'
-import { createExpressionChecker, EXPECTED, propertyTypes, RESERVED_NAMES, type TypeEnvironment } from './expression'
+import { createExpressionChecker, EXPECTED, propertyTypes, RESERVED_NAMES, type Scope, type TypeEnvironment } from './expression'
+import { DEFAULT_MAX_DEPTH, DEFAULT_MAX_EXPRESSION_PARTS, DEFAULT_MAX_NODES } from './limits'
 import type { TreeNode } from './nodes'
 import { bound, el, ex, lit, text, tree } from './test-helpers'
 import { validateTree, type ValidateTreeOptions } from './validate'
@@ -153,5 +154,88 @@ describe('components and bindings', () => {
     const card = (props: Record<string, ReturnType<typeof bound>>): TreeNode => ({ id: 'card', type: 'component', component: 'card', props })
     expect(issues([card({ title: bound('entry.title'), wide: bound('entry.featured') })], { components: lookup })).toEqual([])
     expect(issues([card({ wide: bound('entry.title') })], { components: lookup })).toMatchObject([{ path: 'nodes.0.props.wide.expression', message: 'On/off (true or false) is needed here, not text' }])
+  })
+})
+
+describe('createExpressionChecker: known URLs', () => {
+  it('refuses a bound URL whose text is known when saved and is off the attribute\'s allow-list', () => {
+    const link = (formula: string) => issues([el('a', { href: bound(formula) }, [text('x')])])
+    expect(link('\'javascript:alert(1)\'')).toEqual([{ path: 'nodes.0.attributes.href.expression', message: expect.stringMatching(/javascript: are not allowed/) }])
+    expect(link('entry.featured ? \'/a\' : \'data:text/html,x\'')).toMatchObject([{ path: 'nodes.0.attributes.href.expression.else' }])
+    expect(link('entry.subtitle ?? \'vbscript:x\'')).toMatchObject([{ path: 'nodes.0.attributes.href.expression.right' }])
+    expect(link('\'javascript:\' + entry.title')).toMatchObject([{ path: 'nodes.0.attributes.href.expression.left' }])
+    expect(link('\'java\' + \'script:alert(1)\'')).toMatchObject([{ path: 'nodes.0.attributes.href.expression', message: expect.stringMatching(/javascript: are not allowed/) }])
+    expect(link('\'java\\tscript:x\'')).toMatchObject([{ message: expect.stringMatching(/spaces, control characters or backslashes/) }])
+    expect(link('\'//evil.example\'')).toMatchObject([{ message: expect.stringMatching(/must start with a scheme/) }])
+    // What depends on data is checked when it runs (the runtime's url).
+    expect(link('entry.subtitle ?? \'/\'')).toEqual([])
+    expect(link('\'mailto:\' + entry.title')).toEqual([])
+    expect(link('\'https://example.com/\' + entry.title')).toEqual([])
+  })
+
+  it('uses each attribute\'s own schemes, and links\' for a link property', () => {
+    expect(issues([el('video', { controls: lit(true), poster: bound('\'http://example.com/a.jpg\'') })])).toMatchObject([{ path: 'nodes.0.attributes.poster.expression', message: expect.stringMatching(/http: are not allowed/) }])
+    expect(issues([el('video', { controls: lit(true), poster: bound('\'https://example.com/a.jpg\'') })])).toEqual([])
+    expect(issues([el('blockquote', { cite: bound('\'mailto:a@example.com\'') })])).toMatchObject([{ message: expect.stringMatching(/mailto: are not allowed/) }])
+    const lookup: ComponentLookup = name => name === 'card' ? { props: { link: { type: 'link' } }, slots: {} } : undefined
+    const card: TreeNode = { id: 'card', type: 'component', component: 'card', props: { link: bound('\'javascript:alert(1)\'') } }
+    expect(issues([card], { components: lookup })).toMatchObject([{ path: 'nodes.0.props.link.expression', message: expect.stringMatching(/javascript: are not allowed/) }])
+  })
+})
+
+describe('validateTree: the work of checking expressions', () => {
+  /** A balanced ternary over `entry.count > n` tests, `levels` deep, giving the entry's products. */
+  const products = (levels: number): Expression => levels === 0
+    ? path('entry', 'products')
+    : conditional(binary('>', path('entry', 'count'), literal(levels)), products(levels - 1), products(levels - 1))
+
+  /** `depth` nested loops, each over `over`, holding `texts` bindings of the innermost item at the bottom. */
+  function nestedLoops(depth: number, over: Expression, texts: number): TreeNode {
+    // Paragraphs of at most 1,000 texts, the most one list holds.
+    let inner: TreeNode[] = Array.from({ length: Math.ceil(texts / 1000) }, (_, p) => el('p', {}, Array.from({ length: Math.min(1000, texts - p * 1000) }, (_, index) => text(bound(`item${depth - 1}.name`), `t${p}-${index}`)), `p${p}`))
+    for (let level = depth - 1; level >= 0; level--) {
+      inner = [{ id: `each${level}`, type: 'each', source: { kind: 'binding', expression: over }, item: `item${level}`, key: ex(`item${level}.id`), children: inner }]
+    }
+    return inner[0]!
+  }
+
+  it('types each loop\'s item once: a tree at the node and depth limits, loops nested in loops, is checked in time', () => {
+    const over = products(5)
+    const depth = 55
+    const page = tree(nestedLoops(depth, over, DEFAULT_MAX_NODES - depth - 5))
+    expect(depth + 2).toBeLessThanOrEqual(DEFAULT_MAX_DEPTH)
+    const started = performance.now()
+    const result = validateTree(page, options())
+    const took = performance.now() - started
+    expect(result.ok ? [] : result.issues.slice(0, 3)).toEqual([])
+    // Typed again for every binding under it, the loops' expressions took 29 seconds here; typed once, well under one.
+    expect(took).toBeLessThan(3000)
+  })
+
+  it('types a loop\'s item in the scope where its Each stands, and once per loop', () => {
+    let calls = 0
+    const checker = createExpressionChecker(environment)
+    const counting: typeof checker = (expression, place) => {
+      calls++
+      return checker(expression, place)
+    }
+    const page = tree(nestedLoops(3, path('entry', 'products'), 50))
+    expect(validateTree(page, options({ expressions: counting }))).toMatchObject({ ok: true })
+    // Three sources, three keys and fifty texts: each checked once by validateTree.
+    expect(calls).toBe(56)
+    // A loop over state outside any client island has no item, though a binding reading it stands inside one.
+    const outside: Scope = { roots: ['entry', 'site'], items: [], state: [] }
+    const overState = { name: 'item', nodeId: 'e', from: { kind: 'binding' as const, expression: path('state', 'tags') }, scope: outside }
+    const inside: Scope = { roots: ['entry', 'site', 'state'], items: [overState], state: [{ name: 'tags', type: 'list' }] }
+    expect(checker(path('item'), { expected: 'text', scope: inside })).toMatchObject([{ message: expect.stringMatching(/has a problem of its own/) }])
+  })
+
+  it('refuses a tree whose expressions together pass the budget, once, and checks no more of them', () => {
+    const many = tree(el('div', {}, Array.from({ length: 30 }, (_, index) => el('p', {}, [text(bound('upper(entry.title) + lower(site.name)'))], `p${index}`))))
+    expect(validateTree(many, options())).toMatchObject({ ok: true })
+    const result = validateTree(many, options({ maxExpressionParts: 50 }))
+    expect(result).toMatchObject({ ok: false, issues: [{ code: 'too-large', message: 'A tree\'s expressions may have at most 50 parts together' }] })
+    expect(result.ok ? 0 : result.issues.length).toBe(1)
+    expect(DEFAULT_MAX_EXPRESSION_PARTS).toBe(50_000)
   })
 })

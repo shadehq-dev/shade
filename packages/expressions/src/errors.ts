@@ -33,4 +33,5 @@ export type ExpressionErrorCode
     | 'range' // a number out of range, a division by zero, a result too long
     | 'translation' // a translation key the site doesn't have
     | 'context' // a locale or time zone that doesn't exist
+    | 'url' // a URL refused by the scheme allow-list (the runtime's `url`)
     | 'compile' // a name compiled code can't use

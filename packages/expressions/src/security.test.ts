@@ -1,9 +1,9 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { readExpression } from './ast'
+import { expressionParts, readExpression, type Expression } from './ast'
 import { checkExpression } from './check'
-import { compileExpression } from './compile'
+import { compileExpression, compileTemplate } from './compile'
 import { ExpressionError } from './errors'
 import { evaluate } from './evaluate'
 import { parseFormula, printFormula } from './formula'
@@ -120,10 +120,40 @@ describe('a fuzz run', () => {
     checkExpression(expression, scope)
     const value = guard(() => evaluate(expression, values(), runtime))
     if (value !== undefined) expect(isPlain(value), JSON.stringify(expression)).toBe(true)
+    // Whatever it gives, where a URL goes it is a URL on the allow-list or refused.
+    const url = guard(() => runtime.url(value))
+    if (typeof url === 'string') expect(url).toMatch(/^(https?:\/\/[^/?#\s]|mailto:|tel:|\/(?![/\\])|#|\?|\.\.?\/)/i)
+    guard(() => compileTemplate(expression, 'vue', { kind: 'attribute', name: 'href' }))
     const code = guard(() => compileExpression(expression))
-    if (typeof code === 'string') expect(code).not.toMatch(/["`{}<>\n\r\u2028\u2029]/)
+    if (typeof code === 'string') {
+      expect(code).not.toMatch(/["`{}<>\n\r\u2028\u2029]/)
+      // The compiled code, run as a template runs it, under the same traps: it reaches neither eval, Function nor a
+      // prototype, and means what the interpreter means.
+      const data = values()
+      const compiled = outcome(() => runCompiled(code, expression as Expression, data))
+      const interpreted = outcome(() => evaluate(expression, data, runtime))
+      expect(compiled, code).toEqual(interpreted)
+      compiledCount++
+    }
     if (readExpression(expression).ok) printFormula(expression as never)
   }
+
+  /** The compiled code as a template runs it: one expression with the runtime and every root it reads in scope. */
+  const runCompiled = (code: string, expression: Expression, scope: Record<string, unknown>) => {
+    const roots = new Set([...Object.keys(scope), ...expressionParts(expression).flatMap(({ node }) => node.type === 'path' ? [node.root] : [])])
+    // Built with the real Function before it runs: only running it happens under the traps.
+    const fn = new original.Function('fx_', ...roots, `return (${code})`) as (...args: unknown[]) => unknown
+    return fn(runtime, ...[...roots].map(root => scope[root]))
+  }
+  const outcome = (run: () => unknown) => {
+    try {
+      return { value: run() }
+    } catch (error) {
+      if (error instanceof ExpressionError) return { error: error.code, message: error.message }
+      throw error
+    }
+  }
+  let compiledCount = 0
 
   it('never reaches eval, the Function constructor or a prototype, from random formulas', () => {
     const random = seeded(61)
@@ -144,6 +174,7 @@ describe('a fuzz run', () => {
       }
     }
     expect(parsedCount).toBeGreaterThan(1000)
+    expect(compiledCount).toBeGreaterThan(500)
     expect(calls).toEqual([])
     expect(read.filter(key => FORBIDDEN_NAMES.has(key))).toEqual([])
     expect(prototypes()).toEqual(before)

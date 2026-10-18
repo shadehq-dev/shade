@@ -13,10 +13,13 @@ import { validateTree, type IssueCode, type ValidateTreeOptions } from './valida
  * island's state, its forms, visitor routes and interactions that exist. Each check is proven to refuse here.
  */
 
-const expressions = createExpressionChecker({ entry: t.object({ title: t.text, slug: t.text, count: t.number }) })
+const expressions = createExpressionChecker({
+  entry: t.object({ title: t.text, slug: t.text, count: t.number, subtitle: t.optional(t.text), website: t.url, numbers: t.list(t.number), items: t.list(t.object({ id: t.number })) }),
+  sources: () => t.object({ id: t.number })
+})
 const options: ValidateTreeOptions = {
   expressions,
-  visitorRoutes: (plugin, method, route) => plugin === 'wishlist' && method === 'POST' && route === '/items',
+  visitorRoutes: (plugin, method, route) => plugin === 'wishlist' && (method === 'POST' || method === 'GET') && route === '/items',
   interactions: id => id === 'reveal'
 }
 
@@ -107,6 +110,24 @@ describe('actions', () => {
     expect(codes([client([button(on('click', { action: 'setState', state: 'open', value: ex('visitor.loggedIn') }))])])).toEqual(['expression'])
   })
 
+  it('setState keeps exactly the state\'s type: never nothing, a list\'s items of its type, never a data source', () => {
+    const set = (state: string, formula: string) => issues([client([button(on('click', { action: 'setState', state, value: ex(formula) }))], { ...STATE, numbers: { type: 'list', items: 'number', initial: lit([1]) } })])
+    // Nothing, where every other expression reads the state as text that is there.
+    expect(set('query', 'null')).toMatchObject([{ code: 'expression', message: expect.stringMatching(/Text or a URL is needed here, not nothing/) }])
+    expect(set('query', 'entry.subtitle')).toMatchObject([{ code: 'expression', message: expect.stringMatching(/may be nothing/) }])
+    expect(set('query', 'entry.subtitle ?? \'\'')).toEqual([])
+    expect(set('query', 'entry.website')).toEqual([])
+    // A list of records, or of text, where a list of numbers is kept.
+    expect(set('numbers', 'entry.items')).toMatchObject([{ code: 'expression', path: 'nodes.0.children.0.events.0.actions.0.value', message: 'A list of numbers is kept here, not a list of records' }])
+    expect(set('numbers', 'state.tags')).toMatchObject([{ code: 'expression', message: 'A list of numbers is kept here, not a list of text' }])
+    expect(set('numbers', 'entry.numbers')).toEqual([])
+    expect(set('numbers', 'slice(state.numbers, 1)')).toEqual([])
+    expect(set('tags', 'entry.numbers')).toMatchObject([{ code: 'expression' }])
+    // A data source is fetched by the renderer, never kept in state.
+    const withSource = createExpressionChecker({ entry: t.object({ feed: t.source(t.number) }) })
+    expect(codes([client([button(on('click', { action: 'setState', state: 'numbers', value: ex('entry.feed') }))], { numbers: { type: 'list', items: 'number', initial: lit([1]) } })], { expressions: withSource })).toEqual(['expression'])
+  })
+
   it('reads event only in actions', () => {
     expect(issues([client([el('p', {}, [text({ kind: 'binding', expression: ex('event.value') })])])])).toMatchObject([{ code: 'expression', message: 'event is only available in the actions of an event' }])
   })
@@ -124,6 +145,29 @@ describe('actions', () => {
     }
     expect(codes([client([button(on('click', { action: 'navigate', to: { kind: 'binding', expression: ex('\'/shop/\' + entry.slug') } }))])])).toEqual([])
     expect(codes([client([button(on('click', { action: 'navigate', to: { kind: 'binding', expression: ex('entry.count') } }))])])).toEqual(['expression'])
+  })
+
+  it('navigate refuses a bound target that may be nothing, and a known bound URL off the allow-list', () => {
+    const go = (formula: string) => issues([client([button(on('click', { action: 'navigate', to: { kind: 'binding', expression: ex(formula) } }))])])
+    expect(go('entry.subtitle')).toMatchObject([{ code: 'expression', message: expect.stringMatching(/may be nothing/) }])
+    expect(go('entry.website')).toEqual([])
+    expect(go('\'javascript:alert(1)\'')).toMatchObject([{ code: 'expression', path: 'nodes.0.children.0.events.0.actions.0.to.expression', message: expect.stringMatching(/javascript: are not allowed/) }])
+    expect(go('entry.count > 1 ? \'/a\' : \'JavaScript:alert(1)\'')).toMatchObject([{ path: 'nodes.0.children.0.events.0.actions.0.to.expression.else' }])
+    expect(go('\'javascript:\' + entry.slug')).toMatchObject([{ path: 'nodes.0.children.0.events.0.actions.0.to.expression.left' }])
+    expect(go('\'data:text/html,\' + entry.slug')).toMatchObject([{ code: 'expression' }])
+    expect(go('entry.subtitle ?? \'vbscript:x\'')).toMatchObject([{ code: 'expression', path: 'nodes.0.children.0.events.0.actions.0.to.expression.right' }])
+  })
+
+  it('load runs only what changes the island or reads: no redirect, form or changing route call no visitor started', () => {
+    const loading = (...actions: Action[]): ElementNode => ({ ...el('span', {}, [text('x')]), events: [on('load', ...actions)] })
+    const form = el('form', { id: 'signup' }, [el('button', { type: 'submit' }, [text('Send')])])
+    const call = (method: 'GET' | 'POST'): Action => ({ action: 'callRoute', plugin: 'wishlist', route: '/items', method })
+    expect(codes([client([loading({ action: 'setState', state: 'count', value: ex('1') }, { action: 'toggleState', state: 'open' }, { action: 'playInteraction', interaction: 'reveal' }, call('GET'))])])).toEqual([])
+    expect(issues([client([loading(call('POST'))])])).toMatchObject([{ code: 'action', path: 'nodes.0.children.0.events.0.actions.0', message: expect.stringMatching(/a POST route call can't run on load/) }])
+    expect(codes([client([loading({ action: 'navigate', to: lit('https://example.com') })])])).toEqual(['action'])
+    expect(codes([client([form, loading({ action: 'submitForm', form: 'signup' })])])).toEqual(['action'])
+    // The same actions on a click, which the visitor starts, are fine.
+    expect(codes([client([form, button(on('click', { action: 'submitForm', form: 'signup' }, { action: 'navigate', to: lit('https://example.com') }, call('POST')))])])).toEqual([])
   })
 
   it('submitForm names a form of the island by its id', () => {

@@ -1,9 +1,15 @@
 import {
+  assignable,
   checkExpression,
+  describeType,
   JS_RESERVED,
+  knownUrlProblem,
+  LINK_SCHEMES,
   readExpression,
+  required,
   t,
   type Expected,
+  type TypeKind,
   type Expression as ExpressionNode,
   type ExpressionType,
   type ObjectType
@@ -72,6 +78,12 @@ export interface ScopeItem {
    * decision 0013), or a binding whose expression gives a `list` or a `source`, which types the item.
    */
   from: Value<SourceLiteral>
+  /**
+   * The scope the Each stands in, where `from` is typed. `validateTree` sets it, so `createExpressionChecker` types
+   * each loop's item once, however many bindings inside it read it. Without it (a scope written by hand), the item
+   * is typed in the scope of the binding that reads it, outside the loops inside it.
+   */
+  scope?: Scope | undefined
 }
 
 /** One piece of a client island's state: its name and type (a list's items are text unless `items` says otherwise). */
@@ -87,15 +99,36 @@ export interface ExpressionProblem {
   at?: string
 }
 
+/** Where an expression stands, as `validateTree` tells its checker. */
+export interface ExpressionPlace {
+  /**
+   * The type of value the place needs (a condition a boolean, an `href` a url, an Each's source a list, its key a
+   * `key`, a route call's field `data`).
+   */
+  expected: ValueType
+  /** The names it may read (see `Scope`). */
+  scope: Scope
+  /**
+   * The exact type the place keeps, when it has one: a client island's state for `setState`. The value must be that
+   * type down to a list's items, and never nothing.
+   */
+  type?: ExpressionType | undefined
+  /** Whether nothing is refused here although `expected` would take it: `navigate`'s target. */
+  required?: boolean | undefined
+  /**
+   * For a URL: the schemes it may use (an attribute's allow-list; links' by default). The URL texts the expression
+   * gives that are known when it is saved are checked against them (`knownUrlProblem`); the rest when it runs.
+   */
+  schemes?: readonly string[] | undefined
+}
+
 /**
  * Checks one expression where it stands: passed to `validateTree` (`createExpressionChecker` makes one). Returns its
- * problems in plain English (shown to editors and read by the AI), or null when the expression is fine.
- * - `expected`: the type of value the place needs (a condition a boolean, an `href` a url, an Each's source a list,
- *   its key a `key`, a route call's field `data`);
- * - `scope`: the names it may read (see `Scope`).
- * Without a checker, `validateTree` refuses every binding: nothing unchecked is saved (deny by default).
+ * problems in plain English (shown to editors and read by the AI), or null when the expression is fine. See
+ * `ExpressionPlace` for what it is told. Without a checker, `validateTree` refuses every binding: nothing unchecked is
+ * saved (deny by default).
  */
-export type ExpressionChecker = (expression: Expression, context: { expected: ValueType, scope: Scope }) => string | ExpressionProblem | readonly ExpressionProblem[] | null
+export type ExpressionChecker = (expression: Expression, place: ExpressionPlace) => string | ExpressionProblem | readonly ExpressionProblem[] | null
 
 /**
  * The types of the data a tree's expressions read, for `createExpressionChecker`. Each is the caller's to know: core
@@ -153,15 +186,35 @@ export function stateType(state: Pick<ScopeState, 'type' | 'items'>): Expression
   return state.type === 'list' ? t.list(STATE_TYPES[state.items ?? 'text']) : STATE_TYPES[state.type]
 }
 
+/** A loop's item type, or why it has none. */
+type ItemType = { type: ExpressionType } | { problem: string }
+
+/** The kinds a place that keeps exactly `type` takes (text takes a URL too). */
+const kindsOf = (type: ExpressionType): Expected['kinds'] => {
+  const kind = required(type).kind as TypeKind
+  return kind === 'text' ? ['text', 'url'] : [kind]
+}
+
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+
 /**
  * The checker `validateTree` needs, on `@shadecms/expressions`' type checker: it types each root from `environment`,
  * each loop's item from what the loop goes over, an island's state from its declarations, and checks the expression
- * against what its place expects (`EXPECTED`). A root not in scope where the expression stands is refused with why.
+ * against what its place expects (`EXPECTED`, or the exact type for state), and the URL texts known when it is saved
+ * against the place's schemes (`knownUrlProblem`). A root not in scope where the expression stands is refused with
+ * why.
+ *
+ * Each loop's item is typed once, in the scope its Each stands in (`ScopeItem.scope`), and remembered for the
+ * checker's life: checking a binding costs its own size and the number of loops around it, never their expressions
+ * again, so a tree of nested loops is checked in time linear in its size.
  */
 export function createExpressionChecker(environment: TypeEnvironment = {}): ExpressionChecker {
   const translations = environment.translations ? new Set(environment.translations) : undefined
   const empty = t.object({})
-  return (expression, { expected, scope }) => {
+  const items = new WeakMap<ScopeItem, ItemType>()
+
+  /** The roots in scope, and why the others aren't. */
+  const rootsOf = (scope: Scope) => {
     const names: Record<string, ExpressionType> = Object.create(null) as Record<string, ExpressionType>
     const unavailable: Record<string, string> = Object.create(null) as Record<string, string>
     for (const root of SCOPE_ROOTS) {
@@ -173,25 +226,56 @@ export function createExpressionChecker(environment: TypeEnvironment = {}): Expr
         ? t.object(Object.fromEntries(scope.state.map(state => [state.name, stateType(state)])))
         : root === 'event' ? EVENT_TYPE : environment[root] ?? empty
     }
-    // Each loop's item, from what it goes over, checked in the scope outside it.
+    return { names, unavailable }
+  }
+
+  /** A loop's item type, from what it goes over, typed with these names. */
+  const typeItem = (item: ScopeItem, names: Record<string, ExpressionType>, unavailable: Record<string, string>): ItemType => {
+    if (item.from.kind === 'literal') {
+      const type = environment.sources?.(item.from.value)
+      return type ? { type } : { problem: `The data source ${item.from.value.source} is not known, so ${item.name} can't be read` }
+    }
+    const over = checkExpression(item.from.expression, { names, unavailable, translations }, EXPECTED.list)
+    if (over.ok) {
+      const list = over.type.kind === 'optional' ? over.type.type : over.type
+      if (list.kind === 'list' || list.kind === 'source') return { type: list.item }
+    }
+    return { problem: `What the loop of ${item.name} goes over has a problem of its own` }
+  }
+
+  /** Every name in `scope` with its type: the roots, then each loop's item and index, outermost first. */
+  const namesOf = (scope: Scope) => {
+    const { names, unavailable } = rootsOf(scope)
     for (const item of scope.items) {
-      let type: ExpressionType | undefined
-      if (item.from.kind === 'literal') {
-        type = environment.sources?.(item.from.value)
-        if (!type) unavailable[item.name] = `The data source ${item.from.value.source} is not known, so ${item.name} can't be read`
-      } else {
-        const over = checkExpression(item.from.expression, { names: { ...names }, unavailable: { ...unavailable }, translations }, EXPECTED.list)
-        if (over.ok) {
-          const list = over.type.kind === 'optional' ? over.type.type : over.type
-          type = list.kind === 'list' || list.kind === 'source' ? list.item : undefined
-        }
-        if (!type) unavailable[item.name] = `What the loop of ${item.name} goes over has a problem of its own`
-      }
-      if (type) names[item.name] = type
+      const typed = item.scope ? itemType(item, item.scope) : typeItem(item, names, unavailable)
+      if ('type' in typed) names[item.name] = typed.type
+      else unavailable[item.name] = typed.problem
       if (item.index) names[item.index] = t.number
     }
-    const result = checkExpression(expression, { names, unavailable, translations }, EXPECTED[expected])
-    return result.ok ? null : result.issues.map(issue => ({ message: issue.message, at: issue.path }))
+    return { names, unavailable }
+  }
+
+  /** A loop's item type in the scope its Each stands in, typed once. */
+  const itemType = (item: ScopeItem, outer: Scope): ItemType => {
+    let typed = items.get(item)
+    if (!typed) {
+      const { names, unavailable } = namesOf(outer)
+      typed = typeItem(item, names, unavailable)
+      items.set(item, typed)
+    }
+    return typed
+  }
+
+  return (expression, { expected, scope, type, required: needed, schemes }) => {
+    const { names, unavailable } = namesOf(scope)
+    const base = EXPECTED[expected]
+    const wanted: Expected = type ? { kinds: kindsOf(type), empty: false } : needed ? { ...base, empty: false } : base
+    const result = checkExpression(expression, { names, unavailable, translations }, wanted)
+    if (!result.ok) return result.issues.map(issue => ({ message: issue.message, at: issue.path }))
+    if (type && !assignable(result.type, type)) return { message: `${capital(describeType(type))} is kept here, not ${describeType(result.type)}` }
+    const urls = schemes ?? (expected === 'url' || expected === 'link' ? LINK_SCHEMES : undefined)
+    const url = urls ? knownUrlProblem(expression, urls) : null
+    return url ? { message: url.message, at: url.at } : null
   }
 }
 

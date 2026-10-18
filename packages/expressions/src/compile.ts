@@ -2,6 +2,7 @@ import { readExpression, type BinaryOperator, type Expression } from './ast'
 import { ExpressionError } from './errors'
 import { findFunction } from './functions'
 import { IDENTIFIER, JS_RESERVED } from './names'
+import { LINK_SCHEMES, MEDIA_SCHEMES, NEVER_SCHEMES, SCHEME_NAME, WEB_SCHEMES } from './urls'
 
 /*
  * Compiling an expression to template code, for renderers that write native templates (Astro and JSX, Vue, Svelte)
@@ -14,6 +15,11 @@ import { IDENTIFIER, JS_RESERVED } from './names'
  * `\uXXXX` for every character but letters, digits and spaces, so it never holds a quote, a brace, a `<` or a line
  * break of the data's: it can stand in a Vue attribute, a JSX expression or a Svelte tag as it is. Texts it gives are
  * escaped by the framework where they are shown (`{…}`, `{{ … }}`), never put in as HTML.
+ *
+ * Escaping does not make a URL safe: `href="javascript:…"` is escaped and still runs. So `compileTemplate` wraps every
+ * URL attribute in the runtime's `url` (`fx_.url(…, ['https'])`), which checks the scheme allow-list when the value is
+ * known, in the browser too; and it refuses the attributes no expression may set at all (`style`, `srcdoc`,
+ * `formaction`, `srcset`, `on…`).
  */
 
 export type CompileTarget = 'jsx' | 'vue' | 'svelte'
@@ -111,19 +117,67 @@ export function compileExpression(expression: unknown, options: CompileOptions =
   return code(read.expression)
 }
 
-/** What a compiled expression stands for in a template: shown text, or an attribute's value. */
-export type TemplatePlace = { kind: 'text' } | { kind: 'attribute', name: string }
+/**
+ * What a compiled expression stands for in a template: shown text, or an attribute's value. For a URL attribute,
+ * `schemes` is its allow-list (default: `URL_ATTRIBUTES`' for that name).
+ */
+export type TemplatePlace = { kind: 'text' } | { kind: 'attribute', name: string, schemes?: readonly string[] }
 
 const ATTRIBUTE = /^[a-z][a-z0-9-]{0,63}$/
 
 /**
+ * Attributes that hold a URL, with the schemes they allow unless the place says otherwise: links the links' schemes,
+ * a quotation's source the web's, everything the browser fetches or submits to https only (besides the site).
+ */
+export const URL_ATTRIBUTES: Readonly<Record<string, readonly string[]>> = {
+  href: LINK_SCHEMES,
+  cite: WEB_SCHEMES,
+  action: MEDIA_SCHEMES,
+  src: MEDIA_SCHEMES,
+  poster: MEDIA_SCHEMES,
+  data: MEDIA_SCHEMES,
+  background: MEDIA_SCHEMES,
+  longdesc: MEDIA_SCHEMES,
+  manifest: MEDIA_SCHEMES,
+  ping: MEDIA_SCHEMES,
+  codebase: MEDIA_SCHEMES,
+  classid: MEDIA_SCHEMES,
+  archive: MEDIA_SCHEMES,
+  icon: MEDIA_SCHEMES,
+  lowsrc: MEDIA_SCHEMES,
+  dynsrc: MEDIA_SCHEMES,
+  profile: MEDIA_SCHEMES,
+  usemap: MEDIA_SCHEMES,
+  itemid: MEDIA_SCHEMES,
+  itemtype: MEDIA_SCHEMES
+}
+
+/**
+ * Attributes no expression sets, whatever is in them: CSS (`style`), a document (`srcdoc`), a form's target
+ * (`formaction`), several URLs at once (`srcset`, `imagesrcset`: the renderers write them from the media library) and
+ * a page refresh (`http-equiv`). `on…` attributes are refused besides.
+ */
+export const UNBINDABLE_ATTRIBUTES: ReadonlySet<string> = new Set(['style', 'srcdoc', 'formaction', 'srcset', 'imagesrcset', 'http-equiv'])
+
+/**
  * The expression where it stands in a template of `target`, escaped by the framework: text as `{…}` (JSX, Astro,
  * Svelte) or `{{ … }}` (Vue), an attribute as `name={…}` or `:name="…"`. Never as HTML (`set:html`, `v-html`,
- * `{@html}`). Event handler attributes (`on…`) are refused: events are data on the tree, run by the islands' runtime.
+ * `{@html}`). A URL attribute (`URL_ATTRIBUTES`) is wrapped in the runtime's `url` with its schemes. Event handler
+ * attributes (`on…`) are refused: events are data on the tree, run by the islands' runtime; so are
+ * `UNBINDABLE_ATTRIBUTES`.
  */
 export function compileTemplate(expression: unknown, target: CompileTarget, place: TemplatePlace, options: CompileOptions = {}): string {
-  const code = compileExpression(expression, options)
+  let code = compileExpression(expression, options)
   if (place.kind === 'text') return target === 'vue' ? `{{ ${code} }}` : `{${code}}`
-  if (!ATTRIBUTE.test(place.name) || /^on/i.test(place.name)) throw new ExpressionError('compile', `${place.name} can't be bound`)
-  return target === 'vue' ? `:${place.name}="${code}"` : `${place.name}={${code}}`
+  const name = place.name
+  if (typeof name !== 'string' || !ATTRIBUTE.test(name) || /^on/i.test(name) || UNBINDABLE_ATTRIBUTES.has(name)) throw new ExpressionError('compile', `${String(name).slice(0, 64)} can't be bound`)
+  const schemes = place.schemes ?? (Object.hasOwn(URL_ATTRIBUTES, name) ? URL_ATTRIBUTES[name] : undefined)
+  if (schemes) {
+    if (!Array.isArray(schemes) || schemes.some(scheme => typeof scheme !== 'string' || !SCHEME_NAME.test(scheme) || NEVER_SCHEMES.has(scheme))) {
+      throw new ExpressionError('compile', `${name}'s schemes are a list of allowed schemes such as https`)
+    }
+    const fx = identifier(options.runtime ?? 'fx_', 'the runtime')
+    code = `${fx}.url(${code}, [${schemes.map(jsString).join(', ')}])`
+  }
+  return target === 'vue' ? `:${name}="${code}"` : `${name}={${code}}`
 }

@@ -12,10 +12,17 @@ export interface TreeLimits {
   maxNodes?: number
   /** The deepest a node may be (0 = top level). Default 64. */
   maxDepth?: number
+  /**
+   * The most expression parts (`@shadecms/expressions`' nodes) in all of a tree's bindings, keys and actions together.
+   * Default 50,000. Checking expressions is the costliest part of `validateTree`; this bounds it on top of the size
+   * check, so a tree within the node limits can't make a save or a read spend seconds of CPU.
+   */
+  maxExpressionParts?: number
 }
 
 export const DEFAULT_MAX_NODES = 5000
 export const DEFAULT_MAX_DEPTH = 64
+export const DEFAULT_MAX_EXPRESSION_PARTS = 50_000
 
 /** JSON levels one node level may take (node → list → node, with values and slots in between). */
 const LEVELS_PER_NODE = 4
