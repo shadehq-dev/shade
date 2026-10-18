@@ -24,12 +24,14 @@ Twelve records that describe SHADE as it is:
   pages, layout, theme, redirects, preview and forms stay in the CMS.
 - [0044](0044-installed-plugins.md): every plugin is installed, none built in; signed by a trusted key it gets full
   access, otherwise the sandbox; core never knows a plugin.
-- [0009](0009-feature-folders.md): one `@shadecms/shade` package, organised by feature, one folder per field type.
+- [0015](0015-multi-language.md): every language is part of the base: content, slugs and settings per language, with
+  fallbacks.
 - [0048](0048-layers-and-front-doors.md): core's layers and front doors, enforced by the architecture test.
 - [0033](0033-api-app.md): the API is its own Hono app, `apps/api`, laid out like Laravel, with `admin` and `public`
   roles.
-- [0039](0039-versioned-api.md): the read and visitor APIs are `/api/v1/content` and `/api/v1/visitor`, a promise,
-  described by an OpenAPI document.
+- [0060](0060-typed-node-tree.md): the new website editor's pages are a typed node tree, with
+  [0061](0061-expressions-typed-tree.md) (expressions, never code) and [0062](0062-styles-and-the-css-compiler.md) (styles,
+  compiled once).
 - [0003](0003-collections-as-tables.md): collections compile to real SQL tables, with drafts and versions.
 - [0016](0016-better-auth.md): Better Auth signs editors and visitors in; SHADE decides what they may do.
 - [0050](0050-plugin-sdk-surface.md): what the plugin SDK gives a plugin; a contract, not a sandbox.
