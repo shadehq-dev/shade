@@ -1,4 +1,4 @@
-import type { Actor, Via } from './actor'
+import { pluginActor, type Actor, type Via } from './actor'
 import type { Database } from './db'
 import type { HookRunner } from './hooks'
 import type { DeployTrigger, EmailDriver, PaymentProvider, StorageDriver } from './ports'
@@ -23,6 +23,7 @@ export interface ServiceContext {
   /**
    * The plugin whose code runs with this context (its routes, hooks, jobs, payment handlers, data sources; decision
    * 0050), set by core when it calls the plugin (`asPlugin`). Its own settings are all `getPluginSettings` gives it.
+   * Code can set it on a context of its own making, so what decides what a plugin may do asks `pluginOfContext`.
    */
   plugin?: string
   /** Delivers email instead of the configured driver (tests, local development). */
@@ -43,9 +44,56 @@ export interface ServiceContext {
 }
 
 /**
+ * The contexts core made for a plugin's code, with the plugin each was made for (decision 0055). `ctx.plugin` is
+ * only a property: a plugin's code can set it on a context of its own making (`Object.create(ctx, { plugin: … })`,
+ * `{ ...ctx, plugin: … }`). What reads the plugin to decide what code may do (`actAsPlugin`, `getPluginSettings`)
+ * asks `pluginOfContext` instead, which only knows the contexts `asPlugin` and `asPluginItself` made.
+ */
+const pluginContexts = new WeakMap<object, string>()
+
+function recorded<C extends ServiceContext>(ctx: C, plugin: string): C {
+  pluginContexts.set(ctx, plugin)
+  return ctx
+}
+
+/**
+ * The plugin core made this context for (`asPlugin`, `asPluginItself`), or null when it made none: core's own
+ * contexts, and contexts copied or made up by a plugin's code. A context derived from one core made
+ * (`Object.create(ctx, { db: { value: tx } })`, as a transaction does) is still that plugin's: the nearest context
+ * core made along the prototypes decides, never `ctx.plugin`.
+ */
+export function pluginOfContext(ctx: object): string | null {
+  for (let current: object | null = ctx; current; current = Object.getPrototypeOf(current) as object | null) {
+    const plugin = pluginContexts.get(current)
+    if (plugin !== undefined) return plugin
+  }
+  return null
+}
+
+/**
  * The context a plugin's code gets: `ctx` with `plugin` set (decision 0050). Without spreading, so lazy parts (storage,
- * deploy) stay lazy.
+ * deploy) stay lazy. Recorded as made for the plugin (`pluginOfContext`).
+ *
+ * Another plugin's own actor never carries over (decision 0055): when plugin A's job or public route writes an entry,
+ * plugin B's hook for it acts as B, with B's `uses`, and is audited as `plugin:B`. An editor's, a token's or the
+ * system's actor stays: the hook runs for whoever caused the event, with their own rights.
  */
 export function asPlugin<C extends ServiceContext>(ctx: C, plugin: string): C {
-  return Object.create(ctx, { plugin: { value: plugin, enumerable: true } }) as C
+  const foreign = ctx.actor?.role === 'plugin' && ctx.actor.plugin !== plugin
+  return recorded(Object.create(ctx, {
+    plugin: { value: plugin, enumerable: true },
+    ...(foreign ? { actor: { value: pluginActor(plugin), enumerable: true } } : {})
+  }) as C, plugin)
+}
+
+/**
+ * The context for a plugin's own work that nobody signed in started (decision 0055): `asPlugin`, acting as the
+ * plugin's own actor whatever `ctx` had, so it may do what its `uses` lists and nothing more. Its jobs, its public and
+ * visitor routes, its payment handlers (a provider's webhook) and its form submissions. Recorded like `asPlugin`'s.
+ */
+export function asPluginItself<C extends ServiceContext>(ctx: C, plugin: string): C {
+  return recorded(Object.create(ctx, {
+    plugin: { value: plugin, enumerable: true },
+    actor: { value: pluginActor(plugin), enumerable: true }
+  }) as C, plugin)
 }

@@ -23,6 +23,7 @@ import {
   MEDIA_ORPHANS_JOB,
   SCHEDULES_JOB,
   readSiteSettings,
+  settleFormDeliveries,
   type DeployTrigger,
   type EditorAuth,
   type HookRunner,
@@ -286,6 +287,8 @@ export function createRuntime(config: Config): Runtime {
       const { jobs } = await runtime.plugins()
       // Core jobs (retention, decision 0026; email retries, known issue 3.8; left-behind media files; scheduled publishing,
       // decision 0035; security alerts, decision 0054) run next to the plugins' jobs, with the same single-runner lock.
+      // Core's jobs act as the system admin; a plugin's job as the plugin's own actor, with only what its `uses`
+      // lists (`startPluginJobs`, decision 0055).
       const all = [RETENTION_JOB, EMAIL_RETRY_JOB, MEDIA_ORPHANS_JOB, SCHEDULES_JOB, alertsJob(runtime.db), ...jobs]
       stopJobs = startPluginJobs(all, name => ({
         ...baseContext(runtime, 'cli'),
@@ -316,6 +319,8 @@ export function createRuntime(config: Config): Runtime {
       if (switchTimer) clearInterval(switchTimer)
       await sandbox?.close()
       if (deploy) await deploy.flush()
+      // Form submissions still being sent to plugins (decision 0055): each handler has at most its timeout.
+      await settleFormDeliveries()
       await closeDb()
     }
   }

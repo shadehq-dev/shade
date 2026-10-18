@@ -5,11 +5,13 @@ import * as z from 'zod'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineBlock } from '../../blocks/define'
 import { getBlock, registerBlock, unregisterBlock } from '../../blocks/registry'
-import { MCP_TOOLS } from '../../features/ai/server/mcp/tools'
+import { MCP_FORBIDDEN_ACTIONS, MCP_TOOLS } from '../../features/ai/server/mcp/tools'
 import { createTestDatabase, TEST_DATABASE_URL } from '../db/testing'
 import { createHookRunner } from '../hooks'
-import type { ServiceContext } from '../context'
-import { can, listActions, resetPermissions } from '../permissions'
+import { pluginOfContext, type ServiceContext } from '../context'
+import { can, isForbiddenToPlugins, listActions, PLUGIN_GRANTABLE_MCP_FORBIDDEN, pluginGrantsOf, resetPermissions } from '../permissions'
+import { CORE_ACTIONS } from '../actions'
+import { pluginActor } from '../actor'
 import type { ShadePlugin } from './define'
 // Through the entry that loads every feature's slot first, as the API does.
 import { activeMcpTools, loadPlugins, matchPluginRoute, pluginContentSources, setUploadedPlugins, startPluginJobs, validatePlugin } from '../../exports/plugins'
@@ -439,6 +441,20 @@ describe('createHookRunner', () => {
     expect(seen).toEqual(['first', 'second'])
     expect(ctx.plugin).toBeUndefined()
   })
+
+  it('runs another plugin’s hook as that plugin when a plugin acting as itself caused it, else as the caller (decision 0055)', async () => {
+    const seen: Record<string, ServiceContext['actor']> = {}
+    const runner = createHookRunner([
+      { name: 'alpha', hooks: { onMediaUpload: async (ctx) => { seen.alpha = ctx.actor } } },
+      { name: 'beta', hooks: { onMediaUpload: async (ctx) => { seen.beta = ctx.actor } } }
+    ], vi.fn())
+    await runner.run({ actor: pluginActor('alpha') } as ServiceContext, 'onMediaUpload', { media: {} as never })
+    expect(seen).toEqual({ alpha: pluginActor('alpha'), beta: pluginActor('beta') })
+    // An editor caused it: every plugin's hook keeps the editor, with the editor's own rights.
+    const editor = { id: '11111111-1111-4111-8111-111111111111', role: 'editor', name: 'Ed' } as const
+    await runner.run({ actor: editor } as ServiceContext, 'onMediaUpload', { media: {} as never })
+    expect(seen).toEqual({ alpha: editor, beta: editor })
+  })
 })
 
 describe('consent categories', () => {
@@ -621,5 +637,140 @@ describe('one way to register (cleanup step 6)', () => {
     const broken = { slug: 'shelf-items', labels: { singular: 'Item', plural: 'Items' }, fields: [{ kind: 'relation', name: 'owner', label: 'Owner', to: 'nowhere' }] } as never
     await expect(loadPlugins([testPlugin('shelf', { collections: [broken], db: tables })], { db: unusedDb, migrate: false, pluginsDir }))
       .rejects.toThrow(/The plugins do not fit together/)
+  })
+})
+
+describe('a plugin acting as itself, with what it declares in uses (decision 0055)', () => {
+  afterEach(async () => {
+    await loadPlugins([], { db: unusedDb, migrate: false, pluginsDir })
+    clearCollections()
+  })
+
+  it('gives the plugin’s actor exactly its uses: nothing by default, nothing another plugin declared', async () => {
+    await loadPlugins([
+      testPlugin('reader', { uses: ['collections.posts.read', 'media.read', 'reader.items.manage'] as never[] }),
+      testPlugin('quiet')
+    ], { db: unusedDb, migrate: false, pluginsDir })
+    const reader = pluginActor('reader')
+    expect(reader).toEqual({ id: '00000000-0000-0000-0000-000000000000', role: 'plugin', name: 'plugin:reader', plugin: 'reader' })
+    expect(can(reader, 'collections.posts.read' as never)).toBe(true)
+    expect(can(reader, 'media.read')).toBe(true)
+    expect(can(reader, 'reader.items.manage' as never)).toBe(true)
+    // Not declared: refused, though an editor may.
+    expect(can(reader, 'collections.posts.publish' as never)).toBe(false)
+    expect(can(reader, 'reader.items.read' as never)).toBe(false)
+    expect(can(reader, 'site.read')).toBe(false)
+    expect(can({ role: 'editor' }, 'collections.posts.publish' as never)).toBe(true)
+    // Another plugin's actor holds nothing of it, and a plugin actor without a plugin's name nothing at all.
+    expect(can(pluginActor('quiet'), 'collections.posts.read' as never)).toBe(false)
+    expect(can({ role: 'plugin' }, 'collections.posts.read' as never)).toBe(false)
+    expect(pluginGrantsOf('reader')).toEqual(['collections.posts.read', 'media.read', 'reader.items.manage'])
+  })
+
+  it('forgets the grants when the catalog loads again without them', async () => {
+    await loadPlugins([testPlugin('fickle', { uses: ['collections.posts.read'] as never[] })], { db: unusedDb, migrate: false, pluginsDir })
+    expect(can(pluginActor('fickle'), 'collections.posts.read' as never)).toBe(true)
+    await loadPlugins([testPlugin('fickle')], { db: unusedDb, migrate: false, pluginsDir })
+    expect(can(pluginActor('fickle'), 'collections.posts.read' as never)).toBe(false)
+  })
+
+  it('can never grant what stays with admins: users, roles, tokens, settings, theme, plugins, the logs, forms, the rest of MCP’s forbidden list', () => {
+    const named = ['users.manage', 'users.read', 'tokens.manage', 'roles.create', 'settings.update', 'settings.read', 'plugins.manage', 'plugins.read', 'errors.manage', 'errors.read', 'audit.read', 'theme.update', 'private.read']
+    // The forms collection reaches the visitors' submissions (personal data) and where notifications go.
+    const forms = ['read', 'create', 'update', 'publish', 'delete'].map(verb => `collections.forms.${verb}`)
+    // Everything MCP never reaches either, but uploading media and publishing and deleting pages (decided with Dimitri).
+    const mcp = MCP_FORBIDDEN_ACTIONS.filter(action => !PLUGIN_GRANTABLE_MCP_FORBIDDEN.includes(action))
+    expect(MCP_FORBIDDEN_ACTIONS.length - mcp.length).toBe(3)
+    for (const action of [...named, ...forms, ...mcp]) {
+      expect(isForbiddenToPlugins(action), action).toBe(true)
+      expect(() => validatePlugin(testPlugin('greedy', { uses: [action] as never[] })), action).toThrow(`"${action}" can never be granted to a plugin`)
+    }
+    // And `can` refuses them, whatever was set.
+    expect(can(pluginActor('greedy'), 'users.manage')).toBe(false)
+    // What a plugin may be granted of core's own actions, for the record.
+    expect(CORE_ACTIONS.filter(action => !isForbiddenToPlugins(action))).toEqual(['site.read', 'media.read', 'media.upload', 'media.update', 'theme.read'])
+    // Collections' publish and delete are grantable, the site's pages included: the content services are for them.
+    for (const action of ['collections.posts.publish', 'collections.posts.delete', 'collections.pages.publish', 'collections.pages.delete']) {
+      expect(isForbiddenToPlugins(action), action).toBe(false)
+      expect(() => validatePlugin(testPlugin('publisher', { uses: [action] as never[] })), action).not.toThrow()
+    }
+    expect(() => validatePlugin(testPlugin('uploader', { uses: ['media.upload'] as never[] }))).not.toThrow()
+  })
+
+  it('refuses another plugin’s actions, undeclared own actions, repeats and what is not a list', () => {
+    expect(() => validatePlugin(testPlugin('nosy', { uses: ['other.items.read'] as never[] }))).toThrow('"other.items.read" in uses is not a core action, a collection\'s or one of the plugin\'s own')
+    expect(() => validatePlugin(testPlugin('nosy', { uses: ['nosy.secret.read'] as never[] }))).toThrow('"nosy.secret.read" in uses is not one of the plugin\'s own actions')
+    expect(() => validatePlugin(testPlugin('nosy', { uses: ['media.read', 'media.read'] as never[] }))).toThrow('use "media.read" is declared twice')
+    expect(() => validatePlugin(testPlugin('nosy', { uses: 'media.read' as never }))).toThrow('uses must be a list of actions')
+    expect(() => validatePlugin(testPlugin('nosy', { uses: ['collections.posts.burn'] as never[] }))).toThrow('not a core action')
+  })
+
+  it('refuses an action SHADE does not know at load, and keeps the plugins loaded before', async () => {
+    await loadPlugins([testPlugin('steady', { uses: ['collections.posts.read'] as never[] })], { db: unusedDb, migrate: false, pluginsDir })
+    await expect(loadPlugins([testPlugin('steady', { uses: ['collections.posts.read'] as never[] }), testPlugin('typo', { uses: ['collections.postz.read'] as never[] })], { db: unusedDb, migrate: false, pluginsDir }))
+      .rejects.toThrow('Plugin "typo": "collections.postz.read" in uses is not an action SHADE knows')
+    expect(can(pluginActor('steady'), 'collections.posts.read' as never)).toBe(true)
+    expect(can(pluginActor('typo'), 'collections.posts.read' as never)).toBe(false)
+  })
+
+  it('grants core’s collections and the plugin’s own, never another plugin’s', async () => {
+    const collection = (slug: string) => ({ slug, labels: { singular: 'Item', plural: 'Items' }, fields: [{ kind: 'text', name: 'title', label: 'Title' }] }) as never
+    const shelf = testPlugin('shelf', { collections: [collection('shelf-items')], db: { tables: {}, migrationsFolder: 'migrations', collectionTables: { 'shelf-items': { main: {} } } } as never, uses: ['collections.shelf-items.read', 'collections.posts.read'] as never[] })
+    await loadPlugins([shelf], { db: unusedDb, migrate: false, pluginsDir })
+    expect(can(pluginActor('shelf'), 'collections.shelf-items.read' as never)).toBe(true)
+    await expect(loadPlugins([shelf, testPlugin('snoop', { uses: ['collections.shelf-items.delete'] as never[] })], { db: unusedDb, migrate: false, pluginsDir }))
+      .rejects.toThrow('Plugin "snoop": "collections.shelf-items.delete" in uses is a collection of the shelf plugin')
+    // The load before stays.
+    expect(can(pluginActor('shelf'), 'collections.shelf-items.read' as never)).toBe(true)
+    expect(can(pluginActor('snoop'), 'collections.shelf-items.delete' as never)).toBe(false)
+  })
+
+  it('refuses default grants to the plugin role: no plugin grants every plugin', () => {
+    expect(() => validatePlugin(testPlugin('lavish', { permissions: { actions: ['lavish.items.read'] as never[], grants: { plugin: ['lavish.items.read'] } as never } })))
+      .toThrow('cannot grant to the plugin role')
+  })
+
+  it('leaves uses to plugins with full access: an uploaded plugin may not declare them (platform plan, rule 3)', () => {
+    const sandboxed = testPlugin('boxed', { permissions: undefined, uses: ['collections.posts.read'] as never[], server: { routes: [] } })
+    expect(() => setUploadedPlugins([sandboxed])).toThrow('may only have settings, routes, hooks, email and blocks')
+  })
+
+  it('leaves form submissions to plugins with full access, and needs an onSubmission function (decision 0055)', () => {
+    const onSubmission = async () => {}
+    const boxed = testPlugin('boxed', { permissions: undefined, forms: { onSubmission }, server: { routes: [] } } as never)
+    expect(() => setUploadedPlugins([boxed])).toThrow('may only have settings, routes, hooks, email and blocks')
+    expect(() => validatePlugin(testPlugin('leads', { forms: { onSubmission: 'yes' } } as never))).toThrow('forms needs an onSubmission function')
+    expect(() => validatePlugin(testPlugin('leads', { forms: { onSubmission } } as never))).not.toThrow()
+  })
+})
+
+describe('jobs run as their plugin, never as an admin (decision 0055)', () => {
+  it('hands a plugin’s job its own actor whatever the context factory gives, and core’s jobs the factory’s', async () => {
+    vi.useFakeTimers()
+    try {
+      const fakeDb = { transaction: async (work: (tx: unknown) => Promise<void>) => work({ execute: async () => [{ locked: true }] }) }
+      const seen: Record<string, ServiceContext['actor']> = {}
+      let made: { plugin: string | null, ctxPlugin: string | undefined, inTransaction: boolean } | undefined
+      const admin = { id: '00000000-0000-0000-0000-000000000000', role: 'admin', name: 'system' } as const
+      const stop = startPluginJobs([
+        { name: 'retention.purge', intervalMs: 100, run: async (ctx) => {
+          seen.core = ctx.actor
+        } },
+        { name: 'demo.sync', plugin: 'demo', intervalMs: 100, run: async (ctx) => {
+          seen.plugin = ctx.actor
+          made = { plugin: pluginOfContext(ctx), ctxPlugin: ctx.plugin, inTransaction: ctx.db !== fakeDb as unknown }
+        } }
+      ], () => ({ db: fakeDb, actor: admin }) as unknown as ServiceContext)
+      await vi.advanceTimersByTimeAsync(100)
+      stop()
+      expect(seen.core).toEqual(admin)
+      expect(seen.plugin).toEqual(pluginActor('demo'))
+      // A context core made for the plugin (so actAsPlugin takes it), on the job's transaction.
+      expect(made).toEqual({ plugin: 'demo', ctxPlugin: 'demo', inTransaction: true })
+      expect(can(seen.plugin, 'users.manage')).toBe(false)
+      expect(can(seen.plugin, 'site.read')).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

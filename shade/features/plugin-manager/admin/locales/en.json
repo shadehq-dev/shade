@@ -181,9 +181,32 @@
           "visitorRoutes": "Routes for signed-in visitors: it sees which visitor is signed in",
           "visitorTables": "Keeps data that belongs to visitor accounts, in these tables (deleted with the account)",
           "personalData": "Keeps personal data, which people can ask to see and have erased",
+          "formSubmissions": "Can receive the submissions of forms you connect to it",
           "publicRoutes": "Routes anyone on the internet can call, without signing in",
           "outsideSources": "Lets the site or the admin load from these outside addresses",
-          "jobs": "Does work in the background on its own"
+          "jobs": "Does work in the background on its own",
+          "uses": "Acts on its own, in its background work, its data sources and its routes for visitors and for anyone, and may then"
+        },
+        "uses": {
+          "core": {
+            "site_read": "Read the published site: its pages, entries and settings, redirects, data sources and what is scheduled to publish",
+            "media_read": "See the media library",
+            "media_upload": "Upload images, PDF files and fonts to the media library",
+            "media_update": "Change media in the library: replace and crop its files, and edit alt text, focal point and name",
+            "theme_read": "Read the theme"
+          },
+          "collection": {
+            "read": "Read {collection}, drafts included",
+            "create": "Add {collection}",
+            "update": "Change {collection}",
+            "publish": "Publish and unpublish {collection}",
+            "delete": "Delete {collection}"
+          },
+          "pages": {
+            "publish": "Publish and unpublish the site’s pages: this changes what visitors see and starts a new build of the site",
+            "delete": "Delete the site’s pages for good, with their earlier versions"
+          },
+          "own": "Use its own permission {action}"
         }
       }
     },

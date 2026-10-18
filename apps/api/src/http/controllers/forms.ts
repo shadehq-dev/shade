@@ -1,14 +1,18 @@
 import {
+  connectFormPlugin,
   countUnreadFormSubmissions,
   deleteFormSubmission,
   deleteFormSubmissions,
+  disconnectFormPlugin,
   exportFormSubmissions,
+  listFormPlugins,
   listFormSubmissions,
   listSubmissionForms,
   markFormSubmission,
+  resendFormSubmission,
   submitForm
 } from '@shadecms/shade/core'
-import { FormSubmissionQuery, FormSubmitInput, MarkSubmissionInput } from '@shadecms/shade/schema'
+import { FormPluginInput, FormSubmissionQuery, FormSubmitInput, MarkSubmissionInput } from '@shadecms/shade/schema'
 import { baseContext } from '../context'
 import type { Ctx } from '../env'
 import { body, param, query } from '../input'
@@ -33,6 +37,13 @@ export async function destroy(c: Ctx) {
   await deleteFormSubmission(c.var.ctx, param(c, 'id'), param(c, 'submission'))
   return c.body(null, 204)
 }
+
+// The plugins connected to a form, which receive its submissions (decision 0055).
+export const plugins = async (c: Ctx) => c.json(await listFormPlugins(c.var.ctx, param(c, 'id')))
+export const connect = async (c: Ctx) => c.json(await connectFormPlugin(c.var.ctx, param(c, 'id'), await body(c, FormPluginInput)))
+export const disconnect = async (c: Ctx) => c.json(await disconnectFormPlugin(c.var.ctx, param(c, 'id'), param(c, 'plugin')))
+export const resend = async (c: Ctx) =>
+  c.json(await resendFormSubmission(c.var.ctx, param(c, 'id'), param(c, 'submission'), await body(c, FormPluginInput)))
 
 /** A visitor sends a form (routes/visitor.ts: POST /api/v1/visitor/forms/:id/submit; no session). */
 export const submit = async (c: Ctx) =>

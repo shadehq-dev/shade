@@ -57,9 +57,44 @@ export const FormSubmission = z.object({
   consent: GivenConsent.nullable(),
   /** Opened in the admin. */
   read: z.boolean(),
+  /**
+   * What the plugins connected to the form were sent (decision 0055): delivered; failed (the error is in the error
+   * log), which the screen offers to send again; or sending, while the plugin's handler runs.
+   */
+  deliveries: z.array(z.object({ plugin: z.string(), status: z.enum(['delivered', 'failed', 'sending']), at: Timestamp })),
   createdAt: Timestamp
 })
 export type FormSubmission = z.infer<typeof FormSubmission>
+
+/**
+ * A submission as a connected plugin receives it (`forms.onSubmission`, decision 0055): the form and its fields'
+ * answers, as stored. Personal data: whatever the plugin keeps of it must be in its `personalData`.
+ */
+export interface PluginFormSubmission {
+  id: string
+  formId: string
+  /** The form's name when it was sent. */
+  formTitle: string
+  /** One per field, in the form's order: its id (`f0`, `f1`…), label and value (`''` when left empty). */
+  fields: { id: string, label: string, value: string }[]
+  /** The published page it was sent from, if known. */
+  pageId: string | null
+  /** The consent the visitor gave with it, if the form asked. */
+  consent: GivenConsent | null
+  createdAt: string
+}
+
+/** The plugins of a form (decision 0055): those connected to it, and those that could be. */
+export interface FormPlugins {
+  /** Connected plugins; `on` false while one is switched off or not loaded (it then receives nothing). */
+  connected: { plugin: string, on: boolean, connectedAt: string }[]
+  /** Plugins that can receive submissions (their manifest has `forms.onSubmission`) and are not connected yet. */
+  available: string[]
+}
+
+/** Connects a plugin to a form, or names the plugin to send a submission to again. */
+export const FormPluginInput = z.object({ plugin: z.string().min(1).max(100) })
+export type FormPluginInput = z.infer<typeof FormPluginInput>
 
 export const FormSubmissionQuery = ListQuery.pick({ page: true, perPage: true }).extend({
   /** Only submissions not opened yet. */

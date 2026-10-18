@@ -1,9 +1,9 @@
 import * as z from 'zod'
-import { Actor, Role, RoleKey, TokenGrants, Via } from '../../../platform/actor'
+import { Actor, Role, RoleKey, TokenGrants, UserRole, Via } from '../../../platform/actor'
 import { Id, ListQuery, Timestamp } from '../../../platform/common'
 
 // Who performs a call is the kernel's (platform/actor.ts); re-exported here, where users and tokens are made.
-export { Actor, Role, RoleKey, TokenGrants, Via }
+export { Actor, Role, RoleKey, TokenGrants, UserRole, Via }
 
 const Email = z.email().max(254).transform(value => value.trim().toLowerCase())
 /** Minimum 12 characters; no composition rules (NIST 800-63B). */
@@ -17,8 +17,15 @@ export type ForgotPasswordInput = z.infer<typeof ForgotPasswordInput>
 export const ResetPasswordInput = z.object({ token: z.string().min(20).max(200), newPassword: Password })
 export type ResetPasswordInput = z.infer<typeof ResetPasswordInput>
 
+/**
+ * A person's name. Never `plugin:…`: that is how a plugin acting as itself is named (decision 0055), and a person
+ * could pass their work off as a plugin's in places that show the name.
+ */
+export const UserName = z.string().trim().min(1).max(120)
+  .refine(name => !/^plugin\s*:/i.test(name), 'A name cannot start with "plugin:"')
+
 /** Changing one's own name (decision 17). */
-export const UpdateOwnProfileInput = z.object({ name: z.string().trim().min(1).max(120) })
+export const UpdateOwnProfileInput = z.object({ name: UserName })
 export type UpdateOwnProfileInput = z.infer<typeof UpdateOwnProfileInput>
 
 /** Asking to change one's own email (decision 17): the new address gets a link to confirm it. */
@@ -42,7 +49,7 @@ export const User = z.object({
   id: Id,
   email: z.string(),
   name: z.string(),
-  role: Role,
+  role: UserRole,
   /**
    * Editors only: their custom role (decision 0036), whose actions replace the editor defaults. `actions` lets the
    * admin check permissions for the signed-in user (`useCan`).
@@ -61,8 +68,8 @@ export type User = z.infer<typeof User>
 
 export const CreateUserInput = z.object({
   email: Email,
-  name: z.string().trim().min(1).max(120),
-  role: Role,
+  name: UserName,
+  role: UserRole,
   /** Optional: ai users and invite-style accounts have no password (API tokens only). */
   password: Password.optional(),
   /** Email an invitation to choose a password right away (decision 16). Only without a password, not for AI users. */
@@ -74,8 +81,8 @@ export type CreateUserInput = z.infer<typeof CreateUserInput>
 
 export const UpdateUserInput = z.object({
   email: Email.optional(),
-  name: z.string().trim().min(1).max(120).optional(),
-  role: Role.optional(),
+  name: UserName.optional(),
+  role: UserRole.optional(),
   /** Editors only: a custom role, or `null` for the editor defaults (decision 0036). */
   customRole: RoleKey.nullable().optional(),
   active: z.boolean().optional()
@@ -84,7 +91,7 @@ export type UpdateUserInput = z.infer<typeof UpdateUserInput>
 
 /** Query of `GET /api/users`: the list query plus an optional role filter (the Users page tabs). */
 export const UserListQuery = ListQuery.extend({
-  role: Role.optional()
+  role: UserRole.optional()
 })
 export type UserListQuery = z.infer<typeof UserListQuery>
 

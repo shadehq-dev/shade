@@ -13,6 +13,7 @@ import { readSiteSettings } from '../../settings/server'
 import { FormSubmissionQuery, FormSubmitInput, MarkSubmissionInput, toPublicForm, type FormData, type FormSubmission, type PublicForm, type PublicFormField, type SubmissionForm } from '../shared/forms'
 // What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
 import './kept-data'
+import { deliveriesOf, sendSubmissionToPlugins } from './deliveries'
 import { formSubmissions } from './forms.sql'
 
 /*
@@ -94,8 +95,10 @@ function checkValue(field: PublicFormField, raw: unknown, issues: { path: string
  * - honeypot or filled in under 3 seconds → pretend success, store nothing; the route's rate limit per IP;
  * - a form with a consent checkbox refuses a submission without it (VALIDATION on `consent`);
  * - only a keyed hash of the IP is kept.
- * The submission is emailed to the form's addresses after it is stored (reply-to: the first email field); a
- * failure is logged, never shown to the visitor.
+ * Once it is stored and committed, each plugin connected to the form receives it in the background, as the plugin
+ * itself (decision 0055, `deliveries.ts`): the answer never waits for a plugin, and one that fails or takes longer
+ * than its timeout is recorded as a failed delivery and in the error log; the submission is kept. It is emailed to
+ * the form's addresses (reply-to: the first email field); a failure is logged, never shown to the visitor.
  */
 export async function submitForm(ctx: ServiceContext, id: string, input: z.input<typeof FormSubmitInput>, meta: { ip: string | null }): Promise<{ ok: true }> {
   const parsed = parseInput(FormSubmitInput, input)
@@ -131,6 +134,8 @@ export async function submitForm(ctx: ServiceContext, id: string, input: z.input
     await recordAudit(tx, ctx, { action: 'forms.submit', targetType: 'form', targetId: form.id, summary: `Received a submission of "${form.title}"` })
     return inserted!
   })
+  // Stored and committed: the connected plugins get it in the background (decision 0055), never holding up the answer.
+  sendSubmissionToPlugins(ctx, row, form.title)
 
   if (notify.length) {
     try {
@@ -160,7 +165,7 @@ export async function submitForm(ctx: ServiceContext, id: string, input: z.input
   return { ok: true }
 }
 
-const toSubmission = (row: typeof formSubmissions.$inferSelect, pageTitles: ReadonlyMap<string, string> = new Map()): FormSubmission => ({
+const toSubmission = (row: typeof formSubmissions.$inferSelect, pageTitles: ReadonlyMap<string, string> = new Map(), deliveries: ReadonlyMap<string, FormSubmission['deliveries']> = new Map()): FormSubmission => ({
   id: row.id,
   formId: row.formId,
   answers: row.answers,
@@ -168,6 +173,7 @@ const toSubmission = (row: typeof formSubmissions.$inferSelect, pageTitles: Read
   pageTitle: row.pageId ? pageTitles.get(row.pageId) ?? null : null,
   consent: row.consent ?? null,
   read: row.read,
+  deliveries: deliveries.get(row.id) ?? [],
   createdAt: toIso(row.createdAt)
 })
 
@@ -187,7 +193,9 @@ export async function listFormSubmissions(ctx: ServiceContext, formId: string, q
   const pageIds = [...new Set(rows.map(row => row.pageId).filter((id): id is string => !!id))]
   const pages = pageIds.length ? await ctx.db.select({ id: pagesTable.id, title: pagesTable.title }).from(pagesTable).where(inArray(pagesTable.id, pageIds)) : []
   const titles = new Map(pages.map(page => [page.id, page.title ?? '']))
-  return { items: rows.map(row => toSubmission(row, titles)), total: total?.value ?? 0, page: parsed.page, perPage: parsed.perPage }
+  // What the connected plugins were sent (decision 0055).
+  const deliveries = await deliveriesOf(ctx, rows.map(row => row.id))
+  return { items: rows.map(row => toSubmission(row, titles, deliveries)), total: total?.value ?? 0, page: parsed.page, perPage: parsed.perPage }
 }
 
 /**
@@ -261,7 +269,7 @@ export async function markFormSubmission(ctx: ServiceContext, formId: string, id
   const key = normalizeUuid(id)
   const [row] = form && key ? await ctx.db.update(formSubmissions).set({ read }).where(and(eq(formSubmissions.id, key), eq(formSubmissions.formId, form))).returning() : []
   if (!row) throw notFound('Submission not found')
-  return toSubmission(row)
+  return toSubmission(row, new Map(), await deliveriesOf(ctx, [row.id]))
 }
 
 /** Submissions not opened yet, over every form: the sidebar's badge. Permission `collections.forms.read`. */

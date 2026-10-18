@@ -1,6 +1,8 @@
 # 0036 — Custom roles
 
-**Status: Accepted**
+**Status: Accepted, amended by [0055](0055-plugins-act-as-themselves.md)**
+
+**Amended by** [0055](0055-plugins-act-as-themselves.md) (the plugin role: it can't get a custom role; its rights come only from its declared grants).
 
 Roadmap step 14.2, chosen by Dimitri in October 2026: "roles stored in the database, chosen per action on a Roles
 screen (e.g. 'Blog editor: only posts'). Admin stays fixed; the ai role keeps its hard limits."

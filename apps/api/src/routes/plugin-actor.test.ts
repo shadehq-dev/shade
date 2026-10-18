@@ -1,0 +1,120 @@
+import { fileURLToPath } from 'node:url'
+import * as tables from '@shadecms/shade/tables'
+import { createVisitorAuth, pluginActor, publishEntry, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadecms/shade/core'
+import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadecms/shade/db/testing'
+import { loadDevPlugins, loadPlugins, startPluginJobs, type LoadedPlugins } from '@shadecms/shade/plugins'
+import { desc, eq } from 'drizzle-orm'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { createApp } from '../bootstrap/app'
+import { createRuntime } from '../bootstrap/runtime'
+import { baseContext } from '../http/context'
+import { loadConfig } from '../config'
+
+/*
+ * A plugin acting as itself (decision 0055), end to end on the real app: core's content-probe fixture reads and adds
+ * posts through the SDK's content services in its public and visitor routes and its job, with exactly what its
+ * manifest's `uses` lists; publishing, which it does not list, is refused.
+ */
+
+const SITE = 'https://www.example.test'
+const fixtures = fileURLToPath(new URL('../../../../shade/platform/plugins/fixtures', import.meta.url))
+
+describe.skipIf(!TEST_DATABASE_URL)('a plugin acting as itself (decision 0055)', () => {
+  let test: TestDatabase
+  let loaded: LoadedPlugins
+
+  beforeAll(async () => {
+    test = await createTestDatabase()
+    const [probe] = await loadDevPlugins([`${fixtures}/content-probe`])
+    loaded = await loadPlugins([probe!.plugin], { db: test.db, migrate: true, pluginsDir: fixtures })
+  })
+  afterAll(async () => {
+    await loadPlugins([], { db: test.db, migrate: false, pluginsDir: fixtures })
+    await test.drop()
+  })
+  beforeEach(async () => {
+    await test.db.delete(tables.rateLimits)
+  })
+
+  function runtime() {
+    const value = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32) }))
+    Object.assign(value, { db: test.db, siteOrigin: async () => SITE, plugins: async () => loaded })
+    const visitorAuth = createVisitorAuth({ db: test.db, secret: 'x'.repeat(32), baseURL: value.config.visitorUrl, siteOrigin: async () => SITE, sendMail: async () => {} })
+    Object.defineProperty(value, 'visitorAuth', { value: visitorAuth })
+    return value
+  }
+
+  const call = (api: ReturnType<typeof createApp>, method: string, path: string, options: { cookie?: string, body?: unknown } = {}) => {
+    const headers: Record<string, string> = { 'x-forwarded-for': '203.0.113.60', 'origin': SITE }
+    if (options.cookie) headers.cookie = options.cookie
+    if (options.body !== undefined) headers['content-type'] = 'application/json'
+    return api.request(`/api/v1/visitor${path}`, { method, headers, ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}) })
+  }
+
+  const latestAudit = async () => (await test.db.select().from(tables.auditLog).orderBy(desc(tables.auditLog.createdAt)).limit(1))[0]
+
+  it('runs a public route as the plugin’s own actor, not as nobody and not as an admin', async () => {
+    const res = await call(createApp(runtime()), 'GET', '/content-probe/posts')
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ total: 0, actor: { id: SYSTEM_ACTOR_ID, role: 'plugin', name: 'plugin:content-probe', plugin: 'content-probe' } })
+  })
+
+  it('lets it write what its uses list, audited with the plugin’s name, and refuses what they do not (403)', async () => {
+    const api = createApp(runtime())
+    const created = await call(api, 'POST', '/content-probe/posts', { body: { title: 'Hello from a plugin' } })
+    expect(created.status).toBe(200)
+    const { id } = await created.json() as { id: string }
+    expect(await latestAudit()).toMatchObject({ action: 'collections.posts.create', targetId: id, actorId: null, actorName: 'plugin:content-probe', actorPlugin: 'content-probe', via: 'api' })
+
+    const publish = await call(api, 'POST', `/content-probe/posts/${id}/publish`, { body: {} })
+    expect(publish.status).toBe(403)
+    const [post] = await test.db.select({ status: tables.posts.status }).from(tables.posts).where(eq(tables.posts.id, id))
+    expect(post?.status).toBe('draft')
+    // Its input is still validated by core's service and its own schema.
+    expect((await call(api, 'POST', '/content-probe/posts', { body: { title: '' } })).status).toBe(422)
+  })
+
+  it('runs a visitor route as the plugin’s actor too; the visitor is still no actor', async () => {
+    const api = createApp(runtime())
+    await test.db.delete(tables.visitors)
+    await test.db.delete(tables.serviceSettings).where(eq(tables.serviceSettings.name, 'visitor-accounts'))
+    await test.db.insert(tables.serviceSettings).values({ name: 'visitor-accounts', settings: { enabled: true } })
+    const headers = { 'content-type': 'application/json', 'origin': SITE, 'x-forwarded-for': '203.0.113.61' }
+    await api.request('/api/v1/visitor/auth/sign-up/email', { method: 'POST', headers, body: JSON.stringify({ name: 'Vera', email: 'vera@example.test', password: 'een-lang-wachtwoord' }) })
+    await test.db.update(tables.visitors).set({ emailVerified: true }).where(eq(tables.visitors.email, 'vera@example.test'))
+    const signIn = await api.request('/api/v1/visitor/auth/sign-in/email', { method: 'POST', headers, body: JSON.stringify({ email: 'vera@example.test', password: 'een-lang-wachtwoord' }) })
+    const cookie = signIn.headers.getSetCookie().map(line => line.split(';')[0]).join('; ')
+    const res = await call(api, 'GET', '/content-probe/mine', { cookie })
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({ actor: pluginActor('content-probe') })
+  })
+
+  it('runs its job as the plugin’s actor though the API hands jobs the system admin, so a job may not do more than uses list', async () => {
+    const value = runtime()
+    // What the API's runtime gives every job (core's need the system admin).
+    const factory = (): ServiceContext => ({ ...baseContext(value, 'cli'), actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'job' } })
+    const [job] = loaded.jobs
+    expect(job?.name).toBe('content-probe.write-post')
+    const errors: unknown[] = []
+    const [draft] = await test.db.select({ id: tables.posts.id }).from(tables.posts).limit(1)
+    const stop = startPluginJobs([
+      { ...job!, intervalMs: 50 },
+      // A job of the same plugin that publishes, which its uses leave out.
+      { name: 'content-probe.publish', plugin: 'content-probe', intervalMs: 50, run: async (ctx) => {
+        await publishEntry(ctx, 'posts', draft!.id, {})
+      } }
+    ], factory, (_name, error) => void errors.push(error))
+    const written = () => test.db.select().from(tables.auditLog).where(eq(tables.auditLog.summary, 'Created post "Written by a job"'))
+    try {
+      const deadline = Date.now() + 10_000
+      while (Date.now() < deadline && (!(await written()).length || !errors.length)) await new Promise(resolve => setTimeout(resolve, 50))
+    } finally {
+      stop()
+    }
+    const [entry] = await written()
+    expect(entry).toMatchObject({ actorId: null, actorName: 'plugin:content-probe', via: 'cli' })
+    expect(errors[0]).toMatchObject({ code: 'FORBIDDEN' })
+    const [post] = await test.db.select({ status: tables.posts.status }).from(tables.posts).where(eq(tables.posts.id, draft!.id))
+    expect(post?.status).toBe('draft')
+  })
+})

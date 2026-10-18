@@ -2,8 +2,8 @@ import { and, desc, eq, inArray } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { Action } from '../../../platform/actions'
 import type { ServiceContext } from '../../../platform/context'
-import { conflict, notFound, parseInput, unauthorized, validation } from '../../../platform/errors'
-import { assertCan, can } from '../../../platform/permissions'
+import { conflict, notFound, parseInput, validation } from '../../../platform/errors'
+import { assertCan, can, assertSignedIn } from '../../../platform/permissions'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server'
 import { getEntry, publishEntry, resolveModel, titleOf } from '../../entries/server'
 import { getCollection } from '../../entries/shared'
@@ -109,7 +109,7 @@ export function registerPendingAiChanges(list: (ctx: ServiceContext) => Promise<
  * request first. Any signed-in user; an empty queue for those who may publish nothing.
  */
 export async function getReviewQueue(ctx: ServiceContext): Promise<ReviewQueue> {
-  if (!ctx.actor) throw unauthorized()
+  assertSignedIn(ctx.actor)
   const t = reviewRequests
   const rows = (await ctx.db.select().from(t).where(eq(t.status, 'pending')).orderBy(t.createdAt).limit(200))
     .filter(row => can(ctx.actor, actionOn(row.collection, 'publish')))

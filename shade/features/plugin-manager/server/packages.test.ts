@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../platform/context'
+import { pluginActor } from '../../../platform/actor'
 import * as tables from '../../../exports/tables'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../platform/db/testing'
 import { noopHooks } from '../../../platform/hooks'
@@ -45,13 +46,39 @@ describe('a package’s list of what it can do, against its manifest (decision 0
     // Listing more than the manifest does is no problem: the admin consented to more.
     expect(unlistedAbilities(dev!.plugin, { ...pkg, abilities: { ...pkg.abilities, jobs: ['sync'] } })).toEqual({})
   }, 60_000)
+
+  it('lists what the plugin’s own actor may do, and refuses code that does more than its signed list (decision 0055)', async () => {
+    const dir = fileURLToPath(new URL('../../../platform/plugins/fixtures/content-probe', import.meta.url))
+    const [dev] = await loadDevPlugins([dir])
+    const pkg = await buildPluginPackage(dir)
+    expect(pkg.abilities).toEqual({
+      jobs: ['write-post'],
+      publicRoutes: ['GET /posts', 'POST /posts', 'POST /posts/:id/publish'],
+      uses: ['collections.posts.create', 'collections.posts.read'],
+      visitorRoutes: ['GET /mine']
+    })
+    expect(unlistedAbilities(dev!.plugin, pkg)).toEqual({})
+    // A signed list that leaves out a grant its manifest declares: the API leaves the package out.
+    expect(unlistedAbilities(dev!.plugin, { ...pkg, abilities: { ...pkg.abilities, uses: ['collections.posts.read'] } })).toEqual({ uses: ['collections.posts.create'] })
+  }, 60_000)
+
+  it('lists receiving form submissions, and refuses code that receives them when its signed list does not say so (decision 0055)', async () => {
+    const dir = fileURLToPath(new URL('../../../platform/plugins/fixtures/lead-probe', import.meta.url))
+    const [dev] = await loadDevPlugins([dir])
+    const pkg = await buildPluginPackage(dir)
+    // `shade-plugin build` writes it into the list the signature covers.
+    expect(pkg.abilities).toEqual({ formSubmissions: ['onSubmission'] })
+    expect(unlistedAbilities(dev!.plugin, pkg)).toEqual({})
+    const { abilities: _none, ...old } = pkg
+    expect(unlistedAbilities(dev!.plugin, old)).toEqual({ formSubmissions: ['onSubmission'] })
+  }, 60_000)
 })
 
 describe('a loaded package’s admin screens and site part (roadmap 15.3)', () => {
   let loaded: LoadedPluginPackage[]
-  const as = (role: 'admin' | 'editor' | null): ServiceContext => ({
+  const as = (role: 'admin' | 'editor' | 'plugin' | null): ServiceContext => ({
     db: undefined as never,
-    actor: role ? { id: 'u1', role, name: 'Ann' } : null,
+    actor: role === 'plugin' ? pluginActor('dev-probe') : role ? { id: 'u1', role, name: 'Ann' } : null,
     via: 'admin',
     get storage(): never {
       throw new Error('unused')
@@ -68,6 +95,7 @@ describe('a loaded package’s admin screens and site part (roadmap 15.3)', () =
 
   it('tells the admin its pages, sidebar, actions, texts and stylesheet, with the URLs of its compiled files', () => {
     expect(() => pluginPackagesAdmin(as(null), loaded)).toThrow(expect.objectContaining({ code: 'UNAUTHORIZED' }))
+    expect(() => pluginPackagesAdmin(as('plugin'), loaded)).toThrow(expect.objectContaining({ code: 'FORBIDDEN' }))
     expect(pluginPackagesAdmin(as('editor'), loaded)).toEqual([{
       name: 'dev-probe',
       version: '0.0.1',
@@ -89,6 +117,8 @@ describe('a loaded package’s admin screens and site part (roadmap 15.3)', () =
       expect(() => pluginPackageFile(as('admin'), loaded, 'dev-probe', version, path)).toThrow(expect.objectContaining({ code: 'NOT_FOUND' }))
     }
     expect(() => pluginPackageFile(as(null), loaded, 'dev-probe', '0.0.1', 'admin-dist/style.css')).toThrow(expect.objectContaining({ code: 'UNAUTHORIZED' }))
+    // A plugin acting as itself is nobody signed in (decision 0055).
+    expect(() => pluginPackageFile(as('plugin'), loaded, 'dev-probe', '0.0.1', 'admin-dist/style.css')).toThrow(expect.objectContaining({ code: 'FORBIDDEN' }))
   })
 
   it('gives the site build its site and shared sources, not its server code', () => {
@@ -190,6 +220,33 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin packages with full access (decision 
     expect(await installPluginPackage(ctx(), more, { publicRoutes: ['GET /hello'], visitorRoutes: ['GET /mine'], personalData: ['wishes'] })).toMatchObject({ version: '0.0.3' })
     // Back to a version that can do less: nothing to agree to.
     expect(await installPluginPackage(ctx(), update)).toMatchObject({ version: '0.0.2', asksForMore: false })
+  })
+
+  it('asks again when an update’s own actor may do more (decision 0055)', async () => {
+    const grants = signed({ version: '0.0.4', abilities: { publicRoutes: ['GET /hello'], uses: ['collections.posts.read', 'media.read'] } })
+    expect(await inspectPluginPackage(ctx(), grants)).toMatchObject({ asksForMore: true, newAbilities: { uses: ['collections.posts.read', 'media.read'] } })
+    await expect(installPluginPackage(ctx(), grants, pkg.abilities)).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ message: 'Not agreed to: uses collections.posts.read, media.read' }] })
+    expect(await installPluginPackage(ctx(), grants, { publicRoutes: ['GET /hello'], uses: ['collections.posts.read', 'media.read'] })).toMatchObject({ version: '0.0.4' })
+    // One more grant: only it is new, and only it needs agreeing to again.
+    const publish = signed({ version: '0.0.5', abilities: { publicRoutes: ['GET /hello'], uses: ['collections.posts.publish', 'collections.posts.read', 'media.read'] } })
+    expect(await inspectPluginPackage(ctx(), publish)).toMatchObject({ newAbilities: { uses: ['collections.posts.publish'] } })
+    await expect(installPluginPackage(ctx(), publish, { publicRoutes: ['GET /hello'], uses: ['collections.posts.read', 'media.read'] })).rejects.toMatchObject({ code: 'VALIDATION' })
+    // Back to the version the next tests expect.
+    expect(await installPluginPackage(ctx(), signed({ version: '0.0.2' }))).toMatchObject({ version: '0.0.2', asksForMore: false })
+  })
+
+  it('lists receiving form submissions on the consent, and asks again when an update starts to (decision 0055)', async () => {
+    const leads = signed({ version: '0.0.6', abilities: { publicRoutes: ['GET /hello'], formSubmissions: ['onSubmission'] } })
+    expect(await inspectPluginPackage(ctx(), leads)).toMatchObject({
+      abilities: { publicRoutes: ['GET /hello'], formSubmissions: ['onSubmission'] },
+      previousVersion: '0.0.2',
+      asksForMore: true,
+      newAbilities: { formSubmissions: ['onSubmission'] }
+    })
+    await expect(installPluginPackage(ctx(), leads, pkg.abilities)).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ message: 'Not agreed to: formSubmissions onSubmission' }] })
+    expect(await installPluginPackage(ctx(), leads, { publicRoutes: ['GET /hello'], formSubmissions: ['onSubmission'] })).toMatchObject({ version: '0.0.6' })
+    // Back to the version the next tests expect.
+    expect(await installPluginPackage(ctx(), signed({ version: '0.0.2' }))).toMatchObject({ version: '0.0.2', asksForMore: false })
   })
 
   it('loads at start only what still checks out against the trusted keys', async () => {

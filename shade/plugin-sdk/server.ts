@@ -8,6 +8,7 @@ import { uuid, type PgColumn } from 'drizzle-orm/pg-core'
 import { media } from '../features/media/server'
 import { users } from '../features/users/server'
 import { visitors } from '../features/visitors/server/visitors.sql'
+import { asPluginItself, pluginOfContext, type ServiceContext } from '../platform/context'
 import { unauthorized } from '../platform/errors'
 import type { PluginVisitor } from '../platform/plugins/define'
 // Every part of the manifest (each feature's slot declares its own, decision 0048).
@@ -24,13 +25,36 @@ export {
   type PluginRequest,
   type PluginRoute,
   type PluginSidebarEntry,
+  type PluginUse,
   type PluginVisitor,
   type ShadePlugin
 } from '../platform/plugins/define'
 export type { PluginMcpTool } from '../features/ai/server/mcp/plugin-slot'
+// What a plugin's `forms.onSubmission` receives (decision 0055).
+export type { PluginFormSubmission } from '../features/forms/shared/forms'
 
 // Services: context, permissions, errors, audit, hooks.
 export type { ServiceContext } from '../platform/context'
+/**
+ * The context for the plugin's own work, acting as itself (decision 0055): `ctx` with the plugin's own actor, which
+ * may do exactly what the manifest's `uses` lists, audited as `plugin:<name>`. Core already hands this to the
+ * plugin's jobs, its public and visitor routes and its payment handlers. A data source gets its caller's context (a
+ * read token, the preview, an editor) and uses this when it reads with the plugin's grants instead:
+ * `listEntries(actAsPlugin(ctx), 'shop-products', …)`.
+ * - Only ever the plugin core made `ctx` for when it called the plugin's code, never another one. It throws for a
+ *   context core did not make (a copy such as `{ ...ctx }`, or one made up), and for one whose `ctx.plugin` the
+ *   plugin's code changed: `ctx.plugin` is not what decides. A context derived with `Object.create(ctx, …)` (a
+ *   transaction's) is fine.
+ * - Not for work an editor started (session routes, hooks an editor caused): keep their context there, so they do
+ *   only what they may themselves.
+ */
+export function actAsPlugin<C extends ServiceContext>(ctx: C): C {
+  const plugin = pluginOfContext(ctx)
+  if (!plugin || ctx.plugin !== plugin) {
+    throw new Error('actAsPlugin needs the context SHADE gave the plugin’s code, unchanged: not a copy, and not another ctx.plugin')
+  }
+  return asPluginItself(ctx, plugin)
+}
 export { SHADE_VERSION } from '../platform/version'
 export { assertCan } from '../platform/permissions'
 export { ShadeError, conflict, forbidden, isShadeError, notFound, parseInput, unauthorized, validation } from '../platform/errors'
@@ -83,6 +107,17 @@ export {
 
 // Content and publishing.
 export { listPublicEntries } from '../features/entries/server/collections'
+/*
+ * Content services (decision 0055): core's own, so each call checks the permission, validates its input, writes in a
+ * transaction and is audited as the context's actor. That is the editor on session routes and in hooks an editor
+ * caused (their own rights, never more), and the plugin itself in its jobs, its public and visitor routes, its
+ * payment handlers and its hooks for another plugin's work, which may do what the manifest's `uses` lists
+ * (`collections.posts.read`, `media.upload`) and nothing else. The audit log names it `plugin:<name>`.
+ */
+export { createEntry, deleteEntry, getEntry, listEntries, publishEntry, saveEntry, unpublishEntry } from '../features/entries/server'
+export type { Entry } from '../features/entries/shared/entries'
+export { getMedia, listMedia, uploadMedia, type UploadedFile } from '../features/media/server'
+export type { Media } from '../features/media/shared/media'
 export type { PublishCheck } from '../features/entries/server/publish-checks'
 export type { DataSource } from '../features/data/server/sources'
 export { itemPathsOf } from '../features/paths/server'

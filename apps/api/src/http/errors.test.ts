@@ -1,4 +1,4 @@
-import { assertCan, type ServiceContext } from '@shadecms/shade/core'
+import { assertCan, pluginActor, type ServiceContext } from '@shadecms/shade/core'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadecms/shade/db/testing'
 import * as tables from '@shadecms/shade/tables'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -34,6 +34,17 @@ describe.skipIf(!TEST_DATABASE_URL)('the error log over HTTP (decision 0054)', (
       c.set('ctx', ctx)
       assertCan(ctx.actor, 'settings.update')
       return c.text('never')
+    })
+    app.post('/test/refuse-plugin', (c) => {
+      const ctx: ServiceContext = { ...baseContext(runtime, 'api'), actor: pluginActor('shop') }
+      c.set('ctx', ctx)
+      assertCan(ctx.actor, 'collections.posts.publish' as never)
+      return c.text('never')
+    })
+    // As a plugin's public route does: its context is its own, not the request's.
+    app.post('/test/refuse-plugin-bare', () => {
+      assertCan(pluginActor('shop'), 'collections.posts.publish' as never)
+      return new Response('never')
     })
     return app
   }
@@ -74,6 +85,21 @@ describe.skipIf(!TEST_DATABASE_URL)('the error log over HTTP (decision 0054)', (
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('counts a refusal of a plugin acting as itself for the plugin, never for the accounts’ alert (decision 0055)', async () => {
+    const res = await app().request('/test/refuse-plugin', { method: 'POST' })
+    expect(res.status).toBe(403)
+    await app().request('/test/refuse-plugin', { method: 'POST' })
+    await vi.waitFor(async () => expect(await test.db.select({ plugin: tables.pluginRefusals.plugin, count: tables.pluginRefusals.count, lastAction: tables.pluginRefusals.lastAction }).from(tables.pluginRefusals))
+      .toEqual([{ plugin: 'shop', count: 2, lastAction: 'collections.posts.publish' }]))
+    // An account's refusal after it is counted, so the plugin's would have been by then.
+    await app().request('/test/refuse', { method: 'POST' })
+    await vi.waitFor(async () => expect(await test.db.select().from(tables.permissionRefusals)).toHaveLength(1))
+    expect(await test.db.select({ actorId: tables.permissionRefusals.actorId }).from(tables.permissionRefusals)).toEqual([{ actorId: '22222222-2222-4222-8222-222222222222' }])
+    // And the plugin is counted however its route set the context: here none at all.
+    await app().request('/test/refuse-plugin-bare', { method: 'POST' })
+    await vi.waitFor(async () => expect((await test.db.select({ count: tables.pluginRefusals.count }).from(tables.pluginRefusals))[0]?.count).toBe(3))
   })
 
   it('answers a 500 and a refusal at once, without waiting for the error log', async () => {

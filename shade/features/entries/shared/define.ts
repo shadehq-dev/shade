@@ -1,5 +1,5 @@
 import type { FieldDescriptor } from '../../../fields'
-import type { Role } from '../../../platform/actor'
+import type { GrantableRole } from '../../../platform/actor'
 
 /** What can be done with a collection's entries. Each verb is a permission: `collections.<slug>.<verb>`. */
 export const COLLECTION_VERBS = ['read', 'create', 'update', 'publish', 'delete'] as const
@@ -54,7 +54,7 @@ export interface CollectionConfig<
   }
 
   /** Default grants for non-admin roles (admins can do everything). Missing = editor gets every verb. */
-  access?: Partial<Record<Exclude<Role, 'admin'>, readonly CollectionVerb[]>>
+  access?: Partial<Record<GrantableRole, readonly CollectionVerb[]>>
 
   /** Exposed through the read API to the site build: published entries only, optionally only some fields. */
   publicApi?: false | { fields?: readonly F[number]['name'][] }

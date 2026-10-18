@@ -25,6 +25,11 @@ const SERVER = [
   'collectionReferences', 'isSitePath', 'userReference',
   // Data that belongs to a signed-in visitor (decision 0053).
   'ownedBy', 'visitorReference',
+  // Content services, as the context's actor: the editor, or the plugin itself with its uses (decision 0055).
+  'createEntry', 'deleteEntry', 'getEntry', 'listEntries', 'publishEntry', 'saveEntry', 'unpublishEntry',
+  'getMedia', 'listMedia', 'uploadMedia',
+  // The plugin's own actor, for a data source that reads with the plugin's grants (decision 0055).
+  'actAsPlugin',
   // The columns of collections' tables (shade-plugin collections).
   'auditColumns', 'childColumns', 'entryId', 'linkKindCheck', 'localeColumns', 'publishingColumns', 'singletonCheck',
   'singletonId', 'versionColumns', 'versionIntegerParent', 'versionUuidParent'
@@ -32,7 +37,7 @@ const SERVER = [
 
 const TESTING = [
   'TEST_DATABASE_URL', 'builtinCollections', 'clearCollections', 'createTestDatabase', 'createVault', 'isPluginOn',
-  'loadPlugins', 'noopHooks', 'registerCollectionActions', 'registerCollections', 'resetPermissions',
+  'loadPlugins', 'noopHooks', 'pluginContext', 'registerCollectionActions', 'registerCollections', 'resetPermissions',
   'setPluginSwitch', 'tables', 'validatePlugin',
   // A plugin's texts in both admin languages.
   'checkPluginTexts',

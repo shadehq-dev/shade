@@ -2,6 +2,7 @@
 import '../../../exports/plugin-slots'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { asPlugin, type ServiceContext } from '../../../platform/context'
+import { pluginActor } from '../../../platform/actor'
 import * as tables from '../../../exports/tables'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../platform/db/testing'
 import { noopHooks } from '../../../platform/hooks'
@@ -9,7 +10,7 @@ import { can, resetPermissions } from '../../../platform/permissions'
 import { definePlugin, isPluginOn, loadPlugins, setPluginSwitch } from '../../../platform/plugins'
 import { createVault } from '../../../platform/vault'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
-import { getPluginSettings, listEnabledPlugins, listPlugins, refreshPluginSwitch, updatePluginSettings } from './plugins'
+import { getPluginSettings, listEnabledPlugins, listPlugins, readPluginSettings, refreshPluginSwitch, updatePluginSettings } from './plugins'
 import { setPluginEnabled } from './turn-off'
 
 const billing = definePlugin({
@@ -77,19 +78,30 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin switch and settings', () => {
 
     const [row] = await test.db.select().from(tables.plugins)
     expect(JSON.stringify(row)).not.toContain('live_abc123')
-    expect(await getPluginSettings(admin(), 'billing')).toEqual({ apiKey: 'live_abc123', mode: 'live' })
+    expect(await readPluginSettings(admin(), 'billing')).toEqual({ apiKey: 'live_abc123', mode: 'live' })
     // A plugin's code (ctx.plugin) gets its own settings only (decision 0050).
     expect(await getPluginSettings(asPlugin(admin(), 'billing'), 'billing')).toMatchObject({ apiKey: 'live_abc123' })
     await expect(getPluginSettings(asPlugin(admin(), 'snooper'), 'billing')).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    // The plugin is the one core made the context for, never the ctx.plugin its code set itself (decision 0055).
+    const snooper = asPlugin(admin(), 'snooper')
+    await expect(getPluginSettings(Object.create(snooper, { plugin: { value: 'billing' } }), 'billing')).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(getPluginSettings(Object.create(snooper, { plugin: { value: undefined } }), 'billing')).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    // Nor a context its code copied or built: a spread names any plugin, leaves the name out, or is just db and vault.
+    await expect(getPluginSettings({ ...snooper, plugin: 'billing' }, 'billing')).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(getPluginSettings({ ...snooper, plugin: undefined }, 'billing')).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(getPluginSettings({ db: snooper.db, vault: snooper.vault }, 'billing')).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(getPluginSettings(admin(), 'billing')).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    // A context core derived from the plugin's (its own database handle, as in a transaction) is still the plugin's.
+    expect(await getPluginSettings(Object.create(asPlugin(admin(), 'billing'), { db: { value: test.db } }), 'billing')).toMatchObject({ apiKey: 'live_abc123' })
 
     // Leaving a secret out keeps it; invalid values are refused.
     await updatePluginSettings(admin(), 'billing', { values: { mode: 'test' } })
-    expect(await getPluginSettings(admin(), 'billing')).toEqual({ apiKey: 'live_abc123', mode: 'test' })
+    expect(await readPluginSettings(admin(), 'billing')).toEqual({ apiKey: 'live_abc123', mode: 'test' })
     await expect(updatePluginSettings(admin(), 'billing', { values: { mode: 'sometimes' } })).rejects.toMatchObject({ code: 'VALIDATION' })
 
     // After an APP_SECRET change the secret reads as missing instead of throwing (architecture review, bug 6).
     const otherVault = { db: test.db, vault: createVault('another-secret-that-is-long-enough-to-use') }
-    expect(await getPluginSettings(otherVault, 'billing')).toEqual({ apiKey: null, mode: 'test' })
+    expect(await readPluginSettings(otherVault, 'billing')).toEqual({ apiKey: null, mode: 'test' })
   })
 
   it('switches plugins on and off in the order their requirements allow', async () => {
@@ -120,6 +132,8 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin switch and settings', () => {
     await expect(listPlugins(editor)).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(setPluginEnabled(editor, 'shop', { enabled: true })).rejects.toMatchObject({ code: 'FORBIDDEN' })
     expect(await listEnabledPlugins(editor)).toEqual([])
+    // A plugin acting as itself is nobody signed in (decision 0055).
+    await expect(listEnabledPlugins(Object.create(editor, { actor: { value: pluginActor('shop') } }) as ServiceContext)).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(setPluginEnabled(admin(), 'nope', { enabled: true })).rejects.toMatchObject({ code: 'NOT_FOUND' })
   })
 })

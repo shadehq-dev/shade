@@ -8,12 +8,14 @@ import { parseInput } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
 import { likePattern, pageOf, toIso } from '../../../platform/service-helpers'
 import { auditLog } from './audit.sql'
+import { SYSTEM_ACTOR_ID } from '../../../platform/actor'
 
 /**
- * Id of the synthetic actor used by CLI scripts (`apps/api/src/console/create-admin.ts`) before any user exists.
+ * Id of the synthetic actor used by CLI scripts (`apps/api/src/console/create-admin.ts`) before any user exists, by
+ * core's jobs and by plugins acting as themselves (decision 0055). Kept in the kernel (`platform/actor.ts`).
  * Not a real row, so `recordAudit` stores it as a null actorId with the actor's name.
  */
-export const SYSTEM_ACTOR_ID = '00000000-0000-0000-0000-000000000000'
+export { SYSTEM_ACTOR_ID }
 
 export interface AuditInput {
   /** What happened, usually an Action (`collections.pages.publish`) or an event (`users.login`). */
@@ -41,6 +43,8 @@ export async function recordAudit(
   await tx.insert(auditLog).values({
     actorId: ctx.actor && ctx.actor.id !== SYSTEM_ACTOR_ID ? ctx.actor.id : null,
     actorName: ctx.actor?.name ?? null,
+    // Told apart by the actor's role, not its name: anyone could be called `plugin:commerce` (decision 0055).
+    actorPlugin: ctx.actor?.role === 'plugin' ? ctx.actor.plugin ?? null : null,
     action: entry.action,
     targetType: entry.targetType,
     targetId: entry.targetId ?? null,
@@ -83,6 +87,7 @@ export async function listAudit(ctx: ServiceContext, query: z.input<typeof Audit
     id: row.id,
     actorId: row.actorId,
     actorName: row.actorName,
+    actorPlugin: row.actorPlugin,
     action: row.action,
     targetType: row.targetType,
     targetId: row.targetId,

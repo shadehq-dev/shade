@@ -4,7 +4,7 @@ import type { Actor } from '../../../platform/actor'
 import type { Paginated } from '../../../platform/common'
 import type { ServiceContext } from '../../../platform/context'
 import type { DbOrTx } from '../../../platform/db'
-import { notFound, parseInput } from '../../../platform/errors'
+import { notFound, parseInput, refusedAction, refusedPlugin } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
 import { likePattern, normalizeUuid, pageOf, toIso } from '../../../platform/service-helpers'
 import { SHADE_VERSION } from '../../../platform/version'
@@ -13,7 +13,7 @@ import { ErrorListQuery, ResolveErrorInput, SiteErrorInput, type ErrorGroup, typ
 // The hook this part fires, and what it keeps for how long (retention, privacy).
 import './hooks'
 import './kept-data'
-import { errorLog, errorLogHours, permissionRefusals } from './errors.sql'
+import { errorLog, errorLogHours, permissionRefusals, pluginRefusals } from './errors.sql'
 import { cleanPath, describeError, fingerprint, MAX_MESSAGE, MAX_STACK, scrub } from './fingerprint'
 
 /*
@@ -76,8 +76,12 @@ function prepare(report: ErrorReport, now: Date) {
  * group opens again. Afterwards the `onErrorReported` hook hears it (not waited for). No permission check: core's
  * capture points call it, never a request. Not audited: the log is its own record. Never throws (an error log that
  * fails must not turn a failure into another one): what goes wrong is written to the console, and null comes back.
+ * A permission refusal of a plugin acting as itself (its job or hook failed on it) is counted for that plugin too
+ * (`countPluginRefusal`, decision 0055).
  */
 export async function recordError(ctx: ServiceContext, report: ErrorReport, now = new Date()): Promise<ErrorGroup | null> {
+  const refused = refusedPlugin(report.error)
+  if (refused) await countPluginRefusal(ctx.db, refused, refusedAction(report.error) ?? '', now)
   let recorded: { row: typeof errorLog.$inferSelect, occurrence: 'new' | 'reopened' | 'repeat' }
   try {
     const { print, values } = prepare(report, now)
@@ -146,6 +150,24 @@ export async function countPermissionRefusal(db: DbOrTx, actor: Pick<Actor, 'id'
       })
   } catch (error) {
     console.error('[errors] could not count a permission refusal', error)
+  }
+}
+
+/**
+ * Counts one permission refusal of a plugin acting as itself in the current hour, for the plugin refusal alert
+ * (decision 0055). Called by the API when it answers a plugin's refusal, and by `recordError` for a plugin's job or
+ * hook that failed on one. Never throws.
+ */
+export async function countPluginRefusal(db: DbOrTx, plugin: string, action: string, now = new Date()): Promise<void> {
+  if (!plugin) return
+  try {
+    await db.insert(pluginRefusals).values({ plugin: plugin.slice(0, 100), hour: hourOf(now), count: 1, lastAction: action.slice(0, 200), lastAt: now })
+      .onConflictDoUpdate({
+        target: [pluginRefusals.plugin, pluginRefusals.hour],
+        set: { count: sql`${pluginRefusals.count} + 1`, lastAction: action.slice(0, 200), lastAt: now }
+      })
+  } catch (error) {
+    console.error('[errors] could not count a plugin\'s permission refusal', error)
   }
 }
 

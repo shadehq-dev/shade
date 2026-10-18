@@ -1,9 +1,9 @@
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import type * as z from 'zod'
-import type { ServiceContext } from '../../../platform/context'
+import { pluginOfContext, type ServiceContext } from '../../../platform/context'
 import type { DbOrTx } from '../../../platform/db'
-import { conflict, forbidden, fromZodError, notFound, parseInput, unauthorized } from '../../../platform/errors'
-import { assertCan } from '../../../platform/permissions'
+import { conflict, forbidden, fromZodError, notFound, parseInput } from '../../../platform/errors'
+import { assertCan, assertSignedIn } from '../../../platform/permissions'
 import { installedPlugins } from '../../../platform/plugins/loader'
 import type { ShadePlugin } from '../../../platform/plugins/define'
 import { setPluginSwitch } from '../../../platform/plugins/switch'
@@ -108,7 +108,7 @@ export async function listPlugins(ctx: ServiceContext): Promise<PluginInfo[]> {
 
 /** Names of the plugins that are on, for the admin's plugin switch. Any signed-in user. */
 export async function listEnabledPlugins(ctx: ServiceContext): Promise<string[]> {
-  if (!ctx.actor) throw unauthorized()
+  assertSignedIn(ctx.actor)
   return [...(await rows(ctx.db)).values()].filter(row => row.enabled && installedPlugins().some(plugin => plugin.name === row.name)).map(row => row.name)
 }
 
@@ -276,12 +276,25 @@ export async function updatePluginSettings(ctx: ServiceContext, name: string, in
 }
 
 /**
- * A plugin's settings with secrets decrypted, for the plugin's own server code and the route dispatcher
- * (webhook signing secrets). No permission check: never return this to a client.
- * - Code of a plugin (`ctx.plugin`, decision 0050) gets its own settings only: another plugin's name is FORBIDDEN.
+ * A plugin's settings with secrets decrypted, for the plugin's own server code (the plugin SDK's
+ * `getPluginSettings`). No permission check: never return this to a client.
+ * - Only on a context core made for that plugin (`asPlugin`, `asPluginItself`; `pluginOfContext`, decision 0055):
+ *   any other context is FORBIDDEN, so plugin code can't name another plugin through a copied context
+ *   (`{ ...ctx, plugin }`), leave the name out (`{ ...ctx, plugin: undefined }`) or build one (`{ db, vault }`).
+ *   Plugin tests make such a context with `pluginContext` from `@shadecms/plugin-sdk/testing`.
  */
 export async function getPluginSettings(ctx: Pick<ServiceContext, 'db' | 'vault' | 'plugin'>, name: string): Promise<Record<string, unknown>> {
-  if (ctx.plugin && ctx.plugin !== name) throw forbidden(`The ${ctx.plugin} plugin may read only its own settings`)
+  const caller = pluginOfContext(ctx)
+  if (caller !== name) throw forbidden(caller ? `The ${caller} plugin may read only its own settings` : 'Only the plugin itself may read its settings')
+  return readPluginSettings(ctx, name)
+}
+
+/**
+ * Any plugin's settings with secrets decrypted, for core's own code (the route dispatcher's webhook signing secrets).
+ * Not in the plugin SDK: plugin code reads its settings with `getPluginSettings`. No permission check: never return
+ * this to a client.
+ */
+export async function readPluginSettings(ctx: Pick<ServiceContext, 'db' | 'vault'>, name: string): Promise<Record<string, unknown>> {
   const plugin = pluginNamed(name)
   const [row] = await ctx.db.select().from(pluginsTable).where(eq(pluginsTable.name, name))
   const values: Record<string, unknown> = { ...row?.settings }

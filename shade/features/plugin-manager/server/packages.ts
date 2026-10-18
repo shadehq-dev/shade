@@ -1,8 +1,8 @@
 import { desc, eq, sql } from 'drizzle-orm'
 import type { ServiceContext } from '../../../platform/context'
 import type { DbOrTx } from '../../../platform/db'
-import { forbidden, fromZodError, isShadeError, notFound, unauthorized, validation, type ShadeError } from '../../../platform/errors'
-import { assertCan } from '../../../platform/permissions'
+import { forbidden, fromZodError, isShadeError, notFound, validation, type ShadeError } from '../../../platform/errors'
+import { assertCan, assertSignedIn } from '../../../platform/permissions'
 import { abilitiesBeyond, describeAbilities, hasAbilities, normalizeAbilities, pluginAbilities, PluginAbilities } from '../../../platform/plugins/abilities'
 import { satisfiesVersion } from '../../../platform/plugins/compat'
 import type { ShadePlugin } from '../../../platform/plugins/define'
@@ -302,7 +302,7 @@ function textsOf(plugin: ShadePlugin, pkg: PluginPackageFile, kind?: 'labels' | 
  * it; what they may open is decided by the actions, as for every screen. UNAUTHORIZED without a session.
  */
 export function pluginPackagesAdmin(ctx: ServiceContext, loaded: readonly LoadedPluginPackage[]): PluginPackageAdmin[] {
-  if (!ctx.actor) throw unauthorized()
+  assertSignedIn(ctx.actor)
   return loaded.filter(({ plugin }) => plugin.admin || plugin.permissions || plugin.collections?.length).map(({ plugin, pkg }) => ({
     name: pkg.name,
     version: pkg.version,
@@ -331,7 +331,7 @@ export function pluginPackagesAdmin(ctx: ServiceContext, loaded: readonly Loaded
  * for any other file.
  */
 export function pluginPackageFile(ctx: ServiceContext, loaded: readonly LoadedPluginPackage[], name: string, version: string, path: string): { contents: string, type: string } {
-  if (!ctx.actor) throw unauthorized()
+  assertSignedIn(ctx.actor)
   const pkg = loaded.find(({ pkg }) => pkg.name === name && pkg.version === version)?.pkg
   const contents = path.startsWith('admin-dist/') ? pkg?.files[path] : undefined
   if (contents === undefined) throw notFound('File not found')

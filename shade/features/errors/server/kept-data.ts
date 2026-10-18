@@ -4,7 +4,7 @@ import { users } from '../../../platform/identity/identity.sql'
 import { toIso } from '../../../platform/service-helpers'
 import { registerPersonalData } from '../../privacy/server'
 import { registerRetention } from '../../retention/server'
-import { errorLog, errorLogHours, permissionRefusals, securityAlerts } from './errors.sql'
+import { errorLog, errorLogHours, permissionRefusals, pluginRefusals, securityAlerts } from './errors.sql'
 
 /*
  * What the errors part keeps, and for how long (decisions 0019, 0026, 0054): the error log, the permission refusals
@@ -57,7 +57,8 @@ registerRetention({
     const groups = await db.delete(errorLog).where(lt(errorLog.lastSeenAt, before)).returning({ id: errorLog.id })
     await db.delete(errorLogHours).where(lt(errorLogHours.hour, before))
     const refusals = await db.delete(permissionRefusals).where(lt(permissionRefusals.hour, before)).returning({ hour: permissionRefusals.hour })
+    const plugins = await db.delete(pluginRefusals).where(lt(pluginRefusals.hour, before)).returning({ hour: pluginRefusals.hour })
     const alerts = await db.delete(securityAlerts).where(lt(securityAlerts.lastAt, before)).returning({ id: securityAlerts.id })
-    return groups.length + refusals.length + alerts.length
+    return groups.length + refusals.length + plugins.length + alerts.length
   }
 })

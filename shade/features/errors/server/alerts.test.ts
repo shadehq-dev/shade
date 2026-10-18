@@ -2,20 +2,20 @@
 import '../../users/server/kept-data'
 import { eq, sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Actor } from '../../../platform/actor'
+import { pluginActor, type Actor } from '../../../platform/actor'
 import type { ServiceContext } from '../../../platform/context'
 import * as tables from '../../../exports/tables'
 import type { DbOrTx } from '../../../platform/db'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../platform/db/testing'
 import { noopHooks } from '../../../platform/hooks'
-import { listActions, setCustomRoles } from '../../../platform/permissions'
+import { assertCan, listActions, setCustomRoles } from '../../../platform/permissions'
 import { isAssignable } from '../../users/shared/roles'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import type { EmailDriver } from '../../email/server/drivers/types'
 import { personalDataSources } from '../../privacy/server/privacy'
 import { ALERT_RULES, type AlertRule } from '../shared/errors'
-import { ALERT_THROTTLE_MS, alertsJob, checkAlerts, FAILED_SIGN_IN_BURST, getAlertRules, listAlerts, RATE_LIMITED_REPEAT, REFUSAL_SURGE, updateAlertRules } from './alerts'
-import { countPermissionRefusal, recordError, reportSiteError } from './errors'
+import { ALERT_THROTTLE_MS, alertsJob, checkAlerts, FAILED_SIGN_IN_BURST, getAlertRules, listAlerts, PLUGIN_REFUSAL_SURGE, RATE_LIMITED_REPEAT, REFUSAL_SURGE, updateAlertRules } from './alerts'
+import { countPermissionRefusal, countPluginRefusal, recordError, reportSiteError } from './errors'
 
 const MINUTE = 60_000
 
@@ -132,6 +132,50 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0054)', () => {
     expect(alerts.find(alert => alert.rule === 'new-error')!.items[0]).toBe('api: Error: Something broke')
   })
 
+  it('raises an alert naming the plugin when a plugin acting as itself is refused 10 times within an hour (decision 0055)', async () => {
+    expect(PLUGIN_REFUSAL_SURGE).toBe(10)
+    for (let i = 0; i < PLUGIN_REFUSAL_SURGE - 1; i++) await countPluginRefusal(test.db, 'shop', 'collections.posts.publish', at(0.5))
+    // Another plugin's refusals are its own: they never add up to the shop's.
+    await countPluginRefusal(test.db, 'feed', 'media.read', at(0.5))
+    expect(await checkAlerts(context(), at(1))).toEqual([])
+    await countPluginRefusal(test.db, 'shop', 'collections.pages.delete', at(1.5))
+    expect(await checkAlerts(context(), at(2))).toEqual(['plugin-refusals'])
+    const [alert] = await listAlerts(context())
+    expect(alert).toMatchObject({ rule: 'plugin-refusals', count: 1, items: ['10 refused actions this hour by the plugin shop acting as itself, the last one collections.pages.delete'] })
+    // Every active admin hears it in their own language, and the alert is about no account.
+    expect(sent.find(message => message.to.includes('anna@example.org'))!.subject).toContain('Veel geweigerde acties door één plugin')
+    expect(sent.find(message => message.to.includes('bob@example.org'))!.text).toContain('the plugin shop acting as itself')
+    expect((await test.db.select().from(tables.securityAlerts))[0]!.actorIds).toEqual([])
+    // Never counted for the accounts' rule: a plugin's actor is no account.
+    expect(await test.db.select().from(tables.permissionRefusals)).toEqual([])
+  })
+
+  it('counts a plugin’s refusal reported from its job or hook for that plugin', async () => {
+    let refusal: unknown
+    try {
+      assertCan(pluginActor('shop'), 'collections.posts.publish' as never)
+    } catch (error) {
+      refusal = error
+    }
+    await recordError(context(null), { source: 'job', plugin: 'shop', scope: 'shop.sync', error: refusal }, at(0.5))
+    // A plain error of the same plugin is no refusal.
+    await recordError(context(null), { source: 'job', plugin: 'shop', scope: 'shop.sync', error: new Error('Timed out') }, at(0.5))
+    expect(await test.db.select({ plugin: tables.pluginRefusals.plugin, count: tables.pluginRefusals.count, lastAction: tables.pluginRefusals.lastAction }).from(tables.pluginRefusals))
+      .toEqual([{ plugin: 'shop', count: 1, lastAction: 'collections.posts.publish' }])
+  })
+
+  it('skips the plugin refusal rule when an admin switched it off', async () => {
+    const admin: Actor = { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Admin' }
+    await updateAlertRules(context(admin), { rules: { 'plugin-refusals': false } })
+    sent.length = 0
+    for (let i = 0; i < PLUGIN_REFUSAL_SURGE; i++) await countPluginRefusal(test.db, 'shop', 'collections.posts.publish', at(0.5))
+    expect(await checkAlerts(context(), at(1))).toEqual([])
+    expect(await listAlerts(context())).toEqual([])
+    await updateAlertRules(context(admin), { rules: { 'plugin-refusals': true } })
+    await countPluginRefusal(test.db, 'shop', 'collections.posts.publish', at(1.5))
+    expect(await checkAlerts(context(), at(2))).toEqual(['plugin-refusals'])
+  })
+
   it('skips rules an admin switched off, and lists alerts without email when it is not set up', async () => {
     const admin: Actor = { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Admin' }
     expect((await getAlertRules(context(admin))).rules.every(rule => rule.on)).toBe(true)
@@ -186,6 +230,9 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0054)', () => {
     'permission-refusals': async (minute) => {
       const ed = await user('ed@example.org')
       for (let i = 0; i < REFUSAL_SURGE; i++) await countPermissionRefusal(test.db, ed, 'users.manage', at(minute))
+    },
+    'plugin-refusals': async (minute) => {
+      for (let i = 0; i < PLUGIN_REFUSAL_SURGE; i++) await countPluginRefusal(test.db, 'shop', 'collections.posts.publish', at(minute))
     },
     // A new group each time: another name.
     'new-error': minute => recordError(context(null), { source: 'api', error: Object.assign(new Error('Broke'), { name: `Broke${String(minute).replace('.', '_')}` }) }, at(minute))

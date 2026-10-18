@@ -28,18 +28,25 @@ export const unauthorized = (message = 'Unauthorized') => new ShadeError('UNAUTH
 export const conflict = (message = 'Conflict') => new ShadeError('CONFLICT', message)
 
 const REFUSED = Symbol('refused action')
+const REFUSED_PLUGIN = Symbol('refused plugin')
 
 /**
  * FORBIDDEN for an actor whose role lacks `action` (thrown by `assertCan`). It carries the action, so the API can
- * count permission refusals per actor (decision 0054); other FORBIDDEN errors carry none.
+ * count permission refusals per actor (decision 0054), and the plugin when a plugin acting as itself was refused, so
+ * they are counted per plugin (decision 0055); other FORBIDDEN errors carry none.
  */
-export function permissionRefused(action: string, message: string): ShadeError {
-  return Object.assign(new ShadeError('FORBIDDEN', message), { [REFUSED]: action })
+export function permissionRefused(action: string, message: string, plugin?: string): ShadeError {
+  return Object.assign(new ShadeError('FORBIDDEN', message), { [REFUSED]: action, ...(plugin ? { [REFUSED_PLUGIN]: plugin } : {}) })
 }
 
 /** The action a permission refusal (`permissionRefused`) refused, or null for any other error. */
 export function refusedAction(error: unknown): string | null {
   return isShadeError(error) ? (error as ShadeError & { [REFUSED]?: string })[REFUSED] ?? null : null
+}
+
+/** The plugin acting as itself that a permission refusal refused, or null (an account, or any other error). */
+export function refusedPlugin(error: unknown): string | null {
+  return isShadeError(error) ? (error as ShadeError & { [REFUSED_PLUGIN]?: string })[REFUSED_PLUGIN] ?? null : null
 }
 export const validation = (message = 'Invalid input', issues?: ValidationIssue[]) =>
   new ShadeError('VALIDATION', message, issues)

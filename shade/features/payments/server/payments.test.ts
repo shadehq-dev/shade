@@ -9,9 +9,10 @@ import { loadPlugins } from '../../../platform/plugins/loader'
 import { setPluginSwitch } from '../../../platform/plugins/switch'
 import { createVault } from '../../../platform/vault'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
+import { pluginActor } from '../../../platform/actor'
 import { createLocalStorage } from '../../media/server/storage'
 import type { Payment, PaymentStatus } from '../shared/payments'
-import { clearPaymentHandlers, createCheckout, getPaymentById, getPaymentSettings, handlePaymentWebhook, isPaymentsConfigured, listPayments, refundPayment, registerPaymentHandler, updatePaymentSettings } from './payments'
+import { clearPaymentHandlers, createCheckout, deliverMissedPaymentStatuses, getPaymentById, getPaymentSettings, handlePaymentWebhook, isPaymentsConfigured, listPayments, refundPayment, registerPaymentHandler, updatePaymentSettings } from './payments'
 import type { PaymentProvider } from './providers/types'
 
 /** A provider in memory: payments are created open; tests set their status and amount at "the provider". */
@@ -116,10 +117,12 @@ describe.skipIf(!TEST_DATABASE_URL)('payments', () => {
     await expect(listPayments(context('editor'), {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
 
-  it('follows the provider on webhooks and tells the plugin each change once', async () => {
+  it('follows the provider on webhooks and tells the plugin each change once, as the plugin itself', async () => {
     const heard: Payment[] = []
-    registerPaymentHandler('shop', async (_ctx, payment) => {
+    const actors: unknown[] = []
+    registerPaymentHandler('shop', async (ctx, payment) => {
       heard.push(payment)
+      actors.push({ actor: ctx.actor, plugin: ctx.plugin })
     })
     await checkout()
     fake.remote.set('tr_1aaaa', { status: 'paid', amountCents: 2550, currency: 'EUR' })
@@ -127,10 +130,36 @@ describe.skipIf(!TEST_DATABASE_URL)('payments', () => {
     await webhook('tr_1aaaa')
     expect(heard.map(payment => payment.status)).toEqual(['paid'])
     expect(heard[0]!.paidAt).not.toBeNull()
+    // Nobody signed in started it (decision 0055): the plugin acts as itself, with only what its `uses` lists.
+    expect(actors).toEqual([{ actor: pluginActor('shop'), plugin: 'shop' }])
 
     // Unknown payments are ignored; a request without one is refused.
     await webhook('tr_unknown')
     await expect(handlePaymentWebhook(context(null), { rawBody: 'nothing', headers: {} })).rejects.toMatchObject({ code: 'VALIDATION' })
+  })
+
+  it('passes on a status that came in while the plugin was off as the plugin itself, not as the admin who switched it on', async () => {
+    const heard: string[] = []
+    const actors: unknown[] = []
+    registerPaymentHandler('shop', async (ctx, payment) => {
+      heard.push(payment.status)
+      actors.push({ actor: ctx.actor, plugin: ctx.plugin })
+    })
+    await checkout()
+    setPluginSwitch(['shop'], [])
+    fake.remote.set('tr_1aaaa', { status: 'paid', amountCents: 2550, currency: 'EUR' })
+    await webhook('tr_1aaaa')
+    expect(heard).toEqual([])
+
+    setPluginSwitch(['shop'], ['shop'])
+    const adminCtx: ServiceContext = { ...context(), actor: { id: '11111111-1111-4111-8111-111111111111', role: 'admin', name: 'Ann' } }
+    expect(await deliverMissedPaymentStatuses(adminCtx, 'shop')).toBe(1)
+    expect(heard).toEqual(['paid'])
+    // The status is no admin's doing (decision 0055): the handler acts with the plugin's own actor and its uses.
+    expect(actors).toEqual([{ actor: pluginActor('shop'), plugin: 'shop' }])
+    // Delivered once: the next switch-on has nothing left to pass on.
+    expect(await deliverMissedPaymentStatuses(adminCtx, 'shop')).toBe(0)
+    expect(heard).toEqual(['paid'])
   })
 
   it('retries a failed plugin handler on the next webhook', async () => {

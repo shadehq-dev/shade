@@ -63,10 +63,16 @@ const open = computed({
   }
 })
 
+/**
+ * Who did it: "Plugin <name>" for a plugin acting as itself (decision 0055; recorded as such, never read from a name,
+ * which anyone could choose), else the person's or token's name, else the system.
+ */
+const who = (entry: AuditEntry) => entry.actorPlugin ? t('audit.plugin', { name: entry.actorPlugin }) : entry.actorName ?? t('audit.nobody')
+
 const UButton = resolveComponent('UButton')
 const columns = computed<TableColumn<AuditEntry>[]>(() => [
   { accessorKey: 'createdAt', header: t('audit.columns.when'), cell: ({ row }) => formatDate(row.original.createdAt) },
-  { accessorKey: 'actorName', header: t('audit.columns.who'), cell: ({ row }) => row.original.actorName ?? t('audit.nobody') },
+  { accessorKey: 'actorName', header: t('audit.columns.who'), cell: ({ row }) => who(row.original) },
   { accessorKey: 'via', header: t('audit.columns.via'), cell: ({ row }) => t(`audit.via.${row.original.via}`) },
   { accessorKey: 'summary', header: t('audit.columns.what') },
   {
@@ -149,7 +155,7 @@ const columns = computed<TableColumn<AuditEntry>[]>(() => [
             <dt class="text-muted">
               {{ t('audit.columns.who') }}
             </dt>
-            <dd>{{ selected.actorName ?? t('audit.nobody') }}</dd>
+            <dd>{{ who(selected) }}</dd>
             <dt class="text-muted">
               {{ t('audit.columns.via') }}
             </dt>

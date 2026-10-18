@@ -181,9 +181,32 @@
           "visitorRoutes": "Routes voor ingelogde bezoekers: hij ziet welke bezoeker is ingelogd",
           "visitorTables": "Bewaart gegevens die bij bezoekersaccounts horen, in deze tabellen (verwijderd met het account)",
           "personalData": "Bewaart persoonsgegevens, die mensen kunnen opvragen en laten wissen",
+          "formSubmissions": "Kan de inzendingen ontvangen van formulieren die je eraan koppelt",
           "publicRoutes": "Routes die iedereen op internet kan aanroepen, zonder in te loggen",
           "outsideSources": "Laat de site of het beheer laden van deze adressen buiten SHADE",
-          "jobs": "Doet zelfstandig werk op de achtergrond"
+          "jobs": "Doet zelfstandig werk op de achtergrond",
+          "uses": "Werkt zelfstandig, in zijn achtergrondwerk, zijn gegevensbronnen en zijn routes voor bezoekers en voor iedereen, en mag dan"
+        },
+        "uses": {
+          "core": {
+            "site_read": "De gepubliceerde site lezen: de pagina's, items en instellingen, de doorverwijzingen, gegevensbronnen en wat gepland staat om te publiceren",
+            "media_read": "De mediabibliotheek bekijken",
+            "media_upload": "Afbeeldingen, pdf-bestanden en lettertypen uploaden naar de mediabibliotheek",
+            "media_update": "Media in de bibliotheek wijzigen: de bestanden vervangen en bijsnijden, en de alt-tekst, het focuspunt en de naam aanpassen",
+            "theme_read": "Het thema lezen"
+          },
+          "collection": {
+            "read": "{collection} lezen, concepten inbegrepen",
+            "create": "{collection} toevoegen",
+            "update": "{collection} wijzigen",
+            "publish": "{collection} publiceren en depubliceren",
+            "delete": "{collection} verwijderen"
+          },
+          "pages": {
+            "publish": "De pagina’s van de site publiceren en depubliceren: dat verandert wat bezoekers zien en start een nieuwe build van de site",
+            "delete": "De pagina’s van de site definitief verwijderen, met hun eerdere versies"
+          },
+          "own": "Zijn eigen recht {action} gebruiken"
         }
       }
     },

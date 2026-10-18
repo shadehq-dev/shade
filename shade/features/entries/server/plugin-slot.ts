@@ -1,5 +1,6 @@
 import { namespaceProblem, repeatProblems } from '../../../platform/plugins/names'
 import { registerPluginSlot } from '../../../platform/plugins/slots'
+import type { ShadePlugin } from '../../../platform/plugins/define'
 import type { CollectionConfig } from '../shared'
 import { contentModelProblems, registerContentModel } from './content-model'
 import { registerCollectionTables, unregisterCollectionTables } from './model'
@@ -41,8 +42,12 @@ registerPluginSlot({
       if (problem) problems.push(problem)
     }
   },
-  // The content model as a whole: built-in and plugins' collections that refer to each other and to blocks.
-  validateAll: (plugins, problems) => problems.push(...contentModelProblems(plugins)),
+  // The content model as a whole: built-in and plugins' collections that refer to each other and to blocks. And a
+  // plugin's own actor (decision 0055) may be granted core's collections and its own, never another plugin's.
+  validateAll: (plugins, problems) => {
+    problems.push(...contentModelProblems(plugins))
+    problems.push(...foreignCollectionUses(plugins))
+  },
   reset: () => {
     unregisterCollectionTables(tables)
     tables = []
@@ -75,3 +80,15 @@ registerPluginSlot({
     }
   }
 })
+
+/**
+ * `uses` that name another plugin's collection (decision 0055): a plugin's own actor may act on core's collections
+ * and on its own, never on another plugin's: that data is the other plugin's to offer through its own services.
+ */
+function foreignCollectionUses(plugins: readonly ShadePlugin[]): string[] {
+  const owners = new Map(plugins.flatMap(plugin => (plugin.collections ?? []).map(collection => [collection.slug, plugin.name] as const)))
+  return plugins.flatMap(plugin => (Array.isArray(plugin.uses) ? plugin.uses as readonly string[] : []).flatMap((action) => {
+    const owner = owners.get(/^collections\.([^.]+)\./.exec(action)?.[1] ?? '')
+    return owner && owner !== plugin.name ? [`Plugin "${plugin.name}": "${action}" in uses is a collection of the ${owner} plugin; a plugin may only be granted core's collections and its own`] : []
+  }))
+}

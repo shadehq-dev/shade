@@ -10,6 +10,12 @@ export { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../pla
 // Core's tables, to seed and check an instance in tests; plugin code itself uses the services (decision 0050).
 export * as tables from '../exports/tables'
 export { noopHooks } from '../platform/hooks'
+/**
+ * A context for a plugin's own tests, as core makes one when it calls the plugin (routes, hooks, data sources): the
+ * given actor stays, and the plugin's code may read its own settings (`getPluginSettings`), which it may only on a
+ * context core made for it (decision 0055). `pluginContext(ctx, 'shop')`.
+ */
+export { asPlugin as pluginContext } from '../platform/context'
 export { createVault } from '../platform/vault'
 export { registerCollectionActions, resetPermissions } from '../platform/permissions'
 export { builtinCollections, clearCollections, registerCollections } from '../features/entries/shared'

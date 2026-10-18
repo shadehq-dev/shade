@@ -1,4 +1,6 @@
 import * as z from 'zod'
+import { CORE_ACTIONS } from '../../../platform/actions'
+import { isForbiddenToPlugins } from '../../../platform/permissions'
 import { PluginAbilities } from '../../../platform/plugins/abilities'
 
 export { PLUGIN_ABILITY_KINDS, type PluginAbilityKind } from '../../../platform/plugins/abilities'
@@ -16,6 +18,29 @@ export { PLUGIN_ABILITY_KINDS, type PluginAbilityKind } from '../../../platform/
  * that imports any other module of these libraries.
  */
 export const SHARED_MODULES = ['@shadecms/plugin-sdk/server', '@shadecms/plugin-sdk/shared', 'zod', 'drizzle-orm', 'drizzle-orm/pg-core'] as const
+
+/** The core actions a plugin's own actor can be granted in `uses` (decision 0055): each has its own consent text. */
+export const PLUGIN_GRANTABLE_CORE_ACTIONS: readonly string[] = CORE_ACTIONS.filter(action => !isForbiddenToPlugins(action))
+
+/**
+ * Actions of a collection whose consent says more than the collection's verb: publishing and deleting the site's
+ * pages change what visitors see (decision 0055). Their texts are under `plugins.packages.consent.uses.pages`.
+ */
+const PAGE_USES: Readonly<Record<string, string>> = { 'collections.pages.publish': 'publish', 'collections.pages.delete': 'delete' }
+
+/**
+ * An action a plugin's actor is granted, as the install consent words it (decision 0055): the translation key under
+ * `plugins.packages.consent.uses` and the values its text needs. A core action has its own text, so do publishing and
+ * deleting the site's pages, any other collection's action names the collection (by slug: the screen shows its name
+ * when it knows it), and anything else is one of the plugin's own actions, shown by name.
+ */
+export function pluginUseText(action: string): { key: string, params: Record<string, string> } {
+  if (PAGE_USES[action]) return { key: `plugins.packages.consent.uses.pages.${PAGE_USES[action]}`, params: {} }
+  const collection = /^collections\.([^.]+)\.(read|create|update|publish|delete)$/.exec(action)
+  if (collection) return { key: `plugins.packages.consent.uses.collection.${collection[2]}`, params: { collection: collection[1]! } }
+  if (PLUGIN_GRANTABLE_CORE_ACTIONS.includes(action)) return { key: `plugins.packages.consent.uses.core.${action.replace('.', '_')}`, params: {} }
+  return { key: 'plugins.packages.consent.uses.own', params: { action } }
+}
 
 /** The largest package SHADE accepts. */
 export const MAX_PLUGIN_PACKAGE_BYTES = 10 * 1024 * 1024

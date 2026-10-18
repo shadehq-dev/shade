@@ -1,8 +1,8 @@
 // Pure configuration: browser-safe imports only, so the admin SPA can use it (`useCan`)
 // without pulling database code into the browser bundle.
-import type { Actor, Role } from './actor'
+import type { Actor, GrantableRole, Role } from './actor'
 import { CORE_ACTIONS, type Action, type CoreAction, type PluginActionName } from './actions'
-import { permissionRefused, unauthorized } from './errors'
+import { forbidden, permissionRefused, unauthorized } from './errors'
 import { isAvailable } from './plugins/switch'
 
 const read = ['site.read', 'media.read', 'theme.read'] as const satisfies readonly CoreAction[]
@@ -16,6 +16,7 @@ const read = ['site.read', 'media.read', 'theme.read'] as const satisfies readon
  *   The layout (navigation, footer) is edited through `collections.navigation.*` / `collections.footer.*`.
  * - ai: reads plus drafts. Never publishes, deletes, uploads or touches site configuration.
  *   `media.update` is further limited to alt text inside the media service.
+ * - plugin: nothing. A plugin actor holds only what its manifest lists in `uses` (decision 0055, `setPluginGrants`).
  */
 export const ROLE_PERMISSIONS: Readonly<Record<Role, readonly CoreAction[]>> = {
   admin: CORE_ACTIONS,
@@ -35,7 +36,63 @@ export const ROLE_PERMISSIONS: Readonly<Record<Role, readonly CoreAction[]>> = {
   ai: [
     ...read,
     'media.update'
-  ]
+  ],
+  plugin: []
+}
+
+/**
+ * What a plugin can never be granted in `uses` (decision 0055), whatever its manifest says: what stays with admins
+ * (settings, theme, personal records) and what MCP never reaches either (`MCP_FORBIDDEN_ACTIONS`: redirects, releases,
+ * deploys, deleting media). Of MCP's list only `PLUGIN_GRANTABLE_MCP_FORBIDDEN` may be granted: uploading media and
+ * publishing and deleting pages, each with consent words of its own (`plugins/loader.test.ts` checks the rest of MCP's
+ * list stays inside this one). Actions starting with one of `PLUGIN_FORBIDDEN_PREFIXES` are refused too.
+ */
+export const PLUGIN_FORBIDDEN_ACTIONS: readonly CoreAction[] = [
+  'settings.read',
+  'settings.update',
+  'private.read',
+  'theme.update',
+  'media.delete',
+  'redirects.read',
+  'redirects.manage',
+  'releases.read',
+  'releases.manage',
+  'deploy.read',
+  'deploy.trigger',
+  'deploy.report'
+]
+
+/**
+ * What MCP never reaches but a plugin's own actor may be granted, each with consent words of its own (decided with
+ * Dimitri, decision 0055): uploading media, and publishing and deleting the site's pages.
+ */
+export const PLUGIN_GRANTABLE_MCP_FORBIDDEN: readonly string[] = ['media.upload', 'collections.pages.publish', 'collections.pages.delete']
+
+/**
+ * Namespaces a plugin can never be granted anything of: users and roles, tokens, the audit and error logs, plugins,
+ * and the forms collection, whose actions reach the visitors' form submissions (names, addresses, messages: personal
+ * data, otherwise behind `private.read`) and where a form's notifications go.
+ */
+export const PLUGIN_FORBIDDEN_PREFIXES: readonly string[] = ['users.', 'roles.', 'tokens.', 'audit.', 'errors.', 'plugins.', 'collections.forms.']
+
+/** True for an action no plugin may hold (decision 0055): `PLUGIN_FORBIDDEN_ACTIONS` and their prefixes. */
+export function isForbiddenToPlugins(action: string): boolean {
+  return (PLUGIN_FORBIDDEN_ACTIONS as readonly string[]).includes(action) || PLUGIN_FORBIDDEN_PREFIXES.some(prefix => action.startsWith(prefix))
+}
+
+const COLLECTION_ACTION = /^collections\.[a-z][a-z0-9-]*\.(?:read|create|update|publish|delete)$/
+
+/**
+ * What is wrong with an action a plugin lists in `uses` (decision 0055), or null: it must be a core action, a
+ * collection's (`collections.<slug>.<verb>`) or one of the plugin's own, and never one that stays with admins
+ * (`isForbiddenToPlugins`). Whether a collection's action exists is only known once the catalog is registered
+ * (`setPluginGrants` refuses an unknown one then).
+ */
+export function pluginUseProblem(plugin: string, action: string): string | null {
+  if (typeof action !== 'string' || !action) return 'uses must list action names'
+  if (isForbiddenToPlugins(action)) return `"${action}" can never be granted to a plugin`
+  if ((CORE_ACTIONS as readonly string[]).includes(action) || COLLECTION_ACTION.test(action) || action.startsWith(`${plugin}.`)) return null
+  return `"${action}" in uses is not a core action, a collection's or one of the plugin's own`
 }
 
 /** Every known action (core + registered module actions). */
@@ -46,26 +103,62 @@ const grants = new Map<Role, Set<string>>(
 )
 
 /**
+ * What each plugin's actor may do (decision 0055): exactly its manifest's `uses`, set by the plugin loader. A grant
+ * stays while its action is unregistered (the content model registering again); `can` refuses the action until then.
+ */
+const pluginGrants = new Map<string, Set<string>>()
+
+/**
+ * Gives a plugin's actor exactly these actions (decision 0055), replacing what it had. Throws for an action that is
+ * not registered, can never be granted to a plugin, or is another plugin's (`pluginUseProblem`): the plugin loader
+ * calls it once the catalog is registered, and a throw there brings back the plugins loaded before.
+ */
+export function setPluginGrants(plugin: string, uses: readonly string[]): void {
+  const problems = uses.flatMap((action) => {
+    const problem = pluginUseProblem(plugin, action)
+    if (problem) return [problem]
+    return registered.has(action) ? [] : [`"${action}" in uses is not an action SHADE knows`]
+  })
+  if (problems.length) throw new Error(`Plugin "${plugin}": ${problems.join('; ')}`)
+  pluginGrants.set(plugin, new Set(uses))
+}
+
+/** Forgets every plugin's grants (the plugin loader, before the catalog loads again). */
+export function clearPluginGrants(): void {
+  pluginGrants.clear()
+}
+
+/** The actions a plugin's actor holds, A–Z (none when it declared none). */
+export function pluginGrantsOf(plugin: string): string[] {
+  return [...pluginGrants.get(plugin) ?? []].sort()
+}
+
+/**
  * Registers a module's actions and default role grants. Called by the module loader at startup,
  * in the CMS (server and — for `useCan` — the client, from the same module manifests).
  * - Every action must be namespaced `<pluginName>.…` and not registered yet (throws otherwise).
  * - admin is granted every registered action automatically; `grants.admin` is ignored.
  * - Granting a module action to `ai` is the module author's explicit decision (MCP exposure is separate).
+ * - Nothing can be granted to `plugin` this way: a plugin actor holds only its own plugin's `uses` (decision 0055).
  */
 export function registerActions<N extends string>(
   pluginName: N,
   actions: readonly NoInfer<Extract<Action, PluginActionName<N>>>[],
-  roleGrants: Partial<Record<Exclude<Role, 'admin'>, readonly NoInfer<Extract<Action, PluginActionName<N>>>[]>> = {}
+  roleGrants: Partial<Record<GrantableRole, readonly NoInfer<Extract<Action, PluginActionName<N>>>[]>> = {}
 ): void {
   for (const action of actions) {
     if (!action.startsWith(`${pluginName}.`)) throw new Error(`Action "${action}" must start with "${pluginName}."`)
     if (registered.has(action)) throw new Error(`Action "${action}" is already registered`)
+  }
+  for (const role of Object.keys(roleGrants)) {
+    if (role !== 'admin' && (role === 'plugin' || !grants.has(role as Role))) throw new Error(`Cannot grant actions to the ${role} role`)
   }
   for (const action of actions) {
     registered.add(action)
     grants.get('admin')!.add(action)
   }
   for (const [role, list] of Object.entries(roleGrants) as [Role, readonly string[]][]) {
+    if (role === 'admin') continue
     for (const action of list) {
       if (!registered.has(action)) throw new Error(`Cannot grant unregistered action "${action}"`)
       grants.get(role)!.add(action)
@@ -123,10 +216,14 @@ function grantAllows(grants: Readonly<Record<string, 'read' | 'write'>>, action:
  * True when `actor` may perform `action`. Anonymous (`null`) actors, unregistered actions and actions of plugins
  * that are off (decision 0011): false. A read token's actor (`readOnly`) gets only the `….read` actions of its
  * owner's role, so an admin's read token is not an admin on plugin token routes. A build token (`build`) also gets
- * `deploy.report`, which nothing else ever gets — not a read token, not a signed-in user.
+ * `deploy.report`, which nothing else ever gets — not a read token, not a signed-in user. A plugin actor (decision
+ * 0055) gets exactly its plugin's `uses`, and never an action that stays with admins.
  */
-export function can(actor: Pick<Actor, 'role' | 'readOnly' | 'build' | 'customRole' | 'grants'> | null | undefined, action: Action): boolean {
+export function can(actor: Pick<Actor, 'role' | 'readOnly' | 'build' | 'customRole' | 'grants' | 'plugin'> | null | undefined, action: Action): boolean {
   if (!actor || !isAvailable(action)) return false
+  if (actor.role === 'plugin') {
+    return !!actor.plugin && registered.has(action) && !isForbiddenToPlugins(action) && (pluginGrants.get(actor.plugin)?.has(action) ?? false)
+  }
   if (action === 'deploy.report' ? !actor.build : actor.readOnly && !action.endsWith('.read')) return false
   // A data token (decision 0041): only its collections, `read` or `write`, and still within its owner's role.
   if (actor.grants && !grantAllows(actor.grants, action)) return false
@@ -141,7 +238,20 @@ export function can(actor: Pick<Actor, 'role' | 'readOnly' | 'build' | 'customRo
  */
 export function assertCan(actor: Actor | null | undefined, action: Action): asserts actor is Actor {
   if (!actor) throw unauthorized()
-  if (!can(actor, action)) throw permissionRefused(action, `Your role (${actor.customRole && actor.role === 'editor' ? actor.customRole : actor.role}) may not perform "${action}"`)
+  if (!can(actor, action)) {
+    if (actor.role === 'plugin') throw permissionRefused(action, `Plugin "${actor.plugin ?? ''}" may not perform "${action}": it is not in the manifest's uses`, actor.plugin)
+    throw permissionRefused(action, `Your role (${actor.customRole && actor.role === 'editor' ? actor.customRole : actor.role}) may not perform "${action}"`)
+  }
+}
+
+/**
+ * For services any signed-in user may call without an action of their own (their own account, the sidebar's plugin
+ * list, the review queue): UNAUTHORIZED for anonymous callers, FORBIDDEN for a plugin's own actor (decision 0055),
+ * which is nobody signed in and holds only what its `uses` lists. Narrows `actor` to non-null.
+ */
+export function assertSignedIn(actor: Actor | null | undefined): asserts actor is Actor {
+  if (!actor) throw unauthorized()
+  if (actor.role === 'plugin') throw forbidden(`Plugin "${actor.plugin ?? ''}" acts as itself, not as a signed-in user`)
 }
 
 /** Test helper: restores the core-only permission state. */
@@ -151,6 +261,7 @@ export function resetPermissions(): void {
   for (const [role, actions] of Object.entries(ROLE_PERMISSIONS)) grants.set(role as Role, new Set(actions))
   customGrants.clear()
   customNames.clear()
+  pluginGrants.clear()
 }
 
 /**
@@ -159,16 +270,16 @@ export function resetPermissions(): void {
  * get nothing here — their access goes through the collection's `ai` option and MCP (read and drafts only).
  */
 export function registerCollectionActions(
-  collections: readonly { slug: string, access?: Partial<Record<Exclude<Role, 'admin'>, readonly string[]>> }[]
+  collections: readonly { slug: string, access?: Partial<Record<GrantableRole, readonly string[]>> }[]
 ): void {
   const verbs = ['read', 'create', 'update', 'publish', 'delete'] as const
   const actions: string[] = []
-  const roleGrants: Partial<Record<Exclude<Role, 'admin'>, string[]>> = { editor: [], ai: [] }
+  const roleGrants: Partial<Record<GrantableRole, string[]>> = { editor: [], ai: [] }
   for (const collection of collections) {
     const own = verbs.map(verb => `collections.${collection.slug}.${verb}`)
     actions.push(...own)
     const access = collection.access ?? { editor: verbs }
-    for (const [role, granted] of Object.entries(access) as [Exclude<Role, 'admin'>, readonly string[]][]) {
+    for (const [role, granted] of Object.entries(access) as [GrantableRole, readonly string[]][]) {
       roleGrants[role]?.push(...granted.map(verb => `collections.${collection.slug}.${verb}`))
     }
   }

@@ -245,7 +245,12 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .put('/:id/submissions/:submission/read', forms.mark)
     .get('/:id/submissions', forms.submissions)
     .get('/:id/submissions.csv', forms.exportCsv)
-    .delete('/:id/submissions/:submission', forms.destroy))
+    .delete('/:id/submissions/:submission', forms.destroy)
+    // The plugins a form's submissions go to (decision 0055).
+    .post('/:id/submissions/:submission/resend', forms.resend)
+    .get('/:id/plugins', forms.plugins)
+    .post('/:id/plugins', forms.connect)
+    .delete('/:id/plugins/:plugin', forms.disconnect))
 
   api.get('/retention', retention.show)
     .put('/retention', retention.update)

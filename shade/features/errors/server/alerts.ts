@@ -12,7 +12,7 @@ import { isEmailConfigured, languageGroups, sendEmail } from '../../email/server
 import { readServiceSettings, writeServiceSettings } from '../../services/server'
 import { readSiteSettings } from '../../settings/server'
 import { ALERT_RULES, UpdateAlertRulesInput, type AlertRule, type AlertRulesView, type SecurityAlert } from '../shared/errors'
-import { errorLog, permissionRefusals, securityAlerts } from './errors.sql'
+import { errorLog, permissionRefusals, pluginRefusals, securityAlerts } from './errors.sql'
 import { scrub } from './fingerprint'
 
 /*
@@ -31,6 +31,11 @@ export const FAILED_SIGN_IN_BURST = { count: 10, windowMs: 15 * MINUTE_MS }
 export const RATE_LIMITED_REPEAT = { count: 3, windowMs: HOUR_MS }
 /** Permission refusals by one account within an hour that make a surge. */
 export const REFUSAL_SURGE = 20
+/**
+ * Permission refusals of one plugin acting as itself within an hour that make a surge (decision 0055): a plugin that
+ * keeps trying what its `uses` leave out is broken, or is being pushed (anyone can call its public routes).
+ */
+export const PLUGIN_REFUSAL_SURGE = 10
 /** An alert takes in repeats for this long, and only then can a rule raise (and email) another. */
 export const ALERT_THROTTLE_MS = HOUR_MS
 
@@ -120,6 +125,20 @@ const RULES: Record<AlertRule, AlertCheck> = {
       count: rows.length,
       items: rows.map(row => line(`${row.count} refused actions this hour by ${row.name ? `${row.name} (${row.role})` : 'an account that no longer exists'}, the last one ${row.lastAction}`)),
       actorIds: accountIds(rows.map(row => row.actorId))
+    }
+  },
+  // Counted by the plugin's name: a plugin's actor is no account (decision 0055).
+  'plugin-refusals': async (db, since, now) => {
+    const hour = new Date(Math.floor(now.getTime() / HOUR_MS) * HOUR_MS)
+    const rows = await db.select({ plugin: pluginRefusals.plugin, count: pluginRefusals.count, lastAction: pluginRefusals.lastAction })
+      .from(pluginRefusals)
+      .where(and(eq(pluginRefusals.hour, hour), gte(pluginRefusals.count, PLUGIN_REFUSAL_SURGE), gt(pluginRefusals.lastAt, since)))
+      .orderBy(desc(pluginRefusals.count)).limit(MAX_ITEMS)
+    if (!rows.length) return null
+    return {
+      count: rows.length,
+      items: rows.map(row => line(`${row.count} refused actions this hour by the plugin ${row.plugin} acting as itself, the last one ${row.lastAction}`)),
+      actorIds: []
     }
   },
   // A site's errors come from visitors' browsers: whatever a browser sends is never quoted, only counted. A
@@ -216,6 +235,7 @@ const WORDS = {
       'plugins': 'A plugin was installed or stopped',
       'admins': 'A new admin or a role change',
       'permission-refusals': 'Many refused actions by one account',
+      'plugin-refusals': 'Many refused actions by one plugin',
       'new-error': 'A new error'
     } satisfies Record<AlertRule, string>,
     switchedOff: 'Security alerts were switched off',
@@ -231,6 +251,7 @@ const WORDS = {
       'plugins': 'Een plugin is geïnstalleerd of gestopt',
       'admins': 'Een nieuwe beheerder of een rolwijziging',
       'permission-refusals': 'Veel geweigerde acties door één account',
+      'plugin-refusals': 'Veel geweigerde acties door één plugin',
       'new-error': 'Een nieuwe fout'
     } satisfies Record<AlertRule, string>,
     switchedOff: 'Beveiligingsmeldingen zijn uitgezet',

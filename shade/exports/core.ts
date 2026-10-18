@@ -2,6 +2,8 @@
 import './plugin-slots'
 
 export * from '../platform/context'
+// The actor a plugin acts as when no editor started its work (decision 0055).
+export { pluginActor } from '../platform/actor'
 export * from '../features/users/server/auth'
 export * from '../features/users/server/crypto'
 export * from '../features/publishing/server/deploy'
@@ -66,6 +68,7 @@ export * from '../features/scheduling/server/scheduling'
 export * from '../features/visitors/server/visitors'
 export * from '../features/visitors/server/auth'
 export * from '../features/forms/server/forms'
+export { connectFormPlugin, disconnectFormPlugin, listFormPlugins, resendFormSubmission, settleFormDeliveries } from '../features/forms/server/deliveries'
 export * from '../features/retention/server/retention'
 export * from '../features/consent/server/consent'
 export * from '../features/privacy/server/privacy'
