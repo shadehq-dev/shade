@@ -402,7 +402,8 @@ export function resolvePage(input: RenderInput): RenderResult {
     if (!input.edit) return {}
     return { 'data-shade-node': nodeId, ...(ctx.frame.instance.length ? { 'data-shade-instance': ctx.frame.instance.join('/') } : {}) }
   }
-  const nextId = () => `shade-${++ids}`
+  // A colon no id in a tree or an embed can hold, so a widget's ids never meet one an editor gave.
+  const nextId = () => `shade:${++ids}`
 
   /** Adds `extra` classes to the top elements of `nodes` (an instance's variant and own classes). */
   const addClasses = (nodes: TemplateNode[], extra: readonly string[]): TemplateNode[] => nodes.map((node) => {

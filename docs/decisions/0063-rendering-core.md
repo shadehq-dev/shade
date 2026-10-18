@@ -71,8 +71,8 @@ assemble themselves (Figma Sites). Four renderers written apart would drift on a
      binds handlers of its own.
    - Islands render inside a `<shade-island>` wrapper (`display: contents` in `render.css`).
 4. **Edit mode** (`edit: true`) adds `data-shade-node="<node id>"` to every element, and `data-shade-instance` with
-   the component instances around it (`hero/button`); a widget's elements carry the widget instance's id, an embed's
-   top elements the embed's. Nothing else changes (a test strips the markers and compares). Server islands render
+   the component instances around it (`hero/button`); a widget's top element (and each tab or menu item) carries
+   its instance's id, an embed's top elements the embed's, and an island's wrapper the island's. Nothing else changes (a test strips the markers and compares). Server islands render
    for nobody in edit mode.
 5. **The embed sanitiser** (`sanitizeEmbed`) builds elements from a strict allow-list, with its own tokenizer that
    reads tags, attributes, comments, character references and raw text elements as browsers do, and no dependency.
@@ -102,7 +102,7 @@ assemble themselves (Figma Sites). Four renderers written apart would drift on a
    - **SvelteKit** (`ShadeTree`, `ShadeNode`, `ShadeClientIsland` on runes, `ShadeHead`).
    None of them sets HTML from a string (`set:html`, `v-html`, `innerHTML`, `dangerouslySetInnerHTML`, `{@html}`);
    Astro's island data is JSON in a `type="application/json"` script, which the CSP integration leaves unhashed.
-9. **Accessible widgets** as components a tree names by a **reserved id**, `shade:<name>` (point 10): editors choose
+9. **Accessible widgets** as components a tree names by a **reserved id**, `shade:<name>` (0060, below): editors choose
    what something is, the core writes ARIA's pattern for it, and one framework-free set of custom elements
    (`defineWidgets` in `@shadecms/render/dom`) gives the behaviour, the same for all four frameworks. That was
    smaller than four implementations and equally safe: the markup is the core's, checked once, and the script reads
@@ -114,7 +114,8 @@ assemble themselves (Figma Sites). Four renderers written apart would drift on a
    - `shade:menu` with `shade:menu-item`: the menu button pattern for a menu of links, the arrows, Home, End,
      Escape (focus back) and Tab.
    `WIDGETS` holds their interfaces for the tree's checks (`ComponentLookup`) and the editor. Ids come from one counter
-   per render (`shade-1`); widgets that need ids can't stand in a live part of a client island.
+   per render, with a colon no id in a tree or an embed can hold (`shade:1`), so they never meet an editor's; widgets
+   that need ids can't stand in a live part of a client island.
 10. **The conformance suite** (`@shadecms/render/conformance`): fixture trees with the HTML every renderer must give
     (elements and text, bindings and URLs, conditions and loops, components, an embed full of vectors, islands, edit
     mode, languages, form controls, widgets), run against the core (exactly) and the four renderers (after
