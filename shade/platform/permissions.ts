@@ -92,7 +92,10 @@ const grants = new Map<Role, Set<string>>(
   Object.entries(ROLE_PERMISSIONS).map(([role, actions]) => [role as Role, new Set<string>(actions)])
 )
 
-/** What each plugin's actor may do (decision 0055): exactly its manifest's `uses`, set by the plugin loader. */
+/**
+ * What each plugin's actor may do (decision 0055): exactly its manifest's `uses`, set by the plugin loader. A grant
+ * stays while its action is unregistered (the content model registering again); `can` refuses the action until then.
+ */
 const pluginGrants = new Map<string, Set<string>>()
 
 /**
@@ -158,7 +161,6 @@ export function unregisterActions(actions: readonly string[]): void {
   for (const action of actions) {
     registered.delete(action)
     for (const granted of grants.values()) granted.delete(action)
-    for (const granted of pluginGrants.values()) granted.delete(action)
   }
 }
 
