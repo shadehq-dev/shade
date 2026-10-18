@@ -3,6 +3,8 @@
 **Status: Accepted** (October 2026). Step 8 of the layer plan (`docs/layer-plan-2026-10-17.md`), which the plan
 named as needing a decision.
 
+Will change with platform plan step 6 (decision 0058): the blocks field stores node trees.
+
 ## Context
 Field types (decision 0009) sit in the content layer below entries and blocks, yet the last ten layer lines were
 theirs:

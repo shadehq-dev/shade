@@ -1,6 +1,6 @@
 # 0061 — Expressions are a typed tree, never code
 
-**Status: Proposed** (October 2026). Step B2 of the website editor plan (`docs/website-editor-plan-2026-10-18.md`),
+**Status: Accepted** (October 2026). Step B2 of the website editor plan (`docs/website-editor-plan-2026-10-18.md`),
 which named this decision. It builds on the node tree (0060) and replaces its expression placeholder; island state and
 actions, which 0060 deferred, come with it.
 

@@ -1,5 +1,9 @@
 # 0029 — EU VAT in the shop: One-Stop-Shop and reverse charge
 
+**Status: Accepted**
+
+**Since then** (18 October 2026): `shade/plugins/commerce/…` → the shade-plugin-commerce repository ([0044](0044-installed-plugins.md)).
+
 ## Context
 Decision 0028 gave the shop Dutch VAT: prices include VAT, with a rate per product (21, 9 or 0). It left out
 selling to businesses in other EU countries (reverse charge) and the EU One-Stop-Shop (OSS): above €10,000 a year in

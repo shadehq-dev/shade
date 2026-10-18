@@ -1,7 +1,7 @@
 # 0054 — An error log and security alerts in core
 
 **Status: Accepted** (October 2026). Step 2 of the platform plan (`docs/platform-plan-2026-10-18.md`), agreed with
-Dimitri on 18 October 2026. Becomes Accepted when the step lands.
+Dimitri on 18 October 2026.
 
 ## Context
 Errors were only written to the console. `apps/api/src/http/errors.ts` (`onError`), the hook runner and the plugin

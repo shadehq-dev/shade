@@ -1,5 +1,9 @@
 # 0005 — One server per client
 
+**Status: Accepted, amended by [0043](0043-headless-core-hosted.md)**
+
+**Amended by** [0043](0043-headless-core-hosted.md) (point 5: RG Digital hosts and manages the instances; still one server and one database per client).
+
 ## Decision
 Each client runs on their own server (Coolify): their own database, uploads, secrets and backups.
 Clients' data is never combined in one database or process.

@@ -55,7 +55,7 @@ These come first. A step that can't meet them waits.
 
 1. **Deny by default.** Every new ability is declared in the plugin's manifest and checked by core when the plugin
    loads. Anything not declared is refused.
-2. **Consent covers it.** A new ability a plugin asks for appears on the install consent screen (0044 point 3). A
+2. **Consent covers it.** A new ability a plugin asks for appears on the install consent screen (0044 point 2). A
    new version that asks for more than the installed one asks for consent again, as uploads already do (0034).
 3. **Uploaded plugins get none of it in this plan.** Sandboxed plugins (0034, 0040) keep exactly what they have.
    Giving them visitor identity, content access or admin slots would each need its own decision, its own consent
@@ -141,11 +141,11 @@ Each step's decision is written as `Proposed` in its first PR and becomes `Accep
     mount (`/api/plugins`) refuses it, so a visitor never reaches the admin (0016).
   - The dispatcher reads the session with `runtime.visitorAuth.api.getSession`, as `privacy.ownData` does today. It
     checks `isVisitorAccountsOn` and requires a verified email; otherwise it answers 401.
-  - The visitor reaches the handler as `req.visitor` (`{ id, email }`). It is not an actor: `ctx.actor` stays null,
+  - The visitor reaches the handler as `request.visitor` (`{ id, email }`). It is not an actor: `ctx.actor` stays null,
     and a visitor holds no permissions.
 - **Data that belongs to a visitor:**
   - `visitorReference(name)`, like `userReference`, makes a column that refers to a visitor account;
-  - `ownedBy(column, req.visitor)` gives the where-clause for "only this visitor's rows";
+  - `ownedBy(column, request.visitor)` gives the where-clause for "only this visitor's rows";
   - a plugin table with a visitor column must be in the plugin's `privacy` part (found and erased with the account),
     or the plugin doesn't load.
 - **Rate limits.** `rateLimit.key` gains `'visitor'`.
@@ -174,7 +174,7 @@ Each step's decision is written as `Proposed` in its first PR and becomes `Accep
 - **0039** and **0047**: "plugins' visitor routes … stay out [of the OpenAPI document] for now" is replaced: they
   are in it.
 - **0044**, point 2: "visitors" in the list of core services a trusted plugin gets becomes real, through
-  `req.visitor`, `visitorReference` and `ownedBy`.
+  `request.visitor`, `visitorReference` and `ownedBy`.
 - **0050**, point 1: the SDK's list gains `visitorReference` and `ownedBy`.
 - **0034**: unchanged. Uploaded plugins keep `'public' | 'session'`, and its list of what an uploaded plugin may not
   read (personal data) stays as it is.
@@ -255,7 +255,7 @@ Each step's decision is written as `Proposed` in its first PR and becomes `Accep
 
 ## Step 3: content services in the plugin SDK, and a plugin actor
 
-**Decision to record: 0055, "Plugins act as themselves, with permissions they declare" (amends 0050).**
+**Decision to record: 0055, "Plugins act as themselves, with permissions they declare" (amends 0050, 0031, 0044 and 0036).**
 
 **What changes**
 - **A plugin actor.** `Actor.role` gains `'plugin'`. A plugin's work that no editor started runs as
@@ -374,7 +374,7 @@ released on its own, so it needs a contract and a registry first.
 
 ## Step 6: core adopts the node tree
 
-**Decision to record: 0058, "Core keeps the node tree; components are data" (amends 0052).** It follows the editor
+**Decision to record: 0058, "Core keeps the node tree; components are data" (amends 0052 and 0013).** It follows the editor
 plan's B1 (decision 0060), which defines the tree.
 
 **What changes**
@@ -401,7 +401,7 @@ plan's B1 (decision 0060), which defines the tree.
 
 ## Step 7: website editing as an official plugin, data side
 
-**Decision to record: 0059, "Website editing is an official plugin" (replaces 0047 points 1–2; 0043 point 3 is back).**
+**Decision to record: 0059, "Website editing is an official plugin" (replaces 0047 points 1–2; 0043 point 3 is back in part: forms stay in core, analytics is already a plugin).**
 
 **What moves to `shadecms/shade-plugin-website`**, a repository of its own with its history, in the workspace like
 the other plugins:
@@ -470,7 +470,7 @@ saving a tree removes, in the same transaction, the local styles of its nodes th
     there") are replaced: website editing is an official plugin, installed for clients with a site;
   - the first draft in 0047's history is what this realises, now that the coupling 0047 found is gone;
   - its reasoning about live preview and deploys (they depend on whether a site answers) moves into the plugin.
-- **0043**, point 3 (the website out of core): back, as an official plugin.
+- **0043**, point 3 (the website out of core): back in part, as an official plugin. Forms stay in core, and analytics is already a plugin (0047).
 - **0008** (layout in the visual builder): the header and footer are edited in the new editor (editor plan).
 - **0021** (posts and item pages): posts and item pages move into the plugin. Core keeps item paths, through the
   paths registry.
@@ -483,7 +483,7 @@ saving a tree removes, in the same transaction, the local styles of its nodes th
 
 ## Step 8: Better Auth kept within bounds
 
-**Decision to change: 0016 ("Better Auth for editors and visitors"), amended in place.** Added 18 October 2026, after
+**Decision to record: 0069, "Better Auth kept within bounds" (amends 0016).** Added 18 October 2026, after
 reviewing whether Better Auth still fits SHADE as a base for client systems. It does: it runs in the API's process on
 SHADE's own database (no identity server per client), and its plugins cover where SHADE is going (organisations,
 an OAuth 2.1 provider, SSO). But it moves fast and had a steady stream of security advisories in 2026, mostly in
@@ -493,11 +493,11 @@ defaults), an IPv6 rate-limit bypass, and pre-account hijacking when email and p
 **What changes**
 - **Only reviewed parts of Better Auth.** SHADE uses Better Auth's core (email and password, sessions), two-factor
   and passkeys. A test lists the Better Auth plugins SHADE loads (for editors and for visitors) and fails when one is
-  added without updating it and 0016. The OIDC provider, MCP and device authorisation plugins are never used. When
+  added without updating it and 0069. The OIDC provider, MCP and device authorisation plugins are never used. When
   SHADE needs to be an identity provider for a client's own apps, it uses the OAuth 2.1 provider plugin, with its own
   decision and review first.
 - **Better Auth never decides permissions.** Sessions come in through Better Auth; what an actor may do is SHADE's
-  `can()`, roles, API tokens, the plugin actor and the audit log. Written into 0016, and the architecture test (or a
+  `can()`, roles, API tokens, the plugin actor and the audit log. Written into 0069, and the architecture test (or a
   lint rule) keeps Better Auth's imports to the users and visitors parts' auth files.
 - **Pinned and watched.** Better Auth stays pinned to an exact version (it is: 1.7.6). Before each release, the
   release steps check Better Auth's GitHub security advisories against the pinned version and the plugins in use, and
@@ -506,7 +506,7 @@ defaults), an IPv6 rate-limit bypass, and pre-account hijacking when email and p
 - **SHADE's own limits stay in front.** SHADE's Postgres rate limits on sign-in and sign-up (counted per address, IPv6
   included) stay in front of Better Auth's own, so a bypass in Better Auth's limiter doesn't open sign-in.
 - **A way out stays open.** SHADE owns its users, roles and visitor tables; replacing Better Auth would mean swapping
-  the session and sign-in layer, not the accounts. 0016 says so.
+  the session and sign-in layer, not the accounts. 0069 says so.
 
 **Tests:** the plugin list test; a test that sign-in and sign-up are limited by SHADE's own limiter for IPv4 and IPv6
 addresses (one /64 counted as one address); the import rule.
@@ -514,8 +514,8 @@ addresses (one /64 counted as one address); the import rule.
 **When:** before the first client launches. It is listed under *Before launch* in the roadmap too.
 
 **Earlier decisions and what changes**
-- **0016:** gains the four rules above (reviewed parts only, permissions are SHADE's, pinned and watched, SHADE's
-  limits in front) and the way out.
+- **0016:** amended by 0069, which adds the four rules above (reviewed parts only, permissions are SHADE's, pinned
+  and watched, SHADE's limits in front) and the way out. 0016 itself gets only its Status line and note.
 - **0046** (release infrastructure, proposed): its release steps gain the advisory check.
 
 ---
@@ -530,8 +530,8 @@ addresses (one /64 counted as one address); the import rule.
 | 0056 | Where plugins appear in the admin | 0044 pt 6, 0048 pt 4 | 0040 pt 3, 0044 pt 9 |
 | 0057 | The SDK's promise to plugin authors | 0044 pts 5, 10, 0042 §2, 0046, 0031 | 0023 pt 5 |
 | 0058 | Core keeps the node tree; components are data | 0052, 0013 | 0041, 0042 §2, 0047 pt 3 |
-| 0016 (amended) | Better Auth kept within bounds (step 8) | 0016, 0046 | 0053 |
-| 0059 | Website editing is an official plugin | 0047 pts 1–2, 0043 pt 3, 0021, 0008, 0042 §1, 0032 pt 6 | 0035–0038, 0049, 0012 |
+| 0059 | Website editing is an official plugin | 0047 pts 1–2, 0043 pt 3 (in part), 0021, 0008, 0042 §1, 0032 pt 6 | 0035–0038, 0049, 0012 |
+| 0069 | Better Auth kept within bounds (step 8) | 0016, 0046 | 0053 |
 
 The editor's own decisions (0060–0068) are listed in the editor plan.
 

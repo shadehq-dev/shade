@@ -1,5 +1,11 @@
 # 0004 — Visitors only ever get static files
 
+**Status: Accepted, amended by [0014](0014-personal-pages-astro.md), [0032](0032-headless-use.md)**
+
+**Amended by** [0014](0014-personal-pages-astro.md) (server islands and on-demand routes, live only where a plugin needs it) and [0032](0032-headless-use.md) (it holds for SHADE's own site, not for every frontend).
+
+**Since then** (18 October 2026): SHADE's site, its Caddy configuration and Docker targets → the shade-site repository ([0047](0047-site-as-a-frontend.md)).
+
 ## Decision
 - Pages are prerendered by Astro on publish. Visitors receive HTML, assets and images as files.
 - Every image a published page uses is copied into the site build (`/media/...`); visitors never

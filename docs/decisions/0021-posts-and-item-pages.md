@@ -1,5 +1,9 @@
 # 0021 — Posts, and how item pages work
 
+**Status: Accepted**
+
+Will change with platform plan step 7 (decision 0059): posts and item pages move into the website plugin; core keeps item paths.
+
 ## Context
 Item templates (0013) need a public collection whose items get their own page. The only one planned was
 commerce's products, and commerce waits for payments. Most client sites need news or a blog anyway, so

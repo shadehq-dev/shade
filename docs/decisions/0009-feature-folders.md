@@ -1,5 +1,11 @@
 # 0009 — One `shade` package, organised by feature
 
+**Status: Accepted, amended by [0033](0033-api-app.md), [0047](0047-site-as-a-frontend.md), [0048](0048-layers-and-front-doors.md)**
+
+**Amended by** [0033](0033-api-app.md) (the API is its own app, `apps/api`; `apps/admin` is the admin screens only), [0047](0047-site-as-a-frontend.md) (SHADE's site and the features' `site/` parts left core) and [0048](0048-layers-and-front-doors.md) (layers and front doors, checked by the architecture test).
+
+**Since then** (18 October 2026): `apps/site` → the shade-site repository; the Astro components of `shade/blocks/` and the features' `site/` parts → `@shadecms/astro` (`packages/astro`, [0047](0047-site-as-a-frontend.md)).
+
 ## Context
 The code was split into nine shared packages by layer: types (`schema`), content model (`collections`),
 blocks, tables (`db`), logic (`core`), AI tools (`mcp`), module loader (`modules`), read client (`sdk`) and

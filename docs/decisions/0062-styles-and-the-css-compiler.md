@@ -1,6 +1,6 @@
 # 0062 — Styles are classes, variables and breakpoints, compiled once
 
-**Status: Proposed** (October 2026). Step B3 of the website editor plan (`docs/website-editor-plan-2026-10-18.md`),
+**Status: Accepted** (October 2026). Step B3 of the website editor plan (`docs/website-editor-plan-2026-10-18.md`),
 which the plan named as needing this decision. It builds on the node tree (0060) and replaces the theme's place in
 layered design (0018).
 

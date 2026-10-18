@@ -1,5 +1,7 @@
 # 0037 — Review workflows
 
+**Status: Accepted**
+
 Roadmap step 14.3, chosen by Dimitri in October 2026: "a role that writes but cannot publish, 'submit for review',
 approve or send back with a comment, in the same comparison as the AI change review (which becomes one case of it)."
 

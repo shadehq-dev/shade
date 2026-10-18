@@ -1,5 +1,11 @@
 # 0018 — Layered design: theme first, client CSS on top
 
+**Status: Accepted, amended by [0062](0062-styles-and-the-css-compiler.md)**
+
+**Amended by** [0062](0062-styles-and-the-css-compiler.md) ("theme first, client CSS on top" becomes "variables first, classes on top"; the theme's tokens are the default variables).
+
+**Since then** (18 October 2026): `theme.md` → shade-docs.
+
 ## Context
 Clients want freedom over how their site looks, while blocks must keep working across every client and update.
 

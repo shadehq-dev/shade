@@ -1,7 +1,9 @@
 # 0060 — Pages are a typed node tree
 
-**Status: Accepted** (October 2026). Step B1 of the website editor plan (`docs/website-editor-plan-2026-10-18.md`),
+**Status: Accepted, amended by [0061](0061-expressions-typed-tree.md), [0062](0062-styles-and-the-css-compiler.md)** (October 2026). Step B1 of the website editor plan (`docs/website-editor-plan-2026-10-18.md`),
 which the plan named as needing this decision. Its types are the contract B2–B6 and platform step 6 build on.
+
+**Amended by** [0061](0061-expressions-typed-tree.md) (point 3: the expression is `@shadecms/expressions`' AST in schema version 2; island state and actions come with it) and [0062](0062-styles-and-the-css-compiler.md) (how class ids and local styles render; no schema change).
 
 ## Context
 The new visual editor (the editor plan) replaces the block editor completely. Its pages are not a list of blocks with
@@ -93,7 +95,7 @@ it, and core's blocks field stores it (platform step 6). So its types come first
 ## Earlier decisions and what changes
 - **0052** ("the blocks field is the block system's") and **0013** (data blocks): the block tree becomes this node
   tree. Data sources stay, and an Each loops over them as a List block did. The change itself lands with platform
-  step 6 (0058), which adopts the package; until then `shade/blocks` is unchanged.
+  step 6 (0058, to be written), which adopts the package; until then `shade/blocks` is unchanged.
 - The old block tree's operations (`shade/blocks/tree`) are replaced by this package's when platform step 6 adopts
   it.
 - **0015** (multi-language): text and bindable values per language in the tree; the editor's language switch stays.

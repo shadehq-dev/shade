@@ -1,5 +1,9 @@
 # 0019 — Built for the Dutch and European market
 
+**Status: Accepted**
+
+**Since then** (18 October 2026): analytics (0012) is the official plugin `analytics` ([0047](0047-site-as-a-frontend.md)).
+
 ## Context
 Most clients are Dutch businesses; SHADE aims at the European market. That affects the admin's language,
 privacy, accessibility and the providers behind foundation services (0012).

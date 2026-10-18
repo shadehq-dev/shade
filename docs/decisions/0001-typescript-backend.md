@@ -1,5 +1,9 @@
 # 0001 — The backend stays TypeScript (Node)
 
+**Status: Accepted**
+
+**Since then** (18 October 2026): `packages/schema` → `@shadecms/shade` (folder `shade/`, [0009](0009-feature-folders.md)); the API's bundle is `apps/api`'s ([0033](0033-api-app.md)).
+
 ## Context
 Go or Rust would use less memory and CPU per request, which matters on small 1–2 vCPU servers.
 

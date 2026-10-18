@@ -1,5 +1,11 @@
 # 0034 — Uploaded plugins: the sandbox, the file and the consent
 
+**Status: Accepted, amended by [0040](0040-uploaded-plugins-limits-signatures-blocks.md), [0044](0044-installed-plugins.md)**
+
+**Amended by** [0040](0040-uploaded-plugins-limits-signatures-blocks.md) (a process per plugin with resource caps, signatures, blocks and admin pages) and [0044](0044-installed-plugins.md) (point 3: the sandbox is for unsigned plugins and unknown keys; a plugin signed by a trusted key runs with full access).
+
+**Since then** (18 October 2026): `/api/visitor/<name>/…` → `/api/v1/visitor/<name>/…` ([0039](0039-versioned-api.md)).
+
 Builds on [0031](0031-plugin-sdk-and-one-shape.md), point 2: built-in plugins stay *native*; plugins an admin
 uploads are *sandboxed*, after Cloudflare's EmDash, unsigned uploads allowed behind a consent screen. Dimitri approved
 `workerd` as a dependency (October 2026).

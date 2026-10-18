@@ -1,5 +1,11 @@
 # 0012 — Foundation services in core
 
+**Status: Accepted, amended by [0043](0043-headless-core-hosted.md), [0047](0047-site-as-a-frontend.md), [0054](0054-error-log-and-security-alerts.md)**
+
+**Amended by** [0043](0043-headless-core-hosted.md) (point 2: the shared services plugins build on, payments, scheduling, visitor accounts and consent, stay in core so a plugin can count on them), [0047](0047-site-as-a-frontend.md) (analytics leaves core as the official plugin `analytics`) and [0054](0054-error-log-and-security-alerts.md) (the error log joins the foundation services; core needs it itself).
+
+**Since then** (18 October 2026): `/api/visitor/…` → `/api/v1/visitor/…` ([0039](0039-versioned-api.md)); `features/analytics` → the analytics plugin (`shade-plugin-analytics`); `plugins/appointments` and `plugins/commerce` → their own repositories (`shade-plugin-appointments`, `shade-plugin-commerce`); `apps/site/src/integrations/search-index.ts` → the shade-site repository.
+
 ## Context
 Plugins will cover many sectors. Several need the same building blocks: a shop, bookings, event tickets and
 donations all take payments; forms, orders and bookings all send email. Built per plugin, each would solve them

@@ -1,5 +1,7 @@
 # 0035 — Scheduled publishing
 
+**Status: Accepted**
+
 Roadmap step 14.1, the first part of the editorial workflow Dimitri chose in October 2026 ("publish on 1 December at
 09:00, followed by a rebuild").
 

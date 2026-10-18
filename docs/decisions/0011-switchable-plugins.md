@@ -1,5 +1,11 @@
 # 0011 — Plugins: one catalog, switched on and off by client admins
 
+**Status: Replaced in part by [0044](0044-installed-plugins.md) (the catalog)**
+
+**Replaced in part by** [0044](0044-installed-plugins.md): every plugin is installed as a package and none ships in the image (points 1 and 9). The on/off switch, settings, requirements, the guided turn-off and uninstall stay.
+
+**Since then** (18 October 2026): `shade/plugins/<name>/` → the plugin's own repository ([0044](0044-installed-plugins.md), point 10); `features/plugins` → `features/plugin-manager` ([0031](0031-plugin-sdk-and-one-shape.md), point 4); `loadPlugins(PLUGINS)` and the catalog → the installed packages ([0044](0044-installed-plugins.md)).
+
 ## Context
 SHADE should give clients WordPress-like freedom: features they can turn on and off. Unlike WordPress, all
 plugins are written by us. Before this decision, modules were enabled in code (four edits and a redeploy), each

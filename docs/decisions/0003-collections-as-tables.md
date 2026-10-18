@@ -1,5 +1,9 @@
 # 0003 — Collections compile to real SQL tables
 
+**Status: Accepted**
+
+Will change with platform plan step 7 (decision 0059): pages, navigation, footer and posts become the website plugin's collections.
+
 ## Context
 To cover any client's content (team members, products, events…) without writing a module each time,
 content types are defined as collections. A generic "entries" table with a JSON blob per row would be

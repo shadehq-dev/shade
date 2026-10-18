@@ -1,5 +1,11 @@
 # 0025 — The plugin model: one form feature, analytics in core
 
+**Status: Replaced in part by [0047](0047-site-as-a-frontend.md) (analytics in core)**
+
+**Replaced in part by** [0047](0047-site-as-a-frontend.md) (point 5): analytics is the official plugin `analytics`, not a core service. The one form feature in core stands.
+
+**Since then** (18 October 2026): `docs/plugins.md` → shade-docs (`content/3.developers/3.plugins.md`); appointments and commerce are installed plugins in their own repositories, not a catalog ([0044](0044-installed-plugins.md)).
+
 ## Context
 Decision 0011 made plugins switchable and 0012 put foundation services in core. Two things were left open (known
 issues, section 4):

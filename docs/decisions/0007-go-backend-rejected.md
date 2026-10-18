@@ -1,5 +1,9 @@
 # 0007 — A Go backend was tried and rejected
 
+**Status: Rejected** (the Go backend; the TypeScript backend of 0001 stands).
+
+**Since then** (18 October 2026): `packages/core` → `shade/` ([0009](0009-feature-folders.md)).
+
 Confirms [0001](0001-typescript-backend.md).
 
 ## Context

@@ -1,5 +1,9 @@
 # 0028 — VAT in the shop: prices include VAT, a rate per product
 
+**Status: Accepted**
+
+**Since then** (18 October 2026): `shade/plugins/commerce/…` → the shade-plugin-commerce repository ([0044](0044-installed-plugins.md)).
+
 ## Context
 The shop had no VAT at all: no rates, no VAT lines on emails or orders, and shipping was one flat amount
 (known issue 3.1). Decision 0019 says commerce has to handle EU VAT rules. SHADE's clients are Dutch businesses

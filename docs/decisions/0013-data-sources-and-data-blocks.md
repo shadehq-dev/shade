@@ -1,5 +1,11 @@
 # 0013 — Data sources, data blocks and item templates
 
+**Status: Accepted**
+
+**Since then** (18 October 2026): `/api/public/data/:name` → `/api/v1/content/data/:name` ([0039](0039-versioned-api.md)).
+
+Will change with platform plan step 6 (decision 0058): the data blocks become Each nodes in the node tree; data sources stay.
+
 ## Context
 Blocks are how plugins reach the site, and most sector blocks show data: a product grid, upcoming events, team
 members, booking slots. Editors need a say in what a block shows. Blocks had settings, an editor form and

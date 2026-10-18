@@ -1,5 +1,9 @@
 # 0030 — Shipping by weight in the shop
 
+**Status: Accepted**
+
+**Since then** (18 October 2026): `/api/visitor/commerce/cart` → `/api/v1/visitor/commerce/cart` ([0039](0039-versioned-api.md)); core's migration `0029_shipping_weight` → core's history restarted at `0000_baseline`, and the shop's tables are in the commerce plugin's own migrations ([0044](0044-installed-plugins.md)).
+
 ## Context
 The shop charges one shipping amount per order, or an amount of the delivery country's own (*Shipping per
 country*), and ships free from a threshold. Heavy goods (furniture, bags of soil, crates) cost a shop more to send

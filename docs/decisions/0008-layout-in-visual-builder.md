@@ -1,5 +1,9 @@
 # 0008 — No separate Globals: the layout is edited in the visual builder
 
+**Status: Accepted**
+
+Will change with platform plan step 7 (decision 0059) and the website editor plan: the header and footer are edited in the new editor, in the website plugin.
+
 ## Decision
 There is no "Globals" concept in the admin any more. The header navigation and the footer are the site
 *layout*: the built-in singleton collections `navigation` and `footer`, edited around the page in the visual

@@ -1,5 +1,9 @@
 # 0006 — Payments through a hosted checkout
 
+**Status: Accepted**
+
+**Since then** (18 October 2026): commerce is an installed plugin in its own repository, `shade-plugin-commerce` ([0044](0044-installed-plugins.md)).
+
 ## Decision
 Commerce (phase 10) uses the payment provider's hosted checkout (Mollie first, behind a `PaymentProvider`
 interface). Card data never touches the client's server.
