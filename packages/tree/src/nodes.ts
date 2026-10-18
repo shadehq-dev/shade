@@ -1,5 +1,6 @@
 import * as z from 'zod'
 import { embedProblem } from './embed'
+import { EventHandlers, type EventHandler } from './events'
 import { Expression } from './expression'
 import { ClassId, ComponentName, Name, NodeId } from './names'
 import { isVoid } from './html'
@@ -29,8 +30,13 @@ import { ImageLiteral, SourceLiteral, Translated, valueOf, type JsonValue, type 
  * `slot:<name>`. `childLists` lists them, so code that walks the tree never needs to know each type.
  */
 
-/** The tree format's version. Each change to the format raises it and comes with a migration (`migrations.ts`). */
-export const SCHEMA_VERSION = 1
+/**
+ * The tree format's version. Each change to the format raises it and comes with a migration (`migrations.ts`).
+ * - 1: the first format, with expressions as `{ expr }` placeholders;
+ * - 2: expressions are `@shadecms/expressions`' AST (decision 0061); elements inside client islands answer events with
+ *   actions (`events`); a list state may say what its items are (`items`).
+ */
+export const SCHEMA_VERSION = 2
 
 /** The most children one list holds. */
 export const MAX_CHILDREN = 1000
@@ -61,7 +67,8 @@ export interface NodeLocks {
 
 /**
  * An HTML element: an allow-listed `tag` (`html.ts`) with allow-listed `attributes`, style `classes` (B3's ids, in
- * order) and `children`. A void element (`img`, `br`, `input`) has no children.
+ * order) and `children`. A void element (`img`, `br`, `input`) has no children. Inside a client island it may answer
+ * `events` with actions (events.ts), never with an `on*` attribute.
  */
 export interface ElementNode {
   id: NodeId
@@ -69,6 +76,7 @@ export interface ElementNode {
   tag: string
   attributes?: Record<string, Value<AttributeLiteral>> | undefined
   classes?: ClassId[] | undefined
+  events?: EventHandler[] | undefined
   children?: TreeNode[] | undefined
   locks?: NodeLocks | undefined
 }
@@ -143,9 +151,10 @@ export interface SlotNode {
   locks?: NodeLocks | undefined
 }
 
-/** A piece of state a client island holds: its type and its first value. */
+/** A piece of state a client island holds: its type and its first value; for a list, its items' type (default text). */
 export interface StateDeclaration {
   type: 'text' | 'number' | 'boolean' | 'list'
+  items?: 'text' | 'number' | 'boolean' | undefined
   initial: Value<JsonValue>
 }
 
@@ -156,9 +165,7 @@ export interface StateDeclaration {
  *   `visitor`;
  * - `client`: rendered with the page and hydrated in the browser, holding `state`, which only bindings inside it may
  *   read. It doesn't read `visitor`: what a client island holds reaches the browser as it is.
- * Islands don't nest. Actions (set, toggle, navigate, submit, call a plugin's route) and the events that run them are
- * not in the tree yet: B2 defines them as expressions and editor plan C4 adds them to client islands, with a schema
- * version whose migration only raises the version (existing islands have no actions).
+ * Islands don't nest. The elements inside a client island answer events with actions on its state (events.ts).
  */
 export interface IslandNode {
   id: NodeId
@@ -223,6 +230,7 @@ export const ElementNodeSchema = z.strictObject({
   tag: z.string().min(1).max(16).regex(/^[a-z][a-z0-9]*$/, 'A lowercase tag name such as section'),
   attributes: z.record(AttributeName, valueOf(AttributeLiteral)).optional(),
   classes: Classes.optional(),
+  events: EventHandlers.optional(),
   children: NodeList.optional(),
   locks: NodeLocks.optional()
 })
@@ -276,8 +284,9 @@ export const SlotNodeSchema = z.strictObject({
 
 const StateDeclaration: z.ZodType<StateDeclaration> = z.strictObject({
   type: z.enum(['text', 'number', 'boolean', 'list']),
+  items: z.enum(['text', 'number', 'boolean']).optional(),
   initial: valueOf(Json)
-})
+}).refine(state => state.items === undefined || state.type === 'list', { message: 'Only a list says what its items are', path: ['items'] })
 
 export const IslandNodeSchema = z.strictObject({
   id: NodeId,

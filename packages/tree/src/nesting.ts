@@ -1,4 +1,5 @@
 import type { ComponentInterface, ComponentLookup, ComponentSlot } from './components'
+import { eventTagProblem } from './events'
 import { tagSpec, type ContentModel, type TagSpec } from './html'
 import type { TreeLimits } from './limits'
 import { childLists, type ElementNode, type ListName, type TreeNode } from './nodes'
@@ -60,7 +61,7 @@ export const TOP: Place = { content: 'flow', parentTag: null, grandparentTag: nu
 
 /** Why a node may not stand somewhere, with a code the editor translates and a message in plain English. */
 export interface Problem {
-  code: 'tag' | 'nesting' | 'interactive' | 'slot' | 'island' | 'component' | 'embed'
+  code: 'tag' | 'nesting' | 'interactive' | 'slot' | 'island' | 'component' | 'embed' | 'event'
   message: string
 }
 
@@ -161,6 +162,14 @@ export function placementProblem(place: Place, node: TreeNode, rules: TreeRules 
       if (by) return { code: 'nesting', message: by === node.tag ? `${what} cannot be inside another ${what}` : `${what} cannot be inside ${show(by)}` }
       if (place.noInteractive && isInteractive(node)) {
         return { code: 'interactive', message: `${what} is interactive and cannot be inside ${place.noInteractive}: no interactive element inside another` }
+      }
+      // Events run in the browser, on a client island's state: nowhere else (decision 0061).
+      if (node.events?.length) {
+        if (place.island !== 'client') return { code: 'event', message: `${what} answers events, which run only inside a client island` }
+        for (const handler of node.events) {
+          const problem = eventTagProblem(node.tag, handler.on)
+          if (problem) return { code: 'event', message: problem }
+        }
       }
       return null
     }

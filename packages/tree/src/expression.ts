@@ -1,60 +1,64 @@
+import {
+  checkExpression,
+  JS_RESERVED,
+  readExpression,
+  t,
+  type Expected,
+  type Expression as ExpressionNode,
+  type ExpressionType,
+  type ObjectType
+} from '@shadecms/expressions'
 import * as z from 'zod'
 import { OBJECT_MEMBERS } from './names'
 import type { SourceLiteral, Value, ValueType } from './values'
 
 /*
- * ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
- * │ PLACEHOLDER until B2 (decision 0061, "Expressions are a typed tree, never code").                            │
- * │                                                                                                              │
- * │ B1 only needs to know that a binding holds an expression, what type of value the place it stands in expects, │
- * │ and which names are in scope there. What an expression is (paths, operators, ternaries, calls to approved    │
- * │ functions) is B2's to define. Until then an expression is carried as an opaque, size-limited formula text    │
- * │ that nothing in this package reads, parses or evaluates. B2 replaces `Expression` (schema and type) in this  │
- * │ file with its AST, adds a schema version and a migration from `{ expr }` (see migrations.ts), and supplies   │
- * │ the `ExpressionChecker` that `validateTree` calls. Nothing else in the tree's types changes.                 │
- * └──────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ * Expressions in the tree (decision 0061): a binding's expression and an Each's key are `@shadecms/expressions`' AST,
+ * stored as it is. This file says what the tree knows of them: the schema (`readExpression`'s strict check), the
+ * scope a binding sees where it stands (computed by `validateTree`), and the checker hook that types an expression
+ * there. `createExpressionChecker` is that hook, built on the expressions' type checker. Schema version 1 stored
+ * `{ expr }` placeholders; `migrations.ts` parses them to the AST.
  */
 
-/**
- * An expression (PLACEHOLDER, see above): `{ expr: 'entry.title' }`. Opaque to B1: never evaluated, never parsed.
- * A strict object, so B2's AST can be told apart from it by shape when migrating.
- */
-export interface Expression {
-  /** The formula as written in the `fx` bar. Opaque until B2. */
-  expr: string
-}
+/** An expression: `{ type: 'path', root: 'entry', keys: ['title'] }`. See `@shadecms/expressions`. */
+export type Expression = ExpressionNode
 
-export const Expression: z.ZodType<Expression> = z.strictObject({
-  expr: z.string().min(1).max(2000)
+export const Expression: z.ZodType<Expression> = z.custom<Expression>().superRefine((value, context) => {
+  const read = readExpression(value)
+  if (read.ok) return
+  for (const issue of read.issues) context.addIssue({ code: 'custom', message: issue.message, path: issue.path ? issue.path.split('.').map(part => /^\d+$/.test(part) ? Number(part) : part) : [] })
 })
 
 /**
- * The names an expression may read at the place it stands, computed by `validateTree` from the tree around it. B2's
- * type checker resolves paths against it; B1 decides only what is in scope where.
+ * The names an expression may read at the place it stands, computed by `validateTree` from the tree around it.
  * - `roots`: the always-available data. `entry` (the page's own entry, an item template's item, decision 0021) and
  *   `site` everywhere; `visitor` (the signed-in visitor's allow-listed projection, editor plan rule 2) only inside a
  *   server island, because a static page has no visitor and a client island's content reaches the browser as it is
  *   (it gets the visitor's data only through a server island around the part that shows it); `props` only in a
- *   component's own tree; `state` only inside a client island.
+ *   component's own tree; `state` only inside a client island; `event` (the element an event runs for) only in an
+ *   event's actions.
  * - `items`: the enclosing Each nodes' item (and index) names, outermost first, with the Each's node id and source.
- * - `state`: the state names the enclosing client island declares (empty elsewhere).
+ * - `state`: the state the enclosing client island declares, with its types (empty elsewhere).
  */
 export interface Scope {
   roots: readonly ScopeRoot[]
   items: readonly ScopeItem[]
-  state: readonly string[]
+  state: readonly ScopeState[]
 }
 
-/** The scope's fixed roots. */
-export const SCOPE_ROOTS = ['entry', 'site', 'visitor', 'props', 'state'] as const
+/**
+ * The scope's fixed roots. `event` is the element an event's actions run for (`event.value`, `event.checked`), in
+ * those actions only.
+ */
+export const SCOPE_ROOTS = ['entry', 'site', 'visitor', 'props', 'state', 'event'] as const
 export type ScopeRoot = typeof SCOPE_ROOTS[number]
 
 /**
- * Names an Each's item or index may not take: the roots, names kept for B2's grammar and roots it may add, so that
- * adding them later never clashes with a stored tree, and the members every object has (`constructor`, `toString`…),
- * which a scope kept as a record would otherwise find.
+ * Names an Each's item or index may not take: the roots, names kept for roots that may be added, so that adding them
+ * later never clashes with a stored tree, the formula bar's words (`true`, `null`), JavaScript's reserved words (an
+ * item is a variable in compiled template code), and the members every object has (`constructor`, `toString`…).
  */
-export const RESERVED_NAMES: readonly string[] = [...SCOPE_ROOTS, 'page', 'locale', 'data', 'sources', 'true', 'false', 'null', ...OBJECT_MEMBERS]
+export const RESERVED_NAMES: readonly string[] = [...new Set([...SCOPE_ROOTS, 'page', 'locale', 'data', 'sources', ...JS_RESERVED, ...OBJECT_MEMBERS])]
 
 export interface ScopeItem {
   /** The Each's item name: `product` in `product.price`. */
@@ -65,18 +69,156 @@ export interface ScopeItem {
   nodeId: string
   /**
    * What the Each loops over, as written: a data source with its parameters (the items are the source's item shape,
-   * decision 0013), or a binding whose expression gives a `list` or a `source`. B2 types the item from it.
+   * decision 0013), or a binding whose expression gives a `list` or a `source`, which types the item.
    */
   from: Value<SourceLiteral>
 }
 
+/** One piece of a client island's state: its name and type (a list's items are text unless `items` says otherwise). */
+export interface ScopeState {
+  name: string
+  type: 'text' | 'number' | 'boolean' | 'list'
+  items?: 'text' | 'number' | 'boolean' | undefined
+}
+
+/** What a checker found wrong with an expression: a message, and the part of the expression (`args.0`; '' for all of it). */
+export interface ExpressionProblem {
+  message: string
+  at?: string
+}
+
 /**
- * Checks one expression where it stands: B2's type checker, passed to `validateTree`. Returns a problem in plain
- * English (shown to editors and read by the AI), or null when the expression is fine.
- * - `expected`: the type of value the place needs (a condition a boolean, an `href` a url, an Each's source a list).
- *   An expression of another type is accepted when `acceptsValue(expected, actual)` (values.ts): a `source` where a
- *   `list` is expected, so an Each can loop over a component's `source` property;
+ * Checks one expression where it stands: passed to `validateTree` (`createExpressionChecker` makes one). Returns its
+ * problems in plain English (shown to editors and read by the AI), or null when the expression is fine.
+ * - `expected`: the type of value the place needs (a condition a boolean, an `href` a url, an Each's source a list,
+ *   its key a `key`, a route call's field `data`);
  * - `scope`: the names it may read (see `Scope`).
  * Without a checker, `validateTree` refuses every binding: nothing unchecked is saved (deny by default).
  */
-export type ExpressionChecker = (expression: Expression, context: { expected: ValueType, scope: Scope }) => string | null
+export type ExpressionChecker = (expression: Expression, context: { expected: ValueType, scope: Scope }) => string | ExpressionProblem | readonly ExpressionProblem[] | null
+
+/**
+ * The types of the data a tree's expressions read, for `createExpressionChecker`. Each is the caller's to know: core
+ * (platform step 6) gives the entry's fields from its collection, the site's settings, the visitor's projection and
+ * the data sources' item shapes; the website plugin (C5) a component's properties.
+ * Absent means nothing can be read from it: deny by default.
+ */
+export interface TypeEnvironment {
+  /** The page's own entry (an item template's item, decision 0021). */
+  entry?: ObjectType
+  site?: ObjectType
+  /** The signed-in visitor's allow-listed projection (editor plan rule 2), in server islands only. */
+  visitor?: ObjectType
+  /** A component's properties, in its own tree (`propertyTypes` maps an interface to them). */
+  props?: ObjectType
+  /** The item type of a data source written in the tree (decision 0013), or undefined for a source that doesn't exist. */
+  sources?: (source: SourceLiteral) => ExpressionType | undefined
+  /** The site's translation keys, for `translate`. */
+  translations?: readonly string[]
+}
+
+/** What each place in the tree accepts (`ValueType`), as the expressions' checker sees it. */
+export const EXPECTED: Readonly<Record<ValueType, Expected>> = {
+  // A place that shows something shows nothing for an empty value; one that decides something must be given one.
+  text: { kinds: ['text', 'url'], empty: true },
+  richtext: { kinds: ['richtext'], empty: true },
+  number: { kinds: ['number'] },
+  boolean: { kinds: ['boolean'] },
+  url: { kinds: ['url', 'text'], empty: true },
+  // A text or URL where a link is expected is a link to that URL (checked again when rendered).
+  link: { kinds: ['link', 'url', 'text'], empty: true },
+  image: { kinds: ['image'], empty: true },
+  list: { kinds: ['list', 'source'], empty: true },
+  source: { kinds: ['source'] },
+  key: { kinds: ['text', 'url', 'number'] },
+  data: { kinds: ['text', 'url', 'number', 'boolean', 'date', 'list'], empty: true }
+}
+
+const UNAVAILABLE: Record<ScopeRoot, string> = {
+  entry: 'entry is not available here',
+  site: 'site is not available here',
+  visitor: 'The visitor\'s data is only available inside a server island (a client island\'s content reaches the browser as it is)',
+  props: 'props are only available in a component\'s own tree',
+  state: 'State is only available inside a client island',
+  event: 'event is only available in the actions of an event'
+}
+
+/** What an event's actions read of the element they run for: its value (an input's text) and whether it is checked. */
+export const EVENT_TYPE: ObjectType = t.object({ value: t.text, checked: t.boolean })
+
+const STATE_TYPES = { text: t.text, number: t.number, boolean: t.boolean } as const
+
+/** A state's type for the checker. */
+export function stateType(state: Pick<ScopeState, 'type' | 'items'>): ExpressionType {
+  return state.type === 'list' ? t.list(STATE_TYPES[state.items ?? 'text']) : STATE_TYPES[state.type]
+}
+
+/**
+ * The checker `validateTree` needs, on `@shadecms/expressions`' type checker: it types each root from `environment`,
+ * each loop's item from what the loop goes over, an island's state from its declarations, and checks the expression
+ * against what its place expects (`EXPECTED`). A root not in scope where the expression stands is refused with why.
+ */
+export function createExpressionChecker(environment: TypeEnvironment = {}): ExpressionChecker {
+  const translations = environment.translations ? new Set(environment.translations) : undefined
+  const empty = t.object({})
+  return (expression, { expected, scope }) => {
+    const names: Record<string, ExpressionType> = Object.create(null) as Record<string, ExpressionType>
+    const unavailable: Record<string, string> = Object.create(null) as Record<string, string>
+    for (const root of SCOPE_ROOTS) {
+      if (!scope.roots.includes(root)) {
+        unavailable[root] = UNAVAILABLE[root]
+        continue
+      }
+      names[root] = root === 'state'
+        ? t.object(Object.fromEntries(scope.state.map(state => [state.name, stateType(state)])))
+        : root === 'event' ? EVENT_TYPE : environment[root] ?? empty
+    }
+    // Each loop's item, from what it goes over, checked in the scope outside it.
+    for (const item of scope.items) {
+      let type: ExpressionType | undefined
+      if (item.from.kind === 'literal') {
+        type = environment.sources?.(item.from.value)
+        if (!type) unavailable[item.name] = `The data source ${item.from.value.source} is not known, so ${item.name} can't be read`
+      } else {
+        const over = checkExpression(item.from.expression, { names: { ...names }, unavailable: { ...unavailable }, translations }, EXPECTED.list)
+        if (over.ok) {
+          const list = over.type.kind === 'optional' ? over.type.type : over.type
+          type = list.kind === 'list' || list.kind === 'source' ? list.item : undefined
+        }
+        if (!type) unavailable[item.name] = `What the loop of ${item.name} goes over has a problem of its own`
+      }
+      if (type) names[item.name] = type
+      if (item.index) names[item.index] = t.number
+    }
+    const result = checkExpression(expression, { names, unavailable, translations }, EXPECTED[expected])
+    return result.ok ? null : result.issues.map(issue => ({ message: issue.message, at: issue.path }))
+  }
+}
+
+/**
+ * A component's properties as the checker types them, from its interface (components.ts): text and choices are text,
+ * a toggle is on/off, a link, an image and rich text are what they are. A `source` property's items have no fields the
+ * checker knows; C5 gives them with the component's item shape when it has one (`items`).
+ */
+export function propertyTypes(props: Readonly<Record<string, { type: string, required?: boolean }>>, items: Readonly<Record<string, ExpressionType>> = {}): ObjectType {
+  const fields: Record<string, ExpressionType> = {}
+  for (const [name, property] of Object.entries(props)) {
+    const base: ExpressionType = (() => {
+      switch (property.type) {
+        case 'text':
+        case 'choice':
+        case 'class': return t.text
+        case 'richtext': return t.richtext
+        case 'number': return t.number
+        case 'toggle': return t.boolean
+        case 'link': return t.link
+        case 'image': return t.image
+        case 'source': return t.source(Object.hasOwn(items, name) ? items[name]! : t.object({}))
+        default: return t.null
+      }
+    })()
+    // A property an instance needn't set takes the component's default, so it always has a value.
+    fields[name] = base
+  }
+  return t.object(fields)
+}

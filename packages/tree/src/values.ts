@@ -10,8 +10,8 @@ import { LINK_SCHEMES, urlProblem } from './urls'
  */
 
 /**
- * The types of value a place in the tree expects, and an expression must produce there. B2's type checker maps its
- * types onto these.
+ * The types of value a place in the tree expects, and an expression must produce there. `createExpressionChecker`
+ * maps them onto the expressions' types (`EXPECTED` in expression.ts).
  * - `text`: plain text (escaped when rendered); `richtext`: a rich text document (sanitised from its schema);
  * - `number`, `boolean`;
  * - `url`: a URL that passes the scheme allow-list (`urls.ts`) when rendered too, not only when saved;
@@ -19,14 +19,17 @@ import { LINK_SCHEMES, urlProblem } from './urls'
  * - `list`: what an Each loops over: a list of items;
  * - `source`: a data source with its parameters (`SourceLiteral`, decision 0013), what a component property of type
  *   `source` holds. A source counts as a list (`acceptsValue`): an Each over it loops over the items the renderer
- *   fetches from it.
+ *   fetches from it;
+ * - `key`: what tells an Each's items apart (text or a number);
+ * - `data`: plain data a route call sends (text, a number, on/off, a date or a list).
+ * What each accepts from an expression: `EXPECTED` (expression.ts).
  */
-export const VALUE_TYPES = ['text', 'richtext', 'number', 'boolean', 'url', 'link', 'image', 'list', 'source'] as const
+export const VALUE_TYPES = ['text', 'richtext', 'number', 'boolean', 'url', 'link', 'image', 'list', 'source', 'key', 'data'] as const
 export type ValueType = typeof VALUE_TYPES[number]
 
 /**
  * Whether a value of type `actual` may stand where `expected` is needed: the same type, or a `source` where a `list`
- * is expected (an Each reads a source's items). B2's type checker uses it, so the rule lives with the types.
+ * is expected (an Each reads a source's items). The expressions' checker applies the same rule (`EXPECTED`).
  */
 export function acceptsValue(expected: ValueType, actual: ValueType): boolean {
   return expected === actual || (expected === 'list' && actual === 'source')

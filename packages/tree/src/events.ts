@@ -1,0 +1,125 @@
+import * as z from 'zod'
+import { Expression } from './expression'
+import { isObjectMember, Name } from './names'
+import { LINK_SCHEMES, urlProblem } from './urls'
+import { valueOf, type Value } from './values'
+
+/*
+ * Events and actions (decision 0061, editor plan "Logic"): what a client island does when its visitor clicks, types or
+ * submits. Never code and never an `on*` attribute: an element inside a client island lists the events it answers
+ * and, for each, the actions to run in order, as data the islands' runtime (B4) runs.
+ *
+ * | Action            | Does                                                                   |
+ * | ----------------- | ---------------------------------------------------------------------- |
+ * | `setState`        | sets one of the island's state to what an expression gives             |
+ * | `toggleState`     | turns one of the island's on/off state around                          |
+ * | `navigate`        | goes to a URL, through the same scheme allow-list as links             |
+ * | `submitForm`      | submits a form of the island, by its id                                |
+ * | `callRoute`       | calls a plugin's visitor route (decision 0053, `callVisitorRoute`)     |
+ * | `playInteraction` | plays one of the page's interactions (B5)                              |
+ *
+ * Actions run one after the other; one that fails (a route that answers an error, a URL refused when it is known)
+ * stops the rest and is reported, never skipped silently. `validateTree` checks that events stand only inside client
+ * islands, on elements that can have them, and that actions name state the island declares, forms it holds, visitor
+ * routes and interactions that exist.
+ */
+
+/** The events an element may answer. */
+export const EVENT_NAMES = ['click', 'submit', 'change', 'input', 'keydown', 'load'] as const
+export type EventName = typeof EVENT_NAMES[number]
+
+/**
+ * Which tags take which events. Only elements a keyboard and assistive technology can reach take `click`, `keydown`
+ * and the form events, so an action never hangs on a `div` (editor plan rule 5); `load` (when the island starts in the
+ * browser) may stand on any element.
+ */
+export const EVENT_TAGS: Readonly<Record<Exclude<EventName, 'load'>, readonly string[]>> = {
+  click: ['button', 'a', 'summary', 'input'],
+  submit: ['form'],
+  change: ['input', 'select', 'textarea', 'details'],
+  input: ['input', 'textarea'],
+  keydown: ['input', 'textarea', 'select', 'button', 'a', 'summary']
+}
+
+/** The keys a `keydown` may be narrowed to. */
+export const EVENT_KEYS = ['Enter', 'Escape', ' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'Tab'] as const
+export type EventKey = typeof EVENT_KEYS[number]
+
+/** The methods a route call may use. */
+export const ROUTE_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const
+export type RouteMethod = typeof ROUTE_METHODS[number]
+
+export type Action
+  = | { action: 'setState', state: Name, value: Expression }
+    | { action: 'toggleState', state: Name }
+    | { action: 'navigate', to: Value<string> }
+    | { action: 'submitForm', form: string }
+    | { action: 'callRoute', plugin: string, route: string, method: RouteMethod, body?: Record<Name, Expression> | undefined }
+    | { action: 'playInteraction', interaction: string }
+
+export type ActionName = Action['action']
+
+/** One event an element answers, and the actions it runs. `key` narrows a `keydown` to one key. */
+export interface EventHandler {
+  on: EventName
+  key?: EventKey | undefined
+  actions: Action[]
+}
+
+/** The most events one element answers, and actions one event runs. */
+export const MAX_EVENTS = 8
+export const MAX_ACTIONS = 16
+/** The most fields one route call sends. */
+export const MAX_BODY_FIELDS = 16
+
+/** A plugin's name, as `callVisitorRoute` takes it (`@shadecms/client`). */
+export const PluginName = z.string().max(64).regex(/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/, 'A plugin name such as wishlist or opening-hours')
+
+/**
+ * A route of a plugin, as `callVisitorRoute` takes it: from `/`, segments of letters, digits, `-` and `_`, never `.`
+ * or `..`, no query, no backslash or escape, so the call can't leave the plugin's routes.
+ */
+export const RoutePath = z.string().max(200).regex(/^(\/[A-Za-z0-9_-]+)+$|^\/$/, 'A route such as /items or /items/featured')
+
+/** An interaction's id (B5): what `playInteraction` names. */
+export const InteractionId = z.string().min(1).max(64).regex(/^[A-Za-z0-9_-]+$/).refine(id => !isObjectMember(id), 'This name is reserved')
+
+/** An element's id as a form's `id` attribute holds it: what `submitForm` names. */
+const FormId = z.string().min(1).max(64).regex(/^[A-Za-z][\w-]{0,63}$/)
+
+const NavigateTarget = valueOf(z.string().max(2000).superRefine((url, context) => {
+  const problem = urlProblem(url, LINK_SCHEMES)
+  if (problem) context.addIssue({ code: 'custom', message: problem })
+}))
+
+export const Action: z.ZodType<Action> = z.discriminatedUnion('action', [
+  z.strictObject({ action: z.literal('setState'), state: Name, value: Expression }),
+  z.strictObject({ action: z.literal('toggleState'), state: Name }),
+  z.strictObject({ action: z.literal('navigate'), to: NavigateTarget }),
+  z.strictObject({ action: z.literal('submitForm'), form: FormId }),
+  z.strictObject({
+    action: z.literal('callRoute'),
+    plugin: PluginName,
+    route: RoutePath,
+    method: z.enum(ROUTE_METHODS),
+    body: z.record(Name, Expression)
+      .refine(body => Object.keys(body).length <= MAX_BODY_FIELDS, `A route call sends at most ${MAX_BODY_FIELDS} fields`)
+      .optional()
+  }),
+  z.strictObject({ action: z.literal('playInteraction'), interaction: InteractionId })
+]) as z.ZodType<Action>
+
+export const EventHandler: z.ZodType<EventHandler> = z.strictObject({
+  on: z.enum(EVENT_NAMES),
+  key: z.enum(EVENT_KEYS).optional(),
+  actions: z.array(Action).min(1).max(MAX_ACTIONS)
+}).refine(handler => handler.key === undefined || handler.on === 'keydown', { message: 'Only a keydown is narrowed to a key', path: ['key'] })
+
+export const EventHandlers = z.array(EventHandler).min(1).max(MAX_EVENTS)
+
+/** Why `tag` can't answer `event`, or null. */
+export function eventTagProblem(tag: string, event: EventName): string | null {
+  if (event === 'load') return null
+  const tags = EVENT_TAGS[event]
+  return tags.includes(tag) ? null : `<${tag}> does not answer ${event}; only ${tags.map(name => `<${name}>`).join(', ')} do`
+}
