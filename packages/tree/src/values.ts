@@ -13,8 +13,10 @@ import { LINK_SCHEMES, urlProblem } from './urls'
  * The types of value a place in the tree expects, and an expression must produce there. `createExpressionChecker`
  * maps them onto the expressions' types (`EXPECTED` in expression.ts).
  * - `text`: plain text (escaped when rendered); `richtext`: a rich text document (sanitised from its schema);
+ * - `content`: what a text node shows: text, or a rich text document (B4 renders its nodes and marks);
  * - `number`, `boolean`;
- * - `url`: a URL that passes the scheme allow-list (`urls.ts`) when rendered too, not only when saved;
+ * - `url`: a URL that passes the scheme allow-list (`urls.ts`) when rendered too, not only when saved; a link or a
+ *   media library image there is its address, resolved and checked the same way;
  * - `link`: a `LinkLiteral`; `image`: an `ImageLiteral` (a media library image, resolved by the renderer);
  * - `list`: what an Each loops over: a list of items;
  * - `source`: a data source with its parameters (`SourceLiteral`, decision 0013), what a component property of type
@@ -24,7 +26,7 @@ import { LINK_SCHEMES, urlProblem } from './urls'
  * - `data`: plain data a route call sends (text, a number, on/off, a date or a list).
  * What each accepts from an expression: `EXPECTED` (expression.ts).
  */
-export const VALUE_TYPES = ['text', 'richtext', 'number', 'boolean', 'url', 'link', 'image', 'list', 'source', 'key', 'data'] as const
+export const VALUE_TYPES = ['text', 'content', 'richtext', 'number', 'boolean', 'url', 'link', 'image', 'list', 'source', 'key', 'data'] as const
 export type ValueType = typeof VALUE_TYPES[number]
 
 /**

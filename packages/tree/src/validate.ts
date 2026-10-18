@@ -351,7 +351,7 @@ export function validateTree(input: unknown, options: ValidateTreeOptions = {}):
           break
         }
         case 'text':
-          checkValue(node.value, 'text', scope, `${path}.value`, node.id, text => checkText(text, `${path}.value.value`, node.id))
+          checkValue(node.value, 'content', scope, `${path}.value`, node.id, text => checkText(text, `${path}.value.value`, node.id))
           break
         case 'component': {
           // Without the components there is nothing to check an instance's properties against: refused (deny by default).

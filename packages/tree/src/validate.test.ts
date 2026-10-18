@@ -265,7 +265,7 @@ describe('validateTree: bindings and scope', () => {
     ]
     expect(codes(nodes, { expressions: checker })).toEqual([])
     expect(checker.calls).toEqual([
-      { expr: 'entry.title', expected: 'text' },
+      { expr: 'entry.title', expected: 'content' },
       { expr: 'entry.featured', expected: 'boolean' },
       { expr: 'entry.items', expected: 'list' },
       { expr: 'product.id', expected: 'key' }

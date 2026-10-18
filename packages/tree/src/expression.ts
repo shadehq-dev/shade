@@ -154,10 +154,14 @@ export interface TypeEnvironment {
 export const EXPECTED: Readonly<Record<ValueType, Expected>> = {
   // A place that shows something shows nothing for an empty value; one that decides something must be given one.
   text: { kinds: ['text', 'url'], empty: true },
+  // What a text node shows: text, or a rich text document (rendered from its schema's nodes and marks, B4).
+  content: { kinds: ['text', 'url', 'richtext'], empty: true },
   richtext: { kinds: ['richtext'], empty: true },
   number: { kinds: ['number'] },
   boolean: { kinds: ['boolean'] },
-  url: { kinds: ['url', 'text'], empty: true },
+  // A link field's value or a media library image where a URL is expected is that link's or image's address,
+  // resolved and checked against the place's schemes when rendered (B4).
+  url: { kinds: ['url', 'text', 'link', 'image'], empty: true },
   // A text or URL where a link is expected is a link to that URL (checked again when rendered).
   link: { kinds: ['link', 'url', 'text'], empty: true },
   image: { kinds: ['image'], empty: true },
