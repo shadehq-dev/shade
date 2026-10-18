@@ -41,11 +41,23 @@ function translation(code: string) {
   return state.translations[code]
 }
 
+/**
+ * A value as it counts for changes: `translation()` adds an empty entry per language as soon as its fields render, and
+ * an empty entry (or none at all) is no change, or the screen would ask before leaving when nothing was typed.
+ */
+function comparable(key: keyof SiteSettings, value: unknown): string {
+  if (key !== 'translations' || !value) return JSON.stringify(value ?? null)
+  const filled = Object.entries(value as Record<string, Record<string, unknown>>)
+    .map(([code, fields]) => [code, Object.fromEntries(Object.entries(fields ?? {}).filter(([, field]) => field !== '' && field != null))] as const)
+    .filter(([, fields]) => Object.keys(fields).length)
+  return JSON.stringify(filled.length ? Object.fromEntries(filled) : null)
+}
+
 /** Only the top-level keys that differ from what was loaded. */
 function changes(next: SiteSettings): Partial<SiteSettings> {
   const out: Partial<SiteSettings> = {}
   for (const key of Object.keys(next) as (keyof SiteSettings)[]) {
-    if (JSON.stringify(next[key]) !== JSON.stringify(saved.value[key])) (out as Record<string, unknown>)[key] = next[key]
+    if (comparable(key, next[key]) !== comparable(key, saved.value[key])) (out as Record<string, unknown>)[key] = next[key]
   }
   return out
 }
