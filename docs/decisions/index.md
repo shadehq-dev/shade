@@ -24,7 +24,8 @@ points to the newer one.
   icons and search (0020); S3 storage (0022); hosted payments (0006) with Dutch and EU VAT (0028, 0029, 0030).
 - **Privacy:** retention per kind (0026), the consent banner (0027).
 - **Errors and security alerts:** an error log and alert rules in core, emailed to admins (0054).
-- **Website editor:** pages become a typed node tree, `@shadecms/tree` (0060).
+- **Website editor:** pages become a typed node tree, `@shadecms/tree` (0060); styles are classes, variables and
+  breakpoints compiled once, `@shadecms/styles` (0062, proposed).
 - **Licence:** FSL-1.1-ALv2 for all of SHADE, each release Apache-2.0 after two years; the name is RG Digital's (0023).
 - **Open:** where releases are built and published (0046, proposed).
 
@@ -88,3 +89,4 @@ points to the newer one.
 | [0054](0054-error-log-and-security-alerts.md) | An error log and security alerts in core | Accepted |
 | [0060](0060-typed-node-tree.md) | Pages are a typed node tree (`@shadecms/tree`) | Accepted |
 | [0061](0061-expressions-typed-tree.md) | Expressions are a typed tree, never code (`@shadecms/expressions`) | Proposed |
+| [0062](0062-styles-and-the-css-compiler.md) | Styles are classes, variables and breakpoints, compiled once (`@shadecms/styles`) | Proposed |
