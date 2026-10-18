@@ -1,5 +1,6 @@
 -- The error log and security alerts (decision 0054): error groups with their counts per hour, permission refusals
--- per account and hour, and the alerts raised. New tables only; nothing stored changes.
+-- per account and hour, and the alerts raised (with the accounts each is about). New tables only; nothing stored
+-- changes.
 CREATE TABLE "error_log" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"fingerprint" text NOT NULL,
@@ -42,6 +43,7 @@ CREATE TABLE "security_alerts" (
 	"rule" text NOT NULL,
 	"count" integer DEFAULT 1 NOT NULL,
 	"items" jsonb NOT NULL,
+	"actor_ids" uuid[] DEFAULT '{}'::uuid[] NOT NULL,
 	"first_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"last_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"emailed_at" timestamp with time zone

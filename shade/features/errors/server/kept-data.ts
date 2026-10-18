@@ -1,7 +1,7 @@
-import { eq, ilike, lt, sql } from 'drizzle-orm'
+import { arrayContains, eq, lt, sql } from 'drizzle-orm'
 import type { DbOrTx } from '../../../platform/db'
 import { users } from '../../../platform/identity/identity.sql'
-import { likePattern, toIso } from '../../../platform/service-helpers'
+import { toIso } from '../../../platform/service-helpers'
 import { registerPersonalData } from '../../privacy/server'
 import { registerRetention } from '../../retention/server'
 import { errorLog, errorLogHours, permissionRefusals, securityAlerts } from './errors.sql'
@@ -23,10 +23,11 @@ registerPersonalData({
 
 /** The account of an email address, if it is an editor's. */
 const accountOf = async (db: DbOrTx, email: string) =>
-  (await db.select({ id: users.id, name: users.name }).from(users).where(eq(sql`lower(${users.email})`, email)))[0] ?? null
+  (await db.select({ id: users.id }).from(users).where(eq(sql`lower(${users.email})`, email)))[0] ?? null
 
-// Refused actions per editor and hour (the surge alert), and the alerts that named the editor: security records,
-// kept for the error log's period like the audit log is for its own.
+// Refused actions per editor and hour (the surge alert), and the alerts about the editor (by the account's id, which
+// the rules keep on each alert: never by the name, which other text may contain): security records, kept for the
+// error log's period like the audit log is for its own.
 registerPersonalData({
   key: 'security-records',
   label: 'privacy.kinds.securityRecords',
@@ -38,7 +39,7 @@ registerPersonalData({
       .from(permissionRefusals).where(eq(permissionRefusals.actorId, account.id)))
       .map(row => ({ kind: 'refused actions', hour: toIso(row.hour), count: row.count, lastAction: row.lastAction }))
     const alerts = (await ctx.db.select({ rule: securityAlerts.rule, items: securityAlerts.items, firstAt: securityAlerts.firstAt })
-      .from(securityAlerts).where(ilike(sql`${securityAlerts.items}::text`, likePattern(account.name))))
+      .from(securityAlerts).where(arrayContains(securityAlerts.actorIds, [account.id])))
       .map(row => ({ kind: 'alert', rule: row.rule, items: row.items, at: toIso(row.firstAt) }))
     return [...refusals, ...alerts]
   }

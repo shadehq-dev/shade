@@ -71,13 +71,13 @@
         "rate-limited": "Drie of meer adressen binnen een uur geweigerd wegens te veel verzoeken.",
         "new-token": "Iemand heeft een API-token gemaakt.",
         "plugins": "Een plugin is geïnstalleerd, of een geüploade plugin is gestopt omdat hij over zijn limieten ging.",
-        "admins": "Iemand is beheerder gemaakt, of iemands rol is gewijzigd.",
+        "admins": "Iemand is (weer) beheerder gemaakt, iemands rol is gewijzigd, of een eigen rol is gemaakt of gewijzigd.",
         "permission-refusals": "Eén account kreeg binnen een uur 20 of meer acties geweigerd.",
         "new-error": "Een fout die nog niet in de log stond."
       },
       "settings": {
         "title": "Beveiligingsmeldingen",
-        "description": "Welke regels een melding maken, getoond onder Fouten en gemaild naar elke actieve beheerder, hooguit één keer per regel per uur.",
+        "description": "Welke regels een melding maken, getoond onder Fouten en gemaild naar elke actieve beheerder, hooguit één keer per regel per uur. Een regel uitzetten wordt ook naar elke actieve beheerder gemaild.",
         "noEmail": "E-mail is niet ingesteld: meldingen staan alleen onder Fouten.",
         "saved": "Meldingen bijgewerkt",
         "saveFailed": "Kon de meldingen niet wijzigen"

@@ -1,5 +1,5 @@
 {
-  "id": "fe2c80b8-44f0-4850-9f80-248330e4cd1a",
+  "id": "e6d81c9d-2ccc-4f5e-9821-871702f5e091",
   "prevId": "0119ad43-3d3e-42d6-9c36-a8f460a1a16f",
   "version": "7",
   "dialect": "postgresql",
@@ -5500,6 +5500,13 @@
           "type": "jsonb",
           "primaryKey": false,
           "notNull": true
+        },
+        "actor_ids": {
+          "name": "actor_ids",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::uuid[]"
         },
         "first_at": {
           "name": "first_at",

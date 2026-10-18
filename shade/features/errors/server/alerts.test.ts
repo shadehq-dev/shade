@@ -1,16 +1,21 @@
 // Users tells email which language an editor chose (registered at load, as in the API).
 import '../../users/server/kept-data'
-import { eq } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { eq, sql } from 'drizzle-orm'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Actor } from '../../../platform/actor'
 import type { ServiceContext } from '../../../platform/context'
 import * as tables from '../../../exports/tables'
+import type { DbOrTx } from '../../../platform/db'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../platform/db/testing'
 import { noopHooks } from '../../../platform/hooks'
+import { listActions, setCustomRoles } from '../../../platform/permissions'
+import { isAssignable } from '../../users/shared/roles'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import type { EmailDriver } from '../../email/server/drivers/types'
-import { ALERT_THROTTLE_MS, checkAlerts, FAILED_SIGN_IN_BURST, getAlertRules, listAlerts, REFUSAL_SURGE, updateAlertRules } from './alerts'
-import { countPermissionRefusal, recordError } from './errors'
+import { personalDataSources } from '../../privacy/server/privacy'
+import { ALERT_RULES, type AlertRule } from '../shared/errors'
+import { ALERT_THROTTLE_MS, alertsJob, checkAlerts, FAILED_SIGN_IN_BURST, getAlertRules, listAlerts, RATE_LIMITED_REPEAT, REFUSAL_SURGE, updateAlertRules } from './alerts'
+import { countPermissionRefusal, recordError, reportSiteError } from './errors'
 
 const MINUTE = 60_000
 
@@ -37,6 +42,7 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0054)', () => {
     await checkAlerts(context(), new Date(T))
   })
   afterEach(async () => {
+    vi.restoreAllMocks()
     await test.drop()
   })
 
@@ -56,8 +62,9 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0054)', () => {
     }
   }
   /** An audit entry at a given time, as the service that did it would have written it. */
-  const audit = (action: string, summary: string, when: Date, meta?: Record<string, unknown>) =>
-    test.db.insert(tables.auditLog).values({ action, targetType: 'test', summary, meta: meta ?? null, via: 'admin', createdAt: when })
+  const audit = (action: string, summary: string, when: Date, meta?: Record<string, unknown>, who: { actorId?: string, actorName?: string, targetType?: string, targetId?: string } = {}) =>
+    test.db.insert(tables.auditLog).values({ action, targetType: who.targetType ?? 'test', targetId: who.targetId ?? null, actorId: who.actorId ?? null, actorName: who.actorName ?? null, summary, meta: meta ?? null, via: 'admin', createdAt: when })
+  const user = async (email: string) => (await test.db.select().from(tables.users).where(eq(tables.users.email, email)))[0]!
 
   it('emails every active admin about a burst of failed sign-ins, in their language, once per hour', async () => {
     for (let i = 0; i < FAILED_SIGN_IN_BURST.count; i++) await audit('users.login-failed', 'Failed sign-in', at(0.5), { email: `user${i % 3}@example.org`, ipHash: 'h' })
@@ -93,7 +100,7 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0054)', () => {
   })
 
   it('raises the rules over audited events: rate limits, tokens, plugins, admins', async () => {
-    for (let i = 0; i < 3; i++) await audit('protection.rate-limited', 'Refused requests to auth.login', at(0.5))
+    for (let i = 0; i < RATE_LIMITED_REPEAT.count; i++) await audit('protection.rate-limited', 'Refused requests to auth.login', at(0.5))
     await audit('tokens.manage', 'Created read token Site for ed@example.org', at(0.5))
     await audit('tokens.manage', 'Revoked token Old', at(0.5))
     await audit('plugins.limit', 'Stopped the uploaded plugin shop: over its memory cap', at(0.5))
@@ -128,6 +135,9 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0054)', () => {
     expect((await getAlertRules(context(admin))).rules.find(rule => rule.rule === 'new-error')!.on).toBe(false)
     const [entry] = (await test.db.select().from(tables.auditLog)).filter(row => row.action === 'settings.update')
     expect(entry).toMatchObject({ targetId: 'alerts', meta: { changed: { 'new-error': false } } })
+    // The admins heard about it (see below); what follows is about the check.
+    expect(sent).toHaveLength(2)
+    sent.length = 0
 
     await recordError(context(null), { source: 'api', error: new Error('Quiet') }, at(0.5))
     await audit('plugins.install', 'Installed the plugin shop 1.0.0', at(0.5))
@@ -147,5 +157,169 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0054)', () => {
     await expect(updateAlertRules(context(readToken), { rules: { 'new-error': false } })).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(updateAlertRules(context(editor), { rules: { 'new-error': false } })).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(updateAlertRules(context(), { rules: { 'no-such-rule': false } as never })).rejects.toMatchObject({ code: 'VALIDATION' })
+    // Switching needs errors.manage, which no custom role can hold: an editor with every assignable action is refused.
+    setCustomRoles([{ key: 'all', actions: listActions().filter(isAssignable) }])
+    try {
+      await expect(updateAlertRules(context({ ...editor, customRole: 'all' }), { rules: { 'new-error': false } })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    } finally {
+      setCustomRoles([])
+    }
+    expect((await getAlertRules(context())).rules.every(rule => rule.on)).toBe(true)
+    expect(sent).toEqual([])
+  })
+
+  /** What makes each rule fire once, at a given minute (a second call within the hour makes it fire again). */
+  const triggers: Record<AlertRule, (minute: number) => Promise<unknown>> = {
+    'failed-sign-ins': async (minute) => {
+      for (let i = 0; i < FAILED_SIGN_IN_BURST.count; i++) await audit('users.login-failed', 'Failed sign-in', at(minute), { email: 'a@example.org' })
+    },
+    'rate-limited': async (minute) => {
+      for (let i = 0; i < RATE_LIMITED_REPEAT.count; i++) await audit('protection.rate-limited', 'Refused requests to auth.login', at(minute))
+    },
+    'new-token': minute => audit('tokens.manage', `Created read token Feed ${minute}`, at(minute)),
+    'plugins': minute => audit('plugins.install', `Installed the plugin shop ${minute}`, at(minute)),
+    'admins': minute => audit('roles.create', `Created the role Reviewer ${minute}`, at(minute)),
+    'permission-refusals': async (minute) => {
+      const ed = await user('ed@example.org')
+      for (let i = 0; i < REFUSAL_SURGE; i++) await countPermissionRefusal(test.db, ed, 'users.manage', at(minute))
+    },
+    // A new group each time: another name.
+    'new-error': minute => recordError(context(null), { source: 'api', error: Object.assign(new Error('Broke'), { name: `Broke${String(minute).replace('.', '_')}` }) }, at(minute))
+  }
+
+  it.each(ALERT_RULES)('throttles the %s rule to one alert and one email per hour, counting repeats on it', async (rule) => {
+    await triggers[rule](0.5)
+    expect(await checkAlerts(context(), at(1))).toEqual([rule])
+    expect(sent).toHaveLength(2)
+    const first = (await listAlerts(context())).find(alert => alert.rule === rule)!
+    expect(first.emailedAt).not.toBeNull()
+
+    // Again within the hour: no new alert, no email; the same alert counts it.
+    await triggers[rule](2.5)
+    expect(await checkAlerts(context(), at(3))).toEqual([])
+    expect(sent).toHaveLength(2)
+    const same = (await listAlerts(context())).filter(alert => alert.rule === rule)
+    expect(same).toHaveLength(1)
+    expect(same[0]!.count).toBeGreaterThan(first.count)
+
+    // After the hour, a new alert and a new email.
+    const later = ALERT_THROTTLE_MS / MINUTE + 5
+    await triggers[rule](later - 1)
+    expect(await checkAlerts(context(), at(later))).toEqual([rule])
+    expect(sent).toHaveLength(4)
+    expect((await listAlerts(context())).filter(alert => alert.rule === rule)).toHaveLength(2)
+  })
+
+  it('never quotes a site error in an alert, and quotes a server error scrubbed and cut short', async () => {
+    await reportSiteError(context(null), { name: 'Buy cheap pills', message: 'Visit https://evil.example/pills now', path: '/' }, at(0.5))
+    await reportSiteError(context(null), { message: 'Another made-up one at evil.example', path: '/' }, at(0.5))
+    await recordError(context(null), { source: 'api', error: new Error(`Saving the order of ann@example.org failed: ${'x'.repeat(300)}`) }, at(0.5))
+    expect(await checkAlerts(context(), at(1))).toEqual(['new-error'])
+    const [alert] = await listAlerts(context())
+    expect(alert!.count).toBe(3)
+    expect(alert!.items[0]).toBe('site: 2 new browser errors, see Errors in the admin')
+    const server = alert!.items[1]!
+    expect(server.startsWith('api: Error: Saving the order of [email] failed: xxx')).toBe(true)
+    expect(server.endsWith('…')).toBe(true)
+    expect(server.length).toBeLessThan(160)
+    // Nothing a browser sent reaches the alert or the email.
+    const everything = JSON.stringify([sent, await listAlerts(context())])
+    for (const text of ['evil.example', 'cheap pills', 'made-up', 'ann@example.org']) expect(everything).not.toContain(text)
+    expect(sent.find(message => message.to.includes('bob@example.org'))!.text).toContain('- site: 2 new browser errors, see Errors in the admin')
+  })
+
+  it('raises the admins rule for custom roles and for an admin made active again, not for an editor', async () => {
+    const [anna, ed] = [await user('anna@example.org'), await user('ed@example.org')]
+    await audit('roles.create', 'Created the role Reviewer', at(0.5), { actions: ['site.read'] })
+    await audit('roles.update', 'Changed the role Reviewer', at(0.5), { added: ['media.upload'], removed: [] })
+    await audit('roles.delete', 'Deleted the role Old', at(0.5))
+    await audit('users.manage', 'Updated user anna@example.org', at(0.5), { changes: { active: { from: false, to: true } } }, { targetType: 'user', targetId: anna.id })
+    await audit('users.manage', 'Updated user ed@example.org', at(0.5), { changes: { active: { from: false, to: true } } }, { targetType: 'user', targetId: ed.id })
+    await audit('users.manage', 'Updated user anna@example.org', at(0.5), { changes: { active: { from: true, to: false } } }, { targetType: 'user', targetId: anna.id })
+    expect(await checkAlerts(context(), at(1))).toEqual(['admins'])
+    const [alert] = await listAlerts(context())
+    expect(alert).toMatchObject({ rule: 'admins', count: 3 })
+    expect(alert!.items).toEqual(expect.arrayContaining(['Created the role Reviewer', 'Changed the role Reviewer', 'Updated user [email]']))
+  })
+
+  it('emails every active admin when an admin switches a rule off, not when one is switched on', async () => {
+    const admin: Actor = { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Bob' }
+    await updateAlertRules(context(admin), { rules: { 'new-error': false, 'plugins': false } })
+    expect(sent.map(message => message.to).flat().sort()).toEqual(['anna@example.org', 'bob@example.org'])
+    const english = sent.find(message => message.to.includes('bob@example.org'))!
+    expect(english.subject).toContain('Security alerts were switched off')
+    expect(english.text).toContain('A new error: switched off by Bob')
+    expect(english.text).toContain('A plugin was installed or stopped: switched off by Bob')
+    expect(sent.find(message => message.to.includes('anna@example.org'))!.text).toContain('Een nieuwe fout: uitgezet door Bob')
+
+    await updateAlertRules(context(admin), { rules: { 'new-error': true } })
+    // Switching off what is already off changes nothing, and sends nothing.
+    await updateAlertRules(context(admin), { rules: { plugins: false } })
+    expect(sent).toHaveLength(2)
+  })
+
+  it('runs each rule in its own savepoint: a failing rule stops neither the others nor the mark, and nothing is emailed twice', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    await audit('tokens.manage', 'Created read token Feed', at(0.5))
+    await audit('plugins.install', 'Installed the plugin shop 1.0.0', at(0.5))
+    // A query error aborts a Postgres transaction: without a savepoint, every later rule and the mark would fail.
+    const broken = { 'rate-limited': async (db: DbOrTx) => {
+      await db.execute(sql`select * from no_such_table`)
+      return null
+    } }
+    // Emails go out after the commit: another connection already sees the alerts and the mark when the first is sent.
+    const seen: { alerts: number, checked: unknown }[] = []
+    const watching: ServiceContext = { ...context(), mail: { send: async (message) => {
+      sent.push(message)
+      const [mark] = await test.db.select().from(tables.serviceSettings).where(eq(tables.serviceSettings.name, 'alerts-checked'))
+      seen.push({ alerts: (await test.db.select().from(tables.securityAlerts)).length, checked: mark?.settings.at })
+    } } }
+    expect(await checkAlerts(watching, at(1), { rules: broken })).toEqual(['new-token', 'plugins'])
+    expect(console.error).toHaveBeenCalledWith('[alerts] the rate-limited rule failed', expect.anything())
+    expect(seen[0]).toEqual({ alerts: 2, checked: at(1).toISOString() })
+    expect(sent).toHaveLength(4)
+
+    // The next check, still with the broken rule: nothing new, nothing sent again.
+    expect(await checkAlerts(watching, at(2), { rules: broken })).toEqual([])
+    expect(sent).toHaveLength(4)
+    expect((await listAlerts(context())).every(alert => alert.emailedAt)).toBe(true)
+  })
+
+  it('the job checks on its own pool, so it commits before it emails whatever the job runner\'s transaction does', async () => {
+    await audit('tokens.manage', 'Created read token Feed', at(0.5))
+    const job = alertsJob(test.db)
+    expect(job).toMatchObject({ name: 'errors.alerts', intervalMs: 60_000 })
+    let visible = -1
+    const ctx: ServiceContext = { ...context(), mail: { send: async (message) => {
+      sent.push(message)
+      visible = (await test.db.select().from(tables.securityAlerts)).length
+    } } }
+    // As `startPluginJobs` runs it: inside a transaction that only holds the single-runner lock, rolled back here.
+    await test.db.transaction(async (tx) => {
+      await job.run({ ...ctx, db: tx as unknown as ServiceContext['db'] })
+      tx.rollback()
+    }).catch(() => {})
+    expect(visible).toBe(1)
+    expect(await listAlerts(context())).toMatchObject([{ rule: 'new-token', emailedAt: expect.any(String) }])
+  })
+
+  it('finds the alerts about an editor by the account\'s id, never by a name other text contains', async () => {
+    const [al] = await test.db.insert(tables.users).values({ email: 'al@example.org', name: 'Al', role: 'editor' }).returning()
+    const bob = await user('bob@example.org')
+    // Text with "Al" in it, by and about nobody called Al.
+    await audit('plugins.install', 'Already installed: the Alerts helper', at(0.5), undefined, { actorId: bob.id, actorName: 'Bob' })
+    // A token Al made, and a role change done to Al by Bob.
+    await audit('tokens.manage', 'Created read token Feed', at(0.5), undefined, { actorId: al!.id, actorName: 'Al', targetType: 'token', targetId: 'tok-1' })
+    await audit('users.manage', 'Updated user al@example.org', at(0.5), { changes: { customRole: { from: null, to: 'reviewer' } } }, { actorId: bob.id, actorName: 'Bob', targetType: 'user', targetId: al!.id })
+    expect((await checkAlerts(context(), at(1))).sort()).toEqual(['admins', 'new-token', 'plugins'])
+
+    const records = personalDataSources().find(source => source.key === 'security-records')!
+    const found = await records.find(context(), 'al@example.org') as { kind: string, rule: string }[]
+    expect(found.filter(record => record.kind === 'alert').map(record => record.rule).sort()).toEqual(['admins', 'new-token'])
+    // Bob did the plugin install and the role change.
+    const bobs = await records.find(context(), 'bob@example.org') as { kind: string, rule: string }[]
+    expect(bobs.map(record => record.rule).sort()).toEqual(['admins', 'plugins'])
+    // Someone else entirely: nothing.
+    expect(await records.find(context(), 'ed@example.org')).toEqual([])
   })
 })

@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm'
 import { index, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 import { id } from '../../../platform/db/columns'
 
@@ -65,6 +66,11 @@ export const securityAlerts = pgTable('security_alerts', {
   count: integer('count').notNull().default(1),
   /** What it saw, in English, at most ten lines. */
   items: jsonb('items').$type<string[]>().notNull(),
+  /**
+   * The accounts it is about: who did what it saw and whom it was done to (the audit entries' actor and target user,
+   * the refused account). How the Personal data screen finds an editor's alerts.
+   */
+  actorIds: uuid('actor_ids').array().notNull().default(sql`'{}'::uuid[]`),
   firstAt: timestamp('first_at', { withTimezone: true }).notNull().defaultNow(),
   lastAt: timestamp('last_at', { withTimezone: true }).notNull().defaultNow(),
   emailedAt: timestamp('emailed_at', { withTimezone: true })
