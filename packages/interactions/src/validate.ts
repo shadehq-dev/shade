@@ -1,6 +1,6 @@
 import { findVariable, isName, isReserved, NODE_ID, RESERVED_VARIABLE_PREFIXES, TREE_ID, VARIABLE_NAME, type StyleSheet, type TimeValue } from '@shadecms/styles'
 import { InteractionId, walkNodes, type ElementNode, type NodeTree, type TreeNode } from '@shadecms/tree'
-import { FLASH_WINDOW_MS, flashing, flashSteps, MAX_FLASHES, type FlashPart } from './flashes'
+import { FLASH_WINDOW_MS, flashing, flashSteps, MAX_FLASHES, type FlashPart, type FlashStep } from './flashes'
 import { INTERACTIONS_VERSION, milliseconds, type Interaction, type SiteInteractions } from './model'
 import {
   BLUR_UNITS, DIRECTIONS, EASING_NAMES, MAX_SELF_STARTED_MS, RANGES, REDUCED_MOTION, ROTATE_UNITS, SELF_STARTED_TRIGGERS, TRANSLATE_UNITS,
@@ -339,9 +339,20 @@ export function validateInteractions(untrusted: unknown, options: ValidateIntera
       }
     }
     const ids = new Set<string>()
+    const onLoad: FlashStep[] = []
+    let loads = 0
     interactions.forEach((interaction, index) => {
-      checkInteraction({ check, options, nodes, parents }, interaction, join(path, index), ids)
+      const steps = checkInteraction({ check, options, nodes, parents }, interaction, join(path, index), ids)
+      if (steps?.on === 'load') {
+        loads++
+        onLoad.push(...steps.steps)
+      }
     })
+    // Everything a tree plays on load starts together, so a visitor sees their flashes together: counted as one.
+    const found = loads > 1 ? flashing(onLoad, FLASH_WINDOW_MS, node => ancestorsIn(parents, node)) : null
+    if (found) {
+      check.add('duration', path, `What ${found.node} shows (its ${found.parts.map(part => FLASH_PART_NAMES[part]).join(', ')}, with its animated ancestors') changes back and forth more than ${MAX_FLASHES} times within a second across the interactions this tree plays on load, which start together: nothing flashes more than ${MAX_FLASHES} times a second (WCAG 2.3.1)`)
+    }
   }
   return check.issues.length ? { ok: false, issues: check.result() } : { ok: true, interactions: input as unknown as SiteInteractions }
 }
@@ -358,10 +369,11 @@ export function validateTreeInteractions(treeId: string, untrusted: unknown, opt
   return result.ok ? { ok: true, interactions: result.interactions.trees[treeId]! } : result
 }
 
-function checkInteraction(context: Context, value: unknown, path: string, ids: Set<string>): void {
+/** Checks one interaction; gives back its trigger and steps when it passed, for what the tree counts across them. */
+function checkInteraction(context: Context, value: unknown, path: string, ids: Set<string>): { on: string, steps: FlashStep[] } | null {
   const { check } = context
   const before = check.issues.length + check.dropped
-  if (!check.shape(value, path, ['id', 'label', 'trigger', 'targets', 'animation', 'scope', 'reducedMotion'], ['id', 'trigger', 'targets', 'animation'])) return
+  if (!check.shape(value, path, ['id', 'label', 'trigger', 'targets', 'animation', 'scope', 'reducedMotion'], ['id', 'trigger', 'targets', 'animation'])) return null
   if (!InteractionId.safeParse(value.id).success) {
     check.add('name', join(path, 'id'), 'An interaction id: 1–64 letters, digits, - and _ (not a name such as constructor)')
   } else {
@@ -386,19 +398,19 @@ function checkInteraction(context: Context, value: unknown, path: string, ids: S
   if (value.scope !== undefined) checkScope(context, value.scope, join(path, 'scope'))
   if (value.reducedMotion !== undefined) check.oneOf(value.reducedMotion, REDUCED_MOTION, join(path, 'reducedMotion'), 'reduced motion choice')
   // Flashing is worked out from the whole animation, so only once everything else about it holds.
-  if (on && check.issues.length + check.dropped === before) {
-    const found = flashing(
-      flashSteps(value as unknown as Interaction),
-      on === 'scrollProgress' ? Number.POSITIVE_INFINITY : FLASH_WINDOW_MS,
-      node => ancestorsIn(context.parents, node)
-    )
-    if (found) {
-      const what = `What ${found.node} shows (its ${found.parts.map(part => FLASH_PART_NAMES[part]).join(', ')}, with its animated ancestors')`
-      check.add('duration', join(path, 'animation'), on === 'scrollProgress'
-        ? `${what} changes back and forth more than ${MAX_FLASHES} times, and a visitor can scroll through it in an instant: nothing flashes more than ${MAX_FLASHES} times a second (WCAG 2.3.1)`
-        : `${what} changes back and forth more than ${MAX_FLASHES} times within a second: nothing flashes more than ${MAX_FLASHES} times a second (WCAG 2.3.1)`)
-    }
-  }
+  if (!on || check.issues.length + check.dropped !== before) return null
+  const steps = flashSteps(value as unknown as Interaction)
+  const found = flashing(
+    steps,
+    on === 'scrollProgress' ? Number.POSITIVE_INFINITY : FLASH_WINDOW_MS,
+    node => ancestorsIn(context.parents, node)
+  )
+  if (!found) return { on, steps }
+  const what = `What ${found.node} shows (its ${found.parts.map(part => FLASH_PART_NAMES[part]).join(', ')}, with its animated ancestors')`
+  check.add('duration', join(path, 'animation'), on === 'scrollProgress'
+    ? `${what} changes back and forth more than ${MAX_FLASHES} times, and a visitor can scroll through it in an instant: nothing flashes more than ${MAX_FLASHES} times a second (WCAG 2.3.1)`
+    : `${what} changes back and forth more than ${MAX_FLASHES} times within a second: nothing flashes more than ${MAX_FLASHES} times a second (WCAG 2.3.1)`)
+  return null
 }
 
 /** The node `id` as a trigger or target: an element of the tree. */

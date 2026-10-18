@@ -79,7 +79,9 @@ tree id and node id (0062); the same holds here. Every browser SHADE supports ha
      computed offsets (missing ones spread evenly, as CSS does) and the easing curve itself, which may crowd
      keyframes together and, for the `-back` easings, adds turns of its own. Every step that animates a node adds its
      changes (even where a later step's animation would cover an earlier one's); two interactions are counted apart,
-     each playing from its own trigger; movement that doesn't hide a node isn't counted. An interaction that follows
+     each playing from its own trigger, except those a tree plays on `load`, which start together and are counted
+     together (their delays kept); movement that doesn't hide a node isn't counted (translation counts as hiding
+     from 100%, 100vw or 100vh, or 1000px / 62.5rem; a smaller back and forth isn't counted). An interaction that follows
      the scroll has no time of its own, so there eight changes at all are too many.
 5. **The page's JSON** (`page.ts`). `pageInteractions(interactions, treeIds, styles)` takes the interactions of the
    trees a page can render, fills in defaults, writes times in milliseconds and scopes as width bands, and gives
@@ -247,7 +249,8 @@ Dimitri decides otherwise before this moves from Proposed to Accepted.
    input), stricter than the tree's `EVENT_TAGS.click`, which takes any `input`.
 5. **The flashing rule** of point 4: no more than three flashes in any one-second period (WCAG 2.3.1), read as no
    eight changes of what one node shows within a second, its opacity, colours and hiding movement counted together
-   with its animated ancestors', changes within 8 ms folded into one. It refuses some sequences that would pass
+   with its animated ancestors', changes within 8 ms folded into one, and a tree's `load` interactions counted
+   together since they start together. It refuses some sequences that would pass
    WCAG's luminance and area thresholds, which the validator can't know.
 
 Still open: **the SHADE workspace checks** (its typecheck and tests, and the site's `test:e2e`), which CLAUDE.md asks

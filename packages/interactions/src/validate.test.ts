@@ -186,6 +186,23 @@ describe('validateInteractions (decision 0064)', () => {
     refused(fadeIn({ animation: { kind: 'timeline', steps: [{ at: ms(4800), keyframes: [{ opacity: num(1) }], timing: { duration: ms(300) } }] } }), 'duration')
   })
 
+  it('counts the flashes of the interactions a tree plays on load together, since they start together (WCAG 2.3.1)', () => {
+    // Each flashes twice in under a second, which is allowed; on the same node, starting together, they flash four times.
+    const fade = fadeIn({ id: 'fade', animation: { kind: 'keyframes', keyframes: [0, 1, 0, 1, 0].map(value => ({ opacity: num(value) })), timing: { duration: ms(900), easing: 'linear' } } })
+    const tint = fadeIn({ id: 'tint', animation: { kind: 'keyframes', keyframes: ['brand', 'accent', 'brand', 'accent', 'brand'].map(name => ({ backgroundColor: ref(name) })), timing: { duration: ms(900), easing: 'linear', delay: ms(112) } } })
+    const treeIssues = (list: Interaction[]) => {
+      const result = validateInteractions(sheet(list), options)
+      return result.ok ? [] : result.issues.map(issue => `${issue.code} ${issue.path} ${issue.message.includes('plays on load') ? 'together' : ''}`.trim())
+    }
+    expect(treeIssues([fade])).toEqual([])
+    expect(treeIssues([tint])).toEqual([])
+    expect(treeIssues([fade, tint])).toEqual([expect.stringMatching(/^duration trees\.\S+ together$/)])
+    // Started by a click, the second plays at another time: each counts on its own.
+    expect(treeIssues([fade, { ...tint, trigger: { on: 'click', node: 'menuButton' } }])).toEqual([])
+    // On different nodes, they don't add up.
+    expect(treeIssues([fade, { ...tint, targets: ['cta'] }])).toEqual([])
+  })
+
   it('counts flashes per change of opacity or a colour, within a repeat, across steps and through the easing (WCAG 2.3.1)', () => {
     /** Whether the interaction is refused for flashing (and not for anything else). */
     const flashes = (interaction: Interaction) => {
@@ -260,11 +277,15 @@ describe('validateInteractions (decision 0064)', () => {
     expect(flashes(timeline(['card', 'cardImage'], fade(['cardImage']), background(['card'])))).toBe(true)
     const nested = validateInteractions(sheet([timeline(['card', 'cardImage'], fade(['card']), background(['cardImage']))]), options)
     expect(nested.ok ? '' : nested.issues[0]!.message).toMatch(/^What cardImage shows \(its opacity, background colour/)
-    // Two interactions are counted apart: each plays from its own trigger.
+    // Two interactions with their own triggers are counted apart; two that play on load start together (below).
+    expect(validateInteractions(sheet([
+      timeline(['card'], fade(['card'])),
+      { ...timeline(['cardImage'], background(['cardImage'])), id: 'tint', trigger: { on: 'click', node: 'menuButton' } }
+    ]), options).ok).toBe(true)
     expect(validateInteractions(sheet([
       timeline(['card'], fade(['card'])),
       { ...timeline(['cardImage'], background(['cardImage'])), id: 'tint' }
-    ]), options).ok).toBe(true)
+    ]), options).ok).toBe(false)
     // Changes that start within a few milliseconds of each other are seen as one.
     const both = (at: number): Interaction => timeline(['title'],
       { targets: ['title'], keyframes: alternating(7, index => ({ opacity: num(index % 2) })), timing: linear(1400) },
