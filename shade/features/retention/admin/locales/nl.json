@@ -11,6 +11,8 @@
       "emailLog": "E-maillog",
       "formSubmissions": "Formulierinzendingen",
       "auditLog": "Auditlog",
+      "errorLog": "Foutenlog en beveiligingsmeldingen",
+      "errorLogHelp": "Gerekend vanaf de laatste keer dat een fout optrad; meldingen en geweigerde acties vanaf het moment dat ze zijn vastgelegd.",
       "expiredTokens": "Verlopen API-tokens",
       "expiredTokensHelp": "Geteld vanaf de dag dat de token verliep; tot dan staat hij als verlopen in de lijst.",
       "versions": "Oude versies van pagina's en items",

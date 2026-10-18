@@ -1,0 +1,108 @@
+import { expectAccessible } from '../a11y'
+import { expect, test, type APIRequestContext } from '../test'
+
+/** The site's origin, from the Site URL setting: the only origin the site error endpoint takes reports from. */
+async function siteOrigin(request: APIRequestContext): Promise<string> {
+  const settings = await (await request.get('/api/settings')).json() as { siteUrl: string }
+  return new URL(settings.siteUrl).origin
+}
+
+/** A browser error from the site, as `reportErrors()` in @shadecms/client sends it. */
+const reportFromSite = (request: APIRequestContext, origin: string, message: string) => request.post('/api/v1/visitor/errors', {
+  headers: { 'origin': origin, 'content-type': 'text/plain' },
+  data: JSON.stringify({ name: 'TypeError', message, stack: `TypeError: ${message}\n    at pay (${origin}/_astro/shop.js:1:10)`, path: '/winkel?email=ann@example.org' })
+})
+
+test('an admin reads the site\'s errors, resolves one, and sees it open again when it happens again', async ({ page }) => {
+  const origin = await siteOrigin(page.request)
+  const message = `Checkout broke ${Date.now()}`
+  expect((await reportFromSite(page.request, origin, message)).status()).toBe(204)
+  // From another site, or without an origin: refused.
+  expect((await reportFromSite(page.request, 'https://evil.example', message)).status()).toBe(403)
+
+  await page.goto('/errors')
+  await expect(page.getByRole('heading', { name: 'Errors' }).first()).toBeVisible()
+  const row = page.getByTestId('error-groups').getByRole('row').filter({ hasText: message })
+  await expect(row).toBeVisible()
+  await expect(row.getByText('Site', { exact: true })).toBeVisible()
+  // The page's path only: the query string with the address never reached the log.
+  await expect(row.getByText('/winkel', { exact: true })).toBeVisible()
+  await expect(page.getByText('ann@example.org')).toHaveCount(0)
+  await expectAccessible(page)
+
+  await row.getByRole('button', { name: 'Details: TypeError' }).click()
+  const details = page.getByRole('dialog')
+  await expect(details.getByText(`at pay (${origin}/_astro/shop.js:1:10)`)).toBeVisible()
+  await expectAccessible(page)
+  await details.getByRole('button', { name: 'Resolve' }).click()
+  await expect(page.getByText('Resolved. It opens again if it happens again.').first()).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(row).toHaveCount(0)
+
+  await page.getByRole('combobox', { name: 'Status' }).click()
+  await page.getByRole('option', { name: 'Resolved' }).click()
+  await expect(row.getByText('Resolved', { exact: true })).toBeVisible()
+
+  // The same error again: back among the open ones.
+  expect((await reportFromSite(page.request, origin, message)).status()).toBe(204)
+  await page.getByRole('combobox', { name: 'Status' }).click()
+  await page.getByRole('option', { name: 'Open' }).click()
+  await expect(row.getByText('Happened again')).toBeVisible()
+  await expect(row.getByRole('cell', { name: '2', exact: true })).toBeVisible()
+})
+
+test('editors never see the error log, and a failed sign-in is audited', async ({ page, browser }) => {
+  const stamp = Date.now()
+  const email = `ed-errors-${stamp}@voorbeeld.test`
+  const password = `errors-test-password-${stamp}`
+  expect((await page.request.post('/api/users', { data: { email, name: 'Ed Errors', role: 'editor', password } })).ok()).toBe(true)
+
+  const context = await browser.newContext({ storageState: { cookies: [], origins: [] }, extraHTTPHeaders: { 'x-forwarded-for': '203.0.113.54' } })
+  const ed = await context.newPage()
+  await ed.goto('/login')
+  await ed.getByLabel('Email').fill(email)
+  await ed.getByLabel('Password').fill(`${password}-wrong`)
+  await ed.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await expect(ed.getByText(/Invalid email or password/).first()).toBeVisible()
+  await ed.getByLabel('Password').fill(password)
+  await ed.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await expect(ed).not.toHaveURL(/\/login/)
+  await expect(ed.getByRole('link', { name: 'Errors', exact: true })).toHaveCount(0)
+  for (const path of ['/api/errors', '/api/errors/alerts', '/api/errors/alert-rules']) expect((await ed.request.get(path)).status()).toBe(403)
+  expect((await ed.request.put('/api/errors/alert-rules', { data: { rules: { 'new-error': false } } })).status()).toBe(403)
+  // Resolving needs errors.manage, which editors never have.
+  expect((await ed.request.put('/api/errors/00000000-0000-4000-8000-000000000001/resolved', { data: { resolved: true } })).status()).toBe(403)
+  await context.close()
+
+  const failed = await (await page.request.get('/api/audit', { params: { action: 'users.login-failed', perPage: 100 } })).json() as { items: { meta: { email: string, ipHash: string | null } }[] }
+  const mine = failed.items.find(item => item.meta.email === email)
+  expect(mine?.meta.ipHash).toBeTruthy()
+  expect(JSON.stringify(failed.items)).not.toContain('203.0.113.54')
+})
+
+test('an admin switches alert rules in Settings, and the alerts job lists what it saw', async ({ page }) => {
+  test.slow()
+  await page.goto('/settings')
+  const card = page.getByText('Security alerts', { exact: true }).first()
+  await expect(card).toBeVisible()
+  const newToken = page.getByRole('switch', { name: 'A new API token' })
+  await expect(newToken).toBeChecked()
+  await newToken.click()
+  await expect(page.getByText('Alerts updated').first()).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('switch', { name: 'A new API token' })).not.toBeChecked()
+  await page.getByRole('switch', { name: 'A new API token' }).click()
+  await expect(page.getByText('Alerts updated').first()).toBeVisible()
+  await expectAccessible(page)
+
+  // A new token: the job (every minute) raises an alert, listed on the Errors screen.
+  const created = await page.request.post('/api/tokens', { data: { name: `Alert check ${Date.now()}`, scope: 'read' } })
+  expect(created.ok()).toBe(true)
+  await expect.poll(async () => {
+    const alerts = await (await page.request.get('/api/errors/alerts')).json() as { rule: string }[]
+    return alerts.some(alert => alert.rule === 'new-token')
+  }, { timeout: 100_000, intervals: [5_000] }).toBe(true)
+  await page.goto('/errors')
+  await expect(page.getByTestId('security-alerts').getByText('A new API token').first()).toBeVisible()
+  await expectAccessible(page)
+})

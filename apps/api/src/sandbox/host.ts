@@ -76,6 +76,8 @@ export interface SandboxOptions {
   limits?: SandboxLimits
   /** Called after the watchdog stopped a plugin, with the reason; the runtime switches it off. */
   onLimit?: (plugin: string, reason: string) => void | Promise<void>
+  /** A plugin's process stopped by itself (it crashed): the error log records it (decision 0054). */
+  onCrash?: (plugin: string, code: number | null) => void
   sampler?: UsageSampler
   watchIntervalMs?: number
 }
@@ -253,6 +255,7 @@ export class SandboxHost implements SandboxCaller {
         console.error(`[sandbox] the ${plugin.name} plugin stopped (${code}); it is unavailable until the next change`)
         this.running.delete(plugin.name)
         rmSync(dir, { recursive: true, force: true })
+        this.options.onCrash?.(plugin.name, code)
       }
     })
     this.running.set(plugin.name, running)

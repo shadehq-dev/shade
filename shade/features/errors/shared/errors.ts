@@ -1,0 +1,107 @@
+import * as z from 'zod'
+import { ListQuery } from '../../../platform/common'
+
+/*
+ * The error log and security alerts (decision 0054): browser-safe types and input schemas, for the API, the admin's
+ * Errors screen and the site's error reports.
+ */
+
+/**
+ * Where an error happened: the API (a 500, an unhandled rejection), a plugin's hook, a background job, a plugin that
+ * could not load (`plugin:<name>`), an uploaded plugin's sandbox, or a site's browser.
+ */
+export type ErrorSource = 'api' | 'hook' | 'job' | 'sandbox' | 'site' | `plugin:${string}`
+
+/** One group of errors: the same error (by fingerprint), however often it happened. */
+export interface ErrorGroup {
+  id: string
+  source: ErrorSource
+  /** The plugin whose code failed (a hook, a job, a sandbox), when it was one. */
+  plugin: string | null
+  /** The hook or job it came from (`onEntryPublish`, `retention.purge`). */
+  scope: string | null
+  name: string
+  /** The latest sample: its message and stack, scrubbed of addresses and query strings. */
+  message: string
+  stack: string | null
+  requestId: string | null
+  method: string | null
+  /** The request's or the page's path, never its query string. */
+  path: string | null
+  /** SHADE's version when it last happened. */
+  version: string
+  count: number
+  firstSeenAt: string
+  lastSeenAt: string
+  /** Set while the group is resolved; it opens again when the error happens again. */
+  resolvedAt: string | null
+  /** When a resolved group happened again. */
+  reopenedAt: string | null
+  /** How often it happened on each of the last 14 days, oldest first (today last). */
+  daily: number[]
+}
+
+export const ErrorStatus = z.enum(['open', 'resolved', 'all'])
+export type ErrorStatus = z.infer<typeof ErrorStatus>
+
+export const ErrorListQuery = ListQuery.extend({
+  status: ErrorStatus.default('open'),
+  /** `api`, `hook`, `job`, `sandbox`, `site`, or a plugin's `plugin:<name>`. */
+  source: z.string().regex(/^(api|hook|job|sandbox|site|plugin:[a-z][a-z0-9-]*)$/).optional()
+})
+export type ErrorListQuery = z.infer<typeof ErrorListQuery>
+
+export const ResolveErrorInput = z.object({ resolved: z.boolean() })
+export type ResolveErrorInput = z.infer<typeof ResolveErrorInput>
+
+/** What a site's browser reports (`POST /api/v1/visitor/errors`): small, and never a body, a cookie or an address. */
+export const SiteErrorInput = z.object({
+  name: z.string().trim().max(100).optional(),
+  message: z.string().trim().min(1).max(1000),
+  stack: z.string().max(8000).optional(),
+  /** The page's path; its query string and hash are dropped. */
+  path: z.string().trim().max(500).regex(/^\//, 'A path starts with /')
+})
+export type SiteErrorInput = z.infer<typeof SiteErrorInput>
+
+/** The site error endpoint takes at most this many bytes. */
+export const SITE_ERROR_BODY_LIMIT = 16 * 1024
+
+/**
+ * The security alert rules (decision 0054), each over what core records:
+ * - `failed-sign-ins`: a burst of failed sign-ins;
+ * - `rate-limited`: repeated rate-limit refusals (`protection.rate-limited`);
+ * - `new-token`: a new API token;
+ * - `plugins`: a plugin installed, or held by its limits;
+ * - `admins`: a new admin, or a role change;
+ * - `permission-refusals`: a surge of permission refusals by one account;
+ * - `new-error`: a new error group.
+ */
+export const ALERT_RULES = ['failed-sign-ins', 'rate-limited', 'new-token', 'plugins', 'admins', 'permission-refusals', 'new-error'] as const
+export const AlertRule = z.enum(ALERT_RULES)
+export type AlertRule = z.infer<typeof AlertRule>
+
+export interface AlertRulesView {
+  rules: { rule: AlertRule, on: boolean }[]
+  /** Without email, alerts are only listed on the Errors screen. */
+  emailConfigured: boolean
+}
+
+export const UpdateAlertRulesInput = z.object({
+  rules: z.partialRecord(AlertRule, z.boolean())
+})
+export type UpdateAlertRulesInput = z.infer<typeof UpdateAlertRulesInput>
+
+/** One alert: a rule that fired, with what it saw. At most one per rule per hour; repeats within it are counted. */
+export interface SecurityAlert {
+  id: string
+  rule: AlertRule
+  /** How many events it saw within its hour. */
+  count: number
+  /** What happened, as the audit log or the error log said it (in English), at most ten. */
+  items: string[]
+  firstAt: string
+  lastAt: string
+  /** When the admins were emailed; null when email is not set up or sending failed. */
+  emailedAt: string | null
+}

@@ -1,0 +1,128 @@
+import { assertCan, type ServiceContext } from '@shadecms/shade/core'
+import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadecms/shade/db/testing'
+import * as tables from '@shadecms/shade/tables'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createApp } from '../bootstrap/app'
+import { createRuntime } from '../bootstrap/runtime'
+import { loadConfig } from '../config'
+import { baseContext } from './context'
+
+const SITE = 'https://www.example.test'
+
+describe.skipIf(!TEST_DATABASE_URL)('the error log over HTTP (decision 0054)', () => {
+  let test: TestDatabase
+  beforeEach(async () => {
+    test = await createTestDatabase()
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+  })
+  afterEach(async () => {
+    vi.restoreAllMocks()
+    await test.drop()
+  })
+
+  /** The real app on the test database, with two routes that fail the way a bug and a refusal do. */
+  function app(overrides: Record<string, unknown> = {}) {
+    const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32) }))
+    Object.assign(runtime, { db: test.db, siteOrigin: async () => SITE, plugins: async () => ({ plugins: [], routes: new Map(), hooks: { run: async () => {} }, jobs: [] }), ...overrides })
+    const app = createApp(runtime)
+    app.post('/test/boom', async (c) => {
+      await c.req.json()
+      throw new Error('Saving failed')
+    })
+    app.post('/test/refuse', (c) => {
+      const ctx: ServiceContext = { ...baseContext(runtime, 'admin'), actor: { id: '22222222-2222-4222-8222-222222222222', role: 'editor', name: 'Ed' } }
+      c.set('ctx', ctx)
+      assertCan(ctx.actor, 'settings.update')
+      return c.text('never')
+    })
+    return app
+  }
+  const report = (body: unknown, headers: Record<string, string> = { origin: SITE }, ip = '203.0.113.30') => app().request('/api/v1/visitor/errors', {
+    method: 'POST',
+    body: typeof body === 'string' ? body : JSON.stringify(body),
+    headers: { 'content-type': 'text/plain', 'x-forwarded-for': ip, ...headers }
+  })
+
+  it('records a 500 with the request id, method and path, never the body, its query string or the address', async () => {
+    const res = await app().request('/test/boom?email=ann@example.org', {
+      method: 'POST',
+      body: JSON.stringify({ email: 'ann@example.org', password: 'geheim-wachtwoord' }),
+      headers: { 'content-type': 'application/json', 'cookie': 'shade.session_token=abc', 'x-forwarded-for': '203.0.113.31' }
+    })
+    expect(res.status).toBe(500)
+    expect(await res.json()).toEqual({ error: { code: 'INTERNAL', message: 'Internal server error' } })
+    // Recorded after the answer (not waited for).
+    const rows = await vi.waitFor(async () => {
+      const found = await test.db.select().from(tables.errorLog)
+      expect(found).toMatchObject([{ source: 'api', name: 'Error', message: 'Saving failed', method: 'POST', path: '/test/boom', requestId: expect.any(String), count: 1 }])
+      return found
+    })
+    const stored = JSON.stringify(rows)
+    for (const secret of ['ann@example.org', 'geheim-wachtwoord', 'session_token', '203.0.113.31']) expect(stored).not.toContain(secret)
+  })
+
+  it('counts a permission refusal for the actor, and records no error for it', async () => {
+    // Refusals are counted per hour: the clock is pinned half an hour in, so both land in one hour whenever this runs.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-10-18T10:30:00Z'))
+    try {
+      const res = await app().request('/test/refuse', { method: 'POST' })
+      expect(res.status).toBe(403)
+      await app().request('/test/refuse', { method: 'POST' })
+      await vi.waitFor(async () => expect(await test.db.select().from(tables.permissionRefusals)).toMatchObject([{ actorId: '22222222-2222-4222-8222-222222222222', count: 2, lastAction: 'settings.update', hour: new Date('2026-10-18T10:00:00Z') }]))
+      expect(await test.db.select().from(tables.errorLog)).toEqual([])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('answers a 500 and a refusal at once, without waiting for the error log', async () => {
+    let calls = 0
+    const hung = app({ reportError: () => {
+      calls++
+      return new Promise<void>(() => {})
+    }, db: { insert: () => {
+      calls++
+      return { values: () => ({ onConflictDoUpdate: () => new Promise(() => {}) }) }
+    } } })
+    const started = Date.now()
+    expect((await hung.request('/test/boom', { method: 'POST', body: '{}', headers: { 'content-type': 'application/json' } })).status).toBe(500)
+    expect((await hung.request('/test/refuse', { method: 'POST' })).status).toBe(403)
+    expect(Date.now() - started).toBeLessThan(2_000)
+    expect(calls).toBe(2)
+  })
+
+  it('takes a site error from the site\'s origin only, and keeps the page\'s path only', async () => {
+    const error = { name: 'TypeError', message: 'x is undefined', stack: 'TypeError: x is undefined\n    at buy (https://www.example.test/_astro/shop.js:1:20)', path: '/winkel?email=ann@example.org' }
+    expect((await report(error, {})).status).toBe(403)
+    expect((await report(error, { origin: 'https://evil.example' })).status).toBe(403)
+    expect(await test.db.select().from(tables.errorLog)).toEqual([])
+
+    const accepted = await report(error)
+    expect(accepted.status).toBe(204)
+    expect(accepted.headers.get('access-control-allow-origin')).toBe(SITE)
+    expect(await test.db.select().from(tables.errorLog)).toMatchObject([{ source: 'site', name: 'TypeError', path: '/winkel', method: null, requestId: null }])
+    expect(JSON.stringify(await test.db.select().from(tables.errorLog))).not.toContain('ann@example.org')
+  })
+
+  it('refuses a report that is too large or malformed, and more than 30 from one address in ten minutes', async () => {
+    expect((await report({ message: 'x', path: '/', stack: 'y'.repeat(20 * 1024) })).status).toBe(422)
+    expect((await report('{not json')).status).toBe(422)
+    expect((await report({ message: 'x', path: 'no-slash' })).status).toBe(422)
+    const statuses: number[] = []
+    for (let i = 0; i < 31; i++) statuses.push((await report({ message: `error ${i}`, path: '/' }, { origin: SITE }, '203.0.113.40')).status)
+    expect(statuses.slice(0, 30).every(status => status === 204)).toBe(true)
+    expect(statuses.at(-1)).toBe(429)
+    // Another address is not affected.
+    expect((await report({ message: 'other', path: '/' }, { origin: SITE }, '198.51.100.9')).status).toBe(204)
+  })
+
+  it('serves the Errors screen\'s routes to signed-in admins only', async () => {
+    expect((await app().request('/api/errors')).status).toBe(401)
+    expect((await app().request('/api/errors/alerts')).status).toBe(401)
+    const changed = await app().request('/api/errors/alert-rules', { method: 'PUT', body: JSON.stringify({ rules: { 'new-error': false } }), headers: { 'content-type': 'application/json' } })
+    expect(changed.status).toBe(401)
+    // Nothing was switched off.
+    expect(await test.db.select().from(tables.serviceSettings)).toEqual([])
+  })
+})

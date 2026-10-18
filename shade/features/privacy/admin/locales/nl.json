@@ -16,7 +16,11 @@
       "editorAccount": "Account voor het CMS",
       "editorAccountKept": "Een account voor het CMS verwijder je bij Gebruikers, waar SHADE zorgt dat er een beheerder overblijft.",
       "auditLog": "Auditlog: wat deze persoon in het CMS deed",
-      "auditLogKept": "De auditlog legt vast wie wat veranderde; hij wordt bewaard voor zijn termijn (zie Bewaartermijnen). Regels van een verwijderd account houden de naam, niet het account."
+      "auditLogKept": "De auditlog legt vast wie wat veranderde; hij wordt bewaard voor zijn termijn (zie Bewaartermijnen). Regels van een verwijderd account houden de naam, niet het account.",
+      "errorLog": "Foutenlog",
+      "errorLogKept": "De foutenlog bewaart geen persoonsgegevens: geen inhoud van verzoeken, headers, cookies, adressen of querystrings, en e-mailadressen worden uit meldingen gehaald.",
+      "securityRecords": "Beveiligingsgegevens: geweigerde acties en meldingen",
+      "securityRecordsKept": "Geweigerde acties per uur en de meldingen over het account (wat het deed, of wat ermee gedaan is) zijn beveiligingsgegevens, bewaard zo lang als de foutenlog (zie Bewaartermijnen)."
     },
     "erase": {
       "button": "Alles verwijderen wat mag",

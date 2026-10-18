@@ -11,6 +11,8 @@
       "emailLog": "Email log",
       "formSubmissions": "Form submissions",
       "auditLog": "Audit log",
+      "errorLog": "Error log and security alerts",
+      "errorLogHelp": "Counted from when an error last happened; alerts and refused actions from when they were recorded.",
       "expiredTokens": "Expired API tokens",
       "expiredTokensHelp": "Counted from the day the token expired; until then it is listed as expired.",
       "versions": "Old versions of pages and entries",

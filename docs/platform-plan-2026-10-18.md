@@ -232,7 +232,7 @@ Each step's decision is written as `Proposed` in its first PR and becomes `Accep
   - error groups are kept 30 days by default, 7 at least (`registerRetention`);
   - the failed-sign-in audit follows the audit log's period;
   - `registerPersonalData` for the error log records that it holds no personal data, with the reason.
-- **Forwarding** (the last PR of this step): a hook, `errors.reported`, that plugins may listen to. An official
+- **Forwarding** (the last PR of this step): a hook, `onErrorReported`, that plugins may listen to. An official
   plugin, `shade-plugin-error-forwarding`, sends the groups to a self-hosted GlitchTip or Sentry the client
   chooses. It is off by default; site errors are only forwarded when the client says so.
 - **Tests:**

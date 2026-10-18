@@ -10,6 +10,7 @@
  *   `@shadecms/client/blocks.css` with the theme's variables; the framework packages render with them.
  * - `callVisitorRoute(plugin, path, options)`: a plugin's visitor routes from the visitor's browser, with their
  *   session cookie (decision 0053).
+ * - `reportErrors({ visitorUrl })`: the site's browser errors to SHADE's error log; off until the site calls it.
  * - `@shadecms/client/preview`: the preview bridge to SHADE's visual editor.
  */
 export { createShadeClient, ShadeApiError } from '@shadecms/shade/sdk'
@@ -25,3 +26,5 @@ export type { IconSet, ImageOptions, LayoutElement } from './html'
 export type { HtmlContext } from './html'
 export { callVisitorRoute } from './visitor'
 export type { VisitorCallOptions } from './visitor'
+export { reportErrors } from './errors'
+export type { ReportErrorsOptions } from './errors'

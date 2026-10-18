@@ -23,6 +23,7 @@ points to the newer one.
 - **Shipping and running:** one image for every client from a registry (0017), private when hosted (0043). Email,
   icons and search (0020); S3 storage (0022); hosted payments (0006) with Dutch and EU VAT (0028, 0029, 0030).
 - **Privacy:** retention per kind (0026), the consent banner (0027).
+- **Errors and security alerts:** an error log and alert rules in core, emailed to admins (0054, proposed).
 - **Licence:** FSL-1.1-ALv2 for all of SHADE, each release Apache-2.0 after two years; the name is RG Digital's (0023).
 - **Open:** where releases are built and published (0046, proposed); the website editor's typed node tree (0060,
   proposed).
@@ -84,4 +85,5 @@ points to the newer one.
 | [0051](0051-references.md) | "Who uses this?" answered by the parts that know (the references registry) | Accepted |
 | [0052](0052-field-kinds-and-blocks.md) | Field kinds describe, the engine plans; the blocks field is the block system's | Accepted |
 | [0053](0053-plugin-routes-for-signed-in-visitors.md) | Plugin routes for signed-in visitors | Proposed |
+| [0054](0054-error-log-and-security-alerts.md) | An error log and security alerts in core | Proposed |
 | [0060](0060-typed-node-tree.md) | Pages are a typed node tree (`@shadecms/tree`) | Proposed |

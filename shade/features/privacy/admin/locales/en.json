@@ -16,7 +16,11 @@
       "editorAccount": "CMS account",
       "editorAccountKept": "An account for the CMS is removed under Users, where SHADE makes sure an admin remains.",
       "auditLog": "Audit log: what they did in the CMS",
-      "auditLogKept": "The audit log is the record of who changed what; it is kept for its period (see Data retention). Entries of a removed account keep the name, not the account."
+      "auditLogKept": "The audit log is the record of who changed what; it is kept for its period (see Data retention). Entries of a removed account keep the name, not the account.",
+      "errorLog": "Error log",
+      "errorLogKept": "The error log keeps no personal data: no bodies, headers, cookies, addresses or query strings, and email addresses are taken out of messages.",
+      "securityRecords": "Security records: refused actions and alerts",
+      "securityRecordsKept": "Refused actions per hour and the alerts about the account (what it did, or what was done to it) are security records, kept for the error log's period (see Data retention)."
     },
     "erase": {
       "button": "Delete everything that may go",

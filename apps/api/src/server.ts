@@ -1,5 +1,6 @@
 import { serve } from '@hono/node-server'
 import { createApp } from './bootstrap/app'
+import { onUnhandledRejection } from './bootstrap/capture'
 import { createRuntime } from './bootstrap/runtime'
 import { start } from './bootstrap/start'
 import { latestRestartRequest } from '@shadecms/shade/core'
@@ -15,6 +16,11 @@ async function main(): Promise<void> {
   loadEnvFiles()
   const config = loadConfig()
   const runtime = createRuntime(config)
+  // A promise nobody waited for that failed (decision 0054): logged, recorded in the error log (waiting a second at
+  // most), then the process stops with exit code 1 as Node's default would, and the container restarts.
+  process.on('unhandledRejection', (reason) => {
+    void onUnhandledRejection(reason, error => runtime.reportError(error))
+  })
   await start(runtime)
   const app = createApp(runtime)
 

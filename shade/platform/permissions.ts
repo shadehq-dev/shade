@@ -2,7 +2,7 @@
 // without pulling database code into the browser bundle.
 import type { Actor, Role } from './actor'
 import { CORE_ACTIONS, type Action, type CoreAction, type PluginActionName } from './actions'
-import { forbidden, unauthorized } from './errors'
+import { permissionRefused, unauthorized } from './errors'
 import { isAvailable } from './plugins/switch'
 
 const read = ['site.read', 'media.read', 'theme.read'] as const satisfies readonly CoreAction[]
@@ -136,12 +136,12 @@ export function can(actor: Pick<Actor, 'role' | 'readOnly' | 'build' | 'customRo
 }
 
 /**
- * Throws UNAUTHORIZED for anonymous callers and FORBIDDEN when the role lacks `action`.
- * The first line of every core service. Narrows `actor` to non-null.
+ * Throws UNAUTHORIZED for anonymous callers and FORBIDDEN when the role lacks `action` (a `permissionRefused`, which
+ * the API counts per actor, decision 0054). The first line of every core service. Narrows `actor` to non-null.
  */
 export function assertCan(actor: Actor | null | undefined, action: Action): asserts actor is Actor {
   if (!actor) throw unauthorized()
-  if (!can(actor, action)) throw forbidden(`Your role (${actor.customRole && actor.role === 'editor' ? actor.customRole : actor.role}) may not perform "${action}"`)
+  if (!can(actor, action)) throw permissionRefused(action, `Your role (${actor.customRole && actor.role === 'editor' ? actor.customRole : actor.role}) may not perform "${action}"`)
 }
 
 /** Test helper: restores the core-only permission state. */

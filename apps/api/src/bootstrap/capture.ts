@@ -1,0 +1,64 @@
+import type { ErrorReport } from '@shadecms/shade/core'
+
+/*
+ * Where the API process catches what fails, for the error log (decision 0054). Each capture point still writes to the
+ * console, then hands the error to `report` (the runtime's `reportError`, which never throws). Kept apart from the
+ * runtime so each one is tested on its own.
+ */
+
+/** Records an error in the error log. Never throws. */
+export type ReportError = (report: ErrorReport) => Promise<void>
+
+/** The hook a forwarding plugin listens to: a failure in it is only logged, or it would report itself again. */
+export const FORWARDING_HOOK = 'onErrorReported'
+
+/** The hook runner's `onError`: a plugin's hook that failed (`source: 'hook'`), with the plugin and the hook. */
+export function hookFailures(report: ReportError): (plugin: string, hook: string, error: unknown) => void {
+  return (plugin, hook, error) => {
+    console.error(`[plugins] ${plugin} hook ${hook} failed`, error)
+    if (hook !== FORWARDING_HOOK) void report({ source: 'hook', plugin, scope: hook, error })
+  }
+}
+
+/** `startPluginJobs`' `onError`: a job that failed (`source: 'job'`), with its plugin (none for core's jobs). */
+export function jobFailures(report: ReportError, jobs: readonly { name: string, plugin?: string }[]): (name: string, error: unknown) => void {
+  return (name, error) => {
+    console.error(`[plugins] job ${name} failed`, error)
+    const plugin = jobs.find(job => job.name === name)?.plugin ?? null
+    void report({ source: 'job', plugin, scope: name, error })
+  }
+}
+
+/** The sandbox's `onCrash`: an uploaded plugin's process that stopped by itself (`source: 'sandbox'`). */
+export function sandboxCrashes(report: ReportError): (plugin: string, code: number | null) => void {
+  return (plugin, code) => {
+    const crash = Object.assign(new Error(`The uploaded ${plugin} plugin stopped (exit code ${code ?? 'none'})`), { name: 'SandboxCrash' })
+    void report({ source: 'sandbox', plugin, error: crash })
+  }
+}
+
+/** How long an unhandled rejection waits for the error log before the process stops. */
+export const UNHANDLED_REJECTION_WAIT_MS = 1000
+
+/**
+ * The process's `unhandledRejection` handler: logs the rejection, records it (`source: 'api'`, waiting at most
+ * `waitMs`), then stops the process with exit code 1, as Node does without a handler, so the container restarts
+ * instead of serving on in a state nobody planned for.
+ */
+export async function onUnhandledRejection(
+  reason: unknown,
+  report: ReportError,
+  options: { exit?: (code: number) => void, waitMs?: number } = {}
+): Promise<void> {
+  console.error('[shade] unhandled rejection: stopping the process', reason)
+  let timer: ReturnType<typeof setTimeout> | undefined
+  await Promise.race([
+    report({ source: 'api', scope: 'unhandled rejection', error: reason }).catch(() => {}),
+    new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, options.waitMs ?? UNHANDLED_REJECTION_WAIT_MS)
+    })
+  ])
+  clearTimeout(timer)
+  const exit = options.exit ?? ((code: number) => process.exit(code))
+  exit(1)
+}

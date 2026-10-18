@@ -26,6 +26,21 @@ export const notFound = (message = 'Not found') => new ShadeError('NOT_FOUND', m
 export const forbidden = (message = 'Forbidden') => new ShadeError('FORBIDDEN', message)
 export const unauthorized = (message = 'Unauthorized') => new ShadeError('UNAUTHORIZED', message)
 export const conflict = (message = 'Conflict') => new ShadeError('CONFLICT', message)
+
+const REFUSED = Symbol('refused action')
+
+/**
+ * FORBIDDEN for an actor whose role lacks `action` (thrown by `assertCan`). It carries the action, so the API can
+ * count permission refusals per actor (decision 0054); other FORBIDDEN errors carry none.
+ */
+export function permissionRefused(action: string, message: string): ShadeError {
+  return Object.assign(new ShadeError('FORBIDDEN', message), { [REFUSED]: action })
+}
+
+/** The action a permission refusal (`permissionRefused`) refused, or null for any other error. */
+export function refusedAction(error: unknown): string | null {
+  return isShadeError(error) ? (error as ShadeError & { [REFUSED]?: string })[REFUSED] ?? null : null
+}
 export const validation = (message = 'Invalid input', issues?: ValidationIssue[]) =>
   new ShadeError('VALIDATION', message, issues)
 

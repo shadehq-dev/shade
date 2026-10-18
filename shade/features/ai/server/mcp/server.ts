@@ -2,8 +2,9 @@ import type { ServiceContext } from '../../../../platform/context'
 import type { Action } from '../../../../platform/actions'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
-import { forbidden, isShadeError, parseInput, type ShadeError } from '../../../../platform/errors'
+import { forbidden, isShadeError, parseInput, refusedAction, type ShadeError } from '../../../../platform/errors'
 import { assertCan } from '../../../../platform/permissions'
+import { countPermissionRefusal, recordError } from '../../../errors/server'
 import type { McpToolSpec } from './spec'
 import { MCP_COLLECTION_VERBS, MCP_FORBIDDEN_ACTIONS, MCP_TOOLS } from './tools'
 
@@ -49,10 +50,15 @@ function errorText(error: ShadeError): string {
   return `${error.code}: ${error.message}${issues}`
 }
 
-/** Runs one tool call with every check; never throws, so a failing tool cannot break the transport. */
+/**
+ * Runs one tool call with every check; never throws, so a failing tool cannot break the transport. Like the API's
+ * `onError` (decision 0054), neither waited for: a permission refusal is counted for the ai user (the surge alert),
+ * anything that is not a ShadeError is recorded in the error log (`source: 'api'`, `scope: 'mcp:<tool>'`).
+ */
 async function callTool(spec: McpToolSpec, contextFactory: McpContextFactory, args: unknown): Promise<CallToolResult> {
+  let ctx: ServiceContext | undefined
   try {
-    const ctx = await contextFactory()
+    ctx = await contextFactory()
     // Parsed again here: the SDK's parsing is a convenience, the spec's schema is the contract.
     const input = parseInput(spec.input, args ?? {})
     const action: Action = typeof spec.action === 'function' ? spec.action(input) : spec.action
@@ -71,9 +77,14 @@ async function callTool(spec: McpToolSpec, contextFactory: McpContextFactory, ar
     const result = await spec.handler(ctx, input)
     return { content: [{ type: 'text', text: JSON.stringify(result ?? null) }] }
   } catch (error) {
-    if (isShadeError(error)) return { isError: true, content: [{ type: 'text', text: errorText(error) }] }
+    if (isShadeError(error)) {
+      const refused = refusedAction(error)
+      if (refused && ctx?.actor) void countPermissionRefusal(ctx.db, ctx.actor, refused)
+      return { isError: true, content: [{ type: 'text', text: errorText(error) }] }
+    }
     // No stack traces or internals to the model.
     console.error(`[mcp] tool "${spec.name}" failed`, error)
+    if (ctx) void recordError(ctx, { source: 'api', scope: `mcp:${spec.name}`, error })
     return { isError: true, content: [{ type: 'text', text: 'Internal error' }] }
   }
 }

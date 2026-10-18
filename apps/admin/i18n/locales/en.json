@@ -60,6 +60,7 @@
       "releases": "Releases",
       "privacy": "Personal data",
       "audit": "Audit log",
+      "errors": "Errors",
       "extensions": "Extensions"
     },
     "dashboard": {

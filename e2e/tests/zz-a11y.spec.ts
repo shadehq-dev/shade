@@ -2,7 +2,7 @@ import { test } from '../test'
 import { expectAccessible } from '../a11y'
 
 // The admin's main screens (decision 0019). Runs last, so the earlier tests left content on every screen.
-const screens = ['/', '/pages', '/media', '/redirects', '/form-submissions', '/collections/posts', '/collections/forms', '/users', '/tokens', '/plugins', '/email', '/payments', '/visitors', '/settings', '/privacy', '/audit', '/theme', '/account', '/plugins/dev-probe/probe']
+const screens = ['/', '/pages', '/media', '/redirects', '/form-submissions', '/collections/posts', '/collections/forms', '/users', '/tokens', '/plugins', '/email', '/payments', '/visitors', '/settings', '/privacy', '/audit', '/errors', '/theme', '/account', '/plugins/dev-probe/probe']
 
 for (const path of screens) {
   test(`${path} meets WCAG 2.1 AA`, async ({ page }) => {

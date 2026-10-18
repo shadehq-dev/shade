@@ -288,6 +288,9 @@ async function onSubmit(event: FormSubmitEvent<SiteSettings>) {
 
         <!-- Saved on its own: how long personal data is kept (decision 0026). -->
         <RetentionSettings />
+
+        <!-- Saved on its own: which security alerts are on (decision 0054); admins only. -->
+        <ErrorAlertSettings v-if="can('errors.read')" />
       </div>
     </template>
   </UDashboardPanel>

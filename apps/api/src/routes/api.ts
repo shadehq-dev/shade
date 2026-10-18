@@ -5,6 +5,7 @@ import * as auth from '../http/controllers/auth'
 import * as collections from '../http/controllers/collections'
 import * as deploys from '../http/controllers/deploys'
 import * as email from '../http/controllers/email'
+import * as errors from '../http/controllers/errors'
 import * as forms from '../http/controllers/forms'
 import * as media from '../http/controllers/media'
 import * as pages from '../http/controllers/pages'
@@ -253,6 +254,13 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
 
   api.post('/privacy/find', privacy.find)
     .post('/privacy/erase', privacy.erase)
+
+  // The error log and security alerts (decision 0054).
+  api.get('/errors', errors.index)
+    .put('/errors/:id/resolved', errors.resolve)
+    .get('/errors/alerts', errors.alerts)
+    .get('/errors/alert-rules', errors.alertRules)
+    .put('/errors/alert-rules', errors.updateRules)
 
   // The plugins' editor and token routes (`auth: 'session' | 'token'`): each route decides its own authentication,
   // so only the same-origin check runs here.
