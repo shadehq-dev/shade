@@ -460,16 +460,20 @@ saving a tree removes, in the same transaction, the local styles of its nodes th
 (`styleReferences(…).orphanLocalStyles`), and deleting a tree removes all of its own.
 
 **Accessibility (B6, decision 0065):** publishing runs `checkAccessibility` on the server with the stored page, its
-layout parts, the component library (trees, tree ids, defaults), the styles and the site's languages, and publishes
-only when it gives no errors; warnings are shown. The editor's own run is advisory. An `internal` error is reported
-through the error log (0054).
+layout parts, the component library (trees, tree ids, defaults; the frontend's code components marked `code: true`
+from its registry, never inferred from a missing tree), the styles and the site's languages, and publishes only when
+it gives no errors; warnings are shown. It runs in a worker thread (`node:worker_threads`) with a 30-second budget, and
+a run past it doesn't publish. Publishing also runs `validateTree` on the page against the current library's
+interfaces. The editor's own run is advisory, in a Web Worker. An `internal` error is reported through the error log
+(0054).
 
 **Tests:**
 - core's suite without the website plugin: the admin, the read API and the blocks field with no pages;
 - styles: saving refuses invalid styles; saving a tree without a node removes that node's local styles, and a new
   node given its id doesn't get them back; deleting a page removes its local styles;
 - accessibility: publishing a page with an accessibility error is refused with its issues, also when called
-  directly or by the AI tools; a page with warnings only is published;
+  directly or by the AI tools; a page with warnings only is published; a check past its time budget doesn't publish;
+  a page whose component changed after it was saved (now a link inside a link) is refused;
 - the plugin's own unit, Postgres and e2e tests (layout, theme, redirects, deploys), moved from core;
 - the site's e2e with the plugin installed;
 - the architecture test.
