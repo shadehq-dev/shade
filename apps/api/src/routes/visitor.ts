@@ -1,5 +1,6 @@
 import { FormSubmitInput } from '@shadecms/shade/schema'
 import { frontendOrigins } from '@shadecms/shade/core'
+import { matchPluginRoute } from '@shadecms/shade/plugins'
 import type { Context, Hono } from 'hono'
 import { cors } from 'hono/cors'
 import type { Config } from '../config'
@@ -18,8 +19,9 @@ const PREFIX = '/api/v1/visitor'
 
 /**
  * Visitor-facing routes (public role), under their own prefix so a proxy can send them to the public role by path.
- * Browsers on the site call them cross-origin: CORS allows the site's origin only. Visitor accounts send their
- * session cookie (CORS with credentials); every other visitor route works without credentials. Each route has its
+ * Browsers on the site call them cross-origin: CORS allows the site's origin only. Visitor accounts and the plugins'
+ * visitor routes (`auth: 'visitor'`, decision 0053) send the session cookie (CORS with credentials, the plugins'
+ * routes for the site's own origin only); every other visitor route works without credentials. Each route has its
  * own rate limit.
  *
  * Served at `/api/v1/visitor` (described in the OpenAPI document, decision 0039). Visitor sign-in (Better Auth's
@@ -35,12 +37,29 @@ export function visitorRoutes(app: Hono<AppEnv>, config: Config, document?: Desc
     }
     return known.origins.has(requested) ? requested : null
   }
+  const siteOnly = async (requested: string, c: Context<AppEnv>): Promise<string | null> =>
+    requested === await c.var.runtime.siteOrigin().catch(() => null) ? requested : null
   const visitor = cors({ origin, allowMethods: ['GET', 'POST'], maxAge: 600 })
   const account = cors({ origin, allowMethods: ['GET', 'POST'], allowHeaders: ['content-type'], credentials: true, maxAge: 600 })
+  const pluginVisitor = cors({ origin: siteOnly, allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], allowHeaders: ['content-type', 'idempotency-key'], credentials: true, maxAge: 600 })
+
+  /**
+   * True for a plugin's visitor route; for a preflight, the route the browser asks to call. Plugins that could not be
+   * read get no credentials (the dispatcher reports the error).
+   */
+  const isPluginVisitorRoute = async (c: Context<AppEnv>): Promise<boolean> => {
+    const [name, ...rest] = c.req.path.slice(PREFIX.length + 1).split('/')
+    if (!name || CORE_SEGMENTS.has(name)) return false
+    const method = c.req.method === 'OPTIONS' ? (c.req.header('access-control-request-method') ?? '') : c.req.method
+    const loaded = await c.var.runtime.plugins().catch(() => null)
+    return !!loaded && matchPluginRoute(loaded.routes, method, name, `/${rest.join('/')}`)?.route.auth === 'visitor'
+  }
 
   // CORS also answers the browser's preflight (OPTIONS), which matches no route, so it is mounted on the prefix.
-  app.use(`${PREFIX}/*`, (c, next) =>
-    (c.req.path.startsWith(`${PREFIX}/auth/`) || c.req.path.startsWith(`${PREFIX}/account/`) ? account : visitor)(c, next))
+  app.use(`${PREFIX}/*`, async (c, next) => {
+    if (c.req.path.startsWith(`${PREFIX}/auth/`) || c.req.path.startsWith(`${PREFIX}/account/`)) return account(c, next)
+    return (await isPluginVisitorRoute(c) ? pluginVisitor : visitor)(c, next)
+  })
 
   routes(app, { prefix: PREFIX, middleware: [defaultBodyLimit(config)], ...(document ? { document: { routes: document, tag: 'Visitor', auth: 'none' } } : {}) })
     // Visitor accounts (decision 0016): Better Auth's endpoints, limited per action inside. Before the plugins' routes.
@@ -52,6 +71,9 @@ export function visitorRoutes(app: Hono<AppEnv>, config: Config, document?: Desc
     // The payment provider's webhook: 300 a minute per IP, far above what a shop needs, so nobody can make the API
     // call Mollie endlessly.
     .post('/payments/webhook', doc({ summary: 'The payment provider\'s webhook; it only names a payment, which is fetched again', bodyType: 'application/x-www-form-urlencoded' }), rateLimit({ limit: 300, windowMs: 60_000, key: 'ip', name: 'payments.webhook' }), payments.webhook)
-    // The plugins' visitor routes (`auth: 'public'`); described by the plugins, not here.
-    .on(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], '/:name/*', pluginDispatcher(['public'], PREFIX))
+    // The plugins' visitor routes (`auth: 'public'` and `'visitor'`); described from the plugins (http/openapi.ts).
+    .on(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], '/:name/*', pluginDispatcher(['public', 'visitor'], PREFIX))
 }
+
+/** The first path segments of core's own visitor routes; plugins cannot take them (`RESERVED_NAMES`). */
+const CORE_SEGMENTS = new Set(['auth', 'account', 'forms', 'payments'])

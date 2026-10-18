@@ -27,10 +27,11 @@ export interface RateLimitOptions {
   limit: number
   windowMs: number
   /**
-   * What a "client" is: the IP (anonymous visitors, sign-in; IPv6 by its /64), the API token, or `{ account }`: one
-   * account however many addresses ask for it (sign-in, on top of the per-IP limit).
+   * What a "client" is: the IP (anonymous visitors, sign-in; IPv6 by its /64), the API token, `{ account }`: one
+   * account however many addresses ask for it (sign-in, on top of the per-IP limit), or `{ visitor }`: one signed-in
+   * visitor by their account's id (plugins' visitor routes, decision 0053).
    */
-  key: 'ip' | 'token' | { account: string }
+  key: 'ip' | 'token' | { account: string } | { visitor: string }
   /** Namespace so different routes have separate budgets, e.g. `appointments.book`. */
   name: string
   /**
@@ -77,6 +78,7 @@ function subjectOf(c: Context<AppEnv>, key: RateLimitOptions['key']): string {
     const ip = requestMeta(c).ip
     return ip ? rateLimitSubject(ip) : 'unknown'
   }
+  if ('visitor' in key) return `visitor:${key.visitor}`
   return `account:${key.account.trim().toLowerCase()}`
 }
 
@@ -91,12 +93,13 @@ const IDEMPOTENCY_KEY = /^[\x21-\x7e]{8,128}$/
  * Idempotency for unsafe requests (checkout, payments): the `Idempotency-Key` header is required (8–128 printable
  * characters). The first request runs `run`; a retry with the same key and body gets the stored response; a retry
  * while the first still runs gets 409; the same key with another body gets 422. A failed first request (exception or
- * 5xx) frees the key so the client can retry.
+ * 5xx) frees the key so the client can retry. `owner` keeps keys apart per caller (a signed-in visitor's id), so
+ * one visitor's key never replays another's answer.
  */
-export async function withIdempotency(c: Context<AppEnv>, rawBody: string, run: () => Promise<Response>): Promise<Response> {
+export async function withIdempotency(c: Context<AppEnv>, rawBody: string, run: () => Promise<Response>, owner?: string): Promise<Response> {
   const key = c.req.header('idempotency-key') ?? ''
   if (!IDEMPOTENCY_KEY.test(key)) throw validation('Invalid input', [{ path: 'Idempotency-Key', message: 'Send an Idempotency-Key header of 8–128 printable characters' }])
-  const route = `${c.req.method} ${c.req.path}`
+  const route = `${c.req.method} ${c.req.path}${owner ? ` ${owner}` : ''}`
   const { db } = c.var.runtime
   const start = await startIdempotent(db, key, route, createHash('sha256').update(rawBody).digest('hex'))
   if (start.kind === 'replay') return c.body(start.body, start.status as 200, { 'content-type': 'application/json', 'idempotent-replayed': 'true' })

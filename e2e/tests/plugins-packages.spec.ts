@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from '../test'
 import { toasts } from '../helpers'
+import { e2eAuthFile } from '../servers'
 
 /*
  * Plugin packages with full access (decision 0044). e2e/server.ts installs `dev-probe` 0.0.1, signed by a key the test
@@ -67,6 +68,18 @@ test('a package installed with full access runs on the instance, and an update w
   })
   await expect(toasts(page).getByText('This is not a SHADE plugin package', { exact: true })).toBeVisible()
 
+  // A version that can do more (a route for signed-in visitors): the consent says so and marks what is new.
+  await panel.getByTestId('plugin-packages-file').setInputFiles(fixture('dev-probe-0.0.3.shade-plugin.json'))
+  const more = page.getByTestId('plugin-package-consent')
+  await expect(more.getByTestId('plugin-package-asks-more')).toContainText('This version can do more than 0.0.1')
+  const visitorRoutes = more.getByTestId('plugin-package-ability-visitorRoutes')
+  await expect(visitorRoutes).toContainText('Routes for signed-in visitors: it sees which visitor is signed in')
+  await expect(visitorRoutes).toContainText('GET /mine')
+  await expect(visitorRoutes).toContainText('New')
+  await expect(more.getByTestId('plugin-package-ability-publicRoutes')).not.toContainText('New')
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await expect(more).toHaveCount(0)
+
   // The update: the consent says it is full access, and installing waits for the box to be ticked.
   await panel.getByTestId('plugin-packages-file').setInputFiles(fixture('dev-probe-0.0.2.shade-plugin.json'))
   const consent = page.getByTestId('plugin-package-consent')
@@ -74,6 +87,12 @@ test('a package installed with full access runs on the instance, and an update w
   await expect(consent).toContainText('(now 0.0.1)')
   await expect(consent).toContainText('Signed by shade-tests-packages')
   await expect(consent).toContainText('This plugin gets full access')
+  // What it does beyond the admin, in plain words (decision 0053): the same as 0.0.1, so nothing is marked new.
+  const abilities = consent.getByTestId('plugin-package-abilities')
+  await expect(abilities.getByTestId('plugin-package-ability-publicRoutes')).toContainText('Routes anyone on the internet can call')
+  await expect(abilities.getByTestId('plugin-package-ability-publicRoutes')).toContainText('GET /hello')
+  await expect(abilities.getByTestId('plugin-package-ability-visitorRoutes')).toHaveCount(0)
+  await expect(abilities.getByTestId('plugin-package-asks-more')).toHaveCount(0)
   await expect(page.getByTestId('plugin-package-confirm')).toBeDisabled()
   await page.getByTestId('plugin-package-accept').click()
   await page.getByTestId('plugin-package-confirm').click()
@@ -93,4 +112,29 @@ test('a package installed with full access runs on the instance, and an update w
   await panel.getByRole('button', { name: 'Remove dev-probe' }).click()
   await expect(panel.getByTestId('plugin-package-dev-probe')).toHaveCount(0)
   await expect(restart).toBeVisible()
+})
+
+test('an installed package the API left out at start says why, in English and in Dutch', async ({ page, browser }) => {
+  // e2e/server.ts installs tampered-probe, changed after it was signed: the API started without it.
+  await page.goto('/plugins')
+  const panel = page.getByTestId('plugin-packages')
+  const item = panel.getByTestId('plugin-package-tampered-probe')
+  await expect(item).toContainText('Not running')
+  const why = item.getByTestId('plugin-package-left-out')
+  await expect(why).toContainText('SHADE left it out when it started: it is not signed with a key this instance trusts, or it was changed after it was signed.')
+  // The API's own details, as in its log.
+  await expect(why).toContainText('Not signed by shade-tests-packages as it is now')
+  // The package that runs says nothing of the kind.
+  await expect(panel.getByTestId('plugin-package-dev-probe').getByTestId('plugin-package-left-out')).toHaveCount(0)
+
+  const context = await browser.newContext({ storageState: e2eAuthFile(test.info().parallelIndex), locale: 'nl-NL' })
+  try {
+    const dutch = await context.newPage()
+    await dutch.goto('/plugins')
+    const dutchItem = dutch.getByTestId('plugin-package-tampered-probe')
+    await expect(dutchItem).toContainText('Draait niet')
+    await expect(dutchItem.getByTestId('plugin-package-left-out')).toContainText('SHADE heeft het bij het starten overgeslagen: het is niet ondertekend met een sleutel die deze installatie vertrouwt')
+  } finally {
+    await context.close()
+  }
 })

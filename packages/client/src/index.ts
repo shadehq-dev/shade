@@ -8,6 +8,8 @@
  * - `resolveLink` and `resolveImage`: links and images of block props, with the page's `links` and `media`.
  * - `blockHtml`, `layoutElement` and `richTextToHtml`: SHADE's content blocks as safe HTML, styled by
  *   `@shadecms/client/blocks.css` with the theme's variables; the framework packages render with them.
+ * - `callVisitorRoute(plugin, path, options)`: a plugin's visitor routes from the visitor's browser, with their
+ *   session cookie (decision 0053).
  * - `@shadecms/client/preview`: the preview bridge to SHADE's visual editor.
  */
 export { createShadeClient, ShadeApiError } from '@shadecms/shade/sdk'
@@ -21,3 +23,5 @@ export type { PrepareOptions, RenderBlock } from './blocks'
 export { blockHtml, escapeHtml, htmlContext, iconsFrom, imageHtml, layoutElement, richTextToHtml, safeHref } from './html'
 export type { IconSet, ImageOptions, LayoutElement } from './html'
 export type { HtmlContext } from './html'
+export { callVisitorRoute } from './visitor'
+export type { VisitorCallOptions } from './visitor'

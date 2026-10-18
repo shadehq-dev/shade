@@ -1,3 +1,4 @@
+import type { ShadePlugin } from '@shadecms/shade/plugins'
 import type { Hono } from 'hono'
 import type { Config } from '../config'
 import * as admin from '../http/controllers/admin'
@@ -7,6 +8,9 @@ import type { AppEnv } from '../http/env'
 import { apiDocument } from '../http/openapi'
 import { routes } from '../http/router'
 
+/** The one array every failed load describes: apiDocument keeps its document per array, so the cache hits. */
+const NO_PLUGINS: readonly ShadePlugin[] = []
+
 /**
  * Outside /api: the health check (every role); the uploaded files (local storage only) and the admin's icons
  * (admin role). And the versioned API's OpenAPI document (every role; decision 0039).
@@ -14,8 +18,24 @@ import { routes } from '../http/router'
 export function webRoutes(app: Hono<AppEnv>, config: Config): void {
   /** Liveness probe for Docker/Coolify. Does not touch the database. */
   app.get('/health', c => c.json({ ok: true, role: config.SHADE_API_ROLE }))
-  /** What the public and visitor routes take, for clients in any framework. Public, like the routes it describes. */
-  app.get('/api/v1/openapi.json', c => c.json(apiDocument(config)))
+  /**
+   * What the public and visitor routes take, the plugins' included, for clients in any framework. Public, like the
+   * routes it describes. Kept until a plugin is switched (apiDocument); when the plugins could not be loaded, core's
+   * own routes are still described (the plugins' routes answer the error themselves).
+   */
+  let reported = false
+  app.get('/api/v1/openapi.json', async (c) => {
+    const plugins = await c.var.runtime.plugins().then((loaded) => {
+      // A load that works again ends the failure: the next one is logged too.
+      reported = false
+      return loaded.plugins
+    }, (error: unknown) => {
+      if (!reported) console.error('[openapi] the plugins could not be loaded; describing only core\'s routes', error)
+      reported = true
+      return NO_PLUGINS
+    })
+    return c.json(apiDocument(config, plugins))
+  })
 
   if (!config.serveAdmin) return
   if (config.STORAGE_DRIVER === 'local') {

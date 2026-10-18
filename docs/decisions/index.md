@@ -13,6 +13,7 @@ points to the newer one.
 - **Content:** collections as SQL tables (0003), multi-language (0015), posts and item pages (0021), data sources
   and data blocks (0013), scheduled publishing (0035), reviews (0037), releases (0038).
 - **Accounts and access:** Better Auth (0016), custom roles (0036), API, read, data and MCP tokens (0039, 0041).
+  Plugins' routes for signed-in visitors (0053, proposed).
 - **Plugins:** every plugin installed, none built in; signed by a trusted key with full access, otherwise sandboxed
   (0044, building on 0034 and 0040). Core never knows a plugin (0044). Shared services stay in core (0012, 0043).
   Until 0044 is built, appointments and commerce are still a catalog in the image (0011, 0025).
@@ -82,4 +83,5 @@ points to the newer one.
 | [0050](0050-plugin-sdk-surface.md) | What the plugin SDK gives a plugin | Accepted |
 | [0051](0051-references.md) | "Who uses this?" answered by the parts that know (the references registry) | Accepted |
 | [0052](0052-field-kinds-and-blocks.md) | Field kinds describe, the engine plans; the blocks field is the block system's | Accepted |
+| [0053](0053-plugin-routes-for-signed-in-visitors.md) | Plugin routes for signed-in visitors | Proposed |
 | [0060](0060-typed-node-tree.md) | Pages are a typed node tree (`@shadecms/tree`) | Proposed |

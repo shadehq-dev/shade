@@ -144,6 +144,14 @@
       "signedBy": "Signed by {key}",
       "active": "Running",
       "waiting": "After a restart",
+      "leftOut": "Not running",
+      "leftOutReason": {
+        "invalid": "SHADE left it out when it started: the stored file is not a package this version of SHADE can read.",
+        "signature": "SHADE left it out when it started: it is not signed with a key this instance trusts, or it was changed after it was signed.",
+        "shade": "SHADE left it out when it started: it is made for another version of SHADE.",
+        "modules": "SHADE left it out when it started: it uses modules this SHADE doesn’t share. Ask its maker for a new build.",
+        "abilities": "SHADE left it out when it started: it can do more than its signed list says, which is what you agreed to. Ask its maker to build and sign it again."
+      },
       "restartPending": "Changes to plugin packages are waiting for a restart",
       "restartPendingHelp": "The API restarts in a few seconds; the website stays up. Reload this page afterwards.",
       "restart": "Restart now",
@@ -164,7 +172,19 @@
         "accept": "I give this plugin full access",
         "install": "Install",
         "update": "Update",
-        "cancel": "Cancel"
+        "cancel": "Cancel",
+        "abilities": {
+          "title": "What it does beyond the admin",
+          "more": "This version can do more than {version}: what is new is marked.",
+          "none": "Nothing: no routes for visitors or for anyone on the internet, and no visitors’ data.",
+          "new": "New",
+          "visitorRoutes": "Routes for signed-in visitors: it sees which visitor is signed in",
+          "visitorTables": "Keeps data that belongs to visitor accounts, in these tables (deleted with the account)",
+          "personalData": "Keeps personal data, which people can ask to see and have erased",
+          "publicRoutes": "Routes anyone on the internet can call, without signing in",
+          "outsideSources": "Lets the site or the admin load from these outside addresses",
+          "jobs": "Does work in the background on its own"
+        }
       }
     },
     "none": "No plugins are installed yet."

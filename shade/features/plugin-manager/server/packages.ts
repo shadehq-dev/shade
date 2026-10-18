@@ -1,15 +1,16 @@
-import { desc, eq } from 'drizzle-orm'
+import { desc, eq, sql } from 'drizzle-orm'
 import type { ServiceContext } from '../../../platform/context'
 import type { DbOrTx } from '../../../platform/db'
-import { forbidden, fromZodError, notFound, unauthorized, validation } from '../../../platform/errors'
+import { forbidden, fromZodError, isShadeError, notFound, unauthorized, validation, type ShadeError } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
+import { abilitiesBeyond, describeAbilities, hasAbilities, normalizeAbilities, pluginAbilities, PluginAbilities } from '../../../platform/plugins/abilities'
 import { satisfiesVersion } from '../../../platform/plugins/compat'
 import type { ShadePlugin } from '../../../platform/plugins/define'
 import { installedPlugins, isUploadedPlugin } from '../../../platform/plugins/loader'
 import { SHADE_VERSION } from '../../../platform/version'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server'
 import { ADMIN_STYLE_PATH, adminModulePath, type PluginPackageAdmin, type PluginPackageSite } from '../shared/admin-host'
-import { PluginPackageFile, SHARED_MODULES, type InstalledPluginPackage } from '../shared/packages'
+import { PluginPackageFile, SHARED_MODULES, type InstalledPluginPackage, type PluginPackageLeftOut, type PluginPackageLeftOutReason } from '../shared/packages'
 import { refreshPluginSwitch } from './plugins'
 import { signatureOf, type TrustedPluginKey } from './signatures'
 import { instanceRestarts, pluginPackages } from './packages.sql'
@@ -33,6 +34,12 @@ export interface PluginPackageSummary {
   /** `installed`: an earlier version of the package; `development`: the plugin loaded from its own folder. */
   replaces: 'development' | 'installed' | null
   previousVersion: string | null
+  /** What it can do beyond the admin, as signed in the package (decision 0053). */
+  abilities: PluginAbilities
+  /** Those the installed version could not do; all of them for a new install (or one replacing a development folder). */
+  newAbilities: PluginAbilities
+  /** True when it can do something the installed version could not, or nothing is installed: the consent is asked again. */
+  asksForMore: boolean
 }
 
 /** The signed-in user who did it; null for the system (the CLI, start-up), which is no row of `users`. */
@@ -64,31 +71,59 @@ export function importedModules(code: string): string[] {
  *   a sandboxed (uploaded) plugin of the same name must be removed first (VALIDATION).
  */
 function checkPackage(file: unknown, trusted: readonly TrustedPluginKey[]): { pkg: PluginPackageFile, signedBy: string } {
+  const checked = checkedPackage(file, trusted)
+  if ('error' in checked) throw checked.error
+  return checked
+}
+
+/** checkPackage's checks, saying which one failed: the reason a package is left out at start. */
+function checkedPackage(file: unknown, trusted: readonly TrustedPluginKey[]): { pkg: PluginPackageFile, signedBy: string } | { reason: PluginPackageLeftOutReason, error: ShadeError } {
   const parsed = PluginPackageFile.safeParse(file)
-  if (!parsed.success) throw fromZodError(parsed.error)
+  if (!parsed.success) return { reason: 'invalid', error: fromZodError(parsed.error) }
   const pkg = parsed.data
-  const signature = signatureOf(file as Record<string, unknown>, trusted)
+  let signature: ReturnType<typeof signatureOf>
+  try {
+    signature = signatureOf(file as Record<string, unknown>, trusted)
+  } catch (error) {
+    if (isShadeError(error)) return { reason: 'signature', error }
+    throw error
+  }
   if (signature.status !== 'trusted') {
-    throw forbidden(signature.status === 'unknown'
-      ? `This package is signed with "${signature.key}", a key this instance does not trust`
-      : 'Only packages signed with a trusted key can be installed with full access')
+    return {
+      reason: 'signature',
+      error: forbidden(signature.status === 'unknown'
+        ? `This package is signed with "${signature.key}", a key this instance does not trust`
+        : 'Only packages signed with a trusted key can be installed with full access')
+    }
   }
   if (!satisfiesVersion(SHADE_VERSION, pkg.shade)) {
-    throw validation('Invalid input', [{ path: 'shade', message: `This package works with SHADE ${pkg.shade}; this is SHADE ${SHADE_VERSION}` }])
+    return { reason: 'shade', error: validation('Invalid input', [{ path: 'shade', message: `This package works with SHADE ${pkg.shade}; this is SHADE ${SHADE_VERSION}` }]) }
   }
   const foreign = importedModules(pkg.files['plugin.mjs']!).filter(name => !name.startsWith('node:') && !(SHARED_MODULES as readonly string[]).includes(name))
   if (foreign.length) {
-    throw validation('Invalid input', [{ path: 'files.plugin.mjs', message: `This package imports modules this SHADE doesn't share: ${foreign.join(', ')}` }])
+    return { reason: 'modules', error: validation('Invalid input', [{ path: 'files.plugin.mjs', message: `This package imports modules this SHADE doesn't share: ${foreign.join(', ')}` }]) }
   }
   return { pkg, signedBy: signature.key! }
+}
+
+/** An error in words, for the log and the Plugins screen: its issues when it has them ("Invalid input" says nothing). */
+const detailOf = (error: ShadeError) => error.issues?.length ? error.issues.map(issue => issue.message).join('; ') : error.message
+
+/** What a package lists it can do; a package made before `abilities` existed lists nothing. */
+const abilitiesOf = (pkg: { abilities?: unknown }): PluginAbilities => {
+  const parsed = PluginAbilities.safeParse(pkg.abilities ?? {})
+  return parsed.success ? normalizeAbilities(parsed.data) : {}
 }
 
 async function summaryOf(db: DbOrTx, pkg: PluginPackageFile, signedBy: string): Promise<PluginPackageSummary> {
   if (isUploadedPlugin(pkg.name)) {
     throw validation('Invalid input', [{ path: 'name', message: `An uploaded ${pkg.name} plugin is installed; remove it first` }])
   }
-  const [installed] = await db.select({ version: pluginPackages.version }).from(pluginPackages).where(eq(pluginPackages.name, pkg.name))
+  const [installed] = await db.select({ version: pluginPackages.version, package: pluginPackages.package }).from(pluginPackages).where(eq(pluginPackages.name, pkg.name))
   const inDevelopment = installedPlugins().some(plugin => plugin.name === pkg.name)
+  const abilities = abilitiesOf(pkg)
+  // Only an installed package was consented to; a development folder never was.
+  const newAbilities = abilitiesBeyond(abilities, installed ? abilitiesOf(installed.package) : {})
   return {
     name: pkg.name,
     version: pkg.version,
@@ -96,7 +131,10 @@ async function summaryOf(db: DbOrTx, pkg: PluginPackageFile, signedBy: string): 
     shade: pkg.shade,
     signedBy,
     replaces: installed ? 'installed' : inDevelopment ? 'development' : null,
-    previousVersion: installed?.version ?? null
+    previousVersion: installed?.version ?? null,
+    abilities,
+    newAbilities,
+    asksForMore: !installed || hasAbilities(newAbilities)
   }
 }
 
@@ -109,13 +147,23 @@ export async function inspectPluginPackage(ctx: ServiceContext, file: unknown): 
 
 /**
  * Installs a package, or updates an installed one, with full access; it runs after the next restart.
- * Permission: `plugins.manage`. Errors as `checkPackage`. Audit `plugins.install`.
+ * - Permission: `plugins.manage`. Errors as `checkPackage`.
+ * - The consent (decision 0053): `accepted` is what the admin agreed to on the consent screen, the summary's
+ *   `abilities`. It must cover every ability the installed version could not do (all of them for a new install), or
+ *   VALIDATION: an update that can do more is consented to again.
+ * - Audit `plugins.install`, with the abilities.
  */
-export async function installPluginPackage(ctx: ServiceContext, file: unknown): Promise<PluginPackageSummary> {
+export async function installPluginPackage(ctx: ServiceContext, file: unknown, accepted: PluginAbilities = {}): Promise<PluginPackageSummary> {
   assertCan(ctx.actor, 'plugins.manage')
   const { pkg, signedBy } = checkPackage(file, ctx.trustedPluginKeys ?? [])
-  const summary = await summaryOf(ctx.db, pkg, signedBy)
-  await ctx.db.transaction(async (tx) => {
+  return ctx.db.transaction(async (tx) => {
+    // One install at a time, so the version consented against is the one replaced.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('shade:plugin-packages'))`)
+    const summary = await summaryOf(tx, pkg, signedBy)
+    const unaccepted = abilitiesBeyond(summary.newAbilities, accepted)
+    if (hasAbilities(unaccepted)) {
+      throw validation('Agree to what this plugin can do', [{ path: 'acceptAbilities', message: `Not agreed to: ${describeAbilities(unaccepted)}` }])
+    }
     const values = { version: pkg.version, package: file as Record<string, unknown>, signedBy, installedBy: userIdOf(ctx) }
     await tx.insert(pluginPackages).values({ name: pkg.name, ...values })
       .onConflictDoUpdate({ target: pluginPackages.name, set: { ...values, updatedAt: new Date() } })
@@ -126,10 +174,10 @@ export async function installPluginPackage(ctx: ServiceContext, file: unknown): 
       summary: summary.previousVersion
         ? `Updated the ${pkg.name} package from ${summary.previousVersion} to ${pkg.version} (full access, signed by ${signedBy})`
         : `Installed the ${pkg.name} package ${pkg.version} (full access, signed by ${signedBy})`,
-      meta: { version: pkg.version, signedBy, replaces: summary.replaces }
+      meta: { version: pkg.version, signedBy, replaces: summary.replaces, abilities: summary.abilities, newAbilities: summary.newAbilities }
     })
+    return summary
   })
-  return summary
 }
 
 /**
@@ -150,22 +198,28 @@ export async function removePluginPackage(ctx: ServiceContext, name: string): Pr
 
 /**
  * The installed packages, and whether this process runs a different set (`loaded`: name → version it loaded at
- * start), in which case a restart is pending. Permission: `plugins.read`.
+ * start), in which case a restart is pending. A package this process left out at start (`leftOut`: name → the version
+ * and why) says why while that version is still the one installed; a restart would leave it out again, so it asks for
+ * none. Permission: `plugins.read`.
  */
-export async function listPluginPackages(ctx: ServiceContext, loaded: Readonly<Record<string, string>>): Promise<{ packages: InstalledPluginPackage[], restartPending: boolean }> {
+export async function listPluginPackages(ctx: ServiceContext, loaded: Readonly<Record<string, string>>, leftOut: Readonly<Record<string, PluginPackageLeftOut>> = {}): Promise<{ packages: InstalledPluginPackage[], restartPending: boolean }> {
   assertCan(ctx.actor, 'plugins.read')
   const rows = await ctx.db.select().from(pluginPackages).orderBy(pluginPackages.name)
-  const packages = rows.map(row => ({
-    name: row.name,
-    version: row.version,
-    description: typeof row.package.description === 'string' ? row.package.description : '',
-    signedBy: row.signedBy,
-    installedAt: row.updatedAt.toISOString(),
-    installedBy: row.installedBy,
-    active: loaded[row.name] === row.version
-  }))
+  const packages = rows.map((row) => {
+    const left = leftOut[row.name]?.version === row.version ? leftOut[row.name]! : null
+    return {
+      name: row.name,
+      version: row.version,
+      description: typeof row.package.description === 'string' ? row.package.description : '',
+      signedBy: row.signedBy,
+      installedAt: row.updatedAt.toISOString(),
+      installedBy: row.installedBy,
+      active: loaded[row.name] === row.version,
+      leftOut: left ? { reason: left.reason, detail: left.detail } : null
+    }
+  })
   const removed = Object.keys(loaded).some(name => !rows.some(row => row.name === name))
-  return { packages, restartPending: removed || packages.some(item => !item.active) }
+  return { packages, restartPending: removed || packages.some(item => !item.active && !item.leftOut) }
 }
 
 /** Asks every API process to restart (they stop gracefully; the platform starts them again). Permission: `plugins.manage`. Audit `plugins.restart`. */
@@ -186,21 +240,29 @@ export async function latestRestartRequest(db: DbOrTx): Promise<Date | null> {
 }
 
 /**
- * The packages to load at start: every installed one whose signature still checks out against this instance's
- * trusted keys; the others are left out with the reason, so the API can say why. No permission check: start-up.
+ * The packages to load at start: every installed one that still checks out (its signature against this instance's
+ * trusted keys, its SHADE version, its imports); the others are left out with the reason, so the API can say why, in
+ * its log and on the Plugins screen (listPluginPackages). No permission check: start-up.
  */
-export async function pluginPackagesForStart(db: DbOrTx, trusted: readonly TrustedPluginKey[]): Promise<{ packages: PluginPackageFile[], skipped: { name: string, reason: string }[] }> {
+export async function pluginPackagesForStart(db: DbOrTx, trusted: readonly TrustedPluginKey[]): Promise<{ packages: PluginPackageFile[], skipped: ({ name: string } & PluginPackageLeftOut)[] }> {
   const rows = await db.select().from(pluginPackages).orderBy(pluginPackages.name)
   const packages: PluginPackageFile[] = []
-  const skipped: { name: string, reason: string }[] = []
+  const skipped: ({ name: string } & PluginPackageLeftOut)[] = []
   for (const row of rows) {
-    try {
-      packages.push(checkPackage(row.package, trusted).pkg)
-    } catch (error) {
-      skipped.push({ name: row.name, reason: error instanceof Error ? error.message : String(error) })
-    }
+    const checked = checkedPackage(row.package, trusted)
+    if ('error' in checked) skipped.push({ name: row.name, version: row.version, reason: checked.reason, detail: detailOf(checked.error) })
+    else packages.push(checked.pkg)
   }
   return { packages, skipped }
+}
+
+/**
+ * What a loaded package's manifest can do that its signed list of abilities leaves out (nothing when the list covers
+ * it). The API refuses to load a package for which this is not empty (decision 0053): the consent the admin gave
+ * covered the list, not the code.
+ */
+export function unlistedAbilities(plugin: ShadePlugin, pkg: PluginPackageFile): PluginAbilities {
+  return abilitiesBeyond(pluginAbilities(plugin), abilitiesOf(pkg))
 }
 
 /** A package this process loaded at start, with its manifest. */

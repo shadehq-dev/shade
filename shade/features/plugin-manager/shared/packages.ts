@@ -1,4 +1,7 @@
 import * as z from 'zod'
+import { PluginAbilities } from '../../../platform/plugins/abilities'
+
+export { PLUGIN_ABILITY_KINDS, type PluginAbilityKind } from '../../../platform/plugins/abilities'
 
 /*
  * A plugin package (decision 0044): one file, `<name>-<version>.shade-plugin.json`, made by `shade-plugin build` and
@@ -32,6 +35,12 @@ export const PluginPackageFile = z.object({
   /** The SHADE versions it works with, e.g. `^0.1.0`. */
   shade: z.string().min(1).max(100),
   description: z.string().max(300),
+  /**
+   * What the plugin can do beyond the admin (decision 0053), written by `shade-plugin build` from the manifest and
+   * covered by the signature: the consent screen lists it, and the API refuses the package when its manifest can do
+   * more. A package without it (built before) may do none of it.
+   */
+  abilities: PluginAbilities.optional(),
   /** Path inside the plugin's folder → contents (UTF-8 text). `plugin.mjs` is the manifest and server code. */
   files: z.record(PackagePath, z.string()).refine(files => 'plugin.mjs' in files, 'A package needs plugin.mjs'),
   signature: z.object({ key: z.string(), value: z.string() }).optional()
@@ -49,4 +58,24 @@ export interface InstalledPluginPackage {
   installedBy: string | null
   /** Whether this version runs in this process already; false until the API restarts (installs and updates). */
   active: boolean
+  /** Why the API left this version out when it started, or null: it runs, or waits for a restart. */
+  leftOut: { reason: PluginPackageLeftOutReason, detail: string } | null
+}
+
+/**
+ * Why the API left an installed package out at start (it runs without it):
+ * - `invalid`: the stored file is not a package this SHADE reads.
+ * - `signature`: not (or no longer) signed by a key this instance trusts, or changed after it was signed.
+ * - `shade`: made for other SHADE versions than this one.
+ * - `modules`: it imports modules this SHADE doesn't share.
+ * - `abilities`: its code can do more than its signed list of abilities, what the admin agreed to (decision 0053).
+ */
+export const PLUGIN_PACKAGE_LEFT_OUT_REASONS = ['invalid', 'signature', 'shade', 'modules', 'abilities'] as const
+export type PluginPackageLeftOutReason = typeof PLUGIN_PACKAGE_LEFT_OUT_REASONS[number]
+
+/** A package version the API left out at start, why, and the details in English (for the log, and shown as is). */
+export interface PluginPackageLeftOut {
+  version: string
+  reason: PluginPackageLeftOutReason
+  detail: string
 }

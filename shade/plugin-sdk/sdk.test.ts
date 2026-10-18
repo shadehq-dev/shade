@@ -23,6 +23,8 @@ const SERVER = [
   'validation', 'zonedInstant',
   // Instead of core's tables (decision 0050): a column referring to an editor, and the site's addresses.
   'collectionReferences', 'isSitePath', 'userReference',
+  // Data that belongs to a signed-in visitor (decision 0053).
+  'ownedBy', 'visitorReference',
   // The columns of collections' tables (shade-plugin collections).
   'auditColumns', 'childColumns', 'entryId', 'linkKindCheck', 'localeColumns', 'publishingColumns', 'singletonCheck',
   'singletonId', 'versionColumns', 'versionIntegerParent', 'versionUuidParent'

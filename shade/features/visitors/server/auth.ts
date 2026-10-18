@@ -108,3 +108,21 @@ export function createVisitorAuth(options: VisitorAuthOptions) {
 }
 
 export type VisitorAuth = ReturnType<typeof createVisitorAuth>
+
+/** A signed-in visitor as plugins' visitor routes get them (decision 0053). */
+export interface SignedInVisitor {
+  id: string
+  /** Confirmed, lowercase. */
+  email: string
+}
+
+/**
+ * The visitor a request is signed in as (decision 0053): their account's id and address, only once the address is
+ * confirmed; null without a session or with an unconfirmed address. `headers` are Better Auth's answer headers (a
+ * renewed session cookie), to pass on.
+ */
+export async function resolveVisitorSession(auth: VisitorAuth, headers: Headers): Promise<{ visitor: SignedInVisitor | null, headers: Headers }> {
+  const result = await auth.api.getSession({ headers, returnHeaders: true })
+  const user = result.response?.user
+  return { visitor: user?.emailVerified ? { id: user.id, email: user.email.toLowerCase() } : null, headers: result.headers }
+}

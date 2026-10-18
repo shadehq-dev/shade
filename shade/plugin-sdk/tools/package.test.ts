@@ -33,6 +33,27 @@ describe('packaging a plugin (decision 0044)', () => {
     expect(paths.some(path => path.startsWith('server/'))).toBe(false)
   })
 
+  it('writes what the plugin can do beyond the admin into the package, covered by its signature (decision 0053)', async () => {
+    const visitorProbe = fileURLToPath(new URL('../../platform/plugins/fixtures/visitor-probe', import.meta.url))
+    const pkg = await buildPluginPackage(visitorProbe)
+    expect(pkg.abilities).toEqual({
+      visitorRoutes: ['DELETE /notes/:id', 'GET /notes', 'POST /notes'],
+      visitorTables: ['visitor_probe_notes'],
+      personalData: ['notes'],
+      publicRoutes: ['GET /ping']
+    })
+    // The package-probe: one public route, nothing of visitors.
+    expect((await buildPluginPackage(probe)).abilities).toEqual({ publicRoutes: ['GET /hello'] })
+
+    // Signed with the rest: a list changed after signing (to hide a visitor route) no longer verifies.
+    const keys = generatePluginKeys()
+    const trusted = [{ name: 'rg-digital', publicKey: keys.publicKey }]
+    const signed = signPluginPackage(pkg, keys.privateKeyPem, 'rg-digital')
+    expect(signatureOf(signed as unknown as Record<string, unknown>, trusted).status).toBe('trusted')
+    const hidden = { ...signed, abilities: { ...signed.abilities, visitorRoutes: [] } }
+    expect(() => signatureOf(hidden as unknown as Record<string, unknown>, trusted)).toThrow(/changed after it was signed/)
+  })
+
   it('refuses a plugin whose own code reads environment variables: its secrets are encrypted settings', async () => {
     const dir = join(scratch, 'env-reader')
     mkdirSync(join(dir, 'server'), { recursive: true })

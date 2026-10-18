@@ -1,0 +1,34 @@
+import { definePlugin, setPluginSwitch } from '@shadecms/shade/plugins'
+import { afterEach, describe, expect, it } from 'vitest'
+import { loadConfig } from '../config'
+import { apiDocument } from './openapi'
+
+const config = loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32) })
+const plugin = (name: string) => definePlugin({
+  name,
+  version: '1.0.0',
+  description: 'Test only',
+  server: { routes: [{ method: 'GET', path: '/ping', auth: 'public', rateLimit: { limit: 60, windowMs: 60_000, key: 'ip' }, handler: async () => null }] }
+})
+
+describe('the OpenAPI document (decision 0053)', () => {
+  afterEach(() => setPluginSwitch([], []))
+
+  it('is built once and kept until a plugin is switched, or other plugins are loaded', () => {
+    const plugins = [plugin('pinger'), plugin('ponger')]
+    setPluginSwitch(['pinger', 'ponger'], ['pinger', 'ponger'])
+    const first = apiDocument(config, plugins)
+    expect(apiDocument(config, plugins)).toBe(first)
+    expect(Object.keys(first.paths as object)).toEqual(expect.arrayContaining(['/api/v1/visitor/pinger/ping', '/api/v1/visitor/ponger/ping']))
+
+    // Switched off: its routes leave the document at once.
+    setPluginSwitch(['pinger', 'ponger'], ['pinger'])
+    const off = apiDocument(config, plugins)
+    expect(off).not.toBe(first)
+    expect(Object.keys(off.paths as object)).not.toContain('/api/v1/visitor/ponger/ping')
+    expect(apiDocument(config, plugins)).toBe(off)
+
+    // Another load of the plugins (a test, a reload) is another document.
+    expect(apiDocument(config, [...plugins])).not.toBe(off)
+  })
+})

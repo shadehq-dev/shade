@@ -9,7 +9,7 @@ import type { Database } from '../db'
 import { runMigrations } from '../db/migrate'
 import { createHookRunner, type HookRunner } from '../hooks'
 import { listActions, registerActions, unregisterActions } from '../permissions'
-import { KERNEL_PARTS, type AnyPlugin, type PluginRoute, type ShadePlugin } from './define'
+import { KERNEL_PARTS, PLUGIN_ROUTE_AUTHS, type AnyPlugin, type PluginRoute, type PluginRouteAuth, type ShadePlugin } from './define'
 import { namespaceProblem, pluginKey, repeatProblems, shortKeyProblem, snakeName } from './names'
 import { pluginSlots } from './slots'
 import { isPluginOn, setPluginServices } from './switch'
@@ -73,6 +73,10 @@ export function setUploadedPlugins(plugins: readonly ShadePlugin[], onHookError:
     const other = partsOf(plugin).filter(key => !allowed.has(key))
     if (other.length || plugin.services?.some(service => service !== 'email')) {
       throw new Error(`Uploaded plugin "${plugin.name}" may only have settings, routes, hooks, email and blocks built from existing blocks`)
+    }
+    // Visitor identity is for plugins with full access only (decision 0053; 0034 unchanged).
+    if (plugin.server?.routes.some(route => route.auth !== 'public' && route.auth !== 'session')) {
+      throw new Error(`Uploaded plugin "${plugin.name}" may only have public and session routes`)
     }
     validatePlugin(plugin)
   }
@@ -158,7 +162,7 @@ function dirOf(plugin: ShadePlugin, options: Pick<LoadPluginsOptions, 'pluginsDi
 /** Names a plugin may not take: core action namespaces, core's parts, built-in collections and the API's URL prefixes. */
 export const RESERVED_NAMES: ReadonlySet<string> = new Set([
   ...CORE_ACTIONS.map(action => action.split('.')[0]!),
-  'collections', 'plugins', 'visitor', 'public', 'api', 'auth', 'mcp', 'core', 'shade', 'admin',
+  'collections', 'plugins', 'visitor', 'public', 'api', 'auth', 'account', 'mcp', 'core', 'shade', 'admin',
   // The areas for managing plugins under `/api/plugins` (cleanup step 7b).
   'catalog', 'packages', 'uploads',
   'payments', 'email', 'forms', 'visitors', 'scheduling', 'consent', 'privacy', 'retention', 'data', 'ai',
@@ -175,7 +179,8 @@ const partsOf = (plugin: ShadePlugin) => Object.keys(plugin).filter(key => (plug
  * - `name` is kebab-case and not reserved (`RESERVED_NAMES`).
  * - Table names start with `<snake_name>_`; admin paths with `/plugins/<name>/`.
  * - Every action starts with `<name>.`; grants only reference the plugin's own actions.
- * - Route paths start with `/`, method + path unique.
+ * - Route paths start with `/`, method + path unique; every route has a known auth mode; public routes declare a
+ *   rate limit, and only visitor routes count per visitor (decision 0053).
  * - Then each slot's own checks (block types, collections, publish checks, MCP tools, settings, consent, …).
  */
 export function validatePlugin(plugin: ShadePlugin): void {
@@ -228,12 +233,39 @@ export function validatePlugin(plugin: ShadePlugin): void {
     if (routeKeys.has(key)) problems.push(`route ${key} is declared twice`)
     routeKeys.add(key)
     if (route.crossOrigin && route.auth !== 'public') problems.push(`route ${key}: only public routes may be cross-origin`)
+    if (route.auth !== undefined && !PLUGIN_ROUTE_AUTHS.includes(route.auth)) problems.push(`route ${key}: auth "${String(route.auth)}" is not one of ${PLUGIN_ROUTE_AUTHS.join(', ')}`)
+    // Anyone on the internet can call a public route: it needs a limit, as an uploaded plugin's does (decision 0053).
+    if (route.auth === 'public' && !route.rateLimit) problems.push(`route ${key}: a public route needs a rate limit`)
+    if (route.rateLimit) problems.push(...rateLimitProblems(key, route.auth ?? 'session', route.rateLimit))
+    // A webhook is called by a provider's server, never by a visitor's browser.
+    if (route.auth === 'visitor' && route.webhook) problems.push(`route ${key}: a visitor route cannot be a webhook`)
   }
 
   if (plugin.requires?.includes(name)) problems.push('a plugin cannot require itself')
   for (const slot of slots) slot.validate?.(plugin, problems)
 
   if (problems.length) throw new Error(`Plugin "${name}" is invalid:\n- ${problems.join('\n- ')}`)
+}
+
+/**
+ * What a route may count its rate limit by (decision 0053): a public route per IP only, since anyone can send a new
+ * token or none; a visitor route per IP or per visitor; an editor's or the site build's route per IP or per token.
+ */
+const RATE_LIMIT_KEYS: Record<PluginRouteAuth, readonly string[]> = { public: ['ip'], visitor: ['ip', 'visitor'], session: ['ip', 'token'], token: ['ip', 'token'] }
+
+/** What is wrong with a route's rate limit: its key, and a limit and window an uploaded plugin's route would need too. */
+function rateLimitProblems(key: string, auth: PluginRouteAuth, limit: NonNullable<PluginRoute['rateLimit']>): string[] {
+  const problems: string[] = []
+  // An unknown auth mode is reported on its own.
+  const keys = RATE_LIMIT_KEYS[auth] as readonly string[] | undefined
+  if (keys && !keys.includes(limit.key)) {
+    problems.push(limit.key === 'visitor'
+      ? `route ${key}: only visitor routes can be limited per visitor`
+      : `route ${key}: a ${auth} route's rate limit counts per ${keys.join(' or ')}, not "${String(limit.key)}"`)
+  }
+  if (!Number.isSafeInteger(limit.limit) || limit.limit < 1) problems.push(`route ${key}: rateLimit.limit must be a whole number of at least 1`)
+  if (!Number.isSafeInteger(limit.windowMs) || limit.windowMs < 1000) problems.push(`route ${key}: rateLimit.windowMs must be a whole number of at least 1000 (one second)`)
+  return problems
 }
 
 /**

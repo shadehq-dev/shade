@@ -3,6 +3,7 @@ import { toIso } from '../../../platform/service-helpers'
 import { registerPersonalData } from '../../privacy/server'
 import { registerRetention } from '../../retention/server'
 import { visitorSessions, visitorVerifications, visitors as visitorsTable } from './visitors.sql'
+import './account-table'
 
 /*
  * What visitor accounts keep about visitors, and for how long (decisions 0016, 0019, 0026). Registered by visitors

@@ -1,3 +1,4 @@
+import type { PluginAbilities } from './abilities'
 import type { ShadePlugin } from './define'
 
 /*
@@ -31,6 +32,11 @@ export interface PluginSlot {
    * an uploaded plugin with this part is refused.
    */
   uploaded?: (plugins: readonly ShadePlugin[]) => void
+  /**
+   * What the plugin's part lets it do that the install consent screen lists (`abilities.ts`, decision 0053): personal
+   * data it keeps, tables referring to visitors. Read when a package is built and again when it is loaded.
+   */
+  abilities?: (plugin: ShadePlugin) => PluginAbilities
 }
 
 const slots = new Map<string, PluginSlot>()

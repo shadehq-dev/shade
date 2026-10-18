@@ -8,7 +8,7 @@ import { noopHooks } from '../../../platform/hooks'
 import { buildPluginPackage, signPluginPackage, type PluginPackage } from '../../../plugin-sdk/tools/package'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { loadDevPlugins } from '../../../platform/plugins/dev'
-import { importedModules, inspectPluginPackage, installPluginPackage, latestRestartRequest, listPluginPackages, pluginPackageFile, pluginPackagesAdmin, pluginPackagesForStart, pluginPackagesSite, removePluginPackage, requestRestart, type LoadedPluginPackage } from './packages'
+import { importedModules, inspectPluginPackage, installPluginPackage, latestRestartRequest, listPluginPackages, pluginPackageFile, pluginPackagesAdmin, pluginPackagesForStart, pluginPackagesSite, removePluginPackage, requestRestart, unlistedAbilities, type LoadedPluginPackage } from './packages'
 import { generatePluginKeys } from './signatures'
 
 const probe = fileURLToPath(new URL('../../../platform/plugins/fixtures/dev-probe', import.meta.url))
@@ -28,6 +28,23 @@ describe('importedModules', () => {
     ].join('\n')
     expect(importedModules(tricky)).toEqual(['zod/v4'])
   })
+})
+
+describe('a package’s list of what it can do, against its manifest (decision 0053)', () => {
+  it('finds what the manifest can do that the signed list leaves out, so the API refuses to load it', async () => {
+    const dir = fileURLToPath(new URL('../../../platform/plugins/fixtures/visitor-probe', import.meta.url))
+    const [dev] = await loadDevPlugins([dir])
+    const pkg = await buildPluginPackage(dir)
+    expect(unlistedAbilities(dev!.plugin, pkg)).toEqual({})
+    // A list that hides the visitor routes and the visitors' table, as a hand-made package could.
+    const hiding = { ...pkg, abilities: { ...pkg.abilities, visitorRoutes: ['GET /notes'], visitorTables: [] } }
+    expect(unlistedAbilities(dev!.plugin, hiding)).toEqual({ visitorRoutes: ['DELETE /notes/:id', 'POST /notes'], visitorTables: ['visitor_probe_notes'] })
+    // A package made before the list existed may do none of it.
+    const { abilities: _none, ...old } = pkg
+    expect(unlistedAbilities(dev!.plugin, old)).toEqual(pkg.abilities)
+    // Listing more than the manifest does is no problem: the admin consented to more.
+    expect(unlistedAbilities(dev!.plugin, { ...pkg, abilities: { ...pkg.abilities, jobs: ['sync'] } })).toEqual({})
+  }, 60_000)
 })
 
 describe('a loaded package’s admin screens and site part (roadmap 15.3)', () => {
@@ -121,15 +138,38 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin packages with full access (decision 
     await expect(inspectPluginPackage(ctx(), { ...signed(), files: { '../x.mjs': '' } })).rejects.toMatchObject({ code: 'VALIDATION' })
     await expect(inspectPluginPackage(ctx('editor'), signed())).rejects.toMatchObject({ code: 'FORBIDDEN' })
 
-    expect(await inspectPluginPackage(ctx(), signed())).toEqual({ name: 'dev-probe', version: '0.0.1', description: 'Loaded from a folder', shade: '*', signedBy: 'rg-digital', replaces: null, previousVersion: null })
+    expect(await inspectPluginPackage(ctx(), signed())).toEqual({
+      name: 'dev-probe',
+      version: '0.0.1',
+      description: 'Loaded from a folder',
+      shade: '*',
+      signedBy: 'rg-digital',
+      replaces: null,
+      previousVersion: null,
+      // What the consent screen lists (decision 0053): a new install asks for all of it.
+      abilities: { publicRoutes: ['GET /hello'] },
+      newAbilities: { publicRoutes: ['GET /hello'] },
+      asksForMore: true
+    })
+    // A list of a kind this SHADE doesn't know could not be shown: refused (even when signed).
+    await expect(inspectPluginPackage(ctx(), signed({ abilities: { mindReading: ['all'] } as never }))).rejects.toMatchObject({ code: 'VALIDATION' })
+  })
+
+  it('installs only with consent to what it can do, and asks again when an update can do more (decision 0053)', async () => {
+    // Without the admin agreeing to its public route, nothing is installed.
+    await expect(installPluginPackage(ctx(), signed())).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'acceptAbilities', message: 'Not agreed to: publicRoutes GET /hello' }] })
+    await expect(installPluginPackage(ctx(), signed(), { visitorRoutes: ['GET /hello'] })).rejects.toMatchObject({ code: 'VALIDATION' })
+    expect(await test.db.$count(tables.pluginPackages)).toBe(0)
   })
 
   it('takes effect after a restart: listed as waiting until this process runs that version', async () => {
-    await installPluginPackage(ctx(), signed())
+    await installPluginPackage(ctx(), signed(), pkg.abilities)
     expect(await listPluginPackages(ctx(), {})).toMatchObject({ restartPending: true, packages: [{ name: 'dev-probe', version: '0.0.1', signedBy: 'rg-digital', active: false }] })
     expect(await listPluginPackages(ctx(), { 'dev-probe': '0.0.1' })).toMatchObject({ restartPending: false, packages: [{ active: true }] })
 
+    // The same abilities as the installed version: nothing new to agree to.
     const update = signed({ version: '0.0.2' })
+    expect(await inspectPluginPackage(ctx(), update)).toMatchObject({ newAbilities: {}, asksForMore: false })
     expect(await installPluginPackage(ctx(), update)).toMatchObject({ replaces: 'installed', previousVersion: '0.0.1' })
     expect(await listPluginPackages(ctx(), { 'dev-probe': '0.0.1' })).toMatchObject({ restartPending: true, packages: [{ version: '0.0.2', active: false }] })
 
@@ -138,13 +178,67 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin packages with full access (decision 
       'Installed the dev-probe package 0.0.1 (full access, signed by rg-digital)',
       'Updated the dev-probe package from 0.0.1 to 0.0.2 (full access, signed by rg-digital)'
     ]))
+    expect(audit.find(entry => entry.summary.startsWith('Installed'))?.meta).toMatchObject({ abilities: { publicRoutes: ['GET /hello'] } })
+
+    // An update that can do more: what is new is marked, and installing needs consent to it.
+    const more = signed({ version: '0.0.3', abilities: { publicRoutes: ['GET /hello'], visitorRoutes: ['GET /mine'], personalData: ['wishes'] } })
+    expect(await inspectPluginPackage(ctx(), more)).toMatchObject({ previousVersion: '0.0.2', asksForMore: true, newAbilities: { visitorRoutes: ['GET /mine'], personalData: ['wishes'] } })
+    await expect(installPluginPackage(ctx(), more)).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ message: 'Not agreed to: visitorRoutes GET /mine; personalData wishes' }] })
+    // The consent for the version before does not cover it.
+    await expect(installPluginPackage(ctx(), more, pkg.abilities)).rejects.toMatchObject({ code: 'VALIDATION' })
+    expect((await listPluginPackages(ctx(), {})).packages[0]?.version).toBe('0.0.2')
+    expect(await installPluginPackage(ctx(), more, { publicRoutes: ['GET /hello'], visitorRoutes: ['GET /mine'], personalData: ['wishes'] })).toMatchObject({ version: '0.0.3' })
+    // Back to a version that can do less: nothing to agree to.
+    expect(await installPluginPackage(ctx(), update)).toMatchObject({ version: '0.0.2', asksForMore: false })
   })
 
   it('loads at start only what still checks out against the trusted keys', async () => {
     expect((await pluginPackagesForStart(test.db, trustedPluginKeys)).packages.map(item => `${item.name}@${item.version}`)).toEqual(['dev-probe@0.0.2'])
     const later = await pluginPackagesForStart(test.db, [{ name: 'rg-digital', publicKey: other.publicKey }])
     expect(later.packages).toEqual([])
-    expect(later.skipped).toEqual([{ name: 'dev-probe', reason: expect.stringMatching(/changed after it was signed|does not match/) }])
+    expect(later.skipped).toEqual([{ name: 'dev-probe', version: '0.0.2', reason: 'signature', detail: 'Not signed by rg-digital as it is now' }])
+  })
+
+  it('says why it left a package out at start, on the Plugins screen too, and asks no restart for it', async () => {
+    // Stored as they would be by an older SHADE or by hand: each fails one check.
+    const broken = {
+      'old-shade': signed({ name: 'old-shade', shade: '^99.0.0' }),
+      'pads-left': signed({ name: 'pads-left', files: { ...pkg.files, 'plugin.mjs': `import pad from "left-pad";\n${pkg.files['plugin.mjs']}` } }),
+      'not-signed': { ...pkg, name: 'not-signed' },
+      'not-a-package': { format: 2, name: 'not-a-package' }
+    }
+    await test.db.insert(tables.pluginPackages).values(Object.entries(broken).map(([name, file]) => ({ name, version: '0.0.1', package: file as Record<string, unknown>, signedBy: 'rg-digital' })))
+    try {
+      const { packages, skipped } = await pluginPackagesForStart(test.db, trustedPluginKeys)
+      expect(packages.map(item => item.name)).toEqual(['dev-probe'])
+      expect(skipped).toEqual([
+        { name: 'not-a-package', version: '0.0.1', reason: 'invalid', detail: expect.any(String) },
+        { name: 'not-signed', version: '0.0.1', reason: 'signature', detail: 'Only packages signed with a trusted key can be installed with full access' },
+        { name: 'old-shade', version: '0.0.1', reason: 'shade', detail: expect.stringMatching(/^This package works with SHADE \^99\.0\.0; this is SHADE /) },
+        { name: 'pads-left', version: '0.0.1', reason: 'modules', detail: 'This package imports modules this SHADE doesn\'t share: left-pad' }
+      ])
+
+      // The API passes them on as it left them out (the abilities check is its own: apps/api/src/plugin-packages.ts).
+      const leftOut = { ...Object.fromEntries(skipped.map(({ name, ...why }) => [name, why])), 'dev-probe': { version: '0.0.2', reason: 'abilities' as const, detail: 'its plugin.mjs can do more' } }
+      const listed = await listPluginPackages(ctx(), {}, leftOut)
+      expect(listed.packages.map(item => [item.name, item.active, item.leftOut?.reason ?? null])).toEqual([
+        ['dev-probe', false, 'abilities'],
+        ['not-a-package', false, 'invalid'],
+        ['not-signed', false, 'signature'],
+        ['old-shade', false, 'shade'],
+        ['pads-left', false, 'modules']
+      ])
+      expect(listed.packages.find(item => item.name === 'pads-left')?.leftOut).toEqual({ reason: 'modules', detail: 'This package imports modules this SHADE doesn\'t share: left-pad' })
+      // A restart would leave them out again: none is asked for.
+      expect(listed.restartPending).toBe(false)
+
+      // Another version installed since: what was left out at start no longer applies, and that one waits for a restart.
+      const later = await listPluginPackages(ctx(), {}, { ...leftOut, 'dev-probe': { ...leftOut['dev-probe'], version: '0.0.1' } })
+      expect(later.packages.find(item => item.name === 'dev-probe')).toMatchObject({ active: false, leftOut: null })
+      expect(later.restartPending).toBe(true)
+    } finally {
+      for (const name of Object.keys(broken)) await test.db.delete(tables.pluginPackages).where(eq(tables.pluginPackages.name, name))
+    }
   })
 
   it('removes a package, which stops after a restart, and restarts on request', async () => {
