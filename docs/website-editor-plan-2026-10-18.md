@@ -14,7 +14,9 @@ Agreed with Dimitri on 18 October 2026. It runs alongside the platform plan (`pl
 - Track B (B1–B6) builds the editor's foundations as standalone packages while the platform steps run.
 - Track C (C1–C9) builds the editor itself in the website plugin, once platform step 7 has created that plugin.
 
-Each step records its decision (0060 onwards) and lists what changes in the earlier ones.
+Steps B1–B6, C1, C5 and C6 record decisions 0060–0068 (B1 0060, B2 0061, B3 0062, B4 0063, B5 0064, B6 0065,
+C1 0066, C5 0067, C6 0068); the other steps (C2–C4, C7–C9) record none. Each decision lists what changes in the
+earlier ones.
 
 ## Context: what the research found
 

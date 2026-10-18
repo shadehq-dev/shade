@@ -16,10 +16,10 @@ Claude implements features end to end: logic, admin UI, tests and docs. Dimitri 
 - Write admin text through translation keys, Dutch and English (0019): `t('<feature>.…')` with the texts in the feature's `admin/locales/{en,nl}.json` (the shell's in `apps/admin/i18n/locales`, a module's in its manifest's `admin.locales`). `apps/admin/scripts/locales.test.ts` checks that every key exists and both languages match.
 
 ## Direction (accepted, being implemented)
-Decisions 0009–0019, 0033, 0044–0049 describe where the codebase is going; the roadmap's step 15 (shade-docs: content/4.project/1.roadmap.md) is the order of work. The stack below describes the code as it is today.
+The decisions index's "Start here" list (docs/decisions/index.md) describes SHADE as it is; docs/platform-plan-2026-10-18.md and docs/website-editor-plan-2026-10-18.md, with the roadmap (shade-docs: content/4.project/1.roadmap.md), are the order of work. The stack below describes the code as it is today.
 - One `@shadecms/shade` package (folder `shade/`) organised by feature: each feature has `shared/`, `server/`, `admin/` parts (site parts left with the site, 0047); one folder per field type (0009).
 - The API as its own Hono app, `apps/api` (0033, which replaced 0010's one Nuxt app).
-- A bare, headless core hosted by RG Digital; SHADE's own site is a frontend in its own repository (0047, which replaced 0043's website plugin).
+- A bare, headless core hosted by RG Digital; SHADE's own site is a frontend in its own repository (0047, which kept website editing in core and moved the site and analytics out; platform plan step 7, decision 0059, makes website editing a plugin again).
 - Every plugin installed, none built in: signed by a trusted key with full access, otherwise sandboxed; core never knows a plugin (0044; `pnpm lint` checks it: scripts/plugin-names.mjs). The official plugins live in their own repositories (`shadecms/shade-plugin-appointments`, `shadecms/shade-plugin-commerce`, `shadecms/shade-plugin-analytics`), on top of shared services in core (0012).
 - Data sources and data blocks; item templates (0013). Personal pages via Astro server islands (0014).
 - Multi-language in the base (0015). Better Auth for editors and visitors (0016).
