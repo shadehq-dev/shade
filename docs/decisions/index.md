@@ -103,8 +103,9 @@ replaced.
   elements, client island templates and head data; the Astro, Next, Nuxt and SvelteKit packages render it and own
   routing, SEO, images and SHADE's accessible widgets (0063).
 - Interactions are data beside the trees (a trigger, target nodes, a timeline), run by one small runtime on the Web
-  Animations API that honours reduced motion, binds clicks only to elements that are already interactive and keeps
-  flashing under WCAG 2.3.1, `@shadecms/interactions` (0064, proposed).
+  Animations API that honours reduced motion (colour and opacity only, straight to the end state), binds clicks only
+  to elements that are already interactive, holds what no visitor starts to five seconds and lets nothing flash more
+  than three times a second (WCAG 2.3.1), `@shadecms/interactions` (0064, proposed).
 - *History:* none replaced. The editor plan's later steps record 0063–0068.
 
 **Operations, releases and licence**
