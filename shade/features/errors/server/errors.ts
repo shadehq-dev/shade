@@ -48,7 +48,7 @@ export const SITE_GROUPS_PER_HOUR = 100
 
 /**
  * Stores one error: a new group, or one more of an existing group with its sample replaced by this one. A resolved
- * group opens again. Afterwards the `errors.reported` hook hears it. No permission check: core's capture points call
+ * group opens again. Afterwards the `errors.reported` hook hears it (not waited for). No permission check: core's capture points call
  * it, never a request. Not audited: the log is its own record. Never throws (an error log that fails must not turn a
  * failure into another one): what goes wrong is written to the console, and null comes back.
  */
@@ -94,11 +94,10 @@ export async function recordError(ctx: ServiceContext, report: ErrorReport, now 
     return null
   }
   const group = toGroup(recorded.row, (await dailyCounts(ctx.db, [recorded.row.id], now).catch(() => new Map())).get(recorded.row.id))
-  try {
-    await ctx.hooks.run(ctx, 'errors.reported', { group, occurrence: recorded.occurrence })
-  } catch (error) {
-    console.error('[errors] the errors.reported hooks failed', error)
-  }
+  // Not waited for: a slow forwarder must never hold up the answer to the request that failed.
+  void Promise.resolve()
+    .then(() => ctx.hooks.run(ctx, 'errors.reported', { group, occurrence: recorded.occurrence }))
+    .catch(error => console.error('[errors] the errors.reported hooks failed', error))
   return group
 }
 
