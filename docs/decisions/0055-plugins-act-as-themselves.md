@@ -30,8 +30,14 @@ what it would do with core's content when nobody was signed in.
    - **Hooks of another plugin's own work**: when plugin A acts as itself (its job writes a post), plugin B's hook for
      it acts as B, with B's own grants, and is audited as `plugin:B` (`asPlugin` swaps a foreign plugin actor for
      the hook's own). A plugin never acts with another plugin's grants.
-   - Data sources, personal data sources, guards and `onEnable`/`onDisable` are unchanged: they run with the context
-     of whoever started them (`asPlugin`, which swaps only a foreign plugin actor).
+   - **Its data sources** run with the context of whoever asked for them (a read token, the preview, an editor),
+     through `asPlugin` (`features/data/server/sources.ts`), which sets `ctx.plugin` and swaps only a foreign plugin
+     actor. A source that needs the plugin's own grants, such as one listing the plugin's own collection, asks for
+     them with the SDK's `actAsPlugin(ctx)`: the context of `ctx.plugin`'s own actor, never another plugin's
+     (`plugin-sdk/server.ts`).
+   - **Personal data sources, guards and `onEnable`/`onDisable`** get the caller's context unchanged: the admin who
+     looks up, erases or exports a person's data, opens the turn-off flow or switches the plugin on or off (or the
+     visitor's base context for their own export), with no `ctx.plugin` and their own rights.
 
    `Role` is now `UserRole` (`admin`, `editor`, `ai`: what an account can have, the `role` enum in the database,
    the Users screens and the user schemas, which refuse `plugin`) plus `plugin`. `SYSTEM_ACTOR_ID` moves into the
@@ -67,9 +73,10 @@ what it would do with core's content when nobody was signed in.
    - Uploaded plugins (0034, 0040) may not have `uses`: it is not one of their parts (platform plan, rule 3).
 3. **Consent.** `uses` is a kind in the signed abilities list of decision 0053 (`shade/platform/plugins/abilities.ts`):
    - `shade-plugin build` writes it into the package, where the signature covers it;
-   - the install consent lists it as "Acts on its own, in its background work and its routes for visitors and for
-     anyone, and may then …", each grant in plain English and Dutch with its name (`pluginUseText`: a text per
-     grantable core action, per collection verb with the collection's name, and one for the plugin's own actions).
+   - the install consent lists it as "Acts on its own, in its background work, its data sources and its routes for
+     visitors and for anyone, and may then …", each grant in plain English and Dutch with its name (`pluginUseText`:
+     a text per grantable core action, per collection verb with the collection's name, and one for the plugin's own
+     actions).
      The words say all a grant allows: `media.update` also replaces and crops files ("Change media in the library:
      replace and crop its files, and edit alt text, focal point and name"), and `site.read` reaches the published
      site's pages, entries and settings, redirects, data sources and what is scheduled to publish
@@ -83,7 +90,9 @@ what it would do with core's content when nobody was signed in.
    the context's actor, validates its input, writes in a transaction and is audited:
    - entries: `listEntries`, `getEntry`, `createEntry`, `saveEntry`, `publishEntry`, `unpublishEntry`, `deleteEntry`;
    - media: `listMedia`, `getMedia`, `uploadMedia`, now exported by media's front door
-     (`features/media/server/index.ts`).
+     (`features/media/server/index.ts`);
+   - `actAsPlugin(ctx)`, the context of the plugin's own actor, for a data source that reads with the plugin's
+     grants (point 1).
 
    Core's tables stay out of the SDK (0050).
 5. **The audit log names the plugin, by its role, never by a name.** A plugin actor's entries have no actor id, the
@@ -113,9 +122,9 @@ plugins rely on a grant would):
 ## Earlier decisions and what changes
 - **0050**, point 1: "Plugin code reads and writes core's data through services" now has services behind it. The list
   gains the entry services (`listEntries`, `getEntry`, `createEntry`, `saveEntry`, `publishEntry`, `unpublishEntry`,
-  `deleteEntry`), the media services (`listMedia`, `getMedia`, `uploadMedia`) and the manifest's `uses`. Point 3: the
-  system's actions are now told apart from a plugin's own by the actor's role and name, besides `SYSTEM_ACTOR_ID`,
-  and in the audit log by `actor_plugin`. Its section "What this is not" stays word for word.
+  `deleteEntry`), the media services (`listMedia`, `getMedia`, `uploadMedia`), `actAsPlugin` and the manifest's
+  `uses`. Point 3: the system's actions are now told apart from a plugin's own by the actor's role and name, besides
+  `SYSTEM_ACTOR_ID`, and in the audit log by `actor_plugin`. Its section "What this is not" stays word for word.
 - **0031**, point 1: the promised "reading and writing entries" is delivered. Point 2's "acting as `plugin:<name>`
   with the same permission checks as every other actor" is delivered for trusted plugins; uploaded plugins wait, per
   the platform plan's rule 3.
@@ -143,7 +152,8 @@ plugins rely on a grant would):
   build for this step. Commerce's product data source makes up an admin actor of its own to read published products;
   a data source is no job or route and keeps its caller's context, so that is commerce's to change in its own
   repository (`uses: ['collections.commerce-products.read']`, plus the read actions of what the products' relations
-  bring along, and its own `pluginActor('commerce')` in place of the made-up admin), left for a later step.
+  bring along, and `actAsPlugin(ctx)` in place of the made-up admin), left for a later step. `pluginActor` stays out
+  of the SDK: with it one plugin could name another.
 - Hooks run with whoever caused the event, unless that is another plugin acting as itself: then each plugin's hook
   acts as its own plugin, with its own `uses` (point 1).
 - A plugin actor's permission refusals are answered (403) and logged nowhere else: not counted for the security alerts
@@ -152,14 +162,16 @@ plugins rely on a grant would):
   declares `collections.posts.read` and `media.update`, so its consent lists them and asks again.
 - `content-probe` is a new fixture of core's tests: a plugin that reads and adds posts as itself in its public and
   visitor routes and its job.
-- `sdk.test.ts` lists the ten new names; the plugins guide describes `uses` and the content services.
+- `sdk.test.ts` lists the eleven new names (`actAsPlugin` among them); the plugins guide describes `uses`, the
+  content services and `actAsPlugin`.
 
 ## Threat model
 | An attacker tries | What stops it | Proven by |
 | --- | --- | --- |
 | A plugin's job or public route doing more with core's content than the admin agreed to | `can` gives a plugin actor exactly its `uses`; nothing by default | `loader.test.ts`: "gives the plugin's actor exactly its uses …"; `plugin-sdk/content.test.ts`: "refuses a plugin's actor without the grant …"; `apps/api/src/routes/plugin-actor.test.ts`: "lets it write what its uses list … refuses what they do not (403)" |
 | A job keeping an admin's rights | `startPluginJobs` replaces the factory's actor with the plugin's | `loader.test.ts`: "hands a plugin's job its own actor …"; `plugin-actor.test.ts`: "runs its job as the plugin's actor …" |
-| A payment handler running as nobody, or as the admin who switched the plugin on | `asPluginItself` gives it the plugin's own actor | `payments.test.ts`: "… tells the plugin each change once, as the plugin itself" |
+| A payment handler running as nobody, or as the admin who switched the plugin on | `asPluginItself` gives it the plugin's own actor | `payments.test.ts`: "… tells the plugin each change once, as the plugin itself", "passes on a status that came in while the plugin was off as the plugin itself, not as the admin who switched it on" |
+| A data source reading more than its plugin's grants, or as another plugin | `actAsPlugin` gives only `ctx.plugin`'s own actor, which holds exactly its `uses` | `plugin-sdk/content.test.ts`: "lets a data source read with the plugin's own grants through actAsPlugin, and with nothing more" |
 | Plugin B's hook using plugin A's grants, and being audited as A, when A's own work fires it | `asPlugin` swaps a foreign plugin actor for B's own | `loader.test.ts`: "runs another plugin's hook as that plugin …"; `plugin-sdk/content.test.ts`: "runs another plugin's hook as that plugin, with its own uses and its own name in the audit log" |
 | A manifest asking for admins' actions (users, roles, tokens, settings, theme, plugins, the logs, deploys) or anything MCP never reaches (uploads, publishing and deleting pages, redirects, releases) | `pluginUseProblem` refuses them at load; `can` refuses them for a plugin actor whatever was set | `loader.test.ts`: "can never grant what stays with admins … MCP's forbidden list"; `permissions.test.ts`: "hold exactly what their plugin was granted …" |
 | A plugin reading or exporting visitors' form submissions, deleting them, or redirecting a form's notifications to itself, under consent words about ordinary content | `collections.forms.*` is never grantable | `loader.test.ts`: "can never grant … forms …" |

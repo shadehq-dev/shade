@@ -12,7 +12,9 @@ import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../pla
 import { clearCollections } from '../features/entries/shared'
 import * as tables from '../exports/tables'
 import { loadPlugins } from '../exports/plugins'
+import { resolveDataSource } from '../features/data/server/sources'
 import {
+  actAsPlugin,
   createEntry,
   definePlugin,
   deleteEntry,
@@ -23,7 +25,9 @@ import {
   publishEntry,
   saveEntry,
   unpublishEntry,
-  uploadMedia
+  uploadMedia,
+  type DataSource,
+  type ServiceContext as SdkContext
 } from './server'
 
 /*
@@ -58,6 +62,24 @@ const mute = definePlugin({ name: 'sdk-mute', version: '1.0.0', description: 'Te
 /** Its hook may add posts: its own `uses` say so. */
 const echo = definePlugin({ name: 'sdk-echo', version: '1.0.0', description: 'Test only', uses: ['collections.posts.create'], hooks: { onEntrySave: echoHook('sdk-echo') } })
 
+/** A data source that lists posts as the context it is given, or as the plugin itself (`actAsPlugin`). */
+const postsSource = (name: string, own: boolean, collection = 'posts'): DataSource => ({
+  name: `sdk-shelf.${name}`,
+  label: 'Posts',
+  parameters: [],
+  item: [{ kind: 'text', name: 'title', label: 'Title' }],
+  resolve: async (ctx: SdkContext) => (await listEntries(own ? actAsPlugin(ctx) : ctx, collection, {})).items
+    .map(entry => ({ id: entry.id, data: { title: entry.data.title, by: (own ? actAsPlugin(ctx) : ctx).actor?.name }, media: {}, links: {} }))
+})
+/** May read posts as itself; its data sources show them to whoever may read the site. */
+const shelf = definePlugin({
+  name: 'sdk-shelf',
+  version: '1.0.0',
+  description: 'Test only',
+  uses: ['collections.posts.read'],
+  dataSources: [postsSource('own', true), postsSource('callers', false), postsSource('pages', true, 'pages')]
+})
+
 const photo = async () => new Uint8Array(await sharp({ create: { width: 40, height: 30, channels: 3, background: '#3a7' } }).png().toBuffer())
 
 describe.skipIf(!TEST_DATABASE_URL)('the plugin SDK’s content services (decision 0055)', () => {
@@ -66,7 +88,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the plugin SDK’s content services (decisi
   let hooks: ServiceContext['hooks']
 
   beforeAll(async () => {
-    hooks = (await loadPlugins([writer, idle, viewer, mute, echo], { db: undefined as never, migrate: false })).hooks
+    hooks = (await loadPlugins([writer, idle, viewer, mute, echo, shelf], { db: undefined as never, migrate: false })).hooks
     test = await createTestDatabase()
     root = await mkdtemp(path.join(tmpdir(), 'shade-sdk-content-'))
   })
@@ -145,6 +167,26 @@ describe.skipIf(!TEST_DATABASE_URL)('the plugin SDK’s content services (decisi
     } finally {
       setCustomRoles([])
     }
+  })
+
+  it('lets a data source read with the plugin’s own grants through actAsPlugin, and with nothing more', async () => {
+    await createEntry(asWriter(), 'posts', { data: { title: 'On the shelf', slug: 'on-the-shelf' } })
+    // Whoever may read the site, but not the posts (a custom role with site.read only), asks for the source.
+    setCustomRoles([{ key: 'site-only', actions: ['site.read'] }])
+    try {
+      const caller = context({ id: '11111111-1111-4111-8111-111111111111', role: 'editor', name: 'Ed', customRole: 'site-only' }, writer.name)
+      // In the caller's own context the source may not read the posts.
+      await expect(resolveDataSource(caller, 'sdk-shelf.callers', {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
+      // As the plugin itself it may: its uses list collections.posts.read.
+      expect((await resolveDataSource(caller, 'sdk-shelf.own', {})).map(item => item.data)).toContainEqual({ title: 'On the shelf', by: 'plugin:sdk-shelf' })
+      // Only what its uses list: not the pages.
+      await expect(resolveDataSource(caller, 'sdk-shelf.pages', {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    } finally {
+      setCustomRoles([])
+    }
+    // Always the plugin core called, never another one, and only in code core called for a plugin.
+    expect(actAsPlugin(context(pluginActor(writer.name), idle.name)).actor).toEqual(pluginActor(idle.name))
+    expect(() => actAsPlugin({ ...asWriter(), plugin: undefined })).toThrow('ctx.plugin is not set')
   })
 
   it('runs another plugin’s hook as that plugin, with its own uses and its own name in the audit log', async () => {

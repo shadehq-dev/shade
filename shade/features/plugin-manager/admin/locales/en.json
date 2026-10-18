@@ -184,7 +184,7 @@
           "publicRoutes": "Routes anyone on the internet can call, without signing in",
           "outsideSources": "Lets the site or the admin load from these outside addresses",
           "jobs": "Does work in the background on its own",
-          "uses": "Acts on its own, in its background work and its routes for visitors and for anyone, and may then"
+          "uses": "Acts on its own, in its background work, its data sources and its routes for visitors and for anyone, and may then"
         },
         "uses": {
           "core": {

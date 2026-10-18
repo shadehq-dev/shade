@@ -8,6 +8,7 @@ import { uuid, type PgColumn } from 'drizzle-orm/pg-core'
 import { media } from '../features/media/server'
 import { users } from '../features/users/server'
 import { visitors } from '../features/visitors/server/visitors.sql'
+import { asPluginItself, type ServiceContext } from '../platform/context'
 import { unauthorized } from '../platform/errors'
 import type { PluginVisitor } from '../platform/plugins/define'
 // Every part of the manifest (each feature's slot declares its own, decision 0048).
@@ -32,6 +33,21 @@ export type { PluginMcpTool } from '../features/ai/server/mcp/plugin-slot'
 
 // Services: context, permissions, errors, audit, hooks.
 export type { ServiceContext } from '../platform/context'
+/**
+ * The context for the plugin's own work, acting as itself (decision 0055): `ctx` with the plugin's own actor, which
+ * may do exactly what the manifest's `uses` lists, audited as `plugin:<name>`. Core already hands this to the
+ * plugin's jobs, its public and visitor routes and its payment handlers. A data source gets its caller's context (a
+ * read token, the preview, an editor) and uses this when it reads with the plugin's grants instead:
+ * `listEntries(actAsPlugin(ctx), 'shop-products', …)`.
+ * - Only ever the plugin of `ctx` (`ctx.plugin`, set by core when it calls the plugin's code), never another one;
+ *   it throws when `ctx.plugin` is not set.
+ * - Not for work an editor started (session routes, hooks an editor caused): keep their context there, so they do
+ *   only what they may themselves.
+ */
+export function actAsPlugin<C extends ServiceContext>(ctx: C): C {
+  if (!ctx.plugin) throw new Error('actAsPlugin needs the context SHADE gave the plugin’s code: ctx.plugin is not set')
+  return asPluginItself(ctx, ctx.plugin)
+}
 export { SHADE_VERSION } from '../platform/version'
 export { assertCan } from '../platform/permissions'
 export { ShadeError, conflict, forbidden, isShadeError, notFound, parseInput, unauthorized, validation } from '../platform/errors'

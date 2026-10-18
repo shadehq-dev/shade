@@ -184,7 +184,7 @@
           "publicRoutes": "Routes die iedereen op internet kan aanroepen, zonder in te loggen",
           "outsideSources": "Laat de site of het beheer laden van deze adressen buiten SHADE",
           "jobs": "Doet zelfstandig werk op de achtergrond",
-          "uses": "Werkt zelfstandig, in zijn achtergrondwerk en zijn routes voor bezoekers en voor iedereen, en mag dan"
+          "uses": "Werkt zelfstandig, in zijn achtergrondwerk, zijn gegevensbronnen en zijn routes voor bezoekers en voor iedereen, en mag dan"
         },
         "uses": {
           "core": {
