@@ -4,6 +4,9 @@ import { expect, test } from '../test'
 test('settings ask before leaving unsaved changes', async ({ page }) => {
   await page.goto('/settings')
   const name = page.getByLabel('Site name').first()
+  // The settings load after the screen: read the name once it is there, or "back as it was" compares with an empty
+  // field when the machine is busy.
+  await expect(name).not.toHaveValue('')
   const before = await name.inputValue()
   await name.fill(`${before} (changed)`)
 
