@@ -21,6 +21,9 @@ describe.skipIf(!TEST_DATABASE_URL)('where the API catches what fails (decision 
     // Nothing listens on port 1: the runtime's own pool is never used, its error log is the test database.
     runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32) }))
     Object.assign(runtime, { db: test.db })
+    // No plugins until a test loads its own: a report's onErrorReported hooks never reach the real loader, whose
+    // failure (on the unused pool) would be a second row in the log.
+    withPlugins([])
   })
   afterEach(async () => {
     await runtime.close()
@@ -31,7 +34,7 @@ describe.skipIf(!TEST_DATABASE_URL)('where the API catches what fails (decision 
   /** The runtime with these plugins loaded: their hooks run through the runtime's hook runner and its `onError`. */
   function withPlugins(plugins: { name: string, hooks?: HookHandlers }[], jobs: BackgroundJob[] = []) {
     const hooks = createHookRunner(plugins, hookFailures(report => runtime.reportError(report)))
-    Object.assign(runtime, { plugins: async () => ({ plugins: [], routes: new Map(), hooks, jobs }) })
+    Object.assign(runtime, { plugins: vi.fn(async () => ({ plugins: [], routes: new Map(), hooks, jobs })) })
   }
   const logged = () => test.db.select().from(tables.errorLog)
 
@@ -67,6 +70,15 @@ describe.skipIf(!TEST_DATABASE_URL)('where the API catches what fails (decision 
     await vi.waitFor(async () => expect(await logged()).toMatchObject([{ source: 'job', plugin: 'shop', scope: 'shop.sync', message: 'The stock sync failed' }]), { timeout: 5_000 })
     expect(runs).toBeGreaterThan(0)
     expect(console.error).toHaveBeenCalledWith('[plugins] job shop.sync failed', expect.any(Error))
+  })
+
+  it('runs a report\'s hooks on the test\'s plugins, never the real loader: one report, one row', async () => {
+    await runtime.reportError({ source: 'api', error: new Error('Saving failed') })
+    await vi.waitFor(() => expect(runtime.plugins).toHaveBeenCalled())
+    // Give the real loader the time it would need to fail and report that too.
+    await new Promise(resolve => setTimeout(resolve, 200))
+    expect(await logged()).toMatchObject([{ source: 'api', message: 'Saving failed', count: 1 }])
+    expect(console.error).not.toHaveBeenCalled()
   })
 
   it('records an uploaded plugin\'s process that stopped by itself as source sandbox', async () => {

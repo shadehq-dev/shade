@@ -62,11 +62,18 @@ describe.skipIf(!TEST_DATABASE_URL)('the error log over HTTP (decision 0054)', (
   })
 
   it('counts a permission refusal for the actor, and records no error for it', async () => {
-    const res = await app().request('/test/refuse', { method: 'POST' })
-    expect(res.status).toBe(403)
-    await app().request('/test/refuse', { method: 'POST' })
-    await vi.waitFor(async () => expect(await test.db.select().from(tables.permissionRefusals)).toMatchObject([{ actorId: '22222222-2222-4222-8222-222222222222', count: 2, lastAction: 'settings.update' }]))
-    expect(await test.db.select().from(tables.errorLog)).toEqual([])
+    // Refusals are counted per hour: the clock is pinned half an hour in, so both land in one hour whenever this runs.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-10-18T10:30:00Z'))
+    try {
+      const res = await app().request('/test/refuse', { method: 'POST' })
+      expect(res.status).toBe(403)
+      await app().request('/test/refuse', { method: 'POST' })
+      await vi.waitFor(async () => expect(await test.db.select().from(tables.permissionRefusals)).toMatchObject([{ actorId: '22222222-2222-4222-8222-222222222222', count: 2, lastAction: 'settings.update', hour: new Date('2026-10-18T10:00:00Z') }]))
+      expect(await test.db.select().from(tables.errorLog)).toEqual([])
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('answers a 500 and a refusal at once, without waiting for the error log', async () => {

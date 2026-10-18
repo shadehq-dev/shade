@@ -27,8 +27,11 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0054)', () => {
   beforeEach(async () => {
     test = await createTestDatabase()
     sent = []
-    // Ten minutes into an hour, so a test's events share the hour the refusals are counted in.
+    // Ten minutes into an hour, so a test's events share the hour the refusals are counted in. The clock is pinned to
+    // T: whatever reads the time itself (the job, a default `now`) sees the test's clock, never the real one.
     T = Math.floor(Date.now() / (60 * MINUTE)) * 60 * MINUTE + 10 * MINUTE
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(T)
     await test.db.insert(tables.serviceSettings).values({
       name: 'email',
       settings: { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'info@example.org', smtp: { host: 'smtp.example.org', port: 587, secure: false, username: '' } }
@@ -42,6 +45,7 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0054)', () => {
     await checkAlerts(context(), new Date(T))
   })
   afterEach(async () => {
+    vi.useRealTimers()
     vi.restoreAllMocks()
     await test.drop()
   })
@@ -294,6 +298,8 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0054)', () => {
       sent.push(message)
       visible = (await test.db.select().from(tables.securityAlerts)).length
     } } }
+    // The job checks at the current time: a minute after the last check.
+    vi.setSystemTime(at(1))
     // As `startPluginJobs` runs it: inside a transaction that only holds the single-runner lock, rolled back here.
     await test.db.transaction(async (tx) => {
       await job.run({ ...ctx, db: tx as unknown as ServiceContext['db'] })
@@ -301,6 +307,18 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0054)', () => {
     }).catch(() => {})
     expect(visible).toBe(1)
     expect(await listAlerts(context())).toMatchObject([{ rule: 'new-token', emailedAt: expect.any(String) }])
+  })
+
+  it('the job checks up to the current time, so an event after it waits for a later check', async () => {
+    await audit('tokens.manage', 'Created read token Feed', at(0.5))
+    const job = alertsJob(test.db)
+    // Before the event (as the real clock is in the first minutes of an hour): nothing yet, whatever the hour.
+    vi.setSystemTime(at(0.25))
+    await job.run(context())
+    expect(await listAlerts(context())).toEqual([])
+    vi.setSystemTime(at(1))
+    await job.run(context())
+    expect(await listAlerts(context())).toMatchObject([{ rule: 'new-token', firstAt: at(1).toISOString() }])
   })
 
   it('finds the alerts about an editor by the account\'s id, never by a name other text contains', async () => {
