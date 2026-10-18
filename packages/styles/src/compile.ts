@@ -137,11 +137,12 @@ function rulesCss(styles: StyleSheet, options: CompileOptions, warnings: Compile
  */
 export function cssProblem(css: string): string | null {
   if (css.includes('<')) return 'it contains <'
-  if (/@(?!media |container )/.test(css)) return 'it contains an at-rule other than @media or @container'
-  if (/expression\s*\(|javascript:|behavior\s*:|-moz-binding/i.test(css)) return 'it contains a script-like value'
-  if (/\\(?![0-9a-f]{1,6} )/.test(css)) return 'it contains a backslash that is not a hex escape'
+  // Safe addresses go first: one may hold an `@` (`hero@2x.webp`), and none holds a quote, backslash or brace.
   const withoutUrls = css.replace(/url\("(?:\/(?!\/)|https:\/\/)[A-Za-z0-9._~!$&*+,;=:@/%?#-]*"\)/g, '')
   if (/url\(/i.test(withoutUrls)) return 'it contains a url() that is not a quoted safe address'
+  if (/@(?!media |container )/.test(withoutUrls)) return 'it contains an at-rule other than @media or @container'
+  if (/expression\s*\(|javascript:|behavior\s*:|-moz-binding/i.test(withoutUrls)) return 'it contains a script-like value'
+  if (/\\(?![0-9a-f]{1,6} )/.test(withoutUrls)) return 'it contains a backslash that is not a hex escape'
   // Strings (font families, node ids, `content`) hold only letters, digits, spaces, dashes, underscores and hex
   // escapes, so once they are taken out, no quote may be left and braces can be counted.
   const withoutStrings = withoutUrls.replace(/"(?:[A-Za-z0-9 _-]|\\[0-9a-f]{1,6} )*"/g, '')

@@ -118,6 +118,10 @@ describe('compileStyles', () => {
     expect(result.ok && result.warnings).toEqual([{ path: 'class probe background-image', message: expect.stringContaining('media library') }])
     const unsafe = compileStyles(styles, { resolveMedia: () => 'javascript:alert(1)' })
     expect(unsafe.ok && unsafe.css).not.toContain('javascript')
+    // An address may hold characters the last check looks for elsewhere: an @, a colon, a semicolon.
+    for (const url of ['https://cdn.example.com/media/hero@2x.webp', '/uploads/a;b.webp', 'https://cdn.example.com/x.webp?v=1&f=webp#a:b']) {
+      expect(css(styles, { resolveMedia: () => url })).toContain(`background-image:url("${url}")`)
+    }
   })
 
   it('writes the fluid range of the sheet, or the default one', () => {
