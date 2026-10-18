@@ -267,16 +267,55 @@ export const MAX_BACKGROUNDS = 256
 
 const mix = (a: Rgba, b: Rgba, t: number): Rgba => ({ r: a.r + (b.r - a.r) * t, g: a.g + (b.g - a.g) * t, b: a.b + (b.b - a.b) * t, a: a.a + (b.a - a.a) * t })
 
-/** The colours a gradient shows: its stops, and the points between each pair (`GRADIENT_STEPS`, or `SEE_THROUGH_STEPS`). */
-function gradientColors(stops: readonly Rgba[]): Rgba[] {
-  if (stops.length < 2) return [...stops]
-  const out: Rgba[] = [stops[0]!]
-  for (let at = 1; at < stops.length; at++) {
-    const from = stops[at - 1]!
-    const to = stops[at]!
-    const steps = from.a < 1 || to.a < 1 ? SEE_THROUGH_STEPS : GRADIENT_STEPS
-    for (let step = 1; step <= steps; step++) out.push(mix(from, to, step / steps))
+/**
+ * Where each stop sits, in percent, after CSS's fix-up: a first stop without a place is at 0 and a last one at 100,
+ * a place before an earlier stop's is moved up to it, and stops without a place are spread evenly between their
+ * neighbours.
+ */
+function stopPlaces(at: readonly (number | undefined)[]): number[] {
+  const places: (number | undefined)[] = [...at]
+  if (places[0] === undefined) places[0] = 0
+  if (places[places.length - 1] === undefined) places[places.length - 1] = 100
+  let highest = -Infinity
+  for (let index = 0; index < places.length; index++) {
+    if (places[index] === undefined) continue
+    highest = Math.max(highest, places[index]!)
+    places[index] = highest
   }
+  for (let index = 1; index < places.length; index++) {
+    if (places[index] !== undefined) continue
+    let next = index
+    while (places[next] === undefined) next++
+    const from = places[index - 1]!
+    const to = places[next]!
+    for (let gap = index; gap < next; gap++) places[gap] = from + (to - from) * (gap - index + 1) / (next - index + 1)
+  }
+  return places as number[]
+}
+
+/**
+ * The colours a gradient shows on its box (0 to 100%): each stretch between two stops that covers some of the box,
+ * read at its ends and `GRADIENT_STEPS` (or `SEE_THROUGH_STEPS`) points along it, and the first and last stop's
+ * colours where they fill the box's ends. A stop with no width (at the same place as its neighbours, or outside the
+ * box) shows nothing, so an invisible extra stop doesn't count as a change.
+ */
+function gradientColors(stops: readonly Rgba[], at: readonly (number | undefined)[]): Rgba[] {
+  if (stops.length < 2) return [...stops]
+  const places = stopPlaces(at)
+  const out: Rgba[] = []
+  if (places[0]! > 0) out.push(stops[0]!)
+  for (let index = 1; index < stops.length; index++) {
+    const lo = places[index - 1]!
+    const hi = places[index]!
+    const from = Math.max(lo, 0)
+    const to = Math.min(hi, 100)
+    if (to <= from) continue
+    const start = (from - lo) / (hi - lo)
+    const end = (to - lo) / (hi - lo)
+    const steps = stops[index - 1]!.a < 1 || stops[index]!.a < 1 ? SEE_THROUGH_STEPS : GRADIENT_STEPS
+    for (let step = 0; step <= steps; step++) out.push(mix(stops[index - 1]!, stops[index]!, start + (end - start) * step / steps))
+  }
+  if (places[places.length - 1]! < 100) out.push(stops[stops.length - 1]!)
   return out
 }
 
@@ -449,7 +488,7 @@ class Inheritance {
             if (stops.some(stop => stop === null) || !behind) {
               behind = null
             } else {
-              behind = paintOver(gradientColors(stops as Rgba[]), behind)
+              behind = paintOver(gradientColors(stops as Rgba[], value.stops.map(stop => stop.at)), behind)
               if ((stops as Rgba[]).every(stop => stop.a >= 1)) covered = false
             }
           } else if (value?.kind === 'image') {

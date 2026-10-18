@@ -362,12 +362,16 @@ describe('focus styles that only look like a change', () => {
   const link = (classes: string[]) => inMain(el('p', {}, [el('a', { href: '/x' }, [txt('Go')], { id: 'link', classes })]))
   const focusRules = (declarations: Declarations) => rulesOf(checkPage({ page: link(['l']), styles: site([style('l', [{ declarations: { 'color': hex('#111111'), 'background-color': hex('#ffffff') } }, hover, { state: 'focus-visible', declarations }])]) })).filter(rule => rule.startsWith('focus'))
   const gradient = (...colors: string[]) => ({ kind: 'gradient' as const, angle: 90, stops: colors.map(color => ({ color: hex(color) })) })
+  const placed = (...stops: [string, number | undefined][]) => ({ kind: 'gradient' as const, angle: 90, stops: stops.map(([color, at]) => ({ color: hex(color), ...(at === undefined ? {} : { at }) })) })
 
   // Focus styles that show nothing: the link stays with a hover style and no focus style that shows.
   it.each<[string, Declarations]>([
     ['a see-through gradient', { 'background-image': gradient('#ff000000', '#0000ff00') }],
     ['a gradient of the colour already behind', { 'background-image': gradient('#ffffff', '#ffffff') }],
     ['a gradient of colours too near the one behind to see', { 'background-image': gradient('#fefefe', '#ffffff') }],
+    ['a gradient whose last stop has no width', { 'background-image': placed(['#ffffff', 0], ['#ffffff', 100], ['#ff0000', 100]) }],
+    ['a gradient whose first stop has no width', { 'background-image': placed(['#ff0000', 0], ['#ffffff', 0], ['#ffffff', 100]) }],
+    ['a gradient with a stop placed before an earlier one', { 'background-image': placed(['#ffffff', 0], ['#ffffff', 100], ['#ff0000', 40]) }],
     ['text-decoration-style: solid, the default', { 'text-decoration-style': keyword('solid') }],
     ['text-decoration-thickness: auto, the default', { 'text-decoration-thickness': keyword('auto') }],
     ['text-decoration-line: underline, a link\'s own', { 'text-decoration-line': keyword('underline') }],
