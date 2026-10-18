@@ -56,7 +56,7 @@ window.runtime = startPageInteractions()
 window.startInteractions = startInteractions
 const parts = keyframe => Object.keys(keyframe).filter(key => !['offset', 'computedOffset', 'easing', 'composite'].includes(key)).sort()
 window.probe = {
-  animations: id => document.getElementById(id).getAnimations().map(animation => ({ state: animation.playState, rate: animation.playbackRate, parts: animation.effect.getKeyframes().map(parts) })),
+  animations: id => document.getElementById(id).getAnimations().map(animation => ({ state: animation.playState, rate: animation.playbackRate, duration: animation.effect.getTiming().duration, parts: animation.effect.getKeyframes().map(parts) })),
   opacity: id => getComputedStyle(document.getElementById(id)).opacity,
   total: () => document.getAnimations().length
 }
@@ -64,7 +64,7 @@ window.ready = true
 </script>
 </body></html>`
 
-interface Probe { state: string, rate: number, parts: string[][] }
+interface Probe { state: string, rate: number, duration: number, parts: string[][] }
 
 /** Reads the page through its probe; strings, so this file needs no DOM types. */
 const animations = (page: Page, id: string) => page.evaluate<Probe[]>(`probe.animations(${JSON.stringify(id)})`)
@@ -120,12 +120,17 @@ test.describe('the interactions runtime in a browser (decision 0064)', () => {
     await expect.poll(() => opacity(page, 'later')).toBe('1')
   })
 
-  test('drops movement under reduced motion, keeps opacity, and skips what says skip', async ({ page }) => {
+  test('drops movement under reduced motion, keeps opacity and goes straight to the end, and skips what says skip', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await open(page)
-    expect((await animations(page, 'title'))[0]!.parts).toEqual([['opacity'], ['opacity']])
+    const [intro] = await animations(page, 'title')
+    expect(intro!.parts).toEqual([['opacity'], ['opacity']])
+    // Nothing fades over time either: the end state at once.
+    expect(intro!.duration).toBe(0)
+    expect(await opacity(page, 'title')).toBe('1')
     await page.locator('#menu').click()
     await expect.poll(async () => (await animations(page, 'panel'))[0]?.parts).toEqual([['opacity'], ['opacity']])
+    expect((await animations(page, 'panel'))[0]!.duration).toBe(0)
     // Skipped: nothing hides it, nothing plays.
     expect(await opacity(page, 'later')).toBe('1')
     expect(await animations(page, 'later')).toEqual([])

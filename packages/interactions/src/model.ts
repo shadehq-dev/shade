@@ -98,7 +98,10 @@ export interface Interaction {
   targets: string[]
   animation: InteractionAnimation
   scope?: BreakpointScope | undefined
-  /** Default `opacity`: drop movement, keep opacity and colours. `end`: show the end at once. `skip`: play nothing. */
+  /**
+   * Under reduced motion nothing animates over time. Default `opacity`: drop movement, keep opacity and colours, and
+   * go straight to the end state. `end`: the whole end state at once. `skip`: play nothing.
+   */
   reducedMotion?: ReducedMotion | undefined
 }
 

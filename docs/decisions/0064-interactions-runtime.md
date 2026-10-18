@@ -38,8 +38,10 @@ tree id and node id (0062); the same holds here. Every browser SHADE supports ha
    - **`scope`**: the base and the styles' breakpoints it plays at, each meaning the widths where it is the one that
      applies (desktop-first with 991 and 767: the base above 991, the 991 one above 767 up to 991, the 767 one up to
      767);
-   - **`reducedMotion`**: `opacity` (the default: drop translate, scale, rotate and blur, keep opacity and colours),
-     `end` (show the end at once) or `skip` (play nothing). There is no choice that ignores the visitor's setting.
+   - **`reducedMotion`**: under reduced motion nothing animates over time. `opacity` (the default) keeps the opacity
+     and colour changes, drops translate, scale, rotate and blur, and goes straight to the end state; `end` goes
+     straight to the whole end state, movement's included; `skip` plays nothing. There is no choice that ignores the
+     visitor's setting.
 3. **No free text.** Values are typed as the styles' (`LengthValue`, `AngleValue`, `TimeValue`, `NumberValue`,
    `VarValue`), each with the units and ranges its part takes; fractions and counts are plain numbers. There is no
    CSS string anywhere: no free easing, no `cubic-bezier()`, no hex colour (a colour follows the site's modes), no
@@ -62,18 +64,23 @@ tree id and node id (0062); the same holds here. Every browser SHADE supports ha
    - **time**: a timeline runs at most 20 seconds, and **at most five seconds when no visitor starts it** (`load`,
      `inView`, `action`, which an island may run on load: WCAG 2.2.2); a step that repeats takes at least 350 ms each
      time, whatever it animates; there is no endless loop;
-   - **no flashing** (WCAG 2.3.1, `flashes.ts`): no node's opacity, colour or background colour flashes more than
-     three times in any second. A flash is a pair of opposing changes, so the rule the validator enforces is: **no
-     eight changes of one property of one node start within less than a second.** A change is a stretch where the
-     value only rises or only falls (an opacity) or moves from one colour to another; keyframes that keep going one
-     way are one change, a value that turns back starts a new one, and jumps count (two keyframes at one offset, a
-     repeat starting over, the element's own value giving way to the first keyframe at the start). When each change
-     starts is worked out from the step's start, the iteration and direction, the computed offsets (missing ones
-     spread evenly, as CSS does) and the easing curve itself, which may crowd keyframes together and, for the
-     `-back` easings, adds turns of its own. Every step that animates a node adds its changes (even where a later
-     step's animation would cover an earlier one's), changes of different nodes and of different properties are
-     counted apart, and movement isn't counted. An interaction that follows the scroll has no time of its own, so
-     there eight changes at all are too many.
+   - **no flashing** (WCAG 2.3.1, `flashes.ts`): nothing a node shows flashes more than three times in any second. A
+     flash is a pair of opposing changes, so the rule the validator enforces is: **no eight changes of what one node
+     shows start within less than a second.** What a node shows is counted together: its opacity, its colour and
+     background colour, and movement that hides it, which counts as opacity 0 does (`HIDING`: a scale of 0.1 or
+     less, a blur of 8px or 0.5rem or more, a translate on either axis of its own size, the screen's or 1000px or
+     more). Within an interaction a node also shows what its animated ancestors do (a card's fade fades its image),
+     so their changes join its own. A change is a stretch where a value only rises or only falls (an opacity) or
+     moves from one colour to another, or between shown and hidden; keyframes that keep going one way are one change,
+     a value that turns back starts a new one, and jumps count (two keyframes at one offset, a repeat starting over,
+     the element's own value giving way to the first keyframe at the start). Changes of different parts or nodes
+     that start within 8 ms of the first of a group (`FOLD_MS`) are seen as one; two of one part of one node always
+     count as two. When each change starts is worked out from the step's start, the iteration and direction, the
+     computed offsets (missing ones spread evenly, as CSS does) and the easing curve itself, which may crowd
+     keyframes together and, for the `-back` easings, adds turns of its own. Every step that animates a node adds its
+     changes (even where a later step's animation would cover an earlier one's); two interactions are counted apart,
+     each playing from its own trigger; movement that doesn't hide a node isn't counted. An interaction that follows
+     the scroll has no time of its own, so there eight changes at all are too many.
 5. **The page's JSON** (`page.ts`). `pageInteractions(interactions, treeIds, styles)` takes the interactions of the
    trees a page can render, fills in defaults, writes times in milliseconds and scopes as width bands, and gives
    **null for a page without interactions, which then loads no runtime**. **`treeIds` is the static set**: the page's
@@ -101,14 +108,16 @@ tree id and node id (0062); the same holds here. Every browser SHADE supports ha
    - **`inView`** counts an element as seen when `threshold` of it is in view, **or `threshold` of the screen when it
      is taller than the screen**, whose share of it could never reach a high threshold: a tall section is never
      left hidden. The observer reports crossing 0 and the threshold; while an element is partly in view, the scroll
-     (once per frame) looks at it again;
+     (once per frame) looks at it again. An element with no height is wholly in view while its top is on the screen
+     (edges included), as the observer counts it, and not at all otherwise;
    - **`prefers-reduced-motion` is read every time something plays**: a run built before the visitor changed the
-     setting (a second hover, a toggle's second click, an entrance prepared paused, every scroll seek) is built again
-     from where it stood. When reduced motion leaves keyframes out, the others keep their offsets, so what is left
-     changes at the same times;
-   - **runs never pile up**: a play whose targets are the page's (no nearer ones) replaces the run of another
-     element on those elements, and the runs of elements gone from the page are dropped once nothing they animate
-     is left;
+     setting (a second hover, a toggle's second click, an entrance prepared paused, every scroll seek) is built again.
+     When reduced motion leaves keyframes out, the others keep their offsets;
+   - **runs never pile up**: when a run is built on elements another run of the interaction animates (repeated
+     trigger elements whose nearest targets are the page's one title, a play whose targets are the page's), the
+     other gives up those elements only and keeps the rest and its place. Seeking never takes them back, so two
+     scroll-linked cards never rebuild a shared title on every frame; playing a run again (a hover, a click, coming
+     into view) does. The runs of elements gone from the page are dropped once nothing they animate is left;
    - an interaction scoped to some widths plays only there (`matchMedia`), and its animations are cancelled when the
      page leaves them;
    - **clicks**: it listens to `click` only, on elements that are already interactive (`takesClicks`), which browsers
@@ -129,7 +138,12 @@ tree id and node id (0062); the same holds here. Every browser SHADE supports ha
    names only the tree's `action` interactions**, the ones `play()` plays, each held to the five seconds of what
    starts by itself. A hover, click or in-view interaction starts only as its trigger says, so an island's `load`
    can't start twenty seconds of a hover's motion, and a scroll interaction, which can't be played, is never named
-   by an action that would fail each time it runs. **`interactionReferences(site, treeId, tree)`** lists the
+   by an action that would fail each time it runs. For each it gives how long it runs (`{ duration }`), and
+   **`validateTree` holds what one `load` plays to five seconds in all** (`MAX_LOAD_INTERACTION_MS` in
+   `@shadecms/tree`): its `playInteraction` actions run one after the other, so their times add up, and a load
+   chain of sixteen five-second plays is refused. When the `interactions` option says only true or false (no
+   times), a `load` plays one interaction at most; the option still takes a plain boolean, so earlier callers keep
+   working. **`interactionReferences(site, treeId, tree)`** lists the
    interactions that name nodes a saved tree no longer has.
 
 ## Earlier decisions and what changes
@@ -140,7 +154,9 @@ tree id and node id (0062); the same holds here. Every browser SHADE supports ha
 - **0061** (expressions, island actions): `playInteraction` names an `action` interaction of the island's tree
   (and no other kind), and B4's islands runtime calls `play(id, { tree, from })`, whose errors are rejections it
   reports. `load` may run `playInteraction` (`LOAD_ACTIONS`), so an interaction with the `action` trigger is held to
-  the five seconds of what starts by itself. A click trigger is stricter than the tree's `EVENT_TAGS.click`, which
+  the five seconds of what starts by itself, and the plays of one `load` to five seconds in all (`validateTree`, a
+  backwards-compatible change to `@shadecms/tree`: the `interactions` option may give `{ duration }` instead of
+  true). A click trigger is stricter than the tree's `EVENT_TAGS.click`, which
   takes any `input`: here only button-like inputs, whose click the keyboard reaches.
 - **0062** (styles): breakpoints and colour variables come from the styles; variables under `shade-` stay SHADE's.
   An interaction animates the individual `translate`, `scale` and `rotate` properties, `filter`, `opacity`, `color`
@@ -155,7 +171,8 @@ tree id and node id (0062); the same holds here. Every browser SHADE supports ha
 - **0004** (static files): the JSON is written at publish with the page, from the static set of trees the page can
   render; nothing is computed per request or per visitor.
 - **The editor plan** ("Reduced motion drops movement and keeps opacity"): it keeps colours too, since a colour
-  change is not movement, and an interaction may choose `end` or `skip` instead. An `action` trigger is added for
+  change is not movement, goes straight to the end state instead of fading, and an interaction may choose `end` or
+  `skip` instead. An `action` trigger is added for
   interactions only an island plays.
 
 ## Consequences
@@ -197,15 +214,15 @@ validator a crafted object, and anything that changes the page's JSON on the way
 | Running code: generated scripts, `eval`, `new Function`, markup | No code is generated; the runtime reads JSON, imports nothing and has no `eval`, `Function`, `innerHTML` or attribute writes | `runtime.test.ts`: "the runtime file" tests |
 | Making a `div` clickable, or a click effect the keyboard can't reach | Click triggers only on elements that are already interactive, checked against the tree on save and on the element in the page; the runtime only listens to `click`, never adds a `tabindex`, role or key handler | `validate.test.ts`: "refuses a click on what a keyboard cannot click …"; `runtime.test.ts`: "binds clicks only to elements that are already interactive …", "knows what is already interactive"; `e2e/tests/interactions.spec.ts`: "plays a click from the keyboard on a button, and never makes a div clickable" |
 | Motion that harms visitors: ignoring reduced motion, endless loops, long self-starting animation | Reduced motion read on every play, also for animations built before the visitor changed it, with no opt-out; 1–10 iterations; at most five seconds for what no visitor starts, twenty otherwise, checked when saved and again in the page; repeats of at least 350 ms | `validate.test.ts`: "stops what starts by itself within five seconds …", "takes easings …"; `runtime.test.ts`: "honours reduced motion …", "reads reduced motion every time something plays …", "refuses what starts by itself for longer than five seconds …"; `e2e/tests/interactions.spec.ts`: "drops movement under reduced motion …", "reads reduced motion again when the visitor changes it …" |
-| Flashing (WCAG 2.3.1) inside one repeat (eight alternating keyframes in 350 ms, ten times), across a timeline's steps (sixteen back-to-back 50 ms steps), in one quick run, through an easing that crowds keyframes or overshoots, or through the scroll | Flashes counted per change of opacity or a colour, per node, through the computed offsets, the easing curve, iterations, direction and jumps, across every step: no eight changes within a second, none at all past seven for what follows the scroll | `validate.test.ts`: "counts flashes per change of opacity or a colour …", "reads the easings as their curves …" |
-| Getting around the five seconds through `playInteraction` (an island's `load` starting a hover's twenty seconds), or naming an interaction that fails every time | `playInteraction` names only `action` interactions (`interactionLookup`), and `play()` rejects every other kind | `page.test.ts`: "on what playInteraction may name: action interactions only …"; `runtime.test.ts`: "plays by id for playInteraction …"; `e2e/tests/interactions.spec.ts`: "rejects playInteraction of what isn't an action interaction …" |
-| Content left hidden for good: an entrance with a high threshold on an element taller than the screen | Seen at `threshold` of the element or of the screen, whichever is smaller, looked at again on scroll | `runtime.test.ts`: "shows a section taller than the screen …", "looks again on scroll …"; `e2e/tests/interactions.spec.ts`: "shows a section taller than the screen whose threshold is 1" |
+| Flashing (WCAG 2.3.1) inside one repeat (eight alternating keyframes in 350 ms, ten times), across a timeline's steps (sixteen back-to-back 50 ms steps), in one quick run, through an easing that crowds keyframes or overshoots, or through the scroll; split over parts that each stay under the count (six opacity keyframes in a second plus a background step), over a node and its ancestor, or through movement that hides (scale 0 and 1 over eight keyframes in 350 ms, ten times) | What a node shows counted together, per change, with its animated ancestors' changes and hiding movement as opacity 0, changes within 8 ms seen as one, through the computed offsets, the easing curve, iterations, direction and jumps, across every step: no eight changes within a second, none at all past seven for what follows the scroll | `validate.test.ts`: "counts flashes per change of opacity or a colour …", "counts what a node shows together …", "reads the easings as their curves …" |
+| Getting around the five seconds through `playInteraction` (an island's `load` starting a hover's twenty seconds, or chaining sixteen five-second plays), or naming an interaction that fails every time | `playInteraction` names only `action` interactions (`interactionLookup`), and `play()` rejects every other kind; the plays of one `load` add up to five seconds at most, one play when their times aren't known | `page.test.ts`: "on what playInteraction may name: action interactions only …", "on what load may play in all …"; `events.test.ts` (tree): "keeps what load plays to five seconds in all …"; `runtime.test.ts`: "plays by id for playInteraction …"; `e2e/tests/interactions.spec.ts`: "rejects playInteraction of what isn't an action interaction …" |
+| Content left hidden for good: an entrance with a high threshold on an element taller than the screen, or played back as soon as the page scrolls because its trigger has no height | Seen at `threshold` of the element or of the screen, whichever is smaller, looked at again on scroll; an element with no height is in view while its top is on the screen | `runtime.test.ts`: "shows a section taller than the screen …", "looks again on scroll …", "counts a zero-height trigger as in view …"; `e2e/tests/interactions.spec.ts`: "shows a section taller than the screen whose threshold is 1" |
 | Forging the markers from the tree (an editor setting `data-shade-interaction` to borrow another node's interactions) | The tree refuses every `data-shade-*` attribute, so only renderers write it | `page.test.ts`: "on the attribute only renderers write …" |
 | Borrowing another page's interactions by reusing its node ids (a copied or imported page, a node given another page's id) | Interactions are keyed by tree id and marked `<tree id>:<node id>`; saving a tree removes or refuses what names its removed nodes (`interactionReferences`, step 7) | `page.test.ts`: "list what a saved tree no longer has …", "on what playInteraction may name …" (another tree's interaction is not this tree's) |
 | Prototype pollution or lookups that find the prototype (`__proto__`, `constructor` as a tree or interaction id) | `__proto__` refused on the raw input and the copy; names never `Object.prototype`'s members; records read by own key | `validate.test.ts`: "refuses what is not plain JSON … or holds __proto__ …", "refuses ids that are not names …" |
 | Showing the checks one value and the page another (a getter or Proxy) | One JSON copy, read once, is checked and given back; what isn't JSON is refused | `validate.test.ts`: "checks a plain copy …", "refuses what is not plain JSON …" |
-| Denial of service: huge or deep input, thousands of animations, scroll handlers on every pixel | Size and depth checked iteratively before parsing; counts limited when saved and when read in the page (512 interactions, 16 targets, 16 steps, 8 keyframes); scroll work once per animation frame; one observer per interaction | `validate.test.ts`: "refuses what is not plain JSON, too large, too deep …", "lists at most MAX_ISSUES issues …"; `runtime.test.ts`: "refuses numbers that are not finite …" (513 interactions), "follows the page's scroll … once per frame" |
-| Leaving listeners, observers or animations behind (a page swapped by client-side navigation, a start that fails part way, plays from many elements) | `stop()` removes every listener, observer, media listener and frame and cancels every animation; a failed start undoes what it bound and gives an inert runtime; an animation the browser refuses is reported, not thrown from a listener; runs on the same elements replace each other, and those of elements gone from the page are dropped | `runtime.test.ts`: "cleans up on stop …", "removes what it bound when starting fails part way …", "reports an animation the browser refuses …", "never piles animations up …"; `e2e/tests/interactions.spec.ts`: "stops …" |
+| Denial of service: huge or deep input, thousands of animations, scroll handlers on every pixel, runs of repeated trigger elements rebuilding a shared target on every scroll frame | Size and depth checked iteratively before parsing; counts limited when saved and when read in the page (512 interactions, 16 targets, 16 steps, 8 keyframes); scroll work once per animation frame; one observer per interaction; a run gives up only the elements another takes, and seeking never takes them back | `validate.test.ts`: "refuses what is not plain JSON, too large, too deep …", "lists at most MAX_ISSUES issues …"; `runtime.test.ts`: "refuses numbers that are not finite …" (513 interactions), "follows the page's scroll … once per frame", "keeps one run on targets that repeated trigger elements share …", "lets runs that share only some targets keep the rest …", "keeps one run on targets that repeated inView elements share …" |
+| Leaving listeners, observers or animations behind (a page swapped by client-side navigation, a start that fails part way, plays from many elements) | `stop()` removes every listener, observer, media listener and frame and cancels every animation; a failed start undoes what it bound and gives an inert runtime; an animation the browser refuses is reported, not thrown from a listener; a run built on elements another animates takes them from it, and the runs of elements gone from the page are dropped | `runtime.test.ts`: "cleans up on stop …", "removes what it bound when starting fails part way …", "reports an animation the browser refuses …", "never piles animations up …"; `e2e/tests/interactions.spec.ts`: "stops …" |
 | A stale or edited JSON in the page (keyframe offsets out of order, which make `animate()` throw, or longer self-starting motion) | The runtime checks it again and starts nothing, reporting it, when it isn't what `page.ts` writes: offsets in order, five seconds for what starts by itself | `runtime.test.ts`: "does nothing outside a browser, and nothing but report JSON it cannot read", "refuses keyframe offsets that go back …"; `e2e/tests/interactions.spec.ts`: "refuses keyframe offsets out of order before binding anything …" |
 | A cached page that differs per visitor (an interaction JSON from one visitor's Ifs) | `pageInteractions` takes the static set of trees a page can render, worked out at publish | B4's conformance suite (the renderers); this package documents the contract on `pageInteractions` |
 
@@ -215,22 +232,26 @@ sight: an interaction can fade a node to nothing as styles can hide it, and both
 technology; B6 may warn about it. This step adds no HTML embed and no sanitiser, and the runtime writes no markup,
 so there is no embed to sanitise here.
 
-## Open questions (for Dimitri, before this moves from Proposed to Accepted)
-These depart from the plan's wording; each was settled the safer way for now.
-1. **The `action` trigger**, which the plan doesn't name: interactions only an island plays, and the only ones
-   `playInteraction` may name. The alternative (any interaction within five seconds) was not taken: one interaction,
-   one way to start.
-2. **Reduced motion keeps colours** as well as opacity (the plan says opacity), and an interaction may choose `end`
-   or `skip` instead of the default.
-3. **The strict five seconds for `inView`**: an entrance no visitor started counts as self-starting, as `load` does,
-   though a visitor's scroll brought it into view.
-4. **The click whitelist** (button, summary, link with an address, button-like input) is stricter than the tree's
-   `EVENT_TAGS.click`, which takes any `input`.
-5. **The flashing rule** above (eight changes per node and property within a second, colour and opacity counted
-   apart, movement not counted) is a reading of WCAG 2.3.1 the validator can enforce; it refuses some sequences that
-   would pass WCAG's luminance and area thresholds, which the validator can't know.
-6. **The SHADE workspace checks** (its typecheck and tests, and the site's `test:e2e`), which CLAUDE.md asks for when
-   `e2e/` changes, run before this is merged.
+## Settled questions
+These depart from the plan's wording. The integrator settled each on the safe side (October 2026); they stand unless
+Dimitri decides otherwise before this moves from Proposed to Accepted.
+1. **The `action` trigger stays**, though the plan doesn't name it: interactions only an island plays, and the only
+   ones `playInteraction` may name. The alternative (any interaction within five seconds) was not taken: one
+   interaction, one way to start.
+2. **Reduced motion keeps colour and opacity changes, drops movement, and goes straight to the end state** (the plan
+   says opacity): nothing animates over time under reduced motion. An interaction may choose `end` (the whole end
+   state at once) or `skip` instead of the default.
+3. **`inView` keeps the strict five seconds**: an entrance no visitor started counts as self-starting, as `load`
+   does, though a visitor's scroll brought it into view.
+4. **Clicks only on elements that are already interactive** (button, summary, link with an address, button-like
+   input), stricter than the tree's `EVENT_TAGS.click`, which takes any `input`.
+5. **The flashing rule** of point 4: no more than three flashes in any one-second period (WCAG 2.3.1), read as no
+   eight changes of what one node shows within a second, its opacity, colours and hiding movement counted together
+   with its animated ancestors', changes within 8 ms folded into one. It refuses some sequences that would pass
+   WCAG's luminance and area thresholds, which the validator can't know.
+
+Still open: **the SHADE workspace checks** (its typecheck and tests, and the site's `test:e2e`), which CLAUDE.md asks
+for when `e2e/` changes, run before this is merged.
 
 ## Revisit when
 - A part is needed that keyframes don't take (a clip path, a width): add it with its typed value and range here and
