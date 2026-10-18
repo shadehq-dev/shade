@@ -112,10 +112,13 @@ export function buildOpenApi(described: readonly DescribedRoute[], plugins: read
 }
 
 let cached: DescribedRoute[] | null = null
+/** The last document, and what it was built for: the plugins loaded and which of them are described (on, not uploaded). */
+let lastDocument: { plugins: readonly ShadePlugin[], described: string, document: JsonSchema } | null = null
 
 /**
  * The whole v1 document, whichever role this process serves: the route files are run once against a scratch app to
- * collect their descriptions; the plugins' routes are added on every call, so switching one on or off shows.
+ * collect their descriptions. The plugins' routes are added to it, and the result is kept until the plugins or the
+ * ones that are on change, so switching a plugin on or off shows and every other call is cheap.
  */
 export function apiDocument(config: Config, plugins: readonly ShadePlugin[] = []): JsonSchema {
   if (!cached) {
@@ -126,5 +129,9 @@ export function apiDocument(config: Config, plugins: readonly ShadePlugin[] = []
     dataRoutes(scratch, config, described)
     cached = described
   }
-  return buildOpenApi([...cached, ...pluginRoutesDescribed(plugins)], plugins)
+  const described = plugins.filter(plugin => !plugin.sandbox && isPluginOn(plugin.name)).map(plugin => `${plugin.name}@${plugin.version}`).join(',')
+  if (lastDocument?.plugins !== plugins || lastDocument.described !== described) {
+    lastDocument = { plugins, described, document: buildOpenApi([...cached, ...pluginRoutesDescribed(plugins)], plugins) }
+  }
+  return lastDocument.document
 }

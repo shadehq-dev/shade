@@ -1,5 +1,5 @@
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadecms/shade/db/testing'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from '../bootstrap/app'
 import { createRuntime } from '../bootstrap/runtime'
 import { loadConfig } from '../config'
@@ -55,6 +55,19 @@ describe.skipIf(!TEST_DATABASE_URL)('the versioned API and its OpenAPI document 
     // Only v1 is described, not the unversioned aliases nor the plugins' catch-all (their routes are, one by one).
     expect(Object.keys(doc.paths).every(path => path.startsWith('/api/v1/'))).toBe(true)
     expect(Object.keys(doc.paths).some(path => path.startsWith('/api/v1/visitor/{name}'))).toBe(false)
+  })
+
+  it('still describes core\'s routes when the plugins could not be loaded', async () => {
+    const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32) }))
+    Object.assign(runtime, { db: test.db, plugins: async () => Promise.reject(new Error('A plugin failed to load')) })
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const response = await createApp(runtime).request('/api/v1/openapi.json')
+      expect(response.status).toBe(200)
+      expect((await response.json() as Document).paths['/api/v1/content/site']?.get).toBeDefined()
+    } finally {
+      errors.mockRestore()
+    }
   })
 
   it('answers on /api/v1 and on the old paths', async () => {

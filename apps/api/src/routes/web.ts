@@ -16,9 +16,18 @@ export function webRoutes(app: Hono<AppEnv>, config: Config): void {
   app.get('/health', c => c.json({ ok: true, role: config.SHADE_API_ROLE }))
   /**
    * What the public and visitor routes take, the plugins' included, for clients in any framework. Public, like the
-   * routes it describes.
+   * routes it describes. Kept until a plugin is switched (apiDocument); when the plugins could not be loaded, core's
+   * own routes are still described (the plugins' routes answer the error themselves).
    */
-  app.get('/api/v1/openapi.json', async c => c.json(apiDocument(config, (await c.var.runtime.plugins()).plugins)))
+  let reported = false
+  app.get('/api/v1/openapi.json', async (c) => {
+    const plugins = await c.var.runtime.plugins().then(loaded => loaded.plugins, (error: unknown) => {
+      if (!reported) console.error('[openapi] the plugins could not be loaded; describing only core\'s routes', error)
+      reported = true
+      return []
+    })
+    return c.json(apiDocument(config, plugins))
+  })
 
   if (!config.serveAdmin) return
   if (config.STORAGE_DRIVER === 'local') {
