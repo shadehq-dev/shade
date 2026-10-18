@@ -44,6 +44,21 @@ describe('what the log keeps (decision 0054)', () => {
     expect(out).toContain('Bearer [token]')
   })
 
+  it('takes out credentials in URLs, basic credentials and payment providers\' keys', () => {
+    const url = scrub('connect ECONNREFUSED postgres://shade:geheim-wachtwoord@db.internal:5432/shade and https://ann@example.org/feed', 1000)
+    expect(url).toBe('connect ECONNREFUSED postgres://[credentials]@db.internal:5432/shade and https://[credentials]@example.org/feed')
+    expect(url).not.toMatch(/geheim|shade:|ann@/)
+    expect(scrub('Authorization: Basic dXNlcjpwYXNzd29yZA== refused', 100)).toBe('Authorization: Basic [token] refused')
+    expect(scrub('basic YWRtaW46c2VjcmV0', 100)).toBe('basic [token]')
+    // A plain word after "Basic" stays.
+    expect(scrub('Basic configuration failed', 100)).toBe('Basic configuration failed')
+    const keys = 'Mollie live_dHar4XY7LxsDOtmnkVtjNVWXLSlXsM test_8xNg3kVtjNVWXLSlXsMdH and Stripe sk_live_51HxAbCdEfGhIjKlMnOp sk_test_4eC39HqLyjWDarjtT1zdp7dc pk_test_TYooMQauvdEDq54NiTphI7jx'
+    const out = scrub(keys, 1000)
+    expect(out).toBe('Mollie [token] [token] and Stripe [token] [token] [token]')
+    // Words that merely start like a key stay: a test's name, a short id.
+    expect(scrub('test_fixtures live_id', 100)).toBe('test_fixtures live_id')
+  })
+
   it('keeps a stack frame\'s line, a path without its query string and hash, and cuts long texts', () => {
     expect(scrub('    at f (https://example.org/app.js?v=3:10:2)', 100)).toBe('    at f (https://example.org/app.js:10:2)')
     expect(cleanPath('/winkel/bestelling?email=ann@example.org#betaling')).toBe('/winkel/bestelling')
