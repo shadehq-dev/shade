@@ -2,12 +2,16 @@ import { experimental_AstroContainer as AstroContainer } from 'astro/container'
 import { describe, expect, it, vi } from 'vitest'
 import { headData, resolvePage, serverIslandPayload, type ResolvedNode } from '@shadecms/render'
 import { FIXTURES, normalizeHtml } from '@shadecms/render/conformance'
+import { applyCacheHeaders } from './cache'
+import PersonalPage from './PersonalPage.test-fixture.astro'
 import ShadeHead from './ShadeHead.astro'
 import ShadeServerIsland from './ShadeServerIsland.astro'
 import ShadeTree from './ShadeTree.astro'
 import { visitorProjection } from './visitor'
 
 const container = await AstroContainer.create()
+// Streaming, as Astro renders a server page: the headers go out before the page's components run.
+const streaming = await AstroContainer.create({ streaming: true })
 
 describe('ShadeTree for Astro: the conformance suite (decision 0063)', () => {
   for (const fixture of FIXTURES) {
@@ -52,13 +56,39 @@ describe('ShadeTree for Astro: what it is given', () => {
     expect(normalizeHtml(await container.renderToString(ShadeTree, { props: { result: { nodes } } }))).toBe('<p title="ok"></p>')
   })
 
-  it('sends a page that is the visitor\'s own with no-store', async () => {
+  it('sends a page that is the visitor\'s own with no-store when it is the page itself (its fallback)', async () => {
     const island = { id: 'si', type: 'island', render: 'server', children: [] }
     const fixture = FIXTURES.find(entry => entry.name === 'islands')!
     const personal = await container.renderToResponse(ShadeTree, { props: { result: resolvePage({ ...fixture.input, tree: { version: 2, nodes: [island] }, visitor: { name: 'Ada' } }) } })
     expect(personal.headers.get('cache-control')).toBe('private, no-store')
     const shared = await container.renderToResponse(ShadeTree, { props: { result: resolvePage({ ...fixture.input, tree: { version: 2, nodes: [island] }, visitor: null }) } })
     expect(shared.headers.get('cache-control')).toBeNull()
+  })
+})
+
+describe('applyCacheHeaders', () => {
+  const island = { id: 'si', type: 'island', render: 'server', children: [] }
+  const fixture = FIXTURES.find(entry => entry.name === 'islands')!
+  const input = (visitor: Record<string, string> | null) => ({ ...fixture.input, tree: { version: 2, nodes: [island] }, visitor })
+
+  it('sends a page that is the visitor\'s own with no-store from the page\'s frontmatter, where ShadeTree nested in it can\'t', async () => {
+    const personal = await streaming.renderToResponse(PersonalPage, { props: { input: input({ name: 'Ada' }), apply: true } })
+    expect(personal.headers.get('cache-control')).toBe('private, no-store')
+    expect(await personal.text()).toContain('<main>')
+    // ShadeTree's own header, nested in the page, is set while the page streams: too late, so it is lost.
+    const nested = await streaming.renderToResponse(PersonalPage, { props: { input: input({ name: 'Ada' }), apply: false } })
+    expect(nested.headers.get('cache-control')).toBeNull()
+    const shared = await streaming.renderToResponse(PersonalPage, { props: { input: input(null), apply: true } })
+    expect(shared.headers.get('cache-control')).toBeNull()
+  })
+
+  it('sets the headers cacheHeaders gives, on the response Astro sends', () => {
+    const headers = new Headers()
+    applyCacheHeaders({ response: { headers } }, { personal: true })
+    expect(headers.get('cache-control')).toBe('private, no-store')
+    const none = new Headers()
+    applyCacheHeaders({ response: { headers: none } }, { personal: false })
+    expect([...none.keys()]).toEqual([])
   })
 })
 
@@ -73,6 +103,15 @@ describe('ShadeHead', () => {
     const html = await container.renderToString(ShadeHead, { props: { head } })
     expect(html).toContain(`<script type="application/ld+json">${head.jsonLd![0]}</script>`)
     expect(html.match(/<script/g)).toHaveLength(1)
+  })
+
+  it('leaves out a structured data text that could end its script, whoever made it', async () => {
+    const safe = headData({ title: 'x', structuredData: [{ '@type': 'Thing', 'name': 'Voorbeeld' }] }).jsonLd![0]!
+    const head = { ...headData({ title: 'x' }), jsonLd: ['{"name":"</script><script>alert(1)</script>"}', '{"a":"&lt;"}', '{"a":">"}', safe] }
+    const html = await container.renderToString(ShadeHead, { props: { head } })
+    expect(html.match(/<script/g)).toHaveLength(1)
+    expect(html).toContain(`<script type="application/ld+json">${safe}</script>`)
+    expect(html).not.toContain('alert')
   })
 })
 

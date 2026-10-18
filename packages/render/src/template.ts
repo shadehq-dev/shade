@@ -1,6 +1,6 @@
 import { evaluate, ExpressionError, isRecord, type PlainValue, type Runtime } from '@shadecms/expressions/evaluation'
 import { attributeValue, type LinkResolver, type MediaResolver } from './attributes'
-import { limitError, RENDER_LIMITS } from './limits'
+import { limitError, RENDER_LIMITS, type RenderBudget } from './limits'
 import { HANDLER_ATTRIBUTE, type LiveValue, type ResolvedNode, type TemplateEvent, type TemplateNode } from './resolved'
 import { isRichText, richTextNodes } from './richtext'
 
@@ -43,6 +43,11 @@ export interface EvaluateOptions {
   /** Collects the handlers of elements with events (client islands); without it, events are left out. */
   handlers?: Handler[]
   onIssue?: (issue: TemplateIssue) => void
+  /**
+   * The budget to spend, shared with others (a page's islands' first views spend what the page left); spent in place.
+   * Default: a full render's (`RENDER_LIMITS`).
+   */
+  budget?: RenderBudget
 }
 
 /** `with` merged into the scope: the names known on the server win, and `props` merge field by field. */
@@ -61,19 +66,19 @@ export function evaluateLive(value: LiveValue, scope: LiveScope, runtime: Runtim
 /**
  * The resolved nodes of `template` for the values in `scope`. Iterative over the template's lists, bounded by the
  * render limits: a live loop gives at most `RENDER_LIMITS.items` items, and the whole at most `RENDER_LIMITS.nodes`
- * nodes and `RENDER_LIMITS.text` characters of texts and attribute values (past them, `limitError` is thrown and the
- * caller shows nothing).
+ * nodes and `RENDER_LIMITS.text` characters of texts and attribute values, or what is left of `options.budget` (past
+ * them, `limitError` is thrown and the caller shows nothing).
  */
 export function evaluateTemplate(template: readonly TemplateNode[], scope: LiveScope, options: EvaluateOptions): ResolvedNode[] {
   const context = { runtime: options.runtime, locale: options.locale, defaultLocale: options.defaultLocale, media: options.media, links: options.links }
-  let budget = RENDER_LIMITS.nodes
-  let textBudget = RENDER_LIMITS.text
+  const budget: RenderBudget = options.budget ?? { nodes: RENDER_LIMITS.nodes, text: RENDER_LIMITS.text }
+  const whose = options.budget ? 'The page with its islands\' first views gives' : 'A template gives'
   const spend = () => {
-    if (--budget < 0) throw limitError(`A template gives more than ${RENDER_LIMITS.nodes} nodes`)
+    if (--budget.nodes < 0) throw limitError(`${whose} more than ${RENDER_LIMITS.nodes} nodes`)
   }
   const spendText = (text: string) => {
-    textBudget -= text.length
-    if (textBudget < 0) throw limitError(`A template gives more than ${RENDER_LIMITS.text} characters of text`)
+    budget.text -= text.length
+    if (budget.text < 0) throw limitError(`${whose} more than ${RENDER_LIMITS.text} characters of text`)
   }
   const fail = (error: unknown, place: string) => {
     if (!(error instanceof ExpressionError)) throw error

@@ -31,3 +31,10 @@ export function writableAttributes(attributes: AttributeValues): AttributeValues
   }
   return out
 }
+
+/**
+ * Whether a structured data text may be written as a script's text as it is (`headData`'s `jsonLd`): a string with
+ * no `<`, `>` or `&` in it, as `scriptJson` gives, so nothing in it can end the script or start a comment. Every
+ * JSON-LD writer checks it and leaves out an entry that fails (a cache, a framework's page data, a bug).
+ */
+export const isScriptJson = (json: unknown): json is string => typeof json === 'string' && !/[<>&]/.test(json)

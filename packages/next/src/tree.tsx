@@ -1,5 +1,6 @@
 import { createElement, Fragment, type ReactNode } from 'react'
 import type { HeadData, RenderResult } from '@shadecms/render'
+import { isScriptJson } from '@shadecms/render/island'
 import { ShadeClientIsland, ShadeWidgets } from './island'
 import { renderNodes } from './nodes'
 
@@ -16,10 +17,11 @@ export function ShadeTree({ result }: { result: Pick<RenderResult, 'nodes'> }): 
 /**
  * A page's structured data (`headData`'s `jsonLd`) as `<script type="application/ld+json">`, which Next's `Metadata`
  * has no field for: put it in the page. Each is `scriptJson`'s output (no `<`, `>` or `&` in it, so nothing can end
- * the script), which is why this is the one place a script's text is written as it is.
+ * the script), which is why this is the one place a script's text is written as it is; one that isn't
+ * (`isScriptJson`) is left out.
  */
 export function ShadeJsonLd({ head }: { head: Pick<HeadData, 'jsonLd'> }): ReactNode {
-  return createElement(Fragment, null, ...(head.jsonLd ?? []).map((json, index) => createElement('script', { key: index, type: 'application/ld+json', dangerouslySetInnerHTML: { __html: json } })))
+  return createElement(Fragment, null, ...(head.jsonLd ?? []).filter(isScriptJson).map((json, index) => createElement('script', { key: index, type: 'application/ld+json', dangerouslySetInnerHTML: { __html: json } })))
 }
 
 /**

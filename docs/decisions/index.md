@@ -188,6 +188,6 @@ platform plan step 8; each record is written with its step. Decisions 0063–006
 | [0054](0054-error-log-and-security-alerts.md) | An error log and security alerts in core | Accepted, amended by [0055](0055-plugins-act-as-themselves.md) |
 | [0055](0055-plugins-act-as-themselves.md) | Plugins act as themselves, with permissions they declare | Accepted |
 | [0060](0060-typed-node-tree.md) | Pages are a typed node tree | Accepted, amended by [0061](0061-expressions-typed-tree.md), [0062](0062-styles-and-the-css-compiler.md) |
-| [0061](0061-expressions-typed-tree.md) | Expressions are a typed tree, never code | Accepted |
+| [0061](0061-expressions-typed-tree.md) | Expressions are a typed tree, never code | Accepted, amended by [0063](0063-rendering-core.md) |
 | [0062](0062-styles-and-the-css-compiler.md) | Styles are classes, variables and breakpoints, compiled once | Accepted |
 | [0063](0063-rendering-core.md) | One rendering core; the packages own routing, SEO, images and accessible widgets | Proposed |

@@ -29,6 +29,16 @@ export interface RichTextOptions {
   spend: (text?: string) => void
 }
 
+/** The headings rich text gives, by level: the only tags a heading's level can name. */
+const HEADINGS = { 2: 'h2', 3: 'h3', 4: 'h4' } as const
+
+/** A heading's level, rounded and held to 2 to 4 (2 for anything that isn't a number). */
+function headingLevel(level: unknown): 2 | 3 | 4 {
+  const number = Math.round(Number(level))
+  if (!Number.isFinite(number)) return 2
+  return number <= 2 ? 2 : number >= 4 ? 4 : 3
+}
+
 /** How deep a document is read; deeper content keeps its text. */
 const MAX_DEPTH = 32
 
@@ -134,8 +144,7 @@ export function richTextNodes(document: unknown, options: RichTextOptions): Reso
       case 'paragraph': return [element('p', {}, inline(inner, depth + 1))]
       case 'heading': {
         if (!options.headings) return [element('p', {}, inline(inner, depth + 1))]
-        const level = Math.min(4, Math.max(2, Number(isRecord(node.attrs) ? node.attrs.level : 2) || 2))
-        return [element(`h${level}`, {}, inline(inner, depth + 1))]
+        return [element(HEADINGS[headingLevel(isRecord(node.attrs) ? node.attrs.level : undefined)], {}, inline(inner, depth + 1))]
       }
       case 'bulletList':
       case 'orderedList':

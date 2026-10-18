@@ -65,6 +65,12 @@ describe('shadeMetadata, ShadeJsonLd and shadeNoStore', () => {
     expect(html.match(/<\/script>/g)).toHaveLength(1)
   })
 
+  it('leaves out a structured data text that could end its script, whoever made it', () => {
+    const safe = headData({ title: 'x', structuredData: [{ '@type': 'Thing', 'name': 'Voorbeeld' }] }).jsonLd![0]!
+    const html = renderToStaticMarkup(<ShadeJsonLd head={{ jsonLd: ['{"name":"</script><script>alert(1)</script>"}', '{"a":"&lt;"}', '{"a":">"}', safe] }} />)
+    expect(html).toBe(`<script type="application/ld+json">${safe}</script>`)
+  })
+
   it('makes a page that is the visitor\'s own dynamic, so Next sends it with no-store', async () => {
     const { connection } = await import('next/server')
     await shadeNoStore({ personal: false })

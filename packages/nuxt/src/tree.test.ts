@@ -97,4 +97,11 @@ describe('shadeHead', () => {
     expect(shadeHead(head).script).toEqual([{ type: 'application/ld+json', innerHTML: head.jsonLd![0] }])
     expect(head.jsonLd![0]).not.toContain('<')
   })
+
+  it('leaves out a structured data text that could end its script, whoever made it', () => {
+    const safe = headData({ title: 'x', structuredData: [{ '@type': 'Thing', 'name': 'Voorbeeld' }] }).jsonLd![0]!
+    const head = headData({ title: 'x' })
+    expect(shadeHead({ ...head, jsonLd: ['{"name":"</script><script>alert(1)</script>"}', '{"a":"&lt;"}', '{"a":">"}', safe] }).script).toEqual([{ type: 'application/ld+json', innerHTML: safe }])
+    expect(shadeHead({ ...head, jsonLd: ['</script>'] })).not.toHaveProperty('script')
+  })
 })

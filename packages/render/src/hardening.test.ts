@@ -120,6 +120,49 @@ describe('the text limit counts attribute values and island data too', () => {
   })
 })
 
+describe('the client islands\' first views share the page\'s budget', () => {
+  // Five islands in a loop, each with a first view well within a render's limits alone, but past them together.
+  const items = Array.from({ length: 5 }, (_, index) => ({ id: String(index) }))
+  const xs = Array.from({ length: RENDER_LIMITS.items }, (_, index) => index)
+  const islands = (children: TreeNode[]) => [{
+    id: 'e',
+    type: 'each',
+    source: bound('entry.items'),
+    item: 'item',
+    key: ex('item.id'),
+    children: [{
+      id: 'ci',
+      type: 'island',
+      render: 'client',
+      state: { xs: { type: 'list', items: 'number', initial: bound('entry.xs') }, s: { type: 'text', initial: bound('entry.s') } },
+      children: [{ id: 'l', type: 'each', source: bound('state.xs'), item: 'n', key: ex('n'), children }]
+    }]
+  } as TreeNode]
+  const nested = () => [el('p', 'p', {}, [el('a', 'span', {}, [el('b', 'span', {}, [el('c', 'span', {}, [])])])])]
+
+  it('refuses a page whose islands\' live text expands past the text limit together', () => {
+    // Each first view: a thousand copies of a 1,000-character state, 1 MB; five of them are past the 2 MB limit.
+    const result = render(islands([text('t', bound('state.s'))]), { entry: { items, xs, s: 'x'.repeat(1000) } })
+    expect(result.issues.map(issue => issue.code)).toEqual(['too-large'])
+    expect(result.nodes).toEqual([])
+    expect(result.islands).toEqual([])
+    // One island alone is within it.
+    const one = render(islands([text('t', bound('state.s'))]), { entry: { items: items.slice(0, 1), xs, s: 'x'.repeat(1000) } })
+    expect(one.issues).toEqual([])
+    expect(one.islands).toHaveLength(1)
+  })
+
+  it('refuses a page whose islands\' first views give more nodes than the limit together', () => {
+    // Each first view: 5,000 nodes; five of them are past a page's 20,000.
+    const result = render(islands(nested()), { entry: { items, xs, s: '' } })
+    expect(result.issues.map(issue => issue.code)).toEqual(['too-large'])
+    expect(result.islands).toEqual([])
+    const three = render(islands(nested()), { entry: { items: items.slice(0, 3), xs, s: '' } })
+    expect(three.issues).toEqual([])
+    expect(three.islands).toHaveLength(3)
+  })
+})
+
 describe('a client island\'s first view on the server', () => {
   afterEach(() => {
     vi.restoreAllMocks()
@@ -176,6 +219,19 @@ describe('rich text, links and images where they stand', () => {
       .toBe('<a href="/x"><p>in</p></a>')
     // In an option: its text.
     expect(html([el('s', 'select', {}, [el('o', 'option', {}, [text('t', bound('entry.body'))])])], { entry: { body: doc } })).toContain('<option>Title')
+  })
+
+  it('gives a heading of level 2, 3 or 4 only: rounded, held to them, 2 for what is no number', () => {
+    const heading = (level: unknown) => html([el('d', 'div', {}, [text('t', bound('entry.body'))])], {
+      entry: { body: { type: 'doc', content: [{ type: 'heading', attrs: { level } as never, content: [{ type: 'text', text: 'T' }] }] } }
+    })
+    expect(heading(2.5)).toBe('<div><h3>T</h3></div>')
+    expect(heading(3.4)).toBe('<div><h3>T</h3></div>')
+    expect(heading('3')).toBe('<div><h3>T</h3></div>')
+    expect(heading(7)).toBe('<div><h4>T</h4></div>')
+    expect(heading(1)).toBe('<div><h2>T</h2></div>')
+    expect(heading(Number.NaN)).toBe('<div><h2>T</h2></div>')
+    expect(heading('2"><script>')).toBe('<div><h2>T</h2></div>')
   })
 
   it('takes a component\'s rich text property, per language, and marks its elements in edit mode', () => {

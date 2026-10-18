@@ -1,7 +1,7 @@
 import { createRuntime, ExpressionError, LINK_SCHEMES, type PlainValue, type Runtime } from '@shadecms/expressions/evaluation'
 import type { EventName, RouteMethod } from '@shadecms/tree'
 import { addressOf } from './attributes'
-import { RENDER_LIMITS } from './limits'
+import { RENDER_LIMITS, RenderLimitError, type RenderBudget } from './limits'
 import { HANDLER_ATTRIBUTE, type ClientIslandData, type ResolvedNode, type StateType, type TemplateAction, type TemplateEvent, type TemplateValue } from './resolved'
 import { evaluateLive, evaluateTemplate, type Handler, type LiveScope, type TemplateIssue } from './template'
 
@@ -26,6 +26,11 @@ export interface IslandOptions {
   navigate?: (url: string) => void
   /** A failed action or expression. Default: `reportIslandError`. */
   onError?: (error: IslandError) => void
+  /**
+   * A budget the view shares with others, spent in place (`resolvePage` gives its islands' first views what the page
+   * left). Past it, `view` throws the `RenderLimitError` instead of showing nothing. Default: a full render's per view.
+   */
+  budget?: RenderBudget
 }
 
 /** What failed in an island, without the data's values. */
@@ -107,8 +112,9 @@ export function createIsland(data: ClientIslandData, options: IslandOptions = {}
     const handlers: Handler[] = []
     let nodes: readonly ResolvedNode[]
     try {
-      nodes = evaluateTemplate(data.template, { state }, { runtime, locale: data.locale, handlers, onIssue: report })
+      nodes = evaluateTemplate(data.template, { state }, { runtime, locale: data.locale, handlers, onIssue: report, ...(options.budget ? { budget: options.budget } : {}) })
     } catch (error) {
+      if (options.budget && error instanceof RenderLimitError) throw error
       report({ island: data.key, place: 'view', code: error instanceof Error ? error.name : 'error' })
       nodes = []
     }

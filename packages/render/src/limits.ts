@@ -7,6 +7,8 @@
  * - `items`: the most items one loop renders (a data source gives at most 100, decision 0013);
  * - `nodes`: the most nodes one render resolves, over the whole page (or one island);
  * - `text`: the most characters of text one render gives.
+ * A page's client islands' first views (what the server renders of them) are part of the page: they share one budget,
+ * what the page left of its own (`RenderBudget`), so many islands can't each give a full render's worth.
  */
 export const RENDER_LIMITS = {
   instances: 16,
@@ -14,6 +16,12 @@ export const RENDER_LIMITS = {
   nodes: 20_000,
   text: 2_000_000
 } as const
+
+/** What is left of a render's nodes and text, spent by everything that shares it. */
+export interface RenderBudget {
+  nodes: number
+  text: number
+}
 
 /** Thrown when a render passes a limit; the rendering core catches it and renders nothing for what it stopped. */
 export class RenderLimitError extends Error {

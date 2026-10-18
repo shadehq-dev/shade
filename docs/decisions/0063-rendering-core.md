@@ -47,7 +47,8 @@ assemble themselves (Figma Sites). Four renderers written apart would drift on a
      source holds, so a value that doesn't fit is reported and the property's empty value used.
    - **Text** is chosen in the page's language, the default language's where it is missing (0015), and stays text:
      every renderer escapes it, and `toHtml` (the core's own writer) does too. A text node bound to **rich text**
-     renders the document from its schema's nodes and marks only (`richtext.ts`: paragraphs, headings 2 to 4, lists,
+     renders the document from its schema's nodes and marks only (`richtext.ts`: paragraphs, headings 2 to 4 (a level is
+     rounded and held to `h2`, `h3` or `h4`, `h2` for anything that is no number), lists,
      quotes, line breaks; bold, italic, underline, code, links through the links' allow-list), as much of it as may
      stand there: blocks where blocks may, texts and marks joined by line breaks in a paragraph, its text in an option.
    - **Links and images in their places**: a link value (a link property, a link field) or a media library image
@@ -72,8 +73,10 @@ assemble themselves (Figma Sites). Four renderers written apart would drift on a
      cloned carries none. Astro's `server:defer` encrypts it as the island's props; the other frameworks render
      islands at once;
    - a page with a server island rendered for a signed-in visitor is **that visitor's** (`result.personal`), and is
-     sent with `Cache-Control: private, no-store` (`cacheHeaders(result)`): Astro's `ShadeTree` sets it, Nuxt's sets it
-     on the request it renders, Next's `shadeNoStore(result)` makes the route dynamic (Next then sends `no-store`
+     sent with `Cache-Control: private, no-store` (`cacheHeaders(result)`): in Astro the page's frontmatter, where `resolvePage`
+     runs, calls `applyCacheHeaders(Astro, result)` (`ShadeTree` sets it too, but only as a fallback: inside a layout
+     or component that awaits first it runs after the headers went out, under streaming), Nuxt's sets it on the
+     request it renders, Next's `shadeNoStore(result)` makes the route dynamic (Next then sends `no-store`
      itself), and a SvelteKit `load` passes `cacheHeaders(result)` to `setHeaders`;
    - a **client island** becomes `ClientIslandData`: its state's first values and types, and a **template**: the
      island's content with everything decided on the server except what depends on its state, an event or a live
@@ -120,7 +123,9 @@ assemble themselves (Figma Sites). Four renderers written apart would drift on a
    through others) is refused at once; a loop renders at most 1,000 items; a render resolves at most 20,000 nodes and
    2,000,000 characters of text, which counts attribute values (bound or from the media library), an embed's
    attributes, widget labels and what client islands carry to the browser (first state, the fields their live
-   expressions read) as well as texts; an island's template in the browser is held to the same. Past a limit the part
+   expressions read) as well as texts; an island's template in the browser is held to the same. The client islands'
+   first views (what the server renders of them) are part of the page: all of them share one budget, what the page
+   left of its own nodes and text, so many islands can't each give a full render's worth. Past a limit the part
    (a loop, an instance) or the render gives nothing and an issue, never part of what it should have been: past the
    nodes or text limit that is the whole render, islands included.
 7. **Head data** (`headData`): title, description, canonical, `hreflang` (with `x-default`), Open Graph and
@@ -143,7 +148,8 @@ assemble themselves (Figma Sites). Four renderers written apart would drift on a
    None of them sets HTML from a string (`set:html`, `v-html`, `innerHTML`, `dangerouslySetInnerHTML`, `{@html}`);
    Astro's island data is JSON in a `type="application/json"` script, which the CSP integration leaves unhashed, and
    structured data is `scriptJson`'s output as a `application/ld+json` script's text (the one string each package
-   writes as it is: it holds no `<`, `>` or `&`). **Every renderer checks names again** (`isWritableTag`,
+   writes as it is: it holds no `<`, `>` or `&`, and each writer checks so with `isScriptJson` of
+   `@shadecms/render/island` and leaves out an entry that fails, whoever made it). **Every renderer checks names again** (`isWritableTag`,
    `writableAttributes`): an element whose tag isn't a plain tag name is left out with what is in it and an attribute
    whose name isn't, or that is an `on…` one, is left off, never written or thrown on, whatever result it was given.
    Form controls follow the islands' state the same way in each: React keeps a bound value, checked state or a
@@ -221,7 +227,8 @@ assemble themselves (Figma Sites). Four renderers written apart would drift on a
 - Sites link `@shadecms/render/render.css` once, next to the compiled styles. Pages with client islands or widgets
   load the islands' runtime or `defineWidgets`: in Astro through the components' bundled scripts, in the other
   frameworks through their client components.
-- A page rendered with a visitor is that visitor's (`personal`): each package sends it with `no-store`. A result
+- A page rendered with a visitor is that visitor's (`personal`): each package sends it with `no-store`; an Astro page
+  calls `applyCacheHeaders(Astro, result)` in its own frontmatter. A result
   resolved with `serverIslands: 'defer'` is only for Astro's `server:defer`, and passed to `ShadeTree` as it is (a copy
   has no payloads: its deferred islands render empty).
 - Two parts of one page (a header part and the page) are resolved with their own tree ids (or `idScope`), so their
@@ -250,11 +257,14 @@ visitor tampering with what reaches their browser.
 | More of the entry than an island shows reaching the browser (a secret field next to the title) | Live expressions carry only the fields they read; the rest is resolved on the server | `resolve.test.ts`: "renders a client island with its first state, and gives the browser only the fields…"; `island.test.ts`: "calls a plugin's visitor route…" (no `secret` in the data) |
 | A deferred server island's payload (both branches of a visitor condition) read in the browser | Rendering with the visitor is the default; `defer` only on request, for Astro's encrypted `server:defer` props; the per-request render reads only the fields the payload names, of `name` and `email` | `resolve.test.ts`: "renders a server island with the visitor the caller gives" (no payload without `defer`), "defers a server island when asked…"; `tree.test.ts` (Astro): "render their payload per request…", "gives a deferred server island only the allowed fields it reads" |
 | Island data closing its script element (`</script>` in an entry's text) | `scriptJson` escapes `<`, `>`, `&` and the line separators | `head.test.ts`: "writes JSON that can't end the script element…"; `tree.test.ts` (Astro): "writes a client island's data after it as JSON nothing can end" |
+| Structured data that didn't come from `scriptJson` (a cache, a framework's page data, a bug) closing its JSON-LD script | Each JSON-LD writer (Next's `ShadeJsonLd`, Svelte's and Astro's `ShadeHead`, Nuxt's `shadeHead`) writes only what `isScriptJson` passes: no `<`, `>` or `&` | `head.test.ts`: "tells the JSON-LD writers which texts…"; each renderer's "leaves out a structured data text that could end its script…" |
+| A heading level in stored rich text naming another tag (`2.5`, `7`, `2"><script>`) | Levels rounded and held to `h2`, `h3`, `h4`, from a fixed list of tags | `hardening.test.ts`: "gives a heading of level 2, 3 or 4 only…" |
 | Acting in the visitor's name without them (a `POST` or a redirect on `load`), or on another island's state | `LOAD_ACTIONS` checked again; actions only on the island's declared state, of exactly its type; events only in a client island of the same tree | `resolve.test.ts`: "refuses a load event that would act in the visitor's name", "refuses events outside client islands…"; `island.test.ts`: "reads what was typed, and refuses a value that doesn't fit the state…" |
 | Denial of service: a component that places itself, a chain of components, a loop over a huge list, loops in loops | Recursion refused at once; nesting, items, nodes and text limited; past a limit nothing of that part, never part of it | `resolve.test.ts`: "refuses a component that places itself, and components nested past the limit", "refuses a loop past its limit…", "stops a render that resolves to too many nodes…"; `sanitize.test.ts`: "stays within its limits" |
 | Denial of service through data: a loop of 1,000 items each with a 1 MB bound attribute (a page of a gigabyte), copies of a large field in client islands' data | The text limit counts attribute values, embed attributes, labels and island data too, on the server and in the browser | `hardening.test.ts`: "refuses a loop of large bound attributes…", "counts … what an island carries" |
+| Denial of service through many client islands (a loop of islands whose live text expands, each first view within the limits alone) | The islands' first views share the page's one budget of nodes and text; past it, the page is refused as too large | `hardening.test.ts`: "the client islands' first views share the page's budget" |
 | Taking the server down with one bad value (a live expression failing in an island's first view, thrown as an uncaught exception on the server) | The islands' reporter throws only in a browser; the server's first view is `resolvePage`'s issue | `hardening.test.ts`: "a client island's first view on the server"; each renderer's "renders a client island whose first view fails…" |
-| A visitor's page from a shared cache (a CDN serving visitor A's server island to visitor B) | `result.personal` and `Cache-Control: private, no-store` from each package | `resolve.test.ts`: "says when the page is the visitor's own…"; Astro's, Nuxt's, Next's and SvelteKit's tests of it |
+| A visitor's page from a shared cache (a CDN serving visitor A's server island to visitor B) | `result.personal` and `Cache-Control: private, no-store` from each package; in Astro from the page's frontmatter (`applyCacheHeaders`), where streaming can't lose it | `resolve.test.ts`: "says when the page is the visitor's own…"; Astro's, Nuxt's, Next's and SvelteKit's tests of it; `tree.test.ts` (Astro): "applyCacheHeaders" (a `ShadeTree` in a layout that awaits loses its own header) |
 | A deferred island's payload sent to the browser with a framework's page data (`return { result }`) | Payloads are never part of the result's data (`serverIslandPayload`) | `resolve.test.ts`: "keeps a deferred island's payload out of the result's data…" |
 | An embed that a browser rebuilds (a link in a link, a block in a paragraph, a cell in a table): hydration mismatches, markers on the wrong nodes | The tree's nesting rules in the sanitiser, from where the embed stands | `sanitize.test.ts`: "gives only elements a browser builds as they are…", "obeys where the embed itself stands"; fixture "embed nesting" |
 | Two parts' widgets with the same ids (a dialog's `aria-controls` opening another part's) | Widget ids scoped to the render | `hardening.test.ts`: "widget ids are scoped to their render" |
@@ -317,6 +327,17 @@ Product choices this step had to make; each took the safer or the smaller side, 
 - **An embed applies the tree's nesting rules as a browser would** (unwrapping what can't stand, closing what a
   browser closes, adding a table's `tbody` and `tr`) rather than refusing the embed: what an editor pastes keeps its
   content, and the result is exactly what a browser builds.
+
+### Settled by the integrator
+- **Widget component ids use the `shade:` namespace** (`shade:<name>`), confirmed: no editor's, library's or plugin's
+  component id can hold a colon.
+- **Client islands are interpreted in the browser by the shared runtime, not compiled**: pages arrive as data, and
+  compiling a data tree would need `eval` or `new Function` (editor plan rule 1). This amends 0061, which had B4
+  compile them with `compileTemplate`.
+- **Variants as a class list on the component's top elements** (with their default props) is the proposal C5 adopts,
+  unless it finds a reason not to.
+- In the last fix items: the islands' first views share the page's budget; an Astro page sets `no-store` itself
+  (`applyCacheHeaders`); rich text headings are `h2` to `h4` only; every JSON-LD writer checks `isScriptJson`.
 
 ## Revisit when
 - Platform step 6 serves node trees: each package's catch-all route gains `resolvePage` with the page's data.

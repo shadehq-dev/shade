@@ -54,4 +54,13 @@ describe('ShadeHead', () => {
     expect(head).toContain(`<script type="application/ld+json">${data.jsonLd![0]}</script>`)
     expect(head.match(/<script/g)).toHaveLength(1)
   })
+
+  it('leaves out a structured data text that could end its script, whoever made it', () => {
+    const safe = headData({ title: 'x', structuredData: [{ '@type': 'Thing', 'name': 'Voorbeeld' }] }).jsonLd![0]!
+    const data = { ...headData({ title: 'x' }), jsonLd: ['{"name":"</script><script>alert(1)</script>"}', '{"a":"&lt;"}', '{"a":">"}', safe] }
+    const head = render(ShadeHead, { props: { head: data } }).head
+    expect(head.match(/<script/g)).toHaveLength(1)
+    expect(head).toContain(`<script type="application/ld+json">${safe}</script>`)
+    expect(head).not.toContain('alert')
+  })
 })

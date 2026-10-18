@@ -6,6 +6,6 @@
  * holds it to that, and to a size).
  */
 export { createIsland, fitsStateType, listenIsland, reportIslandError, type EventDetails, type Island, type IslandError, type IslandOptions } from './island'
-export { isWritableAttribute, isWritableTag, writableAttributes } from './names'
+export { isScriptJson, isWritableAttribute, isWritableTag, writableAttributes } from './names'
 export { HANDLER_ATTRIBUTE, ISLAND_ATTRIBUTE, ISLAND_TAG } from './resolved'
 export type { AttributeValues, ClientIslandData, ResolvedClientIsland, ResolvedElement, ResolvedNode, ResolvedServerIsland, ResolvedText } from './resolved'

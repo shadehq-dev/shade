@@ -1,8 +1,12 @@
 # 0061 — Expressions are a typed tree, never code
 
-**Status: Accepted** (October 2026). Step B2 of the website editor plan (`docs/website-editor-plan-2026-10-18.md`),
-which named this decision. It builds on the node tree (0060) and replaces its expression placeholder; island state and
-actions, which 0060 deferred, come with it.
+**Status: Accepted, amended by [0063](0063-rendering-core.md)** (October 2026). Step B2 of the website editor plan
+(`docs/website-editor-plan-2026-10-18.md`), which named this decision. It builds on the node tree (0060) and replaces
+its expression placeholder; island state and actions, which 0060 deferred, come with it.
+
+*Amended by [0063](0063-rendering-core.md)* (the rendering core, October 2026): client islands are interpreted in the
+browser by the shared islands' runtime with `evaluate`, not compiled with `compileTemplate` (compiling a tree that
+arrives as data would need `eval`); `compileTemplate` stays for writing a tree out as code (C9).
 
 ## Context
 The new editor lets a page follow its data: a heading shows the entry's title, a section shows only for signed-in

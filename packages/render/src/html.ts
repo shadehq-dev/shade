@@ -2,7 +2,7 @@ import { isVoidTag, isWritableTag, writableAttributes } from './names'
 import type { AttributeValues, ResolvedNode } from './resolved'
 import { ISLAND_TAG } from './resolved'
 
-export { isVoidTag, isWritableAttribute, isWritableTag, writableAttributes } from './names'
+export { isScriptJson, isVoidTag, isWritableAttribute, isWritableTag, writableAttributes } from './names'
 
 /*
  * The core's own HTML writer, for the conformance suite and for renderers without components of their own. Each

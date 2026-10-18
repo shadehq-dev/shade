@@ -3,6 +3,7 @@ import type { TreeNode } from '@shadecms/tree'
 import { headData } from './head'
 import { pageSources, sourceKey } from './sources'
 import { bound, ex, lit, tree } from './test-helpers'
+import { isScriptJson } from './names'
 import { scriptJson } from './page'
 
 describe('headData (decision 0063)', () => {
@@ -72,5 +73,12 @@ describe('pageSources and scriptJson', () => {
     expect(json).not.toMatch(/[<>&]/)
     expect(json).not.toContain(SEPARATOR)
     expect(JSON.parse(json)).toEqual({ text })
+    expect(isScriptJson(json)).toBe(true)
+  })
+
+  it('tells the JSON-LD writers which texts they may write as they are', () => {
+    for (const text of ['{"a":"</script>"}', '{"a":">"}', '{"a":"&amp;"}', '<!--']) expect(isScriptJson(text)).toBe(false)
+    expect(isScriptJson(42)).toBe(false)
+    expect(isScriptJson(scriptJson({ '@type': 'Thing', 'name': 'Voorbeeld & co <b>' }))).toBe(true)
   })
 })

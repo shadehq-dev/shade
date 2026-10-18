@@ -1,6 +1,6 @@
 import { callVisitorRoute } from '@shadecms/client/visitor'
 import type { HeadData, RenderResult } from '@shadecms/render'
-import { createIsland, isWritableTag, listenIsland, writableAttributes, type Island, type ResolvedClientIsland, type ResolvedNode } from '@shadecms/render/island'
+import { createIsland, isScriptJson, isWritableTag, listenIsland, writableAttributes, type Island, type ResolvedClientIsland, type ResolvedNode } from '@shadecms/render/island'
 import { defineComponent, h, onBeforeUnmount, onMounted, ref, shallowRef, useSSRContext, watch, type PropType, type VNodeChild } from 'vue'
 
 /*
@@ -121,17 +121,18 @@ export interface ShadeHeadInput {
   htmlAttrs?: { lang: string }
   meta: { name?: string, property?: string, content: string }[]
   link: { rel: string, href: string, hreflang?: string }[]
-  /** The page's structured data: `scriptJson`'s output, which nothing can end, as the script's text. */
+  /** The page's structured data: `scriptJson`'s output, which nothing can end, as the script's text; one that isn't (`isScriptJson`) is left out. */
   script?: { type: 'application/ld+json', innerHTML: string }[]
 }
 
 /** The head data (`headData` of `@shadecms/render`) for Nuxt's `useHead`. */
 export function shadeHead(head: HeadData): ShadeHeadInput {
+  const jsonLd = (head.jsonLd ?? []).filter(isScriptJson)
   return {
     title: head.title,
     ...(head.language ? { htmlAttrs: { lang: head.language } } : {}),
     meta: head.meta.map(entry => ({ ...entry })),
     link: head.links.map(link => ({ ...link })),
-    ...(head.jsonLd?.length ? { script: head.jsonLd.map(json => ({ type: 'application/ld+json' as const, innerHTML: json })) } : {})
+    ...(jsonLd.length ? { script: jsonLd.map(json => ({ type: 'application/ld+json' as const, innerHTML: json })) } : {})
   }
 }

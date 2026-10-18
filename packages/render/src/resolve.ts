@@ -45,7 +45,7 @@ import {
 } from '@shadecms/tree'
 import { addressOf, attributeValue, mediaUrl, type AttributeContext, type LinkResolver, type MediaFile, type MediaResolver } from './attributes'
 import { createIsland } from './island'
-import { limitError, RENDER_LIMITS, RenderLimitError } from './limits'
+import { limitError, RENDER_LIMITS, RenderLimitError, type RenderBudget } from './limits'
 import { boundProperty } from './properties'
 import {
   ISLAND_ATTRIBUTE,
@@ -1194,9 +1194,12 @@ export function resolvePage(input: RenderInput): RenderResult {
   try {
     const nodes = resolveNodes(stored.nodes, top)
     // Each client island's first view, as the renderers will show it: what fails there is the page's issue too (on
-    // the server, the islands' runtime reports nothing itself).
+    // the server, the islands' runtime reports nothing itself). The first views are part of the page: together they
+    // spend what the page left of its budget, so past it the page is refused like any other too large.
+    const shared: RenderBudget = { nodes: budget, text: textBudget }
     for (const island of islands) {
       createIsland(island, {
+        budget: shared,
         onError: error => issues.push({ code: 'expression', island: island.key, place: error.place, error: error.code, ...(error.path ? { path: error.path } : {}) })
       }).view()
     }
