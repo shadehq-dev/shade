@@ -1,0 +1,66 @@
+import { render } from 'svelte/server'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { headData, resolvePage, type ResolvedNode } from '@shadecms/render'
+import { FIXTURES, normalizeHtml } from '@shadecms/render/conformance'
+import { bound, el, lit, text, tree } from '../../render/src/test-helpers'
+import { cacheHeaders } from './index'
+import ShadeHead from './ShadeHead.svelte'
+import ShadeTree from './ShadeTree.svelte'
+
+describe('ShadeTree for SvelteKit: the conformance suite (decision 0063)', () => {
+  for (const fixture of FIXTURES) {
+    it(`${fixture.name}: ${fixture.checks}`, () => {
+      const html = render(ShadeTree, { props: { result: resolvePage(fixture.input) } }).body
+      expect(normalizeHtml(html)).toBe(normalizeHtml(fixture.html))
+    })
+  }
+})
+
+describe('ShadeTree for SvelteKit: what it is given', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('leaves out an element whose tag can\'t be written, instead of throwing (and failing the whole page)', () => {
+    const nodes = [{ kind: 'element', tag: 'h1><img src=x onerror=alert(1)>', attributes: {}, children: [{ kind: 'text', text: 'x' }] }, { kind: 'element', tag: 'p', attributes: { 'onclick': 'x()', 'a"b': '1', 'title': 'ok' }, children: [] }] as ResolvedNode[]
+    expect(normalizeHtml(render(ShadeTree, { props: { result: { nodes } } }).body)).toBe('<p title="ok"></p>')
+  })
+
+  it('renders a client island whose first view fails, on the server, without throwing now or later', async () => {
+    const scheduled = vi.spyOn(globalThis, 'queueMicrotask')
+    const failing = { id: 'ci', type: 'island', render: 'client', state: { open: { type: 'boolean', initial: lit(true) } }, children: [el('p', 'p', {}, [text('t', bound('state.open ? upper(entry.title) : \'\''))])] }
+    const result = resolvePage({ tree: tree(failing as never), locale: 'en', entry: { title: 42 } })
+    expect(normalizeHtml(render(ShadeTree, { props: { result } }).body)).toBe('<shade-island data-shade-island="ci"><p></p></shade-island>')
+    await Promise.resolve()
+    expect(scheduled).not.toHaveBeenCalled()
+  })
+
+  it('gives the load function the headers of a page that is the visitor\'s own (`setHeaders`)', () => {
+    const island = { id: 'si', type: 'island', render: 'server', children: [el('p', 'p', {}, [text('t', bound('visitor.name'))])] }
+    expect(cacheHeaders(resolvePage({ tree: tree(island as never), locale: 'en', visitor: { name: 'Ada' } }))).toEqual({ 'cache-control': 'private, no-store' })
+    expect(cacheHeaders(resolvePage({ tree: tree(island as never), locale: 'en' }))).toEqual({})
+  })
+})
+
+describe('ShadeHead', () => {
+  it('writes the head data in the head (Svelte puts the title last)', () => {
+    const head = render(ShadeHead, { props: { head: headData({ title: 'Over <ons>', canonical: 'https://example.org/over', alternates: { en: 'https://example.org/en/about' } }) } }).head
+    expect(normalizeHtml(head)).toBe('<meta content="Over &lt;ons&gt;" property="og:title"><meta content="website" property="og:type"><meta content="https://example.org/over" property="og:url"><link href="https://example.org/over" rel="canonical"><link href="https://example.org/en/about" hreflang="en" rel="alternate"><title>Over &lt;ons&gt;</title>')
+  })
+
+  it('writes structured data as scripts nothing in them can end', () => {
+    const data = headData({ title: 'x', structuredData: [{ '@type': 'Thing', 'name': '</script><script>alert(1)</script>' }] })
+    const head = render(ShadeHead, { props: { head: data } }).head
+    expect(head).toContain(`<script type="application/ld+json">${data.jsonLd![0]}</script>`)
+    expect(head.match(/<script/g)).toHaveLength(1)
+  })
+
+  it('leaves out a structured data text that could end its script, whoever made it', () => {
+    const safe = headData({ title: 'x', structuredData: [{ '@type': 'Thing', 'name': 'Voorbeeld' }] }).jsonLd![0]!
+    const data = { ...headData({ title: 'x' }), jsonLd: ['{"name":"</script><script>alert(1)</script>"}', '{"a":"&lt;"}', '{"a":">"}', safe] }
+    const head = render(ShadeHead, { props: { head: data } }).head
+    expect(head.match(/<script/g)).toHaveLength(1)
+    expect(head).toContain(`<script type="application/ld+json">${safe}</script>`)
+    expect(head).not.toContain('alert')
+  })
+})

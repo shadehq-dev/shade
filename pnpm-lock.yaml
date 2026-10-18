@@ -158,6 +158,9 @@ importers:
       '@shadecms/client':
         specifier: workspace:*
         version: link:../client
+      '@shadecms/render':
+        specifier: workspace:*
+        version: link:../render
       '@shadecms/shade':
         specifier: workspace:*
         version: link:../../shade
@@ -185,6 +188,9 @@ importers:
       '@shadecms/client':
         specifier: workspace:*
         version: link:../client
+      '@shadecms/render':
+        specifier: workspace:*
+        version: link:../render
       next:
         specifier: '>=15 <17'
         version: 16.4.1(@playwright/test@1.64.1)(@types/node@22.20.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -207,6 +213,9 @@ importers:
       '@shadecms/client':
         specifier: workspace:*
         version: link:../client
+      '@shadecms/render':
+        specifier: workspace:*
+        version: link:../render
     devDependencies:
       '@nuxt/kit':
         specifier: ^4.6.2
@@ -221,6 +230,18 @@ importers:
         specifier: ^3.5.44
         version: 3.5.44(typescript@6.0.3)
 
+  packages/render:
+    dependencies:
+      '@shadecms/expressions':
+        specifier: workspace:*
+        version: link:../expressions
+      '@shadecms/styles':
+        specifier: workspace:*
+        version: link:../styles
+      '@shadecms/tree':
+        specifier: workspace:*
+        version: link:../tree
+
   packages/styles: {}
 
   packages/sveltekit:
@@ -228,6 +249,9 @@ importers:
       '@shadecms/client':
         specifier: workspace:*
         version: link:../client
+      '@shadecms/render':
+        specifier: workspace:*
+        version: link:../render
     devDependencies:
       '@sveltejs/vite-plugin-svelte':
         specifier: ^7.3.1

@@ -12,6 +12,7 @@
   },
   "include": [
     "src/blocks",
-    "src/site"
+    "src/site",
+    "src/tree"
   ]
 }

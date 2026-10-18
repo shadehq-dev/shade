@@ -12,7 +12,8 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@shadecms/client": "workspace:*"
+    "@shadecms/client": "workspace:*",
+    "@shadecms/render": "workspace:*"
   },
   "devDependencies": {
     "@types/react": "^19.3.0",

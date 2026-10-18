@@ -48,7 +48,7 @@ describe('createExpressionChecker: what each place expects', () => {
   it('refuses a text where a toggle is expected, and the other way around', () => {
     expect(issues([condition('entry.title')])).toEqual([{ path: 'nodes.0.condition.expression', message: 'On/off (true or false) is needed here, not text' }])
     expect(issues([condition('entry.featured')])).toEqual([])
-    expect(issues([el('p', {}, [text(bound('entry.featured'))])])).toEqual([{ path: 'nodes.0.children.0.value.expression', message: 'Text or a URL (or nothing) is needed here, not on/off (true or false)' }])
+    expect(issues([el('p', {}, [text(bound('entry.featured'))])])).toEqual([{ path: 'nodes.0.children.0.value.expression', message: 'Text, a URL or rich text (or nothing) is needed here, not on/off (true or false)' }])
   })
 
   it('lets a text show nothing, but makes a condition decide', () => {
@@ -60,10 +60,18 @@ describe('createExpressionChecker: what each place expects', () => {
   it('types attributes: a URL, a number, an image', () => {
     expect(issues([el('a', { href: bound('entry.website') }, [text('x')])])).toEqual([])
     expect(issues([el('a', { href: bound('\'/products/\' + entry.title') }, [text('x')])])).toEqual([])
-    expect(issues([el('a', { href: bound('entry.count') }, [text('x')])])).toMatchObject([{ message: expect.stringMatching(/^A URL or text \(or nothing\) is needed here, not a number/) }])
+    expect(issues([el('a', { href: bound('entry.count') }, [text('x')])])).toMatchObject([{ message: expect.stringMatching(/^A URL, text, a link or an image \(or nothing\) is needed here, not a number/) }])
+    // A link field or a media library image where a URL goes: its address, resolved and checked when rendered (B4).
+    expect(issues([el('a', { href: bound('entry.link') }, [text('x')])])).toEqual([])
+    expect(issues([el('a', { href: bound('entry.photo') }, [text('x')])])).toEqual([])
     expect(issues([el('img', { src: bound('entry.photo'), alt: lit({ en: 'x' }) })])).toEqual([])
     expect(issues([el('img', { src: bound('entry.title'), alt: lit({ en: 'x' }) })])).toMatchObject([{ message: expect.stringMatching(/An image \(or nothing\) is needed here, not text/) }])
     expect(issues([el('ol', { start: bound('entry.count') }, [el('li', {}, [text('x')])])])).toEqual([])
+  })
+
+  it('lets a text node show rich text, and no other place that takes text', () => {
+    expect(issues([el('div', {}, [text(bound('entry.body'))])])).toEqual([])
+    expect(issues([el('p', { title: bound('entry.body') }, [text('x')])])).toMatchObject([{ message: expect.stringMatching(/^Text or a URL \(or nothing\) is needed here, not rich text/) }])
   })
 
   it('points an issue into the expression', () => {

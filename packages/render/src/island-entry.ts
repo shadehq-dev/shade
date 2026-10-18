@@ -1,0 +1,11 @@
+/**
+ * `@shadecms/render/island`: the client islands' runtime alone, for the browser (decision 0063): an island's state,
+ * view and actions (`createIsland`), its events (`listenIsland`), and the checks every renderer makes before it
+ * writes an element. Next's, Nuxt's and SvelteKit's island components import it instead of `@shadecms/render`, so a
+ * page's browser bundle carries neither the resolver, the sanitiser nor the tree's schemas (`island-entry.test.ts`
+ * holds it to that, and to a size).
+ */
+export { createIsland, fitsStateType, listenIsland, reportIslandError, type EventDetails, type Island, type IslandError, type IslandOptions } from './island'
+export { isScriptJson, isWritableAttribute, isWritableTag, writableAttributes } from './names'
+export { HANDLER_ATTRIBUTE, ISLAND_ATTRIBUTE, ISLAND_TAG } from './resolved'
+export type { AttributeValues, ClientIslandData, ResolvedClientIsland, ResolvedElement, ResolvedNode, ResolvedServerIsland, ResolvedText } from './resolved'

@@ -147,7 +147,7 @@ describe('Each over a data source', () => {
       return checker(expression, context)
     } })
     expect(result.ok).toBe(true)
-    expect(checker.calls).toEqual([{ expr: 'post.id', expected: 'key' }, { expr: 'post.title', expected: 'text' }])
+    expect(checker.calls).toEqual([{ expr: 'post.id', expected: 'key' }, { expr: 'post.title', expected: 'content' }])
     expect(items[0]).toEqual({ name: 'post', index: undefined, nodeId: 'e', from: lit(posts), scope: { roots: ['entry', 'site'], items: [], state: [] } })
   })
 

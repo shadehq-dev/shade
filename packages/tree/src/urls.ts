@@ -6,4 +6,6 @@
  * (`knownUrlProblem`, through `createExpressionChecker`); the runtime's `url` and the renderers (B4) check what a
  * binding gives when the page is rendered or the island runs, since a bound URL is only known then.
  */
-export { LINK_SCHEMES, MAX_URL, MEDIA_SCHEMES, NEVER_SCHEMES, safeUrl, SITE_ONLY, urlProblem, WEB_SCHEMES } from '@shadecms/expressions'
+// From the expressions' evaluation entry, so the HTML allow-list (`@shadecms/tree/html`) loads in a browser without the
+// type checker or the compilers.
+export { LINK_SCHEMES, MAX_URL, MEDIA_SCHEMES, NEVER_SCHEMES, safeUrl, SITE_ONLY, urlProblem, WEB_SCHEMES } from '@shadecms/expressions/evaluation'

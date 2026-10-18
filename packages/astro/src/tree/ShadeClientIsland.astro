@@ -1,0 +1,27 @@
+---
+/**
+ * A client island (decision 0063): its first view rendered on the server, its data after it as JSON (`scriptJson`:
+ * nothing in it can end the script), and `@shadecms/render/dom`'s `<shade-island>` element, which patches the view in
+ * place when the island's state changes and runs its events' actions; plugin routes through `callVisitorRoute`
+ * (decision 0053). Astro has no framework in the browser here: the islands' runtime is the same one the other
+ * renderers use.
+ */
+import { initialView, scriptJson, writableAttributes, type ResolvedClientIsland } from '@shadecms/render'
+import ShadeNodes from './ShadeNodes.astro'
+
+interface Props {
+  node: ResolvedClientIsland
+}
+
+const { node } = Astro.props
+const attributes = writableAttributes(node.attributes)
+---
+
+<shade-island {...attributes}><ShadeNodes nodes={initialView(node.island)} /></shade-island><script type="application/json" data-shade-island-data set:html={scriptJson(node.island)} />
+
+<script>
+  import { callVisitorRoute } from '@shadecms/client/visitor'
+  import { defineIslands } from '@shadecms/render/dom'
+
+  defineIslands({ callRoute: (plugin, route, options) => callVisitorRoute(plugin, route, options) })
+</script>

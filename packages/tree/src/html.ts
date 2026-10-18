@@ -195,12 +195,14 @@ export const TAGS: Readonly<Record<string, TagSpec>> = {
   br: empty(),
   wbr: empty(),
 
-  // Media. An image is a media library image or a file on the site, never another host's; its srcset and sizes are
-  // the renderers' (B4), from the media library. Audio, video and their tracks: the site or https.
+  // Media. An image is a media library image or a file on the site, never another host's; its srcset (and its other
+  // formats) are the renderer's (B4), from the media library, and `sizes` tells the browser which of them to pick. Audio, video and their tracks: the site or https.
   img: empty({
     attributes: {
       src: { kind: 'image' },
       alt: text,
+      // Which of the media library's sizes the browser picks (B4 writes the `srcset`); default `100vw`.
+      sizes: { kind: 'string', max: 500 },
       width: int(1, 10_000),
       height: int(1, 10_000),
       loading: oneOf('lazy', 'eager'),

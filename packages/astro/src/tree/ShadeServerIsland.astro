@@ -1,0 +1,24 @@
+---
+/**
+ * A deferred server island (decisions 0014, 0063), rendered per request with `server:defer`: Astro encrypts its
+ * props, so the payload (which holds what only some visitors may see) never reaches the browser readable. Who the
+ * visitor is comes from the API's visitor session (`visitorApi`), with their cookie; the projection holds only the
+ * fields the island reads, of `name` and `email`. Never cached.
+ */
+import { renderServerIsland, type ServerIslandPayload } from '@shadecms/render'
+import ShadeNodes from './ShadeNodes.astro'
+import { visitorProjection, type VisitorApi } from './visitor'
+
+interface Props {
+  payload: ServerIslandPayload
+  attributes: Record<string, string | true>
+  visitorApi?: VisitorApi | undefined
+}
+
+const { payload, attributes, visitorApi } = Astro.props
+Astro.response.headers.set('cache-control', 'private, no-store')
+const visitor = visitorApi ? await visitorProjection(visitorApi, Astro.request.headers.get('cookie') ?? '', payload.visitorFields) : null
+const { nodes } = renderServerIsland(payload, { visitor })
+---
+
+<shade-island {...attributes}><ShadeNodes nodes={nodes} /></shade-island>

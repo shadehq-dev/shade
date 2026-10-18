@@ -14,7 +14,8 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@shadecms/client": "workspace:*"
+    "@shadecms/client": "workspace:*",
+    "@shadecms/render": "workspace:*"
   },
   "peerDependencies": {
     "svelte": ">=5 <6"

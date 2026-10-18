@@ -34,11 +34,12 @@ export type Name = string
 
 /**
  * A component, as a component instance names it: a library component (`card`, `pricing-table`) or a plugin's or code
- * component (`appointments.booking`). The website plugin's library and the frontends' code components resolve it
- * (editor plan C5); the tree only stores the name.
+ * component (`appointments.booking`), or one of SHADE's accessible widgets (`shade:dialog`, decision 0063), whose
+ * colon keeps them apart from every library, plugin and code component. The website plugin's library and the
+ * frontends' code components resolve it (editor plan C5); the tree only stores the name.
  */
-export const ComponentName = z.string().min(1).max(64).regex(/^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)?$/)
-  .refine(name => name.split('.').every(notObjectMember), RESERVED)
+export const ComponentName = z.string().min(1).max(64).regex(/^([a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)?|shade:[a-z][a-z0-9-]*)$/)
+  .refine(name => name.replace(/^shade:/, '').split('.').every(notObjectMember), RESERVED)
 export type ComponentName = string
 
 /** A style class's id. The classes themselves (selectors, states, breakpoints) are B3's and live outside the tree. */

@@ -1,0 +1,9 @@
+---
+// A layout as a site writes one, for the tests: it reads something first (a menu, a footer), then shows the page.
+await new Promise(resolve => setTimeout(resolve, 5))
+---
+
+<html lang="en">
+  <head><title>Page</title></head>
+  <body><main><slot /></main></body>
+</html>

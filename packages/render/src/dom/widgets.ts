@@ -1,0 +1,147 @@
+/*
+ * The widgets' behaviour (decision 0063), as custom elements that upgrade the markup the rendering core writes
+ * (widgets.ts): one small script for all four frameworks. Each follows ARIA's authoring pattern for its widget, and
+ * leaves the markup usable as it is until it upgrades (a dialog's button, the first tab, a menu's button).
+ * Disclosures and accordions are `<details>` and need no script.
+ */
+
+const focusable = (element: Element | null | undefined): element is HTMLElement => element instanceof HTMLElement
+
+/** The element classes, made when they are defined: `HTMLElement` exists only in a browser, not where pages render on a server. */
+function widgetElements() {
+/** `shade-dialog`: the button opens the modal dialog (focus moves in and stays in; Escape closes), the close button and a click on the backdrop close it, and focus goes back to the button. */
+  class ShadeDialog extends HTMLElement {
+    #stop = new AbortController()
+
+    connectedCallback(): void {
+      this.#stop = new AbortController()
+      const signal = this.#stop.signal
+      const opener = this.querySelector(':scope > .shade-dialog__open')
+      const dialog = this.querySelector(':scope > dialog')
+      if (!(dialog instanceof HTMLDialogElement) || !focusable(opener)) return
+      opener.addEventListener('click', () => {
+        if (!dialog.open) dialog.showModal()
+      }, { signal })
+      dialog.querySelector('.shade-dialog__close')?.addEventListener('click', () => dialog.close(), { signal })
+      dialog.addEventListener('click', (event) => {
+      // A click on the backdrop lands on the dialog itself, outside its box.
+        if (event.target !== dialog) return
+        const box = dialog.getBoundingClientRect()
+        const inside = event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom
+        if (!inside) dialog.close()
+      }, { signal })
+      dialog.addEventListener('close', () => opener.focus(), { signal })
+    }
+
+    disconnectedCallback(): void {
+      this.#stop.abort()
+    }
+  }
+
+  /** `shade-tabs`: a click or the arrow keys, Home and End select a tab and show its panel (automatic activation). */
+  class ShadeTabs extends HTMLElement {
+    #stop = new AbortController()
+
+    connectedCallback(): void {
+      this.#stop = new AbortController()
+      const signal = this.#stop.signal
+      const list = this.querySelector(':scope > [role="tablist"]')
+      if (!list) return
+      const tabs = () => [...list.querySelectorAll(':scope > [role="tab"]')].filter(focusable)
+      const select = (tab: HTMLElement, focus: boolean) => {
+        for (const other of tabs()) {
+          const selected = other === tab
+          other.setAttribute('aria-selected', String(selected))
+          other.tabIndex = selected ? 0 : -1
+          const panel = this.querySelector(`#${CSS.escape(other.getAttribute('aria-controls') ?? '')}`)
+          if (panel instanceof HTMLElement) panel.hidden = !selected
+        }
+        if (focus) tab.focus()
+      }
+      list.addEventListener('click', (event) => {
+        const tab = event.target instanceof Element ? event.target.closest('[role="tab"]') : null
+        if (focusable(tab) && list.contains(tab)) select(tab, false)
+      }, { signal })
+      list.addEventListener('keydown', (event) => {
+        const all = tabs()
+        const at = all.indexOf(document.activeElement as HTMLElement)
+        if (at === -1 || !(event instanceof KeyboardEvent)) return
+        const next = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: all.length - 1 }[event.key]
+        if (next === undefined) return
+        event.preventDefault()
+        select(all[(next + all.length) % all.length]!, true)
+      }, { signal })
+    }
+
+    disconnectedCallback(): void {
+      this.#stop.abort()
+    }
+  }
+
+  /** `shade-menu`: the menu button pattern, for a menu of links. */
+  class ShadeMenu extends HTMLElement {
+    #stop = new AbortController()
+
+    connectedCallback(): void {
+      this.#stop = new AbortController()
+      const signal = this.#stop.signal
+      const button = this.querySelector(':scope > .shade-menu__button')
+      const menu = this.querySelector(':scope > [role="menu"]')
+      if (!focusable(button) || !(menu instanceof HTMLElement)) return
+      const items = () => [...menu.querySelectorAll('[role="menuitem"]')].filter(focusable)
+      const open = (focus: 'first' | 'last') => {
+        menu.hidden = false
+        button.setAttribute('aria-expanded', 'true')
+        const all = items()
+        all[focus === 'first' ? 0 : all.length - 1]?.focus()
+      }
+      const close = (returnFocus: boolean) => {
+        if (menu.hidden) return
+        menu.hidden = true
+        button.setAttribute('aria-expanded', 'false')
+        if (returnFocus) button.focus()
+      }
+      button.addEventListener('click', () => (menu.hidden ? open('first') : close(true)), { signal })
+      button.addEventListener('keydown', (event) => {
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+          event.preventDefault()
+          open(event.key === 'ArrowDown' ? 'first' : 'last')
+        }
+      }, { signal })
+      menu.addEventListener('keydown', (event) => {
+        const all = items()
+        const at = all.indexOf(document.activeElement as HTMLElement)
+        if (event.key === 'Escape') {
+          event.preventDefault()
+          close(true)
+          return
+        }
+        if (event.key === 'Tab') {
+          close(false)
+          return
+        }
+        const next = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: all.length - 1 }[event.key]
+        if (next === undefined || !all.length) return
+        event.preventDefault()
+        all[(next + all.length) % all.length]!.focus()
+      }, { signal })
+      document.addEventListener('pointerdown', (event) => {
+        if (event.target instanceof Node && !this.contains(event.target)) close(false)
+      }, { signal })
+    }
+
+    disconnectedCallback(): void {
+      this.#stop.abort()
+    }
+  }
+
+  return [['shade-dialog', ShadeDialog], ['shade-tabs', ShadeTabs], ['shade-menu', ShadeMenu]] as const
+}
+
+/** Defines SHADE's widget elements (`shade-dialog`, `shade-tabs`, `shade-menu`) once; safe to call again. */
+export function defineWidgets(registry: CustomElementRegistry | undefined = globalThis.customElements): void {
+  if (!registry) return
+  for (const [name, element] of widgetElements()) {
+    if (!registry.get(name)) registry.define(name, element)
+  }
+}

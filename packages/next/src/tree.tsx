@@ -1,0 +1,73 @@
+import { createElement, Fragment, type ReactNode } from 'react'
+import type { HeadData, RenderResult } from '@shadecms/render'
+import { isScriptJson } from '@shadecms/render/island'
+import { ShadeClientIsland, ShadeWidgets } from './island'
+import { renderNodes } from './nodes'
+
+/**
+ * A page of the new website editor (decision 0063): the resolved tree of `resolvePage` (`@shadecms/render`) as React
+ * elements, in a server component. Client islands hydrate as client components; server islands render inline, with
+ * the visitor the page passed to `resolvePage` (resolve on a dynamic route, with the visitor's projection, for pages
+ * that have them). Link `@shadecms/render/render.css` and the site's compiled styles once in the root layout.
+ */
+export function ShadeTree({ result }: { result: Pick<RenderResult, 'nodes'> }): ReactNode {
+  return createElement(Fragment, null, renderNodes(result.nodes, ShadeClientIsland), createElement(ShadeWidgets))
+}
+
+/**
+ * A page's structured data (`headData`'s `jsonLd`) as `<script type="application/ld+json">`, which Next's `Metadata`
+ * has no field for: put it in the page. Each is `scriptJson`'s output (no `<`, `>` or `&` in it, so nothing can end
+ * the script), which is why this is the one place a script's text is written as it is; one that isn't
+ * (`isScriptJson`) is left out.
+ */
+export function ShadeJsonLd({ head }: { head: Pick<HeadData, 'jsonLd'> }): ReactNode {
+  return createElement(Fragment, null, ...(head.jsonLd ?? []).filter(isScriptJson).map((json, index) => createElement('script', { key: index, type: 'application/ld+json', dangerouslySetInnerHTML: { __html: json } })))
+}
+
+/**
+ * Keeps a page that is the visitor's own (`result.personal`: a server island rendered for them) out of every shared
+ * cache: call it in the page before rendering. It makes the route dynamic (`connection()`), which Next answers with
+ * `Cache-Control: private, no-cache, no-store`, also on a route that would otherwise be static or revalidated.
+ */
+export async function shadeNoStore(result: Pick<RenderResult, 'personal'>): Promise<void> {
+  if (!result.personal) return
+  // Loaded only when needed, so this module stays importable wherever `ShadeTree` is.
+  const { connection } = await import('next/server')
+  await connection()
+}
+
+/** Next's `Metadata` fields for a page's head data (`headData`): return it from `generateMetadata`. */
+export interface ShadeMetadata {
+  title: string
+  description?: string
+  alternates?: { canonical?: string, languages?: Record<string, string> }
+  openGraph: { title: string, type?: string, description?: string, url?: string, siteName?: string, locale?: string, images?: { url: string, alt?: string, width?: number, height?: number }[] }
+  twitter?: { card: 'summary_large_image' }
+  robots?: { index: false }
+}
+
+/** The head data (`headData` of `@shadecms/render`) as Next's `Metadata`, for `generateMetadata`. */
+export function shadeMetadata(head: HeadData): ShadeMetadata {
+  const meta = (key: string) => head.meta.find(entry => entry.property === key || entry.name === key)?.content
+  const canonical = head.links.find(link => link.rel === 'canonical')?.href
+  const languages = Object.fromEntries(head.links.filter(link => link.rel === 'alternate').map(link => [link.hreflang!, link.href]))
+  const image = meta('og:image')
+  const description = meta('description')
+  const number = (key: string) => (meta(key) ? Number(meta(key)) : undefined)
+  return {
+    title: head.title,
+    ...(description ? { description } : {}),
+    ...(canonical || Object.keys(languages).length ? { alternates: { ...(canonical ? { canonical } : {}), ...(Object.keys(languages).length ? { languages } : {}) } } : {}),
+    openGraph: {
+      title: meta('og:title') ?? head.title,
+      ...(meta('og:type') ? { type: meta('og:type')! } : {}),
+      ...(meta('og:description') ? { description: meta('og:description')! } : {}),
+      ...(meta('og:url') ? { url: meta('og:url')! } : {}),
+      ...(meta('og:site_name') ? { siteName: meta('og:site_name')! } : {}),
+      ...(meta('og:locale') ? { locale: meta('og:locale')! } : {}),
+      ...(image ? { images: [{ url: image, ...(meta('og:image:alt') ? { alt: meta('og:image:alt')! } : {}), ...(number('og:image:width') ? { width: number('og:image:width')! } : {}), ...(number('og:image:height') ? { height: number('og:image:height')! } : {}) }] } : {})
+    },
+    ...(meta('twitter:card') ? { twitter: { card: 'summary_large_image' as const } } : {}),
+    ...(meta('robots') ? { robots: { index: false as const } } : {})
+  }
+}

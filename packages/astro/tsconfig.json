@@ -16,6 +16,8 @@
     "src/blocks/index.ts",
     "src/blocks/components.ts",
     "src/site/index.ts",
-    "src/blocks/parity.test.ts"
+    "src/blocks/parity.test.ts",
+    "src/tree/index.ts",
+    "src/tree/tree.test.ts"
   ]
 }

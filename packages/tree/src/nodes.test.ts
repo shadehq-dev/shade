@@ -37,6 +37,11 @@ describe('nodes', () => {
     expect(TreeNode.safeParse({ id: 'x', type: 'element', tag: 'div', classes: ['a b'] }).success).toBe(false)
   })
 
+  it('name SHADE\'s widgets with a colon no library, plugin or code component can use (decision 0063)', () => {
+    for (const name of ['shade:dialog', 'shade:menu-item']) expect(ComponentName.safeParse(name).success, name).toBe(true)
+    for (const name of ['shade:', 'acme:dialog', 'shade:Dialog', 'shade:dialog.x', 'shade:constructor', 'shade::x']) expect(ComponentName.safeParse(name).success, name).toBe(false)
+  })
+
   it('refuse the names every object already has: constructor, prototype, toString, hasOwnProperty, valueOf, __proto__', () => {
     for (const name of ['constructor', 'prototype', 'toString', 'hasOwnProperty', 'valueOf', 'isPrototypeOf', 'toLocaleString', '__proto__']) {
       expect(OBJECT_MEMBERS.has(name), name).toBe(true)

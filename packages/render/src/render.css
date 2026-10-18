@@ -1,0 +1,27 @@
+/*
+ * The rendering core's own styles (decision 0063): islands' wrappers take no box of their own, and SHADE's widgets get
+ * the little they need to work, in the theme's variables (decision 0062: SHADE's classes are `shade-`, which a site's
+ * styles never define). Link it once, next to the site's compiled styles.
+ */
+shade-island, shade-dialog, shade-tabs, shade-menu { display: contents; }
+
+.shade-disclosure__summary { cursor: pointer; }
+
+.shade-dialog__dialog { max-width: min(40rem, calc(100vw - 2rem)); border: 1px solid var(--color-border, currentColor); border-radius: var(--radius, 0.5rem); background: var(--color-background, Canvas); color: var(--color-text, CanvasText); padding: 1.5rem; }
+.shade-dialog__dialog::backdrop { background: rgb(0 0 0 / 0.5); }
+.shade-dialog__header { display: flex; align-items: start; justify-content: space-between; gap: 1rem; }
+
+.shade-tabs__list { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+.shade-tabs__tab[aria-selected="true"] { font-weight: 600; text-decoration: underline; text-underline-offset: 0.3em; }
+.shade-tabs__panel[hidden], .shade-menu__list[hidden] { display: none; }
+
+.shade-menu { position: relative; }
+.shade-menu__list { position: absolute; z-index: 10; margin: 0; padding: 0.25rem 0; list-style: none; min-width: 12rem; border: 1px solid var(--color-border, currentColor); border-radius: var(--radius, 0.5rem); background: var(--color-background, Canvas); }
+.shade-menu__item { display: block; padding: 0.5rem 1rem; color: inherit; }
+.shade-menu__item:focus-visible { outline: 2px solid var(--color-primary, Highlight); outline-offset: -2px; }
+
+@media (prefers-reduced-motion: reduce) { .shade-dialog__dialog { animation: none; transition: none; } }
+
+/* The skip link: out of sight until a keyboard reaches it, then the first thing on the page (WCAG 2.4.1). */
+.shade-skip-link:not(:focus) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.shade-skip-link:focus { position: absolute; z-index: 100; top: 0.5rem; left: 0.5rem; padding: 0.5rem 1rem; background: var(--color-background, Canvas); color: var(--color-text, CanvasText); outline: 2px solid var(--color-primary, Highlight); }
