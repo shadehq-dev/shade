@@ -9,6 +9,9 @@
  * - `validateStyles`: the gate before styles are stored; `compileStyles`: one ordered, minified CSS file at publish.
  * - **The cascade** (`cascade.ts`): the one order rules are written and read in; **origins** (`origin.ts`): where a
  *   value comes from, for the editor's indicators.
+ * - **The theme** (`theme.ts`): today's theme tokens as the default variables.
+ * - **Contrast** (`contrast.ts`): WCAG contrast of two colours in every mode, for the accessibility checker (B6).
+ * - **References** (`references.ts`): what the styles and the trees disagree on.
  *
  * Renderers (B4) write an element's class ids in its `class` attribute, and `data-shade-style="<node id>"` on a node
  * with local styles (`LOCAL_STYLE_ATTRIBUTE`).
@@ -24,3 +27,6 @@ export * from './cascade'
 export * from './variables'
 export * from './compile'
 export * from './origin'
+export * from './theme'
+export * from './contrast'
+export * from './references'
