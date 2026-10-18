@@ -9,7 +9,7 @@ import { createEditorAuth, SESSION_TTL_SECONDS, type EditorAuth } from './auth'
 import { verifyPassword } from './crypto'
 import { noopHooks } from '../../../platform/hooks'
 import { can } from '../../../platform/permissions'
-import { listAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
+import { listAudit, recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import {
   changePassword,
   createApiToken,
@@ -24,8 +24,10 @@ import {
   revokeApiToken,
   signIn as signInUser,
   signOut,
+  updateOwnProfile,
   updateUser
 } from './users'
+import { pluginActor } from '../../../platform/actor'
 
 // Integration tests against Postgres: skipped unless SHADE_TEST_DATABASE_URL is set (see platform/db/testing).
 
@@ -384,5 +386,29 @@ describe.skipIf(!TEST_DATABASE_URL)('users service', () => {
     expect(entries).toHaveLength(1)
     await expectCode(setOwnLocale(as(bea), { locale: 'de' } as never), 'VALIDATION')
     await expectCode(setOwnLocale(anonymous(), { locale: 'en' }), 'UNAUTHORIZED')
+  })
+
+  it('never lets a person pass as a plugin: no "plugin:" names, and the audit log marks a plugin by its role (decision 0055)', async () => {
+    const bea = await create('bea@example.com', 'editor')
+    for (const name of ['plugin:storefront', 'Plugin:storefront', 'plugin :storefront']) {
+      await expectCode(updateOwnProfile(as(bea), { name }), 'VALIDATION')
+      await expectCode(createUser(system(), { email: 'p@example.com', name, role: 'editor', password: PASSWORD }), 'VALIDATION')
+      await expectCode(updateUser(system(), bea.id, { name }), 'VALIDATION')
+    }
+    expect(await updateOwnProfile(as(bea), { name: 'Bea, plugin: none' })).toMatchObject({ name: 'Bea, plugin: none' })
+    // A name chosen before this rule, or given to an actor some other way, is still only a name.
+    await recordAudit(test.db, { actor: { id: bea.id, role: 'editor', name: 'plugin:storefront' }, via: 'admin' }, { action: 'users.update', targetType: 'user', summary: 'Spoofed' })
+    await recordAudit(test.db, { actor: pluginActor('storefront'), via: 'api' }, { action: 'users.update', targetType: 'user', summary: 'By the plugin' })
+    const spoofed = (await listAudit(system(), { search: 'Spoofed' })).items
+    const real = (await listAudit(system(), { search: 'By the plugin' })).items
+    expect(spoofed).toMatchObject([{ actorId: bea.id, actorName: 'plugin:storefront', actorPlugin: null }])
+    expect(real).toMatchObject([{ actorId: null, actorName: 'plugin:storefront', actorPlugin: 'storefront' }])
+  })
+
+  it('refuses a plugin acting as itself where any signed-in user may go (decision 0055)', async () => {
+    const plugin = context(pluginActor('storefront'), 'api')
+    await expectCode(getCurrentUser(plugin), 'FORBIDDEN')
+    await expectCode(setOwnLocale(plugin, { locale: 'nl' }), 'FORBIDDEN')
+    await expectCode(updateOwnProfile(plugin, { name: 'Shop' }), 'FORBIDDEN')
   })
 })

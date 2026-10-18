@@ -2,7 +2,7 @@
 // without pulling database code into the browser bundle.
 import type { Actor, GrantableRole, Role } from './actor'
 import { CORE_ACTIONS, type Action, type CoreAction, type PluginActionName } from './actions'
-import { permissionRefused, unauthorized } from './errors'
+import { forbidden, permissionRefused, unauthorized } from './errors'
 import { isAvailable } from './plugins/switch'
 
 const read = ['site.read', 'media.read', 'theme.read'] as const satisfies readonly CoreAction[]
@@ -42,16 +42,16 @@ export const ROLE_PERMISSIONS: Readonly<Record<Role, readonly CoreAction[]>> = {
 
 /**
  * What a plugin can never be granted in `uses` (decision 0055), whatever its manifest says: what stays with admins
- * (settings, theme, personal records) and the site's configuration MCP never reaches either (redirects, releases,
- * deploys, deleting media). Actions starting with one of `PLUGIN_FORBIDDEN_PREFIXES` are refused too. Unlike MCP, a
- * plugin may upload media and publish and delete entries of any collection, pages included, when it declares so: the
- * plugin SDK's content services.
+ * (settings, theme, personal records) and everything MCP never reaches either (`MCP_FORBIDDEN_ACTIONS`: redirects,
+ * releases, deploys, uploading and deleting media, publishing and deleting pages; `plugins/loader.test.ts` checks that
+ * MCP's list stays inside this one). Actions starting with one of `PLUGIN_FORBIDDEN_PREFIXES` are refused too.
  */
 export const PLUGIN_FORBIDDEN_ACTIONS: readonly CoreAction[] = [
   'settings.read',
   'settings.update',
   'private.read',
   'theme.update',
+  'media.upload',
   'media.delete',
   'redirects.read',
   'redirects.manage',
@@ -62,12 +62,20 @@ export const PLUGIN_FORBIDDEN_ACTIONS: readonly CoreAction[] = [
   'deploy.report'
 ]
 
-/** Namespaces a plugin can never be granted anything of: users and roles, tokens, the audit and error logs, plugins. */
-export const PLUGIN_FORBIDDEN_PREFIXES: readonly string[] = ['users.', 'roles.', 'tokens.', 'audit.', 'errors.', 'plugins.']
+/** Actions of pages a plugin can never be granted: MCP's forbidden list (decision 0055). */
+const PLUGIN_FORBIDDEN_COLLECTION_ACTIONS: readonly string[] = ['collections.pages.publish', 'collections.pages.delete']
+
+/**
+ * Namespaces a plugin can never be granted anything of: users and roles, tokens, the audit and error logs, plugins,
+ * and the forms collection, whose actions reach the visitors' form submissions (names, addresses, messages: personal
+ * data, otherwise behind `private.read`) and where a form's notifications go.
+ */
+export const PLUGIN_FORBIDDEN_PREFIXES: readonly string[] = ['users.', 'roles.', 'tokens.', 'audit.', 'errors.', 'plugins.', 'collections.forms.']
 
 /** True for an action no plugin may hold (decision 0055): `PLUGIN_FORBIDDEN_ACTIONS` and their prefixes. */
 export function isForbiddenToPlugins(action: string): boolean {
-  return (PLUGIN_FORBIDDEN_ACTIONS as readonly string[]).includes(action) || PLUGIN_FORBIDDEN_PREFIXES.some(prefix => action.startsWith(prefix))
+  return (PLUGIN_FORBIDDEN_ACTIONS as readonly string[]).includes(action) || PLUGIN_FORBIDDEN_COLLECTION_ACTIONS.includes(action)
+    || PLUGIN_FORBIDDEN_PREFIXES.some(prefix => action.startsWith(prefix))
 }
 
 const COLLECTION_ACTION = /^collections\.[a-z][a-z0-9-]*\.(?:read|create|update|publish|delete)$/
@@ -232,6 +240,16 @@ export function assertCan(actor: Actor | null | undefined, action: Action): asse
     if (actor.role === 'plugin') throw permissionRefused(action, `Plugin "${actor.plugin ?? ''}" may not perform "${action}": it is not in the manifest's uses`)
     throw permissionRefused(action, `Your role (${actor.customRole && actor.role === 'editor' ? actor.customRole : actor.role}) may not perform "${action}"`)
   }
+}
+
+/**
+ * For services any signed-in user may call without an action of their own (their own account, the sidebar's plugin
+ * list, the review queue): UNAUTHORIZED for anonymous callers, FORBIDDEN for a plugin's own actor (decision 0055),
+ * which is nobody signed in and holds only what its `uses` lists. Narrows `actor` to non-null.
+ */
+export function assertSignedIn(actor: Actor | null | undefined): asserts actor is Actor {
+  if (!actor) throw unauthorized()
+  if (actor.role === 'plugin') throw forbidden(`Plugin "${actor.plugin ?? ''}" acts as itself, not as a signed-in user`)
 }
 
 /** Test helper: restores the core-only permission state. */

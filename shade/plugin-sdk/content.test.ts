@@ -32,24 +32,41 @@ import {
  * editor's rights, never the plugin's on top.
  */
 
-/** May do everything with posts and upload media; may not read the media library. */
+/** May do everything with posts; may not read the media library. */
 const writer = definePlugin({
   name: 'sdk-writer',
   version: '1.0.0',
   description: 'Test only',
-  uses: ['collections.posts.read', 'collections.posts.create', 'collections.posts.update', 'collections.posts.publish', 'collections.posts.delete', 'media.upload']
+  uses: ['collections.posts.read', 'collections.posts.create', 'collections.posts.update', 'collections.posts.publish', 'collections.posts.delete']
 })
 /** Declares nothing. */
 const idle = definePlugin({ name: 'sdk-idle', version: '1.0.0', description: 'Test only' })
+/** May read the media library, and nothing else. */
+const viewer = definePlugin({ name: 'sdk-viewer', version: '1.0.0', description: 'Test only', uses: ['media.read'] })
+
+/** What the hooks below saw and did, by plugin: which actor they ran as, and what adding a post gave them. */
+const heard = new Map<string, { actor: string | undefined, created: string }>()
+/** A hook that adds a post of its own for the writer's post. */
+const echoHook = (name: string) => async (ctx: ServiceContext, { collection, entry }: { collection: string, entry: { data: Record<string, unknown> } }) => {
+  if (collection !== 'posts' || entry.data.title !== 'Started by the writer') return
+  const outcome = await createEntry(ctx, 'posts', { data: { title: `Echo from ${name}`, slug: `echo-${name}` } })
+    .then(() => 'created', (error: { code?: string }) => error.code ?? 'error')
+  heard.set(name, { actor: ctx.actor?.name, created: outcome })
+}
+/** Its hook may add nothing: its `uses` are empty. */
+const mute = definePlugin({ name: 'sdk-mute', version: '1.0.0', description: 'Test only', hooks: { onEntrySave: echoHook('sdk-mute') } })
+/** Its hook may add posts: its own `uses` say so. */
+const echo = definePlugin({ name: 'sdk-echo', version: '1.0.0', description: 'Test only', uses: ['collections.posts.create'], hooks: { onEntrySave: echoHook('sdk-echo') } })
 
 const photo = async () => new Uint8Array(await sharp({ create: { width: 40, height: 30, channels: 3, background: '#3a7' } }).png().toBuffer())
 
 describe.skipIf(!TEST_DATABASE_URL)('the plugin SDK’s content services (decision 0055)', () => {
   let test: TestDatabase
   let root: string
+  let hooks: ServiceContext['hooks']
 
   beforeAll(async () => {
-    await loadPlugins([writer, idle], { db: undefined as never, migrate: false })
+    hooks = (await loadPlugins([writer, idle, viewer, mute, echo], { db: undefined as never, migrate: false })).hooks
     test = await createTestDatabase()
     root = await mkdtemp(path.join(tmpdir(), 'shade-sdk-content-'))
   })
@@ -65,17 +82,20 @@ describe.skipIf(!TEST_DATABASE_URL)('the plugin SDK’s content services (decisi
   })
 
   /** A context as core hands a plugin's code: `ctx.plugin` set, with this actor. */
-  const context = (actor: Actor, plugin = actor.plugin ?? writer.name): ServiceContext => asPlugin({
+  const context = (actor: Actor, plugin = actor.plugin ?? writer.name, withHooks = false): ServiceContext => asPlugin({
     db: test.db,
     actor,
     via: 'api',
     storage: createLocalStorage({ root, publicBaseUrl: 'https://cms.example.test/uploads' }),
     deploy: { request: () => {}, flush: async () => {} },
-    hooks: { run: async () => {} }
+    hooks: withHooks ? hooks : { run: async () => {} }
   }, plugin)
   const asWriter = () => context(pluginActor(writer.name))
   const asIdle = () => context(pluginActor(idle.name))
-  const audit = async () => (await test.db.select().from(tables.auditLog).orderBy(desc(tables.auditLog.createdAt))).map(row => ({ action: row.action, actorId: row.actorId, actorName: row.actorName }))
+  const asViewer = () => context(pluginActor(viewer.name))
+  /** The system, as core's own jobs and the CLI act: no row of `users`. */
+  const system: Actor = { id: '00000000-0000-0000-0000-000000000000', role: 'admin', name: 'System' }
+  const audit = async () => (await test.db.select().from(tables.auditLog).orderBy(desc(tables.auditLog.createdAt))).map(row => ({ action: row.action, actorId: row.actorId, actorName: row.actorName, actorPlugin: row.actorPlugin }))
 
   it('refuses a plugin’s actor without the grant and allows it with the grant', async () => {
     await expect(listEntries(asIdle(), 'posts', {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
@@ -94,17 +114,21 @@ describe.skipIf(!TEST_DATABASE_URL)('the plugin SDK’s content services (decisi
     await deleteEntry(asWriter(), 'posts', saved.id)
     const entries = await audit()
     expect(entries.map(entry => entry.action).sort()).toEqual(['collections.posts.create', 'collections.posts.delete', 'collections.posts.publish', 'collections.posts.unpublish', 'collections.posts.update'].sort())
-    expect(entries.every(entry => entry.actorId === null && entry.actorName === 'plugin:sdk-writer')).toBe(true)
+    expect(entries.every(entry => entry.actorId === null && entry.actorName === 'plugin:sdk-writer' && entry.actorPlugin === 'sdk-writer')).toBe(true)
     // Core validates what a plugin writes as it does an editor's.
     await expect(createEntry(asWriter(), 'posts', { data: { title: 'x'.repeat(201), slug: 'too-long' } })).rejects.toMatchObject({ code: 'VALIDATION' })
   })
 
-  it('uploads media as the plugin, audited with its name, and reads the library only with media.read', async () => {
-    const media = await uploadMedia(asWriter(), { filename: 'chart.png', data: await photo() })
-    expect(await audit()).toEqual([{ action: 'media.upload', actorId: null, actorName: 'plugin:sdk-writer' }])
+  it('never uploads media as the plugin itself (MCP’s forbidden list), and reads the library only with media.read', async () => {
+    await expect(uploadMedia(asWriter(), { filename: 'chart.png', data: await photo() })).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(uploadMedia(asIdle(), { filename: 'chart.png', data: await photo() })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    // Whoever may upload still can in the plugin's code: here the system, audited as itself.
+    const media = await uploadMedia(context(system), { filename: 'chart.png', data: await photo() })
+    expect(await audit()).toEqual([{ action: 'media.upload', actorId: null, actorName: 'System', actorPlugin: null }])
     await expect(listMedia(asWriter(), {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(getMedia(asWriter(), media.id)).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    expect((await listMedia(asViewer(), {})).total).toBe(1)
+    expect((await getMedia(asViewer(), media.id)).filename).toBe('chart.png')
     // An editor's context in the same plugin's code reads it with the editor's own rights.
     const editor = context({ id: '11111111-1111-4111-8111-111111111111', role: 'editor', name: 'Ed' })
     expect((await listMedia(editor, {})).total).toBe(1)
@@ -121,5 +145,15 @@ describe.skipIf(!TEST_DATABASE_URL)('the plugin SDK’s content services (decisi
     } finally {
       setCustomRoles([])
     }
+  })
+
+  it('runs another plugin’s hook as that plugin, with its own uses and its own name in the audit log', async () => {
+    heard.clear()
+    await createEntry(context(pluginActor(writer.name), writer.name, true), 'posts', { data: { title: 'Started by the writer', slug: 'started-by-the-writer' } })
+    // The writer may add posts; the mute plugin's hook may not, though the writer caused it.
+    expect(heard.get('sdk-mute')).toEqual({ actor: 'plugin:sdk-mute', created: 'FORBIDDEN' })
+    expect(heard.get('sdk-echo')).toEqual({ actor: 'plugin:sdk-echo', created: 'created' })
+    const created = (await audit()).filter(entry => entry.action === 'collections.posts.create').map(entry => entry.actorPlugin).sort()
+    expect(created).toEqual(['sdk-echo', 'sdk-writer'])
   })
 })

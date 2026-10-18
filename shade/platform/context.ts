@@ -1,4 +1,4 @@
-import type { Actor, Via } from './actor'
+import { pluginActor, type Actor, type Via } from './actor'
 import type { Database } from './db'
 import type { HookRunner } from './hooks'
 import type { DeployTrigger, EmailDriver, PaymentProvider, StorageDriver } from './ports'
@@ -45,7 +45,27 @@ export interface ServiceContext {
 /**
  * The context a plugin's code gets: `ctx` with `plugin` set (decision 0050). Without spreading, so lazy parts (storage,
  * deploy) stay lazy.
+ *
+ * Another plugin's own actor never carries over (decision 0055): when plugin A's job or public route writes an entry,
+ * plugin B's hook for it acts as B, with B's `uses`, and is audited as `plugin:B`. An editor's, a token's or the
+ * system's actor stays: the hook runs for whoever caused the event, with their own rights.
  */
 export function asPlugin<C extends ServiceContext>(ctx: C, plugin: string): C {
-  return Object.create(ctx, { plugin: { value: plugin, enumerable: true } }) as C
+  const foreign = ctx.actor?.role === 'plugin' && ctx.actor.plugin !== plugin
+  return Object.create(ctx, {
+    plugin: { value: plugin, enumerable: true },
+    ...(foreign ? { actor: { value: pluginActor(plugin), enumerable: true } } : {})
+  }) as C
+}
+
+/**
+ * The context for a plugin's own work that nobody signed in started (decision 0055): `asPlugin`, acting as the
+ * plugin's own actor whatever `ctx` had, so it may do what its `uses` lists and nothing more. Its public and visitor
+ * routes, and its payment handlers (a provider's webhook).
+ */
+export function asPluginItself<C extends ServiceContext>(ctx: C, plugin: string): C {
+  return Object.create(ctx, {
+    plugin: { value: plugin, enumerable: true },
+    actor: { value: pluginActor(plugin), enumerable: true }
+  }) as C
 }

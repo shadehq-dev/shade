@@ -8,7 +8,7 @@ import type { ServiceContext } from '../../../platform/context'
 import type { EditorAuth } from './auth'
 import { generateToken, hashPassword, hashToken } from './crypto'
 import { conflict, notFound, parseInput, unauthorized, validation } from '../../../platform/errors'
-import { assertCan, customRoleOf, listActions } from '../../../platform/permissions'
+import { assertCan, customRoleOf, listActions, assertSignedIn } from '../../../platform/permissions'
 import { isUniqueViolation, likePattern, normalizeUuid, pageOf, toIso, toIsoOrNull } from '../../../platform/service-helpers'
 import { recordAudit } from '../../audit/server'
 import { isEmailConfigured } from '../../email/server'
@@ -190,7 +190,7 @@ const passwordError = (error: APIError) => (error.body as { code?: string } | un
  * a QR code) and backup codes. Two-factor is on only after `confirmTwoFactor` with a code from the app.
  */
 export async function startTwoFactor(ctx: ServiceContext, auth: EditorAuth, input: PasswordConfirmInput, headers: Headers): Promise<TwoFactorSetup> {
-  if (!ctx.actor) throw unauthorized()
+  assertSignedIn(ctx.actor)
   const { password } = parseInput(PasswordConfirmInput, input)
   try {
     const setup = await auth.api.enableTwoFactor({ body: { password }, headers })
@@ -204,7 +204,7 @@ export async function startTwoFactor(ctx: ServiceContext, auth: EditorAuth, inpu
 
 /** Turns two-factor on with the first code from the app. Audits `users.security`. */
 export async function confirmTwoFactor(ctx: ServiceContext, auth: EditorAuth, input: TwoFactorCodeInput, headers: Headers): Promise<AuthResult<User>> {
-  if (!ctx.actor) throw unauthorized()
+  assertSignedIn(ctx.actor)
   const actor = ctx.actor
   const { code } = parseInput(TwoFactorCodeInput, input)
   let result
@@ -220,7 +220,7 @@ export async function confirmTwoFactor(ctx: ServiceContext, auth: EditorAuth, in
 
 /** Turns two-factor off for the signed-in editor, confirmed with their password. Audits `users.security`. */
 export async function disableTwoFactor(ctx: ServiceContext, auth: EditorAuth, input: PasswordConfirmInput, headers: Headers): Promise<User> {
-  if (!ctx.actor) throw unauthorized()
+  assertSignedIn(ctx.actor)
   const actor = ctx.actor
   const { password } = parseInput(PasswordConfirmInput, input)
   try {
@@ -335,7 +335,7 @@ export async function resolveApiToken(
  * - NOT_FOUND if the user row disappeared.
  */
 export async function getCurrentUser(ctx: ServiceContext): Promise<User> {
-  if (!ctx.actor) throw unauthorized()
+  assertSignedIn(ctx.actor)
   const id = normalizeUuid(ctx.actor.id)
   const [user] = id ? await ctx.db.select(publicUserColumns).from(usersTable).where(eq(usersTable.id, id)) : []
   if (!user) throw notFound('User not found')
@@ -348,7 +348,7 @@ export async function getCurrentUser(ctx: ServiceContext): Promise<User> {
  * `users.update` on themselves.
  */
 export async function setOwnLocale(ctx: ServiceContext, input: SetOwnLocaleInput): Promise<User> {
-  if (!ctx.actor) throw unauthorized()
+  assertSignedIn(ctx.actor)
   const { locale } = parseInput(SetOwnLocaleInput, input)
   const id = normalizeUuid(ctx.actor.id)
   if (!id) throw notFound('User not found')
@@ -367,7 +367,7 @@ export async function setOwnLocale(ctx: ServiceContext, input: SetOwnLocaleInput
  * change; otherwise audited as `users.update` on themselves. Their email changes with `requestEmailChange`.
  */
 export async function updateOwnProfile(ctx: ServiceContext, input: UpdateOwnProfileInput): Promise<User> {
-  if (!ctx.actor) throw unauthorized()
+  assertSignedIn(ctx.actor)
   const { name } = parseInput(UpdateOwnProfileInput, input)
   const id = normalizeUuid(ctx.actor.id)
   if (!id) throw notFound('User not found')
@@ -579,7 +579,7 @@ export async function changePassword(
   input: ChangePasswordInput,
   headers: Headers
 ): Promise<Headers | null> {
-  if (!ctx.actor) throw unauthorized()
+  assertSignedIn(ctx.actor)
   const actor = ctx.actor
   const { currentPassword, newPassword, userId } = parseInput(ChangePasswordInput, input)
   // A differently-cased own id must still count as "self".

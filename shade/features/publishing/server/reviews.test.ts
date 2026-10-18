@@ -4,6 +4,7 @@ import '../../ai/server/ai-changes'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { BlockNode } from '../../../blocks/types'
 import type { ServiceContext } from '../../../platform/context'
+import { pluginActor } from '../../../platform/actor'
 import * as tables from '../../../exports/tables'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../platform/db/testing'
 import { noopHooks } from '../../../platform/hooks'
@@ -78,6 +79,8 @@ describe.skipIf(!TEST_DATABASE_URL)('review workflows', () => {
     await expect(approveReview(asWriter(), request.id)).rejects.toMatchObject({ code: 'FORBIDDEN' })
     expect((await getReviewQueue(asReviewer())).requests.map(item => item.id)).toEqual([request.id])
     expect((await getReviewQueue(asWriter())).requests).toEqual([])
+    // A plugin acting as itself has no review queue (decision 0055), whatever it may publish.
+    await expect(getReviewQueue(context(pluginActor('shop')))).rejects.toMatchObject({ code: 'FORBIDDEN' })
     expect(await countReviewQueue(asReviewer())).toEqual({ count: 1 })
 
     // Edited after submitting: approving still publishes the reviewed version.

@@ -188,10 +188,9 @@
         },
         "uses": {
           "core": {
-            "site_read": "De gepubliceerde content en instellingen van de site lezen",
+            "site_read": "De gepubliceerde site lezen: de pagina's, items en instellingen, de doorverwijzingen, gegevensbronnen en wat gepland staat om te publiceren",
             "media_read": "De mediabibliotheek bekijken",
-            "media_upload": "Bestanden uploaden naar de mediabibliotheek",
-            "media_update": "De alt-tekst, het focuspunt en de naam van media wijzigen",
+            "media_update": "Media in de bibliotheek wijzigen: de bestanden vervangen en bijsnijden, en de alt-tekst, het focuspunt en de naam aanpassen",
             "theme_read": "Het thema lezen"
           },
           "collection": {

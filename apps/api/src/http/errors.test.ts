@@ -1,4 +1,4 @@
-import { assertCan, type ServiceContext } from '@shadecms/shade/core'
+import { assertCan, pluginActor, type ServiceContext } from '@shadecms/shade/core'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadecms/shade/db/testing'
 import * as tables from '@shadecms/shade/tables'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -33,6 +33,12 @@ describe.skipIf(!TEST_DATABASE_URL)('the error log over HTTP (decision 0054)', (
       const ctx: ServiceContext = { ...baseContext(runtime, 'admin'), actor: { id: '22222222-2222-4222-8222-222222222222', role: 'editor', name: 'Ed' } }
       c.set('ctx', ctx)
       assertCan(ctx.actor, 'settings.update')
+      return c.text('never')
+    })
+    app.post('/test/refuse-plugin', (c) => {
+      const ctx: ServiceContext = { ...baseContext(runtime, 'api'), actor: pluginActor('shop') }
+      c.set('ctx', ctx)
+      assertCan(ctx.actor, 'collections.posts.publish' as never)
       return c.text('never')
     })
     return app
@@ -74,6 +80,15 @@ describe.skipIf(!TEST_DATABASE_URL)('the error log over HTTP (decision 0054)', (
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('never counts a refusal of a plugin acting as itself (decision 0055): anyone can make its public route try', async () => {
+    const res = await app().request('/test/refuse-plugin', { method: 'POST' })
+    expect(res.status).toBe(403)
+    // An account's refusal after it is counted, so the plugin's would have been by then.
+    await app().request('/test/refuse', { method: 'POST' })
+    await vi.waitFor(async () => expect(await test.db.select().from(tables.permissionRefusals)).toHaveLength(1))
+    expect(await test.db.select({ actorId: tables.permissionRefusals.actorId }).from(tables.permissionRefusals)).toEqual([{ actorId: '22222222-2222-4222-8222-222222222222' }])
   })
 
   it('answers a 500 and a refusal at once, without waiting for the error log', async () => {

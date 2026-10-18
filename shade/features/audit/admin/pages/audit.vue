@@ -63,8 +63,11 @@ const open = computed({
   }
 })
 
-/** Who did it: a person's name, "Plugin <name>" for a plugin acting as itself (decision 0055), else the system. */
-const who = (entry: AuditEntry) => entry.actorName?.startsWith('plugin:') ? t('audit.plugin', { name: entry.actorName.slice('plugin:'.length) }) : entry.actorName ?? t('audit.nobody')
+/**
+ * Who did it: "Plugin <name>" for a plugin acting as itself (decision 0055; recorded as such, never read from a name,
+ * which anyone could choose), else the person's or token's name, else the system.
+ */
+const who = (entry: AuditEntry) => entry.actorPlugin ? t('audit.plugin', { name: entry.actorPlugin }) : entry.actorName ?? t('audit.nobody')
 
 const UButton = resolveComponent('UButton')
 const columns = computed<TableColumn<AuditEntry>[]>(() => [

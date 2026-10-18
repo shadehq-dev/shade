@@ -19,7 +19,8 @@ export const ERROR_STATUS: Record<ErrorCode, ContentfulStatusCode> = {
  * App-wide error handler: ShadeError → status + `ApiErrorBody`; Hono's HTTPException (body limit,
  * malformed JSON) keeps its status; anything else is logged with the request id, recorded in the error log (decision
  * 0054: the request's id, method and path, never its query string, body, headers or address) and answered with a
- * generic 500 — never a stack trace. A permission refusal (`assertCan`) is counted for the actor, for the surge alert.
+ * generic 500 — never a stack trace. A permission refusal (`assertCan`) is counted for the actor, for the surge alert,
+ * unless the actor is a plugin acting as itself.
  * Neither is waited for (both never throw): a slow or broken database must not hold up the answer.
  */
 export const onError: ErrorHandler<AppEnv> = (error, c) => {
@@ -27,7 +28,9 @@ export const onError: ErrorHandler<AppEnv> = (error, c) => {
   if (isShadeError(error)) {
     const action = refusedAction(error)
     const actor = (c.get('ctx') as ServiceContext | undefined)?.actor
-    if (action && actor && runtime) void countPermissionRefusal(runtime.db, actor, action)
+    // A plugin acting as itself is not counted (decision 0055): anyone on the internet can make a public route try
+    // what its uses leave out, and the alert is about accounts.
+    if (action && actor && actor.role !== 'plugin' && runtime) void countPermissionRefusal(runtime.db, actor, action)
     const body: ApiErrorBody = {
       error: { code: error.code, message: error.message, ...(error.issues ? { issues: error.issues } : {}) }
     }

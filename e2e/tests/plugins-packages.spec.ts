@@ -82,8 +82,8 @@ test('a package installed with full access runs on the instance, and an update w
   await expect(uses).toContainText('Acts on its own')
   await expect(uses.getByTestId('plugin-package-use-collections.posts.read')).toContainText('Read Posts, drafts included')
   await expect(uses.getByTestId('plugin-package-use-collections.posts.read')).toContainText('New')
-  await expect(uses.getByTestId('plugin-package-use-media.upload')).toContainText('Upload files to the media library')
-  await expect(uses.getByTestId('plugin-package-use-media.upload')).toContainText('media.upload')
+  await expect(uses.getByTestId('plugin-package-use-media.update')).toContainText('Change media in the library: replace and crop its files')
+  await expect(uses.getByTestId('plugin-package-use-media.update')).toContainText('media.update')
   await page.getByRole('button', { name: 'Cancel' }).click()
   await expect(more).toHaveCount(0)
 

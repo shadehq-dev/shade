@@ -2,6 +2,7 @@
 import '../../../exports/plugin-slots'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { asPlugin, type ServiceContext } from '../../../platform/context'
+import { pluginActor } from '../../../platform/actor'
 import * as tables from '../../../exports/tables'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../platform/db/testing'
 import { noopHooks } from '../../../platform/hooks'
@@ -120,6 +121,8 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin switch and settings', () => {
     await expect(listPlugins(editor)).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(setPluginEnabled(editor, 'shop', { enabled: true })).rejects.toMatchObject({ code: 'FORBIDDEN' })
     expect(await listEnabledPlugins(editor)).toEqual([])
+    // A plugin acting as itself is nobody signed in (decision 0055).
+    await expect(listEnabledPlugins(Object.create(editor, { actor: { value: pluginActor('shop') } }) as ServiceContext)).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(setPluginEnabled(admin(), 'nope', { enabled: true })).rejects.toMatchObject({ code: 'NOT_FOUND' })
   })
 })

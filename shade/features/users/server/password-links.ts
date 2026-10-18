@@ -1,8 +1,8 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { and, eq, gt, like } from 'drizzle-orm'
 import type { ServiceContext } from '../../../platform/context'
-import { conflict, notFound, parseInput, unauthorized, validation } from '../../../platform/errors'
-import { assertCan } from '../../../platform/permissions'
+import { conflict, notFound, parseInput, validation } from '../../../platform/errors'
+import { assertCan, assertSignedIn } from '../../../platform/permissions'
 import { isUniqueViolation, normalizeUuid } from '../../../platform/service-helpers'
 import { recordAudit } from '../../audit/server'
 import { isEmailConfigured, sendEmail } from '../../email/server'
@@ -133,7 +133,7 @@ export async function resetPasswordWithLink(ctx: ServiceContext, input: ResetPas
  * email is not set up. Audited as `users.update`.
  */
 export async function requestEmailChange(ctx: ServiceContext, input: RequestEmailChangeInput): Promise<{ ok: true }> {
-  if (!ctx.actor) throw unauthorized()
+  assertSignedIn(ctx.actor)
   const { email, currentPassword } = parseInput(RequestEmailChangeInput, input)
   const userId = normalizeUuid(ctx.actor.id)
   const [user] = userId ? await ctx.db.select().from(usersTable).where(eq(usersTable.id, userId)) : []

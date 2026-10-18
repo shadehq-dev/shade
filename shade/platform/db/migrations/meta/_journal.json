@@ -15,6 +15,13 @@
       "when": 1792337560288,
       "tag": "0001_errors_error_log_and_security_alerts",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1792348321755,
+      "tag": "0002_audit_actor_plugin",
+      "breakpoints": true
     }
   ]
 }

@@ -213,11 +213,14 @@ export interface ShadePlugin<N extends string = string> {
   }
 
   /**
-   * What the plugin's own actor may do (decision 0055): the core actions, collections' actions and its own actions
-   * its jobs and its public and visitor routes need, such as `collections.posts.read` or `media.upload`. Nothing
-   * else, nothing by default. The install consent lists them, and an update that asks for more asks again. Session
-   * routes and hooks keep the editor's own rights; these never add to them. Admins' actions (users, tokens, roles,
-   * settings, theme, plugins, the audit and error logs) can never be listed. Not for uploaded plugins.
+   * What the plugin's own actor may do (decision 0055): the core actions, collections' actions (core's and its own,
+   * never another plugin's) and its own actions its jobs, its public and visitor routes, its payment handlers and its
+   * hooks for another plugin's work need, such as `collections.posts.read` or `media.read`. Nothing else, nothing by
+   * default. The install consent lists them, and an update that asks for more asks again. Session routes, and hooks
+   * an editor caused, keep the editor's own rights; these never add to them. Admins' actions (users, tokens, roles,
+   * settings, theme, plugins, the audit and error logs), the forms collection (visitors' submissions) and everything
+   * MCP never reaches (uploading media, publishing and deleting pages, redirects, releases, deploys) can never be
+   * listed. Not for uploaded plugins.
    */
   uses?: readonly PluginUse<N>[]
 

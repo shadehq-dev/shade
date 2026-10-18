@@ -21,7 +21,7 @@ const keys = generatePluginKeys()
 /** 0.0.3's extra route. */
 const visitorRoute = 'routes: [\n      { method: \'GET\', path: \'/mine\', auth: \'visitor\', handler: async () => ({ mine: true }) },'
 /** 0.0.3's grants for its own actor (decision 0055). */
-const uses = 'shade: \'*\',\n  uses: [\'collections.posts.read\', \'media.upload\'],'
+const uses = 'shade: \'*\',\n  uses: [\'collections.posts.read\', \'media.update\'],'
 
 for (const version of ['0.0.1', '0.0.2', '0.0.3']) {
   const dir = join(scratch, version)

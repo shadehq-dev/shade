@@ -1,7 +1,7 @@
 import { and, count, desc, eq, inArray, lt, or, sql, type SQL } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { Paginated } from '../../../platform/common'
-import { asPlugin, type ServiceContext } from '../../../platform/context'
+import { asPluginItself, type ServiceContext } from '../../../platform/context'
 import type { DbOrTx } from '../../../platform/db'
 import { conflict, notFound, parseInput, validation } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
@@ -182,7 +182,8 @@ export async function createCheckout(ctx: ServiceContext, input: z.input<typeof 
  * - A paid amount or currency that differs from what was asked counts as failed.
  * - Refunds Mollie reports that are not recorded yet (the update after a refund was lost) are taken over.
  * - The plugin's `onStatus` runs for every status it has not handled yet; when it throws, so does this (the
- *   provider retries the webhook later and the plugin gets another go).
+ *   provider retries the webhook later and the plugin gets another go). Nobody signed in started it: the handler acts
+ *   as the plugin itself, with only what its `uses` lists (decision 0055).
  */
 export async function handlePaymentWebhook(ctx: ServiceContext, request: { rawBody: string, headers: Record<string, string | undefined> }): Promise<void> {
   const provider = await providerFor(ctx)
@@ -204,14 +205,15 @@ export async function handlePaymentWebhook(ctx: ServiceContext, request: { rawBo
   if (updated!.handledStatus === status) return
   const handler = handlers.get(row.source)
   if (!handler || !isPluginOn(row.source)) return
-  await handler(asPlugin(ctx, row.source), toPayment(updated!))
+  await handler(asPluginItself(ctx, row.source), toPayment(updated!))
   await ctx.db.update(paymentsTable).set({ handledStatus: status }).where(eq(paymentsTable.id, row.id))
 }
 
 /**
  * Passes on the payment statuses a plugin has not heard yet (`handled_status` behind `status`): those that came in
  * while it was off (its handler does not run then, and the provider does not repeat the webhook), or whose handler
- * failed. Runs when a plugin is switched on. A failing handler is logged and stays due for the next run.
+ * failed. Runs when a plugin is switched on. A failing handler is logged and stays due for the next run. The handler
+ * acts as the plugin itself (decision 0055), not as the admin who switched it on: the statuses are no admin's doing.
  */
 export async function deliverMissedPaymentStatuses(ctx: ServiceContext, source: string): Promise<number> {
   const handler = handlers.get(source)
@@ -221,7 +223,7 @@ export async function deliverMissedPaymentStatuses(ctx: ServiceContext, source: 
   let delivered = 0
   for (const row of due) {
     try {
-      await handler(asPlugin(ctx, source), toPayment(row))
+      await handler(asPluginItself(ctx, source), toPayment(row))
       await ctx.db.update(paymentsTable).set({ handledStatus: row.status }).where(eq(paymentsTable.id, row.id))
       delivered++
     } catch (error) {

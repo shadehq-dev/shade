@@ -35,7 +35,9 @@ export const noopHooks: HookRunner = {
  * - Handlers are grouped per hook name, in the order modules were loaded.
  * - They run one after another; an error is reported via `onError(pluginName, hookName, error)` and the next
  *   handler still runs.
- * - Each handler receives the caller's ctx unchanged (modules act with the user's permissions).
+ * - Each handler receives the caller's ctx with its own `plugin` (`asPlugin`): it acts with the editor's, token's or
+ *   system's rights, never more. When the caller is another plugin acting as itself, the handler acts as its own
+ *   plugin instead, with its own `uses` (decision 0055), never with the plugin that caused the event.
  * - Handlers of plugins that are switched off are skipped (decision 0011).
  */
 export function createHookRunner(

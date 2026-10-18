@@ -188,10 +188,9 @@
         },
         "uses": {
           "core": {
-            "site_read": "Read the site's published content and settings",
+            "site_read": "Read the published site: its pages, entries and settings, redirects, data sources and what is scheduled to publish",
             "media_read": "See the media library",
-            "media_upload": "Upload files to the media library",
-            "media_update": "Change media's alt text, focal point and name",
+            "media_update": "Change media in the library: replace and crop its files, and edit alt text, focal point and name",
             "theme_read": "Read the theme"
           },
           "collection": {

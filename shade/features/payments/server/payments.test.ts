@@ -9,6 +9,7 @@ import { loadPlugins } from '../../../platform/plugins/loader'
 import { setPluginSwitch } from '../../../platform/plugins/switch'
 import { createVault } from '../../../platform/vault'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
+import { pluginActor } from '../../../platform/actor'
 import { createLocalStorage } from '../../media/server/storage'
 import type { Payment, PaymentStatus } from '../shared/payments'
 import { clearPaymentHandlers, createCheckout, getPaymentById, getPaymentSettings, handlePaymentWebhook, isPaymentsConfigured, listPayments, refundPayment, registerPaymentHandler, updatePaymentSettings } from './payments'
@@ -116,10 +117,12 @@ describe.skipIf(!TEST_DATABASE_URL)('payments', () => {
     await expect(listPayments(context('editor'), {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
 
-  it('follows the provider on webhooks and tells the plugin each change once', async () => {
+  it('follows the provider on webhooks and tells the plugin each change once, as the plugin itself', async () => {
     const heard: Payment[] = []
-    registerPaymentHandler('shop', async (_ctx, payment) => {
+    const actors: unknown[] = []
+    registerPaymentHandler('shop', async (ctx, payment) => {
       heard.push(payment)
+      actors.push({ actor: ctx.actor, plugin: ctx.plugin })
     })
     await checkout()
     fake.remote.set('tr_1aaaa', { status: 'paid', amountCents: 2550, currency: 'EUR' })
@@ -127,6 +130,8 @@ describe.skipIf(!TEST_DATABASE_URL)('payments', () => {
     await webhook('tr_1aaaa')
     expect(heard.map(payment => payment.status)).toEqual(['paid'])
     expect(heard[0]!.paidAt).not.toBeNull()
+    // Nobody signed in started it (decision 0055): the plugin acts as itself, with only what its `uses` lists.
+    expect(actors).toEqual([{ actor: pluginActor('shop'), plugin: 'shop' }])
 
     // Unknown payments are ignored; a request without one is refused.
     await webhook('tr_unknown')

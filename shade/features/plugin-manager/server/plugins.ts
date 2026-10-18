@@ -2,8 +2,8 @@ import { and, eq, inArray, sql } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { ServiceContext } from '../../../platform/context'
 import type { DbOrTx } from '../../../platform/db'
-import { conflict, forbidden, fromZodError, notFound, parseInput, unauthorized } from '../../../platform/errors'
-import { assertCan } from '../../../platform/permissions'
+import { conflict, forbidden, fromZodError, notFound, parseInput } from '../../../platform/errors'
+import { assertCan, assertSignedIn } from '../../../platform/permissions'
 import { installedPlugins } from '../../../platform/plugins/loader'
 import type { ShadePlugin } from '../../../platform/plugins/define'
 import { setPluginSwitch } from '../../../platform/plugins/switch'
@@ -108,7 +108,7 @@ export async function listPlugins(ctx: ServiceContext): Promise<PluginInfo[]> {
 
 /** Names of the plugins that are on, for the admin's plugin switch. Any signed-in user. */
 export async function listEnabledPlugins(ctx: ServiceContext): Promise<string[]> {
-  if (!ctx.actor) throw unauthorized()
+  assertSignedIn(ctx.actor)
   return [...(await rows(ctx.db)).values()].filter(row => row.enabled && installedPlugins().some(plugin => plugin.name === row.name)).map(row => row.name)
 }
 

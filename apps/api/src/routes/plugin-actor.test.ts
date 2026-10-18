@@ -64,7 +64,7 @@ describe.skipIf(!TEST_DATABASE_URL)('a plugin acting as itself (decision 0055)',
     const created = await call(api, 'POST', '/content-probe/posts', { body: { title: 'Hello from a plugin' } })
     expect(created.status).toBe(200)
     const { id } = await created.json() as { id: string }
-    expect(await latestAudit()).toMatchObject({ action: 'collections.posts.create', targetId: id, actorId: null, actorName: 'plugin:content-probe', via: 'api' })
+    expect(await latestAudit()).toMatchObject({ action: 'collections.posts.create', targetId: id, actorId: null, actorName: 'plugin:content-probe', actorPlugin: 'content-probe', via: 'api' })
 
     const publish = await call(api, 'POST', `/content-probe/posts/${id}/publish`, { body: {} })
     expect(publish.status).toBe(403)

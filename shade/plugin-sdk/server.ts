@@ -86,10 +86,11 @@ export {
 export { listPublicEntries } from '../features/entries/server/collections'
 /*
  * Content services (decision 0055): core's own, so each call checks the permission, validates its input, writes in a
- * transaction and is audited as the context's actor. That is the editor on session routes and in hooks (their own
- * rights, never more), and the plugin itself in its jobs and its public and visitor routes, which may do what the
- * manifest's `uses` lists (`collections.posts.read`, `media.upload`) and nothing else. The audit log names it
- * `plugin:<name>`.
+ * transaction and is audited as the context's actor. That is the editor on session routes and in hooks an editor
+ * caused (their own rights, never more), and the plugin itself in its jobs, its public and visitor routes, its
+ * payment handlers and its hooks for another plugin's work, which may do what the manifest's `uses` lists
+ * (`collections.posts.read`, `media.read`) and nothing else. The audit log names it `plugin:<name>`. A plugin never
+ * uploads media as itself: `uploadMedia` is for code running for an editor.
  */
 export { createEntry, deleteEntry, getEntry, listEntries, publishEntry, saveEntry, unpublishEntry } from '../features/entries/server'
 export type { Entry } from '../features/entries/shared/entries'

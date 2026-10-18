@@ -17,8 +17,15 @@ export type ForgotPasswordInput = z.infer<typeof ForgotPasswordInput>
 export const ResetPasswordInput = z.object({ token: z.string().min(20).max(200), newPassword: Password })
 export type ResetPasswordInput = z.infer<typeof ResetPasswordInput>
 
+/**
+ * A person's name. Never `plugin:…`: that is how a plugin acting as itself is named (decision 0055), and a person
+ * could pass their work off as a plugin's in places that show the name.
+ */
+export const UserName = z.string().trim().min(1).max(120)
+  .refine(name => !/^plugin\s*:/i.test(name), 'A name cannot start with "plugin:"')
+
 /** Changing one's own name (decision 17). */
-export const UpdateOwnProfileInput = z.object({ name: z.string().trim().min(1).max(120) })
+export const UpdateOwnProfileInput = z.object({ name: UserName })
 export type UpdateOwnProfileInput = z.infer<typeof UpdateOwnProfileInput>
 
 /** Asking to change one's own email (decision 17): the new address gets a link to confirm it. */
@@ -61,7 +68,7 @@ export type User = z.infer<typeof User>
 
 export const CreateUserInput = z.object({
   email: Email,
-  name: z.string().trim().min(1).max(120),
+  name: UserName,
   role: UserRole,
   /** Optional: ai users and invite-style accounts have no password (API tokens only). */
   password: Password.optional(),
@@ -74,7 +81,7 @@ export type CreateUserInput = z.infer<typeof CreateUserInput>
 
 export const UpdateUserInput = z.object({
   email: Email.optional(),
-  name: z.string().trim().min(1).max(120).optional(),
+  name: UserName.optional(),
   role: UserRole.optional(),
   /** Editors only: a custom role, or `null` for the editor defaults (decision 0036). */
   customRole: RoleKey.nullable().optional(),

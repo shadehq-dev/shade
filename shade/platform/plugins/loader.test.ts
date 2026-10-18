@@ -441,6 +441,20 @@ describe('createHookRunner', () => {
     expect(seen).toEqual(['first', 'second'])
     expect(ctx.plugin).toBeUndefined()
   })
+
+  it('runs another plugin’s hook as that plugin when a plugin acting as itself caused it, else as the caller (decision 0055)', async () => {
+    const seen: Record<string, ServiceContext['actor']> = {}
+    const runner = createHookRunner([
+      { name: 'alpha', hooks: { onMediaUpload: async (ctx) => { seen.alpha = ctx.actor } } },
+      { name: 'beta', hooks: { onMediaUpload: async (ctx) => { seen.beta = ctx.actor } } }
+    ], vi.fn())
+    await runner.run({ actor: pluginActor('alpha') } as ServiceContext, 'onMediaUpload', { media: {} as never })
+    expect(seen).toEqual({ alpha: pluginActor('alpha'), beta: pluginActor('beta') })
+    // An editor caused it: every plugin's hook keeps the editor, with the editor's own rights.
+    const editor = { id: '11111111-1111-4111-8111-111111111111', role: 'editor', name: 'Ed' } as const
+    await runner.run({ actor: editor } as ServiceContext, 'onMediaUpload', { media: {} as never })
+    expect(seen).toEqual({ alpha: editor, beta: editor })
+  })
 })
 
 describe('consent categories', () => {
@@ -634,13 +648,13 @@ describe('a plugin acting as itself, with what it declares in uses (decision 005
 
   it('gives the plugin’s actor exactly its uses: nothing by default, nothing another plugin declared', async () => {
     await loadPlugins([
-      testPlugin('reader', { uses: ['collections.posts.read', 'media.upload', 'reader.items.manage'] as never[] }),
+      testPlugin('reader', { uses: ['collections.posts.read', 'media.read', 'reader.items.manage'] as never[] }),
       testPlugin('quiet')
     ], { db: unusedDb, migrate: false, pluginsDir })
     const reader = pluginActor('reader')
     expect(reader).toEqual({ id: '00000000-0000-0000-0000-000000000000', role: 'plugin', name: 'plugin:reader', plugin: 'reader' })
     expect(can(reader, 'collections.posts.read' as never)).toBe(true)
-    expect(can(reader, 'media.upload')).toBe(true)
+    expect(can(reader, 'media.read')).toBe(true)
     expect(can(reader, 'reader.items.manage' as never)).toBe(true)
     // Not declared: refused, though an editor may.
     expect(can(reader, 'collections.posts.publish' as never)).toBe(false)
@@ -650,7 +664,7 @@ describe('a plugin acting as itself, with what it declares in uses (decision 005
     // Another plugin's actor holds nothing of it, and a plugin actor without a plugin's name nothing at all.
     expect(can(pluginActor('quiet'), 'collections.posts.read' as never)).toBe(false)
     expect(can({ role: 'plugin' }, 'collections.posts.read' as never)).toBe(false)
-    expect(pluginGrantsOf('reader')).toEqual(['collections.posts.read', 'media.upload', 'reader.items.manage'])
+    expect(pluginGrantsOf('reader')).toEqual(['collections.posts.read', 'media.read', 'reader.items.manage'])
   })
 
   it('forgets the grants when the catalog loads again without them', async () => {
@@ -660,18 +674,22 @@ describe('a plugin acting as itself, with what it declares in uses (decision 005
     expect(can(pluginActor('fickle'), 'collections.posts.read' as never)).toBe(false)
   })
 
-  it('can never grant what stays with admins: users, roles, tokens, settings, theme, plugins, the logs, MCP’s forbidden list', () => {
+  it('can never grant what stays with admins: users, roles, tokens, settings, theme, plugins, the logs, forms, MCP’s forbidden list', () => {
     const named = ['users.manage', 'users.read', 'tokens.manage', 'roles.create', 'settings.update', 'settings.read', 'plugins.manage', 'plugins.read', 'errors.manage', 'errors.read', 'audit.read', 'theme.update', 'private.read']
-    // MCP's list, except what the content services do with consent: upload media, publish and delete entries.
-    const mcp = MCP_FORBIDDEN_ACTIONS.filter(action => !['media.upload', 'collections.pages.publish', 'collections.pages.delete'].includes(action))
-    for (const action of [...named, ...mcp]) {
+    // The forms collection reaches the visitors' submissions (personal data) and where notifications go.
+    const forms = ['read', 'create', 'update', 'publish', 'delete'].map(verb => `collections.forms.${verb}`)
+    // Everything MCP never reaches either, uploading media and publishing and deleting pages included.
+    for (const action of [...named, ...forms, ...MCP_FORBIDDEN_ACTIONS]) {
       expect(isForbiddenToPlugins(action), action).toBe(true)
       expect(() => validatePlugin(testPlugin('greedy', { uses: [action] as never[] })), action).toThrow(`"${action}" can never be granted to a plugin`)
     }
     // And `can` refuses them, whatever was set.
     expect(can(pluginActor('greedy'), 'users.manage')).toBe(false)
     // What a plugin may be granted of core's own actions, for the record.
-    expect(CORE_ACTIONS.filter(action => !isForbiddenToPlugins(action))).toEqual(['site.read', 'media.read', 'media.upload', 'media.update', 'theme.read'])
+    expect(CORE_ACTIONS.filter(action => !isForbiddenToPlugins(action))).toEqual(['site.read', 'media.read', 'media.update', 'theme.read'])
+    // Other collections' publish and delete stay grantable: the content services are for them.
+    expect(isForbiddenToPlugins('collections.posts.publish')).toBe(false)
+    expect(isForbiddenToPlugins('collections.posts.delete')).toBe(false)
   })
 
   it('refuses another plugin’s actions, undeclared own actions, repeats and what is not a list', () => {
@@ -688,6 +706,18 @@ describe('a plugin acting as itself, with what it declares in uses (decision 005
       .rejects.toThrow('Plugin "typo": "collections.postz.read" in uses is not an action SHADE knows')
     expect(can(pluginActor('steady'), 'collections.posts.read' as never)).toBe(true)
     expect(can(pluginActor('typo'), 'collections.posts.read' as never)).toBe(false)
+  })
+
+  it('grants core’s collections and the plugin’s own, never another plugin’s', async () => {
+    const collection = (slug: string) => ({ slug, labels: { singular: 'Item', plural: 'Items' }, fields: [{ kind: 'text', name: 'title', label: 'Title' }] }) as never
+    const shelf = testPlugin('shelf', { collections: [collection('shelf-items')], db: { tables: {}, migrationsFolder: 'migrations', collectionTables: { 'shelf-items': { main: {} } } } as never, uses: ['collections.shelf-items.read', 'collections.posts.read'] as never[] })
+    await loadPlugins([shelf], { db: unusedDb, migrate: false, pluginsDir })
+    expect(can(pluginActor('shelf'), 'collections.shelf-items.read' as never)).toBe(true)
+    await expect(loadPlugins([shelf, testPlugin('snoop', { uses: ['collections.shelf-items.delete'] as never[] })], { db: unusedDb, migrate: false, pluginsDir }))
+      .rejects.toThrow('Plugin "snoop": "collections.shelf-items.delete" in uses is a collection of the shelf plugin')
+    // The load before stays.
+    expect(can(pluginActor('shelf'), 'collections.shelf-items.read' as never)).toBe(true)
+    expect(can(pluginActor('snoop'), 'collections.shelf-items.delete' as never)).toBe(false)
   })
 
   it('refuses default grants to the plugin role: no plugin grants every plugin', () => {
