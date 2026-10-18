@@ -6,8 +6,26 @@ import { Id } from './common'
  * permissions check them. Browser-safe: the admin uses these too.
  */
 
-export const Role = z.enum(['admin', 'editor', 'ai'])
+/** The roles a user account has (the `users` table, the Users screen): admins, editors and AI accounts. */
+export const UserRole = z.enum(['admin', 'editor', 'ai'])
+export type UserRole = z.infer<typeof UserRole>
+
+/**
+ * Who an actor is: a user's role, or `plugin` for a plugin doing its own work, which no editor started (decision
+ * 0055): its jobs and its public and visitor routes. A plugin actor may do exactly what its manifest's `uses` lists.
+ * No user ever has the `plugin` role, and it never gets a custom role.
+ */
+export const Role = z.enum([...UserRole.options, 'plugin'])
 export type Role = z.infer<typeof Role>
+
+/** The roles whose defaults a collection or a plugin may extend: neither admins (who have everything) nor plugins. */
+export type GrantableRole = Exclude<UserRole, 'admin'>
+
+/**
+ * Id of the synthetic actor for work no user did: CLI scripts before any user exists, core's jobs, plugins acting as
+ * themselves. Not a real row, so the audit log stores it as a null actorId with the actor's name.
+ */
+export const SYSTEM_ACTOR_ID = '00000000-0000-0000-0000-000000000000'
 
 /** Which surface a call came through. Stored on audit entries. */
 export const Via = z.enum(['admin', 'api', 'mcp', 'cli'])
@@ -42,6 +60,17 @@ export const Actor = z.object({
   /** Set for a build API token (with `readOnly`): it may also report builds (`deploy.report`), nothing else. */
   build: z.literal(true).optional(),
   /** Set for a data token (decision 0041): only these collections, with this access, within the owner's role. */
-  grants: TokenGrants.optional()
+  grants: TokenGrants.optional(),
+  /** Set for a plugin actor (`role: 'plugin'`, decision 0055): the plugin whose declared `uses` it holds. */
+  plugin: z.string().optional()
 })
 export type Actor = z.infer<typeof Actor>
+
+/**
+ * The actor a plugin acts as when no editor started its work (decision 0055): its jobs, its public and visitor routes.
+ * It holds exactly the actions the plugin's manifest lists in `uses`, nothing by default. Its name, `plugin:<name>`,
+ * is what the audit log records.
+ */
+export function pluginActor(plugin: string): Actor {
+  return { id: SYSTEM_ACTOR_ID, role: 'plugin', name: `plugin:${plugin}`, plugin }
+}

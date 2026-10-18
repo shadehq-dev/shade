@@ -8,12 +8,14 @@ import { parseInput } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
 import { likePattern, pageOf, toIso } from '../../../platform/service-helpers'
 import { auditLog } from './audit.sql'
+import { SYSTEM_ACTOR_ID } from '../../../platform/actor'
 
 /**
- * Id of the synthetic actor used by CLI scripts (`apps/api/src/console/create-admin.ts`) before any user exists.
+ * Id of the synthetic actor used by CLI scripts (`apps/api/src/console/create-admin.ts`) before any user exists, by
+ * core's jobs and by plugins acting as themselves (decision 0055). Kept in the kernel (`platform/actor.ts`).
  * Not a real row, so `recordAudit` stores it as a null actorId with the actor's name.
  */
-export const SYSTEM_ACTOR_ID = '00000000-0000-0000-0000-000000000000'
+export { SYSTEM_ACTOR_ID }
 
 export interface AuditInput {
   /** What happened, usually an Action (`collections.pages.publish`) or an event (`users.login`). */

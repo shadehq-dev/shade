@@ -2,6 +2,8 @@
 import './plugin-slots'
 
 export * from '../platform/context'
+// The actor a plugin acts as when no editor started its work (decision 0055).
+export { pluginActor } from '../platform/actor'
 export * from '../features/users/server/auth'
 export * from '../features/users/server/crypto'
 export * from '../features/publishing/server/deploy'

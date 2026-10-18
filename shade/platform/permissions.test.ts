@@ -1,7 +1,8 @@
-import type { Actor } from '../features/users/shared/auth'
+import { CreateUserInput, UpdateUserInput, type Actor } from '../features/users/shared/auth'
 import { CORE_ACTIONS, type Action } from './actions'
 import { afterEach, describe, expect, it } from 'vitest'
-import { assertCan, can, registerActions, registerCollectionActions, resetPermissions, ROLE_PERMISSIONS } from './permissions'
+import { assertCan, can, registerActions, registerCollectionActions, resetPermissions, ROLE_PERMISSIONS, setPluginGrants } from './permissions'
+import { pluginActor } from './actor'
 import { ShadeError } from './errors'
 import { builtinCollections } from '../features/entries/shared'
 
@@ -166,5 +167,42 @@ describe('collection actions', () => {
     registerCollectionActions([{ slug: 'shop-items' }] as never)
     expect(can({ role: 'editor' }, 'collections.posts.update' as Action)).toBe(true)
     expect(can({ role: 'editor' }, 'collections.shop-items.update' as Action)).toBe(true)
+  })
+})
+
+describe('plugin actors (decision 0055)', () => {
+  afterEach(() => resetPermissions())
+
+  it('hold nothing by default, and are refused with what to declare', () => {
+    expect(ROLE_PERMISSIONS.plugin).toEqual([])
+    for (const action of CORE_ACTIONS) expect(can(pluginActor('quiet'), action)).toBe(false)
+    expect(() => assertCan(pluginActor('quiet'), 'media.read')).toThrow('Plugin "quiet" may not perform "media.read": it is not in the manifest\'s uses')
+  })
+
+  it('hold exactly what their plugin was granted, and never what stays with admins', () => {
+    registerCollectionActions([{ slug: 'posts' }] as never)
+    setPluginGrants('reader', ['collections.posts.read', 'media.read'])
+    expect(can(pluginActor('reader'), 'collections.posts.read' as Action)).toBe(true)
+    expect(can(pluginActor('reader'), 'media.read')).toBe(true)
+    expect(can(pluginActor('reader'), 'collections.posts.update' as Action)).toBe(false)
+    expect(() => setPluginGrants('reader', ['users.manage'])).toThrow('"users.manage" can never be granted to a plugin')
+    expect(() => setPluginGrants('reader', ['collections.nope.read'])).toThrow('is not an action SHADE knows')
+    // A refused grant changes nothing.
+    expect(can(pluginActor('reader'), 'media.read')).toBe(true)
+  })
+
+  it('are never given actions through a plugin\'s or a collection\'s default grants', () => {
+    expect(() => registerActions('lavish', ['lavish.things.read' as never], { plugin: ['lavish.things.read'] } as never)).toThrow('Cannot grant actions to the plugin role')
+    registerCollectionActions([{ slug: 'notes', access: { plugin: ['read'], editor: ['read'] } }] as never)
+    expect(can(pluginActor('lavish'), 'collections.notes.read' as Action)).toBe(false)
+  })
+})
+
+describe('the plugin role is no user’s (decision 0055)', () => {
+  it('cannot be given to an account, so it never gets a custom role either (0036)', () => {
+    expect(CreateUserInput.safeParse({ email: 'bot@example.test', name: 'Bot', role: 'plugin' }).success).toBe(false)
+    expect(UpdateUserInput.safeParse({ role: 'plugin' }).success).toBe(false)
+    // A plugin actor that says it has a custom role still holds only its plugin's grants.
+    expect(can({ role: 'plugin', plugin: 'quiet', customRole: 'blog-editor' }, 'media.read')).toBe(false)
   })
 })

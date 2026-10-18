@@ -1,6 +1,6 @@
 import * as tables from '../../../exports/tables'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../platform/db/testing'
-import type { Role, User } from '../shared/auth'
+import type { UserRole, User } from '../shared/auth'
 import type { ErrorCode } from '../../../platform/common'
 import { and, eq, sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -65,7 +65,7 @@ describe.skipIf(!TEST_DATABASE_URL)('users service', () => {
   const as = (user: User) => context({ id: user.id, role: user.role, name: user.name })
   const anonymous = () => context(null)
 
-  const create = (email: string, role: Role, withPassword = true) =>
+  const create = (email: string, role: UserRole, withPassword = true) =>
     createUser(system(), { email, name: email, role, ...(withPassword ? { password: PASSWORD } : {}) })
   /** Signs in and returns the user and the browser's cookie header. */
   const signIn = async (email: string, password = PASSWORD) => {

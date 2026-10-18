@@ -4,14 +4,15 @@ import { pluginSlots } from './slots'
 
 /*
  * What a plugin can do beyond the admin, as the install consent screen lists it (decision 0053; the platform plan's
- * security rule 2): routes for anyone and for signed-in visitors, visitors' data, outside addresses, background work.
+ * security rule 2): routes for anyone and for signed-in visitors, visitors' data, outside addresses, background work,
+ * and what the plugin's own actor may do (`uses`, decision 0055).
  * `shade-plugin build` writes them into the package, where the signature covers them; installing shows them and asks
  * again when an update can do more; the API refuses a package whose manifest can do more than its list says.
  * Browser-safe: the package schema (plugin-manager/shared/packages.ts) uses it.
  */
 
 /** The kinds of abilities, in the order the consent screen shows them. */
-export const PLUGIN_ABILITY_KINDS = ['visitorRoutes', 'visitorTables', 'personalData', 'publicRoutes', 'outsideSources', 'jobs'] as const
+export const PLUGIN_ABILITY_KINDS = ['visitorRoutes', 'visitorTables', 'personalData', 'publicRoutes', 'outsideSources', 'jobs', 'uses'] as const
 export type PluginAbilityKind = (typeof PLUGIN_ABILITY_KINDS)[number]
 
 const Names = z.array(z.string().min(1).max(300)).max(500)
@@ -23,7 +24,9 @@ const Names = z.array(z.string().min(1).max(300)).max(500)
  * - `personalData`: its personal data sources, by key;
  * - `publicRoutes`: its routes anyone can call, as `<METHOD> <path>`;
  * - `outsideSources`: outside addresses its site parts or admin screens load from, as `<site|admin> <kind> <source>`;
- * - `jobs`: its background jobs, by name.
+ * - `jobs`: its background jobs, by name;
+ * - `uses`: the actions its own actor may perform in its jobs and its public and visitor routes (decision 0055), such
+ *   as `collections.posts.read`.
  * Strict: a kind this SHADE doesn't know is refused, never ignored, so nothing goes unshown.
  */
 export const PluginAbilities = z.strictObject({
@@ -32,7 +35,8 @@ export const PluginAbilities = z.strictObject({
   personalData: Names.optional(),
   publicRoutes: Names.optional(),
   outsideSources: Names.optional(),
-  jobs: Names.optional()
+  jobs: Names.optional(),
+  uses: Names.optional()
 })
 export type PluginAbilities = z.infer<typeof PluginAbilities>
 
@@ -47,8 +51,9 @@ export function normalizeAbilities(abilities: Readonly<Partial<Record<PluginAbil
 }
 
 /**
- * What a plugin's manifest can do: its public and visitor routes, its outside addresses and jobs (the kernel's
- * parts), and what each feature's slot adds (`PluginSlot.abilities`: personal data, tables referring to visitors).
+ * What a plugin's manifest can do: its public and visitor routes, its outside addresses, jobs and the actions its
+ * own actor may perform (the kernel's parts), and what each feature's slot adds (`PluginSlot.abilities`: personal
+ * data, tables referring to visitors).
  */
 export function pluginAbilities(plugin: ShadePlugin): PluginAbilities {
   const routes = plugin.server?.routes ?? []
@@ -57,7 +62,8 @@ export function pluginAbilities(plugin: ShadePlugin): PluginAbilities {
     publicRoutes: routes.filter(route => route.auth === 'public').map(route => `${route.method} ${route.path}`),
     outsideSources: (['site', 'admin'] as const).flatMap(side => Object.entries(plugin.contentSecurity?.[side] ?? {})
       .flatMap(([kind, sources]) => (sources as readonly string[] | undefined ?? []).map(source => `${side} ${kind} ${source}`))),
-    jobs: (plugin.jobs ?? []).map(job => job.name)
+    jobs: (plugin.jobs ?? []).map(job => job.name),
+    uses: [...(plugin.uses ?? [])]
   }
   for (const slot of pluginSlots()) {
     for (const [kind, names] of Object.entries(slot.abilities?.(plugin) ?? {}) as [PluginAbilityKind, string[] | undefined][]) {

@@ -1,13 +1,20 @@
 import type { PgTable } from 'drizzle-orm/pg-core'
 import type * as z from 'zod'
 import type { Action, PluginActionName } from '../actions'
-import type { Role } from '../actor'
+import type { GrantableRole } from '../actor'
 import type { ContentSources } from '../content-sources'
 import type { ServiceContext } from '../context'
 import type { HookHandlers } from '../hooks'
 
 /** Actions of plugin `N`: registered names (via `ActionRegistry` augmentation) in its namespace. */
 export type PluginAction<N extends string> = Extract<Action, PluginActionName<N>>
+
+/**
+ * An action a plugin's own actor may be granted (decision 0055): a core action, a collection's
+ * (`collections.posts.read`) or one of the plugin's own. The loader refuses an unknown one, and one that stays with
+ * admins (`isForbiddenToPlugins`).
+ */
+export type PluginUse<N extends string = string> = Action | PluginAction<N> | `collections.${string}.${'read' | 'create' | 'update' | 'publish' | 'delete'}`
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
@@ -61,9 +68,11 @@ export interface PluginRoute {
    * - `session`: admin users (cookie), like core admin routes. The default.
    * - `token`: read-scope API token (the site build).
    * - `public`: no authentication (e.g. a contact form posted by visitors). The handler must validate and protect
-   *   against spam itself; `ctx.actor` is null. Needs a `rateLimit`.
+   *   against spam itself. `ctx.actor` is the plugin's own actor, which may do what `uses` lists (decision 0055).
+   *   Needs a `rateLimit`.
    * - `visitor`: a visitor signed in with a confirmed address (decision 0053), handed over as `request.visitor`;
-   *   anyone else gets 401. `ctx.actor` is null. Only plugins with full access (installed packages); the site's
+   *   anyone else gets 401. The visitor is not an actor: `ctx.actor` is the plugin's own (decision 0055), as on
+   *   public routes. Only plugins with full access (installed packages); the site's
    *   browser sends the session cookie, a request that changes something must come from the site's origin, and a
    *   request from another site (`Sec-Fetch-Site: cross-site`) is refused whatever its method. A visitor `GET` route
    *   must never change anything: the visitor's browser sends the cookie when another site links to it. Use `POST`,
@@ -199,9 +208,18 @@ export interface ShadePlugin<N extends string = string> {
   permissions?: {
     /** Every action the plugin checks. Must also be declared in `ActionRegistry` (declaration merging). */
     actions: readonly PluginAction<N>[]
-    /** Default grants for non-admin roles (admin gets all). */
-    grants?: Partial<Record<Exclude<Role, 'admin'>, readonly PluginAction<N>[]>>
+    /** Default grants for editors and AI accounts (admin gets all; a plugin's actor only what `uses` lists). */
+    grants?: Partial<Record<GrantableRole, readonly PluginAction<N>[]>>
   }
+
+  /**
+   * What the plugin's own actor may do (decision 0055): the core actions, collections' actions and its own actions
+   * its jobs and its public and visitor routes need, such as `collections.posts.read` or `media.upload`. Nothing
+   * else, nothing by default. The install consent lists them, and an update that asks for more asks again. Session
+   * routes and hooks keep the editor's own rights; these never add to them. Admins' actions (users, tokens, roles,
+   * settings, theme, plugins, the audit and error logs) can never be listed. Not for uploaded plugins.
+   */
+  uses?: readonly PluginUse<N>[]
 
   hooks?: HookHandlers
 
@@ -213,8 +231,8 @@ export interface ShadePlugin<N extends string = string> {
 
   /**
    * Periodic background work (e.g. releasing expired stock reservations). Run by the API's admin role only,
-   * one process, never overlapping with itself; each run gets a ServiceContext with `via: 'cli'` and the
-   * system actor.
+   * one process, never overlapping with itself; each run gets a ServiceContext with `via: 'cli'` and the plugin's
+   * own actor, which may do what `uses` lists and nothing more (decision 0055).
    */
   jobs?: { name: string, intervalMs: number, run: (ctx: ServiceContext) => Promise<void> }[]
 
@@ -229,7 +247,7 @@ export interface ShadePlugin<N extends string = string> {
 /** The parts of a manifest the kernel itself handles; every other key belongs to a feature's slot (`slots.ts`). */
 export const KERNEL_PARTS: readonly string[] = [
   'name', 'version', 'description', 'shade', 'requires', 'services', 'onEnable', 'onDisable', 'onUninstall', 'guards',
-  'db', 'server', 'admin', 'permissions', 'hooks', 'sandbox', 'jobs', 'contentSecurity'
+  'db', 'server', 'admin', 'permissions', 'uses', 'hooks', 'sandbox', 'jobs', 'contentSecurity'
 ]
 
 /** One finding of a plugin's `guards`. `message` is shown to the admin as is (a translation key also works). */

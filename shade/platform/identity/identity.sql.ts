@@ -1,5 +1,5 @@
 import { boolean, jsonb, pgEnum, pgTable, text, timestamp } from 'drizzle-orm/pg-core'
-import { Role, Via } from '../actor'
+import { UserRole, Via } from '../actor'
 import { createdAt, enumValues, id, updatedAt } from '../db/columns'
 
 /*
@@ -9,7 +9,7 @@ import { createdAt, enumValues, id, updatedAt } from '../db/columns'
  * in the users part (features/users), with Better Auth's tables.
  */
 
-export const roleEnum = pgEnum('role', enumValues(Role))
+export const roleEnum = pgEnum('role', enumValues(UserRole))
 export const viaEnum = pgEnum('via', enumValues(Via))
 
 /**

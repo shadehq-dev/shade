@@ -1,4 +1,4 @@
-import { asPlugin, forbidden, getPluginSettings, isVisitorAccountsOn, notFound, resolveVisitorSession, unauthorized, type ServiceContext } from '@shadecms/shade/core'
+import { asPlugin, forbidden, getPluginSettings, isVisitorAccountsOn, notFound, pluginActor, resolveVisitorSession, unauthorized, type ServiceContext } from '@shadecms/shade/core'
 import { DEFAULT_VISITOR_RATE_LIMIT, isPluginOn, matchPluginRoute, VISITOR_ROUTE_IP_LIMIT, type PluginRequest, type PluginRoute, type PluginVisitor } from '@shadecms/shade/plugins'
 import type { Context } from 'hono'
 import { contextFromSession, contextFromToken, forwardAuthHeaders, requestMeta } from '../middleware/auth'
@@ -19,6 +19,8 @@ const SAFE_METHODS = new Set(['GET', 'HEAD'])
  *   answers on the admin mount, so a visitor's session never reaches the admin (decisions 0016, 0053).
  * Authentication happens after matching because the route decides its own auth mode.
  * Routes of plugins that are switched off answer 404, like unknown ones (decision 0011).
+ * Who the handler acts as: on session and token routes the editor or token (their own rights, never more); on public
+ * and visitor routes, which no editor calls, the plugin's own actor, with what its `uses` lists (decision 0055).
  */
 export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/api/plugins' | '/api/v1/visitor') {
   return async (c: Context<AppEnv>): Promise<Response> => {
@@ -52,14 +54,17 @@ export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/
       ctx = await contextFromToken(c, 'read')
     } else if (auth === 'visitor') {
       visitor = await signedInVisitor(c)
-      // Not an actor: the visitor holds no permissions (decision 0053).
+      // The visitor is not an actor and holds no permissions (decision 0053): the plugin acts as itself (0055).
       ctx = baseContext(c.var.runtime, 'api')
+      ctx.actor = pluginActor(match.plugin)
       if (limit?.key === 'visitor') {
         const limited = await applyRateLimit(c, { limit: limit.limit, windowMs: limit.windowMs, key: { visitor: visitor.id }, name: limitName })
         if (limited) return limited
       }
     } else {
+      // Nobody signed in: the plugin acts as itself, with what its `uses` lists (decision 0055).
       ctx = baseContext(c.var.runtime, 'api')
+      ctx.actor = pluginActor(match.plugin)
     }
 
     const hasBody = ['POST', 'PUT', 'PATCH'].includes(c.req.method)

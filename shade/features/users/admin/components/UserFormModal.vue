@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { FormSubmitEvent } from '@nuxt/ui'
-import { CreateUserInput, UpdateUserInput, type Role, type User } from '../../shared/auth'
+import { CreateUserInput, UpdateUserInput, type UserRole, type User } from '../../shared/auth'
 import type { CustomRole } from '../../shared/roles'
 
 /**
@@ -8,13 +8,13 @@ import type { CustomRole } from '../../shared/roles'
  * a password can get the invitation at once (decision 16; on by default, shown when email is set up). On one's own
  * row (`self`) the role is locked: nobody changes their own role. Editors can get a custom role (decision 0036).
  */
-const props = defineProps<{ user?: User | null, defaultRole?: Role, self?: boolean }>()
+const props = defineProps<{ user?: User | null, defaultRole?: UserRole, self?: boolean }>()
 const emit = defineEmits<{ saved: [user: User] }>()
 const open = defineModel<boolean>('open', { default: false })
 
 const editing = computed(() => !!props.user)
 const schema = computed(() => (editing.value ? UpdateUserInput : CreateUserInput))
-const state = reactive<{ email?: string, name?: string, role?: Role, password?: string, invite?: boolean, customRole?: string }>({})
+const state = reactive<{ email?: string, name?: string, role?: UserRole, password?: string, invite?: boolean, customRole?: string }>({})
 /** The select needs a value for "none": the editor defaults. */
 const DEFAULTS = 'editor-defaults'
 const customRoles = ref<CustomRole[]>([])
@@ -33,7 +33,7 @@ const { t } = useI18n()
 
 const customRoleItems = computed(() => [{ label: t('users.form.editorDefaults'), value: DEFAULTS }, ...customRoles.value.map(role => ({ label: role.name, value: role.key }))])
 
-const roles = computed<{ label: string, value: Role, description: string }[]>(() => [
+const roles = computed<{ label: string, value: UserRole, description: string }[]>(() => [
   { label: t('users.roles.admin'), value: 'admin', description: t('users.form.roleDescriptions.admin') },
   { label: t('users.roles.editor'), value: 'editor', description: t('users.form.roleDescriptions.editor') },
   { label: t('users.roles.ai'), value: 'ai', description: t('users.form.roleDescriptions.ai') }

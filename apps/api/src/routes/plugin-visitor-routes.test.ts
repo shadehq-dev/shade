@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import * as tables from '@shadecms/shade/tables'
-import { createVisitorAuth, erasePersonalData, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadecms/shade/core'
+import { createVisitorAuth, erasePersonalData, pluginActor, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadecms/shade/core'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadecms/shade/db/testing'
 import { definePlugin, loadDevPlugins, loadPlugins, type LoadedPlugins } from '@shadecms/shade/plugins'
 import { eq, sql } from 'drizzle-orm'
@@ -85,14 +85,14 @@ describe.skipIf(!TEST_DATABASE_URL)('plugins’ routes for signed-in visitors (d
     return api.request(`/api/v1/visitor${path}`, { method, headers, ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}) })
   }
 
-  it('hands the handler the visitor, not an actor: no permissions, the plugin\'s own context', async () => {
+  it('hands the handler the visitor, who is no actor: the plugin acts as itself (decision 0055), in its own context', async () => {
     const api = app()
     const cookie = await signedIn(api, 'ann@example.test', '203.0.113.1')
     const res = await call(api, 'GET', '/visitor-echo/who', { cookie })
     expect(res.status).toBe(200)
     expect(res.headers.get('cache-control')).toBe('no-store')
     const visitor = await test.db.select({ id: tables.visitors.id }).from(tables.visitors).where(eq(tables.visitors.email, 'ann@example.test'))
-    expect(await res.json()).toEqual({ actor: null, plugin: 'visitor-echo', visitor: { id: visitor[0]!.id, email: 'ann@example.test' } })
+    expect(await res.json()).toEqual({ actor: pluginActor('visitor-echo'), plugin: 'visitor-echo', visitor: { id: visitor[0]!.id, email: 'ann@example.test' } })
   })
 
   it('answers 401 without a session, with an unconfirmed address, and while visitor accounts are off', async () => {

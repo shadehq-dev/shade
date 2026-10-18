@@ -4,11 +4,12 @@ import { existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { getTableName, sql } from 'drizzle-orm'
 import { CORE_ACTIONS } from '../actions'
+import { pluginActor } from '../actor'
 import type { ServiceContext } from '../context'
 import type { Database } from '../db'
 import { runMigrations } from '../db/migrate'
 import { createHookRunner, type HookRunner } from '../hooks'
-import { listActions, registerActions, unregisterActions } from '../permissions'
+import { clearPluginGrants, listActions, pluginUseProblem, registerActions, setPluginGrants, unregisterActions } from '../permissions'
 import { KERNEL_PARTS, PLUGIN_ROUTE_AUTHS, type AnyPlugin, type PluginRoute, type PluginRouteAuth, type ShadePlugin } from './define'
 import { namespaceProblem, pluginKey, repeatProblems, shortKeyProblem, snakeName } from './names'
 import { pluginSlots } from './slots'
@@ -102,7 +103,8 @@ export function setUploadedPlugins(plugins: readonly ShadePlugin[], onHookError:
  * Runs plugin jobs, and core jobs such as retention, on their intervals (admin role only).
  * - One timer per job (`setInterval(...).unref()`); a tick is skipped while the previous run is still going.
  * - Each run gets a fresh ServiceContext from `contextFactory(jobName)` (the caller uses `via: 'cli'` and the
- *   system actor).
+ *   system actor, for core's jobs). A plugin's job runs as the plugin's own actor instead, whatever the factory
+ *   gives: it may do what the plugin's `uses` lists and nothing more (decision 0055), never what an admin may.
  * - With several admin replicas only one runs a job at a time: each run holds `pg_try_advisory_lock` on the job
  *   name and skips when another process has it.
  * - Errors are reported with the job name and never crash the process.
@@ -124,7 +126,7 @@ export function startPluginJobs(
       try {
         await ctx.db.transaction(async (tx) => {
           const [row] = await tx.execute<{ locked: boolean }>(sql`select pg_try_advisory_xact_lock(hashtext(${job.name})) as locked`)
-          if (row?.locked) await job.run({ ...ctx, db: tx as unknown as Database, ...(job.plugin ? { plugin: job.plugin } : {}) })
+          if (row?.locked) await job.run({ ...ctx, db: tx as unknown as Database, ...(job.plugin ? { plugin: job.plugin, actor: pluginActor(job.plugin) } : {}) })
         })
       } catch (error) {
         onError(job.name, error)
@@ -178,7 +180,9 @@ const partsOf = (plugin: ShadePlugin) => Object.keys(plugin).filter(key => (plug
  *   isn't loaded is refused, never ignored.
  * - `name` is kebab-case and not reserved (`RESERVED_NAMES`).
  * - Table names start with `<snake_name>_`; admin paths with `/plugins/<name>/`.
- * - Every action starts with `<name>.`; grants only reference the plugin's own actions.
+ * - Every action starts with `<name>.`; grants only reference the plugin's own actions, and never to the `plugin` role.
+ * - `uses` (decision 0055) lists core actions, collections' actions and the plugin's own, each once, none that stays
+ *   with admins (`pluginUseProblem`); whether each exists is checked once the catalog is registered.
  * - Route paths start with `/`, method + path unique; every route has a known auth mode; public routes declare a
  *   rate limit, and only visitor routes count per visitor (decision 0053).
  * - Then each slot's own checks (block types, collections, publish checks, MCP tools, settings, consent, …).
@@ -221,8 +225,22 @@ export function validatePlugin(plugin: ShadePlugin): void {
   }
   problems.push(...repeatProblems('job', (plugin.jobs ?? []).map(job => job.name)))
   for (const [role, granted] of Object.entries(plugin.permissions?.grants ?? {})) {
+    // A plugin's actor holds its own plugin's `uses` only (decision 0055): no plugin grants to every plugin.
+    if (role === 'plugin') problems.push('permissions.grants cannot grant to the plugin role: list what the plugin itself does in uses')
     for (const action of granted ?? []) {
       if (!actions.has(action)) problems.push(`grant of "${action}" to ${role} is not one of the plugin's own actions`)
+    }
+  }
+  if (plugin.uses !== undefined) {
+    if (!Array.isArray(plugin.uses)) problems.push('uses must be a list of actions')
+    else {
+      const uses = plugin.uses as readonly string[]
+      for (const action of uses) {
+        const problem = pluginUseProblem(name, action)
+        if (problem) problems.push(problem)
+        else if (action.startsWith(`${name}.`) && !actions.has(action)) problems.push(`"${action}" in uses is not one of the plugin's own actions`)
+      }
+      problems.push(...repeatProblems('use', uses))
     }
   }
 
@@ -277,7 +295,9 @@ function rateLimitProblems(key: string, auth: PluginRouteAuth, limit: NonNullabl
  * 2. `validatePlugin` each, and check that no action or block type is already taken.
  * 3. Migrations (`options.migrate`): each plugin with `db` runs drizzle's migrator on
  *    `<pluginsDir>/<name>/<db.migrationsFolder>` with its own history table `__drizzle_migrations_<snake_name>`.
- * 4. Permissions: `registerActions(name, permissions.actions, permissions.grants)`.
+ * 4. Permissions: `registerActions(name, permissions.actions, permissions.grants)`; once every slot registered (the
+ *    collections' actions too), the plugin's own actor gets exactly its `uses` (`setPluginGrants`, decision 0055),
+ *    and an action SHADE doesn't know refuses the whole load.
  * 5. Routes: build the route table (the API dispatches `/api/plugins/<name>/*` and `/api/v1/visitor/<name>/*`).
  * 6. Hooks: `createHookRunner(plugins, onHookError)`.
  * 7. Jobs: collected into `jobs`; the API's admin role starts them (`startPluginJobs`) — never the public role.
@@ -372,6 +392,7 @@ function registerCatalog(plugins: readonly ShadePlugin[]): { routes: Map<string,
   for (const slot of slots) slot.reset?.()
   unregisterActions(loadedActions)
   loadedActions = []
+  clearPluginGrants()
   for (const plugin of plugins) {
     if (plugin.permissions) {
       registerActions(plugin.name, plugin.permissions.actions as never[], plugin.permissions.grants as never)
@@ -382,6 +403,8 @@ function registerCatalog(plugins: readonly ShadePlugin[]): { routes: Map<string,
     for (const slot of slots) slot.register?.(plugin)
   }
   for (const slot of slots) slot.finish?.(plugins)
+  // Only now is every action registered, collections' included: an unknown one throws, and the load is undone.
+  for (const plugin of plugins) setPluginGrants(plugin.name, (plugin.uses ?? []) as readonly string[])
   return { routes, jobs }
 }
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { DropdownMenuItem, TableColumn } from '@nuxt/ui'
-import type { Role, User } from '../../shared/auth'
+import type { UserRole, User } from '../../shared/auth'
 import type { Paginated } from '../../../../platform/common'
 
 definePageMeta({ can: 'users.read' })
@@ -17,7 +17,7 @@ const UDropdownMenu = resolveComponent('UDropdownMenu')
  * People who run the site (admins), people who edit content (editors) and AI accounts (MCP, no password) are
  * listed apart. The tab is kept in the URL (`?role=`).
  */
-const tabs = computed<{ label: string, value: Role, icon: string, description: string, empty: string }[]>(() => [
+const tabs = computed<{ label: string, value: UserRole, icon: string, description: string, empty: string }[]>(() => [
   { label: t('users.list.tabs.admin'), value: 'admin', icon: 'i-lucide-shield', description: t('users.list.descriptions.admin'), empty: t('users.list.empty.admin') },
   { label: t('users.list.tabs.editor'), value: 'editor', icon: 'i-lucide-pen-line', description: t('users.list.descriptions.editor'), empty: t('users.list.empty.editor') },
   { label: t('users.list.tabs.ai'), value: 'ai', icon: 'i-lucide-bot', description: t('users.list.descriptions.ai'), empty: t('users.list.empty.ai') }
@@ -25,7 +25,7 @@ const tabs = computed<{ label: string, value: Role, icon: string, description: s
 
 const route = useRoute()
 const router = useRouter()
-const role = computed<Role>({
+const role = computed<UserRole>({
   get: () => tabs.value.find(tab => tab.value === route.query.role)?.value ?? 'admin',
   set: value => void router.replace({ query: { ...route.query, role: value } })
 })

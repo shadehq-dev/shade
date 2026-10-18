@@ -1,9 +1,9 @@
 import * as z from 'zod'
-import { Actor, Role, RoleKey, TokenGrants, Via } from '../../../platform/actor'
+import { Actor, Role, RoleKey, TokenGrants, UserRole, Via } from '../../../platform/actor'
 import { Id, ListQuery, Timestamp } from '../../../platform/common'
 
 // Who performs a call is the kernel's (platform/actor.ts); re-exported here, where users and tokens are made.
-export { Actor, Role, RoleKey, TokenGrants, Via }
+export { Actor, Role, RoleKey, TokenGrants, UserRole, Via }
 
 const Email = z.email().max(254).transform(value => value.trim().toLowerCase())
 /** Minimum 12 characters; no composition rules (NIST 800-63B). */
@@ -42,7 +42,7 @@ export const User = z.object({
   id: Id,
   email: z.string(),
   name: z.string(),
-  role: Role,
+  role: UserRole,
   /**
    * Editors only: their custom role (decision 0036), whose actions replace the editor defaults. `actions` lets the
    * admin check permissions for the signed-in user (`useCan`).
@@ -62,7 +62,7 @@ export type User = z.infer<typeof User>
 export const CreateUserInput = z.object({
   email: Email,
   name: z.string().trim().min(1).max(120),
-  role: Role,
+  role: UserRole,
   /** Optional: ai users and invite-style accounts have no password (API tokens only). */
   password: Password.optional(),
   /** Email an invitation to choose a password right away (decision 16). Only without a password, not for AI users. */
@@ -75,7 +75,7 @@ export type CreateUserInput = z.infer<typeof CreateUserInput>
 export const UpdateUserInput = z.object({
   email: Email.optional(),
   name: z.string().trim().min(1).max(120).optional(),
-  role: Role.optional(),
+  role: UserRole.optional(),
   /** Editors only: a custom role, or `null` for the editor defaults (decision 0036). */
   customRole: RoleKey.nullable().optional(),
   active: z.boolean().optional()
@@ -84,7 +84,7 @@ export type UpdateUserInput = z.infer<typeof UpdateUserInput>
 
 /** Query of `GET /api/users`: the list query plus an optional role filter (the Users page tabs). */
 export const UserListQuery = ListQuery.extend({
-  role: Role.optional()
+  role: UserRole.optional()
 })
 export type UserListQuery = z.infer<typeof UserListQuery>
 
