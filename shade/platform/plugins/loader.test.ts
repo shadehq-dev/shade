@@ -133,6 +133,25 @@ describe('validatePlugin', () => {
       .toThrow(/only visitor routes can be limited per visitor/)
     expect(() => validatePlugin(testPlugin('my-shop', routes({ method: 'GET', path: '/mine', auth: 'session', rateLimit: { limit: 60, windowMs: 60_000, key: 'visitor' }, handler }))))
       .toThrow(/only visitor routes can be limited per visitor/)
+    // A public route counts per IP only: a caller sending a new token each time would otherwise have no limit.
+    expect(() => validatePlugin(testPlugin('my-shop', routes({ method: 'GET', path: '/stock', auth: 'public', rateLimit: { limit: 60, windowMs: 60_000, key: 'token' }, handler }))))
+      .toThrow(/GET \/stock: a public route's rate limit counts per ip, not "token"/)
+    expect(() => validatePlugin(testPlugin('my-shop', routes({ method: 'GET', path: '/mine', auth: 'visitor', rateLimit: { limit: 60, windowMs: 60_000, key: 'token' }, handler }))))
+      .toThrow(/GET \/mine: a visitor route's rate limit counts per ip or visitor, not "token"/)
+    // A limit that limits nothing: zero, negative, fractional, endless, or a window under a second.
+    for (const [limit, windowMs] of [[0, 60_000], [-1, 60_000], [1.5, 60_000], [Infinity, 60_000], [Number.NaN, 60_000]]) {
+      expect(() => validatePlugin(testPlugin('my-shop', routes({ method: 'GET', path: '/stock', auth: 'public', rateLimit: { limit: limit!, windowMs: windowMs!, key: 'ip' }, handler }))), String(limit))
+        .toThrow(/rateLimit\.limit must be a whole number of at least 1/)
+    }
+    for (const windowMs of [0, 999, -60_000, 1500.5, Infinity]) {
+      expect(() => validatePlugin(testPlugin('my-shop', routes({ method: 'GET', path: '/stock', auth: 'visitor', rateLimit: { limit: 5, windowMs, key: 'visitor' }, handler }))), String(windowMs))
+        .toThrow(/rateLimit\.windowMs must be a whole number of at least 1000/)
+    }
+    expect(() => validatePlugin(testPlugin('my-shop', routes(
+      { method: 'GET', path: '/stock', auth: 'public', rateLimit: { limit: 1, windowMs: 1000, key: 'ip' }, handler },
+      { method: 'GET', path: '/mine', auth: 'visitor', rateLimit: { limit: 30, windowMs: 60_000, key: 'ip' }, handler },
+      { method: 'GET', path: '/admin', auth: 'token', rateLimit: { limit: 30, windowMs: 60_000, key: 'token' }, handler }
+    )))).not.toThrow()
     // A visitor route gets the default limit when it declares none.
     expect(() => validatePlugin(testPlugin('my-shop', routes(
       { method: 'GET', path: '/mine', auth: 'visitor', handler },

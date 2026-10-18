@@ -9,7 +9,7 @@ import type { Database } from '../db'
 import { runMigrations } from '../db/migrate'
 import { createHookRunner, type HookRunner } from '../hooks'
 import { listActions, registerActions, unregisterActions } from '../permissions'
-import { KERNEL_PARTS, PLUGIN_ROUTE_AUTHS, type AnyPlugin, type PluginRoute, type ShadePlugin } from './define'
+import { KERNEL_PARTS, PLUGIN_ROUTE_AUTHS, type AnyPlugin, type PluginRoute, type PluginRouteAuth, type ShadePlugin } from './define'
 import { namespaceProblem, pluginKey, repeatProblems, shortKeyProblem, snakeName } from './names'
 import { pluginSlots } from './slots'
 import { isPluginOn, setPluginServices } from './switch'
@@ -236,7 +236,7 @@ export function validatePlugin(plugin: ShadePlugin): void {
     if (route.auth !== undefined && !PLUGIN_ROUTE_AUTHS.includes(route.auth)) problems.push(`route ${key}: auth "${String(route.auth)}" is not one of ${PLUGIN_ROUTE_AUTHS.join(', ')}`)
     // Anyone on the internet can call a public route: it needs a limit, as an uploaded plugin's does (decision 0053).
     if (route.auth === 'public' && !route.rateLimit) problems.push(`route ${key}: a public route needs a rate limit`)
-    if (route.rateLimit?.key === 'visitor' && route.auth !== 'visitor') problems.push(`route ${key}: only visitor routes can be limited per visitor`)
+    if (route.rateLimit) problems.push(...rateLimitProblems(key, route.auth ?? 'session', route.rateLimit))
     // A webhook is called by a provider's server, never by a visitor's browser.
     if (route.auth === 'visitor' && route.webhook) problems.push(`route ${key}: a visitor route cannot be a webhook`)
   }
@@ -245,6 +245,27 @@ export function validatePlugin(plugin: ShadePlugin): void {
   for (const slot of slots) slot.validate?.(plugin, problems)
 
   if (problems.length) throw new Error(`Plugin "${name}" is invalid:\n- ${problems.join('\n- ')}`)
+}
+
+/**
+ * What a route may count its rate limit by (decision 0053): a public route per IP only, since anyone can send a new
+ * token or none; a visitor route per IP or per visitor; an editor's or the site build's route per IP or per token.
+ */
+const RATE_LIMIT_KEYS: Record<PluginRouteAuth, readonly string[]> = { public: ['ip'], visitor: ['ip', 'visitor'], session: ['ip', 'token'], token: ['ip', 'token'] }
+
+/** What is wrong with a route's rate limit: its key, and a limit and window an uploaded plugin's route would need too. */
+function rateLimitProblems(key: string, auth: PluginRouteAuth, limit: NonNullable<PluginRoute['rateLimit']>): string[] {
+  const problems: string[] = []
+  // An unknown auth mode is reported on its own.
+  const keys = RATE_LIMIT_KEYS[auth] as readonly string[] | undefined
+  if (keys && !keys.includes(limit.key)) {
+    problems.push(limit.key === 'visitor'
+      ? `route ${key}: only visitor routes can be limited per visitor`
+      : `route ${key}: a ${auth} route's rate limit counts per ${keys.join(' or ')}, not "${String(limit.key)}"`)
+  }
+  if (!Number.isSafeInteger(limit.limit) || limit.limit < 1) problems.push(`route ${key}: rateLimit.limit must be a whole number of at least 1`)
+  if (!Number.isSafeInteger(limit.windowMs) || limit.windowMs < 1000) problems.push(`route ${key}: rateLimit.windowMs must be a whole number of at least 1000 (one second)`)
+  return problems
 }
 
 /**

@@ -173,6 +173,37 @@ describe.skipIf(!TEST_DATABASE_URL)('plugins’ routes for signed-in visitors (d
     expect((await call(api, 'POST', '/visitor-probe/notes', { cookie: bob, body: { text: 'One too many' } })).status).toBe(429)
   })
 
+  it('limits visitor routes per IP before the session is read, so calls without one cannot go on forever', async () => {
+    const api = app()
+    const anonymous = (cookie?: string) => call(api, 'GET', '/visitor-probe/notes', { headers: { 'x-forwarded-for': '198.51.100.20' }, ...(cookie ? { cookie } : {}) })
+    const statuses: number[] = []
+    // No session, or a new forged one each time: each would otherwise be one more session read.
+    for (let i = 0; i < 300; i++) statuses.push((await anonymous(i % 2 ? `shade_visitor.session_token=forged-${i}` : undefined)).status)
+    expect(statuses.every(status => status === 401)).toBe(true)
+    const refused = await anonymous()
+    expect(refused.status).toBe(429)
+    expect(refused.headers.get('ratelimit-limit')).toBe('300')
+    // The limit is the address's: another address still reaches the session check.
+    expect((await call(api, 'GET', '/visitor-probe/notes', { headers: { 'x-forwarded-for': '198.51.100.21' } })).status).toBe(401)
+  }, 60_000)
+
+  it('refuses a request another site made, whatever its method, before reading the session', async () => {
+    const api = app()
+    const cookie = await signedIn(api, 'ann@example.test', '203.0.113.13')
+    // Another site linking to (or redirecting to) a GET route: the browser sends the SameSite=Lax cookie along.
+    const linked = await call(api, 'GET', '/visitor-probe/notes', { cookie, origin: null, headers: { 'sec-fetch-site': 'cross-site' } })
+    expect(linked.status).toBe(403)
+    expect((await call(api, 'POST', '/visitor-probe/notes', { cookie, body: { text: 'Hi' }, headers: { 'sec-fetch-site': 'cross-site' } })).status).toBe(403)
+    expect(await notesCount()).toBe(0)
+    // The site itself (same origin through the proxy, or a subdomain of the site's), and callers that send no such header.
+    for (const site of ['same-origin', 'same-site', 'none']) {
+      expect((await call(api, 'GET', '/visitor-probe/notes', { cookie, headers: { 'sec-fetch-site': site } })).status, site).toBe(200)
+    }
+    expect((await call(api, 'GET', '/visitor-probe/notes', { cookie })).status).toBe(200)
+    // Public routes stay open to every site.
+    expect((await call(api, 'GET', '/visitor-probe/ping', { origin: 'https://evil.example', headers: { 'sec-fetch-site': 'cross-site' } })).status).toBe(200)
+  })
+
   it('keeps idempotency keys apart per visitor, so one never replays another\'s answer', async () => {
     const api = app()
     const ann = await signedIn(api, 'ann@example.test', '203.0.113.9')

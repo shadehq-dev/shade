@@ -1,5 +1,5 @@
 import { asPlugin, forbidden, getPluginSettings, isVisitorAccountsOn, notFound, resolveVisitorSession, unauthorized, type ServiceContext } from '@shadecms/shade/core'
-import { DEFAULT_VISITOR_RATE_LIMIT, isPluginOn, matchPluginRoute, type PluginRequest, type PluginRoute, type PluginVisitor } from '@shadecms/shade/plugins'
+import { DEFAULT_VISITOR_RATE_LIMIT, isPluginOn, matchPluginRoute, VISITOR_ROUTE_IP_LIMIT, type PluginRequest, type PluginRoute, type PluginVisitor } from '@shadecms/shade/plugins'
 import type { Context } from 'hono'
 import { contextFromSession, contextFromToken, forwardAuthHeaders, requestMeta } from '../middleware/auth'
 import { applyRateLimit, applyWebhookSignature, withIdempotency } from '../middleware/protection'
@@ -31,7 +31,13 @@ export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/
     const limitName = `${match.plugin}:${route.method} ${route.path}`
 
     // Rate limits run before authentication, so floods are cheap to refuse; one per visitor needs the visitor first.
+    // A visitor route is also limited per IP before its session is read, however it counts its own limit, so
+    // requests without a session (or with a new forged cookie each time) cannot make the API read sessions endlessly.
     const limit = route.rateLimit ?? (auth === 'visitor' ? DEFAULT_VISITOR_RATE_LIMIT : undefined)
+    if (auth === 'visitor') {
+      const limited = await applyRateLimit(c, { ...VISITOR_ROUTE_IP_LIMIT, name: `${limitName}:ip` })
+      if (limited) return limited
+    }
     if (limit && limit.key !== 'visitor') {
       const limited = await applyRateLimit(c, { limit: limit.limit, windowMs: limit.windowMs, key: limit.key, name: limitName })
       if (limited) return limited
@@ -88,12 +94,18 @@ export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/
 
 /**
  * The visitor a visitor route is called by (decision 0053), or 401: visitor accounts must be on, and the session's
- * address confirmed. A request that changes something must come from the site's own origin (403 otherwise), as
- * Better Auth checks for its own routes: the session cookie is sent with any request to the API, so another site
- * could otherwise post with it. A renewed session cookie is passed on.
+ * address confirmed. Before the session is read (403 otherwise):
+ * - a request that changes something must come from the site's own origin, as Better Auth checks for its own routes:
+ *   the session cookie is sent with any request to the API, so another site could otherwise post with it;
+ * - no request may come from another site at all (`Sec-Fetch-Site: cross-site`, whatever the method): the session
+ *   cookie (SameSite=Lax) rides along when another site links or redirects to a GET route. Visitor GET routes must
+ *   not change anything; this keeps one that does from being used by another site all the same. The frontend reaches
+ *   the visitor API on its own domain (same-origin) or a subdomain of the site's (same-site).
+ * A renewed session cookie is passed on.
  */
 async function signedInVisitor(c: Context<AppEnv>): Promise<PluginVisitor> {
   const { runtime } = c.var
+  if (c.req.header('sec-fetch-site') === 'cross-site') throw forbidden('Requests from other sites are refused')
   if (!SAFE_METHODS.has(c.req.method)) {
     const origin = c.req.header('origin')
     if (!origin || origin !== await runtime.siteOrigin().catch(() => null)) throw forbidden('Requests from other sites are refused')

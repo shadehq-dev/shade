@@ -43,6 +43,12 @@ export const PLUGIN_ROUTE_AUTHS: readonly PluginRouteAuth[] = ['session', 'token
 /** A visitor route's rate limit when it declares none (decision 0053): 60 a minute per visitor. */
 export const DEFAULT_VISITOR_RATE_LIMIT = { limit: 60, windowMs: 60_000, key: 'visitor' } as const
 
+/**
+ * Every visitor route's limit per IP, counted before the session is read and on top of the route's own limit
+ * (decision 0053): 300 a minute, so callers without a session cannot make the API read sessions endlessly.
+ */
+export const VISITOR_ROUTE_IP_LIMIT = { limit: 300, windowMs: 60_000, key: 'ip' } as const
+
 export interface PluginRoute {
   method: HttpMethod
   /**
@@ -58,13 +64,19 @@ export interface PluginRoute {
    *   against spam itself; `ctx.actor` is null. Needs a `rateLimit`.
    * - `visitor`: a visitor signed in with a confirmed address (decision 0053), handed over as `request.visitor`;
    *   anyone else gets 401. `ctx.actor` is null. Only plugins with full access (installed packages); the site's
-   *   browser sends the session cookie, and a request that changes something must come from the site's origin.
+   *   browser sends the session cookie, a request that changes something must come from the site's origin, and a
+   *   request from another site (`Sec-Fetch-Site: cross-site`) is refused whatever its method. A visitor `GET` route
+   *   must never change anything: the visitor's browser sends the cookie when another site links to it. Use `POST`,
+   *   `PUT`, `PATCH` or `DELETE` for every change.
    */
   auth?: PluginRouteAuth
   /**
-   * Per-route rate limit, applied by the dispatcher. Public routes must declare one. Visitor routes get 60 a minute
-   * per visitor (`DEFAULT_VISITOR_RATE_LIMIT`) unless they declare their own; `key: 'visitor'` counts per signed-in
-   * visitor and is for visitor routes only.
+   * Per-route rate limit, applied by the dispatcher: `limit` requests (a whole number, at least 1) per `windowMs`
+   * (a whole number of milliseconds, at least 1000). Public routes must declare one, counted per IP (`key: 'ip'`).
+   * Visitor routes count per IP or per signed-in visitor (`key: 'visitor'`, for visitor routes only), and get 60 a
+   * minute per visitor (`DEFAULT_VISITOR_RATE_LIMIT`) unless they declare their own; every visitor route is also
+   * limited to 300 a minute per IP before the session is read (`VISITOR_ROUTE_IP_LIMIT`). Session and token routes
+   * count per IP or per token. The loader refuses any other limit.
    */
   rateLimit?: { limit: number, windowMs: number, key: 'ip' | 'token' | 'visitor' }
   /** Require an `Idempotency-Key` header and replay stored responses for retries (checkout, payments). */
