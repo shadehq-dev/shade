@@ -14,7 +14,7 @@ import { createUser, noopHooks, SYSTEM_ACTOR_ID, type ServiceContext } from '@sh
 import { createDb, runMigrations } from '@shadecms/shade/db'
 import * as tables from '@shadecms/shade/tables'
 import { PACKAGE_TEST_KEY, UPLOAD_TEST_KEY } from './fixtures/trusted-keys'
-import { installE2ePlugins, packE2ePlugins, type E2ePlugin } from './plugins'
+import { e2ePluginFolders, installE2ePlugins, packE2ePlugins, type E2ePlugin } from './plugins'
 import { ensureTestDatabase, testDatabaseUrl } from '../scripts/test-database.mjs'
 import { e2eDatabaseName, e2ePort } from './servers'
 
@@ -74,8 +74,9 @@ async function seed(databaseUrl: string, plugins: readonly E2ePlugin[]): Promise
     const probe = JSON.parse(readFileSync(`${root}e2e/fixtures/dev-probe-0.0.1.shade-plugin.json`, 'utf8')) as Record<string, unknown>
     await db.insert(tables.pluginPackages).values({ name: 'dev-probe', version: '0.0.1', package: probe, signedBy: 'shade-tests-packages' })
     await db.insert(tables.plugins).values({ name: 'dev-probe', enabled: true, settings: {} })
-    // A plugin repository's browser tests: its own package (SHADE_E2E_PLUGINS, plugins.ts).
-    await installE2ePlugins(db, plugins)
+    // A plugin repository's browser tests: its own package (SHADE_E2E_PLUGINS, plugins.ts). Core's own run instead
+    // installs its visitor-probe fixture, switched on: routes for signed-in visitors (decision 0053).
+    await installE2ePlugins(db, plugins, { enabled: !e2ePluginFolders().length })
     await createUser(ctx, {
       email: required('E2E_ADMIN_EMAIL'),
       name: 'Test Admin',
@@ -94,7 +95,7 @@ async function main(): Promise<void> {
   const databaseUrl = await prepareDatabase(
     testServer()
   )
-  const { plugins, trustedKey } = await packE2ePlugins()
+  const { plugins, trustedKey } = await packE2ePlugins(e2ePluginFolders().length ? [] : [`${root}shade/platform/plugins/fixtures/visitor-probe`])
   await seed(databaseUrl, plugins)
   rmSync(uploads, { recursive: true, force: true })
 
