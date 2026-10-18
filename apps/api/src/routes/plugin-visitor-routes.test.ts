@@ -4,7 +4,7 @@ import { createVisitorAuth, erasePersonalData, pluginActor, SYSTEM_ACTOR_ID, typ
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadecms/shade/db/testing'
 import { definePlugin, loadDevPlugins, loadPlugins, type LoadedPlugins } from '@shadecms/shade/plugins'
 import { eq, sql } from 'drizzle-orm'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { createApp } from '../bootstrap/app'
 import { createRuntime } from '../bootstrap/runtime'
 import { baseContext } from '../http/context'
@@ -174,6 +174,13 @@ describe.skipIf(!TEST_DATABASE_URL)('plugins’ routes for signed-in visitors (d
   })
 
   it('limits visitor routes per IP before the session is read, so calls without one cannot go on forever', async () => {
+    // One fixed moment, so all 301 requests fall in the same one-minute window however long they take (on a busy
+    // machine they can take longer than the window, or start just before it ends).
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-10-19T10:00:30Z'))
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
     const api = app()
     const anonymous = (cookie?: string) => call(api, 'GET', '/visitor-probe/notes', { headers: { 'x-forwarded-for': '198.51.100.20' }, ...(cookie ? { cookie } : {}) })
     const statuses: number[] = []
