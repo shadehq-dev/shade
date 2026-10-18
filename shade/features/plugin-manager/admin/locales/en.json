@@ -183,7 +183,25 @@
           "personalData": "Keeps personal data, which people can ask to see and have erased",
           "publicRoutes": "Routes anyone on the internet can call, without signing in",
           "outsideSources": "Lets the site or the admin load from these outside addresses",
-          "jobs": "Does work in the background on its own"
+          "jobs": "Does work in the background on its own",
+          "uses": "Acts on its own, in its background work and its routes for visitors and for anyone, and may then"
+        },
+        "uses": {
+          "core": {
+            "site_read": "Read the site's published content and settings",
+            "media_read": "See the media library",
+            "media_upload": "Upload files to the media library",
+            "media_update": "Change media's alt text, focal point and name",
+            "theme_read": "Read the theme"
+          },
+          "collection": {
+            "read": "Read {collection}, drafts included",
+            "create": "Add {collection}",
+            "update": "Change {collection}",
+            "publish": "Publish and unpublish {collection}",
+            "delete": "Delete {collection}"
+          },
+          "own": "Use its own permission {action}"
         }
       }
     },

@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import type { PluginAbilities } from '../../../../platform/plugins/abilities'
-import { MAX_PLUGIN_PACKAGE_BYTES, PLUGIN_ABILITY_KINDS, type InstalledPluginPackage, type PluginAbilityKind } from '../../shared/packages'
+import { MAX_PLUGIN_PACKAGE_BYTES, PLUGIN_ABILITY_KINDS, pluginUseText, type InstalledPluginPackage, type PluginAbilityKind } from '../../shared/packages'
 import type { UploadSettingsInfo } from '../../shared/uploads'
 
 /**
  * Plugin packages with full access (decision 0044): signed by a key this instance trusts, they run like SHADE's own
  * plugins. A chosen package is checked by the API first; the consent lists what it can do beyond the admin, in plain
- * words, with what an update newly can marked (decision 0053), and the admin installs it after agreeing to full
- * access and to that list. Installs, updates and removals take effect after a restart, which this panel asks for.
+ * words, with what an update newly can marked (decision 0053), each action its own actor may perform in plain words
+ * too (decision 0055), and the admin installs it after agreeing to full access and to that list. Installs, updates and removals take effect after a restart, which this panel asks for.
  */
 interface PackageSummary {
   name: string
@@ -40,6 +40,13 @@ const restarting = ref(false)
 /** The kinds of abilities the pending package has, in the consent screen's order. */
 const abilityKinds = computed(() => PLUGIN_ABILITY_KINDS.filter(kind => pending.value?.summary.abilities[kind]?.length))
 const isNewAbility = (kind: PluginAbilityKind, name: string) => !!pending.value?.summary.previousVersion && !!pending.value.summary.newAbilities[kind]?.includes(name)
+
+/** What a granted action lets the plugin do, in plain words (decision 0055); a collection by its name when known. */
+const collections = useCollections()
+function useWords(action: string): string {
+  const { key, params } = pluginUseText(action)
+  return t(key, params.collection ? { collection: collections.bySlug.get(params.collection)?.labels.plural ?? params.collection } : params)
+}
 
 async function chosen(event: Event) {
   const picked = (event.target as HTMLInputElement).files?.[0]
@@ -230,7 +237,13 @@ async function restart() {
               <li v-for="kind in abilityKinds" :key="kind" :data-testid="`plugin-package-ability-${kind}`">
                 {{ t(`plugins.packages.consent.abilities.${kind}`) }}
                 <span class="mt-1 flex flex-wrap gap-1">
-                  <span v-for="name in pending.summary.abilities[kind]" :key="name" class="inline-flex items-center gap-1">
+                  <span
+                    v-for="name in pending.summary.abilities[kind]"
+                    :key="name"
+                    class="inline-flex items-center gap-1"
+                    :data-testid="kind === 'uses' ? `plugin-package-use-${name}` : undefined"
+                  >
+                    <span v-if="kind === 'uses'">{{ useWords(name) }}</span>
                     <code class="rounded bg-elevated px-1 text-xs text-default">{{ name }}</code>
                     <UBadge
                       v-if="isNewAbility(kind, name)"

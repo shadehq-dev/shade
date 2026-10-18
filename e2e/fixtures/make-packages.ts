@@ -6,7 +6,8 @@ import { buildPluginPackage, signPluginPackage } from '../../shade/plugin-sdk/to
 
 /*
  * Makes the e2e tests' plugin packages, `dev-probe-0.0.1`, `dev-probe-0.0.2` and `dev-probe-0.0.3` (which can do more:
- * a route for signed-in visitors, so its consent asks again, decision 0053), from
+ * a route for signed-in visitors, decision 0053, and grants for its own actor, decision 0055, so its consent asks
+ * again), from
  * shade/platform/plugins/fixtures/package-probe, signed with a new key whose private half is not kept:
  *   pnpm --filter @shadecms/e2e exec node --import tsx fixtures/make-packages.ts
  * Then put the printed public key in e2e/fixtures/trusted-keys.ts (PACKAGE_TEST_KEY).
@@ -19,13 +20,15 @@ const keys = generatePluginKeys()
 
 /** 0.0.3's extra route. */
 const visitorRoute = 'routes: [\n      { method: \'GET\', path: \'/mine\', auth: \'visitor\', handler: async () => ({ mine: true }) },'
+/** 0.0.3's grants for its own actor (decision 0055). */
+const uses = 'shade: \'*\',\n  uses: [\'collections.posts.read\', \'media.upload\'],'
 
 for (const version of ['0.0.1', '0.0.2', '0.0.3']) {
   const dir = join(scratch, version)
   rmSync(dir, { recursive: true, force: true })
   cpSync(source, dir, { recursive: true })
   let manifest = readFileSync(join(dir, 'plugin.ts'), 'utf8').replace(`version: '0.0.1'`, `version: '${version}'`)
-  if (version === '0.0.3') manifest = manifest.replace('routes: [', visitorRoute)
+  if (version === '0.0.3') manifest = manifest.replace('routes: [', visitorRoute).replace('shade: \'*\',', uses)
   writeFileSync(join(dir, 'plugin.ts'), manifest)
   const pkg = signPluginPackage(await buildPluginPackage(dir), keys.privateKeyPem, 'shade-tests-packages')
   writeFileSync(join(repo, `e2e/fixtures/dev-probe-${version}.shade-plugin.json`), `${JSON.stringify(pkg, null, 2)}\n`)

@@ -45,6 +45,21 @@ describe('a package’s list of what it can do, against its manifest (decision 0
     // Listing more than the manifest does is no problem: the admin consented to more.
     expect(unlistedAbilities(dev!.plugin, { ...pkg, abilities: { ...pkg.abilities, jobs: ['sync'] } })).toEqual({})
   }, 60_000)
+
+  it('lists what the plugin’s own actor may do, and refuses code that does more than its signed list (decision 0055)', async () => {
+    const dir = fileURLToPath(new URL('../../../platform/plugins/fixtures/content-probe', import.meta.url))
+    const [dev] = await loadDevPlugins([dir])
+    const pkg = await buildPluginPackage(dir)
+    expect(pkg.abilities).toEqual({
+      jobs: ['write-post'],
+      publicRoutes: ['GET /posts', 'POST /posts', 'POST /posts/:id/publish'],
+      uses: ['collections.posts.create', 'collections.posts.read'],
+      visitorRoutes: ['GET /mine']
+    })
+    expect(unlistedAbilities(dev!.plugin, pkg)).toEqual({})
+    // A signed list that leaves out a grant its manifest declares: the API leaves the package out.
+    expect(unlistedAbilities(dev!.plugin, { ...pkg, abilities: { ...pkg.abilities, uses: ['collections.posts.read'] } })).toEqual({ uses: ['collections.posts.create'] })
+  }, 60_000)
 })
 
 describe('a loaded package’s admin screens and site part (roadmap 15.3)', () => {
@@ -190,6 +205,19 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin packages with full access (decision 
     expect(await installPluginPackage(ctx(), more, { publicRoutes: ['GET /hello'], visitorRoutes: ['GET /mine'], personalData: ['wishes'] })).toMatchObject({ version: '0.0.3' })
     // Back to a version that can do less: nothing to agree to.
     expect(await installPluginPackage(ctx(), update)).toMatchObject({ version: '0.0.2', asksForMore: false })
+  })
+
+  it('asks again when an update’s own actor may do more (decision 0055)', async () => {
+    const grants = signed({ version: '0.0.4', abilities: { publicRoutes: ['GET /hello'], uses: ['collections.posts.read', 'media.upload'] } })
+    expect(await inspectPluginPackage(ctx(), grants)).toMatchObject({ asksForMore: true, newAbilities: { uses: ['collections.posts.read', 'media.upload'] } })
+    await expect(installPluginPackage(ctx(), grants, pkg.abilities)).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ message: 'Not agreed to: uses collections.posts.read, media.upload' }] })
+    expect(await installPluginPackage(ctx(), grants, { publicRoutes: ['GET /hello'], uses: ['collections.posts.read', 'media.upload'] })).toMatchObject({ version: '0.0.4' })
+    // One more grant: only it is new, and only it needs agreeing to again.
+    const publish = signed({ version: '0.0.5', abilities: { publicRoutes: ['GET /hello'], uses: ['collections.posts.publish', 'collections.posts.read', 'media.upload'] } })
+    expect(await inspectPluginPackage(ctx(), publish)).toMatchObject({ newAbilities: { uses: ['collections.posts.publish'] } })
+    await expect(installPluginPackage(ctx(), publish, { publicRoutes: ['GET /hello'], uses: ['collections.posts.read', 'media.upload'] })).rejects.toMatchObject({ code: 'VALIDATION' })
+    // Back to the version the next tests expect.
+    expect(await installPluginPackage(ctx(), signed({ version: '0.0.2' }))).toMatchObject({ version: '0.0.2', asksForMore: false })
   })
 
   it('loads at start only what still checks out against the trusted keys', async () => {

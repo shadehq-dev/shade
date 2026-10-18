@@ -183,7 +183,25 @@
           "personalData": "Bewaart persoonsgegevens, die mensen kunnen opvragen en laten wissen",
           "publicRoutes": "Routes die iedereen op internet kan aanroepen, zonder in te loggen",
           "outsideSources": "Laat de site of het beheer laden van deze adressen buiten SHADE",
-          "jobs": "Doet zelfstandig werk op de achtergrond"
+          "jobs": "Doet zelfstandig werk op de achtergrond",
+          "uses": "Werkt zelfstandig, in zijn achtergrondwerk en zijn routes voor bezoekers en voor iedereen, en mag dan"
+        },
+        "uses": {
+          "core": {
+            "site_read": "De gepubliceerde content en instellingen van de site lezen",
+            "media_read": "De mediabibliotheek bekijken",
+            "media_upload": "Bestanden uploaden naar de mediabibliotheek",
+            "media_update": "De alt-tekst, het focuspunt en de naam van media wijzigen",
+            "theme_read": "Het thema lezen"
+          },
+          "collection": {
+            "read": "{collection} lezen, concepten inbegrepen",
+            "create": "{collection} toevoegen",
+            "update": "{collection} wijzigen",
+            "publish": "{collection} publiceren en depubliceren",
+            "delete": "{collection} verwijderen"
+          },
+          "own": "Zijn eigen recht {action} gebruiken"
         }
       }
     },

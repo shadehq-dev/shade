@@ -77,6 +77,13 @@ test('a package installed with full access runs on the instance, and an update w
   await expect(visitorRoutes).toContainText('GET /mine')
   await expect(visitorRoutes).toContainText('New')
   await expect(more.getByTestId('plugin-package-ability-publicRoutes')).not.toContainText('New')
+  // And what its own actor may do (decision 0055): each grant in plain words, with its name, marked new.
+  const uses = more.getByTestId('plugin-package-ability-uses')
+  await expect(uses).toContainText('Acts on its own')
+  await expect(uses.getByTestId('plugin-package-use-collections.posts.read')).toContainText('Read Posts, drafts included')
+  await expect(uses.getByTestId('plugin-package-use-collections.posts.read')).toContainText('New')
+  await expect(uses.getByTestId('plugin-package-use-media.upload')).toContainText('Upload files to the media library')
+  await expect(uses.getByTestId('plugin-package-use-media.upload')).toContainText('media.upload')
   await page.getByRole('button', { name: 'Cancel' }).click()
   await expect(more).toHaveCount(0)
 
@@ -92,6 +99,7 @@ test('a package installed with full access runs on the instance, and an update w
   await expect(abilities.getByTestId('plugin-package-ability-publicRoutes')).toContainText('Routes anyone on the internet can call')
   await expect(abilities.getByTestId('plugin-package-ability-publicRoutes')).toContainText('GET /hello')
   await expect(abilities.getByTestId('plugin-package-ability-visitorRoutes')).toHaveCount(0)
+  await expect(abilities.getByTestId('plugin-package-ability-uses')).toHaveCount(0)
   await expect(abilities.getByTestId('plugin-package-asks-more')).toHaveCount(0)
   await expect(page.getByTestId('plugin-package-confirm')).toBeDisabled()
   await page.getByTestId('plugin-package-accept').click()
