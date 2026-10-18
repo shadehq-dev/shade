@@ -1,5 +1,7 @@
 # 0020 — Email, icons and site search
 
+**Status: Accepted**
+
 ## Context
 Several foundation services (0012) need a third-party library: sending email (forms, the contact form, visitor
 accounts, order mails), showing icons on the static site (the features block, social links) and searching the

@@ -1,7 +1,11 @@
 # 0032 — Headless use: any framework, and without a site
 
-Status: Accepted (October 2026). Its open questions were answered and built in [0041](0041-headless-tokens-analytics-frontends.md) and [0042](0042-no-own-site-and-framework-packages.md); read those for what holds. Builds on
+**Status: Accepted, amended by [0033](0033-api-app.md)** (October 2026). Its open questions were answered and built in [0041](0041-headless-tokens-analytics-frontends.md) and [0042](0042-no-own-site-and-framework-packages.md); read those for what holds. Builds on
 [0031](0031-plugin-sdk-and-one-shape.md); amends [0004](0004-static-site-and-media.md) if accepted.
+
+**Amended by** [0033](0033-api-app.md) (the API paragraph: the API is its own app, `apps/api`). Worked out in [0039](0039-versioned-api.md), [0041](0041-headless-tokens-analytics-frontends.md) and [0042](0042-no-own-site-and-framework-packages.md).
+
+**Since then** (18 October 2026): `/api/public` → `/api/v1/content` and `/api/visitor/*` → `/api/v1/visitor/*` ([0039](0039-versioned-api.md)); `apps/site` → the shade-site repository ([0047](0047-site-as-a-frontend.md)); `features/publishing/shared/bridge.ts` → `features/preview/shared/bridge.ts`.
 
 ## Context
 Dimitri wants SHADE usable from any web framework (Next, Nuxt, SvelteKit, a mobile app), and usable without a

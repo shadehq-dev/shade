@@ -1,5 +1,9 @@
 # 0026 — Retention: personal data is deleted after a period
 
+**Status: Accepted, amended by [0047](0047-site-as-a-frontend.md), [0054](0054-error-log-and-security-alerts.md)**
+
+**Amended by** [0047](0047-site-as-a-frontend.md) (the analytics kinds become the analytics plugin's, `analytics.visitors` and `analytics.counts`) and [0054](0054-error-log-and-security-alerts.md) (the error log: 30 days, at least 7; the audit log's row also covers failed sign-ins).
+
 ## Context
 Nothing SHADE kept was ever deleted: the email log, the audit log, form submissions, contact messages,
 appointments, orders, and analytics hashes from days without hits (known issue 2.6). The GDPR asks for personal

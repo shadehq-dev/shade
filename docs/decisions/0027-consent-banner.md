@@ -1,5 +1,9 @@
 # 0027 — A consent banner in core, for plugins
 
+**Status: Accepted**
+
+**Since then** (18 October 2026): analytics (0012) is the official plugin `analytics` ([0047](0047-site-as-a-frontend.md)).
+
 ## Context
 Decision 0019 says anything that needs consent goes through a consent banner that core provides, but there was
 none (known issue 2.9). SHADE's own parts need no consent:

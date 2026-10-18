@@ -1,5 +1,7 @@
 # 0015 — Multi-language is part of the base
 
+**Status: Accepted**
+
 ## Context
 Translations change the tables of every collection. Adding them after clients have content would mean migrating
 every client, so the model is decided before the visual editor and before launch.

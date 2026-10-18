@@ -1,5 +1,9 @@
 # 0040 — Uploaded plugins: resource caps, signatures, blocks and admin pages
 
+**Status: Accepted, amended by [0044](0044-installed-plugins.md)**
+
+**Amended by** [0044](0044-installed-plugins.md) (section 2: a plugin signed by a trusted key runs with full access, no longer in the sandbox).
+
 The three points 0034 left for later, which Dimitri chose to build in October 2026. Each is its own PR.
 
 ## 1. CPU and memory caps

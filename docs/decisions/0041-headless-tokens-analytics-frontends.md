@@ -1,5 +1,9 @@
 # 0041 — Headless use: data tokens, analytics for other sites, blocks as data, more frontends
 
+**Status: Accepted, amended by [0039](0039-versioned-api.md), [0047](0047-site-as-a-frontend.md)**
+
+**Amended by** [0039](0039-versioned-api.md)'s amendment (the read API is `/api/v1/content`: `/api/v1/public/blocks` and `/api/v1/public/theme.css` → `/api/v1/content/…`) and [0047](0047-site-as-a-frontend.md) (section 2: analytics for other sites is part of the analytics plugin).
+
 Points 3, 4, 5 and 7 of [0032](0032-headless-use.md), which Dimitri chose to build in October 2026, after point 2
 ([0039](0039-versioned-api.md)). Each is its own PR.
 

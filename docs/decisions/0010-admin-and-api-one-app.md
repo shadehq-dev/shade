@@ -1,5 +1,11 @@
 # 0010 — Admin and API in one app
 
+**Status: Replaced by [0033](0033-api-app.md)**
+
+**Replaced by** [0033](0033-api-app.md): the API is its own Hono app again, `apps/api`; the roles of 0002 stay.
+
+**Since then** (18 October 2026): `/api/visitor/*` → `/api/v1/visitor/*` ([0039](0039-versioned-api.md)).
+
 Supersedes the "standalone API" part of [0002](0002-standalone-api.md). The `admin` and `public` roles stay.
 
 ## Context

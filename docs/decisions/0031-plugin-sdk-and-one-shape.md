@@ -1,5 +1,11 @@
 # 0031 — A plugin SDK, and core features in the same shape as plugins
 
+**Status: Accepted, amended by [0033](0033-api-app.md), [0044](0044-installed-plugins.md), [0050](0050-plugin-sdk-surface.md)**
+
+**Amended by** [0033](0033-api-app.md) (point 3 dropped; point 6: the API is its own app and MCP goes with it), [0044](0044-installed-plugins.md) (points 1–2: every plugin is installed; signed by a trusted key it runs with full access, otherwise sandboxed; the SDK is the published `@shadecms/plugin-sdk`) and [0050](0050-plugin-sdk-surface.md) (point 1: core's tables are not part of the SDK; plugins use services).
+
+**Since then** (18 October 2026): `@shadecms/shade/plugin` → `@shadecms/plugin-sdk` (`shade/plugin-sdk`); `shade/plugins/<name>/` → the plugins' own repositories; `features/plugins` → `features/plugin-manager`; `apps/admin/server/app/routes/admin/*.ts` → `apps/api/src/routes` and `http/controllers` ([0033](0033-api-app.md)); `docs/3.developers/…` → shade-docs `content/3.developers/…` ([0045](0045-docs-repository.md)).
+
 Refines [0009](0009-feature-folders.md), [0010](0010-admin-and-api-one-app.md), [0011](0011-switchable-plugins.md)
 and [0025](0025-plugin-model.md).
 

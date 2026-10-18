@@ -1,5 +1,9 @@
 # 0042 — Without an own website, and packages per framework
 
+**Status: Replaced in part by [0047](0047-site-as-a-frontend.md) (section 1)**
+
+**Replaced in part by** [0047](0047-site-as-a-frontend.md) (point 2): the own-website switch is gone; a Preview address says where the site's preview answers. Section 2, the packages per framework, stands. [0043](0043-headless-core-hosted.md) had already said the switch would go.
+
 The last two parts of [0032](0032-headless-use.md) (point 6, and *Packages per framework*), which Dimitri chose to
 build in October 2026, together with a Nuxt package. Dimitri approved `next`, `react` and `react-dom`, and
 `@sveltejs/kit` and `svelte`, as dependencies of those packages only. Nuxt and Vue are in the repository already.

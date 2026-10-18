@@ -1,5 +1,7 @@
 # 0024 — The project is renamed SHADE
 
+**Status: Accepted**
+
 ## Context
 The product had another name until October 2026, when Dimitri renamed it to SHADE (Self-Hosted Adaptive Data Engine); later
 that month the full name became *Self-Hostable* Adaptive Data Engine.

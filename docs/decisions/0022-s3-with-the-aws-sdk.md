@@ -1,5 +1,7 @@
 # 0022 — S3 storage with the official AWS SDK
 
+**Status: Accepted**
+
 ## Context
 Clients who don't want media on the server's volume need an S3-compatible bucket: AWS, Scaleway, Hetzner,
 Cloudflare R2 or MinIO. Every request to S3 must be signed (Signature Version 4). There were three options:

@@ -1,8 +1,10 @@
 # 0044 — Installed plugins: signed with full access, or sandboxed
 
-**Status: Accepted** (October 2026). Builds on [0043](0043-headless-core-hosted.md). Replaces the catalog of
+**Status: Accepted, amended by [0053](0053-plugin-routes-for-signed-in-visitors.md)** (October 2026). Builds on [0043](0043-headless-core-hosted.md). Replaces the catalog of
 [0011](0011-switchable-plugins.md) and amends [0031](0031-plugin-sdk-and-one-shape.md),
 [0034](0034-uploaded-plugins.md) and [0040](0040-uploaded-plugins-limits-signatures-blocks.md).
+
+**Amended by** [0053](0053-plugin-routes-for-signed-in-visitors.md) (point 2: "visitors" becomes real for trusted plugins; the consent screen also lists what a plugin does beyond the admin).
 
 ## Context
 - Today there are two kinds of plugins. Catalog plugins (`shade/plugins/`) ship in every image and run inside the
@@ -57,6 +59,7 @@
      package on a test instance. Core's tests that need a plugin install a small fixture plugin, never a real one.
    A lint rule keeps it true: outside a plugin's own folder, a plugin's name may only appear in comments.
 
+## Consequences
 - Loading admin screens at runtime is the largest piece of work: today the admin is built with every screen in it.
 - The plugin SDK becomes a promise: a breaking change in it is a major version of SHADE.
 - The order of work: the SDK and packaging first; then server code, migrations (collections included), texts and

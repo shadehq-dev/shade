@@ -1,5 +1,11 @@
 # 0002 — Standalone API with `admin` and `public` roles
 
+**Status: Replaced by [0033](0033-api-app.md)**
+
+**Replaced by** [0033](0033-api-app.md). [0010](0010-admin-and-api-one-app.md) first replaced the standalone API and kept the roles; 0033 replaced 0010, made the API its own app again and keeps the `admin` and `public` roles (point 3). [0054](0054-error-log-and-security-alerts.md) adds one core route to the public role, the site error endpoint.
+
+**Since then** (18 October 2026): `packages/core` → `shade/` ([0009](0009-feature-folders.md)); `apps/cms` → `apps/admin`, static files served by `apps/api` ([0033](0033-api-app.md)); `/api/visitor/*` → `/api/v1/visitor/*` ([0039](0039-versioned-api.md)).
+
 ## Context
 The API first lived inside Nuxt as Nitro routes: the backend shipped with the admin frontend, could not be
 run or scaled on its own, and visitor traffic (forms, later checkout) would share a process with editors.

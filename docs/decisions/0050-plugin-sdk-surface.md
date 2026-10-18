@@ -1,8 +1,10 @@
 # 0050 — What the plugin SDK gives a plugin
 
-**Status: Accepted** (October 2026). Step 6 of the second architecture review
+**Status: Accepted, amended by [0053](0053-plugin-routes-for-signed-in-visitors.md)** (October 2026). Step 6 of the second architecture review
 (`docs/architecture-review-2026-10-17.md`); Dimitri chose to trim the SDK and fix the official plugins in the same
 step.
+
+**Amended by** [0053](0053-plugin-routes-for-signed-in-visitors.md) (point 1: the SDK's list gains `visitorReference` and `ownedBy`).
 
 ## Context
 The plugin SDK (`@shadecms/plugin-sdk`, decision 0031) is a promise to plugin authors. The second review found it

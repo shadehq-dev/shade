@@ -1,5 +1,7 @@
 # 0038 — Releases
 
+**Status: Accepted**
+
 Roadmap step 14.4, chosen by Dimitri in October 2026: "changes across several pages that go live together, at a set
 time or with one click."
 

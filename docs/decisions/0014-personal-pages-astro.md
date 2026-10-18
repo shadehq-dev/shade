@@ -1,5 +1,11 @@
 # 0014 — Personal pages with Astro server islands and on-demand routes
 
+**Status: Accepted, amended by [0060](0060-typed-node-tree.md)**
+
+**Amended by** [0060](0060-typed-node-tree.md) (islands become an explicit node type in the new editor's tree; personal content still renders on the server).
+
+**Since then** (18 October 2026): `/api/visitor/*` → `/api/v1/visitor/*`, sign-in at `/api/v1/visitor/auth/*` ([0039](0039-versioned-api.md)); `PersonalBlock.astro` and `LiveDataBlock.astro` → `@shadecms/astro` (`packages/astro/src/blocks`); the site's Caddy configuration → the shade-site repository; `docs/deployment.md` → shade-docs.
+
 Amends [0004](0004-static-site-and-media.md): static by default, live only where a plugin needs it.
 
 ## Context

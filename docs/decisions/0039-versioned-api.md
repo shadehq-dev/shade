@@ -1,5 +1,11 @@
 # 0039 — The versioned API and its OpenAPI document
 
+**Status: Accepted, amended by [0053](0053-plugin-routes-for-signed-in-visitors.md)**
+
+**Amended by** [0053](0053-plugin-routes-for-signed-in-visitors.md) (the plugins' visitor routes are in the OpenAPI document, under `visitorSession`). Its own *Amended* section below (architecture cleanup step 7) stays as written.
+
+**Since then** (18 October 2026): `routes/public.ts` → `routes/content.ts`.
+
 Point 2 of [0032](0032-headless-use.md), which Dimitri chose to start in October 2026 ("Start:
 versioned API + OpenAPI"). The rest of 0032 stays proposed.
 

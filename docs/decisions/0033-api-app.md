@@ -1,5 +1,11 @@
 # 0033 — The API as its own app, laid out like Laravel
 
+**Status: Accepted, amended by [0039](0039-versioned-api.md)**
+
+**Amended by** [0039](0039-versioned-api.md) (its amendment: the read API is `/api/v1/content`, the visitor API `/api/v1/visitor`).
+
+**Since then** (18 October 2026): `routes/public.ts` → `routes/content.ts`.
+
 Supersedes [0010](0010-admin-and-api-one-app.md) (its roles stay). Changes points 3 and 6 of
 [0031](0031-plugin-sdk-and-one-shape.md) and the API paragraph of [0032](0032-headless-use.md).
 

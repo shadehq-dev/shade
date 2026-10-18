@@ -1,5 +1,7 @@
 # 0036 — Custom roles
 
+**Status: Accepted**
+
 Roadmap step 14.2, chosen by Dimitri in October 2026: "roles stored in the database, chosen per action on a Roles
 screen (e.g. 'Blog editor: only posts'). Admin stays fixed; the ai role keeps its hard limits."
 
