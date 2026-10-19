@@ -60,6 +60,25 @@ describe('loading installed packages (decisions 0044, 0053)', () => {
   })
 })
 
+describe('loading installed packages that build on other plugins (decision 0057)', () => {
+  it('refuses a package whose manifest requires other plugins than its signed list says', async () => {
+    const abilities = { visitorRoutes: ['GET /mine'], publicRoutes: ['GET /count'] }
+    const requiring = (version: string, signed?: Record<string, string>): PluginPackageFile => {
+      const base = pkg(version, abilities)
+      return { ...base, ...(signed ? { requires: signed } : {}), files: { 'plugin.mjs': base.files['plugin.mjs']!.replace('server: {', "requires: { shelf: '^1.0.0' }, server: {") } }
+    }
+    const listed = await importPluginPackages(unpackPluginPackages([requiring('3.0.0', { shelf: '^1.0.0' })], join(root, 'requires-listed')))
+    expect(listed.refused).toEqual([])
+    // Built by an older shade-plugin, or edited before signing: the consent never named shelf, nor whose collections it uses.
+    const hiding = await importPluginPackages(unpackPluginPackages([requiring('3.0.1')], join(root, 'requires-hiding')))
+    expect(hiding.loaded).toEqual([])
+    expect(hiding.refused).toEqual([{ name: 'wish-list', version: '3.0.1', reason: 'requires', detail: expect.stringContaining('its plugin.mjs requires shelf ^1.0.0, its signed package none') }])
+    // Another range than the one signed counts too.
+    const other = await importPluginPackages(unpackPluginPackages([requiring('3.0.2', { shelf: '^2.0.0' })], join(root, 'requires-other')))
+    expect(other.refused).toEqual([{ name: 'wish-list', version: '3.0.2', reason: 'requires', detail: expect.stringContaining('its signed package shelf ^2.0.0') }])
+  })
+})
+
 describe('deprecated names the loaded plugins use (decision 0057)', () => {
   it('warns about each, naming the plugin: its manifest’s parts, and the SDK’s names its plugin.mjs imports', () => {
     const contract = {
