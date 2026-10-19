@@ -4,7 +4,7 @@ import { createMcpServer, type McpContextFactory, type McpServerOptions } from '
 
 /**
  * Handles one MCP Streamable HTTP request in stateless mode: a fresh server + transport per request
- * (`sessionIdGenerator: undefined`), so no session state lives in the CMS process.
+ * (`sessionIdGenerator: undefined`), so no session state lives in the API process.
  * The caller authenticates first and passes a context factory for the ai actor.
  * Writes the response itself.
  */

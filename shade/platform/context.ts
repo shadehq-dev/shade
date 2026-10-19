@@ -5,7 +5,7 @@ import type { DeployTrigger, EmailDriver, PaymentProvider, StorageDriver } from 
 import type { Vault } from './vault'
 
 /**
- * First argument of every core service. Built per request by the CMS
+ * First argument of every core service. Built per request by the API
  * (`defineShadeHandler`), by the CLI scripts, or by the MCP server.
  * Core never reads globals or env: everything it needs comes through here.
  */
@@ -30,7 +30,7 @@ export interface ServiceContext {
   mail?: EmailDriver
   /** Takes payments instead of the configured provider (tests, local development). */
   payments?: PaymentProvider
-  /** The CMS's public address (`PUBLIC_URL`), for links providers call back (payment webhooks). */
+  /** SHADE's public address (`PUBLIC_URL`), for links providers call back (payment webhooks). */
   publicUrl?: string
   /** Where visitors reach `/api/v1/visitor` (SHADE_VISITOR_URL, else PUBLIC_URL), for links in visitor emails. */
   visitorUrl?: string

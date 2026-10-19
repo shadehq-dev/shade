@@ -135,7 +135,7 @@ export function pluginGrantsOf(plugin: string): string[] {
 
 /**
  * Registers a module's actions and default role grants. Called by the module loader at startup,
- * in the CMS (server and — for `useCan` — the client, from the same module manifests).
+ * in SHADE (server and — for `useCan` — the client, from the same module manifests).
  * - Every action must be namespaced `<pluginName>.…` and not registered yet (throws otherwise).
  * - admin is granted every registered action automatically; `grants.admin` is ignored.
  * - Granting a module action to `ai` is the module author's explicit decision (MCP exposure is separate).

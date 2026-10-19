@@ -3,7 +3,7 @@ import { Id, ListQuery, Timestamp } from '../../../platform/common'
 
 /**
  * Accepted upload types. SVG is deliberately excluded: it can carry scripts and is served
- * from the CMS origin. Add it only with sanitisation.
+ * from SHADE's origin. Add it only with sanitisation.
  */
 export const ALLOWED_IMAGE_MIME = ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif'] as const
 

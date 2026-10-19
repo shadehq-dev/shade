@@ -21,7 +21,7 @@ Twelve records that describe SHADE as it is:
 - [0043](0043-headless-core-hosted.md): SHADE is a bare, headless core, hosted by RG Digital, one server and database
   per client. Its point 3 (the website as a plugin) was replaced by 0047; read the two together.
 - [0047](0047-site-as-a-frontend.md): SHADE's own site is a frontend in its own repository, analytics is a plugin;
-  pages, layout, theme, redirects, preview and forms stay in the CMS.
+  pages, layout, theme, redirects, preview and forms stay in core.
 - [0044](0044-installed-plugins.md): every plugin is installed, none built in; signed by a trusted key it gets full
   access, otherwise the sandbox; core never knows a plugin.
 - [0015](0015-multi-language.md): every language is part of the base: content, slugs and settings per language, with
@@ -67,7 +67,7 @@ replaced.
 
 **Website and publishing**
 - SHADE's own site is one frontend, in the `shade-site` repository, built on `@shadecms/astro`; pages, blocks,
-  layout, theme, redirects, preview tokens and forms stay in the CMS; a Preview address replaces the own-site
+  layout, theme, redirects, preview tokens and forms stay in core; a Preview address replaces the own-site
   switch (0047).
 - Visitors get static files (0004), with server islands and on-demand routes where a plugin needs them (0014).
 - Packages per framework: `@shadecms/client`, `@shadecms/astro`, `@shadecms/next`, `@shadecms/sveltekit`,
@@ -152,7 +152,7 @@ replaced.
 ## The website's changes of direction
 0043 point 3 took the website out of core, as an official plugin. The first draft of 0047 worked that out as one
 `website` plugin and found the website threaded through core; Dimitri then chose to keep pages, blocks, layout,
-theme, redirects, preview and forms in the CMS, and 0047 as accepted moves only SHADE's Astro site (to `shade-site`)
+theme, redirects, preview and forms in core, and 0047 as accepted moves only SHADE's Astro site (to `shade-site`)
 and analytics (to a plugin) out of core. Platform plan step 7, decision 0059, makes website editing an official
 plugin again, now that the coupling 0047 found is gone; forms, data sources and the node tree stay in core.
 

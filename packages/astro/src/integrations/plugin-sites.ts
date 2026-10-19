@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import type { PluginPackageSite } from '@shadecms/shade/schema'
 
 export interface PluginSitesOptions {
-  /** The CMS's address, e.g. `https://cms.example.com`. */
+  /** SHADE's address, e.g. `https://cms.example.com`. */
   apiUrl: string
   /** A read- or build-scope API token (`SHADE_API_TOKEN`). */
   token?: string
@@ -22,13 +22,13 @@ export const PLUGIN_SITES_MODULE = 'virtual:shade/plugin-sites'
 const SAFE_PATH = /^[A-Za-z0-9_@-][A-Za-z0-9._@-]*(\/[A-Za-z0-9_@-][A-Za-z0-9._@-]*)*$/
 
 /**
- * The site parts of the plugin packages installed on the CMS: their `site/` and `shared/` sources. An API from before
+ * The site parts of the plugin packages installed on SHADE: their `site/` and `shared/` sources. An API from before
  * these existed (404) has none.
  */
 export async function fetchPluginSites(apiUrl: string, token: string | undefined, fetchFn: typeof fetch = fetch): Promise<PluginPackageSite[]> {
   const response = await fetchFn(`${apiUrl.replace(/\/+$/, '')}/api/v1/content/plugin-sites`, { headers: token ? { authorization: `Bearer ${token}` } : {} })
   if (response.status === 404) return []
-  if (!response.ok) throw new Error(`The CMS answered ${response.status} for the plugins' site parts (${apiUrl}); check SHADE_API_URL and SHADE_API_TOKEN`)
+  if (!response.ok) throw new Error(`SHADE answered ${response.status} for the plugins' site parts (${apiUrl}); check SHADE_API_URL and SHADE_API_TOKEN`)
   return await response.json() as PluginPackageSite[]
 }
 
@@ -65,9 +65,9 @@ export function pluginSitesModule(entries: readonly { name: string, entry: strin
 }
 
 /**
- * The block components of the plugin packages installed on the CMS (decision 0044, roadmap 15.3), compiled with the
- * site: before the build their site parts are fetched from the CMS into `.shade/plugins/` and offered to the site as
- * `virtual:shade/plugin-sites`. A build fails when the CMS can't say which there are; other commands go on without.
+ * The block components of the plugin packages installed on SHADE (decision 0044, roadmap 15.3), compiled with the
+ * site: before the build their site parts are fetched from SHADE into `.shade/plugins/` and offered to the site as
+ * `virtual:shade/plugin-sites`. A build fails when SHADE can't say which there are; other commands go on without.
  */
 export function pluginSites(options: PluginSitesOptions): AstroIntegration {
   return {

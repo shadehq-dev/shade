@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 export interface StaticMediaOptions {
-  /** Where the CMS serves media, e.g. `https://cms.example.com/uploads` (or the S3/CDN base URL). */
+  /** Where SHADE serves media, e.g. `https://cms.example.com/uploads` (or the S3/CDN base URL). */
   mediaBaseUrl: string
   /** Path inside the build output the files are copied to. Default `/media`. */
   publicPath?: string
@@ -21,9 +21,9 @@ const ABSOLUTE = /<meta\s[^>]*>|<script\s[^>]*application\/ld\+json[^>]*>[\s\S]*
 /**
  * Makes the published site self-contained: after the build, every media file a page references is
  * downloaded into the static output and the HTML is rewritten to point at it. Visitors never request
- * the CMS — images are static files, cached and served like the pages (and by a CDN, if one is used).
+ * SHADE — images are static files, cached and served like the pages (and by a CDN, if one is used).
  *
- * The /preview server does not go through this: drafts keep using CMS URLs (editors only).
+ * The /preview server does not go through this: drafts keep using SHADE's URLs (editors only).
  */
 export function staticMedia(options: StaticMediaOptions): AstroIntegration {
   let siteUrl: string | undefined

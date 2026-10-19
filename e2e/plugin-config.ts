@@ -49,7 +49,7 @@ export function pluginE2eConfig(pluginDir: URL | string): PlaywrightTestConfig {
 }
 
 /**
- * SHADE's own site (`shade-site`, decision 0047): its browser tests in `e2e/`, against the test CMS with the generic
+ * SHADE's own site (`shade-site`, decision 0047): its browser tests in `e2e/`, against the test instance with the generic
  * content, the site built from that folder. The workspace's `pnpm test:site` runs them.
  */
 export function siteE2eConfig(siteDir: URL | string): PlaywrightTestConfig {

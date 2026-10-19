@@ -25,7 +25,7 @@ export interface DeployTriggerOptions {
 }
 
 /**
- * Creates the process-wide deploy trigger. One instance per CMS process.
+ * Creates the process-wide deploy trigger. One instance per API process.
  *
  * Behaviour:
  * - **Debounce**: each `request` (re)starts a `debounceMs` timer and appends its reason (deduplicated)

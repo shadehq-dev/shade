@@ -160,7 +160,7 @@ describe.skipIf(!TEST_DATABASE_URL)('deploy trigger', () => {
     const items = (await listDeploys(ctx, { page: 1, perPage: 5 } as never)).items
     expect(items.map(item => [item.reasons[0], item.status, item.error])).toEqual([
       ['under way', 'pending', null],
-      ['before a restart', 'failed', 'Interrupted: the CMS stopped during the webhook call']
+      ['before a restart', 'failed', 'Interrupted: SHADE stopped during the webhook call']
     ])
   })
 })

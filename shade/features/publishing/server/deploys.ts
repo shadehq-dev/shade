@@ -11,7 +11,7 @@ import { readSiteSettings } from '../../settings/server'
 import { deploys as deploysTable } from './deploys.sql'
 
 /**
- * A webhook call takes at most 10 seconds; a deploy still `pending` a minute after it started was cut off (the CMS
+ * A webhook call takes at most 10 seconds; a deploy still `pending` a minute after it started was cut off (SHADE
  * stopped during the call). It is shown as failed, so the admin stops waiting for it.
  */
 const INTERRUPTED_AFTER_MS = 60_000
@@ -32,7 +32,7 @@ export async function listDeploys(ctx: ServiceContext, query: ListQuery): Promis
       status: interrupted(row) ? 'failed' : row.status,
       reasons: row.reasons,
       responseStatus: row.responseStatus,
-      error: interrupted(row) ? 'Interrupted: the CMS stopped during the webhook call' : row.error,
+      error: interrupted(row) ? 'Interrupted: SHADE stopped during the webhook call' : row.error,
       requestedById: row.requestedById,
       createdAt: toIso(row.createdAt),
       finishedAt: toIsoOrNull(row.finishedAt),

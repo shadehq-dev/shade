@@ -135,7 +135,7 @@ async function providerFor(ctx: ServiceContext): Promise<PaymentProvider> {
 export async function createCheckout(ctx: ServiceContext, input: z.input<typeof CheckoutInput>): Promise<{ paymentId: string, checkoutUrl: string }> {
   const parsed = parseInput(CheckoutInput, input)
   const provider = await providerFor(ctx)
-  if (!ctx.publicUrl) throw conflict('Payments need the CMS\'s public address (PUBLIC_URL)')
+  if (!ctx.publicUrl) throw conflict('Payments need SHADE\'s public address (PUBLIC_URL)')
   const [existing] = await ctx.db.select().from(paymentsTable)
     .where(and(eq(paymentsTable.source, parsed.source), eq(paymentsTable.idempotencyKey, parsed.idempotencyKey)))
   if (existing?.checkoutUrl) return { paymentId: existing.id, checkoutUrl: existing.checkoutUrl }
