@@ -211,12 +211,14 @@ function urlOrNull(link: string | null, base?: URL): URL | null {
 
 /**
  * The link in the confirmation email (decision 0069): the site's account page (`accountPage`, from the `callbackURL`
- * in Better Auth's own link) with the token as `?confirm=`. The page asks for the account's password and posts both
- * to `POST /api/v1/visitor/account/confirm` (`confirmVisitorAddress`); opening the link changes nothing.
+ * in Better Auth's own link) with the token in the fragment, `#confirm=<token>`: a browser never sends a fragment, so
+ * the token stays out of the site's and proxies' logs and out of analytics. The page reads it, takes it off the
+ * address bar, asks for the account's password and posts both to `POST /api/v1/visitor/account/confirm`
+ * (`confirmVisitorAddress`); opening the link changes nothing.
  */
 export function confirmationLink(betterAuthLink: string, token: string, siteOrigin: string): string {
   const page = new URL(accountPage(urlOrNull(betterAuthLink)?.searchParams.get('callbackURL') ?? null, siteOrigin))
-  page.searchParams.set('confirm', token)
+  page.hash = new URLSearchParams({ confirm: token }).toString()
   return page.toString()
 }
 

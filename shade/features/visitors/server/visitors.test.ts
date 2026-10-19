@@ -48,8 +48,8 @@ describe.skipIf(!TEST_DATABASE_URL)('visitor accounts', () => {
   /** The cookies a response sets, as a request `cookie` header. */
   const cookiesOf = (response: Response) => response.headers.getSetCookie().map(cookie => cookie.split(';')[0]).join('; ')
 
-  /** The token in a confirmation email: the link leads to the site's account page with it (decision 0069). */
-  const tokenOf = (mail: VisitorMail) => new URL(mail.url).searchParams.get('confirm')!
+  /** The token in a confirmation email: the link leads to the site's account page with it in the fragment (decision 0069). */
+  const tokenOf = (mail: VisitorMail) => new URLSearchParams(new URL(mail.url).hash.slice(1)).get('confirm')!
   /** Confirms an address as the account page does: the token from the email, with the password. */
   const confirm = (token: string, password: string) => confirmVisitorAddress(auth(), test.db, { token, password }, new Headers())
   /** Better Auth's own confirmation link, as a mail scanner or a stranger would try it. */
@@ -59,10 +59,12 @@ describe.skipIf(!TEST_DATABASE_URL)('visitor accounts', () => {
   it('signs up, confirms with the link and the password, then signs in; an unconfirmed visitor cannot', async () => {
     expect((await post('/sign-up/email', { name: 'Ann de Vries', email: 'Ann@Example.org', password: 'een-lang-wachtwoord', callbackURL: `${SITE}/en/account` })).ok).toBe(true)
     expect(mails).toMatchObject([{ kind: 'verify', to: 'ann@example.org', name: 'Ann de Vries' }])
-    // The link leads to the page the visitor signed up on, with the token: never to Better Auth's GET.
+    // The link leads to the page the visitor signed up on, with the token in the fragment, which never reaches a
+    // server, a proxy's log or analytics: never to Better Auth's GET.
     const link = new URL(mails[0]!.url)
     expect(`${link.origin}${link.pathname}`).toBe(`${SITE}/en/account`)
-    expect([...link.searchParams.keys()]).toEqual(['confirm'])
+    expect(link.search).toBe('')
+    expect([...new URLSearchParams(link.hash.slice(1)).keys()]).toEqual(['confirm'])
     expect(linkLanguage(mails[0]!.url, { default: 'nl', others: [{ code: 'en' }] })).toBe('en')
 
     const refused = await post('/sign-in/email', { email: 'ann@example.org', password: 'een-lang-wachtwoord' })
@@ -266,21 +268,21 @@ describe('linkLanguage', () => {
     expect(linkLanguage('https://www.example.org/api/v1/visitor/auth/reset-password/x?callbackURL=%2Fde%2Faccount', languages)).toBe('nl')
     expect(linkLanguage('not a url', languages)).toBe('nl')
     // A confirmation link is the account page itself (decision 0069).
-    expect(linkLanguage('https://www.example.org/en/account?confirm=x', languages)).toBe('en')
-    expect(linkLanguage('https://www.example.org/account?confirm=x', languages)).toBe('nl')
+    expect(linkLanguage('https://www.example.org/en/account#confirm=x', languages)).toBe('en')
+    expect(linkLanguage('https://www.example.org/account#confirm=x', languages)).toBe('nl')
   })
 })
 
 describe('the confirmation link', () => {
   const SITE_URL = 'https://www.example.org'
   const link = (back: string) => `https://cms.example.org/api/v1/visitor/auth/verify-email?token=x&callbackURL=${encodeURIComponent(back)}`
-  it('leads to the account page the visitor came from, on the site only, with the token', () => {
-    expect(confirmationLink(link('https://www.example.org/en/account'), 'a.b.c', SITE_URL)).toBe('https://www.example.org/en/account?confirm=a.b.c')
-    expect(confirmationLink(link('/en/account?x=1#top'), 'a.b.c', SITE_URL)).toBe('https://www.example.org/en/account?confirm=a.b.c')
+  it('leads to the account page the visitor came from, on the site only, with the token in the fragment', () => {
+    expect(confirmationLink(link('https://www.example.org/en/account'), 'a.b.c', SITE_URL)).toBe('https://www.example.org/en/account#confirm=a.b.c')
+    expect(confirmationLink(link('/en/account?x=1#top'), 'a.b.c', SITE_URL)).toBe('https://www.example.org/en/account#confirm=a.b.c')
     // Better Auth's default (`/`), another origin or no link at all: the site's own account page.
-    expect(confirmationLink(link('/'), 't', SITE_URL)).toBe('https://www.example.org/account?confirm=t')
-    expect(confirmationLink(link('https://evil.example/account'), 't', SITE_URL)).toBe('https://www.example.org/account?confirm=t')
-    expect(confirmationLink('not a url', 't', SITE_URL)).toBe('https://www.example.org/account?confirm=t')
+    expect(confirmationLink(link('/'), 't', SITE_URL)).toBe('https://www.example.org/account#confirm=t')
+    expect(confirmationLink(link('https://evil.example/account'), 't', SITE_URL)).toBe('https://www.example.org/account#confirm=t')
+    expect(confirmationLink('not a url', 't', SITE_URL)).toBe('https://www.example.org/account#confirm=t')
     expect(accountPage('//evil.example/account', SITE_URL)).toBe('https://www.example.org/account')
   })
 })
