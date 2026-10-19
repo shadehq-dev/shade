@@ -198,7 +198,10 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin packages with full access (decision 
       asksForMore: true,
       // Where it shows in the admin besides its pages (decision 0056): nowhere.
       adminPlaces: {},
-      newAdminPlaces: {}
+      newAdminPlaces: {},
+      // It builds on no other plugin (decision 0057).
+      requires: [],
+      sharedUses: []
     })
     // A list of a kind this SHADE doesn't know could not be shown: refused (even when signed).
     await expect(inspectPluginPackage(ctx(), signed({ abilities: { mindReading: ['all'] } as never }))).rejects.toMatchObject({ code: 'VALIDATION' })
@@ -284,6 +287,42 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin packages with full access (decision 
     expect(await installPluginPackage(ctx(), leads, { publicRoutes: ['GET /hello'], formSubmissions: ['onSubmission'] })).toMatchObject({ version: '0.0.6' })
     // Back to the version the next tests expect.
     expect(await installPluginPackage(ctx(), signed({ version: '0.0.2' }))).toMatchObject({ version: '0.0.2', asksForMore: false })
+  })
+
+  it('installs a plugin that builds on another only next to a version it works with, naming both and the shared collections it uses (decision 0057)', async () => {
+    const shelf = (version: string, shared: string[]) => signed({ name: 'shelf', version, abilities: { sharedCollections: shared } })
+    const reader = (version: string, uses: string[], range = '^1.0.0') => signed({ name: 'reader', version, requires: { shelf: range }, abilities: { uses } })
+
+    // Before the plugin it builds on is installed: refused, naming both.
+    await expect(inspectPluginPackage(ctx(), reader('0.1.0', ['collections.shelf-items.read']))).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'requires', message: 'reader requires shelf ^1.0.0: install shelf first' }] })
+
+    // Sharing a collection is on the provider's consent, and asks again when an update shares more.
+    expect(await inspectPluginPackage(ctx(), shelf('1.2.0', ['shelf-items']))).toMatchObject({ abilities: { sharedCollections: ['shelf-items'] }, asksForMore: true })
+    await installPluginPackage(ctx(), shelf('1.2.0', ['shelf-items']), { sharedCollections: ['shelf-items'] })
+    expect(await inspectPluginPackage(ctx(), shelf('1.3.0', ['shelf-items', 'shelf-notes']))).toMatchObject({ asksForMore: true, newAbilities: { sharedCollections: ['shelf-notes'] } })
+
+    // The consent names the plugin it builds on, and which of its shared collections its own actor uses.
+    expect(await inspectPluginPackage(ctx(), reader('0.1.0', ['collections.shelf-items.read', 'collections.posts.read']))).toMatchObject({
+      requires: [{ name: 'shelf', range: '^1.0.0', installed: '1.2.0' }],
+      sharedUses: [{ plugin: 'shelf', collection: 'shelf-items', actions: ['read'] }],
+      newAbilities: { uses: ['collections.posts.read', 'collections.shelf-items.read'] }
+    })
+    // A collection the other plugin does not share, or a version it does not work with: refused, naming both.
+    await expect(inspectPluginPackage(ctx(), reader('0.1.0', ['collections.shelf-notes.read']))).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'abilities.uses', message: 'reader uses collections.shelf-notes.read, a collection of shelf that shelf does not share' }] })
+    await expect(inspectPluginPackage(ctx(), reader('0.1.0', [], '^3.0.0'))).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'requires', message: 'reader requires shelf ^3.0.0, and shelf 1.2.0 is installed' }] })
+
+    await installPluginPackage(ctx(), reader('0.1.0', ['collections.shelf-items.read']), { uses: ['collections.shelf-items.read'] })
+    // An update that starts using more of a shared collection asks again, like any new grant.
+    const more = reader('0.2.0', ['collections.shelf-items.create', 'collections.shelf-items.read'])
+    expect(await inspectPluginPackage(ctx(), more)).toMatchObject({ asksForMore: true, newAbilities: { uses: ['collections.shelf-items.create'] }, sharedUses: [{ plugin: 'shelf', collection: 'shelf-items', actions: ['create', 'read'] }] })
+    await expect(installPluginPackage(ctx(), more, { uses: ['collections.shelf-items.read'] })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'acceptAbilities', message: 'Not agreed to: uses collections.shelf-items.create' }] })
+
+    // An update of the plugin built on that the installed one does not work with: refused, naming the one that needs it.
+    await expect(inspectPluginPackage(ctx(), shelf('2.0.0', ['shelf-items']))).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'version', message: 'reader requires shelf ^1.0.0; this is 2.0.0' }] })
+
+    // Back to the packages the next tests expect.
+    await removePluginPackage(ctx(), 'reader')
+    await removePluginPackage(ctx(), 'shelf')
   })
 
   it('loads at start only what still checks out against the trusted keys', async () => {

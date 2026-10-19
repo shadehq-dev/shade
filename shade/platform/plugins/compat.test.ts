@@ -10,6 +10,12 @@ describe('SHADE_VERSION', () => {
     expect(SHADE_VERSION).toBe(versionOf('../../package.json'))
     expect(SHADE_VERSION).toBe(versionOf('../../plugin-sdk/package.json'))
   })
+
+  it('is the version of every package SHADE publishes: they move with it (decision 0057)', () => {
+    for (const name of ['client', 'astro', 'next', 'nuxt', 'sveltekit', 'render', 'tree', 'expressions', 'styles']) {
+      expect(versionOf(`../../../packages/${name}/package.json`), name).toBe(SHADE_VERSION)
+    }
+  })
 })
 
 describe('satisfiesVersion', () => {

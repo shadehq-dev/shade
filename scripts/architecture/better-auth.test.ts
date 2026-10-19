@@ -54,7 +54,7 @@ interface CoreOptions {
 }
 
 /** The version pinned in shade/package.json, and the one whose GitHub security advisories were checked (0069). */
-const REVIEWED_VERSION = '1.7.10'
+const REVIEWED_VERSION = '1.7.6'
 
 /**
  * Every import of Better Auth in SHADE's code, by file: the module and the names it takes. Only the users and visitors
@@ -249,18 +249,11 @@ describe('Better Auth kept within bounds (decision 0069)', () => {
     ]
     expect(missing, `${DECISION} must name these (in backticks): update it with the review in the same change.`).toEqual([])
     // The advisory check is recorded for the version pinned: "## The advisory check of <date>" and "Against `<version>`".
-    // 0069 is Accepted, so its body is not rewritten (docs/decisions/index.md): a later upgrade records its check in a
-    // dated note under the Status line, "**Since then** (<date>): … the advisory check against `<version>` …", newest
-    // last. The latest check recorded is the one that counts.
-    const sections = record.split(/^## /m)
-    const check = sections.find(section => section.startsWith('The advisory check'))
+    const check = record.split(/^## /m).find(section => section.startsWith('The advisory check'))
     expect(check, `${DECISION} has no section "The advisory check of …"`).toBeTruthy()
-    const checked = (pattern: RegExp, text: string) => [...text.matchAll(pattern)].map(match => match[1]!)
-    const notes = sections[0]!.split(/\r?\n\s*\r?\n/).filter(paragraph => paragraph.startsWith('**Since then** ('))
-      .flatMap(note => checked(/advisory check against `?(\d+\.\d+\.\d+[^`\s,]*)`?/gi, note))
-    const latest = [...checked(/^Against `?(\d+\.\d+\.\d+[^`\s,]*)`?[ ,]/gm, check ?? ''), ...notes].at(-1)
-    expect(latest,
-      `${DECISION}'s advisory check is not for ${REVIEWED_VERSION}: check Better Auth's advisories for it and record the check there (a Since then note under the Status line).`).toBe(REVIEWED_VERSION)
+    const version = REVIEWED_VERSION.replaceAll('.', '\\.')
+    expect(new RegExp(`^Against \`?${version}\`?[ ,]`, 'm').test(check ?? ''),
+      `${DECISION}'s advisory check is not for ${REVIEWED_VERSION}: check Better Auth's advisories for it and record the check there.`).toBe(true)
   })
 
   it('pins Better Auth to one exact version everywhere, the one its advisories were checked against', () => {

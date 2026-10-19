@@ -20,12 +20,27 @@ export function setPluginSwitch(names: readonly string[], enabled: Iterable<stri
   switched = known.length > 0
 }
 
+/** The plugins each plugin requires (decision 0057), set by the plugin loader. */
+let requirements = new Map<string, readonly string[]>()
+
+/** Sets which plugins each plugin requires (`requires`); the plugin loader calls it with the catalog. */
+export function setPluginRequirements(needs: Iterable<readonly [string, readonly string[]]>): void {
+  requirements = new Map(needs)
+}
+
 /**
- * True for a known plugin that is on. A name the catalog does not know (a plugin that failed to load, or was removed)
- * is off, so nothing of it stays reachable. Before the switch is set, everything is on.
+ * True for a known plugin that is on, and whose required plugins (decision 0057) are on too. A name the catalog does
+ * not know (a plugin that failed to load, or was removed) is off, so nothing of it stays reachable; so is a plugin
+ * that builds on one that is off, whatever its own row says. Before the switch is set, everything is on.
  */
 export function isPluginOn(name: string): boolean {
-  return !switched || (known.includes(name) && on.has(name))
+  return !switched || onWithRequirements(name, new Set())
+}
+
+function onWithRequirements(name: string, seen: ReadonlySet<string>): boolean {
+  if (!known.includes(name) || !on.has(name) || seen.has(name)) return false
+  const path = new Set([...seen, name])
+  return (requirements.get(name) ?? []).every(required => onWithRequirements(required, path))
 }
 
 /**
@@ -44,7 +59,7 @@ export function pluginOf(id: string): string | undefined {
 /** False when `id` (see `pluginOf`) belongs to a plugin that is off. */
 export function isAvailable(id: string): boolean {
   const plugin = pluginOf(id)
-  return !plugin || on.has(plugin)
+  return !plugin || (on.has(plugin) && isPluginOn(plugin))
 }
 
 /** Sets which foundation services (`email`, `payments`) each plugin needs; the plugin loader calls it with the catalog. */

@@ -5,3 +5,5 @@
  */
 export const UPLOAD_TEST_KEY = 'shade-tests=ewK7EicMmCHhfa/PIZ80zEKB9/sxDEp3kjr7c3pgrbo='
 export const PACKAGE_TEST_KEY = 'shade-tests-packages=p176kjmMq1xWTvrUIeRmyrxOnfU5vVAHQC2M6HSMVZI='
+/** The key of the packages of plugins that build on other plugins (decision 0057; fixtures/make-requires-packages.ts). */
+export const REQUIRES_TEST_KEY = 'shade-tests-requires=9hHTsb/HaI4t4gfY7jIYTkH+g/WsNZ8WZwIxIiGV47g='

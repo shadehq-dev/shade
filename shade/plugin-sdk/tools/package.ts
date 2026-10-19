@@ -9,9 +9,11 @@ import { adminFilesOf, adminPlacesOf } from '../../features/plugin-manager/share
 import { PluginPackageFile } from '../../features/plugin-manager/shared/packages'
 import { pluginAbilities } from '../../platform/plugins/abilities'
 import type { ShadePlugin } from '../../platform/plugins/define'
+import { requiredPlugins } from '../../platform/plugins/requires'
 import { validatePlugin } from '../../platform/plugins/loader'
 import { SHADE_VERSION } from '../../platform/version'
 import { compileAdminPages } from './admin'
+import { deprecatedHostNamesIn, deprecatedUses, deprecationWarning, deprecationWarningsOf, SDK_CONTRACT, type SdkContract } from '../contract'
 
 /*
  * Packaging a plugin (decision 0044, roadmap 15.1): one file an instance installs, `<name>-<version>.shade-plugin.json`.
@@ -66,7 +68,17 @@ export function environmentReaders(dir: string, inputs: readonly string[]): stri
  * SHADE versions it works with, one `validatePlugin` refuses (collections without their generated tables among
  * them), and one whose own server code reads environment variables (`environmentReaders`).
  */
-export async function buildPluginPackage(folder: string): Promise<PluginPackage> {
+export interface BuildOptions {
+  /**
+   * Told each warning, such as a deprecated name of the SDK the plugin uses (decision 0057): the manifest's parts, the
+   * SDK's names its server code imports, the admin host's names its screens use. The build goes on.
+   */
+  onWarning?: (message: string) => void
+  /** The contract the warnings come from; SHADE's own unless a test gives another. */
+  contract?: SdkContract
+}
+
+export async function buildPluginPackage(folder: string, options: BuildOptions = {}): Promise<PluginPackage> {
   const dir = resolve(folder)
   const entry = join(dir, 'plugin.ts')
   if (!existsSync(entry)) throw new Error(`No plugin.ts in ${dir}`)
@@ -95,11 +107,29 @@ export async function buildPluginPackage(folder: string): Promise<PluginPackage>
     if (!folder) continue
     for (const path of filesUnder(dir, folder)) files[path] = readFileSync(join(dir, path), 'utf8')
   }
+  for (const warning of buildWarnings(dir, plugin, files['plugin.mjs']!, options.contract ?? SDK_CONTRACT)) options.onWarning?.(warning)
   // What the instance will check on install, checked here first (paths inside the folder, plugin.mjs present).
   // What it can do beyond the admin, for the consent screen; signed with the rest, and checked again when it loads.
   const abilities = pluginAbilities(plugin)
   const adminPlaces = adminPlacesOf(plugin.admin)
-  return PluginPackageFile.parse({ format: 2, name: plugin.name, version: plugin.version, shade: plugin.shade, description: plugin.description, abilities, adminPlaces, files })
+  const requires = requiredPlugins(plugin)
+  return PluginPackageFile.parse({ format: 2, name: plugin.name, version: plugin.version, shade: plugin.shade, description: plugin.description, ...(Object.keys(requires).length ? { requires } : {}), abilities, adminPlaces, files })
+}
+
+/**
+ * The deprecated names a plugin uses (decision 0057), as warnings naming it: its manifest's parts and the SDK's names
+ * its bundled server code imports (as the API warns when it loads the package), and the admin host's names its admin
+ * folder and screens mention, which the compiled screens no longer show.
+ */
+function buildWarnings(dir: string, plugin: ShadePlugin, code: string, contract: SdkContract): string[] {
+  const sources = new Set([...filesUnder(dir, 'admin'), ...adminFilesOf(plugin.admin)].filter(path => /\.(vue|ts|js|mjs)$/.test(path)))
+  const host: Record<string, string[]> = {}
+  for (const path of sources) {
+    const file = join(dir, path)
+    if (!existsSync(file)) continue
+    for (const [entry, names] of Object.entries(deprecatedHostNamesIn(readFileSync(file, 'utf8'), contract))) host[entry] = [...host[entry] ?? [], ...names]
+  }
+  return [...deprecationWarningsOf(plugin, code, contract), ...deprecatedUses(host, contract).map(use => deprecationWarning(plugin.name, use))]
 }
 
 /** The file name a package is written under. */

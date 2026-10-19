@@ -2,71 +2,34 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { SHADE_VERSION } from '../platform/version'
+import { changelogOf, contractProblems, SDK_CONTRACT } from './contract'
+import { CHANGELOG_PATH } from './tools/changelog'
+import { actualContractNames } from './tools/contract-names'
 
 /*
- * The plugin SDK is a promise to plugin authors (decision 0031): what it exports changes deliberately, never as a
- * side effect of a refactor in core. Adding or removing a name means updating this list and the plugins guide.
+ * The plugin SDK is a promise to plugin authors (decisions 0031, 0057): its names are listed in contract.json, each
+ * with the SHADE version that added it, and change deliberately, never as a side effect of a refactor in core. A new
+ * name is added there with `since`; a name is removed or renamed only after a deprecation, at least one minor version
+ * later (from 1.0: in a major version). The changelog is written from the contract (`pnpm sdk:changelog`).
  */
+describe('the plugin SDK’s contract (decision 0057)', () => {
+  // TypeScript reads every entry point, with core behind it: slower than the 5 seconds a test gets by default.
+  it('is kept: every name the SDK, the manifest and the admin host offer is listed, and none went without a deprecation', () => {
+    expect(contractProblems(SDK_CONTRACT, actualContractNames(), SHADE_VERSION)).toEqual([])
+  }, 60_000)
 
-const SHARED = [
-  'Calendar', 'CalendarSettings', 'ConsentText', 'GivenConsent', 'Id', 'ImageValue', 'ListQuery', 'Payment',
-  'PaymentStatus', 'RichTextValue', 'Timestamp', 'defineBlock', 'defineCollection', 'displayValue', 'itemContext'
-]
-
-const SERVER = [
-  ...SHARED,
-  'SHADE_VERSION', 'SYSTEM_ACTOR_ID', 'ShadeError', 'addDays', 'assertCan', 'availableSlots', 'cancelBooking', 'cancelPayment',
-  'conflict', 'createCheckout', 'createdAt', 'definePlugin', 'ensureCalendar', 'forbidden', 'getPaymentById',
-  'getPluginSettings', 'id', 'isShadeError', 'itemPathsOf', 'languageGroups', 'likePattern', 'listPublicEntries',
-  'localParts', 'normalizeUuid', 'notFound', 'pageOf', 'parseInput', 'readSiteSettings', 'recordAudit',
-  'refundPayment', 'reserveSlot', 'sendEmail', 'toIso', 'toIsoOrNull', 'unauthorized', 'updateCalendar',
-  'validation', 'zonedInstant',
-  // Instead of core's tables (decision 0050): a column referring to an editor, and the site's addresses.
-  'collectionReferences', 'isSitePath', 'userReference',
-  // Data that belongs to a signed-in visitor (decision 0053).
-  'ownedBy', 'visitorReference',
-  // Content services, as the context's actor: the editor, or the plugin itself with its uses (decision 0055).
-  'createEntry', 'deleteEntry', 'getEntry', 'listEntries', 'publishEntry', 'saveEntry', 'unpublishEntry',
-  'getMedia', 'listMedia', 'uploadMedia',
-  // The plugin's own actor, for a data source that reads with the plugin's grants (decision 0055).
-  'actAsPlugin',
-  // What a route of a plugin's settings section checks: only admins configure plugins (decision 0056).
-  'assertPluginAdmin',
-  // The columns of collections' tables (shade-plugin collections).
-  'auditColumns', 'childColumns', 'entryId', 'linkKindCheck', 'localeColumns', 'publishingColumns', 'singletonCheck',
-  'singletonId', 'versionColumns', 'versionIntegerParent', 'versionUuidParent'
-]
-
-const TESTING = [
-  'TEST_DATABASE_URL', 'builtinCollections', 'clearCollections', 'createTestDatabase', 'createVault', 'isPluginOn',
-  'loadPlugins', 'noopHooks', 'pluginContext', 'registerCollectionActions', 'registerCollections', 'resetPermissions',
-  'setPluginSwitch', 'tables', 'validatePlugin',
-  // A plugin's texts in both admin languages.
-  'checkPluginTexts',
-  // Core's services, for driving an instance in a plugin's tests.
-  'createEntry', 'createRedirect', 'deletePluginBackup', 'deliverMissedPaymentStatuses', 'erasePersonalData',
-  'exportPluginData', 'findPersonalData', 'getEntry', 'getPluginBackup', 'getPluginImpact', 'getPublicPage',
-  'getRetention', 'handlePaymentWebhook', 'listAudit', 'listEntries', 'listPayments', 'listPluginBackups',
-  'listPlugins', 'listPublicEntries', 'listPublicPages', 'listPublicRedirects', 'publishEntry', 'purgeExpired',
-  'refreshPluginSwitch', 'resolveDataSource', 'setPluginEnabled', 'turnOffPlugin', 'uninstallPlugin',
-  'updateEmailSettings', 'updatePaymentSettings', 'updatePluginSettings'
-]
-
-const names = (module: object) => Object.keys(module).sort()
-
-describe('the plugin SDK', () => {
-  it('exports exactly the shared names', async () => {
-    expect(names(await import('./shared'))).toEqual([...SHARED].sort())
-  })
-
-  it('exports exactly the server names, the shared ones included', async () => {
-    expect(names(await import('./server'))).toEqual([...SERVER].sort())
-  })
-
-  // The harness loads core's services: slower to import than the 5 seconds a test gets by default.
-  it('exports exactly the test harness', async () => {
-    expect(names(await import('./testing'))).toEqual([...TESTING].sort())
+  it('exports at runtime exactly the values the contract lists for each entry point', async () => {
+    const values = (entry: string) => Object.entries(SDK_CONTRACT.entries[entry]!).filter(([, name]) => name.kind === 'value' && !name.removed).map(([name]) => name).sort()
+    expect(Object.keys(await import('./shared')).sort()).toEqual(values('@shadecms/plugin-sdk/shared'))
+    expect(Object.keys(await import('./server')).sort()).toEqual(values('@shadecms/plugin-sdk/server'))
+    expect(Object.keys(await import('./testing')).sort()).toEqual(values('@shadecms/plugin-sdk/testing'))
+    expect(Object.keys(await import('./contract')).sort()).toEqual(values('@shadecms/plugin-sdk/contract'))
   }, 30_000)
+
+  it('has a changelog that says what the contract says', () => {
+    expect(readFileSync(CHANGELOG_PATH, 'utf8').replace(/\r\n/g, '\n')).toBe(changelogOf(SDK_CONTRACT))
+  })
 })
 
 describe('core’s fixture plugins, written like any plugin', () => {

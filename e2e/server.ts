@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url'
 import { createUser, noopHooks, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadecms/shade/core'
 import { createDb, runMigrations } from '@shadecms/shade/db'
 import * as tables from '@shadecms/shade/tables'
-import { PACKAGE_TEST_KEY, UPLOAD_TEST_KEY } from './fixtures/trusted-keys'
+import { PACKAGE_TEST_KEY, REQUIRES_TEST_KEY, UPLOAD_TEST_KEY } from './fixtures/trusted-keys'
 import { e2ePluginFolders, installE2ePlugins, packE2ePlugins, type E2ePlugin } from './plugins'
 import { ensureTestDatabase, testDatabaseUrl } from '../scripts/test-database.mjs'
 import { e2eDatabaseName, e2ePort } from './servers'
@@ -76,6 +76,9 @@ async function seed(databaseUrl: string, plugins: readonly E2ePlugin[]): Promise
     await db.insert(tables.plugins).values({ name: 'dev-probe', enabled: true, settings: {} })
     // And one changed after it was signed (renamed): the API leaves it out at start, and the Plugins screen says why.
     await db.insert(tables.pluginPackages).values({ name: 'tampered-probe', version: '0.0.1', package: { ...probe, name: 'tampered-probe' }, signedBy: 'shade-tests-packages' })
+    // And one that builds on a plugin that is not installed (decision 0057): the API leaves it out at start too.
+    const needs = JSON.parse(readFileSync(`${root}e2e/fixtures/needs-probe-0.1.0.shade-plugin.json`, 'utf8')) as Record<string, unknown>
+    await db.insert(tables.pluginPackages).values({ name: 'needs-probe', version: '0.1.0', package: needs, signedBy: 'shade-tests-requires' })
     // A plugin repository's browser tests: its own package (SHADE_E2E_PLUGINS, plugins.ts). Core's own run instead
     // installs its visitor-probe fixture, switched on: routes for signed-in visitors (decision 0053); and slot-probe,
     // in every place of the admin (decision 0056), switched off: its spec switches it on, so no other screen has it.
@@ -121,7 +124,7 @@ async function main(): Promise<void> {
       // Core migrations already ran in seed(); this applies the plugins' own migrations on start.
       MIGRATE_ON_START: 'true',
       // The public keys the e2e fixtures are signed with (fixtures/trusted-keys.ts).
-      SHADE_TRUSTED_PLUGIN_KEYS: [UPLOAD_TEST_KEY, PACKAGE_TEST_KEY, trustedKey].filter(Boolean).join(','),
+      SHADE_TRUSTED_PLUGIN_KEYS: [UPLOAD_TEST_KEY, PACKAGE_TEST_KEY, REQUIRES_TEST_KEY, trustedKey].filter(Boolean).join(','),
       // Packages unpack here, outside the source tree.
       PLUGIN_PACKAGES_DIR: `${root}e2e/.data/plugin-packages${index ? `-${index}` : ''}`
     }

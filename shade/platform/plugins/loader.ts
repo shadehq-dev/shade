@@ -12,7 +12,8 @@ import { clearPluginGrants, listActions, pluginUseProblem, registerActions, setP
 import { KERNEL_PARTS, PLUGIN_ROUTE_AUTHS, type AnyPlugin, type PluginRoute, type PluginRouteAuth, type ShadePlugin } from './define'
 import { namespaceProblem, pluginKey, repeatProblems, shortKeyProblem, snakeName } from './names'
 import { pluginSlots } from './slots'
-import { isPluginOn, setPluginServices } from './switch'
+import { orderByRequirements, requiredPlugins, requirementProblems, requiresShapeProblems } from './requires'
+import { isPluginOn, setPluginRequirements, setPluginServices } from './switch'
 import { ContentSources, mergeContentSources } from '../content-sources'
 
 export interface LoadedPlugins {
@@ -256,10 +257,29 @@ export function validatePlugin(plugin: ShadePlugin): void {
     if (route.auth === 'visitor' && route.webhook) problems.push(`route ${key}: a visitor route cannot be a webhook`)
   }
 
-  if (plugin.requires?.includes(name)) problems.push('a plugin cannot require itself')
+  problems.push(...requiresShapeProblems(plugin))
+  problems.push(...sharesProblems(plugin))
   for (const slot of slots) slot.validate?.(plugin, problems)
 
   if (problems.length) throw new Error(`Plugin "${name}" is invalid:\n- ${problems.join('\n- ')}`)
+}
+
+/**
+ * What is wrong with `shares` (decision 0057): only `collections` can be shared yet, a list of slugs each given once.
+ * Whether each is one of the plugin's own collections is the collections slot's check. Visitor groups (decision 0070)
+ * will be the next key; until then any other key is refused, never ignored.
+ */
+function sharesProblems(plugin: ShadePlugin): string[] {
+  const shares = plugin.shares as unknown
+  if (shares === undefined) return []
+  if (!shares || typeof shares !== 'object' || Array.isArray(shares)) return ['shares must be { collections: [...] }']
+  const problems = Object.keys(shares).filter(key => key !== 'collections').map(key => `shares.${key}: a plugin can share only its collections (decision 0057)`)
+  const collections = (shares as { collections?: unknown }).collections
+  if (collections !== undefined) {
+    if (!Array.isArray(collections) || collections.some(slug => typeof slug !== 'string')) problems.push('shares.collections must be a list of the plugin\'s collection slugs')
+    else problems.push(...repeatProblems('shared collection', collections as string[]))
+  }
+  return problems
 }
 
 /**
@@ -288,7 +308,9 @@ function rateLimitProblems(key: string, auth: PluginRouteAuth, limit: NonNullabl
  * plugin switch decides which are on).
  *
  * Steps, in order, all before the API serves requests:
- * 1. The given plugins (packages and development folders), rejecting duplicate names and requirements outside them.
+ * 1. The given plugins (packages and development folders), rejecting duplicate names, and plugins whose required
+ *    plugins (`requires`, decision 0057) are not among them, are of a version outside the range, or require each
+ *    other in a cycle. Required plugins come first in everything below, so their parts are registered first.
  * 2. `validatePlugin` each, and check that no action or block type is already taken.
  * 3. Migrations (`options.migrate`): each plugin with `db` runs drizzle's migrator on
  *    `<pluginsDir>/<name>/<db.migrationsFolder>` with its own history table `__drizzle_migrations_<snake_name>`.
@@ -309,17 +331,15 @@ function rateLimitProblems(key: string, auth: PluginRouteAuth, limit: NonNullabl
  * registries untouched.
  */
 export async function loadPlugins(all: readonly AnyPlugin[], options: LoadPluginsOptions): Promise<LoadedPlugins> {
-  const plugins = all as readonly ShadePlugin[]
   const names = new Set<string>()
-  for (const plugin of plugins) {
+  for (const plugin of all as readonly ShadePlugin[]) {
     if (names.has(plugin.name)) throw new Error(`Plugin "${plugin.name}" is given twice`)
     names.add(plugin.name)
   }
-  for (const plugin of plugins) {
-    for (const required of plugin.requires ?? []) {
-      if (!names.has(required)) throw new Error(`Plugin "${plugin.name}" requires "${required}", which is not installed`)
-    }
-  }
+  // The plugins they build on (decision 0057): there, of a version in range, never in a cycle; and loaded first.
+  const unmet = requirementProblems(all as readonly ShadePlugin[])
+  if (unmet.length) throw new Error(`The plugins' requirements are not met:\n- ${[...new Set(unmet.map(entry => entry.problem))].join('\n- ')}`)
+  const plugins: readonly ShadePlugin[] = orderByRequirements(all as readonly ShadePlugin[])
 
   // The plugins' own actions from an earlier load are not taken: they are registered again.
   const taken = new Set(listActions().filter(action => !loadedActions.includes(action)))
@@ -368,6 +388,7 @@ export async function loadPlugins(all: readonly AnyPlugin[], options: LoadPlugin
   const { routes, jobs } = registered
   startPlugins = plugins
   setPluginServices(installedPlugins().map(plugin => [plugin.name, plugin.services ?? []] as const))
+  setPluginRequirements(plugins.map(plugin => [plugin.name, Object.keys(requiredPlugins(plugin))] as const))
   routeTable = routes
 
   const onHookError = options.onHookError ?? ((pluginName, hook, error) => console.error(`[plugins] ${pluginName} hook ${hook} failed`, error))

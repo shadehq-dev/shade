@@ -26,7 +26,9 @@
     "create-admin": "pnpm --filter @shadecms/api create-admin",
     "env:new": "pnpm --filter @shadecms/api env:new",
     "architecture:baseline": "node scripts/architecture/baseline.ts",
-    "advisories:better-auth": "node scripts/better-auth-advisories.mjs"
+    "advisories:better-auth": "node scripts/better-auth-advisories.mjs",
+    "sdk:changelog": "pnpm --filter @shadecms/plugin-sdk changelog",
+    "release:packages": "node scripts/release-packages.mjs"
   },
   "devDependencies": {
     "@nuxt/eslint-config": "^1.17.0",

@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url'
 import { unlistedAbilities, unlistedAdminPlaces } from '@shadecms/shade/core'
 import { describeAbilities, hasAbilities, type DevPlugin, type ShadePlugin } from '@shadecms/shade/plugins'
 import { hasAdminPlaces, type PluginPackageFile, type PluginPackageLeftOut } from '@shadecms/shade/schema'
+import { deprecationWarningsOf, SDK_CONTRACT, type SdkContract } from '@shadecms/plugin-sdk/contract'
 
 /*
  * Installed plugin packages at start (decision 0044): each is unpacked into `<root>/<name>@<version>/` (the folder
@@ -54,4 +55,13 @@ export async function importPluginPackages(unpacked: readonly { pkg: PluginPacka
     loaded.push({ plugin, dir, pkg })
   }
   return { loaded, refused }
+}
+
+/**
+ * What the plugins loaded at start use that the SDK's contract deprecates (decision 0057), as warnings naming each
+ * plugin: the parts its manifest sets, and for a package the SDK's names its plugin.mjs imports. The API logs them; a
+ * deprecated name keeps working for at least one minor version, so the plugin's maker has time to move.
+ */
+export function pluginDeprecationWarnings(plugins: readonly { plugin: ShadePlugin, pkg?: PluginPackageFile }[], contract: SdkContract = SDK_CONTRACT): string[] {
+  return plugins.flatMap(({ plugin, pkg }) => deprecationWarningsOf(plugin, pkg?.files['plugin.mjs'], contract))
 }

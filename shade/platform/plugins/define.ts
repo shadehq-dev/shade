@@ -134,8 +134,22 @@ export interface ShadePlugin<N extends string = string> {
    */
   shade?: string
 
-  /** Plugins that must be on (and set up) before this one can be switched on; they cannot be switched off first. */
-  requires?: readonly string[]
+  /**
+   * Other plugins it builds on (decision 0057), by name, each with the versions it works with, as `shade` is written:
+   * `{ website: '^1.0.0' }`. The loader refuses it while one of them is missing or of another version, loads them
+   * first, and refuses plugins that require each other in a cycle. It counts as off while one of them is off: it can
+   * only be switched on after them, and they cannot be switched off or uninstalled while it is on. Its `uses` may then
+   * list the collections they share (`shares`).
+   */
+  requires?: Readonly<Record<string, string>>
+
+  /**
+   * What it offers the plugins that require it (decision 0057). `collections`: its own collections whose actions
+   * another plugin's `uses` may list, when that plugin requires this one; the rest of its collections stay its own.
+   * Signed and shown on the consent screen; an update that shares more asks again. Visitor groups (decision 0070) will
+   * be shared the same way, as `shares.visitorGroups`; until then any other key is refused.
+   */
+  shares?: { collections?: readonly string[] }
 
   /**
    * Foundation services (decision 0012) that must be ready before this plugin can be switched on, and that stay on
@@ -226,7 +240,7 @@ export interface ShadePlugin<N extends string = string> {
 
 /** The parts of a manifest the kernel itself handles; every other key belongs to a feature's slot (`slots.ts`). */
 export const KERNEL_PARTS: readonly string[] = [
-  'name', 'version', 'description', 'shade', 'requires', 'services', 'onEnable', 'onDisable', 'onUninstall', 'guards',
+  'name', 'version', 'description', 'shade', 'requires', 'shares', 'services', 'onEnable', 'onDisable', 'onUninstall', 'guards',
   'db', 'server', 'permissions', 'uses', 'hooks', 'sandbox', 'jobs', 'contentSecurity'
 ]
 

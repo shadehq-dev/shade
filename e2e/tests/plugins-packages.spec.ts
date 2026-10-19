@@ -148,3 +148,44 @@ test('an installed package the API left out at start says why, in English and in
     await context.close()
   }
 })
+
+test('a plugin that builds on another: its consent names both plugins and the shared collections it uses, and it is left out at start while the other is missing (decision 0057)', async ({ page }) => {
+  await page.goto('/plugins')
+  const panel = page.getByTestId('plugin-packages')
+
+  // e2e/server.ts installs needs-probe, which requires a plugin that is not installed: the API started without it.
+  const needs = panel.getByTestId('plugin-package-needs-probe')
+  await expect(needs).toContainText('Not running')
+  await expect(needs.getByTestId('plugin-package-left-out')).toContainText('SHADE left it out when it started: a plugin it builds on is missing, of a version it doesn’t work with, or left out itself.')
+  await expect(needs.getByTestId('plugin-package-left-out')).toContainText('Plugin "needs-probe" requires "absent-probe" ^1.0.0, which is not installed')
+
+  // Before the plugin it builds on is installed, it can't be: the refusal names both.
+  await panel.getByTestId('plugin-packages-file').setInputFiles(fixture('reader-0.1.0.shade-plugin.json'))
+  await expect(toasts(page).getByText('reader requires shelf ^1.0.0: install shelf first')).toBeVisible()
+  await expect(page.getByTestId('plugin-package-consent')).toHaveCount(0)
+
+  // The plugin it builds on says on its own consent which collections it shares.
+  await panel.getByTestId('plugin-packages-file').setInputFiles(fixture('shelf-1.2.0.shade-plugin.json'))
+  const shelf = page.getByTestId('plugin-package-consent')
+  await expect(shelf.getByTestId('plugin-package-ability-sharedCollections')).toContainText('Shares these collections with plugins that build on it')
+  await expect(shelf.getByTestId('plugin-package-ability-sharedCollections')).toContainText('shelf-items')
+  await page.getByTestId('plugin-package-accept').click()
+  await page.getByTestId('plugin-package-confirm').click()
+  await expect(panel.getByTestId('plugin-package-shelf')).toContainText('1.2.0')
+
+  // Now the consent names the plugin it builds on, its version, and the shared collections its own actor uses.
+  await panel.getByTestId('plugin-packages-file').setInputFiles(fixture('reader-0.1.0.shade-plugin.json'))
+  const reader = page.getByTestId('plugin-package-consent')
+  const requires = reader.getByTestId('plugin-package-requires-shelf')
+  await expect(requires).toContainText('shelf ^1.0.0 (installed: 1.2.0)')
+  await expect(requires).toContainText('Uses these collections it shares: shelf-items')
+  await expect(reader.getByTestId('plugin-package-requires')).toContainText('they can’t be switched off, uninstalled or updated to a version it doesn’t work with while it is on')
+  const read = reader.getByTestId('plugin-package-use-collections.shelf-items.read')
+  await expect(read).toContainText('Read shelf-items, drafts included (shared by the shelf plugin)')
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await expect(reader).toHaveCount(0)
+
+  // Back to what the other tests expect.
+  await panel.getByRole('button', { name: 'Remove shelf' }).click()
+  await expect(panel.getByTestId('plugin-package-shelf')).toHaveCount(0)
+})

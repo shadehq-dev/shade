@@ -25,6 +25,8 @@ interface PackageSummary {
   asksForMore: boolean
   adminPlaces: PluginAdminPlaces
   newAdminPlaces: PluginAdminPlaces
+  requires: { name: string, range: string, installed: string }[]
+  sharedUses: { plugin: string, collection: string, actions: string[] }[]
 }
 
 const emit = defineEmits<{ changed: [] }>()
@@ -55,8 +57,13 @@ const placeName = (kind: AdminPlaceKind, name: string) => kind === 'panels' ? co
 const collections = useCollections()
 function useWords(action: string): string {
   const { key, params } = pluginUseText(action)
-  return t(key, params.collection ? { collection: collections.bySlug.get(params.collection)?.labels.plural ?? params.collection } : params)
+  const words = t(key, params.collection ? { collection: collections.bySlug.get(params.collection)?.labels.plural ?? params.collection } : params)
+  // Another plugin's shared collection (decision 0057): the consent names that plugin too.
+  const shared = params.collection ? pending.value?.summary.sharedUses?.find(use => use.collection === params.collection) : undefined
+  return shared ? `${words} ${t('plugins.packages.consent.uses.sharedBy', { plugin: shared.plugin })}` : words
 }
+/** The shared collections of a required plugin this package uses, by their names when known (decision 0057). */
+const sharedOf = (plugin: string) => (pending.value?.summary.sharedUses ?? []).filter(use => use.plugin === plugin).map(use => collections.bySlug.get(use.collection)?.labels.plural ?? use.collection)
 
 async function chosen(event: Event) {
   const picked = (event.target as HTMLInputElement).files?.[0]
@@ -268,6 +275,22 @@ async function restart() {
             </ul>
             <p v-else class="mt-1 text-muted">
               {{ t('plugins.packages.consent.abilities.none') }}
+            </p>
+          </div>
+          <div v-if="pending.summary.requires?.length" data-testid="plugin-package-requires">
+            <p class="font-medium text-highlighted">
+              {{ t('plugins.packages.consent.requires.title') }}
+            </p>
+            <ul class="mt-1 flex list-disc flex-col gap-2 pl-5 text-muted">
+              <li v-for="required in pending.summary.requires" :key="required.name" :data-testid="`plugin-package-requires-${required.name}`">
+                {{ t('plugins.packages.consent.requires.item', { name: required.name, range: required.range, installed: required.installed }) }}
+                <span v-if="sharedOf(required.name).length" class="block">
+                  {{ t('plugins.packages.consent.requires.shared', { collections: sharedOf(required.name).join(', ') }) }}
+                </span>
+              </li>
+            </ul>
+            <p class="mt-1 text-xs text-muted">
+              {{ t('plugins.packages.consent.requires.help') }}
             </p>
           </div>
           <div data-testid="plugin-package-places">

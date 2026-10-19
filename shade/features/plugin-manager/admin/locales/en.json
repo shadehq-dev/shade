@@ -150,7 +150,8 @@
         "signature": "SHADE left it out when it started: it is not signed with a key this instance trusts, or it was changed after it was signed.",
         "shade": "SHADE left it out when it started: it is made for another version of SHADE.",
         "modules": "SHADE left it out when it started: it uses modules this SHADE doesn’t share. Ask its maker for a new build.",
-        "abilities": "SHADE left it out when it started: it can do more than its signed list says, which is what you agreed to. Ask its maker to build and sign it again."
+        "abilities": "SHADE left it out when it started: it can do more than its signed list says, which is what you agreed to. Ask its maker to build and sign it again.",
+        "requires": "SHADE left it out when it started: a plugin it builds on is missing, of a version it doesn’t work with, or left out itself."
       },
       "restartPending": "Changes to plugin packages are waiting for a restart",
       "restartPendingHelp": "The API restarts in a few seconds; the website stays up. Reload this page afterwards.",
@@ -193,7 +194,8 @@
           "publicRoutes": "Routes anyone on the internet can call, without signing in",
           "outsideSources": "Lets the site or the admin load from these outside addresses",
           "jobs": "Does work in the background on its own",
-          "uses": "Acts on its own, in its background work, its data sources and its routes for visitors and for anyone, and may then"
+          "uses": "Acts on its own, in its background work, its data sources and its routes for visitors and for anyone, and may then",
+          "sharedCollections": "Shares these collections with plugins that build on it: those plugins may then be granted them, and their own consent says so"
         },
         "uses": {
           "core": {
@@ -214,7 +216,14 @@
             "publish": "Publish and unpublish the site’s pages: this changes what visitors see and starts a new build of the site",
             "delete": "Delete the site’s pages for good, with their earlier versions"
           },
-          "own": "Use its own permission {action}"
+          "own": "Use its own permission {action}",
+          "sharedBy": "(shared by the {plugin} plugin)"
+        },
+        "requires": {
+          "title": "Builds on other plugins",
+          "item": "{name} {range} (installed: {installed})",
+          "shared": "Uses these collections it shares: {collections}",
+          "help": "It can only be switched on after them, and they can’t be switched off, uninstalled or updated to a version it doesn’t work with while it is on."
         }
       }
     },

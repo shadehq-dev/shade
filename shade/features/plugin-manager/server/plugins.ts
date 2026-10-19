@@ -5,6 +5,7 @@ import type { DbOrTx } from '../../../platform/db'
 import { conflict, forbidden, fromZodError, notFound, parseInput } from '../../../platform/errors'
 import { assertCan, assertSignedIn } from '../../../platform/permissions'
 import { installedPlugins } from '../../../platform/plugins/loader'
+import { pluginsRequiring, requiredPlugins } from '../../../platform/plugins/requires'
 import type { ShadePlugin } from '../../../platform/plugins/define'
 import { setPluginSwitch } from '../../../platform/plugins/switch'
 import { openSealed } from '../../../platform/vault'
@@ -83,8 +84,8 @@ function infoOf(plugin: ShadePlugin, all: Map<string, PluginRow>, data: boolean,
     holdsData: data,
     needsSetup: needsSetup(plugin, row, ready),
     missingServices: missingServices(plugin, ready),
-    requires: [...plugin.requires ?? []],
-    requiredBy: installedPlugins().filter(other => other.requires?.includes(plugin.name) && all.get(other.name)?.enabled).map(other => other.name),
+    requires: Object.keys(requiredPlugins(plugin)),
+    requiredBy: pluginsRequiring(installedPlugins(), plugin.name).filter(other => all.get(other)?.enabled),
     settings: plugin.settings
       ? {
           fields: plugin.settings.fields,
@@ -109,7 +110,14 @@ export async function listPlugins(ctx: ServiceContext): Promise<PluginInfo[]> {
 /** Names of the plugins that are on, for the admin's plugin switch. Any signed-in user. */
 export async function listEnabledPlugins(ctx: ServiceContext): Promise<string[]> {
   assertSignedIn(ctx.actor)
-  return [...(await rows(ctx.db)).values()].filter(row => row.enabled && installedPlugins().some(plugin => plugin.name === row.name)).map(row => row.name)
+  const all = await rows(ctx.db)
+  // A plugin counts as off while a plugin it requires is off (decision 0057), as the server's switch has it.
+  const on = (name: string, seen: ReadonlySet<string> = new Set()): boolean => {
+    const plugin = installedPlugins().find(candidate => candidate.name === name)
+    if (!plugin || !all.get(name)?.enabled || seen.has(name)) return false
+    return Object.keys(requiredPlugins(plugin)).every(required => on(required, new Set([...seen, name])))
+  }
+  return [...all.values()].filter(row => on(row.name)).map(row => row.name)
 }
 
 /** A plugin as the Plugins screen shows it. NOT_FOUND for names outside the catalog. */
@@ -147,11 +155,11 @@ export async function switchPlugin(
       const services = missingServices(plugin, ready)
       if (services.length) throw conflict(`"${name}" needs ${services.join(', ')} to be set up first`)
       if (needsSetup(plugin, row, ready)) throw conflict(`"${name}" needs setup first: fill in its required settings`)
-      const missing = (plugin.requires ?? []).filter(required => !all.get(required)?.enabled)
+      const missing = Object.keys(requiredPlugins(plugin)).filter(required => !all.get(required)?.enabled)
       if (missing.length) throw conflict(`"${name}" needs ${missing.map(required => `"${required}"`).join(', ')} to be on first`)
     } else {
-      const dependents = installedPlugins().filter(other => other.requires?.includes(name) && all.get(other.name)?.enabled)
-      if (dependents.length) throw conflict(`${dependents.map(other => `"${other.name}"`).join(', ')} need "${name}": switch them off first`)
+      const dependents = enabledDependents(name, all)
+      if (dependents.length) throw conflict(`${dependents.map(other => `"${other}"`).join(', ')} need "${name}": switch them off first`)
     }
     await tx.insert(pluginsTable).values({ name, enabled, updatedBy: userIdOf(ctx) })
       .onConflictDoUpdate({ target: pluginsTable.name, set: { enabled, updatedBy: userIdOf(ctx), updatedAt: new Date() } })
@@ -191,6 +199,14 @@ export async function switchPlugin(
     const onSite = !!plugin.blocks?.definitions.length || !!plugin.collections?.length || (plugin.server?.routes ?? []).some(route => route.auth === 'public')
     if (onSite) ctx.deploy.request(`Plugin ${name} switched ${enabled ? 'on' : 'off'}`, ctx.actor.id)
   }
+}
+
+/**
+ * The plugins that are on and build on `name` (`requires`, decision 0057): while there is one, `name` can't be switched
+ * off, uninstalled or removed. `rows` is the `plugins` table by name.
+ */
+export function enabledDependents(name: string, rows: ReadonlyMap<string, { enabled: boolean }>): string[] {
+  return pluginsRequiring(installedPlugins(), name).filter(other => rows.get(other)?.enabled)
 }
 
 /** The note on redirects a plugin's switch-off made (its item pages), so switching it on removes exactly those. */

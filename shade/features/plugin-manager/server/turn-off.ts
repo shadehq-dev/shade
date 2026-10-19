@@ -14,7 +14,7 @@ import { isEmailConfigured, languageGroups, sendEmail } from '../../email/server
 import { getEntry, saveEntry, uncheckedEntries, findBlockUsers, resolveModel } from '../../entries/server'
 import { forgetFormPlugin } from '../../forms/server'
 import { SetPluginEnabledInput, UninstallPluginInput, TurnOffPluginInput, type PluginBackupSummary, type PluginImpact, type PluginInfo } from '../shared/plugins'
-import { pluginInfo, pluginRedirectNote, switchPlugin } from './plugins'
+import { enabledDependents, pluginInfo, pluginRedirectNote, switchPlugin } from './plugins'
 import { listPublicPages } from '../../publishing/server'
 import { putRedirect } from '../../redirects/server'
 import { calendarBookings, calendars as calendarsTable } from '../../scheduling/server'
@@ -103,7 +103,7 @@ export async function getPluginImpact(ctx: ServiceContext, name: string): Promis
     blocks,
     items,
     itemPages: itemPages.length,
-    requiredBy: installedPlugins().filter(other => other.requires?.includes(name) && on.has(other.name)).map(other => other.name),
+    requiredBy: enabledDependents(name, new Map(rows.map(row => [row.name, row]))),
     data,
     guards,
     holdsData: data.some(table => table.rows > 0) || items.some(item => item.count > 0)
@@ -264,7 +264,8 @@ async function collectPluginData(ctx: ServiceContext, plugin: ShadePlugin): Prom
 
 /**
  * Uninstalls a plugin: backs up its data, then deletes its tables' rows and its settings (secrets included).
- * - Permission: `plugins.manage`. CONFLICT while it is on; VALIDATION unless `confirm` is its name.
+ * - Permission: `plugins.manage`. CONFLICT while it is on, or while a plugin that is on requires it (decision 0057);
+ *   VALIDATION unless `confirm` is its name.
  * - Its tables stay (empty), so switching it on again starts fresh. Its collections' entries are deleted too (with
  *   their versions and translations); their item pages were already gone when it was switched off, redirected
  *   if the admin chose so.
@@ -283,8 +284,12 @@ export async function uninstallPlugin(ctx: ServiceContext, name: string, input: 
   const backup = await collectPluginData(ctx, plugin)
   return ctx.db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('shade:plugins'))`)
-    const [row] = await tx.select().from(pluginsTable).where(eq(pluginsTable.name, name))
+    const rows = await tx.select().from(pluginsTable)
+    const row = rows.find(candidate => candidate.name === name)
     if (row?.enabled) throw conflict(`Switch the ${name} plugin off before uninstalling it`)
+    // Plugins that build on it (decision 0057) would lose what they use: they go first.
+    const dependents = enabledDependents(name, new Map(rows.map(candidate => [candidate.name, candidate])))
+    if (dependents.length) throw conflict(`${dependents.map(other => `"${other}"`).join(', ')} need "${name}": switch them off first`)
     const [saved] = await tx.insert(pluginBackups).values({ plugin: name, version: plugin.version, rows: backup.rows, data: backup.data, createdBy: userIdOf(ctx) }).returning()
     // The plugin's own clean-up (decision 0011), with the backup safe; if it fails, nothing is removed.
     if (plugin.onUninstall) await plugin.onUninstall(Object.create(ctx, { db: { value: tx } }) as ServiceContext)

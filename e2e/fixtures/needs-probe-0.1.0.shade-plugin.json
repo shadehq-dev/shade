@@ -1,0 +1,19 @@
+{
+  "format": 2,
+  "name": "needs-probe",
+  "version": "0.1.0",
+  "shade": "*",
+  "description": "For the e2e tests of decision 0057",
+  "requires": {
+    "absent-probe": "^1.0.0"
+  },
+  "abilities": {},
+  "adminPlaces": {},
+  "files": {
+    "plugin.mjs": "export default {\"description\":\"For the e2e tests of decision 0057\",\"shade\":\"*\",\"name\":\"needs-probe\",\"version\":\"0.1.0\",\"requires\":{\"absent-probe\":\"^1.0.0\"}}\n"
+  },
+  "signature": {
+    "key": "shade-tests-requires",
+    "value": "0oVYxfP0BGm8/gBTde3Ii5LXXmg9R4g38ya4PPZ/o3cHWwcIymVexZzrHF1OVBDPMEnc5B0HdExHQDkSxB0AAw=="
+  }
+}
