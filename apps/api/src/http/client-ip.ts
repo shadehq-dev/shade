@@ -2,7 +2,7 @@ import { isIP } from 'node:net'
 
 /** Addresses of our own network: the proxies in front of the API (Coolify's Traefik, the site's Caddy) live here. */
 function isInternal(ip: string): boolean {
-  const address = ip.toLowerCase().replace(/^::ffff:/, '')
+  const address = unmapped(ip)
   if (isIP(address) === 4) {
     const [a, b] = address.split('.').map(Number) as [number, number]
     return a === 10 || a === 127 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 169 && b === 254) || a === 0
@@ -18,7 +18,7 @@ function isInternal(ip: string): boolean {
  * inside the network), the leftmost valid address is used.
  */
 export function clientIp(forwardedFor: string | undefined, remote: string | undefined): string | null {
-  const chain = [...(forwardedFor ?? '').split(',').map(part => part.trim()).filter(part => isIP(part.replace(/^::ffff:/i, '')) > 0), ...(remote && isIP(remote.replace(/^::ffff:/i, '')) ? [remote] : [])]
+  const chain = [...(forwardedFor ?? '').split(',').map(part => part.trim()).filter(isAddress), ...(remote && isAddress(remote) ? [remote] : [])]
   for (let index = chain.length - 1; index >= 0; index--) {
     if (!isInternal(chain[index]!)) return chain[index]!
   }
@@ -28,16 +28,42 @@ export function clientIp(forwardedFor: string | undefined, remote: string | unde
 /**
  * What per-IP rate limits count: an IPv4 address as it is, an IPv6 address by its /64 network. One connection often
  * holds a whole /64 (2^64 addresses), so counting single IPv6 addresses would let a client pick a fresh one for every
- * request.
+ * request (Better Auth's own limiter had that bug, GHSA-p6v2-xcpg-h6xw; SHADE's limits stay in front of it, decision
+ * 0069). An IPv4-mapped IPv6 address (`::ffff:203.0.113.7`, or `::ffff:cb00:7107` in hex) counts as the IPv4 address
+ * it carries, so one client never has two budgets.
  */
 export function rateLimitSubject(ip: string): string {
-  const address = ip.toLowerCase().replace(/^::ffff:(?=\d+\.\d+\.\d+\.\d+$)/, '')
+  const address = unmapped(ip)
   if (isIP(address) !== 6) return address
+  return `${ipv6Groups(address).slice(0, 4).map(group => group.toString(16)).join(':')}::/64`
+}
+
+const isAddress = (part: string) => isIP(part) > 0 || isIP(part.replace(/^::ffff:/i, '')) > 0
+
+/**
+ * An address in lower case without a zone index (`%eth0`), and an IPv4-mapped IPv6 address (`::ffff:203.0.113.7`,
+ * `::ffff:cb00:7107`) as the IPv4 address it carries.
+ */
+function unmapped(ip: string): string {
+  const address = ip.trim().toLowerCase().replace(/%.*$/, '')
+  const bare = address.replace(/^::ffff:(?=\d+\.\d+\.\d+\.\d+$)/, '')
+  if (isIP(bare) !== 6) return bare
+  const groups = ipv6Groups(bare)
+  if (!groups.slice(0, 5).every(group => group === 0) || groups[5] !== 0xffff) return bare
+  const [high, low] = [groups[6]!, groups[7]!]
+  return [high >> 8, high & 0xff, low >> 8, low & 0xff].join('.')
+}
+
+/** The eight 16-bit groups of a valid IPv6 address, `::` filled in and an embedded IPv4 tail as two groups. */
+function ipv6Groups(address: string): number[] {
+  const parse = (part: string) => (part ? part.split(':') : []).flatMap((group) => {
+    if (!group.includes('.')) return [Number.parseInt(group, 16)]
+    const [a, b, c, d] = group.split('.').map(Number) as [number, number, number, number]
+    return [(a << 8) | b, (c << 8) | d]
+  })
+  if (!address.includes('::')) return parse(address)
   const [head = '', tail = ''] = address.split('::')
-  const left = head ? head.split(':') : []
-  const right = address.includes('::') && tail ? tail.split(':') : []
-  // An embedded IPv4 tail (`::1.2.3.4`) counts as two groups; it never reaches the first four.
-  const width = (groups: string[]) => groups.reduce((sum, group) => sum + (group.includes('.') ? 2 : 1), 0)
-  const groups = address.includes('::') ? [...left, ...Array<string>(8 - width(left) - width(right)).fill('0'), ...right] : left
-  return `${groups.slice(0, 4).map(group => group.replace(/^0+(?=.)/, '')).join(':')}::/64`
+  const left = parse(head)
+  const right = parse(tail)
+  return [...left, ...Array<number>(8 - left.length - right.length).fill(0), ...right]
 }

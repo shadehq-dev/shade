@@ -235,6 +235,7 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
     .get('', visitors.index)
     .patch('/:id', visitors.update)
     .post('/:id/resend-confirmation', visitors.resendConfirmation)
+    .post('/:id/password-link', visitors.sendPasswordLink)
     .post('/:id/sign-out', visitors.signOut)
     .delete('/:id', visitors.destroy))
 

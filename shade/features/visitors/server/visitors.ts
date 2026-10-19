@@ -93,8 +93,9 @@ export async function listVisitors(ctx: ServiceContext, query: z.input<typeof Vi
 }
 
 /**
- * Helps a visitor: corrects their name, or confirms their address by hand (when they can't find the email).
- * Permission `settings.update`. NOT_FOUND. Audited as `visitors.update`, without the name or address.
+ * Helps a visitor: corrects their name. Permission `settings.update`. NOT_FOUND; VALIDATION for anything else, such as
+ * confirming the address by hand (decision 0069: `sendVisitorPasswordLink` instead). Audited as `visitors.update`,
+ * without the name or address.
  */
 export async function updateVisitor(ctx: ServiceContext, id: string, input: z.input<typeof UpdateVisitorInput>): Promise<Visitor> {
   assertCan(ctx.actor, 'settings.update')
@@ -102,7 +103,7 @@ export async function updateVisitor(ctx: ServiceContext, id: string, input: z.in
   const row = await visitorRow(ctx.db, id)
   const updated = await ctx.db.transaction(async (tx) => {
     const [after] = await tx.update(visitorsTable).set({ ...changes, updatedAt: new Date() }).where(eq(visitorsTable.id, row.id)).returning()
-    await recordAudit(tx, ctx, { action: 'visitors.update', targetType: 'visitor', targetId: row.id, summary: changes.emailVerified && !row.emailVerified ? 'Confirmed the address of a visitor by hand' : 'Changed a visitor account', meta: { fields: Object.keys(changes) } })
+    await recordAudit(tx, ctx, { action: 'visitors.update', targetType: 'visitor', targetId: row.id, summary: 'Changed a visitor account', meta: { fields: Object.keys(changes) } })
     return after!
   })
   return toVisitor(updated, (await sessionCounts(ctx.db, [row.id])).get(row.id) ?? 0)
@@ -118,6 +119,20 @@ export async function resendVisitorConfirmation(ctx: ServiceContext, id: string,
   if (row.emailVerified) throw conflict('This address is confirmed already')
   await send(row.email)
   await recordAudit(ctx.db, ctx, { action: 'visitors.confirmation', targetType: 'visitor', targetId: row.id, summary: 'Sent a visitor the confirmation email again' })
+}
+
+/**
+ * Sends a visitor a link to choose a password (decision 0069): Better Auth's reset email for the address. Once used it
+ * confirms the address and ends every session of the account, so it also helps an owner who can't confirm (someone
+ * else chose the account's password, or they forgot it). An admin never confirms an address by hand. Permission
+ * `settings.update`. NOT_FOUND. `send` is Better Auth's (the route passes it in: the link is signed by the visitor
+ * auth). Audited as `visitors.password-link`, without the address.
+ */
+export async function sendVisitorPasswordLink(ctx: ServiceContext, id: string, send: (email: string) => Promise<void>): Promise<void> {
+  assertCan(ctx.actor, 'settings.update')
+  const row = await visitorRow(ctx.db, id)
+  await send(row.email)
+  await recordAudit(ctx.db, ctx, { action: 'visitors.password-link', targetType: 'visitor', targetId: row.id, summary: 'Sent a visitor a link to choose a password' })
 }
 
 /** Ends every session of a visitor (signed in on a shared computer). Permission `settings.update`. NOT_FOUND. */
@@ -145,24 +160,29 @@ export async function deleteVisitor(ctx: ServiceContext, id: string): Promise<vo
 
 const WORDS = {
   nl: {
-    verify: { subject: (site: string) => `Bevestig je e-mailadres voor ${site}`, body: (name: string, site: string, url: string) => [`Beste ${name},`, '', `Bevestig je e-mailadres om je account bij ${site} te gebruiken:`, '', url, '', 'Heb je geen account aangemaakt? Dan kun je deze e-mail negeren.'] },
+    verify: { subject: (site: string) => `Bevestig je e-mailadres voor ${site}`, body: (name: string, site: string, url: string) => [`Beste ${name},`, '', `Bevestig je e-mailadres om je account bij ${site} te gebruiken. Open de link en vul het wachtwoord in dat je bij het aanmaken koos:`, '', url, '', 'Heb je geen account aangemaakt? Dan kun je deze e-mail negeren: zonder deze link en het wachtwoord gebruikt niemand een account met jouw adres.'] },
+    exists: { subject: (site: string) => `Je account bij ${site}`, body: (name: string, site: string, url: string) => [`Beste ${name},`, '', `Iemand, waarschijnlijk jij, wilde een account bij ${site} maken met dit e-mailadres, maar er is er al een. Kies met deze link een wachtwoord om het te gebruiken:`, '', url, '', 'De link werkt een uur. Was jij het niet? Dan kun je deze e-mail negeren.'] },
     reset: { subject: (site: string) => `Nieuw wachtwoord voor ${site}`, body: (name: string, site: string, url: string) => [`Beste ${name},`, '', `Kies een nieuw wachtwoord voor je account bij ${site}:`, '', url, '', 'De link werkt een uur. Heb je dit niet gevraagd? Dan kun je deze e-mail negeren.'] }
   },
   en: {
-    verify: { subject: (site: string) => `Confirm your email address for ${site}`, body: (name: string, site: string, url: string) => [`Dear ${name},`, '', `Confirm your email address to use your account at ${site}:`, '', url, '', 'Did not create an account? Then you can ignore this email.'] },
+    verify: { subject: (site: string) => `Confirm your email address for ${site}`, body: (name: string, site: string, url: string) => [`Dear ${name},`, '', `Confirm your email address to use your account at ${site}. Open the link and enter the password you chose when you created it:`, '', url, '', 'Did not create an account? Then you can ignore this email: without this link and the password, nobody uses an account with your address.'] },
+    exists: { subject: (site: string) => `Your account at ${site}`, body: (name: string, site: string, url: string) => [`Dear ${name},`, '', `Someone, probably you, tried to create an account at ${site} with this email address, but there is one already. Choose a password with this link to use it:`, '', url, '', 'The link works for an hour. Was it not you? Then you can ignore this email.'] },
     reset: { subject: (site: string) => `A new password for ${site}`, body: (name: string, site: string, url: string) => [`Dear ${name},`, '', `Choose a new password for your account at ${site}:`, '', url, '', 'The link works for an hour. Did not ask for this? Then you can ignore this email.'] }
   }
 }
 
 /**
  * The language a visitor email is written in (known issue 3.7): the language of the page the visitor came from. The
- * account page asks Better Auth to send them back to itself (`callbackURL`, `/en/account`), and that address is in
- * the link; its first path segment is the language when it is one of the site's other languages. Otherwise the
- * default language.
+ * account page asks Better Auth to send them back to itself (`callbackURL`, `/en/account`); a confirmation or reset
+ * link is that page itself, the token in its fragment (`confirmationLink`, `resetLink`, decision 0069), and Better
+ * Auth's own links carry it as `callbackURL`. Its first path segment is the language when it is one of the site's
+ * other languages. Otherwise the default language.
  */
 export function linkLanguage(link: string, languages: { default: string, others: readonly { code: string }[] }): string {
   try {
-    const back = new URL(link).searchParams.get('callbackURL')
+    const url = new URL(link)
+    const fragment = new URLSearchParams(url.hash.slice(1))
+    const back = url.searchParams.get('callbackURL') ?? (fragment.has('confirm') || fragment.has('reset') ? link : null)
     const first = back ? new URL(back, 'http://site').pathname.split('/')[1] ?? '' : ''
     return languages.others.some(other => other.code === first) ? first : languages.default
   } catch {
@@ -171,7 +191,7 @@ export function linkLanguage(link: string, languages: { default: string, others:
 }
 
 /**
- * Sends a visitor's confirmation or reset email, in the language of the page they came from (`linkLanguage`), through the email service. A
+ * Sends a visitor's confirmation, reset or existing-account email, in the language of the page they came from (`linkLanguage`), through the email service. A
  * failure is logged and not passed on: Better Auth would otherwise tell the visitor more than it should.
  */
 export async function sendVisitorMail(ctx: ServiceContext, mail: VisitorMail): Promise<void> {

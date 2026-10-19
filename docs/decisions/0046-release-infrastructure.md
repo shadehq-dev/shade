@@ -4,6 +4,8 @@
 the images live and who builds them) and fills in where the plugin SDK and packages of
 [0044](0044-installed-plugins.md) are published.
 
+**Amended by** [0069](0069-better-auth-within-bounds.md) (its release steps gain the check of Better Auth's security advisories against the pinned version, `pnpm advisories:better-auth`, recorded in the release notes).
+
 ## Context
 - Every client runs the same SHADE image, built once per release (0017); plugins are installed packages built against
   a published SDK (0044); RG Digital hosts the instances on Coolify (0043).

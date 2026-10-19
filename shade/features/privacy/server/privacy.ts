@@ -93,9 +93,10 @@ async function collect(ctx: ServiceContext, email: string) {
 
 /**
  * A visitor's own data, for them to download from their account page (GDPR article 15 and 20): the same as an admin
- * finds for their address. No permission of SHADE's: the caller passes the signed-in visitor's account, and only an
- * address Better Auth has verified is accepted (UNAUTHORIZED otherwise), so nobody gets someone else's data by
- * signing up with their address. Audited without the address.
+ * finds for their address. No permission of SHADE's: the caller passes the signed-in visitor's account, and only a
+ * confirmed address is accepted (UNAUTHORIZED otherwise). Confirming takes the link from the email and the account's
+ * password (decision 0069), and a password reset confirms by replacing the password and ending every session, so
+ * nobody gets someone else's data by signing up with their address. Audited without the address.
  */
 export async function exportOwnPersonalData(ctx: ServiceContext, visitor: { email: string, emailVerified: boolean } | null): Promise<PersonalData> {
   if (!visitor?.emailVerified) throw unauthorized('Sign in to download your data')

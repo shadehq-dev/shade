@@ -8,9 +8,10 @@ definePageMeta({ can: 'private.read' })
 
 /**
  * Visitor accounts (decisions 0012, 0016): switching them on (needs email), and the people who signed up. Per
- * visitor an admin can help: send the confirmation email again, confirm the address by hand, correct the name, sign
- * them out everywhere, or delete the account when someone asks (GDPR). Visitors sign up and in on the site's /account
- * page.
+ * visitor an admin can help: send the confirmation email again, send a link to choose a password (which confirms the
+ * address once used and ends every session; an admin never confirms an address by hand, decision 0069), correct the
+ * name, sign them out everywhere, or delete the account when someone asks (GDPR). Visitors sign up and in on the
+ * site's /account page.
  */
 const { t } = useI18n()
 const can = useCan()
@@ -87,10 +88,8 @@ function actionsOf(visitor: Visitor) {
   return [
     ...(visitor.emailVerified
       ? []
-      : [
-          { label: t('visitors.help.resend'), icon: 'i-lucide-send', onSelect: () => help(async () => { await $fetch(`/api/visitors/${visitor.id}/resend-confirmation`, { method: 'POST' }) }, t('visitors.help.resent')) },
-          { label: t('visitors.help.confirm'), icon: 'i-lucide-badge-check', onSelect: () => help(async () => { await $fetch(`/api/visitors/${visitor.id}`, { method: 'PATCH', body: { emailVerified: true } }) }, t('visitors.help.confirmed')) }
-        ]),
+      : [{ label: t('visitors.help.resend'), icon: 'i-lucide-send', onSelect: () => help(async () => { await $fetch(`/api/visitors/${visitor.id}/resend-confirmation`, { method: 'POST' }) }, t('visitors.help.resent')) }]),
+    { label: t('visitors.help.passwordLink'), icon: 'i-lucide-key-round', onSelect: () => help(async () => { await $fetch(`/api/visitors/${visitor.id}/password-link`, { method: 'POST' }) }, t('visitors.help.passwordLinkSent')) },
     { label: t('visitors.help.rename'), icon: 'i-lucide-pencil', onSelect: () => rename(visitor) },
     ...(visitor.sessions
       ? [{ label: t('visitors.help.signOut'), icon: 'i-lucide-log-out', onSelect: () => help(async () => { await $fetch(`/api/visitors/${visitor.id}/sign-out`, { method: 'POST' }) }, t('visitors.help.signedOut')) }]
