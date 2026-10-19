@@ -4,9 +4,14 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Better Auth's security advisories, weekly and by hand (decision 0069, point 3): the `advisories` job only.
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # The event too, so the weekly advisory check never cancels a run for a push to main, nor the other way round.
+  group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -15,6 +20,7 @@ permissions:
 jobs:
   check:
     name: Typecheck, lint and test
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # The tests start SHADE's test database themselves (docker compose `postgres-test`, scripts/test-database.mjs),
@@ -41,6 +47,7 @@ jobs:
 
   e2e:
     name: Browser tests
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     # The browser tests' databases are made on the same test server (docker compose `postgres-test`).
@@ -68,3 +75,24 @@ jobs:
             e2e/playwright-report
             e2e/test-results
           retention-days: 7
+
+  advisories:
+    name: Better Auth's security advisories
+    # Weekly and by hand (decision 0069, point 3): fails when an advisory covers an installed Better Auth version and
+    # 0069 doesn't name it (exit 1), or when GitHub can't be read (exit 2). Reviewing what it finds stays a person's work.
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # Reads pnpm-lock.yaml and asks GitHub; nothing to install. The token raises GitHub's limit of 60 requests an hour.
+      - run: pnpm advisories:better-auth
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
