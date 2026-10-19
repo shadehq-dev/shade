@@ -1,8 +1,8 @@
 # 0056 — Where plugins appear in the admin
 
-**Status: Proposed** (October 2026). Step 4 of the platform plan (`docs/platform-plan-2026-10-18.md`), agreed with
+**Status: Accepted** (October 2026). Step 4 of the platform plan (`docs/platform-plan-2026-10-18.md`), agreed with
 Dimitri on 18 October 2026. Amends [0044](0044-installed-plugins.md), [0048](0048-layers-and-front-doors.md) and
-[0054](0054-error-log-and-security-alerts.md). Becomes Accepted when the step lands.
+[0054](0054-error-log-and-security-alerts.md).
 
 ## Context
 Plugins added pages and sidebar entries to the admin (0044, point 6), and nothing else: not on the dashboard, not in
@@ -82,8 +82,8 @@ looked at the paths of pages and sidebar entries, and ignored any other key in i
    beside the entry editor (`PluginPanels`; the editor widens to hold it), and tabs on Settings: the site's own
    settings stay together on the first tab, "Site", and each plugin section is a tab after it (`?tab=<plugin>-<id>`).
    Without plugin sections there are no tabs, so the screen and the plugins' own browser tests are as before. (The
-   plan said Settings "becomes tabs"; core's own settings are not split into tabs of their own here: see "Choices
-   for Dimitri".)
+   plan said Settings "becomes tabs"; Dimitri ruled that core's own settings stay together on one "Site" tab for now,
+   and that the Settings screen will be reorganized later, as the need shows: see "Choices made".)
 6. **Field forms as host components.** `ADMIN_HOST_COMPONENTS` (`plugin-manager/shared/admin-host.ts`) lists the
    admin's components a plugin's screens build their forms with, by name in a template: `FieldForm` (new: a form from
    a list of field descriptors, with the server's issues next to their fields; `EntryForm` is now built on it),
@@ -111,16 +111,27 @@ looked at the paths of pages and sidebar entries, and ignored any other key in i
    coming after the admin's stylesheet, beat the admin's `lg:w-[35rem]` and squeezed the page and layout editors.
    `shade-plugin build` now puts every style rule of the stylesheet (its Tailwind classes, its pages' `<style>`
    blocks, scoped or not, and the CSS of what it bundles) under `:where([data-shade-plugin="<name>"])`
-   (`plugin-sdk/tools/scope-css.ts`); at-rules that select nothing (`@keyframes`, `@font-face`, `@property`, layer
-   order) stay as they are. The admin renders the plugin's pages (the layout, by the route's `meta.plugin`) and each
-   widget, panel and settings section inside such an element (`PluginScope`, `display: contents`), and opens its
-   modals, menus and popovers in a container of its own at the end of the page, marked the same way (Nuxt UI's portal
-   target, and the host's `useOverlay` for a plugin's screens). Outside the plugin's markup no rule of it matches;
+   (`plugin-sdk/tools/scope-css.ts`). At-rules that select nothing cannot be scoped and apply to the whole admin, so
+   the build checks them in what the plugin wrote or bundles, and refuses the package, naming the plugin and the rule:
+   - a `@keyframes`, `@counter-style` or `@font-face` family name must start with `<name>-`, and a `@property`,
+     `@font-palette-values` or `@position-try` name with `--<name>-`, so it cannot redefine the admin's (`spin`, its
+     font); any other such at-rule (`@page`, `@font-feature-values`, `@view-transition`, `@namespace`, …) is refused;
+   - `@scope` is refused anywhere (`@scope (body)` came out of the scoping global), and so is `@import` (a stylesheet
+     loaded unscoped).
+
+   Tailwind's own output for the plugin's classes is compiled apart and exempt: from the admin's theme, its
+   `@keyframes spin` and `@property --tw-*` are the admin's own, so `animate-spin` builds. Layer order statements
+   (`@layer a, b;`) stay as they are. The admin renders the plugin's pages (the layout, by the route's `meta.plugin`)
+   and each widget, panel and settings section inside such an element (`PluginScope`, `display: contents`), and opens
+   its modals, menus and popovers in a container of its own at the end of the page, marked the same way (Nuxt UI's
+   portal target, and the host's `useOverlay` for a plugin's screens). Outside the plugin's markup no style rule of it
+   matches, and every global name it defines starts with its own name (or is Tailwind's, the same as the admin's);
    inside, its Tailwind classes sit in the admin's `utilities` layer at their own specificity (`:where` adds none)
    after the admin's, so `hidden md:block` or `flex-col md:flex-row` work as in any Tailwind project, whichever
    classes the admin happens to have. A selector naming what is outside the plugin's markup (`html`, `:root`, `body`,
-   `.dark .card`) matches nothing: dark mode is Tailwind's `dark:` variant. This keeps a package's mistakes off the
-   admin's screens; it does not contain a hostile one, whose code can add styles of its own ("What this is not").
+   `.dark .card`) matches nothing: dark mode is Tailwind's `dark:` variant. This holds for the stylesheet the build
+   writes: it keeps a package's mistakes off the admin's screens, and does not contain a hostile one, whose code can
+   add styles of its own at runtime ("What this is not").
    (It replaces this step's first fix, a sub-layer `@layer utilities.plugins`: by the cascade's layer rules, a class
    directly in the admin's `utilities` layer beats every rule of its sub-layers, so where the admin had a base class
    and not the plugin's variant (`hidden` but not `md:block`), the variant lost (shown by the review's Chromium
@@ -130,18 +141,27 @@ looked at the paths of pages and sidebar entries, and ignored any other key in i
    `uploaded`), so an uploaded plugin with any `admin` part is refused, as before; they keep admin pages described
    with fields, for admins only (0040, point 3), and the error log takes no reports of their parts.
 
-## Choices for Dimitri
-Made the safer way in this step's review round, for Dimitri to confirm or change:
-- **The consent screen lists where a package shows in the admin**, for information only (point 7): the other answer
-  was to list nothing, since full access covers it. Listing is safer (an admin sees that a widget will run on every
-  editor's dashboard) and costs a signed list the API checks at start.
-- **Settings has tabs only once a plugin has a section** (point 5), and core's own settings stay together on the
-  "Site" tab. The plan said Settings "becomes tabs"; splitting core's settings into tabs of their own (site, email,
-  alerts, …) changes every admin's screen and the plugins' browser tests, and is left for Dimitri's ruling.
+## Choices made
+Made the safer way in this step's review round, and settled with Dimitri:
+- **The consent screen lists where a package shows in the admin**, for information only (point 7): it gives the
+  plugin no new ability and asks nothing. The other answer was to list nothing, since full access covers it. Listing
+  is safer (an admin sees that a widget will run on every editor's dashboard) and costs a signed list the API checks at
+  start.
+- **Core's settings stay on one "Site" tab for now** (point 5), Dimitri's ruling: Settings has tabs only once a plugin
+  has a section, and the Settings screen will need to be reorganized later, based on necessity. Splitting core's
+  settings into tabs of their own (site, email, alerts, …) would change every admin's screen and the plugins' browser
+  tests for no need yet.
+- **Panels sit beside core's collections or the plugin's own only** (point 1), until platform step 5 gives plugins
+  `requires` on each other: then a panel may sit beside a collection of a plugin it requires.
 - **A settings section's routes check `plugins.manage`, not the plugin's own action** (point 2), as Dimitri's rule
   says: the SDK's `assertPluginAdmin` makes it one line.
 - **Browser reports never quoted**: the alert counts a plugin's admin-part errors without naming the plugin, as it
   does for site errors; the Errors screen has the details.
+
+## Revisit when
+- The Settings screen has outgrown one "Site" tab (more of core's settings, or plugins' sections crowding it):
+  reorganize it as the need shows, in a record of its own.
+- Platform step 5 lands plugins' `requires`: let a panel sit beside the collections of a plugin it requires.
 
 ## Earlier decisions and what changes
 - **0044**, point 6: "admin screens, compiled ahead to ES modules, loaded by the admin when opened" becomes "screens,
@@ -169,7 +189,9 @@ Made the safer way in this step's review round, for Dimitri to confirm or change
 - `slot-probe` is a new fixture of core's tests, installed switched off in the browser tests: its spec switches it on
   and off again, so no other screen sees it.
 - A package's stylesheet applies to its plugin's markup only (point 8). Packages built before keep their stylesheet
-  as it is, unscoped, until they are built again: the official plugins' next builds scope theirs. A plugin's own
+  as it is, unscoped, until they are built again: the official plugins' next builds scope theirs. A package whose
+  stylesheet has `@scope`, `@import` or a global name without its prefix no longer builds (none of the official
+  plugins has one). A plugin's own
   `<style>` that styled `body` or `html` no longer reaches them (none of the official plugins has one).
 - `error_log.reported` (`server` or `browser`, migration `0005_errors_error_log_reported`): set for site errors and
   plugins' admin parts, shown on the Errors screen, and handed to `onErrorReported` forwarders on `ErrorGroup`.
@@ -191,7 +213,8 @@ Made the safer way in this step's review round, for Dimitri to confirm or change
 | An editor (or a script on a plugin's page) putting their own text in the admins' alert emails, as a trusted plugin's error ("Licence expired, renew at …") | Part reports are marked `reported: 'browser'`; the `new-error` alert counts them and never quotes them (0054) | `alerts.test.ts`: "never quotes what an editor's browser reports of a plugin's admin part, and still quotes the plugin's server errors" |
 | An editor's report hiding a plugin's real server error from admins (overwriting its sample) or reopening it once resolved | A report's fingerprint includes the part: it only ever lands in groups of reports of that part | `errors.test.ts`: "keeps a report apart from the plugin's server-side groups …" |
 | Reports made up for a plugin that is off, using up the hour's budget the real parts share | `pluginHasAdminPart` knows the parts of plugins that are on only | `admin-parts.test.ts`: "knows the loaded plugins' widgets, panels and settings sections, and nothing else" |
-| A package's stylesheet restyling the admin's own screens (a `w-full` beating the editors' widths, a `<style>` for `body`) | Every style rule under the plugin's root (`scope-css.ts`); its markup and overlays inside it (`PluginScope`) | `scope-css.test.ts`; `package.test.ts`: "compiles dashboard widgets, entry panels and settings sections like pages …"; e2e `slots.spec.ts`: "applies a package's stylesheet to the plugin's own markup only, responsive classes and its modals included" |
+| A package's stylesheet restyling the admin's own screens (a `w-full` beating the editors' widths, a `<style>` for `body`) | Every style rule under the plugin's root (`scope-css.ts`); its markup, pages and overlays inside it (`PluginScope`: the layout by `meta.plugin`, `PluginPart`, the host's `useOverlay`) | `scope-css.test.ts`; `package.test.ts`: "compiles dashboard widgets, entry panels and settings sections like pages …"; e2e `slots.spec.ts`: "applies a package's stylesheet to the plugin's own markup only, responsive classes and its modals included" (a widget, its modal, the plugin's page and a modal it opens with `useOverlay`) |
+| A package's stylesheet reaching past the scoping: `@scope (body)`, an `@import`, or a global name of the admin's (`@keyframes spin`, an `@font-face` of the admin's family, `@property --tw-shadow`) | The build refuses `@scope` and `@import`, and in what the plugin wrote or bundles a global name without `<name>-` and any other global at-rule; Tailwind's own output, compiled from the admin's theme, is exempt | `scope-css.test.ts`: "refuses @scope and @import …", "refuses a global name without the plugin's prefix …", "takes Tailwind's own keyframes and registered properties …"; `package.test.ts`: "builds Tailwind's own keyframes, and refuses a global name of the plugin's own without its prefix" |
 | A sidebar link, page or badge that a browser resolves outside the plugin's paths (`/plugins/x/../../users`), or admin texts read from outside its folder at build time | `adminPathProblem`; `locales` must be a folder inside the plugin's | `admin-parts.test.ts`: "keeps pages and sidebar entries under the plugin's own paths", "reads the plugin's admin texts from a folder inside its own" |
 | Filling the error log, or the admins' inboxes (the new-error alert), with made-up reports | Signed-in editors only, of parts an installed plugin has (NOT_FOUND otherwise), 30 per account in ten minutes, 16 KB, an overflow group past 50 new groups an hour; the alert stays throttled (0054) | `errors.test.ts`: "takes reports from signed-in editors only …", "counts made-up errors past the hourly limit in one overflow group …"; `plugin-part-errors.test.ts`: "refuses anyone not signed in …", "takes at most 16 KB, and 30 reports per account in ten minutes" |
 | Another site's page sending reports with an editor's cookie (CSRF) | The session routes' origin check | `plugin-part-errors.test.ts`: "refuses a report another site's page sends, before anything is read" |

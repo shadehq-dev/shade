@@ -88,7 +88,7 @@ replaced.
   an admin connects to it; only admins do anything plugin-related (0055).
 - Plugins appear in the admin through slots: dashboard widgets, panels beside the entry editor, sections of the
   Settings screen (admins only) and a sidebar group of their own, each in an error boundary that reports to the error
-  log; plugins' forms use the admin host's field components (0056, proposed).
+  log; plugins' forms use the admin host's field components (0056).
 - *History:* 0011's catalog replaced by 0044; 0025's "analytics in core" by 0047; 0031 point 3 dropped by 0033.
 
 **Users, security and privacy**
@@ -198,7 +198,7 @@ Proposed.
 | [0053](0053-plugin-routes-for-signed-in-visitors.md) | Plugin routes for signed-in visitors | Accepted |
 | [0054](0054-error-log-and-security-alerts.md) | An error log and security alerts in core | Accepted, amended by [0055](0055-plugins-act-as-themselves.md), [0056](0056-where-plugins-appear-in-the-admin.md) |
 | [0055](0055-plugins-act-as-themselves.md) | Plugins act as themselves, with permissions they declare | Accepted |
-| [0056](0056-where-plugins-appear-in-the-admin.md) | Where plugins appear in the admin | Proposed |
+| [0056](0056-where-plugins-appear-in-the-admin.md) | Where plugins appear in the admin | Accepted |
 | [0060](0060-typed-node-tree.md) | Pages are a typed node tree | Accepted, amended by [0061](0061-expressions-typed-tree.md), [0062](0062-styles-and-the-css-compiler.md), [0064](0064-interactions-runtime.md) |
 | [0061](0061-expressions-typed-tree.md) | Expressions are a typed tree, never code | Accepted, amended by [0063](0063-rendering-core.md), [0064](0064-interactions-runtime.md) |
 | [0062](0062-styles-and-the-css-compiler.md) | Styles are classes, variables and breakpoints, compiled once | Accepted, amended by [0065](0065-accessibility-checked-on-the-tree.md) |
