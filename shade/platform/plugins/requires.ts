@@ -62,7 +62,14 @@ export function sharedUseProblems(plugins: readonly RequiringPlugin[]): { plugin
   return plugins.flatMap(plugin => stringsOf(plugin.uses).flatMap((action) => {
     const slug = /^collections\.([^.]+)\./.exec(action)?.[1] ?? ''
     const owner = owners.get(slug)
-    if (!owner || owner === plugin.name) return []
+    if (!owner) {
+      // No loaded plugin has this collection. A plugin's slugs start with its name, so when it starts with a required
+      // plugin's name (the longest, so `shop` and `shop-extra` don't mix), that plugin dropped or renamed it: leave the
+      // plugin using it out, as when a collection is no longer shared, rather than let its grants stop the API.
+      const gone = Object.keys(requiredPlugins(plugin)).filter(name => slug.startsWith(`${name}-`)).sort((a, b) => b.length - a.length)[0]
+      return gone ? [{ plugin: plugin.name, problem: `Plugin "${plugin.name}": "${action}" in uses is a collection of the ${gone} plugin, which ${gone} no longer has` }] : []
+    }
+    if (owner === plugin.name) return []
     if (!requiresPlugin(plugin, owner)) {
       return [{ plugin: plugin.name, problem: `Plugin "${plugin.name}": "${action}" in uses is a collection of the ${owner} plugin, which it does not require; a plugin may only be granted core's collections, its own and those shared by a plugin it requires` }]
     }

@@ -851,6 +851,24 @@ describe('plugins that build on other plugins, and the collections they share (d
     await expect(loadPlugins(met.plugins, { db: unusedDb, migrate: false, pluginsDir })).resolves.toBeTruthy()
   })
 
+  it('leaves out, for the API’s start, a plugin granted a collection its required plugin no longer has at all', async () => {
+    // shelf 1.4.0 dropped shelf-items; reader still uses it. Its grants name an action no plugin has, which would stop
+    // the API at start (setPluginGrants), so reader is left out instead.
+    const shelf = provider('shelf', [], [], '1.4.0')
+    const reader = testPlugin('reader', { requires: { shelf: '^1.0.0' }, uses: ['collections.shelf-items.read'] as never[] })
+    const met = withRequirementsMet([shelf, reader])
+    expect(met.plugins.map(plugin => plugin.name)).toEqual(['shelf'])
+    expect(met.leftOut.map(({ plugin, problem }) => [plugin.name, problem])).toEqual([
+      ['reader', 'Plugin "reader": "collections.shelf-items.read" in uses is a collection of the shelf plugin, which shelf no longer has']
+    ])
+    await expect(loadPlugins(met.plugins, { db: unusedDb, migrate: false, pluginsDir })).resolves.toBeTruthy()
+    // The longest required name owns the slug: shelf-extra-items is shelf-extra's, not shelf's.
+    const both = testPlugin('reader', { requires: { 'shelf': '^1.0.0', 'shelf-extra': '^1.0.0' }, uses: ['collections.shelf-extra-items.read'] as never[] })
+    expect(sharedUseProblems([shelf, provider('shelf-extra', [], [], '1.0.0'), both]).map(entry => entry.problem)).toEqual([
+      'Plugin "reader": "collections.shelf-extra-items.read" in uses is a collection of the shelf-extra plugin, which shelf-extra no longer has'
+    ])
+  })
+
   it('reads requires by its own entries only: a plugin named constructor is required by no one unless named', () => {
     const plugins = [testPlugin('constructor'), testPlugin('reader'), testPlugin('top', { requires: { reader: '^1.0.0' } })]
     expect(pluginsRequiring(plugins, 'constructor')).toEqual([])
