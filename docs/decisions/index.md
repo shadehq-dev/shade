@@ -196,7 +196,7 @@ Proposed.
 | [0051](0051-references.md) | "Who uses this?" answered by the parts that know | Accepted |
 | [0052](0052-field-kinds-and-blocks.md) | Field kinds describe, the engine plans; the blocks field is the block system's | Accepted |
 | [0053](0053-plugin-routes-for-signed-in-visitors.md) | Plugin routes for signed-in visitors | Accepted |
-| [0054](0054-error-log-and-security-alerts.md) | An error log and security alerts in core | Accepted, amended by [0055](0055-plugins-act-as-themselves.md) |
+| [0054](0054-error-log-and-security-alerts.md) | An error log and security alerts in core | Accepted, amended by [0055](0055-plugins-act-as-themselves.md), [0056](0056-where-plugins-appear-in-the-admin.md) |
 | [0055](0055-plugins-act-as-themselves.md) | Plugins act as themselves, with permissions they declare | Accepted |
 | [0056](0056-where-plugins-appear-in-the-admin.md) | Where plugins appear in the admin | Proposed |
 | [0060](0060-typed-node-tree.md) | Pages are a typed node tree | Accepted, amended by [0061](0061-expressions-typed-tree.md), [0062](0062-styles-and-the-css-compiler.md), [0064](0064-interactions-runtime.md) |

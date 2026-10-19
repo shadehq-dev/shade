@@ -1,9 +1,9 @@
 # 0054 — An error log and security alerts in core
 
-**Status: Accepted, amended by [0055](0055-plugins-act-as-themselves.md)** (October 2026). Step 2 of the platform plan (`docs/platform-plan-2026-10-18.md`), agreed with
+**Status: Accepted, amended by [0055](0055-plugins-act-as-themselves.md), [0056](0056-where-plugins-appear-in-the-admin.md)** (October 2026). Step 2 of the platform plan (`docs/platform-plan-2026-10-18.md`), agreed with
 Dimitri on 18 October 2026.
 
-**Amended by** [0055](0055-plugins-act-as-themselves.md) (a plugin's permission refusals are counted per plugin, with an alert rule of its own).
+**Amended by** [0055](0055-plugins-act-as-themselves.md) (a plugin's permission refusals are counted per plugin, with an alert rule of its own). Also [0056](0056-where-plugins-appear-in-the-admin.md) (plugins' admin parts report from editors' browsers through POST /api/errors/plugin-parts, marked as reported by a browser, in groups of their own, counted and never quoted, like site errors).
 
 ## Context
 Errors were only written to the console. `apps/api/src/http/errors.ts` (`onError`), the hook runner and the plugin
