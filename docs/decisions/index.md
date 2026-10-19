@@ -93,6 +93,8 @@ replaced.
   read, data and MCP tokens (0016, 0041).
 - An error log and security alerts in core, emailed to admins (0054).
 - Retention per kind of data (0026); a consent banner in core, for plugins (0027); GDPR by default (0019).
+- Visitor groups, declared by plugins and enforced by core: layered access for the people using a client's system on
+  its frontend (0070, proposed).
 - *History:* none replaced. 0016 changes with platform plan step 8 (0069).
 
 **Website editor**
@@ -133,7 +135,8 @@ plugin again, now that the coupling 0047 found is gone; forms, data sources and 
 
 ## All decisions
 Numbers 0055–0059 are reserved by the platform plan (steps 3–7), 0063–0068 by the website editor plan, and 0069 by
-platform plan step 8; each record is written with its step.
+platform plan step 8; each record is written with its step. 0070 (platform plan step 9) is written ahead, as
+Proposed.
 
 | # | Decision | Status |
 | --- | --- | --- |
@@ -198,3 +201,4 @@ platform plan step 8; each record is written with its step.
 | [0063](0063-rendering-core.md) | One rendering core; the packages own routing, SEO, images and accessible widgets | Accepted |
 | [0064](0064-interactions-runtime.md) | Interactions are data, run by one small runtime | Accepted |
 | [0065](0065-accessibility-checked-on-the-tree.md) | Accessibility is checked on the tree and blocks publishing | Accepted |
+| [0070](0070-visitor-groups-declared-by-plugins.md) | Visitor groups, declared by plugins and enforced by core | Proposed |

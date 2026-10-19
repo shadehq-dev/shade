@@ -532,6 +532,43 @@ addresses (one /64 counted as one address); the import rule.
   and watched, SHADE's limits in front) and the way out. 0016 itself gets only its Status line and note.
 - **0046** (release infrastructure, proposed): its release steps gain the advisory check.
 
+## Step 9: visitor groups, declared by plugins and enforced by core
+
+**Decision to record: 0070, "Visitor groups, declared by plugins and enforced by core" (amends 0053).** Added
+19 October 2026, with Dimitri: client systems need people with different jobs on the frontend (customers, staff of a
+location, managers), and without groups in core every plugin would build its own access checks. Written now as
+Proposed; it is accepted when built.
+
+**What changes**
+- **A plugin declares visitor groups** in its manifest (`visitorGroups`), each with abilities, the lower groups it
+  `includes`, whether it is `scoped` to a row of one of the plugin's tables (a location, a team), and which groups
+  its members may give (`assigns`). Names are namespaced per plugin; the groups are signed and on the consent, and an
+  update that widens them asks again.
+- **Core keeps the memberships** (`visitor_memberships`, owned by the visitors part, in privacy's export and erase)
+  and **checks before the handler**: a visitor route declares `auth: { visitor: '<ability>' }` and gets 403 without
+  it. The SDK gains `inScope(column, visitor, ability)` beside `ownedBy`, and `assignVisitorGroup`, the only way a
+  plugin gives groups.
+- **Who gives groups:** admins, on the visitor's screen (a new permission, `visitors.groups`); and visitors whose
+  group `assigns` lower ones, only in their own scopes, never their own level or above, never another plugin's.
+  Every change is audited; giving a group that assigns others raises a security alert.
+- **Plugins stay apart:** another plugin's groups only through step 5's `requires` and groups marked `shared`.
+- **Bounded on purpose:** one optional scope, no policy language, no per-row permission lists, not multi-tenant, no
+  SSO. For internal and small to medium systems (0043); the rest is under 0070's *Revisit when*.
+
+**Tests:** each row of 0070's threat model: a visitor without the group (403), a staff member of one location
+reading another (`inScope`), a manager giving their own level or another plugin's group (refused), a removed member
+with an old session (refused at once), a plugin without `assigns` giving groups (refused), the consent asking again
+when an update adds an ability. The appointments plugin gets staff and manager groups as the first user, with e2e
+for both on the site.
+
+**When:** after step 5 (it builds on `requires` and shared parts). Independent of steps 6 and 7.
+
+**Earlier decisions and what changes**
+- **0053**, points 1 and 2: amended by 0070 (abilities on visitor routes, `inScope`); 0053 itself gets only its
+  Status line and note.
+- **0036**: one new permission, `visitors.groups`, in the default admin role.
+- **0055**: the consent lists groups and abilities beside the grants.
+
 ---
 
 ## The decisions at a glance
@@ -546,6 +583,7 @@ addresses (one /64 counted as one address); the import rule.
 | 0058 | Core keeps the node tree; components are data | 0052, 0013 | 0041, 0042 §2, 0047 pt 3 |
 | 0059 | Website editing is an official plugin | 0047 pts 1–2, 0043 pt 3 (in part), 0021, 0008, 0042 §1, 0032 pt 6 | 0035–0038, 0049, 0012 |
 | 0069 | Better Auth kept within bounds (step 8) | 0016, 0046 | 0053 |
+| 0070 | Visitor groups, declared by plugins and enforced by core (step 9) | 0053 pts 1–2, 0036, 0055 | 0016, 0069 |
 
 The editor's own decisions (0060–0068) are listed in the editor plan.
 
@@ -560,6 +598,7 @@ The editor's own decisions (0060–0068) are listed in the editor plan.
 - Step 7: about a week and a half: the three dependencies, the read-API slot, moving pages, layout, theme, redirects
   and posts with their tests, the new repository, and the site and workspace on top.
 - Step 8: 1–2 days.
+- Step 9: 4–5 days, with the appointments plugin's groups.
 
 Track A alone is about five weeks. With tracks B and C alongside (*Tracks* above), everything is done in about twelve
 weeks of elapsed time.
