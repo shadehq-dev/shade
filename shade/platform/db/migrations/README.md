@@ -33,9 +33,24 @@ A release that only adds tables and columns needs nothing: the previous image ru
 One whose migration converts stored data (the table above names its rollback script) is rolled back with the **new**
 image, before the previous image starts:
 
-1. Stop the new image's containers (both roles), so nothing writes the converted form.
-2. Run its rollback, in a container of the new image with the same environment:
-   `node console/roll-back.mjs <tag>` (in development: `pnpm db:rollback <tag>`). It runs the script and removes the
-   migration from drizzle's history in one transaction; it refuses a migration that isn't the last applied (roll
-   back the later ones first) and anything it would lose, changing nothing.
-3. Start the previous image. Its next update applies the migration again.
+1. Stop the new image's containers (both roles) and keep them stopped: switch off restarts and automatic deploys.
+   A new-image container that runs after the rollback writes the converted form again, and one that starts with
+   `MIGRATE_ON_START=true` applies the migration again at once, since the rollback removed it from drizzle's history.
+2. Run its rollback in a **one-off** container of the new image with the same environment, one that doesn't serve:
+   `docker run --rm --env-file <the instance's env file> <new image> node console/roll-back.mjs <tag>` (in Coolify,
+   the same command as a one-off task, never the terminal of a running container; in development:
+   `pnpm db:rollback <tag>`). It runs the script and removes the migration from drizzle's history in one
+   transaction; it refuses a migration that isn't the last applied (roll back the later ones first) and anything it
+   would lose, changing nothing.
+3. Start the previous image. No new-image container may run between step 2 and this one. Its next update applies the
+   migration again.
+
+What a rollback script covers is named in the table above. 0006 converts `pages` and `pages_versions` back; a blocks
+field in a plugin's own collection that the new image saved stays a node tree, so the previous image serves that
+entry in the new shape. No official plugin has a blocks field; a third-party plugin with one is checked before rolling
+back.
+
+**Large instances:** migrations run before the API listens. 0006 takes about 30 seconds per 10,000 page versions;
+the image's health check gives a starting container 10 minutes before failures count, so a long migration isn't
+marked unhealthy halfway. One past that is stopped cleanly (its transaction rolls back) and tried again on the next
+start: on an instance that large, give the health check a longer start period in Coolify for this update.

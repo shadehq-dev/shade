@@ -94,7 +94,11 @@ Three things constrain how:
    forward again and compared), the block trees an instance of the previous image wrote meanwhile stay, the defaults
    go back, and 0006 leaves drizzle's history, so the next update applies it again. A tree it can't turn back without
    loss stops it, changing nothing; so does rolling back out of order. Restoring the backup is no longer the way back,
-   and no edit made since the update is lost. What remains: while old and new containers overlap during a switch, the
+   and no edit to a page made since the update is lost. The rollback runs in a one-off container of the new image, and
+   no new-image container may run or restart between it and the previous image starting (one that does writes node
+   trees again, or applies 0006 again on start). It covers `pages` and `pages_versions` only: a blocks field in a
+   plugin's own collection saved by the new image stays a node tree, which the previous image serves as it is (no
+   official plugin has one; a third-party plugin's is checked before rolling back). What remains: while old and new containers overlap during a switch, the
    old one fails on converted pages; an update to this release is not run as a rolling switch. Every later release that
    converts stored data in place follows the same rule: a rollback script, tested.
 9. **The public read API keeps the block tree** it served: pages, entries with blocks fields, previews and the
