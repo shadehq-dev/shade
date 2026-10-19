@@ -1,6 +1,6 @@
 import { expressionParts } from '@shadecms/expressions'
 import type { ComponentInterface, ComponentProperty } from './components'
-import { LOAD_ACTIONS, type Action, type EventHandler, type EventName, type RouteMethod } from './events'
+import { LOAD_ACTIONS, MAX_LOAD_INTERACTION_MS, type Action, type EventHandler, type EventName, type InteractionInfo, type RouteMethod } from './events'
 import { RESERVED_NAMES, stateType, type Expression, type ExpressionChecker, type ExpressionPlace, type Scope, type ScopeRoot, type ScopeState } from './expression'
 import { attributeSpec, BINDABLE_ATTRIBUTES, isDomPropertyName, isEventAttribute, isVoid, tagSpec, type AttributeSpec } from './html'
 import { inputProblem, DEFAULT_MAX_DEPTH, DEFAULT_MAX_EXPRESSION_PARTS, DEFAULT_MAX_NODES } from './limits'
@@ -61,8 +61,12 @@ export interface ValidateTreeOptions extends TreeRules {
    * plugins' routes with `auth: 'visitor'` or `'public'`. Without it, every route call is refused (deny by default).
    */
   visitorRoutes?: (plugin: string, method: RouteMethod, route: string) => boolean
-  /** Whether the page has this interaction (B5), for `playInteraction`. Without it, every one is refused. */
-  interactions?: (id: string) => boolean
+  /**
+   * Whether the page has this interaction (B5), for `playInteraction`: false when it hasn't, true or how long it runs
+   * (`InteractionInfo`) when it has. A `load` may play `MAX_LOAD_INTERACTION_MS` in all, and only one interaction when
+   * this doesn't say how long they run. Without it, every one is refused.
+   */
+  interactions?: (id: string) => boolean | InteractionInfo
   /**
    * Whether whoever saves may embed raw HTML (editor plan rule 1: a separate permission). Without it, every `embed`
    * node is refused. The API passes it from the saver's role; keeping embeds unchanged from the stored version when
@@ -110,7 +114,8 @@ const ID_TOKEN = /^[A-Za-z][\w-]{0,63}$/
  *    - events (events.ts): only inside client islands and on elements that answer them (`placementProblem`), each
  *      event once, actions on the island's declared state (a toggle on on/off state, a value of exactly the state's
  *      type), a `navigate` target that is never nothing, forms the island holds, visitor routes (`visitorRoutes`) and
- *      interactions (`interactions`) that exist; on `load`, which no visitor starts, only `LOAD_ACTIONS`.
+ *      interactions (`interactions`) that exist; on `load`, which no visitor starts, only `LOAD_ACTIONS`, and
+ *      interactions of `MAX_LOAD_INTERACTION_MS` in all (one, when `interactions` doesn't say how long they run).
  *
  * Issue messages name what is wrong in plain English, because editors and the AI both read them.
  */
@@ -290,6 +295,30 @@ export function validateTree(input: unknown, options: ValidateTreeOptions = {}):
     }
   }
 
+  /**
+   * What a `load` plays in all: its interactions run one after the other, without a visitor starting them, so their
+   * times add up to at most `MAX_LOAD_INTERACTION_MS`; one interaction only, when how long they run isn't known.
+   * Interactions that don't exist are `checkAction`'s.
+   */
+  const checkLoadPlays = (actions: readonly Action[], path: string, nodeId: string) => {
+    const lookup = options.interactions
+    if (!lookup) return
+    const found = actions.flatMap(action => action.action === 'playInteraction' ? [lookup(action.interaction)] : [])
+    if (found.length === 0 || found.some(info => info === false)) return
+    if (found.some(info => info === true)) {
+      if (found.length > 1) report('action', path, nodeId, 'On load, one interaction plays at most: how long these run is not known, and no visitor started them')
+      return
+    }
+    // A time that isn't one counts as too long.
+    const total = found.reduce((sum, info) => {
+      const duration = (info as InteractionInfo).duration
+      return sum + (Number.isFinite(duration) && duration >= 0 ? duration : Number.POSITIVE_INFINITY)
+    }, 0)
+    if (total > MAX_LOAD_INTERACTION_MS) {
+      report('action', path, nodeId, `On load, the interactions played run at most ${MAX_LOAD_INTERACTION_MS / 1000} seconds in all (WCAG 2.2.2): no visitor started them${Number.isFinite(total) ? `; these run ${total} ms` : ''}`)
+    }
+  }
+
   const checkEvents = (handlers: readonly EventHandler[], island: IslandContext | null, scope: Scope, path: string, nodeId: string) => {
     // Outside a client island, `placementProblem` has refused the events already.
     if (!island) return
@@ -298,6 +327,7 @@ export function validateTree(input: unknown, options: ValidateTreeOptions = {}):
         report('event', `${path}.${index}`, nodeId, `The ${handler.on}${handler.key ? ` (${handler.key})` : ''} event is listed twice; put its actions in one list`)
       }
       handler.actions.forEach((action, at) => checkAction(action, handler.on, island, scope, `${path}.${index}.actions.${at}`, nodeId))
+      if (handler.on === 'load') checkLoadPlays(handler.actions, `${path}.${index}.actions`, nodeId)
     })
   }
 

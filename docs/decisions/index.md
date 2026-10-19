@@ -102,6 +102,10 @@ replaced.
 - One rendering core, `@shadecms/render`, turns a tree with its components, data, visitor and language into plain
   elements, client island templates and head data; the Astro, Next, Nuxt and SvelteKit packages render it and own
   routing, SEO, images and SHADE's accessible widgets (0063).
+- Interactions are data beside the trees (a trigger, target nodes, a timeline), run by one small runtime on the Web
+  Animations API that honours reduced motion (colour and opacity only, straight to the end state), binds clicks only
+  to elements that are already interactive, holds what no visitor starts to five seconds and lets nothing flash more
+  than three times a second (WCAG 2.3.1), `@shadecms/interactions` (0064).
 - *History:* none replaced. The editor plan's later steps record 0063–0068.
 
 **Operations, releases and licence**
@@ -128,7 +132,7 @@ plugin again, now that the coupling 0047 found is gone; forms, data sources and 
 
 ## All decisions
 Numbers 0055–0059 are reserved by the platform plan (steps 3–7), 0063–0068 by the website editor plan, and 0069 by
-platform plan step 8; each record is written with its step. Decisions 0064 and 0065 are being written on other branches.
+platform plan step 8; each record is written with its step. Decision 0065 is being written on another branch.
 
 | # | Decision | Status |
 | --- | --- | --- |
@@ -187,7 +191,8 @@ platform plan step 8; each record is written with its step. Decisions 0064 and 0
 | [0053](0053-plugin-routes-for-signed-in-visitors.md) | Plugin routes for signed-in visitors | Accepted |
 | [0054](0054-error-log-and-security-alerts.md) | An error log and security alerts in core | Accepted, amended by [0055](0055-plugins-act-as-themselves.md) |
 | [0055](0055-plugins-act-as-themselves.md) | Plugins act as themselves, with permissions they declare | Accepted |
-| [0060](0060-typed-node-tree.md) | Pages are a typed node tree | Accepted, amended by [0061](0061-expressions-typed-tree.md), [0062](0062-styles-and-the-css-compiler.md) |
-| [0061](0061-expressions-typed-tree.md) | Expressions are a typed tree, never code | Accepted, amended by [0063](0063-rendering-core.md) |
+| [0060](0060-typed-node-tree.md) | Pages are a typed node tree | Accepted, amended by [0061](0061-expressions-typed-tree.md), [0062](0062-styles-and-the-css-compiler.md), [0064](0064-interactions-runtime.md) |
+| [0061](0061-expressions-typed-tree.md) | Expressions are a typed tree, never code | Accepted, amended by [0063](0063-rendering-core.md), [0064](0064-interactions-runtime.md) |
 | [0062](0062-styles-and-the-css-compiler.md) | Styles are classes, variables and breakpoints, compiled once | Accepted |
 | [0063](0063-rendering-core.md) | One rendering core; the packages own routing, SEO, images and accessible widgets | Accepted |
+| [0064](0064-interactions-runtime.md) | Interactions are data, run by one small runtime | Accepted |

@@ -1,7 +1,7 @@
 import { t } from '@shadecms/expressions'
 import { describe, expect, it } from 'vitest'
 import { diffTrees } from './diff'
-import type { Action, EventHandler } from './events'
+import { MAX_ACTIONS, MAX_LOAD_INTERACTION_MS, type Action, type EventHandler } from './events'
 import { createExpressionChecker } from './expression'
 import type { ElementNode, IslandNode, StateDeclaration, TreeNode } from './nodes'
 import { insertNode, moveNode, TreeOperationError } from './operations'
@@ -197,6 +197,24 @@ describe('actions', () => {
     expect(codes([client([button(on('click', { action: 'playInteraction', interaction: 'missing' }))])])).toEqual(['action'])
     expect(codes([client([button(on('click', { action: 'playInteraction', interaction: 'reveal' }))])], { interactions: undefined })).toEqual(['action'])
     expect(codes([client([button(on('click', { action: 'playInteraction', interaction: '__proto__' }))])])).toEqual(['structure'])
+  })
+
+  it('keeps what load plays to five seconds in all (WCAG 2.2.2): a chain of interactions adds up', () => {
+    const play = (interaction: string): Action => ({ action: 'playInteraction', interaction })
+    const timed: ValidateTreeOptions = { interactions: id => id === 'reveal' ? { duration: 3000 } : id === 'pop' ? { duration: 2000 } : id === 'long' ? { duration: MAX_LOAD_INTERACTION_MS } : false }
+    expect(codes([client([button(on('load', play('reveal'), play('pop')))])], timed)).toEqual([])
+    expect(codes([client([button(on('load', play('reveal'), play('reveal')))])], timed)).toEqual(['action'])
+    // Sixteen plays of five seconds each, one after the other: eighty seconds no visitor started.
+    expect(codes([client([button(on('load', ...Array.from({ length: MAX_ACTIONS }, () => play('long'))))])], timed)).toEqual(['action'])
+    expect(codes([client([button(on('load', play('long')))])], timed)).toEqual([])
+    // A visitor's click starts what it plays.
+    expect(codes([client([button(on('click', play('reveal'), play('reveal')))])], timed)).toEqual([])
+    // When how long they run isn't known, load plays one interaction at most.
+    expect(codes([client([button(on('load', play('reveal')))])])).toEqual([])
+    expect(codes([client([button(on('load', play('reveal'), play('reveal')))])])).toEqual(['action'])
+    expect(codes([client([button(on('load', play('reveal'), { action: 'toggleState', state: 'open' }))])])).toEqual([])
+    // A time that isn't a time counts as too long.
+    expect(codes([client([button(on('load', play('reveal')))])], { interactions: () => ({ duration: Number.NaN }) })).toEqual(['action'])
   })
 
   it('refuses an action that is not one of the six, or an expression in it that is not an expression', () => {

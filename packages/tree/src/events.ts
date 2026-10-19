@@ -52,6 +52,18 @@ export const EVENT_TAGS: Readonly<Record<Exclude<EventName, 'load'>, readonly st
  */
 export const LOAD_ACTIONS: ReadonlySet<string> = new Set(['setState', 'toggleState', 'playInteraction', 'callRoute GET'])
 
+/**
+ * How long the interactions one `load` plays may run in all, in milliseconds: motion no visitor started stops within
+ * five seconds (WCAG 2.2.2). Its `playInteraction` actions run one after the other, so their times add up; when
+ * `validateTree`'s `interactions` doesn't say how long one runs, a `load` plays one interaction at most.
+ */
+export const MAX_LOAD_INTERACTION_MS = 5000
+
+/** What `validateTree`'s `interactions` may tell of an interaction that exists: how long it runs, in milliseconds. */
+export interface InteractionInfo {
+  duration: number
+}
+
 /** The keys a `keydown` may be narrowed to. */
 export const EVENT_KEYS = ['Enter', 'Escape', ' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'Tab'] as const
 export type EventKey = typeof EVENT_KEYS[number]
