@@ -17,7 +17,8 @@ import { createVisitorAuth } from '../../shade/features/visitors/server/auth'
  * - Better Auth is pinned to one exact version everywhere, the version its advisories were last checked against;
  * - the core options the advisory check relied on stay as they were (no social sign-in, cookie cache, secondary
  *   storage or account linking; rate-limit records never in the database; sign-up off for editors; visitors confirm
- *   their address with the link and the password, and a reset ends every session);
+ *   their address with the link and the password, a reset ends every session, and Better Auth's reset redirect, which
+ *   would put the token in a query string, is refused);
  * - decision 0069 names every plugin, import and option listed here, and the reviewed version, so none of them changes
  *   without the record.
  *
@@ -49,6 +50,7 @@ interface CoreOptions {
   disabledPaths?: string[]
   emailAndPassword?: { disableSignUp?: boolean, requireEmailVerification?: boolean, revokeSessionsOnPasswordReset?: boolean, onPasswordReset?: unknown }
   emailVerification?: { autoSignInAfterVerification?: boolean, beforeEmailVerification?: unknown }
+  hooks?: { before?: unknown }
 }
 
 /** The version pinned in shade/package.json, and the one whose GitHub security advisories were checked (0069). */
@@ -70,7 +72,7 @@ const ALLOWED_IMPORTS: Record<string, Record<string, string[]>> = {
   'shade/features/visitors/server/auth.ts': {
     'better-auth': ['betterAuth'],
     'better-auth/adapters/drizzle': ['drizzleAdapter'],
-    'better-auth/api': ['APIError', 'isAPIError'],
+    'better-auth/api': ['APIError', 'createAuthMiddleware', 'isAPIError'],
     'better-auth/crypto': ['verifyJWT']
   },
   'shade/features/users/admin/composables/usePasskeys.ts': {
@@ -228,6 +230,7 @@ describe('Better Auth kept within bounds (decision 0069)', () => {
     expect(visitorOptions.disabledPaths, `visitors: following the link alone never confirms. ${update}`).toEqual(['/verify-email'])
     expect(visitorOptions.emailVerification, `visitors: confirming never signs in by itself. ${update}`).toMatchObject({ autoSignInAfterVerification: false })
     expect(typeof visitorOptions.emailVerification?.beforeEmailVerification, `visitors: Better Auth's own link refused. ${update}`).toBe('function')
+    expect(typeof visitorOptions.hooks?.before, `visitors: Better Auth's reset redirect (the token in a query string) refused. ${update}`).toBe('function')
   })
 
   it('has decision 0069 name every plugin, every file that imports Better Auth, and the reviewed version', () => {

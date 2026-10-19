@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { createHash } from 'node:crypto'
 import { betterAuth } from 'better-auth'
-import { APIError, isAPIError } from 'better-auth/api'
+import { APIError, createAuthMiddleware, isAPIError } from 'better-auth/api'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { verifyJWT } from 'better-auth/crypto'
 import { and, eq } from 'drizzle-orm'
@@ -28,7 +28,10 @@ export interface VisitorMail {
   kind: 'verify' | 'reset' | 'exists'
   to: string
   name: string
-  /** The link to follow. */
+  /**
+   * The link to follow: the site's account page with the token in the fragment, `#confirm=` or `#reset=`
+   * (`confirmationLink`, `resetLink`), so it reaches no server's log.
+   */
   url: string
 }
 
@@ -60,6 +63,10 @@ export const VISITOR_FRESH_SECONDS = 60 * 60
  * - A password reset proves the mailbox: it confirms the address (`onPasswordReset`) and ends every session of the
  *   account (`revokeSessionsOnPasswordReset`), so whoever signed up with someone else's address first loses the
  *   account with their password, and the owner gets in.
+ * - The reset email's link is the site's account page with the token in the fragment (`resetLink`), which posts it with
+ *   the new password to Better Auth's `POST /reset-password`. Better Auth's own `GET /reset-password/:token`, which
+ *   would redirect to the site with the token in the query string (into proxies' logs and analytics), answers 404
+ *   (`hooks.before`).
  * - Signing up with an address that has an account already sends its owner a link to choose a password (`exists`),
  *   so the owner of an address someone else took is never left waiting for an email; the answer to the sign-up stays
  *   Better Auth's generic one, so it never tells whether the address has an account.
@@ -83,6 +90,14 @@ export function createVisitorAuth(options: VisitorAuthOptions) {
     secret: visitorAuthSecret(options.secret),
     // Confirming an address needs the password too (confirmVisitorAddress); following the link alone does nothing.
     disabledPaths: ['/verify-email'],
+    hooks: {
+      // The reset link leads straight to the site's account page, its token in the fragment (`resetLink`). Better
+      // Auth's own `GET /reset-password/:token` would put the token in the query string of a redirect: never served.
+      // (`disabledPaths` compares whole paths, so it can't name a path with the token in it.)
+      before: createAuthMiddleware(async (ctx) => {
+        if (ctx.path === RESET_REDIRECT_PATH) throw new APIError('NOT_FOUND', { message: 'Not found' })
+      })
+    },
     // Better Auth asks at creation too; without the setting (no database yet) it trusts no origin.
     trustedOrigins: async () => [await options.siteOrigin().catch(() => null)],
     telemetry: { enabled: false },
@@ -121,7 +136,9 @@ export function createVisitorAuth(options: VisitorAuthOptions) {
         hash: password => hashPassword(password, { line: 'visitors' }),
         verify: ({ hash, password }) => verifyPassword(password, hash, { line: 'visitors' })
       },
-      sendResetPassword: async ({ user, url: link }) => options.sendMail({ kind: existingSignUp.getStore() ? 'exists' : 'reset', to: user.email, name: user.name, url: link })
+      // The link leads to the site's account page with the token in the fragment, never through Better Auth's GET.
+      sendResetPassword: async ({ user, url: link, token }) =>
+        options.sendMail({ kind: existingSignUp.getStore() ? 'exists' : 'reset', to: user.email, name: user.name, url: resetLink(link, token, await options.siteOrigin()) })
     },
     emailVerification: {
       sendOnSignUp: true,
@@ -172,6 +189,9 @@ export function createVisitorAuth(options: VisitorAuthOptions) {
   return auth
 }
 
+/** Better Auth's redirect from a reset link to the site, with the token in the query string: refused (`hooks.before`). */
+export const RESET_REDIRECT_PATH = '/reset-password/:token'
+
 /** The visitor instance's signing key, derived from APP_SECRET so its cookies and links never verify as an editor's. */
 function visitorAuthSecret(secret: string): string {
   return createHash('sha256').update(`shade:visitor-auth:${secret}`).digest('hex')
@@ -217,8 +237,25 @@ function urlOrNull(link: string | null, base?: URL): URL | null {
  * (`confirmVisitorAddress`); opening the link changes nothing.
  */
 export function confirmationLink(betterAuthLink: string, token: string, siteOrigin: string): string {
+  return accountPageWith(betterAuthLink, 'confirm', token, siteOrigin)
+}
+
+/**
+ * The link in a reset email, also the one an admin sends and the one for a sign-up with an address that has an account
+ * (decision 0069): the site's account page (`accountPage`, from the `callbackURL` in Better Auth's own link) with the
+ * token in the fragment, `#reset=<token>`, like the confirmation link. Never Better Auth's `GET /reset-password/:token`,
+ * whose redirect puts the token in the site's query string, where proxies' logs and analytics keep it: a reset token
+ * takes over the account. The page reads it, takes it off the address bar, and posts it with the new password to
+ * `POST /api/v1/visitor/auth/reset-password` (the token in the body).
+ */
+export function resetLink(betterAuthLink: string, token: string, siteOrigin: string): string {
+  return accountPageWith(betterAuthLink, 'reset', token, siteOrigin)
+}
+
+/** The account page a Better Auth link would send back to (`callbackURL`), with `#<key>=<token>`. */
+function accountPageWith(betterAuthLink: string, key: 'confirm' | 'reset', token: string, siteOrigin: string): string {
   const page = new URL(accountPage(urlOrNull(betterAuthLink)?.searchParams.get('callbackURL') ?? null, siteOrigin))
-  page.hash = new URLSearchParams({ confirm: token }).toString()
+  page.hash = new URLSearchParams({ [key]: token }).toString()
   return page.toString()
 }
 

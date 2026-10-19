@@ -7,7 +7,7 @@ import { noopHooks } from '../../../platform/hooks'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { updateEmailSettings } from '../../email/server/email'
 import { createEditorAuth } from '../../users/server/auth'
-import { accountPage, confirmationLink, confirmVisitorAddress, createVisitorAuth, type VisitorMail } from './auth'
+import { accountPage, confirmationLink, confirmVisitorAddress, createVisitorAuth, resetLink, type VisitorMail } from './auth'
 import { deleteVisitor, getVisitorAccountSettings, isVisitorAccountsOn, linkLanguage, listVisitors, resendVisitorConfirmation, sendVisitorPasswordLink, signOutVisitor, updateVisitor, updateVisitorAccountSettings } from './visitors'
 
 const SECRET = 'a-test-secret-that-is-long-enough-to-use'
@@ -52,6 +52,8 @@ describe.skipIf(!TEST_DATABASE_URL)('visitor accounts', () => {
   const tokenOf = (mail: VisitorMail) => new URLSearchParams(new URL(mail.url).hash.slice(1)).get('confirm')!
   /** Confirms an address as the account page does: the token from the email, with the password. */
   const confirm = (token: string, password: string) => confirmVisitorAddress(auth(), test.db, { token, password }, new Headers())
+  /** The token in a reset email: the site's account page with it in the fragment, `#reset=` (decision 0069). */
+  const resetTokenOf = (mail: VisitorMail) => new URLSearchParams(new URL(mail.url).hash.slice(1)).get('reset')!
   /** Better Auth's own confirmation link, as a mail scanner or a stranger would try it. */
   const verifyLink = (token: string) => `/verify-email?token=${token}&callbackURL=${encodeURIComponent(`${SITE}/account`)}`
   const verified = async (email: string) => (await test.db.select().from(tables.visitors).where(eq(tables.visitors.email, email)))[0]?.emailVerified
@@ -140,10 +142,20 @@ describe.skipIf(!TEST_DATABASE_URL)('visitor accounts', () => {
     await test.db.update(tables.visitors).set({ emailVerified: true })
     expect((await post('/request-password-reset', { email: 'ann@example.org', redirectTo: `${SITE}/account` })).ok).toBe(true)
     const reset = mails.find(mail => mail.kind === 'reset')!
-    expect(new URL(reset.url).searchParams.get('callbackURL')).toBe(`${SITE}/account`)
-    // The link leads to the site with a token; the site posts the new password with it.
-    const landing = await get(new URL(reset.url).pathname.replace('/api/v1/visitor/auth', '') + new URL(reset.url).search)
-    const token = new URL(landing.headers.get('location')!).searchParams.get('token')!
+    // The link is the site's account page with the token in the fragment only: a browser never sends a fragment, so
+    // no proxy's log or analytics keeps it (decision 0069). Never Better Auth's GET, which redirects with `?token=`.
+    const link = new URL(reset.url)
+    expect(`${link.origin}${link.pathname}${link.search}`).toBe(`${SITE}/account`)
+    expect([...new URLSearchParams(link.hash.slice(1)).keys()]).toEqual(['reset'])
+    const token = resetTokenOf(reset)
+    expect(reset.url).not.toContain('/api/v1/visitor/auth')
+    // Better Auth's own redirect, with the token in any spelling, answers 404 and sends no token anywhere.
+    for (const path of [`/reset-password/${token}?callbackURL=${encodeURIComponent(`${SITE}/account`)}`, `/reset-password/${token}/?callbackURL=%2F`]) {
+      const opened = await get(path)
+      expect(opened.status, path).toBe(404)
+      expect(opened.headers.get('location'), path).toBeNull()
+    }
+    // The site's page posts the token (in the body) with the new password.
     expect((await post('/reset-password', { token, newPassword: 'een-nieuw-wachtwoord' })).ok).toBe(true)
     expect((await post('/sign-in/email', { email: 'ann@example.org', password: 'een-nieuw-wachtwoord' })).ok).toBe(true)
     expect((await post('/sign-in/email', { email: 'ann@example.org', password: 'een-lang-wachtwoord' })).ok).toBe(false)
@@ -153,10 +165,7 @@ describe.skipIf(!TEST_DATABASE_URL)('visitor accounts', () => {
   async function reset(email: string, password: string) {
     mails = []
     await post('/request-password-reset', { email, redirectTo: `${SITE}/account` })
-    const link = new URL(mails.find(mail => mail.kind === 'reset')!.url)
-    const landing = await get(link.pathname.replace('/api/v1/visitor/auth', '') + link.search)
-    const token = new URL(landing.headers.get('location')!).searchParams.get('token')!
-    return post('/reset-password', { token, newPassword: password })
+    return post('/reset-password', { token: resetTokenOf(mails.find(mail => mail.kind === 'reset')!), newPassword: password })
   }
 
   it('gives the address to its owner when someone signed up with it first (pre-account hijacking, decision 0069)', async () => {
@@ -175,7 +184,9 @@ describe.skipIf(!TEST_DATABASE_URL)('visitor accounts', () => {
     const again = await post('/sign-up/email', { name: 'Ann', email: 'ann@example.org', password: 'anns-eigen-wachtwoord', callbackURL: `${SITE}/en/account` })
     expect(again.status).toBe(200)
     expect(mails).toMatchObject([{ kind: 'exists', to: 'ann@example.org' }])
-    expect(new URL(mails[0]!.url).searchParams.get('callbackURL')).toBe(`${SITE}/en/account`)
+    // To the page she signed up on, in its language, the token in the fragment.
+    expect(mails[0]!.url).toBe(`${SITE}/en/account#reset=${resetTokenOf(mails[0]!)}`)
+    expect(linkLanguage(mails[0]!.url, { default: 'nl', others: [{ code: 'en' }] })).toBe('en')
 
     // She chooses a password: that confirms the address, and the stranger's password is gone.
     expect((await reset('ann@example.org', 'anns-eigen-wachtwoord')).ok).toBe(true)
@@ -280,9 +291,9 @@ describe.skipIf(!TEST_DATABASE_URL)('visitor accounts', () => {
     // As the route sends it: Better Auth's reset link, back to the site's account page.
     await sendVisitorPasswordLink(ctx(), ann.id, async email => void await auth().api.requestPasswordReset({ body: { email, redirectTo: `${SITE}/account` } }))
     expect(mails).toMatchObject([{ kind: 'reset', to: 'ann@example.org' }])
-    const link = new URL(mails[0]!.url)
-    const landing = await get(link.pathname.replace('/api/v1/visitor/auth', '') + link.search)
-    const token = new URL(landing.headers.get('location')!).searchParams.get('token')!
+    // The site's account page, the token only in the fragment.
+    const token = resetTokenOf(mails[0]!)
+    expect(mails[0]!.url).toBe(`${SITE}/account#reset=${token}`)
     expect((await post('/reset-password', { token, newPassword: 'anns-eigen-wachtwoord' })).ok).toBe(true)
     expect(await verified('ann@example.org')).toBe(true)
     expect((await post('/sign-in/email', { email: 'ann@example.org', password: 'het-wachtwoord-van-een-ander' })).ok).toBe(false)
@@ -300,6 +311,10 @@ describe('linkLanguage', () => {
     // A confirmation link is the account page itself (decision 0069).
     expect(linkLanguage('https://www.example.org/en/account#confirm=x', languages)).toBe('en')
     expect(linkLanguage('https://www.example.org/account#confirm=x', languages)).toBe('nl')
+    // So is a reset link.
+    expect(linkLanguage('https://www.example.org/en/account#reset=x', languages)).toBe('en')
+    expect(linkLanguage('https://www.example.org/account#reset=x', languages)).toBe('nl')
+    expect(linkLanguage('https://www.example.org/en/account#other=x', languages)).toBe('nl')
   })
 })
 
@@ -314,5 +329,16 @@ describe('the confirmation link', () => {
     expect(confirmationLink(link('https://evil.example/account'), 't', SITE_URL)).toBe('https://www.example.org/account#confirm=t')
     expect(confirmationLink('not a url', 't', SITE_URL)).toBe('https://www.example.org/account#confirm=t')
     expect(accountPage('//evil.example/account', SITE_URL)).toBe('https://www.example.org/account')
+  })
+})
+
+describe('the reset link', () => {
+  const SITE_URL = 'https://www.example.org'
+  const link = (back: string) => `https://cms.example.org/api/v1/visitor/auth/reset-password/tok?callbackURL=${encodeURIComponent(back)}`
+  it('leads to the account page the visitor came from, on the site only, with the token in the fragment (decision 0069)', () => {
+    expect(resetLink(link('https://www.example.org/en/account'), 'tok', SITE_URL)).toBe('https://www.example.org/en/account#reset=tok')
+    expect(resetLink(link('https://www.example.org/en/account?token=old#top'), 'tok', SITE_URL)).toBe('https://www.example.org/en/account#reset=tok')
+    expect(resetLink(link('https://evil.example/account'), 'tok', SITE_URL)).toBe('https://www.example.org/account#reset=tok')
+    expect(resetLink('not a url', 'tok', SITE_URL)).toBe('https://www.example.org/account#reset=tok')
   })
 })

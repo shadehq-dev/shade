@@ -58,14 +58,16 @@ export async function destroy(c: Ctx) {
  * times. On top, per account however many addresses ask (`ACCOUNT_LIMITS`): 20 sign-ins a quarter hour, 3 sign-up and
  * confirmation emails an hour, and 3 reset links an hour of their own. The action is read from the path as a router
  * would match it (repeated slashes as one, any case), so another spelling of `sign-in` never gets a budget of its own.
- * Better Auth's `verify-email` is never reached: confirming an address takes the password too (`confirm` below).
+ * Better Auth's `verify-email` is never reached: confirming an address takes the password too (`confirm` below). Nor
+ * is its `GET /reset-password/:token`: the reset email's link is the site's account page with the token in the
+ * fragment (`resetLink`), and that redirect would put the token in the site's query string (decision 0069).
  */
 export async function auth(c: Ctx) {
   const { runtime } = c.var
   if (!await isVisitorAccountsOn(runtime.db)) return c.json({ error: { code: 'NOT_FOUND', message: 'Not found' } }, 404)
   const segment = visitorAuthAction(c.req.path)
   const action = /^[a-z-]{1,40}$/.test(segment) ? segment : 'other'
-  if (action === 'verify-email') return c.json({ error: { code: 'NOT_FOUND', message: 'Not found' } }, 404)
+  if (action === 'verify-email' || (action === 'reset-password' && c.req.method !== 'POST')) return c.json({ error: { code: 'NOT_FOUND', message: 'Not found' } }, 404)
   const limited = await applyRateLimit(c, c.req.method === 'GET'
     ? { limit: 120, windowMs: 60_000, key: 'ip', name: 'visitor.auth.read' }
     : { limit: 10, windowMs: 60_000, key: 'ip', name: `visitor.auth.${action}`, audit: 'api' })

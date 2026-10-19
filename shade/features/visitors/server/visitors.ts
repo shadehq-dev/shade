@@ -173,15 +173,16 @@ const WORDS = {
 
 /**
  * The language a visitor email is written in (known issue 3.7): the language of the page the visitor came from. The
- * account page asks Better Auth to send them back to itself (`callbackURL`, `/en/account`), and that address is in
- * a reset link; a confirmation link is that page itself, the token in its fragment (`confirmationLink`, decision
- * 0069). Its first path segment is the language when it is one of the site's other languages. Otherwise the default
- * language.
+ * account page asks Better Auth to send them back to itself (`callbackURL`, `/en/account`); a confirmation or reset
+ * link is that page itself, the token in its fragment (`confirmationLink`, `resetLink`, decision 0069), and Better
+ * Auth's own links carry it as `callbackURL`. Its first path segment is the language when it is one of the site's
+ * other languages. Otherwise the default language.
  */
 export function linkLanguage(link: string, languages: { default: string, others: readonly { code: string }[] }): string {
   try {
     const url = new URL(link)
-    const back = url.searchParams.get('callbackURL') ?? (new URLSearchParams(url.hash.slice(1)).has('confirm') ? link : null)
+    const fragment = new URLSearchParams(url.hash.slice(1))
+    const back = url.searchParams.get('callbackURL') ?? (fragment.has('confirm') || fragment.has('reset') ? link : null)
     const first = back ? new URL(back, 'http://site').pathname.split('/')[1] ?? '' : ''
     return languages.others.some(other => other.code === first) ? first : languages.default
   } catch {

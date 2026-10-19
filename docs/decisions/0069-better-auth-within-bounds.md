@@ -35,8 +35,9 @@ decides what someone may do out of it.
    rate-limit records never in the database (`rateLimit.storage`), and Better Auth's limiter off for visitors; sign-up
    off for editors (`disableSignUp`); for visitors a confirmed address (`requireEmailVerification`), Better Auth's
    `/verify-email` off with `beforeEmailVerification` refusing it, no sign-in on confirming
-   (`autoSignInAfterVerification: false`), and a reset that confirms (`onPasswordReset`) and ends every session
-   (`revokeSessionsOnPasswordReset`).
+   (`autoSignInAfterVerification: false`), a reset that confirms (`onPasswordReset`) and ends every session
+   (`revokeSessionsOnPasswordReset`), and Better Auth's reset redirect `GET /reset-password/:token` refused
+   (`hooks.before`, point 5).
 2. **Better Auth never decides permissions.** Sessions come in through Better Auth; what an actor may do is SHADE's:
    `can()` and `assertCan`, roles and custom roles (0036), API tokens (SHADE's own, 0016), the plugin actor (0055) and
    the audit log. Better Auth's admin, organisation, API key and access-control plugins are not used for it. Only the
@@ -45,7 +46,7 @@ decides what someone may do out of it.
    | File | Imports |
    | --- | --- |
    | `shade/features/users/server/auth.ts` | `better-auth`, `better-auth/adapters/drizzle`, `better-auth/api` (`APIError`, `createAuthMiddleware`), `better-auth/plugins` (`twoFactor`), `@better-auth/passkey` |
-   | `shade/features/visitors/server/auth.ts` | `better-auth`, `better-auth/adapters/drizzle`, `better-auth/api` (`APIError`, `isAPIError`), `better-auth/crypto` (`verifyJWT`, to read a confirmation link's token) |
+   | `shade/features/visitors/server/auth.ts` | `better-auth`, `better-auth/adapters/drizzle`, `better-auth/api` (`APIError`, `createAuthMiddleware`, to refuse the reset redirect; `isAPIError`), `better-auth/crypto` (`verifyJWT`, to read a confirmation link's token) |
    | `shade/features/users/admin/composables/usePasskeys.ts` | `better-auth/client`, `@better-auth/passkey/client` (the WebAuthn ceremonies run in the browser) |
 
    The same test lists each import by module and name and fails on any other import anywhere in `shade/`, `apps/`,
@@ -115,6 +116,15 @@ decides what someone may do out of it.
    - an owner who doesn't know the password chooses a new one: a password reset proves the mailbox, so it confirms the
      address (`onPasswordReset`, audited as `visitors.confirm`) and ends every session of the account
      (`revokeSessionsOnPasswordReset`). The stranger's password is gone, and nothing they did before works;
+   - a reset link is now the main way back into an account, so its token is kept out of logs like the confirmation
+     link's: the email's link is the site's account page with the token in the fragment (`#reset=<token>`,
+     `resetLink`), for every reset email (asked for, `exists`, sent by an admin), in the language of the page the
+     visitor came from (`linkLanguage`). The page reads it, takes it off the address bar and posts it in the body, with
+     the new password, to Better Auth's `POST /api/v1/visitor/auth/reset-password`. Better Auth's own link,
+     `GET /reset-password/:token`, which redirects to the site with `?token=<token>` (into the site's and proxies' logs
+     and analytics, where a leaked token takes the account over), is never sent and answers 404: a `hooks.before`
+     refuses it (`disabledPaths` compares whole paths, so it can't name a path with the token in it), and SHADE's route
+     answers 404 for any non-POST spelling of `reset-password` before Better Auth sees it;
    - signing up with an address that has an account already gets Better Auth's generic answer (it never tells whether
      the address has an account) and sends the address a link to choose a password (`onExistingUserSignUp`, the
      `exists` email), so an owner whose address someone took is never left waiting for an email that doesn't come;
@@ -193,8 +203,10 @@ of its own (roadmap), not in this step.
 - Visitors confirm their address on the site's account page with their password, and are signed in then. The site's
   account page (shade-site, `AccountPage.astro`) shows that step for `#confirm=`, read from the fragment
   (`location.hash`) and cleared with `history.replaceState`; every other frontend with visitor accounts needs the same
-  (shade-docs: the visitors page). Links in confirmation emails sent before this change point
-  at Better Auth's `GET /verify-email` and no longer work: the visitor asks for a new one, or chooses a password.
+  (shade-docs: the visitors page). The same page reads a reset link's `#reset=` the same way, and also takes a
+  `?token=` off the address bar on load, from links of before this change. Links in confirmation emails sent before
+  this change point at Better Auth's `GET /verify-email`, and reset links (an hour's life) at its
+  `GET /reset-password/:token`; neither works any more: the visitor asks for a new one, or chooses a password.
 - Visitors who reset their password are signed out on every device, the one they reset on included; they sign in
   with the new password. A reset also confirms an unconfirmed address.
 - Admins can no longer confirm a visitor's address by hand: the Visitors screen's **Confirm address by hand** became
@@ -260,6 +272,19 @@ of its own (roadmap), not in this step.
   is limited per address and per link; and the whole flow from the email as SHADE writes it (`sendVisitorMail`,
   caught by the email driver): sign-up, the one link in the email with the token in its fragment, the confirm route
   refusing a wrong password and confirming with the right one.
+- **A reset token in a log.** Better Auth's reset link redirects to the site with the token in the query string, so
+  the site's proxy logs, its analytics and the browser history keep a token that takes the account over (it is the
+  main way back in now, and what admins send). *Check:* point 5: the reset email's link is the site's account page
+  with the token in the fragment, which no browser sends; Better Auth's redirect answers 404 (`hooks.before`, and
+  SHADE's route); the account page takes the fragment, and a legacy `?token=`, off the address bar. *Proof:*
+  `shade/features/visitors/server/visitors.test.ts`: the reset email's link is `<site>/account#reset=<token>` with
+  nothing in the query string, Better Auth's `GET /reset-password/<token>` answers 404 without a redirect, the token
+  posted in the body resets the password, and the `exists` and admin's links are the same, in the visitor's language
+  (checked to fail without `resetLink` and without the hook); `apps/api/src/routes/visitor-reset.test.ts` (the real
+  app, the email as SHADE writes it): the one link in the email carries the token only in its fragment, the redirect
+  answers 404 in any spelling, the reset with the token in the body works once, and an admin's
+  `POST /api/visitors/:id/password-link` asks Better Auth for the site's own account page and sends the fragment link
+  (403 for an editor without `settings.update`, 404 for an unknown visitor; checked to fail without the fix).
 - **What is left:** the owner's own mailbox. Whoever reads it can confirm or reset any account for that address, as
   with every email-based sign-in. A confirmed account whose password the stranger chose can still come about, but
   only with the owner's help: confirming needs the link from the owner's inbox and the stranger's password together,
