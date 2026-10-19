@@ -1,9 +1,11 @@
 # 0055 — Plugins act as themselves, with permissions they declare
 
-**Status: Accepted** (October 2026). Step 3 of the platform plan (`docs/platform-plan-2026-10-18.md`), agreed with
+**Status: Accepted, amended by [0057](0057-the-sdks-promise-to-plugin-authors.md)** (October 2026). Step 3 of the platform plan (`docs/platform-plan-2026-10-18.md`), agreed with
 Dimitri on 18 October 2026. Amends [0050](0050-plugin-sdk-surface.md) and [0054](0054-error-log-and-security-alerts.md).
 Becomes Accepted when the step lands. The choices this step first made the safer way were decided by Dimitri on 18
 October 2026 (see "Decided with Dimitri").
+
+**Amended by** [0057](0057-the-sdks-promise-to-plugin-authors.md) ("Decided with Dimitri", *Collections*: built as decided; a plugin's `uses` may list the collections a plugin it requires shares, `shares.collections`, and the consent names both plugins).
 
 ## Context
 The plugin SDK could not touch content. For core's data it offered `listPublicEntries`, `itemPathsOf`, `isSitePath`

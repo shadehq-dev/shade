@@ -3,18 +3,6 @@
 **Status: Accepted** (October 2026). Step 8 of the platform plan (`docs/platform-plan-2026-10-18.md`), agreed with
 Dimitri on 18 October 2026. Amends [0016](0016-better-auth.md) and [0046](0046-release-infrastructure.md).
 
-**Since then** (19 October 2026): `better-auth` and `@better-auth/passkey` 1.7.6 → 1.7.10 (approved by Dimitri; the
-other Better Auth packages with them, `REVIEWED_VERSION` too). The advisory check against `1.7.10` (19 October 2026,
-`pnpm advisories:better-auth`; 37 advisories on the repository's list, 24 in the Advisory Database): only
-GHSA-fmh4-wcc4-5jm3 covers it (the organisation plugin, not used); GHSA-44jh-23m7-hpcf, GHSA-965c-763c-88jm and
-GHSA-r4xp-prcw-77qf are fixed in it. In the reviewed parts: `onAPIError.onError` is awaited and what it throws is only
-logged (1.7.9), so the visitors' failures on the server's side reach the error log through `handleVisitorAuth`
-(`shade/features/visitors/server/auth.ts`); a password reset spends its token only with the new password saved and
-ends the sessions before writing it, `onPasswordReset` still after (1.7.8); the Drizzle adapter's database-backed
-rate limits hold under concurrency (1.7.7); prefixed cookies are always `Secure`. `hooks.before` still sees
-`/reset-password/:token`, `disabledPaths` and `beforeEmailVerification` work as before, and other spellings of
-`sign-in` still answer 404. 1.7.11 (19 October) is not reviewed.
-
 ## Context
 Better Auth signs editors and visitors in (0016). Reviewed on 18 October 2026 for SHADE as a base for client systems,
 it still fits: it runs in the API's process on SHADE's own database (no identity server per client), and its plugins

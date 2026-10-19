@@ -81,6 +81,12 @@ replaced.
   repositories, joined in `shade-workspace` (0044, points 9 and 10).
 - Plugins are switched on and off by admins, with settings and a guided turn-off (0011).
 - The plugin SDK, `@shadecms/plugin-sdk`, is the contract (0031, 0050). Plugin routes for signed-in visitors (0053).
+- The SDK's promise: every name a plugin may rely on (exports and types, the manifest's parts, the admin host's
+  names) is in `contract.json` with the version that added it; a name goes only after a deprecation kept a minor
+  version (from 1.0, in a major version), with a warning naming the plugin; a changelog written from it. SHADE's
+  version is the SDK's; the packages are ready to publish to RG Digital's registry (`pnpm release:packages`). A
+  plugin can require other plugins with the versions it works with, and use the collections they share; the
+  consent names both (0057, proposed).
 - One form feature, in core (0025). Analytics is the official plugin `analytics` (0047).
 - The shop (the commerce plugin): hosted payments (0006), Dutch and EU VAT (0028, 0029), shipping by weight (0030).
 - A plugin acts as itself: its jobs, public and visitor routes run as its own actor with exactly the grants it
@@ -99,9 +105,6 @@ replaced.
   whose advisories are checked before each release, behind SHADE's own sign-in and sign-up limits; a visitor's
   address is confirmed with the link and the password, never by opening a link (0069).
 - An error log and security alerts in core, emailed to admins (0054).
-- Security testing built into SHADE and its releases: an access-control test for every route, a hardened deployment
-  template, `security.txt`, scans of the dependencies, code and image, weekly scans of a staging instance, release
-  gates and a yearly external test (0071, proposed).
 - Retention per kind of data (0026); a consent banner in core, for plugins (0027); GDPR by default (0019).
 - Visitor groups, declared by plugins and enforced by core: layered access for the people using a client's system on
   its frontend (0070, proposed).
@@ -123,7 +126,8 @@ replaced.
 
 **Operations, releases and licence**
 - One image for every client, updated from a private registry (0017, 0043). Where releases are built and published:
-  0046, proposed; each release checks Better Auth's security advisories first (0069, `pnpm advisories:better-auth`).
+  0046, proposed (the packages' release script is ready, 0057); each release checks Better Auth's security advisories
+  first (0069, `pnpm advisories:better-auth`).
 - The docs in their own repository, `shade-docs`; the decision records stay here (0045).
 - FSL-1.1-ALv2 for all of SHADE, each release Apache-2.0 after two years; the name is RG Digital's (0023). SHADE
   became SHADE (0024).
@@ -144,9 +148,9 @@ and analytics (to a plugin) out of core. Platform plan step 7, decision 0059, ma
 plugin again, now that the coupling 0047 found is gone; forms, data sources and the node tree stay in core.
 
 ## All decisions
-Numbers 0055–0059 are reserved by the platform plan (steps 3–7), 0063–0068 by the website editor plan, and 0069 by
-platform plan step 8; each record is written with its step. 0070 (platform plan step 9) is written ahead, as
-Proposed, and so is 0071 (security testing).
+Numbers 0058 and 0059 are reserved by the platform plan (steps 6 and 7; 0055–0057 are steps 3–5), 0066–0068 by the
+website editor plan, and 0069 was platform plan step 8; each record is written with its step. 0057 (step 5) is
+Proposed while it is built. 0070 (platform plan step 9) is written ahead, as Proposed.
 
 | # | Decision | Status |
 | --- | --- | --- |
@@ -180,7 +184,7 @@ Proposed, and so is 0071 (security testing).
 | [0028](0028-vat-in-the-shop.md) | VAT in the shop: prices include VAT, a rate per product | Accepted |
 | [0029](0029-eu-vat.md) | EU VAT in the shop: One-Stop-Shop and reverse charge | Accepted |
 | [0030](0030-shipping-by-weight.md) | Shipping by weight in the shop | Accepted |
-| [0031](0031-plugin-sdk-and-one-shape.md) | A plugin SDK, and core features in the same shape as plugins | Accepted, amended by [0033](0033-api-app.md), [0044](0044-installed-plugins.md), [0050](0050-plugin-sdk-surface.md), [0055](0055-plugins-act-as-themselves.md) |
+| [0031](0031-plugin-sdk-and-one-shape.md) | A plugin SDK, and core features in the same shape as plugins | Accepted, amended by [0033](0033-api-app.md), [0044](0044-installed-plugins.md), [0050](0050-plugin-sdk-surface.md), [0055](0055-plugins-act-as-themselves.md), [0057](0057-the-sdks-promise-to-plugin-authors.md) |
 | [0032](0032-headless-use.md) | Headless use: any framework, and without a site | Accepted, amended by [0033](0033-api-app.md) |
 | [0033](0033-api-app.md) | The API as its own app, laid out like Laravel | Accepted, amended by [0039](0039-versioned-api.md) |
 | [0034](0034-uploaded-plugins.md) | Uploaded plugins: the sandbox, the file and the consent | Accepted, amended by [0040](0040-uploaded-plugins-limits-signatures-blocks.md), [0044](0044-installed-plugins.md) |
@@ -191,21 +195,22 @@ Proposed, and so is 0071 (security testing).
 | [0039](0039-versioned-api.md) | The versioned API and its OpenAPI document | Accepted, amended by [0053](0053-plugin-routes-for-signed-in-visitors.md) |
 | [0040](0040-uploaded-plugins-limits-signatures-blocks.md) | Uploaded plugins: resource caps, signatures, blocks and admin pages | Accepted, amended by [0044](0044-installed-plugins.md) |
 | [0041](0041-headless-tokens-analytics-frontends.md) | Headless use: data tokens, analytics for other sites, blocks as data, more frontends | Accepted, amended by [0039](0039-versioned-api.md), [0047](0047-site-as-a-frontend.md) |
-| [0042](0042-no-own-site-and-framework-packages.md) | Without an own website, and packages per framework | Replaced in part by [0047](0047-site-as-a-frontend.md) (section 1) |
+| [0042](0042-no-own-site-and-framework-packages.md) | Without an own website, and packages per framework | Replaced in part by [0047](0047-site-as-a-frontend.md) (section 1), amended by [0057](0057-the-sdks-promise-to-plugin-authors.md) |
 | [0043](0043-headless-core-hosted.md) | A bare, headless core, hosted by RG Digital | Replaced in part by [0047](0047-site-as-a-frontend.md) (point 3) |
-| [0044](0044-installed-plugins.md) | Installed plugins: signed with full access, or sandboxed | Accepted, amended by [0053](0053-plugin-routes-for-signed-in-visitors.md), [0055](0055-plugins-act-as-themselves.md), [0056](0056-where-plugins-appear-in-the-admin.md) |
+| [0044](0044-installed-plugins.md) | Installed plugins: signed with full access, or sandboxed | Accepted, amended by [0053](0053-plugin-routes-for-signed-in-visitors.md), [0055](0055-plugins-act-as-themselves.md), [0056](0056-where-plugins-appear-in-the-admin.md), [0057](0057-the-sdks-promise-to-plugin-authors.md) |
 | [0045](0045-docs-repository.md) | The docs in their own repository | Accepted |
-| [0046](0046-release-infrastructure.md) | Releases from RG Digital's own server: package registry, image registry, build runner | Proposed |
+| [0046](0046-release-infrastructure.md) | Releases from RG Digital's own server: package registry, image registry, build runner | Proposed, amended by [0069](0069-better-auth-within-bounds.md), [0057](0057-the-sdks-promise-to-plugin-authors.md) |
 | [0047](0047-site-as-a-frontend.md) | SHADE's own site as a frontend, analytics as a plugin | Accepted, amended by [0053](0053-plugin-routes-for-signed-in-visitors.md) |
 | [0048](0048-layers-and-front-doors.md) | Layers, front doors and the architecture test | Accepted, amended by [0056](0056-where-plugins-appear-in-the-admin.md) |
 | [0049](0049-one-site-address.md) | One place for the site's address, and the API's configuration | Accepted |
-| [0050](0050-plugin-sdk-surface.md) | What the plugin SDK gives a plugin | Accepted, amended by [0053](0053-plugin-routes-for-signed-in-visitors.md), [0055](0055-plugins-act-as-themselves.md) |
+| [0050](0050-plugin-sdk-surface.md) | What the plugin SDK gives a plugin | Accepted, amended by [0053](0053-plugin-routes-for-signed-in-visitors.md), [0055](0055-plugins-act-as-themselves.md), [0057](0057-the-sdks-promise-to-plugin-authors.md) |
 | [0051](0051-references.md) | "Who uses this?" answered by the parts that know | Accepted |
 | [0052](0052-field-kinds-and-blocks.md) | Field kinds describe, the engine plans; the blocks field is the block system's | Accepted |
-| [0053](0053-plugin-routes-for-signed-in-visitors.md) | Plugin routes for signed-in visitors | Accepted |
+| [0053](0053-plugin-routes-for-signed-in-visitors.md) | Plugin routes for signed-in visitors | Accepted, amended by [0057](0057-the-sdks-promise-to-plugin-authors.md) |
 | [0054](0054-error-log-and-security-alerts.md) | An error log and security alerts in core | Accepted, amended by [0055](0055-plugins-act-as-themselves.md), [0056](0056-where-plugins-appear-in-the-admin.md) |
-| [0055](0055-plugins-act-as-themselves.md) | Plugins act as themselves, with permissions they declare | Accepted |
+| [0055](0055-plugins-act-as-themselves.md) | Plugins act as themselves, with permissions they declare | Accepted, amended by [0057](0057-the-sdks-promise-to-plugin-authors.md) |
 | [0056](0056-where-plugins-appear-in-the-admin.md) | Where plugins appear in the admin | Accepted |
+| [0057](0057-the-sdks-promise-to-plugin-authors.md) | The SDK's promise to plugin authors | Proposed |
 | [0060](0060-typed-node-tree.md) | Pages are a typed node tree | Accepted, amended by [0061](0061-expressions-typed-tree.md), [0062](0062-styles-and-the-css-compiler.md), [0064](0064-interactions-runtime.md) |
 | [0061](0061-expressions-typed-tree.md) | Expressions are a typed tree, never code | Accepted, amended by [0063](0063-rendering-core.md), [0064](0064-interactions-runtime.md) |
 | [0062](0062-styles-and-the-css-compiler.md) | Styles are classes, variables and breakpoints, compiled once | Accepted, amended by [0065](0065-accessibility-checked-on-the-tree.md) |
@@ -214,4 +219,3 @@ Proposed, and so is 0071 (security testing).
 | [0065](0065-accessibility-checked-on-the-tree.md) | Accessibility is checked on the tree and blocks publishing | Accepted |
 | [0069](0069-better-auth-within-bounds.md) | Better Auth kept within bounds | Accepted |
 | [0070](0070-visitor-groups-declared-by-plugins.md) | Visitor groups, declared by plugins and enforced by core | Proposed |
-| [0071](0071-security-testing-built-in.md) | Security testing built into SHADE and its releases | Proposed |
