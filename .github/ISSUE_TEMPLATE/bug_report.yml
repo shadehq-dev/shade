@@ -1,0 +1,58 @@
+name: Bug report
+description: Something in SHADE doesn't work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. **Is it a security vulnerability?** Then don't open an issue: report it privately, as SECURITY.md describes.
+        SHADE is pre-release; please search the existing issues and the known issues in the docs first.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you saw, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The smallest set of steps that shows the bug.
+      placeholder: |
+        1. Sign in as an editor
+        2. Open ...
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      description: SHADE's version, or the commit of `main` you ran.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where
+      options:
+        - Admin app
+        - API
+        - Plugin SDK or plugins
+        - Framework packages (client, astro, next, nuxt, sveltekit)
+        - Setup, deployment or Docker image
+        - Other or not sure
+    validations:
+      required: false
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Operating system, Node and Postgres versions, browser, how SHADE runs (pnpm dev, Docker, Coolify).
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or error messages
+      description: Remove passwords, tokens, email addresses and other personal data first.
+      render: text
