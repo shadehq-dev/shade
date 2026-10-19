@@ -60,7 +60,8 @@ export async function destroy(c: Ctx) {
  * would match it (repeated slashes as one, any case), so another spelling of `sign-in` never gets a budget of its own.
  * Better Auth's `verify-email` is never reached: confirming an address takes the password too (`confirm` below). Nor
  * is its `GET /reset-password/:token`: the reset email's link is the site's account page with the token in the
- * fragment (`resetLink`), and that redirect would put the token in the site's query string (decision 0069).
+ * fragment (`resetLink`), and that redirect would put the token in the site's query string (decision 0069). For the
+ * same reason a reset that carries its token in the query string, which Better Auth would accept, is refused.
  */
 export async function auth(c: Ctx) {
   const { runtime } = c.var
@@ -68,6 +69,9 @@ export async function auth(c: Ctx) {
   const segment = visitorAuthAction(c.req.path)
   const action = /^[a-z-]{1,40}$/.test(segment) ? segment : 'other'
   if (action === 'verify-email' || (action === 'reset-password' && c.req.method !== 'POST')) return c.json({ error: { code: 'NOT_FOUND', message: 'Not found' } }, 404)
+  if (action === 'reset-password' && new URL(c.req.url).searchParams.has('token')) {
+    return c.json({ error: { code: 'VALIDATION', message: 'The reset token belongs in the request body' } }, 400)
+  }
   const limited = await applyRateLimit(c, c.req.method === 'GET'
     ? { limit: 120, windowMs: 60_000, key: 'ip', name: 'visitor.auth.read' }
     : { limit: 10, windowMs: 60_000, key: 'ip', name: `visitor.auth.${action}`, audit: 'api' })

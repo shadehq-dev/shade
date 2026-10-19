@@ -276,7 +276,8 @@ of its own (roadmap), not in this step.
   the site's proxy logs, its analytics and the browser history keep a token that takes the account over (it is the
   main way back in now, and what admins send). *Check:* point 5: the reset email's link is the site's account page
   with the token in the fragment, which no browser sends; Better Auth's redirect answers 404 (`hooks.before`, and
-  SHADE's route); the account page takes the fragment, and a legacy `?token=`, off the address bar. *Proof:*
+  SHADE's route); a reset with its token in the query string, which Better Auth would accept, is refused (400); the
+  account page takes the fragment, and a legacy `?token=`, off the address bar. *Proof:*
   `shade/features/visitors/server/visitors.test.ts`: the reset email's link is `<site>/account#reset=<token>` with
   nothing in the query string, Better Auth's `GET /reset-password/<token>` answers 404 without a redirect, the token
   posted in the body resets the password, and the `exists` and admin's links are the same, in the visitor's language

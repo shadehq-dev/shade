@@ -97,6 +97,9 @@ describe.skipIf(!TEST_DATABASE_URL)('a visitor’s link to choose a password', (
       expect(opened.headers.get('location'), path).toBeNull()
     }
 
+    // The token in the query string, where logs keep it, is refused, and the token stays usable.
+    expect((await visitorPost(api, `/auth/reset-password?token=${token}`, { newPassword: 'een-nieuw-wachtwoord' })).status).toBe(400)
+
     // The account page posts the token, in the body, with the new password; the old password stops working.
     const reset = await visitorPost(api, '/auth/reset-password', { token, newPassword: 'een-nieuw-wachtwoord' })
     expect(reset.status).toBe(200)

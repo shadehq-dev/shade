@@ -186,5 +186,6 @@
   "Confirm your address on the account page, with your password": "Bevestig je adres op de accountpagina, met je wachtwoord",
   "Send an email address": "Stuur een e-mailadres mee",
   "That password is not right": "Dat wachtwoord klopt niet",
-  "This link no longer works": "Deze link werkt niet meer"
+  "This link no longer works": "Deze link werkt niet meer",
+  "The reset token belongs in the request body": "Het resettoken hoort in de body van het verzoek"
 }
