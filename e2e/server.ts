@@ -77,8 +77,9 @@ async function seed(databaseUrl: string, plugins: readonly E2ePlugin[]): Promise
     // And one changed after it was signed (renamed): the API leaves it out at start, and the Plugins screen says why.
     await db.insert(tables.pluginPackages).values({ name: 'tampered-probe', version: '0.0.1', package: { ...probe, name: 'tampered-probe' }, signedBy: 'shade-tests-packages' })
     // A plugin repository's browser tests: its own package (SHADE_E2E_PLUGINS, plugins.ts). Core's own run instead
-    // installs its visitor-probe fixture, switched on: routes for signed-in visitors (decision 0053).
-    await installE2ePlugins(db, plugins, { enabled: !e2ePluginFolders().length })
+    // installs its visitor-probe fixture, switched on: routes for signed-in visitors (decision 0053); and slot-probe,
+    // in every place of the admin (decision 0056), switched off: its spec switches it on, so no other screen has it.
+    await installE2ePlugins(db, plugins, { enabled: name => !e2ePluginFolders().length && name !== 'slot-probe' })
     await createUser(ctx, {
       email: required('E2E_ADMIN_EMAIL'),
       name: 'Test Admin',
@@ -97,7 +98,7 @@ async function main(): Promise<void> {
   const databaseUrl = await prepareDatabase(
     testServer()
   )
-  const { plugins, trustedKey } = await packE2ePlugins(e2ePluginFolders().length ? [] : [`${root}shade/platform/plugins/fixtures/visitor-probe`, `${root}shade/platform/plugins/fixtures/lead-probe`])
+  const { plugins, trustedKey } = await packE2ePlugins(e2ePluginFolders().length ? [] : [`${root}shade/platform/plugins/fixtures/visitor-probe`, `${root}shade/platform/plugins/fixtures/lead-probe`, `${root}shade/platform/plugins/fixtures/slot-probe`])
   await seed(databaseUrl, plugins)
   rmSync(uploads, { recursive: true, force: true })
 
