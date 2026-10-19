@@ -12,10 +12,16 @@ import { PLUGIN_ROOT_ATTRIBUTE } from '../../features/plugin-manager/shared/admi
  * - inside it, its rules keep their own specificity (`:where` adds none) and come after the admin's, in the same
  *   layers: its Tailwind classes in the admin's `utilities` layer, so `hidden md:block` and `flex-col md:flex-row`
  *   work as in any Tailwind project, whatever classes the admin happens to have.
- * At-rules that select nothing (`@keyframes`, `@font-face`, `@property`, `@layer a, b;`, …) stay as they are. A
- * selector naming what is outside the plugin's markup (`html`, `:root`, `body`, `.dark .card`) no longer matches:
- * dark mode is Tailwind's `dark:` variant. This keeps mistakes out of the admin's screens, not a hostile plugin: its
- * code runs in the admin with full access (0056, "What this is not").
+ * At-rules that select nothing (`@keyframes`, `@font-face`, `@property`, `@layer a, b;`, …) cannot be scoped: they
+ * apply to the whole admin. So in what the plugin wrote or bundles (`ownStylesheetProblems`), a `@keyframes`,
+ * `@property`, `@counter-style`, `@font-palette-values` or `@position-try` name, and an `@font-face` family, must start
+ * with `<plugin>-` (`--<plugin>-` for the dashed ones), so it cannot redefine the admin's `spin` or its fonts; any
+ * other global at-rule (`@page`, `@font-feature-values`, `@view-transition`, …) is refused. Tailwind's own output
+ * (`options.tailwind`) is exempt: compiled from the admin's theme, its `@keyframes spin` and `@property --tw-*` are
+ * the admin's own. `@scope` (`@scope (body)` would reach the whole page) and `@import` (a stylesheet loaded
+ * unscoped) are refused anywhere. A selector naming what is outside the plugin's markup (`html`, `:root`, `body`,
+ * `.dark .card`) no longer matches: dark mode is Tailwind's `dark:` variant. This keeps mistakes out of the admin's
+ * screens, not a hostile plugin: its code runs in the admin with full access (0056, "What this is not").
  */
 
 /** At-rules that select no elements, and cannot sit inside a style rule: they stay global. */
@@ -80,12 +86,92 @@ export function topLevelRules(css: string): string[] {
   return rules.filter(Boolean)
 }
 
-/** `css` with every style rule under the plugin's root (`pluginRootSelector`), minified; see above. */
-export function scopeStylesheet(css: string, plugin: string): string {
+/** At-rules whose contents are style rules, scoped with them. */
+const GROUPING_AT_RULES = new Set(['media', 'supports', 'container', 'layer', 'starting-style'])
+/** Global at-rules named by their prelude, allowed with the plugin's prefix (dashed: `--<plugin>-`). */
+const NAMED_AT_RULES: Record<string, 'name' | 'dashed'> = { 'keyframes': 'name', 'counter-style': 'name', 'property': 'dashed', 'font-palette-values': 'dashed', 'position-try': 'dashed' }
+
+/** An at-rule's name, lowercased and without a vendor prefix (`@-webkit-keyframes x{…}` → `keyframes`). */
+function atRuleName(rule: string): string {
+  return /^@(?:-[a-z]+-)?([a-z-]+)/i.exec(rule)?.[1]?.toLowerCase() ?? ''
+}
+
+/** A rule's block contents, or undefined for a statement. */
+function blockOf(rule: string): string | undefined {
+  const open = rule.indexOf('{')
+  return open === -1 ? undefined : rule.slice(open + 1, rule.endsWith('}') ? -1 : undefined)
+}
+
+/** A rule's prelude: what comes before its block, or the statement without its `;`. */
+function preludeOf(rule: string): string {
+  const open = rule.indexOf('{')
+  return (open === -1 ? rule.replace(/;$/, '') : rule.slice(0, open)).trim()
+}
+
+/** Every at-rule in a minified stylesheet, at any depth (inside style rules and at-rule blocks too). */
+function atRules(css: string): string[] {
+  const found: string[] = []
+  for (const rule of topLevelRules(css)) {
+    if (rule.startsWith('@')) found.push(rule)
+    const block = blockOf(rule)
+    if (block) found.push(...atRules(block))
+  }
+  return found
+}
+
+/** `@scope` and `@import`, refused in the whole stylesheet: they would reach past the plugin's root. */
+function escapeProblems(css: string, plugin: string): string[] {
+  const problems: string[] = []
+  for (const rule of atRules(css)) {
+    const name = atRuleName(rule)
+    if (name === 'scope') problems.push(`plugin "${plugin}": its admin stylesheet has an @scope rule (${preludeOf(rule)}), which would apply outside the plugin's own markup; use ordinary selectors, which are scoped to the plugin for you`)
+    if (name === 'import') problems.push(`plugin "${plugin}": its admin stylesheet has an @import (${preludeOf(rule)}), which would load a stylesheet that applies to the whole admin; import the CSS file from a page's script, so it is bundled and scoped, or copy it in`)
+  }
+  return problems
+}
+
+/** Unquoted: `"Inter Var"` → `Inter Var`. */
+const unquote = (text: string) => text.trim().replace(/^(["'])(.*)\1$/, '$2')
+
+/**
+ * What the plugin wrote or bundles (its `<style>` blocks, the CSS its pages import), minified, may only define global
+ * names with its own prefix, and has no other global at-rule (see above). Each problem names the plugin and the rule.
+ */
+export function ownStylesheetProblems(css: string, plugin: string): string[] {
+  pluginRootSelector(plugin)
+  const problems = escapeProblems(css, plugin)
+  const prefix = `${plugin}-`
+  for (const rule of atRules(css)) {
+    const name = atRuleName(rule)
+    if (name === 'scope' || name === 'import' || GROUPING_AT_RULES.has(name)) continue
+    if (name === 'font-face') {
+      const family = unquote(/(?:^|;)font-family:([^;]*)/i.exec(blockOf(rule) ?? '')?.[1] ?? '')
+      if (!family.toLowerCase().startsWith(prefix)) problems.push(`plugin "${plugin}": its admin stylesheet defines the font family "${family}" (@font-face), which applies to the whole admin; a family it defines must start with "${prefix}"`)
+    } else if (NAMED_AT_RULES[name]) {
+      const wanted = NAMED_AT_RULES[name] === 'dashed' ? `--${prefix}` : prefix
+      const defined = unquote(preludeOf(rule).replace(/^@\S+/, ''))
+      if (!defined.startsWith(wanted)) problems.push(`plugin "${plugin}": its admin stylesheet defines @${name} ${defined}, which applies to the whole admin; a name it defines must start with "${wanted}"`)
+    } else {
+      problems.push(`plugin "${plugin}": its admin stylesheet has an @${name} rule, which applies to the whole admin and is not allowed in a plugin's stylesheet`)
+    }
+  }
+  return problems
+}
+
+/**
+ * `css` (what the plugin wrote or bundles) and Tailwind's output for its classes (`options.tailwind`), with every
+ * style rule under the plugin's root (`pluginRootSelector`), minified; see above. Throws, naming the plugin, when `css`
+ * defines a global name without the plugin's prefix or another global at-rule, or either has `@scope` or `@import`.
+ */
+export function scopeStylesheet(css: string, plugin: string, options: { tailwind?: string } = {}): string {
   const root = pluginRootSelector(plugin)
+  const own = optimize(css, { minify: true }).code
+  const tailwind = options.tailwind ? optimize(options.tailwind, { minify: true }).code : ''
+  const problems = [...escapeProblems(tailwind, plugin), ...ownStylesheetProblems(own, plugin)]
+  if (problems.length) throw new Error(`The admin stylesheet of plugin "${plugin}" cannot be built:\n- ${problems.join('\n- ')}`)
   const kept: string[] = []
   const scoped: string[] = []
-  for (const rule of topLevelRules(optimize(css, { minify: true }).code)) {
+  for (const rule of topLevelRules(optimize(`${tailwind}\n${own}`, { minify: true }).code)) {
     if (rule.startsWith('/*') || GLOBAL_AT_RULE.test(rule) || LAYER_STATEMENT.test(rule)) kept.push(rule)
     else scoped.push(rule)
   }

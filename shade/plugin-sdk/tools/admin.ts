@@ -151,7 +151,7 @@ export async function compileAdminPages(dir: string, name: string, pageFiles: re
       .filter(input => !input.startsWith(`${HOST}:`) && !input.includes('node_modules') && /\.(vue|ts|js|mjs)$/.test(input))
       .map(input => join(dir, input))
       .filter(file => existsSync(file))
-    files[ADMIN_STYLE_PATH] = scopeStylesheet([await tailwindCss(sources), ...css, ...styles].join('\n'), name)
+    files[ADMIN_STYLE_PATH] = scopeStylesheet([...css, ...styles].join('\n'), name, { tailwind: await tailwindCss(sources) })
     return files
   } finally {
     rmSync(shimDir, { recursive: true, force: true })

@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
 import { generatePluginKeys, signatureOf } from '../../features/plugin-manager/server/signatures'
+import { compileAdminPages } from './admin'
 import { buildPluginPackage, signPluginPackage } from './package'
 
 // Core's fixture plugin: server code, a table with its migration, an admin page with texts, a site block.
@@ -136,6 +137,26 @@ describe('packaging a plugin (decision 0044)', () => {
     // Its unscoped style for body is the plugin's markup's only.
     expect(css).toContain(`${root} body{letter-spacing:3px}`)
     expect(css).not.toMatch(/(^|[{}])body\{/)
+  })
+
+  it('builds Tailwind’s own keyframes, and refuses a global name of the plugin’s own without its prefix (decision 0056)', async () => {
+    const dir = join(scratch, 'spin-probe')
+    mkdirSync(join(dir, 'admin'), { recursive: true })
+    const page = (style: string) => writeFileSync(join(dir, 'admin', 'Spin.vue'), `<template><div class="animate-spin shadow-sm">x</div></template>\n<style>\n${style}\n</style>\n`)
+    // `@keyframes spin` in the plugin's <style> would redefine the admin's spinner on every screen.
+    page('@keyframes spin { to { opacity: 0 } }')
+    await expect(compileAdminPages(dir, 'spin-probe', ['admin/Spin.vue'])).rejects.toThrow(/plugin "spin-probe".*@keyframes spin.*must start with "spin-probe-"/)
+    page('@font-face { font-family: "Public Sans"; src: url(x.woff2) }')
+    await expect(compileAdminPages(dir, 'spin-probe', ['admin/Spin.vue'])).rejects.toThrow(/plugin "spin-probe".*font family "Public Sans"/)
+    // Its own name, with the prefix, builds; so do Tailwind's `animate-spin` and `shadow-sm`, whose `@keyframes spin`
+    // and `@property --tw-shadow` are the admin's own.
+    page('@keyframes spin-probe-spin { to { opacity: 0 } }\n.slow { animation: 3s spin-probe-spin }')
+    const css = (await compileAdminPages(dir, 'spin-probe', ['admin/Spin.vue']))['admin-dist/style.css']!
+    expect(css).toMatch(/@keyframes spin\{/)
+    expect(css).toMatch(/@keyframes spin-probe-spin\{/)
+    expect(css).toContain('@property --tw-shadow')
+    expect(css).toContain(':where([data-shade-plugin=spin-probe]) .animate-spin{animation:')
+    expect(css).toContain(':where([data-shade-plugin=spin-probe]) .slow{animation:3s spin-probe-spin}')
   })
 
   it('refuses a plugin that does not say which SHADE versions it works with', async () => {

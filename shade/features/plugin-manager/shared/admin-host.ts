@@ -61,9 +61,13 @@ export const ADMIN_STYLE_PATH = 'admin-dist/style.css'
 
 /**
  * The attribute on the element around a plugin's own markup in the admin (decision 0056): its pages, widgets, panels
- * and settings sections, and the container its overlays open in (`pluginPortalId`). An installed package's stylesheet
- * applies inside it only (`shade-plugin build` scopes every rule to `[data-shade-plugin="<name>"]`), so it can never
- * change the admin's own screens.
+ * and settings sections, and the container its overlays open in (`pluginPortalId`). Every style rule of a package's
+ * stylesheet matches inside it only (`shade-plugin build` puts each under `:where([data-shade-plugin="<name>"])`). What
+ * cannot be scoped applies to the whole admin, so the build allows only names that cannot clash with the admin's: a
+ * plugin's own `@keyframes`, `@property` and `@font-face` family names start with `<name>-` (Tailwind's, the same as
+ * the admin's, excepted), and `@scope`, `@import` and other global at-rules are refused (`plugin-sdk/tools/scope-css.ts`).
+ * That keeps a package's mistakes off the admin's own screens; a plugin's code, which runs in the admin, can still add
+ * styles of its own at runtime (decision 0056, "What this is not").
  */
 export const PLUGIN_ROOT_ATTRIBUTE = 'data-shade-plugin'
 
