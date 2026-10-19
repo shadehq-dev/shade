@@ -96,7 +96,8 @@ replaced.
   read, data and MCP tokens (0016, 0041).
 - Better Auth kept within bounds: only its reviewed parts (core, two-factor, passkeys; never the OIDC provider, MCP or
   device authorisation plugins), imported only by the users and visitors parts' auth files, pinned to an exact version
-  whose advisories are checked before each release, behind SHADE's own sign-in and sign-up limits (0069, proposed).
+  whose advisories are checked before each release, behind SHADE's own sign-in and sign-up limits; a visitor's
+  address is confirmed with the link and the password, never by opening a link (0069, proposed).
 - An error log and security alerts in core, emailed to admins (0054).
 - Retention per kind of data (0026); a consent banner in core, for plugins (0027); GDPR by default (0019).
 - Visitor groups, declared by plugins and enforced by core: layered access for the people using a client's system on
@@ -119,7 +120,7 @@ replaced.
 
 **Operations, releases and licence**
 - One image for every client, updated from a private registry (0017, 0043). Where releases are built and published:
-  0046, proposed; each release checks Better Auth's security advisories first (0069).
+  0046, proposed; each release checks Better Auth's security advisories first (0069, `pnpm advisories:better-auth`).
 - The docs in their own repository, `shade-docs`; the decision records stay here (0045).
 - FSL-1.1-ALv2 for all of SHADE, each release Apache-2.0 after two years; the name is RG Digital's (0023). SHADE
   became SHADE (0024).
@@ -191,7 +192,7 @@ Proposed.
 | [0043](0043-headless-core-hosted.md) | A bare, headless core, hosted by RG Digital | Replaced in part by [0047](0047-site-as-a-frontend.md) (point 3) |
 | [0044](0044-installed-plugins.md) | Installed plugins: signed with full access, or sandboxed | Accepted, amended by [0053](0053-plugin-routes-for-signed-in-visitors.md), [0055](0055-plugins-act-as-themselves.md), [0056](0056-where-plugins-appear-in-the-admin.md) |
 | [0045](0045-docs-repository.md) | The docs in their own repository | Accepted |
-| [0046](0046-release-infrastructure.md) | Releases from RG Digital's own server: package registry, image registry, build runner | Proposed; amended by [0069](0069-better-auth-within-bounds.md) |
+| [0046](0046-release-infrastructure.md) | Releases from RG Digital's own server: package registry, image registry, build runner | Proposed |
 | [0047](0047-site-as-a-frontend.md) | SHADE's own site as a frontend, analytics as a plugin | Accepted, amended by [0053](0053-plugin-routes-for-signed-in-visitors.md) |
 | [0048](0048-layers-and-front-doors.md) | Layers, front doors and the architecture test | Accepted, amended by [0056](0056-where-plugins-appear-in-the-admin.md) |
 | [0049](0049-one-site-address.md) | One place for the site's address, and the API's configuration | Accepted |

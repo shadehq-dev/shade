@@ -20,37 +20,57 @@ decides what someone may do out of it.
      (`@better-auth/passkey`) and `shade-sign-in`, SHADE's own hook that audits a sign-in once two-factor has decided.
      Sign-up is off;
    - visitors (`shade/features/visitors/server/auth.ts`): no plugins, only the core. Sign-up is open while an admin has
-     visitor accounts on, and needs a confirmed address before signing in.
+     visitor accounts on, and needs a confirmed address before signing in (point 5).
 
    `scripts/architecture/better-auth.test.ts` lists both exactly and fails when a plugin is added or removed without
-   updating that list and this record. The **OIDC provider, MCP and device authorisation plugins are never used**:
-   the same test fails when one is loaded, or imported anywhere in SHADE's code. When SHADE needs to be an identity
-   provider for a client's own apps, it uses Better Auth's OAuth 2.1 provider plugin, with its own decision and review
-   first. The same goes for any other plugin; organisations, for example, would need
-   `requireEmailVerificationOnInvitation: true` (GHSA-fmh4-wcc4-5jm3, which upgrading alone does not fix).
+   updating that list and this record. The **OIDC provider, MCP and device authorisation plugins are never used**
+   (`oidc-provider`, `mcp`, `device-authorization`): the same test fails when one is loaded, or imported anywhere in
+   SHADE's code. When SHADE needs to be an identity provider for a client's own apps, it uses Better Auth's OAuth 2.1
+   provider plugin, with its own decision and review first. The same goes for any other plugin; organisations, for
+   example, would need `requireEmailVerificationOnInvitation: true` (GHSA-fmh4-wcc4-5jm3, which upgrading alone does
+   not fix).
+
+   The core options the advisory check below relied on are checked by the same test, so switching one on without a
+   plugin is a reviewed change too: no social sign-in (`socialProviders`), no session cookie cache
+   (`session.cookieCache`), no secondary storage (`secondaryStorage`), no account linking (`account.accountLinking`),
+   rate-limit records never in the database (`rateLimit.storage`), and Better Auth's limiter off for visitors; sign-up
+   off for editors (`disableSignUp`); for visitors a confirmed address (`requireEmailVerification`), Better Auth's
+   `/verify-email` off with `beforeEmailVerification` refusing it, no sign-in on confirming
+   (`autoSignInAfterVerification: false`), and a reset that confirms (`onPasswordReset`) and ends every session
+   (`revokeSessionsOnPasswordReset`).
 2. **Better Auth never decides permissions.** Sessions come in through Better Auth; what an actor may do is SHADE's:
    `can()` and `assertCan`, roles and custom roles (0036), API tokens (SHADE's own, 0016), the plugin actor (0055) and
    the audit log. Better Auth's admin, organisation, API key and access-control plugins are not used for it. Only the
-   users and visitors parts' auth files import Better Auth: the two server files above and the admin's passkey client
-   (`shade/features/users/admin/composables/usePasskeys.ts`, because the WebAuthn ceremonies run in the browser). The
-   same test lists each of their imports by module and name and fails on any other import anywhere in `shade/`,
-   `apps/`, `packages/`, `e2e/` and `scripts/` (imports, re-exports, `import()`, `require()` and type imports, in
-   TypeScript, JavaScript, Vue, Svelte and Astro files). Everything else asks those files: the users service tells
-   Better Auth's refusals from failures with `isAuthRefusal`, plugins get a visitor from `resolveVisitorSession`.
+   users and visitors parts' auth files import Better Auth, and only these:
+
+   | File | Imports |
+   | --- | --- |
+   | `shade/features/users/server/auth.ts` | `better-auth`, `better-auth/adapters/drizzle`, `better-auth/api` (`APIError`, `createAuthMiddleware`), `better-auth/plugins` (`twoFactor`), `@better-auth/passkey` |
+   | `shade/features/visitors/server/auth.ts` | `better-auth`, `better-auth/adapters/drizzle`, `better-auth/api` (`APIError`, `isAPIError`), `better-auth/crypto` (`verifyJWT`, to read a confirmation link's token) |
+   | `shade/features/users/admin/composables/usePasskeys.ts` | `better-auth/client`, `@better-auth/passkey/client` (the WebAuthn ceremonies run in the browser) |
+
+   The same test lists each import by module and name and fails on any other import anywhere in `shade/`, `apps/`,
+   `packages/`, `e2e/` and `scripts/` (imports, re-exports, `import()`, `require()` and type imports, in TypeScript,
+   JavaScript, Vue, Svelte and Astro files), and checks that this record names every file and module above. Everything
+   else asks those files: the users service tells Better Auth's refusals from failures with `isAuthRefusal`, plugins
+   get a visitor from `resolveVisitorSession`, the visitor routes confirm an address with `confirmVisitorAddress`.
 3. **Pinned and watched.** Better Auth stays pinned to an exact version, 1.7.6, for `better-auth` and
    `@better-auth/passkey` alike (`shade/package.json`). The test checks every `package.json` and that the lockfile
    resolves every Better Auth package to that version, and names the version whose advisories were last checked
-   (`REVIEWED_VERSION`): changing the version fails it until the check below is done again and recorded here and in
-   the release notes. Before each release, the release steps (0046, point 4) check Better Auth's GitHub security
-   advisories against the pinned version and the plugins in use, on both lists: the repository's
-   (`github.com/better-auth/better-auth/security/advisories`) and the GitHub Advisory Database's (npm, `better-auth`
-   and `@better-auth/*`). The check is recorded in the release notes: the date, the version, each advisory that
-   covers it and why it does or does not touch SHADE. An advisory that touches SHADE's parts holds the release until
-   Better Auth is upgraded or the advisory's workaround is in place.
+   (`REVIEWED_VERSION`), which must be the version of this record's advisory check: changing the version fails it
+   until the check below is done again and recorded here and in the release notes. Before each release, the release
+   steps (0046, point 4) check Better Auth's GitHub security advisories against the installed versions and the plugins
+   in use, on both lists: the repository's (`github.com/better-auth/better-auth/security/advisories`) and the GitHub
+   Advisory Database's (npm, `better-auth` and `@better-auth/*`). `pnpm advisories:better-auth`
+   (`scripts/better-auth-advisories.mjs`) reads both lists, keeps the advisories that cover a version in the lockfile
+   (the core and adapters included) and fails on any this record does not name; reviewing each one stays a person's
+   work. The check is recorded in the release notes: the date, the version, each advisory that covers it and why it
+   does or does not touch SHADE. An advisory that touches SHADE's parts holds the release until Better Auth is
+   upgraded or the advisory's workaround is in place.
 4. **SHADE's own limits stay in front.** SHADE's Postgres rate limits on signing in and signing up run before Better
    Auth sees the request, so a bypass in Better Auth's limiter doesn't open sign-in. Better Auth's own limiter is off
    for visitors and stays behind SHADE's for editors (its default: on in production, in each process's memory; it
-   only sees the passkey endpoints, since the API's own routes call `auth.api`). Every limit is counted per address:
+   only sees the passkey endpoints, since the API's own routes call `auth.api`). The limits are counted per address:
    - an IPv4 address as it is; an IPv6 address by its /64 network (one connection often holds a whole /64);
    - an IPv4-mapped IPv6 address as the IPv4 address it carries, in either spelling (`::ffff:203.0.113.7`,
      `::ffff:cb00:7107`), so one client never has two budgets (`rateLimitSubject`, `apps/api/src/http/client-ip.ts`);
@@ -59,10 +79,37 @@ decides what someone may do out of it.
    - the endpoint read from the path as a router would match it (repeated slashes as one, any case), so another
      spelling of `sign-in` never gets a budget of its own. Better Auth 1.7.6 itself answers such spellings with 404;
      this keeps it so if its router changes.
-5. **A reset ends every visitor session.** A visitor's password reset proves the mailbox, so it signs every session
-   of the account out (`revokeSessionsOnPasswordReset`). Someone who signed up with another person's address first
-   (pre-account hijacking) cannot sign in until that person follows the confirmation link; once they reset the
-   password, the stranger's session and password stop working.
+
+   And per account, however many addresses ask, because a /48 (cheap from tunnel brokers and many hosts) holds 65,536
+   /64s: editors 20 password sign-ins a quarter hour and 3 reset emails an hour (as before); visitors 20 sign-ins a
+   quarter hour and 3 emails an hour, sign-up, the confirmation again and a reset link sharing that budget (one inbox
+   is never flooded). For visitors SHADE's limiter is the only one, so a request for these actions without an email
+   address is refused before Better Auth sees it. Anyone can use up one account's budget and keep its owner from
+   signing in for a quarter hour; that is the price of a cap per account, accepted for editors already.
+5. **A visitor's address is confirmed by its owner, not by a link.** Visitor sign-up is open, so someone can sign up
+   first with another person's address and a password of their own (pre-account hijacking). Once that address is
+   confirmed they could sign in with their password and download everything SHADE and the plugins keep for the
+   address (`/api/v1/visitor/account/data`: form submissions, orders, bookings, also from before the account). A GET of
+   a link proves nothing: an inbox's link scanner (Outlook Safe Links, a company's mail gateway) opens it without the
+   owner, and the stranger can have it sent again as often as the limits allow. So:
+   - confirming takes the link's token and the password the account was created with: the email's link leads to the
+     site's account page (`?confirm=<token>`, `confirmationLink`), which asks for the password and posts both to
+     `POST /api/v1/visitor/account/confirm` (`confirmVisitorAddress`). The token proves the mailbox, the password that
+     this is the account its owner made; the stranger has the password but never the token. That route checks the
+     site's origin (no signing a browser in from another site), parses its input, is limited (10 per address a minute,
+     10 per link a quarter hour) and audits `visitors.confirm`, and signs in;
+   - Better Auth's own `GET /verify-email` is off (`disabledPaths`, and SHADE's route answers 404 for any spelling of
+     it), and refuses any request that reaches it anyway (`beforeEmailVerification`: only SHADE's own call, without a
+     request, gets through); confirming never signs in by itself (`autoSignInAfterVerification: false`);
+   - an owner who doesn't know the password chooses a new one: a password reset proves the mailbox, so it confirms the
+     address (`onPasswordReset`, audited as `visitors.confirm`) and ends every session of the account
+     (`revokeSessionsOnPasswordReset`). The stranger's password is gone, and nothing they did before works;
+   - signing up with an address that has an account already gets Better Auth's generic answer (it never tells whether
+     the address has an account) and sends the address a link to choose a password (`onExistingUserSignUp`, the
+     `exists` email), so an owner whose address someone took is never left waiting for an email that doesn't come.
+
+   The data export (`exportOwnPersonalData`) still asks only for a confirmed address: with the above, only the owner
+   gets one.
 6. **A way out stays open.** SHADE owns its users, roles, custom roles, API tokens and visitor tables, and its own
    password hashes (scrypt, `crypto.ts`). Replacing Better Auth means swapping the session and sign-in layer (the two
    auth files, their tables `auth_sessions`, `auth_accounts`, `auth_verifications`, `auth_two_factors`,
@@ -73,90 +120,125 @@ decides what someone may do out of it.
 | What | Value | Where |
 | --- | --- | --- |
 | Editors' password sign-in | 10 per address per 15 minutes, and 20 per account | `signInLimit`, `accountLimit` (`controllers/auth.ts`) |
-| Editors' code step, passkey sign-in (each endpoint), reset and confirmation links | 10 per address per 15 minutes | `signInLimit` |
+| Editors' code step, passkey sign-in (each endpoint), reset and confirmation links | 10 per address per 15 minutes; reset emails also 3 per account an hour | `signInLimit`, `accountLimit` |
 | Visitors' Better Auth actions (sign-in, sign-up, reset …) | 10 per address per minute, each action its own budget | `visitor.auth.<action>` (`controllers/visitors.ts`) |
+| Visitors' sign-in per account | 20 per 15 minutes | `visitor.auth.sign-in-account` (`ACCOUNT_LIMITS`) |
+| Emails to one visitor address (sign-up, confirmation again, reset) | 3 an hour, together | `visitor.auth.email-account` (`ACCOUNT_LIMITS`) |
+| Confirming a visitor's address | 10 per address per minute, and 10 per link a quarter hour | `visitor.account.confirm` (`routes/visitor.ts`), `visitor.account.confirm-link` (`controllers/visitors.ts`) |
 | Visitors reading their session | 120 per address per minute | `visitor.auth.read` |
 | What an address is | IPv4 as it is, IPv6 by its /64, IPv4-mapped IPv6 as its IPv4 | `rateLimitSubject` |
 | The pinned and reviewed version | `better-auth` and `@better-auth/passkey` 1.7.6 | `shade/package.json`, `REVIEWED_VERSION` |
 
 ## The advisory check of 19 October 2026
-Against 1.7.6, on the repository's advisory list (37 advisories) and the GitHub Advisory Database. The latest
-releases were 1.7.10 (15 October 2026) and 1.8.0-beta.1.
+Against 1.7.6, on the repository's advisory list (37 advisories) and the GitHub Advisory Database (24 for the Better
+Auth packages in the lockfile), done by hand and again with `pnpm advisories:better-auth`: four cover 1.7.6, all
+below. The latest releases were 1.7.10 (15 October 2026) and 1.8.0-beta.1. Where the two lists give different fixed
+versions, both are given (repository / Advisory Database).
 
 | Advisory | What | Fixed in | SHADE on 1.7.6 |
 | --- | --- | --- | --- |
-| GHSA-xg6x-h9c9-2m83 (April) | Two-factor skipped through the session cookie cache | 1.4.6 | Past it; no cookie cache either |
+| GHSA-xg6x-h9c9-2m83 (April) | Two-factor skipped through the session cookie cache | 1.4.6 / 1.4.9 | Past it; no cookie cache either |
 | GHSA-p6v2-xcpg-h6xw (May) | The limiter keys IPv6 addresses one by one | 1.4.17 | Past it; SHADE's limiter in front, by /64 |
 | GHSA-qq9h-g4jm-xgf3 (June) | Pre-account hijacking: an attacker's password keeps working after magic link or email OTP sign-in | 1.6.22, 1.7.0-beta.10 | Past it; no magic link or email OTP. Visitors' own case: point 5 |
 | GHSA-g38m-r43w-p2q7 (May) | OAuth sign-in links to an account registered in advance | 1.6.11, 1.7.0-beta.4 | Past it; no social sign-in |
 | GHSA-2vg6-77g8-24mp (May) | Deleted users stay signed in with secondary storage | 1.6.11 | Past it; no secondary storage |
 | GHSA-wxw3-q3m9-c3jr (May) | OAuth state in a cookie accepted forged | 1.6.2 | Past it; no OAuth |
-| GHSA-44jh-23m7-hpcf (September, low) | Database-backed rate limits on PostgreSQL exceeded under concurrency | 1.7.7 | **Covers 1.7.6**, but only with rate-limit records in the database: Better Auth's limiter is in memory (editors) or off (visitors), and SHADE's own counts in one statement |
+| GHSA-44jh-23m7-hpcf (September, low) | Database-backed rate limits on PostgreSQL exceeded under concurrency (`better-auth`, `@better-auth/drizzle-adapter`) | 1.7.7 | **Covers 1.7.6**, but only with rate-limit records in the database: Better Auth's limiter is in memory (editors) or off (visitors), and SHADE's own counts in one statement |
 | GHSA-965c-763c-88jm (September, critical) | OAuth state accepted as a magic link token | 1.7.7 | **Covers 1.7.6**, but only with the magic link plugin and social or generic OAuth sign-in: SHADE has neither |
 | GHSA-r4xp-prcw-77qf (September) | OAuth Proxy accepts a forged profile | 1.7.7 | **Covers 1.7.6**, but only with the OAuth Proxy plugin: not used |
 | GHSA-pw9m-5jxm-xr6h, GHSA-9h47-pqcx-hjr4, GHSA-86j7-9j95-vpqj | OIDC provider and MCP plugins: refresh tokens without the secret, plain PKCE and `alg=none`, `javascript:` redirect URIs | 1.6.11–1.6.13, 1.7.0-beta.4 | Past them; never used (point 1) |
 | GHSA-cq3f-vc6p-68fh, GHSA-q84f-53jg-9ppm | Device authorisation: anyone approves, the approval doesn't show the client | 1.6.11, 1.7.0-rc.3 | Past them; never used |
 | GHSA-392p-2q2v-4372, GHSA-7w99-5wm4-3g79, GHSA-p2fr-6hmx-4528, GHSA-xr8f-h2gw-9xh6 | `@better-auth/oauth-provider` | up to 1.7.0-beta.4 | Not installed |
-| GHSA-fmh4-wcc4-5jm3 | Organisation invitations accepted by an unconfirmed account | needs `requireEmailVerificationOnInvitation` | Not used (point 1 names the setting for later) |
+| GHSA-fmh4-wcc4-5jm3 | Organisation invitations accepted by an unconfirmed account | needs `requireEmailVerificationOnInvitation` | **Covers 1.7.6** (no fixed version), but only with the organisation plugin: not used (point 1 names the setting for later) |
 | `@better-auth/sso`, `@better-auth/scim`, `@better-auth/stripe` (eight in 2026) | SSO, SCIM and Stripe plugins | — | Not installed |
 
 1.7.6 is past every 2026 advisory that touches the parts SHADE uses. The three published on 30 September that cover
-it are fixed in 1.7.7 and need parts SHADE doesn't have; upgrading to 1.7.7 or later is still worth doing, as a
-dependency change of its own (not in this step).
+it are fixed in 1.7.7 and need parts SHADE doesn't have; the core options test (point 1) keeps it so. Upgrading
+`better-auth` and `@better-auth/passkey` to 1.7.7 or later (1.7.10 is the latest) is scheduled as a dependency change
+of its own (roadmap), not in this step.
 
 ## Earlier decisions and what changes
 - **0016** (Better Auth): amended by this record, which adds the rules above: reviewed parts only, permissions are
-  SHADE's, pinned and watched, SHADE's limits in front, a reset ends every visitor session, and the way out. 0016
-  itself gets only its Status line and note.
+  SHADE's, pinned and watched, SHADE's limits in front (per address and per account), a visitor's address confirmed
+  with the link and the password (the link no longer signs in by itself), a reset that confirms the address and ends
+  every session, and the way out. 0016 itself gets only its Status line and note.
 - **0046** (release infrastructure, proposed): its release steps (point 4, a release tag) gain the advisory check of
-  point 3, recorded in the release notes. 0046 gets only its Status line and note.
+  point 3, recorded in the release notes. 0046 gets only its *Amended by* note; its Status line stays `Proposed`.
 - **0053** (plugin routes for signed-in visitors) is left alone on purpose: plugins still get a visitor from
   `resolveVisitorSession`, which stays in the visitors' auth file.
 
 ## Consequences
 - The users service no longer imports Better Auth: `isAuthRefusal` and the `AuthRefusal` type come from
   `users/server/auth.ts`.
-- A new Better Auth plugin, a new import of Better Auth or another version is a reviewed change: the test fails until
-  its list, `REVIEWED_VERSION` and this record say so.
+- A new Better Auth plugin, a new import of Better Auth, a changed security option or another version is a reviewed
+  change: the test fails until its list, `REVIEWED_VERSION` and this record say so.
+- Visitors confirm their address on the site's account page with their password, and are signed in then. The site's
+  account page (shade-site, `AccountPage.astro`) shows that step for `?confirm=`; every other frontend with visitor
+  accounts needs the same (shade-docs: the visitors page). Links in confirmation emails sent before this change point
+  at Better Auth's `GET /verify-email` and no longer work: the visitor asks for a new one, or chooses a password.
 - Visitors who reset their password are signed out on every device, the one they reset on included; they sign in
-  with the new password.
+  with the new password. A reset also confirms an unconfirmed address.
+- An admin confirming an address by hand (0016) confirms whatever password the account has; the guide asks admins to
+  have the visitor choose a new password instead, which confirms the address too.
 - The editors' passkey endpoints and the visitors' endpoints read their path the same way for the limit as for the
   route: `editorAuthPath` and `visitorAuthAction` (`controllers/auth.ts`, `controllers/visitors.ts`).
+- The import rule and the plugin list cover SHADE's own repository. Signed plugins (`shade-plugin-*`) and shade-site
+  could import Better Auth, or reach the runtime's visitor auth through the API process: a signed plugin has full
+  access, and the plugin SDK is a contract, not a sandbox (platform plan, rule 4; 0044), so this is accepted. The
+  official plugins and the site can run the same scan (`modulesIn` in `scripts/architecture/better-auth.test.ts`) in
+  their own tests; until they do, their reviews check it.
 
 ## Threat model
 - **A Better Auth plugin with a flaw.** Most of 2026's advisories were in plugins. Only reviewed plugins are loaded;
   the OIDC provider, MCP and device authorisation plugins never. *Check:* the plugin list in
   `scripts/architecture/better-auth.test.ts`. *Proof:* the test fails when a plugin is added (checked by loading
   `deviceAuthorization` into the visitors' instance: the list, the never-loaded and the never-imported tests all fail).
+- **A core option switched on.** Social sign-in, the cookie cache, secondary storage, database rate limits or account
+  linking would make an advisory recorded as harmless apply, without any plugin. *Check:* the core options test.
+  *Proof:* it fails with `session: { cookieCache: { enabled: true } }` on the visitors' instance.
 - **Permissions slipping into Better Auth.** Code that asks Better Auth what someone may do, or a new part using it
   directly, would bypass `can()` and the audit log. *Check:* only the three auth files import Better Auth, with the
   names listed. *Proof:* the import test fails on any other import (checked with an `APIError` import added to the
   users service).
 - **An unreviewed version.** A range (`^1.7.6`) or a lockfile update would bring code nobody checked against the
-  advisories. *Check:* the exact pin in every `package.json`, the lockfile's resolved versions and
-  `REVIEWED_VERSION`; the advisory check before each release. *Proof:* the pin test fails with `^1.7.6`.
-- **Guessing passwords around a limit.** An attacker rotates IPv6 addresses inside their /64, mixes the IPv4 and
-  IPv4-mapped spellings of one address, fires a burst at once, or spells the path another way. *Check:* SHADE's
-  limiter in front of Better Auth, by `rateLimitSubject`, counted in one statement, by the normalised path.
-  *Proof:* `apps/api/src/routes/auth-limits.test.ts` (Postgres, the real app, Better Auth replaced by a stand-in that
-  lets everything through): editors' password sign-in and visitors' sign-in and sign-up refused after ten from one
-  IPv4 address, ten addresses of one /64, and five plus five of an address and its mapped form (the eleventh in hex),
-  without reaching Better Auth, while another network still gets in; 25 attempts at once let exactly 10 through; other
-  spellings of the passkey and visitor paths never reach Better Auth past the budget (checked to fail without the
-  normalisation). `apps/api/src/http/client-ip.test.ts` covers the addresses themselves.
+  advisories. *Check:* the exact pin in every `package.json`, the lockfile's resolved versions, `REVIEWED_VERSION`
+  matching this record's check; `pnpm advisories:better-auth` before each release. *Proof:* the pin test fails with
+  `^1.7.6`; the record test fails with `REVIEWED_VERSION` changed and this record not; the advisory script fails on an
+  advisory not named here (its logic: `scripts/better-auth-advisories.test.ts`).
+- **Guessing passwords around a limit.** An attacker rotates IPv6 addresses inside their /64, or /64s inside a /48,
+  mixes the IPv4 and IPv4-mapped spellings of one address, fires a burst at once, or spells the path another way.
+  *Check:* SHADE's limiter in front of Better Auth, by `rateLimitSubject`, counted in one statement, by the normalised
+  path, and per account. *Proof:* `apps/api/src/routes/auth-limits.test.ts` (Postgres, the real app, Better Auth
+  replaced by a stand-in that lets everything through): editors' password sign-in and visitors' sign-in and sign-up
+  refused after ten from one IPv4 address, ten addresses of one /64, and five plus five of an address and its mapped
+  form (the eleventh in hex), without reaching Better Auth, while another network still gets in; 25 attempts at once
+  let exactly 10 through; other spellings of the passkey and visitor paths never reach Better Auth past the budget
+  (checked to fail without the normalisation); a visitor's sign-in from 21 different /64s refused at the 21st and
+  the fourth email to one inbox refused, while other accounts still get in (checked to fail without
+  `ACCOUNT_LIMITS`). `apps/api/src/http/client-ip.test.ts` covers the addresses themselves.
 - **Pre-account hijacking with open visitor sign-up.** Someone signs up first with another person's address and a
-  password of their own. *Check:* sign-in needs a confirmed address (`requireEmailVerification`), so nothing works
-  until the owner follows the confirmation link; a reset ends every session and replaces the password. *Proof:*
-  `shade/features/visitors/server/visitors.test.ts`: the stranger is refused before the confirmation, and after the
-  owner's reset their session and password no longer work (checked to fail with `revokeSessionsOnPasswordReset` off).
-- **What is left:** an owner who follows a confirmation link they did not ask for, and then keeps using that account
-  without ever resetting the password, shares it with whoever signed up: the link signs them in
-  (`autoSignInAfterVerification`, 0016). Closing that needs the link not to sign in, or the owner to choose a password
-  when confirming; it changes the site's account page and is left to Dimitri (see Revisit). Better Auth's limiter for
-  editors keeps its counts per process: it is a second line only, SHADE's is the one that holds.
+  password of their own, then waits for the address to be confirmed: by the owner's mail scanner opening the link,
+  or by the owner following it. *Check:* point 5: confirming takes the token and the password; Better Auth's link is
+  off and refuses requests; a reset confirms and ends every session; a second sign-up sends the owner a link.
+  *Proof:* `shade/features/visitors/server/visitors.test.ts`: opening Better Auth's link in any spelling confirms
+  nothing and sets no cookie, also when its endpoint is reached with a request; the token with a wrong password is
+  refused; the owner who never confirmed gets an `exists` email on signing up, resets, is confirmed and signs in, and
+  the stranger's password no longer works; a reset ends every session (checked to fail with
+  `revokeSessionsOnPasswordReset` off, with `onPasswordReset` off, and with `disabledPaths`, `beforeEmailVerification`
+  and `autoSignInAfterVerification: false` taken out). `apps/api/src/routes/visitor-confirm.test.ts` (the real app):
+  the stranger is refused at sign-in and `/account/data` stays 401 after the link is opened; the account page's
+  request confirms and signs in only with the password, only from the site's origin, only while accounts are on, and
+  is limited per address and per link.
+- **What is left:** the owner's own mailbox. Whoever reads it can confirm or reset any account for that address, as
+  with every email-based sign-in. A visitor who keeps the password the stranger chose is impossible: confirming needs
+  that password, and the owner doesn't have it. Better Auth's limiter for editors keeps its counts per process: it is
+  a second line only, SHADE's is the one that holds. The advisory check reads GitHub; reviewing what it finds, and
+  running it before each release until 0046's pipeline does, stays a person's work.
 
 ## Revisit
 - When a client needs another Better Auth plugin: organisations, an identity provider (the OAuth 2.1 provider
   plugin), SSO. Each gets its own decision and review first.
-- When the visitors' confirmation link should stop signing in (the residual case above).
 - When a release's advisory check finds an advisory that touches SHADE's parts.
+- When 0046's release pipeline exists: it runs `pnpm advisories:better-auth` and holds the release on a failure.
+- When a client's frontend can't ask for the password on confirming (a one-click confirmation is wanted): only with a
+  confirmation that proves more than a GET, never by switching `/verify-email` back on.

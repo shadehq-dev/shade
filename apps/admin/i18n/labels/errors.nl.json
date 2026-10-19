@@ -182,5 +182,9 @@
   "The plugin is not connected to this form": "De plugin is niet aan dit formulier gekoppeld",
   "This submission was never sent to the plugin: there is nothing to send again": "Deze inzending is nooit naar de plugin gestuurd: er is niets om opnieuw te sturen",
   "The plugin already received this submission": "De plugin heeft deze inzending al ontvangen",
-  "The submission is being sent to the plugin": "De inzending wordt naar de plugin gestuurd"
+  "The submission is being sent to the plugin": "De inzending wordt naar de plugin gestuurd",
+  "Confirm your address on the account page, with your password": "Bevestig je adres op de accountpagina, met je wachtwoord",
+  "Send an email address": "Stuur een e-mailadres mee",
+  "That password is not right": "Dat wachtwoord klopt niet",
+  "This link no longer works": "Deze link werkt niet meer"
 }

@@ -34,5 +34,16 @@ export const UpdateVisitorInput = z.object({
 })
 export type UpdateVisitorInput = z.infer<typeof UpdateVisitorInput>
 
+/**
+ * Confirming an address (decision 0069): the token from the confirmation email and the password the account was
+ * created with. Following the link alone confirms nothing, so a mail scanner opening it, or someone who signed up with
+ * another person's address, never gets a confirmed account.
+ */
+export const ConfirmVisitorAddressInput = z.object({
+  token: z.string().min(1).max(4096),
+  password: z.string().min(1).max(256)
+})
+export type ConfirmVisitorAddressInput = z.infer<typeof ConfirmVisitorAddressInput>
+
 export const VisitorListQuery = ListQuery.pick({ page: true, perPage: true, search: true })
 export type VisitorListQuery = z.infer<typeof VisitorListQuery>

@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../platform/context'
 import * as tables from '../../../exports/tables'
@@ -7,7 +7,7 @@ import { noopHooks } from '../../../platform/hooks'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { updateEmailSettings } from '../../email/server/email'
 import { createEditorAuth } from '../../users/server/auth'
-import { createVisitorAuth, type VisitorMail } from './auth'
+import { accountPage, confirmationLink, confirmVisitorAddress, createVisitorAuth, type VisitorMail } from './auth'
 import { deleteVisitor, getVisitorAccountSettings, isVisitorAccountsOn, linkLanguage, listVisitors, resendVisitorConfirmation, signOutVisitor, updateVisitor, updateVisitorAccountSettings } from './visitors'
 
 const SECRET = 'a-test-secret-that-is-long-enough-to-use'
@@ -48,30 +48,77 @@ describe.skipIf(!TEST_DATABASE_URL)('visitor accounts', () => {
   /** The cookies a response sets, as a request `cookie` header. */
   const cookiesOf = (response: Response) => response.headers.getSetCookie().map(cookie => cookie.split(';')[0]).join('; ')
 
-  it('signs up, confirms by email, then signs in; an unconfirmed visitor cannot', async () => {
-    expect((await post('/sign-up/email', { name: 'Ann de Vries', email: 'Ann@Example.org', password: 'een-lang-wachtwoord', callbackURL: `${SITE}/account` })).ok).toBe(true)
+  /** The token in a confirmation email: the link leads to the site's account page with it (decision 0069). */
+  const tokenOf = (mail: VisitorMail) => new URL(mail.url).searchParams.get('confirm')!
+  /** Confirms an address as the account page does: the token from the email, with the password. */
+  const confirm = (token: string, password: string) => confirmVisitorAddress(auth(), test.db, { token, password }, new Headers())
+  /** Better Auth's own confirmation link, as a mail scanner or a stranger would try it. */
+  const verifyLink = (token: string) => `/verify-email?token=${token}&callbackURL=${encodeURIComponent(`${SITE}/account`)}`
+  const verified = async (email: string) => (await test.db.select().from(tables.visitors).where(eq(tables.visitors.email, email)))[0]?.emailVerified
+
+  it('signs up, confirms with the link and the password, then signs in; an unconfirmed visitor cannot', async () => {
+    expect((await post('/sign-up/email', { name: 'Ann de Vries', email: 'Ann@Example.org', password: 'een-lang-wachtwoord', callbackURL: `${SITE}/en/account` })).ok).toBe(true)
     expect(mails).toMatchObject([{ kind: 'verify', to: 'ann@example.org', name: 'Ann de Vries' }])
-    // The way back is in the link: the email's language comes from it (linkLanguage).
-    expect(new URL(mails[0]!.url).searchParams.get('callbackURL')).toBe(`${SITE}/account`)
+    // The link leads to the page the visitor signed up on, with the token: never to Better Auth's GET.
+    const link = new URL(mails[0]!.url)
+    expect(`${link.origin}${link.pathname}`).toBe(`${SITE}/en/account`)
+    expect([...link.searchParams.keys()]).toEqual(['confirm'])
+    expect(linkLanguage(mails[0]!.url, { default: 'nl', others: [{ code: 'en' }] })).toBe('en')
 
     const refused = await post('/sign-in/email', { email: 'ann@example.org', password: 'een-lang-wachtwoord' })
     expect(refused.status).toBe(403)
 
-    // Following the link confirms the address and signs in, back on the site.
-    const confirmed = await get(new URL(mails[0]!.url).pathname.replace('/api/v1/visitor/auth', '') + new URL(mails[0]!.url).search)
-    expect(confirmed.status).toBe(302)
-    expect(confirmed.headers.get('location')).toBe(`${SITE}/account`)
-    const session = await (await get('/get-session', { cookie: cookiesOf(confirmed) })).json() as { user: { email: string, emailVerified: boolean } }
+    // The token alone confirms nothing, a wrong password neither.
+    expect((await get(verifyLink(tokenOf(mails[0]!)))).status).toBe(404)
+    await expect(confirm(tokenOf(mails[0]!), 'een-ander-wachtwoord')).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+    expect(await verified('ann@example.org')).toBe(false)
+
+    // With the password: confirmed and signed in.
+    const confirmed = await confirm(tokenOf(mails[0]!), 'een-lang-wachtwoord')
+    const session = await (await get('/get-session', { cookie: cookiesOf(new Response(null, { headers: confirmed.headers })) })).json() as { user: { email: string, emailVerified: boolean } }
     expect(session.user).toMatchObject({ email: 'ann@example.org', emailVerified: true })
+    const [ann] = await test.db.select().from(tables.visitors).where(eq(tables.visitors.email, 'ann@example.org'))
+    const [entry] = await test.db.select().from(tables.auditLog).where(and(eq(tables.auditLog.action, 'visitors.confirm'), eq(tables.auditLog.targetId, ann!.id)))
+    expect(entry).toMatchObject({ summary: 'A visitor confirmed their address with the link and their password', via: 'api', actorId: null })
+    expect(JSON.stringify(entry)).not.toContain('ann@example.org')
 
     const signedIn = await post('/sign-in/email', { email: 'ann@example.org', password: 'een-lang-wachtwoord' })
     expect(signedIn.ok).toBe(true)
     expect(cookiesOf(signedIn)).toMatch(/^shade_visitor\.session_token=/)
+    // A spent link still only signs in with the password.
+    await expect(confirm(tokenOf(mails[0]!), 'een-ander-wachtwoord')).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+    expect((await confirm(tokenOf(mails[0]!), 'een-lang-wachtwoord')).headers.getSetCookie()).not.toEqual([])
+  })
+
+  it('never confirms through Better Auth’s own link, however it is reached (decision 0069)', async () => {
+    await post('/sign-up/email', { name: 'Not Ann', email: 'ann@example.org', password: 'het-wachtwoord-van-een-ander' })
+    const token = tokenOf(mails[0]!)
+    // A mail scanner opening the link, in any spelling: nothing is confirmed and no session is made.
+    for (const path of [verifyLink(token), `/verify-email/?token=${token}`, `//verify-email?token=${token}`]) {
+      const opened = await get(path)
+      expect(opened.status, path).not.toBe(302)
+      expect(opened.headers.getSetCookie(), path).toEqual([])
+    }
+    // Even reaching Better Auth's endpoint with a request (were the path switched back on) is refused.
+    const reached = await auth().api.verifyEmail({ query: { token }, request: new Request(`${API}/api/v1/visitor/auth${verifyLink(token)}`), asResponse: true })
+    expect(reached.status).toBe(403)
+    expect(await verified('ann@example.org')).toBe(false)
+    expect(await test.db.$count(tables.visitorSessions)).toBe(0)
+    expect((await post('/sign-in/email', { email: 'ann@example.org', password: 'het-wachtwoord-van-een-ander' })).status).toBe(403)
+  })
+
+  it('refuses a token it did not sign, or no token at all', async () => {
+    await post('/sign-up/email', { name: 'Ann', email: 'ann@example.org', password: 'een-lang-wachtwoord' })
+    const other = createVisitorAuth({ db: test.db, secret: 'another-secret-that-is-long-enough-too', baseURL: API, siteOrigin: async () => SITE, sendMail: async mail => void mails.push(mail) })
+    await other.api.sendVerificationEmail({ body: { email: 'ann@example.org', callbackURL: `${SITE}/account` } })
+    await expect(confirm(tokenOf(mails.at(-1)!), 'een-lang-wachtwoord')).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(confirm('not.a.token', 'een-lang-wachtwoord')).rejects.toMatchObject({ code: 'VALIDATION' })
+    expect(await verified('ann@example.org')).toBe(false)
   })
 
   it('lets visitors delete their own account, audited; a stale session needs the password', async () => {
     await post('/sign-up/email', { name: 'Ann', email: 'ann@example.org', password: 'een-lang-wachtwoord' })
-    await get(new URL(mails[0]!.url).pathname.replace('/api/v1/visitor/auth', '') + new URL(mails[0]!.url).search)
+    await confirm(tokenOf(mails[0]!), 'een-lang-wachtwoord')
     const cookie = cookiesOf(await post('/sign-in/email', { email: 'ann@example.org', password: 'een-lang-wachtwoord' }))
 
     // A session signed in two hours ago is not fresh: deleting needs the password then.
@@ -81,7 +128,7 @@ describe.skipIf(!TEST_DATABASE_URL)('visitor accounts', () => {
     expect((await post('/delete-user', { password: 'een-lang-wachtwoord' }, { cookie })).ok).toBe(true)
     expect(await test.db.$count(tables.visitors)).toBe(0)
 
-    const [entry] = await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.targetType, 'visitor'))
+    const [entry] = await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'visitors.delete'))
     expect(entry).toMatchObject({ summary: 'A visitor deleted their own account', via: 'api', actorId: null })
     expect(JSON.stringify(entry)).not.toContain('ann@example.org')
   })
@@ -100,31 +147,60 @@ describe.skipIf(!TEST_DATABASE_URL)('visitor accounts', () => {
     expect((await post('/sign-in/email', { email: 'ann@example.org', password: 'een-lang-wachtwoord' })).ok).toBe(false)
   })
 
-  it('signs out whoever signed up with someone else’s address once the owner resets the password (decision 0069)', async () => {
+  /** Asks for a reset link and chooses a new password with it, as the account page does. */
+  async function reset(email: string, password: string) {
+    mails = []
+    await post('/request-password-reset', { email, redirectTo: `${SITE}/account` })
+    const link = new URL(mails.find(mail => mail.kind === 'reset')!.url)
+    const landing = await get(link.pathname.replace('/api/v1/visitor/auth', '') + link.search)
+    const token = new URL(landing.headers.get('location')!).searchParams.get('token')!
+    return post('/reset-password', { token, newPassword: password })
+  }
+
+  it('gives the address to its owner when someone signed up with it first (pre-account hijacking, decision 0069)', async () => {
     // Someone signs up with Ann's address and a password of their own, before she does.
     await post('/sign-up/email', { name: 'Not Ann', email: 'ann@example.org', password: 'het-wachtwoord-van-een-ander' })
-    // They can't sign in while the address is unconfirmed.
     expect((await post('/sign-in/email', { email: 'ann@example.org', password: 'het-wachtwoord-van-een-ander' })).status).toBe(403)
-    // Ann follows the confirmation link that reached her inbox: the address is hers, the password isn't, and the
-    // stranger signs in with it.
-    const confirmed = await get(new URL(mails[0]!.url).pathname.replace('/api/v1/visitor/auth', '') + new URL(mails[0]!.url).search)
-    const anns = cookiesOf(confirmed)
-    const strangers = cookiesOf(await post('/sign-in/email', { email: 'ann@example.org', password: 'het-wachtwoord-van-een-ander' }))
-    expect(strangers).toMatch(/^shade_visitor\.session_token=/)
+    // The confirmation email reaches Ann. Opening its link (or her mail scanner doing so) confirms nothing, and she
+    // doesn't know the password it was created with.
+    const token = tokenOf(mails[0]!)
+    await get(verifyLink(token))
+    await expect(confirm(token, 'anns-gok-naar-het-wachtwoord')).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+    expect((await post('/sign-in/email', { email: 'ann@example.org', password: 'het-wachtwoord-van-een-ander' })).status).toBe(403)
 
-    // A reset proves the mailbox: every session ends, the stranger's included, and their password no longer works.
-    await post('/request-password-reset', { email: 'ann@example.org', redirectTo: `${SITE}/account` })
-    const reset = mails.find(mail => mail.kind === 'reset')!
-    const landing = await get(new URL(reset.url).pathname.replace('/api/v1/visitor/auth', '') + new URL(reset.url).search)
-    const token = new URL(landing.headers.get('location')!).searchParams.get('token')!
-    expect((await post('/reset-password', { token, newPassword: 'anns-eigen-wachtwoord' })).ok).toBe(true)
+    // Signing up herself gets Better Auth's generic answer, and a link in her inbox to choose a password.
+    mails = []
+    const again = await post('/sign-up/email', { name: 'Ann', email: 'ann@example.org', password: 'anns-eigen-wachtwoord', callbackURL: `${SITE}/en/account` })
+    expect(again.status).toBe(200)
+    expect(mails).toMatchObject([{ kind: 'exists', to: 'ann@example.org' }])
+    expect(new URL(mails[0]!.url).searchParams.get('callbackURL')).toBe(`${SITE}/en/account`)
+
+    // She chooses a password: that confirms the address, and the stranger's password is gone.
+    expect((await reset('ann@example.org', 'anns-eigen-wachtwoord')).ok).toBe(true)
+    expect(await verified('ann@example.org')).toBe(true)
+    expect((await post('/sign-in/email', { email: 'ann@example.org', password: 'anns-eigen-wachtwoord' })).status).toBe(200)
+    expect((await post('/sign-in/email', { email: 'ann@example.org', password: 'het-wachtwoord-van-een-ander' })).ok).toBe(false)
+    // The old confirmation link no longer helps the stranger either.
+    await expect(confirm(token, 'het-wachtwoord-van-een-ander')).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+    const [ann] = await test.db.select().from(tables.visitors).where(eq(tables.visitors.email, 'ann@example.org'))
+    const audit = await test.db.select().from(tables.auditLog).where(and(eq(tables.auditLog.action, 'visitors.confirm'), eq(tables.auditLog.targetId, ann!.id)))
+    expect(audit).toMatchObject([{ summary: 'A visitor confirmed their address by choosing a new password', via: 'api', actorId: null }])
+  })
+
+  it('ends every session when the password is reset, so nobody keeps a way in (decision 0069)', async () => {
+    await post('/sign-up/email', { name: 'Ann', email: 'ann@example.org', password: 'een-lang-wachtwoord' })
+    await confirm(tokenOf(mails[0]!), 'een-lang-wachtwoord')
+    // Signed in twice: on her own computer, and on one that someone else now holds.
+    const first = cookiesOf(await post('/sign-in/email', { email: 'ann@example.org', password: 'een-lang-wachtwoord' }))
+    const second = cookiesOf(await post('/sign-in/email', { email: 'ann@example.org', password: 'een-lang-wachtwoord' }))
+    expect((await reset('ann@example.org', 'een-nieuw-wachtwoord')).ok).toBe(true)
 
     const sessionOf = async (cookie: string) => await (await get('/get-session', { cookie })).json() as unknown
-    expect(await sessionOf(strangers)).toBeNull()
-    expect(await sessionOf(anns)).toBeNull()
+    expect(await sessionOf(first)).toBeNull()
+    expect(await sessionOf(second)).toBeNull()
     expect(await test.db.$count(tables.visitorSessions)).toBe(0)
-    expect((await post('/sign-in/email', { email: 'ann@example.org', password: 'het-wachtwoord-van-een-ander' })).ok).toBe(false)
-    expect((await post('/sign-in/email', { email: 'ann@example.org', password: 'anns-eigen-wachtwoord' })).ok).toBe(true)
+    expect((await post('/sign-in/email', { email: 'ann@example.org', password: 'een-lang-wachtwoord' })).ok).toBe(false)
+    expect((await post('/sign-in/email', { email: 'ann@example.org', password: 'een-nieuw-wachtwoord' })).ok).toBe(true)
   })
 
   it('keeps visitors out of the admin: an editor session is not a visitor session, and the other way round', async () => {
@@ -189,5 +265,22 @@ describe('linkLanguage', () => {
     expect(linkLanguage('https://www.example.org/api/v1/visitor/auth/verify-email?token=x&callbackURL=https%3A%2F%2Fwww.example.org%2Faccount', languages)).toBe('nl')
     expect(linkLanguage('https://www.example.org/api/v1/visitor/auth/reset-password/x?callbackURL=%2Fde%2Faccount', languages)).toBe('nl')
     expect(linkLanguage('not a url', languages)).toBe('nl')
+    // A confirmation link is the account page itself (decision 0069).
+    expect(linkLanguage('https://www.example.org/en/account?confirm=x', languages)).toBe('en')
+    expect(linkLanguage('https://www.example.org/account?confirm=x', languages)).toBe('nl')
+  })
+})
+
+describe('the confirmation link', () => {
+  const SITE_URL = 'https://www.example.org'
+  const link = (back: string) => `https://cms.example.org/api/v1/visitor/auth/verify-email?token=x&callbackURL=${encodeURIComponent(back)}`
+  it('leads to the account page the visitor came from, on the site only, with the token', () => {
+    expect(confirmationLink(link('https://www.example.org/en/account'), 'a.b.c', SITE_URL)).toBe('https://www.example.org/en/account?confirm=a.b.c')
+    expect(confirmationLink(link('/en/account?x=1#top'), 'a.b.c', SITE_URL)).toBe('https://www.example.org/en/account?confirm=a.b.c')
+    // Better Auth's default (`/`), another origin or no link at all: the site's own account page.
+    expect(confirmationLink(link('/'), 't', SITE_URL)).toBe('https://www.example.org/account?confirm=t')
+    expect(confirmationLink(link('https://evil.example/account'), 't', SITE_URL)).toBe('https://www.example.org/account?confirm=t')
+    expect(confirmationLink('not a url', 't', SITE_URL)).toBe('https://www.example.org/account?confirm=t')
+    expect(accountPage('//evil.example/account', SITE_URL)).toBe('https://www.example.org/account')
   })
 })

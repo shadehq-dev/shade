@@ -60,9 +60,11 @@ describe.skipIf(!TEST_DATABASE_URL)('SHADE’s limits in front of Better Auth', 
     body: JSON.stringify({ email, password: 'a wrong password' }),
     headers: { 'content-type': 'application/json', 'x-forwarded-for': ip }
   })
+  /** Another account each time, so only the per-address budget is at stake (the per-account ones are tested below). */
+  let account = 0
   const visitorPost = async (api: Api, path: string, ip: string) => api.request(`/api/v1/visitor/auth${path}`, {
     method: 'POST',
-    body: JSON.stringify({ email: 'nobody@example.test', password: 'not-the-password', name: 'Nobody' }),
+    body: JSON.stringify({ email: `nobody-${++account}@example.test`, password: 'not-the-password', name: 'Nobody' }),
     headers: { 'content-type': 'application/json', 'origin': SITE, 'x-forwarded-for': ip }
   })
   const editorPost = async (api: Api, path: string, ip: string) => api.request(`/api/auth${path}`, {
@@ -157,6 +159,53 @@ describe.skipIf(!TEST_DATABASE_URL)('SHADE’s limits in front of Better Auth', 
       })
     })
   }
+
+  describe('per visitor account, however many networks ask (decision 0069)', () => {
+    /** A fresh /64 for every attempt: the per-address budget never runs out (a /48 holds 65,536 of them). */
+    let network = 0
+    const fresh = () => `2001:db8:${(++network).toString(16)}:${network.toString(16)}::1`
+    const visitorFor = (api: Api, path: string, email: string, ip = fresh()) => api.request(`/api/v1/visitor/auth${path}`, {
+      method: 'POST',
+      body: JSON.stringify({ email, password: 'not-the-password', name: 'Nobody', redirectTo: `${SITE}/account` }),
+      headers: { 'content-type': 'application/json', 'origin': SITE, 'x-forwarded-for': ip }
+    })
+
+    it('limits signing in to 20 a quarter hour for one address, from 21 networks; other accounts still get in', async () => {
+      const api = app()
+      for (let i = 0; i < 20; i++) expect((await visitorFor(api, '/sign-in/email', 'ann@example.test')).status).toBe(200)
+      const before = reached.length
+      // The same address in another spelling is the same account.
+      const refused = await visitorFor(api, '/sign-in/email', ' ANN@example.test ')
+      expect(refused.status).toBe(429)
+      expect(refused.headers.get('ratelimit-limit')).toBe('20')
+      expect(reached.length, 'a refused attempt never reaches Better Auth').toBe(before)
+      expect((await visitorFor(api, '/sign-in/email', 'bob@example.test')).status).toBe(200)
+    })
+
+    it('sends one inbox 3 emails an hour, sign-up, confirmation and reset together; other inboxes still get theirs', async () => {
+      const api = app()
+      expect((await visitorFor(api, '/sign-up/email', 'cas@example.test')).status).toBe(200)
+      expect((await visitorFor(api, '/send-verification-email', 'cas@example.test')).status).toBe(200)
+      expect((await visitorFor(api, '/request-password-reset', 'cas@example.test')).status).toBe(200)
+      const before = reached.length
+      for (const path of ['/request-password-reset', '/send-verification-email', '/sign-up/email']) {
+        const refused = await visitorFor(api, path, 'cas@example.test')
+        expect(refused.status, path).toBe(429)
+        expect(refused.headers.get('ratelimit-limit')).toBe('3')
+      }
+      expect(reached.length).toBe(before)
+      expect((await visitorFor(api, '/request-password-reset', 'dee@example.test')).status).toBe(200)
+    })
+
+    it('refuses these actions without an address, before Better Auth sees them', async () => {
+      const api = app()
+      for (const body of ['{}', '{"email":42}', '{"email":"not an address"}', 'not json']) {
+        const refused = await api.request('/api/v1/visitor/auth/sign-in/email', { method: 'POST', body, headers: { 'content-type': 'application/json', 'origin': SITE, 'x-forwarded-for': fresh() } })
+        expect(refused.status, body).toBe(422)
+      }
+      expect(reached).toEqual([])
+    })
+  })
 
   it('gives signing in and signing up a budget each, so one never locks the other', async () => {
     const api = app()

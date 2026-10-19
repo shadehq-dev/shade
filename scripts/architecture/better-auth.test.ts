@@ -14,13 +14,19 @@ import { createVisitorAuth } from '../../shade/features/visitors/server/auth'
  * - the Better Auth plugins each instance loads are listed here exactly;
  * - the OIDC provider, MCP and device authorisation plugins are never loaded nor imported;
  * - only the users and visitors parts' auth files import Better Auth, and only what is listed below;
- * - Better Auth is pinned to one exact version everywhere, the version its advisories were last checked against.
+ * - Better Auth is pinned to one exact version everywhere, the version its advisories were last checked against;
+ * - the core options the advisory check relied on stay as they were (no social sign-in, cookie cache, secondary
+ *   storage or account linking; rate-limit records never in the database; sign-up off for editors; visitors confirm
+ *   their address with the link and the password, and a reset ends every session);
+ * - decision 0069 names every plugin, import and option listed here, and the reviewed version, so none of them changes
+ *   without the record.
  *
  * Changing any list here means updating decision 0069 (docs/decisions) in the same change, with the review: what the
  * plugin or import adds, and which of Better Auth's security advisories touch it.
  */
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url))
+const DECISION = 'docs/decisions/0069-better-auth-within-bounds.md'
 
 /** The plugins the editors' instance loads (shade/features/users/server/auth.ts), in order. */
 const EDITOR_PLUGINS = ['two-factor', 'passkey', 'shade-sign-in']
@@ -32,6 +38,18 @@ const VISITOR_PLUGINS: string[] = []
  * plugin, with its own decision first.
  */
 const NEVER = ['oidc-provider', 'mcp', 'device-authorization']
+
+/** The core options the advisory check relied on, as Better Auth keeps them on `auth.options`. */
+interface CoreOptions {
+  socialProviders?: Record<string, unknown>
+  session?: { cookieCache?: { enabled?: boolean } }
+  secondaryStorage?: unknown
+  rateLimit?: { enabled?: boolean, storage?: string }
+  account?: { accountLinking?: unknown }
+  disabledPaths?: string[]
+  emailAndPassword?: { disableSignUp?: boolean, requireEmailVerification?: boolean, revokeSessionsOnPasswordReset?: boolean, onPasswordReset?: unknown }
+  emailVerification?: { autoSignInAfterVerification?: boolean, beforeEmailVerification?: unknown }
+}
 
 /** The version pinned in shade/package.json, and the one whose GitHub security advisories were checked (0069). */
 const REVIEWED_VERSION = '1.7.6'
@@ -52,7 +70,8 @@ const ALLOWED_IMPORTS: Record<string, Record<string, string[]>> = {
   'shade/features/visitors/server/auth.ts': {
     'better-auth': ['betterAuth'],
     'better-auth/adapters/drizzle': ['drizzleAdapter'],
-    'better-auth/api': ['isAPIError']
+    'better-auth/api': ['APIError', 'isAPIError'],
+    'better-auth/crypto': ['verifyJWT']
   },
   'shade/features/users/admin/composables/usePasskeys.ts': {
     '@better-auth/passkey/client': ['passkeyClient'],
@@ -182,6 +201,49 @@ describe('Better Auth kept within bounds (decision 0069)', () => {
       '(isAuthRefusal, resolveVisitorSession, …). Better Auth never decides permissions; SHADE\'s can(), roles and',
       'tokens do. A new import of Better Auth in these files is reviewed and listed here and in 0069.'
     ].join(' ')).toEqual(sorted(ALLOWED_IMPORTS))
+  })
+
+  it('keeps the core options the advisory check relied on', () => {
+    const update = [
+      'A security-relevant Better Auth option changed. Its advisories were checked against these options (decision 0069:',
+      'GHSA-xg6x-h9c9-2m83 cookie cache, GHSA-g38m-r43w-p2q7 and GHSA-965c-763c-88jm social sign-in, GHSA-2vg6-77g8-24mp',
+      'secondary storage, GHSA-44jh-23m7-hpcf rate limits in the database, pre-account hijacking for visitors). Review the',
+      'change against them, then update this test and 0069 in the same change.'
+    ].join(' ')
+    for (const [who, auth] of [['editors', editors], ['visitors', visitors]] as const) {
+      const options = auth.options as CoreOptions
+      expect(Object.keys(options.socialProviders ?? {}), `${who}: social sign-in. ${update}`).toEqual([])
+      expect(options.session?.cookieCache?.enabled ?? false, `${who}: the session cookie cache. ${update}`).toBe(false)
+      expect(options.secondaryStorage, `${who}: secondary storage. ${update}`).toBeUndefined()
+      expect(options.rateLimit?.storage ?? 'memory', `${who}: rate-limit records. ${update}`).not.toBe('database')
+      expect(options.account?.accountLinking, `${who}: account linking. ${update}`).toBeUndefined()
+    }
+    const editorOptions = editors.options as CoreOptions
+    expect(editorOptions.emailAndPassword?.disableSignUp, `editors: sign-up. ${update}`).toBe(true)
+    const visitorOptions = visitors.options as CoreOptions
+    expect(visitorOptions.rateLimit?.enabled, `visitors: SHADE's limiter is the only one. ${update}`).toBe(false)
+    expect(visitorOptions.emailAndPassword, `visitors: confirmed addresses, resets that confirm and end every session. ${update}`)
+      .toMatchObject({ requireEmailVerification: true, revokeSessionsOnPasswordReset: true })
+    expect(typeof visitorOptions.emailAndPassword?.onPasswordReset, `visitors: a reset confirms the address. ${update}`).toBe('function')
+    expect(visitorOptions.disabledPaths, `visitors: following the link alone never confirms. ${update}`).toEqual(['/verify-email'])
+    expect(visitorOptions.emailVerification, `visitors: confirming never signs in by itself. ${update}`).toMatchObject({ autoSignInAfterVerification: false })
+    expect(typeof visitorOptions.emailVerification?.beforeEmailVerification, `visitors: Better Auth's own link refused. ${update}`).toBe('function')
+  })
+
+  it('has decision 0069 name every plugin, every file that imports Better Auth, and the reviewed version', () => {
+    const record = readFileSync(join(ROOT, DECISION), 'utf8')
+    const missing = [
+      ...[...EDITOR_PLUGINS, ...VISITOR_PLUGINS, ...NEVER].filter(id => !record.includes(`\`${id}\``)).map(id => `the plugin \`${id}\``),
+      ...Object.keys(ALLOWED_IMPORTS).filter(file => !record.includes(`\`${file}\``)).map(file => `the file \`${file}\``),
+      ...Object.values(ALLOWED_IMPORTS).flatMap(modules => Object.keys(modules)).filter(module => !record.includes(`\`${module}\``)).map(module => `the module \`${module}\``)
+    ]
+    expect(missing, `${DECISION} must name these (in backticks): update it with the review in the same change.`).toEqual([])
+    // The advisory check is recorded for the version pinned: "## The advisory check of <date>" and "Against `<version>`".
+    const check = record.split(/^## /m).find(section => section.startsWith('The advisory check'))
+    expect(check, `${DECISION} has no section "The advisory check of …"`).toBeTruthy()
+    const version = REVIEWED_VERSION.replaceAll('.', '\\.')
+    expect(new RegExp(`^Against \`?${version}\`?[ ,]`, 'm').test(check ?? ''),
+      `${DECISION}'s advisory check is not for ${REVIEWED_VERSION}: check Better Auth's advisories for it and record the check there.`).toBe(true)
   })
 
   it('pins Better Auth to one exact version everywhere, the one its advisories were checked against', () => {
