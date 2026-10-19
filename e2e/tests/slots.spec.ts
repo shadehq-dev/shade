@@ -93,7 +93,7 @@ test('gives an admin its settings section as a tab of Settings', async ({ page }
   const tabs = page.getByTestId('settings-tabs')
   await expect(tabs.getByRole('tab', { name: 'Site' })).toHaveAttribute('aria-selected', 'true')
   // The site's own settings are where they were.
-  await expect(page.getByLabel('Site name')).toBeVisible()
+  await expect(page.locator('input[name="siteName"]')).toBeVisible()
   await tabs.getByRole('tab', { name: 'Slot probe' }).click()
   await expect(page).toHaveURL(/tab=slot-probe-general/)
   const section = page.getByTestId('slot-probe-settings')
@@ -151,7 +151,7 @@ test('shows an editor only the parts their role may see, and plugin settings to 
   await reader.goto(`/collections/posts/${id}`)
   await expect(reader.getByTestId('panel-slot-probe-facts')).toBeVisible()
   await reader.goto('/settings')
-  await expect(reader.getByLabel('Site name')).toBeVisible()
+  await expect(reader.locator('input[name="siteName"]')).toBeVisible()
   await expect(reader.getByTestId('settings-tabs')).toHaveCount(0)
   await reader.goto('/settings?tab=slot-probe-general')
   await expect(reader.getByTestId('slot-probe-settings')).toHaveCount(0)
@@ -165,7 +165,7 @@ test('shows nothing of the plugin once it is off', async ({ page }) => {
   await expect(page.getByText('Recently edited', { exact: true })).toBeVisible()
   await expect(page.getByTestId('dashboard-widgets')).toHaveCount(0)
   await page.goto('/settings')
-  await expect(page.getByLabel('Site name')).toBeVisible()
+  await expect(page.locator('input[name="siteName"]')).toBeVisible()
   await expect(page.getByTestId('settings-tabs')).toHaveCount(0)
 })
 
