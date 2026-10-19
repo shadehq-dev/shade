@@ -1,6 +1,7 @@
-import { blockView, getBlock, isDataBlock, validateBlocksValue, withoutUnavailableBlocks } from '../../../blocks'
+import { blockView, getBlock, isDataBlock, validateBlocksValue } from '../../../blocks'
 import type { BlockNode } from '../../../blocks'
 import { buildEntrySchema, columnName, propertyName } from '../shared'
+import { publicBlockViews } from './public-blocks'
 import type { DbOrTx } from '../../../platform/db'
 import { CreateEntryInput, EntryFilter, EntryListQuery, PublicEntryListQuery, PublishEntryInput, SaveEntryInput, type Entry, type EntryVersion, type EntryVersionSummary, type PublicEntry } from '../shared/entries'
 import type { FieldDescriptor } from '../../../fields'
@@ -578,7 +579,7 @@ async function saveData(
 /**
  * Publishes a snapshot (default: latest).
  * - Permission: publish. Re-validates the snapshot with `buildEntrySchema(collection, 'publish')` — drafts may be
- *   incomplete, published content may not — including `validateBlockTree` for blocks fields, the existence of
+ *   incomplete, published content may not — including `validateBlocksValue` for blocks fields, the existence of
  *   every reference, and the alt-text rule for images.
  * - Sets `published_version_id`, `published_at`, `status = 'published'`. Requests a deploy when the collection
  *   has `publicApi`. Hook `onEntryPublish`. Collections without drafts: VALIDATION (they are always live).
@@ -997,13 +998,11 @@ function publicDefaultSort(model: Model): string {
 /** Media and page links referenced by published data, resolved like `getPublicPage`; `publicApi.fields` applied. */
 async function toPublicEntries(ctx: ServiceContext, model: Model, rows: PublishedRow[], locale?: string): Promise<PublicEntry[]> {
   const allowed = model.config.publicApi && model.config.publicApi.fields ? new Set<string>(model.config.publicApi.fields) : null
-  const blocksFields = model.fields.filter(field => field.kind === 'blocks').map(field => field.name)
   const visible = rows.map((row) => {
     const data = allowed ? Object.fromEntries(Object.entries(row.data).filter(([key]) => allowed.has(key))) : { ...row.data }
-    // The site reads the block view (decision 0058: its renderers render blocks as before). Blocks of plugins that are
-    // off stay in the entry but never reach the site (decision 0011).
-    for (const name of blocksFields) data[name] = withoutUnavailableBlocks(blockView(data[name]))
-    return data
+    // The site reads the block view of every blocks field, nested ones too (decision 0058: its renderers render blocks
+    // as before). Blocks of plugins that are off stay in the entry but never reach the site (decision 0011).
+    return publicBlockViews(model.fields, data)
   })
 
   const refs = visible.map((data) => {

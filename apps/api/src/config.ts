@@ -139,6 +139,11 @@ export function readDatabaseUrl(env: NodeJS.ProcessEnv = process.env): string | 
   return parsed.success ? parsed.data : null
 }
 
+/** The migrations folder (`MIGRATIONS_DIR`, resolved), for the console commands that don't load the whole config. */
+export function readMigrationsDir(env: NodeJS.ProcessEnv = process.env): string {
+  return resolve(Env.shape.MIGRATIONS_DIR.parse(env.MIGRATIONS_DIR))
+}
+
 /** Parses the environment; prints every problem and exits on invalid configuration. */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const parsed = Env.safeParse(env)

@@ -11,7 +11,7 @@ Applied in order by `pnpm db:migrate` (or at start with `MIGRATE_ON_START=true`)
 | `0003_errors_plugin_refusals` | Adds `plugin_refusals`, the permission refusals of a plugin acting as itself per plugin and hour | A plugin that keeps being refused raises an alert naming it (decision 0055, platform plan step 3) |
 | `0004_forms_plugin_connections` | Adds `form_plugin_connections` (the plugins connected to a form) and `form_submission_deliveries` (what each was sent of a submission) | Plugins receive the submissions of the forms an admin connects to them (decision 0055, platform plan step 3) |
 | `0005_errors_error_log_reported` | Adds `error_log.reported` (`server` or `browser`), set to `browser` for the site errors stored so far | A browser's text is never quoted in an alert or an email, and a browser's report never lands in a group SHADE's own code made: site errors and plugins' admin parts (decisions 0054, 0056, platform plan step 4) |
-| `0006_pages_content_node_trees` | Converts every stored block tree (`pages.content`, `pages_versions.content`: working copies and every version reviews, releases, schedules and AI changes point at) to a node tree of component nodes, the column defaults with it; reads each one back and stops, changing nothing, when one doesn't read back as it was | The blocks field stores node trees (decision 0058, platform plan step 6) |
+| `0006_pages_content_node_trees` | Converts every stored block tree (`pages.content`, `pages_versions.content`: working copies and every version reviews, releases, schedules and AI changes point at) to a node tree of component nodes, the column defaults with it; reads each one back and stops, changing nothing, when one doesn't read back as it was or is neither a block tree nor a node tree. Pages stay readable while it runs (saves of the pages it converts wait); about 30 s per 10,000 versions of a page with every standard block. Rollback script: `rollbacks/0006_pages_content_node_trees.sql` | The blocks field stores node trees (decision 0058, platform plan step 6) |
 
 ## Adding one
 - Change a table (`*.sql.ts`), then `pnpm --filter @shadecms/shade db:generate --name <part>_<what_changes>`, so the
@@ -21,5 +21,21 @@ Applied in order by `pnpm db:migrate` (or at start with `MIGRATE_ON_START=true`)
 - A migration that changes stored data gets a test that runs it on rows as they were (see `roles.test.ts`,
   `links.test.ts`, `schedules.test.ts`, `settings.test.ts`).
 - List it in the table above.
+- One that converts stored data in place (not only adding tables and columns) gets a rollback script,
+  `rollbacks/<tag>.sql`, tested with it (decision 0058, amending 0017): it turns the data back without loss, or
+  stops. Keep the tables readable while it runs: change rows first, and put statements that lock a table (`ALTER
+  TABLE`) last.
 - Never edit or reorder one that has been released: drizzle applies files by the journal's timestamp
   (`meta/_journal.json`, `when`). Names may change (the journal's `tag`); an applied migration is not run again.
+
+## Rolling back
+A release that only adds tables and columns needs nothing: the previous image runs on the new database (decision 0017).
+One whose migration converts stored data (the table above names its rollback script) is rolled back with the **new**
+image, before the previous image starts:
+
+1. Stop the new image's containers (both roles), so nothing writes the converted form.
+2. Run its rollback, in a container of the new image with the same environment:
+   `node console/roll-back.mjs <tag>` (in development: `pnpm db:rollback <tag>`). It runs the script and removes the
+   migration from drizzle's history in one transaction; it refuses a migration that isn't the last applied (roll
+   back the later ones first) and anything it would lose, changing nothing.
+3. Start the previous image. Its next update applies the migration again.

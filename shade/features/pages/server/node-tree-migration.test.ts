@@ -1,9 +1,11 @@
 import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { eq, inArray, sql } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { blockView, isNodeTree, toBlockTree, toNodeTree, validateBlocksValue, type BlockNode } from '../../../blocks'
 import { englishText, everyBlock, hero, IMAGE, LINKED_PAGE, PDF, pluginBlock, withPluginBlock } from '../../../blocks/fixtures/stored-blocks'
 import * as tables from '../../../exports/tables'
+import { rollBackMigration, runMigrations } from '../../../platform/db/migrate'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../platform/db/testing'
 import type { ServiceContext } from '../../../platform/context'
 import { noopHooks } from '../../../platform/hooks'
@@ -26,15 +28,31 @@ import { createPage, publishPage, saveDraft } from './pages'
  * one transaction.
  */
 
-const MIGRATION = readFileSync(new URL('../../../platform/db/migrations/0006_pages_content_node_trees.sql', import.meta.url), 'utf8')
+const FOLDER = fileURLToPath(new URL('../../../platform/db/migrations', import.meta.url))
+const TAG = '0006_pages_content_node_trees'
+const MIGRATION = readFileSync(`${FOLDER}/${TAG}.sql`, 'utf8')
+const statementsOf = (text: string) => text.split('--> statement-breakpoint').map(statement => statement.trim()).filter(Boolean)
 
 type Db = TestDatabase['db']
 
 async function migrate(db: Db, text = MIGRATION): Promise<void> {
-  const statements = text.split('--> statement-breakpoint').map(statement => statement.trim()).filter(Boolean)
   await db.transaction(async (tx) => {
-    for (const statement of statements) await tx.execute(sql.raw(statement))
+    for (const statement of statementsOf(text)) await tx.execute(sql.raw(statement))
   })
+}
+
+/** The columns' defaults, as Postgres keeps them. */
+async function contentDefaults(db: Db): Promise<string[]> {
+  const rows = await db.execute<{ fallback: string }>(sql`SELECT column_default AS fallback FROM information_schema.columns WHERE table_name IN ('pages', 'pages_versions') AND column_name = 'content' ORDER BY table_name`)
+  return rows.map(row => row.fallback)
+}
+
+/** Whether drizzle's history holds migration 0006. */
+async function applied(db: Db): Promise<boolean> {
+  const { entries } = JSON.parse(readFileSync(`${FOLDER}/meta/_journal.json`, 'utf8')) as { entries: { tag: string, when: number }[] }
+  const when = entries.find(entry => entry.tag === TAG)!.when
+  const rows = await db.execute(sql`SELECT 1 FROM "drizzle"."__drizzle_migrations" WHERE "created_at" = ${when}`)
+  return rows.length > 0
 }
 
 /** Every stored `content` of pages and their versions, by table and id. */
@@ -138,6 +156,9 @@ describe.skipIf(!TEST_DATABASE_URL)('migration 0006: block trees become node tre
 
   it('converts every stored block tree, losslessly: the 17 blocks, nesting, data blocks, a plugin\'s block, every version and language', async () => {
     const { page, full, aiVersion, other } = await instanceBeforeMigration()
+    // An older version holding a prop named `__proto__` (JSON can hold one; it stays the content's own key).
+    const [oldest] = await test.db.select({ id: tables.pagesVersions.id }).from(tables.pagesVersions).where(eq(tables.pagesVersions.parentId, other.id)).limit(1)
+    await test.db.execute(sql`UPDATE "pages_versions" SET "content" = ${'[{"id":"proto-1","type":"hero","props":{"__proto__":{"polluted":true},"headline":"Hi"}}]'}::jsonb WHERE "id" = ${oldest!.id}`)
     const before = await storedContent(test.db)
     const locales = await storedLocales(test.db)
     expect(Object.values(before).every(Array.isArray)).toBe(true)
@@ -157,6 +178,10 @@ describe.skipIf(!TEST_DATABASE_URL)('migration 0006: block trees become node tre
       expect(toBlockTree(after[row] as never), row).toEqual(old)
     }
     expect((after[`pages ${other.id}`] as { nodes: { slots: { children: { component: string }[] } }[] }).nodes[0]!.slots.children[0]!.component).toBe(pluginBlock.type)
+    const proto = (after[`pages_versions ${oldest!.id}`] as { nodes: { props: Record<string, unknown> }[] }).nodes[0]!.props
+    expect(Object.hasOwn(proto, '__proto__')).toBe(true)
+    expect(proto['__proto__']).toEqual({ kind: 'literal', value: { polluted: true } })
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined()
     // The other languages' text is by block id, and stays as it was.
     expect(await storedLocales(test.db)).toEqual(locales)
     expect(locales.length).toBeGreaterThan(0)
@@ -241,5 +266,94 @@ describe.skipIf(!TEST_DATABASE_URL)('migration 0006: block trees become node tre
       code: 'VALIDATION',
       issues: [{ path: 'data.content.1.html', message: 'An embed cannot contain event handler attributes (on…)' }]
     })
+  })
+
+  it('stops, changing nothing, on a stored value that is neither a block tree nor a node tree', async () => {
+    await instanceBeforeMigration()
+    const [first] = await test.db.select({ id: tables.pagesVersions.id }).from(tables.pagesVersions).limit(1)
+    for (const value of ['null', '{"foo":1}', '"x"', '{"version":2}']) {
+      await test.db.execute(sql`UPDATE "pages_versions" SET "content" = ${value}::jsonb WHERE "id" = ${first!.id}`)
+      const before = await storedContent(test.db)
+      expect(await failureOf(migrate(test.db)), value).toContain(`Migration 0006: pages_versions ${first!.id} is not a block tree`)
+      expect(await storedContent(test.db), value).toEqual(before)
+    }
+  })
+
+  it('keeps pages readable while it converts, and keeps no copy of the content', async () => {
+    await instanceBeforeMigration()
+    const statements = statementsOf(MIGRATION)
+    // The statements that lock the tables against reads (or copy them) come last, just before the commit.
+    const locking = statements.flatMap((statement, index) => /^\s*(ALTER|LOCK|CREATE TABLE|DROP TABLE|TRUNCATE)\b/im.test(statement.replace(/^--.*$/gm, '')) ? [index] : [])
+    expect(locking).toEqual([statements.length - 2, statements.length - 1])
+    const countTables = (db: Db | Parameters<Parameters<Db['transaction']>[0]>[0]) => db.execute<{ count: number }>(sql`SELECT count(*)::int AS count FROM pg_class WHERE relkind = 'r'`)
+    const tablesBefore = await countTables(test.db)
+
+    await test.db.transaction(async (tx) => {
+      for (const statement of statements.slice(0, -2)) await tx.execute(sql.raw(statement))
+      // Every row is converted, uncommitted: another connection still reads every page, without waiting.
+      const pages = await test.db.transaction(async (other) => {
+        await other.execute(sql`SET LOCAL lock_timeout = '1s'`)
+        await other.execute(sql`SET LOCAL statement_timeout = '2s'`)
+        return other.select({ content: tables.pages.content }).from(tables.pages)
+      })
+      expect(pages.length).toBeGreaterThan(0)
+      expect(pages.every(row => Array.isArray(row.content))).toBe(true)
+      // No table holds a copy of the old values (storage would double until the commit).
+      expect(await countTables(tx)).toEqual(tablesBefore)
+      for (const statement of statements.slice(-2)) await tx.execute(sql.raw(statement))
+    })
+    expect(Object.values(await storedContent(test.db)).every(isNodeTree)).toBe(true)
+  })
+
+  it('rolls back without loss: every row gets its block tree back, the previous image\'s writes stay, and the next update applies it again', async () => {
+    const { other } = await instanceBeforeMigration()
+    const before = await storedContent(test.db)
+    await migrate(test.db)
+    expect(await applied(test.db)).toBe(true)
+    const migrated = await storedContent(test.db)
+
+    // An instance of the previous image, still running during the switch, saved a page as a block tree.
+    await test.db.update(tables.pages).set({ content: [hero] as never }).where(eq(tables.pages.id, other.id))
+
+    await rollBackMigration(test.db, FOLDER, TAG)
+    expect(await storedContent(test.db)).toEqual({ ...before, [`pages ${other.id}`]: [hero] })
+    expect(await contentDefaults(test.db)).toEqual([`'[]'::jsonb`, `'[]'::jsonb`])
+    expect(await applied(test.db)).toBe(false)
+    expect(await test.db.execute(sql`SELECT proname FROM pg_proc WHERE proname LIKE 'shade_0006%'`)).toEqual([])
+
+    // The next update applies 0006 again, through drizzle, as the API does on start.
+    await runMigrations(test.db, FOLDER)
+    expect(await applied(test.db)).toBe(true)
+    expect(await storedContent(test.db)).toEqual({ ...migrated, [`pages ${other.id}`]: toNodeTree([hero]) })
+    expect(await contentDefaults(test.db)).toEqual([`'{"nodes": [], "version": 2}'::jsonb`, `'{"nodes": [], "version": 2}'::jsonb`])
+  })
+
+  it('refuses to roll back what it would lose, or out of order, changing nothing', async () => {
+    const page = await createPage(admin(), { title: 'Home', slug: '', content: [hero] })
+    const node = toNodeTree([hero]).nodes[0] as unknown as Record<string, unknown>
+    const refused: [unknown, RegExp][] = [
+      [{ version: 2, nodes: [{ id: 'e', type: 'embed', html: '<p>Hi</p>' }] }, /node e has html/],
+      [{ version: 2, nodes: [{ ...node, props: { headline: { kind: 'binding', expression: { type: 'literal', value: 'x' } } } }] }, /has a property that is not a literal value/],
+      [{ version: 2, nodes: [{ ...node, slots: { aside: [] } }] }, /is not a block/],
+      [{ version: 2, nodes: [{ ...node, classes: ['x'] }] }, /has classes/],
+      [{ version: 3, nodes: [] }, /is not a node tree of version 2/],
+      [{ foo: 1 }, /is not a node tree of version 2/]
+    ]
+    for (const [content, message] of refused) {
+      await test.db.update(tables.pages).set({ content: content as never }).where(eq(tables.pages.id, page.id))
+      const stored = await storedContent(test.db)
+      expect(await failureOf(rollBackMigration(test.db, FOLDER, TAG))).toMatch(message)
+      expect(await storedContent(test.db)).toEqual(stored)
+      expect(await applied(test.db)).toBe(true)
+    }
+    await test.db.update(tables.pages).set({ content: toNodeTree([hero]) as never }).where(eq(tables.pages.id, page.id))
+
+    await expect(rollBackMigration(test.db, FOLDER, '0005_errors_error_log_reported')).rejects.toThrow(/has no rollback script/)
+    // A later migration is applied: that one is rolled back first.
+    await test.db.execute(sql`INSERT INTO "drizzle"."__drizzle_migrations" ("hash", "created_at") VALUES ('later', 9999999999999)`)
+    await expect(rollBackMigration(test.db, FOLDER, TAG)).rejects.toThrow(/is not the last applied/)
+    await test.db.execute(sql`DELETE FROM "drizzle"."__drizzle_migrations" WHERE "hash" = 'later'`)
+    await rollBackMigration(test.db, FOLDER, TAG)
+    await expect(rollBackMigration(test.db, FOLDER, TAG)).rejects.toThrow(/is not applied/)
   })
 })

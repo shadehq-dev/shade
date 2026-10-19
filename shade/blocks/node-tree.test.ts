@@ -150,7 +150,7 @@ describe('validateBlocksValue: the gate before a blocks field is stored', () => 
     expect(stored).toMatchObject({ variant: 'accordion', props: { headline: 'Vragen', items: [{ question: 'Nieuw?', id: expect.stringMatching(/^[\w-]+$/), answer: { type: 'doc', content: [] } }] } })
   })
 
-  it('refuses what is not a block: elements (a script), text, embeds, islands, until website editing comes', () => {
+  it('refuses what is not a block: elements (a script), text, embeds, islands, loops, until website editing comes', () => {
     const page = (...nodes: unknown[]) => ({ version: SCHEMA_VERSION, nodes })
     // A script is no element the tree allows at all; a paragraph is, but the blocks field holds blocks only.
     const notABlock = { path: '0', message: expect.stringMatching(/^A element node cannot stand in a blocks field yet/) }
@@ -159,6 +159,9 @@ describe('validateBlocksValue: the gate before a blocks field is stored', () => 
     expect(issuesOf(page({ id: 'raw', type: 'embed', html: '<b>hi</b>' }))).toEqual(expect.arrayContaining([expect.objectContaining({ path: '0', message: 'Raw HTML embeds need the permission to embed' })]))
     expect(issuesOf(page({ id: 'raw', type: 'embed', html: '<img src=x onerror=alert(1)>' }))).not.toEqual([])
     expect(issuesOf(page({ id: 'i', type: 'island', render: 'client', children: [] }))).not.toEqual([])
+    // A loop over a data source, even a valid one: the source check (eachSourceIssues) waits for step 7.
+    const loop = { id: 'loop', type: 'each', source: { kind: 'literal', value: { source: 'collection:posts' } }, item: 'post', key: { type: 'path', root: 'post', keys: ['id'] }, children: [] }
+    expect(issuesOf(page(loop))).toEqual(expect.arrayContaining([{ path: '0', message: expect.stringMatching(/^A each node cannot stand in a blocks field yet/) }]))
   })
 
   it('refuses bindings, other slots, classes and locks on a block', () => {

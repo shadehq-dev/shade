@@ -251,8 +251,8 @@ async function asPageInput<T>(write: Promise<T>): Promise<T> {
 /**
  * Creates a page with an initial version.
  * - Permission: `collections.pages.create`. Validated with `CreatePageInput`; content goes through
- *   `validateBlockTree` (by the collection service). CONFLICT when the slug is taken; VALIDATION for a path the site
- *   uses itself (the page rules above).
+ *   `validateBlocksValue` (by the collection service; stored as a node tree, decision 0058). CONFLICT when the slug is
+ *   taken; VALIDATION for a path the site uses itself (the page rules above).
  * - SEO = defaults merged with `input.seo`. Status `draft`. Note "Created". Audited by the collection service.
  */
 export async function createPage(ctx: ServiceContext, input: z.input<typeof CreatePageInput>): Promise<PageWithDraft> {
@@ -296,7 +296,7 @@ export async function updatePageMeta(ctx: ServiceContext, id: string, input: z.i
 /**
  * Saves the editor's content as a new version.
  * - Permission: `collections.pages.update`. Validated with `SaveDraftInput`; the collection service runs
- *   `validateBlockTree`.
+ *   `validateBlocksValue`.
  * - CONFLICT "This page was changed by someone else…" when `latest_version_id` ≠ `input.baseVersionId`.
  * - Unchanged content → the latest version is returned without inserting (autosave must not flood history).
  * - Never touches the published version: the live site is unaffected. Audited by the collection service

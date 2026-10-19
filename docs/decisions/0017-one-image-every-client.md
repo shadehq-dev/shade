@@ -1,8 +1,11 @@
 # 0017 — One image for every client, updated from a registry
 
-**Status: Accepted, amended by [0043](0043-headless-core-hosted.md), [0044](0044-installed-plugins.md)**
+**Status: Accepted, amended by [0043](0043-headless-core-hosted.md), [0044](0044-installed-plugins.md), [0058](0058-core-keeps-the-node-tree.md)**
 
 **Amended by** [0043](0043-headless-core-hosted.md) (point 5: a private registry, run by RG Digital) and [0044](0044-installed-plugins.md) (clients get plugins, installed per instance and updated on their own; "clients never get code of their own" no longer holds). [0046](0046-release-infrastructure.md) (proposed) moves the registries and the build to RG Digital's own server.
+[0058](0058-core-keeps-the-node-tree.md) (proposed; "Database changes across every client": a release whose migration
+converts stored data in place ships a tested rollback script, and rolling back runs it with the new image before the
+previous one starts; the previous image does not run on the converted database by itself).
 
 **Since then** (18 October 2026): `apps/site/runner/runner.mjs` and the site image → the shade-site repository ([0047](0047-site-as-a-frontend.md)).
 

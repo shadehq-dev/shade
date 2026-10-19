@@ -44,7 +44,8 @@ ENV NODE_ENV=production \
     STORAGE_LOCAL_ROOT=/app/data/uploads \
     NODE_OPTIONS=--max-old-space-size=192
 
-# server.mjs, console/ (create-admin), admin/ (the admin screens), node_modules/ (sharp, workerd).
+# server.mjs, console/ (create-admin, roll-back), admin/ (the admin screens), node_modules/ (sharp, workerd). The
+# migrations come with their rollback scripts (migrations/rollbacks, `node console/roll-back.mjs <tag>`).
 COPY --from=build /out/app ./
 COPY --from=build /repo/shade/platform/db/migrations ./migrations
 
