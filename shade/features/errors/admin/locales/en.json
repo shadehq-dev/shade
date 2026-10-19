@@ -45,10 +45,15 @@
       "source": "Source",
       "plugin": "Plugin",
       "scope": "Where",
+      "reported": "Reported by",
       "request": "Request",
       "requestId": "Request id",
       "version": "SHADE version",
       "stack": "Stack"
+    },
+    "reported": {
+      "server": "SHADE itself",
+      "browser": "A browser: its message is the browser’s own text, or anyone’s"
     },
     "alerts": {
       "title": "Security alerts",

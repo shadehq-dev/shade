@@ -45,10 +45,15 @@
       "source": "Bron",
       "plugin": "Plugin",
       "scope": "Waar",
+      "reported": "Gemeld door",
       "request": "Verzoek",
       "requestId": "Verzoek-id",
       "version": "SHADE-versie",
       "stack": "Stack"
+    },
+    "reported": {
+      "server": "SHADE zelf",
+      "browser": "Een browser: de melding is de eigen tekst van de browser, of van wie dan ook"
     },
     "alerts": {
       "title": "Beveiligingsmeldingen",

@@ -2,7 +2,7 @@ import { desc, eq, sql } from 'drizzle-orm'
 import type { ServiceContext } from '../../../platform/context'
 import type { DbOrTx } from '../../../platform/db'
 import { forbidden, fromZodError, isShadeError, notFound, validation, type ShadeError } from '../../../platform/errors'
-import { assertCan, assertSignedIn } from '../../../platform/permissions'
+import { assertCan, assertSignedIn, can } from '../../../platform/permissions'
 import { abilitiesBeyond, describeAbilities, hasAbilities, normalizeAbilities, pluginAbilities, PluginAbilities } from '../../../platform/plugins/abilities'
 import { satisfiesVersion } from '../../../platform/plugins/compat'
 import type { ShadePlugin } from '../../../platform/plugins/define'
@@ -10,6 +10,7 @@ import { installedPlugins, isUploadedPlugin } from '../../../platform/plugins/lo
 import { SHADE_VERSION } from '../../../platform/version'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server'
 import { ADMIN_STYLE_PATH, adminModulePath, type PluginPackageAdmin, type PluginPackageSite } from '../shared/admin-host'
+import { adminPartsView, adminPlacesBeyond, adminPlacesOf, PluginAdminPlaces, sidebarEntriesOf } from '../shared/admin-parts'
 import { PluginPackageFile, SHARED_MODULES, type InstalledPluginPackage, type PluginPackageLeftOut, type PluginPackageLeftOutReason } from '../shared/packages'
 import { refreshPluginSwitch } from './plugins'
 import { signatureOf, type TrustedPluginKey } from './signatures'
@@ -40,6 +41,13 @@ export interface PluginPackageSummary {
   newAbilities: PluginAbilities
   /** True when it can do something the installed version could not, or nothing is installed: the consent is asked again. */
   asksForMore: boolean
+  /**
+   * Where it shows in the admin besides its pages (decision 0056), for information: no new data access, so nothing
+   * is asked again for them.
+   */
+  adminPlaces: PluginAdminPlaces
+  /** Those the installed version did not show in; all of them for a new install. */
+  newAdminPlaces: PluginAdminPlaces
 }
 
 /** The signed-in user who did it; null for the system (the CLI, start-up), which is no row of `users`. */
@@ -109,6 +117,12 @@ function checkedPackage(file: unknown, trusted: readonly TrustedPluginKey[]): { 
 /** An error in words, for the log and the Plugins screen: its issues when it has them ("Invalid input" says nothing). */
 const detailOf = (error: ShadeError) => error.issues?.length ? error.issues.map(issue => issue.message).join('; ') : error.message
 
+/** Where a package lists it shows in the admin (decision 0056); a package made before the list shows in none. */
+const adminPlacesOfPackage = (pkg: { adminPlaces?: unknown }): PluginAdminPlaces => {
+  const parsed = PluginAdminPlaces.safeParse(pkg.adminPlaces ?? {})
+  return parsed.success ? adminPlacesBeyond(parsed.data, {}) : {}
+}
+
 /** What a package lists it can do; a package made before `abilities` existed lists nothing. */
 const abilitiesOf = (pkg: { abilities?: unknown }): PluginAbilities => {
   const parsed = PluginAbilities.safeParse(pkg.abilities ?? {})
@@ -124,6 +138,7 @@ async function summaryOf(db: DbOrTx, pkg: PluginPackageFile, signedBy: string): 
   const abilities = abilitiesOf(pkg)
   // Only an installed package was consented to; a development folder never was.
   const newAbilities = abilitiesBeyond(abilities, installed ? abilitiesOf(installed.package) : {})
+  const adminPlaces = adminPlacesOfPackage(pkg)
   return {
     name: pkg.name,
     version: pkg.version,
@@ -134,7 +149,9 @@ async function summaryOf(db: DbOrTx, pkg: PluginPackageFile, signedBy: string): 
     previousVersion: installed?.version ?? null,
     abilities,
     newAbilities,
-    asksForMore: !installed || hasAbilities(newAbilities)
+    asksForMore: !installed || hasAbilities(newAbilities),
+    adminPlaces,
+    newAdminPlaces: adminPlacesBeyond(adminPlaces, installed ? adminPlacesOfPackage(installed.package) : {})
   }
 }
 
@@ -265,6 +282,15 @@ export function unlistedAbilities(plugin: ShadePlugin, pkg: PluginPackageFile): 
   return abilitiesBeyond(pluginAbilities(plugin), abilitiesOf(pkg))
 }
 
+/**
+ * Where a loaded package's manifest shows in the admin that its signed list leaves out (decision 0056; nothing when
+ * the list covers it). The API refuses to load a package for which this is not empty, as for its abilities: what the
+ * consent screen showed is what runs.
+ */
+export function unlistedAdminPlaces(plugin: ShadePlugin, pkg: PluginPackageFile): PluginAdminPlaces {
+  return adminPlacesBeyond(adminPlacesOf(plugin.admin), adminPlacesOfPackage(pkg))
+}
+
 /** A package this process loaded at start, with its manifest. */
 export interface LoadedPluginPackage {
   plugin: ShadePlugin
@@ -298,16 +324,21 @@ function textsOf(plugin: ShadePlugin, pkg: PluginPackageFile, kind?: 'labels' | 
 
 /**
  * What the admin needs of the loaded packages to show their screens (roadmap 15.3): their pages (the compiled
- * modules' URLs), sidebar entries, permissions, texts and stylesheet. Every signed-in user: the sidebar is built from
- * it; what they may open is decided by the actions, as for every screen. UNAUTHORIZED without a session.
+ * modules' URLs), sidebar entries and group, dashboard widgets and entry panels (decision 0056), permissions, texts
+ * and stylesheet. Every signed-in user: the sidebar, the dashboard and the entry editor are built from it; what they
+ * show is decided by the actions, as for every screen, and what a part reads or changes by the API, with the editor's
+ * own rights. Settings sections are plugin configuration: only admins (`plugins.manage`) get them. UNAUTHORIZED
+ * without a session.
  */
 export function pluginPackagesAdmin(ctx: ServiceContext, loaded: readonly LoadedPluginPackage[]): PluginPackageAdmin[] {
   assertSignedIn(ctx.actor)
+  const admin = can(ctx.actor, 'plugins.manage')
   return loaded.filter(({ plugin }) => plugin.admin || plugin.permissions || plugin.collections?.length).map(({ plugin, pkg }) => ({
+    ...adminPartsView(plugin.admin, file => fileUrl(pkg, adminModulePath(file)), admin),
     name: pkg.name,
     version: pkg.version,
     pages: (plugin.admin?.pages ?? []).map(page => ({ path: page.path, name: page.name ?? `${plugin.name}${page.path.replaceAll('/', '-')}`, module: fileUrl(pkg, adminModulePath(page.file)) })),
-    sidebar: (plugin.admin?.sidebar ?? []).map(entry => ({
+    sidebar: sidebarEntriesOf(plugin.admin).map(entry => ({
       label: entry.label,
       icon: entry.icon,
       to: entry.to,

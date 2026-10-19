@@ -1,4 +1,4 @@
-import { and, count, countDistinct, desc, eq, gt, gte, inArray, like, lte, ne, or, sql, type SQL } from 'drizzle-orm'
+import { and, count, countDistinct, desc, eq, gt, gte, inArray, like, lte, not, or, sql, type SQL } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { ServiceContext } from '../../../platform/context'
 import type { Database, DbOrTx } from '../../../platform/db'
@@ -141,17 +141,22 @@ const RULES: Record<AlertRule, AlertCheck> = {
       actorIds: []
     }
   },
-  // A site's errors come from visitors' browsers: whatever a browser sends is never quoted, only counted. A
-  // server-side error is quoted, scrubbed and cut short.
+  // What a browser wrote (a site's visitors; a plugin's admin part in an editor's browser, decision 0056) is the
+  // browser's text, or an attacker's: never quoted, only counted. A server-side error is quoted, scrubbed and cut short.
   'new-error': async (db, since, now) => {
     const filter = and(gt(errorLog.firstSeenAt, since), lte(errorLog.firstSeenAt, now))
-    const [total] = await db.select({ value: count(), site: sql<number>`count(*) filter (where ${errorLog.source} = 'site')`.mapWith(Number) })
-      .from(errorLog).where(filter)
+    const browser = or(eq(errorLog.reported, 'browser'), eq(errorLog.source, 'site'))!
+    const [total] = await db.select({
+      value: count(),
+      site: sql<number>`count(*) filter (where ${errorLog.source} = 'site')`.mapWith(Number),
+      parts: sql<number>`count(*) filter (where ${errorLog.source} <> 'site' and ${errorLog.reported} = 'browser')`.mapWith(Number)
+    }).from(errorLog).where(filter)
     if (!total?.value) return null
     const rows = await db.select({ source: errorLog.source, name: errorLog.name, message: errorLog.message }).from(errorLog)
-      .where(and(filter, ne(errorLog.source, 'site')))
+      .where(and(filter, not(browser)))
       .orderBy(desc(errorLog.firstSeenAt)).limit(MAX_ITEMS)
     const items = rows.map(row => line(`${row.source}: ${row.name}: ${quote(row.message)}`))
+    if (total.parts) items.unshift(`plugins' admin parts: ${total.parts} new ${total.parts === 1 ? 'error' : 'errors'} reported from editors' browsers, see Errors in the admin`)
     if (total.site) items.unshift(`site: ${total.site} new browser ${total.site === 1 ? 'error' : 'errors'}, see Errors in the admin`)
     return { count: total.value, items: items.slice(0, MAX_ITEMS), actorIds: [] }
   }

@@ -1,8 +1,11 @@
+import { CORE_ACTIONS } from '../../../platform/actions'
+import type { ShadePlugin } from '../../../platform/plugins/define'
+import { repeatProblems } from '../../../platform/plugins/names'
 import { registerPluginSlot } from '../../../platform/plugins/slots'
-import type { FieldDescriptor } from '../../entries/shared'
+import { builtinCollections, type FieldDescriptor } from '../../entries/shared'
+import { adminPathProblem, PluginAdminPart, sidebarEntriesOf, type PluginAdmin } from '../shared/admin-parts'
 
 declare module '../../../platform/plugins/define' {
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
   interface ShadePlugin<N extends string = string> {
     /**
      * Settings edited on the Plugins page with the standard field components (decision 0011). A plugin whose
@@ -17,6 +20,14 @@ declare module '../../../platform/plugins/define' {
        */
       secrets?: readonly string[]
     }
+    /**
+     * Where the plugin appears in the admin (decision 0056; `shared/admin-parts.ts`): its pages, sidebar entries (in
+     * "Extensions", or in a group of its own), cards on the dashboard, panels beside the entry editor and sections of
+     * the Settings screen. Each a .vue file compiled like its pages. Widgets and panels show to editors who may
+     * perform their `requires`, settings sections to admins only; nothing shows while the plugin is off. Not for
+     * uploaded plugins, which describe their admin pages with fields instead (decision 0040).
+     */
+    admin?: PluginAdmin<N>
   }
 }
 
@@ -40,4 +51,75 @@ registerPluginSlot({
   },
   // Uploaded plugins have settings too; stored like any plugin's.
   uploaded: () => {}
+})
+
+const COLLECTION_VERBS = new Set(['read', 'create', 'update', 'publish', 'delete'])
+const CORE = new Set<string>(CORE_ACTIONS)
+
+/**
+ * What is wrong with an action the plugin's admin part names (`requires`): it must be one of the plugin's own
+ * actions (declared in `permissions.actions`), a core action, or an action of core's collections or the plugin's own.
+ * Another plugin's action, or one SHADE doesn't know, is refused: the part would never show, or show to the wrong
+ * editors.
+ */
+function requiresProblem(plugin: ShadePlugin, where: string, action: string, collections: ReadonlySet<string>): string | null {
+  if (action.startsWith(`${plugin.name}.`)) {
+    return (plugin.permissions?.actions as readonly string[] | undefined)?.includes(action) ? null : `${where}: "${action}" is not one of the plugin's own actions (permissions.actions)`
+  }
+  if (CORE.has(action)) return null
+  const collection = /^collections\.([a-z0-9-]+)\.([a-z]+)$/.exec(action)
+  if (collection && COLLECTION_VERBS.has(collection[2]!) && collections.has(collection[1]!)) return null
+  return `${where}: "${action}" is neither one of the plugin's own actions, a core action, nor an action of core's collections or the plugin's own`
+}
+
+/*
+ * The admin's parts of a plugin (decision 0056): checked like every part of the manifest (decision 0048), all at
+ * once and before anything loads. Nothing is registered on the server: the admin reads the parts (development
+ * plugins' at build time, installed packages' from the API). Uploaded plugins may not have this part (no `uploaded`):
+ * they describe their admin pages with fields (decision 0040), and admin slots for them would need a decision of
+ * their own (platform plan, rule 3).
+ */
+registerPluginSlot({
+  key: 'admin',
+  validate: (plugin, problems) => {
+    if (plugin.admin === undefined) return
+    const parsed = PluginAdminPart.safeParse(plugin.admin)
+    if (!parsed.success) {
+      for (const issue of parsed.error.issues) problems.push(`admin${issue.path.map(part => `.${String(part)}`).join('')}: ${issue.message}`)
+      return
+    }
+    const admin = plugin.admin!
+    const { name } = plugin
+    const own = new Set((plugin.collections ?? []).map(collection => collection.slug))
+    const collections = new Set([...builtinCollections.map(collection => collection.slug as string), ...own])
+    for (const page of admin.pages ?? []) {
+      const problem = adminPathProblem(`admin page "${page.path}"`, page.path, 'page', name)
+      if (problem) problems.push(problem)
+    }
+    for (const entry of sidebarEntriesOf(admin)) {
+      for (const problem of [adminPathProblem(`sidebar entry "${entry.label}"`, entry.to, 'link', name), entry.badge ? adminPathProblem(`the badge of sidebar entry "${entry.label}"`, entry.badge, 'badge', name) : null]) {
+        if (problem) problems.push(problem)
+      }
+      const problem = requiresProblem(plugin, `sidebar entry "${entry.label}"`, entry.requires, collections)
+      if (problem) problems.push(problem)
+    }
+    for (const widget of admin.widgets ?? []) {
+      const problem = requiresProblem(plugin, `widget "${widget.id}"`, widget.requires, collections)
+      if (problem) problems.push(problem)
+    }
+    for (const panel of admin.panels ?? []) {
+      const problem = requiresProblem(plugin, `panel "${panel.id}"`, panel.requires, collections)
+      if (problem) problems.push(problem)
+      for (const slug of panel.collections) {
+        const builtin = builtinCollections.find(collection => collection.slug === slug)
+        if (!collections.has(slug)) problems.push(`panel "${panel.id}": "${slug}" is not one of core's collections or the plugin's own`)
+        // The pages are edited in the visual editor, which has no place for panels.
+        else if (builtin?.admin && 'editor' in builtin.admin && builtin.admin.editor === 'visual') problems.push(`panel "${panel.id}": "${slug}" is edited in the visual editor, which has no panels`)
+      }
+      problems.push(...repeatProblems(`collection of panel "${panel.id}"`, panel.collections))
+    }
+    problems.push(...repeatProblems('widget', (admin.widgets ?? []).map(widget => widget.id)))
+    problems.push(...repeatProblems('panel', (admin.panels ?? []).map(panel => panel.id)))
+    problems.push(...repeatProblems('settings section', (admin.settings ?? []).map(section => section.id)))
+  }
 })

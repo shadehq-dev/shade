@@ -181,13 +181,14 @@ const partsOf = (plugin: ShadePlugin) => Object.keys(plugin).filter(key => (plug
  * - Every key is a kernel part (`KERNEL_PARTS`) or the key of a registered slot (`slots.ts`): a part whose feature
  *   isn't loaded is refused, never ignored.
  * - `name` is kebab-case and not reserved (`RESERVED_NAMES`).
- * - Table names start with `<snake_name>_`; admin paths with `/plugins/<name>/`.
+ * - Table names start with `<snake_name>_`.
  * - Every action starts with `<name>.`; grants only reference the plugin's own actions, and never to the `plugin` role.
  * - `uses` (decision 0055) lists core actions, collections' actions and the plugin's own, each once, none that stays
  *   with admins (`pluginUseProblem`); whether each exists is checked once the catalog is registered.
  * - Route paths start with `/`, method + path unique; every route has a known auth mode; public routes declare a
  *   rate limit, and only visitor routes count per visitor (decision 0053).
- * - Then each slot's own checks (block types, collections, publish checks, MCP tools, settings, consent, …).
+ * - Then each slot's own checks (block types, collections, publish checks, MCP tools, settings, consent, the admin's
+ *   pages, sidebar, widgets, panels and settings sections, …).
  */
 export function validatePlugin(plugin: ShadePlugin): void {
   const { name } = plugin
@@ -204,12 +205,6 @@ export function validatePlugin(plugin: ShadePlugin): void {
   for (const table of Object.values(plugin.db?.tables ?? {})) {
     const problem = namespaceProblem(name, 'table', getTableName(table), 'snake')
     if (problem) problems.push(problem)
-  }
-  for (const page of plugin.admin?.pages ?? []) {
-    if (!page.path.startsWith(`/plugins/${name}/`)) problems.push(`admin page "${page.path}" must be under /plugins/${name}/`)
-  }
-  for (const entry of plugin.admin?.sidebar ?? []) {
-    if (!entry.to.startsWith(`/plugins/${name}/`)) problems.push(`sidebar entry "${entry.label}" must link under /plugins/${name}/`)
   }
   for (const side of ['site', 'admin'] as const) {
     const sources = plugin.contentSecurity?.[side]
@@ -307,8 +302,9 @@ function rateLimitProblems(key: string, auth: PluginRouteAuth, limit: NonNullabl
  *    retention, personal data, consent; `slots.ts`). The collections slot's `finish` registers the content model once
  *    every plugin's blocks and tables are.
  *
- * Admin pages and sidebar entries are wired at build time by the admin's Nuxt module
- * (`apps/admin/modules/shade-plugins.ts`), not here.
+ * The admin's parts (pages, sidebar, widgets, panels, settings sections; decision 0056) are checked by their slot and
+ * shown by the admin: development plugins' built in by its Nuxt module (`apps/admin/modules/shade-plugins.ts`),
+ * installed packages' read from the API at runtime.
  * Loading is all-or-nothing: every check runs before anything is registered, so a failing plugin leaves the
  * registries untouched.
  */

@@ -41,4 +41,21 @@ describe('loading installed packages (decisions 0044, 0053)', () => {
     const old = await importPluginPackages(unpackPluginPackages([pkg('1.0.2')], join(root, 'old')))
     expect(old.refused).toEqual([{ name: 'wish-list', version: '1.0.2', reason: 'abilities', detail: expect.stringContaining('visitorRoutes GET /mine; publicRoutes GET /count') }])
   })
+
+  it('refuses a package whose manifest shows in more places of the admin than its signed list says (decision 0056)', async () => {
+    const admin = 'admin: { widgets: [{ id: "to-ship", label: "To ship", file: "admin/ToShip.vue", requires: "site.read" }], panels: [{ id: "facts", label: "Facts", file: "admin/Facts.vue", requires: "site.read", collections: ["posts"] }] }, '
+    const withAdmin = (version: string, adminPlaces?: PluginPackageFile['adminPlaces']): PluginPackageFile => {
+      const base = pkg(version, { visitorRoutes: ['GET /mine'], publicRoutes: ['GET /count'] })
+      return { ...base, ...(adminPlaces ? { adminPlaces } : {}), files: { 'plugin.mjs': base.files['plugin.mjs']!.replace('server: {', `${admin}server: {`) } }
+    }
+    const listed = await importPluginPackages(unpackPluginPackages([withAdmin('2.0.0', { widgets: ['to-ship'], panels: ['posts'] })], join(root, 'places-listed')))
+    expect(listed.refused).toEqual([])
+    // The consent screen showed the widget only: the panel beside the posts was never shown, so the package does not load.
+    const hiding = await importPluginPackages(unpackPluginPackages([withAdmin('2.0.1', { widgets: ['to-ship'] })], join(root, 'places-hiding')))
+    expect(hiding.loaded).toEqual([])
+    expect(hiding.refused).toEqual([{ name: 'wish-list', version: '2.0.1', reason: 'abilities', detail: expect.stringContaining('panels: posts') }])
+    // A package built before the list existed shows in none.
+    const old = await importPluginPackages(unpackPluginPackages([withAdmin('2.0.2')], join(root, 'places-old')))
+    expect(old.refused).toEqual([{ name: 'wish-list', version: '2.0.2', reason: 'abilities', detail: expect.stringContaining('widgets: to-ship; panels: posts') }])
+  })
 })

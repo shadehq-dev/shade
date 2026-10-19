@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
 import { generatePluginKeys, signatureOf } from '../../features/plugin-manager/server/signatures'
+import { compileAdminPages } from './admin'
 import { buildPluginPackage, signPluginPackage } from './package'
 
 // Core's fixture plugin: server code, a table with its migration, an admin page with texts, a site block.
@@ -95,10 +96,67 @@ describe('packaging a plugin (decision 0044)', () => {
     expect(page).toMatch(/export\s*\{\s*\w+ as default\s*\}/)
     // Its Tailwind classes, on the admin's own variables, without Tailwind's theme or base styles.
     const css = files['admin-dist/style.css']!
-    expect(css).toContain('.text-muted{color:var(--ui-text-muted)}')
-    // Its pages' own scoped style.
-    expect(css).toMatch(/\.probe-box\[data-v-[0-9a-f]{8}\]\{border-style:dashed\}/)
+    // In the admin's utilities layer, and only inside the plugin's own markup (decision 0056): never on the admin's
+    // own screens, and inside its markup after the admin's classes, at their specificity.
+    const root = ':where([data-shade-plugin=dev-probe])'
+    expect(css).toMatch(/@layer utilities\{[^]*:where\(\[data-shade-plugin=dev-probe\]\) \.text-muted\{color:var\(--ui-text-muted\)\}/)
+    expect(css).not.toContain('utilities.plugins')
+    expect(css).not.toMatch(/[{}]\.text-muted\{/)
+    // Its pages' own scoped style, inside the plugin's markup too.
+    expect(css).toMatch(/:where\(\[data-shade-plugin=dev-probe\]\) \.probe-box\[data-v-[0-9a-f]{8}\]\{border-style:dashed\}/)
     expect(css).not.toMatch(/--color-red-500:|\*,:after,:before\{box-sizing/)
+    expect(css.split(root).length).toBeGreaterThan(2)
+  })
+
+  it('compiles dashboard widgets, entry panels and settings sections like pages, on the admin’s host (decision 0056)', async () => {
+    const slots = fileURLToPath(new URL('../../platform/plugins/fixtures/slot-probe', import.meta.url))
+    const { files, abilities } = await buildPluginPackage(slots)
+    // One module each, sharing chunks of the package's own: nothing else is imported, everything comes from the host.
+    for (const name of ['FormPage', 'EveryoneWidget', 'AdminsWidget', 'BrokenWidget', 'FactsPanel', 'BrokenPanel', 'SettingsSection', 'BrokenSettings']) {
+      const module = files[`admin-dist/admin/${name}.mjs`]!
+      expect(module, name).toMatch(/export\s*\{\s*\w+ as default\s*\}/)
+      for (const [, from] of module.matchAll(/\bfrom\s*["']([^"']+)["']/g)) expect(from, name).toMatch(/^\.\.\/chunks\//)
+      expect(module, name).not.toMatch(/\bimport\s*\(/)
+    }
+    const chunks = Object.entries(files).filter(([path]) => path.startsWith('admin-dist/chunks/')).map(([, text]) => text).join('\n')
+    expect(chunks).toContain('globalThis.__shadeAdmin.imports')
+    expect(chunks).toContain('globalThis.__shadeAdmin.resolveComponent')
+    // Its forms are the admin's own field components, found by name on the host (ADMIN_HOST_COMPONENTS).
+    expect(files['admin-dist/admin/FormPage.mjs']).toContain('"FieldForm"')
+    expect(files['admin-dist/admin/SettingsSection.mjs']).toContain('"FieldForm"')
+    // Admin parts are no ability: they act in the admin with the editor's own rights. Its session routes aren't either.
+    expect(abilities).toEqual({})
+    // Its stylesheet applies inside its own markup only, its responsive classes as in any Tailwind project (decision
+    // 0056): `hidden` and `md:block` both under its root, in the admin's utilities layer, the variant after the base.
+    const css = files['admin-dist/style.css']!
+    const root = ':where([data-shade-plugin=slot-probe])'
+    const hidden = css.indexOf(`${root} .hidden{display:none}`)
+    const wide = css.indexOf(`@media (min-width:48rem){${root} .md\\:block{display:block}`)
+    expect(hidden).toBeGreaterThan(css.indexOf('@layer utilities{'))
+    expect(wide).toBeGreaterThan(hidden)
+    // Its unscoped style for body is the plugin's markup's only.
+    expect(css).toContain(`${root} body{letter-spacing:3px}`)
+    expect(css).not.toMatch(/(^|[{}])body\{/)
+  })
+
+  it('builds Tailwind’s own keyframes, and refuses a global name of the plugin’s own without its prefix (decision 0056)', async () => {
+    const dir = join(scratch, 'spin-probe')
+    mkdirSync(join(dir, 'admin'), { recursive: true })
+    const page = (style: string) => writeFileSync(join(dir, 'admin', 'Spin.vue'), `<template><div class="animate-spin shadow-sm">x</div></template>\n<style>\n${style}\n</style>\n`)
+    // `@keyframes spin` in the plugin's <style> would redefine the admin's spinner on every screen.
+    page('@keyframes spin { to { opacity: 0 } }')
+    await expect(compileAdminPages(dir, 'spin-probe', ['admin/Spin.vue'])).rejects.toThrow(/plugin "spin-probe".*@keyframes spin.*must start with "spin-probe-"/)
+    page('@font-face { font-family: "Public Sans"; src: url(x.woff2) }')
+    await expect(compileAdminPages(dir, 'spin-probe', ['admin/Spin.vue'])).rejects.toThrow(/plugin "spin-probe".*font family "Public Sans"/)
+    // Its own name, with the prefix, builds; so do Tailwind's `animate-spin` and `shadow-sm`, whose `@keyframes spin`
+    // and `@property --tw-shadow` are the admin's own.
+    page('@keyframes spin-probe-spin { to { opacity: 0 } }\n.slow { animation: 3s spin-probe-spin }')
+    const css = (await compileAdminPages(dir, 'spin-probe', ['admin/Spin.vue']))['admin-dist/style.css']!
+    expect(css).toMatch(/@keyframes spin\{/)
+    expect(css).toMatch(/@keyframes spin-probe-spin\{/)
+    expect(css).toContain('@property --tw-shadow')
+    expect(css).toContain(':where([data-shade-plugin=spin-probe]) .animate-spin{animation:')
+    expect(css).toContain(':where([data-shade-plugin=spin-probe]) .slow{animation:3s spin-probe-spin}')
   })
 
   it('refuses a plugin that does not say which SHADE versions it works with', async () => {

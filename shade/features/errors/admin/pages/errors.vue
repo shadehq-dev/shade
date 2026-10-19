@@ -122,6 +122,8 @@ const fields = computed(() => {
     [t('errors.fields.lastSeen'), at(group.lastSeenAt)],
     [t('errors.fields.count'), String(group.count)],
     [t('errors.fields.source'), sourceLabel(group.source)],
+    // A browser's text is its own, or anyone's (decisions 0054, 0056): said so, never taken for SHADE's.
+    [t('errors.fields.reported'), t(`errors.reported.${group.reported}`)],
     ...(group.plugin ? [[t('errors.fields.plugin'), group.plugin]] : []),
     ...(group.scope ? [[t('errors.fields.scope'), group.scope]] : []),
     ...(group.path ? [[t('errors.fields.request'), `${group.method ?? ''} ${group.path}`.trim()]] : []),

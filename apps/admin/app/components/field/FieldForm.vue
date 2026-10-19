@@ -1,0 +1,43 @@
+<script setup lang="ts">
+import { fieldShown, type FieldDescriptor, type ValidationIssue } from '@shadecms/shade/schema'
+
+/**
+ * A form from a list of field descriptors, every field through FieldRenderer: what an entry is edited with
+ * (EntryForm), and one of the admin host's components for plugins' screens (ADMIN_HOST_COMPONENTS, decision 0056), so
+ * a plugin's page or settings section builds its forms from SHADE's field editors instead of copying them.
+ * Stateless: receives the values, emits new ones. The server's VALIDATION issues appear next to their fields
+ * (`issuePrefix` is stripped from their paths: `data` for an entry's); a field with `showIf` shows only while its
+ * sibling has that value. Wrap it in a `UForm` (or a `form`) for submitting.
+ */
+const props = withDefaults(defineProps<{
+  fields: readonly FieldDescriptor[]
+  modelValue: Record<string, unknown>
+  disabled?: boolean
+  issues?: readonly ValidationIssue[]
+  issuePrefix?: string
+  /** Editing another language than the default (see FieldRenderer). */
+  translating?: ReturnType<typeof useFieldTranslating>['value']
+}>(), { disabled: false, issues: () => [], issuePrefix: '', translating: null })
+
+const emit = defineEmits<{
+  'update:modelValue': [value: Record<string, unknown>]
+}>()
+
+provideFieldContext(toRef(props, 'issues'), toRef(props, 'modelValue'), props.issuePrefix, toRef(props, 'translating'))
+
+function update(name: string, value: unknown) {
+  emit('update:modelValue', { ...props.modelValue, [name]: value })
+}
+</script>
+
+<template>
+  <fieldset :disabled="disabled" class="flex flex-col gap-4">
+    <FieldRenderer
+      v-for="field in fields.filter(candidate => fieldShown(candidate, modelValue))"
+      :key="field.name"
+      :field="field"
+      :model-value="modelValue[field.name]"
+      @update:model-value="update(field.name, $event)"
+    />
+  </fieldset>
+</template>

@@ -3,6 +3,8 @@
  * `admin/` parts may use from core. Types and input schemas only; the server part re-exports all of it.
  */
 export { defineBlock } from '../blocks/define'
+// What a plugin's entry panels and settings sections get (decision 0056).
+export type { PluginPanelProps, PluginSettingsProps } from '../features/plugin-manager/shared/admin-parts'
 export { displayValue, itemContext, type BlockComponentProps, type RenderContext } from '../features/rendering/shared'
 export type { BlockNode, BlockTree } from '../blocks/types'
 export { Id, ListQuery, Timestamp, type Paginated } from '../platform/common'

@@ -12,6 +12,9 @@ import { ListQuery } from '../../../platform/common'
  */
 export type ErrorSource = 'api' | 'hook' | 'job' | 'sandbox' | 'site' | `plugin:${string}`
 
+/** Who wrote an error's sample: SHADE's own code, or a browser (decisions 0054, 0056). */
+export type ErrorReporter = 'server' | 'browser'
+
 /** One group of errors: the same error (by fingerprint), however often it happened. */
 export interface ErrorGroup {
   id: string
@@ -20,6 +23,12 @@ export interface ErrorGroup {
   plugin: string | null
   /** The hook or job it came from (`onEntryPublish`, `retention.purge`). */
   scope: string | null
+  /**
+   * Who wrote the sample: `server`, SHADE's own code; `browser`, a site's visitors (`site`) or a plugin's admin part in
+   * an editor's browser (decision 0056). A browser's name, message and stack are its text, or an attacker's: an
+   * `onErrorReported` forwarder sends them on as such, and nothing quotes them in an alert or an email (0054).
+   */
+  reported: ErrorReporter
   name: string
   /** The latest sample: its message and stack, scrubbed of addresses and query strings. */
   message: string
@@ -63,6 +72,27 @@ export const SiteErrorInput = z.object({
   path: z.string().trim().max(500).regex(/^\//, 'A path starts with /')
 })
 export type SiteErrorInput = z.infer<typeof SiteErrorInput>
+
+/** The places of the admin a plugin's screen parts fill (decision 0056), each in an error boundary of its own. */
+export const ADMIN_PART_KINDS = ['widget', 'panel', 'settings'] as const
+export type AdminPartKind = (typeof ADMIN_PART_KINDS)[number]
+
+/**
+ * What the admin reports when a plugin's dashboard widget, entry panel or settings section fails in an editor's
+ * browser (`POST /api/errors/plugin-parts`, decision 0056): which part of which plugin, the error, and the admin's
+ * path. Small, and never the screen's data, a cookie or who was signed in.
+ */
+export const PluginPartErrorInput = z.object({
+  plugin: z.string().max(100).regex(/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/),
+  part: z.enum(ADMIN_PART_KINDS),
+  id: z.string().max(60).regex(/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/),
+  name: z.string().trim().max(100).optional(),
+  message: z.string().trim().min(1).max(1000),
+  stack: z.string().max(8000).optional(),
+  /** The admin's path; its query string and hash are dropped. */
+  path: z.string().trim().max(500).regex(/^\//, 'A path starts with /')
+})
+export type PluginPartErrorInput = z.infer<typeof PluginPartErrorInput>
 
 /** The site error endpoint takes at most this many bytes. */
 export const SITE_ERROR_BODY_LIMIT = 16 * 1024

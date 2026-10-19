@@ -1,0 +1,53 @@
+<script setup lang="ts">
+import type { PluginPartItem } from '~/composables/usePluginParts'
+
+/**
+ * One plugin's dashboard widget, entry panel or settings section (decision 0056), inside an error boundary of its own:
+ * when its component fails to load, or throws while it sets up, renders, runs a hook, a watcher or an event handler,
+ * it is replaced by a short notice and the rest of the screen goes on. The error goes to the error log as
+ * `plugin:<name>` (POST /api/errors/plugin-parts), once per part and message while the admin is open, and to the
+ * console. Errors the plugin's code raises outside Vue (a timer, a promise nobody waits for) are not Vue's to catch.
+ * It loads in a Suspense of its own, so a slow part never holds up the screen, and inside the plugin's own markup
+ * (PluginScope), where its package's stylesheet applies.
+ */
+const props = defineProps<{
+  part: PluginPartItem
+  /** Passed to the part's component: an entry panel's `entry` and `collection`, a settings section's `plugin`. */
+  attrs?: Record<string, unknown>
+}>()
+
+const { t, te } = useI18n()
+const route = useRoute()
+const label = computed(() => te(props.part.label) ? t(props.part.label) : props.part.label)
+const failed = ref(false)
+const component = defineAsyncComponent({ loader: props.part.load, suspensible: true })
+
+onErrorCaptured((error) => {
+  if (!failed.value) {
+    failed.value = true
+    reportPluginPartError(props.part, error, route.path)
+  }
+  // Handled here: the screen around it does not fail.
+  return false
+})
+</script>
+
+<template>
+  <UAlert
+    v-if="failed"
+    color="error"
+    variant="subtle"
+    icon="i-lucide-triangle-alert"
+    :title="t('app.pluginPart.failed', { name: label })"
+    :description="t('app.pluginPart.failedHelp', { plugin: part.plugin })"
+    :data-testid="`plugin-part-failed-${part.plugin}-${part.id}`"
+  />
+  <Suspense v-else>
+    <PluginScope :plugin="part.plugin">
+      <component :is="component" v-bind="attrs" />
+    </PluginScope>
+    <template #fallback>
+      <USkeleton class="h-16 w-full" />
+    </template>
+  </Suspense>
+</template>

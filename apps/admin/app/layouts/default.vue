@@ -11,6 +11,10 @@ await usePluginSwitch().load().catch(() => null)
 
 useDashboard()
 
+const route = useRoute()
+/** The plugin whose page this is (`meta.plugin`, set for every plugin page), or null on the admin's own screens. */
+const pagePlugin = computed(() => typeof route.meta.plugin === 'string' ? route.meta.plugin : null)
+
 interface SidebarLink extends NavigationMenuItem {
   /** Hidden unless the signed-in user may perform this action. */
   requires?: Action
@@ -81,7 +85,7 @@ function visible(items: SidebarLink[]): NavigationMenuItem[] {
 // replaces a development plugin replaces its entries too.
 const packages = usePluginPackages().packages
 const pluginSidebar = computed<ClientPluginSidebarEntry[]>(() => {
-  const installed = (packages.value ?? []).flatMap(pkg => pkg.sidebar.map(entry => ({ plugin: pkg.name, ...entry })))
+  const installed = (packages.value ?? []).flatMap(pkg => pkg.sidebar.map(entry => ({ plugin: pkg.name, group: pkg.sidebarGroup, ...entry })))
   const builtIn = (useRuntimeConfig().public.pluginSidebar as ClientPluginSidebarEntry[]).filter(entry => !packages.value?.some(pkg => pkg.name === entry.plugin))
   return [...builtIn, ...installed]
 })
@@ -101,13 +105,15 @@ async function loadBadges() {
 onMounted(() => void loadBadges())
 // Counts follow the editor around the admin (reading messages lowers them).
 watch(() => useRoute().fullPath, () => void loadBadges())
-const moduleLinks = computed<SidebarLink[]>(() => pluginSidebar.value.map(entry => ({
+const linkOf = (entry: ClientPluginSidebarEntry): SidebarLink => ({
   label: te(entry.label) ? t(entry.label) : entry.label,
   icon: entry.icon,
   to: entry.to,
   requires: entry.requires as Action,
   ...(badges.value[entry.to] ? { badge: String(badges.value[entry.to]) } : {})
-})))
+})
+/** Entries of plugins without a group of their own, in "Extensions". */
+const moduleLinks = computed<SidebarLink[]>(() => pluginSidebar.value.filter(entry => !entry.group).map(linkOf))
 
 // Collections from the content model and modules, grouped by `admin.group` (phase 09).
 // Computed so the label of the ungrouped collections follows the admin language.
@@ -124,10 +130,20 @@ const collectionLinks = computed<SidebarLink[]>(() => useCollections().groups.ma
     }))
 })).filter(group => group.children.length > 0))
 
-/** The plugins' own screens, in a group of their own instead of among the content (frontend plan step 6). */
+/**
+ * The plugins' own screens, in a group of their own instead of among the content (frontend plan step 6): "Extensions",
+ * then a group for each plugin that names one (`admin.sidebar.group`, decision 0056), after core's groups.
+ */
 const pluginGroup = computed<SidebarLink[]>(() => {
   const children = visible(moduleLinks.value)
-  return children.length ? [{ label: t('app.nav.extensions'), icon: 'i-lucide-blocks', value: 'extensions', children }] : []
+  const extensions: SidebarLink[] = children.length ? [{ label: t('app.nav.extensions'), icon: 'i-lucide-blocks', value: 'extensions', children }] : []
+  const named = [...new Set(pluginSidebar.value.filter(entry => entry.group).map(entry => entry.plugin))].flatMap((plugin) => {
+    const entries = pluginSidebar.value.filter(entry => entry.plugin === plugin && entry.group)
+    const group = entries[0]!.group!
+    const links = visible(entries.map(linkOf))
+    return links.length ? [{ label: te(group.label) ? t(group.label) : group.label, icon: group.icon, value: `plugin:${plugin}`, children: links }] : []
+  })
+  return [...extensions, ...named]
 })
 const contentLinks = computed(() => [
   ...visible([
@@ -153,7 +169,6 @@ const adminGroup = computed<NavigationMenuItem[]>(() => adminLinks.value.length
  * The group of the current screen opens too, without that being remembered.
  */
 const storedGroups = useLocalStorage<string[] | null>('shade:sidebar-open', null)
-const route = useRoute()
 /** Groups holding the current screen, opened for it; closing one by hand takes it out. */
 const currentGroups = ref<string[]>([])
 watch([() => route.path, contentLinks, adminGroup], () => {
@@ -228,6 +243,9 @@ const groups = computed<CommandPaletteGroup[]>(() => [
 
     <UDashboardSearch :groups="groups" />
 
-    <slot />
+    <!-- A plugin's page is the plugin's own markup (decision 0056): its package's stylesheet applies there only. -->
+    <PluginScope :plugin="pagePlugin">
+      <slot />
+    </PluginScope>
   </UDashboardGroup>
 </template>

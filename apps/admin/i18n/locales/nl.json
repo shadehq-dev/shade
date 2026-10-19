@@ -169,6 +169,15 @@
         "clear": "Keuze wissen"
       },
       "lineTranslation": "Vertaling van {line}"
+    },
+    "pluginPart": {
+      "failed": "{name} kon niet worden getoond",
+      "failedHelp": "Er ging iets mis in de plugin {plugin}. De rest van dit scherm werkt; de fout staat in het foutenlogboek.",
+      "widgets": "Van je plugins"
+    },
+    "settingsTabs": {
+      "site": "Site",
+      "label": "Onderdelen van de instellingen"
     }
   }
 }

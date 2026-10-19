@@ -260,7 +260,9 @@ export function apiRoutes(app: Hono<AppEnv>, config: Config): void {
   api.post('/privacy/find', privacy.find)
     .post('/privacy/erase', privacy.erase)
 
-  // The error log and security alerts (decision 0054).
+  // The error log and security alerts (decision 0054). Plugins' admin parts that failed in an editor's browser
+  // (decision 0056): any signed-in editor, 16 KB, 30 per account in ten minutes.
+  api.post('/errors/plugin-parts', errors.reportLimit, errors.partLimit, errors.reportPart)
   api.get('/errors', errors.index)
     .put('/errors/:id/resolved', errors.resolve)
     .get('/errors/alerts', errors.alerts)

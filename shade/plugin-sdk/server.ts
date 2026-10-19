@@ -10,6 +10,7 @@ import { users } from '../features/users/server'
 import { visitors } from '../features/visitors/server/visitors.sql'
 import { asPluginItself, pluginOfContext, type ServiceContext } from '../platform/context'
 import { unauthorized } from '../platform/errors'
+import { assertCan } from '../platform/permissions'
 import type { PluginVisitor } from '../platform/plugins/define'
 // Every part of the manifest (each feature's slot declares its own, decision 0048).
 import '../exports/plugin-slots'
@@ -24,12 +25,13 @@ export {
   type PluginGuard,
   type PluginRequest,
   type PluginRoute,
-  type PluginSidebarEntry,
   type PluginUse,
   type PluginVisitor,
   type ShadePlugin
 } from '../platform/plugins/define'
 export type { PluginMcpTool } from '../features/ai/server/mcp/plugin-slot'
+// The admin's parts: pages, sidebar entries and group, dashboard widgets, entry panels, settings sections (decision 0056).
+export type { PluginAdmin, PluginAdminPage, PluginPanel, PluginSettingsSection, PluginSidebarEntry, PluginSidebarGroup, PluginWidget, PluginWidgetSize } from '../features/plugin-manager/shared/admin-parts'
 // What a plugin's `forms.onSubmission` receives (decision 0055).
 export type { PluginFormSubmission } from '../features/forms/shared/forms'
 
@@ -54,6 +56,16 @@ export function actAsPlugin<C extends ServiceContext>(ctx: C): C {
     throw new Error('actAsPlugin needs the context SHADE gave the plugin’s code, unchanged: not a copy, and not another ctx.plugin')
   }
   return asPluginItself(ctx, plugin)
+}
+/**
+ * What every route a plugin's settings section calls to change (or read) the plugin's configuration checks first
+ * (decision 0056): FORBIDDEN unless the editor may manage plugins (`plugins.manage`), UNAUTHORIZED without one. Plugin
+ * configuration is for admins only, whatever the plugin's own actions say: those can be granted to editors and to
+ * custom roles, `plugins.manage` never. Hiding the section's tab from others is a convenience; this is the check. (Or
+ * save through core's `PUT /api/plugins/catalog/<name>/settings`, which checks it itself.)
+ */
+export function assertPluginAdmin(ctx: Pick<ServiceContext, 'actor'>): void {
+  assertCan(ctx.actor, 'plugins.manage')
 }
 export { SHADE_VERSION } from '../platform/version'
 export { assertCan } from '../platform/permissions'

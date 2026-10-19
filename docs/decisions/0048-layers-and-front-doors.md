@@ -1,7 +1,9 @@
 # 0048 — Layers, front doors and the architecture test
 
-**Status: Accepted** (October 2026). Follows the architecture review of October 2026
+**Status: Accepted, amended by [0056](0056-where-plugins-appear-in-the-admin.md)** (October 2026). Follows the architecture review of October 2026
 (`docs/architecture-review-2026-10.md`); the rules hold for core (`shade/`) and every part added to it.
+
+**Amended by** [0056](0056-where-plugins-appear-in-the-admin.md) (point 4: the plugin-slot model also covers the admin's parts).
 
 ## Context
 The review measured core's imports: 871 of 1423 cross from one part to another, 393 of them into another part's

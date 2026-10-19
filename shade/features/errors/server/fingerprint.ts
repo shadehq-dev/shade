@@ -126,10 +126,12 @@ export function normaliseMessage(message: string): string {
 
 /**
  * The group an error belongs to: a hash of where it came from (source and plugin), its name, and its top frames, or
- * its normalised message when it has none.
+ * its normalised message when it has none. `group` keeps a kind of report in groups of its own (a plugin's admin part
+ * reported from a browser, `ErrorReport.group`); without it, the hash is what it always was.
  */
-export function fingerprint(input: { source: string, plugin?: string | null, name: string, message: string, stack: string | null }): string {
+export function fingerprint(input: { source: string, plugin?: string | null, name: string, message: string, stack: string | null, group?: string | null }): string {
   const frames = topFrames(input.stack)
   const shape = frames.length ? frames.join('\n') : normaliseMessage(input.message)
-  return createHash('sha256').update([input.source, input.plugin ?? '', input.name, shape].join('\n')).digest('hex').slice(0, 32)
+  const parts = [input.source, input.plugin ?? '', input.name, shape, ...(input.group ? [`group:${input.group}`] : [])]
+  return createHash('sha256').update(parts.join('\n')).digest('hex').slice(0, 32)
 }

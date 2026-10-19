@@ -115,22 +115,10 @@ export interface PluginRoute {
   handler: (ctx: ServiceContext, request: PluginRequest) => Promise<unknown>
 }
 
-export interface PluginSidebarEntry<N extends string = string> {
-  /** Translation key from the plugin's admin texts (`appointments.sidebar`); plain text also works. */
-  label: string
-  /** Iconify name, e.g. `i-lucide-inbox`. */
-  icon: string
-  /** Admin route, under `/plugins/<name>/`. */
-  to: string
-  /** Hidden unless the user can perform this action. */
-  requires: PluginAction<N> | Action
-  /** Badge endpoint (plugin route path) returning `{ count }`, e.g. unread submissions. */
-  badge?: string
-}
-
 /**
  * Manifest of an extension plugin. The kernel's parts are declared here; the parts a feature owns (settings,
- * collections, blocks, data sources, publish checks, MCP tools, payments, retention, personal data, consent) are
+ * collections, blocks, data sources, publish checks, MCP tools, payments, retention, personal data, consent, the
+ * admin's pages, sidebar, dashboard widgets, entry panels and settings sections) are
  * added by that feature's `plugin-slot.ts` (module augmentation, decision 0048), which also checks and registers
  * them. See shade-docs: content/3.developers/3.plugins.md.
  */
@@ -194,17 +182,6 @@ export interface ShadePlugin<N extends string = string> {
     routes: PluginRoute[]
   }
 
-  admin?: {
-    /** Admin pages, mounted at `path` (must start with `/plugins/<name>/`). `file` = path of a .vue page relative to the plugin's folder (`plugins/<name>/`), e.g. `src/admin/InboxPage.vue`. */
-    pages: { path: string, file: string, name?: string }[]
-    /**
-     * Folder with the plugin's admin texts, one `<language>.json` per admin language (`en.json`, `nl.json`),
-     * relative to the plugin's folder, e.g. `src/admin/locales`. Keys start with the plugin name.
-     */
-    locales?: string
-    sidebar?: PluginSidebarEntry<N>[]
-  }
-
   permissions?: {
     /** Every action the plugin checks. Must also be declared in `ActionRegistry` (declaration merging). */
     actions: readonly PluginAction<N>[]
@@ -250,7 +227,7 @@ export interface ShadePlugin<N extends string = string> {
 /** The parts of a manifest the kernel itself handles; every other key belongs to a feature's slot (`slots.ts`). */
 export const KERNEL_PARTS: readonly string[] = [
   'name', 'version', 'description', 'shade', 'requires', 'services', 'onEnable', 'onDisable', 'onUninstall', 'guards',
-  'db', 'server', 'admin', 'permissions', 'uses', 'hooks', 'sandbox', 'jobs', 'contentSecurity'
+  'db', 'server', 'permissions', 'uses', 'hooks', 'sandbox', 'jobs', 'contentSecurity'
 ]
 
 /** One finding of a plugin's `guards`. `message` is shown to the admin as is (a translation key also works). */

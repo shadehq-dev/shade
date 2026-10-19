@@ -36,6 +36,13 @@
       "when": 1792352978786,
       "tag": "0004_forms_plugin_connections",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1792371562415,
+      "tag": "0005_errors_error_log_reported",
+      "breakpoints": true
     }
   ]
 }

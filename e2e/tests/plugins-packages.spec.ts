@@ -101,6 +101,8 @@ test('a package installed with full access runs on the instance, and an update w
   await expect(abilities.getByTestId('plugin-package-ability-visitorRoutes')).toHaveCount(0)
   await expect(abilities.getByTestId('plugin-package-ability-uses')).toHaveCount(0)
   await expect(abilities.getByTestId('plugin-package-asks-more')).toHaveCount(0)
+  // Where it shows in the admin besides its pages (decision 0056): nowhere, as its signed list says.
+  await expect(consent.getByTestId('plugin-package-places')).toContainText('Only on its own pages.')
   await expect(page.getByTestId('plugin-package-confirm')).toBeDisabled()
   await page.getByTestId('plugin-package-accept').click()
   await page.getByTestId('plugin-package-confirm').click()

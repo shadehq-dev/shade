@@ -13,7 +13,8 @@ import { buildPluginPackage, signPluginPackage } from '../shade/plugin-sdk/tools
  * Plugins in the browser tests' instances (decision 0044), installed as packages as a client's instance has them:
  * - a plugin's own browser tests: its repository points its Playwright config at this harness
  *   (`pluginE2eConfig`, `pluginSiteE2eConfig` in plugin-config.ts), which sets SHADE_E2E_PLUGINS to its folder;
- * - core's fixture plugins the site tests need (test-consent).
+ * - core's fixture plugins the site tests need (test-consent), and those core's own browser tests install
+ *   (visitor-probe, lead-probe, slot-probe; e2e/server.ts).
  * Each folder is packaged with `shade-plugin build`, signed with a key made for this run (and trusted by it only),
  * and stored as installed before the API starts.
  */
@@ -59,11 +60,15 @@ export async function registerE2ePlugins(plugins: readonly E2ePlugin[]): Promise
   })
 }
 
-/** Stores the packages as installed: switched off, as after installing (a test switches it on), or `enabled`. */
-export async function installE2ePlugins(db: Database, plugins: readonly E2ePlugin[], options: { enabled?: boolean } = {}): Promise<void> {
+/**
+ * Stores the packages as installed: switched off, as after installing (a test switches it on), or `enabled` (all of
+ * them, or those it says yes to).
+ */
+export async function installE2ePlugins(db: Database, plugins: readonly E2ePlugin[], options: { enabled?: boolean | ((name: string) => boolean) } = {}): Promise<void> {
   for (const { pkg } of plugins) {
     await db.insert(tables.pluginPackages).values({ name: pkg.name, version: pkg.version, package: pkg as unknown as Record<string, unknown>, signedBy: 'shade-e2e-plugins' })
-    if (options.enabled) await db.insert(tables.plugins).values({ name: pkg.name, enabled: true, settings: {} })
+    const enabled = typeof options.enabled === 'function' ? options.enabled(pkg.name) : options.enabled
+    if (enabled) await db.insert(tables.plugins).values({ name: pkg.name, enabled: true, settings: {} })
   }
 }
 

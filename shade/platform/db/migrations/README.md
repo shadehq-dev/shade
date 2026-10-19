@@ -10,6 +10,7 @@ Applied in order by `pnpm db:migrate` (or at start with `MIGRATE_ON_START=true`)
 | `0002_audit_actor_plugin` | Adds `audit_log.actor_plugin`, the plugin that acted as itself | The audit log names a plugin's own work by the actor's role, not by a name anyone may choose (decision 0055, platform plan step 3) |
 | `0003_errors_plugin_refusals` | Adds `plugin_refusals`, the permission refusals of a plugin acting as itself per plugin and hour | A plugin that keeps being refused raises an alert naming it (decision 0055, platform plan step 3) |
 | `0004_forms_plugin_connections` | Adds `form_plugin_connections` (the plugins connected to a form) and `form_submission_deliveries` (what each was sent of a submission) | Plugins receive the submissions of the forms an admin connects to them (decision 0055, platform plan step 3) |
+| `0005_errors_error_log_reported` | Adds `error_log.reported` (`server` or `browser`), set to `browser` for the site errors stored so far | A browser's text is never quoted in an alert or an email, and a browser's report never lands in a group SHADE's own code made: site errors and plugins' admin parts (decisions 0054, 0056, platform plan step 4) |
 
 ## Adding one
 - Change a table (`*.sql.ts`), then `pnpm --filter @shadecms/shade db:generate --name <part>_<what_changes>`, so the
