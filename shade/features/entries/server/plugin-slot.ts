@@ -1,5 +1,5 @@
 import { namespaceProblem, repeatProblems } from '../../../platform/plugins/names'
-import { requiredPlugins } from '../../../platform/plugins/requires'
+import { sharedUseProblems } from '../../../platform/plugins/requires'
 import { registerPluginSlot } from '../../../platform/plugins/slots'
 import type { ShadePlugin } from '../../../platform/plugins/define'
 import type { CollectionConfig } from '../shared'
@@ -54,7 +54,7 @@ registerPluginSlot({
   // requires (decision 0057), never any other plugin's.
   validateAll: (plugins, problems) => {
     problems.push(...contentModelProblems(plugins))
-    problems.push(...foreignCollectionUses(plugins))
+    problems.push(...sharedUseProblems(plugins).map(entry => entry.problem))
   },
   reset: () => {
     unregisterCollectionTables(tables)
@@ -88,26 +88,3 @@ registerPluginSlot({
     }
   }
 })
-
-/**
- * `uses` that name another plugin's collection (decisions 0055, 0057): a plugin's own actor may act on core's
- * collections, on its own, and on those a plugin it requires (`requires`) shares (`shares.collections`). Any other
- * plugin's collection is refused: that data is the other plugin's to offer.
- */
-function foreignCollectionUses(plugins: readonly ShadePlugin[]): string[] {
-  const byName = new Map(plugins.map(plugin => [plugin.name, plugin]))
-  const owners = new Map(plugins.flatMap(plugin => (plugin.collections ?? []).map(collection => [collection.slug, plugin.name] as const)))
-  return plugins.flatMap(plugin => (Array.isArray(plugin.uses) ? plugin.uses as readonly string[] : []).flatMap((action) => {
-    const slug = /^collections\.([^.]+)\./.exec(action)?.[1] ?? ''
-    const owner = owners.get(slug)
-    if (!owner || owner === plugin.name) return []
-    if (!(owner in requiredPlugins(plugin))) {
-      return [`Plugin "${plugin.name}": "${action}" in uses is a collection of the ${owner} plugin, which it does not require; a plugin may only be granted core's collections, its own and those shared by a plugin it requires`]
-    }
-    const shared = byName.get(owner)?.shares?.collections
-    if (!Array.isArray(shared) || !shared.includes(slug)) {
-      return [`Plugin "${plugin.name}": "${action}" in uses is a collection of the ${owner} plugin, which ${owner} does not share (shares.collections)`]
-    }
-    return []
-  }))
-}

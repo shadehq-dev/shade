@@ -16,7 +16,7 @@ import type { ShadePlugin } from './define'
 // Through the entry that loads every feature's slot first, as the API does.
 import { activeMcpTools, loadPlugins, matchPluginRoute, pluginContentSources, setUploadedPlugins, startPluginJobs, validatePlugin } from '../../exports/plugins'
 import { isPluginOn, setPluginSwitch } from './switch'
-import { withRequirementsMet } from './requires'
+import { pluginsRequiring, requiresPlugin, sharedUseProblems, withRequirementsMet } from './requires'
 import { registerRetention, retentionTargets, unregisterRetention } from '../../features/retention/server/retention'
 import { clearCollections, getCollection } from '../../features/entries/shared'
 import { publicConsentCategories } from '../../features/consent/server/consent'
@@ -832,6 +832,34 @@ describe('plugins that build on other plugins, and the collections they share (d
       ['middle', 'Plugin "middle" requires "base" ^1.0.0, but "base" is 2.0.0'],
       ['top', 'Plugin "top" requires "middle" ^1.0.0, which was left out']
     ])
+  })
+
+  it('leaves out, for the API’s start, a plugin granted a collection its required plugin no longer shares, or of a plugin it does not require, instead of refusing every plugin', async () => {
+    // shelf 1.3.0 stopped sharing shelf-items; reader, installed against 1.2.0, still uses it; above reader, another.
+    const shelf = provider('shelf', ['shelf-items'], [], '1.3.0')
+    const reader = testPlugin('reader', { requires: { shelf: '^1.0.0' }, uses: ['collections.shelf-items.read'] as never[] })
+    const top = testPlugin('top', { requires: { reader: '^1.0.0' } })
+    const stranger = testPlugin('stranger', { uses: ['collections.shelf-items.read'] as never[] })
+    const met = withRequirementsMet([shelf, reader, top, stranger, testPlugin('apart')])
+    expect(met.plugins.map(plugin => plugin.name)).toEqual(['shelf', 'apart'])
+    expect(met.leftOut.map(({ plugin, problem }) => [plugin.name, problem])).toEqual([
+      ['reader', 'Plugin "reader": "collections.shelf-items.read" in uses is a collection of the shelf plugin, which shelf does not share (shares.collections)'],
+      ['stranger', `Plugin "stranger": "collections.shelf-items.read" in uses is a collection of the shelf plugin, which it does not require; a plugin may only be granted core's collections, its own and those shared by a plugin it requires`],
+      ['top', 'Plugin "top" requires "reader" ^1.0.0, which was left out']
+    ])
+    // What is kept loads.
+    await expect(loadPlugins(met.plugins, { db: unusedDb, migrate: false, pluginsDir })).resolves.toBeTruthy()
+  })
+
+  it('reads requires by its own entries only: a plugin named constructor is required by no one unless named', () => {
+    const plugins = [testPlugin('constructor'), testPlugin('reader'), testPlugin('top', { requires: { reader: '^1.0.0' } })]
+    expect(pluginsRequiring(plugins, 'constructor')).toEqual([])
+    expect(pluginsRequiring(plugins, 'reader')).toEqual(['top'])
+    expect(requiresPlugin(plugins[1]!, 'constructor')).toBe(false)
+    // Its shared collections are granted only to plugins that require it.
+    const owner = provider('constructor', ['constructor-items'], ['constructor-items'])
+    const user = testPlugin('reader', { uses: ['collections.constructor-items.read'] as never[] })
+    expect(sharedUseProblems([owner, user]).map(entry => entry.plugin)).toEqual(['reader'])
   })
 
   it('leaves requires and shares to plugins with full access: an uploaded plugin may not declare them', () => {

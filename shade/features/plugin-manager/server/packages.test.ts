@@ -319,9 +319,29 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin packages with full access (decision 
 
     // An update of the plugin built on that the installed one does not work with: refused, naming the one that needs it.
     await expect(inspectPluginPackage(ctx(), shelf('2.0.0', ['shelf-items']))).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'version', message: 'reader requires shelf ^1.0.0; this is 2.0.0' }] })
+    // An update that stops sharing a collection an installed plugin uses (the API would leave that plugin out at start).
+    await expect(inspectPluginPackage(ctx(), shelf('1.3.0', []))).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'abilities.sharedCollections', message: 'reader uses collections.shelf-items.read, which shelf 1.3.0 does not share' }] })
+    // A collection of an installed plugin it does not require: refused, naming both.
+    await expect(inspectPluginPackage(ctx(), signed({ name: 'stranger', version: '0.1.0', abilities: { uses: ['collections.shelf-items.read'] } }))).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'abilities.uses', message: 'stranger uses collections.shelf-items.read, a collection of shelf, which stranger does not require' }] })
+
+    // The audit records what it builds on and which shared collections it uses.
+    const installs = await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.action, 'plugins.install'))
+    expect(installs.find(entry => entry.targetId === 'reader')?.meta).toMatchObject({ requires: { shelf: '^1.0.0' }, sharedUses: [{ plugin: 'shelf', collection: 'shelf-items', actions: ['read'] }] })
+
+    // Whose collection it is comes from what the plugins share, not only from the slug: shelf may name one
+    // shelf-extra-books, and a plugin requiring both shelf and shelf-extra uses it as shelf's.
+    await installPluginPackage(ctx(), shelf('1.2.1', ['shelf-extra-books', 'shelf-items']), { sharedCollections: ['shelf-extra-books'] })
+    await installPluginPackage(ctx(), signed({ name: 'shelf-extra', version: '1.0.0', abilities: {} }))
+    expect(await inspectPluginPackage(ctx(), signed({ name: 'both', version: '0.1.0', requires: { 'shelf': '^1.0.0', 'shelf-extra': '^1.0.0' }, abilities: { uses: ['collections.shelf-extra-books.read'] } }))).toMatchObject({
+      sharedUses: [{ plugin: 'shelf', collection: 'shelf-extra-books', actions: ['read'] }]
+    })
+
+    // A plugin named constructor is no one's requirement unless named (a plain object's lookup would find Object).
+    expect(await inspectPluginPackage(ctx(), signed({ name: 'constructor', version: '0.1.0', abilities: {} }))).toMatchObject({ name: 'constructor', requires: [] })
 
     // Back to the packages the next tests expect.
     await removePluginPackage(ctx(), 'reader')
+    await removePluginPackage(ctx(), 'shelf-extra')
     await removePluginPackage(ctx(), 'shelf')
   })
 

@@ -12,13 +12,65 @@ export interface RequiringPlugin {
   name: string
   version: string
   requires?: Readonly<Record<string, string>> | unknown
+  /** What its own actor may do (decision 0055): `collections.<slug>.<verb>` names a collection, maybe another plugin's. */
+  uses?: readonly string[] | unknown
+  /** Its own collections, by slug (the collections slot). */
+  collections?: readonly { slug: string }[] | unknown
+  /** What it shares with the plugins that require it (decision 0057). */
+  shares?: { collections?: readonly string[] | unknown } | unknown
 }
 
 /** The plugins a manifest requires, by name → range; nothing for a manifest without (or with a malformed) `requires`. */
 export function requiredPlugins(plugin: Pick<RequiringPlugin, 'requires'>): Record<string, string> {
   const requires = plugin.requires
   if (!requires || typeof requires !== 'object' || Array.isArray(requires)) return {}
-  return Object.fromEntries(Object.entries(requires as Record<string, unknown>).filter((entry): entry is [string, string] => typeof entry[1] === 'string'))
+  // A null-prototype object, so a lookup by a name such as `constructor` finds only what is required.
+  return Object.assign(Object.create(null) as Record<string, string>, Object.fromEntries(Object.entries(requires as Record<string, unknown>).filter((entry): entry is [string, string] => typeof entry[1] === 'string')))
+}
+
+/** Whether `plugin` requires the plugin `name` (own entries only: `constructor` is not required by everyone). */
+export function requiresPlugin(plugin: Pick<RequiringPlugin, 'requires'>, name: string): boolean {
+  return Object.hasOwn(requiredPlugins(plugin), name)
+}
+
+/** The strings of a list that may be malformed (a manifest is checked after this is read). */
+function stringsOf(list: unknown): string[] {
+  return Array.isArray(list) ? list.filter((item): item is string => typeof item === 'string') : []
+}
+
+/** The collections a plugin shares (`shares.collections`), by slug. */
+export function sharedCollectionsOf(plugin: Pick<RequiringPlugin, 'shares'>): string[] {
+  const shares = plugin.shares
+  return shares && typeof shares === 'object' ? stringsOf((shares as { collections?: unknown }).collections) : []
+}
+
+/**
+ * `uses` that name another plugin's collection (decisions 0055, 0057), each with the plugin it is about: a plugin's own
+ * actor may act on core's collections, on its own, and on those a plugin it requires shares. Any other plugin's
+ * collection is refused: that data is the other plugin's to offer. The collections slot refuses the whole set with
+ * these; the API's start leaves such a plugin out instead (`withRequirementsMet`).
+ */
+export function sharedUseProblems(plugins: readonly RequiringPlugin[]): { plugin: string, problem: string }[] {
+  const byName = new Map(plugins.map(plugin => [plugin.name, plugin]))
+  const owners = new Map<string, string>()
+  for (const plugin of plugins) {
+    for (const collection of Array.isArray(plugin.collections) ? plugin.collections as unknown[] : []) {
+      const slug = (collection as { slug?: unknown } | null)?.slug
+      if (typeof slug === 'string') owners.set(slug, plugin.name)
+    }
+  }
+  return plugins.flatMap(plugin => stringsOf(plugin.uses).flatMap((action) => {
+    const slug = /^collections\.([^.]+)\./.exec(action)?.[1] ?? ''
+    const owner = owners.get(slug)
+    if (!owner || owner === plugin.name) return []
+    if (!requiresPlugin(plugin, owner)) {
+      return [{ plugin: plugin.name, problem: `Plugin "${plugin.name}": "${action}" in uses is a collection of the ${owner} plugin, which it does not require; a plugin may only be granted core's collections, its own and those shared by a plugin it requires` }]
+    }
+    if (!sharedCollectionsOf(byName.get(owner)!).includes(slug)) {
+      return [{ plugin: plugin.name, problem: `Plugin "${plugin.name}": "${action}" in uses is a collection of the ${owner} plugin, which ${owner} does not share (shares.collections)` }]
+    }
+    return []
+  }))
 }
 
 /** What is wrong with a manifest's `requires` on its own (validatePlugin): its shape, the names and the ranges. */
@@ -113,14 +165,15 @@ export function orderByRequirements<P extends RequiringPlugin>(plugins: readonly
 
 /**
  * The plugins of a set whose requirements are met, and those left out with why: a plugin whose required plugin is
- * missing, of another version, in a cycle, or itself left out. For the API's start, which leaves such a plugin out
- * (and says why) instead of not starting at all.
+ * missing, of another version, in a cycle, or itself left out; or one granted a collection of another plugin that it
+ * does not require or that no longer shares it (an update of that plugin shares less). For the API's start, which
+ * leaves such a plugin out (and says why) instead of not starting at all.
  */
 export function withRequirementsMet<P extends RequiringPlugin>(plugins: readonly P[]): { plugins: P[], leftOut: { plugin: P, problem: string }[] } {
   let kept = [...plugins]
   const leftOut: { plugin: P, problem: string }[] = []
   for (;;) {
-    const problems = requirementProblems(kept, new Set(leftOut.map(entry => entry.plugin.name)))
+    const problems = [...requirementProblems(kept, new Set(leftOut.map(entry => entry.plugin.name))), ...sharedUseProblems(kept)]
     if (!problems.length) return { plugins: kept, leftOut }
     const failing = new Map<string, string>()
     for (const { plugin, problem } of problems) if (!failing.has(plugin)) failing.set(plugin, problem)
@@ -131,5 +184,5 @@ export function withRequirementsMet<P extends RequiringPlugin>(plugins: readonly
 
 /** The plugins of `plugins` that require `name`, by name. */
 export function pluginsRequiring(plugins: readonly RequiringPlugin[], name: string): string[] {
-  return plugins.filter(plugin => name in requiredPlugins(plugin)).map(plugin => plugin.name)
+  return plugins.filter(plugin => requiresPlugin(plugin, name)).map(plugin => plugin.name)
 }

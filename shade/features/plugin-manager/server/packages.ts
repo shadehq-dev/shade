@@ -166,10 +166,14 @@ async function summaryOf(db: DbOrTx, pkg: PluginPackageFile, signedBy: string): 
   }
 }
 
-/** A plugin as far as requirements go: its version, what it requires and which collections it shares. */
+/** A plugin as far as requirements go: its version, what it requires, uses, declares and shares of collections. */
 interface InstalledForRequirements {
   version: string
   requires: Record<string, string>
+  /** What its own actor may do (signed `abilities.uses`, or the running manifest's `uses`). */
+  uses: readonly string[]
+  /** Its own collections, by slug, where known (the plugins running in this process). */
+  collections: readonly string[]
   shares: readonly string[]
 }
 
@@ -181,17 +185,43 @@ async function installedForRequirements(db: DbOrTx): Promise<Map<string, Install
   const installed = new Map<string, InstalledForRequirements>()
   for (const plugin of installedPlugins()) {
     if (plugin.sandbox) continue
-    installed.set(plugin.name, { version: plugin.version, requires: requiredPlugins(plugin), shares: [...plugin.shares?.collections ?? []] })
+    installed.set(plugin.name, {
+      version: plugin.version,
+      requires: requiredPlugins(plugin),
+      uses: [...plugin.uses ?? []],
+      collections: (plugin.collections ?? []).map(collection => collection.slug),
+      shares: [...plugin.shares?.collections ?? []]
+    })
   }
   for (const row of await db.select({ name: pluginPackages.name, version: pluginPackages.version, package: pluginPackages.package }).from(pluginPackages)) {
     const parsed = PluginPackageFile.safeParse(row.package)
+    const abilities = abilitiesOf(row.package)
     installed.set(row.name, {
       version: row.version,
-      requires: parsed.success ? { ...parsed.data.requires } : {},
-      shares: abilitiesOf(row.package).sharedCollections ?? []
+      requires: requiredPlugins({ requires: parsed.success ? parsed.data.requires : undefined }),
+      uses: abilities.uses ?? [],
+      // The version waiting for a restart may declare others; what the running one declares is what is known.
+      collections: installed.get(row.name)?.collections ?? [],
+      shares: abilities.sharedCollections ?? []
     })
   }
   return installed
+}
+
+/** `collections.<slug>.<verb>`: the collection's slug and the verb, or null for any other action. */
+function collectionAction(action: string): { slug: string, verb: string } | null {
+  const match = /^collections\.([^.]+)\.([a-z]+)$/.exec(action)
+  return match ? { slug: match[1]!, verb: match[2]! } : null
+}
+
+/**
+ * The plugin a collection belongs to, among `plugins` (name → what it declares and shares): the one that declares or
+ * shares it; failing that, by the namespace rule, the plugin with the longest name its slug starts with. Undefined
+ * for core's collections and those of plugins that are not installed.
+ */
+function ownerOf(slug: string, plugins: ReadonlyMap<string, Pick<InstalledForRequirements, 'collections' | 'shares'>>): string | undefined {
+  for (const [name, plugin] of plugins) if (plugin.collections.includes(slug) || plugin.shares.includes(slug)) return name
+  return [...plugins.keys()].filter(name => slug.startsWith(`${name}-`)).sort((a, b) => b.length - a.length)[0]
 }
 
 /**
@@ -199,8 +229,11 @@ async function installedForRequirements(db: DbOrTx): Promise<Map<string, Install
  * naming both plugins, when:
  * - a plugin it requires is not installed, or is of a version outside its range;
  * - an installed plugin requires this one with a range its new version is outside of (an update that would break it);
- * - its own actor would act on a collection of a plugin it requires that that plugin does not share.
- * The loader checks the same again at start, from the manifests.
+ * - its own actor would act on another installed plugin's collection that it does not require, or that that plugin
+ *   does not share;
+ * - an installed plugin's actor acts on a collection of this one that its new version no longer shares (an update
+ *   that shares less, or drops the collection).
+ * The loader checks the same again at start, from the manifests; the API's start leaves out a plugin that fails them.
  */
 async function requirementsOf(db: DbOrTx, pkg: PluginPackageFile, abilities: PluginAbilities): Promise<Pick<PluginPackageSummary, 'requires' | 'sharedUses'>> {
   const installed = await installedForRequirements(db)
@@ -212,26 +245,39 @@ async function requirementsOf(db: DbOrTx, pkg: PluginPackageFile, abilities: Plu
     else if (!satisfiesVersion(other.version, range)) issues.push({ path: 'requires', message: `${pkg.name} requires ${name} ${range}, and ${name} ${other.version} is installed` })
     return { name, range, installed: other?.version ?? '' }
   })
+  // The installed plugins with this package in place of the version it replaces.
+  const shares = abilities.sharedCollections ?? []
+  const after = new Map(installed)
+  after.set(pkg.name, { version: pkg.version, requires: requiredPlugins(pkg), uses: abilities.uses ?? [], collections: installed.get(pkg.name)?.collections ?? [], shares })
   for (const [name, other] of installed) {
-    const range = name === pkg.name ? undefined : other.requires[pkg.name]
-    if (range && !satisfiesVersion(pkg.version, range)) issues.push({ path: 'version', message: `${name} requires ${pkg.name} ${range}; this is ${pkg.version}` })
+    if (name === pkg.name || !Object.hasOwn(other.requires, pkg.name)) continue
+    const range = other.requires[pkg.name]!
+    if (!satisfiesVersion(pkg.version, range)) issues.push({ path: 'version', message: `${name} requires ${pkg.name} ${range}; this is ${pkg.version}` })
+    for (const action of other.uses) {
+      const use = collectionAction(action)
+      if (use && !shares.includes(use.slug) && ownerOf(use.slug, installed) === pkg.name) {
+        issues.push({ path: 'abilities.sharedCollections', message: `${name} uses ${action}, which ${pkg.name} ${pkg.version} does not share` })
+      }
+    }
   }
   const shared = new Map<string, { plugin: string, collection: string, actions: string[] }>()
   for (const action of abilities.uses ?? []) {
-    const match = /^collections\.([^.]+)\.([a-z]+)$/.exec(action)
-    if (!match) continue
-    const [, slug, verb] = match as unknown as [string, string, string]
-    // The plugin whose collection it is: by the namespace rule, the longest required name its slug starts with.
-    const owner = requires.map(entry => entry.name).filter(name => slug.startsWith(`${name}-`)).sort((a, b) => b.length - a.length)[0]
-    // A missing plugin is reported once, above.
-    if (!owner || !installed.has(owner)) continue
-    if (!installed.get(owner)!.shares.includes(slug)) {
+    const use = collectionAction(action)
+    if (!use) continue
+    const owner = ownerOf(use.slug, after)
+    // Core's collections, its own, and a required plugin that is missing (reported once, above).
+    if (!owner || owner === pkg.name || !installed.has(owner)) continue
+    if (!Object.hasOwn(pkg.requires ?? {}, owner)) {
+      issues.push({ path: 'abilities.uses', message: `${pkg.name} uses ${action}, a collection of ${owner}, which ${pkg.name} does not require` })
+      continue
+    }
+    if (!installed.get(owner)!.shares.includes(use.slug)) {
       issues.push({ path: 'abilities.uses', message: `${pkg.name} uses ${action}, a collection of ${owner} that ${owner} does not share` })
       continue
     }
-    const entry = shared.get(slug) ?? { plugin: owner, collection: slug, actions: [] }
-    entry.actions.push(verb)
-    shared.set(slug, entry)
+    const entry = shared.get(use.slug) ?? { plugin: owner, collection: use.slug, actions: [] }
+    entry.actions.push(use.verb)
+    shared.set(use.slug, entry)
   }
   if (issues.length) throw validation(issues.map(issue => issue.message).join('; '), issues)
   return { requires, sharedUses: [...shared.values()] }
@@ -250,7 +296,7 @@ export async function inspectPluginPackage(ctx: ServiceContext, file: unknown): 
  * - The consent (decision 0053): `accepted` is what the admin agreed to on the consent screen, the summary's
  *   `abilities`. It must cover every ability the installed version could not do (all of them for a new install), or
  *   VALIDATION: an update that can do more is consented to again.
- * - Audit `plugins.install`, with the abilities.
+ * - Audit `plugins.install`, with the abilities, the plugins it requires and the shared collections it uses (0057).
  */
 export async function installPluginPackage(ctx: ServiceContext, file: unknown, accepted: PluginAbilities = {}): Promise<PluginPackageSummary> {
   assertCan(ctx.actor, 'plugins.manage')
@@ -273,7 +319,7 @@ export async function installPluginPackage(ctx: ServiceContext, file: unknown, a
       summary: summary.previousVersion
         ? `Updated the ${pkg.name} package from ${summary.previousVersion} to ${pkg.version} (full access, signed by ${signedBy})`
         : `Installed the ${pkg.name} package ${pkg.version} (full access, signed by ${signedBy})`,
-      meta: { version: pkg.version, signedBy, replaces: summary.replaces, abilities: summary.abilities, newAbilities: summary.newAbilities }
+      meta: { version: pkg.version, signedBy, replaces: summary.replaces, abilities: summary.abilities, newAbilities: summary.newAbilities, requires: pkg.requires ?? {}, sharedUses: summary.sharedUses }
     })
     return summary
   })
