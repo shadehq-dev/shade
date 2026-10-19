@@ -6,6 +6,7 @@ import { SHADE_VERSION } from '../platform/version'
 import { changelogOf, contractProblems, SDK_CONTRACT } from './contract'
 import { CHANGELOG_PATH } from './tools/changelog'
 import { actualContractNames } from './tools/contract-names'
+import { sdkEntryFiles } from './tools/exports'
 
 /*
  * The plugin SDK is a promise to plugin authors (decisions 0031, 0057): its names are listed in contract.json, each
@@ -18,6 +19,11 @@ describe('the plugin SDK’s contract (decision 0057)', () => {
   it('is kept: every name the SDK, the manifest and the admin host offer is listed, and none went without a deprecation', () => {
     expect(contractProblems(SDK_CONTRACT, actualContractNames(), SHADE_VERSION)).toEqual([])
   }, 60_000)
+
+  it('offers exactly the entry points the contract lists: package.json’s exports are what plugins import', () => {
+    const promised = Object.entries(SDK_CONTRACT.entries).filter(([entry, names]) => entry.startsWith('@shadecms/plugin-sdk/') && Object.values(names).some(name => !name.removed)).map(([entry]) => entry)
+    expect(Object.keys(sdkEntryFiles()).sort()).toEqual(promised.sort())
+  })
 
   it('exports at runtime exactly the values the contract lists for each entry point', async () => {
     const values = (entry: string) => Object.entries(SDK_CONTRACT.entries[entry]!).filter(([, name]) => name.kind === 'value' && !name.removed).map(([name]) => name).sort()

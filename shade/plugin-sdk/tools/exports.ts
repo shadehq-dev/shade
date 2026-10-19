@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
@@ -10,14 +11,13 @@ import ts from 'typescript'
 
 const sdkDir = join(dirname(fileURLToPath(import.meta.url)), '..')
 
-/** The SDK's entry points that are TypeScript files, by the name a plugin imports them under. */
-export const SDK_ENTRY_FILES: Readonly<Record<string, string>> = {
-  '@shadecms/plugin-sdk/shared': 'shared.ts',
-  '@shadecms/plugin-sdk/server': 'server.ts',
-  '@shadecms/plugin-sdk/site': 'site.ts',
-  '@shadecms/plugin-sdk/testing': 'testing.ts',
-  '@shadecms/plugin-sdk/test-database': 'test-database.ts',
-  '@shadecms/plugin-sdk/contract': 'contract.ts'
+/**
+ * The SDK's entry points that are TypeScript files, by the name a plugin imports them under: from its package.json's
+ * `exports`, what plugins can import, so an entry point dropped there is gone from what the contract is held to.
+ */
+export function sdkEntryFiles(packageJson: { name: string, exports: Record<string, string> } = JSON.parse(readFileSync(join(sdkDir, 'package.json'), 'utf8'))): Record<string, string> {
+  return Object.fromEntries(Object.entries(packageJson.exports).filter(([, file]) => file.endsWith('.ts'))
+    .map(([path, file]) => [`${packageJson.name}${path.replace(/^\./, '')}`, file.replace(/^\.\//, '')]))
 }
 
 export interface ExportedName {
@@ -29,7 +29,7 @@ export interface ExportedName {
 
 /** Each entry point's exported names, A–Z. */
 export function sdkExports(): Record<string, Record<string, ExportedName>> {
-  const files = Object.fromEntries(Object.entries(SDK_ENTRY_FILES).map(([entry, file]) => [entry, join(sdkDir, file)]))
+  const files = Object.fromEntries(Object.entries(sdkEntryFiles()).map(([entry, file]) => [entry, join(sdkDir, file)]))
   const program = ts.createProgram(Object.values(files), {
     target: ts.ScriptTarget.ES2022,
     module: ts.ModuleKind.ESNext,

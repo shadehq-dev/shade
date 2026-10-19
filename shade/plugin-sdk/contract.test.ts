@@ -8,10 +8,10 @@ import { changelogOf, contractProblems, deprecatedUses, deprecationWarning, earl
 
 const SERVER = '@shadecms/plugin-sdk/server'
 
-/** A contract with `listEntries` (0.1.0) and whatever a test adds. */
-const contract = (names: SdkContract['entries'][string] = {}): SdkContract => ({
+/** A contract with `listEntries` (0.1.0) and whatever a test adds; `released`: versions out, with a date. */
+const contract = (names: SdkContract['entries'][string] = {}, released: string[] = []): SdkContract => ({
   entries: { [SERVER]: { listEntries: { since: '0.1.0', kind: 'value' }, ...names } },
-  releases: {}
+  releases: Object.fromEntries(released.map(version => [version, { date: '2026-11-02', notes: [] }]))
 })
 const actual = (names: Record<string, 'value' | 'type'>, deprecated: string[] = []): ActualNames =>
   ({ [SERVER]: Object.fromEntries(Object.entries(names).map(([name, kind]) => [name, { kind, deprecated: deprecated.includes(name) }])) })
@@ -40,18 +40,18 @@ describe('the SDK’s contract', () => {
     // Gone in the same minor version it was deprecated in: too early.
     expect(contractProblems(contract(deprecated), actual({ findEntries: 'value' }), '0.2.1'))
       .toEqual([`${SERVER}: listEntries was deprecated in 0.2.0 and is gone; it may go no earlier than 0.3.0, with removed: "<that version>"`])
-    expect(contractProblems(contract({ ...deprecated, listEntries: { ...deprecated.listEntries, removed: '0.2.1' } }), actual({ findEntries: 'value' }), '0.2.1'))
+    expect(contractProblems(contract({ ...deprecated, listEntries: { ...deprecated.listEntries, removed: '0.2.1' } }, ['0.2.0']), actual({ findEntries: 'value' }), '0.2.1'))
       .toEqual([`${SERVER}: listEntries was removed in 0.2.1, before 0.3.0: a deprecated name keeps working for at least one minor version`])
     // One minor version later it may go, and is then history.
-    expect(contractProblems(contract({ ...deprecated, listEntries: { ...deprecated.listEntries, removed: '0.3.0' } }), actual({ findEntries: 'value' }), '0.3.0')).toEqual([])
-    expect(contractProblems(contract({ ...deprecated, listEntries: { ...deprecated.listEntries, removed: '0.3.0' } }), actual({ findEntries: 'value', listEntries: 'value' }, ['listEntries']), '0.3.0'))
+    expect(contractProblems(contract({ ...deprecated, listEntries: { ...deprecated.listEntries, removed: '0.3.0' } }, ['0.2.0']), actual({ findEntries: 'value' }), '0.3.0')).toEqual([])
+    expect(contractProblems(contract({ ...deprecated, listEntries: { ...deprecated.listEntries, removed: '0.3.0' } }, ['0.2.0']), actual({ findEntries: 'value', listEntries: 'value' }, ['listEntries']), '0.3.0'))
       .toEqual([`${SERVER}: listEntries is not in the contract; add it with since: "0.3.0"`, `${SERVER}: listEntries is listed as removed in 0.3.0 but is still exported`])
     expect(contractProblems(contract({ listEntries: { since: '0.1.0', kind: 'value', deprecated: { in: '0.1.0', use: 'nothing' } } }), actual({ listEntries: 'value' }, ['listEntries']), '0.1.0'))
       .toEqual([`${SERVER}: listEntries says to use nothing, which is not there`])
   })
 
   it('from SHADE 1.0, removes a name only in a major version', () => {
-    const deprecated = (removed: string) => contract({ listEntries: { since: '0.1.0', kind: 'value', deprecated: { in: '1.4.0' }, removed } })
+    const deprecated = (removed: string) => contract({ listEntries: { since: '0.1.0', kind: 'value', deprecated: { in: '1.4.0' }, removed } }, ['1.4.0'])
     expect(earliestRemoval('1.4.0')).toBe('2.0.0')
     expect(earliestRemoval('0.4.2')).toBe('0.5.0')
     expect(contractProblems(deprecated('1.5.0'), actual({}), '1.5.0')).toEqual([
@@ -67,7 +67,22 @@ describe('the SDK’s contract', () => {
       `${SERVER}: getEntry is not in the contract; add it with since: "0.1.0"`,
       `${SERVER}: getEntry's since 0.2.0 is after this version, 0.1.0`
     ])
-    expect(contractProblems(contract(), { other: {} }, '0.1.0')).toEqual(['other is not in the contract'])
+    expect(contractProblems(contract(), { other: {}, ...actual({ listEntries: 'value' }) }, '0.1.0')).toEqual(['other is not in the contract'])
+  })
+
+  it('counts an entry point that is gone as every name of it gone', () => {
+    expect(contractProblems(contract(), {}, '0.1.0')).toEqual([`${SERVER}: listEntries is gone without a deprecation: deprecate it first (deprecated: { in, use }) and keep it for at least one minor version`])
+  })
+
+  it('refuses a deprecation dated before the name was added, and a removal whose deprecation never shipped', () => {
+    const late = { getEntry: { since: '0.2.0', kind: 'value', deprecated: { in: '0.1.0' } } }
+    expect(contractProblems(contract(late), actual({ listEntries: 'value', getEntry: 'value' }, ['getEntry']), '0.2.0'))
+      .toEqual([`${SERVER}: getEntry is deprecated in 0.1.0, before it was added in 0.2.0`])
+    // Deprecated in 0.1.0 and removed in 0.2.0, with 0.1.0 never released: no plugin author saw the warning.
+    const unshipped = contract({ listEntries: { since: '0.1.0', kind: 'value', deprecated: { in: '0.1.0' }, removed: '0.2.0' } })
+    expect(contractProblems(unshipped, actual({}), '0.2.0'))
+      .toEqual([`${SERVER}: listEntries was removed in 0.2.0, but 0.1.0, which deprecated it, was never released: plugin authors must have had a release with the warning first`])
+    expect(contractProblems({ ...unshipped, releases: { '0.1.0': { date: '2026-11-02', notes: [] } } }, actual({}), '0.2.0')).toEqual([])
   })
 })
 

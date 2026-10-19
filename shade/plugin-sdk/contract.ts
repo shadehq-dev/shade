@@ -70,7 +70,9 @@ export type ActualNames = Record<string, Record<string, { kind: string, deprecat
  * Where the SDK breaks its contract at SHADE `version`, in words; empty when it keeps it:
  * - a name it has that the contract doesn't list (add it, with `since`), or of another kind;
  * - a name the contract lists that it no longer has, without a deprecation and a removal at least one minor later
- *   (from 1.0: in a major version);
+ *   (from 1.0: in a major version); a whole entry point gone counts as every name of it gone;
+ * - a deprecation dated before the name was added, or a removal whose deprecation was never released (a version
+ *   with a `date` in `releases`): a deprecation must have shipped before the name may go;
  * - a deprecated name without a `@deprecated` tag where one can be seen, or pointing at a name that isn't there;
  * - versions that are not `x.y.z` or lie after `version`.
  */
@@ -98,12 +100,16 @@ export function contractProblems(contract: SdkContract, actual: ActualNames, ver
         if (!parseVersion(value)) problems.push(`${entry}: ${name}'s ${what} "${value}" is not a version such as 1.2.0`)
         else if (what !== 'removed' && compareVersions(value, version) > 0) problems.push(`${entry}: ${name}'s ${what} ${value} is after this version, ${version}`)
       }
-      if (promised.deprecated?.use && !(promised.deprecated.use in names && isCurrent(names[promised.deprecated.use]!, version))) {
+      if (promised.deprecated && parseVersion(promised.deprecated.in) && compareVersions(promised.deprecated.in, promised.since) < 0) {
+        problems.push(`${entry}: ${name} is deprecated in ${promised.deprecated.in}, before it was added in ${promised.since}`)
+      }
+      if (promised.deprecated?.use && !(Object.hasOwn(names, promised.deprecated.use) && isCurrent(names[promised.deprecated.use]!, version))) {
         problems.push(`${entry}: ${name} says to use ${promised.deprecated.use}, which is not there`)
       }
-      const there = !!actual[entry] && name in actual[entry]!
+      // An entry point that is gone altogether has none of its names any more.
+      const there = !!actual[entry] && Object.hasOwn(actual[entry]!, name)
       if (isCurrent(promised, version)) {
-        if (actual[entry] && !there) {
+        if (!there) {
           problems.push(promised.deprecated
             ? `${entry}: ${name} was deprecated in ${promised.deprecated.in} and is gone; it may go no earlier than ${earliestRemoval(promised.deprecated.in)}, with removed: "<that version>"`
             : `${entry}: ${name} is gone without a deprecation: deprecate it first (deprecated: { in, use }) and keep it for at least one minor version`)
@@ -117,6 +123,7 @@ export function contractProblems(contract: SdkContract, actual: ActualNames, ver
       else {
         const earliest = earliestRemoval(promised.deprecated.in)
         if (compareVersions(promised.removed!, earliest) < 0) problems.push(`${entry}: ${name} was removed in ${promised.removed}, before ${earliest}: a deprecated name keeps working for at least one minor version`)
+        if (!contract.releases[promised.deprecated.in]?.date) problems.push(`${entry}: ${name} was removed in ${promised.removed}, but ${promised.deprecated.in}, which deprecated it, was never released: plugin authors must have had a release with the warning first`)
         const [major, minor, patch] = parseVersion(promised.removed!) ?? [0, 0, 0]
         if (major >= 1 && (minor !== 0 || patch !== 0)) problems.push(`${entry}: ${name} was removed in ${promised.removed}: from SHADE 1.0 a name is removed only in a major version`)
       }
