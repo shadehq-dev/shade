@@ -5,6 +5,11 @@ public"): `shade` and `shade-docs` go public; core moves to the Business Source 
 after two years; the SDK and the framework packages keep FSL-1.1-ALv2. No lawyer step blocks it. Amends
 [0023](0023-licence-and-ownership.md). Not legal advice.
 
+**Since then** (19 October 2026): Dimitri chose to make `shade` and `shade-docs` public at the first stable release,
+not now. Everything for it is ready (licences, `SECURITY.md`, `CONTRIBUTING.md`, READMEs, the secret scan, the internal
+pages moved to a private repository); on that day he switches them to public and turns on private vulnerability reporting
+and Dependabot alerts. Until then the repositories stay private, and CI still needs GitHub's billing fixed.
+
 ## Context
 - 0023 licensed all of SHADE under the Functional Source License with Apache-2.0 as the future licence
   (FSL-1.1-ALv2), and planned to make the code public later.
