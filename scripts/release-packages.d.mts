@@ -29,3 +29,4 @@ export function stagedProblems(stage: string, packageJson: Record<string, unknow
 export function tarballPaths(file: string): string[]
 /** Stages, packs and checks every package to publish; publishes them unless it is a dry run. */
 export function releasePackages(options?: { dryRun?: boolean, registry?: string, repo?: string, log?: (message: string) => void }): { name: string, version: string, files: number, mirror: boolean, tarball: string, dependencies: string[] }[]
+export function releaseOptions(args: readonly string[], env?: Record<string, string | undefined>): { dryRun: boolean, registry: string | undefined }

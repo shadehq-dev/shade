@@ -1,10 +1,10 @@
 # 0044 — Installed plugins: signed with full access, or sandboxed
 
-**Status: Accepted, amended by [0053](0053-plugin-routes-for-signed-in-visitors.md), [0055](0055-plugins-act-as-themselves.md), [0056](0056-where-plugins-appear-in-the-admin.md), [0057](0057-the-sdks-promise-to-plugin-authors.md)** (October 2026). Builds on [0043](0043-headless-core-hosted.md). Replaces the catalog of
+**Status: Accepted, amended by [0053](0053-plugin-routes-for-signed-in-visitors.md), [0055](0055-plugins-act-as-themselves.md), [0056](0056-where-plugins-appear-in-the-admin.md)** (October 2026). Builds on [0043](0043-headless-core-hosted.md). Replaces the catalog of
 [0011](0011-switchable-plugins.md) and amends [0031](0031-plugin-sdk-and-one-shape.md),
 [0034](0034-uploaded-plugins.md) and [0040](0040-uploaded-plugins-limits-signatures-blocks.md).
 
-**Amended by** [0053](0053-plugin-routes-for-signed-in-visitors.md) (point 2: "visitors" becomes real for trusted plugins; the consent screen also lists what a plugin does beyond the admin). Also [0055](0055-plugins-act-as-themselves.md) (points 2 and 3: the consent also lists what the plugin's own actor may do and that it can receive form submissions). Also [0056](0056-where-plugins-appear-in-the-admin.md) (point 6: screens, dashboard widgets, entry panels and settings sections, compiled ahead). Also [0057](0057-the-sdks-promise-to-plugin-authors.md) (point 5: SHADE's version is the SDK's, a removal is a major version from 1.0, and plugins require plugins with `requires: { name: range }`; point 10: `shade-plugin init` depends on the published SDK, which is ready to publish once the registry runs).
+**Amended by** [0053](0053-plugin-routes-for-signed-in-visitors.md) (point 2: "visitors" becomes real for trusted plugins; the consent screen also lists what a plugin does beyond the admin). Also [0055](0055-plugins-act-as-themselves.md) (points 2 and 3: the consent also lists what the plugin's own actor may do and that it can receive form submissions). Also [0056](0056-where-plugins-appear-in-the-admin.md) (point 6: screens, dashboard widgets, entry panels and settings sections, compiled ahead).
 
 ## Context
 - Today there are two kinds of plugins. Catalog plugins (`shade/plugins/`) ship in every image and run inside the

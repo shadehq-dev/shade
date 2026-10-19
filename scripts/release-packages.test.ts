@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { afterAll, describe, expect, it } from 'vitest'
-import { closureOf, importedModules, releasePackages, stagePlan, stagedProblems, tarballPaths, workspacePackages } from './release-packages.mjs'
+import { closureOf, importedModules, releaseOptions, releasePackages, stagePlan, stagedProblems, tarballPaths, workspacePackages } from './release-packages.mjs'
 
 /*
  * The release of the SDK and the framework packages (decisions 0046, 0057; `pnpm release:packages`). Publishing needs
@@ -126,5 +126,15 @@ describe('staging a package to publish', () => {
   it('publishes only to an https registry it is given', () => {
     expect(() => releasePackages({ dryRun: false, repo })).toThrow('Publishing needs the registry')
     expect(() => releasePackages({ dryRun: false, registry: 'http://packages.example.org/', repo })).toThrow('must be an https:// address')
+  })
+
+  it('is a dry run unless told to publish, whatever registry the environment names', () => {
+    const env = { SHADE_REGISTRY_URL: 'https://packages.example.org/' }
+    expect(releaseOptions([], env)).toEqual({ dryRun: true, registry: 'https://packages.example.org/' })
+    expect(releaseOptions(['--dry-run'], env)).toEqual({ dryRun: true, registry: 'https://packages.example.org/' })
+    expect(releaseOptions(['--registry', 'https://other.example.org/'], {})).toEqual({ dryRun: true, registry: 'https://other.example.org/' })
+    expect(releaseOptions(['--publish'], env)).toEqual({ dryRun: false, registry: 'https://packages.example.org/' })
+    expect(() => releaseOptions(['--publish', '--dry-run'], env)).toThrow('not both')
+    expect(() => releaseOptions(['--pubish'], env)).toThrow('Unknown argument --pubish')
   })
 })

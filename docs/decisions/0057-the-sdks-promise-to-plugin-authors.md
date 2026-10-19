@@ -4,7 +4,8 @@
 Dimitri on 18 October 2026. Amends [0031](0031-plugin-sdk-and-one-shape.md), [0042](0042-no-own-site-and-framework-packages.md),
 [0044](0044-installed-plugins.md), [0050](0050-plugin-sdk-surface.md), [0053](0053-plugin-routes-for-signed-in-visitors.md)
 and [0055](0055-plugins-act-as-themselves.md), and fills in part of [0046](0046-release-infrastructure.md), which stays
-Proposed. Becomes Accepted when the step lands.
+Proposed. Becomes Accepted when the step lands; until then the records it amends say nothing of it (as with 0070),
+and on acceptance each gets its Status line and *Amended by* note, as *Earlier decisions and what changes* lists them.
 
 ## Context
 The plugin SDK (`@shadecms/plugin-sdk`) is what every plugin is built on: the official ones, each client's own, and
@@ -77,13 +78,16 @@ promise in words only:
      package whose files reach outside its folder (the SDK, which is made of core's files) is staged as a mirror of the
      repository folders it uses, with its `exports` and `bin` pointing into it. The registry comes from configuration
      (`--registry`, else `SHADE_REGISTRY_URL`; https only), the token from the release runner's npm configuration,
-     never from the repository. `--dry-run` packs and checks everything and publishes nothing;
+     never from the repository. It is a dry run, packing and checking everything and publishing nothing, unless it
+     is given `--publish` (`releaseOptions`): a registry in the environment is never enough;
    - **publishing waits for 0046's server** (Verdaccio on RG Digital's Coolify server), which is not up yet. 0046 stays
      Proposed until it is;
-   - `shade-plugin init` writes a dependency on the published SDK of this SHADE version (`"^0.1.0"`) instead of the
-     workspace link, and with `--registry` (or `SHADE_REGISTRY_URL`) an `.npmrc` naming the registry, its token read
-     from `SHADE_REGISTRY_TOKEN` and never written down. In the SHADE workspace the workspace's own SDK must still be
-     used (an `overrides` entry, `'@shadecms/plugin-sdk': 'workspace:*'`, or `linkWorkspacePackages`): that is the
+   - `shade-plugin init` with `--registry` (or `SHADE_REGISTRY_URL`) writes a dependency on the published SDK of this
+     SHADE version (`"^0.1.0"`) and an `.npmrc` that takes `@shadecms` from that registry, its token read from
+     `SHADE_REGISTRY_TOKEN` and never written down. Without a registry it keeps the workspace's SDK
+     (`"workspace:^"`): a bare range without the `.npmrc` would make pnpm look the SDK up on the public npm registry,
+     where anyone could publish under the name. A plugin made with a registry and put in the SHADE workspace needs the
+     workspace's own SDK there (an `overrides` entry, `'@shadecms/plugin-sdk': 'workspace:*'`): that is the
      workspace's to set, with this step's merge.
 6. **A plugin can depend on another plugin.** The manifest's `requires` names each plugin with the versions it works
    with, written as `shade` is: `requires: { website: '^1.0.0' }` (a list, the old form, is refused with a message
@@ -94,8 +98,9 @@ promise in words only:
    - the required plugins load first: every slot registers their parts before the plugins that build on them;
    - **at the API's start, a plugin whose requirements are not met is left out**, with the plugins that build on it
      (`withRequirementsMet`), and the API starts without them; the Plugins screen says why (`leftOut` reason
-     `requires`), the log and the error log too. The loader itself still refuses such a set: one package must not
-     keep an instance from starting;
+     `requires`), the log and the error log too. So is a plugin granted a collection of another plugin that it does
+     not require or that no longer shares it (an update of that plugin that shares less, `sharedUseProblems`). The
+     loader itself still refuses such a set: one package must not keep an instance from starting;
    - **a plugin counts as off while a plugin it requires is off** (`isPluginOn`, the admin's switch list too), whatever
      its own row says;
    - **switching off, uninstalling or removing a plugin that a plugin that is on requires is refused**, naming the
@@ -103,14 +108,16 @@ promise in words only:
      needs its required plugins on first;
    - **installing** (decision 0044) checks the package's signed `requires` (written by `shade-plugin build`) against
      what is installed: a required plugin that is not installed, or of another version, is refused naming both
-     (VALIDATION), and so is an update that a plugin installed builds on with a range the update is outside of.
+     (VALIDATION), and so is an update that a plugin installed builds on with a range the update is outside of, or
+     that no longer shares a collection such a plugin uses.
    Uploaded plugins (0034, 0040) may not have `requires` or `shares` (platform plan, rule 3).
 7. **Shared collections of a required plugin** (Dimitri's ruling in 0055):
    - a plugin marks collections of its own as shared: `shares: { collections: ['shelf-items'] }` (anything that is not
      its own collection is refused);
    - a plugin's `uses` may then list actions of those collections, **when it requires that plugin**; another plugin's
      collection that is not shared, or of a plugin it does not require, stays refused at load (the collections slot,
-     `foreignCollectionUses`) and at install;
+     `sharedUseProblems`), left out at the API's start, and refused at install (whose collection it is: the plugin
+     that declares or shares it, else by the namespace rule over every installed plugin);
    - **the consent names both**: the provider's lists what it shares (a new ability kind, `sharedCollections`, signed
      like the others); the consumer's lists the plugins it builds on with their versions and which of their shared
      collections it uses, and each such grant says whose collection it is ("Read Shelf items, drafts included (shared
@@ -128,7 +135,7 @@ promise in words only:
 - **0044**, point 5: "Each plugin declares the SHADE versions it works with (`shade: "^1.4"`)" becomes the rule of point
   3 above: SHADE's version is the SDK's, a removal is a major version from 1.0, and before 1.0 a minor may break. Plugins
   require plugins the same way, with `requires: { name: range }` (point 6). Point 10's "once the SDK settles, each
-  plugin depends on a published SDK version" is ready: `shade-plugin init` writes the published version and the release
+  plugin depends on a published SDK version" is ready: `shade-plugin init --registry` writes the published version and the release
   script can publish it; the official plugins move to it in their own repositories once the registry is up.
 - **0042**, section 2: "publishing them to a registry is a later step" is ready to be done, to RG Digital's registry
   (point 5), with `@shadecms/shade`, which they depend on. Public npm stays later (0046 *Revisit when*, 0023 point 5).
@@ -166,12 +173,13 @@ promise in words only:
 ## Threat model
 | An attacker tries | What stops it | Proven by |
 | --- | --- | --- |
-| A plugin reading or changing another plugin's collections without that plugin offering them or the admin agreeing | Only collections a plugin it requires shares, and only the actions its signed `uses` list; refused at load and at install otherwise | `loader.test.ts`: "grants a required plugin's shared collections, never one it does not share, nor any of a plugin not required"; `packages.test.ts`: "installs a plugin that builds on another only next to a version it works with, naming both and the shared collections it uses" |
+| A plugin reading or changing another plugin's collections without that plugin offering them or the admin agreeing | Only collections a plugin it requires shares, and only the actions its signed `uses` list; refused at load and at install otherwise (also a collection of an installed plugin it does not require), left out at start | `loader.test.ts`: "grants a required plugin's shared collections, never one it does not share, nor any of a plugin not required", "leaves out, for the API's start, a plugin granted a collection its required plugin no longer shares, or of a plugin it does not require, …"; `packages.test.ts`: "installs a plugin that builds on another only next to a version it works with, naming both and the shared collections it uses" (the stranger) |
 | An update quietly starting to use another plugin's shared collection, or a provider quietly sharing more | Both are signed abilities (`uses`, `sharedCollections`): the consent marks them new and installing needs consent to them | `packages.test.ts`: "installs a plugin that builds on another …" (the update asks again, and the provider sharing more asks again) |
 | A consent that hides whose data a plugin reaches | The consumer's consent names the plugin it builds on, its version and the shared collections it uses; each grant says whose collection it is; the provider's lists what it shares | e2e `plugins-packages.spec.ts`: "a plugin that builds on another: its consent names both plugins and the shared collections it uses …" |
-| A plugin running against a version of the plugin it builds on that it was not made for (an old one, or an update that changed its shared collections) | The range is checked at install (both ways: the new plugin, and an update of the one it builds on) and at every start | `loader.test.ts`: "refuses a plugin whose required plugin is missing or of another version, naming both …"; `packages.test.ts`: "installs a plugin that builds on another …" |
+| A plugin running against a version of the plugin it builds on that it was not made for (an old one, or an update that stopped sharing a collection it uses) | The range and the shared collections it uses are checked at install (both ways: the new plugin, and an update of the one it builds on) and at every start, where it is left out | `loader.test.ts`: "refuses a plugin whose required plugin is missing or of another version, naming both …", "leaves out, for the API's start, a plugin granted a collection its required plugin no longer shares …"; `packages.test.ts`: "installs a plugin that builds on another …" (shelf 2.0.0, and shelf 1.3.0 that shares nothing) |
 | A plugin running half-working while the plugin it builds on is off, or the provider switched off, uninstalled or removed under a plugin that is on | It counts as off while a required plugin is off; switching off, uninstalling and removing are refused while a plugin that is on needs it, naming that plugin; admins only | `loader.test.ts`: "counts a plugin as off while a plugin it requires is off"; `plugins.test.ts`: "switches plugins on and off in the order their requirements allow", "counts a plugin as off while a plugin it requires is off, and never uninstalls or removes what a plugin that is on needs", "leaves plugin management to admins" |
-| One package with an unmet requirement keeping the whole instance from starting | At start it is left out with the plugins that build on it; the rest start; the Plugins screen says why | `loader.test.ts`: "leaves out, for the API's start, a plugin whose requirements are not met, and the plugins that build on it"; e2e `plugins-packages.spec.ts` (needs-probe) |
+| One package with an unmet requirement, or a grant on a collection no longer shared, keeping the whole instance from starting | At start it is left out with the plugins that build on it; the rest start; the Plugins screen says why | `loader.test.ts`: "leaves out, for the API's start, a plugin whose requirements are not met, and the plugins that build on it", "leaves out, for the API's start, a plugin granted a collection its required plugin no longer shares …"; e2e `plugins-packages.spec.ts` (needs-probe) |
+| A plugin named like a property every object has (`constructor`) counted as required by every plugin, or crashing an install | `requires` is read by its own entries only | `loader.test.ts`: "reads requires by its own entries only: a plugin named constructor …"; `packages.test.ts`: "installs a plugin that builds on another …" (constructor) |
 | Plugins requiring each other, to make the load order or the switch loop | A cycle is refused at load; the switch's walk stops at a plugin it has seen | `loader.test.ts`: "refuses … plugins that require each other" |
 | A malformed `requires` or `shares` slipping through, or sharing what isn't its own (core's posts) | `validatePlugin` checks the shape, names and ranges; the collections slot refuses a shared collection that is not the plugin's own; any key of `shares` but `collections` is refused | `loader.test.ts`: "refuses requires that is a list, names no plugin, has a range it cannot read or names itself", "refuses to share what is not its own collection, or anything but collections …" |
 | A sandboxed (uploaded) plugin using `requires` or `shares` to reach a trusted plugin's data | Neither is a part an uploaded plugin may have | `loader.test.ts`: "leaves requires and shares to plugins with full access …" |
@@ -180,7 +188,8 @@ promise in words only:
 | A plugin author not noticing a deprecation until the name is gone | Warnings naming the plugin when the API loads it and when it is built | `plugin-packages.test.ts` (API): "warns about each, naming the plugin …"; `package.test.ts`: "warns, naming the plugin, about each deprecated name it uses …"; `contract.test.ts`: "says which are deprecated, with a warning …" |
 | A changelog that says something other than what changed | It is written from the contract and checked against it | `sdk.test.ts`: "has a changelog that says what the contract says"; `contract.test.ts`: "lists per version, newest first, …" |
 | Publishing what the packages don't use (tests, `.env`, fixtures, other code of the repository) or something broken | Each package is staged with only the files its entry points reach; the tarball is checked: SHADE's version, no `workspace:`, every import resolves inside it or is declared | `release-packages.test.ts`: "takes exactly the files its entry points reach …", "stages a package that reaches outside its folder as a mirror …", "refuses a version other than SHADE's, a dependency that is not published, and a staged import that leaves the package"; `pnpm release:packages --dry-run` |
-| Publishing to public npm by mistake, or to a registry over plain http, or a registry token in a repository | The packages stay `private`; only the script publishes, only with an https registry it is given; `init`'s `.npmrc` reads the token from the environment | `release-packages.test.ts`: "publishes only to an https registry it is given"; `template.test.ts`: "depends on the published SDK of this SHADE version, not on the workspace's link" |
+| Publishing to public npm by mistake, or to a registry over plain http, or a registry token in a repository | The packages stay `private`; only the script publishes, only when told to (`--publish`) and only to an https registry it is given; `init`'s `.npmrc` reads the token from the environment | `release-packages.test.ts`: "publishes only to an https registry it is given", "is a dry run unless told to publish, whatever registry the environment names"; `template.test.ts`: "depends on the published SDK of this SHADE version from the registry it is given, else on the workspace's, …" |
+| A new plugin installing someone else's `@shadecms/plugin-sdk` from the public npm registry (dependency confusion) | `init` writes a range only with the `.npmrc` that takes `@shadecms` from RG Digital's registry; without one, the workspace's SDK | `template.test.ts`: "depends on the published SDK of this SHADE version from the registry it is given, else on the workspace's, never on the public npm registry" |
 | Using the registry to get code onto an instance | An instance never installs from the registry: it runs only packages signed by a key it trusts (0044, point 4); the registry needs sign-in, and only the release runner publishes (0046) | `packages.test.ts`: "installs only what a trusted key signed, …" |
 
 ## What this is not

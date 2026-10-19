@@ -1,8 +1,6 @@
 # 0053 — Plugin routes for signed-in visitors
 
-**Status: Accepted, amended by [0057](0057-the-sdks-promise-to-plugin-authors.md)** (October 2026). Step 1 of the platform plan (`docs/platform-plan-2026-10-18.md`).
-
-**Amended by** [0057](0057-the-sdks-promise-to-plugin-authors.md) (point 5: the signed abilities gain `sharedCollections`, the collections a plugin shares with the plugins that require it).
+**Status: Accepted** (October 2026). Step 1 of the platform plan (`docs/platform-plan-2026-10-18.md`).
 
 ## Context
 A plugin's routes for visitors were `auth: 'public'` only (`shade/platform/plugins/define.ts`, `PluginRoute.auth`),

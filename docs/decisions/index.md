@@ -188,7 +188,7 @@ testing).
 | [0028](0028-vat-in-the-shop.md) | VAT in the shop: prices include VAT, a rate per product | Accepted |
 | [0029](0029-eu-vat.md) | EU VAT in the shop: One-Stop-Shop and reverse charge | Accepted |
 | [0030](0030-shipping-by-weight.md) | Shipping by weight in the shop | Accepted |
-| [0031](0031-plugin-sdk-and-one-shape.md) | A plugin SDK, and core features in the same shape as plugins | Accepted, amended by [0033](0033-api-app.md), [0044](0044-installed-plugins.md), [0050](0050-plugin-sdk-surface.md), [0055](0055-plugins-act-as-themselves.md), [0057](0057-the-sdks-promise-to-plugin-authors.md) |
+| [0031](0031-plugin-sdk-and-one-shape.md) | A plugin SDK, and core features in the same shape as plugins | Accepted, amended by [0033](0033-api-app.md), [0044](0044-installed-plugins.md), [0050](0050-plugin-sdk-surface.md), [0055](0055-plugins-act-as-themselves.md) |
 | [0032](0032-headless-use.md) | Headless use: any framework, and without a site | Accepted, amended by [0033](0033-api-app.md) |
 | [0033](0033-api-app.md) | The API as its own app, laid out like Laravel | Accepted, amended by [0039](0039-versioned-api.md) |
 | [0034](0034-uploaded-plugins.md) | Uploaded plugins: the sandbox, the file and the consent | Accepted, amended by [0040](0040-uploaded-plugins-limits-signatures-blocks.md), [0044](0044-installed-plugins.md) |
@@ -199,20 +199,20 @@ testing).
 | [0039](0039-versioned-api.md) | The versioned API and its OpenAPI document | Accepted, amended by [0053](0053-plugin-routes-for-signed-in-visitors.md) |
 | [0040](0040-uploaded-plugins-limits-signatures-blocks.md) | Uploaded plugins: resource caps, signatures, blocks and admin pages | Accepted, amended by [0044](0044-installed-plugins.md) |
 | [0041](0041-headless-tokens-analytics-frontends.md) | Headless use: data tokens, analytics for other sites, blocks as data, more frontends | Accepted, amended by [0039](0039-versioned-api.md), [0047](0047-site-as-a-frontend.md) |
-| [0042](0042-no-own-site-and-framework-packages.md) | Without an own website, and packages per framework | Replaced in part by [0047](0047-site-as-a-frontend.md) (section 1), amended by [0057](0057-the-sdks-promise-to-plugin-authors.md) |
+| [0042](0042-no-own-site-and-framework-packages.md) | Without an own website, and packages per framework | Replaced in part by [0047](0047-site-as-a-frontend.md) (section 1) |
 | [0043](0043-headless-core-hosted.md) | A bare, headless core, hosted by RG Digital | Replaced in part by [0047](0047-site-as-a-frontend.md) (point 3) |
-| [0044](0044-installed-plugins.md) | Installed plugins: signed with full access, or sandboxed | Accepted, amended by [0053](0053-plugin-routes-for-signed-in-visitors.md), [0055](0055-plugins-act-as-themselves.md), [0056](0056-where-plugins-appear-in-the-admin.md), [0057](0057-the-sdks-promise-to-plugin-authors.md) |
+| [0044](0044-installed-plugins.md) | Installed plugins: signed with full access, or sandboxed | Accepted, amended by [0053](0053-plugin-routes-for-signed-in-visitors.md), [0055](0055-plugins-act-as-themselves.md), [0056](0056-where-plugins-appear-in-the-admin.md) |
 | [0045](0045-docs-repository.md) | The docs in their own repository | Accepted |
 | [0046](0046-release-infrastructure.md) | Releases from RG Digital's own server: package registry, image registry, build runner | Proposed, amended by [0069](0069-better-auth-within-bounds.md), [0057](0057-the-sdks-promise-to-plugin-authors.md) |
 | [0047](0047-site-as-a-frontend.md) | SHADE's own site as a frontend, analytics as a plugin | Accepted, amended by [0053](0053-plugin-routes-for-signed-in-visitors.md) |
 | [0048](0048-layers-and-front-doors.md) | Layers, front doors and the architecture test | Accepted, amended by [0056](0056-where-plugins-appear-in-the-admin.md) |
 | [0049](0049-one-site-address.md) | One place for the site's address, and the API's configuration | Accepted |
-| [0050](0050-plugin-sdk-surface.md) | What the plugin SDK gives a plugin | Accepted, amended by [0053](0053-plugin-routes-for-signed-in-visitors.md), [0055](0055-plugins-act-as-themselves.md), [0057](0057-the-sdks-promise-to-plugin-authors.md) |
+| [0050](0050-plugin-sdk-surface.md) | What the plugin SDK gives a plugin | Accepted, amended by [0053](0053-plugin-routes-for-signed-in-visitors.md), [0055](0055-plugins-act-as-themselves.md) |
 | [0051](0051-references.md) | "Who uses this?" answered by the parts that know | Accepted |
 | [0052](0052-field-kinds-and-blocks.md) | Field kinds describe, the engine plans; the blocks field is the block system's | Accepted |
-| [0053](0053-plugin-routes-for-signed-in-visitors.md) | Plugin routes for signed-in visitors | Accepted, amended by [0057](0057-the-sdks-promise-to-plugin-authors.md) |
+| [0053](0053-plugin-routes-for-signed-in-visitors.md) | Plugin routes for signed-in visitors | Accepted |
 | [0054](0054-error-log-and-security-alerts.md) | An error log and security alerts in core | Accepted, amended by [0055](0055-plugins-act-as-themselves.md), [0056](0056-where-plugins-appear-in-the-admin.md) |
-| [0055](0055-plugins-act-as-themselves.md) | Plugins act as themselves, with permissions they declare | Accepted, amended by [0057](0057-the-sdks-promise-to-plugin-authors.md) |
+| [0055](0055-plugins-act-as-themselves.md) | Plugins act as themselves, with permissions they declare | Accepted |
 | [0056](0056-where-plugins-appear-in-the-admin.md) | Where plugins appear in the admin | Accepted |
 | [0057](0057-the-sdks-promise-to-plugin-authors.md) | The SDK's promise to plugin authors | Proposed |
 | [0060](0060-typed-node-tree.md) | Pages are a typed node tree | Accepted, amended by [0061](0061-expressions-typed-tree.md), [0062](0062-styles-and-the-css-compiler.md), [0064](0064-interactions-runtime.md) |

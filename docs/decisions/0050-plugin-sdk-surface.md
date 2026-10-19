@@ -1,10 +1,10 @@
 # 0050 — What the plugin SDK gives a plugin
 
-**Status: Accepted, amended by [0053](0053-plugin-routes-for-signed-in-visitors.md), [0055](0055-plugins-act-as-themselves.md), [0057](0057-the-sdks-promise-to-plugin-authors.md)** (October 2026). Step 6 of the second architecture review
+**Status: Accepted, amended by [0053](0053-plugin-routes-for-signed-in-visitors.md), [0055](0055-plugins-act-as-themselves.md)** (October 2026). Step 6 of the second architecture review
 (`docs/architecture-review-2026-10-17.md`); Dimitri chose to trim the SDK and fix the official plugins in the same
 step.
 
-**Amended by** [0053](0053-plugin-routes-for-signed-in-visitors.md) (point 1: the SDK's list gains `visitorReference` and `ownedBy`). Also [0055](0055-plugins-act-as-themselves.md) (point 1: content services in the SDK, actAsPlugin and the plugin actor's grants; its 'What this is not' stays). Also [0057](0057-the-sdks-promise-to-plugin-authors.md) (the SDK's surface is the contract's list, `contract.json`; point 1's list gains the `@shadecms/plugin-sdk/contract` entry; its 'What this is not' stays).
+**Amended by** [0053](0053-plugin-routes-for-signed-in-visitors.md) (point 1: the SDK's list gains `visitorReference` and `ownedBy`). Also [0055](0055-plugins-act-as-themselves.md) (point 1: content services in the SDK, actAsPlugin and the plugin actor's grants; its 'What this is not' stays).
 
 ## Context
 The plugin SDK (`@shadecms/plugin-sdk`, decision 0031) is a promise to plugin authors. The second review found it

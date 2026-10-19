@@ -1,8 +1,9 @@
 // Publishes the plugin SDK and the framework packages to RG Digital's package registry (decisions 0046, 0057):
 //
-//   pnpm release:packages --dry-run                 → packs every package and checks it, publishes nothing
-//   pnpm release:packages --registry <https URL>    → the same, then publishes each (the release runner only)
+//   pnpm release:packages [--dry-run]                         → packs every package and checks it, publishes nothing
+//   pnpm release:packages --publish --registry <https URL>    → the same, then publishes each (the release runner only)
 //
+// Nothing is published without --publish: a registry in the environment is never enough.
 // The registry comes from configuration: --registry, else SHADE_REGISTRY_URL; its token from the npm configuration
 // the release runner has (`//<host>/:_authToken=${SHADE_REGISTRY_TOKEN}` in its .npmrc), never from this repository.
 // The packages to publish are those whose package.json has `publishConfig`; they stay `private` in the workspace, so
@@ -353,12 +354,27 @@ export function releasePackages({ dryRun = true, registry, repo = root, log = co
   }
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const args = process.argv.slice(2)
+/**
+ * The options of `pnpm release:packages` from its arguments: a dry run unless `--publish` is given (never only because
+ * a registry is configured); the registry from `--registry`, else SHADE_REGISTRY_URL. Throws on an argument it does
+ * not know, and on `--publish` with `--dry-run`.
+ */
+export function releaseOptions(args, env = process.env) {
+  const known = new Set(['--dry-run', '--publish', '--registry'])
+  for (let i = 0; i < args.length; i++) {
+    if (!known.has(args[i])) throw new Error(`Unknown argument ${args[i]}: use [--dry-run] or --publish --registry <https URL>`)
+    if (args[i] === '--registry') i++
+  }
+  const publish = args.includes('--publish')
+  if (publish && args.includes('--dry-run')) throw new Error('Give --publish or --dry-run, not both')
   const at = args.indexOf('--registry')
-  const registry = at >= 0 ? args[at + 1] : process.env.SHADE_REGISTRY_URL || undefined
+  const registry = at >= 0 ? args[at + 1] : env.SHADE_REGISTRY_URL || undefined
+  return { dryRun: !publish, registry }
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    releasePackages({ dryRun: args.includes('--dry-run'), registry })
+    releasePackages(releaseOptions(process.argv.slice(2)))
   } catch (error) {
     console.error(error instanceof Error ? error.message : error)
     process.exitCode = 1
