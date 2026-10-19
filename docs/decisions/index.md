@@ -97,7 +97,7 @@ replaced.
 - Better Auth kept within bounds: only its reviewed parts (core, two-factor, passkeys; never the OIDC provider, MCP or
   device authorisation plugins), imported only by the users and visitors parts' auth files, pinned to an exact version
   whose advisories are checked before each release, behind SHADE's own sign-in and sign-up limits; a visitor's
-  address is confirmed with the link and the password, never by opening a link (0069, proposed).
+  address is confirmed with the link and the password, never by opening a link (0069).
 - An error log and security alerts in core, emailed to admins (0054).
 - Retention per kind of data (0026); a consent banner in core, for plugins (0027); GDPR by default (0019).
 - Visitor groups, declared by plugins and enforced by core: layered access for the people using a client's system on
@@ -209,5 +209,5 @@ Proposed.
 | [0063](0063-rendering-core.md) | One rendering core; the packages own routing, SEO, images and accessible widgets | Accepted |
 | [0064](0064-interactions-runtime.md) | Interactions are data, run by one small runtime | Accepted |
 | [0065](0065-accessibility-checked-on-the-tree.md) | Accessibility is checked on the tree and blocks publishing | Accepted |
-| [0069](0069-better-auth-within-bounds.md) | Better Auth kept within bounds | Proposed |
+| [0069](0069-better-auth-within-bounds.md) | Better Auth kept within bounds | Accepted |
 | [0070](0070-visitor-groups-declared-by-plugins.md) | Visitor groups, declared by plugins and enforced by core | Proposed |

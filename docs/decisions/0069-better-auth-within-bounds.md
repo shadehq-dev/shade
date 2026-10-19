@@ -1,8 +1,7 @@
 # 0069 — Better Auth kept within bounds
 
-**Status: Proposed** (October 2026). Step 8 of the platform plan (`docs/platform-plan-2026-10-18.md`), agreed with
-Dimitri on 18 October 2026. Amends [0016](0016-better-auth.md) and [0046](0046-release-infrastructure.md). Becomes
-Accepted when the step lands.
+**Status: Accepted** (October 2026). Step 8 of the platform plan (`docs/platform-plan-2026-10-18.md`), agreed with
+Dimitri on 18 October 2026. Amends [0016](0016-better-auth.md) and [0046](0046-release-infrastructure.md).
 
 ## Context
 Better Auth signs editors and visitors in (0016). Reviewed on 18 October 2026 for SHADE as a base for client systems,
@@ -63,8 +62,10 @@ decides what someone may do out of it.
    in use, on both lists: the repository's (`github.com/better-auth/better-auth/security/advisories`) and the GitHub
    Advisory Database's (npm, `better-auth` and `@better-auth/*`). `pnpm advisories:better-auth`
    (`scripts/better-auth-advisories.mjs`) reads both lists, keeps the advisories that cover a version in the lockfile
-   (the core and adapters included) and fails on any this record does not name; reviewing each one stays a person's
-   work. The check is recorded in the release notes: the date, the version, each advisory that covers it and why it
+   (the core and adapters included) and fails on any this record does not name; an advisory that names no package (no
+   `vulnerabilities`, or a package without a name) counts as covering `better-auth`, so it fails the check rather than
+   being dropped. CI runs it weekly and by hand too (`.github/workflows/ci.yml`, the `advisories` job, with
+   `GITHUB_TOKEN`), failing on its non-zero exit. Reviewing each advisory stays a person's work. The check is recorded in the release notes: the date, the version, each advisory that covers it and why it
    does or does not touch SHADE. An advisory that touches SHADE's parts holds the release until Better Auth is
    upgraded or the advisory's workaround is in place.
 4. **SHADE's own limits stay in front.** SHADE's Postgres rate limits on signing in and signing up run before Better
@@ -82,10 +83,18 @@ decides what someone may do out of it.
 
    And per account, however many addresses ask, because a /48 (cheap from tunnel brokers and many hosts) holds 65,536
    /64s: editors 20 password sign-ins a quarter hour and 3 reset emails an hour (as before); visitors 20 sign-ins a
-   quarter hour and 3 emails an hour, sign-up, the confirmation again and a reset link sharing that budget (one inbox
-   is never flooded). For visitors SHADE's limiter is the only one, so a request for these actions without an email
-   address is refused before Better Auth sees it. Anyone can use up one account's budget and keep its owner from
-   signing in for a quarter hour; that is the price of a cap per account, accepted for editors already.
+   quarter hour, 3 sign-up and confirmation emails an hour together, and 3 reset links an hour of their own (one
+   inbox is never flooded). The reset links' budget is separate so that sign-up and resend requests, which anyone can
+   send for any address, never keep the owner from choosing a password, the way out of point 5. For visitors SHADE's
+   limiter is the only one, so a request for these actions without an email address is refused before Better Auth
+   sees it.
+
+   What remains is accepted: anyone can use up one account's budget and keep its owner from signing in for a quarter
+   hour, or from getting a reset link for up to an hour, by asking for three themselves. That is the price of a cap per
+   account (without one, anyone could flood an inbox from a /48), accepted for editors already. It only delays: the
+   attacker must keep asking every hour, never gets the link (it goes to the owner's inbox), each refusal is audited
+   (`protection.rate-limited`), and an admin can still send the owner a link to choose a password from the Visitors
+   screen, which no visitor budget limits (point 5).
 5. **A visitor's address is confirmed by its owner, not by a link.** Visitor sign-up is open, so someone can sign up
    first with another person's address and a password of their own (pre-account hijacking). Once that address is
    confirmed they could sign in with their password and download everything SHADE and the plugins keep for the
@@ -93,8 +102,10 @@ decides what someone may do out of it.
    a link proves nothing: an inbox's link scanner (Outlook Safe Links, a company's mail gateway) opens it without the
    owner, and the stranger can have it sent again as often as the limits allow. So:
    - confirming takes the link's token and the password the account was created with: the email's link leads to the
-     site's account page (`?confirm=<token>`, `confirmationLink`), which asks for the password and posts both to
-     `POST /api/v1/visitor/account/confirm` (`confirmVisitorAddress`). The token proves the mailbox, the password that
+     site's account page with the token in the fragment (`#confirm=<token>`, `confirmationLink`: a browser never sends
+     a fragment, so the token stays out of the site's and proxies' logs and out of analytics), which reads it, takes it
+     off the address bar, asks for the password and posts both to `POST /api/v1/visitor/account/confirm`
+     (`confirmVisitorAddress`). The token proves the mailbox, the password that
      this is the account its owner made; the stranger has the password but never the token. That route checks the
      site's origin (no signing a browser in from another site), parses its input, is limited (10 per address a minute,
      10 per link a quarter hour) and audits `visitors.confirm`, and signs in;
@@ -106,7 +117,12 @@ decides what someone may do out of it.
      (`revokeSessionsOnPasswordReset`). The stranger's password is gone, and nothing they did before works;
    - signing up with an address that has an account already gets Better Auth's generic answer (it never tells whether
      the address has an account) and sends the address a link to choose a password (`onExistingUserSignUp`, the
-     `exists` email), so an owner whose address someone took is never left waiting for an email that doesn't come.
+     `exists` email), so an owner whose address someone took is never left waiting for an email that doesn't come;
+   - an admin never confirms an address by hand: that would confirm whatever password the account has, whoever chose
+     it. The Visitors screen's **Send a link to choose a password** sends the address Better Auth's reset email
+     instead (`POST /api/visitors/:id/password-link`, `sendVisitorPasswordLink`, audited as `visitors.password-link`),
+     which confirms the address once used and ends every session, as above. `PATCH /api/visitors/:id` takes only the
+     name and refuses `emailVerified`.
 
    The data export (`exportOwnPersonalData`) still asks only for a confirmed address: with the above, only the owner
    gets one.
@@ -123,7 +139,8 @@ decides what someone may do out of it.
 | Editors' code step, passkey sign-in (each endpoint), reset and confirmation links | 10 per address per 15 minutes; reset emails also 3 per account an hour | `signInLimit`, `accountLimit` |
 | Visitors' Better Auth actions (sign-in, sign-up, reset …) | 10 per address per minute, each action its own budget | `visitor.auth.<action>` (`controllers/visitors.ts`) |
 | Visitors' sign-in per account | 20 per 15 minutes | `visitor.auth.sign-in-account` (`ACCOUNT_LIMITS`) |
-| Emails to one visitor address (sign-up, confirmation again, reset) | 3 an hour, together | `visitor.auth.email-account` (`ACCOUNT_LIMITS`) |
+| Sign-up and confirmation emails to one visitor address | 3 an hour, together | `visitor.auth.email-account` (`ACCOUNT_LIMITS`) |
+| Reset links to one visitor address | 3 an hour, a budget of their own | `visitor.auth.reset-account` (`ACCOUNT_LIMITS`) |
 | Confirming a visitor's address | 10 per address per minute, and 10 per link a quarter hour | `visitor.account.confirm` (`routes/visitor.ts`), `visitor.account.confirm-link` (`controllers/visitors.ts`) |
 | Visitors reading their session | 120 per address per minute | `visitor.auth.read` |
 | What an address is | IPv4 as it is, IPv6 by its /64, IPv4-mapped IPv6 as its IPv4 | `rateLimitSubject` |
@@ -161,7 +178,8 @@ of its own (roadmap), not in this step.
 - **0016** (Better Auth): amended by this record, which adds the rules above: reviewed parts only, permissions are
   SHADE's, pinned and watched, SHADE's limits in front (per address and per account), a visitor's address confirmed
   with the link and the password (the link no longer signs in by itself), a reset that confirms the address and ends
-  every session, and the way out. 0016 itself gets only its Status line and note.
+  every session, admins sending a link to choose a password instead of confirming an address by hand, and the way out.
+  0016 itself gets only its Status line and note.
 - **0046** (release infrastructure, proposed): its release steps (point 4, a release tag) gain the advisory check of
   point 3, recorded in the release notes. 0046 gets only its *Amended by* note; its Status line stays `Proposed`.
 - **0053** (plugin routes for signed-in visitors) is left alone on purpose: plugins still get a visitor from
@@ -173,13 +191,16 @@ of its own (roadmap), not in this step.
 - A new Better Auth plugin, a new import of Better Auth, a changed security option or another version is a reviewed
   change: the test fails until its list, `REVIEWED_VERSION` and this record say so.
 - Visitors confirm their address on the site's account page with their password, and are signed in then. The site's
-  account page (shade-site, `AccountPage.astro`) shows that step for `?confirm=`; every other frontend with visitor
-  accounts needs the same (shade-docs: the visitors page). Links in confirmation emails sent before this change point
+  account page (shade-site, `AccountPage.astro`) shows that step for `#confirm=`, read from the fragment
+  (`location.hash`) and cleared with `history.replaceState`; every other frontend with visitor accounts needs the same
+  (shade-docs: the visitors page). Links in confirmation emails sent before this change point
   at Better Auth's `GET /verify-email` and no longer work: the visitor asks for a new one, or chooses a password.
 - Visitors who reset their password are signed out on every device, the one they reset on included; they sign in
   with the new password. A reset also confirms an unconfirmed address.
-- An admin confirming an address by hand (0016) confirms whatever password the account has; the guide asks admins to
-  have the visitor choose a new password instead, which confirms the address too.
+- Admins can no longer confirm a visitor's address by hand: the Visitors screen's **Confirm address by hand** became
+  **Send a link to choose a password** (point 5), and `PATCH /api/visitors/:id` refuses `emailVerified`. Code or
+  scripts that confirmed visitors that way (the browser tests did) write the database or go through the link.
+- A visitor's inbox gets at most 6 emails an hour from requests: 3 sign-up and confirmation emails and 3 reset links.
 - The editors' passkey endpoints and the visitors' endpoints read their path the same way for the limit as for the
   route: `editorAuthPath` and `visitorAuthAction` (`controllers/auth.ts`, `controllers/visitors.ts`).
 - The import rule and the plugin list cover SHADE's own repository. Signed plugins (`shade-plugin-*`) and shade-site
@@ -214,8 +235,13 @@ of its own (roadmap), not in this step.
   form (the eleventh in hex), without reaching Better Auth, while another network still gets in; 25 attempts at once
   let exactly 10 through; other spellings of the passkey and visitor paths never reach Better Auth past the budget
   (checked to fail without the normalisation); a visitor's sign-in from 21 different /64s refused at the 21st and
-  the fourth email to one inbox refused, while other accounts still get in (checked to fail without
-  `ACCOUNT_LIMITS`). `apps/api/src/http/client-ip.test.ts` covers the addresses themselves.
+  the fourth sign-up or confirmation email to one inbox refused, while other accounts still get in (checked to fail
+  without `ACCOUNT_LIMITS`). `apps/api/src/http/client-ip.test.ts` covers the addresses themselves.
+- **Keeping the owner from a reset.** Anyone can ask for sign-up and confirmation emails for any address; sharing a
+  budget with reset links, that would keep the owner from the reset that gives them their address back. *Check:* reset
+  links have a budget of their own (`visitor.auth.reset-account`). *Proof:* `auth-limits.test.ts`: with the inbox's
+  sign-up and confirmation budget spent, three reset links still go out, the fourth is refused (checked to fail with
+  the shared budget).
 - **Pre-account hijacking with open visitor sign-up.** Someone signs up first with another person's address and a
   password of their own, then waits for the address to be confirmed: by the owner's mail scanner opening the link,
   or by the owner following it. *Check:* point 5: confirming takes the token and the password; Better Auth's link is
@@ -225,20 +251,35 @@ of its own (roadmap), not in this step.
   refused; the owner who never confirmed gets an `exists` email on signing up, resets, is confirmed and signs in, and
   the stranger's password no longer works; a reset ends every session (checked to fail with
   `revokeSessionsOnPasswordReset` off, with `onPasswordReset` off, and with `disabledPaths`, `beforeEmailVerification`
-  and `autoSignInAfterVerification: false` taken out). `apps/api/src/routes/visitor-confirm.test.ts` (the real app):
+  and `autoSignInAfterVerification: false` taken out); the confirmation link carries its token only in the fragment
+  (checked to fail with `?confirm=`); an admin can't confirm by hand, and the link an admin sends is a reset that
+  confirms the address once used and shuts the stranger's password out (checked to fail while `emailVerified` was
+  accepted). `apps/api/src/routes/visitor-confirm.test.ts` (the real app):
   the stranger is refused at sign-in and `/account/data` stays 401 after the link is opened; the account page's
   request confirms and signs in only with the password, only from the site's origin, only while accounts are on, and
-  is limited per address and per link.
+  is limited per address and per link; and the whole flow from the email as SHADE writes it (`sendVisitorMail`,
+  caught by the email driver): sign-up, the one link in the email with the token in its fragment, the confirm route
+  refusing a wrong password and confirming with the right one.
 - **What is left:** the owner's own mailbox. Whoever reads it can confirm or reset any account for that address, as
-  with every email-based sign-in. A visitor who keeps the password the stranger chose is impossible: confirming needs
-  that password, and the owner doesn't have it. Better Auth's limiter for editors keeps its counts per process: it is
-  a second line only, SHADE's is the one that holds. The advisory check reads GitHub; reviewing what it finds, and
-  running it before each release until 0046's pipeline does, stays a person's work.
+  with every email-based sign-in. A confirmed account whose password the stranger chose can still come about, but
+  only with the owner's help: confirming needs the link from the owner's inbox and the stranger's password together,
+  so the owner must enter a password the stranger gave them (talked into it, or a link and a password in a phishing
+  message), or pass the link on to the stranger. Until the owner resets, the stranger can then sign in and read what
+  is kept for the address. SHADE can't tell this from an owner confirming their own account; the confirmation email
+  says to ignore it when one didn't create an account, and a reset ends it. Someone can keep an owner from a reset
+  link for up to an hour at a time (point 4, accepted). Better Auth's limiter for editors keeps its counts per
+  process: it is a second line only, SHADE's is the one that holds. The advisory check reads GitHub; reviewing what
+  it finds, and running it before each release until 0046's pipeline does, stays a person's work.
 
 ## Revisit
 - When a client needs another Better Auth plugin: organisations, an identity provider (the OAuth 2.1 provider
   plugin), SSO. Each gets its own decision and review first.
 - When a release's advisory check finds an advisory that touches SHADE's parts.
 - When 0046's release pipeline exists: it runs `pnpm advisories:better-auth` and holds the release on a failure.
+- When GitHub Actions runs again: it is blocked by billing (October 2026), so the weekly `advisories` job in
+  `.github/workflows/ci.yml` doesn't run yet, and the check before each release is the only one. Once it runs, see
+  that a failure reaches someone (GitHub's failed-workflow email to the repository's admins).
+- When the owner being kept from a reset link (point 4) shows in the audit log for real: a reset only an admin can
+  send, or a budget that a used link restores, would be next.
 - When a client's frontend can't ask for the password on confirming (a one-click confirmation is wanted): only with a
   confirmation that proves more than a GET, never by switching `/verify-email` back on.
