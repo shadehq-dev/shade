@@ -8,7 +8,7 @@ import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { updateEmailSettings } from '../../email/server/email'
 import { createEditorAuth } from '../../users/server/auth'
 import { accountPage, confirmationLink, confirmVisitorAddress, createVisitorAuth, type VisitorMail } from './auth'
-import { deleteVisitor, getVisitorAccountSettings, isVisitorAccountsOn, linkLanguage, listVisitors, resendVisitorConfirmation, signOutVisitor, updateVisitor, updateVisitorAccountSettings } from './visitors'
+import { deleteVisitor, getVisitorAccountSettings, isVisitorAccountsOn, linkLanguage, listVisitors, resendVisitorConfirmation, sendVisitorPasswordLink, signOutVisitor, updateVisitor, updateVisitorAccountSettings } from './visitors'
 
 const SECRET = 'a-test-secret-that-is-long-enough-to-use'
 const SITE = 'http://localhost:4321'
@@ -233,7 +233,7 @@ describe.skipIf(!TEST_DATABASE_URL)('visitor accounts', () => {
     await expect(deleteVisitor(ctx(), bob.id)).rejects.toMatchObject({ code: 'NOT_FOUND' })
   })
 
-  it('lets admins help a visitor: resend the confirmation, confirm by hand, correct the name, sign them out', async () => {
+  it('lets admins help a visitor: resend the confirmation, send a link to choose a password, correct the name, sign them out', async () => {
     await post('/sign-up/email', { name: 'Ann de Vris', email: 'ann@example.org', password: 'een-lang-wachtwoord', callbackURL: `${SITE}/account` })
     const ann = (await listVisitors(ctx(), {})).items[0]!
     expect(ann).toMatchObject({ emailVerified: false, sessions: 0 })
@@ -244,19 +244,49 @@ describe.skipIf(!TEST_DATABASE_URL)('visitor accounts', () => {
     expect(sent).toEqual(['ann@example.org'])
     await expect(resendVisitorConfirmation(ctx('editor'), ann.id, async () => {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
 
-    // Or confirmed by hand, and the typo in the name corrected.
-    expect(await updateVisitor(ctx(), ann.id, { name: 'Ann de Vries', emailVerified: true })).toMatchObject({ name: 'Ann de Vries', emailVerified: true })
-    await expect(resendVisitorConfirmation(ctx(), ann.id, async () => {})).rejects.toMatchObject({ code: 'CONFLICT' })
+    // An admin never confirms an address by hand (decision 0069): that would confirm whatever password the account
+    // has, whoever chose it. The typo in the name is corrected; the address stays unconfirmed.
+    await expect(updateVisitor(ctx(), ann.id, { emailVerified: true } as never)).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(updateVisitor(ctx(), ann.id, { name: 'Ann de Vries', emailVerified: true } as never)).rejects.toMatchObject({ code: 'VALIDATION' })
+    expect(await updateVisitor(ctx(), ann.id, { name: 'Ann de Vries' })).toMatchObject({ name: 'Ann de Vries', emailVerified: false })
+
+    // Instead the visitor gets a link to choose a password (the route passes Better Auth's reset sender in): once
+    // used, it confirms the address and ends every session.
+    const links: string[] = []
+    await sendVisitorPasswordLink(ctx(), ann.id, async email => void links.push(email))
+    expect(links).toEqual(['ann@example.org'])
+    await expect(sendVisitorPasswordLink(ctx('editor'), ann.id, async () => {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(sendVisitorPasswordLink(ctx(), '00000000-0000-4000-8000-000000000000', async () => {})).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    expect((await listVisitors(ctx(), {})).items[0]!.emailVerified).toBe(false)
 
     // Signed in on a shared computer: end every session.
+    await test.db.update(tables.visitors).set({ emailVerified: true })
+    await expect(resendVisitorConfirmation(ctx(), ann.id, async () => {})).rejects.toMatchObject({ code: 'CONFLICT' })
     expect((await post('/sign-in/email', { email: 'ann@example.org', password: 'een-lang-wachtwoord' })).ok).toBe(true)
     expect((await listVisitors(ctx(), {})).items[0]!.sessions).toBe(1)
     expect(await signOutVisitor(ctx(), ann.id)).toEqual({ ended: 1 })
     expect((await listVisitors(ctx(), {})).items[0]!.sessions).toBe(0)
 
     const audit = await test.db.select().from(tables.auditLog).where(eq(tables.auditLog.targetId, ann.id))
-    expect(audit.map(entry => entry.action).sort()).toEqual(['visitors.confirmation', 'visitors.sign-out', 'visitors.update'])
+    expect(audit.map(entry => entry.action).sort()).toEqual(['visitors.confirmation', 'visitors.password-link', 'visitors.sign-out', 'visitors.update'])
+    expect(audit.find(entry => entry.action === 'visitors.password-link')).toMatchObject({ summary: 'Sent a visitor a link to choose a password', via: 'admin' })
     expect(JSON.stringify(audit)).not.toContain('ann@example.org')
+  })
+
+  it('sends the password link as a reset email that confirms the address once used', async () => {
+    await post('/sign-up/email', { name: 'Not Ann', email: 'ann@example.org', password: 'het-wachtwoord-van-een-ander' })
+    const ann = (await listVisitors(ctx(), {})).items[0]!
+    mails = []
+    // As the route sends it: Better Auth's reset link, back to the site's account page.
+    await sendVisitorPasswordLink(ctx(), ann.id, async email => void await auth().api.requestPasswordReset({ body: { email, redirectTo: `${SITE}/account` } }))
+    expect(mails).toMatchObject([{ kind: 'reset', to: 'ann@example.org' }])
+    const link = new URL(mails[0]!.url)
+    const landing = await get(link.pathname.replace('/api/v1/visitor/auth', '') + link.search)
+    const token = new URL(landing.headers.get('location')!).searchParams.get('token')!
+    expect((await post('/reset-password', { token, newPassword: 'anns-eigen-wachtwoord' })).ok).toBe(true)
+    expect(await verified('ann@example.org')).toBe(true)
+    expect((await post('/sign-in/email', { email: 'ann@example.org', password: 'het-wachtwoord-van-een-ander' })).ok).toBe(false)
+    expect((await post('/sign-in/email', { email: 'ann@example.org', password: 'anns-eigen-wachtwoord' })).ok).toBe(true)
   })
 })
 

@@ -27,10 +27,13 @@ export interface VisitorAccountSettingsView extends VisitorAccountSettings {
   emailReady: boolean
 }
 
-/** What an admin may change for a visitor: a typo in the name, or confirming the address by hand. */
-export const UpdateVisitorInput = z.object({
-  name: z.string().trim().min(1).max(120).optional(),
-  emailVerified: z.literal(true).optional()
+/**
+ * What an admin may change for a visitor: a typo in the name. Never the address's confirmation (decision 0069): that
+ * would confirm whatever password the account has, whoever chose it; the admin sends a link to choose a password
+ * instead. Anything else, `emailVerified` included, is refused.
+ */
+export const UpdateVisitorInput = z.strictObject({
+  name: z.string().trim().min(1).max(120).optional()
 })
 export type UpdateVisitorInput = z.infer<typeof UpdateVisitorInput>
 

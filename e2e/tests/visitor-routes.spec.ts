@@ -1,5 +1,25 @@
+import { createDb } from '@shadecms/shade/db'
 import { expect, test } from '../test'
+import { testDatabaseUrl } from '../../scripts/test-database.mjs'
 import { setUpEmail } from '../helpers'
+import { e2eDatabaseName } from '../servers'
+
+/**
+ * What a visitor confirming their address on the site's account page leaves: a confirmed address. Written to this
+ * worker's database directly, since the email with the link is never sent here (confirming itself, with the link and
+ * the password, is tested in apps/api/src/routes/visitor-confirm.test.ts; an admin can't confirm by hand, decision
+ * 0069).
+ */
+async function confirmLikeTheOwner(email: string): Promise<void> {
+  const url = new URL(process.env.E2E_DATABASE_URL ?? testDatabaseUrl())
+  url.pathname = `/${e2eDatabaseName(url.pathname.slice(1), test.info().parallelIndex)}`
+  const db = createDb(url.toString(), { max: 1 })
+  try {
+    await db.$client.unsafe('update visitors set email_verified = true where email = $1', [email])
+  } finally {
+    await db.$client.end()
+  }
+}
 
 /*
  * A plugin's routes for signed-in visitors (decision 0053), on the built API with core's visitor-probe fixture
@@ -20,9 +40,10 @@ test('a visitor keeps their own notes through a plugin, signed in, from the site
     expect((await visitor.post('/api/v1/visitor/auth/sign-up/email', { data: { name: 'Nora Notities', email, password } })).ok()).toBe(true)
     expect((await visitor.get('/api/v1/visitor/visitor-probe/notes')).status()).toBe(401)
 
-    // Not confirmed yet: no sign-in. The admin confirms the address by hand.
+    // Not confirmed yet: no sign-in. Then the visitor confirms their address.
+    expect((await visitor.post('/api/v1/visitor/auth/sign-in/email', { data: { email, password } })).ok()).toBe(false)
+    await confirmLikeTheOwner(email)
     const found = await (await page.request.get(`/api/visitors?search=${encodeURIComponent(email)}`)).json() as { items: { id: string }[] }
-    expect((await page.request.patch(`/api/visitors/${found.items[0]!.id}`, { data: { emailVerified: true } })).ok()).toBe(true)
     expect((await visitor.post('/api/v1/visitor/auth/sign-in/email', { data: { email, password } })).ok()).toBe(true)
 
     const added = await visitor.post('/api/v1/visitor/visitor-probe/notes', { data: { text: 'Fiets poetsen' } })

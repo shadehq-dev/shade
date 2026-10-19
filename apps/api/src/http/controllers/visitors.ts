@@ -5,6 +5,7 @@ import {
   isVisitorAccountsOn,
   listVisitors,
   resendVisitorConfirmation,
+  sendVisitorPasswordLink,
   signOutVisitor,
   updateVisitor,
   updateVisitorAccountSettings,
@@ -21,7 +22,8 @@ import { applyRateLimit } from '../middleware/protection'
 export const settings = async (c: Ctx) => c.json(await getVisitorAccountSettings(c.var.ctx))
 export const updateSettings = async (c: Ctx) => c.json(await updateVisitorAccountSettings(c.var.ctx, await body(c, VisitorAccountSettings)))
 export const index = async (c: Ctx) => c.json(await listVisitors(c.var.ctx, query(c, VisitorListQuery)))
-// Helping a visitor: a typo in the name, confirming by hand, the confirmation email again, signing out everywhere.
+// Helping a visitor: a typo in the name, the confirmation email again, a link to choose a password, signing out
+// everywhere. Never confirming an address by hand (decision 0069).
 export const update = async (c: Ctx) => c.json(await updateVisitor(c.var.ctx, param(c, 'id'), await body(c, UpdateVisitorInput)))
 
 export async function resendConfirmation(c: Ctx) {
@@ -29,6 +31,15 @@ export async function resendConfirmation(c: Ctx) {
   // Better Auth signs the link; it leads back to the site's account page.
   await resendVisitorConfirmation(c.var.ctx, param(c, 'id'), async (email) => {
     await runtime.visitorAuth.api.sendVerificationEmail({ body: { email, callbackURL: `${await runtime.siteOrigin()}/account` } })
+  })
+  return c.body(null, 204)
+}
+
+export async function sendPasswordLink(c: Ctx) {
+  const { runtime } = c.var
+  // Better Auth's reset email; its link leads to the site's account page, and once used confirms the address.
+  await sendVisitorPasswordLink(c.var.ctx, param(c, 'id'), async (email) => {
+    await runtime.visitorAuth.api.requestPasswordReset({ body: { email, redirectTo: `${await runtime.siteOrigin()}/account` } })
   })
   return c.body(null, 204)
 }

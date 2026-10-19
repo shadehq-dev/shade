@@ -93,8 +93,9 @@ export async function listVisitors(ctx: ServiceContext, query: z.input<typeof Vi
 }
 
 /**
- * Helps a visitor: corrects their name, or confirms their address by hand (when they can't find the email).
- * Permission `settings.update`. NOT_FOUND. Audited as `visitors.update`, without the name or address.
+ * Helps a visitor: corrects their name. Permission `settings.update`. NOT_FOUND; VALIDATION for anything else, such as
+ * confirming the address by hand (decision 0069: `sendVisitorPasswordLink` instead). Audited as `visitors.update`,
+ * without the name or address.
  */
 export async function updateVisitor(ctx: ServiceContext, id: string, input: z.input<typeof UpdateVisitorInput>): Promise<Visitor> {
   assertCan(ctx.actor, 'settings.update')
@@ -102,7 +103,7 @@ export async function updateVisitor(ctx: ServiceContext, id: string, input: z.in
   const row = await visitorRow(ctx.db, id)
   const updated = await ctx.db.transaction(async (tx) => {
     const [after] = await tx.update(visitorsTable).set({ ...changes, updatedAt: new Date() }).where(eq(visitorsTable.id, row.id)).returning()
-    await recordAudit(tx, ctx, { action: 'visitors.update', targetType: 'visitor', targetId: row.id, summary: changes.emailVerified && !row.emailVerified ? 'Confirmed the address of a visitor by hand' : 'Changed a visitor account', meta: { fields: Object.keys(changes) } })
+    await recordAudit(tx, ctx, { action: 'visitors.update', targetType: 'visitor', targetId: row.id, summary: 'Changed a visitor account', meta: { fields: Object.keys(changes) } })
     return after!
   })
   return toVisitor(updated, (await sessionCounts(ctx.db, [row.id])).get(row.id) ?? 0)
@@ -118,6 +119,20 @@ export async function resendVisitorConfirmation(ctx: ServiceContext, id: string,
   if (row.emailVerified) throw conflict('This address is confirmed already')
   await send(row.email)
   await recordAudit(ctx.db, ctx, { action: 'visitors.confirmation', targetType: 'visitor', targetId: row.id, summary: 'Sent a visitor the confirmation email again' })
+}
+
+/**
+ * Sends a visitor a link to choose a password (decision 0069): Better Auth's reset email for the address. Once used it
+ * confirms the address and ends every session of the account, so it also helps an owner who can't confirm (someone
+ * else chose the account's password, or they forgot it). An admin never confirms an address by hand. Permission
+ * `settings.update`. NOT_FOUND. `send` is Better Auth's (the route passes it in: the link is signed by the visitor
+ * auth). Audited as `visitors.password-link`, without the address.
+ */
+export async function sendVisitorPasswordLink(ctx: ServiceContext, id: string, send: (email: string) => Promise<void>): Promise<void> {
+  assertCan(ctx.actor, 'settings.update')
+  const row = await visitorRow(ctx.db, id)
+  await send(row.email)
+  await recordAudit(ctx.db, ctx, { action: 'visitors.password-link', targetType: 'visitor', targetId: row.id, summary: 'Sent a visitor a link to choose a password' })
 }
 
 /** Ends every session of a visitor (signed in on a shared computer). Permission `settings.update`. NOT_FOUND. */

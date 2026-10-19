@@ -25,14 +25,20 @@ test('switches visitor accounts on and deletes an account', async ({ page }) => 
   await expect(row).toContainText('Not confirmed')
   await expect(row).toContainText('Not signed in')
 
-  // Helping: the email again, then confirmed by hand, and the name corrected.
+  // Helping: the email again, then a link to choose a password (never confirming by hand: decision 0069), and the
+  // name corrected.
   const actions = row.getByRole('button', { name: 'Actions for Vera Visitor' })
   await actions.click()
   await page.getByRole('menuitem', { name: 'Send confirmation email again' }).click()
   await expect(page.getByText('Confirmation email sent again').first()).toBeVisible()
   await actions.click()
-  await page.getByRole('menuitem', { name: 'Confirm address by hand' }).click()
-  await expect(row).toContainText('Confirmed')
+  await expect(page.getByRole('menuitem', { name: 'Confirm address by hand' })).toHaveCount(0)
+  await page.getByRole('menuitem', { name: 'Send a link to choose a password' }).click()
+  await expect(page.getByText('Link to choose a password sent').first()).toBeVisible()
+  // The address is confirmed only once the visitor uses the link.
+  await expect(row).toContainText('Not confirmed')
+  const found = await (await page.request.get(`/api/visitors?search=${encodeURIComponent(email)}`)).json() as { items: { id: string }[] }
+  expect((await page.request.patch(`/api/visitors/${found.items[0]!.id}`, { data: { emailVerified: true } })).status()).toBe(422)
   await actions.click()
   await page.getByRole('menuitem', { name: 'Change name' }).click()
   await page.getByRole('dialog').getByRole('textbox').fill('Vera Bezoeker')
