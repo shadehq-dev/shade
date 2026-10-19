@@ -156,7 +156,7 @@ test('a plugin that builds on another: its consent names both plugins and the sh
   // e2e/server.ts installs needs-probe, which requires a plugin that is not installed: the API started without it.
   const needs = panel.getByTestId('plugin-package-needs-probe')
   await expect(needs).toContainText('Not running')
-  await expect(needs.getByTestId('plugin-package-left-out')).toContainText('SHADE left it out when it started: a plugin it builds on is missing, of a version it doesn’t work with, or left out itself.')
+  await expect(needs.getByTestId('plugin-package-left-out')).toContainText('SHADE left it out when it started: a plugin it builds on is missing, of a version it doesn’t work with, left out itself or no longer shares what it uses')
   await expect(needs.getByTestId('plugin-package-left-out')).toContainText('Plugin "needs-probe" requires "absent-probe" ^1.0.0, which is not installed')
 
   // Before the plugin it builds on is installed, it can't be: the refusal names both.

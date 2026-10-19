@@ -106,8 +106,9 @@ export interface InstalledPluginPackage {
  * - `shade`: made for other SHADE versions than this one.
  * - `modules`: it imports modules this SHADE doesn't share.
  * - `abilities`: its code can do more than its signed list of abilities, what the admin agreed to (decision 0053).
- * - `requires`: a plugin it builds on is missing, of a version outside its range, or left out itself; or plugins
- *   require each other in a cycle (decision 0057).
+ * - `requires`: a plugin it builds on is missing, of a version outside its range, or left out itself; plugins
+ *   require each other in a cycle; it is granted a collection another plugin does not share with it; or its manifest
+ *   requires other plugins than its signed list (decision 0057).
  */
 export const PLUGIN_PACKAGE_LEFT_OUT_REASONS = ['invalid', 'signature', 'shade', 'modules', 'abilities', 'requires'] as const
 export type PluginPackageLeftOutReason = typeof PLUGIN_PACKAGE_LEFT_OUT_REASONS[number]

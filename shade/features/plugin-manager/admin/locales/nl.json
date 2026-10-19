@@ -152,7 +152,7 @@
         "shade": "SHADE heeft het bij het starten overgeslagen: het is gemaakt voor een andere versie van SHADE.",
         "modules": "SHADE heeft het bij het starten overgeslagen: het gebruikt modules die deze SHADE niet deelt. Vraag de maker om een nieuwe build.",
         "abilities": "SHADE heeft het bij het starten overgeslagen: het kan meer dan op de ondertekende lijst staat, de lijst waarmee je hebt ingestemd. Vraag de maker het opnieuw te bouwen en te ondertekenen.",
-        "requires": "SHADE heeft het bij het starten overgeslagen: een plugin waarop het voortbouwt ontbreekt, heeft een versie waarmee het niet werkt, of is zelf overgeslagen."
+        "requires": "SHADE heeft het bij het starten overgeslagen: een plugin waarop het voortbouwt ontbreekt, heeft een versie waarmee het niet werkt, is zelf overgeslagen of deelt niet meer wat het gebruikt; of het bestand noemt andere plugins dan de code."
       },
       "restartPending": "Wijzigingen in pluginpakketten wachten op een herstart",
       "restartPendingHelp": "De API herstart binnen een paar seconden; de website blijft online. Laad deze pagina daarna opnieuw.",

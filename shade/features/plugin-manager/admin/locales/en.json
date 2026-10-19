@@ -152,7 +152,7 @@
         "shade": "SHADE left it out when it started: it is made for another version of SHADE.",
         "modules": "SHADE left it out when it started: it uses modules this SHADE doesn’t share. Ask its maker for a new build.",
         "abilities": "SHADE left it out when it started: it can do more than its signed list says, which is what you agreed to. Ask its maker to build and sign it again.",
-        "requires": "SHADE left it out when it started: a plugin it builds on is missing, of a version it doesn’t work with, or left out itself."
+        "requires": "SHADE left it out when it started: a plugin it builds on is missing, of a version it doesn’t work with, left out itself or no longer shares what it uses; or its file names other plugins than its code."
       },
       "restartPending": "Changes to plugin packages are waiting for a restart",
       "restartPendingHelp": "The API restarts in a few seconds; the website stays up. Reload this page afterwards.",
