@@ -45,6 +45,7 @@ async function onSubmit(event: FormSubmitEvent<z.output<typeof schema>>) {
     <template #body>
       <UForm
         ref="form"
+        :validate-on="['input', 'change']"
         :schema="schema"
         :state="state"
         class="flex flex-col gap-4"

@@ -26,6 +26,10 @@
     "list": {
       "loadFailed": "Dit kon niet worden geladen.",
       "noAccess": "Je hebt geen toegang tot deze lijst."
+    },
+    "validation": {
+      "required": "Verplicht",
+      "invalid": "Geen geldige waarde"
     }
   },
   "app": {

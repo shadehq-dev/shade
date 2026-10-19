@@ -90,6 +90,7 @@ async function onChangePassword(event: FormSubmitEvent<ChangePasswordInput>) {
       <div class="mx-auto flex w-full flex-col gap-4 sm:gap-6 lg:max-w-2xl lg:gap-12">
         <UPageCard :title="t('users.account.profile')" variant="subtle">
           <UForm
+            :validate-on="['input', 'change']"
             :schema="UpdateOwnProfileInput"
             :state="profile"
             class="flex flex-col gap-4"
@@ -122,6 +123,7 @@ async function onChangePassword(event: FormSubmitEvent<ChangePasswordInput>) {
 
         <UPageCard :title="t('users.account.changeEmail')" :description="t('users.account.changeEmailHelp')" variant="subtle">
           <UForm
+            :validate-on="['input', 'change']"
             :schema="RequestEmailChangeInput"
             :state="emailChange"
             class="flex flex-col gap-4"
@@ -165,6 +167,7 @@ async function onChangePassword(event: FormSubmitEvent<ChangePasswordInput>) {
         <UPageCard :title="t('users.fields.password')" :description="t('users.account.passwordHelp')" variant="subtle">
           <UForm
             ref="form"
+            :validate-on="['input', 'change']"
             :schema="ChangePasswordInput"
             :state="password"
             class="flex flex-col gap-4"

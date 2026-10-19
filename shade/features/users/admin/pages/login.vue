@@ -62,6 +62,7 @@ function backToPassword() {
 
       <UForm
         v-if="step === 'password'"
+        :validate-on="['input', 'change']"
         :schema="LoginInput"
         :state="state"
         class="flex flex-col gap-4"

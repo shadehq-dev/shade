@@ -26,6 +26,10 @@
     "list": {
       "loadFailed": "This could not be loaded.",
       "noAccess": "You do not have access to this list."
+    },
+    "validation": {
+      "required": "Required",
+      "invalid": "Not a valid value"
     }
   },
   "app": {

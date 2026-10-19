@@ -9,6 +9,28 @@ test.describe('login', () => {
     await expect(page.getByRole('heading', { name: 'Sign in to SHADE' })).toBeVisible()
   })
 
+  test('says nothing about a field only focused, and asks for what is missing in plain words on submit', async ({ page }) => {
+    await page.goto('/login')
+    const email = page.getByLabel('Email')
+    await email.focus()
+    await page.getByLabel('Password').focus()
+    await page.getByRole('heading', { name: 'Sign in to SHADE' }).click()
+    await expect(page.getByText('Required')).toHaveCount(0)
+
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+    await expect(page.getByText('Required')).toHaveCount(2)
+    await expect(page.getByText(/expected string|received undefined/)).toHaveCount(0)
+    await expect(page).toHaveURL(/\/login/)
+
+    // Typing a wrong address, then leaving the field, is still checked at once; emptying it again asks for it.
+    await email.fill('not-an-address')
+    await email.blur()
+    await expect(page.getByText('Invalid email address')).toBeVisible()
+    await email.fill('')
+    await expect(page.getByText('Invalid email address')).toHaveCount(0)
+    await expect(page.getByText('Required')).toHaveCount(2)
+  })
+
   test('rejects a wrong password', async ({ page }) => {
     await page.goto('/login')
     await page.getByLabel('Email').fill(process.env.E2E_ADMIN_EMAIL!)
