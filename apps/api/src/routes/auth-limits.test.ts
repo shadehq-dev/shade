@@ -182,19 +182,35 @@ describe.skipIf(!TEST_DATABASE_URL)('SHADE’s limits in front of Better Auth', 
       expect((await visitorFor(api, '/sign-in/email', 'bob@example.test')).status).toBe(200)
     })
 
-    it('sends one inbox 3 emails an hour, sign-up, confirmation and reset together; other inboxes still get theirs', async () => {
+    it('sends one inbox 3 sign-up and confirmation emails an hour together; other inboxes still get theirs', async () => {
       const api = app()
       expect((await visitorFor(api, '/sign-up/email', 'cas@example.test')).status).toBe(200)
       expect((await visitorFor(api, '/send-verification-email', 'cas@example.test')).status).toBe(200)
-      expect((await visitorFor(api, '/request-password-reset', 'cas@example.test')).status).toBe(200)
+      expect((await visitorFor(api, '/sign-up/email', 'cas@example.test')).status).toBe(200)
       const before = reached.length
-      for (const path of ['/request-password-reset', '/send-verification-email', '/sign-up/email']) {
+      for (const path of ['/send-verification-email', '/sign-up/email']) {
         const refused = await visitorFor(api, path, 'cas@example.test')
         expect(refused.status, path).toBe(429)
         expect(refused.headers.get('ratelimit-limit')).toBe('3')
       }
       expect(reached.length).toBe(before)
-      expect((await visitorFor(api, '/request-password-reset', 'dee@example.test')).status).toBe(200)
+      expect((await visitorFor(api, '/sign-up/email', 'dee@example.test')).status).toBe(200)
+    })
+
+    it('gives reset emails a budget of their own, so sign-up and resend requests never keep the owner from a reset', async () => {
+      const api = app()
+      // Someone uses up the inbox's sign-up and confirmation budget, without signing in.
+      for (const path of ['/sign-up/email', '/send-verification-email', '/sign-up/email']) expect((await visitorFor(api, path, 'eva@example.test')).status, path).toBe(200)
+      expect((await visitorFor(api, '/send-verification-email', 'eva@example.test')).status).toBe(429)
+      // The owner still gets a reset link: 3 an hour, then that budget is spent too.
+      for (let i = 0; i < 3; i++) expect((await visitorFor(api, '/request-password-reset', 'eva@example.test')).status).toBe(200)
+      const before = reached.length
+      const refused = await visitorFor(api, '/request-password-reset', 'eva@example.test')
+      expect(refused.status).toBe(429)
+      expect(refused.headers.get('ratelimit-limit')).toBe('3')
+      expect(reached.length).toBe(before)
+      // Another inbox still gets its reset link.
+      expect((await visitorFor(api, '/request-password-reset', 'fay@example.test')).status).toBe(200)
     })
 
     it('refuses these actions without an address, before Better Auth sees them', async () => {

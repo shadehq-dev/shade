@@ -44,8 +44,8 @@ export async function destroy(c: Ctx) {
  * Visitor accounts (routes/visitor.ts; decision 0016): Better Auth's own endpoints, while an admin has switched them
  * on. Rate-limited here, in Postgres for every process, before Better Auth sees the request (decision 0069): each
  * action (sign-in, sign-up, reset …) 10 times a minute per IP (an IPv6 address by its /64), reading the session 120
- * times. On top, per account however many addresses ask (`ACCOUNT_LIMITS`): 20 sign-ins a quarter hour, and 3 emails
- * an hour (sign-up, the confirmation again, a reset link). The action is read from the path as a router would match it
+ * times. On top, per account however many addresses ask (`ACCOUNT_LIMITS`): 20 sign-ins a quarter hour, 3 sign-up and
+ * confirmation emails an hour, and 3 reset links an hour of their own. The action is read from the path as a router would match it
  * (repeated slashes as one, any case), so another spelling of `sign-in` never gets a budget of its own. Better Auth's
  * `verify-email` is never reached: confirming an address takes the password too (`confirm` below).
  */
@@ -73,13 +73,14 @@ export async function auth(c: Ctx) {
 /**
  * Budgets per account (decision 0069), on top of the per-IP ones: guessing one visitor's password from many networks
  * (a /48 holds 65,536 /64s), and flooding one inbox. Higher than one person needs, so their own typos never lock them
- * out; the three actions that send an email share one budget.
+ * out. Sign-up and the confirmation again share one email budget; a reset link has its own, so sign-up and resend
+ * requests (which anyone can send for any address) never keep the owner from choosing a password.
  */
 const ACCOUNT_LIMITS: Record<string, { name: string, limit: number, windowMs: number }> = {
   'sign-in': { name: 'visitor.auth.sign-in-account', limit: 20, windowMs: 15 * 60_000 },
   'sign-up': { name: 'visitor.auth.email-account', limit: 3, windowMs: 60 * 60_000 },
   'send-verification-email': { name: 'visitor.auth.email-account', limit: 3, windowMs: 60 * 60_000 },
-  'request-password-reset': { name: 'visitor.auth.email-account', limit: 3, windowMs: 60 * 60_000 }
+  'request-password-reset': { name: 'visitor.auth.reset-account', limit: 3, windowMs: 60 * 60_000 }
 }
 
 /** The address a sign-in, sign-up or email request is for, as Better Auth reads it (it lowercases it too). */
