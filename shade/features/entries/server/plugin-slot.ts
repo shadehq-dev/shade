@@ -1,7 +1,6 @@
 import { namespaceProblem, repeatProblems } from '../../../platform/plugins/names'
 import { sharedUseProblems } from '../../../platform/plugins/requires'
 import { registerPluginSlot } from '../../../platform/plugins/slots'
-import type { ShadePlugin } from '../../../platform/plugins/define'
 import type { CollectionConfig } from '../shared'
 import { contentModelProblems, registerContentModel } from './content-model'
 import { registerCollectionTables, unregisterCollectionTables } from './model'

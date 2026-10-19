@@ -65,7 +65,7 @@ describe('loading installed packages that build on other plugins (decision 0057)
     const abilities = { visitorRoutes: ['GET /mine'], publicRoutes: ['GET /count'] }
     const requiring = (version: string, signed?: Record<string, string>): PluginPackageFile => {
       const base = pkg(version, abilities)
-      return { ...base, ...(signed ? { requires: signed } : {}), files: { 'plugin.mjs': base.files['plugin.mjs']!.replace('server: {', "requires: { shelf: '^1.0.0' }, server: {") } }
+      return { ...base, ...(signed ? { requires: signed } : {}), files: { 'plugin.mjs': base.files['plugin.mjs']!.replace('server: {', 'requires: { shelf: \'^1.0.0\' }, server: {') } }
     }
     const listed = await importPluginPackages(unpackPluginPackages([requiring('3.0.0', { shelf: '^1.0.0' })], join(root, 'requires-listed')))
     expect(listed.refused).toEqual([])
