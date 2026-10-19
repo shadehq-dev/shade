@@ -145,8 +145,12 @@ export function ownStylesheetProblems(css: string, plugin: string): string[] {
     const name = atRuleName(rule)
     if (name === 'scope' || name === 'import' || GROUPING_AT_RULES.has(name)) continue
     if (name === 'font-face') {
-      const family = unquote(/(?:^|;)font-family:([^;]*)/i.exec(blockOf(rule) ?? '')?.[1] ?? '')
-      if (!family.toLowerCase().startsWith(prefix)) problems.push(`plugin "${plugin}": its admin stylesheet defines the font family "${family}" (@font-face), which applies to the whole admin; a family it defines must start with "${prefix}"`)
+      // Every font-family in the block: a browser takes the last one, so a prefixed first one proves nothing.
+      const families = [...(blockOf(rule) ?? '').matchAll(/(?:^|;)\s*font-family\s*:([^;]*)/gi)].map(match => unquote(match[1]!))
+      if (!families.length) families.push('')
+      for (const family of families) {
+        if (!family.toLowerCase().startsWith(prefix)) problems.push(`plugin "${plugin}": its admin stylesheet defines the font family "${family}" (@font-face), which applies to the whole admin; a family it defines must start with "${prefix}"`)
+      }
     } else if (NAMED_AT_RULES[name]) {
       const wanted = NAMED_AT_RULES[name] === 'dashed' ? `--${prefix}` : prefix
       const defined = unquote(preludeOf(rule).replace(/^@\S+/, ''))

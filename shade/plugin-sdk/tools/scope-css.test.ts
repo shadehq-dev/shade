@@ -76,6 +76,9 @@ describe('a package’s stylesheet, scoped to the plugin’s markup', () => {
     expect(refused('@keyframes shopspin{to{opacity:0}}')).toThrow(/@keyframes shopspin/)
     expect(refused('@font-face{font-family:"Public Sans";src:url(x.woff2)}')).toThrow(/plugin "shop".*font family "Public Sans".*must start with "shop-"/)
     expect(refused('@font-face{src:url(x.woff2)}')).toThrow(/font family ""/)
+    // A browser takes the last font-family, so a prefixed first one doesn't make the rule the plugin's.
+    expect(refused('@font-face{font-family:shop-a;font-family:"Public Sans";src:url(x.woff2)}')).toThrow(/font family "Public Sans"/)
+    expect(refused('@font-face{font-family:"Public Sans";font-family:shop-a;src:url(x.woff2)}')).toThrow(/font family "Public Sans"/)
     expect(refused('@property --tw-shadow{syntax:"*";inherits:false}')).toThrow(/plugin "shop".*@property --tw-shadow.*must start with "--shop-"/)
     expect(refused('@property --shopx{syntax:"*";inherits:false}')).toThrow(/@property --shopx/)
     expect(refused('@counter-style decimal{system:numeric;symbols:"0" "1"}')).toThrow(/@counter-style decimal/)

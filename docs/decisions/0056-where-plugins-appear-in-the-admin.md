@@ -121,7 +121,8 @@ looked at the paths of pages and sidebar entries, and ignored any other key in i
 
    Tailwind's own output for the plugin's classes is compiled apart and exempt: from the admin's theme, its
    `@keyframes spin` and `@property --tw-*` are the admin's own, so `animate-spin` builds. Layer order statements
-   (`@layer a, b;`) stay as they are. The admin renders the plugin's pages (the layout, by the route's `meta.plugin`)
+   (`@layer a, b;`) stay as they are: the admin's stylesheet loads first, so a plugin's can only add layers after the
+   admin's, never reorder them. In an `@font-face`, every `font-family` must carry the prefix (a browser uses the last). The admin renders the plugin's pages (the layout, by the route's `meta.plugin`)
    and each widget, panel and settings section inside such an element (`PluginScope`, `display: contents`), and opens
    its modals, menus and popovers in a container of its own at the end of the page, marked the same way (Nuxt UI's
    portal target, and the host's `useOverlay` for a plugin's screens). Outside the plugin's markup no style rule of it
