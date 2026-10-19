@@ -42,6 +42,7 @@ async function onSubmit() {
       </p>
       <UForm
         v-else
+        :validate-on="['input', 'change']"
         :schema="ForgotPasswordInput"
         :state="state"
         class="flex flex-col gap-4"

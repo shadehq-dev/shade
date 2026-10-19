@@ -162,6 +162,7 @@ const columns = computed<TableColumn<Redirect>[]>(() => [
       <UModal v-model:open="createOpen" :title="editing ? t('redirects.editTitle', { from: editing.from }) : t('redirects.new')">
         <template #body>
           <UForm
+            :validate-on="['input', 'change']"
             :schema="CreateRedirectInput"
             :state="state"
             class="flex flex-col gap-4"

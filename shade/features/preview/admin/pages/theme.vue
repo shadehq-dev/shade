@@ -166,6 +166,7 @@ useEventListener(window, 'message', (event: MessageEvent) => {
         <UForm
           id="theme"
           ref="form"
+          :validate-on="['input', 'change']"
           :schema="ThemeTokens"
           :state="state"
           :disabled="readonly"

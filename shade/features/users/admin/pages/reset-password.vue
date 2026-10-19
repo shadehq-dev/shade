@@ -50,6 +50,7 @@ async function onSubmit() {
       </div>
       <UForm
         v-else
+        :validate-on="['input', 'change']"
         :schema="Schema"
         :state="state"
         class="flex flex-col gap-4"

@@ -138,6 +138,7 @@ async function onSubmit(event: FormSubmitEvent<SiteSettings>) {
         <UForm
           id="settings"
           ref="form"
+          :validate-on="['input', 'change']"
           :disabled="readonly"
           :schema="SiteSettings"
           :state="state"

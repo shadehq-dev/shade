@@ -213,6 +213,7 @@ const columns = computed<TableColumn<ApiToken>[]>(() => [
 
           <UForm
             v-else
+            :validate-on="['input', 'change']"
             :schema="CreateApiTokenInput"
             :state="state"
             class="flex flex-col gap-4"

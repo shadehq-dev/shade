@@ -132,6 +132,7 @@ async function onSubmit(event: FormSubmitEvent<UpdatePageMetaInput>) {
   <UForm
     v-else
     ref="form"
+    :validate-on="['input', 'change']"
     :schema="UpdatePageMetaInput"
     :state="state"
     :disabled="!can('collections.pages.update')"

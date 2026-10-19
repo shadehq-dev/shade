@@ -48,6 +48,7 @@ async function onSubmit(event: FormSubmitEvent<CreatePageInput>) {
     <template #body>
       <UForm
         ref="form"
+        :validate-on="['input', 'change']"
         :schema="CreatePageInput"
         :state="state"
         class="flex flex-col gap-4"
