@@ -33,7 +33,11 @@
       "send": "Verstuur",
       "name": "Naam",
       "colour": "Kleur",
-      "loud": "Luid"
+      "loud": "Luid",
+      "wide": "Alleen op brede schermen, ook op de pluginpagina.",
+      "openOverlay": "Open de overlay",
+      "overlayTitle": "Probe-overlay",
+      "overlayWide": "Alleen op brede schermen, in een overlay die de code opent."
     },
     "brokenPanel": "Altijd kapot paneel",
     "brokenSettings": "Kapotte instellingen"

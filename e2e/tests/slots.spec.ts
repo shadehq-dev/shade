@@ -90,6 +90,17 @@ test('applies a package’s stylesheet to the plugin’s own markup only, respon
   await page.goto('/pages')
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
   await expect(page.locator('body')).toHaveCSS('letter-spacing', 'normal')
+  // A plugin page gets it through the layout's scope (by the route's `meta.plugin`), and so does a modal the page
+  // opens with `useOverlay().create(…)`, which Nuxt UI mounts at the admin's root (the host wraps it in the scope).
+  await page.goto('/plugins/slot-probe/form')
+  const scope = page.locator('[data-shade-plugin="slot-probe"]')
+  await expect(scope.getByTestId('slot-probe-page-wide')).toBeVisible()
+  await page.getByRole('button', { name: 'Open the overlay' }).click()
+  const overlay = page.getByRole('dialog', { name: 'Probe overlay' })
+  await expect(overlay.getByTestId('slot-probe-overlay-wide')).toBeVisible()
+  await expect(scope.getByRole('dialog', { name: 'Probe overlay' })).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  await expect(overlay).toHaveCount(0)
   // On a narrow screen, `hidden` holds.
   await page.setViewportSize({ width: 390, height: 800 })
   await page.goto('/')
