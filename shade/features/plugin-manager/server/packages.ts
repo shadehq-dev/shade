@@ -7,7 +7,7 @@ import { abilitiesBeyond, describeAbilities, hasAbilities, normalizeAbilities, p
 import { satisfiesVersion } from '../../../platform/plugins/compat'
 import type { ShadePlugin } from '../../../platform/plugins/define'
 import { installedPlugins, isUploadedPlugin } from '../../../platform/plugins/loader'
-import { requiredPlugins } from '../../../platform/plugins/requires'
+import { requiredPlugins, requiresRangeProblem } from '../../../platform/plugins/requires'
 import { SHADE_VERSION } from '../../../platform/version'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server'
 import { ADMIN_STYLE_PATH, adminModulePath, type PluginPackageAdmin, type PluginPackageSite } from '../shared/admin-host'
@@ -227,6 +227,7 @@ function ownerOf(slug: string, plugins: ReadonlyMap<string, Pick<InstalledForReq
 /**
  * What a package builds on, checked against what is installed (decision 0057), for the consent screen. VALIDATION,
  * naming both plugins, when:
+ * - it requires a plugin with a range that isn't within one major version (`*`, `>=1.0.0`, `1.x || 2.x`);
  * - a plugin it requires is not installed, or is of a version outside its range;
  * - an installed plugin requires this one with a range its new version is outside of (an update that would break it);
  * - its own actor would act on another installed plugin's collection that it does not require, or that that plugin
@@ -240,7 +241,9 @@ async function requirementsOf(db: DbOrTx, pkg: PluginPackageFile, abilities: Plu
   const issues: { path: string, message: string }[] = []
   const requires = Object.entries(pkg.requires ?? {}).map(([name, range]) => {
     const other = installed.get(name)
+    const rangeProblem = requiresRangeProblem(pkg.name, name, range)
     if (name === pkg.name) issues.push({ path: 'requires', message: `${pkg.name} cannot require itself` })
+    else if (rangeProblem) issues.push({ path: 'requires', message: rangeProblem })
     else if (!other) issues.push({ path: 'requires', message: `${pkg.name} requires ${name} ${range}: install ${name} first` })
     else if (!satisfiesVersion(other.version, range)) issues.push({ path: 'requires', message: `${pkg.name} requires ${name} ${range}, and ${name} ${other.version} is installed` })
     return { name, range, installed: other?.version ?? '' }

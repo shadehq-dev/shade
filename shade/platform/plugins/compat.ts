@@ -68,6 +68,22 @@ export function isVersionRange(range: string): boolean {
   return sets(range).every(set => set.every(part => part === '*' || COMPARATOR.test(part)))
 }
 
+/** A range bounded within one major version: an exact version, a caret or a tilde range, nothing else. */
+const WITHIN_MAJOR = /^[\^~]?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
+
+/**
+ * Whether `range` is one a plugin may require another plugin with (decision 0057, `requires`): bounded within one
+ * major version of it, so a patch or minor release of the required plugin needs no new release of the plugin that
+ * requires it, and a new major version is never taken without one. An exact version (`1.2.0`), a caret range
+ * (`^1.2.0`: from 1.2.0 below 2.0.0; for 0.x, npm's meaning: `^0.2.3` below 0.3.0, `^0.0.3` only 0.0.3) or a tilde
+ * range (`~1.2.0`: below 1.3.0). Not `*`, `x`, an open end (`>=1.0.0`, `>1.0.0`) or a range across major versions
+ * (`>=1.0.0 <3.0.0`, `1.x || 2.x`), though `isVersionRange` reads some of them. The `shade` range keeps
+ * `isVersionRange`'s forms: that is SHADE's own promise, kept per major version by the SDK's contract (0057).
+ */
+export function isRangeWithinMajor(range: string): boolean {
+  return WITHIN_MAJOR.test(range) && isVersionRange(range)
+}
+
 /** Whether `version` (SHADE's) lies in `range` (a plugin's `shade`). False for a range `isVersionRange` refuses. */
 export function satisfiesVersion(version: string, range: string): boolean {
   const parsed = parse(version)

@@ -95,8 +95,19 @@ promise in words only:
      workspace's own SDK there (an `overrides` entry, `'@shadecms/plugin-sdk': 'workspace:*'`): that is the
      workspace's to set, with this step's merge.
 6. **A plugin can depend on another plugin.** The manifest's `requires` names each plugin with the versions it works
-   with, written as `shade` is: `requires: { website: '^1.0.0' }` (a list, the old form, is refused with a message
-   saying so). In the loader (`platform/plugins/requires.ts`, `loader.ts`):
+   with: `requires: { website: '^1.0.0' }` (a list, the old form, is refused with a message saying so).
+   - **A range within one major version** (Dimitri, 19 October 2026: "with in major, ensures that no rerelease is
+     needed for patch fixes"): an exact version (`1.2.0`), a caret range (`^1.2.0`, from 1.2.0 below 2.0.0; for 0.x
+     npm's meaning, `^0.2.3` below 0.3.0) or a tilde range (`~1.2.0`, below 1.3.0) (`isRangeWithinMajor`,
+     `platform/plugins/compat.ts`). So a patch or minor release of the required plugin needs no new release of the
+     plugins that build on it, and a major version, which may break them, is never taken without one. `*`, `x`, an
+     open end (`>=1.0.0`, `>1.0.0`) and ranges across major versions (`>=1.0.0 <3.0.0`, `1.x || 2.x`) are refused,
+     naming both plugins and the rule (`requiresRangeProblem`): by `validatePlugin` (so at load and by
+     `shade-plugin build`) and when a package is installed (its signed `requires`). The `shade` range is unchanged:
+     it keeps the npm forms `isVersionRange` reads (alternatives and comparisons included), and `satisfiesVersion`
+     reads both; SHADE's own promise per major version is point 3's.
+
+   In the loader (`platform/plugins/requires.ts`, `loader.ts`):
    - a plugin whose required plugin is missing, or of a version outside its range, is refused with an error naming
      both (`Plugin "reader" requires "shelf" ^1.0.0, but "shelf" is 2.0.0`); plugins that require each other in a cycle
      are refused (`Plugins "hen" → "egg" → "hen" require each other in a cycle`);
@@ -118,8 +129,8 @@ promise in words only:
    - **uninstalling** a plugin names the plugins that build on it while they are off (`builtOnBy`): what they use of
      its data goes with it;
    - **installing** (decision 0044) checks the package's signed `requires` (written by `shade-plugin build`) against
-     what is installed: a required plugin that is not installed, or of another version, is refused naming both
-     (VALIDATION), and so is an update that a plugin installed builds on with a range the update is outside of, or
+     what is installed: a range not within one major version, a required plugin that is not installed, or of another
+     version, is refused naming both (VALIDATION), and so is an update that a plugin installed builds on with a range the update is outside of, or
      that no longer shares a collection such a plugin uses.
    Uploaded plugins (0034, 0040) may not have `requires` or `shares` (platform plan, rule 3).
 7. **Shared collections of a required plugin** (Dimitri's ruling in 0055):
@@ -174,6 +185,8 @@ promise in words only:
 - The dry run found `@shadecms/nuxt` importing `@nuxt/kit`, which it only had as a devDependency: it is now also a
   peer (`>=4 <5`), like `nuxt`; the lockfile is unchanged.
 - `requires` as a list no longer loads. None of the official plugins used it.
+- A `requires` range across major versions (`*`, `>=1.0.0`, `1.x || 2.x`) no longer loads, builds or installs: a plugin
+  that works with two major versions of another is released once for each. None of the official plugins uses `requires`.
 - A package that requires a missing plugin no longer stops the API from starting; it is left out, like a package whose
   signature no longer checks out. The Plugins screen's reasons gain `requires`.
 - New fixtures for the browser tests: `shelf`, `reader` and `needs-probe` (`e2e/fixtures/make-requires-packages.ts`),
@@ -192,7 +205,8 @@ promise in words only:
 | One package with an unmet requirement, or a grant on a collection no longer shared, keeping the whole instance from starting | At start it is left out with the plugins that build on it; the rest start; the Plugins screen says why | `loader.test.ts`: "leaves out, for the API's start, a plugin whose requirements are not met, and the plugins that build on it", "leaves out, for the API's start, a plugin granted a collection its required plugin no longer shares …"; e2e `plugins-packages.spec.ts` (needs-probe) |
 | A plugin named like a property every object has (`constructor`) counted as required by every plugin, or crashing an install | `requires` is read by its own entries only | `loader.test.ts`: "reads requires by its own entries only: a plugin named constructor …"; `packages.test.ts`: "installs a plugin that builds on another …" (constructor) |
 | Plugins requiring each other, to make the load order or the switch loop | A cycle is refused at load; the switch's walk stops at a plugin it has seen | `loader.test.ts`: "refuses … plugins that require each other" |
-| A malformed `requires` or `shares` slipping through, or sharing what isn't its own (core's posts) | `validatePlugin` checks the shape, names and ranges; the collections slot refuses a shared collection that is not the plugin's own; any key of `shares` but `collections` is refused | `loader.test.ts`: "refuses requires that is a list, names no plugin, has a range it cannot read or names itself", "refuses to share what is not its own collection, or anything but collections …" |
+| A malformed `requires` or `shares` slipping through, or sharing what isn't its own (core's posts) | `validatePlugin` checks the shape, names and ranges; the collections slot refuses a shared collection that is not the plugin's own; any key of `shares` but `collections` is refused | `loader.test.ts`: "refuses requires that is a list, names no plugin, has a range not within one major version or names itself", "refuses to share what is not its own collection, or anything but collections …" |
+| A plugin taking any future version of the plugin it builds on (`*`, `>=1.0.0`, `>=1.0.0 <3.0.0`), so a major version that changes or stops sharing what it uses runs under it unreviewed | `requires` ranges stay within one major version: an exact version, `^` or `~`; anything else is refused by `validatePlugin` (load, `shade-plugin build`) and at install, naming both plugins and the rule | `compat.test.ts`: "isRangeWithinMajor …" (each accepted and refused form); `loader.test.ts`: "refuses requires that is a list, names no plugin, has a range not within one major version or names itself"; `packages.test.ts`: "installs a plugin that builds on another …" (`*`, `>=1.0.0`, `>=1.0.0 <3.0.0`, `^1.0.0 \|\| ^2.0.0`) |
 | A sandboxed (uploaded) plugin using `requires` or `shares` to reach a trusted plugin's data | Neither is a part an uploaded plugin may have | `loader.test.ts`: "leaves requires and shares to plugins with full access …" |
 | A requirement edited into a package after signing, or left out of the signed list | `requires` is in the package and covered by its signature; at start the manifest's must equal the signed one | `package.test.ts`: "writes the plugins it builds on into the package, covered by its signature"; `plugin-packages.test.ts` (API): "refuses a package whose manifest requires other plugins than its signed list says" |
 | A SHADE update silently breaking installed plugins by dropping or renaming an SDK name, type, manifest part, admin host name or a whole entry point | Every name is in the contract; the test refuses a name gone without a deprecation, or removed before a minor version passed (from 1.0: outside a major) or before its deprecation was released; the entry points are `package.json`'s exports | `contract.test.ts`: "refuses a name it doesn't list, one listed of another kind, and one removed or renamed without a deprecation", "keeps a deprecated name for at least one minor version …", "from SHADE 1.0, removes a name only in a major version", "counts an entry point that is gone as every name of it gone", "refuses a deprecation dated before the name was added, and a removal whose deprecation never shipped"; `sdk.test.ts`: "is kept: …", "offers exactly the entry points the contract lists …", "exports at runtime exactly the values the contract lists …" |
