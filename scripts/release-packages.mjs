@@ -284,10 +284,16 @@ export function tarballPaths(file) {
   return paths
 }
 
-/** Runs pnpm: the one running this script (`pnpm release:packages`), else the one on the path. */
+/**
+ * Runs pnpm: the one running this script (`pnpm release:packages`; a script it runs with Node, or its own executable),
+ * else the one on the path.
+ */
 function pnpm(args, cwd) {
   const execPath = process.env.npm_execpath
-  return execPath && /pnpm/.test(execPath) ? run(process.execPath, [execPath, ...args], cwd) : run('pnpm', args, cwd, process.platform === 'win32')
+  if (execPath && /pnpm/i.test(execPath)) {
+    return /\.[cm]?js$/.test(execPath) ? run(process.execPath, [execPath, ...args], cwd) : run(execPath, args, cwd)
+  }
+  return run('pnpm', args, cwd, process.platform === 'win32')
 }
 
 function run(command, args, cwd, shell = false) {
