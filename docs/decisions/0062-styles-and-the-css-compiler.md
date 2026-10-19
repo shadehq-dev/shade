@@ -1,8 +1,10 @@
 # 0062 — Styles are classes, variables and breakpoints, compiled once
 
-**Status: Accepted** (October 2026). Step B3 of the website editor plan (`docs/website-editor-plan-2026-10-18.md`),
+**Status: Accepted, amended by [0065](0065-accessibility-checked-on-the-tree.md)** (October 2026). Step B3 of the website editor plan (`docs/website-editor-plan-2026-10-18.md`),
 which the plan named as needing this decision. It builds on the node tree (0060) and replaces the theme's place in
 layered design (0018).
+
+**Amended by** [0065](0065-accessibility-checked-on-the-tree.md) (an instance's classes and local styles render on its component's top elements, as the checker reads them).
 
 ## Context
 The editor plan's research found that what makes Oxygen 6, Bricks, Webflow and Webstudio feel developer-grade is real

@@ -150,6 +150,15 @@ importers:
         specifier: ^6.0.3
         version: 6.0.3
 
+  packages/a11y:
+    dependencies:
+      '@shadecms/styles':
+        specifier: workspace:*
+        version: link:../styles
+      '@shadecms/tree':
+        specifier: workspace:*
+        version: link:../tree
+
   packages/astro:
     dependencies:
       '@iconify-json/lucide':

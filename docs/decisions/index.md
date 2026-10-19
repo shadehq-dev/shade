@@ -106,6 +106,7 @@ replaced.
   Animations API that honours reduced motion (colour and opacity only, straight to the end state), binds clicks only
   to elements that are already interactive, holds what no visitor starts to five seconds and lets nothing flash more
   than three times a second (WCAG 2.3.1), `@shadecms/interactions` (0064).
+- Accessibility is checked on the tree, `@shadecms/a11y`, and blocks publishing (0065).
 - *History:* none replaced. The editor plan's later steps record 0063–0068.
 
 **Operations, releases and licence**
@@ -132,7 +133,7 @@ plugin again, now that the coupling 0047 found is gone; forms, data sources and 
 
 ## All decisions
 Numbers 0055–0059 are reserved by the platform plan (steps 3–7), 0063–0068 by the website editor plan, and 0069 by
-platform plan step 8; each record is written with its step. Decision 0065 is being written on another branch.
+platform plan step 8; each record is written with its step.
 
 | # | Decision | Status |
 | --- | --- | --- |
@@ -154,7 +155,7 @@ platform plan step 8; each record is written with its step. Decision 0065 is bei
 | [0016](0016-better-auth.md) | Better Auth for editors and visitors | Accepted, amended by [0039](0039-versioned-api.md), [0053](0053-plugin-routes-for-signed-in-visitors.md), [0054](0054-error-log-and-security-alerts.md) |
 | [0017](0017-one-image-every-client.md) | One image for every client, updated from a registry | Accepted, amended by [0043](0043-headless-core-hosted.md), [0044](0044-installed-plugins.md) |
 | [0018](0018-layered-design.md) | Layered design: theme first, client CSS on top | Accepted, amended by [0062](0062-styles-and-the-css-compiler.md) |
-| [0019](0019-dutch-and-european-market.md) | Built for the Dutch and European market | Accepted |
+| [0019](0019-dutch-and-european-market.md) | Built for the Dutch and European market | Accepted, amended by [0065](0065-accessibility-checked-on-the-tree.md) |
 | [0020](0020-email-icons-search.md) | Email, icons and site search | Accepted |
 | [0021](0021-posts-and-item-pages.md) | Posts, and how item pages work | Accepted |
 | [0022](0022-s3-with-the-aws-sdk.md) | S3 storage with the official AWS SDK | Accepted |
@@ -193,6 +194,7 @@ platform plan step 8; each record is written with its step. Decision 0065 is bei
 | [0055](0055-plugins-act-as-themselves.md) | Plugins act as themselves, with permissions they declare | Accepted |
 | [0060](0060-typed-node-tree.md) | Pages are a typed node tree | Accepted, amended by [0061](0061-expressions-typed-tree.md), [0062](0062-styles-and-the-css-compiler.md), [0064](0064-interactions-runtime.md) |
 | [0061](0061-expressions-typed-tree.md) | Expressions are a typed tree, never code | Accepted, amended by [0063](0063-rendering-core.md), [0064](0064-interactions-runtime.md) |
-| [0062](0062-styles-and-the-css-compiler.md) | Styles are classes, variables and breakpoints, compiled once | Accepted |
+| [0062](0062-styles-and-the-css-compiler.md) | Styles are classes, variables and breakpoints, compiled once | Accepted, amended by [0065](0065-accessibility-checked-on-the-tree.md) |
 | [0063](0063-rendering-core.md) | One rendering core; the packages own routing, SEO, images and accessible widgets | Accepted |
 | [0064](0064-interactions-runtime.md) | Interactions are data, run by one small runtime | Accepted |
+| [0065](0065-accessibility-checked-on-the-tree.md) | Accessibility is checked on the tree and blocks publishing | Accepted |
