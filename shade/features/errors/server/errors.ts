@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gte, ilike, inArray, isNotNull, isNull, or, sql, type SQL } from 'drizzle-orm'
+import { and, count, desc, eq, gte, ilike, inArray, isNotNull, isNull, like, or, sql, type SQL } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { Actor } from '../../../platform/actor'
 import type { Paginated } from '../../../platform/common'
@@ -9,7 +9,7 @@ import { assertCan, assertSignedIn } from '../../../platform/permissions'
 import { likePattern, normalizeUuid, pageOf, toIso } from '../../../platform/service-helpers'
 import { SHADE_VERSION } from '../../../platform/version'
 import { recordAudit } from '../../audit/server'
-import { ErrorListQuery, PluginPartErrorInput, ResolveErrorInput, SiteErrorInput, type AdminPartKind, type ErrorGroup, type ErrorSource } from '../shared/errors'
+import { ErrorListQuery, PluginPartErrorInput, ResolveErrorInput, SiteErrorInput, type AdminPartKind, type ErrorGroup, type ErrorReporter, type ErrorSource } from '../shared/errors'
 // The hook this part fires, and what it keeps for how long (retention, privacy).
 import './hooks'
 import './kept-data'
@@ -35,6 +35,16 @@ export interface ErrorReport {
   scope?: string | null
   /** The request it happened in, if any: its id, method and path (the query string is dropped). */
   request?: { id?: string | null, method?: string | null, path?: string | null }
+  /**
+   * `browser` when a browser wrote the error (`reportSiteError`, `reportPluginPartError`): its text is never quoted in
+   * an alert or an email. SHADE's own capture points leave it out (`server`).
+   */
+  reported?: ErrorReporter
+  /**
+   * Keeps the report in groups of its own: part of the fingerprint. A plugin's admin part reported from a browser
+   * (`admin-part widget notes`), so it never lands in, overwrites or reopens a group the plugin's server code made.
+   */
+  group?: string
 }
 
 const HOUR_MS = 60 * 60 * 1000
@@ -56,11 +66,12 @@ function prepare(report: ErrorReport, now: Date) {
   }
   const plugin = report.plugin ?? null
   return {
-    print: fingerprint({ source: report.source, plugin, ...sample }),
+    print: fingerprint({ source: report.source, plugin, ...sample, group: report.group }),
     values: {
       source: report.source,
       plugin,
       scope: report.scope ? report.scope.slice(0, 200) : null,
+      reported: report.reported ?? 'server',
       ...sample,
       requestId: report.request?.id ? report.request.id.slice(0, 100) : null,
       method: report.request?.method ? report.request.method.slice(0, 10).toUpperCase() : null,
@@ -121,7 +132,7 @@ export async function recordError(ctx: ServiceContext, report: ErrorReport, now 
 export async function reportSiteError(ctx: ServiceContext, input: z.input<typeof SiteErrorInput>, now = new Date()): Promise<void> {
   const report = parseInput(SiteErrorInput, input)
   const error = { name: report.name || 'Error', message: report.message, stack: report.stack }
-  const site: ErrorReport = { source: 'site', error, request: { path: report.path } }
+  const site: ErrorReport = { source: 'site', error, request: { path: report.path }, reported: 'browser' }
   const [known] = await ctx.db.select({ id: errorLog.id }).from(errorLog).where(eq(errorLog.fingerprint, prepare(site, now).print))
   if (!known) {
     const [recent] = await ctx.db.select({ value: count() }).from(errorLog)
@@ -142,11 +153,14 @@ export const PLUGIN_PART_GROUPS_PER_HOUR = 50
  * A plugin's dashboard widget, entry panel or settings section that failed in a signed-in editor's browser
  * (`POST /api/errors/plugin-parts`, decision 0056): the admin's error boundary caught it and the rest of the screen
  * went on. Stored as `source: 'plugin:<name>'`, with the plugin, the part as its scope (`widget notes`) and the
- * admin's path only; who was signed in is not kept (the log holds no personal data). Any signed-in editor may report
- * (the part was shown to them); a plugin acting as itself may not. `knownPart` says whether an installed plugin has
- * that part: anything else is NOT_FOUND, so nobody fills the log under made-up plugin names. A report of a group the
- * log already has is always counted; past PLUGIN_PART_GROUPS_PER_HOUR new ones in an hour, the others are counted in
- * one overflow group, as site errors are. The route checks the origin, the size and the rate per account.
+ * admin's path only; who was signed in is not kept (the log holds no personal data). Its text is the browser's, or
+ * whatever an editor sends: stored as `reported: 'browser'`, so no alert or email quotes it (decision 0054), and in
+ * groups of its own (the part is in the fingerprint), so it never lands in, overwrites or reopens a group the plugin's
+ * server code made. Any signed-in editor may report (the part was shown to them); a plugin acting as itself may not.
+ * `knownPart` says whether an installed plugin that is on has that part: anything else is NOT_FOUND, so nobody fills
+ * the log under made-up plugin names, or the parts of a plugin no admin shows. A report of a group the log already
+ * has (the same part's) is always counted; past PLUGIN_PART_GROUPS_PER_HOUR new ones in an hour, the others are
+ * counted in one overflow group, as site errors are. The route checks the origin, the size and the rate per account.
  */
 export async function reportPluginPartError(
   ctx: ServiceContext,
@@ -158,17 +172,21 @@ export async function reportPluginPartError(
   const report = parseInput(PluginPartErrorInput, input)
   if (!knownPart(report.plugin, report.part, report.id)) throw notFound('No such part of an installed plugin')
   const source = `plugin:${report.plugin}` as const
+  const scope = `${report.part} ${report.id}`
   const part: ErrorReport = {
     source,
     plugin: report.plugin,
-    scope: `${report.part} ${report.id}`,
+    scope,
     error: { name: report.name || 'Error', message: report.message, stack: report.stack },
-    request: { path: report.path }
+    request: { path: report.path },
+    reported: 'browser',
+    group: `admin-part ${scope}`
   }
-  const [known] = await ctx.db.select({ id: errorLog.id }).from(errorLog).where(eq(errorLog.fingerprint, prepare(part, now).print))
+  const [known] = await ctx.db.select({ id: errorLog.id }).from(errorLog)
+    .where(and(eq(errorLog.fingerprint, prepare(part, now).print), eq(errorLog.reported, 'browser'), eq(errorLog.scope, scope)))
   if (!known) {
     const [recent] = await ctx.db.select({ value: count() }).from(errorLog)
-      .where(and(ilike(errorLog.source, 'plugin:%'), or(ilike(errorLog.scope, 'widget %'), ilike(errorLog.scope, 'panel %'), ilike(errorLog.scope, 'settings %')), gte(errorLog.firstSeenAt, new Date(now.getTime() - HOUR_MS))))
+      .where(and(eq(errorLog.reported, 'browser'), like(errorLog.source, 'plugin:%'), gte(errorLog.firstSeenAt, new Date(now.getTime() - HOUR_MS))))
     if ((recent?.value ?? 0) >= PLUGIN_PART_GROUPS_PER_HOUR) {
       const overflow = { name: 'PluginPartErrorOverflow', message: `More than ${PLUGIN_PART_GROUPS_PER_HOUR} different errors of plugins' admin parts in an hour: later ones are counted here` }
       await recordError(ctx, { source: 'api', scope: 'plugin-parts overflow', error: overflow }, now)
@@ -237,6 +255,7 @@ function toGroup(row: typeof errorLog.$inferSelect, daily?: number[]): ErrorGrou
     source: row.source as ErrorSource,
     plugin: row.plugin,
     scope: row.scope,
+    reported: row.reported === 'browser' ? 'browser' : 'server',
     name: row.name,
     message: row.message,
     stack: row.stack,

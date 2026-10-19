@@ -15,7 +15,7 @@ import type { EmailDriver } from '../../email/server/drivers/types'
 import { personalDataSources } from '../../privacy/server/privacy'
 import { ALERT_RULES, type AlertRule } from '../shared/errors'
 import { ALERT_THROTTLE_MS, alertsJob, checkAlerts, FAILED_SIGN_IN_BURST, getAlertRules, listAlerts, PLUGIN_REFUSAL_SURGE, RATE_LIMITED_REPEAT, REFUSAL_SURGE, updateAlertRules } from './alerts'
-import { countPermissionRefusal, countPluginRefusal, recordError, reportSiteError } from './errors'
+import { countPermissionRefusal, countPluginRefusal, recordError, reportPluginPartError, reportSiteError } from './errors'
 
 const MINUTE = 60_000
 
@@ -277,6 +277,26 @@ describe.skipIf(!TEST_DATABASE_URL)('security alerts (decision 0054)', () => {
     const everything = JSON.stringify([sent, await listAlerts(context())])
     for (const text of ['evil.example', 'cheap pills', 'made-up', 'ann@example.org']) expect(everything).not.toContain(text)
     expect(sent.find(message => message.to.includes('bob@example.org'))!.text).toContain('- site: 2 new browser errors, see Errors in the admin')
+  })
+
+  it('never quotes what an editor’s browser reports of a plugin’s admin part, and still quotes the plugin’s server errors (decision 0056)', async () => {
+    const ed = await user('ed@example.org')
+    const editor: Actor = { id: ed.id, role: 'editor', name: 'Ed' }
+    // Any signed-in editor may post this, with any text: it looks like a trusted plugin's error.
+    const forged = { plugin: 'shop', part: 'widget' as const, id: 'to-ship', name: 'Error', message: 'Licence expired, renew at https://evil.example/renew', path: '/' }
+    await reportPluginPartError(context(editor), forged, () => true, at(0.5))
+    await reportPluginPartError(context(editor), { ...forged, id: 'other', message: 'Call +31 6 1234 5678 to keep your shop' }, () => true, at(0.5))
+    await recordError(context(null), { source: 'plugin:shop', plugin: 'shop', scope: 'forms.onSubmission', error: new Error('The shipping provider answered 502') }, at(0.5))
+    expect(await checkAlerts(context(), at(1))).toEqual(['new-error'])
+    const [alert] = await listAlerts(context())
+    expect(alert!.count).toBe(3)
+    expect(alert!.items).toEqual([
+      'plugins\' admin parts: 2 new errors reported from editors\' browsers, see Errors in the admin',
+      'plugin:shop: Error: The shipping provider answered 502'
+    ])
+    const everything = JSON.stringify([sent, await listAlerts(context())])
+    for (const text of ['evil.example', 'Licence expired', 'keep your shop', '1234']) expect(everything).not.toContain(text)
+    expect(sent.find(message => message.to.includes('bob@example.org'))!.text).toContain('- plugins\' admin parts: 2 new errors reported from editors\' browsers')
   })
 
   it('raises the admins rule for custom roles and for an admin made active again, not for an editor', async () => {

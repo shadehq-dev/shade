@@ -1,4 +1,5 @@
-import { eq } from 'drizzle-orm'
+import { readFileSync } from 'node:fs'
+import { eq, sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { Actor } from '../../../platform/actor'
 import type { ServiceContext } from '../../../platform/context'
@@ -132,7 +133,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the error log (decision 0054)', () => {
       await reportPluginPartError(context(editor), report, known)
       await reportPluginPartError(context(admin), report, known)
       const [group] = await test.db.select().from(tables.errorLog)
-      expect(group).toMatchObject({ source: 'plugin:slot-probe', plugin: 'slot-probe', scope: 'widget broken', message: 'The widget is broken on purpose', path: '/collections/posts/1', count: 2 })
+      expect(group).toMatchObject({ source: 'plugin:slot-probe', plugin: 'slot-probe', scope: 'widget broken', reported: 'browser', message: 'The widget is broken on purpose', path: '/collections/posts/1', count: 2 })
       // Who reported it is not kept: the log holds no personal data.
       expect(JSON.stringify(group)).not.toContain(editor.id)
       expect(JSON.stringify(group)).not.toContain('secret')
@@ -154,7 +155,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the error log (decision 0054)', () => {
       const now = new Date()
       await reportPluginPartError(context(editor), report, known, new Date(now.getTime() - 2 * HOUR))
       await test.db.insert(tables.errorLog).values(Array.from({ length: PLUGIN_PART_GROUPS_PER_HOUR }, (_, index) => ({
-        fingerprint: `part-${index}`, source: 'plugin:slot-probe', plugin: 'slot-probe', scope: 'widget broken', name: 'Error', message: `seed ${index}`, version: '0.1.0', firstSeenAt: now, lastSeenAt: now
+        fingerprint: `part-${index}`, source: 'plugin:slot-probe', plugin: 'slot-probe', scope: 'widget broken', reported: 'browser', name: 'Error', message: `seed ${index}`, version: '0.1.0', firstSeenAt: now, lastSeenAt: now
       })))
       await reportPluginPartError(context(editor), { ...report, message: 'made up one', stack: undefined }, known, now)
       await reportPluginPartError(context(editor), { ...report, message: 'made up two', stack: undefined }, known, now)
@@ -162,7 +163,46 @@ describe.skipIf(!TEST_DATABASE_URL)('the error log (decision 0054)', () => {
       await reportPluginPartError(context(editor), report, known, now)
       const [first] = await test.db.select().from(tables.errorLog).where(eq(tables.errorLog.message, report.message))
       expect(first).toMatchObject({ count: 2 })
+      // The overflow group's text is SHADE's own, so an alert may quote it.
+      expect(await test.db.select().from(tables.errorLog).where(eq(tables.errorLog.reported, 'server'))).toMatchObject([{ name: 'PluginPartErrorOverflow' }])
     })
+
+    it('keeps a report apart from the plugin’s server-side groups: it never merges into one, overwrites its sample or reopens it', async () => {
+      // A real error of the plugin's server code, with the same name and message an editor's report will have.
+      const server = (await recordError(context(), { source: 'plugin:slot-probe', plugin: 'slot-probe', scope: 'forms.onSubmission', error: { name: 'Error', message: 'widget broken' }, request: { path: '/api/forms/x' } }))!
+      await setErrorResolved(context(admin), server.id, { resolved: true })
+      // The same name and message, and the same part's report again: one group of its own, counted there.
+      for (let i = 0; i < 2; i++) await reportPluginPartError(context(editor), { plugin: 'slot-probe', part: 'widget', id: 'broken', name: 'Error', message: 'widget broken', path: '/x' }, known)
+      const [kept] = await test.db.select().from(tables.errorLog).where(eq(tables.errorLog.id, server.id))
+      expect(kept).toMatchObject({ count: 1, scope: 'forms.onSubmission', path: '/api/forms/x', reported: 'server', resolvedAt: expect.any(Date), reopenedAt: null })
+      const reports = await test.db.select().from(tables.errorLog).where(eq(tables.errorLog.reported, 'browser'))
+      expect(reports).toMatchObject([{ source: 'plugin:slot-probe', scope: 'widget broken', path: '/x', count: 2 }])
+      expect(reports[0]!.fingerprint).not.toBe(kept!.fingerprint)
+      // A browser's groups say so, for the Errors screen and the forwarders (onErrorReported).
+      const listed = (await listErrors(context(admin), { source: 'plugin:slot-probe', status: 'all' })).items
+      expect(listed.map(group => [group.scope, group.reported]).sort()).toEqual([['forms.onSubmission', 'server'], ['widget broken', 'browser']])
+    })
+
+    it('keeps every part’s reports in groups of their own', async () => {
+      const knowsAll = () => true
+      await reportPluginPartError(context(editor), { ...report, stack: undefined }, knowsAll)
+      await reportPluginPartError(context(editor), { ...report, stack: undefined, part: 'panel' }, knowsAll)
+      await reportPluginPartError(context(editor), { ...report, stack: undefined, part: 'settings', id: 'general' }, knowsAll)
+      expect((await test.db.select().from(tables.errorLog)).map(group => group.scope).sort()).toEqual(['panel broken', 'settings general', 'widget broken'])
+    })
+  })
+
+  it('marks the groups browsers wrote: site errors as they come, and those stored before (migration 0005)', async () => {
+    await reportSiteError(context(), { message: 'cart is undefined', path: '/winkel' })
+    await recordError(context(), { source: 'api', error: sameError() })
+    expect((await test.db.select().from(tables.errorLog)).map(group => [group.source, group.reported]).sort()).toEqual([['api', 'server'], ['site', 'browser']])
+    expect((await listErrors(context(admin), { source: 'site' })).items[0]).toMatchObject({ reported: 'browser' })
+
+    // The rows as they were before the column: the migration marks the site's groups only.
+    const migration = readFileSync(new URL('../../../platform/db/migrations/0005_errors_error_log_reported.sql', import.meta.url), 'utf8')
+    await test.db.execute(sql.raw('ALTER TABLE "error_log" DROP COLUMN "reported"'))
+    for (const statement of migration.split('--> statement-breakpoint')) await test.db.execute(sql.raw(statement))
+    expect((await test.db.select().from(tables.errorLog)).map(group => [group.source, group.reported]).sort()).toEqual([['api', 'server'], ['site', 'browser']])
   })
 
   it('shows the log to admins only, and changes it only with errors.manage', async () => {

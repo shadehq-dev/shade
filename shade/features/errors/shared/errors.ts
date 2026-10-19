@@ -12,6 +12,9 @@ import { ListQuery } from '../../../platform/common'
  */
 export type ErrorSource = 'api' | 'hook' | 'job' | 'sandbox' | 'site' | `plugin:${string}`
 
+/** Who wrote an error's sample: SHADE's own code, or a browser (decisions 0054, 0056). */
+export type ErrorReporter = 'server' | 'browser'
+
 /** One group of errors: the same error (by fingerprint), however often it happened. */
 export interface ErrorGroup {
   id: string
@@ -20,6 +23,12 @@ export interface ErrorGroup {
   plugin: string | null
   /** The hook or job it came from (`onEntryPublish`, `retention.purge`). */
   scope: string | null
+  /**
+   * Who wrote the sample: `server`, SHADE's own code; `browser`, a site's visitors (`site`) or a plugin's admin part in
+   * an editor's browser (decision 0056). A browser's name, message and stack are its text, or an attacker's: an
+   * `onErrorReported` forwarder sends them on as such, and nothing quotes them in an alert or an email (0054).
+   */
+  reported: ErrorReporter
   name: string
   /** The latest sample: its message and stack, scrubbed of addresses and query strings. */
   message: string
