@@ -3,12 +3,13 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os'
 import { dirname, extname, join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { compile, optimize } from '@tailwindcss/node'
+import { compile } from '@tailwindcss/node'
 import { Scanner } from '@tailwindcss/oxide'
 import { build, type Plugin } from 'esbuild'
 import * as Vue from 'vue'
 import { compileScript, compileStyle, compileTemplate, parse, rewriteDefault } from 'vue/compiler-sfc'
 import { ADMIN_HOST_GLOBAL, ADMIN_HOST_IMPORTS, ADMIN_STYLE_PATH, ADMIN_VUE_IMPORTS, adminModulePath } from '../../features/plugin-manager/shared/admin-host'
+import { scopeStylesheet } from './scope-css'
 
 /*
  * Compiling a plugin's admin pages for a package (decision 0044, roadmap 15.3). Each page becomes an ES module the
@@ -19,7 +20,8 @@ import { ADMIN_HOST_GLOBAL, ADMIN_HOST_IMPORTS, ADMIN_STYLE_PATH, ADMIN_VUE_IMPO
  *   page uses them without declaring them itself (esbuild's `inject`);
  * - everything else a page imports (its own components, its shared part, zod) is bundled.
  * Its CSS: the Tailwind classes its files use, compiled against the admin's theme (admin-theme.css) without the theme
- * itself, and the pages' own <style> blocks, in one stylesheet.
+ * itself, the pages' own <style> blocks and the CSS of what they bundle, in one stylesheet scoped to the plugin's own
+ * markup (`scopeStylesheet`, decision 0056).
  */
 
 const HOST = 'shade-admin-host'
@@ -90,19 +92,13 @@ function vuePlugin(plugin: { name: string, dir: string }, styles: string[]): Plu
   }
 }
 
-/**
- * The Tailwind classes used in `files`, compiled against the admin's theme, in a sub-layer of the admin's utilities
- * (`utilities.plugins`, decision 0056). The package's stylesheet is linked into every screen once the admin starts, so
- * its classes must never change the admin's own: in a sub-layer they lose to the admin's utilities of the same
- * specificity (a package's `w-full`, coming later, would otherwise beat the admin's `lg:w-[35rem]` on the admin's own
- * panels). A class the admin does not have still applies to the plugin's markup.
- */
+/** The Tailwind classes used in `files`, compiled against the admin's theme, in the admin's `utilities` layer. */
 async function tailwindCss(files: string[]): Promise<string> {
   const scanner = new Scanner({})
   const candidates = scanner.scanFiles(files.map(file => ({ content: readFileSync(file, 'utf8'), extension: extname(file).slice(1) })))
   const input = [
     '@import "tailwindcss/theme.css" theme(reference);',
-    '@import "tailwindcss/utilities.css" layer(utilities.plugins);',
+    '@import "tailwindcss/utilities.css" layer(utilities);',
     '@import "./admin-theme.css";'
   ].join('\n')
   const compiler = await compile(input, { base: toolsDir, onDependency: () => {} })
@@ -155,8 +151,7 @@ export async function compileAdminPages(dir: string, name: string, pageFiles: re
       .filter(input => !input.startsWith(`${HOST}:`) && !input.includes('node_modules') && /\.(vue|ts|js|mjs)$/.test(input))
       .map(input => join(dir, input))
       .filter(file => existsSync(file))
-    const stylesheet = [await tailwindCss(sources), ...css, ...styles].join('\n')
-    files[ADMIN_STYLE_PATH] = optimize(stylesheet, { minify: true }).code
+    files[ADMIN_STYLE_PATH] = scopeStylesheet([await tailwindCss(sources), ...css, ...styles].join('\n'), name)
     return files
   } finally {
     rmSync(shimDir, { recursive: true, force: true })

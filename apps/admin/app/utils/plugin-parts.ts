@@ -1,4 +1,5 @@
-import type { AdminPartKind } from '@shadecms/shade/schema'
+import type { ComputedRef, InjectionKey } from 'vue'
+import { PLUGIN_ROOT_ATTRIBUTE, pluginPortalId, type AdminPartKind } from '@shadecms/shade/schema'
 
 /** Parts whose error was reported while the admin is open, with its message: each is reported once. */
 const reported = new Set<string>()
@@ -26,4 +27,22 @@ export function reportPluginPartError(part: { plugin: string, kind: AdminPartKin
       path: path.split(/[?#]/)[0]!.slice(0, 500) || '/'
     }
   }).catch(() => {})
+}
+
+/** The plugin whose markup a component is in (PluginScope), or null in the admin's own screens. */
+export const PLUGIN_SCOPE_KEY: InjectionKey<ComputedRef<string | null>> = Symbol('shade-plugin-scope')
+
+/**
+ * The container at the end of the page where a plugin's modals, menus and popovers open, marked as the plugin's
+ * (decision 0056), so its stylesheet applies there too. Made the first time it is needed.
+ */
+export function pluginPortal(plugin: string): HTMLElement {
+  const id = pluginPortalId(plugin)
+  const found = document.getElementById(id)
+  if (found) return found
+  const container = document.createElement('div')
+  container.id = id
+  container.setAttribute(PLUGIN_ROOT_ATTRIBUTE, plugin)
+  document.body.append(container)
+  return container
 }

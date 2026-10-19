@@ -60,6 +60,17 @@ export function adminModulePath(pageFile: string): string {
 export const ADMIN_STYLE_PATH = 'admin-dist/style.css'
 
 /**
+ * The attribute on the element around a plugin's own markup in the admin (decision 0056): its pages, widgets, panels
+ * and settings sections, and the container its overlays open in (`pluginPortalId`). An installed package's stylesheet
+ * applies inside it only (`shade-plugin build` scopes every rule to `[data-shade-plugin="<name>"]`), so it can never
+ * change the admin's own screens.
+ */
+export const PLUGIN_ROOT_ATTRIBUTE = 'data-shade-plugin'
+
+/** The id of the container at the end of the page where a plugin's modals, menus and popovers open. */
+export const pluginPortalId = (plugin: string) => `shade-plugin-portal-${plugin}`
+
+/**
  * What the admin needs of an installed package to show its screens: read at start from the API. Its places on the
  * dashboard, in the entry editor and on Settings, and its sidebar group, are `PluginAdminPartsView`'s (decision 0056).
  */

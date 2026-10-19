@@ -11,6 +11,10 @@ await usePluginSwitch().load().catch(() => null)
 
 useDashboard()
 
+const route = useRoute()
+/** The plugin whose page this is (`meta.plugin`, set for every plugin page), or null on the admin's own screens. */
+const pagePlugin = computed(() => typeof route.meta.plugin === 'string' ? route.meta.plugin : null)
+
 interface SidebarLink extends NavigationMenuItem {
   /** Hidden unless the signed-in user may perform this action. */
   requires?: Action
@@ -165,7 +169,6 @@ const adminGroup = computed<NavigationMenuItem[]>(() => adminLinks.value.length
  * The group of the current screen opens too, without that being remembered.
  */
 const storedGroups = useLocalStorage<string[] | null>('shade:sidebar-open', null)
-const route = useRoute()
 /** Groups holding the current screen, opened for it; closing one by hand takes it out. */
 const currentGroups = ref<string[]>([])
 watch([() => route.path, contentLinks, adminGroup], () => {
@@ -240,6 +243,9 @@ const groups = computed<CommandPaletteGroup[]>(() => [
 
     <UDashboardSearch :groups="groups" />
 
-    <slot />
+    <!-- A plugin's page is the plugin's own markup (decision 0056): its package's stylesheet applies there only. -->
+    <PluginScope :plugin="pagePlugin">
+      <slot />
+    </PluginScope>
   </UDashboardGroup>
 </template>

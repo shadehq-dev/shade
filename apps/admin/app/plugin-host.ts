@@ -1,6 +1,7 @@
 import { ADMIN_HOST_GLOBAL } from '@shadecms/shade/schema'
 import * as Vue from 'vue'
 import { components } from '#build/shade-plugin-components.mjs'
+import PluginScope from '~/components/plugin/PluginScope.vue'
 
 /*
  * The host for installed packages' admin pages (roadmap 15.3). A page compiled by `shade-plugin build` brings no Vue,
@@ -26,6 +27,23 @@ function resolveComponent(name: string, maybeSelfReference?: boolean): Vue.Compo
   return loaded.get(key)!
 }
 
+/**
+ * Nuxt UI's `useOverlay` for a plugin's screens: an overlay the plugin creates opens at the admin's root, outside the
+ * plugin's markup, so its component is wrapped in the plugin's scope (PluginScope, decision 0056) and its package's
+ * stylesheet still applies to it. Outside a plugin's markup it is Nuxt UI's own.
+ */
+function usePluginOverlay(): ReturnType<typeof useOverlay> {
+  const overlay = useOverlay()
+  const plugin = Vue.inject(PLUGIN_SCOPE_KEY, null)?.value
+  if (!plugin) return overlay
+  const scoped = (component: Vue.Component) => Vue.markRaw(Vue.defineComponent({
+    name: 'PluginOverlay',
+    inheritAttrs: false,
+    setup: (_props, { attrs, slots }) => () => Vue.h(PluginScope, { plugin }, () => Vue.h(component, attrs, slots))
+  }))
+  return { ...overlay, create: ((component: Vue.Component, options?: unknown) => overlay.create(scoped(component) as never, options as never)) as typeof overlay.create }
+}
+
 /** Puts the host on the global, once. */
 export function installPluginHost(): void {
   const host = globalThis as Record<string, unknown>
@@ -48,7 +66,7 @@ export function installPluginHost(): void {
       useHead,
       useI18n,
       useNuxtApp,
-      useOverlay,
+      useOverlay: usePluginOverlay,
       useRoute,
       useRouter,
       useSeoMeta,
