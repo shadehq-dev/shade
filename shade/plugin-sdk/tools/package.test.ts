@@ -159,6 +159,47 @@ describe('packaging a plugin (decision 0044)', () => {
     expect(css).toContain(':where([data-shade-plugin=spin-probe]) .slow{animation:3s spin-probe-spin}')
   })
 
+  it('warns, naming the plugin, about each deprecated name it uses: of the SDK, the manifest and the admin host (decision 0057)', async () => {
+    const deprecated = (since: string, use?: string) => ({ since: '0.1.0', kind: 'value', deprecated: { in: since, ...(use ? { use } : {}) } })
+    const contract = {
+      entries: {
+        '@shadecms/plugin-sdk/server': { assertCan: deprecated('0.1.0', 'assertPermission'), assertPermission: { since: '0.1.0', kind: 'value' }, listEntries: deprecated('0.1.0') },
+        'manifest': { permissions: { ...deprecated('0.1.0'), kind: 'part' } },
+        'admin host imports': { useToast: { ...deprecated('0.1.0', 'useNotice'), kind: 'import' }, useNotice: { since: '0.1.0', kind: 'import' }, useOverlay: { ...deprecated('0.1.0'), kind: 'import' } }
+      },
+      releases: {}
+    }
+    const warnings: string[] = []
+    await buildPluginPackage(probe, { contract, onWarning: message => warnings.push(message) })
+    expect(warnings).toEqual([
+      'The dev-probe plugin uses the manifest part "permissions", deprecated since SHADE 0.1.0. It keeps working until at least SHADE 0.2.0.',
+      'The dev-probe plugin uses assertCan from @shadecms/plugin-sdk/server, deprecated since SHADE 0.1.0; use assertPermission instead. It keeps working until at least SHADE 0.2.0.',
+      'The dev-probe plugin uses useToast from admin host imports, deprecated since SHADE 0.1.0; use useNotice instead. It keeps working until at least SHADE 0.2.0.'
+    ])
+    // SHADE's own contract deprecates nothing yet: no warnings.
+    const none: string[] = []
+    await buildPluginPackage(probe, { onWarning: message => none.push(message) })
+    expect(none).toEqual([])
+  })
+
+  it('writes the plugins it builds on into the package, covered by its signature (decision 0057)', async () => {
+    const dir = join(scratch, 'reader')
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, 'plugin.ts'), [
+      'import { definePlugin } from \'@shadecms/plugin-sdk/server\'',
+      'export default definePlugin({ name: \'reader\', version: \'0.1.0\', shade: \'*\', description: \'Builds on the shelf\', requires: { shelf: \'^1.2.0\' } })',
+      ''
+    ].join('\n'))
+    const pkg = await buildPluginPackage(dir)
+    expect(pkg.requires).toEqual({ shelf: '^1.2.0' })
+    const keys = generatePluginKeys()
+    const trusted = [{ name: 'rg-digital', publicKey: keys.publicKey }]
+    const signed = signPluginPackage(pkg, keys.privateKeyPem, 'rg-digital')
+    expect(() => signatureOf({ ...signed, requires: { shelf: '*' } } as unknown as Record<string, unknown>, trusted)).toThrow(/changed after it was signed/)
+    // A plugin that builds on none has no list.
+    expect('requires' in await buildPluginPackage(probe)).toBe(false)
+  })
+
   it('refuses a plugin that does not say which SHADE versions it works with', async () => {
     const folder = join(scratch, 'no-range')
     mkdirSync(folder, { recursive: true })

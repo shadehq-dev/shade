@@ -10,6 +10,12 @@ describe('SHADE_VERSION', () => {
     expect(SHADE_VERSION).toBe(versionOf('../../package.json'))
     expect(SHADE_VERSION).toBe(versionOf('../../plugin-sdk/package.json'))
   })
+
+  it('is the version of every package SHADE publishes: they move with it (decision 0057)', () => {
+    for (const name of ['client', 'astro', 'next', 'nuxt', 'sveltekit', 'render', 'tree', 'expressions', 'styles']) {
+      expect(versionOf(`../../../packages/${name}/package.json`), name).toBe(SHADE_VERSION)
+    }
+  })
 })
 
 describe('satisfiesVersion', () => {
@@ -37,6 +43,16 @@ describe('satisfiesVersion', () => {
 
   it('compares a pre-release by its version number', () => {
     expect(satisfiesVersion('1.3.0-beta.1', '^1.2.0')).toBe(true)
+  })
+
+  it('puts a pre-release before its release, as npm does: a plugin that needs 1.2.0 does not take its beta', () => {
+    expect(satisfiesVersion('1.2.0-beta.1', '^1.2.0')).toBe(false)
+    expect(satisfiesVersion('1.2.0-beta.1', '>=1.2.0')).toBe(false)
+    expect(satisfiesVersion('1.2.0-beta.1', '~1.2.0')).toBe(false)
+    expect(satisfiesVersion('2.0.0-beta.1', '^1.2.0')).toBe(false)
+    expect(satisfiesVersion('1.2.0-rc.1', '>=1.2.0-beta.2')).toBe(true)
+    expect(satisfiesVersion('1.2.0-beta.10', '>1.2.0-beta.2')).toBe(true)
+    expect(satisfiesVersion('1.2.0', '>1.2.0-rc.1')).toBe(true)
   })
 })
 

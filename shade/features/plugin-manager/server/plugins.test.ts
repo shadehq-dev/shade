@@ -5,13 +5,15 @@ import { asPlugin, type ServiceContext } from '../../../platform/context'
 import { pluginActor } from '../../../platform/actor'
 import * as tables from '../../../exports/tables'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../platform/db/testing'
+import { eq } from 'drizzle-orm'
 import { noopHooks } from '../../../platform/hooks'
 import { can, resetPermissions } from '../../../platform/permissions'
 import { definePlugin, isPluginOn, loadPlugins, setPluginSwitch } from '../../../platform/plugins'
 import { createVault } from '../../../platform/vault'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { getPluginSettings, listEnabledPlugins, listPlugins, readPluginSettings, refreshPluginSwitch, updatePluginSettings } from './plugins'
-import { setPluginEnabled } from './turn-off'
+import { setPluginEnabled, uninstallPlugin } from './turn-off'
+import { removePluginPackage } from './packages'
 
 const billing = definePlugin({
   name: 'billing',
@@ -26,7 +28,7 @@ const billing = definePlugin({
   },
   permissions: { actions: ['billing.read' as never] }
 })
-const shop = definePlugin({ name: 'shop', version: '1.0.0', description: 'Sells things.', requires: ['billing'] })
+const shop = definePlugin({ name: 'shop', version: '1.0.0', description: 'Sells things.', requires: { billing: '^1.0.0' } })
 
 describe.skipIf(!TEST_DATABASE_URL)('plugin switch and settings', () => {
   let test: TestDatabase
@@ -114,8 +116,8 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin switch and settings', () => {
     await setPluginEnabled(admin(), 'shop', { enabled: true })
     expect(await listEnabledPlugins(admin())).toEqual(['billing', 'shop'])
 
-    // A plugin that others need stays on, and so do its required settings.
-    await expect(setPluginEnabled(admin(), 'billing', { enabled: false })).rejects.toMatchObject({ code: 'CONFLICT' })
+    // A plugin that others need stays on, and so do its required settings; the refusal names who needs it.
+    await expect(setPluginEnabled(admin(), 'billing', { enabled: false })).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('"shop" need "billing"') })
     await expect(updatePluginSettings(admin(), 'billing', { values: { apiKey: null } })).rejects.toMatchObject({ code: 'VALIDATION' })
 
     await setPluginEnabled(admin(), 'shop', { enabled: false })
@@ -125,6 +127,31 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin switch and settings', () => {
     const audit = await test.db.select({ action: tables.auditLog.action, targetId: tables.auditLog.targetId }).from(tables.auditLog)
     expect(audit.filter(entry => entry.action.startsWith('plugins.enable') || entry.action.startsWith('plugins.disable')).map(entry => `${entry.action} ${entry.targetId}`))
       .toEqual(['plugins.enable billing', 'plugins.enable shop', 'plugins.disable shop', 'plugins.disable billing'])
+  })
+
+  it('counts a plugin as off while a plugin it requires is off, and never uninstalls or removes what a plugin that is on needs (decision 0057)', async () => {
+    await updatePluginSettings(admin(), 'billing', { values: { apiKey: 'key' } })
+    await setPluginEnabled(admin(), 'billing', { enabled: true })
+    await setPluginEnabled(admin(), 'shop', { enabled: true })
+    expect(isPluginOn('shop')).toBe(true)
+
+    // The switch row says billing is off (another process, a hand-edited row): shop is off too, whatever its own row says.
+    await test.db.update(tables.plugins).set({ enabled: false }).where(eq(tables.plugins.name, 'billing'))
+    await refreshPluginSwitch(test.db)
+    expect(isPluginOn('billing')).toBe(false)
+    expect(isPluginOn('shop')).toBe(false)
+    // The admin's switch says so too.
+    expect(await listEnabledPlugins(admin())).toEqual([])
+
+    // Uninstalling or removing billing while shop is on is refused, naming shop; nothing is removed.
+    await expect(uninstallPlugin(admin(), 'billing', { confirm: 'billing' })).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('"shop" need "billing"') })
+    await expect(removePluginPackage(admin(), 'billing')).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('"shop" need "billing"') })
+    expect((await test.db.select().from(tables.plugins).where(eq(tables.plugins.name, 'billing'))).length).toBe(1)
+
+    await setPluginEnabled(admin(), 'shop', { enabled: false })
+    // With shop off, billing may go; the uninstall names shop, whose use of billing's data goes with it.
+    expect((await listPlugins(admin())).find(plugin => plugin.name === 'billing')).toMatchObject({ requiredBy: [], builtOnBy: ['shop'] })
+    await expect(uninstallPlugin(admin(), 'billing', { confirm: 'billing' })).resolves.toMatchObject({ plugin: 'billing' })
   })
 
   it('leaves plugin management to admins', async () => {

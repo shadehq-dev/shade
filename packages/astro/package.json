@@ -1,6 +1,7 @@
 {
   "name": "@shadecms/astro",
   "license": "FSL-1.1-ALv2",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "description": "SHADE for an Astro site: the shade() integration, the block components, the node tree's renderer, the site parts and the render helpers (decisions 0042, 0047, 0063).",
@@ -17,6 +18,9 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json && astro check --root . --tsconfig tsconfig.astro.json"
+  },
+  "publishConfig": {
+    "access": "restricted"
   },
   "dependencies": {
     "@iconify-json/lucide": "^1.2.145",

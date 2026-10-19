@@ -51,6 +51,7 @@
       "open": "Verwijderen",
       "title": "{name} verwijderen?",
       "description": "De gegevens en instellingen worden verwijderd. Eerst wordt een back-up van de gegevens bewaard; die vind je onder de plugins, waar je hem kunt downloaden of verwijderen.",
+      "builtOnBy": "{names} bouwt erop voort: wat die van de gegevens van deze plugin gebruikt, wordt ook verwijderd. | {names} bouwen erop voort: wat zij van de gegevens van deze plugin gebruiken, wordt ook verwijderd.",
       "confirm": "Verwijderen",
       "done": "{name} is verwijderd",
       "failed": "De plugin kon niet worden verwijderd"
@@ -150,7 +151,8 @@
         "signature": "SHADE heeft het bij het starten overgeslagen: het is niet ondertekend met een sleutel die deze installatie vertrouwt, of het is gewijzigd nadat het werd ondertekend.",
         "shade": "SHADE heeft het bij het starten overgeslagen: het is gemaakt voor een andere versie van SHADE.",
         "modules": "SHADE heeft het bij het starten overgeslagen: het gebruikt modules die deze SHADE niet deelt. Vraag de maker om een nieuwe build.",
-        "abilities": "SHADE heeft het bij het starten overgeslagen: het kan meer dan op de ondertekende lijst staat, de lijst waarmee je hebt ingestemd. Vraag de maker het opnieuw te bouwen en te ondertekenen."
+        "abilities": "SHADE heeft het bij het starten overgeslagen: het kan meer dan op de ondertekende lijst staat, de lijst waarmee je hebt ingestemd. Vraag de maker het opnieuw te bouwen en te ondertekenen.",
+        "requires": "SHADE heeft het bij het starten overgeslagen: een plugin waarop het voortbouwt ontbreekt, heeft een versie waarmee het niet werkt, is zelf overgeslagen of deelt niet meer wat het gebruikt; of het bestand noemt andere plugins dan de code."
       },
       "restartPending": "Wijzigingen in pluginpakketten wachten op een herstart",
       "restartPendingHelp": "De API herstart binnen een paar seconden; de website blijft online. Laad deze pagina daarna opnieuw.",
@@ -193,7 +195,8 @@
           "publicRoutes": "Routes die iedereen op internet kan aanroepen, zonder in te loggen",
           "outsideSources": "Laat de site of het beheer laden van deze adressen buiten SHADE",
           "jobs": "Doet zelfstandig werk op de achtergrond",
-          "uses": "Werkt zelfstandig, in zijn achtergrondwerk, zijn gegevensbronnen en zijn routes voor bezoekers en voor iedereen, en mag dan"
+          "uses": "Werkt zelfstandig, in zijn achtergrondwerk, zijn gegevensbronnen en zijn routes voor bezoekers en voor iedereen, en mag dan",
+          "sharedCollections": "Deelt deze collecties met plugins die erop voortbouwen: die plugins kunnen er dan rechten op krijgen, en hun eigen toestemming zegt dat"
         },
         "uses": {
           "core": {
@@ -214,7 +217,14 @@
             "publish": "De pagina’s van de site publiceren en depubliceren: dat verandert wat bezoekers zien en start een nieuwe build van de site",
             "delete": "De pagina’s van de site definitief verwijderen, met hun eerdere versies"
           },
-          "own": "Zijn eigen recht {action} gebruiken"
+          "own": "Zijn eigen recht {action} gebruiken",
+          "sharedBy": "(gedeeld door de plugin {plugin})"
+        },
+        "requires": {
+          "title": "Bouwt voort op andere plugins",
+          "item": "{name} {range} (geïnstalleerd: {installed})",
+          "shared": "Gebruikt deze collecties die die plugin deelt: {collections}",
+          "help": "Het kan pas aan na die plugins, en zolang het aan staat kunnen zij niet uit, niet verwijderd en niet bijgewerkt worden naar een versie waarmee het niet werkt."
         }
       }
     },

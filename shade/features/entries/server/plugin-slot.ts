@@ -1,6 +1,6 @@
 import { namespaceProblem, repeatProblems } from '../../../platform/plugins/names'
+import { sharedUseProblems } from '../../../platform/plugins/requires'
 import { registerPluginSlot } from '../../../platform/plugins/slots'
-import type { ShadePlugin } from '../../../platform/plugins/define'
 import type { CollectionConfig } from '../shared'
 import { contentModelProblems, registerContentModel } from './content-model'
 import { registerCollectionTables, unregisterCollectionTables } from './model'
@@ -36,6 +36,12 @@ registerPluginSlot({
       if (!plugin.db?.collectionTables?.[collection.slug]) problems.push(`collection "${collection.slug}" has no tables: run shade-plugin collections and its db:generate, and declare db.collectionTables`)
     }
     problems.push(...repeatProblems('collection', (plugin.collections ?? []).map(collection => collection.slug)))
+    // What it shares with the plugins that require it (decision 0057): its own collections only.
+    const own = new Set((plugin.collections ?? []).map(collection => collection.slug))
+    const shared = plugin.shares?.collections
+    for (const slug of Array.isArray(shared) ? shared : []) {
+      if (typeof slug === 'string' && !own.has(slug)) problems.push(`shares.collections: "${slug}" is not one of the plugin's own collections`)
+    }
     // Tables only for the plugin's own collections: registering another's would throw halfway through a load.
     for (const slug of Object.keys(plugin.db?.collectionTables ?? {})) {
       const problem = namespaceProblem(plugin.name, 'collection table', slug, 'dash')
@@ -43,10 +49,11 @@ registerPluginSlot({
     }
   },
   // The content model as a whole: built-in and plugins' collections that refer to each other and to blocks. And a
-  // plugin's own actor (decision 0055) may be granted core's collections and its own, never another plugin's.
+  // plugin's own actor (decision 0055) may be granted core's collections, its own and those shared by a plugin it
+  // requires (decision 0057), never any other plugin's.
   validateAll: (plugins, problems) => {
     problems.push(...contentModelProblems(plugins))
-    problems.push(...foreignCollectionUses(plugins))
+    problems.push(...sharedUseProblems(plugins).map(entry => entry.problem))
   },
   reset: () => {
     unregisterCollectionTables(tables)
@@ -80,15 +87,3 @@ registerPluginSlot({
     }
   }
 })
-
-/**
- * `uses` that name another plugin's collection (decision 0055): a plugin's own actor may act on core's collections
- * and on its own, never on another plugin's: that data is the other plugin's to offer through its own services.
- */
-function foreignCollectionUses(plugins: readonly ShadePlugin[]): string[] {
-  const owners = new Map(plugins.flatMap(plugin => (plugin.collections ?? []).map(collection => [collection.slug, plugin.name] as const)))
-  return plugins.flatMap(plugin => (Array.isArray(plugin.uses) ? plugin.uses as readonly string[] : []).flatMap((action) => {
-    const owner = owners.get(/^collections\.([^.]+)\./.exec(action)?.[1] ?? '')
-    return owner && owner !== plugin.name ? [`Plugin "${plugin.name}": "${action}" in uses is a collection of the ${owner} plugin; a plugin may only be granted core's collections and its own`] : []
-  }))
-}

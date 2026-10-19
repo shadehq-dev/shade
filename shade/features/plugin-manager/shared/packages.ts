@@ -62,6 +62,11 @@ export const PluginPackageFile = z.object({
   shade: z.string().min(1).max(100),
   description: z.string().max(300),
   /**
+   * The plugins it builds on, by name → the versions it works with (decision 0057), written by `shade-plugin build`
+   * from the manifest's `requires` and covered by the signature: installing checks them against what is installed.
+   */
+  requires: z.record(z.string().regex(/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/).max(40), z.string().min(1).max(100)).optional(),
+  /**
    * What the plugin can do beyond the admin (decision 0053), written by `shade-plugin build` from the manifest and
    * covered by the signature: the consent screen lists it, and the API refuses the package when its manifest can do
    * more. A package without it (built before) may do none of it.
@@ -101,8 +106,11 @@ export interface InstalledPluginPackage {
  * - `shade`: made for other SHADE versions than this one.
  * - `modules`: it imports modules this SHADE doesn't share.
  * - `abilities`: its code can do more than its signed list of abilities, what the admin agreed to (decision 0053).
+ * - `requires`: a plugin it builds on is missing, of a version outside its range, or left out itself; plugins
+ *   require each other in a cycle; it is granted a collection another plugin does not share with it; or its manifest
+ *   requires other plugins than its signed list (decision 0057).
  */
-export const PLUGIN_PACKAGE_LEFT_OUT_REASONS = ['invalid', 'signature', 'shade', 'modules', 'abilities'] as const
+export const PLUGIN_PACKAGE_LEFT_OUT_REASONS = ['invalid', 'signature', 'shade', 'modules', 'abilities', 'requires'] as const
 export type PluginPackageLeftOutReason = typeof PLUGIN_PACKAGE_LEFT_OUT_REASONS[number]
 
 /** A package version the API left out at start, why, and the details in English (for the log, and shown as is). */

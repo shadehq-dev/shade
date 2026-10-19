@@ -1,6 +1,7 @@
 {
   "name": "@shadecms/render",
   "license": "FSL-1.1-ALv2",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "description": "The website editor's rendering core (decision 0063): resolves a stored node tree with its components, data, visitor and language into plain elements, client island templates and head data; the embed sanitiser, the islands' runtime and SHADE's accessible widgets. Framework-free; the framework packages render what it gives.",
@@ -13,6 +14,9 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"
+  },
+  "publishConfig": {
+    "access": "restricted"
   },
   "dependencies": {
     "@shadecms/expressions": "workspace:*",

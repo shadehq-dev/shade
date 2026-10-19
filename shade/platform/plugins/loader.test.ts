@@ -15,7 +15,8 @@ import { pluginActor } from '../actor'
 import type { ShadePlugin } from './define'
 // Through the entry that loads every feature's slot first, as the API does.
 import { activeMcpTools, loadPlugins, matchPluginRoute, pluginContentSources, setUploadedPlugins, startPluginJobs, validatePlugin } from '../../exports/plugins'
-import { setPluginSwitch } from './switch'
+import { isPluginOn, setPluginSwitch } from './switch'
+import { pluginsRequiring, requiresPlugin, sharedUseProblems, withRequirementsMet } from './requires'
 import { registerRetention, retentionTargets, unregisterRetention } from '../../features/retention/server/retention'
 import { clearCollections, getCollection } from '../../features/entries/shared'
 import { publicConsentCategories } from '../../features/consent/server/consent'
@@ -741,6 +742,147 @@ describe('a plugin acting as itself, with what it declares in uses (decision 005
     expect(() => setUploadedPlugins([boxed])).toThrow('may only have settings, routes, hooks, email and blocks')
     expect(() => validatePlugin(testPlugin('leads', { forms: { onSubmission: 'yes' } } as never))).toThrow('forms needs an onSubmission function')
     expect(() => validatePlugin(testPlugin('leads', { forms: { onSubmission } } as never))).not.toThrow()
+  })
+})
+
+describe('plugins that build on other plugins, and the collections they share (decision 0057)', () => {
+  afterEach(() => {
+    clearCollections()
+    resetPermissions()
+  })
+
+  const collection = (slug: string) => ({ slug, labels: { singular: 'Item', plural: 'Items' }, fields: [{ kind: 'text', name: 'title', label: 'Title' }] }) as never
+  /** A plugin with collections of its own, sharing some of them. */
+  const provider = (name: string, slugs: string[], shared: string[] = [], version = '1.2.0') => testPlugin(name, {
+    version,
+    collections: slugs.map(collection),
+    db: { tables: {}, migrationsFolder: 'migrations', collectionTables: Object.fromEntries(slugs.map(slug => [slug, { main: {} }])) } as never,
+    ...(shared.length ? { shares: { collections: shared } } : {})
+  })
+
+  it('refuses requires that is a list, names no plugin, has a range it cannot read or names itself', () => {
+    expect(() => validatePlugin(testPlugin('needy', { requires: ['shelf'] as never }))).toThrow(/requires names each plugin with the versions it works with, \{ '<plugin>': '<range>' \} such as \{ 'shelf': '\^1\.0\.0' \}/)
+    expect(() => validatePlugin(testPlugin('needy', { requires: { Shelf: '^1.0.0' } }))).toThrow('requires "Shelf": not a plugin name')
+    expect(() => validatePlugin(testPlugin('needy', { requires: { shelf: 'latest' } }))).toThrow('requires "shelf": "latest" must be a version range')
+    expect(() => validatePlugin(testPlugin('needy', { requires: { needy: '^1.0.0' } }))).toThrow('a plugin cannot require itself')
+    expect(() => validatePlugin(testPlugin('needy', { requires: { 'shelf': '^1.0.0', 'shelf-extra': '>=1.0.0 <3.0.0' } }))).not.toThrow()
+  })
+
+  it('refuses to share what is not its own collection, or anything but collections (visitor groups wait for decision 0070)', () => {
+    expect(() => validatePlugin(provider('shelf', ['shelf-items'], ['posts']))).toThrow('shares.collections: "posts" is not one of the plugin\'s own collections')
+    expect(() => validatePlugin(testPlugin('shelf', { shares: { visitorGroups: ['staff'] } as never }))).toThrow('shares.visitorGroups: a plugin can share only its collections')
+    expect(() => validatePlugin(testPlugin('shelf', { shares: { collections: 'shelf-items' } as never }))).toThrow('shares.collections must be a list')
+    expect(() => validatePlugin(provider('shelf', ['shelf-items'], ['shelf-items']))).not.toThrow()
+  })
+
+  it('refuses a plugin whose required plugin is missing or of another version, naming both, and plugins that require each other', async () => {
+    await expect(loadPlugins([testPlugin('needy', { requires: { shelf: '^1.0.0' } })], { db: unusedDb, migrate: false, pluginsDir }))
+      .rejects.toThrow('Plugin "needy" requires "shelf" ^1.0.0, which is not installed')
+    await expect(loadPlugins([provider('shelf', ['shelf-items'], [], '2.0.0'), testPlugin('needy', { requires: { shelf: '^1.0.0' } })], { db: unusedDb, migrate: false, pluginsDir }))
+      .rejects.toThrow('Plugin "needy" requires "shelf" ^1.0.0, but "shelf" is 2.0.0')
+    await expect(loadPlugins([testPlugin('hen', { requires: { egg: '*' } }), testPlugin('egg', { requires: { hen: '*' } })], { db: unusedDb, migrate: false, pluginsDir }))
+      .rejects.toThrow('Plugins "hen" → "egg" → "hen" require each other in a cycle')
+  })
+
+  it('loads the plugins a plugin requires first, whatever order they are given in', async () => {
+    const loaded = await loadPlugins([testPlugin('top', { requires: { middle: '^1.0.0' } }), testPlugin('middle', { requires: { base: '^1.0.0' } }), testPlugin('base'), testPlugin('apart')], { db: unusedDb, migrate: false, pluginsDir })
+    expect(loaded.plugins.map(plugin => plugin.name)).toEqual(['base', 'middle', 'top', 'apart'])
+  })
+
+  it('counts a plugin as off while a plugin it requires is off', async () => {
+    await loadPlugins([testPlugin('base'), testPlugin('top', { requires: { base: '^1.0.0' } })], { db: unusedDb, migrate: false, pluginsDir })
+    setPluginSwitch(['base', 'top'], ['top'])
+    try {
+      expect(isPluginOn('top')).toBe(false)
+      expect(can({ role: 'admin' }, 'top.items.read' as never)).toBe(false)
+      setPluginSwitch(['base', 'top'], ['base', 'top'])
+      expect(isPluginOn('top')).toBe(true)
+      expect(can({ role: 'admin' }, 'top.items.read' as never)).toBe(true)
+    } finally {
+      setPluginSwitch([], [])
+    }
+  })
+
+  it('grants a required plugin’s shared collections, never one it does not share, nor any of a plugin not required', async () => {
+    const shelf = provider('shelf', ['shelf-items', 'shelf-notes'], ['shelf-items'])
+    const reader = testPlugin('reader', { requires: { shelf: '^1.0.0' }, uses: ['collections.shelf-items.read', 'collections.shelf-items.create'] as never[] })
+    await loadPlugins([reader, shelf], { db: unusedDb, migrate: false, pluginsDir })
+    expect(can(pluginActor('reader'), 'collections.shelf-items.read' as never)).toBe(true)
+    expect(can(pluginActor('reader'), 'collections.shelf-items.create' as never)).toBe(true)
+    expect(can(pluginActor('reader'), 'collections.shelf-items.delete' as never)).toBe(false)
+    expect(can(pluginActor('reader'), 'collections.shelf-notes.read' as never)).toBe(false)
+
+    const notes = testPlugin('reader', { requires: { shelf: '^1.0.0' }, uses: ['collections.shelf-notes.read'] as never[] })
+    await expect(loadPlugins([shelf, notes], { db: unusedDb, migrate: false, pluginsDir }))
+      .rejects.toThrow('Plugin "reader": "collections.shelf-notes.read" in uses is a collection of the shelf plugin, which shelf does not share (shares.collections)')
+    const stranger = testPlugin('stranger', { uses: ['collections.shelf-items.read'] as never[] })
+    await expect(loadPlugins([shelf, stranger], { db: unusedDb, migrate: false, pluginsDir }))
+      .rejects.toThrow('Plugin "stranger": "collections.shelf-items.read" in uses is a collection of the shelf plugin, which it does not require')
+  })
+
+  it('leaves out, for the API’s start, a plugin whose requirements are not met, and the plugins that build on it', () => {
+    const met = withRequirementsMet([
+      testPlugin('base', { version: '2.0.0' }),
+      testPlugin('middle', { requires: { base: '^1.0.0' } }),
+      testPlugin('top', { requires: { middle: '^1.0.0' } }),
+      testPlugin('apart')
+    ])
+    expect(met.plugins.map(plugin => plugin.name)).toEqual(['base', 'apart'])
+    expect(met.leftOut.map(({ plugin, problem }) => [plugin.name, problem])).toEqual([
+      ['middle', 'Plugin "middle" requires "base" ^1.0.0, but "base" is 2.0.0'],
+      ['top', 'Plugin "top" requires "middle" ^1.0.0, which was left out']
+    ])
+  })
+
+  it('leaves out, for the API’s start, a plugin granted a collection its required plugin no longer shares, or of a plugin it does not require, instead of refusing every plugin', async () => {
+    // shelf 1.3.0 stopped sharing shelf-items; reader, installed against 1.2.0, still uses it; above reader, another.
+    const shelf = provider('shelf', ['shelf-items'], [], '1.3.0')
+    const reader = testPlugin('reader', { requires: { shelf: '^1.0.0' }, uses: ['collections.shelf-items.read'] as never[] })
+    const top = testPlugin('top', { requires: { reader: '^1.0.0' } })
+    const stranger = testPlugin('stranger', { uses: ['collections.shelf-items.read'] as never[] })
+    const met = withRequirementsMet([shelf, reader, top, stranger, testPlugin('apart')])
+    expect(met.plugins.map(plugin => plugin.name)).toEqual(['shelf', 'apart'])
+    expect(met.leftOut.map(({ plugin, problem }) => [plugin.name, problem])).toEqual([
+      ['reader', 'Plugin "reader": "collections.shelf-items.read" in uses is a collection of the shelf plugin, which shelf does not share (shares.collections)'],
+      ['stranger', `Plugin "stranger": "collections.shelf-items.read" in uses is a collection of the shelf plugin, which it does not require; a plugin may only be granted core's collections, its own and those shared by a plugin it requires`],
+      ['top', 'Plugin "top" requires "reader" ^1.0.0, which was left out']
+    ])
+    // What is kept loads.
+    await expect(loadPlugins(met.plugins, { db: unusedDb, migrate: false, pluginsDir })).resolves.toBeTruthy()
+  })
+
+  it('leaves out, for the API’s start, a plugin granted a collection its required plugin no longer has at all', async () => {
+    // shelf 1.4.0 dropped shelf-items; reader still uses it. Its grants name an action no plugin has, which would stop
+    // the API at start (setPluginGrants), so reader is left out instead.
+    const shelf = provider('shelf', [], [], '1.4.0')
+    const reader = testPlugin('reader', { requires: { shelf: '^1.0.0' }, uses: ['collections.shelf-items.read'] as never[] })
+    const met = withRequirementsMet([shelf, reader])
+    expect(met.plugins.map(plugin => plugin.name)).toEqual(['shelf'])
+    expect(met.leftOut.map(({ plugin, problem }) => [plugin.name, problem])).toEqual([
+      ['reader', 'Plugin "reader": "collections.shelf-items.read" in uses is a collection of the shelf plugin, which shelf no longer has']
+    ])
+    await expect(loadPlugins(met.plugins, { db: unusedDb, migrate: false, pluginsDir })).resolves.toBeTruthy()
+    // The longest required name owns the slug: shelf-extra-items is shelf-extra's, not shelf's.
+    const both = testPlugin('reader', { requires: { 'shelf': '^1.0.0', 'shelf-extra': '^1.0.0' }, uses: ['collections.shelf-extra-items.read'] as never[] })
+    expect(sharedUseProblems([shelf, provider('shelf-extra', [], [], '1.0.0'), both]).map(entry => entry.problem)).toEqual([
+      'Plugin "reader": "collections.shelf-extra-items.read" in uses is a collection of the shelf-extra plugin, which shelf-extra no longer has'
+    ])
+  })
+
+  it('reads requires by its own entries only: a plugin named constructor is required by no one unless named', () => {
+    const plugins = [testPlugin('constructor'), testPlugin('reader'), testPlugin('top', { requires: { reader: '^1.0.0' } })]
+    expect(pluginsRequiring(plugins, 'constructor')).toEqual([])
+    expect(pluginsRequiring(plugins, 'reader')).toEqual(['top'])
+    expect(requiresPlugin(plugins[1]!, 'constructor')).toBe(false)
+    // Its shared collections are granted only to plugins that require it.
+    const owner = provider('constructor', ['constructor-items'], ['constructor-items'])
+    const user = testPlugin('reader', { uses: ['collections.constructor-items.read'] as never[] })
+    expect(sharedUseProblems([owner, user]).map(entry => entry.plugin)).toEqual(['reader'])
+  })
+
+  it('leaves requires and shares to plugins with full access: an uploaded plugin may not declare them', () => {
+    expect(() => setUploadedPlugins([testPlugin('boxed', { permissions: undefined, requires: { base: '*' }, server: { routes: [] } })])).toThrow('may only have settings, routes, hooks, email and blocks')
+    expect(() => setUploadedPlugins([testPlugin('boxed', { permissions: undefined, shares: { collections: [] }, server: { routes: [] } })])).toThrow('may only have settings, routes, hooks, email and blocks')
   })
 })
 

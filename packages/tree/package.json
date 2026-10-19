@@ -1,6 +1,7 @@
 {
   "name": "@shadecms/tree",
   "license": "FSL-1.1-ALv2",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "description": "The website editor's page tree: node types, values, events and actions, validation, schema versions, tree operations and comparison per node (decisions 0060, 0061). Framework-free.",
@@ -10,6 +11,9 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"
+  },
+  "publishConfig": {
+    "access": "restricted"
   },
   "dependencies": {
     "@shadecms/expressions": "workspace:*",

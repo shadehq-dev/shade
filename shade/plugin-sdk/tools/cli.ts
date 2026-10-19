@@ -11,25 +11,26 @@ import { createPluginRepository } from './template'
  *   shade-plugin build [folder] [--out <folder>]            → <name>-<version>.shade-plugin.json
  *   shade-plugin sign <package> --name <key name> [--key <private key file>]
  *   shade-plugin keys --out <private key file>              → prints the public key for SHADE_TRUSTED_PLUGIN_KEYS
- *   shade-plugin init <name> [--out <folder>]               → a new plugin repository, ./shade-plugin-<name>
+ *   shade-plugin init <name> [--out <folder>] [--registry <url>] → a new plugin repository, ./shade-plugin-<name>
  *   shade-plugin collections [folder]                       → server/collections.generated.sql.ts
- * `sign` reads the private key from --key, else from SHADE_PLUGIN_SIGNING_KEY (CI keeps it as a secret).
+ * `sign` reads the private key from --key, else from SHADE_PLUGIN_SIGNING_KEY (CI keeps it as a secret). `init` writes
+ * an .npmrc for RG Digital's package registry (decision 0046) from --registry, else SHADE_REGISTRY_URL, when given.
  */
 
 const USAGE = `Usage:
   shade-plugin build [folder] [--out <folder>]
   shade-plugin sign <package> --name <key name> [--key <private key file>]
   shade-plugin keys --out <private key file>
-  shade-plugin init <name> [--out <folder>]
+  shade-plugin init <name> [--out <folder>] [--registry <url>]
   shade-plugin collections [folder]`
 
 /** Runs one command; returns the exit code. `log` and `fail` print (tests pass their own). */
 export async function run(argv: string[], env: NodeJS.ProcessEnv = process.env, log = console.info, fail = console.error): Promise<number> {
   const [command, ...rest] = argv
-  const { values, positionals } = parseArgs({ args: rest, allowPositionals: true, options: { out: { type: 'string' }, key: { type: 'string' }, name: { type: 'string' } } })
+  const { values, positionals } = parseArgs({ args: rest, allowPositionals: true, options: { out: { type: 'string' }, key: { type: 'string' }, name: { type: 'string' }, registry: { type: 'string' } } })
   try {
     if (command === 'build') {
-      const pkg = await buildPluginPackage(resolve(positionals[0] ?? '.'))
+      const pkg = await buildPluginPackage(resolve(positionals[0] ?? '.'), { onWarning: message => log(`Warning: ${message}`) })
       const out = resolve(values.out ?? '.')
       // `--out dist` in a fresh checkout: the folder may not exist yet.
       mkdirSync(out, { recursive: true })
@@ -78,7 +79,8 @@ export async function run(argv: string[], env: NodeJS.ProcessEnv = process.env, 
         return 1
       }
       const dir = values.out ? resolve(values.out) : resolve(`shade-plugin-${name}`)
-      const written = createPluginRepository(name, dir)
+      const registry = values.registry ?? (env.SHADE_REGISTRY_URL || undefined)
+      const written = createPluginRepository(name, dir, { registry })
       log(`Created ${dir} (${written.length} files). Next: put it in the workspace's plugins/ folder, list it in SHADE_DEV_PLUGINS, pnpm install, pnpm dev.`)
       return 0
     }

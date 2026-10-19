@@ -35,11 +35,11 @@ import {
   type VisitorAuth
 } from '@shadecms/shade/core'
 import { createDb, type Database } from '@shadecms/shade/db'
-import { isPluginOn, loadDevPlugins, loadPlugins, setUploadedPlugins, startPluginJobs, withDevPlugins, type LoadedPlugins, type ShadePlugin } from '@shadecms/shade/plugins'
+import { isPluginOn, loadDevPlugins, loadPlugins, setUploadedPlugins, startPluginJobs, withDevPlugins, withRequirementsMet, type LoadedPlugins, type ShadePlugin } from '@shadecms/shade/plugins'
 import type { PluginPackageLeftOut } from '@shadecms/shade/schema'
 import type { Config } from '../config'
 import { SandboxHost, slowReloadWarning } from '../sandbox/host'
-import { importPluginPackages, unpackPluginPackages } from '../plugin-packages'
+import { importPluginPackages, pluginDeprecationWarnings, unpackPluginPackages } from '../plugin-packages'
 import { registerPluginModules } from '../plugin-modules'
 import { baseContext } from '../http/context'
 import { hookFailures, jobFailures, sandboxCrashes, type ReportError } from './capture'
@@ -133,15 +133,28 @@ export function createRuntime(config: Config): Runtime {
       console.warn(`[plugins] not loading the ${name} package: ${detail}`)
       await runtime.reportError({ source: `plugin:${name}`, plugin: name, error: loadFailure(`The ${name} package was not loaded: ${detail}`) }, { hooks: false })
     }
-    // The Plugins screen says why (listPluginPackages).
-    leftOutPackages = Object.fromEntries([...skipped, ...refused].map(({ name, ...why }) => [name, why]))
-    installedPackages = installed.map(({ plugin, pkg }) => ({ plugin, pkg }))
-    for (const { plugin } of installed) console.info(`[plugins] installed package: ${plugin.name} ${plugin.version}`)
-    loadedPackages = Object.fromEntries(installed.map(({ plugin }) => [plugin.name, plugin.version]))
     const dev = await loadDevPlugins(config.devPlugins)
     for (const { plugin, dir } of dev) console.info(`[plugins] development: ${plugin.name} ${plugin.version} from ${dir}`)
     const withDev = withDevPlugins(installed.map(({ plugin }) => plugin), dev)
-    return { list: withDev.plugins, dirs: { ...Object.fromEntries(installed.map(({ plugin, dir }) => [plugin.name, dir])), ...withDev.dirs } }
+    // A plugin whose required plugins are missing, of another version, left out themselves or in a cycle is left out
+    // too (decision 0057), so the rest still start; the loader would refuse the whole set.
+    const met = withRequirementsMet(withDev.plugins)
+    const unmet: ({ name: string } & PluginPackageLeftOut)[] = []
+    for (const { plugin, problem } of met.leftOut) {
+      console.warn(`[plugins] not loading ${plugin.name}: ${problem}`)
+      await runtime.reportError({ source: `plugin:${plugin.name}`, plugin: plugin.name, error: loadFailure(`The ${plugin.name} plugin was not loaded: ${problem}`) }, { hooks: false })
+      unmet.push({ name: plugin.name, version: plugin.version, reason: 'requires', detail: problem })
+    }
+    const running = installed.filter(({ plugin }) => !unmet.some(entry => entry.name === plugin.name))
+    // The Plugins screen says why (listPluginPackages).
+    leftOutPackages = Object.fromEntries([...skipped, ...refused, ...unmet].map(({ name, ...why }) => [name, why]))
+    installedPackages = running.map(({ plugin, pkg }) => ({ plugin, pkg }))
+    for (const { plugin } of running) console.info(`[plugins] installed package: ${plugin.name} ${plugin.version}`)
+    loadedPackages = Object.fromEntries(running.map(({ plugin }) => [plugin.name, plugin.version]))
+    // Deprecated names of the SDK they use (decision 0057): they still work; the log names the plugin to move.
+    const devLoaded = dev.filter(({ plugin }) => met.plugins.includes(plugin))
+    for (const warning of pluginDeprecationWarnings([...running, ...devLoaded])) console.warn(`[plugins] ${warning}`)
+    return { list: met.plugins, dirs: { ...Object.fromEntries(running.map(({ plugin, dir }) => [plugin.name, dir])), ...withDev.dirs } }
   }
   const vault = createVault(config.APP_SECRET, 'shade:plugin-settings')
   let sandbox: SandboxHost | undefined

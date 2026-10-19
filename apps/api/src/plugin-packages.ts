@@ -2,8 +2,9 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { unlistedAbilities, unlistedAdminPlaces } from '@shadecms/shade/core'
-import { describeAbilities, hasAbilities, type DevPlugin, type ShadePlugin } from '@shadecms/shade/plugins'
+import { describeAbilities, hasAbilities, requiredPlugins, type DevPlugin, type ShadePlugin } from '@shadecms/shade/plugins'
 import { hasAdminPlaces, type PluginPackageFile, type PluginPackageLeftOut } from '@shadecms/shade/schema'
+import { deprecationWarningsOf, SDK_CONTRACT, type SdkContract } from '@shadecms/plugin-sdk/contract'
 
 /*
  * Installed plugin packages at start (decision 0044): each is unpacked into `<root>/<name>@<version>/` (the folder
@@ -31,6 +32,8 @@ export function unpackPluginPackages(packages: readonly PluginPackageFile[], roo
  * version). A package whose manifest can do more than its signed list of abilities says (decision 0053: what the
  * admin consented to), or shows in more places of the admin than its signed list says (decision 0056: what the
  * consent screen showed), is refused: left out with the reason, like a package whose signature no longer checks out.
+ * So is one whose manifest requires other plugins than its signed `requires` says (decision 0057): the consent named
+ * those, and installing checked them and the shared collections it uses against them.
  */
 export async function importPluginPackages(unpacked: readonly { pkg: PluginPackageFile, dir: string }[]): Promise<{ loaded: (DevPlugin & { pkg: PluginPackageFile })[], refused: ({ name: string } & PluginPackageLeftOut)[] }> {
   const loaded: (DevPlugin & { pkg: PluginPackageFile })[] = []
@@ -51,7 +54,27 @@ export async function importPluginPackages(unpacked: readonly { pkg: PluginPacka
       refused.push({ name: pkg.name, version: pkg.version, reason: 'abilities', detail: `its plugin.mjs shows in places of the admin its signed list does not name (${listed}); build and sign it again with shade-plugin build` })
       continue
     }
+    const requires = requirementsText(requiredPlugins(plugin))
+    const signed = requirementsText(requiredPlugins({ requires: pkg.requires }))
+    if (requires !== signed) {
+      refused.push({ name: pkg.name, version: pkg.version, reason: 'requires', detail: `its plugin.mjs requires ${requires || 'no plugins'}, its signed package ${signed || 'none'}; build and sign it again with shade-plugin build` })
+      continue
+    }
     loaded.push({ plugin, dir, pkg })
   }
   return { loaded, refused }
+}
+
+/** Required plugins as `a ^1.0.0, b ~2.1.0`, by name: two lists are the same when these are. */
+function requirementsText(requires: Record<string, string>): string {
+  return Object.keys(requires).sort().map(name => `${name} ${requires[name]}`).join(', ')
+}
+
+/**
+ * What the plugins loaded at start use that the SDK's contract deprecates (decision 0057), as warnings naming each
+ * plugin: the parts its manifest sets, and for a package the SDK's names its plugin.mjs imports. The API logs them; a
+ * deprecated name keeps working for at least one minor version, so the plugin's maker has time to move.
+ */
+export function pluginDeprecationWarnings(plugins: readonly { plugin: ShadePlugin, pkg?: PluginPackageFile }[], contract: SdkContract = SDK_CONTRACT): string[] {
+  return plugins.flatMap(({ plugin, pkg }) => deprecationWarningsOf(plugin, pkg?.files['plugin.mjs'], contract))
 }

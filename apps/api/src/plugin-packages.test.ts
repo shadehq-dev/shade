@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { PluginPackageFile } from '@shadecms/shade/schema'
 import { afterAll, describe, expect, it } from 'vitest'
-import { importPluginPackages, unpackPluginPackages } from './plugin-packages'
+import { importPluginPackages, pluginDeprecationWarnings, unpackPluginPackages } from './plugin-packages'
 
 // A plugin.mjs that imports nothing, so it loads without the module hooks: one visitor route and one public route.
 const code = [
@@ -57,5 +57,44 @@ describe('loading installed packages (decisions 0044, 0053)', () => {
     // A package built before the list existed shows in none.
     const old = await importPluginPackages(unpackPluginPackages([withAdmin('2.0.2')], join(root, 'places-old')))
     expect(old.refused).toEqual([{ name: 'wish-list', version: '2.0.2', reason: 'abilities', detail: expect.stringContaining('widgets: to-ship; panels: posts') }])
+  })
+})
+
+describe('loading installed packages that build on other plugins (decision 0057)', () => {
+  it('refuses a package whose manifest requires other plugins than its signed list says', async () => {
+    const abilities = { visitorRoutes: ['GET /mine'], publicRoutes: ['GET /count'] }
+    const requiring = (version: string, signed?: Record<string, string>): PluginPackageFile => {
+      const base = pkg(version, abilities)
+      return { ...base, ...(signed ? { requires: signed } : {}), files: { 'plugin.mjs': base.files['plugin.mjs']!.replace('server: {', 'requires: { shelf: \'^1.0.0\' }, server: {') } }
+    }
+    const listed = await importPluginPackages(unpackPluginPackages([requiring('3.0.0', { shelf: '^1.0.0' })], join(root, 'requires-listed')))
+    expect(listed.refused).toEqual([])
+    // Built by an older shade-plugin, or edited before signing: the consent never named shelf, nor whose collections it uses.
+    const hiding = await importPluginPackages(unpackPluginPackages([requiring('3.0.1')], join(root, 'requires-hiding')))
+    expect(hiding.loaded).toEqual([])
+    expect(hiding.refused).toEqual([{ name: 'wish-list', version: '3.0.1', reason: 'requires', detail: expect.stringContaining('its plugin.mjs requires shelf ^1.0.0, its signed package none') }])
+    // Another range than the one signed counts too.
+    const other = await importPluginPackages(unpackPluginPackages([requiring('3.0.2', { shelf: '^2.0.0' })], join(root, 'requires-other')))
+    expect(other.refused).toEqual([{ name: 'wish-list', version: '3.0.2', reason: 'requires', detail: expect.stringContaining('its signed package shelf ^2.0.0') }])
+  })
+})
+
+describe('deprecated names the loaded plugins use (decision 0057)', () => {
+  it('warns about each, naming the plugin: its manifest’s parts, and the SDK’s names its plugin.mjs imports', () => {
+    const contract = {
+      entries: {
+        '@shadecms/plugin-sdk/server': { listEntries: { since: '0.1.0', kind: 'value', deprecated: { in: '0.1.0', use: 'findEntries' } }, findEntries: { since: '0.1.0', kind: 'value' } },
+        'manifest': { services: { since: '0.1.0', kind: 'part', deprecated: { in: '0.1.0' } } }
+      },
+      releases: {}
+    }
+    const bundled = { ...pkg('1.0.0'), files: { 'plugin.mjs': `import { listEntries, findEntries } from "@shadecms/plugin-sdk/server";\n${code}` } }
+    const plugin = { name: 'wish-list', version: '1.0.0', description: 'Test only', services: ['email'] }
+    expect(pluginDeprecationWarnings([{ plugin, pkg: bundled }, { plugin: { name: 'from-folder', version: '1.0.0', description: 'x' } }], contract)).toEqual([
+      'The wish-list plugin uses the manifest part "services", deprecated since SHADE 0.1.0. It keeps working until at least SHADE 0.2.0.',
+      'The wish-list plugin uses listEntries from @shadecms/plugin-sdk/server, deprecated since SHADE 0.1.0; use findEntries instead. It keeps working until at least SHADE 0.2.0.'
+    ])
+    // SHADE's own contract deprecates nothing yet.
+    expect(pluginDeprecationWarnings([{ plugin, pkg: bundled }])).toEqual([])
   })
 })

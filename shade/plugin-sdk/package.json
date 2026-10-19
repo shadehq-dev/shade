@@ -10,10 +10,18 @@
     "./shared": "./shared.ts",
     "./site": "./site.ts",
     "./testing": "./testing.ts",
-    "./test-database": "./test-database.ts"
+    "./test-database": "./test-database.ts",
+    "./contract": "./contract.ts",
+    "./contract.json": "./contract.json"
   },
   "bin": {
     "shade-plugin": "./bin/shade-plugin.mjs"
+  },
+  "scripts": {
+    "changelog": "tsx tools/changelog.ts"
+  },
+  "publishConfig": {
+    "access": "restricted"
   },
   "dependencies": {
     "@tailwindcss/node": "^4.3.3",

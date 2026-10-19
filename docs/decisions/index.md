@@ -81,6 +81,12 @@ replaced.
   repositories, joined in `shade-workspace` (0044, points 9 and 10).
 - Plugins are switched on and off by admins, with settings and a guided turn-off (0011).
 - The plugin SDK, `@shadecms/plugin-sdk`, is the contract (0031, 0050). Plugin routes for signed-in visitors (0053).
+- The SDK's promise: every name a plugin may rely on (exports and types, the manifest's parts, the admin host's
+  names) is in `contract.json` with the version that added it; a name goes only after a deprecation kept a minor
+  version (from 1.0, in a major version), with a warning naming the plugin; a changelog written from it. SHADE's
+  version is the SDK's; the packages are ready to publish to RG Digital's registry (`pnpm release:packages`). A
+  plugin can require other plugins with the versions it works with, and use the collections they share; the
+  consent names both (0057, proposed).
 - One form feature, in core (0025). Analytics is the official plugin `analytics` (0047).
 - The shop (the commerce plugin): hosted payments (0006), Dutch and EU VAT (0028, 0029), shipping by weight (0030).
 - A plugin acts as itself: its jobs, public and visitor routes run as its own actor with exactly the grants it
@@ -123,7 +129,8 @@ replaced.
 
 **Operations, releases and licence**
 - One image for every client, updated from a private registry (0017, 0043). Where releases are built and published:
-  0046, proposed; each release checks Better Auth's security advisories first (0069, `pnpm advisories:better-auth`).
+  0046, proposed (the packages' release script is ready, 0057); each release checks Better Auth's security advisories
+  first (0069, `pnpm advisories:better-auth`).
 - The docs in their own repository, `shade-docs`; the decision records stay here (0045).
 - FSL-1.1-ALv2 for all of SHADE, each release Apache-2.0 after two years; the name is RG Digital's (0023). SHADE
   became SHADE (0024).
@@ -144,9 +151,10 @@ and analytics (to a plugin) out of core. Platform plan step 7, decision 0059, ma
 plugin again, now that the coupling 0047 found is gone; forms, data sources and the node tree stay in core.
 
 ## All decisions
-Numbers 0055–0059 are reserved by the platform plan (steps 3–7), 0063–0068 by the website editor plan, and 0069 by
-platform plan step 8; each record is written with its step. 0070 (platform plan step 9) is written ahead, as
-Proposed, and so is 0071 (security testing).
+Numbers 0058 and 0059 are reserved by the platform plan (steps 6 and 7; 0055–0057 are steps 3–5), 0066–0068 by the
+website editor plan, and 0069 was platform plan step 8; each record is written with its step. 0057 (step 5) is
+Proposed while it is built. 0070 (platform plan step 9) is written ahead, as Proposed, and so is 0071 (security
+testing).
 
 | # | Decision | Status |
 | --- | --- | --- |
@@ -195,7 +203,7 @@ Proposed, and so is 0071 (security testing).
 | [0043](0043-headless-core-hosted.md) | A bare, headless core, hosted by RG Digital | Replaced in part by [0047](0047-site-as-a-frontend.md) (point 3) |
 | [0044](0044-installed-plugins.md) | Installed plugins: signed with full access, or sandboxed | Accepted, amended by [0053](0053-plugin-routes-for-signed-in-visitors.md), [0055](0055-plugins-act-as-themselves.md), [0056](0056-where-plugins-appear-in-the-admin.md) |
 | [0045](0045-docs-repository.md) | The docs in their own repository | Accepted |
-| [0046](0046-release-infrastructure.md) | Releases from RG Digital's own server: package registry, image registry, build runner | Proposed |
+| [0046](0046-release-infrastructure.md) | Releases from RG Digital's own server: package registry, image registry, build runner | Proposed, amended by [0069](0069-better-auth-within-bounds.md), [0057](0057-the-sdks-promise-to-plugin-authors.md) |
 | [0047](0047-site-as-a-frontend.md) | SHADE's own site as a frontend, analytics as a plugin | Accepted, amended by [0053](0053-plugin-routes-for-signed-in-visitors.md) |
 | [0048](0048-layers-and-front-doors.md) | Layers, front doors and the architecture test | Accepted, amended by [0056](0056-where-plugins-appear-in-the-admin.md) |
 | [0049](0049-one-site-address.md) | One place for the site's address, and the API's configuration | Accepted |
@@ -206,6 +214,7 @@ Proposed, and so is 0071 (security testing).
 | [0054](0054-error-log-and-security-alerts.md) | An error log and security alerts in core | Accepted, amended by [0055](0055-plugins-act-as-themselves.md), [0056](0056-where-plugins-appear-in-the-admin.md) |
 | [0055](0055-plugins-act-as-themselves.md) | Plugins act as themselves, with permissions they declare | Accepted |
 | [0056](0056-where-plugins-appear-in-the-admin.md) | Where plugins appear in the admin | Accepted |
+| [0057](0057-the-sdks-promise-to-plugin-authors.md) | The SDK's promise to plugin authors | Proposed |
 | [0060](0060-typed-node-tree.md) | Pages are a typed node tree | Accepted, amended by [0061](0061-expressions-typed-tree.md), [0062](0062-styles-and-the-css-compiler.md), [0064](0064-interactions-runtime.md) |
 | [0061](0061-expressions-typed-tree.md) | Expressions are a typed tree, never code | Accepted, amended by [0063](0063-rendering-core.md), [0064](0064-interactions-runtime.md) |
 | [0062](0062-styles-and-the-css-compiler.md) | Styles are classes, variables and breakpoints, compiled once | Accepted, amended by [0065](0065-accessibility-checked-on-the-tree.md) |

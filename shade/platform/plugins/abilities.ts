@@ -12,7 +12,7 @@ import { pluginSlots } from './slots'
  */
 
 /** The kinds of abilities, in the order the consent screen shows them. */
-export const PLUGIN_ABILITY_KINDS = ['visitorRoutes', 'visitorTables', 'personalData', 'formSubmissions', 'publicRoutes', 'outsideSources', 'jobs', 'uses'] as const
+export const PLUGIN_ABILITY_KINDS = ['visitorRoutes', 'visitorTables', 'personalData', 'formSubmissions', 'publicRoutes', 'outsideSources', 'jobs', 'uses', 'sharedCollections'] as const
 export type PluginAbilityKind = (typeof PLUGIN_ABILITY_KINDS)[number]
 
 const Names = z.array(z.string().min(1).max(300)).max(500)
@@ -28,7 +28,9 @@ const Names = z.array(z.string().min(1).max(300)).max(500)
  * - `outsideSources`: outside addresses its site parts or admin screens load from, as `<site|admin> <kind> <source>`;
  * - `jobs`: its background jobs, by name;
  * - `uses`: the actions its own actor may perform in its jobs and its public and visitor routes (decision 0055), such
- *   as `collections.posts.read`.
+ *   as `collections.posts.read`; with a required plugin's shared collections among them (decision 0057);
+ * - `sharedCollections`: its collections that plugins requiring it may be granted (`shares.collections`, decision
+ *   0057), by slug.
  * Strict: a kind this SHADE doesn't know is refused, never ignored, so nothing goes unshown.
  */
 export const PluginAbilities = z.strictObject({
@@ -39,7 +41,8 @@ export const PluginAbilities = z.strictObject({
   publicRoutes: Names.optional(),
   outsideSources: Names.optional(),
   jobs: Names.optional(),
-  uses: Names.optional()
+  uses: Names.optional(),
+  sharedCollections: Names.optional()
 })
 export type PluginAbilities = z.infer<typeof PluginAbilities>
 
@@ -66,7 +69,8 @@ export function pluginAbilities(plugin: ShadePlugin): PluginAbilities {
     outsideSources: (['site', 'admin'] as const).flatMap(side => Object.entries(plugin.contentSecurity?.[side] ?? {})
       .flatMap(([kind, sources]) => (sources as readonly string[] | undefined ?? []).map(source => `${side} ${kind} ${source}`))),
     jobs: (plugin.jobs ?? []).map(job => job.name),
-    uses: [...(plugin.uses ?? [])]
+    uses: [...(plugin.uses ?? [])],
+    sharedCollections: [...(plugin.shares?.collections ?? [])]
   }
   for (const slot of pluginSlots()) {
     for (const [kind, names] of Object.entries(slot.abilities?.(plugin) ?? {}) as [PluginAbilityKind, string[] | undefined][]) {

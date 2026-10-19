@@ -1,18 +1,19 @@
 import { desc, eq, sql } from 'drizzle-orm'
 import type { ServiceContext } from '../../../platform/context'
 import type { DbOrTx } from '../../../platform/db'
-import { forbidden, fromZodError, isShadeError, notFound, validation, type ShadeError } from '../../../platform/errors'
+import { conflict, forbidden, fromZodError, isShadeError, notFound, validation, type ShadeError } from '../../../platform/errors'
 import { assertCan, assertSignedIn, can } from '../../../platform/permissions'
 import { abilitiesBeyond, describeAbilities, hasAbilities, normalizeAbilities, pluginAbilities, PluginAbilities } from '../../../platform/plugins/abilities'
 import { satisfiesVersion } from '../../../platform/plugins/compat'
 import type { ShadePlugin } from '../../../platform/plugins/define'
 import { installedPlugins, isUploadedPlugin } from '../../../platform/plugins/loader'
+import { requiredPlugins } from '../../../platform/plugins/requires'
 import { SHADE_VERSION } from '../../../platform/version'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server'
 import { ADMIN_STYLE_PATH, adminModulePath, type PluginPackageAdmin, type PluginPackageSite } from '../shared/admin-host'
 import { adminPartsView, adminPlacesBeyond, adminPlacesOf, PluginAdminPlaces, sidebarEntriesOf } from '../shared/admin-parts'
 import { PluginPackageFile, SHARED_MODULES, type InstalledPluginPackage, type PluginPackageLeftOut, type PluginPackageLeftOutReason } from '../shared/packages'
-import { refreshPluginSwitch } from './plugins'
+import { enabledDependents, refreshPluginSwitch } from './plugins'
 import { signatureOf, type TrustedPluginKey } from './signatures'
 import { instanceRestarts, pluginPackages } from './packages.sql'
 import { plugins as pluginsTable } from './plugins.sql'
@@ -48,6 +49,13 @@ export interface PluginPackageSummary {
   adminPlaces: PluginAdminPlaces
   /** Those the installed version did not show in; all of them for a new install. */
   newAdminPlaces: PluginAdminPlaces
+  /** The plugins it builds on (decision 0057): each with the versions it works with and the version installed. */
+  requires: { name: string, range: string, installed: string }[]
+  /**
+   * The shared collections of those plugins its own actor may act on (decision 0057), by plugin: the consent names
+   * both plugins. Each action is also among `abilities.uses`, where an update that adds one asks again.
+   */
+  sharedUses: { plugin: string, collection: string, actions: string[] }[]
 }
 
 /** The signed-in user who did it; null for the system (the CLI, start-up), which is no row of `users`. */
@@ -139,6 +147,7 @@ async function summaryOf(db: DbOrTx, pkg: PluginPackageFile, signedBy: string): 
   // Only an installed package was consented to; a development folder never was.
   const newAbilities = abilitiesBeyond(abilities, installed ? abilitiesOf(installed.package) : {})
   const adminPlaces = adminPlacesOfPackage(pkg)
+  const { requires, sharedUses } = await requirementsOf(db, pkg, abilities)
   return {
     name: pkg.name,
     version: pkg.version,
@@ -151,8 +160,127 @@ async function summaryOf(db: DbOrTx, pkg: PluginPackageFile, signedBy: string): 
     newAbilities,
     asksForMore: !installed || hasAbilities(newAbilities),
     adminPlaces,
-    newAdminPlaces: adminPlacesBeyond(adminPlaces, installed ? adminPlacesOfPackage(installed.package) : {})
+    newAdminPlaces: adminPlacesBeyond(adminPlaces, installed ? adminPlacesOfPackage(installed.package) : {}),
+    requires,
+    sharedUses
   }
+}
+
+/** A plugin as far as requirements go: its version, what it requires, uses, declares and shares of collections. */
+interface InstalledForRequirements {
+  version: string
+  requires: Record<string, string>
+  /** What its own actor may do (signed `abilities.uses`, or the running manifest's `uses`). */
+  uses: readonly string[]
+  /** Its own collections, by slug, where known (the plugins running in this process). */
+  collections: readonly string[]
+  shares: readonly string[]
+}
+
+/**
+ * The installed plugins, for the requirement checks (decision 0057): the packages (also those waiting for a restart,
+ * from their signed files) and the plugins this process runs from development folders.
+ */
+async function installedForRequirements(db: DbOrTx): Promise<Map<string, InstalledForRequirements>> {
+  const installed = new Map<string, InstalledForRequirements>()
+  for (const plugin of installedPlugins()) {
+    if (plugin.sandbox) continue
+    installed.set(plugin.name, {
+      version: plugin.version,
+      requires: requiredPlugins(plugin),
+      uses: [...plugin.uses ?? []],
+      collections: (plugin.collections ?? []).map(collection => collection.slug),
+      shares: [...plugin.shares?.collections ?? []]
+    })
+  }
+  for (const row of await db.select({ name: pluginPackages.name, version: pluginPackages.version, package: pluginPackages.package }).from(pluginPackages)) {
+    const parsed = PluginPackageFile.safeParse(row.package)
+    const abilities = abilitiesOf(row.package)
+    installed.set(row.name, {
+      version: row.version,
+      requires: requiredPlugins({ requires: parsed.success ? parsed.data.requires : undefined }),
+      uses: abilities.uses ?? [],
+      // The version waiting for a restart may declare others; what the running one declares is what is known.
+      collections: installed.get(row.name)?.collections ?? [],
+      shares: abilities.sharedCollections ?? []
+    })
+  }
+  return installed
+}
+
+/** `collections.<slug>.<verb>`: the collection's slug and the verb, or null for any other action. */
+function collectionAction(action: string): { slug: string, verb: string } | null {
+  const match = /^collections\.([^.]+)\.([a-z]+)$/.exec(action)
+  return match ? { slug: match[1]!, verb: match[2]! } : null
+}
+
+/**
+ * The plugin a collection belongs to, among `plugins` (name → what it declares and shares): the one that declares or
+ * shares it; failing that, by the namespace rule, the plugin with the longest name its slug starts with. Undefined
+ * for core's collections and those of plugins that are not installed.
+ */
+function ownerOf(slug: string, plugins: ReadonlyMap<string, Pick<InstalledForRequirements, 'collections' | 'shares'>>): string | undefined {
+  for (const [name, plugin] of plugins) if (plugin.collections.includes(slug) || plugin.shares.includes(slug)) return name
+  return [...plugins.keys()].filter(name => slug.startsWith(`${name}-`)).sort((a, b) => b.length - a.length)[0]
+}
+
+/**
+ * What a package builds on, checked against what is installed (decision 0057), for the consent screen. VALIDATION,
+ * naming both plugins, when:
+ * - a plugin it requires is not installed, or is of a version outside its range;
+ * - an installed plugin requires this one with a range its new version is outside of (an update that would break it);
+ * - its own actor would act on another installed plugin's collection that it does not require, or that that plugin
+ *   does not share;
+ * - an installed plugin's actor acts on a collection of this one that its new version no longer shares (an update
+ *   that shares less, or drops the collection).
+ * The loader checks the same again at start, from the manifests; the API's start leaves out a plugin that fails them.
+ */
+async function requirementsOf(db: DbOrTx, pkg: PluginPackageFile, abilities: PluginAbilities): Promise<Pick<PluginPackageSummary, 'requires' | 'sharedUses'>> {
+  const installed = await installedForRequirements(db)
+  const issues: { path: string, message: string }[] = []
+  const requires = Object.entries(pkg.requires ?? {}).map(([name, range]) => {
+    const other = installed.get(name)
+    if (name === pkg.name) issues.push({ path: 'requires', message: `${pkg.name} cannot require itself` })
+    else if (!other) issues.push({ path: 'requires', message: `${pkg.name} requires ${name} ${range}: install ${name} first` })
+    else if (!satisfiesVersion(other.version, range)) issues.push({ path: 'requires', message: `${pkg.name} requires ${name} ${range}, and ${name} ${other.version} is installed` })
+    return { name, range, installed: other?.version ?? '' }
+  })
+  // The installed plugins with this package in place of the version it replaces.
+  const shares = abilities.sharedCollections ?? []
+  const after = new Map(installed)
+  after.set(pkg.name, { version: pkg.version, requires: requiredPlugins(pkg), uses: abilities.uses ?? [], collections: installed.get(pkg.name)?.collections ?? [], shares })
+  for (const [name, other] of installed) {
+    if (name === pkg.name || !Object.hasOwn(other.requires, pkg.name)) continue
+    const range = other.requires[pkg.name]!
+    if (!satisfiesVersion(pkg.version, range)) issues.push({ path: 'version', message: `${name} requires ${pkg.name} ${range}; this is ${pkg.version}` })
+    for (const action of other.uses) {
+      const use = collectionAction(action)
+      if (use && !shares.includes(use.slug) && ownerOf(use.slug, installed) === pkg.name) {
+        issues.push({ path: 'abilities.sharedCollections', message: `${name} uses ${action}, which ${pkg.name} ${pkg.version} does not share` })
+      }
+    }
+  }
+  const shared = new Map<string, { plugin: string, collection: string, actions: string[] }>()
+  for (const action of abilities.uses ?? []) {
+    const use = collectionAction(action)
+    if (!use) continue
+    const owner = ownerOf(use.slug, after)
+    // Core's collections, its own, and a required plugin that is missing (reported once, above).
+    if (!owner || owner === pkg.name || !installed.has(owner)) continue
+    if (!Object.hasOwn(pkg.requires ?? {}, owner)) {
+      issues.push({ path: 'abilities.uses', message: `${pkg.name} uses ${action}, a collection of ${owner}, which ${pkg.name} does not require` })
+      continue
+    }
+    if (!installed.get(owner)!.shares.includes(use.slug)) {
+      issues.push({ path: 'abilities.uses', message: `${pkg.name} uses ${action}, a collection of ${owner} that ${owner} does not share` })
+      continue
+    }
+    const entry = shared.get(use.slug) ?? { plugin: owner, collection: use.slug, actions: [] }
+    entry.actions.push(use.verb)
+    shared.set(use.slug, entry)
+  }
+  if (issues.length) throw validation(issues.map(issue => issue.message).join('; '), issues)
+  return { requires, sharedUses: [...shared.values()] }
 }
 
 /** What installing `file` would do, for the consent screen. Permission: `plugins.manage`. Errors as `checkPackage`. */
@@ -168,7 +296,7 @@ export async function inspectPluginPackage(ctx: ServiceContext, file: unknown): 
  * - The consent (decision 0053): `accepted` is what the admin agreed to on the consent screen, the summary's
  *   `abilities`. It must cover every ability the installed version could not do (all of them for a new install), or
  *   VALIDATION: an update that can do more is consented to again.
- * - Audit `plugins.install`, with the abilities.
+ * - Audit `plugins.install`, with the abilities, the plugins it requires and the shared collections it uses (0057).
  */
 export async function installPluginPackage(ctx: ServiceContext, file: unknown, accepted: PluginAbilities = {}): Promise<PluginPackageSummary> {
   assertCan(ctx.actor, 'plugins.manage')
@@ -191,7 +319,7 @@ export async function installPluginPackage(ctx: ServiceContext, file: unknown, a
       summary: summary.previousVersion
         ? `Updated the ${pkg.name} package from ${summary.previousVersion} to ${pkg.version} (full access, signed by ${signedBy})`
         : `Installed the ${pkg.name} package ${pkg.version} (full access, signed by ${signedBy})`,
-      meta: { version: pkg.version, signedBy, replaces: summary.replaces, abilities: summary.abilities, newAbilities: summary.newAbilities }
+      meta: { version: pkg.version, signedBy, replaces: summary.replaces, abilities: summary.abilities, newAbilities: summary.newAbilities, requires: pkg.requires ?? {}, sharedUses: summary.sharedUses }
     })
     return summary
   })
@@ -200,11 +328,15 @@ export async function installPluginPackage(ctx: ServiceContext, file: unknown, a
 /**
  * Removes an installed package: it is switched off now and stops running after the next restart. Its tables, data
  * and settings stay, like a plugin that is switched off; installed again, it starts off. Permission:
- * `plugins.manage`. NOT_FOUND. Audit `plugins.remove`.
+ * `plugins.manage`. NOT_FOUND. CONFLICT while a plugin that is on requires it (decision 0057). Audit `plugins.remove`.
  */
 export async function removePluginPackage(ctx: ServiceContext, name: string): Promise<void> {
   assertCan(ctx.actor, 'plugins.manage')
   await ctx.db.transaction(async (tx) => {
+    // One switch at a time (switchPlugin's lock): a plugin that builds on it (decision 0057) is not switched on meanwhile.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('shade:plugins'))`)
+    const dependents = enabledDependents(name, new Map((await tx.select().from(pluginsTable)).map(row => [row.name, row])))
+    if (dependents.length) throw conflict(`${dependents.map(other => `"${other}"`).join(', ')} need "${name}": switch them off first`)
     const [removed] = await tx.delete(pluginPackages).where(eq(pluginPackages.name, name)).returning()
     if (!removed) throw notFound('Package not found')
     await tx.update(pluginsTable).set({ enabled: false }).where(eq(pluginsTable.name, name))

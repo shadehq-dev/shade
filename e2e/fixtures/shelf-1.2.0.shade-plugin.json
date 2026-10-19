@@ -1,0 +1,20 @@
+{
+  "format": 2,
+  "name": "shelf",
+  "version": "1.2.0",
+  "shade": "*",
+  "description": "For the e2e tests of decision 0057",
+  "abilities": {
+    "sharedCollections": [
+      "shelf-items"
+    ]
+  },
+  "adminPlaces": {},
+  "files": {
+    "plugin.mjs": "export default {\"description\":\"For the e2e tests of decision 0057\",\"shade\":\"*\",\"name\":\"shelf\",\"version\":\"1.2.0\"}\n"
+  },
+  "signature": {
+    "key": "shade-tests-requires",
+    "value": "9l4NsyHz8GQ5UcQzqdbW/nq9mSzpZdphLzBj4gLK/WTV4hBT6y+t0orgxY/11jRaPL4snb5KGg0FZLpExZKLCg=="
+  }
+}

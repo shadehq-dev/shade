@@ -8,8 +8,34 @@ import { SHADE_VERSION } from '../../platform/version'
  * loads in development mode, passes validation and packages as it is. It shows the parts a plugin has: a permission,
  * a public route and a signed-in one, a service starting with its permission check, an admin page with texts in
  * English and Dutch, and a test. Placeholders in the files below: __NAME__ (kebab-case), __CAMEL__, __PASCAL__,
- * __TITLE__ and __SHADE__ (the SHADE range).
+ * __TITLE__, __SHADE__ (the SHADE range), __SDK__ (where the SDK comes from) and __SDKNOTE__ (the README's words on it).
  */
+
+/**
+ * Where the SDK comes from, and the README's words on it (decision 0057). With a registry: the published SDK of this
+ * SHADE version (the SDK's version is SHADE's), from that registry only (`.npmrc`). Without one: the workspace's own
+ * SDK (`workspace:^`), never a bare range, which pnpm would look up on the public npm registry, where anyone could
+ * publish under the name.
+ */
+function sdkSource(registry: boolean): { dependency: string, note: string } {
+  if (registry) {
+    return {
+      dependency: `^${SHADE_VERSION}`,
+      note: [
+        `\`@shadecms/plugin-sdk\` ^${SHADE_VERSION} comes from RG Digital's package registry (decision 0046), which needs a`,
+        'token: `.npmrc` names the registry for `@shadecms`, and `SHADE_REGISTRY_TOKEN` in your environment signs in.'
+      ].join('\n')
+    }
+  }
+  return {
+    dependency: 'workspace:^',
+    note: [
+      '`@shadecms/plugin-sdk` is the SHADE workspace\'s own (`workspace:^`): this repository works inside `shade-workspace`.',
+      'To work on it outside, run `shade-plugin init` again with `--registry <RG Digital\'s registry>`, or set the',
+      `dependency to ^${SHADE_VERSION} and add the \`.npmrc\` that command writes.`
+    ].join('\n')
+  }
+}
 
 const FILES: Record<string, string> = {
   'package.json': `{
@@ -24,7 +50,7 @@ const FILES: Record<string, string> = {
     "package": "shade-plugin build --out dist"
   },
   "dependencies": {
-    "@shadecms/plugin-sdk": "workspace:^"
+    "@shadecms/plugin-sdk": "__SDK__"
   },
   "devDependencies": {
     "typescript": "^6.0.3",
@@ -58,6 +84,10 @@ dist
   'README.md': `# __TITLE__
 
 A SHADE plugin (\`__NAME__\`). It uses SHADE only through \`@shadecms/plugin-sdk\`, and works with SHADE __SHADE__.
+
+## The SDK
+__SDKNOTE__ Its names are a promise (decision 0057): its \`CHANGELOG.md\` says what each SHADE version added,
+deprecated or removed.
 
 ## Working on it
 In the SHADE workspace (\`shade-workspace\`, with this repository under \`plugins/\`), list its folder in SHADE's
@@ -239,27 +269,48 @@ const words = (name: string) => name.split('-')
 const capitalised = (word: string) => word.charAt(0).toUpperCase() + word.slice(1)
 
 /**
- * Writes a new plugin repository for `name` into `dir` (which must not exist yet); returns the files written.
- * Refuses a name a plugin may not have (validatePlugin's rules: kebab-case, not one of core's).
+ * The `.npmrc` of a plugin repository: where the SDK comes from (RG Digital's package registry, decision 0046), and
+ * its token from the environment, never written down.
  */
-export function createPluginRepository(name: string, dir: string): string[] {
+export function registryConfig(registry: string): string {
+  const url = new URL(registry)
+  if (url.protocol !== 'https:') throw new Error(`The registry must be an https:// address, not ${registry}`)
+  const path = url.pathname.endsWith('/') ? url.pathname : `${url.pathname}/`
+  return `@shadecms:registry=${url.origin}${path}\n//${url.host}${path}:_authToken=\${SHADE_REGISTRY_TOKEN}\n`
+}
+
+/**
+ * Writes a new plugin repository for `name` into `dir` (which must not exist yet); returns the files written.
+ * Refuses a name a plugin may not have (validatePlugin's rules: kebab-case, not one of core's). With `registry` its
+ * `package.json` depends on the published SDK of this SHADE version and an `.npmrc` installs it from there (decision
+ * 0057); without, on the workspace's SDK (`sdkSource`).
+ */
+export function createPluginRepository(name: string, dir: string, options: { registry?: string } = {}): string[] {
+  const npmrc = options.registry ? registryConfig(options.registry) : undefined
   validatePlugin({ name, version: '0.1.0', description: name })
   if (existsSync(dir)) throw new Error(`${dir} already exists`)
   const pascal = words(name).map(capitalised).join('')
+  const sdk = sdkSource(!!npmrc)
   const values: Record<string, string> = {
     __NAME__: name,
     __PASCAL__: pascal,
     __CAMEL__: pascal.charAt(0).toLowerCase() + pascal.slice(1),
     __TITLE__: capitalised(words(name).join(' ')),
-    __SHADE__: `^${SHADE_VERSION}`
+    __SHADE__: `^${SHADE_VERSION}`,
+    __SDK__: sdk.dependency,
+    __SDKNOTE__: sdk.note
   }
-  const fill = (text: string) => text.replace(/__(NAME|PASCAL|CAMEL|TITLE|SHADE)__/g, match => values[match]!)
+  const fill = (text: string) => text.replace(/__(NAME|PASCAL|CAMEL|TITLE|SHADE|SDK|SDKNOTE)__/g, match => values[match]!)
   const written: string[] = []
   for (const [path, content] of Object.entries(FILES)) {
     const target = join(dir, fill(path))
     mkdirSync(dirname(target), { recursive: true })
     writeFileSync(target, fill(content))
     written.push(fill(path))
+  }
+  if (npmrc) {
+    writeFileSync(join(dir, '.npmrc'), npmrc)
+    written.push('.npmrc')
   }
   return written
 }

@@ -1,6 +1,7 @@
 {
   "name": "@shadecms/next",
   "license": "FSL-1.1-ALv2",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "description": "SHADE for a Next.js site: the block renderer, the preview and the read client (decision 0042).",
@@ -10,6 +11,9 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"
+  },
+  "publishConfig": {
+    "access": "restricted"
   },
   "dependencies": {
     "@shadecms/client": "workspace:*",
