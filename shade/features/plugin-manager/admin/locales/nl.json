@@ -51,6 +51,7 @@
       "open": "Verwijderen",
       "title": "{name} verwijderen?",
       "description": "De gegevens en instellingen worden verwijderd. Eerst wordt een back-up van de gegevens bewaard; die vind je onder de plugins, waar je hem kunt downloaden of verwijderen.",
+      "builtOnBy": "{names} bouwt erop voort: wat die van de gegevens van deze plugin gebruikt, wordt ook verwijderd. | {names} bouwen erop voort: wat zij van de gegevens van deze plugin gebruiken, wordt ook verwijderd.",
       "confirm": "Verwijderen",
       "done": "{name} is verwijderd",
       "failed": "De plugin kon niet worden verwijderd"

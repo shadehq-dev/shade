@@ -1,9 +1,10 @@
 <script setup lang="ts">
 /**
  * Uninstall (decision 0011): the only destructive step. A backup of the plugin's data is kept first (listed on
- * the Plugins page); then its data and settings are deleted. Confirmed by typing the plugin's name.
+ * the Plugins page); then its data and settings are deleted. Confirmed by typing the plugin's name. Plugins that build
+ * on it and are off (decision 0057; one that is on blocks the uninstall) are named: what they use of it goes too.
  */
-const props = defineProps<{ name: string, title: string }>()
+const props = defineProps<{ name: string, title: string, builtOnBy?: string[] }>()
 const emit = defineEmits<{ close: [], done: [] }>()
 
 const { t } = useI18n()
@@ -37,6 +38,14 @@ async function uninstall() {
         <p class="text-muted">
           {{ t('plugins.uninstall.description') }}
         </p>
+        <UAlert
+          v-if="builtOnBy?.length"
+          data-testid="plugin-uninstall-built-on-by"
+          color="warning"
+          variant="subtle"
+          icon="i-lucide-triangle-alert"
+          :title="t('plugins.uninstall.builtOnBy', { names: builtOnBy.join(', ') }, builtOnBy.length)"
+        />
         <UFormField :label="t('plugins.turnOff.confirm', { name })" name="confirm">
           <UInput v-model="confirmText" autocomplete="off" class="w-full" />
         </UFormField>

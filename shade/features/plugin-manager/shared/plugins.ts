@@ -19,6 +19,11 @@ export interface PluginInfo {
   requires: string[]
   /** Plugins that are on and need this one (it cannot be switched off before them). */
   requiredBy: string[]
+  /**
+   * Every installed plugin that builds on this one, on or off (decision 0057): uninstalling this one deletes the
+   * entries of its collections they use, so the uninstall says so.
+   */
+  builtOnBy: string[]
   settings: {
     fields: FieldDescriptor[]
     /** Current values, except secrets. */

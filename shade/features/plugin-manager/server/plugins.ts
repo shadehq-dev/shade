@@ -86,6 +86,7 @@ function infoOf(plugin: ShadePlugin, all: Map<string, PluginRow>, data: boolean,
     missingServices: missingServices(plugin, ready),
     requires: Object.keys(requiredPlugins(plugin)),
     requiredBy: pluginsRequiring(installedPlugins(), plugin.name).filter(other => all.get(other)?.enabled),
+    builtOnBy: pluginsRequiring(installedPlugins(), plugin.name),
     settings: plugin.settings
       ? {
           fields: plugin.settings.fields,

@@ -305,6 +305,7 @@ const servicePath = (service: string) => (service === 'visitor-accounts' ? '/vis
         v-if="uninstalling"
         :name="uninstalling.name"
         :title="titleOf(uninstalling)"
+        :built-on-by="uninstalling.builtOnBy.map(titleNamed)"
         @close="uninstalling = null"
         @done="onUninstalled"
       />

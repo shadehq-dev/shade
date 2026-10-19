@@ -149,6 +149,8 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin switch and settings', () => {
     expect((await test.db.select().from(tables.plugins).where(eq(tables.plugins.name, 'billing'))).length).toBe(1)
 
     await setPluginEnabled(admin(), 'shop', { enabled: false })
+    // With shop off, billing may go; the uninstall names shop, whose use of billing's data goes with it.
+    expect((await listPlugins(admin())).find(plugin => plugin.name === 'billing')).toMatchObject({ requiredBy: [], builtOnBy: ['shop'] })
     await expect(uninstallPlugin(admin(), 'billing', { confirm: 'billing' })).resolves.toMatchObject({ plugin: 'billing' })
   })
 
