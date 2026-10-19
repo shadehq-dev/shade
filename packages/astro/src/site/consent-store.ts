@@ -1,5 +1,5 @@
 /*
- * The visitor's consent choice, kept in their own browser (localStorage), never sent to the CMS. Browser-safe and
+ * The visitor's consent choice, kept in their own browser (localStorage), never sent to SHADE. Browser-safe and
  * free of the DOM, so it can be tested on its own; ConsentBanner.astro wires it to the page (decision 0027).
  */
 

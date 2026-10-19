@@ -3,7 +3,7 @@ import type * as z from 'zod'
 
 /**
  * The only error type core services throw on purpose.
- * The CMS maps `code` to an HTTP status (see apps/api/src/http/errors.ts);
+ * The API maps `code` to an HTTP status (see apps/api/src/http/errors.ts);
  * anything else that escapes a service is a bug and becomes a 500.
  */
 export class ShadeError extends Error {

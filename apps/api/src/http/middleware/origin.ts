@@ -5,7 +5,7 @@ const UNSAFE = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 
 /**
  * Refuses state-changing requests to the admin's session routes that a browser sends from another site (CSRF,
- * including login CSRF: signing a visitor's browser in to an account on this CMS). The session cookie is
+ * including login CSRF: signing a visitor's browser in to an account on this instance). The session cookie is
  * SameSite=Lax, which covers signed-in actions; this also covers sign-in itself, which Better Auth's origin check
  * does not reach (`/api/auth/login` and `/api/auth/two-factor` call its API directly).
  * - Refused (403): an `Origin` header that is not the admin's own origin, or `Sec-Fetch-Site: cross-site`.

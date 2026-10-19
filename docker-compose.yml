@@ -1,4 +1,4 @@
-# Local development only: Postgres. The CMS and site run on the host via `pnpm dev`.
+# Local development only: Postgres. SHADE and the site run on the host via `pnpm dev`.
 # - `postgres`: the development database (`pnpm dev` starts it), kept in a volume.
 # - `postgres-test`: the tests' server (scripts/test-database.mjs starts it): throwaway databases only, in memory.
 services:

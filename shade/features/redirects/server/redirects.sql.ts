@@ -23,7 +23,7 @@ export const redirects = pgTable('redirects', {
 ])
 
 /**
- * Where every page and item page was last public, per language (`<id>:<locale>` → `/en/about-us`), so the CMS can
+ * Where every page and item page was last public, per language (`<id>:<locale>` → `/en/about-us`), so SHADE can
  * redirect the ones that moved (`followPublicPaths`).
  */
 export const publicPaths = pgTable('public_paths', {

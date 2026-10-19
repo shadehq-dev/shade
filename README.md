@@ -1,6 +1,6 @@
 # SHADE
 
-SHADE (Self-Hostable Adaptive Data Engine) is a self-hosted, headless CMS and a platform for client systems. Each
+SHADE (Self-Hostable Adaptive Data Engine) is a self-hosted engine for client systems. Each
 instance runs on its own server with its own database: editors work in an admin app, plugins add what a client's
 system needs (appointments, a shop, a client's own records), and frontends in any framework (Astro, Next.js, Nuxt,
 SvelteKit, or plain HTTP) read it over the API. Whoever runs an instance owns it outright: no licence keys, no outside
@@ -27,7 +27,7 @@ code.
 | `apps/admin` | Nuxt app: the admin screens, a single-page app built to static files. |
 | `shade/` | `@shadecms/shade`: everything shared, by feature (services, tables, admin screens, blocks, the plugin SDK). |
 | `packages/` | For frontends (decision 0042): `@shadecms/client`, `astro`, `next`, `sveltekit`, `nuxt`, and the new website editor's packages (`tree`, `expressions`, `styles`, `render`, `interactions`, `a11y`). |
-| `e2e/` | `@shadecms/e2e`: the browser tests, and the test CMS that SHADE's own site and the plugins' site tests run against. |
+| `e2e/` | `@shadecms/e2e`: the browser tests, and the test instance that SHADE's own site and the plugins' site tests run against. |
 | `docs/decisions/` | Why it is built this way and where it is going (`docs/decisions/index.md` lists them). |
 | `docs/archive/` | The original per-phase checklists and scaffold prompts (history only). |
 

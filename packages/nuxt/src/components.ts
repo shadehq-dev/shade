@@ -88,7 +88,7 @@ export const ShadePreview = defineComponent({
   props: {
     page: { type: Object as PropType<Page & { id: string }>, required: true },
     site: { type: Object as PropType<Site>, required: true },
-    /** The CMS's origin, the only one allowed to talk to the preview. */
+    /** The SHADE admin's origin, the only one allowed to talk to the preview. */
     cmsOrigin: { type: String, required: true },
     /** The layout editor's unsaved header or footer: the site renders its own header and footer, so it shows them. */
     onLayout: { type: Function as PropType<(layout: { navigation?: unknown, footer?: unknown }, token: string | null) => Promise<void> | void>, default: undefined },

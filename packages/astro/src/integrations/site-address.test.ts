@@ -8,7 +8,7 @@ describe('fetchSiteAddress', () => {
     expect(fetchFn).toHaveBeenCalledWith('https://cms.test/api/v1/content/site', { headers: { authorization: 'Bearer shd_x' } })
   })
 
-  it('says what to check when the CMS refuses', async () => {
+  it('says what to check when SHADE refuses', async () => {
     const fetchFn = vi.fn(async () => new Response('', { status: 401 }))
     await expect(fetchSiteAddress('https://cms.test', undefined, fetchFn as unknown as typeof fetch)).rejects.toThrow(/401.*SHADE_API_TOKEN/)
   })

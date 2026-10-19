@@ -9,13 +9,13 @@ import { ClientCss, ThemeTokens } from '../../settings/shared'
  *
  * Origin rules (both sides; never trust a message just because it has the right shape):
  * - **Sending**: always pass an explicit `targetOrigin` — the site origin from settings (admin → preview),
- *   the CMS origin from `SHADE_API_URL` (preview → admin). Never `'*'`.
+ *   the admin's origin from `SHADE_API_URL` (preview → admin). Never `'*'`.
  * - **Receiving in the admin**: accept only when `event.origin` equals the site origin **and**
  *   `event.source === iframe.contentWindow`.
- * - **Receiving in the preview**: accept only when `event.origin` equals the CMS origin **and**
+ * - **Receiving in the preview**: accept only when `event.origin` equals the admin's origin **and**
  *   `event.source === window.parent`. Outside an iframe (`window.parent === window`) the bridge stays inert.
  * - Parse every message with the matching schema (`safeParse`) and drop anything that fails.
- * - The /preview response sends `Content-Security-Policy: frame-ancestors <cms origin>` so no other
+ * - The /preview response sends `Content-Security-Policy: frame-ancestors <admin origin>` so no other
  *   site can frame a draft.
  *
  * All messages carry `source: 'shade'` and the protocol `v`; bump `BRIDGE_PROTOCOL_VERSION` on

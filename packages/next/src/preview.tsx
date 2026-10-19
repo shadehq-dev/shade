@@ -7,7 +7,7 @@ import { ShadeBlocks, type ShadeBlocksProps } from './blocks'
 
 export interface ShadePreviewProps extends Omit<ShadeBlocksProps, 'blocks' | 'media' | 'preview'> {
   page: ShadeBlocksProps['page'] & { id: string }
-  /** The CMS's origin, the only one allowed to talk to the preview. */
+  /** The SHADE admin's origin, the only one allowed to talk to the preview. */
   cmsOrigin: string
   /**
    * The layout editor's unsaved header or footer (`navigation`, `footer`): the site renders its own header and footer,

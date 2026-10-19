@@ -5,7 +5,7 @@ import type { PublicMedia, PublicPage, PublicPageSummary, PublicSiteData } from 
 import type { ApiErrorBody, ErrorCode, Paginated, ValidationIssue } from '../platform/common'
 
 export interface ShadeClientOptions {
-  /** CMS base URL, e.g. `https://cms.example.com` (no trailing slash needed). */
+  /** SHADE's base URL, e.g. `https://cms.example.com` (no trailing slash needed). */
   baseUrl: string
   /** API token with the `read` scope. */
   token: string
@@ -13,7 +13,7 @@ export interface ShadeClientOptions {
   fetch?: typeof fetch
 }
 
-/** Error thrown for every non-2xx response. `code` is set when the CMS returned an `ApiErrorBody`. */
+/** Error thrown for every non-2xx response. `code` is set when SHADE returned an `ApiErrorBody`. */
 export class ShadeApiError extends Error {
   override readonly name = 'ShadeApiError'
 
@@ -76,7 +76,7 @@ export interface CollectionClient<T> {
   get(idOrSlug: string, locale?: string): Promise<PublicEntry<T>>
 }
 
-/** Thin typed client for the CMS content API (`/api/v1/content`). */
+/** Thin typed client for SHADE's content API (`/api/v1/content`). */
 export function createShadeClient(options: ShadeClientOptions): ShadeClient {
   const baseUrl = options.baseUrl.replace(/\/+$/, '')
   const fetchImpl = options.fetch ?? globalThis.fetch

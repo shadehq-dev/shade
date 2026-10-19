@@ -34,7 +34,7 @@ export const pagesCollection = defineCollection({
     // Has its own screens (/pages).
     hidden: true
   },
-  // Whether a page is an item template is the CMS's business, not the site's.
+  // Whether a page is an item template is SHADE's business, not the site's.
   publicApi: { fields: ['title', 'slug', 'seo', 'content'] },
   // AI clients edit pages through the page tools (block by block), not the generic collection tools.
   ai: false,

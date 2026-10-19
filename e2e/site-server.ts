@@ -1,5 +1,5 @@
 /**
- * The test CMS and SHADE's site on it, for site browser tests (site.config.ts): `shade-site`'s own, and the plugins'.
+ * The test instance and SHADE's site on it, for site browser tests (site.config.ts): `shade-site`'s own, and the plugins'.
  * 1. A fresh database `<db>_site` with an admin, a read token, an image, and published content in Dutch and
  *    English: a home page with every block type, an about page, navigation and footer.
  * 2. The built API (`pnpm --filter @shadecms/api build` first; it serves the built admin too).
@@ -323,7 +323,7 @@ async function seed(databaseUrl: string, plugins: readonly E2ePlugin[]): Promise
     // pages through the generic collection service, which does not follow them.
     await followPublicPaths(ctx)
     const { raw } = await createApiToken({ ...ctx, actor: { id: admin.id, role: 'admin', name: admin.name } }, { name: 'Site build', scope: 'build' })
-    // For trying a site image against this throwaway CMS by hand (e2e/.data is never committed).
+    // For trying a site image against this throwaway instance by hand (e2e/.data is never committed).
     writeFileSync(SITE_TOKEN_FILE, raw)
     return raw
   } finally {

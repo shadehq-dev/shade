@@ -7,7 +7,7 @@ import { fetchSiteAddress } from './integrations/site-address'
 import { staticMedia, type StaticMediaOptions } from './integrations/static-media'
 
 export interface ShadeOptions {
-  /** The CMS's address; default `SHADE_API_URL`, else `http://localhost:3000`. */
+  /** SHADE's address; default `SHADE_API_URL`, else `http://localhost:3000`. */
   apiUrl?: string
   /** Where media are downloaded from during the build; default `<apiUrl>/uploads`. Off with `false`. */
   media?: Partial<StaticMediaOptions> | false
@@ -17,21 +17,21 @@ export interface ShadeOptions {
   contentSecurity?: Partial<ContentSecurityOptions> | false
   /**
    * Plugin folders in development mode (`SHADE_DEV_PLUGINS`, decision 0044) whose blocks `astro dev` shows too, next
-   * to those of the packages installed on the CMS.
+   * to those of the packages installed on SHADE.
    */
   devPlugins?: readonly string[]
-  /** The blocks of the plugin packages installed on the CMS. Off with `false` (a site that uses none). */
+  /** The blocks of the plugin packages installed on SHADE. Off with `false` (a site that uses none). */
   plugins?: boolean
 }
 
 /**
  * One integration for an Astro site on SHADE (decisions 0032, 0042): `integrations: [shade()]` in `astro.config`.
- * - Takes Astro's `site` from the CMS's Site URL setting (decision 0049), unless `site` is set in `astro.config`.
- * - Fetches the block components of the plugin packages installed on the CMS, compiled with the site
+ * - Takes Astro's `site` from SHADE's Site URL setting (decision 0049), unless `site` is set in `astro.config`.
+ * - Fetches the block components of the plugin packages installed on SHADE, compiled with the site
  *   (`virtual:shade/plugin-sites`).
  * - Declares the environment SHADE needs (`SHADE_API_URL`, `SHADE_API_TOKEN`, `SHADE_VISITOR_URL`, read through
  *   `astro:env/server`) and lets Vite compile SHADE's packages (they ship TypeScript and `.astro` source).
- * - Copies every image the pages use into the build (visitors never load from the CMS).
+ * - Copies every image the pages use into the build (visitors never load from SHADE).
  * - Indexes the built pages for the Search block (Pagefind).
  * - Puts a Content-Security-Policy in every built page, with the hashes of its inline scripts. Last.
  */
@@ -46,7 +46,7 @@ export function shade(options: ShadeOptions = {}): AstroIntegration[] {
           try {
             updateConfig({ site: await fetchSiteAddress(apiUrl, process.env.SHADE_API_TOKEN || undefined) })
           } catch (error) {
-            // A build needs the CMS anyway; `astro dev` starts without it and says why links lack the address.
+            // A build needs SHADE anyway; `astro dev` starts without it and says why links lack the address.
             if (command === 'build') throw error
             logger.warn((error as Error).message)
           }

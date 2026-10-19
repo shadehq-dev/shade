@@ -18,7 +18,7 @@ import { ContentSources, mergeContentSources } from '../content-sources'
 
 export interface LoadedPlugins {
   plugins: readonly ShadePlugin[]
-  /** Route table keyed by `<METHOD> /<plugin-name><path>`, matched by the CMS dispatcher. */
+  /** Route table keyed by `<METHOD> /<plugin-name><path>`, matched by the API's dispatcher. */
   routes: ReadonlyMap<string, { plugin: string, route: PluginRoute }>
   hooks: HookRunner
   /** Background jobs of every plugin, prefixed with the plugin name (`commerce.release-reservations`). */

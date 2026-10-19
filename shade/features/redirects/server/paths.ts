@@ -9,7 +9,7 @@ import { onCoreEvent } from '../../../platform/events'
 import { publicPaths, redirects as redirectsTable } from './redirects.sql'
 
 /*
- * Moved addresses (decision 0012). The CMS remembers where every page and item page was last public, per
+ * Moved addresses (decision 0012). SHADE remembers where every page and item page was last public, per
  * language (`public_paths`). After a publish it compares that with where they are now:
  * - one that moved gets a redirect from its old path (301), unless another page lives there now;
  * - a path that is a page again keeps no redirect.

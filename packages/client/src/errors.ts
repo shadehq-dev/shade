@@ -44,7 +44,7 @@ export function reportErrors(options: ReportErrorsOptions): () => void {
 }
 
 export interface ReportErrorsOptions {
-  /** Where visitors reach SHADE (its `/api/v1/visitor` routes): the CMS's public address. */
+  /** Where visitors reach SHADE (its `/api/v1/visitor` routes): SHADE's public address. */
   visitorUrl: string
   /** `false` turns reporting off (for instance outside production); calling `reportErrors` turns it on. */
   enabled?: boolean

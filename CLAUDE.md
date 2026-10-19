@@ -1,6 +1,6 @@
 # SHADE
 
-SHADE (Self-Hostable Adaptive Data Engine) is a self-hosted, block-based CMS. Content is edited in a Nuxt admin app and read over the API by sites: SHADE's own static Astro site (`shade-site`) or any other frontend. Each client gets their own instance (one Docker deployment on Coolify). Clients own their instance outright: no license keys, no external services, and any competent developer must be able to take it over.
+SHADE (Self-Hostable Adaptive Data Engine) is a self-hosted engine for client systems: accounts, permissions, the admin, the API, the audit log and security are built in, and each project adds a plugin and a frontend. Website editing is one optional plugin. Content is edited in a Nuxt admin app and read over the API by sites: SHADE's own static Astro site (`shade-site`) or any other frontend. Each client gets their own instance (one Docker deployment on Coolify). Clients own their instance outright: no license keys, no external services, and any competent developer must be able to take it over.
 
 ## Working mode
 Claude implements features end to end: logic, admin UI, tests and docs. Dimitri reviews the PRs and makes the product decisions.
@@ -30,7 +30,7 @@ The decisions index's "Start here" list (docs/decisions/index.md) describes SHAD
 - pnpm workspaces monorepo, TypeScript strict. Packages use the @shadecms scope.
 - apps/api: the API, a Hono server laid out like Laravel (decision 0033): `routes/` (one file per route group with its middleware), `http/controllers/` (thin actions), `http/middleware/`, `bootstrap/`, `console/` (create-admin), `sandbox/` (uploaded plugins in workerd, decision 0034), `config.ts` (the only place that reads the environment). It serves the admin's built files too. One image (`apps/api/Dockerfile`), roles `admin` (editors, build, MCP) and `public` (visitor-facing routes).
 - apps/admin: Nuxt 4 + Nuxt UI v4, based on the official Nuxt UI dashboard template. The admin screens are a single-page app (`app/`), built to static files that apps/api serves on the same origin; no server code. Its dev server forwards `/api`, `/uploads` and `/health` to the API (`pnpm dev` starts both).
-- SHADE's own site is a frontend in its own repository, `shadecms/shade-site` (decision 0047): Astro, static output, only /preview server-rendered, built on `@shadecms/astro`. In the SHADE workspace it is `site/`; its browser tests run against the test CMS of `@shadecms/e2e` (`siteE2eConfig`).
+- SHADE's own site is a frontend in its own repository, `shadecms/shade-site` (decision 0047): Astro, static output, only /preview server-rendered, built on `@shadecms/astro`. In the SHADE workspace it is `site/`; its browser tests run against the test instance of `@shadecms/e2e` (`siteE2eConfig`).
 - shade/ (`@shadecms/shade`): everything shared, organised by feature (see shade-docs: content/3.developers/1.architecture.md):
   - platform/: service context, errors, permissions, hooks, database client and migrations, module loader.
   - features/<name>/shared: browser-safe types and input schemas. features/<name>/server: tables (`*.sql.ts`), services, tests. features/<name>/admin: the feature's admin screens (pages, components, composables), mounted by apps/admin/modules/shade-features.ts.

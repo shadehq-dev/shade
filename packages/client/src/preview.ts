@@ -21,7 +21,7 @@ import {
 } from '@shadecms/shade/schema'
 
 export interface PreviewBridgeOptions {
-  /** Origin of the CMS: the only origin allowed to talk to this page. */
+  /** Origin of the SHADE admin: the only origin allowed to talk to this page. */
   cmsOrigin: string
   pageId: string
   /** The editor's unsaved blocks, to render. Called one at a time; the newest content wins while one runs. */

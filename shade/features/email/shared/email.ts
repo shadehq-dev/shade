@@ -3,7 +3,7 @@ import { Timestamp, Id, ListQuery } from '../../../platform/common'
 
 /*
  * The email service (decisions 0012, 0020): plugins and core send plain-text mail through one interface; the
- * client chooses the driver (SMTP or Brevo) and enters its settings in the CMS.
+ * client chooses the driver (SMTP or Brevo) and enters its settings in the admin.
  */
 
 export const EmailDriverName = z.enum(['smtp', 'brevo'])
