@@ -64,6 +64,27 @@ export const SiteErrorInput = z.object({
 })
 export type SiteErrorInput = z.infer<typeof SiteErrorInput>
 
+/** The places of the admin a plugin's screen parts fill (decision 0056), each in an error boundary of its own. */
+export const ADMIN_PART_KINDS = ['widget', 'panel', 'settings'] as const
+export type AdminPartKind = (typeof ADMIN_PART_KINDS)[number]
+
+/**
+ * What the admin reports when a plugin's dashboard widget, entry panel or settings section fails in an editor's
+ * browser (`POST /api/errors/plugin-parts`, decision 0056): which part of which plugin, the error, and the admin's
+ * path. Small, and never the screen's data, a cookie or who was signed in.
+ */
+export const PluginPartErrorInput = z.object({
+  plugin: z.string().max(100).regex(/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/),
+  part: z.enum(ADMIN_PART_KINDS),
+  id: z.string().max(60).regex(/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/),
+  name: z.string().trim().max(100).optional(),
+  message: z.string().trim().min(1).max(1000),
+  stack: z.string().max(8000).optional(),
+  /** The admin's path; its query string and hash are dropped. */
+  path: z.string().trim().max(500).regex(/^\//, 'A path starts with /')
+})
+export type PluginPartErrorInput = z.infer<typeof PluginPartErrorInput>
+
 /** The site error endpoint takes at most this many bytes. */
 export const SITE_ERROR_BODY_LIMIT = 16 * 1024
 

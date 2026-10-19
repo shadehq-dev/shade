@@ -5,11 +5,11 @@ import type { Paginated } from '../../../platform/common'
 import type { ServiceContext } from '../../../platform/context'
 import type { DbOrTx } from '../../../platform/db'
 import { notFound, parseInput, refusedAction, refusedPlugin } from '../../../platform/errors'
-import { assertCan } from '../../../platform/permissions'
+import { assertCan, assertSignedIn } from '../../../platform/permissions'
 import { likePattern, normalizeUuid, pageOf, toIso } from '../../../platform/service-helpers'
 import { SHADE_VERSION } from '../../../platform/version'
 import { recordAudit } from '../../audit/server'
-import { ErrorListQuery, ResolveErrorInput, SiteErrorInput, type ErrorGroup, type ErrorSource } from '../shared/errors'
+import { ErrorListQuery, PluginPartErrorInput, ResolveErrorInput, SiteErrorInput, type AdminPartKind, type ErrorGroup, type ErrorSource } from '../shared/errors'
 // The hook this part fires, and what it keeps for how long (retention, privacy).
 import './hooks'
 import './kept-data'
@@ -133,6 +133,49 @@ export async function reportSiteError(ctx: ServiceContext, input: z.input<typeof
     }
   }
   await recordError(ctx, site, now)
+}
+
+/** At most this many new groups of plugin parts' errors from the admin per hour; later different ones share one group. */
+export const PLUGIN_PART_GROUPS_PER_HOUR = 50
+
+/**
+ * A plugin's dashboard widget, entry panel or settings section that failed in a signed-in editor's browser
+ * (`POST /api/errors/plugin-parts`, decision 0056): the admin's error boundary caught it and the rest of the screen
+ * went on. Stored as `source: 'plugin:<name>'`, with the plugin, the part as its scope (`widget notes`) and the
+ * admin's path only; who was signed in is not kept (the log holds no personal data). Any signed-in editor may report
+ * (the part was shown to them); a plugin acting as itself may not. `knownPart` says whether an installed plugin has
+ * that part: anything else is NOT_FOUND, so nobody fills the log under made-up plugin names. A report of a group the
+ * log already has is always counted; past PLUGIN_PART_GROUPS_PER_HOUR new ones in an hour, the others are counted in
+ * one overflow group, as site errors are. The route checks the origin, the size and the rate per account.
+ */
+export async function reportPluginPartError(
+  ctx: ServiceContext,
+  input: z.input<typeof PluginPartErrorInput>,
+  knownPart: (plugin: string, part: AdminPartKind, id: string) => boolean,
+  now = new Date()
+): Promise<void> {
+  assertSignedIn(ctx.actor)
+  const report = parseInput(PluginPartErrorInput, input)
+  if (!knownPart(report.plugin, report.part, report.id)) throw notFound('No such part of an installed plugin')
+  const source = `plugin:${report.plugin}` as const
+  const part: ErrorReport = {
+    source,
+    plugin: report.plugin,
+    scope: `${report.part} ${report.id}`,
+    error: { name: report.name || 'Error', message: report.message, stack: report.stack },
+    request: { path: report.path }
+  }
+  const [known] = await ctx.db.select({ id: errorLog.id }).from(errorLog).where(eq(errorLog.fingerprint, prepare(part, now).print))
+  if (!known) {
+    const [recent] = await ctx.db.select({ value: count() }).from(errorLog)
+      .where(and(ilike(errorLog.source, 'plugin:%'), or(ilike(errorLog.scope, 'widget %'), ilike(errorLog.scope, 'panel %'), ilike(errorLog.scope, 'settings %')), gte(errorLog.firstSeenAt, new Date(now.getTime() - HOUR_MS))))
+    if ((recent?.value ?? 0) >= PLUGIN_PART_GROUPS_PER_HOUR) {
+      const overflow = { name: 'PluginPartErrorOverflow', message: `More than ${PLUGIN_PART_GROUPS_PER_HOUR} different errors of plugins' admin parts in an hour: later ones are counted here` }
+      await recordError(ctx, { source: 'api', scope: 'plugin-parts overflow', error: overflow }, now)
+      return
+    }
+  }
+  await recordError(ctx, part, now)
 }
 
 /**

@@ -10,7 +10,7 @@ import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { isAssignable } from '../../users/shared/roles'
 import { personalDataSources } from '../../privacy/server/privacy'
 import { purgeExpired, retentionTargets } from '../../retention/server/retention'
-import { countPermissionRefusal, listErrors, recordError, reportSiteError, setErrorResolved, SITE_GROUPS_PER_HOUR } from './errors'
+import { countPermissionRefusal, listErrors, PLUGIN_PART_GROUPS_PER_HOUR, recordError, reportPluginPartError, reportSiteError, setErrorResolved, SITE_GROUPS_PER_HOUR } from './errors'
 
 const HOUR = 60 * 60 * 1000
 
@@ -122,6 +122,47 @@ describe.skipIf(!TEST_DATABASE_URL)('the error log (decision 0054)', () => {
     expect((await test.db.select().from(tables.errorLog).where(eq(tables.errorLog.name, 'SiteErrorOverflow')))[0]!.count).toBe(2)
     // A site report is checked like any input.
     await expect(reportSiteError(context(), { message: '', path: 'no-slash' })).rejects.toMatchObject({ code: 'VALIDATION' })
+  })
+
+  describe('plugins’ admin parts (decision 0056)', () => {
+    const known = (plugin: string, part: string, id: string) => plugin === 'slot-probe' && part === 'widget' && id === 'broken'
+    const report = { plugin: 'slot-probe', part: 'widget' as const, id: 'broken', name: 'Error', message: 'The widget is broken on purpose', stack: 'Error: x\n    at setup (http://localhost/api/plugins/packages/slot-probe/0.1.0/admin-dist/admin/BrokenWidget.mjs:1:20)', path: '/collections/posts/1?token=secret#top' }
+
+    it('records a failing widget as the plugin’s error, with the part as its scope and the admin’s path only', async () => {
+      await reportPluginPartError(context(editor), report, known)
+      await reportPluginPartError(context(admin), report, known)
+      const [group] = await test.db.select().from(tables.errorLog)
+      expect(group).toMatchObject({ source: 'plugin:slot-probe', plugin: 'slot-probe', scope: 'widget broken', message: 'The widget is broken on purpose', path: '/collections/posts/1', count: 2 })
+      // Who reported it is not kept: the log holds no personal data.
+      expect(JSON.stringify(group)).not.toContain(editor.id)
+      expect(JSON.stringify(group)).not.toContain('secret')
+      expect((await listErrors(context(admin), { source: 'plugin:slot-probe' })).items).toHaveLength(1)
+    })
+
+    it('takes reports from signed-in editors only, of parts an installed plugin has, checked like any input', async () => {
+      await expect(reportPluginPartError(context(null), report, known)).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+      await expect(reportPluginPartError(context({ id: SYSTEM_ACTOR_ID, role: 'plugin', name: 'plugin:slot-probe', plugin: 'slot-probe' }), report, known)).rejects.toMatchObject({ code: 'FORBIDDEN' })
+      await expect(reportPluginPartError(context(editor), { ...report, plugin: 'made-up' }, known)).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      await expect(reportPluginPartError(context(editor), { ...report, part: 'panel' }, known)).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      await expect(reportPluginPartError(context(editor), { ...report, part: 'page' as never }, known)).rejects.toMatchObject({ code: 'VALIDATION' })
+      await expect(reportPluginPartError(context(editor), { ...report, message: 'x'.repeat(1001) }, known)).rejects.toMatchObject({ code: 'VALIDATION' })
+      await expect(reportPluginPartError(context(editor), { ...report, path: 'no-slash' }, known)).rejects.toMatchObject({ code: 'VALIDATION' })
+      expect(await test.db.select().from(tables.errorLog)).toEqual([])
+    })
+
+    it('counts made-up errors past the hourly limit in one overflow group, and keeps counting the groups it has', async () => {
+      const now = new Date()
+      await reportPluginPartError(context(editor), report, known, new Date(now.getTime() - 2 * HOUR))
+      await test.db.insert(tables.errorLog).values(Array.from({ length: PLUGIN_PART_GROUPS_PER_HOUR }, (_, index) => ({
+        fingerprint: `part-${index}`, source: 'plugin:slot-probe', plugin: 'slot-probe', scope: 'widget broken', name: 'Error', message: `seed ${index}`, version: '0.1.0', firstSeenAt: now, lastSeenAt: now
+      })))
+      await reportPluginPartError(context(editor), { ...report, message: 'made up one', stack: undefined }, known, now)
+      await reportPluginPartError(context(editor), { ...report, message: 'made up two', stack: undefined }, known, now)
+      expect(await test.db.select().from(tables.errorLog).where(eq(tables.errorLog.name, 'PluginPartErrorOverflow'))).toMatchObject([{ count: 2 }])
+      await reportPluginPartError(context(editor), report, known, now)
+      const [first] = await test.db.select().from(tables.errorLog).where(eq(tables.errorLog.message, report.message))
+      expect(first).toMatchObject({ count: 2 })
+    })
   })
 
   it('shows the log to admins only, and changes it only with errors.manage', async () => {
