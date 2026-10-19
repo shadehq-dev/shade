@@ -161,10 +161,15 @@ export function createVisitorAuth(options: VisitorAuthOptions) {
     onAPIError: {
       // Failures on the server's side go on to the API's error handler and the error log (decision 0054): anything
       // that isn't an APIError, and Better Auth's own 5xx answers (a failed session read, an account it could not
-      // create), wrapped so Better Auth doesn't answer them itself. Refusals (4xx) stay Better Auth's answers.
+      // create), wrapped. Refusals (4xx) stay Better Auth's answers. Since 1.7.9 Better Auth catches what this hook
+      // throws (it only logs it and answers 500 itself), so the failure is kept for `handleVisitorAuth`, which throws
+      // it on once Better Auth has answered.
       onError: (error) => {
-        if (!isAPIError(error)) throw error
-        if (error.statusCode >= 500) throw new Error(error.message, { cause: error })
+        const failure = !isAPIError(error) ? error : error.statusCode >= 500 ? new Error(error.message, { cause: error }) : null
+        if (!failure) return
+        const request = failedRequest.getStore()
+        if (!request) throw failure
+        request.failure ??= failure
       }
     },
     databaseHooks: {
@@ -187,6 +192,21 @@ export function createVisitorAuth(options: VisitorAuthOptions) {
   })
   requestReset = (email, redirectTo) => auth.api.requestPasswordReset({ body: { email, redirectTo } })
   return auth
+}
+
+/** A visitor auth request's failure on the server's side, kept by `onAPIError` for `handleVisitorAuth`. */
+const failedRequest = new AsyncLocalStorage<{ failure?: unknown }>()
+
+/**
+ * Answers a request to the visitor auth endpoints (`/api/v1/visitor/auth/*`) with Better Auth, except a failure on the
+ * server's side (anything but Better Auth's own refusals), which is thrown to the API's error handler instead: it
+ * answers 500 or 503 and records it in the error log (decision 0054), not Better Auth's bare 500.
+ */
+export async function handleVisitorAuth(auth: VisitorAuth, request: Request): Promise<Response> {
+  const state: { failure?: unknown } = {}
+  const response = await failedRequest.run(state, () => auth.handler(request))
+  if (state.failure !== undefined) throw state.failure
+  return response
 }
 
 /** Better Auth's redirect from a reset link to the site, with the token in the query string: refused (`hooks.before`). */
