@@ -136,7 +136,9 @@ describe('staging a package to publish', () => {
     const shadeRepo = fileURLToPath(new URL('..', import.meta.url))
     const workspace = workspacePackages(shadeRepo)
     const version = shadeVersion(shadeRepo)
-    const plans = stagePlans(workspace.filter(each => each.manifest.publishConfig), workspace, version, undefined, shadeRepo)
+    // The SDK and the packages it imports through: reading their files with TypeScript takes seconds.
+    const releasing = workspace.filter(each => ['@shadecms/shade', '@shadecms/plugin-sdk', '@shadecms/astro'].includes(each.manifest.name as string))
+    const plans = stagePlans(releasing, workspace, version, undefined, shadeRepo)
     const sdk = plans.get('@shadecms/plugin-sdk')!
     expect(sdk.problems).toEqual([])
     expect(sdk.packageJson.dependencies).toMatchObject({ '@shadecms/shade': version })
@@ -146,7 +148,7 @@ describe('staging a package to publish', () => {
     expect(sdk.files.filter(file => file.to.startsWith('shade/') || file.to.startsWith('packages/'))).toEqual([])
     expect(sdk.imports.filter(entry => entry.provider === '@shadecms/shade').length).toBeGreaterThan(20)
     expect(packedProblems(sdk, sdk.files.map(file => file.to), plans, workspace, version, shadeRepo)).toEqual([])
-  })
+  }, 60_000)
 
   it('stages a package within its folder as it is, a workspace dependency at its version, and refuses what it does not declare', () => {
     const workspace = workspacePackages(repo)

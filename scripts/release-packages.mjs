@@ -53,18 +53,6 @@ export function workspacePackages(repo = root) {
     .map(folder => ({ folder, manifest: readJson(join(repo, folder, 'package.json')) }))
 }
 
-/** The package that owns a file: the nearest package.json above it, within the repository. */
-function ownerOf(file, repo) {
-  let dir = dirname(file)
-  while (dir.startsWith(repo)) {
-    if (existsSync(join(dir, 'package.json'))) return { dir, manifest: readJson(join(dir, 'package.json')) }
-    const up = dirname(dir)
-    if (up === dir) break
-    dir = up
-  }
-  throw new Error(`No package.json above ${file}`)
-}
-
 /** The manifests of the packages above a file, nearest first, within the repository. */
 function ownersOf(file, repo) {
   const owners = []
@@ -270,7 +258,7 @@ function relativeSpecifier(from, to, ending) {
 export function stagePlan({ folder, manifest }, workspace, version, registry, repo = root, provide = []) {
   const dir = join(repo, folder)
   const problems = []
-  const foreign = file => {
+  const foreign = (file) => {
     const owner = publishedOwner(file, workspace, repo)
     return owner !== null && owner.manifest.name !== manifest.name
   }
