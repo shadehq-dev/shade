@@ -9,8 +9,8 @@ const can = useCan()
 const { user } = useSession()
 
 /**
- * Overview for editors: pages waiting to be published, recently edited pages, quick actions. The deploy status
- * is in the sidebar (DeployStatus), on every screen.
+ * Overview for editors: pages waiting to be published, recently edited pages, quick actions, and the plugins' cards
+ * (PluginWidgets, decision 0056). The deploy status is in the sidebar (DeployStatus), on every screen.
  */
 const canReadPages = can('collections.pages.read')
 
@@ -116,6 +116,9 @@ const quickActions = computed(() => [
             />
           </UPageCard>
         </div>
+
+        <!-- The plugins' cards (decision 0056), each on its own: a failing one leaves the rest working. -->
+        <PluginWidgets />
       </div>
       <EditorCreatePageModal v-model:open="createOpen" />
     </template>

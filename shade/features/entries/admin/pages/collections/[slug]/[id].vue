@@ -119,6 +119,15 @@ function show(fetched: Entry) {
 await load()
 watch([id, language], () => load())
 
+/**
+ * The plugins' panels beside this editor (decision 0056). One that changed the entry through the API asks for it to be
+ * loaded again; with unsaved changes the editor keeps them, and saving meets the usual conflict instead.
+ */
+const panels = usePluginParts().panelsFor(() => slug)
+async function onPanelChanged() {
+  if (!dirty.value) await load()
+}
+
 function onChange(value: Record<string, unknown>) {
   data.value = value
   dirty.value = true
@@ -463,25 +472,35 @@ watch([headerWidth, buttonsWidth, title], async () => {
     </template>
 
     <template #body>
-      <div class="mx-auto flex w-full max-w-2xl flex-col gap-4">
-        <!-- The latest review request, for the writer (decision 0037). -->
-        <ReviewStatus v-if="drafts && entry && !isNew" :id="entry.id" :collection="slug" />
-        <UAlert
-          v-if="translating && missing.size"
-          color="warning"
-          variant="subtle"
-          icon="i-lucide-languages"
-          :title="t('entries.edit.missingTitle', { language: translating.language }, missing.size)"
-          :description="t('entries.edit.missingDescription', { language: translating.defaultLanguage })"
-        />
-        <EntryForm
-          v-if="collection"
-          :collection="collection"
-          :model-value="data"
-          :issues="issues"
-          :translating="translating"
-          :disabled="!verb(isNew ? 'create' : 'update')"
-          @update:model-value="onChange"
+      <!-- With plugins' panels for this collection (decision 0056), they go beside the form on a wide editor. -->
+      <div :class="panels.length && entry && !isNew ? 'mx-auto flex w-full max-w-6xl flex-col gap-6 xl:flex-row xl:items-start' : 'contents'">
+        <div class="mx-auto flex w-full max-w-2xl flex-col gap-4">
+          <!-- The latest review request, for the writer (decision 0037). -->
+          <ReviewStatus v-if="drafts && entry && !isNew" :id="entry.id" :collection="slug" />
+          <UAlert
+            v-if="translating && missing.size"
+            color="warning"
+            variant="subtle"
+            icon="i-lucide-languages"
+            :title="t('entries.edit.missingTitle', { language: translating.language }, missing.size)"
+            :description="t('entries.edit.missingDescription', { language: translating.defaultLanguage })"
+          />
+          <EntryForm
+            v-if="collection"
+            :collection="collection"
+            :model-value="data"
+            :issues="issues"
+            :translating="translating"
+            :disabled="!verb(isNew ? 'create' : 'update')"
+            @update:model-value="onChange"
+          />
+        </div>
+        <PluginPanels
+          v-if="entry && !isNew && panels.length"
+          :collection="slug"
+          :entry="entry"
+          class="w-full xl:w-80 xl:shrink-0"
+          @changed="onPanelChanged"
         />
       </div>
       <EditorVersionHistory

@@ -169,6 +169,15 @@
         "clear": "Clear the choice"
       },
       "lineTranslation": "Translation of {line}"
+    },
+    "pluginPart": {
+      "failed": "{name} could not be shown",
+      "failedHelp": "Something in the {plugin} plugin went wrong. The rest of this screen works; the error is in the error log.",
+      "widgets": "From your plugins"
+    },
+    "settingsTabs": {
+      "site": "Site",
+      "label": "Settings sections"
     }
   }
 }

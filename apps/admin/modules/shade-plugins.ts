@@ -2,6 +2,7 @@ import type {} from '@nuxtjs/i18n'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { addTemplate, addTypeTemplate, defineNuxtModule, extendPages } from 'nuxt/kit'
+import { adminFilesOf, adminPartsView, sidebarEntriesOf, sidebarGroupOf } from '@shadecms/shade/schema'
 import { ADMIN_LOCALES } from './shade-features'
 
 /**
@@ -22,12 +23,25 @@ function optionalPackageInstalled(name: string, file: string): boolean {
 
 export interface ClientPluginSidebarEntry {
   plugin: string
+  /** The plugin's own sidebar group (decision 0056); without one, the entry is in "Extensions". */
+  group?: { label: string, icon: string } | null
   label: string
   icon: string
   to: string
   requires: string
   /** Full API path of the badge endpoint, e.g. `/api/plugins/my-plugin/messages/unread-count`. */
   badge?: string
+}
+
+/**
+ * A development plugin's dashboard widgets, entry panels and settings sections (decision 0056), as plain data; their
+ * components are in `#build/shade-dev-plugin-parts.mjs`, by `<plugin>/<kind>/<id>`.
+ */
+export interface ClientPluginParts {
+  plugin: string
+  widgets: { id: string, label: string, requires: string, size: 'small' | 'medium' | 'large' }[]
+  panels: { id: string, label: string, requires: string, collections: string[] }[]
+  settings: { id: string, label: string }[]
 }
 
 export interface ClientPluginPermissions {
@@ -38,8 +52,9 @@ export interface ClientPluginPermissions {
 
 /**
  * Plugins in the admin's build:
- * - development mode only: the plugin folders of SHADE_DEV_PLUGINS, their pages, texts, sidebar entries, permissions
- *   and collections through public runtime config (plain data only — plugin manifests import server code and must
+ * - development mode only: the plugin folders of SHADE_DEV_PLUGINS, their pages, texts, sidebar entries and group,
+ *   dashboard widgets, entry panels and settings sections (decision 0056), permissions and collections through public
+ *   runtime config (plain data only — plugin manifests import server code and must
  *   not reach the browser bundle); installed packages' come from the API at runtime (usePluginPackages);
  * - always: the map of the admin's components that installed packages' compiled pages use.
  */
@@ -84,8 +99,9 @@ export default defineNuxtModule({
     })
 
     const sidebar: ClientPluginSidebarEntry[] = plugins.flatMap(plugin =>
-      (plugin.admin?.sidebar ?? []).map(entry => ({
+      sidebarEntriesOf(plugin.admin).map(entry => ({
         plugin: plugin.name,
+        group: sidebarGroupOf(plugin.admin),
         label: entry.label,
         icon: entry.icon,
         to: entry.to,
@@ -102,8 +118,39 @@ export default defineNuxtModule({
         grants: Object.fromEntries(Object.entries(plugin.permissions!.grants ?? {}).map(([role, list]) => [role, [...(list ?? [])]]))
       }))
 
-    // Typecheck plugin admin pages together with the app (`nuxt typecheck`).
-    const adminDirs = [...new Set(plugins.flatMap(plugin => (plugin.admin?.pages ?? []).map(page => dirname(pageFile(plugin.name, page.file)))))]
+    // Their dashboard widgets, entry panels and settings sections (decision 0056): plain data through the runtime
+    // config, their components through a template the admin imports them from, each the first time it is shown.
+    const parts: ClientPluginParts[] = plugins.filter(plugin => plugin.admin?.widgets?.length || plugin.admin?.panels?.length || plugin.admin?.settings?.length).map((plugin) => {
+      const view = adminPartsView(plugin.admin, file => file, true)
+      return {
+        plugin: plugin.name,
+        widgets: view.widgets.map(({ module: _module, ...widget }) => widget),
+        panels: view.panels.map(({ module: _module, ...panel }) => panel),
+        settings: view.settings.map(({ module: _module, ...section }) => section)
+      }
+    })
+    addTemplate({
+      filename: 'shade-dev-plugin-parts.mjs',
+      getContents: () => {
+        const entries = plugins.flatMap(plugin => (['widget', 'panel', 'settings'] as const).flatMap((kind) => {
+          const list = kind === 'widget' ? plugin.admin?.widgets : kind === 'panel' ? plugin.admin?.panels : plugin.admin?.settings
+          return (list ?? []).map(part => `  ${JSON.stringify(`${plugin.name}/${kind}/${part.id}`)}: () => import(${JSON.stringify(pageFile(plugin.name, part.file))}).then(m => m.default),`)
+        }))
+        return ['export const parts = {', ...entries, '}', ''].join('\n')
+      }
+    })
+    addTypeTemplate({
+      filename: 'types/shade-dev-plugin-parts.d.ts',
+      getContents: () => [
+        'declare module \'#build/shade-dev-plugin-parts.mjs\' {',
+        '  export const parts: Record<string, () => Promise<import(\'vue\').Component>>',
+        '}',
+        ''
+      ].join('\n')
+    })
+
+    // Typecheck plugin admin pages together with the app (`nuxt typecheck`), and their other screen parts.
+    const adminDirs = [...new Set(plugins.flatMap(plugin => adminFilesOf(plugin.admin).map(file => dirname(pageFile(plugin.name, file)))))]
     nuxt.hook('prepare:types', ({ tsConfig }) => {
       tsConfig.include ??= []
       for (const dir of adminDirs) tsConfig.include.push(join(relative(nuxt.options.buildDir, dir), '**/*'))
@@ -139,6 +186,7 @@ export default defineNuxtModule({
     // For types the runtime config stays as in a build: its types are generated from these values, not the plugins'.
     if (forTypes) return
     nuxt.options.runtimeConfig.public.pluginSidebar = sidebar
+    nuxt.options.runtimeConfig.public.pluginParts = parts
     // Collection definitions are plain data, so plugin collections can reach the SPA like the content model.
     nuxt.options.runtimeConfig.public.pluginCollections = JSON.parse(JSON.stringify(plugins.flatMap(plugin => plugin.collections ?? [])))
     nuxt.options.runtimeConfig.public.pluginPermissions = permissions
