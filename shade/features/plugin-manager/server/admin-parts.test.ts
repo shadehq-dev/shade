@@ -144,7 +144,7 @@ describe('the admin parts the server knows of', () => {
     expect(adminFilesOf(slotProbe.admin).sort()).toEqual([
       'admin/AdminsWidget.vue', 'admin/BrokenWidget.vue', 'admin/EveryoneWidget.vue', 'admin/FactsPanel.vue', 'admin/FormPage.vue', 'admin/SettingsSection.vue'
     ])
-    expect(adminFilesOf({ widgets: [widget, { ...widget, id: 'again' }] })).toEqual(['admin/Counts.vue'])
+    expect(adminFilesOf({ widgets: [widget, { ...widget, id: 'again' }] as never })).toEqual(['admin/Counts.vue'])
   })
 
   it('hands every signed-in editor the widgets and panels, and settings sections to admins only', async () => {
@@ -170,7 +170,7 @@ describe('the admin parts the server knows of', () => {
   })
 
   it('gives a plugin without a group of its own none, and every part a default size', () => {
-    expect(adminPartsView({ sidebar: [], widgets: [widget] }, file => file, true)).toEqual({
+    expect(adminPartsView({ sidebar: [], widgets: [widget] as never }, file => file, true)).toEqual({
       sidebarGroup: null,
       widgets: [{ id: 'counts', label: 'Counts', requires: 'slot-test.read', size: 'small', module: 'admin/Counts.vue' }],
       panels: [],
