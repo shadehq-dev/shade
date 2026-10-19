@@ -14,7 +14,7 @@ export interface CoveringAdvisory {
   /** `name@version` of each installed package it covers. */
   packages: string[]
 }
-/** The advisories (GitHub's repository or Advisory Database shape) that cover an installed version. */
+/** The advisories (GitHub's repository or Advisory Database shape) that cover an installed version; one naming no package counts as `better-auth`'s. */
 export function covering(advisories: unknown[], installed: Record<string, string[]>): CoveringAdvisory[]
 /** The GHSA ids a decision record names. */
 export function namedIn(record: string): Set<string>

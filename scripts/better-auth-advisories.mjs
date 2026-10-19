@@ -73,16 +73,23 @@ export function inRange(version, range) {
 /**
  * The advisories that cover an installed version, from GitHub's two lists in one shape: `{ id, summary, severity,
  * published, packages }`. Both name their packages and vulnerable ranges in `vulnerabilities`; the same advisory on
- * both lists is kept once. Withdrawn advisories are left out.
+ * both lists is kept once. Withdrawn advisories are left out. Both lists hold only Better Auth's advisories (its
+ * repository's, and the Advisory Database's asked for its packages), so one without `vulnerabilities`, or with a
+ * package it doesn't name, counts as covering `better-auth` (in its range, or every version without one): it shows as
+ * UNREVIEWED until decision 0069 names it, rather than being dropped.
  */
 export function covering(advisories, installed) {
   const found = new Map()
   for (const advisory of advisories) {
     if (advisory.withdrawn_at) continue
     const id = advisory.ghsa_id
-    const packages = (advisory.vulnerabilities ?? []).flatMap(vulnerability => (installed[vulnerability.package?.name] ?? [])
-      .filter(version => inRange(version, vulnerability.vulnerable_version_range))
-      .map(version => `${vulnerability.package.name}@${version}`))
+    const vulnerabilities = Array.isArray(advisory.vulnerabilities) && advisory.vulnerabilities.length ? advisory.vulnerabilities : [{}]
+    const packages = vulnerabilities.flatMap((vulnerability) => {
+      const name = typeof vulnerability?.package?.name === 'string' && vulnerability.package.name.trim() ? vulnerability.package.name.trim() : 'better-auth'
+      return (installed[name] ?? [])
+        .filter(version => inRange(version, vulnerability?.vulnerable_version_range))
+        .map(version => `${name}@${version}`)
+    })
     if (!id || !packages.length) continue
     const known = found.get(id)
     found.set(id, { id, summary: advisory.summary ?? '', severity: advisory.severity ?? '', published: advisory.published_at ?? '', packages: [...new Set([...(known?.packages ?? []), ...packages])].sort() })

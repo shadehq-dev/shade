@@ -68,6 +68,39 @@ describe('the Better Auth advisory check', () => {
     ])
   })
 
+  it('counts an advisory from Better Auth’s repository that names no package as covering better-auth, so it is never skipped', () => {
+    const installed = { 'better-auth': ['1.7.6'], '@better-auth/passkey': ['1.7.6'] }
+    // As the repository's list gives them: a draft-like advisory without vulnerabilities, or with a package unnamed.
+    const repository = (id: string, extra: Record<string, unknown>) => ({
+      ghsa_id: id,
+      summary: id,
+      severity: 'high',
+      published_at: '2026-10-01T00:00:00Z',
+      html_url: `https://github.com/better-auth/better-auth/security/advisories/${id}`,
+      url: `https://api.github.com/repos/better-auth/better-auth/security-advisories/${id}`,
+      ...extra
+    })
+    const found = covering([
+      repository('GHSA-6666-6666-6666', {}),
+      repository('GHSA-7777-7777-7777', { vulnerabilities: null }),
+      repository('GHSA-8888-8888-8888', { vulnerabilities: [] }),
+      repository('GHSA-9999-9999-9999', { vulnerabilities: [{ package: { ecosystem: 'npm', name: '' }, vulnerable_version_range: '< 1.8.0' }] }),
+      repository('GHSA-cccc-cccc-cccc', { vulnerabilities: [{ package: null, vulnerable_version_range: null }] }),
+      // A named package still decides: one SHADE doesn't install is not counted.
+      repository('GHSA-ffff-ffff-ffff', { vulnerabilities: [{ package: { ecosystem: 'npm', name: '@better-auth/sso' }, vulnerable_version_range: '< 2.0.0' }] })
+    ], installed)
+    expect(found.map(entry => [entry.id, entry.packages])).toEqual([
+      ['GHSA-6666-6666-6666', ['better-auth@1.7.6']],
+      ['GHSA-7777-7777-7777', ['better-auth@1.7.6']],
+      ['GHSA-8888-8888-8888', ['better-auth@1.7.6']],
+      ['GHSA-9999-9999-9999', ['better-auth@1.7.6']],
+      ['GHSA-cccc-cccc-cccc', ['better-auth@1.7.6']]
+    ])
+    // Not named in 0069, so the check fails on them (UNREVIEWED).
+    const named = namedIn(readFileSync(fileURLToPath(new URL(`../${DECISION}`, import.meta.url)), 'utf8'))
+    expect(found.filter(entry => !named.has(entry.id))).toHaveLength(5)
+  })
+
   it('reads the advisories decision 0069 reviewed, including the three that cover 1.7.6', () => {
     const named = namedIn(readFileSync(fileURLToPath(new URL(`../${DECISION}`, import.meta.url)), 'utf8'))
     for (const id of ['GHSA-44jh-23m7-hpcf', 'GHSA-965c-763c-88jm', 'GHSA-r4xp-prcw-77qf', 'GHSA-xg6x-h9c9-2m83']) expect(named.has(id), id).toBe(true)
