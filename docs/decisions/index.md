@@ -136,6 +136,9 @@ replaced.
 - The docs in their own repository, `shade-docs`; the decision records stay here (0045).
 - FSL-1.1-ALv2 for all of SHADE, each release Apache-2.0 after two years; the name is RG Digital's (0023). SHADE
   became SHADE (0024).
+- SHADE goes public from the start; core's licence stays the FSL but each version converts to AGPL-3.0 after two
+  years, while the SDK and framework packages keep Apache-2.0 as their future licence (0073, proposed until a
+  lawyer checks it).
 - *History:* none replaced.
 
 **Market and product**
@@ -227,3 +230,4 @@ testing).
 | [0070](0070-visitor-groups-declared-by-plugins.md) | Visitor groups, declared by plugins and enforced by core | Proposed |
 | [0071](0071-security-testing-built-in.md) | Security testing built into SHADE and its releases | Proposed |
 | [0072](0072-accessibility-blocks-only-wcag-failures.md) | The accessibility check blocks only WCAG failures | Accepted |
+| [0073](0073-public-with-an-agpl-future.md) | Public from the start, with AGPL-3.0 as the future licence | Proposed |
