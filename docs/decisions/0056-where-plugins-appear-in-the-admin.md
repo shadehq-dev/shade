@@ -103,6 +103,12 @@ looked at the paths of pages and sidebar entries, and ignored any other key in i
   (server) and `PluginPanelProps`, `PluginSettingsProps` (shared). Types only: `sdk.test.ts`'s names are unchanged.
 - `slot-probe` is a new fixture of core's tests, installed switched off in the browser tests: its spec switches it on
   and off again, so no other screen sees it.
+- A package's stylesheet is compiled into a sub-layer of the admin's utilities, `@layer utilities.plugins`
+  (`plugin-sdk/tools/admin.ts`). It is linked into every screen once the admin starts, and its classes came after the
+  admin's: a package's `w-full` overrode the admin's `lg:w-[35rem]` and squeezed the page and layout editors (found by
+  this step's browser tests, with slot-probe installed). Now the admin's own utilities win at the same specificity; a
+  class the admin doesn't have still applies to the plugin's markup, and a plugin's responsive override of a class the
+  admin has goes in its own `<style>`. Packages built before keep their stylesheet as it is until they are built again.
 - The error log's route for site errors keeps its 16 KB limit (`reportLimit`, renamed from `siteLimit` since both
   routes use it).
 

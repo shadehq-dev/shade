@@ -90,13 +90,19 @@ function vuePlugin(plugin: { name: string, dir: string }, styles: string[]): Plu
   }
 }
 
-/** The Tailwind classes used in `files`, compiled against the admin's theme. */
+/**
+ * The Tailwind classes used in `files`, compiled against the admin's theme, in a sub-layer of the admin's utilities
+ * (`utilities.plugins`, decision 0056). The package's stylesheet is linked into every screen once the admin starts, so
+ * its classes must never change the admin's own: in a sub-layer they lose to the admin's utilities of the same
+ * specificity (a package's `w-full`, coming later, would otherwise beat the admin's `lg:w-[35rem]` on the admin's own
+ * panels). A class the admin does not have still applies to the plugin's markup.
+ */
 async function tailwindCss(files: string[]): Promise<string> {
   const scanner = new Scanner({})
   const candidates = scanner.scanFiles(files.map(file => ({ content: readFileSync(file, 'utf8'), extension: extname(file).slice(1) })))
   const input = [
     '@import "tailwindcss/theme.css" theme(reference);',
-    '@import "tailwindcss/utilities.css" layer(utilities);',
+    '@import "tailwindcss/utilities.css" layer(utilities.plugins);',
     '@import "./admin-theme.css";'
   ].join('\n')
   const compiler = await compile(input, { base: toolsDir, onDependency: () => {} })

@@ -96,6 +96,8 @@ describe('packaging a plugin (decision 0044)', () => {
     // Its Tailwind classes, on the admin's own variables, without Tailwind's theme or base styles.
     const css = files['admin-dist/style.css']!
     expect(css).toContain('.text-muted{color:var(--ui-text-muted)}')
+    // In a sub-layer of the admin's utilities: the admin's own classes win over the package's (decision 0056).
+    expect(css).toMatch(/@layer utilities\.plugins\{[^]*\.text-muted\{/)
     // Its pages' own scoped style.
     expect(css).toMatch(/\.probe-box\[data-v-[0-9a-f]{8}\]\{border-style:dashed\}/)
     expect(css).not.toMatch(/--color-red-500:|\*,:after,:before\{box-sizing/)
