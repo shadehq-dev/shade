@@ -10,8 +10,8 @@ definePageMeta({ can: 'private.read' })
  * Visitor accounts (decisions 0012, 0016): switching them on (needs email), and the people who signed up. Per
  * visitor an admin can help: send the confirmation email again, send a link to choose a password (which confirms the
  * address once used and ends every session; an admin never confirms an address by hand, decision 0069), correct the
- * name, sign them out everywhere, or delete the account when someone asks (GDPR). Visitors sign up and in on the site's /account
- * page.
+ * name, sign them out everywhere, or delete the account when someone asks (GDPR). Visitors sign up and in on the
+ * site's /account page.
  */
 const { t } = useI18n()
 const can = useCan()

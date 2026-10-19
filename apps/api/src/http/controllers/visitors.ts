@@ -56,9 +56,9 @@ export async function destroy(c: Ctx) {
  * on. Rate-limited here, in Postgres for every process, before Better Auth sees the request (decision 0069): each
  * action (sign-in, sign-up, reset …) 10 times a minute per IP (an IPv6 address by its /64), reading the session 120
  * times. On top, per account however many addresses ask (`ACCOUNT_LIMITS`): 20 sign-ins a quarter hour, 3 sign-up and
- * confirmation emails an hour, and 3 reset links an hour of their own. The action is read from the path as a router would match it
- * (repeated slashes as one, any case), so another spelling of `sign-in` never gets a budget of its own. Better Auth's
- * `verify-email` is never reached: confirming an address takes the password too (`confirm` below).
+ * confirmation emails an hour, and 3 reset links an hour of their own. The action is read from the path as a router
+ * would match it (repeated slashes as one, any case), so another spelling of `sign-in` never gets a budget of its own.
+ * Better Auth's `verify-email` is never reached: confirming an address takes the password too (`confirm` below).
  */
 export async function auth(c: Ctx) {
   const { runtime } = c.var
