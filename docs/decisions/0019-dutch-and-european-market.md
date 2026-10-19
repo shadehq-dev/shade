@@ -1,6 +1,8 @@
 # 0019 — Built for the Dutch and European market
 
-**Status: Accepted**
+**Status: Accepted, amended by [0065](0065-accessibility-checked-on-the-tree.md)**
+
+**Amended by** [0065](0065-accessibility-checked-on-the-tree.md) (WCAG 2.1 AA is enforced on publish for what an editor's tree and styles show; errors block publishing).
 
 **Since then** (18 October 2026): analytics (0012) is the official plugin `analytics` ([0047](0047-site-as-a-frontend.md)).
 

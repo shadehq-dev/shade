@@ -1,6 +1,6 @@
 # 0065 — Accessibility is checked on the tree and blocks publishing
 
-**Status: Proposed** (October 2026). Step B6 of the website editor plan (`docs/website-editor-plan-2026-10-18.md`),
+**Status: Accepted** (October 2026). Step B6 of the website editor plan (`docs/website-editor-plan-2026-10-18.md`),
 which named this decision. It builds on the node tree (0060), its expressions (0061) and the styles (0062), and is how
 WCAG 2.1 AA (0019) is enforced when a page is published (editor plan, security rule 5).
 
