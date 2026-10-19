@@ -2,6 +2,7 @@ import {
   confirmVisitorAddress,
   deleteVisitor,
   getVisitorAccountSettings,
+  handleVisitorAuth,
   isVisitorAccountsOn,
   listVisitors,
   resendVisitorConfirmation,
@@ -84,7 +85,7 @@ export async function auth(c: Ctx) {
     const refused = await applyRateLimit(c, { key: { account: email }, audit: 'api', ...perAccount })
     if (refused) return refused
   }
-  return runtime.visitorAuth.handler(c.req.raw)
+  return handleVisitorAuth(runtime.visitorAuth, c.req.raw)
 }
 
 /**

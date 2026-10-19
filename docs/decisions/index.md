@@ -105,6 +105,9 @@ replaced.
   whose advisories are checked before each release, behind SHADE's own sign-in and sign-up limits; a visitor's
   address is confirmed with the link and the password, never by opening a link (0069).
 - An error log and security alerts in core, emailed to admins (0054).
+- Security testing built into SHADE and its releases: an access-control test for every route, a hardened deployment
+  template, `security.txt`, scans of the dependencies, code and image, weekly scans of a staging instance, release
+  gates and a yearly external test (0071, proposed).
 - Retention per kind of data (0026); a consent banner in core, for plugins (0027); GDPR by default (0019).
 - Visitor groups, declared by plugins and enforced by core: layered access for the people using a client's system on
   its frontend (0070, proposed).
@@ -150,7 +153,8 @@ plugin again, now that the coupling 0047 found is gone; forms, data sources and 
 ## All decisions
 Numbers 0058 and 0059 are reserved by the platform plan (steps 6 and 7; 0055–0057 are steps 3–5), 0066–0068 by the
 website editor plan, and 0069 was platform plan step 8; each record is written with its step. 0057 (step 5) is
-Proposed while it is built. 0070 (platform plan step 9) is written ahead, as Proposed.
+Proposed while it is built. 0070 (platform plan step 9) is written ahead, as Proposed, and so is 0071 (security
+testing).
 
 | # | Decision | Status |
 | --- | --- | --- |
@@ -219,3 +223,4 @@ Proposed while it is built. 0070 (platform plan step 9) is written ahead, as Pro
 | [0065](0065-accessibility-checked-on-the-tree.md) | Accessibility is checked on the tree and blocks publishing | Accepted |
 | [0069](0069-better-auth-within-bounds.md) | Better Auth kept within bounds | Accepted |
 | [0070](0070-visitor-groups-declared-by-plugins.md) | Visitor groups, declared by plugins and enforced by core | Proposed |
+| [0071](0071-security-testing-built-in.md) | Security testing built into SHADE and its releases | Proposed |
