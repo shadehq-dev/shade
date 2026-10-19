@@ -73,7 +73,8 @@ Report a vulnerability privately, never in a public issue: see [SECURITY.md](SEC
 ## Licence
 
 SHADE's core is under the Business Source License 1.1, converting to AGPL-3.0-or-later two years after each version;
-the plugin SDK and framework packages under FSL-1.1-ALv2. See [LICENSE.md](LICENSE.md).
+the plugin SDK and framework packages under FSL-1.1-ALv2. See [LICENSE.md](LICENSE.md). For another licence, email
+RG Digital at info@rg-digital.dev.
 
 "SHADE" is a trademark of RG Digital. The licence does not grant the right to use the name or logo for another
 product or service.

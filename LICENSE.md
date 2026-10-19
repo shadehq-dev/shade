@@ -22,7 +22,7 @@ Change License: GNU Affero General Public License v3.0 or later
 (AGPL-3.0-or-later)
 
 For information about alternative licensing arrangements for the Licensed Work,
-please contact RG Digital.
+please contact RG Digital at info@rg-digital.dev.
 
 ## Terms
 
