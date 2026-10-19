@@ -10,10 +10,11 @@ describe('heading order', () => {
     expect(issuesOf(report, 'heading-order')).toEqual([])
   })
 
-  it('refuses a skipped level, pointing at the heading that skips', () => {
+  it('warns about a skipped level, pointing at the heading that skips, and still publishes (decision 0072)', () => {
     const report = checkPage(main(h(1, 'Title'), h(2, 'Part'), h(4, 'Detail', 'skips')))
     const [issue] = issuesOf(report, 'heading-order')
-    expect(issue).toMatchObject({ severity: 'error', nodeId: 'skips', treeId: 'page-1', instances: [] })
+    expect(issue).toMatchObject({ severity: 'warning', nodeId: 'skips', treeId: 'page-1', instances: [] })
+    expect(report.errors).toEqual([])
     expect(issue!.message).toContain('after an <h2>')
     expect(issue!.message).toContain('Use <h3>')
   })
@@ -88,13 +89,14 @@ describe('heading order', () => {
 })
 
 describe('one h1 per page', () => {
-  it('refuses a second h1, across components', () => {
+  it('warns about a second h1, across components, and still publishes (decision 0072)', () => {
     const report = checkPage({
       page: main(h(1, 'Title', 'first'), use('hero', {}, 'hero-1')),
       components: { hero: { nodes: [el('section', {}, [h(1, 'Hero', 'hero-title')])] } }
     })
     const [issue] = issuesOf(report, 'heading-one')
-    expect(issue).toMatchObject({ severity: 'error', nodeId: 'hero-title', component: 'hero', related: [{ nodeId: 'first', treeId: 'page-1' }] })
+    expect(issue).toMatchObject({ severity: 'warning', nodeId: 'hero-title', component: 'hero', related: [{ nodeId: 'first', treeId: 'page-1' }] })
+    expect(report.errors).toEqual([])
   })
 
   it('refuses an h1 in a component used twice', () => {

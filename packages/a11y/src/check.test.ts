@@ -33,6 +33,27 @@ describe('the report', () => {
     for (const rule of RULE_IDS) expect(RULES[rule].title.length).toBeGreaterThan(10)
   })
 
+  it('blocks only WCAG failures and what it can\'t read: the client\'s other choices are warnings (decision 0072)', () => {
+    const errors = RULE_IDS.filter(rule => RULES[rule].severity === 'error')
+    expect(errors).toEqual([
+      // It fails closed on what it can't read.
+      'input', 'too-large', 'component-missing', 'component-cycle', 'component-variant', 'internal', 'truncated',
+      // WCAG 2.1 AA failures.
+      'heading-empty', 'image-alt', 'link-name', 'link-empty', 'button-name', 'button-empty', 'form-label',
+      'aria-hidden-focus', 'control-keyboard', 'duplicate-id', 'id-reference', 'contrast', 'focus-removed'
+    ])
+    // Stricter than WCAG: shown, never blocking.
+    for (const rule of ['heading-one', 'heading-order', 'nav-label', 'main-one', 'nesting', 'summary-first', 'legend-first', 'caption-first', 'contrast-unresolved', 'contrast-unknown', 'focus-style'] as const) {
+      expect(RULES[rule].severity, rule).toBe('warning')
+    }
+    // Two h1s, a skipped level and two unlabelled navs publish, with warnings.
+    const nav = (href: string) => el('nav', {}, [el('a', { href }, [txt('Home')])])
+    const questionable = checkPage([el('main', {}, [el('h1', {}, [txt('A')]), el('h1', {}, [txt('B')]), el('h3', {}, [txt('C')]), nav('/'), nav('/x')])])
+    expect(questionable.errors).toEqual([])
+    expect(questionable.warnings.map(issue => issue.rule)).toEqual(expect.arrayContaining(['heading-one', 'heading-order', 'nav-label']))
+    expect(canPublish(questionable)).toBe(true)
+  })
+
   it('lists an issue in a component used three times once, with its occurrences and the first instance', () => {
     const report = checkPage({
       page: inMain(use('avatar', {}, 'a1'), use('avatar', {}, 'a2'), use('avatar', {}, 'a3')),
@@ -276,14 +297,26 @@ describe('failing closed on the rest of the input', () => {
     classes: []
   }
 
-  it('refuses page colours that aren\'t colours it can resolve in every mode', () => {
-    for (const colors of [{ text: 'red' }, { background: { kind: 'var', name: 'missing' } }, { background: { kind: 'var', name: 'gap' } }, { text: { kind: 'keyword', value: 'currentcolor' } }, { text: 42 }, 'black']) {
+  it('refuses page colours that aren\'t colours at all', () => {
+    for (const colors of [{ text: { kind: 'keyword', value: 'currentcolor' } }, { text: 42 }, 'black']) {
       const report = checkAccessibility({ page, styles, colors: colors as never })
       expect(report.errors.map(issue => issue.rule), JSON.stringify(colors)).toEqual(['input'])
     }
     expect(checkAccessibility({ page, styles, colors: { text: '#111111', background: { kind: 'var', name: 'paper' } } }).errors).toEqual([])
+  })
+
+  it('warns about page colours it can\'t resolve in every mode, and the text on them, and still publishes (decision 0072)', () => {
+    const text = { version: 2 as const, nodes: [{ id: 'main', type: 'element' as const, tag: 'main', children: [{ id: 'h1', type: 'element' as const, tag: 'h1', children: [{ id: 't', type: 'text' as const, value: { kind: 'literal' as const, value: { en: 'Title' } } }] }] }] }
+    for (const colors of [{ text: 'red' }, { background: { kind: 'var', name: 'missing' } }, { background: { kind: 'var', name: 'gap' } }]) {
+      const report = checkAccessibility({ page: { id: 'page-1', tree: text }, styles, colors: colors as never })
+      expect(report.errors, JSON.stringify(colors)).toEqual([])
+      expect(canPublish(report)).toBe(true)
+      expect(report.warnings.filter(issue => issue.rule === 'contrast-unresolved'), JSON.stringify(colors)).toMatchObject([{ severity: 'warning' }, { severity: 'warning', nodeId: 't' }])
+    }
     // Without styles, a variable can't resolve either.
-    expect(checkAccessibility({ page, colors: { background: { kind: 'var', name: 'paper' } } }).errors.map(issue => issue.rule)).toEqual(['input'])
+    const bare = checkAccessibility({ page, colors: { background: { kind: 'var', name: 'paper' } } })
+    expect(bare.errors).toEqual([])
+    expect(bare.warnings.map(issue => issue.rule)).toContain('contrast-unresolved')
   })
 
   it('refuses an instance of a component variant, which it can\'t read yet', () => {

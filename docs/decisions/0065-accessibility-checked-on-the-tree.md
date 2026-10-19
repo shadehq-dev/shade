@@ -1,8 +1,10 @@
 # 0065 — Accessibility is checked on the tree and blocks publishing
 
-**Status: Accepted** (October 2026). Step B6 of the website editor plan (`docs/website-editor-plan-2026-10-18.md`),
+**Status: Accepted, amended by [0072](0072-accessibility-blocks-only-wcag-failures.md)** (October 2026). Step B6 of the website editor plan (`docs/website-editor-plan-2026-10-18.md`),
 which named this decision. It builds on the node tree (0060), its expressions (0061) and the styles (0062), and is how
 WCAG 2.1 AA (0019) is enforced when a page is published (editor plan, security rule 5).
+
+**Amended by** [0072](0072-accessibility-blocks-only-wcag-failures.md) (only WCAG 2.1 AA failures and what the checker can't read block publishing: `heading-one`, `heading-order`, `nav-label`, `main-one`, `nesting`, `summary-first`, `legend-first`, `caption-first`, `contrast-unresolved` and `focus-style` become warnings, and page colours that don't resolve in every mode a `contrast-unresolved` warning instead of an `input` error; `focus-removed`, `control-keyboard` and the other WCAG rules stay errors).
 
 ## Context
 The research behind the editor plan found that none of the builders checks the accessibility of the sites built with

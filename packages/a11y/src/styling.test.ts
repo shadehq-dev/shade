@@ -165,9 +165,10 @@ describe('focus styles', () => {
   const base = { declarations: { 'background-color': hex('#1d4ed8'), 'color': hex('#ffffff') } }
   const button = (classes: string[], id = 'btn') => el('button', { type: 'button' }, [txt('Go')], { id, classes })
 
-  it('refuses a hover style without a focus style', () => {
+  it('warns about a hover style without a focus style of its own, and still publishes (decision 0072)', () => {
     const report = checkPage({ page: inMain(button(['primary'])), styles: site([style('primary', [base, hover])]) })
-    expect(issuesOf(report, 'focus-style')).toMatchObject([{ severity: 'error', nodeId: 'btn' }])
+    expect(issuesOf(report, 'focus-style')).toMatchObject([{ severity: 'warning', nodeId: 'btn' }])
+    expect(report.errors).toEqual([])
   })
 
   it('passes a hover style with a visible focus or focus-visible style', () => {
@@ -181,7 +182,10 @@ describe('focus styles', () => {
 
   it('doesn\'t count a focus style that only removes the outline', () => {
     const styles = site([style('primary', [base, hover, { state: 'focus-visible', declarations: { 'outline-style': keyword('none') } }])])
-    expect(rulesOf(checkPage({ page: inMain(button(['primary'])), styles }))).toEqual(['focus-style', 'focus-removed'])
+    const report = checkPage({ page: inMain(button(['primary'])), styles })
+    expect(rulesOf(report)).toEqual(['focus-removed', 'focus-style'])
+    // The outline taken away with nothing else showing focus fails WCAG 2.4.7: still an error (decision 0072).
+    expect(report.errors.map(issue => issue.rule)).toEqual(['focus-removed'])
   })
 
   it('refuses taking the focus outline away without showing focus another way', () => {
@@ -228,15 +232,16 @@ describe('backgrounds the old check could be gamed with', () => {
     expect(issuesOf(checkPage({ page: on(['modal']), styles }), 'contrast')).toMatchObject([{ mode: 'dark' }])
   })
 
-  it('reads a see-through gradient over what is below it, and refuses what it can\'t compute', () => {
+  it('reads a see-through gradient over what is below it, and warns about what it can\'t compute', () => {
     const over = checkPage({ page: on(['veil']), styles: site([style('veil', [{ declarations: { 'background-color': hex('#000000'), 'background-image': gradient('#ffffff00', '#ffffff10'), 'color': hex('#ffffff') } }])]) })
     expect(issuesOf(over, 'contrast')).toEqual([])
-    // Two see-through gradients of eight colours over one another: too many colours to read, so an error, not a pass.
+    // Two see-through gradients of eight colours over one another: too many colours to read, so a warning to check it by
+    // hand (decision 0072), never a silent pass.
     const channel = (value: number) => (value % 256).toString(16).padStart(2, '0')
     const busy = (shift: number) => gradient(...Array.from({ length: 8 }, (_, at) => `#${channel(at * 31 + shift)}${channel(at * 67 + shift)}4080`))
     const styles = site([style('a', [{ declarations: { 'background-image': busy(0) } }]), style('b', [{ declarations: { 'background-image': busy(90) } }])])
     const report = checkPage({ page: inMain(el('div', {}, [el('div', {}, [p('Busy', [], 'busy')], { classes: ['b'] })], { classes: ['a'] })), styles })
-    expect(issuesOf(report, 'contrast-unresolved')).toMatchObject([{ severity: 'error', nodeId: 'busy' }])
+    expect(issuesOf(report, 'contrast-unresolved')).toMatchObject([{ severity: 'warning', nodeId: 'busy' }])
   })
 
   it('reads a currentcolor background as the text\'s own colour: 1:1', () => {
@@ -277,7 +282,7 @@ describe('focus styles that show nothing', () => {
 
   it('doesn\'t count a transparent outline, a colour set to the one it has, or one barely different', () => {
     const transparent = site([style('l', [hover, { state: 'focus-visible', declarations: { 'outline-color': keyword('transparent') } }])])
-    expect(rules(checkPage({ page: link(['l']), styles: transparent }))).toEqual(['focus-style', 'focus-removed'])
+    expect(rules(checkPage({ page: link(['l']), styles: transparent }))).toEqual(['focus-removed', 'focus-style'])
     const same = site([style('l', [{ declarations: { color: hex('#1d4ed8') } }, hover, { state: 'focus-visible', declarations: { color: hex('#1d4ed8') } }])])
     expect(rules(checkPage({ page: link(['l']), styles: same }))).toEqual(['focus-style'])
     const barely = site([style('l', [{ declarations: { color: hex('#1d4ed8') } }, hover, { state: 'focus-visible', declarations: { color: hex('#1f50da') } }])])
@@ -310,11 +315,11 @@ describe('focus styles that show nothing', () => {
     expect(issuesOf(checkPage({ page: link(['l']), styles: zero }), 'focus-removed')).toHaveLength(1)
   })
 
-  it('refuses a hover style on something inside a link when the link shows nothing on focus', () => {
+  it('warns about a hover style on something inside a link when the link shows nothing on focus', () => {
     const title = style('title', [{ state: 'hover', declarations: { color: hex('#1d4ed8') } }])
     const card = (classes: string[]) => inMain(el('a', { href: '/post' }, [el('h2', {}, [txt('Post')], { classes: ['title'] }), el('p', {}, [txt('Summary')])], { id: 'card', classes }))
     const report = checkPage({ page: card([]), styles: site([title]) })
-    expect(issuesOf(report, 'focus-style')).toMatchObject([{ severity: 'error', nodeId: 'card' }])
+    expect(issuesOf(report, 'focus-style')).toMatchObject([{ severity: 'warning', nodeId: 'card' }])
     expect(issuesOf(report, 'focus-style')[0]!.message).toContain('Something inside this <a>')
     const shown = site([title, style('card', [{ state: 'focus-visible', declarations: { 'outline-style': keyword('solid'), 'outline-width': px(2) } }])])
     expect(rules(checkPage({ page: card(['card']), styles: shown }))).toEqual([])
@@ -426,7 +431,7 @@ describe('the cost of focus and gradients at the limits', () => {
     expect(took).toBeLessThan(5000)
   })
 
-  it('refuses see-through gradients over see-through gradients without compositing them all', () => {
+  it('warns about see-through gradients over see-through gradients without compositing them all', () => {
     const breakpoints = Array.from({ length: 8 }, (_, at) => ({ id: `b${at}`, width: 1400 - at * 100 }))
     const channel = (value: number) => (value % 256).toString(16).padStart(2, '0')
     const busy = (shift: number) => ({ kind: 'gradient' as const, angle: 0, stops: Array.from({ length: 8 }, (_, at) => ({ color: hex(`#${channel(at * 31 + shift)}${channel(at * 67 + shift)}4080`) })) })
@@ -436,7 +441,7 @@ describe('the cost of focus and gradients at the limits', () => {
     const started = performance.now()
     const report = checkPage({ page, components: { row }, styles })
     const took = performance.now() - started
-    expect(report.errors.map(issue => issue.rule)).toContain('contrast-unresolved')
+    expect(report.warnings.map(issue => issue.rule)).toContain('contrast-unresolved')
     // 57 colours composited over 57 for each of 5000 texts and 9 conditions took over 30 seconds before the work was
     // bounded first.
     expect(took).toBeLessThan(5000)

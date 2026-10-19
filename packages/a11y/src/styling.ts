@@ -45,16 +45,19 @@ import { literal, textIn } from './text'
  * stop is see-through), each composited over what is below, and the worst counts; when that would come to more than
  * `MAX_BACKGROUNDS` colours, the background is unresolved before any is composited. Text over a **background image** is checked against the
  * colour below the image (what shows while it loads, or when it doesn't), which must pass like any other, and a
- * warning says to check the image itself by hand. A colour the checker can't resolve is an error: it fails closed.
+ * warning says to check the image itself by hand. A colour the checker can't resolve is a warning (decision 0072): its
+ * contrast is checked by hand, and it never passes silently.
  * Large text (24px, or 18.66px bold; WCAG's definition) needs 3:1, other text 4.5:1. A font size the checker can't
  * turn into pixels (a viewport unit) counts as normal text, the stricter case, and a fluid size counts as its smallest.
  * Disabled controls are exempt, as WCAG has it. Texts that share their nearest element share its result, so the cost
  * is per element, not per text.
  *
- * **Focus** (WCAG 2.4.7): an interactive element whose styles change on hover, or that holds something whose styles
- * change on hover (a card link with a title that changes colour), must change visibly on focus too (the editor plan's
- * rule: a designer who styles hover should style focus), and no style may take the focus outline away (`outline-style:
- * none`, an `outline-width` of 0, a transparent `outline-color`) without a focus style that shows something else.
+ * **Focus** (WCAG 2.4.7): no style may take the focus outline away (`outline-style: none`, an `outline-width` of 0, a
+ * transparent `outline-color`) without a focus style that shows something else (`focus-removed`, an error). An
+ * interactive element whose styles change on hover, or that holds something whose styles change on hover (a card link
+ * with a title that changes colour), should change visibly on focus too (the editor plan's rule: a designer who styles
+ * hover should style focus); while the browser's focus ring stays, WCAG passes, so that is a warning (`focus-style`,
+ * decision 0072).
  * A focus style counts only for what it changes and shows, compared with the same element without focus, in every
  * mode and under every condition: a transparent outline, a colour set to the one it already has, a border without a
  * style, a shadow with no colour, a gradient that shows only the colours already behind (or nothing: see-through), or

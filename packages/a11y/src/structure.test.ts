@@ -9,9 +9,10 @@ describe('what must come first', () => {
     expect(rulesOf(checkPage(inMain(el('details', {}, [summary(), el('p', {}, [txt('Body')])]))))).toEqual([])
   })
 
-  it('refuses a summary after other content, pointing at the summary', () => {
+  it('warns about a summary after other content, pointing at the summary (decision 0072)', () => {
     const report = checkPage(inMain(el('details', {}, [el('p', {}, [txt('Body')]), summary('More', 'late')])))
-    expect(issuesOf(report, 'summary-first')).toMatchObject([{ severity: 'error', nodeId: 'late' }])
+    expect(issuesOf(report, 'summary-first')).toMatchObject([{ severity: 'warning', nodeId: 'late' }])
+    expect(report.errors).toEqual([])
   })
 
   it('refuses text before the summary, but not spaces', () => {
@@ -106,9 +107,10 @@ describe('ids', () => {
 })
 
 describe('landmarks', () => {
-  it('refuses a second main, and warns about none', () => {
+  it('warns about a second main, and about none (decision 0072)', () => {
     const report = checkPage([el('main', {}, [el('h1', {}, [txt('A')])]), el('main', {}, [], { id: 'second' })])
-    expect(issuesOf(report, 'main-one')).toMatchObject([{ severity: 'error', nodeId: 'second' }])
+    expect(issuesOf(report, 'main-one')).toMatchObject([{ severity: 'warning', nodeId: 'second' }])
+    expect(report.errors).toEqual([])
     const none = checkPage([el('h1', {}, [txt('A')])])
     expect(issuesOf(none, 'main-missing')).toMatchObject([{ severity: 'warning' }])
     expect(issuesOf(none, 'main-missing')[0]!.message).toContain('unless the layout adds one')
@@ -126,14 +128,15 @@ describe('landmarks', () => {
     expect(issuesOf(report, 'main-one')).toMatchObject([{ nodeId: 'inner', instances: [{ nodeId: 'shell' }] }])
   })
 
-  it('needs a label on each nav when there is more than one', () => {
+  it('asks for a label on each nav when there is more than one, as a warning (decision 0072)', () => {
     const one = checkPage(inMain(el('nav', {}, [el('a', { href: '/' }, [txt('Home')])])))
     expect(issuesOf(one, 'nav-label')).toEqual([])
     const two = checkPage({
       page: inMain(el('nav', { 'aria-label': 'Main' }, [el('a', { href: '/' }, [txt('Home')])])),
       layout: { after: [[el('footer', {}, [el('nav', {}, [el('a', { href: '/privacy' }, [txt('Privacy')])], { id: 'footer-nav' })])]] }
     })
-    expect(issuesOf(two, 'nav-label')).toMatchObject([{ severity: 'error', nodeId: 'footer-nav', treeId: 'after-0' }])
+    expect(issuesOf(two, 'nav-label')).toMatchObject([{ severity: 'warning', nodeId: 'footer-nav', treeId: 'after-0' }])
+    expect(two.errors).toEqual([])
   })
 
   it('counts a nav in a component used twice, and warns about two navs with one label', () => {
@@ -157,10 +160,11 @@ describe('nesting on the rendered page', () => {
     return checkPage({ page, components: after, unchecked: true })
   }
 
-  it('refuses a link in a link when a component inside a link now renders one', () => {
+  it('warns about a link in a link when a component inside a link now renders one (decision 0072)', () => {
     const page = inMain(el('p', {}, [el('a', { href: '/news' }, [txt('News: '), use('teaser', {}, 'teaser-1')], { id: 'outer' })]))
     const report = changedComponents(page, { teaser: { nodes: [el('span', {}, [txt('Read')])] } }, { teaser: { nodes: [el('a', { href: '/read' }, [txt('Read')], { id: 'inner' })] } })
-    expect(issuesOf(report, 'nesting')).toMatchObject([{ severity: 'error', nodeId: 'inner', component: 'teaser', instances: [{ nodeId: 'teaser-1' }] }])
+    expect(issuesOf(report, 'nesting')).toMatchObject([{ severity: 'warning', nodeId: 'inner', component: 'teaser', instances: [{ nodeId: 'teaser-1' }] }])
+    expect(report.errors).toEqual([])
     expect(issuesOf(report, 'nesting')[0]!.message).toContain('cannot be inside another <a>')
   })
 
