@@ -1,9 +1,10 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
 import { afterAll, describe, expect, it } from 'vitest'
-import { closureOf, importedModules, releaseOptions, releasePackages, stagePlan, stagedProblems, tarballPaths, workspacePackages } from './release-packages.mjs'
+import { closureOf, exportedAs, exportTarget, importedModules, packedProblems, releaseOptions, releasePackages, shadeVersion, stagePlan, stagePlans, stagedProblems, tarballPaths, workspacePackages } from './release-packages.mjs'
 
 /*
  * The release of the SDK and the framework packages (decisions 0046, 0057; `pnpm release:packages`). Publishing needs
@@ -26,7 +27,12 @@ write('shade/package.json', json({ name: '@x/shade', version: '0.4.0', private: 
 write('shade/blocks.ts', 'import * as z from \'zod\'\nimport { helper } from \'./features/helper\'\n// import nothing from \'left-pad\'\nexport const blocks = [helper, z]\n')
 write('shade/features/helper.ts', 'export const helper = \'import x from "not-a-module"\'\n')
 write('shade/features/unused.ts', 'export const unused = 1\n')
-write('shade/plugin-sdk/package.json', json({ name: '@x/sdk', version: '0.4.0', private: true, type: 'module', exports: { './server': './server.ts' }, bin: { 'x-plugin': './bin/x.mjs' }, publishConfig: { access: 'restricted' }, dependencies: { tsx: '^4.0.0' } }))
+write('shade/plugin-sdk/package.json', json({ name: '@x/sdk', version: '0.4.0', private: true, type: 'module', exports: { './server': './server.ts', './site': './site.ts', './database': './database.ts' }, bin: { 'x-plugin': './bin/x.mjs' }, publishConfig: { access: 'restricted' }, dependencies: { tsx: '^4.0.0' } }))
+// What the SDK reaches besides core: core's own entry point, and a repository script (no package's) with its setup.
+write('shade/plugin-sdk/site.ts', 'export { blocks } from \'../blocks\'\n')
+write('shade/plugin-sdk/database.ts', 'import { url } from \'../../scripts/db.mjs\'\nexport const setup = new URL(\'../../scripts/setup.ts\', import.meta.url)\nexport { url }\n')
+write('scripts/db.mjs', 'export const url = \'postgres://localhost/test\'\n')
+write('scripts/setup.ts', 'import { url } from \'./db.mjs\'\nexport default () => url\n')
 write('shade/plugin-sdk/server.ts', 'export { helper } from \'../features/helper\'\nexport type { Thing } from \'./types\'\n')
 write('shade/plugin-sdk/types.ts', 'export interface Thing { id: string }\n')
 write('shade/plugin-sdk/bin/x.mjs', 'import { register } from \'tsx/esm/api\'\nregister()\nawait import(\'../cli.ts\')\n')
@@ -60,28 +66,94 @@ describe('staging a package to publish', () => {
     expect([...bare.keys()]).toEqual(['tsx'])
   })
 
-  it('stages a package that reaches outside its folder as a mirror, with its exports, bin and dependencies to match', () => {
+  it('stages the SDK as its folder: core through core\'s package at SHADE\'s exact version, no core file in it (decision 0057)', () => {
     const workspace = workspacePackages(repo)
     const sdk = stagePlan(workspace.find(each => each.manifest.name === '@x/sdk')!, workspace, '0.4.0', 'https://packages.example.org/', repo)
-    expect(sdk.mirror).toBe(true)
     expect(sdk.problems).toEqual([])
-    expect(sdk.files.map(file => file.to)).toEqual(expect.arrayContaining(['shade/features/helper.ts', 'shade/plugin-sdk/server.ts', 'shade/plugin-sdk/CHANGELOG.md']))
+    // Its own files where they are, a repository script copied in at its path; nothing of core.
+    expect(sdk.files.map(file => file.to).sort()).toEqual(['CHANGELOG.md', 'bin/x.mjs', 'cli.ts', 'database.ts', 'scripts/db.mjs', 'scripts/setup.ts', 'server.ts', 'site.ts', 'theme.css', 'types.ts'])
+    expect(sdk.files.some(file => file.from.replaceAll('\\', '/').includes('/shade/features/') || file.from.replaceAll('\\', '/').endsWith('/shade/blocks.ts'))).toBe(false)
+    expect(sdk.copied).toEqual(['scripts/db.mjs', 'scripts/setup.ts'])
+    // Core's files imported through core: by its exports where they give the file, else by its internal path.
+    const rewrites = Object.fromEntries(sdk.files.filter(file => file.rewrites).map(file => [file.to, file.rewrites]))
+    expect(rewrites).toEqual({
+      'server.ts': [['../features/helper', '@x/shade/internal/features/helper']],
+      'site.ts': [['../blocks', '@x/shade/blocks']],
+      'database.ts': [['../../scripts/db.mjs', './scripts/db.mjs'], ['../../scripts/setup.ts', './scripts/setup.ts']]
+    })
+    expect(sdk.imports.map(({ specifier, provider, internal }) => ({ specifier, provider, internal }))).toEqual([
+      { specifier: '@x/shade/internal/features/helper', provider: '@x/shade', internal: true },
+      { specifier: '@x/shade/blocks', provider: '@x/shade', internal: false }
+    ])
     expect(sdk.packageJson).toEqual({
       name: '@x/sdk',
       version: '0.4.0',
       license: 'FSL-1.1-ALv2',
       type: 'module',
-      exports: { './server': './shade/plugin-sdk/server.ts' },
-      bin: { 'x-plugin': './shade/plugin-sdk/bin/x.mjs' },
-      dependencies: { tsx: '^4.0.0' },
+      exports: { './server': './server.ts', './site': './site.ts', './database': './database.ts' },
+      bin: { 'x-plugin': './bin/x.mjs' },
+      dependencies: { '@x/shade': '0.4.0', 'tsx': '^4.0.0' },
       publishConfig: { access: 'restricted', registry: 'https://packages.example.org/' }
     })
   })
 
+  it('stages core with the files the SDK imports from it, given by core\'s internal export, and finds nothing wrong with the pair', () => {
+    const workspace = workspacePackages(repo)
+    const plans = stagePlans(workspace.filter(each => each.manifest.publishConfig), workspace, '0.4.0', undefined, repo)
+    const shade = plans.get('@x/shade')!
+    expect(shade.packageJson.exports).toEqual({ './blocks': './blocks.ts', './internal/*': './*.ts' })
+    expect(shade.files.map(file => file.to)).toEqual(['blocks.ts', 'features/helper.ts'])
+    const sdk = plans.get('@x/sdk')!
+    expect(packedProblems(sdk, sdk.files.map(file => file.to), plans, workspace, '0.4.0', repo)).toEqual([])
+    expect(exportTarget(shade.packageJson.exports, './internal/features/helper')).toBe('./features/helper.ts')
+    expect(exportedAs({ './site/*': './src/site/*', '.': './src/index.ts' }, 'src/site/Image.astro')).toBe('./site/Image.astro')
+    expect(exportedAs({ './site/*': './src/site/*', '.': './src/index.ts' }, 'src/index.ts')).toBe('.')
+    expect(exportedAs({ './site/*': './src/site/*' }, 'src/other.ts')).toBeNull()
+  })
+
+  it('refuses an SDK tarball that holds core\'s files, or doesn\'t depend on core at SHADE\'s exact version, or imports what core doesn\'t give', () => {
+    const workspace = workspacePackages(repo)
+    const plans = stagePlans(workspace.filter(each => each.manifest.publishConfig), workspace, '0.4.0', undefined, repo)
+    const sdk = plans.get('@x/sdk')!
+    // A mirror of core's files, as the SDK was staged before.
+    const mirrored = { ...sdk, files: [...sdk.files, { from: join(repo, 'shade/features/helper.ts'), to: 'shade/features/helper.ts' }, { from: join(repo, 'shade/blocks.ts'), to: 'shade/blocks.ts' }] }
+    expect(packedProblems(mirrored, mirrored.files.map(file => file.to), plans, workspace, '0.4.0', repo)).toEqual(['@x/sdk holds 2 files of @x/shade (shade/features/helper.ts, shade/blocks.ts): import them through @x/shade'])
+    // Without the dependency, or with a range.
+    const { '@x/shade': _core, ...others } = sdk.packageJson.dependencies as Record<string, string>
+    for (const dependencies of [others, { ...others, '@x/shade': '^0.4.0' }]) {
+      const loose = { ...sdk, packageJson: { ...sdk.packageJson, dependencies } }
+      const problems = packedProblems(loose, sdk.files.map(file => file.to), plans, workspace, '0.4.0', repo)
+      expect(problems).toHaveLength(2)
+      expect(problems[0]).toMatch(/^@x\/sdk imports @x\/shade\/internal\/features\/helper but depends on @x\/shade (not at all|\^0\.4\.0), not on SHADE's version 0\.4\.0 exactly$/)
+    }
+    // A core staged without the files the SDK imports.
+    const bare = new Map(plans)
+    bare.set('@x/shade', stagePlan(workspace.find(each => each.manifest.name === '@x/shade')!, workspace, '0.4.0', undefined, repo))
+    expect(packedProblems(sdk, sdk.files.map(file => file.to), bare, workspace, '0.4.0', repo)).toEqual(['@x/sdk imports @x/shade/internal/features/helper, which @x/shade as published doesn\'t give'])
+  })
+
+  it('stages SHADE\'s own SDK without core\'s files, depending on @shadecms/shade at SHADE\'s version exactly', () => {
+    const shadeRepo = fileURLToPath(new URL('..', import.meta.url))
+    const workspace = workspacePackages(shadeRepo)
+    const version = shadeVersion(shadeRepo)
+    // The SDK and the packages it imports through: reading their files with TypeScript takes seconds.
+    const releasing = workspace.filter(each => ['@shadecms/shade', '@shadecms/plugin-sdk', '@shadecms/astro'].includes(each.manifest.name as string))
+    const plans = stagePlans(releasing, workspace, version, undefined, shadeRepo)
+    const sdk = plans.get('@shadecms/plugin-sdk')!
+    expect(sdk.problems).toEqual([])
+    expect(sdk.packageJson.dependencies).toMatchObject({ '@shadecms/shade': version })
+    const core = join(shadeRepo, 'shade')
+    const inSdk = join(shadeRepo, 'shade', 'plugin-sdk')
+    expect(sdk.files.filter(file => file.from.startsWith(core) && !file.from.startsWith(inSdk)).map(file => file.to)).toEqual([])
+    expect(sdk.files.filter(file => file.to.startsWith('shade/') || file.to.startsWith('packages/'))).toEqual([])
+    expect(sdk.imports.filter(entry => entry.provider === '@shadecms/shade').length).toBeGreaterThan(20)
+    expect(packedProblems(sdk, sdk.files.map(file => file.to), plans, workspace, version, shadeRepo)).toEqual([])
+  }, 60_000)
+
   it('stages a package within its folder as it is, a workspace dependency at its version, and refuses what it does not declare', () => {
     const workspace = workspacePackages(repo)
     const shade = stagePlan(workspace.find(each => each.manifest.name === '@x/shade')!, workspace, '0.4.0', undefined, repo)
-    expect(shade.mirror).toBe(false)
+    expect(shade.copied).toEqual([])
     expect(shade.files.map(file => file.to)).toEqual(['blocks.ts', 'features/helper.ts'])
     expect(shade.packageJson.dependencies).toEqual({ zod: '^4.0.0' })
 

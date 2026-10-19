@@ -73,7 +73,8 @@ export interface CheckInput {
   languages?: { default: string, others?: readonly string[] | undefined } | undefined
   /**
    * The page's own colours, what text and background are where no style sets them: a hex colour (`#111111`) or a
-   * colour value of the styles (`{ kind: 'var', name: 'ink' }`) that resolves in every mode, else an `input` error.
+   * colour value of the styles (`{ kind: 'var', name: 'ink' }`); anything else is an `input` error, and one that doesn't
+   * resolve in every mode a `contrast-unresolved` warning (decision 0072).
    * Default: the variables `color-text` and `color-background` when the styles have them (the theme's), else black
    * on white.
    */

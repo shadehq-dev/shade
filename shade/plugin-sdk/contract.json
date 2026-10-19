@@ -379,7 +379,7 @@
       "notes": [
         "The first contract: every name SHADE 0.1.0 offers plugins, from the SDK's entry points, the manifest and the admin host. Not published yet: publishing waits for RG Digital's package registry (decision 0046).",
         "Before 1.0 a minor version may still break plugins (decision 0057); deprecated names keep working for at least one minor version all the same.",
-        "The manifest's `requires` names each plugin with the versions it works with, `{ website: '^1.0.0' }`, instead of a list of names; `shares.collections` lists the collections plugins that require it may be granted (decision 0057)."
+        "The manifest's `requires` names each plugin with the versions it works with, a range within one major version of it (`1.2.0`, `^1.2.0` or `~1.2.0`: `{ website: '^1.0.0' }`), instead of a list of names; `shares.collections` lists the collections plugins that require it may be granted (decision 0057)."
       ]
     }
   }

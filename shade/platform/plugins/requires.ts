@@ -1,8 +1,9 @@
-import { isVersionRange, satisfiesVersion } from './compat'
+import { isRangeWithinMajor, satisfiesVersion } from './compat'
 
 /*
  * Plugins that build on other plugins (decision 0057): a manifest's `requires` names them with the versions it works
- * with (`{ website: '^1.0.0' }`). The loader refuses a plugin whose required plugins are missing or of another
+ * with (`{ website: '^1.0.0' }`), each a range within one major version of it (`isRangeWithinMajor`: `1.2.0`,
+ * `^1.2.0`, `~1.2.0`; never `*`, an open end or a range across major versions). The loader refuses a plugin whose required plugins are missing or of another
  * version, and plugins that require each other in a cycle; it loads the required ones first. Browser-safe, no imports
  * of the loader: the switch and the package checks use it too.
  */
@@ -80,6 +81,16 @@ export function sharedUseProblems(plugins: readonly RequiringPlugin[]): { plugin
   }))
 }
 
+/**
+ * What is wrong with one range `plugin` requires `name` with, or null: it must be a range within one major version of
+ * `name` (decision 0057), so a patch or minor release of `name` needs no new release of `plugin`, and a major one is
+ * never taken unseen. For the manifest (validatePlugin) and a package's `requires` (installing).
+ */
+export function requiresRangeProblem(plugin: string, name: string, range: unknown): string | null {
+  if (typeof range === 'string' && isRangeWithinMajor(range)) return null
+  return `Plugin "${plugin}" requires "${name}" ${JSON.stringify(typeof range === 'string' ? range : String(range))}: a plugin requires another with a range within one major version of it, an exact version (1.2.0), ^1.2.0 or ~1.2.0 (decision 0057), so a patch or minor release of "${name}" needs no new release of "${plugin}"; not *, x, an open end such as >=1.0.0, or a range across major versions`
+}
+
 /** What is wrong with a manifest's `requires` on its own (validatePlugin): its shape, the names and the ranges. */
 export function requiresShapeProblems(plugin: RequiringPlugin): string[] {
   const requires = plugin.requires
@@ -92,7 +103,8 @@ export function requiresShapeProblems(plugin: RequiringPlugin): string[] {
   for (const [name, range] of Object.entries(requires as Record<string, unknown>)) {
     if (name === plugin.name) problems.push('a plugin cannot require itself')
     else if (!/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(name)) problems.push(`requires "${name}": not a plugin name (kebab-case)`)
-    if (typeof range !== 'string' || !isVersionRange(range)) problems.push(`requires "${name}": "${String(range)}" must be a version range such as ^1.0.0`)
+    const rangeProblem = requiresRangeProblem(plugin.name, name, range)
+    if (rangeProblem) problems.push(rangeProblem)
   }
   return problems
 }

@@ -135,8 +135,10 @@ export interface ShadePlugin<N extends string = string> {
   shade?: string
 
   /**
-   * Other plugins it builds on (decision 0057), by name, each with the versions it works with, as `shade` is written:
-   * `{ website: '^1.0.0' }`. The loader refuses it while one of them is missing or of another version, loads them
+   * Other plugins it builds on (decision 0057), by name, each with the versions it works with, within one major version
+   * of it: an exact version (`1.2.0`), a caret (`^1.2.0`; for 0.x within the minor, as npm has it) or a tilde range
+   * (`~1.2.0`), such as `{ website: '^1.0.0' }`; never `*`, an open end (`>=1.0.0`) or a range across major versions,
+   * so a patch or minor release of `website` needs no new release of this plugin. The loader refuses it while one of them is missing or of another version, loads them
    * first, and refuses plugins that require each other in a cycle. It counts as off while one of them is off: it can
    * only be switched on after them, and they cannot be switched off or uninstalled while it is on. Its `uses` may then
    * list the collections they share (`shares`).

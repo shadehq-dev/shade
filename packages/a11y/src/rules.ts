@@ -1,11 +1,15 @@
 /*
- * Every rule the checker has, with its severity, in one place (decision 0065). **Errors block publishing; warnings are
- * shown and don't.** The line between them:
- * - an **error** is a failure of WCAG 2.1 AA (decision 0019) the checker can see in the tree and the styles, a rule the
- *   editor plan names (heading order, one `h1`, labelled navigations, a focus style wherever a hover style exists),
- *   or a page the checker can't read (it fails closed: what it can't check is never let through);
- * - a **warning** is a heuristic (an alt text that looks like a file name), something the checker can't see into (an
- *   embed, text over a background image), or a best practice WCAG doesn't require (a fieldset's legend).
+ * Every rule the checker has, with its severity, in one place (decisions 0065 and 0072). **Errors block publishing;
+ * warnings are shown and don't.** The line between them (0072):
+ * - an **error** is a failure of WCAG 2.1 AA (decision 0019) the checker can see in the tree and the styles (an image
+ *   without alt text, text that fails contrast, a link, button or field without a name, focusable content hidden from
+ *   screen readers, a focus outline taken away with nothing else showing focus), or a page the checker can't read at
+ *   all (it fails closed: a tree, component or styles it can't read is never let through);
+ * - a **warning** is anything WCAG doesn't require, however questionable: a choice the client may make (more than one
+ *   `h1`, a skipped heading level, unlabelled navigations, a hover style without a focus style of its own while the
+ *   browser's focus ring stays), HTML's content rules (nesting, the order of first children), a colour the checker
+ *   can't resolve, a heuristic (an alt text that looks like a file name), or content it can't see into (an embed, text
+ *   over a background image).
  * Changing a rule's severity is changing its line here; the tests read this table.
  */
 
@@ -34,8 +38,8 @@ export const RULES = {
   'truncated': error('Not every issue is listed'),
 
   // Headings.
-  'heading-order': error('Heading levels go down one at a time (no h2 followed by an h4)', '1.3.1'),
-  'heading-one': error('A page has one h1, counting its components and repeated content', '1.3.1'),
+  'heading-order': warning('Heading levels go down one at a time (no h2 followed by an h4)'),
+  'heading-one': warning('A page has one h1, counting its components and repeated content'),
   'heading-missing': warning('A page has an h1', '2.4.6'),
   'heading-empty': error('Headings have text', '1.3.1', '2.4.6'),
 
@@ -57,26 +61,26 @@ export const RULES = {
   'control-keyboard': error('What answers a click is a button, or a link with an href, so a keyboard reaches it', '2.1.1', '4.1.2'),
 
   // Structure.
-  'summary-first': error('A details element\'s summary is its first child', '1.3.1'),
-  'legend-first': error('A fieldset\'s legend is its first child', '1.3.1'),
-  'caption-first': error('A table\'s caption is its first child', '1.3.1'),
+  'summary-first': warning('A details element\'s summary is its first child', '1.3.1'),
+  'legend-first': warning('A fieldset\'s legend is its first child', '1.3.1'),
+  'caption-first': warning('A table\'s caption is its first child', '1.3.1'),
   'details-summary': warning('A details element has a summary', '4.1.2'),
   'fieldset-legend': warning('A fieldset has a legend that names the group', '1.3.1'),
-  'nesting': error('Elements nest as HTML allows on the rendered page, components counted (no interactive element inside another, no heading in a heading)', '1.3.1', '4.1.2'),
+  'nesting': warning('Elements nest as HTML allows on the rendered page, components counted (no interactive element inside another, no heading in a heading)', '1.3.1', '4.1.2'),
   'duplicate-id': error('Ids are unique on the rendered page', '1.3.1', '4.1.2'),
   'id-reference': error('Labels and descriptions refer to ids that are on the page', '1.3.1', '4.1.2'),
 
   // Landmarks.
-  'main-one': error('A page has at most one main landmark', '1.3.1'),
+  'main-one': warning('A page has at most one main landmark'),
   'main-missing': warning('A page has a main landmark', '1.3.1', '2.4.1'),
-  'nav-label': error('When a page has more than one navigation, each has a label', '1.3.1', '2.4.1'),
+  'nav-label': warning('When a page has more than one navigation, each has a label'),
   'nav-label-unique': warning('Navigations have different labels', '2.4.1'),
 
   // Styles.
   'contrast': error('Text contrasts with its background in every mode: 4.5:1, or 3:1 for large text', '1.4.3'),
   'contrast-unknown': warning('Text over a background image is checked by hand (its colour below the image is checked)', '1.4.3'),
-  'contrast-unresolved': error('Text colours and backgrounds can be computed in every mode', '1.4.3'),
-  'focus-style': error('An interactive element with a hover style has a visible focus style', '2.4.7'),
+  'contrast-unresolved': warning('Text colours and backgrounds can be computed in every mode (check the contrast by hand where they can\'t)', '1.4.3'),
+  'focus-style': warning('An interactive element with a hover style has a focus style of its own (the browser\'s focus ring already shows focus)'),
   'focus-removed': error('An interactive element keeps a visible focus indicator', '2.4.7'),
 
   // Language.

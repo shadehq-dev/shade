@@ -760,12 +760,18 @@ describe('plugins that build on other plugins, and the collections they share (d
     ...(shared.length ? { shares: { collections: shared } } : {})
   })
 
-  it('refuses requires that is a list, names no plugin, has a range it cannot read or names itself', () => {
+  it('refuses requires that is a list, names no plugin, has a range not within one major version or names itself', () => {
     expect(() => validatePlugin(testPlugin('needy', { requires: ['shelf'] as never }))).toThrow(/requires names each plugin with the versions it works with, \{ '<plugin>': '<range>' \} such as \{ 'shelf': '\^1\.0\.0' \}/)
     expect(() => validatePlugin(testPlugin('needy', { requires: { Shelf: '^1.0.0' } }))).toThrow('requires "Shelf": not a plugin name')
-    expect(() => validatePlugin(testPlugin('needy', { requires: { shelf: 'latest' } }))).toThrow('requires "shelf": "latest" must be a version range')
+    expect(() => validatePlugin(testPlugin('needy', { requires: { shelf: 'latest' } }))).toThrow('Plugin "needy" requires "shelf" "latest": a plugin requires another with a range within one major version of it')
     expect(() => validatePlugin(testPlugin('needy', { requires: { needy: '^1.0.0' } }))).toThrow('a plugin cannot require itself')
-    expect(() => validatePlugin(testPlugin('needy', { requires: { 'shelf': '^1.0.0', 'shelf-extra': '>=1.0.0 <3.0.0' } }))).not.toThrow()
+    // Within one major version (decision 0057): an exact version, a caret range (for 0.x within the minor) or a tilde range.
+    expect(() => validatePlugin(testPlugin('needy', { requires: { 'shelf': '^1.0.0', 'shelf-extra': '~1.2.0', 'shelf-plus': '1.2.0', 'shelf-zero': '^0.2.0' } }))).not.toThrow()
+    // Not *, x, an open end or a range across major versions, each refused naming the plugins and the rule.
+    for (const range of ['*', 'x', '1.x', '>=1.0.0', '>1.0.0', '>=1.0.0 <3.0.0', '1.x || 2.x', '^1.0.0 || ^2.0.0']) {
+      expect(() => validatePlugin(testPlugin('needy', { requires: { shelf: range } })), range)
+        .toThrow(`Plugin "needy" requires "shelf" "${range}": a plugin requires another with a range within one major version of it, an exact version (1.2.0), ^1.2.0 or ~1.2.0 (decision 0057)`)
+    }
   })
 
   it('refuses to share what is not its own collection, or anything but collections (visitor groups wait for decision 0070)', () => {
@@ -780,7 +786,7 @@ describe('plugins that build on other plugins, and the collections they share (d
       .rejects.toThrow('Plugin "needy" requires "shelf" ^1.0.0, which is not installed')
     await expect(loadPlugins([provider('shelf', ['shelf-items'], [], '2.0.0'), testPlugin('needy', { requires: { shelf: '^1.0.0' } })], { db: unusedDb, migrate: false, pluginsDir }))
       .rejects.toThrow('Plugin "needy" requires "shelf" ^1.0.0, but "shelf" is 2.0.0')
-    await expect(loadPlugins([testPlugin('hen', { requires: { egg: '*' } }), testPlugin('egg', { requires: { hen: '*' } })], { db: unusedDb, migrate: false, pluginsDir }))
+    await expect(loadPlugins([testPlugin('hen', { requires: { egg: '^1.0.0' } }), testPlugin('egg', { requires: { hen: '^1.0.0' } })], { db: unusedDb, migrate: false, pluginsDir }))
       .rejects.toThrow('Plugins "hen" → "egg" → "hen" require each other in a cycle')
   })
 
@@ -881,7 +887,7 @@ describe('plugins that build on other plugins, and the collections they share (d
   })
 
   it('leaves requires and shares to plugins with full access: an uploaded plugin may not declare them', () => {
-    expect(() => setUploadedPlugins([testPlugin('boxed', { permissions: undefined, requires: { base: '*' }, server: { routes: [] } })])).toThrow('may only have settings, routes, hooks, email and blocks')
+    expect(() => setUploadedPlugins([testPlugin('boxed', { permissions: undefined, requires: { base: '^1.0.0' }, server: { routes: [] } })])).toThrow('may only have settings, routes, hooks, email and blocks')
     expect(() => setUploadedPlugins([testPlugin('boxed', { permissions: undefined, shares: { collections: [] }, server: { routes: [] } })])).toThrow('may only have settings, routes, hooks, email and blocks')
   })
 })

@@ -17,7 +17,8 @@ import { languagesOf } from './text'
  * and it publishes only when `errors` is empty.
  *
  * It fails closed. Whatever it can't read (a tree that isn't a tree, styles that don't validate, a component that
- * isn't in the library or contains itself, a page past the limits) is an error, so it blocks publishing instead of
+ * isn't in the library or contains itself, a page past the limits) is an error (a colour it can't resolve is only a
+ * warning, decision 0072: the page can be read, the contrast is checked by hand), so it blocks publishing instead of
  * passing unchecked. It reads plain copies of what it is given (a migrated, parsed tree; `validateStyles`' copy), so
  * a getter or a Proxy can't show it one page and the renderer another. An exception inside a rule becomes an
  * `internal` error rather than an empty report; the caller reports it to the error log (decision 0054).
@@ -46,16 +47,18 @@ function readPartTree(tree: unknown): { tree: NodeTree } | { problem: string } {
 
 /**
  * One of the page's own colours as the caller gives it: a hex colour, or a colour value of the styles (`{ kind:
- * 'color', hex }`, `{ kind: 'var', name }`) that comes to a colour in every mode. Anything else is null: a colour the
- * checker can't resolve would make every contrast unknown, so it is an input error rather than a reason to pass.
+ * 'color', hex }`, `{ kind: 'var', name }`), with whether it comes to a colour in every mode. Anything else is null, an
+ * input error: the caller gave something that isn't a colour. One that is a colour the checker can't resolve (a hex
+ * it can't read, a variable missing in a mode or of another type) is a `contrast-unresolved` warning (decision 0072):
+ * the contrast of the text on it is checked by hand.
  */
-function readColor(value: unknown, styles: Pick<StyleSheet, 'variables'>): ColorInput | null {
+function readColor(value: unknown, styles: Pick<StyleSheet, 'variables'>): { input: ColorInput, resolves: boolean } | null {
   let input: ColorInput
   if (typeof value === 'string') input = value
   else if (isRecord(value) && value.kind === 'color' && typeof value.hex === 'string') input = { kind: 'color', hex: value.hex }
   else if (isRecord(value) && value.kind === 'var' && typeof value.name === 'string') input = { kind: 'var', name: value.name }
   else return null
-  return sheetModes(styles).every(mode => resolveColor(styles, input, mode) !== null) ? input : null
+  return { input, resolves: sheetModes(styles).every(mode => resolveColor(styles, input, mode) !== null) }
 }
 
 /** Plain JSON, copied, or null when it isn't (a function, a getter that throws, a BigInt). */
@@ -135,10 +138,12 @@ function run(input: CheckInput, reporter: Reporter): void {
         if (raw[name] === undefined) continue
         const color = readColor(raw[name], styles ?? { variables: [] })
         if (color === null) {
-          reporter.add('input', null, `The page's ${name} colour is not a hex colour or a colour variable of the styles that resolves in every mode, so contrast can't be computed`)
+          reporter.add('input', null, `The page's ${name} colour is not a hex colour or a colour variable of the styles`)
           readable = false
         } else {
-          colors[name] = color
+          // One that doesn't resolve stays the page's colour: the contrast of the text on it is unresolved (a warning).
+          if (!color.resolves) reporter.add('contrast-unresolved', null, `The page's ${name} colour doesn't come to a colour in every mode (a hex colour the checker can't read, or a variable missing in a mode or not a colour), so the contrast of the text on it can't be computed: check it by hand, or give a colour the styles resolve`)
+          colors[name] = color.input
         }
       }
     }

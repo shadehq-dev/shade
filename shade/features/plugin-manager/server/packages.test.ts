@@ -310,6 +310,10 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin packages with full access (decision 
     // A collection the other plugin does not share, or a version it does not work with: refused, naming both.
     await expect(inspectPluginPackage(ctx(), reader('0.1.0', ['collections.shelf-notes.read']))).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'abilities.uses', message: 'reader uses collections.shelf-notes.read, a collection of shelf that shelf does not share' }] })
     await expect(inspectPluginPackage(ctx(), reader('0.1.0', [], '^3.0.0'))).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'requires', message: 'reader requires shelf ^3.0.0, and shelf 1.2.0 is installed' }] })
+    // A range that isn't within one major version of shelf: refused, even though shelf 1.2.0 lies in it.
+    for (const range of ['*', '>=1.0.0', '>=1.0.0 <3.0.0', '^1.0.0 || ^2.0.0']) {
+      await expect(inspectPluginPackage(ctx(), reader('0.1.0', [], range)), range).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'requires', message: expect.stringContaining(`Plugin "reader" requires "shelf" "${range}": a plugin requires another with a range within one major version of it`) }] })
+    }
 
     await installPluginPackage(ctx(), reader('0.1.0', ['collections.shelf-items.read']), { uses: ['collections.shelf-items.read'] })
     // An update that starts using more of a shared collection asks again, like any new grant.

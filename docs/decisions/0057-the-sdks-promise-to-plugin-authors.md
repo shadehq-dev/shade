@@ -76,12 +76,24 @@ promise in words only:
      `nuxt`, `sveltekit`, `render`, `tree`, `expressions`, `styles`) have SHADE's version, 0.1.0, and
      `publishConfig: { access: 'restricted' }`. They stay `private` in the workspace, so a stray `pnpm publish`
      refuses them; only the release script publishes, with the registry it is given;
-   - `pnpm release:packages` (`scripts/release-packages.mjs`) stages each package with exactly the files its entry
-     points reach (following their imports, and files they read beside themselves), its dependencies at the versions
-     their own `package.json` gives (`workspace:` → that package's version), packs it with pnpm and checks the tarball:
-     SHADE's version, no `workspace:` left, every relative import inside the package, every other import declared. A
-     package whose files reach outside its folder (the SDK, which is made of core's files) is staged as a mirror of the
-     repository folders it uses, with its `exports` and `bin` pointing into it. The registry comes from configuration
+   - `pnpm release:packages` (`scripts/release-packages.mjs`) stages each package as its folder with exactly the files
+     its entry points reach (following their imports, and files they read beside themselves), its dependencies at the
+     versions their own `package.json` gives (`workspace:` → that package's version), packs it with pnpm and checks the
+     tarball: SHADE's version, no `workspace:` left, every relative import inside the package, every other import
+     declared.
+   - **The SDK depends on `@shadecms/shade` and imports core through it** (Dimitri, 19 October 2026: "have the sdk
+     depend on the package"), instead of carrying a copy of the core files it reaches (about 360 before). Staging
+     rewrites each relative import of a file of another published package into an import of that package: by its
+     `exports` where they give the file (`../exports/plugins` → `@shadecms/shade/plugins`, `../platform/db/testing` →
+     `@shadecms/shade/db/testing`), else by `@shadecms/shade/internal/<path>` (`INTERNAL_EXPORT`, `./internal/*` →
+     `./*.ts`), which `@shadecms/shade` has only as published, staged with the files the SDK imports so. That package
+     is a dependency at SHADE's exact version (`0.1.0`, never a range: core and the SDK are one release). The same
+     holds for the two Astro components of `/site`, imported through `@shadecms/astro` (`@shadecms/astro/site/…`,
+     `/components/…`). The repository scripts the test database uses (`scripts/test-database.mjs`, its setup) belong to
+     no package and are copied in, at `scripts/`. The tarball (about 20 files) is checked to hold no file of another
+     published package, to depend on each package it imports through at SHADE's exact version, and to import only
+     files those packages give as published (`packedProblems`). `internal/` is not a name a plugin may rely on: the
+     SDK's entry points are the contract (point 1). The registry comes from configuration
      (`--registry`, else `SHADE_REGISTRY_URL`; https only), the token from the release runner's npm configuration,
      never from the repository. It is a dry run, packing and checking everything and publishing nothing, unless it
      is given `--publish` (`releaseOptions`): a registry in the environment is never enough;
@@ -95,8 +107,19 @@ promise in words only:
      workspace's own SDK there (an `overrides` entry, `'@shadecms/plugin-sdk': 'workspace:*'`): that is the
      workspace's to set, with this step's merge.
 6. **A plugin can depend on another plugin.** The manifest's `requires` names each plugin with the versions it works
-   with, written as `shade` is: `requires: { website: '^1.0.0' }` (a list, the old form, is refused with a message
-   saying so). In the loader (`platform/plugins/requires.ts`, `loader.ts`):
+   with: `requires: { website: '^1.0.0' }` (a list, the old form, is refused with a message saying so).
+   - **A range within one major version** (Dimitri, 19 October 2026: "with in major, ensures that no rerelease is
+     needed for patch fixes"): an exact version (`1.2.0`), a caret range (`^1.2.0`, from 1.2.0 below 2.0.0; for 0.x
+     npm's meaning, `^0.2.3` below 0.3.0) or a tilde range (`~1.2.0`, below 1.3.0) (`isRangeWithinMajor`,
+     `platform/plugins/compat.ts`). So a patch or minor release of the required plugin needs no new release of the
+     plugins that build on it, and a major version, which may break them, is never taken without one. `*`, `x`, an
+     open end (`>=1.0.0`, `>1.0.0`) and ranges across major versions (`>=1.0.0 <3.0.0`, `1.x || 2.x`) are refused,
+     naming both plugins and the rule (`requiresRangeProblem`): by `validatePlugin` (so at load and by
+     `shade-plugin build`) and when a package is installed (its signed `requires`). The `shade` range is unchanged:
+     it keeps the npm forms `isVersionRange` reads (alternatives and comparisons included), and `satisfiesVersion`
+     reads both; SHADE's own promise per major version is point 3's.
+
+   In the loader (`platform/plugins/requires.ts`, `loader.ts`):
    - a plugin whose required plugin is missing, or of a version outside its range, is refused with an error naming
      both (`Plugin "reader" requires "shelf" ^1.0.0, but "shelf" is 2.0.0`); plugins that require each other in a cycle
      are refused (`Plugins "hen" → "egg" → "hen" require each other in a cycle`);
@@ -118,8 +141,8 @@ promise in words only:
    - **uninstalling** a plugin names the plugins that build on it while they are off (`builtOnBy`): what they use of
      its data goes with it;
    - **installing** (decision 0044) checks the package's signed `requires` (written by `shade-plugin build`) against
-     what is installed: a required plugin that is not installed, or of another version, is refused naming both
-     (VALIDATION), and so is an update that a plugin installed builds on with a range the update is outside of, or
+     what is installed: a range not within one major version, a required plugin that is not installed, or of another
+     version, is refused naming both (VALIDATION), and so is an update that a plugin installed builds on with a range the update is outside of, or
      that no longer shares a collection such a plugin uses.
    Uploaded plugins (0034, 0040) may not have `requires` or `shares` (platform plan, rule 3).
 7. **Shared collections of a required plugin** (Dimitri's ruling in 0055):
@@ -167,13 +190,15 @@ promise in words only:
 ## Consequences
 - `sdk.test.ts` reads every entry point with TypeScript (about five seconds). Adding a name to the SDK means adding it
   to `contract.json` with `since` and running `pnpm sdk:changelog`; the test says which.
-- The SDK's tarball is a mirror of the core files it reaches (about 360 files) and depends on core's own dependencies
-  (Better Auth, the AWS SDK, sharp, …): the test harness drives core's services, so it needs them. Its two Astro
-  components (`/site`) import `@shadecms/shade`, which it therefore depends on too: a project with both has core's
-  files twice. Splitting the SDK from core's files is for when it stops being made of them (0046 *Revisit when*).
+- The SDK's tarball holds its own files (and the test database's scripts), and depends on `@shadecms/shade` and
+  `@shadecms/astro` at SHADE's exact version: core's files and their dependencies (Better Auth, the AWS SDK, sharp, …)
+  come once, with `@shadecms/shade`, which the test harness drives. A plugin installs `@shadecms/astro` with the SDK
+  even without a site part. `@shadecms/shade` as published gains `./internal/*` for the SDK.
 - The dry run found `@shadecms/nuxt` importing `@nuxt/kit`, which it only had as a devDependency: it is now also a
   peer (`>=4 <5`), like `nuxt`; the lockfile is unchanged.
 - `requires` as a list no longer loads. None of the official plugins used it.
+- A `requires` range across major versions (`*`, `>=1.0.0`, `1.x || 2.x`) no longer loads, builds or installs: a plugin
+  that works with two major versions of another is released once for each. None of the official plugins uses `requires`.
 - A package that requires a missing plugin no longer stops the API from starting; it is left out, like a package whose
   signature no longer checks out. The Plugins screen's reasons gain `requires`.
 - New fixtures for the browser tests: `shelf`, `reader` and `needs-probe` (`e2e/fixtures/make-requires-packages.ts`),
@@ -192,13 +217,14 @@ promise in words only:
 | One package with an unmet requirement, or a grant on a collection no longer shared, keeping the whole instance from starting | At start it is left out with the plugins that build on it; the rest start; the Plugins screen says why | `loader.test.ts`: "leaves out, for the API's start, a plugin whose requirements are not met, and the plugins that build on it", "leaves out, for the API's start, a plugin granted a collection its required plugin no longer shares …"; e2e `plugins-packages.spec.ts` (needs-probe) |
 | A plugin named like a property every object has (`constructor`) counted as required by every plugin, or crashing an install | `requires` is read by its own entries only | `loader.test.ts`: "reads requires by its own entries only: a plugin named constructor …"; `packages.test.ts`: "installs a plugin that builds on another …" (constructor) |
 | Plugins requiring each other, to make the load order or the switch loop | A cycle is refused at load; the switch's walk stops at a plugin it has seen | `loader.test.ts`: "refuses … plugins that require each other" |
-| A malformed `requires` or `shares` slipping through, or sharing what isn't its own (core's posts) | `validatePlugin` checks the shape, names and ranges; the collections slot refuses a shared collection that is not the plugin's own; any key of `shares` but `collections` is refused | `loader.test.ts`: "refuses requires that is a list, names no plugin, has a range it cannot read or names itself", "refuses to share what is not its own collection, or anything but collections …" |
+| A malformed `requires` or `shares` slipping through, or sharing what isn't its own (core's posts) | `validatePlugin` checks the shape, names and ranges; the collections slot refuses a shared collection that is not the plugin's own; any key of `shares` but `collections` is refused | `loader.test.ts`: "refuses requires that is a list, names no plugin, has a range not within one major version or names itself", "refuses to share what is not its own collection, or anything but collections …" |
+| A plugin taking any future version of the plugin it builds on (`*`, `>=1.0.0`, `>=1.0.0 <3.0.0`), so a major version that changes or stops sharing what it uses runs under it unreviewed | `requires` ranges stay within one major version: an exact version, `^` or `~`; anything else is refused by `validatePlugin` (load, `shade-plugin build`) and at install, naming both plugins and the rule | `compat.test.ts`: "isRangeWithinMajor …" (each accepted and refused form); `loader.test.ts`: "refuses requires that is a list, names no plugin, has a range not within one major version or names itself"; `packages.test.ts`: "installs a plugin that builds on another …" (`*`, `>=1.0.0`, `>=1.0.0 <3.0.0`, `^1.0.0 \|\| ^2.0.0`) |
 | A sandboxed (uploaded) plugin using `requires` or `shares` to reach a trusted plugin's data | Neither is a part an uploaded plugin may have | `loader.test.ts`: "leaves requires and shares to plugins with full access …" |
 | A requirement edited into a package after signing, or left out of the signed list | `requires` is in the package and covered by its signature; at start the manifest's must equal the signed one | `package.test.ts`: "writes the plugins it builds on into the package, covered by its signature"; `plugin-packages.test.ts` (API): "refuses a package whose manifest requires other plugins than its signed list says" |
 | A SHADE update silently breaking installed plugins by dropping or renaming an SDK name, type, manifest part, admin host name or a whole entry point | Every name is in the contract; the test refuses a name gone without a deprecation, or removed before a minor version passed (from 1.0: outside a major) or before its deprecation was released; the entry points are `package.json`'s exports | `contract.test.ts`: "refuses a name it doesn't list, one listed of another kind, and one removed or renamed without a deprecation", "keeps a deprecated name for at least one minor version …", "from SHADE 1.0, removes a name only in a major version", "counts an entry point that is gone as every name of it gone", "refuses a deprecation dated before the name was added, and a removal whose deprecation never shipped"; `sdk.test.ts`: "is kept: …", "offers exactly the entry points the contract lists …", "exports at runtime exactly the values the contract lists …" |
 | A plugin author not noticing a deprecation until the name is gone | Warnings naming the plugin when the API loads it and when it is built | `plugin-packages.test.ts` (API): "warns about each, naming the plugin …"; `package.test.ts`: "warns, naming the plugin, about each deprecated name it uses …"; `contract.test.ts`: "says which are deprecated, with a warning …" |
 | A changelog that says something other than what changed | It is written from the contract and checked against it | `sdk.test.ts`: "has a changelog that says what the contract says"; `contract.test.ts`: "lists per version, newest first, …" |
-| Publishing what the packages don't use (tests, `.env`, fixtures, other code of the repository) or something broken | Each package is staged with only the files its entry points reach; the tarball is checked: SHADE's version, no `workspace:`, every import resolves inside it or is declared | `release-packages.test.ts`: "takes exactly the files its entry points reach …", "stages a package that reaches outside its folder as a mirror …", "refuses a version other than SHADE's, a dependency that is not published, and a staged import that leaves the package"; `pnpm release:packages --dry-run` |
+| Publishing what the packages don't use (tests, `.env`, fixtures, other code of the repository) or something broken | Each package is staged with only the files its entry points reach; the tarball is checked: SHADE's version, no `workspace:`, every import resolves inside it or is declared | `release-packages.test.ts`: "takes exactly the files its entry points reach …", "stages the SDK as its folder: core through core's package at SHADE's exact version, no core file in it", "refuses an SDK tarball that holds core's files, or doesn't depend on core at SHADE's exact version, or imports what core doesn't give", "stages SHADE's own SDK without core's files …", "refuses a version other than SHADE's, a dependency that is not published, and a staged import that leaves the package"; `pnpm release:packages --dry-run` |
 | Publishing to public npm by mistake, or to a registry over plain http, or a registry token in a repository | The packages stay `private`; only the script publishes, only when told to (`--publish`) and only to an https registry it is given; `init`'s `.npmrc` reads the token from the environment | `release-packages.test.ts`: "publishes only to an https registry it is given", "is a dry run unless told to publish, whatever registry the environment names"; `template.test.ts`: "depends on the published SDK of this SHADE version from the registry it is given, else on the workspace's, …" |
 | A new plugin installing someone else's `@shadecms/plugin-sdk` from the public npm registry (dependency confusion) | `init` writes a range only with the `.npmrc` that takes `@shadecms` from RG Digital's registry; without one, the workspace's SDK | `template.test.ts`: "depends on the published SDK of this SHADE version from the registry it is given, else on the workspace's, never on the public npm registry" |
 | Using the registry to get code onto an instance | An instance never installs from the registry: it runs only packages signed by a key it trusts (0044, point 4); the registry needs sign-in, and only the release runner publishes (0046) | `packages.test.ts`: "installs only what a trusted key signed, …" |
@@ -215,7 +241,8 @@ less trusted than before.
 - Verdaccio is up (0046): publish the first release, move the official plugins to the published SDK, and accept 0046's
   package registry with this record.
 - SHADE reaches 1.0: from then the major-version rule of point 3 binds every removal; the release notes say so.
-- The SDK stops being made of core's files (its own package, or core published once): stage it as its folder, without
-  the mirror, and drop its dependency on `@shadecms/shade`.
+- The SDK stops being made of core's files (its own package with its own code): drop `INTERNAL_EXPORT` and its
+  dependency on `@shadecms/shade`, or keep the dependency for the entry points only.
+- Plugins without a site part mind installing `@shadecms/astro` with the SDK: make it an optional peer dependency.
 - Decision 0070 is built: add `shares.visitorGroups` (point 8).
 - A plugin needs a type deprecation the API can see, or the Plugins screen should show deprecation warnings.
