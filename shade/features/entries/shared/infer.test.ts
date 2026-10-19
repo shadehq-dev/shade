@@ -1,5 +1,5 @@
 import { describe, expectTypeOf, it } from 'vitest'
-import type { BlockTree } from '../../../blocks/types'
+import type { NodeTree } from '@shadecms/tree'
 import type { ImageValue, LinkValue } from '../../../fields'
 import { defineCollection, type EntryData } from './index'
 import type { footerCollection, navigationCollection, pagesCollection } from './builtin'
@@ -32,7 +32,7 @@ describe('EntryData', () => {
   })
 
   it('infers the built-in collections', () => {
-    expectTypeOf<EntryData<typeof pagesCollection>['content']>().toEqualTypeOf<BlockTree>()
+    expectTypeOf<EntryData<typeof pagesCollection>['content']>().toEqualTypeOf<NodeTree>()
     expectTypeOf<EntryData<typeof pagesCollection>['seo']['image']>().toEqualTypeOf<ImageValue | null>()
     expectTypeOf<EntryData<typeof navigationCollection>['items'][number]['children'][number]['link']>().toEqualTypeOf<LinkValue>()
     expectTypeOf<EntryData<typeof footerCollection>['social'][number]['platform']>()

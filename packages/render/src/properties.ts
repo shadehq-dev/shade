@@ -56,6 +56,7 @@ export function boundProperty(property: ComponentProperty, value: unknown): { ok
       return isRecord(value) && typeof value.mediaId === 'string' && UUID.test(value.mediaId) ? { ok: true, value: { mediaId: value.mediaId } } : no('takes an image from the media library')
     case 'source':
     case 'class':
+    case 'data':
       return no('takes a literal value only')
   }
 }

@@ -1,3 +1,4 @@
+import type { NodeTree } from '@shadecms/tree'
 import type { ValidationIssue } from '../../../platform/common'
 import type { ServiceContext } from '../../../platform/context'
 
@@ -20,12 +21,17 @@ export interface EntryLinks {
 export interface DataBlockChecks {
   /** The item fields of a data source, or undefined when it doesn't exist. */
   sourceFields(source: string): readonly { name: string, kind: string }[] | undefined
-  /** Problems with the data blocks in a validated block tree, at `base`. */
+  /** Problems with the data blocks in a validated block tree (the block view), at `base`. */
   issues(tree: readonly { type: string }[], base: string): ValidationIssue[]
+  /**
+   * Problems with the Each nodes of a node tree that loop over a data source written in the tree (decision 0058:
+   * loops over core's data sources are Each nodes): a source that doesn't exist, parameters it refuses. At `base`.
+   */
+  eachIssues(tree: NodeTree, base: string): ValidationIssue[]
 }
 
 let links: EntryLinks = { linkable: () => false, paths: async () => new Map() }
-let dataBlocks: DataBlockChecks = { sourceFields: () => undefined, issues: () => [] }
+let dataBlocks: DataBlockChecks = { sourceFields: () => undefined, issues: () => [], eachIssues: () => [] }
 
 /** Publishing registers which entries can be linked and how their public paths are found. */
 export function setEntryLinks(registered: EntryLinks): void {

@@ -301,6 +301,9 @@ importers:
       '@shadecms/plugin-sdk':
         specifier: workspace:*
         version: link:plugin-sdk
+      '@shadecms/tree':
+        specifier: workspace:*
+        version: link:../packages/tree
       better-auth:
         specifier: 1.7.10
         version: 1.7.10(drizzle-kit@0.31.11)(drizzle-orm@0.45.3(better-sqlite3@12.11.1)(kysely@0.29.6)(postgres@3.4.9))(next@16.4.1(@playwright/test@1.64.1)(@types/node@22.20.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.57.2(@typescript-eslint/types@8.71.0))(vitest@5.0.5(@types/node@22.20.4)(vite@8.3.4(@types/node@22.20.4)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)))(vue@3.5.44(typescript@6.0.3))

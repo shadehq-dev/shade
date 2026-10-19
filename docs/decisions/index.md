@@ -56,14 +56,16 @@ replaced.
 - *History:* 0002's standalone API, then 0010's one Nuxt app, both replaced by 0033; a Go backend rejected (0007).
 
 **Content and editing**
-- Collections as SQL tables (0003); field kinds describe, the engine plans, the blocks field is the block system's
-  (0052).
-- Multi-language in the base (0015). Data sources, data blocks and item templates (0013); posts and item pages
-  (0021).
+- Collections as SQL tables (0003); field kinds describe, the engine plans (0052). The blocks field stores
+  `@shadecms/tree`'s node trees, its blocks as component nodes of the registry's node types, behind one gate
+  (`validateBlocksValue`) with the tree's operations and comparison; the site reads their block view until editor plan
+  C9; a migration converted every stored block tree (0058, proposed, amending 0052 and 0013).
+- Multi-language in the base (0015). Data sources, data blocks and item templates (0013, amended by 0058: loops over
+  data sources are Each nodes); posts and item pages (0021).
 - Scheduled publishing (0035), review workflows (0037), releases (0038).
 - The layout edited beside a live preview (0008); layered design, theme first (0018, amended by 0062).
-- *History:* none replaced. 0013 and 0052 change with platform plan step 6 (0058); 0003, 0008 and 0021 with step 7
-  (0059).
+- *History:* none replaced. 0013 and 0052 are amended by 0058 (platform plan step 6); 0003, 0008 and 0021 change
+  with step 7 (0059).
 
 **Website and publishing**
 - SHADE's own site is one frontend, in the `shade-site` repository, built on `@shadecms/astro`; pages, blocks,
@@ -116,7 +118,8 @@ replaced.
 **Website editor**
 - Pages become a typed node tree, `@shadecms/tree` (0060); expressions are a typed tree, never code,
   `@shadecms/expressions` (0061); styles are classes, variables and breakpoints compiled once, `@shadecms/styles`
-  (0062). No feature uses them until platform plan steps 6 and 7.
+  (0062). Core's blocks field stores the node tree (0058, platform plan step 6); website editing uses the rest from
+  step 7.
 - One rendering core, `@shadecms/render`, turns a tree with its components, data, visitor and language into plain
   elements, client island templates and head data; the Astro, Next, Nuxt and SvelteKit packages render it and own
   routing, SEO, images and SHADE's accessible widgets (0063).
@@ -157,9 +160,9 @@ and analytics (to a plugin) out of core. Platform plan step 7, decision 0059, ma
 plugin again, now that the coupling 0047 found is gone; forms, data sources and the node tree stay in core.
 
 ## All decisions
-Numbers 0058 and 0059 are reserved by the platform plan (steps 6 and 7; 0055–0057 are steps 3–5), 0066–0068 by the
-website editor plan, and 0069 was platform plan step 8; each record is written with its step. 0057 (step 5) is
-Proposed while it is built. 0070 (platform plan step 9) is written ahead, as Proposed, and so is 0071 (security
+Number 0059 is reserved by the platform plan (step 7; 0055–0058 are steps 3–6), 0066–0068 by the website editor
+plan, and 0069 was platform plan step 8; each record is written with its step. 0057 (step 5) and 0058 (step 6) are
+Proposed while they are built. 0070 (platform plan step 9) is written ahead, as Proposed, and so is 0071 (security
 testing).
 
 | # | Decision | Status |
@@ -176,7 +179,7 @@ testing).
 | [0010](0010-admin-and-api-one-app.md) | Admin and API in one app | Replaced by [0033](0033-api-app.md) |
 | [0011](0011-switchable-plugins.md) | Plugins: one catalog, switched on and off by client admins | Replaced in part by [0044](0044-installed-plugins.md) (the catalog) |
 | [0012](0012-foundation-services.md) | Foundation services in core | Accepted, amended by [0043](0043-headless-core-hosted.md), [0047](0047-site-as-a-frontend.md), [0054](0054-error-log-and-security-alerts.md) |
-| [0013](0013-data-sources-and-data-blocks.md) | Data sources, data blocks and item templates | Accepted |
+| [0013](0013-data-sources-and-data-blocks.md) | Data sources, data blocks and item templates | Accepted, amended by [0058](0058-core-keeps-the-node-tree.md) |
 | [0014](0014-personal-pages-astro.md) | Personal pages with Astro server islands and on-demand routes | Accepted, amended by [0060](0060-typed-node-tree.md) |
 | [0015](0015-multi-language.md) | Multi-language is part of the base | Accepted |
 | [0016](0016-better-auth.md) | Better Auth for editors and visitors | Accepted, amended by [0039](0039-versioned-api.md), [0053](0053-plugin-routes-for-signed-in-visitors.md), [0054](0054-error-log-and-security-alerts.md), [0069](0069-better-auth-within-bounds.md) |
@@ -215,13 +218,14 @@ testing).
 | [0049](0049-one-site-address.md) | One place for the site's address, and the API's configuration | Accepted |
 | [0050](0050-plugin-sdk-surface.md) | What the plugin SDK gives a plugin | Accepted, amended by [0053](0053-plugin-routes-for-signed-in-visitors.md), [0055](0055-plugins-act-as-themselves.md) |
 | [0051](0051-references.md) | "Who uses this?" answered by the parts that know | Accepted |
-| [0052](0052-field-kinds-and-blocks.md) | Field kinds describe, the engine plans; the blocks field is the block system's | Accepted |
+| [0052](0052-field-kinds-and-blocks.md) | Field kinds describe, the engine plans; the blocks field is the block system's | Accepted, amended by [0058](0058-core-keeps-the-node-tree.md) |
 | [0053](0053-plugin-routes-for-signed-in-visitors.md) | Plugin routes for signed-in visitors | Accepted |
 | [0054](0054-error-log-and-security-alerts.md) | An error log and security alerts in core | Accepted, amended by [0055](0055-plugins-act-as-themselves.md), [0056](0056-where-plugins-appear-in-the-admin.md) |
 | [0055](0055-plugins-act-as-themselves.md) | Plugins act as themselves, with permissions they declare | Accepted |
 | [0056](0056-where-plugins-appear-in-the-admin.md) | Where plugins appear in the admin | Accepted |
 | [0057](0057-the-sdks-promise-to-plugin-authors.md) | The SDK's promise to plugin authors | Proposed |
-| [0060](0060-typed-node-tree.md) | Pages are a typed node tree | Accepted, amended by [0061](0061-expressions-typed-tree.md), [0062](0062-styles-and-the-css-compiler.md), [0064](0064-interactions-runtime.md) |
+| [0058](0058-core-keeps-the-node-tree.md) | Core keeps the node tree; components are data | Proposed |
+| [0060](0060-typed-node-tree.md) | Pages are a typed node tree | Accepted, amended by [0061](0061-expressions-typed-tree.md), [0062](0062-styles-and-the-css-compiler.md), [0064](0064-interactions-runtime.md), [0058](0058-core-keeps-the-node-tree.md) |
 | [0061](0061-expressions-typed-tree.md) | Expressions are a typed tree, never code | Accepted, amended by [0063](0063-rendering-core.md), [0064](0064-interactions-runtime.md) |
 | [0062](0062-styles-and-the-css-compiler.md) | Styles are classes, variables and breakpoints, compiled once | Accepted, amended by [0065](0065-accessibility-checked-on-the-tree.md) |
 | [0063](0063-rendering-core.md) | One rendering core; the packages own routing, SEO, images and accessible widgets | Accepted |

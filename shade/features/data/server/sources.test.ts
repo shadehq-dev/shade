@@ -11,7 +11,8 @@ import { builtinCollections, clearCollections, registerCollections } from '../..
 import { createEntry, publishEntry, saveEntry } from '../../entries/server/collections'
 import { createLocalStorage } from '../../media/server/storage'
 import type { FieldDescriptor } from '../../../fields'
-import { clearDataSources, dataBlockIssues, dataSourceShape, filterWhere, listDataSources, registerDataSource, resolveDataSource, type Filter } from './sources'
+import type { NodeTree, TreeNode } from '@shadecms/tree'
+import { clearDataSources, dataBlockIssues, dataSourceShape, eachSourceIssues, filterWhere, listDataSources, registerDataSource, resolveDataSource, type Filter } from './sources'
 
 describe.skipIf(!TEST_DATABASE_URL)('data sources', () => {
   let test: TestDatabase
@@ -122,6 +123,26 @@ describe.skipIf(!TEST_DATABASE_URL)('data sources', () => {
     expect(dataBlockIssues(cards([{ field: 'title', label: '' }, { field: 'price', label: 'Prijs' }]), 'content')).toEqual([
       { path: 'content.0.props.show.1.field', message: 'Cards: items of "collection:pages" have no field "price"' }
     ])
+  })
+
+  it('checks the loops of a node tree over its data sources: Each nodes (decisions 0013, 0058)', () => {
+    const each = (id: string, source: string, parameters?: Record<string, unknown>): TreeNode => ({
+      id,
+      type: 'each',
+      source: { kind: 'literal', value: { source, ...(parameters ? { parameters: parameters as never } : {}) } },
+      item: 'post',
+      key: { type: 'path', root: 'post', keys: ['id'] } as never,
+      children: []
+    })
+    const tree = (...nodes: TreeNode[]): NodeTree => ({ version: 2, nodes })
+    expect(eachSourceIssues(tree(each('a', 'collection:posts', { sort: '-publishedAt', limit: 6 })), 'content')).toEqual([])
+    expect(eachSourceIssues(tree(each('b', 'collection:nope')), 'content')).toEqual([{ path: 'content.nodes.0.source.value.source', message: 'The data source "collection:nope" does not exist' }])
+    // Inside another node too, with the source's own settings checked.
+    const nested: TreeNode = { id: 'el', type: 'element', tag: 'section', children: [each('c', 'collection:posts', { limit: 500 })] }
+    expect(eachSourceIssues(tree(nested), 'content')).toEqual([{ path: 'content.nodes.0.children.0.source.value.parameters.limit', message: expect.stringMatching(/^Posts: /) }])
+    // A loop over a binding is the expression checker's, not the sources'.
+    const bound: TreeNode = { ...each('d', 'collection:posts'), source: { kind: 'binding', expression: { type: 'path', root: 'entry', keys: ['items'] } } } as TreeNode
+    expect(eachSourceIssues(tree(bound), 'content')).toEqual([])
   })
 
   it('takes plugin sources, which disappear while their plugin is off', async () => {

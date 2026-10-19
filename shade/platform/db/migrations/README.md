@@ -11,6 +11,7 @@ Applied in order by `pnpm db:migrate` (or at start with `MIGRATE_ON_START=true`)
 | `0003_errors_plugin_refusals` | Adds `plugin_refusals`, the permission refusals of a plugin acting as itself per plugin and hour | A plugin that keeps being refused raises an alert naming it (decision 0055, platform plan step 3) |
 | `0004_forms_plugin_connections` | Adds `form_plugin_connections` (the plugins connected to a form) and `form_submission_deliveries` (what each was sent of a submission) | Plugins receive the submissions of the forms an admin connects to them (decision 0055, platform plan step 3) |
 | `0005_errors_error_log_reported` | Adds `error_log.reported` (`server` or `browser`), set to `browser` for the site errors stored so far | A browser's text is never quoted in an alert or an email, and a browser's report never lands in a group SHADE's own code made: site errors and plugins' admin parts (decisions 0054, 0056, platform plan step 4) |
+| `0006_pages_content_node_trees` | Converts every stored block tree (`pages.content`, `pages_versions.content`: working copies and every version reviews, releases, schedules and AI changes point at) to a node tree of component nodes, the column defaults with it; reads each one back and stops, changing nothing, when one doesn't read back as it was | The blocks field stores node trees (decision 0058, platform plan step 6) |
 
 ## Adding one
 - Change a table (`*.sql.ts`), then `pnpm --filter @shadecms/shade db:generate --name <part>_<what_changes>`, so the

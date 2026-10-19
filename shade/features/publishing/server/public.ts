@@ -7,7 +7,7 @@ import { conflict, notFound, unauthorized, validation } from '../../../platform/
 import { assertCan } from '../../../platform/permissions'
 import { toIso } from '../../../platform/service-helpers'
 import { findEntryLinks, findMediaReferences } from '../../../fields/blocks/server'
-import { withoutUnavailableBlocks, listBlocks } from '../../../blocks'
+import { blockView, withoutUnavailableBlocks, listBlocks } from '../../../blocks'
 import { bindTemplate } from '../../rendering/shared'
 import { isAvailable } from '../../../platform/plugins/switch'
 import type { PublicEntry } from '../../entries/shared'
@@ -326,7 +326,8 @@ async function resolvePage(ctx: ServiceContext, settings: SiteSettings, index: P
   // An item page: the template's blocks show the item's fields; its SEO comes from the item.
   const item = entry ? asItem(entry) : undefined
   // Blocks of plugins that are off stay in the page but never reach the site (decision 0011).
-  const visibleContent = withoutUnavailableBlocks((data.content ?? []) as BlockTree)
+  // The site reads the block view of the stored node tree (decision 0058): its renderers render blocks as before.
+  const visibleContent = withoutUnavailableBlocks(blockView(data.content))
   const content = (item ? bindTemplate(visibleContent, item) : visibleContent) as BlockTree
   const seo = (item ? itemSeo(entry!) : data.seo ?? {}) as Seo
   const slug = item ? `${(index.templates.get(entry!.collection)?.bases[locale]) ?? ''}/${String(entry!.data[getCollection(entry!.collection)?.slugField ?? ''] ?? '')}` : (data.slug as string | null) ?? ''

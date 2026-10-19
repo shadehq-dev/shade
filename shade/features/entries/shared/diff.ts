@@ -1,4 +1,4 @@
-import { type BlockTree, diffBlocks, type BlockChange } from '../../../blocks'
+import { asNodeTree, diffBlockNodes, type BlockChange } from '../../../blocks'
 import type { FieldDescriptor } from '../../../fields'
 
 /**
@@ -30,7 +30,8 @@ export function diffEntryData(
       if (field.kind === 'group') {
         visit(field.fields, asRecord(old), asRecord(now), at, labelled)
       } else if (field.kind === 'blocks') {
-        const blockChanges = diffBlocks(asTree(old), asTree(now))
+        // Node by node (decision 0058), whichever form a version holds (one saved before the migration: a list).
+        const blockChanges = diffBlockNodes(asNodeTree(old), asNodeTree(now))
         if (blockChanges.length) changes.push({ kind: 'blocks', path: at, labels: labelled, changes: blockChanges })
       } else if (stable(old) !== stable(now)) {
         changes.push({ kind: 'field', path: at, labels: labelled })
@@ -43,8 +44,6 @@ export function diffEntryData(
 
 const asRecord = (value: unknown): Record<string, unknown> =>
   value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}
-
-const asTree = (value: unknown): BlockTree => Array.isArray(value) ? value as BlockTree : []
 
 /** JSON with object keys sorted, so the same value compares equal whatever order its keys were read in. */
 function stable(value: unknown): string {

@@ -1,7 +1,7 @@
 import type { Action } from '../../../../platform/actions'
 import { listDataSources } from '../../../data/server'
-import { BlockId, BlockType, type BlockTree } from '../../../../blocks'
-import { createBlockNode, getBlock, insertBlock, moveBlock, removeBlock, TreeOperationError, updateBlock } from '../../../../blocks'
+import type { NodeTree } from '@shadecms/tree'
+import { BlockId, BlockType, blockToNode, createBlockNode, getBlock, insertBlockNode, moveBlockNode, removeBlockNode, TreeOperationError, updateBlockNode } from '../../../../blocks'
 import { listBlockTypes } from '../../../../blocks/service'
 import { CreatePageInput, PageStatus } from '../../../pages/shared'
 import { createPage, getPage, getPageDraftIn, listPages, saveDraft, translatePageBlock } from '../../../pages/server'
@@ -20,6 +20,11 @@ import { defineTool, type McpToolSpec } from './spec'
  * Every tool the AI can call. AI actors are `ai`-role users: reads plus drafts only.
  * Write tools always go through `saveDraft` (with the draft's version as baseVersionId), so AI edits
  * are versioned, attributable (`via: 'mcp'`), reviewable and never live until a human publishes.
+ *
+ * Page content is a node tree (decision 0058): `{ version, nodes }`, each block a component node naming its block
+ * type, its props as `{ kind: 'literal', value }` and its child blocks in `slots.children`. The block tools take a
+ * block's plain props and change the tree with the blocks field's node tree operations; the save runs the same gate as
+ * every other save (`validateBlocksValue`): no embed, no binding, no node that isn't a block.
  */
 
 const position = z.object({
@@ -48,16 +53,16 @@ async function editDraft(
   ctx: ServiceContext,
   pageId: string,
   note: string,
-  edit: (tree: BlockTree) => BlockTree,
+  edit: (tree: NodeTree) => NodeTree,
   baseVersionId?: string
 ): Promise<{ pageId: string, draftVersionId: string }> {
   const page = await getPage(ctx, pageId)
   if (baseVersionId && baseVersionId.toLowerCase() !== (page.draft?.id ?? null)) {
     throw conflict('The page changed since you read it: call get_page again and redo the edit on the current draft')
   }
-  let content: BlockTree
+  let content: NodeTree
   try {
-    content = edit(page.draft?.content ?? [])
+    content = edit(page.draft?.content ?? { version: 2, nodes: [] })
   } catch (error) {
     if (error instanceof TreeOperationError) throw validation(error.message)
     throw error
@@ -102,7 +107,7 @@ export const listPagesTool = defineTool({
 
 export const getPageTool = defineTool({
   name: 'get_page',
-  description: 'Get a page with its current draft content (block tree with ids, types, variants and props). Call this before editing a page. With `locale` (one of the site\'s other languages), the text is in that language and `untranslated` lists the paths that still show the default language\'s text.',
+  description: 'Get a page with its current draft content: a node tree ({ version, nodes }) whose nodes are blocks, each { id, type: "component", component: <block type>, variant, props: { <name>: { kind: "literal", value } }, slots: { children: [child blocks] } }. Call this before editing a page. With `locale` (one of the site\'s other languages), the text is in that language and `untranslated` lists the paths that still show the default language\'s text.',
   action: 'collections.pages.read',
   readOnly: true,
   input: z.object({ pageId: Id, locale: z.string().max(10).optional() }),
@@ -122,7 +127,7 @@ export const getPageTool = defineTool({
       hasUnpublishedChanges: page.hasUnpublishedChanges,
       // Pass this back as `baseVersionId` to the write tools: they refuse when the draft changed since.
       draftVersionId: page.draft?.id ?? null,
-      content: page.draft?.content ?? []
+      content: page.draft?.content ?? { version: 2, nodes: [] }
     }
   }
 })
@@ -228,8 +233,8 @@ export const addBlockTool = defineTool({
     // Unknown types and blocks of plugins that are off: a readable error instead of createBlockNode's crash.
     const definition = getBlock(input.type)
     if (!definition || !isAvailable(input.type)) throw validation(`Unknown block type "${input.type}". Call list_block_types for the available types.`)
-    const node = createBlockNode(input.type, { ...(input.variant !== undefined ? { variant: input.variant } : {}), props: input.props })
-    const saved = await editDraft(ctx, input.pageId, `AI added a ${definition.label} block`, tree => insertBlock(tree, node, input.position), input.baseVersionId)
+    const node = blockToNode(createBlockNode(input.type, { ...(input.variant !== undefined ? { variant: input.variant } : {}), props: input.props }))
+    const saved = await editDraft(ctx, input.pageId, `AI added a ${definition.label} block`, tree => insertBlockNode(tree, node, input.position), input.baseVersionId)
     return { ...saved, blockId: node.id }
   }
 })
@@ -246,7 +251,7 @@ export const updateBlockPropsTool = defineTool({
     baseVersionId: Id.optional().describe('The draftVersionId from get_page: refused when the draft changed since')
   }),
   handler: async (ctx, input) => {
-    const saved = await editDraft(ctx, input.pageId, 'AI changed a block', tree => updateBlock(tree, input.blockId, { props: input.props }), input.baseVersionId)
+    const saved = await editDraft(ctx, input.pageId, 'AI changed a block', tree => updateBlockNode(tree, input.blockId, { props: input.props }), input.baseVersionId)
     return { ...saved, blockId: input.blockId }
   }
 })
@@ -263,7 +268,7 @@ export const moveBlockTool = defineTool({
     baseVersionId: Id.optional().describe('The draftVersionId from get_page: refused when the draft changed since')
   }),
   handler: async (ctx, input) => {
-    const saved = await editDraft(ctx, input.pageId, 'AI moved a block', tree => moveBlock(tree, input.blockId, input.position), input.baseVersionId)
+    const saved = await editDraft(ctx, input.pageId, 'AI moved a block', tree => moveBlockNode(tree, input.blockId, input.position), input.baseVersionId)
     return { ...saved, blockId: input.blockId }
   }
 })
@@ -279,7 +284,7 @@ export const removeBlockFromDraftTool = defineTool({
     baseVersionId: Id.optional().describe('The draftVersionId from get_page: refused when the draft changed since')
   }),
   handler: async (ctx, input) => {
-    return editDraft(ctx, input.pageId, 'AI removed a block', tree => removeBlock(tree, input.blockId), input.baseVersionId)
+    return editDraft(ctx, input.pageId, 'AI removed a block', tree => removeBlockNode(tree, input.blockId), input.baseVersionId)
   }
 })
 

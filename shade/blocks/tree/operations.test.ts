@@ -51,7 +51,7 @@ describe('insertBlock', () => {
     expect(() => insertBlock(sample(), node('c3', 'column'), { parentId: 'cols', index: 2 })).toThrow(/at most 2/)
   })
   it('throws when an id in the inserted node already exists', () => {
-    expect(() => insertBlock(sample(), spacer('inner'), { parentId: null, index: 0 })).toThrow(/already exists/)
+    expect(() => insertBlock(sample(), spacer('inner'), { parentId: null, index: 0 })).toThrow(/is already used/)
   })
   it('does not mutate the input tree', () => {
     const tree = sample()

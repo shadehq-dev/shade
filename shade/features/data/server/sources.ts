@@ -8,6 +8,7 @@ import { itemPathsOf } from '../../paths/server'
 import { type EntryFilter, type FieldDescriptor, buildEntrySchema, getCollection, listCollections, type CollectionConfig } from '../../entries/shared'
 import { getBlock, isDataBlock } from '../../../blocks'
 import type { BlockNode } from '../../../blocks'
+import { walkNodes, type NodeTree } from '@shadecms/tree'
 import type { ValidationIssue } from '../../../platform/common'
 import { DataSourceName, MAX_ITEMS, itemFieldsOf, type DataItem, type DataSourceInfo, type ItemField } from '../shared/sources'
 
@@ -274,5 +275,36 @@ export function dataBlockIssues(tree: readonly BlockNode[], base: string): Valid
   return issues
 }
 
+/**
+ * Problems with the Each nodes of a node tree that loop over a data source written in the tree (`{ source,
+ * parameters }`, decisions 0013, 0058): the node tree checks only their shape (0060), so core checks that the source
+ * exists (and is on) and takes those parameters, as it does for a List block's. An Each over a binding (`entry.items`,
+ * a component's source property) is the expression checker's. Issue paths are under `base`
+ * (`content.nodes.2.source.value.parameters.limit`).
+ */
+export function eachSourceIssues(tree: NodeTree, base: string): ValidationIssue[] {
+  const issues: ValidationIssue[] = []
+  const paths = new Map<string, string>()
+  walkNodes(tree, (node, { parentId, list, index }) => {
+    const parentPath = parentId === null ? `${base}.nodes` : `${paths.get(parentId)}.${list.startsWith('slot:') ? `slots.${list.slice(5)}` : list}`
+    const path = `${parentPath}.${index}`
+    paths.set(node.id, path)
+    if (node.type !== 'each' || node.source.kind !== 'literal') return
+    const { source, parameters } = node.source.value
+    let found: DataSource | undefined
+    try {
+      found = sourceNamed(source)
+    } catch {
+      issues.push({ path: `${path}.source.value.source`, message: `The data source "${source}" does not exist` })
+      return
+    }
+    const parsed = settingsSchema(found.parameters).safeParse(parameters ?? {})
+    if (!parsed.success) {
+      for (const issue of parsed.error.issues) issues.push({ path: [path, 'source', 'value', 'parameters', ...issue.path.map(String)].join('.'), message: `${found.label}: ${issue.message}` })
+    }
+  })
+  return issues
+}
+
 // Entries validates blocks fields with these (decision 0048: data registers, entries asks).
-setDataBlockChecks({ sourceFields: dataSourceFields, issues: dataBlockIssues })
+setDataBlockChecks({ sourceFields: dataSourceFields, issues: dataBlockIssues, eachIssues: eachSourceIssues })

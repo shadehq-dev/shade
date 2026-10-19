@@ -1,6 +1,9 @@
 # 0013 — Data sources, data blocks and item templates
 
-**Status: Accepted**
+**Status: Accepted, amended by [0058](0058-core-keeps-the-node-tree.md)**
+
+**Amended by** [0058](0058-core-keeps-the-node-tree.md) (data sources stay in core; loops over them are Each nodes,
+checked by core; the List and Cards blocks render as today until the editor plan's starter components).
 
 **Since then** (18 October 2026): `/api/public/data/:name` → `/api/v1/content/data/:name` ([0039](0039-versioned-api.md)).
 

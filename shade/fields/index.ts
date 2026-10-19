@@ -7,4 +7,5 @@ export type { SharedFieldType } from './shared'
 export * from './plan'
 // A blocks field's value, and how its server half finds a block type's fields (decision 0052).
 export * from './blocks/tree'
+export * from './blocks/nodes'
 export { setBlockFields } from './blocks/catalog'

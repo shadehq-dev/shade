@@ -1,4 +1,4 @@
-import '../../../blocks'
+import { toNodeTree } from '../../../blocks'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { BlockNode } from '../../../blocks/types'
 import type { ServiceContext } from '../../../platform/context'
@@ -60,7 +60,7 @@ describe.skipIf(!TEST_DATABASE_URL)('AI changes', () => {
     await expect(revertAiChange(asAi(), aiVersion.id, { collection: 'pages' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
     const reverted = await revertAiChange(admin(), aiVersion.id, { collection: 'pages' })
     const after = await getPage(admin(), page.id)
-    expect(after.draft!.content).toEqual([spacer('a')])
+    expect(after.draft!.content).toEqual(toNodeTree([spacer('a')]))
     expect(after.draft!.id).toBe(reverted.versionId)
 
     // Reviewed: no longer pending, still in the full list.

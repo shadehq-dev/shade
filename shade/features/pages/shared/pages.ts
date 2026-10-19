@@ -1,5 +1,6 @@
+import type { NodeTree } from '@shadecms/tree'
 import * as z from 'zod'
-import { BlockTree } from '../../../blocks'
+import { emptyNodeTree, isNodeTree, type BlockTree } from '../../../blocks'
 import { Id, ListQuery, Slug, Timestamp } from '../../../platform/common'
 import { ImageValue } from '../../entries/shared'
 
@@ -67,11 +68,23 @@ export const PageSummary = Page.extend({
 })
 export type PageSummary = z.infer<typeof PageSummary>
 
+/** A page's content as stored: a node tree of blocks (decision 0058). */
+export const PageContent = z.custom<NodeTree>(isNodeTree, 'A node tree: { version, nodes }')
+
+/**
+ * Content as an editor, the API or the AI sends it: a node tree, or an old block tree (a list), which the service
+ * converts (decision 0058). Shape only; the collection service runs `validateBlocksValue`.
+ */
+export const PageContentInput = z.union([
+  z.array(z.unknown()).max(500),
+  z.looseObject({ version: z.number().int(), nodes: z.array(z.unknown()) })
+]) as unknown as z.ZodType<NodeTree | BlockTree>
+
 /** Immutable snapshot of a page's content. Every save creates one. */
 export const PageVersion = z.object({
   id: Id,
   pageId: Id,
-  content: BlockTree,
+  content: PageContent,
   /** The whole page as this version has it (title, slug, SEO, item template, content): the history compares it. */
   data: z.record(z.string(), z.unknown()),
   authorId: Id.nullable(),
@@ -105,8 +118,8 @@ export const CreatePageInput = z.object({
   title: z.string().trim().min(1).max(200),
   slug: Slug,
   seo: PageSeo.partial().optional(),
-  /** Initial content, e.g. from a template. Validated with `validateBlockTree`. */
-  content: BlockTree.default([])
+  /** Initial content, e.g. from a template: a node tree (or an old block tree). Validated with `validateBlocksValue`. */
+  content: PageContentInput.default(emptyNodeTree)
 })
 export type CreatePageInput = z.infer<typeof CreatePageInput>
 
@@ -120,7 +133,8 @@ export const UpdatePageMetaInput = z.object({
 export type UpdatePageMetaInput = z.infer<typeof UpdatePageMetaInput>
 
 export const SaveDraftInput = z.object({
-  content: BlockTree,
+  /** A node tree of blocks (or an old block tree, converted). Validated with `validateBlocksValue`. */
+  content: PageContentInput,
   /**
    * The version the editor started from (`draft.id` when loaded). If the page's latest version
    * is no longer this one, someone else saved in between and the save is rejected with CONFLICT.

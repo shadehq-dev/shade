@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from '../test'
 import { withHiddenEnglish } from '../helpers'
+import { blocksOf } from '../content'
 
 test('uploads an image and sets its alt text', async ({ page }) => {
   // Alt text per language: the site has English too.
@@ -91,7 +92,7 @@ test('keeps a PDF as a document and links it from a Download block', async ({ pa
   await expect(page.getByTestId('file-chosen')).toContainText('prijslijst.pdf')
   await expect(page.getByTestId('autosave-status')).toHaveText(/Saved/, { timeout: 10_000 })
   const draft = await (await page.request.get(`/api/pages/${id}`)).json() as { draft: { content: { type: string, props: { file: { mediaId: string } | null } }[] } }
-  expect(draft.draft.content[0]).toMatchObject({ type: 'download', props: { file: { mediaId: expect.any(String) } } })
+  expect(blocksOf(draft.draft.content)[0]).toMatchObject({ type: 'download', props: { file: { mediaId: expect.any(String) } } })
 })
 
 test('sorts and lists the library, and replaces a file in place', async ({ page }) => {

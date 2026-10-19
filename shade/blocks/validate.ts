@@ -1,5 +1,7 @@
+import { inputProblem, validateTree, type IssueCode, type NodeTree, type TreeIssue } from '@shadecms/tree'
 import { bindingFits, BlockTree, isBinding, type BlockNode } from './types'
-import type { FieldDescriptor } from '../fields'
+import { BLOCK_SLOT, blockPath, toBlockTree, toNodeTree, type FieldDescriptor } from '../fields'
+import { blockTreeRules } from './components'
 import type { ValidationIssue } from '../platform/common'
 import type { BlockDefinition } from './define'
 import { nestingProblem } from './nesting'
@@ -219,4 +221,86 @@ function valueAt(value: unknown, path: PropertyKey[]): unknown {
     current = (current as Record<PropertyKey, unknown>)[segment]
   }
   return current
+}
+
+export type ValidateBlocksResult
+  = | { ok: true, tree: NodeTree }
+    | { ok: false, issues: ValidationIssue[] }
+
+/** Issues of `validateTree` that mean the input isn't a tree to check further: its shape, size, version or ids. */
+const STRUCTURAL: ReadonlySet<IssueCode> = new Set(['structure', 'version', 'too-large', 'too-deep', 'duplicate-id'])
+
+const inBlockView = (issues: readonly TreeIssue[]): ValidationIssue[] => issues.map(issue => ({ path: blockPath(issue.path), message: issue.message }))
+
+/**
+ * What a blocks field's node tree may hold until website editing comes (platform plan step 7, editor plan C9): blocks
+ * only, the block profile of decision 0058. Every node a component naming a registered block type (`validateTree`
+ * checks the name), its props literal values, its child blocks in the slot `children`, no style classes and no locks.
+ * So the block view (`toBlockTree`) holds exactly what is stored, and the site renders it as before.
+ */
+export function blockProfileIssues(tree: NodeTree): ValidationIssue[] {
+  const issues: ValidationIssue[] = []
+  const stack = tree.nodes.map((node, index) => ({ node, path: `nodes.${index}` })).reverse()
+  while (stack.length) {
+    const { node, path } = stack.pop()!
+    const at = blockPath(path)
+    if (node.type !== 'component') {
+      issues.push({ path: at, message: `A ${node.type} node cannot stand in a blocks field yet: it holds blocks only until website editing comes (platform plan step 7)` })
+      continue
+    }
+    for (const [name, value] of Object.entries(node.props ?? {})) {
+      if (value.kind !== 'literal') issues.push({ path: `${at}.props.${name}`, message: `${node.component}: a block's props are values, not bindings` })
+    }
+    if (node.classes) issues.push({ path: `${at}.classes`, message: `${node.component}: blocks have no style classes` })
+    if (node.locks) issues.push({ path: `${at}.locks`, message: `${node.component}: blocks have no locks` })
+    const slots = Object.entries(node.slots ?? {})
+    for (const [name] of slots) {
+      if (name !== BLOCK_SLOT) issues.push({ path: `${at}.slots.${name}`, message: `${node.component}: blocks hold their child blocks in the slot ${BLOCK_SLOT} only` })
+    }
+    const children = node.slots && Object.hasOwn(node.slots, BLOCK_SLOT) ? node.slots[BLOCK_SLOT]! : []
+    for (let index = children.length - 1; index >= 0; index--) stack.push({ node: children[index]!, path: `${path}.slots.${BLOCK_SLOT}.${index}` })
+  }
+  return issues
+}
+
+/**
+ * Validates a blocks field's value (decision 0058): the gate before it is stored. It takes a node tree, or an old
+ * block tree (a list, from a caller still sending the old form), which is converted first. Checks, in order:
+ * 1. **The node tree's gate**, `@shadecms/tree`'s `validateTree` with the registry's node types (`blockTreeRules`):
+ *    size and depth on the raw input, no `__proto__` keys, the strict shapes, unique ids, known components, props and
+ *    slots, variants. Without an `embeds` permission or an expression checker, every embed and binding is refused.
+ * 2. **The block profile** (`blockProfileIssues`): blocks only.
+ * 3. **The blocks' own rules** (`validateBlockTree`, on the block view): props through each block's Zod schema
+ *    (normalised), bindings in data blocks, the nesting rules, at most 500 blocks and 3 levels.
+ * Issues the blocks' rules word better (an unknown block type, a prop it refuses) are reported in their words; the
+ * tree's are reported when the blocks' rules found nothing. Issue paths are block paths (`0.children.1.props.title`),
+ * which the old editors place on their fields.
+ *
+ * @returns the normalised node tree (defaults applied, variants set, repeater items with ids), or every issue.
+ */
+export function validateBlocksValue(input: unknown, options: ValidateBlockTreeOptions = {}): ValidateBlocksResult {
+  let candidate: unknown = input
+  if (Array.isArray(input)) {
+    const raw = inputProblem(input)
+    if (raw) return { ok: false, issues: [{ path: '', message: raw.message }] }
+    const parsed = BlockTree.safeParse(input)
+    if (!parsed.success) return { ok: false, issues: parsed.error.issues.map(issue => ({ path: issue.path.map(String).join('.'), message: issue.message })) }
+    candidate = toNodeTree(parsed.data)
+  }
+
+  // 1. The node tree's gate.
+  const checked = validateTree(candidate, blockTreeRules())
+  if (!checked.ok && checked.issues.some(issue => STRUCTURAL.has(issue.code))) return { ok: false, issues: inBlockView(checked.issues) }
+  // The strict shape held (a structural issue would have been reported), so this is a tree.
+  const tree = checked.ok ? checked.tree : candidate as NodeTree
+
+  // 2. Blocks only. What the tree's own gate found besides (a script tag, a binding without a checker) goes with it.
+  const profile = blockProfileIssues(tree)
+  if (profile.length) return { ok: false, issues: [...profile, ...(checked.ok ? [] : inBlockView(checked.issues))] }
+
+  // 3. The blocks' own rules.
+  const result = validateBlockTree(toBlockTree(tree), options)
+  if (!result.ok) return result
+  if (!checked.ok) return { ok: false, issues: inBlockView(checked.issues) }
+  return { ok: true, tree: toNodeTree(result.tree) }
 }

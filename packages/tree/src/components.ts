@@ -18,9 +18,12 @@ import { childLists, type NodeTree, type TreeNode } from './nodes'
  * - `number`, `toggle` (a boolean), `choice` (one of `choices`);
  * - `link` (a `LinkLiteral`), `image` (an `ImageLiteral`);
  * - `source`: a data source with its parameters (a `SourceLiteral`, decision 0013), which an Each in the component's
- *   tree loops over (`props.feed` as its source); `class`: a style class's id (B3). These two are literal only.
+ *   tree loops over (`props.feed` as its source); `class`: a style class's id (B3). These two are literal only;
+ * - `data`: plain JSON of a **registered node type** (decision 0058: core's blocks, a plugin's own node types), which
+ *   that type checks itself (core's block registry, with the block's own schema) and renders with its own code. Literal
+ *   only; the tree checks no more than that it is JSON.
  */
-export const PROPERTY_TYPES = ['text', 'richtext', 'number', 'toggle', 'choice', 'link', 'image', 'source', 'class'] as const
+export const PROPERTY_TYPES = ['text', 'richtext', 'number', 'toggle', 'choice', 'link', 'image', 'source', 'class', 'data'] as const
 export type PropertyType = typeof PROPERTY_TYPES[number]
 
 export interface ComponentProperty {

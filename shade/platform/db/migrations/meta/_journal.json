@@ -43,6 +43,13 @@
       "when": 1792371562415,
       "tag": "0005_errors_error_log_reported",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1792448572501,
+      "tag": "0006_pages_content_node_trees",
+      "breakpoints": true
     }
   ]
 }

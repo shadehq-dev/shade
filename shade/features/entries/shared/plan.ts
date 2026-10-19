@@ -221,7 +221,7 @@ function addLocaleTables(table: TablePlan, singletonMain: boolean): void {
         ...translatable.map((column): ColumnPlan => ({
           name: column.name,
           fieldPath: column.fieldPath,
-          type: column.type.kind === 'jsonb' && column.type.tsType === 'BlockTree' ? { kind: 'jsonb', tsType: 'unknown' } : column.type,
+          type: column.type.kind === 'jsonb' && column.type.tsType === 'NodeTree' ? { kind: 'jsonb', tsType: 'unknown' } : column.type,
           notNull: false,
           ...(column.references ? { references: column.references } : {})
         }))

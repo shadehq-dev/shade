@@ -1,4 +1,4 @@
-import { fieldType, hasTranslatable, isTranslatable } from '../../../fields'
+import { blockView, fieldType, hasTranslatable, isTranslatable } from '../../../fields'
 import type { FieldDescriptor } from '../../../fields'
 
 type Data = Record<string, unknown>
@@ -15,8 +15,23 @@ interface Node { id: string, props: Data, children?: Node[] }
  * copy; a save replaces the language's text, so everything else is sent.
  */
 export function toTranslation(fields: readonly FieldDescriptor[], data: Data, loaded: Data, missing: ReadonlySet<string>): Data {
-  const unchangedFallback = (path: string, value: unknown) => missing.has(path) && same(value, at(loaded, path))
-  return collect(fields, data, '', unchangedFallback)
+  // Blocks fields in their block view (decision 0058): translations are by block id, `missing` holds block paths.
+  const viewed = withBlockViews(fields, loaded)
+  const unchangedFallback = (path: string, value: unknown) => missing.has(path) && same(value, at(viewed, path))
+  return collect(fields, withBlockViews(fields, data), '', unchangedFallback)
+}
+
+/** `data` with every blocks field (in groups and repeater items too) as its block view. */
+function withBlockViews(fields: readonly FieldDescriptor[], data: Data): Data {
+  const out: Data = { ...data }
+  for (const field of fields) {
+    const value = data[field.name]
+    const nested = fieldType(field).nested?.(field)
+    if (field.kind === 'blocks') out[field.name] = blockView(value)
+    else if (nested?.table === 'same' && value && typeof value === 'object') out[field.name] = withBlockViews(nested.fields, value as Data)
+    else if (nested && Array.isArray(value)) out[field.name] = value.map(item => (item && typeof item === 'object' ? withBlockViews(nested.fields, item as Data) : item))
+  }
+  return out
 }
 
 function collect(fields: readonly FieldDescriptor[], data: Data, base: string, skip: (path: string, value: unknown) => boolean): Data {

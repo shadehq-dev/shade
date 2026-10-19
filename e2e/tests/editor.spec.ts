@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '../test'
+import { blocksOf } from '../content'
 
 /** A new page with no content, opened in the visual editor. */
 async function newPage(page: Page, title: string): Promise<string> {
@@ -27,7 +28,7 @@ test('builds a page: insert, edit, autosave, undo, reorder, nesting rules', asyn
   await headline.fill('Welkom aan boord')
   await expect(page.getByTestId('autosave-status')).toHaveText(/Saved/, { timeout: 10_000 })
   const draft = await (await page.request.get(`/api/pages/${id}`)).json() as { draft: { content: { type: string, props: { headline: string } }[] } }
-  expect(draft.draft.content).toMatchObject([{ type: 'hero', props: { headline: 'Welkom aan boord' } }])
+  expect(blocksOf(draft.draft.content)).toMatchObject([{ type: 'hero', props: { headline: 'Welkom aan boord' } }])
 
   // Typing is one undo step: undo removes the whole headline at once.
   await page.getByRole('button', { name: 'Undo' }).click()
@@ -103,7 +104,7 @@ test('shows chosen fields of filtered items as cards', async ({ page }) => {
 
   await expect(page.getByTestId('autosave-status')).toHaveText(/Saved/, { timeout: 10_000 })
   const draft = await (await page.request.get(`/api/pages/${id}`)).json() as { draft: { content: { type: string, props: Record<string, unknown> }[] } }
-  expect(draft.draft.content[0]).toMatchObject({
+  expect(blocksOf(draft.draft.content)[0]).toMatchObject({
     type: 'cards',
     props: { source: 'collection:pages', parameters: { filterSeoNoindex: 'no' }, show: [{ field: 'slug', label: '' }, { field: 'title', label: '' }] }
   })
@@ -139,7 +140,7 @@ test('makes a page the template of the posts, showing their fields', async ({ pa
   await expect(page.getByTestId('autosave-status')).toHaveText(/Saved/, { timeout: 10_000 })
   const saved = await (await page.request.get(`/api/pages/${id}`)).json() as { template: unknown, draft: { content: { props: Record<string, unknown> }[] } }
   expect(saved.template).toEqual({ collection: 'posts', path })
-  expect(saved.draft.content[0]!.props.headline).toEqual({ bind: 'title' })
+  expect(blocksOf(saved.draft.content)[0]!.props.headline).toEqual({ bind: 'title' })
 })
 
 test('builds a list from a collection and binds a block to the item', async ({ page }) => {
@@ -168,7 +169,7 @@ test('builds a list from a collection and binds a block to the item', async ({ p
 
   await expect(page.getByTestId('autosave-status')).toHaveText(/Saved/, { timeout: 10_000 })
   const draft = await (await page.request.get(`/api/pages/${id}`)).json() as { draft: { content: { type: string, props: Record<string, unknown>, children: { props: Record<string, unknown> }[] }[] } }
-  expect(draft.draft.content[0]).toMatchObject({ type: 'list', props: { source: 'collection:pages', parameters: { limit: 12 } }, children: [{ props: { headline: { bind: 'title' } } }] })
+  expect(blocksOf(draft.draft.content)[0]).toMatchObject({ type: 'list', props: { source: 'collection:pages', parameters: { limit: 12 } }, children: [{ props: { headline: { bind: 'title' } } }] })
 })
 
 test('asks before removing a block with children, from the keyboard too', async ({ page }) => {
@@ -216,7 +217,7 @@ test('shows a conflict when someone else saved the page meanwhile', async ({ pag
   await conflict.getByRole('button', { name: 'Overwrite with mine' }).click()
   await expect(page.getByTestId('autosave-status')).toHaveText(/Saved/, { timeout: 10_000 })
   const draft = await (await page.request.get(`/api/pages/${id}`)).json() as { draft: { content: { type: string }[] } }
-  expect(draft.draft.content.map(block => block.type)).toEqual(['hero'])
+  expect(blocksOf(draft.draft.content).map(block => block.type)).toEqual(['hero'])
   await other.close()
 })
 
@@ -249,5 +250,5 @@ test('reorders blocks by dragging them in the outline', async ({ page }) => {
   await second.dragTo(first, { targetPosition: { x: 20, y: 4 } })
   await expect(page.getByTestId('autosave-status')).toHaveText(/Saved/, { timeout: 10_000 })
   const draft = await (await page.request.get(`/api/pages/${id}`)).json() as { draft: { content: { id: string }[] } }
-  expect(draft.draft.content.map(block => block.id)).toEqual(['drag-b', 'drag-a'])
+  expect(blocksOf(draft.draft.content).map(block => block.id)).toEqual(['drag-b', 'drag-a'])
 })

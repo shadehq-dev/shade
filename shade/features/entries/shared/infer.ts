@@ -1,4 +1,4 @@
-import type { BlockTree } from '../../../blocks'
+import type { NodeTree } from '@shadecms/tree'
 import type { FieldDescriptor, ImageValue, LinkValue, RichTextValue } from '../../../fields'
 import type { CollectionConfig } from './define'
 
@@ -21,7 +21,7 @@ type ScalarValue<F>
                     : F extends { kind: 'relation' } ? string
                       : F extends { kind: 'group', fields: infer G extends readonly FieldDescriptor[] } ? InferFields<G>
                         : F extends { kind: 'repeater', fields: infer G extends readonly FieldDescriptor[] } ? InferFields<G>[]
-                          : F extends { kind: 'blocks' } ? BlockTree
+                          : F extends { kind: 'blocks' } ? NodeTree
                             : unknown
 
 /** Optional scalars are nullable; lists (repeater, many relation) are empty arrays instead; toggles default false. */

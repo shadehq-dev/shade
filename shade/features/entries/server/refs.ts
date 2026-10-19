@@ -286,7 +286,10 @@ export interface BlockUser {
  * (`appointments.`), anywhere in the tree, in the working copy or the published version.
  */
 export async function findBlockUsers(db: DbOrTx, typePrefix: string): Promise<BlockUser[]> {
-  const path = `$.** ? (@.type starts with ${JSON.stringify(typePrefix)})`
+  // A block is a component node naming its type (decision 0058); a value no migration converted (a plugin's table)
+  // may still be an old block tree, with the type in `type`.
+  const prefix = JSON.stringify(typePrefix)
+  const path = `$.** ? (@.component starts with ${prefix} || @.type starts with ${prefix})`
   const users: BlockUser[] = []
   for (const config of listCollections()) {
     const columns = blockColumns(config.fields)
