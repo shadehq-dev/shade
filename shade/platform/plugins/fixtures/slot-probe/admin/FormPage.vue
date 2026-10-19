@@ -43,7 +43,13 @@ async function send() {
         <FieldForm v-model="values" :fields="fields" :issues="issues" />
         <div class="flex gap-2">
           <UButton type="submit" class="w-fit" :label="t('slotProbe.form.send')" />
-          <UButton color="neutral" variant="outline" class="w-fit" :label="t('slotProbe.form.openOverlay')" @click="overlay.open()" />
+          <UButton
+            color="neutral"
+            variant="outline"
+            class="w-fit"
+            :label="t('slotProbe.form.openOverlay')"
+            @click="overlay.open()"
+          />
         </div>
         <p v-if="answer" data-testid="slot-probe-answer">
           {{ answer }}
