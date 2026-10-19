@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import type { Database } from '../../shade/platform/db'
 import { createEditorAuth } from '../../shade/features/users/server/auth'
 import { createVisitorAuth } from '../../shade/features/visitors/server/auth'
@@ -173,6 +173,13 @@ const sorted = (imports: Record<string, Record<string, string[]>>) => Object.fro
 const pluginIds = (auth: { options: { plugins?: { id: string }[] } }) => (auth.options.plugins ?? []).map(plugin => plugin.id)
 
 describe('Better Auth kept within bounds (decision 0069)', () => {
+  // Every source file is parsed once, for both tests that read the imports; on a busy machine that takes longer than a
+  // test's five seconds, so it has its own time.
+  let imports: Record<string, Record<string, string[]>> = {}
+  beforeAll(() => {
+    imports = betterAuthImports()
+  }, 60_000)
+
   // Creating an instance reads no database; the tables are only touched by a request.
   const db = {} as Database
   const editors = createEditorAuth({ db, secret: 'x'.repeat(32), baseURL: 'https://cms.example.test' })
@@ -191,14 +198,14 @@ describe('Better Auth kept within bounds (decision 0069)', () => {
   })
 
   it('never imports the OIDC provider, MCP or device authorisation plugins anywhere', () => {
-    const offending = Object.entries(betterAuthImports()).flatMap(([file, modules]) => Object.entries(modules)
+    const offending = Object.entries(imports).flatMap(([file, modules]) => Object.entries(modules)
       .filter(([module, names]) => neverSpecifier(module) || names.some(name => NEVER_NAMES.includes(name)))
       .map(([module, names]) => `${file}: ${module} { ${names.join(', ')} }`))
     expect(offending, 'These Better Auth plugins are never used (decision 0069).').toEqual([])
   })
 
   it('keeps Better Auth’s imports to the users and visitors parts’ auth files, and to what they import today', () => {
-    expect(sorted(betterAuthImports()), [
+    expect(sorted(imports), [
       'Only the users and visitors parts\' auth files import Better Auth (decision 0069): everything else asks them',
       '(isAuthRefusal, resolveVisitorSession, …). Better Auth never decides permissions; SHADE\'s can(), roles and',
       'tokens do. A new import of Better Auth in these files is reviewed and listed here and in 0069.'
