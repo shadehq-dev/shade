@@ -4,11 +4,16 @@ import { expect, test, type Browser, type Page } from '../test'
 
 /*
  * Where plugins appear in the admin (decision 0056), with core's slot-probe fixture installed as a package
- * (e2e/server.ts): a widget for every editor, one for admins, one that always throws; a panel beside the posts'
- * editor for admins; a settings section (admins only, always); its own sidebar group with a page whose form is built
- * from the admin host's field components. Installed switched off, so no other spec sees it: switched on here, and off
- * again at the end.
+ * (e2e/server.ts): a widget for every editor, one for admins, one that always throws; panels beside the posts'
+ * editor for admins, one of them always throwing; settings sections (admins only, always), one always throwing; its
+ * own sidebar group with a page whose form is built from the admin host's field components. Installed switched off,
+ * so no other spec sees it: switched on here, and off again at the end.
  */
+
+/** The error log's groups of the plugin, as an admin reads them. */
+async function pluginErrors(page: Page): Promise<{ message: string, scope: string, plugin: string, path: string, reported: string }[]> {
+  return (await (await page.request.get('/api/errors?source=plugin:slot-probe&status=all')).json() as { items: { message: string, scope: string, plugin: string, path: string, reported: string }[] }).items
+}
 
 const stamp = Date.now()
 
@@ -42,8 +47,10 @@ test('shows an admin the plugin’s cards, and a widget that throws leaves the d
   await expect(widgets.getByTestId('slot-probe-everyone')).toHaveText('Shown to everyone who may read the site.')
   await expect(widgets.getByTestId('slot-probe-admins')).toHaveText('Shown to admins only.')
   await expect(widgets.getByTestId('widget-slot-probe-admins')).toContainText('For admins')
-  // The broken one: a notice in its place, and the dashboard around it as it was.
-  await expect(page.getByTestId('plugin-part-failed-slot-probe-broken')).toContainText('Always broken could not be shown')
+  // The broken one: a notice in its place, which shows nothing of the error, and the dashboard around it as it was.
+  const notice = page.getByTestId('plugin-part-failed-slot-probe-broken')
+  await expect(notice).toContainText('Always broken could not be shown')
+  await expect(notice).not.toContainText('on purpose')
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
   await expect(page.getByText('Recently edited', { exact: true })).toBeVisible()
   await page.getByRole('link', { name: 'Media library' }).click()
@@ -52,9 +59,9 @@ test('shows an admin the plugin’s cards, and a widget that throws leaves the d
   await expect(page.getByTestId('slot-probe-everyone')).toBeVisible()
 
   // The error is the plugin's, in the error log, with the part it came from.
+  // A browser reported it: never quoted in an alert or an email (decision 0054).
   await expect(async () => {
-    const log = await (await page.request.get('/api/errors?source=plugin:slot-probe')).json() as { items: { message: string, scope: string, plugin: string, path: string }[] }
-    expect(log.items).toEqual([expect.objectContaining({ message: 'The slot probe widget is broken on purpose', scope: 'widget broken', plugin: 'slot-probe', path: '/' })])
+    expect(await pluginErrors(page)).toEqual(expect.arrayContaining([expect.objectContaining({ message: 'The slot probe widget is broken on purpose', scope: 'widget broken', plugin: 'slot-probe', path: '/', reported: 'browser' })]))
   }).toPass()
 
   // Its own sidebar group, after core's.
@@ -62,6 +69,32 @@ test('shows an admin the plugin’s cards, and a widget that throws leaves the d
   await page.goto('/')
   await page.waitForLoadState('networkidle')
   await expectAccessible(page)
+})
+
+test('applies a package’s stylesheet to the plugin’s own markup only, responsive classes and its modals included', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('/')
+  const widget = page.getByTestId('widget-slot-probe-everyone')
+  // `hidden md:block`: shown on a wide screen, although the admin's own stylesheet has `hidden` and not `md:block`.
+  await expect(widget.getByTestId('slot-probe-wide')).toBeVisible()
+  // In its modal too, which opens at the end of the page, in the plugin's own container.
+  await widget.getByRole('button', { name: 'Details' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Probe details' })
+  await expect(dialog.getByTestId('slot-probe-modal-wide')).toBeVisible()
+  await expect(page.locator('#shade-plugin-portal-slot-probe[data-shade-plugin="slot-probe"]').getByRole('dialog')).toHaveCount(1)
+  await expectAccessible(page)
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  // Its unscoped `body { letter-spacing: 3px }` changes nothing outside its markup: not the dashboard, not the editor.
+  await expect(page.locator('body')).toHaveCSS('letter-spacing', 'normal')
+  await page.goto('/pages')
+  await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
+  await expect(page.locator('body')).toHaveCSS('letter-spacing', 'normal')
+  // On a narrow screen, `hidden` holds.
+  await page.setViewportSize({ width: 390, height: 800 })
+  await page.goto('/')
+  await expect(page.getByTestId('slot-probe-everyone')).toBeVisible()
+  await expect(page.getByTestId('slot-probe-wide')).toBeHidden()
 })
 
 test('puts its panel beside the post editor: it reads the entry, and changes it only through the API', async ({ page }) => {
@@ -81,6 +114,15 @@ test('puts its panel beside the post editor: it reads the entry, and changes it 
   await expect(panel.getByTestId('slot-probe-facts')).toHaveText(`This post's title has ${title.length + 10} characters.`)
   await page.waitForLoadState('networkidle')
   await expectAccessible(page)
+
+  // The broken panel: a notice in its place, which shows nothing of the error; the editor works on.
+  const broken = page.getByTestId('plugin-part-failed-slot-probe-broken')
+  await expect(broken).toContainText('Always broken panel could not be shown')
+  await expect(broken).not.toContainText('on purpose')
+  await expect(async () => {
+    expect(await pluginErrors(page)).toEqual(expect.arrayContaining([expect.objectContaining({ message: 'The slot probe panel is broken on purpose', scope: 'panel broken', path: `/collections/posts/${id}`, reported: 'browser' })]))
+  }).toPass()
+  await expect(page.getByLabel('Title', { exact: true })).toBeEditable()
 
   // Other collections' editors have no panel of it.
   await page.goto('/collections/navigation/singleton')
@@ -102,8 +144,24 @@ test('gives an admin its settings section as a tab of Settings', async ({ page }
   await expect(page.getByText('Probe settings saved').first()).toBeVisible()
   const catalog = await (await page.request.get('/api/plugins/catalog')).json() as { name: string, settings: { values: Record<string, unknown> } | null }[]
   expect(catalog.find(plugin => plugin.name === 'slot-probe')?.settings?.values).toEqual({ greeting: `Hallo ${stamp}` })
+  // Its own route, which only admins may call (assertPluginAdmin).
+  await section.getByRole('button', { name: 'Check the connection' }).click()
+  await expect(page.getByText('The connection works').first()).toBeVisible()
   await page.waitForLoadState('networkidle')
   await expectAccessible(page)
+
+  // The broken section: a notice in its tab, which shows nothing of the error, and the screen around it as it was.
+  await tabs.getByRole('tab', { name: 'Broken settings' }).click()
+  const broken = page.getByTestId('plugin-part-failed-slot-probe-broken')
+  await expect(broken).toContainText('Broken settings could not be shown')
+  await expect(broken).not.toContainText('on purpose')
+  await expect(async () => {
+    expect(await pluginErrors(page)).toEqual(expect.arrayContaining([expect.objectContaining({ message: 'The slot probe settings section is broken on purpose', scope: 'settings broken', path: '/settings', reported: 'browser' })]))
+  }).toPass()
+  await tabs.getByRole('tab', { name: 'Site' }).click()
+  await expect(page.locator('input[name="siteName"]')).toBeVisible()
+  await tabs.getByRole('tab', { name: 'Slot probe' }).click()
+  await expect(page.getByTestId('slot-probe-settings').getByLabel('Greeting')).toHaveValue(`Hallo ${stamp}`)
 })
 
 test('builds a plugin page’s form from the admin host’s field components', async ({ page }) => {
@@ -139,6 +197,7 @@ test('shows an editor only the parts their role may see, and plugin settings to 
   // The API sends editors no settings sections at all.
   const parts = await (await editor.request.get('/api/plugins/packages/admin')).json() as { name: string, settings: unknown[], widgets: unknown[] }[]
   expect(parts.find(pkg => pkg.name === 'slot-probe')).toMatchObject({ settings: [], widgets: [expect.anything(), expect.anything(), expect.anything()] })
+  expect((await editor.request.post('/api/plugins/slot-probe/check')).status()).toBe(403)
   await editor.context().close()
 
   // A custom role that may read Settings and holds the plugin's own action: the panel shows, the plugin's settings
@@ -156,6 +215,8 @@ test('shows an editor only the parts their role may see, and plugin settings to 
   await reader.goto('/settings?tab=slot-probe-general')
   await expect(reader.getByTestId('slot-probe-settings')).toHaveCount(0)
   expect((await reader.request.put('/api/plugins/catalog/slot-probe/settings', { data: { values: { greeting: 'Not mine' } } })).status()).toBe(403)
+  // Nor the section's own route: the server checks plugins.manage, not the plugin's own action the role holds.
+  expect((await reader.request.post('/api/plugins/slot-probe/check')).status()).toBe(403)
   await reader.context().close()
 })
 

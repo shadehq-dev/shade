@@ -173,6 +173,14 @@
         "install": "Install",
         "update": "Update",
         "cancel": "Cancel",
+        "places": {
+          "title": "Where it shows in the admin",
+          "help": "For information: these parts run in the admin with the editor’s own rights, as its pages do, so they reach no new data. Unlike its pages, they run without being opened.",
+          "widgets": "Cards on the dashboard, for the editors who may see them",
+          "panels": "Panels beside the editor of these collections",
+          "settings": "Sections of the Settings screen, for admins only",
+          "none": "Only on its own pages."
+        },
         "abilities": {
           "title": "What it does beyond the admin",
           "more": "This version can do more than {version}: what is new is marked.",

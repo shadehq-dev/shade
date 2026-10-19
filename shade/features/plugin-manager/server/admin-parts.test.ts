@@ -5,6 +5,7 @@ import type { ServiceContext } from '../../../platform/context'
 import { resetPermissions } from '../../../platform/permissions'
 import type { ShadePlugin } from '../../../platform/plugins/define'
 import { pluginAbilities } from '../../../platform/plugins/abilities'
+import { setPluginSwitch } from '../../../platform/plugins/switch'
 import { loadPlugins, setUploadedPlugins, validatePlugin } from '../../../exports/plugins'
 import { adminFilesOf, adminPartsView, type PluginAdmin } from '../shared/admin-parts'
 import { loadDevPlugins } from '../../../platform/plugins/dev'
@@ -105,6 +106,28 @@ describe('the admin slot (decision 0056)', () => {
     expect(() => validatePlugin(withAdmin({ pages: [{ path: '/orders', file: 'admin/Orders.vue' }] }))).toThrow(/admin page "\/orders"/)
     expect(() => validatePlugin(withAdmin({ sidebar: { group: { label: 'X' }, entries: [{ label: 'Home', icon: 'i-lucide-house', to: '/users', requires: 'slot-test.read' }] } })))
       .toThrow(/sidebar entry "Home" must link under \/plugins\/slot-test\//)
+    // Nor a path a browser resolves somewhere else: `..`, `.`, `//`, a backslash or an escape.
+    const link = (to: string) => withAdmin({ sidebar: [{ label: 'Home', icon: 'i-lucide-house', to, requires: 'slot-test.read' }] })
+    for (const to of ['/plugins/slot-test/../../users', '/plugins/slot-test/./home', '/plugins/slot-test//home', '/plugins/slot-test/%2e%2e/users', '/plugins/slot-test/..\\users', '/plugins/slot-test/', '/plugins/slot-test/a b']) {
+      expect(() => validatePlugin(link(to)), to).toThrow(/sidebar entry "Home" must link under \/plugins\/slot-test\/ without "\." or "\.\." segments/)
+    }
+    for (const to of ['/plugins/slot-test/home', '/plugins/slot-test/orders/open/', '/plugins/slot-test/orders?status=open', '/plugins/slot-test/orders#new']) {
+      expect(() => validatePlugin(link(to)), to).not.toThrow()
+    }
+    const page = (path: string) => withAdmin({ pages: [{ path, file: 'admin/Home.vue' }] })
+    expect(() => validatePlugin(page('/plugins/slot-test/../../users'))).toThrow(/admin page "\/plugins\/slot-test\/\.\.\/\.\.\/users" must be under/)
+    expect(() => validatePlugin(page('/plugins/slot-test/orders/:id?'))).not.toThrow()
+    const badge = (path: string) => withAdmin({ sidebar: [{ label: 'Home', icon: 'i-lucide-house', to: '/plugins/slot-test/home', requires: 'slot-test.read', badge: path }] })
+    expect(() => validatePlugin(badge('/../../users/me'))).toThrow(/the badge of sidebar entry "Home" must be a path of one of the plugin's routes/)
+    expect(() => validatePlugin(badge('unread-count'))).toThrow(/the badge of sidebar entry "Home"/)
+    expect(() => validatePlugin(badge('/messages/unread-count'))).not.toThrow()
+  })
+
+  it('reads the plugin’s admin texts from a folder inside its own', () => {
+    for (const locales of ['../other/locales', '/etc/locales', 'admin/../../locales', '..', 'admin\\locales', 'C:/locales']) {
+      expect(() => validatePlugin(withAdmin({ locales })), locales).toThrow(/admin\.locales: must be a folder inside the plugin's folder/)
+    }
+    for (const locales of ['admin/locales', './admin/locales', 'src/admin/locales/']) expect(() => validatePlugin(withAdmin({ locales })), locales).not.toThrow()
   })
 
   it('lists every problem at once, and a load with one bad part registers nothing', async () => {
@@ -134,15 +157,24 @@ describe('the admin parts the server knows of', () => {
     expect(pluginHasAdminPart('slot-probe', 'widget', 'broken')).toBe(true)
     expect(pluginHasAdminPart('slot-probe', 'panel', 'facts')).toBe(true)
     expect(pluginHasAdminPart('slot-probe', 'settings', 'general')).toBe(true)
-    expect(pluginHasAdminPart('slot-probe', 'panel', 'broken')).toBe(false)
+    expect(pluginHasAdminPart('slot-probe', 'panel', 'broken')).toBe(true)
+    expect(pluginHasAdminPart('slot-probe', 'settings', 'broken')).toBe(true)
+    expect(pluginHasAdminPart('slot-probe', 'panel', 'everyone')).toBe(false)
     expect(pluginHasAdminPart('slot-probe', 'widget', 'made-up')).toBe(false)
     expect(pluginHasAdminPart('made-up', 'widget', 'broken')).toBe(false)
+    // Switched off, its parts are nowhere in the admin: a report of one is made up.
+    setPluginSwitch(['slot-probe'], [])
+    expect(pluginHasAdminPart('slot-probe', 'widget', 'broken')).toBe(false)
+    setPluginSwitch(['slot-probe'], ['slot-probe'])
+    expect(pluginHasAdminPart('slot-probe', 'widget', 'broken')).toBe(true)
+    setPluginSwitch([], [])
     await loadPlugins([], { db: unusedDb, migrate: false })
   })
 
   it('compiles every screen part like a page, each file once', () => {
     expect(adminFilesOf(slotProbe.admin).sort()).toEqual([
-      'admin/AdminsWidget.vue', 'admin/BrokenWidget.vue', 'admin/EveryoneWidget.vue', 'admin/FactsPanel.vue', 'admin/FormPage.vue', 'admin/SettingsSection.vue'
+      'admin/AdminsWidget.vue', 'admin/BrokenPanel.vue', 'admin/BrokenSettings.vue', 'admin/BrokenWidget.vue', 'admin/EveryoneWidget.vue', 'admin/FactsPanel.vue',
+      'admin/FormPage.vue', 'admin/SettingsSection.vue'
     ])
     expect(adminFilesOf({ widgets: [widget, { ...widget, id: 'again' }] as never })).toEqual(['admin/Counts.vue'])
   })
@@ -154,8 +186,9 @@ describe('the admin parts the server knows of', () => {
     const admin = pluginPackagesAdmin(as({ id: 'a', role: 'admin', name: 'Ada' }), loaded)[0]!
     expect(admin.widgets.map(part => part.id)).toEqual(['everyone', 'admins', 'broken'])
     expect(admin.widgets[0]).toEqual({ id: 'everyone', label: 'slotProbe.widgets.everyone', requires: 'site.read', size: 'medium', module: '/api/plugins/packages/slot-probe/0.1.0/admin-dist/admin/EveryoneWidget.mjs' })
-    expect(admin.panels).toEqual([{ id: 'facts', label: 'slotProbe.panel', requires: 'slot-probe.read', collections: ['posts'], module: '/api/plugins/packages/slot-probe/0.1.0/admin-dist/admin/FactsPanel.mjs' }])
-    expect(admin.settings.map(part => part.id)).toEqual(['general'])
+    expect(admin.panels[0]).toEqual({ id: 'facts', label: 'slotProbe.panel', requires: 'slot-probe.read', collections: ['posts'], module: '/api/plugins/packages/slot-probe/0.1.0/admin-dist/admin/FactsPanel.mjs' })
+    expect(admin.panels.map(part => part.id)).toEqual(['facts', 'broken'])
+    expect(admin.settings.map(part => part.id)).toEqual(['general', 'broken'])
     expect(admin.sidebarGroup).toEqual({ label: 'slotProbe.group', icon: 'i-lucide-flask-round' })
     expect(admin.sidebar.map(entry => entry.to)).toEqual(['/plugins/slot-probe/form'])
 

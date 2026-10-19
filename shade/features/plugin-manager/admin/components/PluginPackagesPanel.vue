@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { PluginAbilities } from '../../../../platform/plugins/abilities'
+import { ADMIN_PLACE_KINDS, type AdminPlaceKind, type PluginAdminPlaces } from '../../shared/admin-parts'
 import { MAX_PLUGIN_PACKAGE_BYTES, PLUGIN_ABILITY_KINDS, pluginUseText, type InstalledPluginPackage, type PluginAbilityKind } from '../../shared/packages'
 import type { UploadSettingsInfo } from '../../shared/uploads'
 
@@ -7,7 +8,9 @@ import type { UploadSettingsInfo } from '../../shared/uploads'
  * Plugin packages with full access (decision 0044): signed by a key this instance trusts, they run like SHADE's own
  * plugins. A chosen package is checked by the API first; the consent lists what it can do beyond the admin, in plain
  * words, with what an update newly can marked (decision 0053), each action its own actor may perform in plain words
- * too (decision 0055), and the admin installs it after agreeing to full access and to that list. Installs, updates and removals take effect after a restart, which this panel asks for.
+ * too (decision 0055), and the admin installs it after agreeing to full access and to that list. Where it shows in the
+ * admin besides its pages (dashboard cards, entry panels, settings sections) is listed for information (decision
+ * 0056): nothing to agree to. Installs, updates and removals take effect after a restart, which this panel asks for.
  */
 interface PackageSummary {
   name: string
@@ -20,6 +23,8 @@ interface PackageSummary {
   abilities: PluginAbilities
   newAbilities: PluginAbilities
   asksForMore: boolean
+  adminPlaces: PluginAdminPlaces
+  newAdminPlaces: PluginAdminPlaces
 }
 
 const emit = defineEmits<{ changed: [] }>()
@@ -40,6 +45,11 @@ const restarting = ref(false)
 /** The kinds of abilities the pending package has, in the consent screen's order. */
 const abilityKinds = computed(() => PLUGIN_ABILITY_KINDS.filter(kind => pending.value?.summary.abilities[kind]?.length))
 const isNewAbility = (kind: PluginAbilityKind, name: string) => !!pending.value?.summary.previousVersion && !!pending.value.summary.newAbilities[kind]?.includes(name)
+/** Where the pending package shows in the admin besides its pages, in the consent screen's order (decision 0056). */
+const placeKinds = computed(() => ADMIN_PLACE_KINDS.filter(kind => pending.value?.summary.adminPlaces?.[kind]?.length))
+const isNewPlace = (kind: AdminPlaceKind, name: string) => !!pending.value?.summary.previousVersion && !!pending.value.summary.newAdminPlaces?.[kind]?.includes(name)
+/** A panel's collection by its name when known; widgets and sections by their ids. */
+const placeName = (kind: AdminPlaceKind, name: string) => kind === 'panels' ? collections.bySlug.get(name)?.labels.plural ?? name : name
 
 /** What a granted action lets the plugin do, in plain words (decision 0055); a collection by its name when known. */
 const collections = useCollections()
@@ -258,6 +268,34 @@ async function restart() {
             </ul>
             <p v-else class="mt-1 text-muted">
               {{ t('plugins.packages.consent.abilities.none') }}
+            </p>
+          </div>
+          <div data-testid="plugin-package-places">
+            <p class="font-medium text-highlighted">
+              {{ t('plugins.packages.consent.places.title') }}
+            </p>
+            <ul v-if="placeKinds.length" class="mt-1 flex list-disc flex-col gap-2 pl-5 text-muted">
+              <li v-for="kind in placeKinds" :key="kind" :data-testid="`plugin-package-place-${kind}`">
+                {{ t(`plugins.packages.consent.places.${kind}`) }}
+                <span class="mt-1 flex flex-wrap gap-1">
+                  <span v-for="name in pending.summary.adminPlaces[kind]" :key="name" class="inline-flex items-center gap-1">
+                    <code class="rounded bg-elevated px-1 text-xs text-default">{{ placeName(kind, name) }}</code>
+                    <UBadge
+                      v-if="isNewPlace(kind, name)"
+                      color="neutral"
+                      variant="subtle"
+                      size="sm"
+                      :label="t('plugins.packages.consent.abilities.new')"
+                    />
+                  </span>
+                </span>
+              </li>
+            </ul>
+            <p v-else class="mt-1 text-muted">
+              {{ t('plugins.packages.consent.places.none') }}
+            </p>
+            <p v-if="placeKinds.length" class="mt-1 text-xs text-muted">
+              {{ t('plugins.packages.consent.places.help') }}
             </p>
           </div>
           <p class="text-muted">

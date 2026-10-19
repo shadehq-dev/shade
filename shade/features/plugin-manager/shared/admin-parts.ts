@@ -114,8 +114,11 @@ const Requires = z.string().min(1).max(200)
 /** A .vue file inside the plugin's folder: relative, forward slashes, no `..`. */
 const VueFile = z.string().max(300).regex(/^(?:\.\/)?(?!\/)(?:(?!\.\.?\/)[\w.@-]+\/)*[\w.@-]+\.vue$/, 'must be a .vue file inside the plugin\'s folder')
 const Icon = z.string().max(100).regex(/^i-[a-z0-9]+(-[a-z0-9]+)*$/, 'must be an Iconify name such as i-lucide-inbox')
+/** A folder inside the plugin's folder (its admin texts): relative, forward slashes, no `.` or `..` segment. */
+const Folder = z.string().max(300).regex(/^(?:\.\/)?(?:(?!\.{1,2}(?:\/|$))[\w.@-]+\/)*(?!\.{1,2}\/?$)[\w.@-]+\/?$/, 'must be a folder inside the plugin\'s folder')
 
-const SidebarEntry = z.strictObject({ label: Label, icon: Icon, to: z.string().max(300), requires: Requires, badge: z.string().max(300).regex(/^\//, 'must be a path of one of the plugin\'s routes').optional() })
+// Their paths are checked with the plugin's name (`adminPathProblem`, server/plugin-slot.ts).
+const SidebarEntry = z.strictObject({ label: Label, icon: Icon, to: z.string().max(300), requires: Requires, badge: z.string().max(300).optional() })
 
 /**
  * The `admin` part as a manifest written in plain JavaScript must have it. Strict at every level: a key SHADE doesn't
@@ -123,7 +126,7 @@ const SidebarEntry = z.strictObject({ label: Label, icon: Icon, to: z.string().m
  */
 export const PluginAdminPart = z.strictObject({
   pages: z.array(z.strictObject({ path: z.string().max(300), file: VueFile, name: z.string().max(100).optional() })).max(50).optional(),
-  locales: z.string().max(300).optional(),
+  locales: Folder.optional(),
   sidebar: z.union([
     z.array(SidebarEntry).max(20),
     z.strictObject({ group: z.strictObject({ label: Label, icon: Icon.optional() }), entries: z.array(SidebarEntry).min(1).max(20) })
@@ -132,6 +135,24 @@ export const PluginAdminPart = z.strictObject({
   panels: z.array(z.strictObject({ id: Id, label: Label, file: VueFile, requires: Requires, collections: z.array(z.string().max(100)).min(1).max(50) })).max(20).optional(),
   settings: z.array(z.strictObject({ id: Id, label: Label, file: VueFile })).max(10).optional()
 })
+
+/**
+ * What is wrong with a path of the plugin's admin part, or null: `where` names it. Pages and sidebar links stay under
+ * `/plugins/<name>/`, and a badge is one of the plugin's routes; none has a `.` or `..` segment, an empty one (`//`),
+ * a backslash or an escape (`%2e`), which a browser would resolve to another place (`/plugins/x/../../users`). A link
+ * may end in a query or a fragment; a page path may use the router's syntax for parameters (`:id`, `:id?`).
+ */
+export function adminPathProblem(where: string, path: string, kind: 'page' | 'link' | 'badge', plugin: string): string | null {
+  const base = kind === 'badge' ? '/' : `/plugins/${plugin}/`
+  const what = kind === 'page' ? 'be under' : kind === 'link' ? 'link under' : 'be a path of one of the plugin\'s routes, under'
+  const route = kind === 'page' ? path : path.split(/[?#]/)[0]!
+  const rest = route.startsWith(base) ? route.slice(base.length) : null
+  const segments = rest?.split('/') ?? []
+  const allowed = kind === 'page' ? /^[\w~:()*+?.-]+$/ : /^[\w~:.-]+$/
+  const bad = rest === null || !rest || /[\s\\%]/.test(path)
+    || segments.some((segment, index) => segment === '.' || segment === '..' || (!segment && index < segments.length - 1) || (segment && !allowed.test(segment)))
+  return bad ? `${where} must ${what} ${base} without "." or ".." segments, "//", "\\" or "%"` : null
+}
 
 /** The sidebar entries of an `admin` part, wherever they are written. */
 export function sidebarEntriesOf<N extends string>(admin: PluginAdmin<N> | undefined): PluginSidebarEntry<N>[] {
@@ -201,3 +222,50 @@ export function adminPartsView(part: PluginAdmin | undefined, moduleOf: (file: s
     settings: admin ? (part?.settings ?? []).map(section => ({ id: section.id, label: section.label, module: moduleOf(section.file) })) : []
   }
 }
+
+const PlaceNames = z.array(z.string().min(1).max(100)).max(100)
+
+/**
+ * Where a package's code shows in the admin besides its own pages (decision 0056): its dashboard widgets (by id), the
+ * collections its entry panels sit beside, its settings sections (by id). `shade-plugin build` writes it into the
+ * package, where the signature covers it, and the install consent lists it for information: these parts run with the
+ * editor's own rights, as the plugin's pages do, so they reach no new data and nothing is asked again when an update
+ * adds one. Unlike its pages they run without being opened: a widget whenever an editor who may see it opens the
+ * dashboard. The API leaves out a package whose manifest shows in more places than its list says. Each list sorted,
+ * without repeats; empty lists left out.
+ */
+export const PluginAdminPlaces = z.strictObject({
+  widgets: PlaceNames.optional(),
+  panels: PlaceNames.optional(),
+  settings: PlaceNames.optional()
+})
+export type PluginAdminPlaces = z.infer<typeof PluginAdminPlaces>
+
+export const ADMIN_PLACE_KINDS = ['widgets', 'panels', 'settings'] as const
+export type AdminPlaceKind = (typeof ADMIN_PLACE_KINDS)[number]
+
+const normalPlaces = (places: Partial<Record<AdminPlaceKind, readonly string[]>>): PluginAdminPlaces => {
+  const normal: PluginAdminPlaces = {}
+  for (const kind of ADMIN_PLACE_KINDS) {
+    const names = [...new Set(places[kind] ?? [])].sort()
+    if (names.length) normal[kind] = names
+  }
+  return normal
+}
+
+/** The places an `admin` part shows in (`PluginAdminPlaces`). */
+export function adminPlacesOf(admin: PluginAdmin | undefined): PluginAdminPlaces {
+  return normalPlaces({
+    widgets: (admin?.widgets ?? []).map(widget => widget.id),
+    panels: (admin?.panels ?? []).flatMap(panel => [...panel.collections]),
+    settings: (admin?.settings ?? []).map(section => section.id)
+  })
+}
+
+/** What `places` has that `listed` doesn't (nothing when `listed` covers it). No list is an empty one. */
+export function adminPlacesBeyond(places: PluginAdminPlaces, listed: PluginAdminPlaces | null | undefined): PluginAdminPlaces {
+  return normalPlaces(Object.fromEntries(ADMIN_PLACE_KINDS.map(kind => [kind, (places[kind] ?? []).filter(name => !listed?.[kind]?.includes(name))])))
+}
+
+/** True when `places` lists anything. */
+export const hasAdminPlaces = (places: PluginAdminPlaces): boolean => ADMIN_PLACE_KINDS.some(kind => !!places[kind]?.length)

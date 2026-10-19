@@ -30,6 +30,8 @@ const SERVER = [
   'getMedia', 'listMedia', 'uploadMedia',
   // The plugin's own actor, for a data source that reads with the plugin's grants (decision 0055).
   'actAsPlugin',
+  // What a route of a plugin's settings section checks: only admins configure plugins (decision 0056).
+  'assertPluginAdmin',
   // The columns of collections' tables (shade-plugin collections).
   'auditColumns', 'childColumns', 'entryId', 'linkKindCheck', 'localeColumns', 'publishingColumns', 'singletonCheck',
   'singletonId', 'versionColumns', 'versionIntegerParent', 'versionUuidParent'

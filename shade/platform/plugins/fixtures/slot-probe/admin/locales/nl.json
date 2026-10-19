@@ -11,7 +11,11 @@
       "admins": "Voor beheerders",
       "broken": "Altijd stuk",
       "everyoneText": "Voor iedereen die de site mag lezen.",
-      "adminsText": "Alleen voor beheerders."
+      "adminsText": "Alleen voor beheerders.",
+      "wide": "Alleen op brede schermen.",
+      "details": "Details",
+      "detailsTitle": "Proefdetails",
+      "modalWide": "Alleen op brede schermen, ook in het venster."
     },
     "panel": "Proeffeiten",
     "facts": "De titel van dit bericht heeft {count} tekens.",
@@ -20,7 +24,9 @@
     "settings": {
       "title": "Proef voor plekken",
       "saved": "Proefinstellingen opgeslagen",
-      "save": "Proefinstellingen opslaan"
+      "save": "Proefinstellingen opslaan",
+      "check": "Verbinding controleren",
+      "checked": "De verbinding werkt"
     },
     "form": {
       "title": "Proefformulier",
@@ -28,6 +34,8 @@
       "name": "Naam",
       "colour": "Kleur",
       "loud": "Luid"
-    }
+    },
+    "brokenPanel": "Altijd kapot paneel",
+    "brokenSettings": "Kapotte instellingen"
   }
 }

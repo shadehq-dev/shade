@@ -9,7 +9,7 @@ import { noopHooks } from '../../../platform/hooks'
 import { buildPluginPackage, signPluginPackage, type PluginPackage } from '../../../plugin-sdk/tools/package'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { loadDevPlugins } from '../../../platform/plugins/dev'
-import { importedModules, inspectPluginPackage, installPluginPackage, latestRestartRequest, listPluginPackages, pluginPackageFile, pluginPackagesAdmin, pluginPackagesForStart, pluginPackagesSite, removePluginPackage, requestRestart, unlistedAbilities, type LoadedPluginPackage } from './packages'
+import { importedModules, inspectPluginPackage, installPluginPackage, latestRestartRequest, listPluginPackages, pluginPackageFile, pluginPackagesAdmin, pluginPackagesForStart, pluginPackagesSite, removePluginPackage, requestRestart, unlistedAbilities, unlistedAdminPlaces, type LoadedPluginPackage } from './packages'
 import { generatePluginKeys } from './signatures'
 
 const probe = fileURLToPath(new URL('../../../platform/plugins/fixtures/dev-probe', import.meta.url))
@@ -71,6 +71,17 @@ describe('a package’s list of what it can do, against its manifest (decision 0
     expect(unlistedAbilities(dev!.plugin, pkg)).toEqual({})
     const { abilities: _none, ...old } = pkg
     expect(unlistedAbilities(dev!.plugin, old)).toEqual({ formSubmissions: ['onSubmission'] })
+  }, 60_000)
+
+  it('lists where it shows in the admin, and finds the places its signed list leaves out (decision 0056)', async () => {
+    const dir = fileURLToPath(new URL('../../../platform/plugins/fixtures/slot-probe', import.meta.url))
+    const [dev] = await loadDevPlugins([dir])
+    const pkg = await buildPluginPackage(dir)
+    expect(pkg.adminPlaces).toEqual({ widgets: ['admins', 'broken', 'everyone'], panels: ['posts'], settings: ['broken', 'general'] })
+    expect(unlistedAdminPlaces(dev!.plugin, pkg)).toEqual({})
+    expect(unlistedAdminPlaces(dev!.plugin, { ...pkg, adminPlaces: { widgets: ['everyone'] } })).toEqual({ widgets: ['admins', 'broken'], panels: ['posts'], settings: ['broken', 'general'] })
+    const { adminPlaces: _none, ...old } = pkg
+    expect(unlistedAdminPlaces(dev!.plugin, old)).toEqual(pkg.adminPlaces)
   }, 60_000)
 })
 
@@ -184,7 +195,10 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin packages with full access (decision 
       // What the consent screen lists (decision 0053): a new install asks for all of it.
       abilities: { publicRoutes: ['GET /hello'] },
       newAbilities: { publicRoutes: ['GET /hello'] },
-      asksForMore: true
+      asksForMore: true,
+      // Where it shows in the admin besides its pages (decision 0056): nowhere.
+      adminPlaces: {},
+      newAdminPlaces: {}
     })
     // A list of a kind this SHADE doesn't know could not be shown: refused (even when signed).
     await expect(inspectPluginPackage(ctx(), signed({ abilities: { mindReading: ['all'] } as never }))).rejects.toMatchObject({ code: 'VALIDATION' })
@@ -236,6 +250,24 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin packages with full access (decision 
     const publish = signed({ version: '0.0.5', abilities: { publicRoutes: ['GET /hello'], uses: ['collections.posts.publish', 'collections.posts.read', 'media.read'] } })
     expect(await inspectPluginPackage(ctx(), publish)).toMatchObject({ newAbilities: { uses: ['collections.posts.publish'] } })
     await expect(installPluginPackage(ctx(), publish, { publicRoutes: ['GET /hello'], uses: ['collections.posts.read', 'media.read'] })).rejects.toMatchObject({ code: 'VALIDATION' })
+    // Back to the version the next tests expect.
+    expect(await installPluginPackage(ctx(), signed({ version: '0.0.2' }))).toMatchObject({ version: '0.0.2', asksForMore: false })
+  })
+
+  it('lists where an update shows in the admin for information, and asks nothing again for it (decision 0056)', async () => {
+    const places = signed({ version: '0.0.7', adminPlaces: { widgets: ['to-ship'], panels: ['posts'], settings: ['general'] } })
+    expect(await inspectPluginPackage(ctx(), places)).toMatchObject({
+      previousVersion: '0.0.2',
+      adminPlaces: { widgets: ['to-ship'], panels: ['posts'], settings: ['general'] },
+      newAdminPlaces: { widgets: ['to-ship'], panels: ['posts'], settings: ['general'] },
+      newAbilities: {},
+      asksForMore: false
+    })
+    // Run with the editor's own rights, they reach no new data: nothing more to agree to.
+    expect(await installPluginPackage(ctx(), places)).toMatchObject({ version: '0.0.7' })
+    expect(await inspectPluginPackage(ctx(), signed({ version: '0.0.8', adminPlaces: { widgets: ['to-ship', 'today'], panels: ['posts'], settings: ['general'] } }))).toMatchObject({ newAdminPlaces: { widgets: ['today'] } })
+    // A list of a kind this SHADE doesn't know could not be shown: refused.
+    await expect(inspectPluginPackage(ctx(), signed({ adminPlaces: { toolbar: ['x'] } as never }))).rejects.toMatchObject({ code: 'VALIDATION' })
     // Back to the version the next tests expect.
     expect(await installPluginPackage(ctx(), signed({ version: '0.0.2' }))).toMatchObject({ version: '0.0.2', asksForMore: false })
   })

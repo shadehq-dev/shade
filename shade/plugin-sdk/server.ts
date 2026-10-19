@@ -10,6 +10,7 @@ import { users } from '../features/users/server'
 import { visitors } from '../features/visitors/server/visitors.sql'
 import { asPluginItself, pluginOfContext, type ServiceContext } from '../platform/context'
 import { unauthorized } from '../platform/errors'
+import { assertCan } from '../platform/permissions'
 import type { PluginVisitor } from '../platform/plugins/define'
 // Every part of the manifest (each feature's slot declares its own, decision 0048).
 import '../exports/plugin-slots'
@@ -55,6 +56,16 @@ export function actAsPlugin<C extends ServiceContext>(ctx: C): C {
     throw new Error('actAsPlugin needs the context SHADE gave the plugin’s code, unchanged: not a copy, and not another ctx.plugin')
   }
   return asPluginItself(ctx, plugin)
+}
+/**
+ * What every route a plugin's settings section calls to change (or read) the plugin's configuration checks first
+ * (decision 0056): FORBIDDEN unless the editor may manage plugins (`plugins.manage`), UNAUTHORIZED without one. Plugin
+ * configuration is for admins only, whatever the plugin's own actions say: those can be granted to editors and to
+ * custom roles, `plugins.manage` never. Hiding the section's tab from others is a convenience; this is the check. (Or
+ * save through core's `PUT /api/plugins/catalog/<name>/settings`, which checks it itself.)
+ */
+export function assertPluginAdmin(ctx: Pick<ServiceContext, 'actor'>): void {
+  assertCan(ctx.actor, 'plugins.manage')
 }
 export { SHADE_VERSION } from '../platform/version'
 export { assertCan } from '../platform/permissions'

@@ -3,7 +3,7 @@ import type { ShadePlugin } from '../../../platform/plugins/define'
 import { repeatProblems } from '../../../platform/plugins/names'
 import { registerPluginSlot } from '../../../platform/plugins/slots'
 import { builtinCollections, type FieldDescriptor } from '../../entries/shared'
-import { PluginAdminPart, sidebarEntriesOf, type PluginAdmin } from '../shared/admin-parts'
+import { adminPathProblem, PluginAdminPart, sidebarEntriesOf, type PluginAdmin } from '../shared/admin-parts'
 
 declare module '../../../platform/plugins/define' {
   interface ShadePlugin<N extends string = string> {
@@ -93,10 +93,13 @@ registerPluginSlot({
     const own = new Set((plugin.collections ?? []).map(collection => collection.slug))
     const collections = new Set([...builtinCollections.map(collection => collection.slug as string), ...own])
     for (const page of admin.pages ?? []) {
-      if (!page.path.startsWith(`/plugins/${name}/`)) problems.push(`admin page "${page.path}" must be under /plugins/${name}/`)
+      const problem = adminPathProblem(`admin page "${page.path}"`, page.path, 'page', name)
+      if (problem) problems.push(problem)
     }
     for (const entry of sidebarEntriesOf(admin)) {
-      if (!entry.to.startsWith(`/plugins/${name}/`)) problems.push(`sidebar entry "${entry.label}" must link under /plugins/${name}/`)
+      for (const problem of [adminPathProblem(`sidebar entry "${entry.label}"`, entry.to, 'link', name), entry.badge ? adminPathProblem(`the badge of sidebar entry "${entry.label}"`, entry.badge, 'badge', name) : null]) {
+        if (problem) problems.push(problem)
+      }
       const problem = requiresProblem(plugin, `sidebar entry "${entry.label}"`, entry.requires, collections)
       if (problem) problems.push(problem)
     }

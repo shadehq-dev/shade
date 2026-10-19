@@ -1,9 +1,9 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { unlistedAbilities } from '@shadecms/shade/core'
+import { unlistedAbilities, unlistedAdminPlaces } from '@shadecms/shade/core'
 import { describeAbilities, hasAbilities, type DevPlugin, type ShadePlugin } from '@shadecms/shade/plugins'
-import type { PluginPackageFile, PluginPackageLeftOut } from '@shadecms/shade/schema'
+import { hasAdminPlaces, type PluginPackageFile, type PluginPackageLeftOut } from '@shadecms/shade/schema'
 
 /*
  * Installed plugin packages at start (decision 0044): each is unpacked into `<root>/<name>@<version>/` (the folder
@@ -29,7 +29,8 @@ export function unpackPluginPackages(packages: readonly PluginPackageFile[], roo
 /**
  * Imports each unpacked package's plugin.mjs. Throws when its manifest isn't the package it came in (another name or
  * version). A package whose manifest can do more than its signed list of abilities says (decision 0053: what the
- * admin consented to) is refused: left out with the reason, like a package whose signature no longer checks out.
+ * admin consented to), or shows in more places of the admin than its signed list says (decision 0056: what the
+ * consent screen showed), is refused: left out with the reason, like a package whose signature no longer checks out.
  */
 export async function importPluginPackages(unpacked: readonly { pkg: PluginPackageFile, dir: string }[]): Promise<{ loaded: (DevPlugin & { pkg: PluginPackageFile })[], refused: ({ name: string } & PluginPackageLeftOut)[] }> {
   const loaded: (DevPlugin & { pkg: PluginPackageFile })[] = []
@@ -42,6 +43,12 @@ export async function importPluginPackages(unpacked: readonly { pkg: PluginPacka
     const unlisted = unlistedAbilities(plugin, pkg)
     if (hasAbilities(unlisted)) {
       refused.push({ name: pkg.name, version: pkg.version, reason: 'abilities', detail: `its plugin.mjs can do what its signed abilities do not list (${describeAbilities(unlisted)}); build and sign it again with shade-plugin build` })
+      continue
+    }
+    const places = unlistedAdminPlaces(plugin, pkg)
+    if (hasAdminPlaces(places)) {
+      const listed = (Object.entries(places) as [string, string[]][]).map(([kind, names]) => `${kind}: ${names.join(', ')}`).join('; ')
+      refused.push({ name: pkg.name, version: pkg.version, reason: 'abilities', detail: `its plugin.mjs shows in places of the admin its signed list does not name (${listed}); build and sign it again with shade-plugin build` })
       continue
     }
     loaded.push({ plugin, dir, pkg })

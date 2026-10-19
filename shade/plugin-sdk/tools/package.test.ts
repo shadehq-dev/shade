@@ -95,19 +95,23 @@ describe('packaging a plugin (decision 0044)', () => {
     expect(page).toMatch(/export\s*\{\s*\w+ as default\s*\}/)
     // Its Tailwind classes, on the admin's own variables, without Tailwind's theme or base styles.
     const css = files['admin-dist/style.css']!
-    expect(css).toContain('.text-muted{color:var(--ui-text-muted)}')
-    // In a sub-layer of the admin's utilities: the admin's own classes win over the package's (decision 0056).
-    expect(css).toMatch(/@layer utilities\.plugins\{[^]*\.text-muted\{/)
-    // Its pages' own scoped style.
-    expect(css).toMatch(/\.probe-box\[data-v-[0-9a-f]{8}\]\{border-style:dashed\}/)
+    // In the admin's utilities layer, and only inside the plugin's own markup (decision 0056): never on the admin's
+    // own screens, and inside its markup after the admin's classes, at their specificity.
+    const root = ':where([data-shade-plugin=dev-probe])'
+    expect(css).toMatch(/@layer utilities\{[^]*:where\(\[data-shade-plugin=dev-probe\]\) \.text-muted\{color:var\(--ui-text-muted\)\}/)
+    expect(css).not.toContain('utilities.plugins')
+    expect(css).not.toMatch(/[{}]\.text-muted\{/)
+    // Its pages' own scoped style, inside the plugin's markup too.
+    expect(css).toMatch(/:where\(\[data-shade-plugin=dev-probe\]\) \.probe-box\[data-v-[0-9a-f]{8}\]\{border-style:dashed\}/)
     expect(css).not.toMatch(/--color-red-500:|\*,:after,:before\{box-sizing/)
+    expect(css.split(root).length).toBeGreaterThan(2)
   })
 
   it('compiles dashboard widgets, entry panels and settings sections like pages, on the admin’s host (decision 0056)', async () => {
     const slots = fileURLToPath(new URL('../../platform/plugins/fixtures/slot-probe', import.meta.url))
     const { files, abilities } = await buildPluginPackage(slots)
     // One module each, sharing chunks of the package's own: nothing else is imported, everything comes from the host.
-    for (const name of ['FormPage', 'EveryoneWidget', 'AdminsWidget', 'BrokenWidget', 'FactsPanel', 'SettingsSection']) {
+    for (const name of ['FormPage', 'EveryoneWidget', 'AdminsWidget', 'BrokenWidget', 'FactsPanel', 'BrokenPanel', 'SettingsSection', 'BrokenSettings']) {
       const module = files[`admin-dist/admin/${name}.mjs`]!
       expect(module, name).toMatch(/export\s*\{\s*\w+ as default\s*\}/)
       for (const [, from] of module.matchAll(/\bfrom\s*["']([^"']+)["']/g)) expect(from, name).toMatch(/^\.\.\/chunks\//)
@@ -119,8 +123,19 @@ describe('packaging a plugin (decision 0044)', () => {
     // Its forms are the admin's own field components, found by name on the host (ADMIN_HOST_COMPONENTS).
     expect(files['admin-dist/admin/FormPage.mjs']).toContain('"FieldForm"')
     expect(files['admin-dist/admin/SettingsSection.mjs']).toContain('"FieldForm"')
-    // Admin parts are no ability: they act in the admin with the editor's own rights. Its session route isn't either.
+    // Admin parts are no ability: they act in the admin with the editor's own rights. Its session routes aren't either.
     expect(abilities).toEqual({})
+    // Its stylesheet applies inside its own markup only, its responsive classes as in any Tailwind project (decision
+    // 0056): `hidden` and `md:block` both under its root, in the admin's utilities layer, the variant after the base.
+    const css = files['admin-dist/style.css']!
+    const root = ':where([data-shade-plugin=slot-probe])'
+    const hidden = css.indexOf(`${root} .hidden{display:none}`)
+    const wide = css.indexOf(`@media (min-width:48rem){${root} .md\\:block{display:block}`)
+    expect(hidden).toBeGreaterThan(css.indexOf('@layer utilities{'))
+    expect(wide).toBeGreaterThan(hidden)
+    // Its unscoped style for body is the plugin's markup's only.
+    expect(css).toContain(`${root} body{letter-spacing:3px}`)
+    expect(css).not.toMatch(/(^|[{}])body\{/)
   })
 
   it('refuses a plugin that does not say which SHADE versions it works with', async () => {

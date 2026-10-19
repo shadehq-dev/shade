@@ -2,6 +2,7 @@ import * as z from 'zod'
 import { CORE_ACTIONS } from '../../../platform/actions'
 import { isForbiddenToPlugins } from '../../../platform/permissions'
 import { PluginAbilities } from '../../../platform/plugins/abilities'
+import { PluginAdminPlaces } from './admin-parts'
 
 export { PLUGIN_ABILITY_KINDS, type PluginAbilityKind } from '../../../platform/plugins/abilities'
 
@@ -66,6 +67,12 @@ export const PluginPackageFile = z.object({
    * more. A package without it (built before) may do none of it.
    */
   abilities: PluginAbilities.optional(),
+  /**
+   * Where it shows in the admin besides its pages (decision 0056: dashboard widgets, entry panels, settings sections),
+   * written by `shade-plugin build` and covered by the signature: the consent screen lists it for information, and the
+   * API refuses the package when its manifest shows in more places. A package without it (built before) shows in none.
+   */
+  adminPlaces: PluginAdminPlaces.optional(),
   /** Path inside the plugin's folder → contents (UTF-8 text). `plugin.mjs` is the manifest and server code. */
   files: z.record(PackagePath, z.string()).refine(files => 'plugin.mjs' in files, 'A package needs plugin.mjs'),
   signature: z.object({ key: z.string(), value: z.string() }).optional()

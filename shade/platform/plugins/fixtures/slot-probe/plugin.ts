@@ -1,4 +1,4 @@
-import { assertCan, definePlugin, validation } from '@shadecms/plugin-sdk/server'
+import { assertCan, assertPluginAdmin, definePlugin, validation } from '@shadecms/plugin-sdk/server'
 import * as z from 'zod'
 
 /** Its one permission: admins have it, editors don't (no grants), so the parts that need it show to admins only. */
@@ -15,9 +15,11 @@ const EchoInput = z.object({ name: z.string().trim().min(1, 'Fill in a name').ma
 /**
  * A fixture of core's tests (decision 0056): a plugin in every place of the admin. Its own sidebar group with its
  * page, whose form is built from the admin host's field components; three dashboard widgets (one for every editor,
- * one for admins only, one that throws); a panel beside the posts' editor, for admins only, that reads the entry and
- * changes it through the API; a settings section, for admins only. The browser tests install it as a package,
- * switched off (e2e/server.ts); its spec switches it on and off again. No instance ever has it.
+ * one for admins only, one that throws while it sets up); a panel beside the posts' editor, for admins only, that
+ * reads the entry and changes it through the API, and one that throws while it renders; a settings section, for
+ * admins only, whose check goes through a route only admins may call (`assertPluginAdmin`), and one that throws once
+ * mounted. The browser tests install it as a package, switched off (e2e/server.ts); its spec switches it on and off
+ * again. No instance ever has it.
  */
 export default definePlugin({
   name: 'slot-probe',
@@ -37,6 +39,15 @@ export default definePlugin({
           if (!parsed.success) throw validation('Check the fields', parsed.error.issues.map(issue => ({ path: issue.path.join('.'), message: issue.message })))
           return { echo: `${parsed.data.name} likes ${parsed.data.colour}${parsed.data.loud ? '!' : '.'}` }
         }
+      },
+      {
+        // What a settings section's button calls: plugin configuration, for admins only, whatever its own actions.
+        method: 'POST',
+        path: '/check',
+        handler: async (ctx) => {
+          assertPluginAdmin(ctx)
+          return { ok: true }
+        }
       }
     ]
   },
@@ -52,7 +63,13 @@ export default definePlugin({
       { id: 'admins', label: 'slotProbe.widgets.admins', file: 'admin/AdminsWidget.vue', requires: 'slot-probe.read' },
       { id: 'broken', label: 'slotProbe.widgets.broken', file: 'admin/BrokenWidget.vue', requires: 'site.read', size: 'large' }
     ],
-    panels: [{ id: 'facts', label: 'slotProbe.panel', file: 'admin/FactsPanel.vue', collections: ['posts'], requires: 'slot-probe.read' }],
-    settings: [{ id: 'general', label: 'slotProbe.settings.title', file: 'admin/SettingsSection.vue' }]
+    panels: [
+      { id: 'facts', label: 'slotProbe.panel', file: 'admin/FactsPanel.vue', collections: ['posts'], requires: 'slot-probe.read' },
+      { id: 'broken', label: 'slotProbe.brokenPanel', file: 'admin/BrokenPanel.vue', collections: ['posts'], requires: 'slot-probe.read' }
+    ],
+    settings: [
+      { id: 'general', label: 'slotProbe.settings.title', file: 'admin/SettingsSection.vue' },
+      { id: 'broken', label: 'slotProbe.brokenSettings', file: 'admin/BrokenSettings.vue' }
+    ]
   }
 })

@@ -173,6 +173,14 @@
         "install": "Installeren",
         "update": "Bijwerken",
         "cancel": "Annuleren",
+        "places": {
+          "title": "Waar hij in het beheer verschijnt",
+          "help": "Ter informatie: deze onderdelen draaien in het beheer met de eigen rechten van de redacteur, net als zijn pagina’s, en komen dus niet bij nieuwe gegevens. Anders dan zijn pagina’s draaien ze zonder dat je ze opent.",
+          "widgets": "Kaarten op het dashboard, voor de redacteuren die ze mogen zien",
+          "panels": "Panelen naast de editor van deze collecties",
+          "settings": "Onderdelen van het scherm Instellingen, alleen voor beheerders",
+          "none": "Alleen op zijn eigen pagina’s."
+        },
         "abilities": {
           "title": "Wat hij buiten het beheer doet",
           "more": "Deze versie kan meer dan {version}: wat nieuw is, is gemarkeerd.",

@@ -5,7 +5,7 @@ import { build } from 'esbuild'
 // Every feature's part of the manifest, so the checks and the abilities below see them all.
 import '../../exports/plugin-slots'
 import { signPluginFile } from '../../features/plugin-manager/server/signatures'
-import { adminFilesOf } from '../../features/plugin-manager/shared/admin-parts'
+import { adminFilesOf, adminPlacesOf } from '../../features/plugin-manager/shared/admin-parts'
 import { PluginPackageFile } from '../../features/plugin-manager/shared/packages'
 import { pluginAbilities } from '../../platform/plugins/abilities'
 import type { ShadePlugin } from '../../platform/plugins/define'
@@ -20,7 +20,8 @@ import { compileAdminPages } from './admin'
  * (`admin-dist/`, tools/admin.ts: its pages, and its dashboard widgets, entry panels and settings sections, decision 0056)
  * with the admin texts, and the site and shared parts as sources, which the site build
  * compiles with the site (roadmap 15.3). Next to them, `abilities`: what the plugin can do beyond the admin, for the
- * consent screen (decision 0053). Signed like the files of decision 0040: Ed25519 over the canonical JSON without its
+ * consent screen (decision 0053), and `adminPlaces`: where it shows in the admin besides its pages, for information
+ * there (decision 0056). Signed like the files of decision 0040: Ed25519 over the canonical JSON without its
  * signature.
  */
 
@@ -97,7 +98,8 @@ export async function buildPluginPackage(folder: string): Promise<PluginPackage>
   // What the instance will check on install, checked here first (paths inside the folder, plugin.mjs present).
   // What it can do beyond the admin, for the consent screen; signed with the rest, and checked again when it loads.
   const abilities = pluginAbilities(plugin)
-  return PluginPackageFile.parse({ format: 2, name: plugin.name, version: plugin.version, shade: plugin.shade, description: plugin.description, abilities, files })
+  const adminPlaces = adminPlacesOf(plugin.admin)
+  return PluginPackageFile.parse({ format: 2, name: plugin.name, version: plugin.version, shade: plugin.shade, description: plugin.description, abilities, adminPlaces, files })
 }
 
 /** The file name a package is written under. */

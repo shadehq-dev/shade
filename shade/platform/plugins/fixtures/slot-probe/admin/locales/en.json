@@ -11,7 +11,11 @@
       "admins": "For admins",
       "broken": "Always broken",
       "everyoneText": "Shown to everyone who may read the site.",
-      "adminsText": "Shown to admins only."
+      "adminsText": "Shown to admins only.",
+      "wide": "Shown on wide screens only.",
+      "details": "Details",
+      "detailsTitle": "Probe details",
+      "modalWide": "Wide screens only, in the modal too."
     },
     "panel": "Probe facts",
     "facts": "This post's title has {count} characters.",
@@ -20,7 +24,9 @@
     "settings": {
       "title": "Slot probe",
       "saved": "Probe settings saved",
-      "save": "Save probe settings"
+      "save": "Save probe settings",
+      "check": "Check the connection",
+      "checked": "The connection works"
     },
     "form": {
       "title": "Probe form",
@@ -28,6 +34,8 @@
       "name": "Name",
       "colour": "Colour",
       "loud": "Loud"
-    }
+    },
+    "brokenPanel": "Always broken panel",
+    "brokenSettings": "Broken settings"
   }
 }
