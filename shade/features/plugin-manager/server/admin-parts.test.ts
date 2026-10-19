@@ -1,0 +1,180 @@
+import { fileURLToPath } from 'node:url'
+import { afterEach, beforeAll, describe, expect, it } from 'vitest'
+import type { Actor } from '../../../platform/actor'
+import type { ServiceContext } from '../../../platform/context'
+import { resetPermissions } from '../../../platform/permissions'
+import type { ShadePlugin } from '../../../platform/plugins/define'
+import { pluginAbilities } from '../../../platform/plugins/abilities'
+import { loadPlugins, setUploadedPlugins, validatePlugin } from '../../../exports/plugins'
+import { adminFilesOf, adminPartsView, type PluginAdmin } from '../shared/admin-parts'
+import { loadDevPlugins } from '../../../platform/plugins/dev'
+import { pluginHasAdminPart } from './admin-parts'
+import { pluginPackagesAdmin, type LoadedPluginPackage } from './packages'
+
+/*
+ * The admin's parts of a plugin (decision 0056): checked by their slot like every part of the manifest, refused
+ * whole when anything is off, and handed to the admin with settings sections for admins only.
+ */
+
+const unusedDb = {} as never
+
+/** Core's fixture plugin in every place of the admin, loaded from its folder as a development plugin is. */
+let slotProbe: ShadePlugin
+beforeAll(async () => {
+  const [loaded] = await loadDevPlugins([fileURLToPath(new URL('../../../platform/plugins/fixtures/slot-probe', import.meta.url))])
+  slotProbe = loaded!.plugin
+})
+
+/** A plugin with the given admin part, its own action and one collection of its own. */
+function withAdmin(admin: unknown, extra: Partial<ShadePlugin> = {}): ShadePlugin {
+  return {
+    name: 'slot-test',
+    version: '1.0.0',
+    description: 'Test',
+    permissions: { actions: ['slot-test.read'] as never[] },
+    admin: admin as PluginAdmin,
+    ...extra
+  }
+}
+
+const widget = { id: 'counts', label: 'Counts', file: 'admin/Counts.vue', requires: 'slot-test.read' }
+const panel = { id: 'facts', label: 'Facts', file: 'admin/Facts.vue', requires: 'slot-test.read', collections: ['posts'] }
+const section = { id: 'general', label: 'General', file: 'admin/Settings.vue' }
+
+afterEach(() => resetPermissions())
+
+describe('the admin slot (decision 0056)', () => {
+  it('takes widgets, panels, settings sections and a sidebar group of the plugin’s own', () => {
+    expect(() => validatePlugin(withAdmin({
+      widgets: [widget, { ...widget, id: 'site', requires: 'site.read', size: 'large' }],
+      panels: [panel, { ...panel, id: 'more', requires: 'collections.posts.update', collections: ['posts', 'navigation'] }],
+      settings: [section],
+      sidebar: { group: { label: 'Slot test', icon: 'i-lucide-box' }, entries: [{ label: 'Home', icon: 'i-lucide-house', to: '/plugins/slot-test/home', requires: 'slot-test.read' }] },
+      pages: [{ path: '/plugins/slot-test/home', file: 'admin/Home.vue' }]
+    }))).not.toThrow()
+    expect(() => validatePlugin(slotProbe)).not.toThrow()
+  })
+
+  it('refuses a key it does not know, at every level, instead of ignoring it', () => {
+    expect(() => validatePlugin(withAdmin({ widget: [widget] }))).toThrow(/admin: Unrecognized key: "widget"/)
+    expect(() => validatePlugin(withAdmin({ widgets: [{ ...widget, requries: 'site.read' }] }))).toThrow(/admin\.widgets\.0: Unrecognized key: "requries"/)
+    expect(() => validatePlugin(withAdmin({ panels: [{ ...panel, editable: true }] }))).toThrow(/admin\.panels\.0: Unrecognized key: "editable"/)
+    expect(() => validatePlugin(withAdmin({ sidebar: { group: { label: 'X', colour: 'red' }, entries: [] } }))).toThrow(/admin\.sidebar/)
+  })
+
+  it('refuses a settings section with requires: plugin configuration is for admins only, whatever the plugin says', () => {
+    expect(() => validatePlugin(withAdmin({ settings: [{ ...section, requires: 'site.read' }] }))).toThrow(/admin\.settings\.0: Unrecognized key: "requires"/)
+  })
+
+  it('refuses a widget or panel without requires: nothing shows to everyone by default', () => {
+    const { requires: _widget, ...open } = widget
+    const { requires: _panel, ...openPanel } = panel
+    expect(() => validatePlugin(withAdmin({ widgets: [open] }))).toThrow(/admin\.widgets\.0\.requires/)
+    expect(() => validatePlugin(withAdmin({ panels: [openPanel] }))).toThrow(/admin\.panels\.0\.requires/)
+  })
+
+  it('refuses ids that are not kebab-case or come twice, sizes it does not know, and files outside the plugin’s folder', () => {
+    expect(() => validatePlugin(withAdmin({ widgets: [{ ...widget, id: 'My Widget' }] }))).toThrow(/admin\.widgets\.0\.id: must be kebab-case/)
+    expect(() => validatePlugin(withAdmin({ widgets: [widget, widget] }))).toThrow(/widget "counts" is declared twice/)
+    expect(() => validatePlugin(withAdmin({ settings: [section, section] }))).toThrow(/settings section "general" is declared twice/)
+    expect(() => validatePlugin(withAdmin({ widgets: [{ ...widget, size: 'huge' }] }))).toThrow(/admin\.widgets\.0\.size/)
+    for (const file of ['../other/Widget.vue', '/etc/Widget.vue', 'admin/../../Widget.vue', 'admin/Widget.ts', 'admin\\Widget.vue']) {
+      expect(() => validatePlugin(withAdmin({ widgets: [{ ...widget, file }] })), file).toThrow(/must be a \.vue file inside the plugin's folder/)
+    }
+    expect(() => validatePlugin(withAdmin({ widgets: [{ ...widget, file: './admin/Counts.vue' }] }))).not.toThrow()
+  })
+
+  it('refuses requires that are another plugin’s, undeclared, or unknown to SHADE', () => {
+    expect(() => validatePlugin(withAdmin({ widgets: [{ ...widget, requires: 'slot-test.manage' }] }))).toThrow(/widget "counts": "slot-test.manage" is not one of the plugin's own actions/)
+    expect(() => validatePlugin(withAdmin({ widgets: [{ ...widget, requires: 'other-plugin.read' }] }))).toThrow(/widget "counts": "other-plugin.read" is neither/)
+    expect(() => validatePlugin(withAdmin({ panels: [{ ...panel, requires: 'collections.other-items.read' }] }))).toThrow(/panel "facts": "collections.other-items.read" is neither/)
+    expect(() => validatePlugin(withAdmin({ panels: [{ ...panel, requires: 'collections.posts.approve' }] }))).toThrow(/is neither/)
+    expect(() => validatePlugin(withAdmin({ sidebar: [{ label: 'Home', icon: 'i-lucide-house', to: '/plugins/slot-test/home', requires: 'nothing' }] }))).toThrow(/sidebar entry "Home": "nothing" is neither/)
+  })
+
+  it('puts panels only beside core’s collections and the plugin’s own, never the visual editor’s', () => {
+    expect(() => validatePlugin(withAdmin({ panels: [{ ...panel, collections: [] }] }))).toThrow(/admin\.panels\.0\.collections/)
+    expect(() => validatePlugin(withAdmin({ panels: [{ ...panel, collections: ['other-items'] }] }))).toThrow(/panel "facts": "other-items" is not one of core's collections or the plugin's own/)
+    expect(() => validatePlugin(withAdmin({ panels: [{ ...panel, collections: ['pages'] }] }))).toThrow(/"pages" is edited in the visual editor, which has no panels/)
+    expect(() => validatePlugin(withAdmin({ panels: [{ ...panel, collections: ['posts', 'posts'] }] }))).toThrow(/collection of panel "facts" "posts" is declared twice/)
+    const own = { collections: [{ slug: 'slot-test-items' } as never], db: { tables: {}, migrationsFolder: 'migrations', collectionTables: { 'slot-test-items': {} } } }
+    expect(() => validatePlugin(withAdmin({ panels: [{ ...panel, collections: ['slot-test-items'], requires: 'collections.slot-test-items.read' }] }, own))).not.toThrow()
+  })
+
+  it('keeps pages and sidebar entries under the plugin’s own paths', () => {
+    expect(() => validatePlugin(withAdmin({ pages: [{ path: '/orders', file: 'admin/Orders.vue' }] }))).toThrow(/admin page "\/orders"/)
+    expect(() => validatePlugin(withAdmin({ sidebar: { group: { label: 'X' }, entries: [{ label: 'Home', icon: 'i-lucide-house', to: '/users', requires: 'slot-test.read' }] } })))
+      .toThrow(/sidebar entry "Home" must link under \/plugins\/slot-test\//)
+  })
+
+  it('lists every problem at once, and a load with one bad part registers nothing', async () => {
+    const bad = withAdmin({ widgets: [{ ...widget, requires: 'nothing' }], panels: [{ ...panel, collections: ['pages'] }] })
+    expect(() => validatePlugin(bad)).toThrow(/widget "counts"[\s\S]*panel "facts"/)
+    await expect(loadPlugins([bad], { db: unusedDb, migrate: false })).rejects.toThrow(/slot-test/)
+    expect(pluginHasAdminPart('slot-test', 'widget', 'counts')).toBe(false)
+  })
+
+  it('leaves admin parts to plugins with full access: an uploaded plugin may not have them', () => {
+    const uploaded = { name: 'uploaded-slots', version: '1.0.0', description: 'Test' }
+    for (const admin of [{ widgets: [widget] }, { panels: [panel] }, { settings: [section] }, { sidebar: { group: { label: 'X' }, entries: [] } }]) {
+      expect(() => setUploadedPlugins([{ ...uploaded, admin } as ShadePlugin]), Object.keys(admin)[0]).toThrow(/may only have/)
+    }
+    setUploadedPlugins([])
+  })
+
+  it('asks no new consent: its parts run in the admin with the editor’s own rights, so they are no ability', () => {
+    const plain = pluginAbilities(withAdmin({}))
+    expect(pluginAbilities(withAdmin({ widgets: [widget], panels: [panel], settings: [section] }))).toEqual(plain)
+  })
+})
+
+describe('the admin parts the server knows of', () => {
+  it('knows the loaded plugins’ widgets, panels and settings sections, and nothing else', async () => {
+    await loadPlugins([slotProbe], { db: unusedDb, migrate: false })
+    expect(pluginHasAdminPart('slot-probe', 'widget', 'broken')).toBe(true)
+    expect(pluginHasAdminPart('slot-probe', 'panel', 'facts')).toBe(true)
+    expect(pluginHasAdminPart('slot-probe', 'settings', 'general')).toBe(true)
+    expect(pluginHasAdminPart('slot-probe', 'panel', 'broken')).toBe(false)
+    expect(pluginHasAdminPart('slot-probe', 'widget', 'made-up')).toBe(false)
+    expect(pluginHasAdminPart('made-up', 'widget', 'broken')).toBe(false)
+    await loadPlugins([], { db: unusedDb, migrate: false })
+  })
+
+  it('compiles every screen part like a page, each file once', () => {
+    expect(adminFilesOf(slotProbe.admin).sort()).toEqual([
+      'admin/AdminsWidget.vue', 'admin/BrokenWidget.vue', 'admin/EveryoneWidget.vue', 'admin/FactsPanel.vue', 'admin/FormPage.vue', 'admin/SettingsSection.vue'
+    ])
+    expect(adminFilesOf({ widgets: [widget, { ...widget, id: 'again' }] })).toEqual(['admin/Counts.vue'])
+  })
+
+  it('hands every signed-in editor the widgets and panels, and settings sections to admins only', async () => {
+    await loadPlugins([slotProbe], { db: unusedDb, migrate: false })
+    const loaded: LoadedPluginPackage[] = [{ plugin: slotProbe, pkg: { name: 'slot-probe', version: '0.1.0', files: {} } as never }]
+    const as = (actor: Actor | null): ServiceContext => ({ actor } as ServiceContext)
+    const admin = pluginPackagesAdmin(as({ id: 'a', role: 'admin', name: 'Ada' }), loaded)[0]!
+    expect(admin.widgets.map(part => part.id)).toEqual(['everyone', 'admins', 'broken'])
+    expect(admin.widgets[0]).toEqual({ id: 'everyone', label: 'slotProbe.widgets.everyone', requires: 'site.read', size: 'medium', module: '/api/plugins/packages/slot-probe/0.1.0/admin-dist/admin/EveryoneWidget.mjs' })
+    expect(admin.panels).toEqual([{ id: 'facts', label: 'slotProbe.panel', requires: 'slot-probe.read', collections: ['posts'], module: '/api/plugins/packages/slot-probe/0.1.0/admin-dist/admin/FactsPanel.mjs' }])
+    expect(admin.settings.map(part => part.id)).toEqual(['general'])
+    expect(admin.sidebarGroup).toEqual({ label: 'slotProbe.group', icon: 'i-lucide-flask-round' })
+    expect(admin.sidebar.map(entry => entry.to)).toEqual(['/plugins/slot-probe/form'])
+
+    const editor = pluginPackagesAdmin(as({ id: 'e', role: 'editor', name: 'Eva' }), loaded)[0]!
+    expect(editor.widgets.length).toBe(3)
+    expect(editor.settings).toEqual([])
+    // A custom role may read the Settings screen, never a plugin's configuration (plugins.* stays with admins).
+    const custom = pluginPackagesAdmin(as({ id: 'c', role: 'editor', name: 'Cas', customRole: 'settings-reader' }), loaded)[0]!
+    expect(custom.settings).toEqual([])
+    expect(() => pluginPackagesAdmin(as(null), loaded)).toThrow(/Unauthorized/)
+    await loadPlugins([], { db: unusedDb, migrate: false })
+  })
+
+  it('gives a plugin without a group of its own none, and every part a default size', () => {
+    expect(adminPartsView({ sidebar: [], widgets: [widget] }, file => file, true)).toEqual({
+      sidebarGroup: null,
+      widgets: [{ id: 'counts', label: 'Counts', requires: 'slot-test.read', size: 'small', module: 'admin/Counts.vue' }],
+      panels: [],
+      settings: []
+    })
+  })
+})

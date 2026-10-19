@@ -1,0 +1,33 @@
+{
+  "slotProbe": {
+    "plugin": {
+      "title": "Slot probe",
+      "description": "A test plugin in every place of the admin."
+    },
+    "group": "Slot probe",
+    "sidebar": "Probe form",
+    "widgets": {
+      "everyone": "For every editor",
+      "admins": "For admins",
+      "broken": "Always broken",
+      "everyoneText": "Shown to everyone who may read the site.",
+      "adminsText": "Shown to admins only."
+    },
+    "panel": "Probe facts",
+    "facts": "This post's title has {count} characters.",
+    "tryChange": "Change the title here",
+    "rename": "Rename through the API",
+    "settings": {
+      "title": "Slot probe",
+      "saved": "Probe settings saved",
+      "save": "Save probe settings"
+    },
+    "form": {
+      "title": "Probe form",
+      "send": "Send",
+      "name": "Name",
+      "colour": "Colour",
+      "loud": "Loud"
+    }
+  }
+}

@@ -2,7 +2,7 @@ import { desc, eq, sql } from 'drizzle-orm'
 import type { ServiceContext } from '../../../platform/context'
 import type { DbOrTx } from '../../../platform/db'
 import { forbidden, fromZodError, isShadeError, notFound, validation, type ShadeError } from '../../../platform/errors'
-import { assertCan, assertSignedIn } from '../../../platform/permissions'
+import { assertCan, assertSignedIn, can } from '../../../platform/permissions'
 import { abilitiesBeyond, describeAbilities, hasAbilities, normalizeAbilities, pluginAbilities, PluginAbilities } from '../../../platform/plugins/abilities'
 import { satisfiesVersion } from '../../../platform/plugins/compat'
 import type { ShadePlugin } from '../../../platform/plugins/define'
@@ -10,6 +10,7 @@ import { installedPlugins, isUploadedPlugin } from '../../../platform/plugins/lo
 import { SHADE_VERSION } from '../../../platform/version'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server'
 import { ADMIN_STYLE_PATH, adminModulePath, type PluginPackageAdmin, type PluginPackageSite } from '../shared/admin-host'
+import { adminPartsView, sidebarEntriesOf } from '../shared/admin-parts'
 import { PluginPackageFile, SHARED_MODULES, type InstalledPluginPackage, type PluginPackageLeftOut, type PluginPackageLeftOutReason } from '../shared/packages'
 import { refreshPluginSwitch } from './plugins'
 import { signatureOf, type TrustedPluginKey } from './signatures'
@@ -298,16 +299,21 @@ function textsOf(plugin: ShadePlugin, pkg: PluginPackageFile, kind?: 'labels' | 
 
 /**
  * What the admin needs of the loaded packages to show their screens (roadmap 15.3): their pages (the compiled
- * modules' URLs), sidebar entries, permissions, texts and stylesheet. Every signed-in user: the sidebar is built from
- * it; what they may open is decided by the actions, as for every screen. UNAUTHORIZED without a session.
+ * modules' URLs), sidebar entries and group, dashboard widgets and entry panels (decision 0056), permissions, texts
+ * and stylesheet. Every signed-in user: the sidebar, the dashboard and the entry editor are built from it; what they
+ * show is decided by the actions, as for every screen, and what a part reads or changes by the API, with the editor's
+ * own rights. Settings sections are plugin configuration: only admins (`plugins.manage`) get them. UNAUTHORIZED
+ * without a session.
  */
 export function pluginPackagesAdmin(ctx: ServiceContext, loaded: readonly LoadedPluginPackage[]): PluginPackageAdmin[] {
   assertSignedIn(ctx.actor)
+  const admin = can(ctx.actor, 'plugins.manage')
   return loaded.filter(({ plugin }) => plugin.admin || plugin.permissions || plugin.collections?.length).map(({ plugin, pkg }) => ({
+    ...adminPartsView(plugin.admin, file => fileUrl(pkg, adminModulePath(file)), admin),
     name: pkg.name,
     version: pkg.version,
     pages: (plugin.admin?.pages ?? []).map(page => ({ path: page.path, name: page.name ?? `${plugin.name}${page.path.replaceAll('/', '-')}`, module: fileUrl(pkg, adminModulePath(page.file)) })),
-    sidebar: (plugin.admin?.sidebar ?? []).map(entry => ({
+    sidebar: sidebarEntriesOf(plugin.admin).map(entry => ({
       label: entry.label,
       icon: entry.icon,
       to: entry.to,

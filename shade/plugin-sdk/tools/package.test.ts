@@ -101,6 +101,26 @@ describe('packaging a plugin (decision 0044)', () => {
     expect(css).not.toMatch(/--color-red-500:|\*,:after,:before\{box-sizing/)
   })
 
+  it('compiles dashboard widgets, entry panels and settings sections like pages, on the admin’s host (decision 0056)', async () => {
+    const slots = fileURLToPath(new URL('../../platform/plugins/fixtures/slot-probe', import.meta.url))
+    const { files, abilities } = await buildPluginPackage(slots)
+    // One module each, sharing chunks of the package's own: nothing else is imported, everything comes from the host.
+    for (const name of ['FormPage', 'EveryoneWidget', 'AdminsWidget', 'BrokenWidget', 'FactsPanel', 'SettingsSection']) {
+      const module = files[`admin-dist/admin/${name}.mjs`]!
+      expect(module, name).toMatch(/export\s*\{\s*\w+ as default\s*\}/)
+      for (const [, from] of module.matchAll(/\bfrom\s*["']([^"']+)["']/g)) expect(from, name).toMatch(/^\.\.\/chunks\//)
+      expect(module, name).not.toMatch(/\bimport\s*\(/)
+    }
+    const chunks = Object.entries(files).filter(([path]) => path.startsWith('admin-dist/chunks/')).map(([, text]) => text).join('\n')
+    expect(chunks).toContain('globalThis.__shadeAdmin.imports')
+    expect(chunks).toContain('globalThis.__shadeAdmin.resolveComponent')
+    // Its forms are the admin's own field components, found by name on the host (ADMIN_HOST_COMPONENTS).
+    expect(files['admin-dist/admin/FormPage.mjs']).toContain('"FieldForm"')
+    expect(files['admin-dist/admin/SettingsSection.mjs']).toContain('"FieldForm"')
+    // Admin parts are no ability: they act in the admin with the editor's own rights. Its session route isn't either.
+    expect(abilities).toEqual({})
+  })
+
   it('refuses a plugin that does not say which SHADE versions it works with', async () => {
     const folder = join(scratch, 'no-range')
     mkdirSync(folder, { recursive: true })

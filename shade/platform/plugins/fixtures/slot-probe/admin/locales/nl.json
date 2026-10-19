@@ -1,0 +1,33 @@
+{
+  "slotProbe": {
+    "plugin": {
+      "title": "Proef voor plekken",
+      "description": "Een testplugin op elke plek van de beheeromgeving."
+    },
+    "group": "Proef voor plekken",
+    "sidebar": "Proefformulier",
+    "widgets": {
+      "everyone": "Voor elke redacteur",
+      "admins": "Voor beheerders",
+      "broken": "Altijd stuk",
+      "everyoneText": "Voor iedereen die de site mag lezen.",
+      "adminsText": "Alleen voor beheerders."
+    },
+    "panel": "Proeffeiten",
+    "facts": "De titel van dit bericht heeft {count} tekens.",
+    "tryChange": "Wijzig de titel hier",
+    "rename": "Hernoem via de API",
+    "settings": {
+      "title": "Proef voor plekken",
+      "saved": "Proefinstellingen opgeslagen",
+      "save": "Proefinstellingen opslaan"
+    },
+    "form": {
+      "title": "Proefformulier",
+      "send": "Verstuur",
+      "name": "Naam",
+      "colour": "Kleur",
+      "loud": "Luid"
+    }
+  }
+}

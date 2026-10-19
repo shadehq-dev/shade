@@ -104,7 +104,8 @@ async function tailwindCss(files: string[]): Promise<string> {
 }
 
 /**
- * Compiles the admin pages of the plugin `name` in `dir` (`admin.pages[].file`, relative to it). Returns the package files:
+ * Compiles the admin pages of the plugin `name` in `dir` (`admin.pages[].file`, relative to it), and its other screen
+ * parts the same way (widgets, panels, settings sections: `adminFilesOf`, decision 0056). Returns the package files:
  * one module per page (at `adminModulePath(file)`), the chunks they share, and the stylesheet (ADMIN_STYLE_PATH).
  */
 export async function compileAdminPages(dir: string, name: string, pageFiles: readonly string[]): Promise<Record<string, string>> {

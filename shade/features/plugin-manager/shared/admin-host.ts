@@ -1,3 +1,5 @@
+import type { PluginAdminPartsView } from './admin-parts'
+
 /*
  * Admin screens of installed plugin packages (decision 0044, roadmap 15.3). `shade-plugin build` compiles a plugin's
  * admin pages into ES modules that bring no Vue, Nuxt UI or composables of their own: they take the admin's, from a
@@ -33,6 +35,22 @@ export const ADMIN_HOST_IMPORTS = [
   'useLanguages', 'useMedia', 'usePluginSwitch', 'useSession', 'useUnsavedGuard'
 ] as const
 
+/**
+ * The admin's components a plugin's screens build their forms with (decision 0056), by name in a template as in a
+ * feature's own screen (`<FieldForm :fields="fields" v-model="values" />`), so they don't copy them. Part of the SDK's
+ * promise, like the names above: the admin provides each of them (`apps/admin/scripts/plugin-host.test.ts`).
+ * - `FieldForm`: a form from a list of field descriptors (`fields`, `v-model`, `issues` from a VALIDATION answer, with
+ *   `issuePrefix` stripped from their paths, `disabled`); every field through `FieldRenderer`;
+ * - `FieldRenderer`: one field with its label, help and the server's message for it (`field`, `v-model`, `path`);
+ * - the field editors themselves, one per field kind (`FieldText`, `FieldSelect`, …: `field`, `v-model`), which
+ *   `FieldRenderer` picks by the field's kind.
+ */
+export const ADMIN_HOST_COMPONENTS = [
+  'FieldForm', 'FieldRenderer',
+  'FieldBlocks', 'FieldDate', 'FieldFile', 'FieldGroup', 'FieldImage', 'FieldLink', 'FieldNumber', 'FieldRelation', 'FieldRepeater',
+  'FieldRichText', 'FieldSelect', 'FieldText', 'FieldTextarea', 'FieldToggle'
+] as const
+
 /** Where a compiled admin page lives in a package: `admin/Orders.vue` → `admin-dist/admin/Orders.mjs`. */
 export function adminModulePath(pageFile: string): string {
   return `admin-dist/${pageFile.replace(/^\.\//, '').replace(/\.vue$/, '')}.mjs`
@@ -41,8 +59,11 @@ export function adminModulePath(pageFile: string): string {
 /** The package's stylesheet: its Tailwind classes and its pages' own styles. */
 export const ADMIN_STYLE_PATH = 'admin-dist/style.css'
 
-/** What the admin needs of an installed package to show its screens: read at start from the API. */
-export interface PluginPackageAdmin {
+/**
+ * What the admin needs of an installed package to show its screens: read at start from the API. Its places on the
+ * dashboard, in the entry editor and on Settings, and its sidebar group, are `PluginAdminPartsView`'s (decision 0056).
+ */
+export interface PluginPackageAdmin extends PluginAdminPartsView {
   name: string
   version: string
   /** Pages to add to the router; `module` is the URL of the compiled page. */

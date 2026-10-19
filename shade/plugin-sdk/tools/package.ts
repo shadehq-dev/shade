@@ -5,6 +5,7 @@ import { build } from 'esbuild'
 // Every feature's part of the manifest, so the checks and the abilities below see them all.
 import '../../exports/plugin-slots'
 import { signPluginFile } from '../../features/plugin-manager/server/signatures'
+import { adminFilesOf } from '../../features/plugin-manager/shared/admin-parts'
 import { PluginPackageFile } from '../../features/plugin-manager/shared/packages'
 import { pluginAbilities } from '../../platform/plugins/abilities'
 import type { ShadePlugin } from '../../platform/plugins/define'
@@ -16,7 +17,8 @@ import { compileAdminPages } from './admin'
  * Packaging a plugin (decision 0044, roadmap 15.1): one file an instance installs, `<name>-<version>.shade-plugin.json`.
  * Its `files` mirror the plugin's folder, so installing is unpacking them: `plugin.mjs` (the manifest and server code,
  * bundled into one ES module), the migrations, the admin pages compiled for the admin to load at runtime
- * (`admin-dist/`, tools/admin.ts) with the admin texts, and the site and shared parts as sources, which the site build
+ * (`admin-dist/`, tools/admin.ts: its pages, and its dashboard widgets, entry panels and settings sections, decision 0056)
+ * with the admin texts, and the site and shared parts as sources, which the site build
  * compiles with the site (roadmap 15.3). Next to them, `abilities`: what the plugin can do beyond the admin, for the
  * consent screen (decision 0053). Signed like the files of decision 0040: Ed25519 over the canonical JSON without its
  * signature.
@@ -87,7 +89,7 @@ export async function buildPluginPackage(folder: string): Promise<PluginPackage>
   if (readers.length) {
     throw new Error(`Plugin "${plugin.name}" reads environment variables (${readers.join(', ')}). Declare its secrets as settings (settings.secrets): admins fill them in on the Plugins screen and SHADE stores them encrypted; getPluginSettings(ctx, name) gives them to the plugin.`)
   }
-  const files: Record<string, string> = { 'plugin.mjs': bundled.outputFiles[0]!.text, ...await compileAdminPages(dir, plugin.name, (plugin.admin?.pages ?? []).map(page => page.file)) }
+  const files: Record<string, string> = { 'plugin.mjs': bundled.outputFiles[0]!.text, ...await compileAdminPages(dir, plugin.name, adminFilesOf(plugin.admin)) }
   for (const folder of [plugin.db?.migrationsFolder, plugin.admin?.locales, 'site', 'shared']) {
     if (!folder) continue
     for (const path of filesUnder(dir, folder)) files[path] = readFileSync(join(dir, path), 'utf8')

@@ -24,12 +24,13 @@ export {
   type PluginGuard,
   type PluginRequest,
   type PluginRoute,
-  type PluginSidebarEntry,
   type PluginUse,
   type PluginVisitor,
   type ShadePlugin
 } from '../platform/plugins/define'
 export type { PluginMcpTool } from '../features/ai/server/mcp/plugin-slot'
+// The admin's parts: pages, sidebar entries and group, dashboard widgets, entry panels, settings sections (decision 0056).
+export type { PluginAdmin, PluginAdminPage, PluginPanel, PluginSettingsSection, PluginSidebarEntry, PluginSidebarGroup, PluginWidget, PluginWidgetSize } from '../features/plugin-manager/shared/admin-parts'
 // What a plugin's `forms.onSubmission` receives (decision 0055).
 export type { PluginFormSubmission } from '../features/forms/shared/forms'
 

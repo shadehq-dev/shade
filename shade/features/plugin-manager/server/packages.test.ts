@@ -101,6 +101,11 @@ describe('a loaded package’s admin screens and site part (roadmap 15.3)', () =
       version: '0.0.1',
       pages: [{ path: '/plugins/dev-probe/probe', name: 'dev-probe', module: '/api/plugins/packages/dev-probe/0.0.1/admin-dist/admin/ProbePage.mjs' }],
       sidebar: [{ label: 'devProbe.sidebar', icon: 'i-lucide-flask-conical', to: '/plugins/dev-probe/probe', requires: 'dev-probe.read' }],
+      // Its places on the dashboard, in the entry editor and on Settings (decision 0056): none.
+      sidebarGroup: null,
+      widgets: [],
+      panels: [],
+      settings: [],
       permissions: { actions: ['dev-probe.read'], grants: {} },
       collections: [expect.objectContaining({ slug: 'dev-probe-items', labels: { singular: 'Probe item', plural: 'Probe items' } })],
       messages: { en: { devProbe: expect.objectContaining({ title: 'Probe page' }) }, nl: { devProbe: expect.objectContaining({ title: 'Proefpagina' }) } },
