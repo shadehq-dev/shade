@@ -134,12 +134,13 @@ replaced.
   0046, proposed (the packages' release script is ready, 0057); each release checks Better Auth's security advisories
   first (0069, `pnpm advisories:better-auth`).
 - The docs in their own repository, `shade-docs`; the decision records stay here (0045).
-- FSL-1.1-ALv2 for all of SHADE, each release Apache-2.0 after two years; the name is RG Digital's (0023). SHADE
-  became SHADE (0024).
-- SHADE goes public from the start; core's licence stays the FSL but each version converts to AGPL-3.0 after two
-  years, while the SDK and framework packages keep Apache-2.0 as their future licence (0073, proposed until a
-  lawyer checks it).
-- *History:* none replaced.
+- `shade` and `shade-docs` are public; the site, the official plugins and the workspace stay private for now. Core
+  and the apps are under the Business Source License 1.1: any production use except offering SHADE as a competing
+  product or service, and each version becomes AGPL-3.0-or-later two years after it is published. The SDK and the
+  framework packages keep FSL-1.1-ALv2 (Apache-2.0 after two years), so clients' plugins and sites stay their own.
+  No outside code contributions until a contributor agreement exists (0073, amending 0023). The name is RG
+  Digital's (0023). The project became SHADE (0024).
+- *History:* none replaced. 0023 is amended by 0073 (FSL-1.1-ALv2 for all of SHADE became the split above).
 
 **Market and product**
 - Built for the Dutch and European market: the admin in Dutch and English, privacy by default, WCAG 2.1 AA,
@@ -185,7 +186,7 @@ testing).
 | [0020](0020-email-icons-search.md) | Email, icons and site search | Accepted |
 | [0021](0021-posts-and-item-pages.md) | Posts, and how item pages work | Accepted |
 | [0022](0022-s3-with-the-aws-sdk.md) | S3 storage with the official AWS SDK | Accepted |
-| [0023](0023-licence-and-ownership.md) | Licence and ownership of SHADE's code | Accepted |
+| [0023](0023-licence-and-ownership.md) | Licence and ownership of SHADE's code | Accepted, amended by [0073](0073-public-with-an-agpl-future.md) |
 | [0024](0024-rename-to-shade.md) | The project is renamed SHADE | Accepted |
 | [0025](0025-plugin-model.md) | The plugin model: one form feature, analytics in core | Replaced in part by [0047](0047-site-as-a-frontend.md) (analytics in core) |
 | [0026](0026-retention.md) | Retention: personal data is deleted after a period | Accepted, amended by [0047](0047-site-as-a-frontend.md), [0054](0054-error-log-and-security-alerts.md) |
@@ -230,4 +231,4 @@ testing).
 | [0070](0070-visitor-groups-declared-by-plugins.md) | Visitor groups, declared by plugins and enforced by core | Proposed |
 | [0071](0071-security-testing-built-in.md) | Security testing built into SHADE and its releases | Proposed |
 | [0072](0072-accessibility-blocks-only-wcag-failures.md) | The accessibility check blocks only WCAG failures | Accepted |
-| [0073](0073-public-with-an-agpl-future.md) | Public from the start, with AGPL-3.0 as the future licence | Proposed |
+| [0073](0073-public-with-an-agpl-future.md) | Public from the start, with AGPL-3.0 as the future licence | Accepted |

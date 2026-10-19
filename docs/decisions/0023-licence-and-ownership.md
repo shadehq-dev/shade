@@ -1,7 +1,9 @@
 # 0023 — Licence and ownership of SHADE's code
 
-**Status: Accepted** (October 2026). Dimitri chose the FSL. Not legal advice: a lawyer checks the licence notice, the
+**Status: Accepted, amended by [0073](0073-public-with-an-agpl-future.md)** (October 2026). Dimitri chose the FSL. Not legal advice: a lawyer checks the licence notice, the
 licensor's legal name and the client contract before the first client signs.
+
+**Amended by** [0073](0073-public-with-an-agpl-future.md) (points 1 and 4: core and the apps are under the Business Source License 1.1, each version AGPL-3.0-or-later two years after it is published; the SDK and the framework packages keep FSL-1.1-ALv2, each with its own `LICENSE.md`; `shade` and `shade-docs` are public).
 
 ## Context
 - SHADE is hosted by RG Digital, one instance per client (0043), and every plugin is installed (0044). Clients get
