@@ -510,7 +510,7 @@ export function releasePackages({ dryRun = true, registry, repo = root, log = co
       problems.push(...packedProblems(plan, listed, plans, workspace, version, repo))
       const through = [...new Set(plan.imports.map(entry => entry.provider))]
       results.push({ name: each.manifest.name, version: plan.packageJson.version, files: listed.length, paths: listed, copied: plan.copied, through, tarball: join(out, tarball), dependencies: plan.packageJson.dependencies })
-      log(`${each.manifest.name}@${plan.packageJson.version}: ${listed.length} files, ${Object.keys(plan.packageJson.dependencies).length} dependencies${through.length ? `, imports ${plan.imports.length} files of ${through.join(', ')} through ${through.length > 1 ? 'them' : 'it'}` : ''}${plan.copied.length ? `, ${plan.copied.length} repository files copied in (${plan.copied.join(', ')})` : ''}`)
+      log(`${each.manifest.name}@${plan.packageJson.version}: ${listed.length} files, ${Object.keys(plan.packageJson.dependencies).length} dependencies${through.length ? `, imports ${new Set(plan.imports.map(entry => entry.file)).size} files of ${through.join(', ')} through ${through.length > 1 ? 'them' : 'it'}` : ''}${plan.copied.length ? `, ${plan.copied.length} repository files copied in (${plan.copied.join(', ')})` : ''}`)
     }
     if (problems.length) throw new Error(`Not ready to publish:\n- ${problems.join('\n- ')}`)
     if (dryRun) log(`Dry run: ${results.length} packages packed and checked, nothing published${registry ? ` (registry ${registry})` : ''}.`)
