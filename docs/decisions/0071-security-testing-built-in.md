@@ -14,7 +14,8 @@ into the image clients run.
   too); MCP with a real `tools/list`. The OpenAPI document's routes are all among them, the public role serves none
   of the admin role's, an uploaded plugin hears its caller on session routes only, and a route for every method fails
   unless it is known middleware. Next to it, `shade/exports/service-access.test.ts` holds every function that
-  `@shadestack/core/services` and the plugin SDK export taking a context or a database (found by the type checker)
+  `@shadestack/core/services` and the plugin SDK export whose first parameter is a context or a database (found by the
+  type checker; a context in a later parameter and the `run` of an exported job object are left to the route sweep)
   to `shade/exports/service-access.ts`: it refuses nobody (and an editor whose role grants nothing) before it reads or
   writes anything, or says why it needs no actor, or, taking a database and no actor, why its callers check first.
   Each call sends input that passes the route's schema (the controllers parse first), so the permission check is what
