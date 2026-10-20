@@ -15,12 +15,21 @@ import { parseArgs } from 'node:util'
 /** The severities that fail the check. */
 export const FAILING = new Set(['high', 'critical'])
 
+/** How long a recorded reason holds: after 3 months without a new `reviewed` date it no longer covers the advisory. */
+export const REVIEW_DAYS = 92
+
+/** Whether a reason reviewed on `reviewed` (YYYY-MM-DD) is due again on `today` (or has no date at all). */
+export function reviewDue(reviewed, today) {
+  const time = Date.parse(`${reviewed ?? ''}T00:00:00Z`)
+  return Number.isNaN(time) || Date.parse(`${today}T00:00:00Z`) - time > REVIEW_DAYS * 86_400_000
+}
+
 /**
  * What an audit (`pnpm audit --json`) finds, judged against the recorded reasons: `failing` (high or critical, no
- * reason covering every path), `reviewed` (covered by a reason), `minor` (moderate and below, shown only) and `stale`
- * (reasons for advisories no longer found).
+ * reason covering every path, or one not reviewed in the last 3 months: `due`), `reviewed` (covered by a reason),
+ * `minor` (moderate and below, shown only) and `stale` (reasons for advisories no longer found).
  */
-export function judge(audit, reasons) {
+export function judge(audit, reasons, today = new Date().toISOString().slice(0, 10)) {
   const failing = []
   const reviewed = []
   const minor = []
@@ -37,8 +46,9 @@ export function judge(audit, reasons) {
     const reason = reasons[id]
     const importers = new Set(reason?.importers ?? [])
     const outside = paths.filter(path => !importers.has(path.split('>')[0]))
-    if (reason?.reason && paths.length && !outside.length) reviewed.push({ ...entry, reason: reason.reason })
-    else failing.push({ ...entry, paths: reason ? outside : paths })
+    const due = Boolean(reason?.reason) && reviewDue(reason.reviewed, today)
+    if (reason?.reason && paths.length && !outside.length && !due) reviewed.push({ ...entry, reason: reason.reason })
+    else failing.push({ ...entry, paths: reason && !due ? outside : paths, ...(due ? { due: reason.reviewed ?? 'never' } : {}) })
   }
   const stale = Object.keys(reasons).filter(id => !found.has(id))
   return { failing, reviewed, minor, stale }
@@ -77,7 +87,7 @@ function main() {
   for (const entry of reviewed) console.log(`reviewed ${entry.id} ${entry.module} (${entry.severity}): ${entry.reason}`)
   for (const id of stale) console.log(`stale    ${id}: no longer found; remove it from dependency-audit.json`)
   for (const entry of failing) {
-    console.error(`FAIL     ${entry.id} ${entry.module} (${entry.severity}): ${entry.title}`)
+    console.error(`FAIL     ${entry.id} ${entry.module} (${entry.severity}): ${entry.title}${entry.due ? ` (reason last reviewed ${entry.due}: check it again and update "reviewed")` : ''}`)
     for (const path of entry.paths.slice(0, 5)) console.error(`           ${path}`)
   }
   console.log(failing.length
