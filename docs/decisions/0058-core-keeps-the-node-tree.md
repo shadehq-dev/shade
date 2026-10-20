@@ -5,7 +5,7 @@ named as needing this decision. It follows the editor plan's B1 (decision [0060]
 defines the tree, and amends [0052](0052-field-kinds-and-blocks.md), [0013](0013-data-sources-and-data-blocks.md) and
 [0060](0060-typed-node-tree.md).
 
-**Since then** (20 October 2026): `pages` → the website plugin's `website-pages` (`website_pages`, [0059](0059-website-editing-is-an-official-plugin.md)); `node-tree-migration.test.ts` went with the pages tables (core's migration `0007_site_tables_to_a_plugin`); `tools.test.ts`'s page tools → the website plugin's `mcp.test.ts`.
+**Since then** (20 October 2026): `pages` → the website plugin's `website-pages` (`website_pages`, [0059](0059-website-editing-is-an-official-plugin.md)); `node-tree-migration.test.ts` went with the pages tables (core's migration `0008_site_tables_to_a_plugin`); `tools.test.ts`'s page tools → the website plugin's `mcp.test.ts`.
 
 ## Context
 The website editor (editor plan, tracks B and C) builds pages as `@shadestack/tree`'s node trees, rendered by

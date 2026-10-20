@@ -57,6 +57,13 @@
       "when": 1792464070722,
       "tag": "0007_visitors_memberships",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1792472882514,
+      "tag": "0008_site_tables_to_a_plugin",
+      "breakpoints": true
     }
   ]
 }

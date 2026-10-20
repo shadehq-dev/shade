@@ -91,7 +91,7 @@ built as a plugin. Nothing is live: no instance stores pages.
    `mcp` slot; delivery gets the layout through the read-API slot; redirects follow the plugin switch through
    `onPluginSwitch`. The architecture test refuses any part of core named `pages`, `layout`, `theme`, `redirects` or
    `deploys`, and any import of one.
-7. **The tables move without migrating data per instance.** Core's migration `0007_site_tables_to_a_plugin` drops the
+7. **The tables move without migrating data per instance.** Core's migration `0008_site_tables_to_a_plugin` drops the
    pages, navigation, footer and posts tables, redirects, theme and deploys; the plugin's `0000_website` creates its
    own. No instance stores them (nothing is live), so there is no copy and no way back besides the backup taken before
    an update, as with 0058's migration. Once instances are live, moving tables between owners needs its own answer.
