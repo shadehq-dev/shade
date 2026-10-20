@@ -5,6 +5,10 @@
  */
 // Core's blocks register themselves, as in the running server: pages built in tests can use them.
 import '../blocks'
+import { readPluginModel } from '../exports/core'
+import { installedPlugins } from '../exports/plugins'
+import { asPlugin as pluginContext, type ServiceContext } from '../platform/context'
+import { notFound } from '../platform/errors'
 
 export { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../platform/db/testing'
 // Core's tables, to seed and check an instance in tests; plugin code itself uses the services (decision 0050).
@@ -38,7 +42,6 @@ export type { PaymentProvider } from '../features/payments/server/providers/type
  */
 export {
   createEntry,
-  createRedirect,
   deletePluginBackup,
   deliverMissedPaymentStatuses,
   erasePersonalData,
@@ -47,7 +50,6 @@ export {
   getEntry,
   getPluginBackup,
   getPluginImpact,
-  getPublicPage,
   getRetention,
   handlePaymentWebhook,
   listAudit,
@@ -56,8 +58,6 @@ export {
   listPluginBackups,
   listPlugins,
   listPublicEntries,
-  listPublicPages,
-  listPublicRedirects,
   publishEntry,
   purgeExpired,
   refreshPluginSwitch,
@@ -69,3 +69,43 @@ export {
   updatePaymentSettings,
   updatePluginSettings
 } from '../exports/core'
+
+// What the read API's slot and the paths registry need in a plugin's tests (decision 0059): where entries live, the
+// moves that follow a publish, preview tokens and worker checks as the API makes them.
+export { createPreviewTokens, createWorkerChecks, followPublicPaths, getPublicSite, inThreadChecks, pluginReader, readPluginModel, updateSettings, uploadMedia } from '../exports/core'
+
+/*
+ * Names 0.1.0 had for the website's read models and redirects, which the website plugin keeps since decision 0059.
+ * They keep working for as long as the contract keeps them (decision 0057), through what plugins add: the read API's
+ * slot and a plugin's own route.
+ */
+
+/**
+ * @deprecated Since 0.1.0: the site's pages are the website plugin's read models (decision 0059); read them as the
+ * read API does with `readPluginModel(ctx, '/pages/by-slug', { slug, locale })`.
+ */
+export function getPublicPage(ctx: ServiceContext, slug: string, locale?: string): Promise<unknown> {
+  return readPluginModel(ctx, '/pages/by-slug', { slug, ...(locale ? { locale } : {}) })
+}
+
+/** @deprecated Since 0.1.0: `readPluginModel(ctx, '/pages')` (decision 0059). */
+export function listPublicPages(ctx: ServiceContext): Promise<unknown> {
+  return readPluginModel(ctx, '/pages')
+}
+
+/** @deprecated Since 0.1.0: `readPluginModel(ctx, '/redirects')` (decision 0059). */
+export function listPublicRedirects(ctx: ServiceContext): Promise<unknown> {
+  return readPluginModel(ctx, '/redirects')
+}
+
+/**
+ * @deprecated Since 0.1.0: redirects are the website plugin's (decision 0059); call its service. Until then this adds one
+ * through the route of an installed plugin that takes `POST /redirects`, as the editor would.
+ */
+export async function createRedirect(ctx: ServiceContext, input: { from: string, to: string, status?: 301 | 302, note?: string }): Promise<unknown> {
+  for (const plugin of installedPlugins()) {
+    const route = plugin.server?.routes.find(candidate => candidate.method === 'POST' && candidate.path === '/redirects' && (candidate.auth ?? 'session') === 'session')
+    if (route) return route.handler(pluginContext(ctx, plugin.name), { params: {}, query: {}, body: input, headers: {}, ip: null })
+  }
+  throw notFound('No installed plugin keeps redirects')
+}

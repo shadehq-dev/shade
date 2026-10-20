@@ -7,11 +7,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createLocalStorage } from '../features/media/server/storage'
 import { asPlugin, type ServiceContext } from '../platform/context'
 import { pluginActor, type Actor } from '../platform/actor'
-import { resetPermissions, setCustomRoles } from '../platform/permissions'
+import { setCustomRoles } from '../platform/permissions'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../platform/db/testing'
-import { clearCollections } from '../features/entries/shared'
+import { loadEntryProbe, PAGES, POSTS, resetEntryProbe } from '../platform/plugins/fixtures/entry-probe/testing'
 import * as tables from '../exports/tables'
-import { loadPlugins } from '../exports/plugins'
 import { resolveDataSource } from '../features/data/server/sources'
 import {
   actAsPlugin,
@@ -33,44 +32,49 @@ import {
 /*
  * The SDK's content services (decision 0055) are core's own: a plugin acting as itself may do exactly what its
  * manifest's `uses` lists, each write is audited with the plugin's name, and code running for an editor keeps the
- * editor's rights, never the plugin's on top.
+ * editor's rights, never the plugin's on top. The collections are the entry-probe fixture's pages and posts, which it
+ * shares with the plugins that require it (decision 0057): core's own collections are forms only (decision 0059).
  */
+
+const requires = { 'entry-probe': '^0.1.0' }
 
 /** May do everything with posts; may not read the media library. */
 const writer = definePlugin({
   name: 'sdk-writer',
   version: '1.0.0',
   description: 'Test only',
-  uses: ['collections.posts.read', 'collections.posts.create', 'collections.posts.update', 'collections.posts.publish', 'collections.posts.delete']
+  requires,
+  uses: ['collections.entry-probe-posts.read', 'collections.entry-probe-posts.create', 'collections.entry-probe-posts.update', 'collections.entry-probe-posts.publish', 'collections.entry-probe-posts.delete']
 })
 /** Declares nothing. */
 const idle = definePlugin({ name: 'sdk-idle', version: '1.0.0', description: 'Test only' })
 /** May read the media library, and nothing else. */
 const viewer = definePlugin({ name: 'sdk-viewer', version: '1.0.0', description: 'Test only', uses: ['media.read'] })
-/** May upload to the media library, and add, publish and delete the site's pages (decided with Dimitri, 0055). */
+/** May upload to the media library, and add, publish and delete pages (decided with Dimitri, 0055). */
 const publisher = definePlugin({
   name: 'sdk-publisher',
   version: '1.0.0',
   description: 'Test only',
-  uses: ['media.upload', 'collections.pages.create', 'collections.pages.publish', 'collections.pages.delete']
+  requires,
+  uses: ['media.upload', 'collections.entry-probe-pages.create', 'collections.entry-probe-pages.publish', 'collections.entry-probe-pages.delete']
 })
 
 /** What the hooks below saw and did, by plugin: which actor they ran as, and what adding a post gave them. */
 const heard = new Map<string, { actor: string | undefined, created: string }>()
 /** A hook that adds a post of its own for the writer's post. */
 const echoHook = (name: string) => async (ctx: ServiceContext, { collection, entry }: { collection: string, entry: { data: Record<string, unknown> } }) => {
-  if (collection !== 'posts' || entry.data.title !== 'Started by the writer') return
-  const outcome = await createEntry(ctx, 'posts', { data: { title: `Echo from ${name}`, slug: `echo-${name}` } })
+  if (collection !== POSTS || entry.data.title !== 'Started by the writer') return
+  const outcome = await createEntry(ctx, POSTS, { data: { title: `Echo from ${name}`, slug: `echo-${name}` } })
     .then(() => 'created', (error: { code?: string }) => error.code ?? 'error')
   heard.set(name, { actor: ctx.actor?.name, created: outcome })
 }
 /** Its hook may add nothing: its `uses` are empty. */
 const mute = definePlugin({ name: 'sdk-mute', version: '1.0.0', description: 'Test only', hooks: { onEntrySave: echoHook('sdk-mute') } })
 /** Its hook may add posts: its own `uses` say so. */
-const echo = definePlugin({ name: 'sdk-echo', version: '1.0.0', description: 'Test only', uses: ['collections.posts.create'], hooks: { onEntrySave: echoHook('sdk-echo') } })
+const echo = definePlugin({ name: 'sdk-echo', version: '1.0.0', description: 'Test only', requires, uses: ['collections.entry-probe-posts.create'], hooks: { onEntrySave: echoHook('sdk-echo') } })
 
 /** A data source that lists posts as the context it is given, or as the plugin itself (`actAsPlugin`). */
-const postsSource = (name: string, own: boolean, collection = 'posts'): DataSource => ({
+const postsSource = (name: string, own: boolean, collection: string = POSTS): DataSource => ({
   name: `sdk-shelf.${name}`,
   label: 'Posts',
   parameters: [],
@@ -83,8 +87,9 @@ const shelf = definePlugin({
   name: 'sdk-shelf',
   version: '1.0.0',
   description: 'Test only',
-  uses: ['collections.posts.read'],
-  dataSources: [postsSource('own', true), postsSource('callers', false), postsSource('pages', true, 'pages')]
+  requires,
+  uses: ['collections.entry-probe-posts.read'],
+  dataSources: [postsSource('own', true), postsSource('callers', false), postsSource('pages', true, PAGES)]
 })
 
 const photo = async () => new Uint8Array(await sharp({ create: { width: 40, height: 30, channels: 3, background: '#3a7' } }).png().toBuffer())
@@ -95,14 +100,12 @@ describe.skipIf(!TEST_DATABASE_URL)('the plugin SDK’s content services (decisi
   let hooks: ServiceContext['hooks']
 
   beforeAll(async () => {
-    hooks = (await loadPlugins([writer, idle, viewer, publisher, mute, echo, shelf], { db: undefined as never, migrate: false })).hooks
     test = await createTestDatabase()
+    hooks = (await loadEntryProbe(test.db, { plugins: [writer, idle, viewer, publisher, mute, echo, shelf] })).hooks
     root = await mkdtemp(path.join(tmpdir(), 'shade-sdk-content-'))
   })
   afterAll(async () => {
-    await loadPlugins([], { db: undefined as never, migrate: false })
-    clearCollections()
-    resetPermissions()
+    resetEntryProbe()
     await test.drop()
     await rm(root, { recursive: true, force: true })
   })
@@ -128,25 +131,25 @@ describe.skipIf(!TEST_DATABASE_URL)('the plugin SDK’s content services (decisi
   const audit = async () => (await test.db.select().from(tables.auditLog).orderBy(desc(tables.auditLog.createdAt))).map(row => ({ action: row.action, actorId: row.actorId, actorName: row.actorName, actorPlugin: row.actorPlugin }))
 
   it('refuses a plugin’s actor without the grant and allows it with the grant', async () => {
-    await expect(listEntries(asIdle(), 'posts', {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    await expect(createEntry(asIdle(), 'posts', { data: { title: 'No', slug: 'no' } })).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    expect((await listEntries(asWriter(), 'posts', {})).total).toBe(0)
+    await expect(listEntries(asIdle(), POSTS, {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(createEntry(asIdle(), POSTS, { data: { title: 'No', slug: 'no' } })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    expect((await listEntries(asWriter(), POSTS, {})).total).toBe(0)
     // Collections it did not declare stay closed to it.
-    await expect(listEntries(asWriter(), 'pages', {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(listEntries(asWriter(), PAGES, {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
 
   it('audits every write with the plugin’s name, through core’s own validation', async () => {
-    const created = await createEntry(asWriter(), 'posts', { data: { title: 'From a plugin', slug: 'from-a-plugin' } })
-    expect((await getEntry(asWriter(), 'posts', created.id)).data.title).toBe('From a plugin')
-    const saved = await saveEntry(asWriter(), 'posts', created.id, { data: { title: 'Changed by a plugin', slug: 'from-a-plugin' }, baseVersionId: created.meta.latestVersionId })
-    await publishEntry(asWriter(), 'posts', saved.id, {})
-    await unpublishEntry(asWriter(), 'posts', saved.id)
-    await deleteEntry(asWriter(), 'posts', saved.id)
+    const created = await createEntry(asWriter(), POSTS, { data: { title: 'From a plugin', slug: 'from-a-plugin' } })
+    expect((await getEntry(asWriter(), POSTS, created.id)).data.title).toBe('From a plugin')
+    const saved = await saveEntry(asWriter(), POSTS, created.id, { data: { title: 'Changed by a plugin', slug: 'from-a-plugin' }, baseVersionId: created.meta.latestVersionId })
+    await publishEntry(asWriter(), POSTS, saved.id, {})
+    await unpublishEntry(asWriter(), POSTS, saved.id)
+    await deleteEntry(asWriter(), POSTS, saved.id)
     const entries = await audit()
-    expect(entries.map(entry => entry.action).sort()).toEqual(['collections.posts.create', 'collections.posts.delete', 'collections.posts.publish', 'collections.posts.unpublish', 'collections.posts.update'].sort())
+    expect(entries.map(entry => entry.action).sort()).toEqual(['collections.entry-probe-posts.create', 'collections.entry-probe-posts.delete', 'collections.entry-probe-posts.publish', 'collections.entry-probe-posts.unpublish', 'collections.entry-probe-posts.update'].sort())
     expect(entries.every(entry => entry.actorId === null && entry.actorName === 'plugin:sdk-writer' && entry.actorPlugin === 'sdk-writer')).toBe(true)
     // Core validates what a plugin writes as it does an editor's.
-    await expect(createEntry(asWriter(), 'posts', { data: { title: 'x'.repeat(201), slug: 'too-long' } })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(createEntry(asWriter(), POSTS, { data: { title: 'x'.repeat(201), slug: 'too-long' } })).rejects.toMatchObject({ code: 'VALIDATION' })
   })
 
   it('uploads media as the plugin itself only with media.upload, and reads the library only with media.read', async () => {
@@ -171,40 +174,40 @@ describe.skipIf(!TEST_DATABASE_URL)('the plugin SDK’s content services (decisi
     expect((await getMedia(editor, media.id)).filename).toBe('chart.png')
   })
 
-  it('publishes and deletes the site’s pages as the plugin itself only when its uses list them', async () => {
-    const page = await createEntry(asPublisher(), 'pages', { data: { title: 'Opening hours', slug: 'opening-hours' } })
-    await publishEntry(asPublisher(), 'pages', page.id, {})
+  it('publishes and deletes pages as the plugin itself only when its uses list them', async () => {
+    const page = await createEntry(asPublisher(), PAGES, { data: { title: 'Opening hours', slug: 'opening-hours' } })
+    await publishEntry(asPublisher(), PAGES, page.id, {})
     // Another plugin may not, whatever it may do with posts.
-    await expect(unpublishEntry(asWriter(), 'pages', page.id)).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    await expect(deleteEntry(asWriter(), 'pages', page.id)).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    await unpublishEntry(asPublisher(), 'pages', page.id)
-    await deleteEntry(asPublisher(), 'pages', page.id)
+    await expect(unpublishEntry(asWriter(), PAGES, page.id)).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(deleteEntry(asWriter(), PAGES, page.id)).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await unpublishEntry(asPublisher(), PAGES, page.id)
+    await deleteEntry(asPublisher(), PAGES, page.id)
     const entries = await audit()
-    expect(entries.map(entry => entry.action).sort()).toEqual(['collections.pages.create', 'collections.pages.delete', 'collections.pages.publish', 'collections.pages.unpublish'])
+    expect(entries.map(entry => entry.action).sort()).toEqual(['collections.entry-probe-pages.create', 'collections.entry-probe-pages.delete', 'collections.entry-probe-pages.publish', 'collections.entry-probe-pages.unpublish'])
     expect(entries.every(entry => entry.actorName === 'plugin:sdk-publisher' && entry.actorPlugin === 'sdk-publisher')).toBe(true)
   })
 
   it('keeps an editor to their own rights in the plugin’s code: the plugin’s grants never add to them', async () => {
-    const post = await createEntry(asWriter(), 'posts', { data: { title: 'Draft', slug: 'draft' } })
-    setCustomRoles([{ key: 'writer-only', actions: ['collections.posts.read', 'collections.posts.update'] }])
+    const post = await createEntry(asWriter(), POSTS, { data: { title: 'Draft', slug: 'draft' } })
+    setCustomRoles([{ key: 'writer-only', actions: ['collections.entry-probe-posts.read', 'collections.entry-probe-posts.update'] }])
     try {
       const editor = context({ id: '11111111-1111-4111-8111-111111111111', role: 'editor', name: 'Ed', customRole: 'writer-only' })
-      expect((await getEntry(editor, 'posts', post.id)).id).toBe(post.id)
-      await expect(publishEntry(editor, 'posts', post.id, {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
+      expect((await getEntry(editor, POSTS, post.id)).id).toBe(post.id)
+      await expect(publishEntry(editor, POSTS, post.id, {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
     } finally {
       setCustomRoles([])
     }
   })
 
   it('lets a data source read with the plugin’s own grants through actAsPlugin, and with nothing more', async () => {
-    await createEntry(asWriter(), 'posts', { data: { title: 'On the shelf', slug: 'on-the-shelf' } })
+    await createEntry(asWriter(), POSTS, { data: { title: 'On the shelf', slug: 'on-the-shelf' } })
     // Whoever may read the site, but not the posts (a custom role with site.read only), asks for the source.
     setCustomRoles([{ key: 'site-only', actions: ['site.read'] }])
     try {
       const caller = context({ id: '11111111-1111-4111-8111-111111111111', role: 'editor', name: 'Ed', customRole: 'site-only' }, writer.name)
       // In the caller's own context the source may not read the posts.
       await expect(resolveDataSource(caller, 'sdk-shelf.callers', {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
-      // As the plugin itself it may: its uses list collections.posts.read.
+      // As the plugin itself it may: its uses list collections.entry-probe-posts.read.
       expect((await resolveDataSource(caller, 'sdk-shelf.own', {})).map(item => item.data)).toContainEqual({ title: 'On the shelf', by: 'plugin:sdk-shelf' })
       // Only what its uses list: not the pages.
       await expect(resolveDataSource(caller, 'sdk-shelf.pages', {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
@@ -232,11 +235,11 @@ describe.skipIf(!TEST_DATABASE_URL)('the plugin SDK’s content services (decisi
 
   it('runs another plugin’s hook as that plugin, with its own uses and its own name in the audit log', async () => {
     heard.clear()
-    await createEntry(context(pluginActor(writer.name), writer.name, true), 'posts', { data: { title: 'Started by the writer', slug: 'started-by-the-writer' } })
+    await createEntry(context(pluginActor(writer.name), writer.name, true), POSTS, { data: { title: 'Started by the writer', slug: 'started-by-the-writer' } })
     // The writer may add posts; the mute plugin's hook may not, though the writer caused it.
     expect(heard.get('sdk-mute')).toEqual({ actor: 'plugin:sdk-mute', created: 'FORBIDDEN' })
     expect(heard.get('sdk-echo')).toEqual({ actor: 'plugin:sdk-echo', created: 'created' })
-    const created = (await audit()).filter(entry => entry.action === 'collections.posts.create').map(entry => entry.actorPlugin).sort()
+    const created = (await audit()).filter(entry => entry.action === 'collections.entry-probe-posts.create').map(entry => entry.actorPlugin).sort()
     expect(created).toEqual(['sdk-echo', 'sdk-writer'])
   })
 })

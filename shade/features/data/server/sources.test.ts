@@ -1,13 +1,12 @@
 import '../../../blocks'
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../platform/context'
 import * as tables from '../../../exports/tables'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../platform/db/testing'
 import { noopHooks } from '../../../platform/hooks'
-import { registerCollectionActions, resetPermissions } from '../../../platform/permissions'
+import { loadEntryProbe, PAGES, POSTS, MENU, resetEntryProbe } from '../../../platform/plugins/fixtures/entry-probe/testing'
 import { setPluginSwitch } from '../../../platform/plugins/switch'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
-import { builtinCollections, clearCollections, registerCollections } from '../../entries/shared'
 import { createEntry, publishEntry, saveEntry } from '../../entries/server/collections'
 import { createLocalStorage } from '../../media/server/storage'
 import type { FieldDescriptor } from '../../../fields'
@@ -17,16 +16,12 @@ import { clearDataSources, dataBlockIssues, dataSourceShape, eachSourceIssues, f
 describe.skipIf(!TEST_DATABASE_URL)('data sources', () => {
   let test: TestDatabase
 
-  beforeAll(() => {
-    registerCollections(builtinCollections)
-    registerCollectionActions(builtinCollections)
-  })
   afterAll(() => {
-    clearCollections()
-    resetPermissions()
+    resetEntryProbe()
   })
   beforeEach(async () => {
     test = await createTestDatabase()
+    await loadEntryProbe(test.db)
     await test.db.insert(tables.settings).values({
       id: 1,
       values: { siteName: 'Voorbeeld', siteUrl: 'https://example.org', languages: { default: 'nl', others: [{ code: 'en', visible: true }] }, defaultSeo: { titleTemplate: '%s' } } as never
@@ -48,52 +43,52 @@ describe.skipIf(!TEST_DATABASE_URL)('data sources', () => {
   })
 
   async function published(title: string, slug: string, english?: string, noindex = false) {
-    const page = await createEntry(admin(), 'pages', { data: { title, slug, content: [], ...(noindex ? { seo: { noindex: true } } : {}) } })
+    const page = await createEntry(admin(), PAGES, { data: { title, slug, content: [], ...(noindex ? { seo: { noindex: true } } : {}) } })
     let latest = page.meta.latestVersionId
-    if (english) latest = (await saveEntry(admin(), 'pages', page.id, { data: { title: english }, baseVersionId: latest, locale: 'en' })).meta.latestVersionId
-    await publishEntry(admin(), 'pages', page.id, { versionId: latest! })
+    if (english) latest = (await saveEntry(admin(), PAGES, page.id, { data: { title: english }, baseVersionId: latest, locale: 'en' })).meta.latestVersionId
+    await publishEntry(admin(), PAGES, page.id, { versionId: latest! })
     return page
   }
 
   it('offers a source per public collection, with settings and item fields', async () => {
     const sources = await listDataSources(admin())
-    const pages = sources.find(source => source.name === 'collection:pages')!
+    const pages = sources.find(source => source.name === 'collection:entry-probe-pages')!
     // Order, number, then a filter per choice, yes/no, date and single relation field (here one, in a group).
     expect(pages.parameters.map(field => field.name)).toEqual(['sort', 'limit', 'filterSeoNoindex'])
     expect(pages.parameters[2]).toMatchObject({ kind: 'select', defaultValue: '*', options: [{ value: '*' }, { value: 'yes' }, { value: 'no' }] })
     expect(pages.item.map(field => field.name)).toContain('title')
-    // Singletons (navigation, footer) are not lists.
-    expect(sources.some(source => source.name === 'collection:navigation')).toBe(false)
+    // Singletons (a menu) are not lists.
+    expect(sources.some(source => source.name === 'collection:entry-probe-menu')).toBe(false)
     expect('resolve' in pages).toBe(false)
   })
 
   it('resolves published items with validated, capped settings, in a language', async () => {
     await published('Over ons', 'over-ons', 'About us')
     await published('Contact', 'contact')
-    await createEntry(admin(), 'pages', { data: { title: 'Concept', slug: 'concept', content: [] } })
+    await createEntry(admin(), PAGES, { data: { title: 'Concept', slug: 'concept', content: [] } })
 
-    const items = await resolveDataSource(admin(), 'collection:pages', { sort: 'title', limit: 10 })
+    const items = await resolveDataSource(admin(), 'collection:entry-probe-pages', { sort: 'title', limit: 10 })
     expect(items.map(item => item.data.title)).toEqual(['Contact', 'Over ons'])
-    expect((await resolveDataSource(admin(), 'collection:pages', { sort: 'title', limit: 1 })).map(item => item.data.title)).toEqual(['Contact'])
-    expect((await resolveDataSource(admin(), 'collection:pages', { sort: 'title' }, { locale: 'en' })).map(item => item.data.title)).toEqual(['Contact', 'About us'])
+    expect((await resolveDataSource(admin(), 'collection:entry-probe-pages', { sort: 'title', limit: 1 })).map(item => item.data.title)).toEqual(['Contact'])
+    expect((await resolveDataSource(admin(), 'collection:entry-probe-pages', { sort: 'title' }, { locale: 'en' })).map(item => item.data.title)).toEqual(['Contact', 'About us'])
     // Defaults fill missing settings.
-    expect(await resolveDataSource(admin(), 'collection:pages', {})).toHaveLength(2)
+    expect(await resolveDataSource(admin(), 'collection:entry-probe-pages', {})).toHaveLength(2)
 
-    await expect(resolveDataSource(admin(), 'collection:pages', { limit: 500 })).rejects.toMatchObject({ code: 'VALIDATION' })
-    await expect(resolveDataSource(admin(), 'collection:pages', { sort: 'password' })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(resolveDataSource(admin(), 'collection:entry-probe-pages', { limit: 500 })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(resolveDataSource(admin(), 'collection:entry-probe-pages', { sort: 'password' })).rejects.toMatchObject({ code: 'VALIDATION' })
     await expect(resolveDataSource(admin(), 'collection:nope', {})).rejects.toMatchObject({ code: 'NOT_FOUND' })
-    await expect(resolveDataSource(admin(), 'collection:footer', {})).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    await expect(resolveDataSource(admin(), 'collection:entry-probe-menu', {})).rejects.toMatchObject({ code: 'NOT_FOUND' })
   })
 
   it('filters items by the settings editors choose', async () => {
     await published('Over ons', 'over-ons')
     await published('Bedankt', 'bedankt', undefined, true)
 
-    const titles = async (filter: string) => (await resolveDataSource(admin(), 'collection:pages', { sort: 'title', filterSeoNoindex: filter })).map(item => item.data.title)
+    const titles = async (filter: string) => (await resolveDataSource(admin(), 'collection:entry-probe-pages', { sort: 'title', filterSeoNoindex: filter })).map(item => item.data.title)
     expect(await titles('*')).toEqual(['Bedankt', 'Over ons'])
     expect(await titles('yes')).toEqual(['Bedankt'])
     expect(await titles('no')).toEqual(['Over ons'])
-    await expect(resolveDataSource(admin(), 'collection:pages', { filterSeoNoindex: 'maybe' })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(resolveDataSource(admin(), 'collection:entry-probe-pages', { filterSeoNoindex: 'maybe' })).rejects.toMatchObject({ code: 'VALIDATION' })
   })
 
   it('turns filter settings into conditions', () => {
@@ -115,13 +110,13 @@ describe.skipIf(!TEST_DATABASE_URL)('data sources', () => {
   })
 
   it('tells the site how to show item fields, and checks the fields a block shows', async () => {
-    const shape = await dataSourceShape(admin(), 'collection:pages')
+    const shape = await dataSourceShape(admin(), 'collection:entry-probe-pages')
     expect(shape.find(field => field.name === 'title')).toEqual({ name: 'title', kind: 'text', label: 'Title' })
 
-    const cards = (show: { field: string, label: string }[]) => [{ id: 'c', type: 'cards', variant: 'cards', props: { source: 'collection:pages', parameters: {}, show, columns: '3', empty: '' } }]
+    const cards = (show: { field: string, label: string }[]) => [{ id: 'c', type: 'cards', variant: 'cards', props: { source: 'collection:entry-probe-pages', parameters: {}, show, columns: '3', empty: '' } }]
     expect(dataBlockIssues(cards([{ field: 'title', label: '' }]), 'content')).toEqual([])
     expect(dataBlockIssues(cards([{ field: 'title', label: '' }, { field: 'price', label: 'Prijs' }]), 'content')).toEqual([
-      { path: 'content.0.props.show.1.field', message: 'Cards: items of "collection:pages" have no field "price"' }
+      { path: 'content.0.props.show.1.field', message: 'Cards: items of "collection:entry-probe-pages" have no field "price"' }
     ])
   })
 
@@ -135,13 +130,13 @@ describe.skipIf(!TEST_DATABASE_URL)('data sources', () => {
       children: []
     })
     const tree = (...nodes: TreeNode[]): NodeTree => ({ version: 2, nodes })
-    expect(eachSourceIssues(tree(each('a', 'collection:posts', { sort: '-publishedAt', limit: 6 })), 'content')).toEqual([])
+    expect(eachSourceIssues(tree(each('a', 'collection:entry-probe-posts', { sort: '-publishedAt', limit: 6 })), 'content')).toEqual([])
     expect(eachSourceIssues(tree(each('b', 'collection:nope')), 'content')).toEqual([{ path: 'content.nodes.0.source.value.source', message: 'The data source "collection:nope" does not exist' }])
     // Inside another node too, with the source's own settings checked.
-    const nested: TreeNode = { id: 'el', type: 'element', tag: 'section', children: [each('c', 'collection:posts', { limit: 500 })] }
+    const nested: TreeNode = { id: 'el', type: 'element', tag: 'section', children: [each('c', 'collection:entry-probe-posts', { limit: 500 })] }
     expect(eachSourceIssues(tree(nested), 'content')).toEqual([{ path: 'content.nodes.0.children.0.source.value.parameters.limit', message: expect.stringMatching(/^Posts: /) }])
     // A loop over a binding is the expression checker's, not the sources'.
-    const bound: TreeNode = { ...each('d', 'collection:posts'), source: { kind: 'binding', expression: { type: 'path', root: 'entry', keys: ['items'] } } } as TreeNode
+    const bound: TreeNode = { ...each('d', 'collection:entry-probe-posts'), source: { kind: 'binding', expression: { type: 'path', root: 'entry', keys: ['items'] } } } as TreeNode
     expect(eachSourceIssues(tree(bound), 'content')).toEqual([])
   })
 

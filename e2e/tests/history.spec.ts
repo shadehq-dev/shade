@@ -1,15 +1,18 @@
 import { expect, test } from '../test'
 
+// The entry-probe fixture's pages (decision 0059: the built-in collections are forms only): fields and blocks.
+const PAGES = '/api/collections/entry-probe-pages'
+
 test('compares an older version of an entry with the newest one, field by field', async ({ page }) => {
   const stamp = Date.now()
-  const created = await page.request.post('/api/collections/posts', { data: { data: { title: `History ${stamp}`, slug: `history-${stamp}` } } })
-  const post = await created.json() as { id: string, meta: { latestVersionId: string } }
-  const saved = await page.request.put(`/api/collections/posts/${post.id}`, {
-    data: { data: { title: `History ${stamp}`, slug: `history-${stamp}`, seo: { title: 'Nieuwe SEO-titel' } }, baseVersionId: post.meta.latestVersionId }
+  const created = await page.request.post(PAGES, { data: { data: { title: `History ${stamp}`, slug: `history-${stamp}` } } })
+  const entry = await created.json() as { id: string, meta: { latestVersionId: string } }
+  const saved = await page.request.put(`${PAGES}/${entry.id}`, {
+    data: { data: { title: `History ${stamp}`, slug: `history-${stamp}`, seo: { title: 'Nieuwe SEO-titel' } }, baseVersionId: entry.meta.latestVersionId }
   })
   expect(saved.ok()).toBe(true)
 
-  await page.goto(`/collections/posts/${post.id}`)
+  await page.goto(`/collections/entry-probe-pages/${entry.id}`)
   await page.getByRole('button', { name: 'More actions' }).click()
   await page.getByRole('menuitem', { name: 'History' }).click()
   const versions = page.getByTestId('version')
@@ -20,20 +23,15 @@ test('compares an older version of an entry with the newest one, field by field'
   await expect(changes).toContainText('SEO › SEO title')
 })
 
-test('compares an older version of a page with the newest one, block by block', async ({ page }) => {
+test('compares an older version with the newest one block by block, in a blocks field', async ({ page }) => {
   const stamp = Date.now()
-  const created = await page.request.post('/api/pages', {
-    data: { title: `History page ${stamp}`, slug: `history-page-${stamp}`, content: [{ id: 'gap', type: 'spacer', variant: 'space', props: { size: 'md' } }] }
-  })
-  const { id } = await created.json() as { id: string }
-  const loaded = await (await page.request.get(`/api/pages/${id}`)).json() as { draft: { id: string } }
-  const saved = await page.request.put(`/api/pages/${id}/draft`, {
-    data: { content: [{ id: 'gap', type: 'spacer', variant: 'space', props: { size: 'xl' } }], baseVersionId: loaded.draft.id }
-  })
+  const spacer = (size: string) => [{ id: 'gap', type: 'spacer', variant: 'space', props: { size } }]
+  const created = await page.request.post(PAGES, { data: { data: { title: `History page ${stamp}`, slug: `history-page-${stamp}`, content: spacer('md') } } })
+  const entry = await created.json() as { id: string, data: Record<string, unknown>, meta: { latestVersionId: string } }
+  const saved = await page.request.put(`${PAGES}/${entry.id}`, { data: { data: { ...entry.data, content: spacer('xl') }, baseVersionId: entry.meta.latestVersionId } })
   expect(saved.ok()).toBe(true)
 
-  await page.goto(`/pages/${id}`)
-  // Below 2xl (the tests run at 1280px) History is in the toolbar's menu.
+  await page.goto(`/collections/entry-probe-pages/${entry.id}`)
   await page.getByRole('button', { name: 'More actions' }).click()
   await page.getByRole('menuitem', { name: 'History' }).click()
   const versions = page.getByTestId('version')

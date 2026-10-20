@@ -48,14 +48,11 @@ export const PARTS: Record<string, Part> = {
   'entries': { layer: 'content', uses: ['fields', 'blocks'], role: 'the collections engine' },
   'blocks': { layer: 'content', uses: ['fields'], role: 'the block system' },
   'data': { layer: 'content', uses: ['entries', 'blocks', 'fields', 'paths'], role: 'data sources' },
-  'pages': { layer: 'content', uses: ['entries', 'blocks', 'data', 'fields', 'preview'], role: 'pages and the visual editor' },
-  'layout': { layer: 'content', uses: ['entries', 'preview'], role: 'navigation and footer' },
-  'forms': { layer: 'content', uses: ['entries', 'fields'], role: 'forms and their submissions' },
-  'preview': { layer: 'content', uses: ['blocks'], role: 'the preview protocol, preview links and the theme screen' },
-  'paths': { layer: 'content', uses: ['entries'], role: 'where entries live on the site: public addresses and item paths' },
+  'forms': { layer: 'content', uses: ['entries', 'fields', 'paths'], role: 'forms and their submissions' },
+  'preview': { layer: 'content', uses: ['blocks'], role: 'the preview protocol (the bridge\'s messages) and preview links' },
+  'paths': { layer: 'content', uses: ['entries'], role: 'where entries live on the site: the address sources and item paths plugins give, where they were (moves)' },
 
-  'publishing': { layer: 'publishing', uses: ['rendering'], role: 'delivery, preview tokens, frontends, schedules, reviews, releases' },
-  'redirects': { layer: 'publishing', uses: ['publishing'], role: 'redirects of moved addresses' },
+  'publishing': { layer: 'publishing', uses: ['rendering'], role: 'delivery: the read API and its plugin slot, preview tokens, the accessibility check on publish, rebuilds, frontends, schedules, reviews, releases' },
   'rendering': { layer: 'publishing', role: 'how blocks render the public site: render context, links, images, data items' },
 
   'scheduling': { layer: 'capabilities', role: 'calendars and bookings' },
@@ -83,3 +80,10 @@ export const FRONT_DOORS = ['index.ts', 'shared/index.ts', 'server/index.ts'] as
 /** Parts whose every module is a front door, and parts that may enter any other part's modules. */
 export const OPEN_PARTS: readonly string[] = ['platform']
 export const ASSEMBLERS: readonly string[] = ['exports', 'plugin-sdk']
+
+/**
+ * The website's parts: pages, their layout and theme, redirects and the site's deploys are the website plugin's since
+ * platform plan step 7 (decision 0059; core never knows a plugin, 0044). No part of core may be named after one, nor
+ * import a file of one; the architecture test refuses both (`movedParts`).
+ */
+export const MOVED_PARTS: readonly string[] = ['pages', 'layout', 'theme', 'redirects', 'deploys']

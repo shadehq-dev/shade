@@ -2,7 +2,7 @@ import { isPluginOn } from '../../../../platform/plugins/switch'
 import { namespaceProblem } from '../../../../platform/plugins/names'
 import { registerPluginSlot } from '../../../../platform/plugins/slots'
 import type { McpToolSpec } from './spec'
-import { MCP_FORBIDDEN_ACTIONS, MCP_TOOLS } from './tools'
+import { isMcpForbidden, MCP_TOOLS } from './tools'
 
 export interface PluginMcpTool {
   spec: McpToolSpec
@@ -33,11 +33,16 @@ export function activeMcpTools(): McpToolSpec[] {
 registerPluginSlot({
   key: 'mcp',
   /**
-   * `safe-for-ai` tools: a fixed action granted to `ai`, not in MCP_FORBIDDEN_ACTIONS, name prefixed `<snake_name>_`
-   * (no collisions with core tools); read-only tools use a `.read` action.
+   * `safe-for-ai` tools: a fixed action granted to `ai` (one of the plugin's own, or a verb of one of its own
+   * collections that the collection's `access.ai` grants, decision 0059), never one MCP may not reach
+   * (`isMcpForbidden`), name prefixed `<snake_name>_` (no collisions with core tools); read-only tools use a `.read`
+   * action.
    */
   validate: (plugin, problems) => {
-    const aiGrants = new Set<string>(plugin.permissions?.grants?.ai ?? [])
+    const aiGrants = new Set<string>([
+      ...plugin.permissions?.grants?.ai ?? [],
+      ...(plugin.collections ?? []).flatMap(collection => (collection.access?.ai ?? []).map(verb => `collections.${collection.slug}.${verb}`))
+    ])
     const coreToolNames = new Set(MCP_TOOLS.map(tool => tool.name))
     for (const { spec, exposure } of plugin.mcp?.tools ?? []) {
       if (exposure !== 'safe-for-ai') continue
@@ -50,7 +55,7 @@ registerPluginSlot({
         continue
       }
       if (!aiGrants.has(spec.action)) problems.push(`${where}: action "${spec.action}" is not granted to ai`)
-      if ((MCP_FORBIDDEN_ACTIONS as readonly string[]).includes(spec.action)) problems.push(`${where}: action "${spec.action}" is never allowed over MCP`)
+      if (isMcpForbidden(spec.action)) problems.push(`${where}: action "${spec.action}" is never allowed over MCP`)
       if (spec.readOnly && !spec.action.endsWith('.read')) problems.push(`${where} is read-only but its action "${spec.action}" is not a read`)
     }
   },

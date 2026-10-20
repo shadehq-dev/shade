@@ -15,7 +15,7 @@ const EchoInput = z.object({ name: z.string().trim().min(1, 'Fill in a name').ma
 /**
  * A fixture of core's tests (decision 0056): a plugin in every place of the admin. Its own sidebar group with its
  * page, whose form is built from the admin host's field components; three dashboard widgets (one for every editor,
- * one for admins only, one that throws while it sets up); a panel beside the posts' editor, for admins only, that
+ * one for admins only, one that throws while it sets up); a panel beside the forms' editor, for admins only, that
  * reads the entry and changes it through the API, and one that throws while it renders; a settings section, for
  * admins only, whose check goes through a route only admins may call (`assertPluginAdmin`), and one that throws once
  * mounted. The browser tests install it as a package, switched off (e2e/server.ts); its spec switches it on and off
@@ -64,8 +64,8 @@ export default definePlugin({
       { id: 'broken', label: 'slotProbe.widgets.broken', file: 'admin/BrokenWidget.vue', requires: 'site.read', size: 'large' }
     ],
     panels: [
-      { id: 'facts', label: 'slotProbe.panel', file: 'admin/FactsPanel.vue', collections: ['posts'], requires: 'slot-probe.read' },
-      { id: 'broken', label: 'slotProbe.brokenPanel', file: 'admin/BrokenPanel.vue', collections: ['posts'], requires: 'slot-probe.read' }
+      { id: 'facts', label: 'slotProbe.panel', file: 'admin/FactsPanel.vue', collections: ['forms'], requires: 'slot-probe.read' },
+      { id: 'broken', label: 'slotProbe.brokenPanel', file: 'admin/BrokenPanel.vue', collections: ['forms'], requires: 'slot-probe.read' }
     ],
     settings: [
       { id: 'general', label: 'slotProbe.settings.title', file: 'admin/SettingsSection.vue' },

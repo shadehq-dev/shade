@@ -15,7 +15,8 @@ import { loadEnvFiles } from './env-file'
 async function main(): Promise<void> {
   loadEnvFiles()
   const config = loadConfig()
-  const runtime = createRuntime(config)
+  // The accessibility check's worker (decision 0059): built next to the server, or its source under tsx.
+  const runtime = createRuntime(config, { accessibilityWorker: new URL(import.meta.url.endsWith('.ts') ? './accessibility-worker.ts' : './accessibility-worker.mjs', import.meta.url) })
   // A promise nobody waited for that failed (decision 0054): logged, recorded in the error log (waiting a second at
   // most), then the process stops with exit code 1 as Node's default would, and the container restarts.
   process.on('unhandledRejection', (reason) => {

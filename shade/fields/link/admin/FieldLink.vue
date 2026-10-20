@@ -26,13 +26,13 @@ const { all, bySlug } = useCollections()
 const kinds = computed(() => props.field.allow ?? ['entry', 'url'])
 const tabs = computed(() => kinds.value.map(value => ({ label: value === 'entry' ? t('app.fields.link.entry') : t('app.fields.link.url'), value })))
 
-/** Collections whose entries have an address: pages, and those with item pages. */
-const linkable = computed(() => all.filter(collection => collection.slug === 'pages' || collection.itemPages))
+/** Collections whose entries have an address: those with one of their own (a website's pages), and those with item pages. */
+const linkable = computed(() => all.filter(collection => collection.linkable || collection.itemPages))
 const collectionOptions = computed(() => linkable.value.map(collection => ({ label: collection.labels.plural, value: collection.slug })))
 
 const open = ref(false)
 const kind = ref<'entry' | 'url'>('entry')
-const collection = ref('pages')
+const collection = ref(linkable.value[0]?.slug ?? '')
 const entryId = ref<string | undefined>()
 const anchor = ref('')
 const url = ref('')
@@ -44,7 +44,7 @@ watch(open, (isOpen) => {
   if (!isOpen) return
   const value = model.value
   kind.value = value?.kind ?? (kinds.value[0] as 'entry' | 'url' | undefined) ?? 'entry'
-  collection.value = value?.kind === 'entry' ? value.collection : 'pages'
+  collection.value = value?.kind === 'entry' ? value.collection : linkable.value[0]?.slug ?? ''
   entryId.value = value?.kind === 'entry' ? value.id : undefined
   anchor.value = value?.kind === 'entry' ? value.anchor ?? '' : ''
   url.value = value?.kind === 'url' ? value.url : ''

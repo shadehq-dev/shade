@@ -98,3 +98,41 @@ export interface DeployTrigger {
   /** Fires any pending burst now (graceful shutdown, "Deploy now" button). */
   flush(): Promise<void>
 }
+
+/**
+ * What a signed preview token says (decision 0059): which plugin issued it, the record it previews (`subject`, such as
+ * a page's id), the version, and the language. Tokens are only ever read back by the plugin that issued them.
+ */
+export interface PreviewTokenClaims {
+  plugin: string
+  subject: string
+  versionId: string
+  locale?: string | undefined
+}
+
+/**
+ * Signs and reads preview tokens with the instance's secret, which never leaves this port (decision 0059). The API
+ * makes one from APP_SECRET; plugins reach it through the SDK (`createPreviewToken`, `readPreviewToken`), which name
+ * the plugin themselves.
+ */
+export interface PreviewTokens {
+  sign(claims: PreviewTokenClaims, now?: Date): { token: string, expiresAt: Date }
+  /** The claims of a valid, unexpired token; null for anything else. Never throws. */
+  verify(token: string, now?: Date): (PreviewTokenClaims & { exp: number }) | null
+}
+
+/** How a check in a worker thread ended: its result, or past its time budget, or the worker failed. */
+export type WorkerCheckResult<T>
+  = | { status: 'done', result: T }
+    | { status: 'timeout', timeoutMs: number }
+    | { status: 'failed', error: string }
+
+/**
+ * Checks that run in a worker thread with a time budget (decision 0059), so a page that takes long to check never
+ * holds up the API: past the budget the worker is stopped and the check counts as failed. The API makes one with the
+ * worker script of its build.
+ */
+export interface WorkerChecks {
+  /** `@shadestack/a11y`'s `checkAccessibility` on `input` (decision 0065). */
+  accessibility(input: unknown, options: { timeoutMs: number }): Promise<WorkerCheckResult<unknown>>
+}

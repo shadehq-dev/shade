@@ -6,12 +6,13 @@ import type { ServiceContext } from '../../../platform/context'
 import * as tables from '../../../exports/tables'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../platform/db/testing'
 import { noopHooks } from '../../../platform/hooks'
-import { registerCollectionActions, resetPermissions } from '../../../platform/permissions'
+import { loadEntryProbe, PAGES, resetEntryProbe } from '../../../platform/plugins/fixtures/entry-probe/testing'
 import { createVault } from '../../../platform/vault'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import type { EmailDriver } from '../../email/server/drivers/types'
 import { updateEmailSettings } from '../../email/server/email'
-import { builtinCollections, clearCollections, registerCollections } from '../../entries/shared'
+// Pages get their addresses from a plugin's address source (decision 0059), as in the API.
+import '../../paths/server'
 import { createEntry, getEntry, publishEntry, saveEntry, deleteEntry } from '../../entries/server/collections'
 import { eq } from 'drizzle-orm'
 import { countUnreadFormSubmissions, deleteFormSubmission, deleteFormSubmissions, exportFormSubmissions, listFormSubmissions, listSubmissionForms, markFormSubmission, submitForm } from './forms'
@@ -21,17 +22,16 @@ describe.skipIf(!TEST_DATABASE_URL)('form builder', () => {
   let sent: Parameters<EmailDriver['send']>[0][]
 
   beforeAll(async () => {
-    registerCollections(builtinCollections)
-    registerCollectionActions(builtinCollections)
     test = await createTestDatabase()
+    // Pages with addresses, for where a submission came from: the entry-probe fixture's.
+    await loadEntryProbe(test.db)
     await test.db.insert(tables.settings).values({
       id: 1,
       values: { siteName: 'Voorbeeld', siteUrl: 'https://example.org', languages: { default: 'nl', others: [] }, defaultSeo: { titleTemplate: '%s' } } as never
     })
   })
   afterAll(async () => {
-    clearCollections()
-    resetPermissions()
+    resetEntryProbe()
     await test.drop()
   })
   beforeEach(async () => {
@@ -213,9 +213,9 @@ describe.skipIf(!TEST_DATABASE_URL)('form builder', () => {
   it('keeps the page a submission came from only when it is a published page, and names it', async () => {
     const { id, ids } = await form()
     const values = { [ids.Naam!]: 'Ann', [ids['E-mail']!]: 'ann@example.org', [ids.Akkoord!]: true }
-    const page = await createEntry(ctx(), 'pages', { data: { title: 'Contact', slug: `contact-${Date.now()}` } })
+    const page = await createEntry(ctx(), PAGES, { data: { title: 'Contact', slug: `contact-${Date.now()}` } })
     await submitForm(ctx(null), id, { values, elapsedMs: 9000, pageId: page.id }, { ip: null })
-    await publishEntry(ctx(), 'pages', page.id, {})
+    await publishEntry(ctx(), PAGES, page.id, {})
     await submitForm(ctx(null), id, { values, elapsedMs: 9000, pageId: page.id }, { ip: null })
     await submitForm(ctx(null), id, { values, elapsedMs: 9000, pageId: '6d7f9a10-0000-4000-8000-000000000000' }, { ip: null })
     const items = (await listFormSubmissions(ctx('editor'), id, {})).items

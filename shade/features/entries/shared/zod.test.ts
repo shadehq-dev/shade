@@ -1,9 +1,33 @@
 import { describe, expect, it } from 'vitest'
-import { footerCollection, navigationCollection, pagesCollection } from './builtin'
 import { defineCollection } from './define'
 import { buildEntrySchema } from './zod'
 
 const ID = '0b5f6f5e-3c1a-4c7a-9a1e-2d4b8f1c0a11'
+
+// Collections shaped like a site's (the built-in collections are forms only, decision 0059).
+const link = [{ kind: 'text', name: 'label', label: 'Label', required: true }, { kind: 'link', name: 'link', label: 'Link', required: true }] as const
+const pagesCollection = defineCollection({
+  slug: 'pages',
+  labels: { singular: 'Page', plural: 'Pages' },
+  fields: [
+    { kind: 'text', name: 'title', label: 'Title', required: true },
+    { kind: 'slug', name: 'slug', label: 'Slug', required: true, allowEmpty: true, unique: true },
+    { kind: 'group', name: 'seo', label: 'SEO', fields: [{ kind: 'text', name: 'title', label: 'SEO title' }, { kind: 'image', name: 'image', label: 'Image' }, { kind: 'toggle', name: 'noindex', label: 'Hide' }] },
+    { kind: 'blocks', name: 'content', label: 'Content' }
+  ]
+})
+const navigationCollection = defineCollection({
+  slug: 'navigation',
+  labels: { singular: 'Navigation', plural: 'Navigation' },
+  singleton: true,
+  fields: [{ kind: 'repeater', name: 'items', label: 'Items', fields: [...link, { kind: 'repeater', name: 'children', label: 'Children', fields: link }] }]
+})
+const footerCollection = defineCollection({
+  slug: 'footer',
+  labels: { singular: 'Footer', plural: 'Footer' },
+  singleton: true,
+  fields: [{ kind: 'repeater', name: 'social', label: 'Social', fields: [{ kind: 'select', name: 'platform', label: 'Platform', required: true, options: [{ label: 'X', value: 'x' }] }, { kind: 'url', name: 'url', label: 'URL', required: true }] }]
+})
 
 const people = defineCollection({
   slug: 'people',
@@ -100,10 +124,10 @@ describe('buildEntrySchema', () => {
     expect((parse('draft', {}).data as { skills: string[] }).skills).toEqual([])
   })
 
-  it('validates the built-in collections', () => {
+  it('validates collections shaped like a site', () => {
     const page = buildEntrySchema(pagesCollection, 'publish').safeParse({ title: 'Home', slug: '', content: [] })
     expect(page.success).toBe(true)
-    expect(page.data?.seo).toEqual({ title: null, description: null, image: null, noindex: false, canonical: null })
+    expect(page.data?.seo).toEqual({ title: null, image: null, noindex: false })
 
     const navigation = buildEntrySchema(navigationCollection, 'publish').safeParse({
       items: [{ label: 'Docs', link: { kind: 'url', url: '/docs' }, children: [{ label: 'API', link: { kind: 'entry', collection: 'pages', id: ID } }] }]

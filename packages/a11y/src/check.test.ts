@@ -325,4 +325,12 @@ describe('failing closed on the rest of the input', () => {
     expect(report.errors).toMatchObject([{ rule: 'component-variant', nodeId: 'c' }])
     expect(canPublish(report)).toBe(false)
   })
+
+  // Decision 0059: the website's pages hold blocks, code components whose variants their frontend renders.
+  it('leaves a code component\'s variant to its frontend: unchecked like the component, never refused', () => {
+    const tree = { version: 2 as const, nodes: [{ id: 'hero', type: 'component' as const, component: 'hero', variant: 'centered' }] }
+    const report = checkAccessibility({ page: { id: 'page-1', tree }, components: { hero: { code: true } } })
+    expect(report.errors).toEqual([])
+    expect(report.warnings.filter(issue => issue.nodeId === 'hero')).toMatchObject([{ rule: 'code-component-unchecked' }])
+  })
 })

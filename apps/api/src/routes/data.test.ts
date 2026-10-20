@@ -1,9 +1,9 @@
-import { clearCollections } from '@shadestack/core/collections'
-import { createApiToken, createUser, noopHooks, resetPermissions, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
+// Collections with tables beside forms (decision 0059: the built-in collections are forms only): the entry-probe fixture's.
+import { loadEntryProbe, resetEntryProbe } from '../../../../shade/platform/plugins/fixtures/entry-probe/testing'
+import { createApiToken, createUser, noopHooks, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createApp } from '../bootstrap/app'
-import { registerContentModel } from '../bootstrap/content'
 import { createRuntime } from '../bootstrap/runtime'
 import { loadConfig } from '../config'
 
@@ -17,21 +17,18 @@ describe.skipIf(!TEST_DATABASE_URL)('the data API', () => {
   let writer: string
   let reader: string
 
-  beforeAll(() => registerContentModel())
-  afterAll(() => {
-    clearCollections()
-    resetPermissions()
-  })
+  afterAll(() => resetEntryProbe())
   beforeEach(async () => {
     test = await createTestDatabase()
+    await loadEntryProbe(test.db)
     const runtime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32) }))
     // No plugins: the document adds the visitor routes of those that are on (plugin-visitor-routes.test.ts).
     Object.assign(runtime, { db: test.db, siteOrigin: async () => 'https://www.example.test', plugins: async () => ({ plugins: [], routes: new Map(), jobs: [] }) })
     api = createApp(runtime)
     const system: ServiceContext = { db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, via: 'cli', hooks: noopHooks, deploy: { request: () => {}, flush: async () => {} } } as unknown as ServiceContext
     const owner = await createUser(system, { email: 'crm@example.test', name: 'CRM', role: 'editor', password: 'a-long-enough-password' })
-    writer = (await createApiToken(system, { name: 'CRM', scope: 'data', userId: owner.id, grants: { posts: 'write' } })).raw
-    reader = (await createApiToken(system, { name: 'Dashboard', scope: 'data', userId: owner.id, grants: { posts: 'read' } })).raw
+    writer = (await createApiToken(system, { name: 'CRM', scope: 'data', userId: owner.id, grants: { 'entry-probe-posts': 'write' } })).raw
+    reader = (await createApiToken(system, { name: 'Dashboard', scope: 'data', userId: owner.id, grants: { 'entry-probe-posts': 'read' } })).raw
   })
   afterEach(async () => {
     await test.drop()
@@ -43,28 +40,29 @@ describe.skipIf(!TEST_DATABASE_URL)('the data API', () => {
   })
 
   it('creates, publishes and reads entries of the collections the token was given', async () => {
-    const created = await call('/collections/posts', writer, { method: 'POST', body: JSON.stringify({ data: { title: 'From the CRM', slug: 'from-the-crm', date: '2026-12-01' } }) })
+    const created = await call('/collections/entry-probe-posts', writer, { method: 'POST', body: JSON.stringify({ data: { title: 'From the CRM', slug: 'from-the-crm', date: '2026-12-01' } }) })
     expect(created.status).toBe(201)
     const { id } = await created.json() as { id: string }
-    expect((await call(`/collections/posts/${id}/publish`, writer, { method: 'POST', body: '{}' })).status).toBe(200)
-    const list = await (await call('/collections/posts', reader)).json() as { items: { id: string, meta: { status: string } }[] }
+    expect((await call(`/collections/entry-probe-posts/${id}/publish`, writer, { method: 'POST', body: '{}' })).status).toBe(200)
+    const list = await (await call('/collections/entry-probe-posts', reader)).json() as { items: { id: string, meta: { status: string } }[] }
     expect(list.items.find(item => item.id === id)?.meta.status).toBe('published')
   })
 
   it('refuses everything else: other collections, writing with a read grant, no token', async () => {
     expect((await call('/collections/forms', writer)).status).toBe(403)
-    expect((await call('/collections/posts', reader, { method: 'POST', body: JSON.stringify({ data: { title: 'No', slug: 'no', date: '2026-12-01' } }) })).status).toBe(403)
-    expect((await call('/collections/posts', null)).status).toBe(401)
+    expect((await call('/collections/entry-probe-posts', reader, { method: 'POST', body: JSON.stringify({ data: { title: 'No', slug: 'no', date: '2026-12-01' } }) })).status).toBe(403)
+    expect((await call('/collections/entry-probe-posts', null)).status).toBe(401)
     // The admin API does not take data tokens.
-    expect((await api.request('/api/pages', { headers: { authorization: `Bearer ${writer}` } })).status).toBe(401)
+    expect((await api.request('/api/media', { headers: { authorization: `Bearer ${writer}` } })).status).toBe(401)
   })
 
   it('needs collections for a data token, and only for a data token', async () => {
     const system: ServiceContext = { db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, via: 'cli', hooks: noopHooks, deploy: { request: () => {}, flush: async () => {} } } as unknown as ServiceContext
     await expect(createApiToken(system, { name: 'x', scope: 'data', grants: {} })).rejects.toMatchObject({ code: 'VALIDATION' })
     await expect(createApiToken(system, { name: 'x', scope: 'data', grants: { nonsense: 'read' } })).rejects.toMatchObject({ code: 'VALIDATION' })
-    await expect(createApiToken(system, { name: 'x', scope: 'data', grants: { pages: 'read' } })).rejects.toMatchObject({ code: 'VALIDATION' })
-    await expect(createApiToken(system, { name: 'x', scope: 'read', grants: { posts: 'read' } })).rejects.toMatchObject({ code: 'VALIDATION' })
+    // Entries with an address of their own (a website's pages, `linkable`) are the site's, never a data token's.
+    await expect(createApiToken(system, { name: 'x', scope: 'data', grants: { 'entry-probe-pages': 'read' } })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(createApiToken(system, { name: 'x', scope: 'read', grants: { 'entry-probe-posts': 'read' } })).rejects.toMatchObject({ code: 'VALIDATION' })
   })
 
   it('is described in the OpenAPI document', async () => {

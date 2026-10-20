@@ -1,4 +1,5 @@
 import { CORE_ACTIONS } from '../../../platform/actions'
+import type { ServiceContext } from '../../../platform/context'
 import type { ShadePlugin } from '../../../platform/plugins/define'
 import { repeatProblems } from '../../../platform/plugins/names'
 import { registerPluginSlot } from '../../../platform/plugins/slots'
@@ -28,6 +29,13 @@ declare module '../../../platform/plugins/define' {
      * uploaded plugins, which describe their admin pages with fields instead (decision 0040).
      */
     admin?: PluginAdmin<N>
+    /**
+     * The origins the plugin's admin screens frame (decision 0059): the website plugin's Preview address, whose
+     * /preview its theme screen shows. Read when the admin is served (at most every 10 seconds), with the system's
+     * context made for the plugin (its settings), so a changed setting needs no restart; only `http(s)://host[:port]`
+     * origins count. Added to the admin's `frame-src` while the plugin is on.
+     */
+    adminFrames?: (ctx: ServiceContext) => Promise<readonly string[]>
   }
 }
 
@@ -111,10 +119,7 @@ registerPluginSlot({
       const problem = requiresProblem(plugin, `panel "${panel.id}"`, panel.requires, collections)
       if (problem) problems.push(problem)
       for (const slug of panel.collections) {
-        const builtin = builtinCollections.find(collection => collection.slug === slug)
         if (!collections.has(slug)) problems.push(`panel "${panel.id}": "${slug}" is not one of core's collections or the plugin's own`)
-        // The pages are edited in the visual editor, which has no place for panels.
-        else if (builtin?.admin && 'editor' in builtin.admin && builtin.admin.editor === 'visual') problems.push(`panel "${panel.id}": "${slug}" is edited in the visual editor, which has no panels`)
       }
       problems.push(...repeatProblems(`collection of panel "${panel.id}"`, panel.collections))
     }
@@ -122,4 +127,12 @@ registerPluginSlot({
     problems.push(...repeatProblems('panel', (admin.panels ?? []).map(panel => panel.id)))
     problems.push(...repeatProblems('settings section', (admin.settings ?? []).map(section => section.id)))
   }
+})
+
+registerPluginSlot({
+  key: 'adminFrames',
+  validate: (plugin, problems) => {
+    if (plugin.adminFrames !== undefined && typeof plugin.adminFrames !== 'function') problems.push('adminFrames must be a function (ctx) giving origins')
+  },
+  abilities: plugin => (plugin.adminFrames ? { outsideSources: ['admin frame (from its settings)'] } : {})
 })

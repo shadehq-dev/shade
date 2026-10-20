@@ -1,8 +1,8 @@
 # 0021 — Posts, and how item pages work
 
-**Status: Accepted**
+**Status: Accepted, amended by [0059](0059-website-editing-is-an-official-plugin.md)**
 
-Will change with platform plan step 7 (decision 0059): posts and item pages move into the website plugin; core keeps item paths.
+**Amended by** [0059](0059-website-editing-is-an-official-plugin.md): posts and item pages are the website plugin's (`website-posts`, item templates on its pages); core keeps item paths through the paths registry, for any collection with item pages.
 
 ## Context
 Item templates (0013) need a public collection whose items get their own page. The only one planned was

@@ -20,7 +20,9 @@ export type WebFont = z.infer<typeof WebFont>
 
 /**
  * Design tokens for the client site. Turned into CSS custom properties by `themeToCssVariables`
- * (`shade/blocks/theme.ts`); blocks style themselves only with those variables.
+ * (`shade/blocks/theme.ts`); blocks style themselves only with those variables. Core keeps the shape, which SHADE's
+ * renderers, the read API and the preview bridge read (decision 0059); the website plugin stores the theme, and its
+ * tokens are the default variables of the editor's styles (`@shadestack/styles`' `themeVariables`).
  */
 export const ThemeTokens = z.object({
   colors: z.object({

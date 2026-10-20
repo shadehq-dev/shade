@@ -632,7 +632,7 @@ describe('one way to register (cleanup step 6)', () => {
     const tables = { tables: {}, migrationsFolder: 'migrations', collectionTables: { 'shelf-items': { main: {} } } }
     await loadPlugins([testPlugin('shelf', { collections: [collection], db: tables })], { db: unusedDb, migrate: false, pluginsDir })
     expect(getCollection('shelf-items')?.labels.plural).toBe('Items')
-    expect(getCollection('pages')).toBeDefined()
+    expect(getCollection('forms')).toBeDefined()
     expect(can({ role: 'admin' }, 'collections.shelf-items.read' as never)).toBe(true)
 
     const broken = { slug: 'shelf-items', labels: { singular: 'Item', plural: 'Items' }, fields: [{ kind: 'relation', name: 'owner', label: 'Owner', to: 'nowhere' }] } as never
@@ -649,39 +649,39 @@ describe('a plugin acting as itself, with what it declares in uses (decision 005
 
   it('gives the plugin’s actor exactly its uses: nothing by default, nothing another plugin declared', async () => {
     await loadPlugins([
-      testPlugin('reader', { uses: ['collections.posts.read', 'media.read', 'reader.items.manage'] as never[] }),
+      testPlugin('reader', { uses: ['site.read', 'media.read', 'reader.items.manage'] as never[] }),
       testPlugin('quiet')
     ], { db: unusedDb, migrate: false, pluginsDir })
     const reader = pluginActor('reader')
     expect(reader).toEqual({ id: '00000000-0000-0000-0000-000000000000', role: 'plugin', name: 'plugin:reader', plugin: 'reader' })
-    expect(can(reader, 'collections.posts.read' as never)).toBe(true)
+    expect(can(reader, 'site.read')).toBe(true)
     expect(can(reader, 'media.read')).toBe(true)
     expect(can(reader, 'reader.items.manage' as never)).toBe(true)
     // Not declared: refused, though an editor may.
-    expect(can(reader, 'collections.posts.publish' as never)).toBe(false)
+    expect(can(reader, 'media.update')).toBe(false)
     expect(can(reader, 'reader.items.read' as never)).toBe(false)
-    expect(can(reader, 'site.read')).toBe(false)
-    expect(can({ role: 'editor' }, 'collections.posts.publish' as never)).toBe(true)
+    expect(can({ role: 'editor' }, 'media.update')).toBe(true)
     // Another plugin's actor holds nothing of it, and a plugin actor without a plugin's name nothing at all.
-    expect(can(pluginActor('quiet'), 'collections.posts.read' as never)).toBe(false)
-    expect(can({ role: 'plugin' }, 'collections.posts.read' as never)).toBe(false)
-    expect(pluginGrantsOf('reader')).toEqual(['collections.posts.read', 'media.read', 'reader.items.manage'])
+    expect(can(pluginActor('quiet'), 'media.read')).toBe(false)
+    expect(can({ role: 'plugin' }, 'media.read')).toBe(false)
+    expect([...pluginGrantsOf('reader')].sort()).toEqual(['media.read', 'reader.items.manage', 'site.read'])
   })
 
   it('forgets the grants when the catalog loads again without them', async () => {
-    await loadPlugins([testPlugin('fickle', { uses: ['collections.posts.read'] as never[] })], { db: unusedDb, migrate: false, pluginsDir })
-    expect(can(pluginActor('fickle'), 'collections.posts.read' as never)).toBe(true)
+    await loadPlugins([testPlugin('fickle', { uses: ['media.read'] as never[] })], { db: unusedDb, migrate: false, pluginsDir })
+    expect(can(pluginActor('fickle'), 'media.read')).toBe(true)
     await loadPlugins([testPlugin('fickle')], { db: unusedDb, migrate: false, pluginsDir })
-    expect(can(pluginActor('fickle'), 'collections.posts.read' as never)).toBe(false)
+    expect(can(pluginActor('fickle'), 'media.read')).toBe(false)
   })
 
-  it('can never grant what stays with admins: users, roles, tokens, settings, theme, plugins, the logs, forms, the rest of MCP’s forbidden list', () => {
-    const named = ['users.manage', 'users.read', 'tokens.manage', 'roles.create', 'settings.update', 'settings.read', 'plugins.manage', 'plugins.read', 'errors.manage', 'errors.read', 'audit.read', 'theme.update', 'private.read']
+  it('can never grant what stays with admins: users, roles, tokens, settings, plugins, the logs, forms, the rest of MCP’s forbidden list', () => {
+    const named = ['users.manage', 'users.read', 'tokens.manage', 'roles.create', 'settings.update', 'settings.read', 'plugins.manage', 'plugins.read', 'errors.manage', 'errors.read', 'audit.read', 'private.read']
     // The forms collection reaches the visitors' submissions (personal data) and where notifications go.
     const forms = ['read', 'create', 'update', 'publish', 'delete'].map(verb => `collections.forms.${verb}`)
-    // Everything MCP never reaches either, but uploading media and publishing and deleting pages (decided with Dimitri).
+    // Everything MCP never reaches either, but uploading media (decided with Dimitri) and asking for a rebuild of the
+    // site (a website plugin's own changes, decision 0059).
     const mcp = MCP_FORBIDDEN_ACTIONS.filter(action => !PLUGIN_GRANTABLE_MCP_FORBIDDEN.includes(action))
-    expect(MCP_FORBIDDEN_ACTIONS.length - mcp.length).toBe(3)
+    expect(MCP_FORBIDDEN_ACTIONS.length - mcp.length).toBe(2)
     for (const action of [...named, ...forms, ...mcp]) {
       expect(isForbiddenToPlugins(action), action).toBe(true)
       expect(() => validatePlugin(testPlugin('greedy', { uses: [action] as never[] })), action).toThrow(`"${action}" can never be granted to a plugin`)
@@ -689,9 +689,9 @@ describe('a plugin acting as itself, with what it declares in uses (decision 005
     // And `can` refuses them, whatever was set.
     expect(can(pluginActor('greedy'), 'users.manage')).toBe(false)
     // What a plugin may be granted of core's own actions, for the record.
-    expect(CORE_ACTIONS.filter(action => !isForbiddenToPlugins(action))).toEqual(['site.read', 'media.read', 'media.upload', 'media.update', 'theme.read'])
-    // Collections' publish and delete are grantable, the site's pages included: the content services are for them.
-    for (const action of ['collections.posts.publish', 'collections.posts.delete', 'collections.pages.publish', 'collections.pages.delete']) {
+    expect(CORE_ACTIONS.filter(action => !isForbiddenToPlugins(action))).toEqual(['site.read', 'media.read', 'media.upload', 'media.update', 'deploy.request'])
+    // Collections' publish and delete are grantable: the content services are for them.
+    for (const action of ['collections.publisher-items.publish', 'collections.publisher-items.delete']) {
       expect(isForbiddenToPlugins(action), action).toBe(false)
       expect(() => validatePlugin(testPlugin('publisher', { uses: [action] as never[] })), action).not.toThrow()
     }
@@ -703,20 +703,20 @@ describe('a plugin acting as itself, with what it declares in uses (decision 005
     expect(() => validatePlugin(testPlugin('nosy', { uses: ['nosy.secret.read'] as never[] }))).toThrow('"nosy.secret.read" in uses is not one of the plugin\'s own actions')
     expect(() => validatePlugin(testPlugin('nosy', { uses: ['media.read', 'media.read'] as never[] }))).toThrow('use "media.read" is declared twice')
     expect(() => validatePlugin(testPlugin('nosy', { uses: 'media.read' as never }))).toThrow('uses must be a list of actions')
-    expect(() => validatePlugin(testPlugin('nosy', { uses: ['collections.posts.burn'] as never[] }))).toThrow('not a core action')
+    expect(() => validatePlugin(testPlugin('nosy', { uses: ['collections.nosy-items.burn'] as never[] }))).toThrow('not a core action')
   })
 
   it('refuses an action SHADE does not know at load, and keeps the plugins loaded before', async () => {
-    await loadPlugins([testPlugin('steady', { uses: ['collections.posts.read'] as never[] })], { db: unusedDb, migrate: false, pluginsDir })
-    await expect(loadPlugins([testPlugin('steady', { uses: ['collections.posts.read'] as never[] }), testPlugin('typo', { uses: ['collections.postz.read'] as never[] })], { db: unusedDb, migrate: false, pluginsDir }))
+    await loadPlugins([testPlugin('steady', { uses: ['media.read'] as never[] })], { db: unusedDb, migrate: false, pluginsDir })
+    await expect(loadPlugins([testPlugin('steady', { uses: ['media.read'] as never[] }), testPlugin('typo', { uses: ['collections.postz.read'] as never[] })], { db: unusedDb, migrate: false, pluginsDir }))
       .rejects.toThrow('Plugin "typo": "collections.postz.read" in uses is not an action SHADE knows')
-    expect(can(pluginActor('steady'), 'collections.posts.read' as never)).toBe(true)
-    expect(can(pluginActor('typo'), 'collections.posts.read' as never)).toBe(false)
+    expect(can(pluginActor('steady'), 'media.read')).toBe(true)
+    expect(can(pluginActor('typo'), 'media.read')).toBe(false)
   })
 
   it('grants core’s collections and the plugin’s own, never another plugin’s', async () => {
     const collection = (slug: string) => ({ slug, labels: { singular: 'Item', plural: 'Items' }, fields: [{ kind: 'text', name: 'title', label: 'Title' }] }) as never
-    const shelf = testPlugin('shelf', { collections: [collection('shelf-items')], db: { tables: {}, migrationsFolder: 'migrations', collectionTables: { 'shelf-items': { main: {} } } } as never, uses: ['collections.shelf-items.read', 'collections.posts.read'] as never[] })
+    const shelf = testPlugin('shelf', { collections: [collection('shelf-items')], db: { tables: {}, migrationsFolder: 'migrations', collectionTables: { 'shelf-items': { main: {} } } } as never, uses: ['collections.shelf-items.read', 'media.read'] as never[] })
     await loadPlugins([shelf], { db: unusedDb, migrate: false, pluginsDir })
     expect(can(pluginActor('shelf'), 'collections.shelf-items.read' as never)).toBe(true)
     await expect(loadPlugins([shelf, testPlugin('snoop', { uses: ['collections.shelf-items.delete'] as never[] })], { db: unusedDb, migrate: false, pluginsDir }))
@@ -732,7 +732,7 @@ describe('a plugin acting as itself, with what it declares in uses (decision 005
   })
 
   it('leaves uses to plugins with full access: an uploaded plugin may not declare them (platform plan, rule 3)', () => {
-    const sandboxed = testPlugin('boxed', { permissions: undefined, uses: ['collections.posts.read'] as never[], server: { routes: [] } })
+    const sandboxed = testPlugin('boxed', { permissions: undefined, uses: ['media.read'] as never[], server: { routes: [] } })
     expect(() => setUploadedPlugins([sandboxed])).toThrow('may only have settings, routes, hooks, email and blocks')
   })
 

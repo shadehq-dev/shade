@@ -1,9 +1,9 @@
 import { expect, test } from '../test'
 
 test('an admin reads the audit log: search, filter and details', async ({ page }) => {
-  // Something to find: a redirect made through the API.
-  const from = `/oud-${Date.now()}`
-  expect((await page.request.post('/api/redirects', { data: { from, to: '/nieuw', status: 301 } })).ok()).toBe(true)
+  // Something to find: a post made through the API (the entry-probe fixture's, decision 0059).
+  const from = `Oud ${Date.now()}`
+  expect((await page.request.post('/api/collections/entry-probe-posts', { data: { data: { title: from, slug: from.toLowerCase().replace(' ', '-') } } })).ok()).toBe(true)
 
   await page.goto('/audit')
   await expect(page.getByRole('heading', { name: 'Audit log' }).first()).toBeVisible()
@@ -15,7 +15,7 @@ test('an admin reads the audit log: search, filter and details', async ({ page }
   await expect(row).toContainText('Test Admin')
   await row.getByRole('button', { name: 'Details' }).click()
   const details = page.getByRole('dialog')
-  await expect(details).toContainText('redirects.')
+  await expect(details).toContainText('collections.entry-probe-posts.create')
   await page.keyboard.press('Escape')
 
   // Through: only what the system did.
@@ -26,15 +26,15 @@ test('an admin reads the audit log: search, filter and details', async ({ page }
 })
 
 test('filters the audit log by person, action and day', async ({ page }) => {
-  const from = `/filter-${Date.now()}`
-  expect((await page.request.post('/api/redirects', { data: { from, to: '/elders', status: 301 } })).ok()).toBe(true)
+  const from = `Filter ${Date.now()}`
+  expect((await page.request.post('/api/collections/entry-probe-posts', { data: { data: { title: from, slug: from.toLowerCase().replace(' ', '-') } } })).ok()).toBe(true)
   await page.goto('/audit')
   const row = page.getByRole('row').filter({ hasText: from })
   await expect(page.getByText('Summaries are recorded in English.')).toBeVisible()
 
   // The action: only what was recorded so far is offered.
   await page.getByRole('button', { name: 'Action' }).click()
-  await page.getByRole('option', { name: 'redirects.manage', exact: true }).click()
+  await page.getByRole('option', { name: 'collections.entry-probe-posts.create', exact: true }).click()
   await expect(row).toHaveCount(1)
   await expect(page.getByRole('row').filter({ hasText: 'Signed in' })).toHaveCount(0)
 

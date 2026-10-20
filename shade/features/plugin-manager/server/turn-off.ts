@@ -14,9 +14,9 @@ import { isEmailConfigured, languageGroups, sendEmail } from '../../email/server
 import { getEntry, saveEntry, uncheckedEntries, findBlockUsers, resolveModel } from '../../entries/server'
 import { forgetFormPlugin } from '../../forms/server'
 import { SetPluginEnabledInput, UninstallPluginInput, TurnOffPluginInput, type PluginBackupSummary, type PluginImpact, type PluginInfo } from '../shared/plugins'
-import { enabledDependents, pluginInfo, pluginRedirectNote, switchPlugin } from './plugins'
-import { listPublicPages } from '../../publishing/server'
-import { putRedirect } from '../../redirects/server'
+import { enabledDependents, pluginInfo, switchPlugin } from './plugins'
+import { languagesOf, publicAddresses } from '../../paths/server'
+import { readSiteSettings } from '../../settings/server'
 import { calendarBookings, calendars as calendarsTable } from '../../scheduling/server'
 import { forgetVisitorGroupsOf, visitorGroupsBackupOf, visitorMemberships } from '../../visitors/server'
 import { users } from '../../users/server'
@@ -65,9 +65,10 @@ async function itemPagePaths(ctx: ServiceContext, plugin: ShadePlugin): Promise<
     for (const row of await ctx.db.select({ id: sql<string>`id` }).from(main)) ids.add(String(row.id))
   }
   if (!ids.size) return []
-  // Read as the system: the site's pages are public, whoever asks.
+  // Read as the system: the site's addresses are public, whoever asks.
   const system = Object.create(ctx, { actor: { value: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'System' } } }) as ServiceContext
-  return (await listPublicPages(system)).filter(page => ids.has(page.id)).map(page => page.path)
+  const addresses = await publicAddresses(system, languagesOf(await readSiteSettings(ctx.db)))
+  return addresses.filter(address => ids.has(address.id)).map(address => address.path)
 }
 
 async function guardsOf(ctx: ServiceContext, plugin: ShadePlugin): Promise<PluginGuard[]> {
@@ -123,8 +124,9 @@ function withoutBlocks(tree: BlockNode[], prefix: string): BlockNode[] {
  * - `blocks: 'hide'` keeps its blocks in pages (hidden while it is off, back when it returns); `'remove'` saves a
  *   new working copy of every entry without them (restorable from history; published versions keep them, hidden,
  *   until the entry is published again).
- * - `redirectItemsTo`: every public item page of its collections redirects there (302) while it is off; switching it
- *   on again removes those redirects. A path that redirects to itself is left alone.
+ * - `redirectItemsTo`: every public item page of its collections should redirect there (302) while it is off. The
+ *   switch's hook (`onPluginSwitch`) carries it with the item pages' paths, and the plugin that keeps redirects (the
+ *   website plugin, decision 0059) makes them, and removes them when the plugin is switched on again.
  * - Audit `plugins.disable` with the choices.
  * - Afterwards the other active admins get an email saying who switched it off and what was chosen (decision 0011,
  *   step 6), in their own admin language. Best effort: without email, or when it fails, the switch still stands.
@@ -154,18 +156,9 @@ export async function turnOffPlugin(ctx: ServiceContext, name: string, input: z.
       removedFrom++
     }
   }
-  // The item pages' paths, while they still exist.
+  // The item pages' paths, while they still exist: the switch's hook carries them to the plugin that redirects.
   const paths = choices.redirectItemsTo ? await itemPagePaths(ctx, pluginNamed(name)) : []
-  // The redirects are written in the switch's transaction: switched off with them, or not at all.
-  await switchPlugin(ctx, name, false, { blocks: choices.blocks, removedFrom, exported: choices.exported ?? false, redirectItemsTo: choices.redirectItemsTo ?? null, redirected: paths.length }, async (tx) => {
-    if (!paths.length) return
-    const redirectIds: string[] = []
-    for (const path of paths) {
-      if (path === choices.redirectItemsTo) continue
-      redirectIds.push((await putRedirect(tx, ctx, { from: path, to: choices.redirectItemsTo!, status: 302, source: 'plugin', note: pluginRedirectNote(name) })).id)
-    }
-    await recordAudit(tx, ctx, { action: 'redirects.manage', targetType: 'redirect', summary: `Redirected ${paths.length} item page(s) of the ${name} plugin to ${choices.redirectItemsTo}`, meta: { plugin: name, redirectIds } })
-  })
+  await switchPlugin(ctx, name, false, { blocks: choices.blocks, removedFrom, exported: choices.exported ?? false, redirectItemsTo: choices.redirectItemsTo ?? null, redirected: paths.length }, undefined, { redirectItemsTo: choices.redirectItemsTo ?? null, itemPaths: paths })
   await notifyAdmins(ctx, name, { blocks: choices.blocks, removedFrom, redirectItemsTo: choices.redirectItemsTo ?? null, redirected: paths.length })
   return getPluginImpact(ctx, name)
 }

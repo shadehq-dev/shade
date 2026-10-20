@@ -149,6 +149,7 @@ const editorUrl = useEditorUrl()
 /** Where to edit the content that uses this item. */
 function usageLink(use: MediaUsage): string {
   if (use.kind === 'settings') return '/settings'
+  if (use.kind === 'plugin') return `/plugins`
   return editorUrl(use.collection!, use.id!)
 }
 

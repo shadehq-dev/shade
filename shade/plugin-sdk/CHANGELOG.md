@@ -28,3 +28,10 @@ from `contract.json` by `pnpm sdk:changelog`; `sdk.test.ts` fails when this file
 - admin host imports (imports): `$fetch`, `apiErrorMessage`, `apiErrorOf`, `apiFormErrors`, `createError`, `definePageMeta`, `formatDate`, `navigateTo`, `refDebounced`, `slugify`, `timeAgo`, `useAsyncData`, `useCan`, `useColorMode`, `useConfirm`, `useEventListener`, `useFetch`, `useHead`, `useI18n`, `useLabel`, `useLanguages`, `useMedia`, `useNuxtApp`, `useOverlay`, `usePluginSwitch`, `useRoute`, `useRouter`, `useSeoMeta`, `useSession`, `useState`, `useToast`, `useUnsavedGuard`
 - admin host Vue imports (imports): `computed`, `defineAsyncComponent`, `defineComponent`, `h`, `inject`, `isRef`, `markRaw`, `nextTick`, `onActivated`, `onBeforeMount`, `onBeforeUnmount`, `onDeactivated`, `onMounted`, `onUnmounted`, `provide`, `reactive`, `readonly`, `ref`, `resolveComponent`, `shallowRef`, `toRef`, `toRefs`, `toValue`, `unref`, `useAttrs`, `useId`, `useSlots`, `useTemplateRef`, `watch`, `watchEffect`
 - admin host components (components): `FieldBlocks`, `FieldDate`, `FieldFile`, `FieldForm`, `FieldGroup`, `FieldImage`, `FieldLink`, `FieldNumber`, `FieldRelation`, `FieldRenderer`, `FieldRepeater`, `FieldRichText`, `FieldSelect`, `FieldText`, `FieldTextarea`, `FieldToggle`
+
+### Deprecated
+
+- @shadestack/plugin-sdk/testing: `createRedirect`. Redirects are a plugin's since decision 0059: call that plugin's own service.. Kept until at least 0.2.0.
+- @shadestack/plugin-sdk/testing: `getPublicPage`. The site's pages are a plugin's read models since decision 0059: readPluginModel(ctx, '/pages/by-slug', { slug, locale }).. Kept until at least 0.2.0.
+- @shadestack/plugin-sdk/testing: `listPublicPages`. readPluginModel(ctx, '/pages') (decision 0059).. Kept until at least 0.2.0.
+- @shadestack/plugin-sdk/testing: `listPublicRedirects`. readPluginModel(ctx, '/redirects') (decision 0059).. Kept until at least 0.2.0.

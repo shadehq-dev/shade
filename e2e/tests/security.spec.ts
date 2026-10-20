@@ -123,9 +123,9 @@ test('the admin screens run under a Content-Security-Policy without breaking it'
   const icons = await page.request.get('/_nuxt_icon/lucide.json?icons=house')
   expect(await icons.json()).toMatchObject({ prefix: 'lucide', icons: { house: {} } })
 
-  const created = await page.request.post('/api/pages', { data: { title: 'CSP check', slug: `csp-${Date.now()}` } })
+  const created = await page.request.post('/api/collections/entry-probe-pages', { data: { data: { title: 'CSP check', slug: `csp-${Date.now()}` } } })
   const { id } = await created.json() as { id: string }
-  for (const path of [`/pages/${id}`, '/media', '/theme', '/settings', '/users', '/tokens', '/account', '/plugins']) {
+  for (const path of [`/collections/entry-probe-pages/${id}`, '/media', '/settings', '/users', '/tokens', '/account', '/plugins']) {
     await page.goto(path)
     await page.waitForLoadState('networkidle')
   }

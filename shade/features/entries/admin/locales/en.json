@@ -132,6 +132,37 @@
       "compare": "Changes since this version",
       "compareNone": "Same as the latest version.",
       "blocksInVersion": "Blocks in this version"
+    },
+    "blocks": {
+      "cannotDoThat": "That is not possible here",
+      "duplicate": "Duplicate",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "collapse": "Collapse",
+      "expand": "Expand",
+      "blockActions": "Actions for {name}",
+      "style": "Style",
+      "addBlock": "Add block",
+      "picker": {
+        "title": "Add block",
+        "searchPlaceholder": "Search blocks…",
+        "categories": {
+          "hero": "Heroes",
+          "content": "Content",
+          "marketing": "Marketing",
+          "media": "Media",
+          "layout": "Layout",
+          "form": "Forms"
+        },
+        "noMatches": "No blocks match, or none can go here."
+      }
+    },
+    "changes": {
+      "added": "Added",
+      "removed": "Removed",
+      "moved": "Moved",
+      "changed": "Changed",
+      "style": "style"
     }
   }
 }

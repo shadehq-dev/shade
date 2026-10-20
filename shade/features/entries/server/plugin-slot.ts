@@ -5,6 +5,7 @@ import type { CollectionConfig } from '../shared'
 import { contentModelProblems, registerContentModel } from './content-model'
 import { registerCollectionTables, unregisterCollectionTables } from './model'
 import { registerPublishCheck, unregisterPublishChecks, type PublishCheck } from './publish-checks'
+import { registerSaveCheck, unregisterSaveChecks, type SaveCheck } from './save-checks'
 
 declare module '../../../platform/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
@@ -20,12 +21,20 @@ declare module '../../../platform/plugins/define' {
      * entries (the shop: a SKU belongs to one product). Issues refuse the publish with VALIDATION.
      */
     publishChecks?: Record<string, PublishCheck>
+    /**
+     * Checks before an entry of one of the plugin's collections is saved (created, saved, restored), by collection slug,
+     * in the save's transaction (decision 0059): rules the fields can't say (the website's reserved addresses, one item
+     * template per collection), and tidying what belongs to the entry (its local styles of nodes that are gone). Issues
+     * refuse the save with VALIDATION.
+     */
+    saveChecks?: Record<string, SaveCheck>
   }
 }
 
 /** The collections whose tables and checks were registered through plugins, so a new load can forget them. */
 let tables: string[] = []
 let checked: string[] = []
+let saveChecked: string[] = []
 
 registerPluginSlot({
   key: 'collections',
@@ -84,6 +93,27 @@ registerPluginSlot({
     for (const [collection, check] of Object.entries(plugin.publishChecks ?? {})) {
       registerPublishCheck(collection, check)
       checked.push(collection)
+    }
+  }
+})
+
+registerPluginSlot({
+  key: 'saveChecks',
+  validate: (plugin, problems) => {
+    const own = new Set((plugin.collections ?? []).map(collection => collection.slug))
+    for (const [collection, check] of Object.entries(plugin.saveChecks ?? {})) {
+      if (!own.has(collection)) problems.push(`save check on "${collection}" must be on one of the plugin's own collections`)
+      if (typeof check !== 'function') problems.push(`save check on "${collection}" must be a function (tx, entry, ctx)`)
+    }
+  },
+  reset: () => {
+    for (const collection of saveChecked) unregisterSaveChecks(collection)
+    saveChecked = []
+  },
+  register: (plugin) => {
+    for (const [collection, check] of Object.entries(plugin.saveChecks ?? {})) {
+      registerSaveCheck(collection, check)
+      saveChecked.push(collection)
     }
   }
 })

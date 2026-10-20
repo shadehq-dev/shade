@@ -4,7 +4,7 @@ test.describe('login', () => {
   test.use({ storageState: { cookies: [], origins: [] } })
 
   test('sends a signed-out visitor to the login page', async ({ page }) => {
-    await page.goto('/pages')
+    await page.goto('/media')
     await expect(page).toHaveURL(/\/login/)
     await expect(page.getByRole('heading', { name: 'Sign in to SHADE' })).toBeVisible()
   })

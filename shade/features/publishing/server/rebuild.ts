@@ -1,0 +1,66 @@
+import type { ServiceContext } from '../../../platform/context'
+import { pluginOfContext } from '../../../platform/context'
+import { forbidden, unauthorized } from '../../../platform/errors'
+import { can } from '../../../platform/permissions'
+import { isPluginOn } from '../../../platform/plugins/switch'
+
+/*
+ * Rebuilds (decision 0059): core's deploy trigger gathers every request for a rebuild of the frontends into one burst
+ * (deploy.ts); what a burst rebuilds besides the other frontends' webhooks (decision 0041) is a plugin's business. A
+ * plugin adds a rebuild target with the manifest's `rebuild` (the website plugin calls the site's own deploy webhook
+ * and keeps the deploy log), and asks for a rebuild after a change of its own with `requestRebuild`.
+ */
+
+/** What one rebuild is for: the reasons of every request gathered into it, and the first editor who asked. */
+export interface RebuildBurst {
+  reasons: readonly string[]
+  requestedById: string | null
+}
+
+/**
+ * A plugin's part of a rebuild: called once per burst while the plugin is on, with a context of the system made for
+ * the plugin (it reads its own settings, a webhook's secret among them). Its errors are reported, never thrown on.
+ */
+export type RebuildTarget = (ctx: ServiceContext, burst: RebuildBurst) => Promise<void>
+
+const targets = new Map<string, RebuildTarget>()
+
+/** Adds a plugin's rebuild target (the `rebuild` slot); registering the plugin again replaces it. */
+export function registerRebuildTarget(plugin: string, run: RebuildTarget): void {
+  targets.set(plugin, run)
+}
+
+/** Forgets every plugin's rebuild target (the slot's reset). */
+export function clearRebuildTargets(): void {
+  targets.clear()
+}
+
+/** The rebuild targets of the plugins that are on, in load order. */
+export function rebuildTargets(): { plugin: string, run: RebuildTarget }[] {
+  return [...targets].filter(([plugin]) => isPluginOn(plugin)).map(([plugin, run]) => ({ plugin, run }))
+}
+
+/** A reason as the deploy log keeps it: one line, at most 200 characters, named after the plugin that asked. */
+const reasonOf = (plugin: string, reason: string) => `${plugin}: ${String(reason).replace(/\s+/g, ' ').trim().slice(0, 200) || 'rebuild'}`
+
+/**
+ * Asks for a rebuild of the frontends after a change of the plugin's own that the sites show (decision 0059;
+ * `@shadestack/plugin-sdk/server`): the theme, a redirect. Gathered with every other request (one rebuild per burst,
+ * at most one every two minutes under a steady stream), so it never rebuilds more often than publishing does.
+ * - Only from the plugin's own code, with the context SHADE gave it: the reason in the deploy log names the plugin.
+ * - UNAUTHORIZED without an actor. An editor's change may ask; a read token may not, since it changes nothing. The
+ *   plugin's own actor (its jobs, public and visitor routes) needs `deploy.request` in the manifest's `uses`, shown on
+ *   the consent screen, so a route anyone can call never rebuilds the site unless the plugin said so.
+ */
+export function requestRebuild(ctx: ServiceContext, reason: string): void {
+  const plugin = pluginOfContext(ctx)
+  if (!plugin) throw new Error('requestRebuild is called by a plugin\'s code, with the context SHADE gave it')
+  const { actor } = ctx
+  if (!actor) throw unauthorized()
+  if (actor.role === 'plugin' ? !can(actor, 'deploy.request') : actor.readOnly) {
+    throw forbidden(actor.role === 'plugin'
+      ? `Plugin "${plugin}" may not ask for a rebuild: deploy.request is not in the manifest's uses`
+      : 'A read token changes nothing, so it asks for no rebuild')
+  }
+  ctx.deploy.request(reasonOf(plugin, reason), actor.id)
+}

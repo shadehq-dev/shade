@@ -76,7 +76,7 @@ describe('api app', () => {
   })
 
   it('maps validation errors to 422 with issues', async () => {
-    const res = await app().request('/api/pages?page=abc')
+    const res = await app().request('/api/media?page=abc')
     expect(res.status).toBe(422)
     expect(await res.json()).toMatchObject({ error: { code: 'VALIDATION', issues: [{ path: 'page' }] } })
   })

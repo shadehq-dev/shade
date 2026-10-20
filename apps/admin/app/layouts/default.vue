@@ -23,20 +23,14 @@ interface SidebarLink extends NavigationMenuItem {
 /** Content work: what editors use every day. */
 const content = (): SidebarLink[] => [
   { label: t('app.nav.dashboard'), icon: 'i-lucide-house', to: '/', exact: true },
-  { label: t('app.nav.pages'), icon: 'i-lucide-file-text', to: '/pages', requires: 'collections.pages.read' },
   { label: t('app.nav.media'), icon: 'i-lucide-image', to: '/media', requires: 'media.read' },
-  { label: t('app.nav.redirects'), icon: 'i-lucide-signpost', to: '/redirects', requires: 'redirects.read' },
   { label: t('app.nav.formSubmissions'), icon: 'i-lucide-inbox', to: '/form-submissions', requires: 'collections.forms.read' },
   { label: t('app.nav.reviews'), icon: 'i-lucide-list-checks', to: '/reviews', requires: 'site.read' },
   { label: t('app.nav.releases'), icon: 'i-lucide-package', to: '/releases', requires: 'releases.read' }
 ]
 
-/**
- * Running the site: only shown to roles that may manage it (admins by default). The theme is a full-page editor of
- * its own (with the site's preview), not part of the page editor.
- */
+/** Running the instance: only shown to roles that may manage it (admins by default). */
 const admin = (): SidebarLink[] => [
-  { label: t('app.nav.theme'), icon: 'i-lucide-palette', to: '/theme', requires: 'theme.update' },
   { label: t('app.nav.users'), icon: 'i-lucide-users', to: '/users', requires: 'users.read' },
   { label: t('app.nav.roles'), icon: 'i-lucide-user-cog', to: '/roles', requires: 'users.manage' },
   { label: t('app.nav.tokens'), icon: 'i-lucide-key-round', to: '/tokens', requires: 'tokens.read' },
@@ -247,7 +241,6 @@ const groups = computed<CommandPaletteGroup[]>(() => [
 
       <template #footer="{ collapsed }">
         <div class="flex w-full flex-col gap-1">
-          <DeployStatus :collapsed="collapsed" />
           <UserMenu :collapsed="collapsed" />
         </div>
       </template>

@@ -1,7 +1,7 @@
 import { pluginActor, type Actor, type Via } from './actor'
 import type { Database } from './db'
 import type { HookRunner } from './hooks'
-import type { DeployTrigger, EmailDriver, PaymentProvider, StorageDriver } from './ports'
+import type { DeployTrigger, EmailDriver, PaymentProvider, PreviewTokens, StorageDriver, WorkerChecks } from './ports'
 import type { Vault } from './vault'
 
 /**
@@ -41,6 +41,13 @@ export interface ServiceContext {
   providerUrls?: Readonly<Record<string, string>>
   /** Keys uploaded plugins may be signed with (`SHADE_TRUSTED_PLUGIN_KEYS`, decision 0040); none when not set. */
   trustedPluginKeys?: readonly { name: string, publicKey: string }[]
+  /** Signs and reads preview tokens with the instance's secret (decision 0059); the API sets it. */
+  previews?: PreviewTokens
+  /**
+   * Checks in a worker thread with a time budget (decision 0059): the accessibility check on publish. The API sets it;
+   * without it (scripts, tests) a check runs in this thread.
+   */
+  checks?: WorkerChecks
 }
 
 /**

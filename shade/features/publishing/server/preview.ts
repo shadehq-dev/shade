@@ -1,4 +1,8 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
+import type { ServiceContext } from '../../../platform/context'
+import { pluginOfContext } from '../../../platform/context'
+import { unauthorized } from '../../../platform/errors'
+import type { PreviewTokenClaims, PreviewTokens } from '../../../platform/ports'
 import { PreviewTokenPayload } from '../../preview/shared'
 
 /** Preview links are valid for 10 minutes. */
@@ -7,10 +11,10 @@ export const PREVIEW_TOKEN_TTL_SECONDS = 10 * 60
 const sign = (secret: string, data: string) => createHmac('sha256', secret).update(data).digest('base64url')
 
 /**
- * Signs a preview token for one page version.
+ * Signs a preview token for one version of a plugin's record (decision 0059).
  *
  * Format: `base64url(JSON payload) + '.' + base64url(HMAC-SHA256(secret, that first part))`,
- * payload = `{ pageId, versionId, locale?, exp }` with `exp = now + PREVIEW_TOKEN_TTL_SECONDS` (seconds).
+ * payload = `{ plugin, subject, versionId, locale?, exp }` with `exp = now + PREVIEW_TOKEN_TTL_SECONDS` (seconds).
  * `secret` is the app secret (APP_SECRET), passed in by the caller — core never reads env.
  * Throws if the secret is shorter than 32 characters (misconfiguration).
  *
@@ -23,7 +27,7 @@ export function signPreviewToken(
 ): { token: string, expiresAt: Date } {
   if (secret.length < 32) throw new Error('The preview secret must be at least 32 characters')
   const exp = Math.floor(now.getTime() / 1000) + PREVIEW_TOKEN_TTL_SECONDS
-  const body = Buffer.from(JSON.stringify({ ...payload, exp })).toString('base64url')
+  const body = Buffer.from(JSON.stringify(PreviewTokenPayload.parse({ ...payload, exp }))).toString('base64url')
   return { token: `${body}.${sign(secret, body)}`, expiresAt: new Date(exp * 1000) }
 }
 
@@ -44,4 +48,49 @@ export function verifyPreviewToken(secret: string, token: string, now: Date = ne
   } catch {
     return null
   }
+}
+
+/** The preview token port (`ServiceContext.previews`) for the instance's secret: the API makes one at start. */
+export function createPreviewTokens(secret: string): PreviewTokens {
+  if (secret.length < 32) throw new Error('The preview secret must be at least 32 characters')
+  return {
+    sign: (claims, now) => signPreviewToken(secret, claims, now),
+    verify: (token, now) => verifyPreviewToken(secret, token, now)
+  }
+}
+
+/** The plugin core made `ctx` for, or an error: preview tokens are always a plugin's own. */
+function issuerOf(ctx: ServiceContext): string {
+  const plugin = pluginOfContext(ctx)
+  if (!plugin) throw new Error('Preview tokens are issued and read by a plugin\'s code, with the context SHADE gave it')
+  return plugin
+}
+
+const previewsOf = (ctx: ServiceContext): PreviewTokens => {
+  if (!ctx.previews) throw new Error('This context has no preview tokens (the API gives every request one)')
+  return ctx.previews
+}
+
+/**
+ * Signs a preview token for the plugin whose code calls it (decision 0059; `@shadestack/plugin-sdk/server`): `subject`
+ * names the record in the plugin's terms (a page's id), `versionId` the version to show. Valid 10 minutes. The token
+ * names its plugin, which only the context SHADE gave that plugin's code can set, and `readPreviewToken` gives it back
+ * to that plugin only. Permission: the caller needs `site.read`; the plugin decides what else the record needs (its
+ * read action) before it calls this.
+ */
+export function createPreviewToken(ctx: ServiceContext, claims: Omit<PreviewTokenClaims, 'plugin'>): { token: string, expiresAt: Date } {
+  if (!ctx.actor) throw unauthorized()
+  const plugin = issuerOf(ctx)
+  return previewsOf(ctx).sign({ plugin, subject: claims.subject, versionId: claims.versionId, ...(claims.locale ? { locale: claims.locale } : {}) })
+}
+
+/**
+ * The claims of a preview token this plugin issued (decision 0059), or null: expired, forged, or another plugin's
+ * (a token one plugin signed never opens another's preview). Never throws for a bad token.
+ */
+export function readPreviewToken(ctx: ServiceContext, token: string): Omit<PreviewTokenPayload, 'exp'> | null {
+  const plugin = issuerOf(ctx)
+  const claims = previewsOf(ctx).verify(token)
+  if (!claims || claims.plugin !== plugin) return null
+  return { plugin: claims.plugin, subject: claims.subject, versionId: claims.versionId, ...(claims.locale ? { locale: claims.locale } : {}) }
 }

@@ -3,9 +3,12 @@ import type { ServiceContext } from '../../../platform/context'
 import * as tables from '../../../exports/tables'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../platform/db/testing'
 import { noopHooks } from '../../../platform/hooks'
+import type { Action } from '../../../platform/actions'
 import { can, registerCollectionActions, resetPermissions } from '../../../platform/permissions'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { builtinCollections, clearCollections, registerCollections } from '../../entries/shared'
+// Collections with a site's pages and posts (decision 0059: no longer built in): the entry-probe fixture's.
+import { probeCollections } from '../../../platform/plugins/fixtures/entry-probe/shared/collections'
 import { isAssignable } from '../shared/roles'
 import { createEditorAuth, type EditorAuth } from './auth'
 import { createCustomRole, deleteCustomRole, listAssignableActions, listCustomRoles, loadCustomRoles, updateCustomRole } from './roles'
@@ -16,7 +19,7 @@ const PASSWORD = 'a-long-enough-password'
 describe('what a custom role may hold', () => {
   it('keeps users, tokens, the audit log, settings and plugins with admins', () => {
     for (const action of ['users.manage', 'users.read', 'tokens.manage', 'audit.read', 'settings.update', 'plugins.manage', 'plugins.read', 'private.read']) expect(isAssignable(action)).toBe(false)
-    for (const action of ['collections.pages.update', 'collections.posts.publish', 'settings.read', 'bookings.read']) expect(isAssignable(action)).toBe(true)
+    for (const action of ['collections.entry-probe-pages.update', 'collections.entry-probe-posts.publish', 'settings.read', 'bookings.read']) expect(isAssignable(action)).toBe(true)
   })
 })
 
@@ -25,8 +28,8 @@ describe.skipIf(!TEST_DATABASE_URL)('custom roles', () => {
   let auth: EditorAuth
 
   beforeAll(() => {
-    registerCollections(builtinCollections)
-    registerCollectionActions(builtinCollections)
+    registerCollections([...builtinCollections, ...probeCollections])
+    registerCollectionActions([...builtinCollections, ...probeCollections])
   })
   afterAll(() => {
     clearCollections()
@@ -55,7 +58,7 @@ describe.skipIf(!TEST_DATABASE_URL)('custom roles', () => {
   })
   const admin = () => context({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' })
 
-  const blogEditor = { key: 'blog-editor', name: 'Blog editor', description: 'Only posts', actions: ['collections.posts.read', 'collections.posts.create', 'collections.posts.update', 'media.read', 'media.upload'] }
+  const blogEditor = { key: 'blog-editor', name: 'Blog editor', description: 'Only posts', actions: ['collections.entry-probe-posts.read', 'collections.entry-probe-posts.create', 'collections.entry-probe-posts.update', 'media.read', 'media.upload'] }
 
   it('lets a role read the settings, but not the records with personal data behind them', async () => {
     // Visitors, payments and the email log need private.read, which stays with admins (architecture review 2, bug 4).
@@ -74,11 +77,11 @@ describe.skipIf(!TEST_DATABASE_URL)('custom roles', () => {
     expect(eva.customRole).toEqual({ key: 'blog-editor', name: 'Blog editor', actions: [...blogEditor.actions].sort() })
 
     const actor = { id: eva.id, role: 'editor' as const, name: 'Eva', customRole: 'blog-editor' }
-    expect(can(actor, 'collections.posts.update')).toBe(true)
-    expect(can(actor, 'collections.posts.publish')).toBe(false)
-    expect(can(actor, 'collections.pages.update')).toBe(false)
+    expect(can(actor, 'collections.entry-probe-posts.update' as Action)).toBe(true)
+    expect(can(actor, 'collections.entry-probe-posts.publish' as Action)).toBe(false)
+    expect(can(actor, 'collections.entry-probe-pages.update' as Action)).toBe(false)
     // A plain editor keeps the defaults.
-    expect(can({ role: 'editor' }, 'collections.pages.update')).toBe(true)
+    expect(can({ role: 'editor' }, 'collections.entry-probe-pages.update' as Action)).toBe(true)
     expect((await listCustomRoles(admin()))[0]!.users).toBe(1)
   })
 
@@ -96,10 +99,10 @@ describe.skipIf(!TEST_DATABASE_URL)('custom roles', () => {
     await createCustomRole(admin(), blogEditor)
     const eva = await createUser(admin(), { email: 'eva@example.test', name: 'Eva', role: 'editor', customRole: 'blog-editor' })
     const actor = { id: eva.id, role: 'editor' as const, name: 'Eva', customRole: 'blog-editor' }
-    await updateCustomRole(admin(), 'blog-editor', { ...blogEditor, actions: [...blogEditor.actions, 'collections.posts.publish'] })
-    expect(can(actor, 'collections.posts.publish')).toBe(true)
+    await updateCustomRole(admin(), 'blog-editor', { ...blogEditor, actions: [...blogEditor.actions, 'collections.entry-probe-posts.publish'] })
+    expect(can(actor, 'collections.entry-probe-posts.publish' as Action)).toBe(true)
     const audit = (await test.db.select().from(tables.auditLog)).find(entry => entry.action === 'roles.update')
-    expect(audit?.meta).toEqual({ added: ['collections.posts.publish'], removed: [] })
+    expect(audit?.meta).toEqual({ added: ['collections.entry-probe-posts.publish'], removed: [] })
 
     expect((await updateUser(admin(), eva.id, { customRole: null })).customRole).toBeNull()
     // Becoming an admin clears it too.
@@ -121,10 +124,10 @@ describe.skipIf(!TEST_DATABASE_URL)('custom roles', () => {
     await updateUser(admin(), eva.id, { customRole: null })
     await deleteCustomRole(admin(), 'blog-editor')
     expect(await listCustomRoles(admin())).toEqual([])
-    expect(can({ role: 'editor', customRole: 'blog-editor' }, 'collections.posts.read')).toBe(false)
+    expect(can({ role: 'editor', customRole: 'blog-editor' }, 'collections.entry-probe-posts.read' as Action)).toBe(false)
 
     const assignable = await listAssignableActions(admin())
-    expect(assignable).toContain('collections.posts.publish')
+    expect(assignable).toContain('collections.entry-probe-posts.publish')
     expect(assignable).not.toContain('users.manage')
   })
 })

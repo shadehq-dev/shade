@@ -18,7 +18,7 @@
       "modalWide": "Alleen op brede schermen, ook in het venster."
     },
     "panel": "Proeffeiten",
-    "facts": "De titel van dit bericht heeft {count} tekens.",
+    "facts": "De titel van dit item heeft {count} tekens.",
     "tryChange": "Wijzig de titel hier",
     "rename": "Hernoem via de API",
     "settings": {

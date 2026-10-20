@@ -6,7 +6,8 @@ import type { Media } from '../../../features/media/shared'
 /**
  * A document (PDF) from the media library: choose or upload one in the picker, see which is chosen, remove it.
  * The value is stored like an image's (`{ mediaId }`). A field whose `accept` takes only images opens the picker on
- * images; otherwise on documents. The server checks `accept` on save.
+ * images, one that takes only fonts on web fonts (a plugin's theme screen, decision 0059); otherwise on documents. The
+ * server checks `accept` on save.
  */
 const props = defineProps<{ field: FieldOf<'file'> }>()
 const model = defineModel<ImageValue | null>()
@@ -14,8 +15,10 @@ const { t } = useI18n()
 const { cache, load } = useMedia()
 
 const open = ref(false)
+/** Fonts only (`accept: ['font/woff2']`): the picker shows web fonts. */
+const fonts = computed(() => !!props.field.accept?.length && props.field.accept.every(entry => entry.startsWith('font/')))
 /** Images only (`accept: ['image/*']`): the picker shows images; otherwise documents. */
-const documents = computed(() => !props.field.accept?.length || !props.field.accept.every(entry => entry.startsWith('image/')))
+const documents = computed(() => !fonts.value && (!props.field.accept?.length || !props.field.accept.every(entry => entry.startsWith('image/'))))
 const chosen = computed<Media | null>(() => (model.value ? cache.value[model.value.mediaId] ?? null : null))
 watch(() => model.value?.mediaId, (id) => {
   if (id) void load(id).catch(() => null)
@@ -58,6 +61,7 @@ const choose = (media: Media) => {
     <MediaPicker
       v-model:open="open"
       :documents="documents"
+      :fonts="fonts"
       :selected-id="model?.mediaId ?? null"
       @select="choose"
     />

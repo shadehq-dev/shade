@@ -46,9 +46,9 @@ function summary(): string {
 }
 
 const menu = computed<DropdownMenuItem[][]>(() => [[
-  { label: t('pages.editor.duplicate'), icon: 'i-lucide-copy', onSelect: () => ops.duplicate(props.block.id) },
-  { label: t('pages.editor.moveUp'), icon: 'i-lucide-arrow-up', onSelect: () => ops.moveBy(props.block.id, -1) },
-  { label: t('pages.editor.moveDown'), icon: 'i-lucide-arrow-down', onSelect: () => ops.moveBy(props.block.id, 1) }
+  { label: t('entries.blocks.duplicate'), icon: 'i-lucide-copy', onSelect: () => ops.duplicate(props.block.id) },
+  { label: t('entries.blocks.moveUp'), icon: 'i-lucide-arrow-up', onSelect: () => ops.moveBy(props.block.id, -1) },
+  { label: t('entries.blocks.moveDown'), icon: 'i-lucide-arrow-down', onSelect: () => ops.moveBy(props.block.id, 1) }
 ], [
   { label: t('common.actions.remove'), icon: 'i-lucide-trash', color: 'error', onSelect: () => ops.remove(props.block.id) }
 ]])
@@ -62,7 +62,7 @@ const menu = computed<DropdownMenuItem[][]>(() => [[
         size="sm"
         color="neutral"
         variant="ghost"
-        :aria-label="isOpen ? t('pages.editor.collapse') : t('pages.editor.expand')"
+        :aria-label="isOpen ? t('entries.blocks.collapse') : t('entries.blocks.expand')"
         @click="toggle"
       />
       <button type="button" class="flex min-w-0 flex-1 items-center gap-2 text-left text-sm" @click="toggle">
@@ -76,13 +76,13 @@ const menu = computed<DropdownMenuItem[][]>(() => [[
           size="sm"
           color="neutral"
           variant="ghost"
-          :aria-label="t('pages.editor.blockActions', { name: definition?.label ?? block.type })"
+          :aria-label="t('entries.blocks.blockActions', { name: definition?.label ?? block.type })"
         />
       </UDropdownMenu>
     </div>
 
     <div v-if="isOpen && definition" class="flex flex-col gap-4 border-t border-default p-3">
-      <UFormField v-if="definition.variants.length > 1 && !ops.fixed.value" :label="t('pages.editor.style')">
+      <UFormField v-if="definition.variants.length > 1 && !ops.fixed.value" :label="t('entries.blocks.style')">
         <USelect
           :model-value="block.variant ?? definition.defaultVariant"
           :items="definition.variants.map(v => ({ label: v.label, value: v.value }))"

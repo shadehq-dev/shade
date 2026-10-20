@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { Id, ImageValue, Timestamp } from '../../../platform/common'
+import { ImageValue } from '../../../platform/common'
 
 /** A language with an optional region (`nl`, `en`, `nl-BE`). Also the URL prefix of that language. */
 export const LanguageCode = z.string().regex(/^[a-z]{2,3}(-[A-Z]{2})?$/, 'A language code such as nl, en or nl-BE')
@@ -57,20 +57,13 @@ export const SiteSettings = z.object({
     description: z.string().max(320).default(''),
     image: ImageValue.nullable().default(null)
   }),
-  /** Coolify (or any) deploy webhook called after publishing. `null` disables automatic deploys. */
-  deployWebhookUrl: z.url({ protocol: /^https?$/ }).max(2000).nullable().default(null),
   /** Site name and SEO defaults for the other languages, by language code. */
   translations: z.record(LanguageCode, LanguageSettings).default({}),
   /**
    * The business's time zone (decision 2 of section 5): calendars' opening hours and bookings, and the days
    * analytics and retention count in.
    */
-  timeZone: TimeZone.default('Europe/Amsterdam'),
-  /**
-   * Where the site's preview server answers (decision 0047): `<previewUrl>/preview?token=…` and the layout and
-   * fragment previews, framed by the editor. Without trailing slash. `null`: no live preview in the editor.
-   */
-  previewUrl: z.url({ protocol: /^https?$/ }).regex(/[^/]$/, 'No trailing slash').nullable().default(null)
+  timeZone: TimeZone.default('Europe/Amsterdam')
 })
 export type SiteSettings = z.infer<typeof SiteSettings>
 
@@ -92,49 +85,10 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   siteUrl: 'http://localhost:4321',
   languages: { default: 'nl', others: [] },
   defaultSeo: { titleTemplate: '%s · My site', description: '', image: null },
-  deployWebhookUrl: null,
   translations: {},
-  timeZone: 'Europe/Amsterdam',
-  // `astro dev` and the site runner serve the preview next to the site.
-  previewUrl: 'http://localhost:4321'
+  timeZone: 'Europe/Amsterdam'
 }
 
-export const DeployStatus = z.enum(['pending', 'sent', 'failed'])
-export type DeployStatus = z.infer<typeof DeployStatus>
-
-/** A build's outcome, as the builder reports it. */
-export const BuildStatus = z.enum(['succeeded', 'failed'])
-export type BuildStatus = z.infer<typeof BuildStatus>
-
-/** One webhook call in the deploy log. */
-export const Deploy = z.object({
-  id: Id,
-  status: DeployStatus,
-  /** Reasons of every request coalesced into this call. */
-  reasons: z.array(z.string()),
-  responseStatus: z.number().int().nullable(),
-  error: z.string().nullable(),
-  requestedById: Id.nullable(),
-  createdAt: Timestamp,
-  finishedAt: Timestamp.nullable(),
-  /**
-   * What the builder reported back after building (the site runner does, `POST /api/v1/content/deploys/report`); null
-   * while it has not, or for builders that never report. Only `succeeded` means the site is up to date.
-   */
-  buildStatus: BuildStatus.nullable(),
-  buildError: z.string().nullable(),
-  builtAt: Timestamp.nullable()
-})
-export type Deploy = z.infer<typeof Deploy>
-
-/** The builder's report of one build: whether it succeeded, and when it started (deploys sent before it count). */
-export const ReportBuildInput = z.object({
-  ok: z.boolean(),
-  error: z.string().max(2000).optional(),
-  startedAt: Timestamp
-})
-export type ReportBuildInput = z.infer<typeof ReportBuildInput>
-
-/** Settings safe to expose publicly (no deploy webhook). */
-export const PublicSettings = SiteSettings.omit({ deployWebhookUrl: true, defaultSeo: true, translations: true })
+/** Settings safe to expose publicly. */
+export const PublicSettings = SiteSettings.omit({ defaultSeo: true, translations: true })
 export type PublicSettings = z.infer<typeof PublicSettings>

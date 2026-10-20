@@ -12,7 +12,7 @@ test('creates a read token, shows it once, and revokes it', async ({ page }) => 
   await expect(modal.getByRole('button', { name: 'Done' })).toBeVisible()
   const value = await modal.getByRole('textbox').inputValue()
   expect(value.length).toBeGreaterThan(20)
-  const response = await page.request.get('/api/v1/content/pages', { headers: { authorization: `Bearer ${value}` } })
+  const response = await page.request.get('/api/v1/content/site', { headers: { authorization: `Bearer ${value}` } })
   expect(response.status()).toBe(200)
   await modal.getByRole('button', { name: 'Done' }).click()
 
@@ -25,13 +25,14 @@ test('creates a read token, shows it once, and revokes it', async ({ page }) => 
   // Rows are hidden from assistive tech while the dialog is open: wait for it to close first.
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(row).toHaveCount(0)
-  expect((await page.request.get('/api/v1/content/pages', { headers: { authorization: `Bearer ${value}` } })).status()).toBe(401)
+  expect((await page.request.get('/api/v1/content/site', { headers: { authorization: `Bearer ${value}` } })).status()).toBe(401)
 })
 
 /*
- * The site's token is a build token: it reads like a read token and may report builds, which a read token may not.
+ * The site's token is a build token: it reads like a read token, and a plugin may take builds' reports with it (the
+ * website plugin's deploy log, decision 0059, has its own browser test of that).
  */
-test('creates a build token that reads and reports builds; a read token cannot report', async ({ page }) => {
+test('creates a build token that reads like a read token', async ({ page }) => {
   const name = `Site runner ${Date.now()}`
   await page.goto('/tokens')
   await page.getByRole('button', { name: 'New token' }).click()
@@ -43,17 +44,9 @@ test('creates a build token that reads and reports builds; a read token cannot r
 
   await expect(modal.getByRole('button', { name: 'Done' })).toBeVisible()
   const value = await modal.getByRole('textbox').inputValue()
-  // A start long ago settles no deploys, so other tests' deploy status is untouched.
-  const report = { ok: true, startedAt: '2000-01-01T00:00:00.000Z' }
-  expect((await page.request.get('/api/v1/content/pages', { headers: { authorization: `Bearer ${value}` } })).status()).toBe(200)
-  const reported = await page.request.post('/api/v1/content/deploys/report', { headers: { authorization: `Bearer ${value}` }, data: report })
-  expect(reported.status()).toBe(200)
-  expect(await reported.json()).toEqual({ deploys: 0 })
+  expect((await page.request.get('/api/v1/content/site', { headers: { authorization: `Bearer ${value}` } })).status()).toBe(200)
   await modal.getByRole('button', { name: 'Done' }).click()
   await expect(page.getByRole('row', { name: new RegExp(name) })).toContainText('Build')
-
-  const read = await (await page.request.post('/api/tokens', { data: { name: `Reader ${Date.now()}`, scope: 'read' } })).json() as { raw: string }
-  expect((await page.request.post('/api/v1/content/deploys/report', { headers: { authorization: `Bearer ${read.raw}` }, data: report })).status()).toBe(403)
 })
 
 test('marks the tokens of a deactivated user, and does not offer that user', async ({ page }) => {
@@ -73,7 +66,7 @@ test('marks the tokens of a deactivated user, and does not offer that user', asy
 /*
  * Data tokens (decision 0041): another system gets the collections it may read or write, and nothing else.
  */
-test('creates a data token for the posts that another system can write with', async ({ page }) => {
+test('creates a data token for the posts that another system can write with (the entry-probe fixture\'s)', async ({ page }) => {
   const name = `CRM ${Date.now()}`
   await page.goto('/tokens')
   await page.getByRole('button', { name: 'New token' }).click()
@@ -88,7 +81,7 @@ test('creates a data token for the posts that another system can write with', as
   await expect(modal.getByRole('button', { name: 'Done' })).toBeVisible()
   const value = await modal.getByRole('textbox').inputValue()
   const headers = { authorization: `Bearer ${value}` }
-  const created = await page.request.post('/api/v1/data/collections/posts', { headers, data: { data: { title: `Uit de CRM ${Date.now()}`, slug: `crm-${Date.now()}`, date: '2026-12-01' } } })
+  const created = await page.request.post('/api/v1/data/collections/entry-probe-posts', { headers, data: { data: { title: `Uit de CRM ${Date.now()}`, slug: `crm-${Date.now()}`, date: '2026-12-01' } } })
   expect(created.status()).toBe(201)
   expect((await page.request.get('/api/v1/data/collections/forms', { headers })).status()).toBe(403)
   await modal.getByRole('button', { name: 'Done' }).click()

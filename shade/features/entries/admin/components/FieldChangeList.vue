@@ -14,7 +14,7 @@ const labelOf = (change: FieldChange) => change.labels.join(' › ')
         <UBadge
           color="warning"
           variant="subtle"
-          :label="t('pages.changes.changed')"
+          :label="t('entries.changes.changed')"
           class="shrink-0"
         />
         <span class="font-medium">{{ labelOf(change) }}</span>

@@ -1,17 +1,14 @@
-import { listPublicBlockTypes, dataSourceShape, getPreviewPage, getPublicEntry, listPublicRedirects, resolveDataSource, getPublicMedia, getPublicPage, getPublicSite, listPublicEntries, listPublicPages } from '@shadestack/core/services'
-import { Id, PublicEntryListQuery, Slug } from '@shadestack/core/schema'
-import { fontFacesCss, themeToCss } from '@shadestack/core/blocks'
+import { listPublicBlockTypes, dataSourceShape, getPublicEntry, resolveDataSource, getPublicMedia, getPublicSite, listPublicEntries, matchPluginRead, notFound, readContext, READ_CONTENT_TYPES } from '@shadestack/core/services'
+import { Id, PublicEntryListQuery } from '@shadestack/core/schema'
 import * as z from 'zod'
 import type { Ctx } from '../env'
 import { param, query } from '../input'
 
 /** `locale`: one of the site's visible languages; the default language when missing. */
 export const Locale = z.object({ locale: z.string().max(10).optional() })
-export const BySlug = Locale.extend({ slug: Slug.default('') })
 export const MediaIds = Locale.extend({
   ids: z.string().transform(value => value.split(',').filter(Boolean)).pipe(z.array(Id).max(100))
 })
-export const PreviewQuery = z.object({ token: z.string().min(1).max(2000) })
 /** `parameters` is the block's settings as JSON. */
 export const DataQuery = Locale.extend({
   parameters: z.string().max(4000).default('{}').transform((text, issue) => {
@@ -31,30 +28,12 @@ export const DataQuery = Locale.extend({
 export const site = async (c: Ctx) => c.json(await getPublicSite(c.var.ctx, query(c, Locale).locale))
 /** Every block type with its props as JSON Schema, for other frameworks (decision 0041). */
 export const blocks = async (c: Ctx) => c.json(await listPublicBlockTypes(c.var.ctx))
-/** The theme as CSS variables, with the web fonts, as the Astro site uses it (decision 0041). */
-export async function themeCss(c: Ctx) {
-  const data = await getPublicSite(c.var.ctx)
-  return c.body(fontFacesCss(data.fontFaces) + themeToCss(data.theme), 200, { 'content-type': 'text/css; charset=utf-8', 'cache-control': 'no-store' })
-}
-export const pages = async (c: Ctx) => c.json(await listPublicPages(c.var.ctx))
-/** Every redirect, for the build's redirect pages. */
-export const redirects = async (c: Ctx) => c.json(await listPublicRedirects(c.var.ctx))
-
-/** `?slug=services/web-design&locale=en`. Omit `slug` (or pass `""`) for the home page. */
-export async function page(c: Ctx) {
-  const { slug, locale } = query(c, BySlug)
-  return c.json(await getPublicPage(c.var.ctx, slug, locale))
-}
 
 /** `?ids=<uuid>,<uuid>&locale=en` */
 export async function media(c: Ctx) {
   const { ids, locale } = query(c, MediaIds)
   return c.json(await getPublicMedia(c.var.ctx, ids, locale))
 }
-
-/** Draft page for /preview: needs the read token and a signed, short-lived preview token. */
-export const preview = async (c: Ctx) =>
-  c.json(await getPreviewPage(c.var.ctx, query(c, PreviewQuery).token, c.var.runtime.config.APP_SECRET))
 
 /** Items of a data source for a data block, and how to show their fields: `?parameters=<json>&locale=en` (0013). */
 export async function data(c: Ctx) {
@@ -67,3 +46,24 @@ export async function data(c: Ctx) {
 export const entries = async (c: Ctx) => c.json(await listPublicEntries(c.var.ctx, param(c, 'slug'), query(c, PublicEntryListQuery)))
 /** One published entry by id or by the collection's slug field (`?locale=en`: translated slugs and text). */
 export const entry = async (c: Ctx) => c.json(await getPublicEntry(c.var.ctx, param(c, 'slug'), param(c, 'idOrSlug'), query(c, Locale)))
+
+/**
+ * A plugin's read model (decision 0059): the route a plugin that is on registered for this path, run as the plugin's
+ * reader once the token holds `site.read`. JSON, or the plugin's own answer of an allowed type, never kept by a cache
+ * and never sniffed. 404 for a path nothing serves.
+ */
+export async function pluginRead(c: Ctx) {
+  const path = c.req.path.slice('/api/v1/content'.length) || '/'
+  const match = matchPluginRead(path)
+  if (!match) throw notFound('Unknown read route')
+  const ctx = readContext(c.var.ctx, match.plugin)
+  const queryValues = Object.fromEntries(Object.entries(c.req.queries()).map(([key, values]) => [key, values.length === 1 ? values[0]! : values]))
+  const answer = await match.route.handler(ctx, { params: match.params, query: queryValues })
+  if (!(answer instanceof Response)) return c.json(answer ?? null)
+  const type = (answer.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase()
+  if (!READ_CONTENT_TYPES.includes(type)) throw new Error(`The ${match.plugin} plugin's read model ${match.route.path} answered with ${type || 'no type'}`)
+  return new Response(answer.body, {
+    status: answer.status >= 200 && answer.status < 400 ? answer.status : 500,
+    headers: { 'content-type': answer.headers.get('content-type')!, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }
+  })
+}

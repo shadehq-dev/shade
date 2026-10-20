@@ -80,7 +80,9 @@ async function seed(databaseUrl: string, plugins: readonly E2ePlugin[]): Promise
     const needs = JSON.parse(readFileSync(`${root}e2e/fixtures/needs-probe-0.1.0.shade-plugin.json`, 'utf8')) as Record<string, unknown>
     await db.insert(tables.pluginPackages).values({ name: 'needs-probe', version: '0.1.0', package: needs, signedBy: 'shade-tests-requires' })
     // A plugin repository's browser tests: its own package (SHADE_E2E_PLUGINS, plugins.ts). Core's own run instead
-    // installs its visitor-probe fixture, switched on: routes for signed-in visitors (decision 0053); and slot-probe,
+    // installs its entry-probe fixture, switched on: collections with blocks, a slug, a singleton and item pages for
+    // the content screens (decision 0059: the built-in collections are forms only); its visitor-probe fixture,
+    // switched on: routes for signed-in visitors (decision 0053); and slot-probe,
     // in every place of the admin (decision 0056), switched off: its spec switches it on, so no other screen has it.
     await installE2ePlugins(db, plugins, { enabled: name => !e2ePluginFolders().length && name !== 'slot-probe' })
     await createUser(ctx, {
@@ -101,7 +103,7 @@ async function main(): Promise<void> {
   const databaseUrl = await prepareDatabase(
     testServer()
   )
-  const { plugins, trustedKey } = await packE2ePlugins(e2ePluginFolders().length ? [] : [`${root}shade/platform/plugins/fixtures/visitor-probe`, `${root}shade/platform/plugins/fixtures/lead-probe`, `${root}shade/platform/plugins/fixtures/slot-probe`])
+  const { plugins, trustedKey } = await packE2ePlugins(e2ePluginFolders().length ? [] : [`${root}shade/platform/plugins/fixtures/entry-probe`, `${root}shade/platform/plugins/fixtures/visitor-probe`, `${root}shade/platform/plugins/fixtures/lead-probe`, `${root}shade/platform/plugins/fixtures/slot-probe`])
   await seed(databaseUrl, plugins)
   rmSync(uploads, { recursive: true, force: true })
 

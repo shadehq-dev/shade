@@ -2,7 +2,8 @@ import { expect, test } from '../test'
 
 /*
  * Custom roles (decision 0036): an admin creates "Blog editor" with only the posts' actions on the Roles screen and
- * gives it to an editor; that editor sees and may do only that.
+ * gives it to an editor; that editor sees and may do only that. The posts and pages are the entry-probe fixture's
+ * (decision 0059).
  */
 test('a custom role gives an editor exactly the chosen actions', async ({ page, browser }) => {
   const stamp = Date.now()
@@ -40,8 +41,8 @@ test('a custom role gives an editor exactly the chosen actions', async ({ page, 
   const sidebar = bea.getByRole('navigation').first()
   await expect(sidebar.getByRole('link', { name: 'Posts' })).toBeVisible()
   await expect(sidebar.getByRole('link', { name: 'Pages' })).toHaveCount(0)
-  expect((await bea.request.get('/api/collections/posts')).status()).toBe(200)
-  expect((await bea.request.get('/api/pages')).status()).toBe(403)
-  expect((await bea.request.post('/api/collections/posts', { data: { data: { title: 'By Bea', slug: `by-bea-${stamp}`, date: '2026-12-01' } } })).status()).toBe(201)
+  expect((await bea.request.get('/api/collections/entry-probe-posts')).status()).toBe(200)
+  expect((await bea.request.get('/api/collections/entry-probe-pages')).status()).toBe(403)
+  expect((await bea.request.post('/api/collections/entry-probe-posts', { data: { data: { title: 'By Bea', slug: `by-bea-${stamp}`, date: '2026-12-01' } } })).status()).toBe(201)
   await context.close()
 })

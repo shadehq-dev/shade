@@ -2,7 +2,6 @@ import { describe, expectTypeOf, it } from 'vitest'
 import type { NodeTree } from '@shadestack/tree'
 import type { ImageValue, LinkValue } from '../../../fields'
 import { defineCollection, type EntryData } from './index'
-import type { footerCollection, navigationCollection, pagesCollection } from './builtin'
 
 export const teamMembers = defineCollection({
   slug: 'team-members',
@@ -18,6 +17,29 @@ export const teamMembers = defineCollection({
   ]
 })
 
+/** Collections shaped like a site's (decision 0059: the built-in collections are forms only). */
+const link = [{ kind: 'text', name: 'label', label: 'Label', required: true }, { kind: 'link', name: 'link', label: 'Link', required: true }] as const
+export const pages = defineCollection({
+  slug: 'pages',
+  labels: { singular: 'Page', plural: 'Pages' },
+  fields: [
+    { kind: 'group', name: 'seo', label: 'SEO', fields: [{ kind: 'image', name: 'image', label: 'Image' }] },
+    { kind: 'blocks', name: 'content', label: 'Content' }
+  ]
+})
+export const navigation = defineCollection({
+  slug: 'navigation',
+  labels: { singular: 'Navigation', plural: 'Navigation' },
+  singleton: true,
+  fields: [{ kind: 'repeater', name: 'items', label: 'Items', fields: [...link, { kind: 'repeater', name: 'children', label: 'Children', fields: link }] }]
+})
+export const footer = defineCollection({
+  slug: 'footer',
+  labels: { singular: 'Footer', plural: 'Footer' },
+  singleton: true,
+  fields: [{ kind: 'repeater', name: 'social', label: 'Social', fields: [{ kind: 'select', name: 'platform', label: 'Platform', required: true, options: [{ label: 'X', value: 'x' }, { label: 'GitHub', value: 'github' }] }] }]
+})
+
 describe('EntryData', () => {
   it('infers entry data from field definitions', () => {
     expectTypeOf<EntryData<typeof teamMembers>>().toEqualTypeOf<{
@@ -31,11 +53,11 @@ describe('EntryData', () => {
     }>()
   })
 
-  it('infers the built-in collections', () => {
-    expectTypeOf<EntryData<typeof pagesCollection>['content']>().toEqualTypeOf<NodeTree>()
-    expectTypeOf<EntryData<typeof pagesCollection>['seo']['image']>().toEqualTypeOf<ImageValue | null>()
-    expectTypeOf<EntryData<typeof navigationCollection>['items'][number]['children'][number]['link']>().toEqualTypeOf<LinkValue>()
-    expectTypeOf<EntryData<typeof footerCollection>['social'][number]['platform']>()
-      .toEqualTypeOf<'facebook' | 'instagram' | 'linkedin' | 'x' | 'youtube' | 'tiktok' | 'github' | 'mastodon'>()
+  it('infers blocks, groups, nested repeaters with links and selects', () => {
+    expectTypeOf<EntryData<typeof pages>['content']>().toEqualTypeOf<NodeTree>()
+    expectTypeOf<EntryData<typeof pages>['seo']['image']>().toEqualTypeOf<ImageValue | null>()
+    expectTypeOf<EntryData<typeof navigation>['items'][number]['children'][number]['link']>().toEqualTypeOf<LinkValue>()
+    expectTypeOf<EntryData<typeof footer>['social'][number]['platform']>()
+      .toEqualTypeOf<'x' | 'github'>()
   })
 })

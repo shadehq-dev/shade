@@ -14,13 +14,23 @@ const root = fileURLToPath(new URL('..', import.meta.url))
 
 /** The plugins core must never name: the official ones, and those beside it in the SHADE workspace. */
 export function pluginNames() {
-  const names = new Set(['analytics', 'appointments', 'commerce'])
+  const names = new Set(['analytics', 'appointments', 'commerce', 'website'])
   const workspace = join(root, '..', 'plugins')
   if (existsSync(workspace)) for (const entry of readdirSync(workspace, { withFileTypes: true })) if (entry.isDirectory()) names.add(entry.name)
   return [...names]
 }
 
-const pattern = () => new RegExp(pluginNames().map(name => name.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&')).join('|'), 'i')
+/**
+ * Names that are everyday words as well (decision 0059: `website`): flagged only as a plugin names itself in code and
+ * texts, in its namespaces (`website-pages`, `website_redirects`, `website.theme.read`) and its folder
+ * (`plugins/website`), never as the word (Open Graph's `og:type`, "the website" in a sentence).
+ */
+export const EVERYDAY_WORDS = new Set(['website'])
+
+const escaped = name => name.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&')
+const pattern = () => new RegExp(pluginNames().map(name => EVERYDAY_WORDS.has(name)
+  ? `${escaped(name)}(?=[-_.][a-z0-9])|plugins/${escaped(name)}\\b`
+  : escaped(name)).join('|'), 'i')
 
 /** The ESLint plugin: `shade/no-plugin-names`. */
 export const pluginNamesPlugin = {

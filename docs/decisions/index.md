@@ -19,9 +19,11 @@ Updates already written into a record's body stay as they are.
 ## Start here
 Twelve records that describe SHADE as it is:
 - [0043](0043-headless-core-hosted.md): SHADE is a bare, headless core, hosted by RG Digital, one server and database
-  per client. Its point 3 (the website as a plugin) was replaced by 0047; read the two together.
-- [0047](0047-site-as-a-frontend.md): SHADE's own site is a frontend in its own repository, analytics is a plugin;
-  pages, layout, theme, redirects, preview and forms stay in core.
+  per client. Its point 3 (the website as a plugin) was replaced by 0047 and is back in part with 0059; read the three
+  together.
+- [0047](0047-site-as-a-frontend.md): SHADE's own site is a frontend in its own repository, analytics is a plugin.
+  Its points 1 and 2 (pages, layout, theme and redirects in core) are replaced by
+  [0059](0059-website-editing-is-an-official-plugin.md) (proposed): website editing is the official plugin `website`; forms stay in core.
 - [0044](0044-installed-plugins.md): every plugin is installed, none built in; signed by a trusted key it gets full
   access, otherwise the sandbox; core never knows a plugin.
 - [0015](0015-multi-language.md): every language is part of the base: content, slugs and settings per language, with
@@ -51,8 +53,8 @@ replaced.
 - The API is its own Hono app with `admin` and `public` roles; it serves the admin, a single-page Nuxt app (0033).
   Versioned under `/api/v1`, with an OpenAPI document (0039).
 - Headless use from any framework (0032): data tokens, blocks as data, more than one frontend (0041).
-- Shared services in core: payments, email, scheduling, visitor accounts, consent, search, forms, redirects, the
-  error log (0012, 0043, 0054). Email over SMTP or Brevo, Lucide icons, Pagefind search (0020); S3 storage (0022).
+- Shared services in core: payments, email, scheduling, visitor accounts, consent, search, forms, the paths
+  registry (where entries live), the error log (0012, 0043, 0054, 0059). Email over SMTP or Brevo, Lucide icons, Pagefind search (0020); S3 storage (0022).
 - *History:* 0002's standalone API, then 0010's one Nuxt app, both replaced by 0033; a Go backend rejected (0007).
 
 **Content and editing**
@@ -61,21 +63,25 @@ replaced.
   (`validateBlocksValue`) with the tree's operations and comparison; the site reads their block view until editor plan
   C9; a migration converted every stored block tree (0058, proposed, amending 0052, 0013 and 0060).
 - Multi-language in the base (0015). Data sources, data blocks and item templates (0013, amended by 0058: loops over
-  data sources are Each nodes); posts and item pages (0021).
+  data sources are Each nodes); posts and item pages, the website plugin's (0021, amended by 0059).
 - Scheduled publishing (0035), review workflows (0037), releases (0038).
-- The layout edited beside a live preview (0008); layered design, theme first (0018, amended by 0062).
-- *History:* none replaced. 0013 and 0052 are amended by 0058 (platform plan step 6); 0003, 0008 and 0021 change
-  with step 7 (0059).
+- The header and footer are the website plugin's navigation and footer (0008, amended by 0059); layered design,
+  theme first (0018, amended by 0062).
+- *History:* none replaced. 0013 and 0052 are amended by 0058 (platform plan step 6); 0008 and 0021 by 0059 (step 7).
 
 **Website and publishing**
-- SHADE's own site is one frontend, in the `shade-site` repository, built on `@shadestack/astro`; pages, blocks,
-  layout, theme, redirects, preview tokens and forms stay in core; a Preview address replaces the own-site
-  switch (0047).
+- Website editing is the official plugin `website` (0059, proposed): pages, navigation, footer and posts as its
+  collections, the theme and the site's styles, redirects, item pages, deploys, the Preview address, its read models
+  under `/api/v1/content`, and an accessibility check on every publish, in a worker with a budget. Core keeps the node
+  tree, forms, data sources, the paths registry, preview tokens and the Site URL, and gives plugins a read-API slot, a
+  paths slot, preview tokens and a deploy trigger. A new instance has none; it is installed for clients with a site.
+- SHADE's own site is one frontend, in the `shade-site` repository, built on `@shadestack/astro`, its pages from the
+  website plugin (0047, 0059).
 - Visitors get static files (0004), with server islands and on-demand routes where a plugin needs them (0014).
 - Packages per framework: `@shadestack/client`, `@shadestack/astro`, `@shadestack/next`, `@shadestack/sveltekit`,
   `@shadestack/nuxt` (0042, section 2).
-- *History:* 0042's own-site switch (section 1) replaced by 0047; for 0043 point 3, see *The website's changes of
-  direction* below.
+- *History:* 0042's own-site switch (section 1) replaced by 0047; 0047's points 1 and 2 (the website's parts in core)
+  by 0059; for 0043 point 3, see *The website's changes of direction* below.
 
 **Plugins**
 - Every plugin installed, none built in: signed by a trusted key with full access, otherwise sandboxed in
@@ -98,6 +104,9 @@ replaced.
 - Plugins appear in the admin through slots: dashboard widgets, panels beside the entry editor, sections of the
   Settings screen (admins only) and a sidebar group of their own, each in an error boundary that reports to the error
   log; plugins' forms use the admin host's field components (0056).
+- A plugin can serve read models and site data under `/api/v1/content` (as its reader), say where its entries live,
+  sign its own preview tokens, rebuild the frontends after a change of its own and frame its preview in the admin
+  (0059, proposed).
 - *History:* 0011's catalog replaced by 0044; 0025's "analytics in core" by 0047; 0031 point 3 dropped by 0033.
 
 **Users, security and privacy**
@@ -162,14 +171,13 @@ replaced.
 0043 point 3 took the website out of core, as an official plugin. The first draft of 0047 worked that out as one
 `website` plugin and found the website threaded through core; Dimitri then chose to keep pages, blocks, layout,
 theme, redirects, preview and forms in core, and 0047 as accepted moves only SHADE's Astro site (to `shade-site`)
-and analytics (to a plugin) out of core. Platform plan step 7, decision 0059, makes website editing an official
-plugin again, now that the coupling 0047 found is gone; forms, data sources and the node tree stay in core.
+and analytics (to a plugin) out of core. Platform plan step 7, decision 0059 (proposed), makes website editing an
+official plugin again, now that the coupling 0047 found is gone; forms, data sources and the node tree stay in core.
 
 ## All decisions
-Number 0059 is reserved by the platform plan (step 7; 0055–0058 are steps 3–6), 0066–0068 by the website editor
-plan, and 0069 was platform plan step 8; each record is written with its step. 0057 (step 5) and 0058 (step 6) are
-Proposed while they are built. 0070 (platform plan step 9) is Proposed while it is built, and 0071 (security testing)
-is written ahead, as Proposed.
+Numbers 0066–0068 are reserved by the website editor plan; 0055–0059 are platform plan steps 3–7 and 0069 was step 8;
+each record is written with its step. 0057 (step 5), 0058 (step 6) and 0059 (step 7) are Proposed while they are
+built, and so is 0070 (platform plan step 9); 0071 (security testing) is written ahead, as Proposed.
 
 | # | Decision | Status |
 | --- | --- | --- |
@@ -180,11 +188,11 @@ is written ahead, as Proposed.
 | [0005](0005-one-server-per-client.md) | One server per client | Accepted, amended by [0043](0043-headless-core-hosted.md) |
 | [0006](0006-hosted-payments.md) | Payments through a hosted checkout | Accepted |
 | [0007](0007-go-backend-rejected.md) | A Go backend was tried and rejected | Rejected |
-| [0008](0008-layout-in-visual-builder.md) | No separate Globals: the layout is edited in the visual builder | Accepted |
+| [0008](0008-layout-in-visual-builder.md) | No separate Globals: the layout is edited in the visual builder | Accepted, amended by [0059](0059-website-editing-is-an-official-plugin.md) |
 | [0009](0009-feature-folders.md) | One `shade` package, organised by feature | Accepted, amended by [0033](0033-api-app.md), [0047](0047-site-as-a-frontend.md), [0048](0048-layers-and-front-doors.md) |
 | [0010](0010-admin-and-api-one-app.md) | Admin and API in one app | Replaced by [0033](0033-api-app.md) |
 | [0011](0011-switchable-plugins.md) | Plugins: one catalog, switched on and off by client admins | Replaced in part by [0044](0044-installed-plugins.md) (the catalog) |
-| [0012](0012-foundation-services.md) | Foundation services in core | Accepted, amended by [0043](0043-headless-core-hosted.md), [0047](0047-site-as-a-frontend.md), [0054](0054-error-log-and-security-alerts.md) |
+| [0012](0012-foundation-services.md) | Foundation services in core | Accepted, amended by [0043](0043-headless-core-hosted.md), [0047](0047-site-as-a-frontend.md), [0054](0054-error-log-and-security-alerts.md), [0059](0059-website-editing-is-an-official-plugin.md) |
 | [0013](0013-data-sources-and-data-blocks.md) | Data sources, data blocks and item templates | Accepted, amended by [0058](0058-core-keeps-the-node-tree.md) |
 | [0014](0014-personal-pages-astro.md) | Personal pages with Astro server islands and on-demand routes | Accepted, amended by [0060](0060-typed-node-tree.md) |
 | [0015](0015-multi-language.md) | Multi-language is part of the base | Accepted |
@@ -193,7 +201,7 @@ is written ahead, as Proposed.
 | [0018](0018-layered-design.md) | Layered design: theme first, client CSS on top | Accepted, amended by [0062](0062-styles-and-the-css-compiler.md) |
 | [0019](0019-dutch-and-european-market.md) | Built for the Dutch and European market | Accepted, amended by [0065](0065-accessibility-checked-on-the-tree.md) |
 | [0020](0020-email-icons-search.md) | Email, icons and site search | Accepted |
-| [0021](0021-posts-and-item-pages.md) | Posts, and how item pages work | Accepted |
+| [0021](0021-posts-and-item-pages.md) | Posts, and how item pages work | Accepted, amended by [0059](0059-website-editing-is-an-official-plugin.md) |
 | [0022](0022-s3-with-the-aws-sdk.md) | S3 storage with the official AWS SDK | Accepted |
 | [0023](0023-licence-and-ownership.md) | Licence and ownership of SHADE's code | Accepted, amended by [0073](0073-public-with-an-agpl-future.md) |
 | [0024](0024-rename-to-shade.md) | The project is renamed SHADE | Accepted, amended by [0074](0074-names-shadehq-and-shadestack.md) |
@@ -204,7 +212,7 @@ is written ahead, as Proposed.
 | [0029](0029-eu-vat.md) | EU VAT in the shop: One-Stop-Shop and reverse charge | Accepted |
 | [0030](0030-shipping-by-weight.md) | Shipping by weight in the shop | Accepted |
 | [0031](0031-plugin-sdk-and-one-shape.md) | A plugin SDK, and core features in the same shape as plugins | Accepted, amended by [0033](0033-api-app.md), [0044](0044-installed-plugins.md), [0050](0050-plugin-sdk-surface.md), [0055](0055-plugins-act-as-themselves.md) |
-| [0032](0032-headless-use.md) | Headless use: any framework, and without a site | Accepted, amended by [0033](0033-api-app.md) |
+| [0032](0032-headless-use.md) | Headless use: any framework, and without a site | Accepted, amended by [0033](0033-api-app.md), [0059](0059-website-editing-is-an-official-plugin.md) |
 | [0033](0033-api-app.md) | The API as its own app, laid out like Laravel | Accepted, amended by [0039](0039-versioned-api.md) |
 | [0034](0034-uploaded-plugins.md) | Uploaded plugins: the sandbox, the file and the consent | Accepted, amended by [0040](0040-uploaded-plugins-limits-signatures-blocks.md), [0044](0044-installed-plugins.md) |
 | [0035](0035-scheduled-publishing.md) | Scheduled publishing | Accepted |
@@ -214,14 +222,14 @@ is written ahead, as Proposed.
 | [0039](0039-versioned-api.md) | The versioned API and its OpenAPI document | Accepted, amended by [0053](0053-plugin-routes-for-signed-in-visitors.md) |
 | [0040](0040-uploaded-plugins-limits-signatures-blocks.md) | Uploaded plugins: resource caps, signatures, blocks and admin pages | Accepted, amended by [0044](0044-installed-plugins.md) |
 | [0041](0041-headless-tokens-analytics-frontends.md) | Headless use: data tokens, analytics for other sites, blocks as data, more frontends | Accepted, amended by [0039](0039-versioned-api.md), [0047](0047-site-as-a-frontend.md) |
-| [0042](0042-no-own-site-and-framework-packages.md) | Without an own website, and packages per framework | Replaced in part by [0047](0047-site-as-a-frontend.md) (section 1) |
-| [0043](0043-headless-core-hosted.md) | A bare, headless core, hosted by RG Digital | Replaced in part by [0047](0047-site-as-a-frontend.md) (point 3) |
-| [0044](0044-installed-plugins.md) | Installed plugins: signed with full access, or sandboxed | Accepted, amended by [0053](0053-plugin-routes-for-signed-in-visitors.md), [0055](0055-plugins-act-as-themselves.md), [0056](0056-where-plugins-appear-in-the-admin.md) |
+| [0042](0042-no-own-site-and-framework-packages.md) | Without an own website, and packages per framework | Replaced in part by [0047](0047-site-as-a-frontend.md) (section 1), amended by [0059](0059-website-editing-is-an-official-plugin.md) |
+| [0043](0043-headless-core-hosted.md) | A bare, headless core, hosted by RG Digital | Replaced in part by [0047](0047-site-as-a-frontend.md) (point 3), amended by [0059](0059-website-editing-is-an-official-plugin.md) |
+| [0044](0044-installed-plugins.md) | Installed plugins: signed with full access, or sandboxed | Accepted, amended by [0053](0053-plugin-routes-for-signed-in-visitors.md), [0055](0055-plugins-act-as-themselves.md), [0056](0056-where-plugins-appear-in-the-admin.md), [0059](0059-website-editing-is-an-official-plugin.md) |
 | [0045](0045-docs-repository.md) | The docs in their own repository | Accepted |
 | [0046](0046-release-infrastructure.md) | Releases from RG Digital's own server: package registry, image registry, build runner | Proposed, amended by [0069](0069-better-auth-within-bounds.md), [0057](0057-the-sdks-promise-to-plugin-authors.md) |
-| [0047](0047-site-as-a-frontend.md) | SHADE's own site as a frontend, analytics as a plugin | Accepted, amended by [0053](0053-plugin-routes-for-signed-in-visitors.md) |
+| [0047](0047-site-as-a-frontend.md) | SHADE's own site as a frontend, analytics as a plugin | Replaced in part by [0059](0059-website-editing-is-an-official-plugin.md) (points 1 and 2), amended by [0053](0053-plugin-routes-for-signed-in-visitors.md) |
 | [0048](0048-layers-and-front-doors.md) | Layers, front doors and the architecture test | Accepted, amended by [0056](0056-where-plugins-appear-in-the-admin.md) |
-| [0049](0049-one-site-address.md) | One place for the site's address, and the API's configuration | Accepted |
+| [0049](0049-one-site-address.md) | One place for the site's address, and the API's configuration | Accepted, amended by [0059](0059-website-editing-is-an-official-plugin.md) |
 | [0050](0050-plugin-sdk-surface.md) | What the plugin SDK gives a plugin | Accepted, amended by [0053](0053-plugin-routes-for-signed-in-visitors.md), [0055](0055-plugins-act-as-themselves.md) |
 | [0051](0051-references.md) | "Who uses this?" answered by the parts that know | Accepted |
 | [0052](0052-field-kinds-and-blocks.md) | Field kinds describe, the engine plans; the blocks field is the block system's | Accepted, amended by [0058](0058-core-keeps-the-node-tree.md) |
@@ -231,6 +239,7 @@ is written ahead, as Proposed.
 | [0056](0056-where-plugins-appear-in-the-admin.md) | Where plugins appear in the admin | Accepted |
 | [0057](0057-the-sdks-promise-to-plugin-authors.md) | The SDK's promise to plugin authors | Proposed |
 | [0058](0058-core-keeps-the-node-tree.md) | Core keeps the node tree; components are data | Proposed |
+| [0059](0059-website-editing-is-an-official-plugin.md) | Website editing is an official plugin | Proposed |
 | [0060](0060-typed-node-tree.md) | Pages are a typed node tree | Accepted, amended by [0061](0061-expressions-typed-tree.md), [0062](0062-styles-and-the-css-compiler.md), [0064](0064-interactions-runtime.md), [0058](0058-core-keeps-the-node-tree.md) |
 | [0061](0061-expressions-typed-tree.md) | Expressions are a typed tree, never code | Accepted, amended by [0063](0063-rendering-core.md), [0064](0064-interactions-runtime.md) |
 | [0062](0062-styles-and-the-css-compiler.md) | Styles are classes, variables and breakpoints, compiled once | Accepted, amended by [0065](0065-accessibility-checked-on-the-tree.md) |

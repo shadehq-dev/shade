@@ -25,8 +25,11 @@ export interface AdminPolicyOptions {
   html: string
   /** Where stored media are served from (`storageBaseUrl`): the media library shows them. */
   mediaBaseUrl: string
-  /** The preview server (the Preview address setting), whose /preview the editors frame; '' without one. */
-  previewOrigin: string
+  /**
+   * The origins plugins' admin screens frame (`admin.frames`, decision 0059: the website plugin's Preview address, whose
+   * /preview its editors frame); none without one.
+   */
+  frameOrigins: readonly string[]
   /** Outside hosts plugins' admin screens load from (`contentSecurity.admin` in their manifests). */
   sources?: ContentSources
 }
@@ -36,8 +39,9 @@ export interface AdminPolicyOptions {
  * - Scripts: same origin and the page's own inline scripts (by hash).
  * - Styles: same origin and inline. Nuxt UI writes its theme colors into a `<style>` at runtime; CSS cannot run
  *   code, so allowing inline styles is the usual trade-off.
- * - Frames: the Preview address only (the setting is read per request, so a change needs no restart), and the
- *   hosts plugins declare. Never every `https:` page: the admin frames nothing else.
+ * - Frames: the origins plugins' screens frame (a setting such as the website plugin's Preview address, read per
+ *   request, so a change needs no restart), and the hosts plugins declare. Never every `https:` page: the admin
+ *   frames nothing else.
  * - Nothing may frame the admin, forms only post here, and `<base>` and plugins (`<object>`) are off.
  * - Plus the outside hosts the catalog's plugins declare for their admin screens.
  */
@@ -51,7 +55,7 @@ export function adminPolicy(options: AdminPolicyOptions): string {
     ['media-src', '\'self\'', 'blob:', media],
     ['font-src', '\'self\'', 'data:'],
     ['connect-src', '\'self\''],
-    ['frame-src', '\'self\'', ...(options.previewOrigin ? [options.previewOrigin] : [])],
+    ['frame-src', '\'self\'', ...options.frameOrigins],
     ['frame-ancestors', '\'none\''],
     ['form-action', '\'self\''],
     ['base-uri', '\'self\''],

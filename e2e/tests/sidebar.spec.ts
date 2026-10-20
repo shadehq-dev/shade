@@ -7,7 +7,7 @@ test('the sidebar fits a laptop screen and reaches every screen', async ({ page 
   await page.goto('/')
   const sidebar = page.locator('#dashboard-sidebar-default')
   await expect(sidebar.getByRole('link', { name: 'Settings', exact: true })).toHaveCount(0)
-  // The footer (deploy status, account) stays on the screen.
+  // The footer (the account) stays on the screen.
   await expect(sidebar.locator('[data-slot="footer"]')).toBeInViewport()
 
   await sidebar.getByRole('button', { name: 'Admin', exact: true }).click()

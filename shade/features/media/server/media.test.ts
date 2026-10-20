@@ -2,20 +2,20 @@ import '../../../blocks'
 import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { builtinCollections, clearCollections, registerCollections } from '../../entries/shared'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../platform/db/testing'
 import type { User } from '../../users/shared/auth'
 import type { ErrorCode } from '../../../platform/common'
 import sharp from 'sharp'
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ServiceContext } from '../../../platform/context'
-import { registerCollectionActions, resetPermissions } from '../../../platform/permissions'
+import { definePlugin } from '../../../platform/plugins/define'
+import { loadEntryProbe, PAGES, resetEntryProbe } from '../../../platform/plugins/fixtures/entry-probe/testing'
 import { createLocalStorage } from './storage'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { deleteMedia, deleteOrphanedFiles, getMedia, getMediaUsage, listMedia, cropMedia, replaceMedia, updateMedia, uploadMedia } from './media'
 import * as tables from '../../../exports/tables'
-import { createPage, getPage, publishPage, saveDraft, updatePageMeta } from '../../pages/server/pages'
-import { getTheme, updateSettings, updateTheme } from '../../settings/server/settings'
+import { createEntry, getEntry, publishEntry, saveEntry } from '../../entries/server'
+import { updateSettings } from '../../settings/server/settings'
 import { createUser } from '../../users/server/users'
 
 // Integration tests against Postgres: skipped unless SHADE_TEST_DATABASE_URL is set (see @shadestack/db/testing).
@@ -32,16 +32,23 @@ describe.skipIf(!TEST_DATABASE_URL)('media service', () => {
   let deploys: string[]
   let hooks: string[]
 
-  beforeAll(() => {
-    registerCollections(builtinCollections)
-    registerCollectionActions(builtinCollections)
+  /** The media item a plugin says it uses beyond its collections (the `mediaUsers` slot): a theme's web font. */
+  let fontInUse: string | null = null
+  const fontProbe = definePlugin({
+    name: 'font-probe',
+    version: '0.1.0',
+    shade: '*',
+    description: 'Test only: uses a web font of the library',
+    mediaUsers: async (_db, mediaId) => (mediaId === fontInUse ? [{ title: 'Theme', locations: ['webFonts.Inter'] }] : [])
   })
+
   afterAll(() => {
-    clearCollections()
-    resetPermissions()
+    resetEntryProbe()
   })
   beforeEach(async () => {
     test = await createTestDatabase()
+    fontInUse = null
+    await loadEntryProbe(test.db, { plugins: [fontProbe] })
     root = await mkdtemp(path.join(tmpdir(), 'shade-media-'))
     deploys = []
     hooks = []
@@ -107,10 +114,9 @@ describe.skipIf(!TEST_DATABASE_URL)('media service', () => {
     expect((await listMedia(admin(), { missingAlt: 'true' })).items.map(m => m.filename)).toEqual(['logo.png'])
 
     // A page linking the document publishes without alt text for it.
-    const page = await createPage(admin(), { title: 'Prijzen', slug: 'prijzen' })
     const block = { id: 'download', type: 'download', variant: 'card', props: { file: { mediaId: document.id }, title: 'Prijslijst', description: '', label: 'Download' } }
-    await saveDraft(admin(), page.id, { content: [block], baseVersionId: page.draft!.id })
-    expect((await publishPage(admin(), page.id, {})).status).toBe('published')
+    const page = await createEntry(admin(), PAGES, { data: { title: 'Prijzen', slug: 'prijzen', content: [block] } })
+    expect((await publishEntry(admin(), PAGES, page.id, {})).meta.status).toBe('published')
   })
 
   it('replaces a file in place: same id, alt and focal point, new files, the old ones gone', async () => {
@@ -139,7 +145,7 @@ describe.skipIf(!TEST_DATABASE_URL)('media service', () => {
     await expectCode(cropMedia(admin(), media.id, { x: 0, y: 0, width: 0.001, height: 1 }), 'VALIDATION')
   })
 
-  it('keeps WOFF2 web fonts for the theme, which then may not be deleted', async () => {
+  it('keeps WOFF2 web fonts, which may not be deleted while a plugin uses them', async () => {
     // A stand-in with the WOFF2 signature: the library recognises fonts by it, like PDFs by theirs.
     const woff2 = new Uint8Array(64)
     woff2.set([0x77, 0x4F, 0x46, 0x32])
@@ -148,16 +154,16 @@ describe.skipIf(!TEST_DATABASE_URL)('media service', () => {
     expect(font.storageKey).toMatch(/\.woff2$/)
     expect((await listMedia(admin(), { mime: 'font/woff2' })).items.map(item => item.id)).toEqual([font.id])
 
-    // The theme takes only WOFF2 files.
-    const image = await uploadMedia(admin(), { filename: 'logo.png', data: await photo(20, 20, 'png') })
-    const theme = await getTheme(admin())
-    await expectCode(updateTheme(admin(), { ...theme, webFonts: [{ family: 'Inter', mediaId: image.id, weight: 'variable', style: 'normal' }] }), 'VALIDATION')
-    await updateTheme(admin(), { ...theme, webFonts: [{ family: 'Inter', mediaId: font.id, weight: 'variable', style: 'normal' }], fonts: { ...theme.fonts, body: '"Inter", system-ui, sans-serif' } })
-    expect(await getMediaUsage(admin(), font.id)).toMatchObject([{ kind: 'settings', id: 'theme', locations: ['webFonts.Inter'] }])
+    // A plugin uses it beyond its collections (decision 0059: the website plugin's theme): a use like any other.
+    expect(await getMediaUsage(admin(), font.id)).toEqual([])
+    fontInUse = font.id
+    expect(await getMediaUsage(admin(), font.id)).toEqual([{ kind: 'plugin', collection: null, id: 'font-probe', title: 'Theme', in: ['latest', 'published'], locations: ['webFonts.Inter'] }])
     await expectCode(deleteMedia(admin(), font.id), 'CONFLICT')
-    // A font is replaced by a font, never by an image.
+    // A font is replaced by a font, never by an image; replacing it rebuilds the site: the plugin's use is live.
     await expectCode(replaceMedia(admin(), font.id, { filename: 'x.png', data: await photo(20, 20, 'png') }), 'VALIDATION')
+    deploys.length = 0
     expect((await replaceMedia(admin(), font.id, { filename: 'Inter-2.woff2', data: woff2 })).mime).toBe('font/woff2')
+    expect(deploys).toHaveLength(1)
   })
 
   it('sorts the library by date, name or size', async () => {
@@ -218,27 +224,26 @@ describe.skipIf(!TEST_DATABASE_URL)('media service', () => {
 
   it('reports usage, guards deletes and rebuilds the site when live images change', async () => {
     const media = await uploadMedia(admin(), { filename: 'hero.jpg', data: await photo(40, 40) })
-    const page = await createPage(admin(), { title: 'About', slug: 'about', seo: { image: { mediaId: media.id } } })
+    const page = await createEntry(admin(), PAGES, { data: { title: 'About', slug: 'about', seo: { image: { mediaId: media.id } } } })
     expect(await getMediaUsage(admin(), media.id)).toEqual([
-      { kind: 'entry', collection: 'pages', id: page.id, title: 'About', in: ['latest'], locations: ['seo.image'] }
+      { kind: 'entry', collection: PAGES, id: page.id, title: 'About', in: ['latest'], locations: ['seo.image'] }
     ])
 
     // Publishing needs alt text first.
-    await expectCode(publishPage(admin(), page.id, {}), 'VALIDATION')
+    await expectCode(publishEntry(admin(), PAGES, page.id, {}), 'VALIDATION')
     await updateMedia(admin(), media.id, { alt: 'Our office' })
     expect(deploys).toEqual([])
-    await publishPage(admin(), page.id, {})
+    await publishEntry(admin(), PAGES, page.id, {})
     deploys.length = 0
     await updateMedia(admin(), media.id, { focal: { x: 0.5, y: 0.25 } })
     expect(deploys).toEqual(['Media "hero.jpg" updated'])
 
     // Removed from the draft but still in the published version: still in use.
-    const live = await getPage(admin(), page.id)
-    await saveDraft(admin(), page.id, {
-      content: [{ id: 'h1', type: 'hero', variant: 'centered', props: { eyebrow: '', headline: 'Pending', subheadline: '', image: null, primaryLabel: '', primaryLink: null, secondaryLabel: '', secondaryLink: null } }],
-      baseVersionId: live.draft!.id
+    const live = await getEntry(admin(), PAGES, page.id)
+    await saveEntry(admin(), PAGES, page.id, {
+      data: { ...live.data, seo: { ...(live.data.seo as object), image: null }, content: [{ id: 'h1', type: 'hero', variant: 'centered', props: { eyebrow: '', headline: 'Pending', subheadline: '', image: null, primaryLabel: '', primaryLink: null, secondaryLabel: '', secondaryLink: null } }] },
+      baseVersionId: live.meta.latestVersionId
     })
-    await updatePageMeta(admin(), page.id, { seo: { image: null } })
     expect((await getMediaUsage(admin(), media.id))[0]).toMatchObject({ in: ['published'] })
     const error = await expectCode(deleteMedia(admin(), media.id), 'CONFLICT')
     expect(error.message).toContain('About')
@@ -248,12 +253,10 @@ describe.skipIf(!TEST_DATABASE_URL)('media service', () => {
     expect((await getMediaUsage(admin(), media.id)).map(use => use.kind)).toEqual(['entry', 'settings'])
 
     // Images inside block trees are found as well.
-    const other = await createPage(admin(), { title: 'Home', slug: '' })
-    await saveDraft(admin(), other.id, {
-      content: [{ id: 'h1', type: 'hero', variant: 'centered', props: { eyebrow: '', headline: 'Hi', subheadline: '', image: { mediaId: media.id }, primaryLabel: '', primaryLink: null, secondaryLabel: '', secondaryLink: null } }],
-      baseVersionId: other.draft!.id
+    const other = await createEntry(admin(), PAGES, {
+      data: { title: 'Home', slug: '', content: [{ id: 'h1', type: 'hero', variant: 'centered', props: { eyebrow: '', headline: 'Hi', subheadline: '', image: { mediaId: media.id }, primaryLabel: '', primaryLink: null, secondaryLabel: '', secondaryLink: null } }] }
     })
-    expect(await getMediaUsage(admin(), media.id)).toContainEqual({ kind: 'entry', collection: 'pages', id: other.id, title: 'Home', in: ['latest'], locations: ['content'] })
+    expect(await getMediaUsage(admin(), media.id)).toContainEqual({ kind: 'entry', collection: PAGES, id: other.id, title: 'Home', in: ['latest'], locations: ['content'] })
   })
 
   it('deletes the row and every stored file once unused', async () => {

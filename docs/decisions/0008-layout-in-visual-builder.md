@@ -1,8 +1,8 @@
 # 0008 — No separate Globals: the layout is edited in the visual builder
 
-**Status: Accepted**
+**Status: Accepted, amended by [0059](0059-website-editing-is-an-official-plugin.md)**
 
-Will change with platform plan step 7 (decision 0059) and the website editor plan: the header and footer are edited in the new editor, in the website plugin.
+**Amended by** [0059](0059-website-editing-is-an-official-plugin.md): the header and footer are the website plugin's navigation and footer entries, edited as entries until the new editor (editor plan) edits them; the layout's live preview editor went with the old visual editor.
 
 ## Decision
 There is no "Globals" concept in the admin any more. The header navigation and the footer are the site

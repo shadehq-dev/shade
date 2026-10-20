@@ -15,7 +15,7 @@ import { sendEmail } from '../../email/server'
 import { getPublicEntry, listPublicEntries } from '../../entries/server'
 import { getCollection } from '../../entries/shared'
 import type { FieldDescriptor } from '../../entries/shared'
-import { getPublicPage, listPublicPages } from '../../publishing/server'
+import { readPluginModel } from '../../publishing/server'
 import { switchPlugin } from './plugins'
 import { pluginBlockDefinition, pluginBlockIssues } from './plugin-blocks'
 import { signatureOf } from './signatures'
@@ -77,9 +77,31 @@ function pathOf(pattern: string, params: Record<string, string>): string {
 
 /** What the hooks an uploaded plugin hears carry: names and ids of public content, nothing more. */
 function hookPayload(hook: SandboxHook, payload: unknown): unknown {
-  const value = payload as { collection?: string, entry?: { id?: string }, page?: { id?: string, slug?: string } }
+  const value = payload as { collection?: string, entry?: { id?: string, data?: Record<string, unknown> } }
   if (hook === 'onEntryPublish' || hook === 'onEntryUnpublish') return { collection: value.collection, id: value.entry?.id }
-  return { pageId: value.page?.id, slug: value.page?.slug }
+  // A page: an entry with an address of its own (decision 0059: the website plugin's pages), by its slug.
+  const slugField = value.collection ? getCollection(value.collection)?.slugField : undefined
+  const slug = slugField ? value.entry?.data?.[slugField] : undefined
+  return { pageId: value.entry?.id, slug: typeof slug === 'string' ? slug : '' }
+}
+
+/**
+ * The entry hook an uploaded plugin's hook listens to: its own, or for the page hooks of its format (`onPublish`,
+ * `onUnpublish`, decision 0034) the entry hooks of collections whose entries have an address of their own
+ * (`linkable`: the website plugin's pages, decision 0059).
+ */
+const ENTRY_HOOK: Record<SandboxHook, 'onEntryPublish' | 'onEntryUnpublish'> = { onEntryPublish: 'onEntryPublish', onEntryUnpublish: 'onEntryUnpublish', onPublish: 'onEntryPublish', onUnpublish: 'onEntryUnpublish' }
+
+/** Whether an uploaded plugin hears this entry's hook: entries of public collections, and for its page hooks, pages. */
+function hears(hook: SandboxHook, collection: string | undefined): boolean {
+  if (!publicCollection(collection)) return false
+  return hook === 'onEntryPublish' || hook === 'onEntryUnpublish' || !!getCollection(collection!)?.linkable
+}
+
+/** A read model's JSON answer; anything else (a file of its own) is no content an uploaded plugin reads. */
+const jsonOnly = (answer: unknown) => {
+  if (answer instanceof Response) throw notFound('Not content')
+  return answer
 }
 
 /** Only entries of collections with a public API, the same ones `content:read` may read. */
@@ -120,11 +142,13 @@ export function uploadedPluginOf(row: Pick<UploadedRow, 'name' | 'version' | 'ma
     }
   }))
   const hooks: HookHandlers = {}
-  for (const hook of manifest.hooks) {
-    (hooks as Record<HookName, unknown>)[hook] = async (_ctx: ServiceContext, payload: unknown) => {
-      const sent = hookPayload(hook, payload)
-      if ((hook === 'onEntryPublish' || hook === 'onEntryUnpublish') && !publicCollection((sent as { collection?: string }).collection)) return
-      await sandbox.hook(row.name, hook, sent)
+  for (const entryHook of ['onEntryPublish', 'onEntryUnpublish'] as const) {
+    const listening = manifest.hooks.filter(hook => ENTRY_HOOK[hook] === entryHook)
+    if (!listening.length) continue
+    hooks[entryHook] = async (_ctx: ServiceContext, payload: { collection: string }) => {
+      for (const hook of listening) {
+        if (hears(hook, payload.collection)) await sandbox.hook(row.name, hook, hookPayload(hook, payload))
+      }
     }
   }
   return {
@@ -430,12 +454,13 @@ export async function sandboxCall(ctx: BridgeContext, plugin: string, method: st
     }
     case 'settings.get':
       return settingsOf(ctx, plugin)
+    // The site's pages are a plugin's read models (decision 0059): read as the read API answers them.
     case 'content.pages':
       need('content:read')
-      return listPublicPages(reader)
+      return jsonOnly(await readPluginModel(reader, '/pages'))
     case 'content.page':
       need('content:read')
-      return getPublicPage(reader, typeof params.slug === 'string' ? params.slug : '', typeof params.locale === 'string' ? params.locale : undefined)
+      return jsonOnly(await readPluginModel(reader, '/pages/by-slug', { slug: typeof params.slug === 'string' ? params.slug.slice(0, 500) : '', ...(typeof params.locale === 'string' ? { locale: params.locale.slice(0, 10) } : {}) }))
     case 'content.entries':
       need('content:read')
       return listPublicEntries(reader, textOf(params, 'collection', 100), (params.query ?? {}) as never)

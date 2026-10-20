@@ -74,3 +74,12 @@ export type Actor = z.infer<typeof Actor>
 export function pluginActor(plugin: string): Actor {
   return { id: SYSTEM_ACTOR_ID, role: 'plugin', name: `plugin:${plugin}`, plugin }
 }
+
+/**
+ * The actor a plugin's read models act as (decision 0059): the plugin's own actor, reading only. Behind a read or
+ * build token, a read model may read what the plugin's `uses` lists and nothing more: never another plugin's
+ * collections (unless shared), and never a write.
+ */
+export function pluginReader(plugin: string): Actor {
+  return { ...pluginActor(plugin), readOnly: true }
+}

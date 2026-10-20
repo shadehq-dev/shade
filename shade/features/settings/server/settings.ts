@@ -1,15 +1,12 @@
 import type { DbOrTx } from '../../../platform/db'
 import { hasContent } from '../../references/server'
 import { DEFAULT_SETTINGS, PublicSettings, SiteSettings, UpdateSiteSettingsInput, type Languages } from '../shared/settings'
-import { ClientCss, DEFAULT_THEME, ThemeTokens } from '../shared/theme'
 import { eq } from 'drizzle-orm'
 import type { ServiceContext } from '../../../platform/context'
 import { conflict, notFound, parseInput, validation } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
-import { isMaskedWebhook, maskWebhook } from '../../../platform/webhooks'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server'
-import { mediaTypes } from './outside'
-import { settings as settingsTable, theme as themeTable } from './settings.sql'
+import { settings as settingsTable } from './settings.sql'
 
 const ROW_ID = 1
 
@@ -28,101 +25,6 @@ function changedPaths(before: unknown, after: unknown, base = ''): string[] {
   return JSON.stringify(before) === JSON.stringify(after) ? [] : [base]
 }
 
-/** Stored theme JSON with per-section fallback to defaults (older rows may lack newer keys). */
-function readTheme(stored: unknown): ThemeTokens {
-  const value = (stored ?? {}) as Record<string, unknown>
-  const merged: Record<string, unknown> = {}
-  for (const [section, defaults] of Object.entries(DEFAULT_THEME)) {
-    const current = value[section]
-    merged[section] = defaults && typeof defaults === 'object' && !Array.isArray(defaults)
-      ? { ...defaults, ...(current && typeof current === 'object' ? current : {}) }
-      : current ?? defaults
-  }
-  const parsed = ThemeTokens.safeParse(merged)
-  return parsed.success ? parsed.data : DEFAULT_THEME
-}
-
-/**
- * Current theme tokens.
- * - Permission: `theme.read`.
- * - No row yet → `DEFAULT_THEME`. Stored JSON is parsed with `ThemeTokens`, falling back to defaults
- *   per section if an older row lacks newer keys.
- */
-export async function getTheme(ctx: ServiceContext): Promise<ThemeTokens> {
-  assertCan(ctx.actor, 'theme.read')
-  const [row] = await ctx.db.select().from(themeTable).where(eq(themeTable.id, ROW_ID))
-  return row ? readTheme(row.tokens) : DEFAULT_THEME
-}
-
-/**
- * Replaces the theme tokens (the editor always sends the full object).
- * - Permission: `theme.update`. Validated with `ThemeTokens` — values end up in CSS, so the
- *   schema's hex/font regexes are the injection guard.
- * - Upserts row id 1 (`updated_by` = actor). Audits `theme.update` with the changed token paths.
- * - After commit requests a deploy: the theme is baked into the static site. No change → no write.
- */
-export async function updateTheme(ctx: ServiceContext, input: ThemeTokens): Promise<ThemeTokens> {
-  assertCan(ctx.actor, 'theme.update')
-  const tokens = parseInput(ThemeTokens, input)
-  // Every web font must be a WOFF2 file in the media library.
-  if (tokens.webFonts.length) {
-    const ids = tokens.webFonts.map(font => font.mediaId)
-    const found = await mediaTypes()(ctx.db, ids)
-    const issues = tokens.webFonts.flatMap((font, index) => (found.get(font.mediaId) === 'font/woff2' ? [] : [{ path: `webFonts.${index}.mediaId`, message: 'Choose a WOFF2 font file from the media library' }]))
-    if (issues.length) throw validation('Invalid input', issues)
-  }
-  let changed: string[] = []
-  await ctx.db.transaction(async (tx) => {
-    const [row] = await tx.select().from(themeTable).where(eq(themeTable.id, ROW_ID)).for('update')
-    changed = changedPaths(row ? readTheme(row.tokens) : DEFAULT_THEME, tokens)
-    if (!changed.length) return
-    await tx.insert(themeTable)
-      .values({ id: ROW_ID, tokens, updatedBy: userIdOf(ctx) })
-      .onConflictDoUpdate({ target: themeTable.id, set: { tokens, updatedBy: userIdOf(ctx), updatedAt: new Date() } })
-    await recordAudit(tx, ctx, {
-      action: 'theme.update',
-      targetType: 'theme',
-      summary: 'Updated the theme',
-      meta: { changed }
-    })
-  })
-  if (changed.length) ctx.deploy.request('update theme', ctx.actor?.id)
-  return tokens
-}
-
-/** The client's own CSS (decision 0018). Permission `theme.read`. Empty when there is none. */
-export async function getClientCss(ctx: ServiceContext): Promise<ClientCss> {
-  assertCan(ctx.actor, 'theme.read')
-  return { css: await readClientCss(ctx.db) }
-}
-
-/** The client's CSS for the public site data; no permission check. */
-export async function readClientCss(db: DbOrTx): Promise<string> {
-  const [row] = await db.select({ css: themeTable.customCss }).from(themeTable).where(eq(themeTable.id, ROW_ID))
-  return row?.css ?? ''
-}
-
-/**
- * Saves the client's own CSS (decision 0018). Permission `theme.update` (admins). VALIDATION over 100,000
- * characters or with `</style`. Audited as `theme.update`; the site rebuilds. No change → no write.
- */
-export async function updateClientCss(ctx: ServiceContext, input: ClientCss): Promise<ClientCss> {
-  assertCan(ctx.actor, 'theme.update')
-  const { css } = parseInput(ClientCss, input)
-  let changed = false
-  await ctx.db.transaction(async (tx) => {
-    const [row] = await tx.select().from(themeTable).where(eq(themeTable.id, ROW_ID)).for('update')
-    if ((row?.customCss ?? '') === css) return
-    changed = true
-    await tx.insert(themeTable)
-      .values({ id: ROW_ID, tokens: row ? row.tokens : DEFAULT_THEME, customCss: css, updatedBy: userIdOf(ctx) })
-      .onConflictDoUpdate({ target: themeTable.id, set: { customCss: css, updatedBy: userIdOf(ctx), updatedAt: new Date() } })
-    await recordAudit(tx, ctx, { action: 'theme.update', targetType: 'theme', summary: 'Changed the custom CSS', meta: { characters: css.length } })
-  })
-  if (changed) ctx.deploy.request('update custom CSS', ctx.actor?.id)
-  return { css }
-}
-
 /** Stored settings merged onto the defaults (older rows may lack newer keys; a single `locale` became `languages`). */
 function readSettings(stored: unknown): SiteSettings {
   const value = (stored ?? {}) as Partial<SiteSettings> & { locale?: string }
@@ -133,23 +35,21 @@ function readSettings(stored: unknown): SiteSettings {
   return parsed.success ? parsed.data : DEFAULT_SETTINGS
 }
 
-const masked = (settings: SiteSettings): SiteSettings => ({ ...settings, deployWebhookUrl: maskWebhook(settings.deployWebhookUrl) })
-
 /**
  * Site settings, for the Settings screen.
  * - Permission: `settings.read`. No row → `DEFAULT_SETTINGS`.
- * - The deploy webhook comes back masked (`maskWebhook`): the full URL never leaves the server. The site gets
- *   `PublicSettings` (without the webhook) through the read API, and editors through `getPublicSettings`.
+ * - The site gets `PublicSettings` through the read API, and editors through `getPublicSettings`. The site's deploy
+ *   webhook and its Preview address are the website plugin's settings since decision 0059.
  */
 export async function getSettings(ctx: ServiceContext): Promise<SiteSettings> {
   assertCan(ctx.actor, 'settings.read')
   const [row] = await ctx.db.select().from(settingsTable).where(eq(settingsTable.id, ROW_ID))
-  return masked(row ? readSettings(row.values) : DEFAULT_SETTINGS)
+  return row ? readSettings(row.values) : DEFAULT_SETTINGS
 }
 
 /**
  * What every editor may know of the settings (decision 15): the site's name, URL and languages (`PublicSettings`,
- * no webhook, no SEO defaults), for "View on site" and the like. Permission `site.read`.
+ * no SEO defaults), for "View on site" and the like. Permission `site.read`.
  */
 export async function getPublicSettings(ctx: ServiceContext): Promise<PublicSettings> {
   assertCan(ctx.actor, 'site.read')
@@ -160,22 +60,19 @@ export async function getPublicSettings(ctx: ServiceContext): Promise<PublicSett
  * Partially updates site settings.
  * - Permission: `settings.update`. Validated with `UpdateSiteSettingsInput`; merged onto the current
  *   values (`defaultSeo` merged one level deep) and re-validated as a whole with `SiteSettings`.
- * - Upserts row id 1. Audits `settings.update` with the changed paths; `deployWebhookUrl` is a secret URL and
- *   never appears in meta, only that it changed.
- * - Requests a deploy after commit if anything other than `deployWebhookUrl` changed.
+ * - Upserts row id 1. Audits `settings.update` with the changed paths.
+ * - Requests a deploy after commit when anything changed.
  */
 export async function updateSettings(ctx: ServiceContext, input: UpdateSiteSettingsInput): Promise<SiteSettings> {
   assertCan(ctx.actor, 'settings.update')
   const parsed = parseInput(UpdateSiteSettingsInput, input)
   // `.partial()` keeps the schema's defaults, so parsing fills in fields the caller never sent (a missing
-  // `deployWebhookUrl` would become null and wipe the saved webhook). Keep only the keys that were sent.
+  // `translations` would wipe the saved ones). Keep only the keys that were sent.
   const sent = (input ?? {}) as Record<string, unknown>
   const patch: Partial<SiteSettings> = {}
   for (const key of Object.keys(parsed) as (keyof SiteSettings)[]) {
     if (key in sent) (patch as Record<string, unknown>)[key] = parsed[key]
   }
-  // The masked webhook sent back unchanged keeps the stored one.
-  if (isMaskedWebhook(sent.deployWebhookUrl)) delete patch.deployWebhookUrl
   if (patch.defaultSeo && sent.defaultSeo && typeof sent.defaultSeo === 'object') {
     const sentSeo = sent.defaultSeo as Record<string, unknown>
     patch.defaultSeo = Object.fromEntries(Object.entries(patch.defaultSeo).filter(([key]) => key in sentSeo)) as SiteSettings['defaultSeo']
@@ -206,8 +103,8 @@ export async function updateSettings(ctx: ServiceContext, input: UpdateSiteSetti
       meta: { changed }
     })
   })
-  if (changed.some(path => path !== 'deployWebhookUrl')) ctx.deploy.request('update site settings', ctx.actor?.id)
-  return masked(next)
+  if (changed.length) ctx.deploy.request('update site settings', ctx.actor?.id)
+  return next
 }
 
 /** The site settings without a permission check, for other services (public read models). */

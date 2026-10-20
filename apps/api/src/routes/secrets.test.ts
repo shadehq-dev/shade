@@ -36,7 +36,7 @@ function app() {
     STORAGE_DRIVER: 'local',
     STORAGE_LOCAL_ROOT: join(base, 'uploads')
   }))
-  return Object.assign(runtime, { siteOrigin: async () => 'https://www.example.test', previewOrigin: async () => '' })
+  return Object.assign(runtime, { siteOrigin: async () => 'https://www.example.test', adminFrames: async () => [] })
 }
 
 /** Ways to write "a folder or two up, then the file": plain, encoded, double-encoded, with backslashes (Windows). */
