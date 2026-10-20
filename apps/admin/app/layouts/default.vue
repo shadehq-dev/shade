@@ -202,9 +202,21 @@ const groups = computed<CommandPaletteGroup[]>(() => [
       :ui="{ footer: 'lg:border-t lg:border-default' }"
     >
       <template #header="{ collapsed }">
-        <div class="flex items-center gap-2 px-2.5 py-2 font-semibold text-highlighted">
-          <UIcon name="i-lucide-ship" class="size-5 shrink-0" />
-          <span v-if="!collapsed">SHADE</span>
+        <div class="flex items-center px-2.5 py-2">
+          <UColorModeImage
+            v-if="collapsed"
+            light="/shade-mark-ink.svg"
+            dark="/shade-mark-white.svg"
+            alt="SHADE"
+            class="size-6 shrink-0"
+          />
+          <UColorModeImage
+            v-else
+            light="/shade-logo-ink.svg"
+            dark="/shade-logo-white.svg"
+            alt="SHADE"
+            class="h-5 w-auto shrink-0"
+          />
         </div>
       </template>
 
