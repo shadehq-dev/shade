@@ -1,6 +1,6 @@
 # SHADE
 
-SHADE (Self-Hostable Adaptive Data Engine) is a self-hosted engine for client systems: accounts, permissions, the admin, the API, the audit log and security are built in, and each project adds a plugin and a frontend. Website editing is one optional plugin. Content is edited in a Nuxt admin app and read over the API by sites: SHADE's own static Astro site (`shade-site`) or any other frontend. Each client gets their own instance (one Docker deployment on Coolify). Clients own their instance outright: no license keys, no external services, and any competent developer must be able to take it over.
+SHADE (Self-Hostable Adaptive Data Engine) runs underneath client systems: accounts, permissions, the admin, the API, the audit log and security are built in, and each project adds a plugin and a frontend. Wording rule: SHADE gets no category word (never "the SHADE engine", "an engine" or "a CMS"; the name already ends in Engine), "self-hosted" goes in its own sentence, and the full name appears at most once per page. Website editing is one optional plugin. Content is edited in a Nuxt admin app and read over the API by sites: SHADE's own static Astro site (`shade-site`) or any other frontend. Each client gets their own instance (one Docker deployment on Coolify). Clients own their instance outright: no license keys, no external services, and any competent developer must be able to take it over.
 
 ## Working mode
 Claude implements features end to end: logic, admin UI, tests and docs. Dimitri reviews the PRs and makes the product decisions.
