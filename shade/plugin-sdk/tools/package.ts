@@ -64,9 +64,43 @@ export function environmentReaders(dir: string, inputs: readonly string[]): stri
 }
 
 /**
+ * The SDK's entry points for tests only (decision 0070): `testing` makes what core alone makes on an instance (a
+ * visitor route's context, `visitorRouteContext`; a context made for any plugin, `pluginContext`) and seeds core's
+ * tables; `test-database` points at SHADE's test server. A plugin's tests (`*.test.ts`) and browser tests (`e2e/`) use
+ * them; the code it ships never does. This is a lint, for the imports as written (a name put together at run time
+ * passes it); the API's module hooks refuse the import itself for an installed package (apps/api/src/plugin-hooks.mjs).
+ */
+const TEST_ENTRIES = ['@shadestack/plugin-sdk/testing', '@shadestack/plugin-sdk/test-database']
+const TEST_ENTRY_IMPORT = /(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*)["'`](@shadestack\/plugin-sdk\/(?:testing|test-database))(?:\.[jt]s)?["'`]/
+
+/**
+ * The plugin's shipped files that import one of the SDK's test entries, as `path: entry`: the server bundle's own
+ * inputs (`inputs`, esbuild's metafile, which names each import as written) and the sources shipped as they are
+ * (`sources`: the site and shared parts, the admin's). Tests (`*.test.ts`) and `e2e/` are never shipped, so never
+ * among them.
+ */
+export function testEntryImports(dir: string, inputs: Record<string, { imports: readonly { path: string }[] }>, sources: Record<string, string>): string[] {
+  const found = new Set<string>()
+  for (const [input, { imports }] of Object.entries(inputs)) {
+    const path = resolve(input)
+    if (!path.startsWith(dir + sep) || path.includes(`${sep}node_modules${sep}`)) continue
+    for (const entry of imports) {
+      const named = TEST_ENTRIES.find(test => entry.path === test || entry.path.startsWith(`${test}.`))
+      if (named) found.add(`${relative(dir, path).split(sep).join('/')}: ${named}`)
+    }
+  }
+  for (const [path, text] of Object.entries(sources)) {
+    const named = TEST_ENTRY_IMPORT.exec(text)?.[1]
+    if (named) found.add(`${path}: ${named}`)
+  }
+  return [...found].sort()
+}
+
+/**
  * Builds the package from a plugin's folder (the one holding `plugin.ts`). Refuses a plugin that doesn't say which
  * SHADE versions it works with, one `validatePlugin` refuses (collections without their generated tables among
- * them), and one whose own server code reads environment variables (`environmentReaders`).
+ * them), one whose own server code reads environment variables (`environmentReaders`), and one whose shipped code
+ * imports the SDK's test entries (`testEntryImports`).
  */
 export interface BuildOptions {
   /**
@@ -106,6 +140,14 @@ export async function buildPluginPackage(folder: string, options: BuildOptions =
   for (const folder of [plugin.db?.migrationsFolder, plugin.admin?.locales, 'site', 'shared']) {
     if (!folder) continue
     for (const path of filesUnder(dir, folder)) files[path] = readFileSync(join(dir, path), 'utf8')
+  }
+  const adminSources = Object.fromEntries([...new Set([...filesUnder(dir, 'admin'), ...adminFilesOf(plugin.admin)])]
+    .filter(path => /\.(vue|ts|tsx|js|mjs)$/.test(path) && existsSync(join(dir, path)))
+    .map(path => [path, readFileSync(join(dir, path), 'utf8')]))
+  const shippedSources = Object.fromEntries(Object.entries(files).filter(([path]) => /\.(vue|astro|ts|tsx|js|mjs|svelte)$/.test(path) && path !== 'plugin.mjs' && !path.startsWith('admin-dist/')))
+  const testImports = testEntryImports(dir, bundled.metafile.inputs, { ...shippedSources, ...adminSources })
+  if (testImports.length) {
+    throw new Error(`Plugin "${plugin.name}" imports the SDK's test entries outside its tests (${testImports.join(', ')}). The testing entry makes what only SHADE makes on an instance (a visitor route's context, a plugin's context); use it in *.test.ts files and e2e/ only.`)
   }
   for (const warning of buildWarnings(dir, plugin, files['plugin.mjs']!, options.contract ?? SDK_CONTRACT)) options.onWarning?.(warning)
   // What the instance will check on install, checked here first (paths inside the folder, plugin.mjs present).

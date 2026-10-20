@@ -22,7 +22,7 @@ import { readLanguages, publicLanguage } from '../../settings/server'
 import { column, resolveModel, type Model, type Side } from './model'
 import { orderSql, searchSql, whereSql } from './filters'
 import { altTextIssues, collectReferences, findEntryLinks, findReferrers, missingReferenceIssues, titleOf } from './refs'
-import { publishCheckIssues } from './publish-checks'
+import { hasPublishPrechecks, publishCheckIssues, runPublishPrechecks, type Prechecked } from './publish-checks'
 import { saveCheckIssues } from './save-checks'
 import { emitCoreEvent } from '../../../platform/events'
 import { getPublicMedia } from '../../media/server'
@@ -153,6 +153,20 @@ function withLanguageMeta(entry: Entry & { locale?: string, missing?: string[] }
 async function lockRow(tx: DbOrTx, model: Model, key: Key): Promise<Row | undefined> {
   const rows = await tx.select().from(model.main.table).where(eq(idColumn(model), key)).for('update') as Row[]
   return rows[0]
+}
+
+/**
+ * The latest version of an entry, its row locked `FOR SHARE` in `tx` until that commits: for what keeps a version to
+ * publish later (a release item, a schedule, a review request, `versionsAwaitingPublish`). A save locks the row
+ * `FOR UPDATE`, so it either commits first (and this reads the version it made) or waits until what keeps the version
+ * is committed (and its save checks see it): a save never misses a version about to be kept. Null when the entry has
+ * no row or its collection no drafts. No permission check: the caller has made it.
+ */
+export async function lockLatestVersion(tx: DbOrTx, slug: string, id: string): Promise<string | null> {
+  const model = resolveModel(slug)
+  if (!model.drafts) return null
+  const rows = await tx.select().from(model.main.table).where(eq(idColumn(model), keyOf(model, id))).for('share') as Row[]
+  return (rows[0]?.latestVersionId as string | null | undefined) ?? null
 }
 
 /** Prefixes issue paths with `data.`, as they appear in the request body. */
@@ -582,6 +596,9 @@ async function saveData(
  * - Permission: publish. Re-validates the snapshot with `buildEntrySchema(collection, 'publish')` — drafts may be
  *   incomplete, published content may not — including `validateBlocksValue` for blocks fields, the existence of
  *   every reference, and the alt-text rule for images.
+ * - The collection's plugin prechecks (`publishPrechecks`) run first, outside the transaction, on the version being
+ *   published; its publish checks run in the transaction with what they gave. CONFLICT when the entry was saved in
+ *   between and no version was named (the latest is then another one than was checked).
  * - Sets `published_version_id`, `published_at`, `status = 'published'`. Requests a deploy when the collection
  *   has `publicApi`. Hook `onEntryPublish`. Collections without drafts: VALIDATION (they are always live).
  */
@@ -608,31 +625,76 @@ async function publishedSlugIssues(tx: DbOrTx, model: Model, key: Key, data: Rec
   return other ? [{ path: `data.${field}`, message: `Another published ${model.config.labels.singular.toLowerCase()} has the address "${value}": change one of the two first` }] : []
 }
 
-async function publish(ctx: ServiceContext, model: Model, id: string, input: z.input<typeof PublishEntryInput>, hooks: boolean): Promise<Entry> {
+/**
+ * The version a publish puts live (`requested`, else the latest), with its data validated for publishing. `lock`: the
+ * entry's row is read `FOR UPDATE`, in the publish's transaction; without, it is read as it is (the prechecks).
+ */
+async function versionToPublish(db: DbOrTx, model: Model, key: Key, requested: string | undefined, lock: boolean): Promise<{ versionId: string, data: Data }> {
+  const versions = model.versions!
+  const row = lock ? await lockRow(db, model, key) : (await db.select().from(model.main.table).where(eq(idColumn(model), key)) as Row[])[0]
+  if (!row) throw notFound(`${model.config.labels.singular} not found`)
+  const versionId = requested?.toLowerCase() ?? (row.latestVersionId as string | null)
+  if (!versionId) throw validation('Nothing to publish yet: save first')
+  const versionRows = await db.select().from(versions.table)
+    .where(and(eq(column(versions.table, 'id'), versionId), eq(column(versions.table, 'parent_id'), key))) as Row[]
+  if (!versionRows[0]) throw notFound('Version not found')
+  const [snapshot] = await loadData(db, versions, model.fields, versionRows)
+  return { versionId, data: validateData(model, snapshot, 'publish') }
+}
+
+/**
+ * Runs the plugins' prechecks of a publish (`PublishPrecheck`, decision 0059) on the version it would put live, before
+ * and outside its transaction: null when the collection has none. Permission: publish.
+ */
+export async function precheckPublish(ctx: ServiceContext, slug: string, id: string, input: z.input<typeof PublishEntryInput>): Promise<Prechecked | null> {
+  const model = resolveModel(slug)
+  can(ctx, model, 'publish')
+  return precheck(ctx, model, id, input)
+}
+
+async function precheck(ctx: ServiceContext, model: Model, id: string, input: z.input<typeof PublishEntryInput>): Promise<Prechecked | null> {
+  if (!model.versions || !hasPublishPrechecks(model.slug)) return null
+  const key = keyOf(model, id)
+  const { versionId: requested } = parseInput(PublishEntryInput, input)
+  const { versionId, data } = await versionToPublish(ctx.db, model, key, requested, false)
+  return runPublishPrechecks(model.slug, { id: String(key), versionId, data }, ctx)
+}
+
+/**
+ * `publishEntry` with the prechecks a caller ran before a transaction of its own (`precheckPublish`; a release, before
+ * its one transaction): core's own publishing routes only, never the SDK.
+ */
+export async function publishEntryPrechecked(ctx: ServiceContext, slug: string, id: string, input: z.input<typeof PublishEntryInput>, prechecked: Prechecked | null): Promise<Entry> {
+  const model = resolveModel(slug)
+  can(ctx, model, 'publish')
+  return publish(ctx, model, id, input, true, prechecked)
+}
+
+/**
+ * Publishes as `publishEntry` says. The plugins' prechecks run first, outside the transaction (`given`, else here), so
+ * slow work (the website's accessibility check in a worker thread) holds no connection and no row lock; inside it,
+ * the version must still be the one they checked: an entry saved meanwhile and published without naming a version
+ * refuses with CONFLICT.
+ */
+async function publish(ctx: ServiceContext, model: Model, id: string, input: z.input<typeof PublishEntryInput>, hooks: boolean, given?: Prechecked | null): Promise<Entry> {
   const slug = model.slug
   const key = keyOf(model, id)
   const { versionId: requested, note } = parseInput(PublishEntryInput, input)
   if (!model.versions) throw validation(`${model.config.labels.plural} are live as soon as they are saved`)
-  const versions = model.versions
+  const prechecked = given !== undefined ? given : await precheck(ctx, model, id, input)
 
   let title = ''
   const entry = await ctx.db.transaction(async (tx) => {
-    const row = await lockRow(tx, model, key)
-    if (!row) throw notFound(`${model.config.labels.singular} not found`)
-    const versionId = requested?.toLowerCase() ?? (row.latestVersionId as string | null)
-    if (!versionId) throw validation('Nothing to publish yet: save first')
-    const versionRows = await tx.select().from(versions.table)
-      .where(and(eq(column(versions.table, 'id'), versionId), eq(column(versions.table, 'parent_id'), key))) as Row[]
-    if (!versionRows[0]) throw notFound('Version not found')
-    const [snapshot] = await loadData(tx, versions, model.fields, versionRows)
-
-    const data = validateData(model, snapshot, 'publish')
+    const { versionId, data } = await versionToPublish(tx, model, key, requested, true)
+    if (prechecked && prechecked.versionId !== versionId) {
+      throw conflict('This was saved again while it was being checked: publish it again')
+    }
     const refs = collectReferences(model.fields, data)
     const issues = [
       ...await missingReferenceIssues(tx, refs),
       ...await altTextIssues(tx, refs),
       ...await publishedSlugIssues(tx, model, key, data),
-      ...await publishCheckIssues(tx, slug, { id: String(key), data }, ctx)
+      ...await publishCheckIssues(tx, slug, { id: String(key), data }, ctx, prechecked ?? undefined)
     ]
     if (issues.length) throw validation('This version cannot be published yet', issues)
 

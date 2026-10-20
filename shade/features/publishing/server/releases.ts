@@ -2,12 +2,12 @@ import { and, asc, count, desc, eq, inArray } from 'drizzle-orm'
 import type * as z from 'zod'
 import type { Action } from '../../../platform/actions'
 import type { ServiceContext } from '../../../platform/context'
-import type { Database } from '../../../platform/db'
+import type { Database, DbOrTx } from '../../../platform/db'
 import type { HookRunner } from '../../../platform/hooks'
 import { conflict, isShadeError, notFound, parseInput, validation } from '../../../platform/errors'
 import { assertCan } from '../../../platform/permissions'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server'
-import { getEntry, publishEntry, unpublishEntry, resolveModel, titleOf } from '../../entries/server'
+import { getEntry, lockLatestVersion, precheckPublish, publishEntry, publishEntryPrechecked, unpublishEntry, resolveModel, titleOf, type Prechecked } from '../../entries/server'
 import { getCollection } from '../../entries/shared'
 import {
   AddToReleaseInput,
@@ -209,7 +209,8 @@ export async function releaseOfItem(ctx: ServiceContext, query: z.input<typeof R
  * - Permission: `releases.manage` and reading the item. NOT_FOUND (release, item); VALIDATION for a collection
  *   without drafts; CONFLICT when the release is published or the item is already in an open release.
  * - A publish keeps the latest version now: that is what goes live (decision 0038, amended October 2026); edits made
- *   later are not part of it until the item is added again. VALIDATION when nothing was saved yet.
+ *   later are not part of it until the item is added again. VALIDATION when nothing was saved yet; CONFLICT when it
+ *   was saved again while it was being added (the version is read again with the entry's row locked).
  * - Audit `releases.add`.
  */
 export async function addToRelease(ctx: ServiceContext, releaseId: string, input: z.input<typeof AddToReleaseInput>): Promise<ReleaseWithItems> {
@@ -224,6 +225,8 @@ export async function addToRelease(ctx: ServiceContext, releaseId: string, input
   if (action === 'publish' && !state.latestVersionId) throw validation('Nothing to publish yet: save first')
   const versionId = action === 'publish' ? state.latestVersionId : null
   await ctx.db.transaction(async (tx) => {
+    // Kept only while it is still the latest, the entry's row held until the item is in (`lockLatestVersion`).
+    if (versionId && await lockLatestVersion(tx, collection, id) !== versionId) throw conflict('This was saved again just now: try again')
     await tx.insert(releaseItems).values({ releaseId, collection, entryId: id, action, versionId, addedBy: userIdOf(ctx) })
     await recordAudit(tx, ctx, { action: 'releases.add', targetType: collection, targetId: id, summary: `Added "${state.title}" to the release "${release.name}" (${action})`, meta: { releaseId, action } })
   })
@@ -253,14 +256,35 @@ function reasonOf(error: unknown): string {
   return 'Publishing failed'
 }
 
-/** Runs one item inside the release's transaction (as a savepoint). Skips what is already in the wanted state. */
-async function runItem(ctx: ServiceContext, item: ItemRow, note: string): Promise<void> {
+/** Whether a publish item is live already as it would put it (the version kept when it was added; older rows have none: the latest then). */
+const isLive = (item: ItemRow, state: ItemState) => state.status === 'published' && state.publishedVersionId === (item.versionId ?? state.latestVersionId)
+
+/**
+ * The prechecks of the release's publish items (decision 0059), run before its transaction so slow checks (the website's
+ * accessibility check) hold no lock and no connection while they run; by item id. An item whose prechecks failed is
+ * left out: in the transaction its publish runs them again, and refuses as quickly (no version, an invalid one).
+ */
+async function precheckItems(ctx: ServiceContext, items: readonly ItemRow[]): Promise<Map<string, Prechecked | null>> {
+  const prechecked = new Map<string, Prechecked | null>()
+  for (const item of items) {
+    if (item.action !== 'publish') continue
+    // One that can't be read now (gone, not the caller's) fails in the transaction, with its reason.
+    const state = await stateOf(ctx, item.collection, item.entryId).catch(() => null)
+    if (!state || state.status === 'missing' || isLive(item, state)) continue
+    const found = await precheckPublish(ctx, item.collection, item.entryId, item.versionId ? { versionId: item.versionId } : {}).then(result => ({ result }), () => null)
+    if (found) prechecked.set(item.id, found.result)
+  }
+  return prechecked
+}
+
+/** Runs one item inside the release's transaction (as a savepoint), with its prechecks. Skips what is already in the wanted state. */
+async function runItem(ctx: ServiceContext, item: ItemRow, note: string, prechecked: ReadonlyMap<string, Prechecked | null>): Promise<void> {
   const state = await stateOf(ctx, item.collection, item.entryId)
   if (item.action === 'publish') {
-    // The version kept when it was added; older rows have none: the latest then.
-    const version = item.versionId ?? state.latestVersionId
-    if (state.status === 'published' && state.publishedVersionId === version) return
-    await publishEntry(ctx, item.collection, item.entryId, { note, ...(item.versionId ? { versionId: item.versionId } : {}) })
+    if (isLive(item, state)) return
+    const input = { note, ...(item.versionId ? { versionId: item.versionId } : {}) }
+    if (prechecked.has(item.id)) await publishEntryPrechecked(ctx, item.collection, item.entryId, input, prechecked.get(item.id)!)
+    else await publishEntry(ctx, item.collection, item.entryId, input)
     return
   }
   if (state.status !== 'published') return
@@ -272,6 +296,8 @@ async function runItem(ctx: ServiceContext, item: ItemRow, note: string): Promis
  * - Permission: `releases.manage`, and each item's publish permission (checked by its publish service).
  *   NOT_FOUND; CONFLICT when already published; VALIDATION when it is empty, or when any item cannot go live: then
  *   nothing changed, the issues name each failing item (path = its id), and the release keeps the reason in `error`.
+ * - The items' publish prechecks (the website's accessibility check) run first, before the transaction, so they hold
+ *   no lock on the release or its items; CONFLICT when its items changed meanwhile (and nothing is published).
  * - The items' deploy requests and hooks run once the transaction committed; a pending schedule is marked done.
  * - Audit `releases.publish`, plus each item's own publish entry noted with the release's name.
  */
@@ -285,13 +311,19 @@ export async function publishRelease(ctx: ServiceContext, id: string, input: z.i
   const hooks: Parameters<HookRunner['run']>[] = []
   const failures: { path: string, message: string }[] = []
   const itemNote = `Release "${release.name}"${note ? `: ${note}` : ''}`
+  const itemsOf = (db: DbOrTx) => db.select().from(releaseItems).where(eq(releaseItems.releaseId, id)).orderBy(asc(releaseItems.addedAt))
+  const fingerprint = (items: readonly ItemRow[]) => JSON.stringify(items.map(item => [item.id, item.action, item.versionId]).sort())
+  const before = await itemsOf(ctx.db)
+  const prechecked = await precheckItems(ctx, before)
   try {
     await ctx.db.transaction(async (tx) => {
       const [locked] = await tx.select().from(releasesTable).where(eq(releasesTable.id, id)).for('update')
       if (!locked) throw notFound('Release not found')
       assertOpen(locked)
-      const items = await tx.select().from(releaseItems).where(eq(releaseItems.releaseId, id)).orderBy(asc(releaseItems.addedAt))
+      const items = await itemsOf(tx)
       if (!items.length) throw validation('Add a page or entry to the release first')
+      // Its items as they were checked, or none of them goes live.
+      if (fingerprint(items) !== fingerprint(before)) throw conflict('The release changed while its items were being checked: publish it again')
 
       // The publish services run on this transaction (theirs become savepoints); deploys and hooks wait for the commit.
       // Without spreading: the context's lazy parts stay lazy.
@@ -302,7 +334,7 @@ export async function publishRelease(ctx: ServiceContext, id: string, input: z.i
       }) as ServiceContext
       for (const item of items) {
         try {
-          await runItem(inner, item, itemNote)
+          await runItem(inner, item, itemNote, prechecked)
         } catch (cause) {
           const title = await stateOf(inner, item.collection, item.entryId).then(state => state.title, () => '')
           failures.push({ path: item.id, message: `${title || item.entryId}: ${reasonOf(cause)}` })

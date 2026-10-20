@@ -5,7 +5,7 @@ import type { ServiceContext } from '../../../platform/context'
 import { conflict, notFound, parseInput, validation } from '../../../platform/errors'
 import { assertCan, can, assertSignedIn } from '../../../platform/permissions'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server'
-import { getEntry, publishEntry, resolveModel, titleOf } from '../../entries/server'
+import { getEntry, lockLatestVersion, publishEntry, resolveModel, titleOf } from '../../entries/server'
 import { getCollection } from '../../entries/shared'
 import type { AiChange } from '../shared/ai-changes'
 import { ApproveReviewInput, ReviewTargetQuery, SendBackReviewInput, SubmitReviewInput, type ReviewQueue, type ReviewRequest, type ReviewStatus } from '../shared/reviews'
@@ -64,7 +64,8 @@ async function requestOf(ctx: ServiceContext, row: Row, names: ReadonlyMap<strin
 /**
  * Submits the latest version of a page or entry for review.
  * - Permission: updating it (`collections.<slug>.update`). NOT_FOUND; VALIDATION for a collection
- *   without drafts; CONFLICT when the latest version is already live (nothing to review).
+ *   without drafts; CONFLICT when the latest version is already live (nothing to review), or when it was saved again
+ *   while it was being submitted (the version is read again with the entry's row locked).
  * - Replaces a pending request for the same item (superseded). Audit `reviews.submit`.
  */
 export async function submitForReview(ctx: ServiceContext, input: z.input<typeof SubmitReviewInput>): Promise<ReviewRequest> {
@@ -75,6 +76,8 @@ export async function submitForReview(ctx: ServiceContext, input: z.input<typeof
   if (state.latest === state.published) throw conflict('Nothing new to review: the latest version is already live')
   const t = reviewRequests
   const row = await ctx.db.transaction(async (tx) => {
+    // Kept only while it is still the latest, the entry's row held until the request is in (`lockLatestVersion`).
+    if (await lockLatestVersion(tx, collection, id) !== state.latest) throw conflict('This was saved again just now: try again')
     await tx.update(t).set({ status: 'superseded', decidedAt: new Date() })
       .where(and(eq(t.collection, collection), eq(t.entryId, id), eq(t.status, 'pending')))
     const [created] = await tx.insert(t).values({ collection, entryId: id, versionId: state.latest!, note: note || null, submittedBy: userIdOf(ctx) }).returning()

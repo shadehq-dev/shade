@@ -60,7 +60,7 @@ export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/
       ctx = baseContext(c.var.runtime, 'api')
       ctx.actor = pluginActor(match.plugin)
       // Whom this request's context acts for: `assignVisitorGroup` gives groups only as this visitor (decision 0070).
-      bindRequestVisitor(ctx, visitor.id)
+      bindRequestVisitor(ctx, visitor.id, match.plugin)
       if (limit?.key === 'visitor') {
         const limited = await applyRateLimit(c, { limit: limit.limit, windowMs: limit.windowMs, key: { visitor: visitor.id }, name: limitName })
         if (limited) return limited

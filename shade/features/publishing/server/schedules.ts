@@ -5,7 +5,7 @@ import { conflict, isShadeError, notFound, parseInput, validation } from '../../
 import { assertCan, can } from '../../../platform/permissions'
 import type { Action } from '../../../platform/actions'
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server'
-import { getEntry, publishEntry, unpublishEntry } from '../../entries/server'
+import { getEntry, lockLatestVersion, publishEntry, unpublishEntry } from '../../entries/server'
 import { getCollection } from '../../entries/shared'
 import { zonedInstant } from '../../../platform/time'
 import { getRelease, publishRelease } from './releases'
@@ -14,10 +14,12 @@ import { actorOf } from '../../users/server/users'
 import { CreateScheduleInput, ScheduleQuery, type Schedule, type ScheduleAction, type ScheduleStatus, type ScheduleTarget } from '../shared/schedules'
 import { users as usersTable } from '../../users/server'
 import { scheduledPublications } from './schedules.sql'
+import type { Database } from '../../../platform/db'
+import type { BackgroundJob } from '../../../platform/plugins/loader'
 
 /*
  * Scheduled publishing (decision 0035): publish or unpublish a page or entry at a time in the site's time zone. The
- * core job (`SCHEDULES_JOB`) runs what is due every minute, as the editor who scheduled it.
+ * core job (`schedulesJob`) runs what is due every minute, as the editor who scheduled it.
  */
 
 type Row = typeof scheduledPublications.$inferSelect
@@ -95,7 +97,8 @@ function scheduleOf(row: Row, timeZone: string, names: ReadonlyMap<string, strin
  * - The date and time are in the site's time zone; VALIDATION unless they lie in the future, at most a year ahead.
  * - Replaces a pending schedule of the same action for the same item (canceled, "Replaced").
  * - A publish keeps the latest version now: that is what goes live (decision 0035, amended October 2026); edits
- *   made later wait for a new schedule or a publish. VALIDATION when nothing was saved yet.
+ *   made later wait for a new schedule or a publish. VALIDATION when nothing was saved yet; CONFLICT when it was
+ *   saved again while it was being scheduled (the version is read again with the entry's row locked).
  * - Audit `publishing.schedule`.
  */
 export async function createSchedule(ctx: ServiceContext, input: z.input<typeof CreateScheduleInput>): Promise<Schedule> {
@@ -108,6 +111,8 @@ export async function createSchedule(ctx: ServiceContext, input: z.input<typeof 
   if (runAt.getTime() > now + YEAR_MS) throw validation('Choose a time within a year', [{ path: 'date', message: 'At most a year ahead' }])
 
   const row = await ctx.db.transaction(async (tx) => {
+    // Kept only while it is still the latest, the entry's row held until the schedule is in (`lockLatestVersion`).
+    if (versionId && target.type === 'entry' && await lockLatestVersion(tx, target.collection, target.id) !== versionId) throw conflict('This was saved again just now: try again')
     await tx.update(scheduledPublications)
       .set({ status: 'canceled', error: 'Replaced by a new schedule', ranAt: new Date() })
       .where(and(where(target), eq(scheduledPublications.action, action), eq(scheduledPublications.status, 'pending')))
@@ -230,11 +235,19 @@ export async function runDueSchedules(ctx: ServiceContext, now = new Date()): Pr
   return due.length
 }
 
-/** The core job that runs due schedules (admin role, with the jobs' single-runner lock). */
-export const SCHEDULES_JOB = {
-  name: 'publishing.schedules',
-  intervalMs: 60_000,
-  run: async (ctx: ServiceContext): Promise<void> => {
-    await runDueSchedules(ctx)
+/**
+ * The core job that runs due schedules (admin role, with the jobs' single-runner lock). It runs them on `db` (the API's
+ * own pool), not on the job runner's transaction, which only holds that lock: each publish commits by itself, so a
+ * later schedule's publish prechecks (the website's accessibility check, which may wait for a worker for up to 30
+ * seconds) never run inside a transaction that still holds an earlier publish's row locks (decision 0059).
+ */
+export function schedulesJob(db: Database): BackgroundJob {
+  return {
+    name: 'publishing.schedules',
+    intervalMs: 60_000,
+    run: async (ctx: ServiceContext): Promise<void> => {
+      // Without spreading: the context's lazy parts (storage, deploy) stay lazy.
+      await runDueSchedules(Object.create(ctx, { db: { value: db } }) as ServiceContext)
+    }
   }
 }

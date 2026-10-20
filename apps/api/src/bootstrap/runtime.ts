@@ -25,7 +25,7 @@ import {
   type ErrorReport,
   type ServiceContext,
   MEDIA_ORPHANS_JOB,
-  SCHEDULES_JOB,
+  schedulesJob,
   readSiteSettings,
   settleFormDeliveries,
   type DeployTrigger,
@@ -335,7 +335,7 @@ export function createRuntime(config: Config, options: RuntimeOptions = {}): Run
       // decision 0035; security alerts, decision 0054) run next to the plugins' jobs, with the same single-runner lock.
       // Core's jobs act as the system admin; a plugin's job as the plugin's own actor, with only what its `uses`
       // lists (`startPluginJobs`, decision 0055).
-      const all = [RETENTION_JOB, EMAIL_RETRY_JOB, MEDIA_ORPHANS_JOB, SCHEDULES_JOB, alertsJob(runtime.db), ...jobs]
+      const all = [RETENTION_JOB, EMAIL_RETRY_JOB, MEDIA_ORPHANS_JOB, schedulesJob(runtime.db), alertsJob(runtime.db), ...jobs]
       stopJobs = startPluginJobs(all, name => ({
         ...baseContext(runtime, 'cli'),
         actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name }

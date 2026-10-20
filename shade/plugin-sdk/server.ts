@@ -175,7 +175,7 @@ export { createEntry, deleteEntry, getEntry, listEntries, publishEntry, saveEntr
 export type { Entry } from '../features/entries/shared/entries'
 export { getMedia, listMedia, uploadMedia, type UploadedFile } from '../features/media/server'
 export type { Media } from '../features/media/shared/media'
-export type { PublishCheck } from '../features/entries/server/publish-checks'
+export type { PublishCheck, PublishPrecheck } from '../features/entries/server/publish-checks'
 export type { DataSource } from '../features/data/server/sources'
 export { itemPathsOf } from '../features/paths/server'
 export { isSitePath } from '../features/paths/server'
@@ -184,6 +184,8 @@ export { getPluginSettings } from '../features/plugin-manager/server/plugins'
 export type { SaveCheck } from '../features/entries/server/save-checks'
 // Versions and the public reads of entries (decision 0059): a plugin's read models read its published versions.
 export { getEntryVersion, getPublicEntry, listEntryVersions } from '../features/entries/server/collections'
+/** The versions of an entry a release, a schedule or a review holds to publish (decision 0059): what belongs to the entry beside its versions stays while one of them has it. */
+export { versionsAwaitingPublish } from '../features/publishing/server/waiting'
 export type { EntryVersion, PublicEntry } from '../features/entries/shared/entries'
 
 /*

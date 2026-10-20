@@ -33,6 +33,11 @@ const shelf = definePlugin({
       { path: '/shelf/write', summary: 'Tries to write', handler: async ctx => createEntry(ctx, POSTS, { data: { title: 'No', slug: 'no' } }) },
       // Past the services, straight on the database handle it is given: still no write.
       { path: '/shelf/raw', summary: 'Writes with SQL', handler: async ctx => ctx.db.execute(sql`create table shelf_raw (id int)`) },
+      // Its first statement turns the transaction back to read-write, then writes: too late, core ran one first.
+      { path: '/shelf/reopen', summary: 'Asks for read-write first', handler: async (ctx) => {
+        await ctx.db.execute(sql`set transaction read write`)
+        return ctx.db.execute(sql`create table shelf_reopen (id int)`)
+      } },
       // Another plugin's drafts: not in its uses.
       { path: '/shelf/drafts', summary: 'Tries to read pages', handler: async ctx => listEntries(ctx, PAGES, {}) },
       // What is published on the site: any reader with site.read may read it.
@@ -70,6 +75,8 @@ describe('the read slot (static)', () => {
 
 /** Postgres' read_only_sql_transaction. */
 const READ_ONLY_TRANSACTION = '25006'
+/** Postgres' active_sql_transaction: the read-write mode asked for after a statement of the transaction ran. */
+const ACTIVE_SQL_TRANSACTION = '25001'
 
 describe.skipIf(!TEST_DATABASE_URL)('the read slot', () => {
   let test: TestDatabase
@@ -114,6 +121,13 @@ describe.skipIf(!TEST_DATABASE_URL)('the read slot', () => {
     await expect(getPublicSite(token(), 'de')).rejects.toMatchObject({ cause: expect.objectContaining({ code: READ_ONLY_TRANSACTION }) })
     const made = await test.db.execute(sql`select to_regclass('shelf_raw') as raw, to_regclass('shelf_site') as site`)
     expect([...made][0]).toEqual({ raw: null, site: null })
+  })
+
+  it('keeps the transaction read-only when the read model\'s first statement asks for read-write', async () => {
+    // Postgres: "transaction read-write mode must be set before any query", and core already ran one.
+    await expect(readPluginModel(token(), '/shelf/reopen')).rejects.toMatchObject({ cause: expect.objectContaining({ code: ACTIVE_SQL_TRANSACTION }) })
+    const made = await test.db.execute(sql`select to_regclass('shelf_reopen') as reopen`)
+    expect([...made][0]).toEqual({ reopen: null })
   })
 
   it('reads what is published on the site, with params, query and answers of its own', async () => {

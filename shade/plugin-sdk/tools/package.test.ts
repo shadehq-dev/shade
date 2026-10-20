@@ -74,6 +74,35 @@ describe('packaging a plugin (decision 0044)', () => {
     await expect(buildPluginPackage(probe)).resolves.toMatchObject({ name: 'dev-probe' })
   })
 
+  it('refuses a plugin whose shipped code imports the SDK’s testing entry; its tests and e2e/ may (decision 0070)', async () => {
+    const dir = join(scratch, 'test-helper-user')
+    for (const folder of ['server', 'site', 'e2e']) mkdirSync(join(dir, folder), { recursive: true })
+    const plugin = (imports: string) => writeFileSync(join(dir, 'plugin.ts'), [
+      'import { definePlugin } from \'@shadestack/plugin-sdk/server\'',
+      imports,
+      'export default definePlugin({ name: \'test-helper-user\', version: \'0.0.1\', shade: \'*\', description: \'Imports a test helper\',',
+      '  server: { routes: [{ method: \'GET\', path: \'/x\', handler: async () => null }] } })',
+      ''
+    ].join('\n'))
+    // Its tests and browser tests use the testing entry: that is what it is for.
+    writeFileSync(join(dir, 'server', 'groups.test.ts'), 'import { visitorRouteContext } from \'@shadestack/plugin-sdk/testing\'\nexport const made = visitorRouteContext\n')
+    writeFileSync(join(dir, 'e2e', 'seed.ts'), 'import { tables } from \'@shadestack/plugin-sdk/testing\'\nexport const seeded = tables\n')
+    plugin('')
+    await expect(buildPluginPackage(dir)).resolves.toMatchObject({ name: 'test-helper-user' })
+
+    // Its server code, through any file the manifest imports.
+    writeFileSync(join(dir, 'server', 'groups.ts'), 'import { visitorRouteContext } from \'@shadestack/plugin-sdk/testing\'\nexport const asVisitor = visitorRouteContext\n')
+    plugin('import { asVisitor } from \'./server/groups\'\nexport const used = asVisitor')
+    await expect(buildPluginPackage(dir)).rejects.toThrow(/test entries outside its tests \(server\/groups\.ts: @shadestack\/plugin-sdk\/testing\)/)
+    // A site part, shipped as source.
+    plugin('')
+    writeFileSync(join(dir, 'site', 'index.ts'), 'export { tables } from "@shadestack/plugin-sdk/testing"\n')
+    await expect(buildPluginPackage(dir)).rejects.toThrow(/test entries outside its tests \(site\/index\.ts: @shadestack\/plugin-sdk\/testing\)/)
+    // Imported by a template literal.
+    writeFileSync(join(dir, 'site', 'index.ts'), 'export const load = () => import(`@shadestack/plugin-sdk/test-database`)\n')
+    await expect(buildPluginPackage(dir)).rejects.toThrow(/test entries outside its tests \(site\/index\.ts: @shadestack\/plugin-sdk\/test-database\)/)
+  })
+
   it('bundles the plugin’s own code and leaves SHADE’s SDK, zod and drizzle to the instance', async () => {
     const { files } = await buildPluginPackage(probe)
     const code = files['plugin.mjs']!

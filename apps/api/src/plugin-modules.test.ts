@@ -56,4 +56,31 @@ describe('installed plugin packages run on the API\'s own modules (decision 0044
   it('could not resolve them at all without the hooks', () => {
     expect(check('--no-hooks')).toEqual({ error: expect.stringMatching(/Cannot find (package|module)/) })
   }, 60_000)
+
+  it('never loads the SDK\'s testing entries for a package, however it names them (decision 0070)', () => {
+    // Inside the repository, where the testing entry resolves without the hooks, as on an instance run from source.
+    const inside = join(api, '.data', 'plugin-modules-test-entries')
+    mkdirSync(join(inside, 'helper'), { recursive: true })
+    try {
+      writeFileSync(join(inside, 'helper', 'plugin.mjs'), [
+        'const name = [\'@shadestack/plugin-sdk\', \'testing\'].join(\'/\')',
+        'const testing = await import(name)',
+        'export default { loaded: typeof testing.visitorRouteContext }'
+      ].join('\n'))
+      const helper = (...flags: string[]) => run(['--import', 'tsx', 'src/__fixtures__/check-test-entries.ts', inside, ...flags])
+      expect(helper()).toEqual({ error: 'An installed plugin package may not import @shadestack/plugin-sdk/testing: the SDK\'s testing entries are for tests only' })
+      // Without the hooks it would load.
+      expect(helper('--no-hooks')).toEqual({ loaded: 'function' })
+      // Nor by its path, built from a module's address.
+      writeFileSync(join(inside, 'helper', 'plugin.mjs'), [
+        'const file = new URL(\'../../../../../shade/plugin-sdk/testing.ts\', import.meta.url).href',
+        'const testing = await import(file)',
+        'export default { loaded: typeof testing.visitorRouteContext }'
+      ].join('\n'))
+      expect(helper()).toEqual({ error: expect.stringContaining('may not import') })
+      expect(helper('--no-hooks')).toEqual({ loaded: 'function' })
+    } finally {
+      rmSync(inside, { recursive: true, force: true })
+    }
+  }, 60_000)
 })

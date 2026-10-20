@@ -4,7 +4,7 @@ import { registerPluginSlot } from '../../../platform/plugins/slots'
 import type { CollectionConfig } from '../shared'
 import { contentModelProblems, registerContentModel } from './content-model'
 import { registerCollectionTables, unregisterCollectionTables } from './model'
-import { registerPublishCheck, unregisterPublishChecks, type PublishCheck } from './publish-checks'
+import { registerPublishCheck, registerPublishPrecheck, unregisterPublishChecks, unregisterPublishPrechecks, type PublishCheck, type PublishPrecheck } from './publish-checks'
 import { registerSaveCheck, unregisterSaveChecks, type SaveCheck } from './save-checks'
 
 declare module '../../../platform/plugins/define' {
@@ -22,6 +22,14 @@ declare module '../../../platform/plugins/define' {
      */
     publishChecks?: Record<string, PublishCheck>
     /**
+     * Slow work a publish check of the same collection needs, by collection slug (decision 0059: the website's
+     * accessibility check in a worker thread), run before the publish's transaction on the version being published, so
+     * it holds no connection or row lock while it runs. What it gives reaches the plugin's publish checks as
+     * `entry.prechecked`; they decide in the transaction, and core refuses with CONFLICT when the entry was saved
+     * meanwhile and the publish named no version.
+     */
+    publishPrechecks?: Record<string, PublishPrecheck>
+    /**
      * Checks before an entry of one of the plugin's collections is saved (created, saved, restored), by collection slug,
      * in the save's transaction (decision 0059): rules the fields can't say (the website's reserved addresses, one item
      * template per collection), and tidying what belongs to the entry (its local styles of nodes that are gone). Issues
@@ -35,6 +43,7 @@ declare module '../../../platform/plugins/define' {
 let tables: string[] = []
 let checked: string[] = []
 let saveChecked: string[] = []
+let prechecked: string[] = []
 
 registerPluginSlot({
   key: 'collections',
@@ -93,6 +102,27 @@ registerPluginSlot({
     for (const [collection, check] of Object.entries(plugin.publishChecks ?? {})) {
       registerPublishCheck(collection, check, plugin.name)
       checked.push(collection)
+    }
+  }
+})
+
+registerPluginSlot({
+  key: 'publishPrechecks',
+  validate: (plugin, problems) => {
+    const own = new Set((plugin.collections ?? []).map(collection => collection.slug))
+    for (const [collection, precheck] of Object.entries(plugin.publishPrechecks ?? {})) {
+      if (!own.has(collection)) problems.push(`publish precheck on "${collection}" must be on one of the plugin's own collections`)
+      if (typeof precheck !== 'function') problems.push(`publish precheck on "${collection}" must be a function (entry, ctx)`)
+    }
+  },
+  reset: () => {
+    for (const collection of prechecked) unregisterPublishPrechecks(collection)
+    prechecked = []
+  },
+  register: (plugin) => {
+    for (const [collection, precheck] of Object.entries(plugin.publishPrechecks ?? {})) {
+      registerPublishPrecheck(collection, precheck, plugin.name)
+      prechecked.push(collection)
     }
   }
 })

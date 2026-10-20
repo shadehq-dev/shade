@@ -8,11 +8,33 @@ import type { DbOrTx } from '../../../platform/db'
  * transaction (`tx`) and refuses with their issues. `ctx` is the publishing caller's context (its actor, its worker
  * checks), made for the plugin whose manifest has the check (`asPlugin`, as core calls a plugin's hooks), so every
  * route that publishes (the entry routes, releases, schedules) runs them alike, and the check may use what needs the
- * context SHADE gave the plugin (`reportError`, `actAsPlugin`).
+ * context SHADE gave the plugin (`reportError`, `actAsPlugin`). `entry.prechecked` is what the plugin's
+ * `publishPrechecks` gave for this publish (`PublishPrecheck`), undefined without one.
  */
-export type PublishCheck = (tx: DbOrTx, entry: { id: string, data: Record<string, unknown> }, ctx: ServiceContext) => Promise<{ path: string, message: string }[]>
+export type PublishCheck = (tx: DbOrTx, entry: { id: string, data: Record<string, unknown>, prechecked?: unknown }, ctx: ServiceContext) => Promise<{ path: string, message: string }[]>
+
+/**
+ * Slow work a plugin's publish check needs (decision 0059: the website's accessibility check, in a worker thread for up
+ * to 30 seconds), run before `publishEntry`'s transaction rather than in it, so it holds no pooled connection and no
+ * row lock while it runs or waits for a worker. It gets the version about to be published (`versionId`, its `data`)
+ * and the caller's context made for the plugin (`asPlugin`, `ctx.db` outside any transaction of the publish's); what
+ * it gives is handed to the plugin's publish checks of that collection as `entry.prechecked`. It refuses nothing: the
+ * check in the transaction decides. Inside the transaction core makes sure the version is still the one checked (an
+ * entry saved meanwhile, published without naming a version, refuses with CONFLICT); what else the result depends on
+ * is the check's to compare (and to refuse with CONFLICT when it changed). A release prechecks each of its items before
+ * its own transaction.
+ */
+export type PublishPrecheck = (entry: { id: string, versionId: string, data: Record<string, unknown> }, ctx: ServiceContext) => Promise<unknown>
 
 const checks = new Map<string, { check: PublishCheck, plugin: string | undefined }[]>()
+const prechecks = new Map<string, { precheck: PublishPrecheck, plugin: string | undefined }[]>()
+
+/** What the prechecks of one publish gave, by the plugin whose manifest has each ('' for core's own). */
+export interface Prechecked {
+  /** The version they checked. */
+  versionId: string
+  results: ReadonlyMap<string, unknown>
+}
 
 /**
  * Adds a check for a collection, of `plugin` (the plugin loader names the plugin whose manifest has it; a check of
@@ -29,9 +51,33 @@ export function unregisterPublishChecks(collection: string): void {
   checks.delete(collection)
 }
 
-/** The issues of every check of a collection, for one entry about to be published. */
-export async function publishCheckIssues(tx: DbOrTx, collection: string, entry: { id: string, data: Record<string, unknown> }, ctx: ServiceContext): Promise<{ path: string, message: string }[]> {
+/** Adds a precheck for a collection, of `plugin` (as `registerPublishCheck`). */
+export function registerPublishPrecheck(collection: string, precheck: PublishPrecheck, plugin?: string): void {
+  const list = prechecks.get(collection) ?? []
+  if (!list.some(entry => entry.precheck === precheck)) prechecks.set(collection, [...list, { precheck, plugin }])
+}
+
+/** Forgets the prechecks of a collection (the plugin loader's reset). */
+export function unregisterPublishPrechecks(collection: string): void {
+  prechecks.delete(collection)
+}
+
+/** Whether a collection has prechecks, so a publish reads its version before the transaction only when it needs to. */
+export const hasPublishPrechecks = (collection: string): boolean => !!prechecks.get(collection)?.length
+
+/** Runs every precheck of a collection, outside the publish's transaction, for the version about to be published. */
+export async function runPublishPrechecks(collection: string, entry: { id: string, versionId: string, data: Record<string, unknown> }, ctx: ServiceContext): Promise<Prechecked> {
+  const results = new Map<string, unknown>()
+  for (const { precheck, plugin } of prechecks.get(collection) ?? []) results.set(plugin ?? '', await precheck(entry, plugin ? asPlugin(ctx, plugin) : ctx))
+  return { versionId: entry.versionId, results }
+}
+
+/** The issues of every check of a collection, for one entry about to be published, with what its prechecks gave. */
+export async function publishCheckIssues(tx: DbOrTx, collection: string, entry: { id: string, data: Record<string, unknown> }, ctx: ServiceContext, prechecked?: Prechecked): Promise<{ path: string, message: string }[]> {
   const issues: { path: string, message: string }[] = []
-  for (const { check, plugin } of checks.get(collection) ?? []) issues.push(...await check(tx, entry, plugin ? asPlugin(ctx, plugin) : ctx))
+  for (const { check, plugin } of checks.get(collection) ?? []) {
+    const given = prechecked?.results.has(plugin ?? '') ? { ...entry, prechecked: prechecked.results.get(plugin ?? '') } : entry
+    issues.push(...await check(tx, given, plugin ? asPlugin(ctx, plugin) : ctx))
+  }
   return issues
 }

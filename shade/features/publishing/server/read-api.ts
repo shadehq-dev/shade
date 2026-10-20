@@ -130,13 +130,16 @@ export function readContext(ctx: ServiceContext, plugin: string): ServiceContext
 /**
  * Runs `read` of `plugin` as its reader (`readContext`), in a read-only transaction (`SET TRANSACTION READ ONLY`):
  * `ctx.db` is that transaction, so a read model or site part writes nothing, through the services or with SQL of its
- * own. A `Response` it gives is read after the transaction ends: give its body as a string or bytes, never a stream
+ * own made by mistake. A statement runs right after (`select 1`): Postgres takes the read-write mode only before a
+ * transaction's first query, so a read model's own `SET TRANSACTION READ WRITE` fails instead of turning writes back
+ * on. A `Response` it gives is read after the transaction ends: give its body as a string or bytes, never a stream
  * that still reads the database.
  */
 export async function runAsReader<T>(ctx: ServiceContext, plugin: string, read: (reader: ServiceContext) => Promise<T>): Promise<T> {
   const reader = readContext(ctx, plugin)
   return reader.db.transaction(async (tx) => {
     await tx.execute(sql`set transaction read only`)
+    await tx.execute(sql`select 1`)
     return read(Object.create(reader, { db: { value: tx, enumerable: true } }) as ServiceContext)
   })
 }

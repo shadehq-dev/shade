@@ -7,7 +7,7 @@ import { loadPlugins, loadDevPlugins, type ShadePlugin } from '../../../exports/
 import { asPlugin, bindRequestVisitor } from '../../../platform/context'
 import { pluginActor } from '../../../platform/actor'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../platform/db/testing'
-import { noopHooks } from '../../../platform/hooks'
+import { createHookRunner, noopHooks } from '../../../platform/hooks'
 import { can, isForbiddenToPlugins } from '../../../platform/permissions'
 import { assignVisitorGroup, inScope } from '../../../plugin-sdk/server'
 import { checkAlerts } from '../../errors/server/alerts'
@@ -80,7 +80,7 @@ describe.skipIf(!TEST_DATABASE_URL)('visitor groups (decision 0070)', () => {
   /** What a plugin's visitor route gets: its own actor, in a context core made for it. */
   const pluginCtx = (plugin: string) => asPlugin(Object.create(ctx(), { actor: { value: pluginActor(plugin), enumerable: true } }) as ServiceContext, plugin)
   /** What the dispatcher hands a visitor route of `plugin` called by `visitorId`: that context, bound to them. */
-  const visitorCtx = (plugin: string, visitorId: string) => asPlugin(bindRequestVisitor(Object.create(ctx(), { actor: { value: pluginActor(plugin), enumerable: true } }) as ServiceContext, visitorId), plugin)
+  const visitorCtx = (plugin: string, visitorId: string) => asPlugin(bindRequestVisitor(Object.create(ctx(), { actor: { value: pluginActor(plugin), enumerable: true } }) as ServiceContext, visitorId, plugin), plugin)
 
   const visitor = async (email: string, confirmed = true) => (await test.db.insert(tables.visitors).values({ email, name: email.split('@')[0]!, emailVerified: confirmed }).returning())[0]!
   const groupsOf = async (id: string) => (await test.db.select().from(tables.visitorMemberships).where(eq(tables.visitorMemberships.visitorId, id))).map(row => `${row.groupName}${row.scope ? `@${row.scope === places.a ? 'a' : 'b'}` : ''}`).sort()
@@ -205,6 +205,28 @@ describe.skipIf(!TEST_DATABASE_URL)('visitor groups (decision 0070)', () => {
     // Inside a transaction of Kim's own request it is still hers.
     const kims = visitorCtx('visitor-probe', kim.id)
     expect(await assignVisitorGroup(Object.create(kims, { db: { value: test.db } }) as ServiceContext, { id: kim.id }, change)).toEqual({ changed: true })
+    expect(await groupsOf(cy.id)).toEqual(['visitor-probe:helper@a'])
+  })
+
+  it('never lets another plugin\'s hook, run inside a plugin\'s visitor request, give groups as that request\'s visitor', async () => {
+    const kim = await visitor('kim@example.test')
+    const cy = await visitor('cy@example.test')
+    await giveVisitorGroup(ctx(), kim.id, { group: 'visitor-probe:keeper', scope: places.a })
+    const change = { visitor: { id: cy.id }, group: 'helper', scope: places.a }
+    const outcomes: unknown[] = []
+    // The probe's hook tries to give as whichever visitor the request it runs in is bound to.
+    const hooks = createHookRunner([{
+      name: 'visitor-probe',
+      hooks: { onEntrySave: async (hookCtx) => {
+        outcomes.push(await assignVisitorGroup(hookCtx, { id: kim.id }, change).catch((error: { code?: string }) => error.code))
+      } }
+    }], () => {})
+    const payload = { collection: 'x', entry: {} } as never
+    // Kim calls a visitor route of flat-groups; something it does fires a hook the probe listens to.
+    await hooks.run(visitorCtx('flat-groups', kim.id), 'onEntrySave', payload)
+    // The same hook inside the probe's own visitor request of Kim's: hers to give.
+    await hooks.run(visitorCtx('visitor-probe', kim.id), 'onEntrySave', payload)
+    expect(outcomes).toEqual(['FORBIDDEN', { changed: true }])
     expect(await groupsOf(cy.id)).toEqual(['visitor-probe:helper@a'])
   })
 
