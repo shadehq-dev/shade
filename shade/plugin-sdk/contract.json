@@ -246,7 +246,8 @@
       "updateEmailSettings": { "since": "0.1.0", "kind": "value" },
       "updatePaymentSettings": { "since": "0.1.0", "kind": "value" },
       "updatePluginSettings": { "since": "0.1.0", "kind": "value" },
-      "validatePlugin": { "since": "0.1.0", "kind": "value" }
+      "validatePlugin": { "since": "0.1.0", "kind": "value" },
+      "visitorRouteContext": { "since": "0.1.0", "kind": "value" }
     },
     "@shadestack/plugin-sdk/test-database": {
       "testDatabase": { "since": "0.1.0", "kind": "value" }
@@ -392,7 +393,7 @@
         "The first contract: every name SHADE 0.1.0 offers plugins, from the SDK's entry points, the manifest and the admin host. Not published yet: publishing waits for RG Digital's package registry (decision 0046).",
         "Before 1.0 a minor version may still break plugins (decision 0057); deprecated names keep working for at least one minor version all the same.",
         "The manifest's `requires` names each plugin with the versions it works with, a range within one major version of it (`1.2.0`, `^1.2.0` or `~1.2.0`: `{ website: '^1.0.0' }`), instead of a list of names; `shares.collections` lists the collections plugins that require it may be granted (decision 0057).",
-        "Visitor groups (decision 0070): the manifest's `visitorGroups` declares groups with abilities, `includes`, a `scope` (one of the plugin's own tables) and `assigns`; a visitor route needs an ability with `auth: { visitor: '<ability>' }` (403 otherwise); `request.visitor` gains `groups`; `inScope` narrows rows to the scopes where the visitor has an ability, and `assignVisitorGroup` is the only way a plugin gives groups; `shares.visitorGroups` shares groups with the plugins that require it."
+        "Visitor groups (decision 0070): the manifest's `visitorGroups` declares groups with abilities, `includes`, a `scope` (one of the plugin's own tables) and `assigns`; a visitor route needs an ability with `auth: { visitor: '<ability>' }` (403 otherwise); `request.visitor` gains `groups`; `inScope` narrows rows to the scopes where the visitor has an ability, and `assignVisitorGroup` is the only way a plugin gives groups, only as the visitor who called the route (`visitorRouteContext` in the testing entry makes such a context for tests); `shares.visitorGroups` shares groups with the plugins that require it."
       ]
     }
   }

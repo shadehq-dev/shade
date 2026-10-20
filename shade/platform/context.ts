@@ -123,3 +123,11 @@ export function requestVisitorOf(ctx: object): string | null {
   }
   return null
 }
+
+/**
+ * A context derived from `ctx` for the request of `visitor` (decision 0070): what the plugin dispatcher hands a visitor
+ * route, for tests (`@shadestack/plugin-sdk/testing`). `ctx` itself stays unbound.
+ */
+export function visitorRouteContext<C extends ServiceContext>(ctx: C, visitor: { id: string }): C {
+  return bindRequestVisitor(Object.create(ctx) as C, visitor.id)
+}

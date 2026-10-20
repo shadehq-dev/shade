@@ -16,6 +16,12 @@ export { noopHooks } from '../platform/hooks'
  * context core made for it (decision 0055). `pluginContext(ctx, 'shop')`.
  */
 export { asPlugin as pluginContext } from '../platform/context'
+/**
+ * The context a plugin's visitor route gets when `visitor` calls it (decision 0070), for testing services that give
+ * visitor groups: `assignVisitorGroup` gives only as the visitor of the request its context was made for.
+ * `visitorRouteContext(pluginContext(ctx, 'shop'), request.visitor)`.
+ */
+export { visitorRouteContext } from '../platform/context'
 export { createVault } from '../platform/vault'
 export { registerCollectionActions, resetPermissions } from '../platform/permissions'
 export { builtinCollections, clearCollections, registerCollections } from '../features/entries/shared'
