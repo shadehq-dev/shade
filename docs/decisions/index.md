@@ -72,7 +72,7 @@ replaced.
 **Website and publishing**
 - Website editing is the official plugin `website` (0059): pages, navigation, footer and posts as its
   collections, the theme and the site's styles, redirects, item pages, deploys, the Preview address, its read models
-  under `/api/v1/content`, and an accessibility check on every publish, in a worker with a budget. Core keeps the node
+  under `/api/v1/content/website`, and an accessibility check on every publish, in a worker with a budget. Core keeps the node
   tree, forms, data sources, the paths registry, preview tokens and the Site URL, and gives plugins a read-API slot, a
   paths slot, preview tokens and a deploy trigger. A new instance has none; it is installed for clients with a site.
 - SHADE's own site is one frontend, in the `shade-site` repository, built on `@shadestack/astro`, its pages from the
@@ -104,7 +104,7 @@ replaced.
 - Plugins appear in the admin through slots: dashboard widgets, panels beside the entry editor, sections of the
   Settings screen (admins only) and a sidebar group of their own, each in an error boundary that reports to the error
   log; plugins' forms use the admin host's field components (0056).
-- A plugin can serve read models and site data under `/api/v1/content` (as its reader), say where its entries live,
+- A plugin can serve read models under its own prefix, `/api/v1/content/<name>`, and site data (as its reader), say where its entries live,
   sign its own preview tokens, rebuild the frontends after a change of its own and frame its preview in the admin
   (0059).
 - *History:* 0011's catalog replaced by 0044; 0025's "analytics in core" by 0047; 0031 point 3 dropped by 0033.

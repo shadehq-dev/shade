@@ -104,6 +104,16 @@ const jsonOnly = (answer: unknown) => {
   return answer
 }
 
+/** A read model's query from a sandboxed plugin: at most 20 texts, by short names. */
+const readQueryOf = (query: unknown): Record<string, string> => {
+  if (query === undefined) return {}
+  const entries = query && typeof query === 'object' && !Array.isArray(query) ? Object.entries(query) : null
+  if (!entries || entries.length > 20 || entries.some(([key, value]) => key.length > 50 || typeof value !== 'string' || value.length > 500)) {
+    throw validation('"query" must hold at most 20 texts of at most 500 characters')
+  }
+  return Object.fromEntries(entries) as Record<string, string>
+}
+
 /** Only entries of collections with a public API, the same ones `content:read` may read. */
 const publicCollection = (collection: string | undefined) => !!collection && !!getCollection(collection)?.publicApi
 
@@ -413,8 +423,8 @@ const textOf = (params: Record<string, unknown>, name: string, max: number) => {
  * itself: content is read as the most limited role (`ai`), and only what is public.
  * - `storage.get|set|delete|list`: its own key-value store (values up to 256 KB, 10,000 keys).
  * - `settings.get`: its own settings, secrets included.
- * - `content.pages|page|entries|entry` (`content:read`): published pages, and published entries of collections with a
- *   public API.
+ * - `content.read|entries|entry` (`content:read`): a plugin's read model as the read API serves it, by its path under
+ *   `/api/v1/content` (`/<plugin>/…`, JSON only), and published entries of collections with a public API.
  * - `email.admins` (`email:send`): a notification to the instance's admins, never to other addresses.
  * FORBIDDEN for a capability it does not have, VALIDATION for bad parameters, NOT_FOUND for an unknown method.
  */
@@ -454,13 +464,11 @@ export async function sandboxCall(ctx: BridgeContext, plugin: string, method: st
     }
     case 'settings.get':
       return settingsOf(ctx, plugin)
-    // The site's pages are a plugin's read models (decision 0059): read as the read API answers them.
-    case 'content.pages':
+    // A plugin's read models (decision 0059), under its prefix, as the read API answers them: the site's pages are one
+    // plugin's. Core names no plugin's paths: the caller does.
+    case 'content.read':
       need('content:read')
-      return jsonOnly(await readPluginModel(reader, '/pages'))
-    case 'content.page':
-      need('content:read')
-      return jsonOnly(await readPluginModel(reader, '/pages/by-slug', { slug: typeof params.slug === 'string' ? params.slug.slice(0, 500) : '', ...(typeof params.locale === 'string' ? { locale: params.locale.slice(0, 10) } : {}) }))
+      return jsonOnly(await readPluginModel(reader, textOf(params, 'path', 500), readQueryOf(params.query)))
     case 'content.entries':
       need('content:read')
       return listPublicEntries(reader, textOf(params, 'collection', 100), (params.query ?? {}) as never)

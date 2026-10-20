@@ -11,8 +11,22 @@ describe('createShadeClient', () => {
     const client = createShadeClient({ baseUrl: 'https://admin.test/', token: 'shd_abc', fetch })
     await client.page('services/web')
     const [url, init] = fetch.mock.calls[0] as unknown as [URL, RequestInit]
-    expect(url.toString()).toBe('https://admin.test/api/v1/content/pages/by-slug?slug=services%2Fweb')
+    expect(url.toString()).toBe('https://admin.test/api/v1/content/website/pages/by-slug?slug=services%2Fweb')
     expect((init.headers as Record<string, string>).authorization).toBe('Bearer shd_abc')
+  })
+
+  it('reads the site\'s pages, redirects and preview under the website plugin\'s prefix (decision 0059)', async () => {
+    const fetch = mockFetch(200, [])
+    const client = createShadeClient({ baseUrl: 'https://admin.test', token: 't', fetch })
+    await client.pages()
+    await client.redirects()
+    await client.preview('tok')
+    const urls = (fetch.mock.calls as unknown as [URL][]).map(([url]) => url.toString())
+    expect(urls).toEqual([
+      'https://admin.test/api/v1/content/website/pages',
+      'https://admin.test/api/v1/content/website/redirects',
+      'https://admin.test/api/v1/content/website/preview?token=tok'
+    ])
   })
 
   it('throws ShadeApiError with the API error body', async () => {

@@ -48,7 +48,8 @@ export const entries = async (c: Ctx) => c.json(await listPublicEntries(c.var.ct
 export const entry = async (c: Ctx) => c.json(await getPublicEntry(c.var.ctx, param(c, 'slug'), param(c, 'idOrSlug'), query(c, Locale)))
 
 /**
- * A plugin's read model (decision 0059): the route a plugin that is on registered for this path, run as the plugin's
+ * A plugin's read model (decision 0059): the route a plugin that is on registered for this path under its prefix
+ * (`/api/v1/content/<plugin>/…`), run as the plugin's
  * reader in a read-only transaction once the token holds `site.read` (`readPluginModel`). JSON, or the plugin's own
  * answer of an allowed type, never kept by a cache and never sniffed, with only the headers set here. Its own status
  * passes when it is a 2xx or a 4xx (its "not found"); a redirect or any other status is the plugin's bug, a 500, never

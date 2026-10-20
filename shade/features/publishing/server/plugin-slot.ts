@@ -1,14 +1,15 @@
 import { repeatProblems } from '../../../platform/plugins/names'
 import { registerPluginSlot } from '../../../platform/plugins/slots'
-import { clearPluginReads, CORE_READ_SEGMENTS, CORE_SITE_KEYS, readSegment, readSegmentOwner, registerPluginRead, type PluginRead } from './read-api'
+import { clearPluginReads, CORE_READ_SEGMENTS, CORE_SITE_KEYS, pluginReadPath, registerPluginRead, type PluginRead } from './read-api'
 import { clearRebuildTargets, registerRebuildTarget, type RebuildTarget } from './rebuild'
 
 declare module '../../../platform/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
   interface ShadePlugin<N extends string = string> {
     /**
-     * Read models under `/api/v1/content` and parts of the site data (decision 0059), served like core's own: a read or
-     * build token, as the plugin's reader (its `uses`, reading only). Listed on the consent screen.
+     * Read models under the plugin's prefix, `/api/v1/content/<name>`, and parts of the site data (decision 0059), served
+     * like core's own: a read or build token, as the plugin's reader (its `uses`, reading only). Listed on the consent
+     * screen.
      */
     read?: PluginRead
     /**
@@ -36,13 +37,13 @@ registerPluginSlot({
     }
     const { routes, site } = read as PluginRead
     for (const key of Object.keys(read)) if (key !== 'routes' && key !== 'site') problems.push(`read.${key} is not a part SHADE knows`)
+    // The plugin's name is its read models' prefix: never one of core's read routes.
+    if (Array.isArray(routes) && routes.length && CORE_READ_SEGMENTS.has(plugin.name)) problems.push(`read routes: /api/v1/content/${plugin.name} is core's, so a plugin named ${plugin.name} serves no read models`)
     for (const route of Array.isArray(routes) ? routes : []) {
       if (typeof route?.path !== 'string' || !READ_PATH.test(route.path)) {
         problems.push(`read route "${String(route?.path)}": a path such as /pages/by-slug, lowercase segments or :names`)
         continue
       }
-      if (CORE_READ_SEGMENTS.has(readSegment(route.path))) problems.push(`read route ${route.path}: /api/v1/content/${readSegment(route.path)} is core's`)
-      if (readSegment(route.path).startsWith(':')) problems.push(`read route ${route.path}: its first segment names it, it can't be a :name`)
       if (typeof route.handler !== 'function') problems.push(`read route ${route.path} needs a handler`)
       if (typeof route.summary !== 'string' || !route.summary) problems.push(`read route ${route.path} needs a summary for the API's document`)
     }
@@ -59,24 +60,10 @@ registerPluginSlot({
       }
     }
   },
-  // A first segment or a site key another plugin claimed (its own, from an earlier load, is the catalog loading again).
-  conflicts: (plugin) => {
-    const found: string[] = []
-    for (const route of plugin.read?.routes ?? []) {
-      const owner = readSegmentOwner(readSegment(route.path))
-      if (owner && owner !== plugin.name) found.push(`read route ${route.path}: /api/v1/content/${readSegment(route.path)} is the ${owner} plugin's`)
-    }
-    return found
-  },
+  // Read routes never meet: each plugin's are under its own prefix. Site keys share one object, so one plugin each.
   validateAll: (plugins, problems) => {
-    const segments = new Map<string, string>()
     const keys = new Map<string, string>()
     for (const plugin of plugins) {
-      for (const segment of new Set((plugin.read?.routes ?? []).map(route => readSegment(route.path)))) {
-        const other = segments.get(segment)
-        if (other && other !== plugin.name) problems.push(`The ${plugin.name} and ${other} plugins both serve /api/v1/content/${segment}`)
-        segments.set(segment, plugin.name)
-      }
       for (const key of plugin.read?.site?.keys ?? []) {
         const other = keys.get(key)
         if (other && other !== plugin.name) problems.push(`The ${plugin.name} and ${other} plugins both give the site data's "${key}"`)
@@ -90,7 +77,7 @@ registerPluginSlot({
   },
   abilities: plugin => ({
     readRoutes: [
-      ...(plugin.read?.routes ?? []).map(route => `GET /api/v1/content${route.path}`),
+      ...(plugin.read?.routes ?? []).map(route => `GET /api/v1/content${pluginReadPath(plugin.name, route.path)}`),
       ...(plugin.read?.site?.keys ?? []).map(key => `site ${key}`)
     ]
   })
