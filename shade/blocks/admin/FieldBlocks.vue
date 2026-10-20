@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { createBlockNode, duplicateBlock, insertBlock, moveBlock, findBlock, removeBlock, TreeOperationError, updateBlock } from '..'
+import type { NodeTree } from '@shadecms/tree'
+import { blockView, createBlockNode, duplicateBlock, emptyNodeTree, insertBlock, moveBlock, findBlock, removeBlock, toNodeTree, TreeOperationError, updateBlock } from '..'
 import type { BlockTree } from '../types'
 import type { FieldOf } from '../../fields'
 import { FIELD_BLOCKS_OPS, type FieldBlocksOps } from './ops'
@@ -9,9 +10,14 @@ import { FIELD_BLOCKS_OPS, type FieldBlocksOps } from './ops'
  * its form in place. Add (the block picker, limited to `field.allowed` at the top level), reorder, duplicate,
  * remove, nest; the same tree operations and nesting rules as the page editor. In another language only the
  * text changes: the structure is fixed.
+ *
+ * The value is a node tree (decision 0058); this editor works on its block view and writes a node tree back, until
+ * the website editor replaces it (editor plan C9).
  */
 const props = defineProps<{ field: FieldOf<'blocks'>, path?: string }>()
-const model = defineModel<BlockTree>({ default: () => [] })
+const model = defineModel<NodeTree | BlockTree>({ default: () => emptyNodeTree() })
+/** The blocks of the value, as this editor shows and changes them. */
+const blocks = computed<BlockTree>(() => blockView(model.value))
 const { t } = useI18n()
 const toast = useToast()
 const { byType, load } = useBlockDefinitions()
@@ -22,7 +28,7 @@ const fixed = computed(() => !!translating.value)
 /** Applies a tree operation; impossible ones become a message. */
 function apply(operation: (tree: BlockTree) => BlockTree): boolean {
   try {
-    model.value = operation(model.value ?? [])
+    model.value = toNodeTree(operation(blocks.value))
     return true
   } catch (error) {
     if (!(error instanceof TreeOperationError)) throw error
@@ -63,12 +69,12 @@ function onPick(type: string) {
 <template>
   <div class="flex flex-col gap-2" data-testid="field-blocks">
     <FieldBlocksItem
-      v-for="(block, index) in model ?? []"
+      v-for="(block, index) in blocks"
       :key="block.id"
       :block="block"
       :index-path="[index]"
     />
-    <p v-if="!(model ?? []).length" class="text-sm text-muted">
+    <p v-if="!blocks.length" class="text-sm text-muted">
       {{ t('app.fields.blocks.count', 0) }}
     </p>
     <UButton
@@ -78,7 +84,7 @@ function onPick(type: string) {
       variant="outline"
       class="w-fit"
       :label="t('pages.editor.addBlock')"
-      @click="ops.add(null, null, (model ?? []).length, [])"
+      @click="ops.add(null, null, blocks.length, [])"
     />
     <VisualBlockPicker
       v-model:open="pickerOpen"

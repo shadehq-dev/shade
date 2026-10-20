@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { diffBlocks } from '../../../../blocks'
+import { asNodeTree, blockView, diffBlockNodes, isNodeTree } from '../../../../blocks'
 import type { BlockNode } from '../../../../blocks'
 import type { Paginated } from '../../../../platform/common'
 import { diffEntryData, type FieldChange } from '../../shared/diff'
@@ -16,7 +16,7 @@ interface VersionSummary {
 /** A loaded version: pages carry `content`, entries carry `data` (whose `content` holds blocks when present). */
 interface LoadedVersion {
   id: string
-  content?: BlockNode[]
+  content?: unknown
   data?: Record<string, unknown>
 }
 
@@ -112,14 +112,22 @@ function fetchVersion(id: string): Promise<LoadedVersion> {
   return loaded
 }
 
+/** A version's blocks: its node tree (decision 0058), or an old block tree. */
+function contentOf(version: LoadedVersion): unknown {
+  const content = version.content ?? version.data?.content
+  return Array.isArray(content) || isNodeTree(content) ? content : null
+}
+
+/** A version's blocks in the block view, for the preview; null when it has none. */
 function blocksOf(version: LoadedVersion): BlockNode[] | null {
-  const blocks = version.content ?? version.data?.content
-  return Array.isArray(blocks) ? blocks as BlockNode[] : null
+  const content = contentOf(version)
+  return content === null ? null : blockView(content)
 }
 
 function compare(before: LoadedVersion, after: LoadedVersion): FieldChange[] {
   if (props.fields) return diffEntryData(props.fields, before.data ?? {}, after.data ?? {})
-  const changes = diffBlocks(blocksOf(before) ?? [], blocksOf(after) ?? [])
+  // Node by node (`diffTrees`), so the history shows every change a review would.
+  const changes = diffBlockNodes(asNodeTree(contentOf(before)), asNodeTree(contentOf(after)))
   return changes.length ? [{ kind: 'blocks', path: ['content'], labels: [], changes }] : []
 }
 

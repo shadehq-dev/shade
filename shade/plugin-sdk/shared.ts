@@ -7,6 +7,8 @@ export { defineBlock } from '../blocks/define'
 export type { PluginPanelProps, PluginSettingsProps } from '../features/plugin-manager/shared/admin-parts'
 export { displayValue, itemContext, type BlockComponentProps, type RenderContext } from '../features/rendering/shared'
 export type { BlockNode, BlockTree } from '../blocks/types'
+// A blocks field's stored value (decision 0058): a node tree whose nodes are blocks; `BlockTree` is its block view.
+export type { NodeTree, TreeNode } from '@shadecms/tree'
 export { Id, ListQuery, Timestamp, type Paginated } from '../platform/common'
 export { ConsentText, GivenConsent } from '../features/consent/shared/consent'
 export type { DataItem, ItemField } from '../features/data/shared/sources'

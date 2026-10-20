@@ -20,7 +20,7 @@ export type ColumnType
     | { kind: 'date' }
     | { kind: 'timestamptz' }
     | { kind: 'uuid' }
-    | { kind: 'jsonb', tsType: 'RichTextValue' | 'BlockTree' | 'unknown' }
+    | { kind: 'jsonb', tsType: 'RichTextValue' | 'NodeTree' | 'unknown' }
 
 export interface ColumnPlan {
   /** snake_case column name, e.g. `seo_title`. */

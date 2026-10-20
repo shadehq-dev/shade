@@ -1,13 +1,30 @@
 import { blockFields } from './catalog'
+import { asNodeTree, blockView, emptyNodeTree, isNodeTree } from './nodes'
 import type { FieldDescriptor } from '../descriptor'
 import { IMAGES } from '../image/server'
 import type { ServerFieldType } from '../server-types'
 
-/** A block tree in one jsonb column; references are found anywhere inside it. */
+/**
+ * The column's value as stored: a node tree (an old block tree, a list, converted; an older schema version migrated),
+ * or, in a `_locales` table, the field's text in one language, `{ [blockId]: { prop: value } }` (decision 0015), which
+ * passes as it is: translations are by block id, and node trees keep the block ids.
+ */
+function stored(value: unknown): unknown {
+  if (value === null || value === undefined) return emptyNodeTree()
+  return Array.isArray(value) || isNodeTree(value) ? asNodeTree(value) : value
+}
+
+/**
+ * A node tree in one jsonb column (decision 0058). An old block tree (a list) read from a table no migration converted
+ * (a plugin's) is converted when read, and every write stores a node tree. References are found in the block view, so
+ * their locations are block paths (`0.children.1.props.image`), as before.
+ */
 export const blocksServer: ServerFieldType = {
-  toColumns: (_field, value, { prop }) => ({ [prop()]: value ?? [] }),
-  fromColumns: (_field, row, { prop }) => row[prop()] ?? [],
-  references: (_field, value, path, found) => {
+  toColumns: (_field, value, { prop }) => ({ [prop()]: stored(value) }),
+  // A `_locales` row without this field's text has null here: no translation (the main tables' column is never null).
+  fromColumns: (_field, row, { prop }) => (row[prop()] === null || row[prop()] === undefined ? null : stored(row[prop()])),
+  references: (_field, stored, path, found) => {
+    const value = blockView(stored)
     for (const ref of findMediaReferences(value)) {
       // The block field that holds it decides what it may be: an image field an image, a file field its `accept`.
       const field = blockFieldAt(value, ref.location)

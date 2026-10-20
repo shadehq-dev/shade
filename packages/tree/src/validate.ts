@@ -476,7 +476,8 @@ const PROPERTY_TYPES: Record<ComponentProperty['type'], ValueType | null> = {
   link: 'link',
   image: 'image',
   source: null,
-  class: null
+  class: null,
+  data: null
 }
 
 /** The fields a lock may name, per node type (`locks.properties`); see `LOCKABLE_RECORDS` for dotted ones. */
@@ -571,5 +572,9 @@ export function propertyProblem(property: ComponentProperty, value: JsonValue): 
       return SourceLiteral.safeParse(value).success ? null : 'takes a data source with its settings ({ source, parameters })'
     case 'class':
       return ClassId.safeParse(value).success ? null : 'takes a style class'
+    case 'data':
+      // A registered node type's own value (decision 0058): its JSON shape was checked by the node's schema; the type's
+      // own schema (core's block registry) checks the rest.
+      return null
   }
 }

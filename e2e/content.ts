@@ -1,0 +1,7 @@
+import { blockView } from '@shadecms/shade/blocks'
+
+/**
+ * A blocks field's blocks, from the node tree the admin API gives for it (decision 0058): its block view, typed as the
+ * caller reads it.
+ */
+export const blocksOf = <T>(content: T): T => blockView(content) as unknown as T

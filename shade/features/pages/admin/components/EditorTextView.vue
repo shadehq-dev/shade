@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { BlockNode } from '../../../../blocks'
+import { blockView, type BlockNode } from '../../../../blocks'
 import type { PageWithDraft } from '../../shared/pages'
 
 /**
@@ -42,7 +42,7 @@ const originals = computed(() => {
     map.set(node.id, node)
     if (node.children) walk(node.children)
   })
-  walk((source.value?.draft?.content ?? []) as BlockNode[])
+  walk(blockView(source.value?.draft?.content))
   return map
 })
 

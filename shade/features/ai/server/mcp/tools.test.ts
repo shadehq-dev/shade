@@ -1,4 +1,5 @@
-import '../../../../blocks'
+import type { NodeTree } from '@shadecms/tree'
+import { blockView } from '../../../../blocks'
 import { createServer, type Server } from 'node:http'
 import { mkdtemp, rm } from 'node:fs/promises'
 import type { AddressInfo } from 'node:net'
@@ -18,7 +19,8 @@ import { builtinCollections, clearCollections, COLLECTION_VERBS, footerCollectio
 import { getEntry } from '../../../entries/server/collections'
 import { createLocalStorage } from '../../../media/server/storage'
 import { getMedia, updateMedia, uploadMedia } from '../../../media/server/media'
-import { createPage, getPage, listPageVersions, publishPage, saveDraft } from '../../../pages/server/pages'
+import { createPage, getPage, listPages, listPageVersions, publishPage, saveDraft } from '../../../pages/server/pages'
+import { diffEntryData } from '../../../entries/shared/diff'
 import { createUser } from '../../../users/server/users'
 import type { User } from '../../../users/shared/auth'
 import { createDraftEntryTool, getEntryTool, listCollectionsTool, listEntriesTool, updateDraftEntryTool } from './collection-tools'
@@ -210,9 +212,11 @@ describe.skipIf(!TEST_DATABASE_URL)('MCP tools (runtime)', () => {
       expect(list.total).toBe(1)
       expect(list.items).toEqual([{ id: page.id, title: 'About', slug: 'about', status: 'published', hasUnpublishedChanges: false }])
 
-      const got = await call(getPageTool, { pageId: page.id }) as { draftVersionId: string, content: { id: string }[] }
+      // The content is the stored node tree (decision 0058): blocks as component nodes.
+      const got = await call(getPageTool, { pageId: page.id }) as { draftVersionId: string, content: { version: number, nodes: { id: string, type: string, component: string }[] } }
       expect(got.draftVersionId).toBe(page.latestVersionId)
-      expect(got.content.map(block => block.id)).toEqual(['h1', 'h2'])
+      expect(got.content.version).toBe(2)
+      expect(got.content.nodes.map(node => [node.id, node.type, node.component])).toEqual([['h1', 'component', 'hero'], ['h2', 'component', 'hero']])
     })
 
     it('lists the data sources with their settings and item fields', async () => {
@@ -250,7 +254,7 @@ describe.skipIf(!TEST_DATABASE_URL)('MCP tools (runtime)', () => {
       const added = await call(addBlockTool, { pageId: page.id, type: 'hero', props: { headline: 'New' }, position: { parentId: null, index: 1 } }) as { blockId: string, draftVersionId: string }
       let draft = await getPage(admin(), page.id)
       expect(draft.draft!.id).toBe(added.draftVersionId)
-      expect(draft.draft!.content.map(block => block.id)).toEqual(['h1', added.blockId, 'h2'])
+      expect(draft.draft!.content.nodes.map(node => node.id)).toEqual(['h1', added.blockId, 'h2'])
       expect(draft.draft!.authorId).toBe(ai.id)
 
       await call(updateBlockPropsTool, { pageId: page.id, blockId: 'h2', props: { headline: 'Changed' } })
@@ -258,7 +262,7 @@ describe.skipIf(!TEST_DATABASE_URL)('MCP tools (runtime)', () => {
       await call(removeBlockFromDraftTool, { pageId: page.id, blockId: 'h1' })
 
       draft = await getPage(admin(), page.id)
-      expect(draft.draft!.content.map(block => [block.id, block.props.headline])).toEqual([['h2', 'Changed'], [added.blockId, 'New']])
+      expect(blockView(draft.draft!.content).map(block => [block.id, block.props.headline])).toEqual([['h2', 'Changed'], [added.blockId, 'New']])
       expect((await listPageVersions(admin(), page.id, {})).total).toBe(versionsBefore + 4)
       // The live page is untouched and the page still exists.
       expect(draft.publishedVersionId).toBe(page.publishedVersionId)
@@ -272,17 +276,17 @@ describe.skipIf(!TEST_DATABASE_URL)('MCP tools (runtime)', () => {
     it('reads and translates a page in another language, block by block (decision 0015)', async () => {
       await updateSettings(admin(), { languages: { default: 'nl', others: [{ code: 'en', visible: true }] } })
       const page = await pageWithBlocks()
-      const before = await call(getPageTool, { pageId: page.id, locale: 'en' }) as { content: { id: string, props: { headline: string } }[], untranslated: string[] }
-      expect(before.content.map(block => block.props.headline)).toEqual(['One', 'Two'])
+      const before = await call(getPageTool, { pageId: page.id, locale: 'en' }) as { content: NodeTree, untranslated: string[] }
+      expect(blockView(before.content).map(block => block.props.headline)).toEqual(['One', 'Two'])
       expect(before.untranslated).toEqual(expect.arrayContaining(['content.0.props.headline', 'content.1.props.headline']))
 
       await call(translateBlockTool, { pageId: page.id, locale: 'en', blockId: 'h1', props: { headline: 'First' } })
       await call(translateBlockTool, { pageId: page.id, locale: 'en', blockId: 'h2', props: { headline: 'Second' } })
       const after = await call(getPageTool, { pageId: page.id, locale: 'en' }) as typeof before
       // The second translation kept the first; the default language is untouched.
-      expect(after.content.map(block => block.props.headline)).toEqual(['First', 'Second'])
+      expect(blockView(after.content).map(block => block.props.headline)).toEqual(['First', 'Second'])
       expect(after.untranslated).not.toContain('content.0.props.headline')
-      expect((await getPage(admin(), page.id)).draft!.content.map(block => block.props.headline)).toEqual(['One', 'Two'])
+      expect(blockView((await getPage(admin(), page.id)).draft!.content).map(block => block.props.headline)).toEqual(['One', 'Two'])
 
       await expect(call(translateBlockTool, { pageId: page.id, locale: 'nl', blockId: 'h1', props: { headline: 'x' } })).rejects.toMatchObject({ code: 'VALIDATION' })
       await expect(call(translateBlockTool, { pageId: page.id, locale: 'en', blockId: 'nope', props: { headline: 'x' } })).rejects.toMatchObject({ code: 'VALIDATION' })
@@ -306,11 +310,30 @@ describe.skipIf(!TEST_DATABASE_URL)('MCP tools (runtime)', () => {
       expect(page.draft!.id).toBe(created.draftVersionId)
     })
 
+    it('takes no more than blocks from the AI, and every change it makes shows in the comparison a review reads (decision 0058)', async () => {
+      // A node tree holding an embed or a script: refused, nothing created.
+      const embed = { version: 2, nodes: [{ id: 'x', type: 'embed', html: '<iframe src="https://evil.example"></iframe>' }] }
+      await expectError(call(createDraftPageTool, { title: 'Evil', slug: 'evil', content: embed as never }), 'VALIDATION')
+      await expectError(call(createDraftPageTool, { title: 'Evil', slug: 'evil-script', content: { version: 2, nodes: [{ id: 'x', type: 'element', tag: 'script' }] } as never }), 'VALIDATION')
+      const bound = { version: 2, nodes: [{ id: 'x', type: 'component', component: 'hero', props: { headline: { kind: 'binding', expression: { type: 'path', root: 'visitor', keys: ['email'] } } } }] }
+      await expectError(call(createDraftPageTool, { title: 'Evil', slug: 'evil-bound', content: bound as never }), 'VALIDATION')
+      expect((await listPages(admin(), {})).items).toEqual([])
+
+      // Text that looks like a script, deep in a block's prop: stored as text, and the comparison names the prop.
+      const page = await pageWithBlocks()
+      const before = (await getPage(admin(), page.id)).draft!
+      await call(updateBlockPropsTool, { pageId: page.id, blockId: 'h2', props: { subheadline: '<script>alert(1)</script>' } })
+      const after = (await getPage(admin(), page.id)).draft!
+      expect(diffEntryData(pagesCollection.fields, before.data, after.data)).toEqual([
+        { kind: 'blocks', path: ['content'], labels: ['Content'], changes: [{ kind: 'changed', block: expect.objectContaining({ id: 'h2' }), props: ['subheadline'], variant: false }] }
+      ])
+    })
+
     it('returns readable errors for impossible tree operations and invalid props, saving nothing', async () => {
       const page = await createPage(admin(), { title: 'Cols', slug: 'cols', content: [] })
       const added = await call(addBlockTool, { pageId: page.id, type: 'columns', position: { parentId: null, index: 0 } }) as { blockId: string }
       const { draft } = await getPage(admin(), page.id)
-      const firstColumn = draft!.content[0]!.children![0]!.id
+      const firstColumn = blockView(draft!.content)[0]!.children![0]!.id
 
       await expectError(call(removeBlockFromDraftTool, { pageId: page.id, blockId: firstColumn }), 'VALIDATION', /needs at least 2 blocks/)
       await expectError(call(moveBlockTool, { pageId: page.id, blockId: added.blockId, position: { parentId: firstColumn, index: 0 } }), 'VALIDATION', /cannot be moved into itself/)

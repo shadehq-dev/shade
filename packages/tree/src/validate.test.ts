@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { ComponentInterface, ComponentLookup } from './components'
+import { PROPERTY_TYPES, type ComponentInterface, type ComponentLookup } from './components'
 import type { TreeNode } from './nodes'
 import { bound, el, ex, lit, pathChecker, text, tree } from './test-helpers'
 import { validateTree, type IssueCode, type ValidateTreeOptions } from './validate'
@@ -360,6 +360,16 @@ describe('validateTree: component instances', () => {
     expect(codes([card({ title: lit({ en: 'x' }), source: bound('entry.source') })], { components: lookup, expressions: checker })).toEqual(['binding-not-allowed'])
     expect(codes([card({ title: bound('entry.title') })], { expressions: checker })).toEqual(['component'])
     expect(codes([card({ title: bound('entry.title') })], { expressions: checker, components: lookup })).toEqual([])
+  })
+
+  it('takes any JSON in the data property of a registered node type, as a literal only (decision 0058)', () => {
+    expect(PROPERTY_TYPES).toContain('data')
+    const block: ComponentInterface = { props: { items: { type: 'data' }, title: { type: 'data' } }, slots: { children: {} } }
+    const blocks: ComponentLookup = name => name === 'faq' ? block : undefined
+    const faq = (props: Record<string, unknown>): TreeNode => ({ id: 'f', type: 'component', component: 'faq', props }) as TreeNode
+    expect(codes([faq({ title: lit('Questions'), items: lit([{ id: 'a', question: 'Why?', answer: { type: 'doc' } }, null, 3]) })], { components: blocks })).toEqual([])
+    expect(codes([faq({ title: bound('entry.title') })], { components: blocks, expressions: pathChecker() })).toEqual(['binding-not-allowed'])
+    expect(codes([faq({ colour: lit('red') })], { components: blocks })).toEqual(['property'])
   })
 
   it('keeps a slot to its allowed components', () => {

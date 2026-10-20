@@ -1,7 +1,10 @@
 # 0052 — Field kinds describe, the engine plans; the blocks field is the block system's
 
-**Status: Accepted** (October 2026). Step 8 of the layer plan (`docs/layer-plan-2026-10-17.md`), which the plan
+**Status: Accepted, amended by [0058](0058-core-keeps-the-node-tree.md)** (October 2026). Step 8 of the layer plan (`docs/layer-plan-2026-10-17.md`), which the plan
 named as needing a decision.
+
+**Amended by** [0058](0058-core-keeps-the-node-tree.md) (point 2: the blocks field stores node trees, the block tree
+is their block view; the registry stays for plugins' node types).
 
 Will change with platform plan step 6 (decision 0058): the blocks field stores node trees.
 

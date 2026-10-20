@@ -1,4 +1,4 @@
-import '../../../blocks'
+import { blockView } from '../../../blocks'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { BlockNode } from '../../../blocks/types'
 import type { ServiceContext } from '../../../platform/context'
@@ -122,14 +122,14 @@ describe.skipIf(!TEST_DATABASE_URL)('entries in other languages', () => {
       baseVersionId: page.meta.latestVersionId,
       locale: 'en'
     })
-    const content = en.data.content as BlockNode[]
+    const content = blockView(en.data.content)
     expect(content.map(node => node.props.headline)).toEqual(['Welcome home', 'Onze diensten'])
     expect(content[0]!.props.image).toBeNull()
     expect(en.meta.missing).toEqual(['content.0.props.subheadline', 'content.1.props.headline', 'content.1.props.subheadline'])
 
     // A page version reads in a language too (history comparison); the default language without one.
     const headlines = async (locale?: string) =>
-      (await getPageVersion(admin(), page.id, en.meta.latestVersionId!, locale ? { locale } : {})).content.map(node => node.props.headline)
+      blockView((await getPageVersion(admin(), page.id, en.meta.latestVersionId!, locale ? { locale } : {})).content).map(node => node.props.headline)
     expect(await headlines('en')).toEqual(['Welcome home', 'Onze diensten'])
     expect(await headlines()).toEqual(['Welkom thuis', 'Onze diensten'])
   })
@@ -137,16 +137,16 @@ describe.skipIf(!TEST_DATABASE_URL)('entries in other languages', () => {
   it('translates the labels of the fields a Cards block shows, by item id', async () => {
     const cards: BlockNode = { id: 'c1', type: 'cards', variant: 'cards', props: { source: 'collection:posts', parameters: {}, live: false, show: [{ field: 'title', label: 'Titel' }, { field: 'date', label: '' }], columns: '3', empty: '' } }
     const page = await createPage('Nieuws', 'nieuws', [cards])
-    const shown = (page.data.content as BlockNode[])[0]!.props.show as { id: string, label: string }[]
+    const shown = blockView(page.data.content)[0]!.props.show as { id: string, label: string }[]
     expect(shown[0]!.id).toMatch(/^[\w-]+$/)
     const en = await saveEntry(admin(), 'pages', page.id, {
       data: { content: { c1: { show: [{ id: shown[0]!.id, label: 'Title' }] } } },
       baseVersionId: page.meta.latestVersionId,
       locale: 'en'
     })
-    expect(((en.data.content as BlockNode[])[0]!.props.show as { label: string }[]).map(item => item.label)).toEqual(['Title', ''])
+    expect((blockView(en.data.content)[0]!.props.show as { label: string }[]).map(item => item.label)).toEqual(['Title', ''])
     // The Dutch label stays.
-    expect((((await getEntry(admin(), 'pages', page.id)).data.content as BlockNode[])[0]!.props.show as { label: string }[])[0]!.label).toBe('Titel')
+    expect((blockView((await getEntry(admin(), 'pages', page.id)).data.content)[0]!.props.show as { label: string }[])[0]!.label).toBe('Titel')
   })
 
   it('translates the items in a block repeater by item id, also after they move', async () => {
@@ -159,7 +159,7 @@ describe.skipIf(!TEST_DATABASE_URL)('entries in other languages', () => {
     }
     const page = await createPage('FAQ', 'faq', [faq])
     // Saving gave every item an id; translations attach to those.
-    const items = () => ((page.data.content as BlockNode[])[0]!.props.items as { id: string, question: string }[])
+    const items = () => (blockView(page.data.content)[0]!.props.items as { id: string, question: string }[])
     const [what, who] = items()
     expect(what!.id).toMatch(/^[\w-]+$/)
     expect(who!.id).not.toBe(what!.id)
@@ -169,7 +169,7 @@ describe.skipIf(!TEST_DATABASE_URL)('entries in other languages', () => {
       baseVersionId: page.meta.latestVersionId,
       locale: 'en'
     })
-    const translated = () => ((en.data.content as BlockNode[])[0]!.props.items as { question: string, answer: unknown }[])
+    const translated = () => (blockView(en.data.content)[0]!.props.items as { question: string, answer: unknown }[])
     expect(translated().map(item => item.question)).toEqual(['What?', 'Who?'])
     expect(translated()[1]!.answer).toEqual(answer('Us.'))
     // The first answer is not translated yet: it shows the default text and is reported missing.
@@ -182,13 +182,13 @@ describe.skipIf(!TEST_DATABASE_URL)('entries in other languages', () => {
     const swapped = { ...faq, props: { ...faq.props, items: [items()[1], items()[0]] } }
     const reordered = await saveEntry(admin(), 'pages', page.id, { data: { content: [swapped] }, baseVersionId: en.meta.latestVersionId })
     const english = await getEntry(admin(), 'pages', page.id, { locale: 'en' })
-    expect(((english.data.content as BlockNode[])[0]!.props.items as { question: string }[]).map(item => item.question)).toEqual(['Who?', 'What?'])
+    expect((blockView(english.data.content)[0]!.props.items as { question: string }[]).map(item => item.question)).toEqual(['Who?', 'What?'])
 
     // Removing a question removes its translation.
     const fewer = { ...faq, props: { ...faq.props, items: [items()[0]] } }
     await saveEntry(admin(), 'pages', page.id, { data: { content: [fewer] }, baseVersionId: reordered.meta.latestVersionId })
     const left = await getEntry(admin(), 'pages', page.id, { locale: 'en' })
-    expect(((left.data.content as BlockNode[])[0]!.props.items as { question: string }[]).map(item => item.question)).toEqual(['What?'])
+    expect((blockView(left.data.content)[0]!.props.items as { question: string }[]).map(item => item.question)).toEqual(['What?'])
   })
 
   it('keeps repeater translations with their items when the default language reorders them', async () => {

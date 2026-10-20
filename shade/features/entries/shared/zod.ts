@@ -20,7 +20,7 @@ export type { EntrySchemaMode }
  * - select: `z.enum(values)`. richtext: `RichTextValue`. link: `LinkValue`. image/file: `ImageValue`.
  * - relation: `Id`, or `z.array(Id)` (unique ids) when `many`. Existence is checked by the service.
  * - group: nested strict object. repeater: array of strict objects, `max` always, `min` when publishing.
- *   blocks: `BlockTree` (structure only; the service runs `validateBlockTree`, which needs the block registry).
+ *   blocks: a node tree, or an old block tree (structure only; the service runs `validateBlocksValue`, decision 0058).
  * - Not required → nullable (lists default to `[]`); `defaultValue` → `.default()`.
  * - Unknown keys → error (strict objects): never store fields that are not in the definition.
  *

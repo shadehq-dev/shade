@@ -1,4 +1,4 @@
-import '../../../blocks'
+import { blockView, toNodeTree } from '../../../blocks'
 import { builtinCollections, clearCollections, registerCollections } from '../shared'
 import * as tables from '../../../exports/tables'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../platform/db/testing'
@@ -112,9 +112,12 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
     expect(hooks).toContain('onEntryPublish')
   })
 
-  it('validates block trees on save and stores the normalised tree', async () => {
+  it('validates block trees on save and stores the normalised tree, as a node tree (decision 0058)', async () => {
     const page = await createPage('Home', '', [{ ...hero('h1', '  Hi  '), variant: undefined }])
-    expect(page.data.content).toEqual([{ ...hero('h1', 'Hi') }])
+    expect(page.data.content).toEqual(toNodeTree([{ ...hero('h1', 'Hi') }]))
+    // A node tree is taken as it is, and normalised the same way.
+    const again = await save(page, { content: toNodeTree([{ ...hero('h1', '  Hi again  '), variant: undefined }]) })
+    expect(again.data.content).toEqual(toNodeTree([{ ...hero('h1', 'Hi again') }]))
     const error = await expectCode(createPage('Bad', 'bad', [{ id: 'x', type: 'nope', props: {} }]), 'VALIDATION')
     expect(error.issues).toEqual([{ path: 'data.content.0.type', message: 'Unknown block type "nope"' }])
   })
@@ -158,11 +161,12 @@ describe.skipIf(!TEST_DATABASE_URL)('collection service', () => {
     expect(edited.meta.hasUnpublishedChanges).toBe(true)
 
     const live = await getPublicEntry(admin(), 'pages', 'pricing')
+    // The public API keeps the block view (decision 0058): the site's renderers read blocks.
     expect((live.data.content as BlockNode[])[0]!.props.headline).toBe('Version one')
     expect((await listPublicEntries(admin(), 'pages', {})).items.map(item => item.id)).toEqual([page.id])
 
     const restored = await restoreEntryVersion(admin(), 'pages', page.id, page.meta.latestVersionId!, { baseVersionId: edited.meta.latestVersionId })
-    expect((restored.data.content as BlockNode[])[0]!.props.headline).toBe('Version one')
+    expect(blockView(restored.data.content)[0]!.props.headline).toBe('Version one')
     expect(restored.meta.latestVersionId).not.toBe(page.meta.latestVersionId)
     const versions = await listEntryVersions(admin(), 'pages', page.id, {})
     expect(versions.items[0]!.note).toMatch(/^Restored from /)

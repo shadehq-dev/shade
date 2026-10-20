@@ -1,5 +1,6 @@
 import { expect, test } from '../test'
 import { withHiddenEnglish } from '../helpers'
+import { blocksOf } from '../content'
 
 test('adds a language that is being prepared', async ({ page }) => {
   await page.goto('/settings')
@@ -76,9 +77,9 @@ test('translates a page in the visual editor', async ({ page }) => {
   await headline.fill('Welcome aboard')
   await expect(page.getByTestId('autosave-status')).toHaveText(/Saved/, { timeout: 10_000 })
   const english = await (await page.request.get(`/api/collections/pages/${id}?locale=en`)).json() as { data: { content: { props: { headline: string } }[] } }
-  expect(english.data.content[0]!.props.headline).toBe('Welcome aboard')
+  expect(blocksOf(english.data.content)[0]!.props.headline).toBe('Welcome aboard')
   const dutch = await (await page.request.get(`/api/pages/${id}`)).json() as { draft: { content: { props: { headline: string } }[] } }
-  expect(dutch.draft.content[0]!.props.headline).toBe('Welkom aan boord')
+  expect(blocksOf(dutch.draft.content)[0]!.props.headline).toBe('Welkom aan boord')
 
   // The text view (decision 0015): every text next to the default language's.
   await page.getByRole('button', { name: 'Text view' }).click()
@@ -111,9 +112,9 @@ test('translates the questions of an FAQ block, and keeps them with their questi
 
   type Faq = { content: { props: { items: { id: string, question: string }[] } }[] }
   const english = await (await page.request.get(`/api/collections/pages/${id}?locale=en`)).json() as { data: Faq }
-  expect(english.data.content[0]!.props.items.map(item => item.question)).toEqual(['What does it cost?', 'Waar zijn jullie?'])
+  expect(blocksOf(english.data.content)[0]!.props.items.map(item => item.question)).toEqual(['What does it cost?', 'Waar zijn jullie?'])
   const dutch = await (await page.request.get(`/api/pages/${id}`)).json() as { draft: Faq }
-  expect(dutch.draft.content[0]!.props.items.map(item => item.question)).toEqual(['Wat kost het?', 'Waar zijn jullie?'])
+  expect(blocksOf(dutch.draft.content)[0]!.props.items.map(item => item.question)).toEqual(['Wat kost het?', 'Waar zijn jullie?'])
 })
 
 test('translates the choices of a form line by line (decision 7)', async ({ page }) => {
@@ -163,9 +164,9 @@ test('translates the labels a Cards block shows', async ({ page }) => {
 
   type Shown = { data: { content: { props: { show: { field: string, label: string }[] } }[] } }
   const english = await (await page.request.get(`/api/collections/pages/${id}?locale=en`)).json() as Shown
-  expect(english.data.content[0]!.props.show.find(item => item.field === 'title')!.label).toBe('Name')
+  expect(blocksOf(english.data.content)[0]!.props.show.find(item => item.field === 'title')!.label).toBe('Name')
   const dutch = await (await page.request.get(`/api/collections/pages/${id}`)).json() as Shown
-  expect(dutch.data.content[0]!.props.show.find(item => item.field === 'title')!.label).toBe('Naam')
+  expect(blocksOf(dutch.data.content)[0]!.props.show.find(item => item.field === 'title')!.label).toBe('Naam')
 })
 
 test('fits the editor bar at 1280px with a second language, and publishes from it', async ({ page }) => {

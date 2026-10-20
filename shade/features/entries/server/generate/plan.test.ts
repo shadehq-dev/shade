@@ -59,7 +59,7 @@ describe('planCollection — field mapping', () => {
       { kind: 'blocks', name: 'content', label: 'Content' }
     ])
     expect(column(main, 'body').type).toEqual({ kind: 'jsonb', tsType: 'RichTextValue' })
-    expect(column(main, 'content')).toMatchObject({ type: { kind: 'jsonb', tsType: 'BlockTree' }, notNull: true })
+    expect(column(main, 'content')).toMatchObject({ type: { kind: 'jsonb', tsType: 'NodeTree' }, notNull: true, default: `'{"version":2,"nodes":[]}'::jsonb` })
   })
 
   it('maps image/file to <name>_id referencing media (restrict; set null from versions)', () => {

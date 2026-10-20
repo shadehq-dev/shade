@@ -1,4 +1,4 @@
-import '../../../blocks'
+import { blockView } from '../../../blocks'
 import { eq } from 'drizzle-orm'
 import { listAudit, listAuditActions, recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import * as tables from '../../../exports/tables'
@@ -130,7 +130,9 @@ describe.skipIf(!TEST_DATABASE_URL)('pages, layout and site facades', () => {
     expect(page.draft?.note).toBe('Created')
 
     const v2 = await saveDraft(admin(), page.id, { content: [hero('h1', 'Hello')], baseVersionId: page.draft!.id })
-    expect(v2.content[0]!.props.headline).toBe('Hello')
+    // Stored as a node tree (decision 0058), sent as the old block list here: both are taken.
+    expect(v2.content.version).toBe(2)
+    expect(blockView(v2.content)[0]!.props.headline).toBe('Hello')
     // Unchanged content: no new version.
     expect((await saveDraft(admin(), page.id, { content: [hero('h1', 'Hello')], baseVersionId: v2.id })).id).toBe(v2.id)
     await expectCode(saveDraft(admin(), page.id, { content: [], baseVersionId: page.draft!.id }), 'CONFLICT')
@@ -228,7 +230,7 @@ describe.skipIf(!TEST_DATABASE_URL)('pages, layout and site facades', () => {
     const target = await createPage(admin(), { title: 'Target', slug: 'target', content: [hero('h1', 'One')] })
     const two = await saveDraft(admin(), target.id, { content: [hero('h1', 'Two')], baseVersionId: target.draft!.id })
     const restored = await restorePageVersion(admin(), target.id, target.draft!.id, { baseVersionId: two.id })
-    expect(restored.content[0]!.props.headline).toBe('One')
+    expect(blockView(restored.content)[0]!.props.headline).toBe('One')
     expect(restored.note).toMatch(/^Restored from /)
 
     const nav = await getSingleton(admin(), 'navigation')

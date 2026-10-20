@@ -1,4 +1,4 @@
-import { type BlockNode, type BlockTree, createBlockNode, duplicateBlock, findBlock, getBlock, insertBlock, moveBlock, removeBlock, TreeOperationError, updateBlock, withTreeItemIds, type BlockPosition } from '../../../../blocks'
+import { type BlockNode, type BlockTree, blockView, createBlockNode, duplicateBlock, findBlock, getBlock, insertBlock, moveBlock, removeBlock, toNodeTree, TreeOperationError, updateBlock, withTreeItemIds, type BlockPosition } from '../../../../blocks'
 import type { ValidationIssue } from '../../../../platform/common'
 import type { PageVersion, PageWithDraft } from '../../shared/pages'
 import type { Entry } from '../../../entries/shared'
@@ -191,7 +191,8 @@ export function provideEditor(): Editor {
         if (state.value.language) {
           await saveLanguage(page.id, tree)
         } else {
-          const version = await $fetch<PageVersion>(`/api/pages/${page.id}/draft`, { method: 'PUT', body: { content: tree, baseVersionId: state.value.baseVersionId } })
+          // The editor works on the block view; the page stores a node tree (decision 0058).
+          const version = await $fetch<PageVersion>(`/api/pages/${page.id}/draft`, { method: 'PUT', body: { content: toNodeTree(tree), baseVersionId: state.value.baseVersionId } })
           state.value.baseVersionId = version.id
         }
         state.value.lastSavedAt = new Date()
@@ -230,7 +231,8 @@ export function provideEditor(): Editor {
     load(page) {
       if (timer) clearTimeout(timer)
       // Repeater items of older content get their ids now, so every save of this session sends the same ones.
-      const tree = withTreeItemIds(page.draft?.content ?? [])
+      // The editor works on the block view of the stored node tree (decision 0058), until the website editor (C9).
+      const tree = withTreeItemIds(blockView(page.draft?.content))
       history.value = emptyHistory(tree)
       Object.assign(state.value, {
         page,
@@ -359,7 +361,7 @@ export function provideEditor(): Editor {
       }
       const entry = await $fetch<Entry>(`/api/collections/pages/${page.id}`, { query: { locale: code } })
       if (timer) clearTimeout(timer)
-      const tree = (entry.data.content ?? []) as BlockTree
+      const tree: BlockTree = blockView(entry.data.content)
       history.value = emptyHistory(tree)
       Object.assign(state.value, { tree, language: code, dirty: false, autosave: 'idle', issues: [] } satisfies Partial<EditorState>)
       showLanguage(entry)

@@ -1,6 +1,6 @@
 import { and, count, desc, eq, getTableName, inArray, isNotNull, sql } from 'drizzle-orm'
 import type * as z from 'zod'
-import type { BlockNode } from '../../../blocks'
+import { blockView, toNodeTree, type BlockNode } from '../../../blocks'
 import type { ServiceContext } from '../../../platform/context'
 import type { DbOrTx } from '../../../platform/db'
 import { conflict, notFound, parseInput, validation } from '../../../platform/errors'
@@ -146,7 +146,8 @@ export async function turnOffPlugin(ctx: ServiceContext, name: string, input: z.
       const entry = await getEntry(ctx, user.collection, user.id)
       const patch: Record<string, unknown> = {}
       for (const field of config.fields) {
-        if (field.kind === 'blocks') patch[field.name] = withoutBlocks((entry.data[field.name] as BlockNode[] | null) ?? [], `${name}.`)
+        // On the block view, stored as a node tree again (decision 0058).
+        if (field.kind === 'blocks') patch[field.name] = toNodeTree(withoutBlocks(blockView(entry.data[field.name]), `${name}.`))
       }
       await saveEntry(ctx, user.collection, user.id, { data: { ...entry.data, ...patch }, baseVersionId: entry.meta.latestVersionId ?? null, note: `Removed the ${name} plugin's blocks` } as never)
       removedFrom++

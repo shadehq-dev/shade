@@ -1,6 +1,7 @@
 import { and, asc, count, desc, eq, ilike, or, sql, type SQL } from 'drizzle-orm'
 import * as z from 'zod'
-import type { BlockTree } from '../../../blocks'
+import type { NodeTree } from '@shadecms/tree'
+import { asNodeTree, blockView } from '../../../blocks'
 import type { ListQuery, Paginated } from '../../../platform/common'
 import type { ServiceContext } from '../../../platform/context'
 import { conflict, isShadeError, parseInput, validation } from '../../../platform/errors'
@@ -37,7 +38,7 @@ interface PageData {
   title: string | null
   slug: string | null
   seo: { title: string | null, description: string | null, image: { mediaId: string } | null, noindex: boolean, canonical: string | null }
-  content: BlockTree
+  content: NodeTree
   templateFor: string | null
   itemPath: string | null
 }
@@ -85,7 +86,7 @@ function toVersion(version: EntryVersion): PageVersion {
   return {
     id: version.id,
     pageId: version.entryId,
-    content: (version.data as unknown as PageData).content,
+    content: asNodeTree((version.data as unknown as PageData).content),
     data: version.data,
     authorId: version.authorId,
     authorName: version.authorName,
@@ -250,8 +251,8 @@ async function asPageInput<T>(write: Promise<T>): Promise<T> {
 /**
  * Creates a page with an initial version.
  * - Permission: `collections.pages.create`. Validated with `CreatePageInput`; content goes through
- *   `validateBlockTree` (by the collection service). CONFLICT when the slug is taken; VALIDATION for a path the site
- *   uses itself (the page rules above).
+ *   `validateBlocksValue` (by the collection service; stored as a node tree, decision 0058). CONFLICT when the slug is
+ *   taken; VALIDATION for a path the site uses itself (the page rules above).
  * - SEO = defaults merged with `input.seo`. Status `draft`. Note "Created". Audited by the collection service.
  */
 export async function createPage(ctx: ServiceContext, input: z.input<typeof CreatePageInput>): Promise<PageWithDraft> {
@@ -295,7 +296,7 @@ export async function updatePageMeta(ctx: ServiceContext, id: string, input: z.i
 /**
  * Saves the editor's content as a new version.
  * - Permission: `collections.pages.update`. Validated with `SaveDraftInput`; the collection service runs
- *   `validateBlockTree`.
+ *   `validateBlocksValue`.
  * - CONFLICT "This page was changed by someone else…" when `latest_version_id` ≠ `input.baseVersionId`.
  * - Unchanged content → the latest version is returned without inserting (autosave must not flood history).
  * - Never touches the published version: the live site is unaffected. Audited by the collection service
@@ -411,9 +412,9 @@ export async function restorePageVersion(
 // ─── languages ───────────────────────────────────────────────────────────────────────────────────
 
 /** A page draft's content in another language, with the paths of text that still shows the default language's. */
-export async function getPageDraftIn(ctx: ServiceContext, id: string, locale: string): Promise<{ content: BlockTree, missing: string[] }> {
+export async function getPageDraftIn(ctx: ServiceContext, id: string, locale: string): Promise<{ content: NodeTree, missing: string[] }> {
   const entry = await getEntry(ctx, PAGES, id, { locale })
-  return { content: (entry.data.content as BlockTree | null) ?? [], missing: entry.meta.missing ?? [] }
+  return { content: asNodeTree(entry.data.content), missing: entry.meta.missing ?? [] }
 }
 
 /**
@@ -433,10 +434,11 @@ export async function translatePageBlock(
     throw validation('Invalid input', [{ path: 'locale', message: 'One of the site\'s other languages' }])
   }
   const entry = await getEntry(ctx, PAGES, id, { locale: input.locale })
-  const loaded = structuredClone(entry.data)
-  const data = structuredClone(entry.data)
+  // In the block view: translations are by block id (decision 0058 keeps them so).
+  const loaded = { ...structuredClone(entry.data), content: blockView(entry.data.content) }
+  const data = structuredClone(loaded)
   let found = false
-  const walk = (nodes: BlockTree) => {
+  const walk = (nodes: ReturnType<typeof blockView>) => {
     for (const node of nodes) {
       if (node.id === input.blockId) {
         found = true
@@ -447,7 +449,7 @@ export async function translatePageBlock(
       if (node.children) walk(node.children)
     }
   }
-  walk((data.content as BlockTree | null) ?? [])
+  walk(data.content as ReturnType<typeof blockView>)
   if (!found) throw validation('Invalid input', [{ path: 'blockId', message: 'No such block on this page' }])
   const fields = getCollection(PAGES)?.fields ?? []
   const saved = await saveEntry(ctx, PAGES, id, {

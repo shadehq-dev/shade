@@ -1,5 +1,5 @@
 import { inArray } from 'drizzle-orm'
-import { textLists, getBlock } from '../../../blocks'
+import { blockView, textLists, getBlock, toNodeTree } from '../../../blocks'
 import { linesOf } from '../../../fields/textarea/shared'
 import type { PgTable } from 'drizzle-orm/pg-core'
 import * as z from 'zod'
@@ -19,7 +19,9 @@ import { childTable, column, type Side } from './model'
  * entry's own columns; every other language is a `Translation`: the same shape as entry data, holding only
  * translatable fields — group members as objects, repeater items as `{ id, …members }` (matched to the stored item
  * by id), a blocks field as `{ [blockId]: { prop: value } }`, where a block's repeater prop is again a list of
- * `{ id, …members }` (matched by the item's id). Stored per table in its `<table>_locales` table.
+ * `{ id, …members }` (matched by the item's id). Stored per table in its `<table>_locales` table. A blocks field's
+ * node tree (decision 0058) keeps the block ids, so its translations stay as they were: they are laid over its block
+ * view (`blockView`) by id.
  */
 
 /** Text of one language, shaped like entry data but with translatable fields only. */
@@ -201,7 +203,8 @@ export function applyTranslation(fields: readonly FieldDescriptor[], data: Data,
         return merged.data
       })
     } else if (field.kind === 'blocks' && isTranslatable(field)) {
-      out[field.name] = translateTree((value as BlockNode[] | null) ?? [], (translated as Record<string, Data> | undefined) ?? {}, at(field.name), missing)
+      // Translated in the block view (by block id, as stored per language), stored as a node tree again (decision 0058).
+      out[field.name] = toNodeTree(translateTree(blockView(value), (translated as Record<string, Data> | undefined) ?? {}, at(field.name), missing))
     } else if (isTranslatable(field)) {
       if (!isEmpty(translated)) out[field.name] = translated
       else if (!isEmpty(value)) missing.push(at(field.name))
@@ -320,7 +323,7 @@ export function cleanTranslation(fields: readonly FieldDescriptor[], data: Data,
         nodes.set(node.id, node)
         if (node.children) collect(node.children)
       })
-      collect((data[field.name] as BlockNode[] | null) ?? [])
+      collect(blockView(data[field.name]))
       const cleaned: Record<string, Data> = {}
       for (const [id, props] of Object.entries(value as Record<string, Data>)) {
         const node = nodes.get(id)
