@@ -16,6 +16,16 @@ export default defineNuxtConfig({
     enabled: true
   },
 
+  // The brand's favicon (shade-brand): the flat mark, ink or white with the browser's colour scheme; .ico as fallback.
+  app: {
+    head: {
+      link: [
+        { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
+        { rel: 'icon', href: '/favicon.ico', sizes: '16x16 32x32 48x48' }
+      ]
+    }
+  },
+
   css: ['~/assets/css/main.css'],
 
   runtimeConfig: {
