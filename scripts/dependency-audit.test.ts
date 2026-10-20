@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { judge, readReasons } from './dependency-audit.mjs'
+import { judge, readReasons, reviewDue } from './dependency-audit.mjs'
 
 /*
  * The dependency check of decision 0071, point 4: a high or critical advisory fails unless a reason is recorded for
@@ -30,10 +30,20 @@ describe('the dependency audit', () => {
   })
 
   it('passes one whose reason covers every project it reaches, and fails it through any other project', () => {
-    const reasons = { 'GHSA-high': { reason: 'Build-time only: the admin is static files', importers: ['apps__admin'] } }
-    expect(judge(audit(advisory('GHSA-high', 'high', ['apps__admin>nuxt>x'])), reasons).reviewed.map(entry => entry.id)).toEqual(['GHSA-high'])
-    const through = judge(audit(advisory('GHSA-high', 'high', ['apps__admin>nuxt>x', 'apps__api>x'])), reasons)
+    const reasons = { 'GHSA-high': { reason: 'Build-time only: the admin is static files', importers: ['apps__admin'], reviewed: '2026-10-20' } }
+    expect(judge(audit(advisory('GHSA-high', 'high', ['apps__admin>nuxt>x'])), reasons, '2026-10-21').reviewed.map(entry => entry.id)).toEqual(['GHSA-high'])
+    const through = judge(audit(advisory('GHSA-high', 'high', ['apps__admin>nuxt>x', 'apps__api>x'])), reasons, '2026-10-21')
     expect(through.failing.map(entry => entry.paths)).toEqual([['apps__api>x']])
+  })
+
+  it('stops taking a reason 3 months after it was last reviewed, or one never reviewed', () => {
+    const reason = (reviewed?: string) => ({ 'GHSA-high': { reason: 'Build-time only: the admin is static files', importers: ['apps__admin'], reviewed } })
+    const found = audit(advisory('GHSA-high', 'high', ['apps__admin>nuxt>x']))
+    expect(judge(found, reason('2026-10-20'), '2027-01-19').reviewed).toHaveLength(1)
+    const late = judge(found, reason('2026-10-20'), '2027-01-21')
+    expect(late.failing.map(entry => [entry.id, entry.due])).toEqual([['GHSA-high', '2026-10-20']])
+    expect(judge(found, reason(undefined), '2026-10-21').failing.map(entry => entry.due)).toEqual(['never'])
+    expect(reviewDue('2026-10-20', '2026-10-20')).toBe(false)
   })
 
   it('does not take a reason without words', () => {
