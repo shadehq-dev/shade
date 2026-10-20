@@ -29,7 +29,7 @@ const Names = z.array(z.string().min(1).max(300)).max(500)
  * - `formSubmissions`: `onSubmission` when it can receive the submissions of forms an admin connects to it
  *   (`forms.onSubmission`, decision 0055);
  * - `publicRoutes`: its routes anyone can call, as `<METHOD> <path>`;
- * - `readRoutes`: what it adds to the read API that sites build from (decision 0059), as `GET /api/v1/content<path>`
+ * - `readRoutes`: what it adds to the read API that sites build from (decision 0059), as `GET /api/v1/content/<name><path>`
  *   and `site <key>` for a part of the site data;
  * - `rebuilds`: `rebuild` when it takes part in every rebuild of the frontends (the manifest's `rebuild`);
  * - `outsideSources`: outside addresses its site parts or admin screens load from, as `<site|admin> <kind> <source>`;

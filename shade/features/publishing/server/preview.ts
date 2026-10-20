@@ -85,10 +85,17 @@ export function createPreviewToken(ctx: ServiceContext, claims: Omit<PreviewToke
 }
 
 /**
+ * Marks a reader that may see only what is published (an uploaded plugin's `content:read`): no preview token opens a
+ * draft for it, whatever it passes.
+ */
+export const PUBLISHED_ONLY = Symbol('shade.publishedOnly')
+
+/**
  * The claims of a preview token this plugin issued (decision 0059), or null: expired, forged, or another plugin's
  * (a token one plugin signed never opens another's preview). Never throws for a bad token.
  */
 export function readPreviewToken(ctx: ServiceContext, token: string): Omit<PreviewTokenPayload, 'exp'> | null {
+  if ((ctx as { [PUBLISHED_ONLY]?: boolean })[PUBLISHED_ONLY]) return null
   const plugin = issuerOf(ctx)
   const claims = previewsOf(ctx).verify(token)
   if (!claims || claims.plugin !== plugin) return null

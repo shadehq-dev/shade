@@ -34,7 +34,7 @@ export class ShadeApiError extends Error {
 export interface ShadeClient {
   /** Settings, theme, navigation and footer, in a language (the default when `locale` is missing). */
   site(locale?: string): Promise<PublicSiteData>
-  /** Every published page in every visible language (for getStaticPaths and the sitemap). */
+  /** Every published page in every visible language (for getStaticPaths and the sitemap): the website plugin's `/pages`. */
   pages(): Promise<PublicPageSummary[]>
   /** Every redirect of the site (the build makes a redirect page for each). */
   redirects(): Promise<{ from: string, to: string, status: 301 | 302 }[]>
@@ -76,6 +76,12 @@ export interface CollectionClient<T> {
   get(idOrSlug: string, locale?: string): Promise<PublicEntry<T>>
 }
 
+/**
+ * Where the site's pages, redirects and preview are read: the website plugin's read models, under its prefix
+ * (`/api/v1/content/<plugin>/…`, decision 0059). Core's server knows no plugin's paths; this client is a site's.
+ */
+const SITE_READS = '/website'
+
 /** Thin typed client for SHADE's content API (`/api/v1/content`). */
 export function createShadeClient(options: ShadeClientOptions): ShadeClient {
   const baseUrl = options.baseUrl.replace(/\/+$/, '')
@@ -107,12 +113,12 @@ export function createShadeClient(options: ShadeClientOptions): ShadeClient {
 
   return {
     site: locale => get<PublicSiteData>('/site', locale ? { locale } : {}),
-    pages: () => get<PublicPageSummary[]>('/pages'),
-    redirects: () => get<{ from: string, to: string, status: 301 | 302 }[]>('/redirects'),
+    pages: () => get<PublicPageSummary[]>(`${SITE_READS}/pages`),
+    redirects: () => get<{ from: string, to: string, status: 301 | 302 }[]>(`${SITE_READS}/redirects`),
     blocks: () => get<PublicBlockType[]>('/blocks'),
-    page: (slug, locale) => get<PublicPage>('/pages/by-slug', { slug, ...(locale ? { locale } : {}) }),
+    page: (slug, locale) => get<PublicPage>(`${SITE_READS}/pages/by-slug`, { slug, ...(locale ? { locale } : {}) }),
     media: (ids, locale) => ids.length ? get<PublicMedia[]>('/media', { ids: ids.join(','), ...(locale ? { locale } : {}) }) : Promise.resolve([]),
-    preview: token => get<PublicPage>('/preview', { token }),
+    preview: token => get<PublicPage>(`${SITE_READS}/preview`, { token }),
     data: (source, parameters = {}, locale) => get<DataResult>(`/data/${encodeURIComponent(source)}`, { parameters: JSON.stringify(parameters), ...(locale ? { locale } : {}) }),
     collection<T>(slug: string): CollectionClient<T> {
       const base = `/collections/${encodeURIComponent(slug)}`

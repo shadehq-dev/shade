@@ -7,6 +7,16 @@ changes [0008](0008-layout-in-visual-builder.md), [0021](0021-posts-and-item-pag
 [0049](0049-one-site-address.md), [0012](0012-foundation-services.md) and [0044](0044-installed-plugins.md) as listed
 below.
 
+**Since then** (20 October 2026, Dimitri: "prefix them"): a plugin's read models are served under its own prefix,
+`/api/v1/content/<plugin>/…`, which core adds from the plugin's name for every plugin alike: the website plugin's are at
+`/api/v1/content/website/pages`, `/pages/by-slug`, `/preview`, `/redirects`, `/theme.css` and `/styles.css` (point 2), no
+longer at `/api/v1/content/pages` and the others. Core hard-codes no plugin's path: an uploaded plugin reads a read model
+by its path (`shade.content.read('/website/pages')`) instead of `shade.content.pages()` and `.page()`, and the testing
+entry's deprecated `getPublicPage`, `listPublicPages` and `listPublicRedirects` read the route of whichever plugin that is
+on serves it. A plugin named like one of core's read routes (point 5's list) serves no read models; two plugins never
+meet on a route, so only site keys stay first come, first served (Revisit when). Nothing is released or live, so the old
+addresses are gone without aliases.
+
 ## Context
 0043 point 3 took the website out of core as an official plugin. The first draft of 0047 tried it and found the
 website threaded through core: the AI tools edited pages and read the layout, delivery assembled the site data from

@@ -5,7 +5,7 @@
  */
 // Core's blocks register themselves, as in the running server: pages built in tests can use them.
 import '../blocks'
-import { readPluginModel } from '../exports/core'
+import { matchPluginRead, pluginReadPath, pluginReadRoutes, readPluginModel } from '../exports/core'
 import { installedPlugins } from '../exports/plugins'
 import { asPlugin as pluginContext, type ServiceContext } from '../platform/context'
 import { notFound } from '../platform/errors'
@@ -77,25 +77,33 @@ export { createPreviewTokens, createWorkerChecks, followPublicPaths, getPublicSi
 /*
  * Names 0.1.0 had for the website's read models and redirects, which the website plugin keeps since decision 0059.
  * They keep working for as long as the contract keeps them (decision 0057), through what plugins add: the read API's
- * slot and a plugin's own route.
+ * slot and a plugin's own route. They read the route of whichever plugin that is on serves it, under that plugin's
+ * prefix: core names no plugin.
  */
+
+/** What the read model at `path` of the plugin that is on and serves one gives: `/pages` → `/<plugin>/pages`. */
+async function readFromThePluginServing(ctx: ServiceContext, path: string, query: Record<string, string> = {}): Promise<unknown> {
+  const found = pluginReadRoutes().find(({ plugin, route }) => route.path === path && matchPluginRead(pluginReadPath(plugin, path)))
+  if (!found) throw notFound(`No plugin that is on serves ${path}`)
+  return readPluginModel(ctx, pluginReadPath(found.plugin, path), query)
+}
 
 /**
  * @deprecated Since 0.1.0: the site's pages are the website plugin's read models (decision 0059); read them as the
- * read API does with `readPluginModel(ctx, '/pages/by-slug', { slug, locale })`.
+ * read API does, under the plugin's prefix: `readPluginModel(ctx, '/<plugin>/pages/by-slug', { slug, locale })`.
  */
 export function getPublicPage(ctx: ServiceContext, slug: string, locale?: string): Promise<unknown> {
-  return readPluginModel(ctx, '/pages/by-slug', { slug, ...(locale ? { locale } : {}) })
+  return readFromThePluginServing(ctx, '/pages/by-slug', { slug, ...(locale ? { locale } : {}) })
 }
 
-/** @deprecated Since 0.1.0: `readPluginModel(ctx, '/pages')` (decision 0059). */
+/** @deprecated Since 0.1.0: `readPluginModel(ctx, '/<plugin>/pages')` (decision 0059). */
 export function listPublicPages(ctx: ServiceContext): Promise<unknown> {
-  return readPluginModel(ctx, '/pages')
+  return readFromThePluginServing(ctx, '/pages')
 }
 
-/** @deprecated Since 0.1.0: `readPluginModel(ctx, '/redirects')` (decision 0059). */
+/** @deprecated Since 0.1.0: `readPluginModel(ctx, '/<plugin>/redirects')` (decision 0059). */
 export function listPublicRedirects(ctx: ServiceContext): Promise<unknown> {
-  return readPluginModel(ctx, '/redirects')
+  return readFromThePluginServing(ctx, '/redirects')
 }
 
 /**

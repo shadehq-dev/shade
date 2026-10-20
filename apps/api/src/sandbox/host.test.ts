@@ -31,7 +31,7 @@ export default {
         // workerd's node:fs is its own virtual file system: the plugin's code, an in-memory /tmp, no server files.
         files: await attempt(async () => (await import('node:fs')).readdirSync('/').sort()),
         passwd: await attempt(async () => (await import('node:fs')).readFileSync('/etc/passwd', 'utf8')),
-        content: await attempt(() => shade.content.pages()),
+        content: await attempt(() => shade.content.read('/shelf/books')),
         email: await attempt(() => shade.email.toAdmins('Hi', 'Hello')),
         allowed: await attempt(async () => (await fetch('https://api.example.test/ok')).status),
         other: await attempt(async () => (await fetch('https://evil.example/steal')).status),

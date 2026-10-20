@@ -4,12 +4,14 @@ import { pluginReader } from '../../../platform/actor'
 import { asPlugin, type ServiceContext } from '../../../platform/context'
 import { assertCan } from '../../../platform/permissions'
 import { isPluginOn } from '../../../platform/plugins/switch'
+import { PUBLISHED_ONLY } from './preview'
 
 /*
- * The read API's slot for plugins (decision 0059): a plugin adds read models under `/api/v1/content`, served like
- * core's own (a read or build token, the same body limit, CORS and caching), and parts of the site data
- * (`GET /api/v1/content/site`). The website plugin serves its pages, layout, theme and redirects this way, at the
- * addresses SHADE's site and the framework packages read.
+ * The read API's slot for plugins (decision 0059): a plugin adds read models under its own prefix,
+ * `/api/v1/content/<plugin>`, served like core's own (a read or build token, the same body limit, CORS and caching),
+ * and parts of the site data (`GET /api/v1/content/site`). The prefix follows from the plugin's name, for every plugin
+ * alike, so core knows no plugin's paths and two plugins never meet (the website plugin's pages are at
+ * `/api/v1/content/<its name>/pages`).
  *
  * A read model acts as the plugin's reader (`pluginReader`): the plugin's own actor, reading only, so it reads what the
  * manifest's `uses` lists and nothing else (no other plugin's collections, no writes), whoever's token called it. It
@@ -22,12 +24,11 @@ export interface PluginReadRequest {
   query: Record<string, string | string[]>
 }
 
-/** One read model: `GET /api/v1/content<path>`. */
+/** One read model: `GET /api/v1/content/<plugin><path>`. */
 export interface PluginReadRoute {
   /**
-   * The path under `/api/v1/content`: `/pages`, `/pages/by-slug`, `/theme.css`, with `:name` segments. Its first
-   * segment is the plugin's own: neither one of core's read routes (`site`, `blocks`, `media`, `data`, `collections`,
-   * `plugin-sites`) nor another plugin's.
+   * The path under the plugin's prefix, `/api/v1/content/<plugin>`: `/pages`, `/pages/by-slug`, `/theme.css`, with
+   * `:name` segments. Core adds the prefix: a plugin never serves outside it.
    */
   path: string
   /** What it gives, for the OpenAPI document. */
@@ -55,7 +56,7 @@ export interface PluginRead {
   }
 }
 
-/** Core's own read routes, by their first segment: no plugin may take one. */
+/** Core's own read routes, by their first segment: a plugin with this name may add no read models. */
 export const CORE_READ_SEGMENTS: ReadonlySet<string> = new Set(['site', 'blocks', 'media', 'data', 'collections', 'plugin-sites', 'openapi.json'])
 
 /** The keys of the site data that are core's own. */
@@ -67,12 +68,12 @@ export const READ_CONTENT_TYPES: readonly string[] = ['text/css', 'text/plain', 
 const routes = new Map<string, { plugin: string, route: PluginReadRoute }>()
 const sites = new Map<string, NonNullable<PluginRead['site']>>()
 
-/** The first segment of a read path: `/pages/by-slug` → `pages`. */
-export const readSegment = (path: string): string => path.split('/').filter(Boolean)[0] ?? ''
+/** Where a plugin's read model is served, under `/api/v1/content`: its prefix and the route's path, `/<plugin>/pages`. */
+export const pluginReadPath = (plugin: string, path: string): string => `/${plugin}${path}`
 
-/** Adds a plugin's read models and site parts (the `read` slot). */
+/** Adds a plugin's read models (under its prefix) and site parts (the `read` slot). */
 export function registerPluginRead(plugin: string, read: PluginRead): void {
-  for (const route of read.routes ?? []) routes.set(route.path, { plugin, route })
+  for (const route of read.routes ?? []) routes.set(pluginReadPath(plugin, route.path), { plugin, route })
   if (read.site) sites.set(plugin, read.site)
 }
 
@@ -82,23 +83,20 @@ export function clearPluginReads(): void {
   sites.clear()
 }
 
-/** The plugin that claimed a first segment, if any. */
-export function readSegmentOwner(segment: string): string | undefined {
-  for (const { plugin, route } of routes.values()) if (readSegment(route.path) === segment) return plugin
-  return undefined
-}
-
 /** Every registered read model with its plugin, for the OpenAPI document (whether on or off). */
 export function pluginReadRoutes(): { plugin: string, route: PluginReadRoute }[] {
   return [...routes.values()]
 }
 
-/** The read model for a GET of `path` (under `/api/v1/content`), with its `:name` values; null when none matches or its plugin is off. */
+/**
+ * The read model for a GET of `path` (under `/api/v1/content`), with its `:name` values: the first segment names the
+ * plugin, the rest is matched against that plugin's routes only. Null when none matches or its plugin is off.
+ */
 export function matchPluginRead(path: string): { plugin: string, route: PluginReadRoute, params: Record<string, string> } | null {
-  const wanted = path.split('/').filter(Boolean)
+  const [prefix, ...wanted] = path.split('/').filter(Boolean)
   for (const entry of routes.values()) {
     const parts = entry.route.path.split('/').filter(Boolean)
-    if (parts.length !== wanted.length || !isPluginOn(entry.plugin)) continue
+    if (entry.plugin !== prefix || parts.length !== wanted.length || !isPluginOn(entry.plugin)) continue
     const params: Record<string, string> = {}
     const matches = parts.every((part, index) => {
       const segment = wanted[index]!
@@ -135,12 +133,12 @@ export function readContext(ctx: ServiceContext, plugin: string): ServiceContext
  * on. A `Response` it gives is read after the transaction ends: give its body as a string or bytes, never a stream
  * that still reads the database.
  */
-export async function runAsReader<T>(ctx: ServiceContext, plugin: string, read: (reader: ServiceContext) => Promise<T>): Promise<T> {
+export async function runAsReader<T>(ctx: ServiceContext, plugin: string, read: (reader: ServiceContext) => Promise<T>, options: { publishedOnly?: boolean } = {}): Promise<T> {
   const reader = readContext(ctx, plugin)
   return reader.db.transaction(async (tx) => {
     await tx.execute(sql`set transaction read only`)
     await tx.execute(sql`select 1`)
-    return read(Object.create(reader, { db: { value: tx, enumerable: true } }) as ServiceContext)
+    return read(Object.create(reader, { db: { value: tx, enumerable: true }, ...(options.publishedOnly ? { [PUBLISHED_ONLY]: { value: true } } : {}) }) as ServiceContext)
   })
 }
 

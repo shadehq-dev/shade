@@ -9,8 +9,8 @@ import { createRuntime } from '../bootstrap/runtime'
 import { loadConfig } from '../config'
 
 /*
- * A plugin's read models on the real app (decision 0059): `GET /api/v1/content<path>` with a read token, 404 for a path
- * nothing serves; JSON, or the plugin's own answer of an allowed type, never cached and never sniffed. A plugin's
+ * A plugin's read models on the real app (decision 0059): `GET /api/v1/content/<plugin><path>` with a read token, under
+ * the plugin's own prefix only, 404 for a path nothing serves; JSON, or the plugin's own answer of an allowed type, never cached and never sniffed. A plugin's
  * "not found" stays one; a redirect or another status from a read model is an error, never sent on.
  */
 const shelf = definePlugin({
@@ -19,14 +19,15 @@ const shelf = definePlugin({
   shade: '*',
   description: 'Test only: read models',
   uses: ['site.read'],
+  // Served under the plugin's prefix: /api/v1/content/shelf/books, …
   read: {
     routes: [
-      { path: '/shelf', summary: 'JSON', handler: async () => ({ books: 3 }) },
+      { path: '/books', summary: 'JSON', handler: async () => ({ books: 3 }) },
       { path: '/shelf.css', summary: 'A stylesheet', handler: async () => new Response('.shelf{color:red}', { headers: { 'content-type': 'text/css; charset=utf-8', 'set-cookie': 'a=b' } }) },
-      { path: '/shelf/missing', summary: 'Not found', handler: async () => new Response('No such shelf', { status: 404, headers: { 'content-type': 'text/plain' } }) },
-      { path: '/shelf/moved', summary: 'A redirect', handler: async () => new Response('', { status: 302, headers: { 'content-type': 'text/plain', 'location': 'https://elsewhere.example.test/' } }) },
-      { path: '/shelf/broken', summary: 'An error of its own', handler: async () => new Response('Oops', { status: 503, headers: { 'content-type': 'text/plain' } }) },
-      { path: '/shelf/page', summary: 'HTML', handler: async () => new Response('<b>hi</b>', { headers: { 'content-type': 'text/html' } }) }
+      { path: '/missing', summary: 'Not found', handler: async () => new Response('No such shelf', { status: 404, headers: { 'content-type': 'text/plain' } }) },
+      { path: '/moved', summary: 'A redirect', handler: async () => new Response('', { status: 302, headers: { 'content-type': 'text/plain', 'location': 'https://elsewhere.example.test/' } }) },
+      { path: '/broken', summary: 'An error of its own', handler: async () => new Response('Oops', { status: 503, headers: { 'content-type': 'text/plain' } }) },
+      { path: '/page', summary: 'HTML', handler: async () => new Response('<b>hi</b>', { headers: { 'content-type': 'text/html' } }) }
     ]
   }
 })
@@ -55,10 +56,10 @@ describe.skipIf(!TEST_DATABASE_URL)('a plugin\'s read models on the read API', (
   const get = (path: string, withToken = true) => api.request(`/api/v1/content${path}`, { headers: withToken ? { authorization: `Bearer ${token}` } : {} })
 
   it('answers JSON and its own allowed answers, never cached and never sniffed, with a read token only', async () => {
-    const json = await get('/shelf')
+    const json = await get('/shelf/books')
     expect(json.status).toBe(200)
     expect(await json.json()).toEqual({ books: 3 })
-    const css = await get('/shelf.css')
+    const css = await get('/shelf/shelf.css')
     expect(css.status).toBe(200)
     expect(css.headers.get('content-type')).toBe('text/css; charset=utf-8')
     expect(css.headers.get('cache-control')).toBe('no-store')
@@ -66,13 +67,16 @@ describe.skipIf(!TEST_DATABASE_URL)('a plugin\'s read models on the read API', (
     // Only the headers core sets: none of the plugin's own (a cookie).
     expect(css.headers.get('set-cookie')).toBeNull()
     expect(await css.text()).toBe('.shelf{color:red}')
-    expect((await get('/shelf', false)).status).toBe(401)
+    expect((await get('/shelf/books', false)).status).toBe(401)
   })
 
   it('is 404 for a path nothing serves, and keeps a read model\'s own 404', async () => {
     const unknown = await get('/nothing/here')
     expect(unknown.status).toBe(404)
     expect(await unknown.json()).toMatchObject({ error: { code: 'NOT_FOUND' } })
+    // Only under the plugin's prefix: core knows no plugin's paths without it.
+    expect((await get('/books')).status).toBe(404)
+    expect((await get('/shelf.css')).status).toBe(404)
     const missing = await get('/shelf/missing')
     expect(missing.status).toBe(404)
     expect(await missing.text()).toBe('No such shelf')
@@ -84,5 +88,11 @@ describe.skipIf(!TEST_DATABASE_URL)('a plugin\'s read models on the read API', (
       expect(response.status, path).toBe(500)
       expect(response.headers.get('location'), path).toBeNull()
     }
+  })
+
+  it('describes each read model at its plugin\'s prefix in the OpenAPI document', async () => {
+    const paths = Object.keys((await (await api.request('/api/v1/openapi.json')).json() as { paths: Record<string, unknown> }).paths)
+    expect(paths).toContain('/api/v1/content/shelf/books')
+    expect(paths).not.toContain('/api/v1/content/books')
   })
 })

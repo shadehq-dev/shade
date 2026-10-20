@@ -73,9 +73,9 @@ export function publicBlockTemplates(): Record<string, BlockTree> {
  * API's process (an uploaded plugin's `content.pages`, tests): as the read API would answer it, JSON or a `Response` of
  * the plugin's own. NOT_FOUND when no plugin that is on serves it. Permission: `site.read`, as for the read API.
  */
-export async function readPluginModel(ctx: ServiceContext, path: string, query: Record<string, string | string[]> = {}): Promise<unknown> {
+export async function readPluginModel(ctx: ServiceContext, path: string, query: Record<string, string | string[]> = {}, options: { publishedOnly?: boolean } = {}): Promise<unknown> {
   assertCan(ctx.actor, 'site.read')
   const match = matchPluginRead(path)
   if (!match) throw notFound(`Nothing serves /api/v1/content${path}`)
-  return runAsReader(ctx, match.plugin, reader => match.route.handler(reader, { params: match.params, query }))
+  return runAsReader(ctx, match.plugin, reader => match.route.handler(reader, { params: match.params, query }), options)
 }

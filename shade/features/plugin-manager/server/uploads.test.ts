@@ -33,7 +33,18 @@ import { listBlockTypes } from '../../../blocks/service'
 import { publicBlockTemplates } from '../../publishing/server/public'
 import { getUploadedPluginPage, listUploadedPluginPages, saveUploadedPluginPage } from './plugin-pages'
 
-const builtIn = definePlugin({ name: 'billing', version: '1.0.0', description: 'Sends invoices.' })
+const builtIn = definePlugin({
+  name: 'billing',
+  version: '1.0.0',
+  description: 'Sends invoices.',
+  // Read models (decision 0059), which core serves under the plugin's prefix: /api/v1/content/billing/…
+  read: {
+    routes: [
+      { path: '/invoices', summary: 'Its query back', handler: async (_ctx, request) => ({ query: request.query }) },
+      { path: '/invoices.css', summary: 'A stylesheet', handler: async () => new Response('.x{}', { headers: { 'content-type': 'text/css' } }) }
+    ]
+  }
+})
 
 const file = (changes: Record<string, unknown> = {}) => ({
   format: 1,
@@ -297,7 +308,7 @@ describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
     expect(await sandboxCall(bridge, 'weather', 'storage.list', { prefix: 'last' })).toEqual(['last', 'lastCity'])
     expect(await sandboxCall(bridge, 'weather', 'settings.get')).toEqual({ apiKey: 'k-123', city: 'Utrecht' })
 
-    await expect(sandboxCall(bridge, 'weather', 'content.pages')).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(sandboxCall(bridge, 'weather', 'content.read', { path: '/billing/invoices' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(sandboxCall(bridge, 'weather', 'email.admins', { subject: 'Hi', text: 'Hello' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(sandboxCall(bridge, 'weather', 'users.list')).rejects.toMatchObject({ code: 'NOT_FOUND' })
     await expect(sandboxCall(bridge, 'weather', 'storage.set', { key: '', value: 1 })).rejects.toMatchObject({ code: 'VALIDATION' })
@@ -305,6 +316,21 @@ describe.skipIf(!TEST_DATABASE_URL)('uploaded plugins', () => {
 
     const exported = await exportUploadedPluginData(as(), 'weather')
     expect(exported).toEqual({ plugin: 'weather', version: '1.0.0', data: { last: { temp: 12 }, lastCity: 'Utrecht' } })
+  })
+
+  it('reads a plugin\'s read models by their path under that plugin\'s prefix, with content:read, JSON only', async () => {
+    await updateUploadSettings(as(), { allowUploads: true })
+    await installPluginFile(as(), { file: file({ capabilities: ['network:request', 'content:read'] }), confirmName: 'weather' })
+    await test.db.insert(tables.plugins).values({ name: 'billing', enabled: true })
+    await reload()
+    const bridge = { db: test.db, vault, hooks: noopHooks } as never
+    expect(await sandboxCall(bridge, 'weather', 'content.read', { path: '/billing/invoices', query: { year: '2026' } })).toEqual({ query: { year: '2026' } })
+    // Only under the plugin's prefix: core serves no plugin's path without it.
+    await expect(sandboxCall(bridge, 'weather', 'content.read', { path: '/invoices' })).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    // An answer of its own that is not JSON (a stylesheet) is no content for a plugin.
+    await expect(sandboxCall(bridge, 'weather', 'content.read', { path: '/billing/invoices.css' })).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    await expect(sandboxCall(bridge, 'weather', 'content.read', { path: '/billing/invoices', query: { year: 2026 } })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(sandboxCall(bridge, 'weather', 'content.read', {})).rejects.toMatchObject({ code: 'VALIDATION' })
   })
 
   it('is removed with its storage and settings, after the typed name; never uninstalled like a built-in one', async () => {

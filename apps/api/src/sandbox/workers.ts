@@ -63,8 +63,7 @@ export function connect(env) {
     },
     settings: () => call('settings.get'),
     content: {
-      pages: () => call('content.pages'),
-      page: (slug, locale) => call('content.page', { slug, locale }),
+      read: (path, query = {}) => call('content.read', { path, query }),
       entries: (collection, query = {}) => call('content.entries', { collection, query }),
       entry: (collection, id, locale) => call('content.entry', { collection, id, locale })
     },
