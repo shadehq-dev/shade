@@ -39,6 +39,7 @@ DELETE /api/v1/visitor/visitor-probe/notes/:id               401       404     4
 DELETE /api/visitors/:id                                     401       401     403    403    401  401   401  401 404
 DELETE /api/visitors/:id/groups/:membership                  401       401     403    403    401  401   401  401 404
 GET /*                                                       200       200     200    200    200  200   200  200 200
+GET /.well-known/security.txt                                200       200     200    200    200  200   200  200 200
 GET /_nuxt_icon/:collection                                  200       200     200    200    200  200   200  200 200
 GET /api/ai-changes                                          401       401     200    403    401  401   401  401 200
 GET /api/audit                                               401       401     403    403    401  401   401  401 200

@@ -325,6 +325,6 @@ describe.skipIf(!TEST_DATABASE_URL)('every route against every kind of actor (de
     const publicRuntime = createRuntime(loadConfig({ DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', APP_SECRET: 'x'.repeat(32), SHADE_API_ROLE: 'public' }))
     Object.assign(publicRuntime, { plugins: async () => loaded })
     const served = servedRoutes(createApp(publicRuntime))
-    expect(served.filter(route => !/^[A-Z]+ (\/health|\/api\/v1\/openapi\.json|\/api\/v1\/visitor(\/|$))/.test(route))).toEqual([])
+    expect(served.filter(route => !/^[A-Z]+ (\/health|\/\.well-known\/security\.txt|\/api\/v1\/openapi\.json|\/api\/v1\/visitor(\/|$))/.test(route))).toEqual([])
   })
 })

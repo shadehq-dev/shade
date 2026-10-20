@@ -4,6 +4,7 @@ import { parseTrustedKeys, type TrustedPluginKey } from '@shadestack/core/servic
 import { devPluginFolders, devPluginsRefusal } from '@shadestack/core/plugins'
 import * as z from 'zod'
 import { servedFolderProblem } from './env-file'
+import { securityContacts } from './http/security-txt'
 
 const bool = z.enum(['true', 'false', '1', '0', '']).transform(value => value === 'true' || value === '1')
 
@@ -80,8 +81,18 @@ const Env = z.object({
   /** JSON body limit for ordinary requests. Uploads have their own limit (MAX_UPLOAD_BYTES). */
   BODY_LIMIT_BYTES: z.coerce.number().int().min(1024).default(1024 * 1024),
   /** Mollie's API. Only changed for tests (a local stand-in) or a proxy. */
-  MOLLIE_API_URL: z.url().default('https://api.mollie.com/v2')
+  MOLLIE_API_URL: z.url().default('https://api.mollie.com/v2'),
+  /**
+   * Where whoever finds a hole in this instance reports it, for `/.well-known/security.txt` (decision 0071): mailto:,
+   * https: or tel: addresses (or plain email addresses), comma-separated. Empty: RG Digital's.
+   */
+  SHADE_SECURITY_CONTACT: z.string().max(1000).default('')
 }).superRefine((value, context) => {
+  try {
+    securityContacts(value.SHADE_SECURITY_CONTACT)
+  } catch (error) {
+    context.addIssue({ code: 'custom', path: ['SHADE_SECURITY_CONTACT'], message: (error as Error).message })
+  }
   // S3 needs its bucket, keys and the bucket's public URL (`/uploads` only serves local files): refused at start, not at the first upload.
   if (value.STORAGE_DRIVER !== 's3') return
   for (const name of ['STORAGE_S3_BUCKET', 'STORAGE_S3_ACCESS_KEY_ID', 'STORAGE_S3_SECRET_ACCESS_KEY', 'STORAGE_PUBLIC_BASE_URL'] as const) {
@@ -108,6 +119,8 @@ export interface Config extends Env {
    */
   restartOnRequest: boolean
   storageBaseUrl: string
+  /** `SHADE_SECURITY_CONTACT` as URIs, RG Digital's when it is empty (`/.well-known/security.txt`). */
+  securityContacts: string[]
 }
 
 /**
@@ -179,6 +192,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     trustedPluginKeys: parseTrustedKeys(value.SHADE_TRUSTED_PLUGIN_KEYS),
     devPlugins,
     restartOnRequest: env.NODE_ENV === 'production',
-    storageBaseUrl: value.STORAGE_PUBLIC_BASE_URL || `${value.PUBLIC_URL.replace(/\/+$/, '')}/uploads`
+    storageBaseUrl: value.STORAGE_PUBLIC_BASE_URL || `${value.PUBLIC_URL.replace(/\/+$/, '')}/uploads`,
+    securityContacts: securityContacts(value.SHADE_SECURITY_CONTACT)
   }
 }
