@@ -1,0 +1,15 @@
+{
+  "$comment": "High or critical advisories that pnpm audit --prod finds and that don't reach SHADE, each with why, the projects (the first step of pnpm's paths) the reason holds for, and when it was reviewed. scripts/dependency-audit.mjs reads it (decision 0071, point 4); a finding through another project fails. Remove an entry once the advisory is gone.",
+  "advisories": {
+    "GHSA-86w9-cpqp-85rv": {
+      "reason": "node-forge comes with Nuxt's dev server (nitropack > listhen, for self-signed development certificates). The admin is built to static files (decision 0033): no Nuxt or Nitro code runs in the image or in a browser, and no RSA signature is ever verified with it. No fixed version exists yet.",
+      "importers": ["apps__admin"],
+      "reviewed": "2026-10-20"
+    },
+    "GHSA-vfj7-8cjw-p6xm": {
+      "reason": "braces comes with the admin's build (@nuxt/ui > @nuxt/content > micromatch) and only expands the build's own glob patterns, never input from outside. The admin is static files at run time (decision 0033). No fixed version exists yet.",
+      "importers": ["apps__admin"],
+      "reviewed": "2026-10-20"
+    }
+  }
+}
