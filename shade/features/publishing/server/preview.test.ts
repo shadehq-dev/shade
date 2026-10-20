@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { asPlugin, type ServiceContext } from '../../../platform/context'
 import { noopHooks } from '../../../platform/hooks'
-import { createPreviewToken, createPreviewTokens, PREVIEW_TOKEN_TTL_SECONDS, readPreviewToken, signPreviewToken, verifyPreviewToken } from './preview'
+import { createPreviewToken, createPreviewTokens, PREVIEW_TOKEN_TTL_SECONDS, PUBLISHED_ONLY, readPreviewToken, signPreviewToken, verifyPreviewToken } from './preview'
+import { runAsReader } from './read-api'
 
 const SECRET = 'a-preview-secret-that-is-long-enough'
 const PAGE = '0b5f6f5e-3c1a-4c7a-9a1e-2d4b8f1c0a11'
@@ -43,5 +44,20 @@ describe('preview tokens', () => {
     expect(() => createPreviewToken({ ...base, plugin: 'pages-probe' }, { subject: PAGE, versionId: VERSION })).toThrow(/plugin/)
     // Without anyone signed in there is no preview to show.
     expect(() => createPreviewToken(asPlugin({ ...base, actor: null }, 'pages-probe'), { subject: PAGE, versionId: VERSION })).toThrow()
+  })
+
+  it('opens no draft for a reader of published content only, even with a valid token of the issuer', async () => {
+    const base = { db: {} as never, actor: { id: VERSION, role: 'editor', name: 'Editor' }, via: 'admin', storage: {} as never, deploy: { request: () => {}, flush: async () => {} }, hooks: noopHooks, previews: createPreviewTokens(SECRET) } as ServiceContext
+    const pages = asPlugin(base, 'pages-probe')
+    const { token } = createPreviewToken(pages, { subject: PAGE, versionId: VERSION })
+    const publishedOnly = Object.create(pages, { [PUBLISHED_ONLY]: { value: true } }) as ServiceContext
+    expect(readPreviewToken(pages, token)).not.toBeNull()
+    expect(readPreviewToken(publishedOnly, token)).toBeNull()
+    // The read API marks the reader it hands a read model when asked to (an uploaded plugin's content:read).
+    const tx = { execute: async () => {} }
+    const db = { transaction: async (run: (t: unknown) => Promise<unknown>) => run(tx) }
+    const ctx = { ...base, db, actor: { id: 'ai', role: 'ai', name: 'AI' } } as unknown as ServiceContext
+    const seen = (options?: { publishedOnly?: boolean }) => runAsReader(ctx, 'pages-probe', async reader => readPreviewToken(reader, token), options)
+    expect(await seen({ publishedOnly: true })).toBeNull()
   })
 })

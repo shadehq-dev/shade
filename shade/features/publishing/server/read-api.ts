@@ -4,6 +4,7 @@ import { pluginReader } from '../../../platform/actor'
 import { asPlugin, type ServiceContext } from '../../../platform/context'
 import { assertCan } from '../../../platform/permissions'
 import { isPluginOn } from '../../../platform/plugins/switch'
+import { PUBLISHED_ONLY } from './preview'
 
 /*
  * The read API's slot for plugins (decision 0059): a plugin adds read models under its own prefix,
@@ -132,12 +133,12 @@ export function readContext(ctx: ServiceContext, plugin: string): ServiceContext
  * on. A `Response` it gives is read after the transaction ends: give its body as a string or bytes, never a stream
  * that still reads the database.
  */
-export async function runAsReader<T>(ctx: ServiceContext, plugin: string, read: (reader: ServiceContext) => Promise<T>): Promise<T> {
+export async function runAsReader<T>(ctx: ServiceContext, plugin: string, read: (reader: ServiceContext) => Promise<T>, options: { publishedOnly?: boolean } = {}): Promise<T> {
   const reader = readContext(ctx, plugin)
   return reader.db.transaction(async (tx) => {
     await tx.execute(sql`set transaction read only`)
     await tx.execute(sql`select 1`)
-    return read(Object.create(reader, { db: { value: tx, enumerable: true } }) as ServiceContext)
+    return read(Object.create(reader, { db: { value: tx, enumerable: true }, ...(options.publishedOnly ? { [PUBLISHED_ONLY]: { value: true } } : {}) }) as ServiceContext)
   })
 }
 

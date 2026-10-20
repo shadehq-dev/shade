@@ -468,7 +468,8 @@ export async function sandboxCall(ctx: BridgeContext, plugin: string, method: st
     // plugin's. Core names no plugin's paths: the caller does.
     case 'content.read':
       need('content:read')
-      return jsonOnly(await readPluginModel(reader, textOf(params, 'path', 500), readQueryOf(params.query)))
+      // Published content only: a preview token it passes opens no draft (`content:read` reads what is published).
+      return jsonOnly(await readPluginModel(reader, textOf(params, 'path', 500), readQueryOf(params.query), { publishedOnly: true }))
     case 'content.entries':
       need('content:read')
       return listPublicEntries(reader, textOf(params, 'collection', 100), (params.query ?? {}) as never)
