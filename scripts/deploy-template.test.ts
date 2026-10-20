@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
@@ -89,5 +90,14 @@ describe('the deployment template (decision 0071)', () => {
       expect(service.network_mode ?? 'default', name).not.toBe('host')
       for (const volume of service.volumes ?? []) expect(volume.source ?? '', name).not.toMatch(/docker\.sock/)
     }
+  })
+
+  it('asks for a database password the database address can hold', () => {
+    // The password goes into DATABASE_URL as it is: a '/', '+' or '=' (base64) breaks the address, and the API does not start.
+    const hint = /POSTGRES_PASSWORD:\?Set POSTGRES_PASSWORD \(([^)]*)\)/.exec(readFileSync(`${root}deploy/compose.yml`, 'utf8'))?.[1]
+    expect(hint).toMatch(/^openssl rand -hex \d+$/)
+    expect(services.admin!.environment?.DATABASE_URL).toBe('postgres://shade:password@postgres:5432/shade')
+    const password = 'a1'.repeat(32)
+    expect(new URL(`postgres://shade:${password}@postgres:5432/shade`).password).toBe(password)
   })
 })
