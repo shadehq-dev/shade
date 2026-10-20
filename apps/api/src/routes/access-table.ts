@@ -8,8 +8,9 @@
  * themselves on their public and visitor routes (decision 0055), with what their manifests' `uses` list: those lines
  * are the plugin actor's.
  *
- * Each call sends an empty JSON body and made-up ids, so an allowed call often answers 404 (no such row) or 422 (the
- * body is incomplete): what matters is 401 and 403 where they belong. 401: nobody the route accepts is signed in; 403:
+ * Each call sends input that passes the route's schema (`INPUT` in `access.test.ts`) with made-up ids, wrong passwords
+ * and nobody's addresses, so an allowed call often answers 404 (no such row) or 422 (refused by the service after its
+ * check): what matters is 401 and 403 where they belong. 401: nobody the route accepts is signed in; 403:
  * signed in, not allowed; 404 on a whole column: the route does not exist for that actor (a visitor route on the
  * editors' mount, a plugin route that needs a session).
  */

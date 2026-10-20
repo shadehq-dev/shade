@@ -25,8 +25,9 @@ import { ACCESS, ACTORS, type Actor } from './access-table'
  * public and visitor routes, with the grants their manifests list).
  *
  * Each call carries what the actor's own client would send (the admin's origin for /api, the site's for the visitor
- * routes) and an empty JSON body, from an address of its own (so no rate limit answers instead). Ids in paths are
- * made up: a route that checks first refuses before it looks for the row.
+ * routes) and input that passes the route's schema (`INPUT`; an empty JSON body when the schema takes it), from an
+ * address of its own (so no rate limit answers instead). Ids in paths are made up: a route that checks first refuses
+ * before it looks for the row.
  */
 
 const SITE = 'https://www.example.test'
