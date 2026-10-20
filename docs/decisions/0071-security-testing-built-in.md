@@ -4,6 +4,28 @@
 pipeline and are added only once Dimitri approves them (CLAUDE.md: ask before adding a dependency); none of them goes
 into the image clients run.
 
+**Being built** (20 October 2026), the parts in SHADE's code; Proposed until they are reviewed:
+- Point 1: `apps/api/src/routes/access.test.ts` calls every route the app serves (both roles, core's fixture plugins
+  and one of the test's own) as nobody, a visitor, an editor, an editor with a custom role, a read, build, data and MCP
+  token, and an admin, against `apps/api/src/routes/access-table.ts`; the OpenAPI document's routes are all among
+  them, and the public role serves none of the admin role's. Next to it, `shade/exports/service-access.test.ts` holds
+  every service that `@shadestack/core/services` and the plugin SDK export to `shade/exports/service-access.ts`: it
+  refuses nobody (and an editor whose role grants nothing) before it reads or writes anything, or says why it needs no
+  actor. Each call sends input that passes the route's schema (the controllers parse first), so the permission check
+  is what answers.
+- Point 2: `deploy/compose.yml`, held by `scripts/deploy-template.test.ts` (through `docker compose config`), and
+  `pnpm deploy:smoke`, which starts a built image with exactly those settings and checks both roles, `security.txt`,
+  `create-admin`, signing in and an upload. In CI's `image` job (and locally) until the release pipeline exists.
+- Point 3: `/.well-known/security.txt` on every role (`apps/api/src/http/security-txt.ts`; `SHADE_SECURITY_CONTACT`,
+  RG Digital's `info@rg-digital.dev` by default; it expires a year after the process started); `SECURITY.md` in each
+  repository.
+- Point 4: `pnpm security:audit` (`scripts/dependency-audit.mjs`, reasons in `dependency-audit.json`; the workspace
+  runs it on its lockfile for the site and the plugins) and gitleaks (`pnpm security:scan secrets`) locally and in every
+  repository's CI. OSV-Scanner and Semgrep are not added: they wait for Dimitri's approval.
+- Point 5: Trivy on the image and the Dockerfile (`pnpm security:scan image <image>`, `… config`; CI's `image` job).
+  hadolint waits for approval. gitleaks and Trivy run as their official images pinned by digest, never installed.
+- Points 6 to 8 need the staging instance, the release pipeline (0046) or people: not built yet.
+
 ## Context
 SHADE's security is tested in its code: since 0053 every decision has a threat model whose rows name the tests that
 prove them, architecture tests hold rules such as the layers (0048) and Better Auth's bounds (0069), and the API has
@@ -80,17 +102,17 @@ Once this is accepted:
 - Some findings will be noise; the baselines and the first-look rule in point 6 keep that from blocking work.
 
 ## Threat model
-| A risk | What catches it |
-| --- | --- |
-| A new or changed route that forgets its permission check | The access-control test: every route against every actor, a route without an expected answer fails |
-| A known vulnerability in a dependency or the image's system packages | `pnpm audit` and OSV-Scanner on every change; Trivy on every build and weekly on the released image |
-| A secret committed to a repository | gitleaks on every change |
-| An unsafe code pattern (a query or redirect built from input) | Semgrep on every change; the threat-model tests for the parts they cover |
-| An instance run with weaker settings than intended (a database port open, root, a writable filesystem) | The deployment template and its test; the release smoke test with the template's settings; the hardening checklist |
-| Input that crashes an endpoint or slips past validation | Schemathesis from the OpenAPI document, weekly on staging |
-| Header, cookie, CSP or CORS mistakes behind the real proxy | ZAP on staging; the manual checklist |
-| A hole nobody knew to test for | The yearly external test; `security.txt` and `SECURITY.md` for outside reports |
-| An attack nobody notices | Sessions on staging check that SHADE's alerts reach an admin (0054) |
+| A risk | What catches it | Proven by |
+| --- | --- | --- |
+| A new or changed route that forgets its permission check | The access-control test: every route against every actor, a route without an expected answer fails | `apps/api/src/routes/access.test.ts` with `access-table.ts`; `shade/exports/service-access.test.ts` (every service refuses before it reads) |
+| A known vulnerability in a dependency or the image's system packages | `pnpm audit` and OSV-Scanner on every change; Trivy on every build and weekly on the released image | `pnpm security:audit` (`scripts/dependency-audit.test.ts`); Trivy in CI's `image` job and `pnpm security:scan image`. Not yet: OSV-Scanner, the weekly scan |
+| A secret committed to a repository | gitleaks on every change | gitleaks in every repository's CI and `pnpm security:scan secrets` |
+| An unsafe code pattern (a query or redirect built from input) | Semgrep on every change; the threat-model tests for the parts they cover | The threat-model tests. Not yet: Semgrep |
+| An instance run with weaker settings than intended (a database port open, root, a writable filesystem) | The deployment template and its test; the release smoke test with the template's settings; the hardening checklist | `scripts/deploy-template.test.ts`; `pnpm deploy:smoke` (CI's `image` job) |
+| Input that crashes an endpoint or slips past validation | Schemathesis from the OpenAPI document, weekly on staging | Not yet (staging) |
+| Header, cookie, CSP or CORS mistakes behind the real proxy | ZAP on staging; the manual checklist | Not yet (staging); the manual checklist in shade-docs |
+| A hole nobody knew to test for | The yearly external test; `security.txt` and `SECURITY.md` for outside reports | `apps/api/src/http/security-txt.test.ts`; `SECURITY.md` in every repository. The external test is a person's |
+| An attack nobody notices | Sessions on staging check that SHADE's alerts reach an admin (0054) | Not yet (staging) |
 
 ## Revisit when
 - CI is back on GitHub Actions: points 4 and 5 move from local runs to every pull request.
