@@ -41,7 +41,7 @@ const accessProbe = definePlugin({
   name: 'access-probe',
   version: '1.0.0',
   description: 'Test only',
-  permissions: { actions: ['access-probe.read'] },
+  permissions: { actions: ['access-probe.read'] as never },
   server: {
     routes: [
       { method: 'GET', path: '/editors', handler: async (ctx) => {
