@@ -78,7 +78,8 @@ const tablesOf = (plugin: { db?: { tables?: Record<string, PgTable> } }) => new 
  * Every problem of a plugin's `visitorGroups` and the abilities its visitor routes need (decision 0070): a malformed
  * part, an unknown or prototype name, too many names, unknown keys, `includes` of a group it doesn't have or in a
  * cycle, `assigns` of a group that is not below it (itself, its level or above), a scope that is not one of the
- * plugin's own tables, groups per different tables that include each other or give one ability, a scoped group assigning one without that scope, a route ability no group gives, and
+ * plugin's own tables, groups per different tables that include each other or give one ability, a scoped group
+ * assigning one without that scope, a route ability no group gives, and
  * `shares.visitorGroups` of a group it doesn't have.
  */
 function visitorGroupProblems(plugin: Parameters<NonNullable<Parameters<typeof registerPluginSlot>[0]['validate']>>[0]): string[] {
