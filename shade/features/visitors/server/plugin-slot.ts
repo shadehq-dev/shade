@@ -78,7 +78,7 @@ const tablesOf = (plugin: { db?: { tables?: Record<string, PgTable> } }) => new 
  * Every problem of a plugin's `visitorGroups` and the abilities its visitor routes need (decision 0070): a malformed
  * part, an unknown or prototype name, too many names, unknown keys, `includes` of a group it doesn't have or in a
  * cycle, `assigns` of a group that is not below it (itself, its level or above), a scope that is not one of the
- * plugin's own tables, a scoped group assigning one without that scope, a route ability no group gives, and
+ * plugin's own tables, groups per different tables that include each other or give one ability, a scoped group assigning one without that scope, a route ability no group gives, and
  * `shares.visitorGroups` of a group it doesn't have.
  */
 function visitorGroupProblems(plugin: Parameters<NonNullable<Parameters<typeof registerPluginSlot>[0]['validate']>>[0]): string[] {
@@ -122,6 +122,26 @@ function visitorGroupProblems(plugin: Parameters<NonNullable<Parameters<typeof r
       }
     }
     for (const cycle of includeCycles(groups)) problems.push(`visitor groups ${cycle.map(member => `"${member}"`).join(' → ')} include each other in a cycle`)
+    if (problems.length) return problems
+
+    // One ability, one scope table: `inScope` reads a membership's scope as an id of the column it is given, so the
+    // groups that give an ability (their own or through `includes`) must not be given per different tables.
+    for (const name of Object.keys(groups)) {
+      const group = groups[name]!
+      for (const included of group.includes) {
+        const other = groups[included]!.scope
+        if (group.scope && other && other !== group.scope) problems.push(`visitor group "${name}" is given per ${group.scope}, so it cannot include "${included}", which is given per ${other}`)
+      }
+    }
+    const scopesOfAbility = new Map<string, Set<string>>()
+    for (const name of Object.keys(groups)) {
+      const scope = groups[name]!.scope
+      if (!scope) continue
+      for (const ability of visitorGroupAbilities(groups, name)) scopesOfAbility.set(ability, (scopesOfAbility.get(ability) ?? new Set()).add(scope))
+    }
+    for (const [ability, scopes] of scopesOfAbility) {
+      if (scopes.size > 1) problems.push(`visitor ability "${ability}" is given by groups per ${[...scopes].sort().join(' and per ')}: groups that give one ability are given per one table, or inScope would read one table's ids as another's`)
+    }
     if (problems.length) return problems
 
     for (const name of Object.keys(groups)) {

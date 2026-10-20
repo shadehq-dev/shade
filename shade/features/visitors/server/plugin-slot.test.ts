@@ -53,6 +53,17 @@ describe('visitor groups in the manifest (decision 0070)', () => {
     expect(() => validatePlugin(groupsWith({ ...groups, manager: { includes: ['staff'], assigns: ['owner'] } }))).toThrow('visitor group "manager" assigns "owner", which the plugin does not declare')
   })
 
+  it('refuses groups per different tables that include each other or give one ability, so inScope never reads one table\'s ids as another\'s', () => {
+    const teams = pgTable('shop_teams', { id: uuid('id').primaryKey(), name: text('name').notNull() })
+    const withTeams = (groups: unknown) => shop({ db: { tables: { locations, teams }, migrationsFolder: 'migrations' }, visitorGroups: groups as never })
+    expect(() => validatePlugin(withTeams({ staff: { scope: 'locations', abilities: ['bookings.read'] }, lead: { scope: 'teams', includes: ['staff'] } })))
+      .toThrow('visitor group "lead" is given per teams, so it cannot include "staff", which is given per locations')
+    expect(() => validatePlugin(withTeams({ staff: { scope: 'locations', abilities: ['bookings.read'] }, auditor: { scope: 'teams', abilities: ['bookings.read'] } })))
+      .toThrow('visitor ability "bookings.read" is given by groups per locations and per teams')
+    // One table per ability is fine, and so is a group without a scope beside a scoped one: it never counts in inScope.
+    expect(() => validatePlugin(withTeams({ staff: { scope: 'locations', abilities: ['bookings.read'] }, coach: { scope: 'teams', abilities: ['teams.read'] }, owner: { abilities: ['bookings.read'] } }))).not.toThrow()
+  })
+
   it('refuses a scope that is not one of the plugin\'s own tables, and a scoped group assigning one without that scope', () => {
     expect(() => validatePlugin(groupsWith({ staff: { scope: 'teams' } }))).toThrow('visitor group "staff": scope "teams" is not one of the plugin\'s own tables (shop_teams in db.tables)')
     // Another plugin's table, or core's, is never a scope: only `<plugin>_<scope>` in its own db.tables.
