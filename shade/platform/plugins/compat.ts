@@ -1,5 +1,5 @@
 /*
- * The SHADE versions a plugin works with (decision 0044), as npm writes them, without a dependency: `^1.2.0`,
+ * The SHADE versions a plugin works with (decision 0007), as npm writes them, without a dependency: `^1.2.0`,
  * `~1.2.0`, `1.2.3`, comparisons (`>=1.2.0 <2.0.0`), alternatives (`^1.0.0 || ^2.0.0`) and `*`. A pre-release is
  * compared by its version number, and comes before its release, as in npm: 1.2.0-beta.1 is not `^1.2.0` yet, so a
  * plugin that needs 1.2.0 does not take its beta (1.3.0-beta.1 still is `^1.2.0`).
@@ -72,13 +72,13 @@ export function isVersionRange(range: string): boolean {
 const WITHIN_MAJOR = /^[\^~]?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
 
 /**
- * Whether `range` is one a plugin may require another plugin with (decision 0057, `requires`): bounded within one
+ * Whether `range` is one a plugin may require another plugin with (decision 0009, `requires`): bounded within one
  * major version of it, so a patch or minor release of the required plugin needs no new release of the plugin that
  * requires it, and a new major version is never taken without one. An exact version (`1.2.0`), a caret range
  * (`^1.2.0`: from 1.2.0 below 2.0.0; for 0.x, npm's meaning: `^0.2.3` below 0.3.0, `^0.0.3` only 0.0.3) or a tilde
  * range (`~1.2.0`: below 1.3.0). Not `*`, `x`, an open end (`>=1.0.0`, `>1.0.0`) or a range across major versions
  * (`>=1.0.0 <3.0.0`, `1.x || 2.x`), though `isVersionRange` reads some of them. The `shade` range keeps
- * `isVersionRange`'s forms: that is SHADE's own promise, kept per major version by the SDK's contract (0057).
+ * `isVersionRange`'s forms: that is SHADE's own promise, kept per major version by the SDK's contract (0009).
  */
 export function isRangeWithinMajor(range: string): boolean {
   return WITHIN_MAJOR.test(range) && isVersionRange(range)

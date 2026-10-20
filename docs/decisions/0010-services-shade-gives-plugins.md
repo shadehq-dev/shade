@@ -1,0 +1,253 @@
+# 0010 — Services SHADE gives plugins
+
+**Status: Proposed** (20 October 2026). Consolidates the old records 0006, 0012 (its decision, update and the
+implementation notes of the services that stay in core), 0020 (email), 0025 (one form feature), the service parts of
+0026, 0034, 0047 and 0055 (point 7 and payment handlers), and adds the services Dimitri chose on 20 October 2026.
+
+## Context
+Plugins cover many kinds of client systems, and several need the same building blocks: a shop, bookings, event tickets
+and donations all take payments; forms, orders and bookings all send email. Built per plugin, each would be solved
+again, differently, and each copy would be a new place for a security mistake. So core offers them as services (old
+0012), and a plugin calls one small interface.
+
+What changed with this rewrite:
+- Some of old 0012's services left core. Redirects belong to the website plugin
+  ([0013](0013-website-editing-is-an-official-plugin.md)); analytics is the official plugin `analytics`
+  ([0018](0018-privacy-and-the-european-market.md)); site search is Pagefind in a frontend's build
+  ([0017](0017-frontends-and-the-rendering-core.md)). Visitor accounts are in
+  [0011](0011-visitors-routes-and-groups.md), consent in [0018](0018-privacy-and-the-european-market.md).
+- SMTP is the default email driver (Dimitri, 20 October 2026); Brevo stays a second driver.
+- Dimitri chose a set of services that do not exist yet (direction 7): supervised services, cron schedules, key-value
+  storage for every plugin, a job queue with a dead-letter list, outgoing signed webhooks, cache headers, health per
+  plugin, live updates, private file storage and notifications beyond email. This record says which are built and which
+  are to be built.
+- Redis is on every instance ([0002](0002-an-instance-anywhere-docker-runs.md),
+  [0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)); several new services use it for work in flight,
+  never for records.
+- The worker container role ([0002](0002-an-instance-anywhere-docker-runs.md)) is where background work will run. It is
+  to be built; today jobs run on the admin role (and `all`).
+
+## Decision
+### How every service is made
+1. **Services are core, not plugins** (`shade/features/<service>/`). Each has one small documented interface that
+   plugins call, with swappable drivers behind it, like the storage drivers. Changing an interface means updating its
+   users in the same change.
+2. **Dormant until used.** A service does nothing until a plugin that needs it is on, or the client uses it directly.
+   Its settings screen is always there for admins. A plugin can only be switched on once the services it needs are set
+   up, and a service cannot be switched off while a plugin that is on needs it (the services registry,
+   `features/services`).
+3. **Built with its first user**, not ahead of time. The error log is the exception: core needs it itself
+   ([0019](0019-errors-alerts-and-security-testing.md)).
+4. **Settings in one place.** Services keep their settings in the shared `service_settings` table; secrets (an SMTP
+   password, an API key) are sealed with the vault. In tests and development, `ServiceContext` replaces a driver
+   (`mail`, `payments`).
+5. **Each service is a capability.** A plugin declares the services it uses, with their parameters, in its capabilities
+   declaration ([0008](0008-one-capabilities-declaration.md)), and the consent shows them. Which capabilities untrusted
+   plugins may have is said per service below.
+
+### Built
+6. **Payments through a hosted checkout** (`features/payments`). Card data never touches the instance, which keeps it
+   out of PCI DSS scope beyond the simplest questionnaire; the provider is the one outside service a shop cannot avoid,
+   and it is the client's own account.
+   - Mollie first, behind `PaymentProvider`, over `fetch` (no SDK). The API key is sealed; test or live comes from the
+     key.
+   - `createCheckout(ctx, { source, reference, amountCents, description, redirectUrl, locale, idempotencyKey })` returns
+     the hosted checkout's URL. The same idempotency key returns the same payment, also for two requests at the same
+     moment.
+   - The webhook (`POST /api/v1/visitor/payments/webhook`) only names a payment; SHADE fetches it again from the
+     provider before anything changes. A paid amount or currency that differs counts as failed. The address given to the
+     provider is built from `PUBLIC_URL` (`<publicUrl>/api/v1/visitor/payments/webhook`).
+   - A checkout validates the cart and the stock, reserves the stock in a transaction, creates the payment and redirects
+     to the provider (old 0006); how a shop does that is the commerce plugin's (see *Consequences*).
+   - Tests point `MOLLIE_API_URL` (`apps/api/src/config.ts`, Mollie's own API by default) at a local fake Mollie, so a
+     whole purchase is tested end to end.
+   - A plugin's `payments.onStatus` runs for every status it has not handled yet (`handled_status`), as the plugin
+     itself (`asPluginItself`, [0008](0008-one-capabilities-declaration.md)), also for statuses that came in while it
+     was off. Throwing answers 500, so the provider retries.
+   - `refundPayment` refunds at most what is left, records refunds made at the same moment, and never refunds twice.
+   - A Payments screen with the key and the payments taken (`settings.update`). The key stays while a plugin that takes
+     payments is on.
+   - Trusted plugins only.
+7. **Email** (`features/email`).
+   - `sendEmail(ctx, { to, subject, text, replyTo }, source)`: plain text only. It throws CONFLICT when email is not set
+     up. A delivery failure waits in the log and is tried again, then given up; the test email fails at once.
+   - **SMTP is the default driver** (nodemailer, always encrypted: TLS, or STARTTLS required), so a client uses any
+     provider they already have (an EU host, Microsoft 365, Scaleway TEM). **Brevo** (EU, France) over `fetch` is a
+     second driver. Another mail API is another driver, written when a client needs it.
+   - `email_log` records every attempt without its body (it may be personal); an email with a sign-in or reset link is
+     never kept, not even to try again. Its retention is in [0018](0018-privacy-and-the-european-market.md).
+   - An Email screen with a test email, in the admin's language, for admins (`settings.update`).
+   - Email cannot be switched off while visitor accounts or a plugin need it.
+   - Untrusted plugins: only an email to the instance's admins, never to other addresses (the sandbox's notification,
+     [0007](0007-trusted-and-untrusted-plugins.md)).
+8. **Scheduling and availability** (`features/scheduling`).
+   - Calendars belong to a plugin (`ensureCalendar(ctx, source, key, name)`), created closed until they get hours:
+     opening periods per weekday (no overlaps), slot length, places per slot, a buffer around each booking, closed days,
+     minimum notice and how far ahead.
+   - One time zone per site (the site setting `timeZone`, Europe/Amsterdam by default), used by every calendar: one
+     instance is one business. A time zone stored in a calendar is ignored. Times are handled with `Intl` alone, no date
+     library; clock changes are tested.
+   - `availableSlots` gives the free slots between two local dates; `reserveSlot` locks the calendar row, so the last
+     place is never taken twice; `cancelBooking` frees a place. A plugin reaches only its own calendars and bookings, in
+     its transaction.
+   - The calendar holds time only (`calendar_bookings`); who booked and why stays in the plugin. `CalendarEditor` is a
+     component plugin pages show for opening hours.
+   - Trusted plugins only.
+9. **One form feature, in core** (`features/forms`; the contact form plugin was merged into it, old 0025).
+   - Forms are a built-in collection (`forms`): a name, fields (label, type, required, choices, help), a button, a
+     message after sending, the consent it asks for, and where submissions are emailed (left out of the public API).
+   - Visitors post to `POST /api/v1/visitor/forms/:id/submit`, rate-limited per IP. Only published forms and only their
+     fields are accepted, each checked against its type; fields are keyed by position (`f0`, `f1`), because repeater
+     rows get new ids with every version and the site and the service both read the published version. A honeypot and a
+     fill-time check drop bots quietly. Only a keyed hash of the IP is kept.
+   - A contact form is a form with name, email and message fields, placed with the Form block (old 0025). The Form block
+     picks a form; the site resolves the forms a page uses at build, like data blocks (`RenderContext.forms`,
+     `shade/features/rendering/shared/render.ts`).
+   - Submissions keep labels with values (`form_submissions`), so they read right after a form changes, and the page
+     they came from when it is a published page. They are emailed to the form's addresses in each recipient's language
+     (reply-to: the first email field).
+   - An inbox: new submissions marked and counted in the sidebar, read and unread, reply by email; read per form, CSV
+     export (UTF-8 with BOM, values that would be spreadsheet formulas defused), delete on request. Reading submissions
+     needs `collections.forms.read`, deleting them `collections.forms.delete`.
+   - How forms render on a page is the node tree's ([0014](0014-pages-are-a-typed-node-tree.md)).
+10. **Form submissions for plugins.** A plugin with `forms: { onSubmission(ctx, submission) }` (the forms slot) can
+    receive submissions; the consent words it "Can receive the submissions of forms you connect to it".
+    - An admin connects specific forms to such a plugin on the Form submissions screen (`connectFormPlugin`,
+      `disconnectFormPlugin`, audited as `forms.connect` and `forms.disconnect`; table `form_plugin_connections`). That
+      is the consent per form. It needs `plugins.manage`, not `collections.forms.update`: connecting sends visitors'
+      personal data to a plugin, which is for whoever decides which plugins run. Editors see which plugins receive a
+      form, with no controls to change it.
+    - After the submission is stored and committed and the visitor has their answer, each connected plugin's handler
+      runs in the background, side by side, as the plugin's own actor, with `PluginFormSubmission` (the form's id and
+      name, each field's id, label and value, the page, the consent and when). A handler has 10 seconds
+      (`SUBMISSION_HANDLER_TIMEOUT_MS`); past it the delivery fails. The API waits for deliveries under way before it
+      closes (`settleFormDeliveries`).
+    - Each delivery is a row of `form_submission_deliveries`: `sending`, then `delivered` or `failed`; a `sending` row a
+      minute past the timeout counts as failed. A failing handler never loses the submission: the error goes to the
+      error log (source `hook`, scope `forms.onSubmission`), and an admin can send it again (`resendFormSubmission`,
+      audited as `forms.resend`). Only a failed delivery can be sent again, claimed with a conditional update (`failed`
+      → `sending`), so two resends deliver it once. A timed-out handler may still have finished, so a plugin treats a
+      submission it already has (by its id) as done.
+    - A plugin that is off receives nothing (its delivery fails) and can be sent the submission again once it is on.
+      `resendFormSubmission` answers NOT_FOUND for a submission never sent to the plugin (one from before it was
+      connected: connecting is no consent for those) and CONFLICT for one it received or that is being sent. A handler
+      past its time is logged as "The plugin did not answer within 10 seconds".
+    - Uninstalling a plugin forgets its connections and its failed deliveries, in the uninstall's transaction
+      (`forgetFormPlugin`); the uninstall's audit entry counts them (`formConnections`, `failedDeliveries`). Reinstalled
+      and switched on again, the plugin receives nothing until an admin connects it again. What a plugin keeps of a
+      submission is personal data it must register.
+    - The consent words are in English and Dutch, like every capability's.
+    - Plugins never get `collections.forms.*` ([0008](0008-one-capabilities-declaration.md)). Untrusted plugins may not
+      receive submissions.
+11. **Media storage drivers.** Local volume or S3 behind `StorageDriver`
+    ([0005](0005-collections-fields-languages-and-media.md)); private file storage per plugin (point 21) will use the
+    same drivers.
+12. **Retention and privacy as services.** A plugin registers its kinds of personal data (`registerRetention`, the
+    manifest's `retention`, keys prefixed with its name) and its personal data sources; core purges and exports them
+    ([0018](0018-privacy-and-the-european-market.md)).
+13. **Key-value storage for untrusted plugins.** Each sandboxed plugin has its own key-value store
+    (`storage.get/set/delete/list`), in Postgres (`uploaded_plugin_data`).
+14. **Jobs.** A plugin's `jobs` run on an interval (`{ name, intervalMs, run }`), one timer per job, a tick skipped
+    while the previous run goes on, as the plugin's own actor. With several replicas only one runs a job at a time
+    (`pg_try_advisory_xact_lock` on the job's name); jobs of plugins that are off skip their ticks; errors go to the
+    error log and never crash the process. Today they run on the admin role (and `all`). Trusted plugins only.
+15. **Cross-origin public routes.** A public route may say `crossOrigin: true`
+    (`Cross-Origin-Resource-Policy: cross-origin`), so a script such as analytics' can be loaded from other sites.
+
+### Decided direction, to be built
+None of the following exists in code yet. Each comes with its first user, as point 3 says, and each is a capability with
+parameters in [0008](0008-one-capabilities-declaration.md).
+
+16. **Supervised services** (trusted plugins only): long-running work a plugin declares (a connection to a device, a
+    queue consumer). They run on the worker role, each in a worker thread (`node:worker_threads`), restarted with
+    backoff, with a memory limit, a maximum number of restarts and a graceful stop. A singleton service runs once per
+    instance through a Redis lease. Each service's status is kept in a Postgres table and shown in the admin.
+17. **Cron schedules on jobs**: a job may give a cron expression instead of an interval. The single-runner lock moves to
+    a Redis lease, and jobs to the worker role.
+18. **Key-value storage with atomic counters for every plugin**, trusted plugins too: a plugin's keys in Postgres (as
+    the sandbox's are), with atomic increments, exported and erased with the plugin's data.
+19. **A job queue with retries and a dead-letter list**: work in flight in Redis; a job that fails past its retries is
+    written to a dead-letter list in Postgres, shown in the admin, where it can be sent again or dropped.
+20. **Outgoing signed webhooks**: a plugin sends events to other systems; each request is signed so the receiver can
+    check it came from this instance, retried, and logged in a delivery log in Postgres. Only public addresses, as the
+    website plugin's deploy webhook already allows. How it is signed is decided when it is built.
+21. **Private file storage per plugin** on the storage drivers: files only the plugin reads, never served publicly,
+    exported and erased with its data.
+22. **Cache headers on routes**: a plugin's public route declares how long its answer may be cached; core sets the
+    headers, and never for visitor or session routes (always `no-store`).
+23. **Health per plugin with alerts**: a plugin reports its health (and its supervised services report theirs); core
+    shows it on the Plugins page and alerts admins through the alert rules of
+    [0019](0019-errors-alerts-and-security-testing.md).
+24. **Live updates**: server-sent events a plugin sends to signed-in visitors or editors, fanned out between containers
+    through Redis, each stream checked like the route it belongs to.
+25. **Notifications beyond email**: one `notify` interface with channels as drivers; SMTP email is the default channel,
+    others (chat, SMS, push) are drivers written when a client needs them.
+
+## Rejected alternatives
+- **Services as plugins**, or **a plugin depending on another plugin for payments**: one payment integration should
+  serve every plugin that charges money, and a plugin must be able to count on it.
+- **Each plugin its own Mollie client and webhook**: commerce had one; it was removed for the service.
+- **A payment SDK**: Mollie over `fetch` is enough and adds no dependency.
+- **Card data on the server**: it would pull the instance into PCI DSS scope.
+- **Rich HTML email**: plain text only; no templates to sanitise.
+- **A date library** for scheduling: `Intl` handles the time zones.
+- **A time zone per calendar**: one instance is one business; nothing could set it anyway.
+- **Two form features** (a contact form plugin beside the form builder): they did almost the same thing.
+- **Editors connecting forms to plugins**: connecting sends personal data, which is an admin's decision; relaxing it
+  later means a new forms action admins can put in a custom role, still outside plugins' grants.
+- **Redis as the store of dead letters or delivery logs**: they must survive and be exported
+  ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)).
+- **Supervised services for untrusted plugins**: long-running code needs the trust of the process.
+- **Building services ahead of their first user**.
+
+## Threat model
+| Threat | Defence | Proven by |
+| --- | --- | --- |
+| A forged webhook marking an order paid | The webhook only names a payment; SHADE fetches it from the provider | `providers/mollie.test.ts`: "reads the payment id from a webhook, and nothing else"; `payments.test.ts`: "follows the provider on webhooks and tells the plugin each change once, as the plugin itself" |
+| A payment of a lower amount counting as paid | A differing amount or currency counts as failed | `payments.test.ts`: "counts a payment of the wrong amount as failed" |
+| A double charge on a retried checkout | One payment per idempotency key, also at the same moment | `payments.test.ts`: "starts a checkout once per idempotency key, with the webhook address", "gives two checkouts with the same key at the same moment one payment"; `providers/mollie.test.ts`: "creates a payment with an idempotency key and returns its checkout" |
+| Refunding more than was paid, or twice | At most what is left; concurrent refunds recorded | `payments.test.ts`: "refunds at most what was paid", "records refunds made at the same moment, and refuses what is no longer left", "keeps a refund Mollie made even when recording it failed, and never refunds it twice" |
+| A payment handler running as nobody, or as the admin who switched the plugin on | `asPluginItself` | `payments.test.ts`: "passes on a status that came in while the plugin was off as the plugin itself, not as the admin who switched it on" |
+| A lost status when a plugin's handler fails | It runs again on the next webhook | `payments.test.ts`: "retries a failed plugin handler on the next webhook" |
+| Payments or email switched off under a plugin that needs them | The services registry refuses | `payments.test.ts`: "keeps the key while a plugin that takes payments is on …"; `email.test.ts`: "refuses to switch email off while visitor accounts or a plugin need it …"; `registry.test.ts`: "says what still needs a service: …" |
+| A sign-in or reset link kept in the email log | Such emails are never kept | `email.test.ts`: "never keeps an email with a sign-in or reset link, not even to try again" |
+| An email lost while the provider is down | Kept and tried again, then given up | `email.test.ts`: "does not lose an email when the provider is down: it tries again later, then gives up" |
+| The last slot taken twice | `reserveSlot` locks the calendar row | `scheduling.test.ts`: "never overbooks the last place, however many ask at once" |
+| A plugin reaching another plugin's calendar | Calendars are per plugin | `scheduling.test.ts`: "keeps a plugin to its own calendar and bookings, and writes in its transaction" |
+| Bots or forged fields in a form | Published forms only, each field checked; honeypot and fill time | `forms.test.ts`: "refuses missing and wrong values, and unpublished forms; drops bots quietly" |
+| A CSV export running formulas in a spreadsheet | Formula-like values defused | `forms.test.ts`: "lists, exports and deletes submissions for editors only" |
+| A plugin reading submissions it was never given | Only connected forms; connecting is an admin's, never a plugin's | `deliveries.test.ts`: "sends a plugin nothing of a form that is not connected to it", "connects only a plugin that can receive submissions, only by an admin, never a plugin itself" |
+| An editor sending submissions to a plugin | `plugins.manage` for connecting and resending | `deliveries.test.ts`: "leaves connecting, disconnecting and sending again to admins, not to editors who may change forms"; e2e `forms.spec.ts`: "shows an editor which plugins receive a form, …" |
+| A plugin losing a submission, or receiving one twice | Stored first; a failed delivery resent once, claimed by a conditional update | `deliveries.test.ts`: "keeps the submission when the handler fails, …", "sends again only what failed: …", "delivers once when two people send a failed submission again at the same time", "delivers once when two resends of a failed submission race, …" |
+| A slow plugin holding up the visitor's answer | Delivery in the background, 10 seconds per handler | `deliveries.test.ts`: "answers the visitor before any plugin, and records a handler that never answers as failed after its timeout" |
+| A reinstalled plugin still receiving old forms | Uninstall forgets connections and failed deliveries | `deliveries.test.ts`: "forgets a plugin's connections when it is uninstalled: …" |
+| A submission handler with more than the plugin's grants | It runs as the plugin's own actor | `deliveries.test.ts`: "sends each submission of a connected form once, as the plugin itself, with its fields" |
+| A sandboxed plugin reaching another's storage or hosts it was not given | Its own store, its own hosts over https | `apps/api/src/sandbox/host.test.ts`: "runs the plugin, with its own storage and the editor who called", "keeps the plugin inside: no environment, no capabilities it was not given, only its own hosts over https" |
+| A job running twice at once on two replicas | The single-runner lock (`pg_try_advisory_xact_lock` in `startPluginJobs`); later a Redis lease | `shade/platform/plugins/loader.test.ts`: "skips a run when another process holds the job lock, and reports errors"; the lease: to be built |
+| A supervised service escaping its memory limit, or restarting forever | Worker thread limits, maximum restarts, backoff | to be built |
+| A singleton service running twice | A Redis lease | to be built |
+| A webhook sent to an internal address | Only public addresses | to be built |
+| A forged webhook to a client's system | Each request signed | to be built |
+| An event stream leaking another visitor's events | Each stream checked like its route, per visitor | to be built |
+| A dead letter lost when Redis restarts | Dead letters in Postgres | to be built |
+
+## Consequences
+- Plugins stay small and consistent: one payment integration, one email service, one form inbox.
+- Services' interfaces are contracts several plugins rely on; they are in the SDK's contract
+  ([0009](0009-the-sdk-contract-and-where-plugins-appear.md)).
+- `nodemailer` is a dependency of every instance; Brevo needs none. Today the client picks either driver on the Email
+  screen; making SMTP the preselected default there is to be built.
+- The plugin-specific notes of old 0006 and 0012 are documented in shade-docs
+  (`content/3.developers/5.features/6.plugins/3.shop.md` and `2.appointments.md`), not in the plugins' repositories,
+  which hold a README only. Kept here so they are not lost: commerce's checkout locks stock in SKU order and its
+  CONFLICT names what is short; an oversold order is never refunded silently; a pending order is released when its
+  payment fails, is canceled or expires, and a job expires unpaid orders; stock never goes below what is reserved; it
+  offers the `commerce.products` data source, four shop blocks, and a cart kept in localStorage that checks out with an
+  Idempotency-Key. Appointments' booking block has a honeypot, a fill-time check and a rate limit.
+- The new services each need their table or Redis use designed when built, with this record's threat rows turned into
+  tests.
+
+## Revisit when
+- A second provider of any service is needed (Stripe, another mail API, another channel): write it as a driver.
+- The first plugin needs one of the services to be built: build it with that plugin, and update this record.
+- Background work outgrows the worker role's one container.

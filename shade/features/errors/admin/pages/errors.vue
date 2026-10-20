@@ -7,7 +7,7 @@ import type { ErrorGroup, ErrorStatus, SecurityAlert } from '../../shared/errors
 definePageMeta({ can: 'errors.read' })
 
 /**
- * The error log and security alerts (decision 0054): error groups, last seen first, with their source, how often they
+ * The error log and security alerts (decision 0019): error groups, last seen first, with their source, how often they
  * happened over the last 14 days and the latest sample; Resolve, and a resolved group opens again when its error
  * happens again. Below, the security alerts the rules raised. Admins only (`errors.read`); resolving needs
  * `errors.manage`.
@@ -122,7 +122,7 @@ const fields = computed(() => {
     [t('errors.fields.lastSeen'), at(group.lastSeenAt)],
     [t('errors.fields.count'), String(group.count)],
     [t('errors.fields.source'), sourceLabel(group.source)],
-    // A browser's text is its own, or anyone's (decisions 0054, 0056): said so, never taken for SHADE's.
+    // A browser's text is its own, or anyone's (decision 0019): said so, never taken for SHADE's.
     [t('errors.fields.reported'), t(`errors.reported.${group.reported}`)],
     ...(group.plugin ? [[t('errors.fields.plugin'), group.plugin]] : []),
     ...(group.scope ? [[t('errors.fields.scope'), group.scope]] : []),

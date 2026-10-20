@@ -9,7 +9,7 @@ import { loadConfig } from '../config'
 import { baseContext } from '../http/context'
 
 /*
- * A visitor's link to choose a password (decision 0069): the reset email, also the one an admin sends from the
+ * A visitor's link to choose a password (decision 0006): the reset email, also the one an admin sends from the
  * visitors screen, leads to the site's account page with the token in the fragment (`#reset=`), never through Better
  * Auth's `GET /reset-password/:token`, whose redirect puts the token in the site's query string, where proxies' logs
  * and analytics keep it. A leaked reset token takes over the account.

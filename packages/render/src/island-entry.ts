@@ -1,5 +1,5 @@
 /**
- * `@shadestack/render/island`: the client islands' runtime alone, for the browser (decision 0063): an island's state,
+ * `@shadestack/render/island`: the client islands' runtime alone, for the browser (decision 0017): an island's state,
  * view and actions (`createIsland`), its events (`listenIsland`), and the checks every renderer makes before it
  * writes an element. Next's, Nuxt's and SvelteKit's island components import it instead of `@shadestack/render`, so a
  * page's browser bundle carries neither the resolver, the sanitiser nor the tree's schemas (`island-entry.test.ts`

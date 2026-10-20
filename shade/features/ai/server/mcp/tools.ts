@@ -12,7 +12,7 @@ import { defineTool, type McpToolSpec } from './spec'
 /*
  * Core's tools the AI can call. AI actors are `ai`-role users: reads plus drafts only. Write tools save drafts, so AI
  * edits are versioned, attributable (`via: 'mcp'`), reviewable and never live until a human publishes. Plugins add
- * their own through the `mcp` slot: the website plugin's page and block tools (decision 0059).
+ * their own through the `mcp` slot: the website plugin's page and block tools (decision 0013).
  */
 
 /** What the model needs of an image: enough to pick one and to look at it, not storage internals. */
@@ -43,7 +43,7 @@ const fieldInfo = (field: { name: string, kind: string, label: string, options?:
 
 export const listDataSourcesTool = defineTool({
   name: 'list_data_sources',
-  description: 'List the data sources a List or Cards block can show (decision 0013): the name of each source (for `props.source`), its settings (for `props.parameters`) and the fields of its items (for `props.show` and bindings like `{ "bind": "title" }`).',
+  description: 'List the data sources a List or Cards block can show (decision 0005): the name of each source (for `props.source`), its settings (for `props.parameters`) and the fields of its items (for `props.show` and bindings like `{ "bind": "title" }`).',
   action: 'site.read',
   readOnly: true,
   input: z.object({}),

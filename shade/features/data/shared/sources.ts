@@ -4,7 +4,7 @@ import type { FieldDescriptor } from '../../entries/shared'
 import { PublicMedia } from '../../media/shared'
 
 /*
- * Data sources (decision 0013): named providers of published items that data blocks (the List block, plugin
+ * Data sources (decision 0005): named providers of published items that data blocks (the List block, plugin
  * blocks) show. Core registers one per public collection (`collection:<slug>`); plugins add theirs
  * (`<plugin>.<name>`). Editors change a source's parameters, never its query.
  */
@@ -58,7 +58,7 @@ export interface DataResult {
   fields: ItemField[]
 }
 
-/** At most this many items per source request (decision 0013). */
+/** At most this many items per source request (decision 0005). */
 export const MAX_ITEMS = 100
 
 /** One item of a source, resolved like the public API: media inlined, page links as paths. */

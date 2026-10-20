@@ -2,7 +2,7 @@ import * as z from 'zod'
 import { defineBlock } from '../define'
 
 /**
- * Language switcher (decision 0015): links to the current page in each of the site's visible languages, each named
+ * Language switcher (decision 0005): links to the current page in each of the site's visible languages, each named
  * in its own language. The header has one too; this block puts one anywhere on a page. Shows nothing on a site with
  * one language.
  */

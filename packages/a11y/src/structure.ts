@@ -7,7 +7,7 @@ import { attributeText, elementName, idList, inLanguage, MAYBE, NO, perLanguage,
 import type { RuleId } from './rules'
 
 /*
- * The page's structure: what the tree's nesting rules (decision 0060) leave to the checker.
+ * The page's structure: what the tree's nesting rules (decision 0014) leave to the checker.
  * - **Nesting on the rendered page:** the tree's own rules (`placementProblem`, `placeInside`), applied again to the
  *   page with its components expanded and its slots filled. A page is validated against the component interfaces of
  *   the day it was saved; when a component changes later (a card that now holds a link, a button component whose

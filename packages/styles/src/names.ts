@@ -33,7 +33,7 @@ export const VARIABLE_NAME = /^[a-z][a-z0-9-]{0,63}$/
 export const KEY = /^[a-z][a-z0-9-]{0,31}$/
 
 /**
- * The prefixes SHADE keeps for itself (decision 0062). Renderers, widgets and the editor (the consent banner's
+ * The prefixes SHADE keeps for itself (decision 0015). Renderers, widgets and the editor (the consent banner's
  * `shade-consent`, the blocks' `shade-hero`, the old site's `site-header` and `site-footer`, an editor overlay) use
  * classes and custom properties under them, so a style class or variable can never restyle or hide them. Compared
  * without regard to case, as a page in quirks mode matches classes.

@@ -5,7 +5,7 @@ import { registerRetention } from '../../retention/server'
 import { formSubmissions } from './forms.sql'
 
 /*
- * What forms keep about people, and for how long (decisions 0019, 0026): the submissions. Registered by forms itself
+ * What forms keep about people, and for how long (decision 0018): the submissions. Registered by forms itself
  * (cleanup step 5), so privacy and retention never read its table.
  */
 

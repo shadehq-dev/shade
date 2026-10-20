@@ -60,7 +60,7 @@ export const Media = z.object({
   height: z.number().int(),
   /** Empty string = missing. Pages that use the image cannot be published without it. */
   alt: z.string(),
-  /** Alt text in the site's other languages, by language code (decision 0015). Missing: the default `alt` is used. */
+  /** Alt text in the site's other languages, by language code (decision 0005). Missing: the default `alt` is used. */
   translations: z.record(z.string(), z.object({ alt: z.string() })),
   focal: FocalPoint.nullable(),
   url: z.url(),

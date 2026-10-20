@@ -16,13 +16,12 @@ const SAFE_METHODS = new Set(['GET', 'HEAD'])
  * public role by path:
  * - `/api/plugins/<plugin>/*` (admin role): routes with `auth: 'session'` or `'token'`.
  * - `/api/v1/visitor/<plugin>/*` (public role): routes with `auth: 'public'`, `'visitor'` or `{ visitor: '<ability>' }`.
- *   A visitor route never answers on the admin mount, so a visitor's session never reaches the admin (decisions 0016,
- *   0053). One that needs an ability answers 403 unless one of the visitor's groups gives it (decision 0070), read
+ *   A visitor route never answers on the admin mount, so a visitor's session never reaches the admin (decisions 0006, 0011). One that needs an ability answers 403 unless one of the visitor's groups gives it (decision 0011), read
  *   from the memberships on every request, before the handler runs.
  * Authentication happens after matching because the route decides its own auth mode.
- * Routes of plugins that are switched off answer 404, like unknown ones (decision 0011).
+ * Routes of plugins that are switched off answer 404, like unknown ones (decision 0007).
  * Who the handler acts as: on session and token routes the editor or token (their own rights, never more); on public
- * and visitor routes, which no editor calls, the plugin's own actor, with what its `uses` lists (decision 0055).
+ * and visitor routes, which no editor calls, the plugin's own actor, with what its `uses` lists (decision 0008).
  */
 export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/api/plugins' | '/api/v1/visitor') {
   return async (c: Context<AppEnv>): Promise<Response> => {
@@ -56,16 +55,16 @@ export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/
       ctx = await contextFromToken(c, 'read')
     } else if (auth === 'visitor') {
       visitor = await signedInVisitor(c)
-      // The visitor is not an actor and holds no permissions (decision 0053): the plugin acts as itself (0055).
+      // The visitor is not an actor and holds no permissions (decision 0011): the plugin acts as itself (0008).
       ctx = baseContext(c.var.runtime, 'api')
       ctx.actor = pluginActor(match.plugin)
-      // Whom this request's context acts for: `assignVisitorGroup` gives groups only as this visitor (decision 0070).
+      // Whom this request's context acts for: `assignVisitorGroup` gives groups only as this visitor (decision 0011).
       bindRequestVisitor(ctx, visitor.id, match.plugin)
       if (limit?.key === 'visitor') {
         const limited = await applyRateLimit(c, { limit: limit.limit, windowMs: limit.windowMs, key: { visitor: visitor.id }, name: limitName })
         if (limited) return limited
       }
-      // Their groups now, never from the session: a group taken away counts at once (decision 0070).
+      // Their groups now, never from the session: a group taken away counts at once (decision 0011).
       visitor = { ...visitor, groups: await visitorGroupsFor(ctx.db, visitor.id, match.plugin) }
       const ability = routeVisitorAbility(route)
       // A route that needs an ability SHADE cannot read (`{ visitor: 123 }`) is closed, never a plain visitor route;
@@ -73,7 +72,7 @@ export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/
       if (typeof route.auth === 'object' && !visitorAbilityRef(ability)) throw forbidden('Your visitor groups do not allow this')
       if (ability && !visitor.groups.some(group => group.abilities.includes(ability))) throw forbidden('Your visitor groups do not allow this')
     } else {
-      // Nobody signed in: the plugin acts as itself, with what its `uses` lists (decision 0055).
+      // Nobody signed in: the plugin acts as itself, with what its `uses` lists (decision 0008).
       ctx = baseContext(c.var.runtime, 'api')
       ctx.actor = pluginActor(match.plugin)
     }
@@ -109,7 +108,7 @@ export function pluginDispatcher(allowed: readonly PluginAuth[], mountPrefix: '/
 }
 
 /**
- * The visitor a visitor route is called by (decision 0053), or 401: visitor accounts must be on, and the session's
+ * The visitor a visitor route is called by (decision 0011), or 401: visitor accounts must be on, and the session's
  * address confirmed. Before the session is read (403 otherwise):
  * - a request that changes something must come from the site's own origin, as Better Auth checks for its own routes:
  *   the session cookie is sent with any request to the API, so another site could otherwise post with it;

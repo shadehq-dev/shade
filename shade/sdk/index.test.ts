@@ -15,7 +15,7 @@ describe('createShadeClient', () => {
     expect((init.headers as Record<string, string>).authorization).toBe('Bearer shd_abc')
   })
 
-  it('reads the site\'s pages, redirects and preview under the website plugin\'s prefix (decision 0059)', async () => {
+  it('reads the site\'s pages, redirects and preview under the website plugin\'s prefix (decision 0013)', async () => {
     const fetch = mockFetch(200, [])
     const client = createShadeClient({ baseUrl: 'https://admin.test', token: 't', fetch })
     await client.pages()

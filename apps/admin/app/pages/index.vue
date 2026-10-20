@@ -7,8 +7,8 @@ const can = useCan()
 const { user } = useSession()
 
 /**
- * Overview for editors: a greeting, quick actions, and the plugins' cards (PluginWidgets, decision 0056): the website
- * plugin's pages waiting to be published and its site's deploys among them (decision 0059).
+ * Overview for editors: a greeting, quick actions, and the plugins' cards (PluginWidgets, decision 0009): the website
+ * plugin's pages waiting to be published and its site's deploys among them (decision 0013).
  */
 const greeting = computed(() => {
   const hour = new Date().getHours()
@@ -56,7 +56,7 @@ const quickActions = computed(() => [
           />
         </div>
 
-        <!-- The plugins' cards (decision 0056), each on its own: a failing one leaves the rest working. -->
+        <!-- The plugins' cards (decision 0009), each on its own: a failing one leaves the rest working. -->
         <PluginWidgets />
       </div>
     </template>

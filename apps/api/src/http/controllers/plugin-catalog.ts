@@ -26,7 +26,7 @@ function download(c: Ctx, filename: string, data: unknown): Response {
 const stamp = () => new Date().toISOString().slice(0, 10)
 
 /*
- * The Plugins page (routes/api.ts: /api/plugins/catalog; decision 0011). `catalog` is a reserved plugin name, so this
+ * The Plugins page (routes/api.ts: /api/plugins/catalog; decision 0007). `catalog` is a reserved plugin name, so this
  * never meets `/api/plugins/<name>/*`, where the plugins' own routes live (controllers/plugins.ts).
  */
 export const index = async (c: Ctx) => c.json(await listPlugins(c.var.ctx))
@@ -43,7 +43,7 @@ export async function destroyBackup(c: Ctx) {
   return c.body(null, 204)
 }
 
-/** Switching also starts or stops an uploaded plugin's sandbox at once (decision 0034). */
+/** Switching also starts or stops an uploaded plugin's sandbox at once (decision 0007). */
 export async function setEnabled(c: Ctx) {
   const input = await body(c, SetPluginEnabledInput)
   const at = Date.now()

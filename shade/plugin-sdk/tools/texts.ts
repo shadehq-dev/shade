@@ -5,7 +5,7 @@ import type { ShadePlugin } from '../../platform/plugins/define'
 import type {} from '../../exports/plugin-slots'
 
 /*
- * A plugin's texts in both admin languages (decision 0019, known issue 3.3), checked the way SHADE checks its own:
+ * A plugin's texts in both admin languages (decision 0018, known issue 3.3), checked the way SHADE checks its own:
  * - its admin texts: the same keys in every `<language>.json` of its `admin.locales` folder, and every key its admin
  *   code uses present in English;
  * - its definitions' texts (block, collection and field labels, help, choices, variants) are written in English and

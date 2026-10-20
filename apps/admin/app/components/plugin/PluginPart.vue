@@ -2,7 +2,7 @@
 import type { PluginPartItem } from '~/composables/usePluginParts'
 
 /**
- * One plugin's dashboard widget, entry panel or settings section (decision 0056), inside an error boundary of its own:
+ * One plugin's dashboard widget, entry panel or settings section (decision 0009), inside an error boundary of its own:
  * when its component fails to load, or throws while it sets up, renders, runs a hook, a watcher or an event handler,
  * it is replaced by a short notice and the rest of the screen goes on. The error goes to the error log as
  * `plugin:<name>` (POST /api/errors/plugin-parts), once per part and message while the admin is open, and to the

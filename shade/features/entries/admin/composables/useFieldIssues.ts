@@ -5,7 +5,7 @@ import type { ValidationIssue } from '../../../../platform/common'
  * Server VALIDATION issues shown next to the fields they belong to. A form (EntryForm, BlockForm) provides the
  * issues once; every FieldRenderer below it looks up its own dotted path (`seo.title`, `items.2.label`).
  * The form also provides its current values, so a slug field can follow its `from` field, and, when the editor
- * works in another language than the default, which language that is (decision 0015).
+ * works in another language than the default, which language that is (decision 0005).
  */
 
 /** Editing the text of one of the site's other languages. */

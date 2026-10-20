@@ -3,7 +3,7 @@ import { Id, ListQuery, Timestamp } from '../../../platform/common'
 
 /*
  * Versions the AI wrote (decision 23): any collection's, listed on the "AI changes" page and in the review queue
- * (decision 0036), and reverted by restoring the version before.
+ * (decision 0006), and reverted by restoring the version before.
  */
 
 /** A version of an entry written through MCP, for the "AI changes" page and the review queue. */

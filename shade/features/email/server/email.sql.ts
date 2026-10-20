@@ -2,7 +2,7 @@ import { index, integer, jsonb, pgTable, text, timestamp } from 'drizzle-orm/pg-
 import type { EmailMessage } from '../shared/email'
 import { createdAt, id } from '../../../platform/db/columns'
 
-/** Every email sent or attempted (decision 0012), without its body: who, what, by whom, and whether it went out. */
+/** Every email sent or attempted (decision 0010), without its body: who, what, by whom, and whether it went out. */
 export const emailLog = pgTable('email_log', {
   id: id(),
   to: jsonb('to').$type<string[]>().notNull(),

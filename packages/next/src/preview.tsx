@@ -17,7 +17,7 @@ export interface ShadePreviewProps extends Omit<ShadeBlocksProps, 'blocks' | 'me
 }
 
 /**
- * The draft page in SHADE's visual editor (decision 0042): renders `ShadeBlocks` with the editor's marks and connects
+ * The draft page in SHADE's visual editor (decision 0017): renders `ShadeBlocks` with the editor's marks and connects
  * the preview bridge, so the editor's unsaved changes show at once. Use it on the site's preview route, with the page
  * read by `client.preview(token)` (the token is in the route's `?token=`).
  */

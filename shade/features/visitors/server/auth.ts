@@ -23,7 +23,7 @@ export interface VisitorMail {
   /**
    * `verify`: confirm the address (the link leads to the site's account page, which asks for the password); `reset`:
    * choose a new password; `exists`: someone signed up with an address that has an account already, so its owner gets
-   * a link to choose a password instead (decision 0069).
+   * a link to choose a password instead (decision 0006).
    */
   kind: 'verify' | 'reset' | 'exists'
   to: string
@@ -51,11 +51,11 @@ export interface VisitorAuthOptions {
 export const VISITOR_FRESH_SECONDS = 60 * 60
 
 /**
- * Better Auth for visitors (decision 0016): sign-up with a confirmed email address, password sign-in, password
+ * Better Auth for visitors (decision 0006): sign-up with a confirmed email address, password sign-in, password
  * reset by email, and deleting one's own account. A separate instance from the editors': own tables (`visitor_*`),
  * own cookie (`shade_visitor.*`), own signing key, mounted only on the public role at `/api/v1/visitor/auth/*`.
  * - Visitors can sign in only after confirming their email, and confirming needs the link and the account's password
- *   (decision 0069, pre-account hijacking): the email's link leads to the site's account page with the token
+ *   (decision 0006, pre-account hijacking): the email's link leads to the site's account page with the token
  *   (`confirmationLink`), which posts it with the password to SHADE's own route (`confirmVisitorAddress`). Better
  *   Auth's `GET /verify-email` is switched off (`disabledPaths`) and refuses any request that reaches it anyway
  *   (`beforeEmailVerification`), so a mail scanner opening the link, or a stranger who signed up with someone else's
@@ -74,7 +74,7 @@ export const VISITOR_FRESH_SECONDS = 60 * 60
  * - Errors that are not Better Auth's own refusals reach the API's error handler and the error log.
  * - Deleting one's own account needs a session younger than an hour (`freshAge`), or the password; it is audited
  *   like an admin's delete, without the address.
- * - Only Better Auth's core, no plugins (decision 0069; `scripts/architecture/better-auth.test.ts` checks the list and
+ * - Only Better Auth's core, no plugins (decision 0006; `scripts/architecture/better-auth.test.ts` checks the list and
  *   the options above).
  */
 export function createVisitorAuth(options: VisitorAuthOptions) {
@@ -118,7 +118,7 @@ export function createVisitorAuth(options: VisitorAuthOptions) {
       requireEmailVerification: true,
       minPasswordLength: 10,
       maxPasswordLength: 256,
-      // A reset proves the mailbox: every session of the account ends (decision 0069, pre-account hijacking)…
+      // A reset proves the mailbox: every session of the account ends (decision 0006, pre-account hijacking)…
       revokeSessionsOnPasswordReset: true,
       // …and the address is confirmed: the owner of an address someone else signed up with gets in this way.
       onPasswordReset: async ({ user }) => {
@@ -157,9 +157,9 @@ export function createVisitorAuth(options: VisitorAuthOptions) {
     rateLimit: { enabled: false },
     // Better Auth answers its own refusals (a wrong password, an unconfirmed address). Anything else (a password that
     // could not be checked, a database that is down) is thrown on to the API's error handler, which answers 500 or 503
-    // and records it in the error log (decision 0054), instead of Better Auth only logging it to the console.
+    // and records it in the error log (decision 0019), instead of Better Auth only logging it to the console.
     onAPIError: {
-      // Failures on the server's side go on to the API's error handler and the error log (decision 0054): anything
+      // Failures on the server's side go on to the API's error handler and the error log (decision 0019): anything
       // that isn't an APIError, and Better Auth's own 5xx answers (a failed session read, an account it could not
       // create), wrapped. Refusals (4xx) stay Better Auth's answers. Since 1.7.9 Better Auth catches what this hook
       // throws (it only logs it and answers 500 itself), so the failure is kept for `handleVisitorAuth`, which throws
@@ -200,7 +200,7 @@ const failedRequest = new AsyncLocalStorage<{ failure?: unknown }>()
 /**
  * Answers a request to the visitor auth endpoints (`/api/v1/visitor/auth/*`) with Better Auth, except a failure on the
  * server's side (anything but Better Auth's own refusals), which is thrown to the API's error handler instead: it
- * answers 500 or 503 and records it in the error log (decision 0054), not Better Auth's bare 500.
+ * answers 500 or 503 and records it in the error log (decision 0019), not Better Auth's bare 500.
  */
 export async function handleVisitorAuth(auth: VisitorAuth, request: Request): Promise<Response> {
   const state: { failure?: unknown } = {}
@@ -250,7 +250,7 @@ function urlOrNull(link: string | null, base?: URL): URL | null {
 }
 
 /**
- * The link in the confirmation email (decision 0069): the site's account page (`accountPage`, from the `callbackURL`
+ * The link in the confirmation email (decision 0006): the site's account page (`accountPage`, from the `callbackURL`
  * in Better Auth's own link) with the token in the fragment, `#confirm=<token>`: a browser never sends a fragment, so
  * the token stays out of the site's and proxies' logs and out of analytics. The page reads it, takes it off the
  * address bar, asks for the account's password and posts both to `POST /api/v1/visitor/account/confirm`
@@ -262,7 +262,7 @@ export function confirmationLink(betterAuthLink: string, token: string, siteOrig
 
 /**
  * The link in a reset email, also the one an admin sends and the one for a sign-up with an address that has an account
- * (decision 0069): the site's account page (`accountPage`, from the `callbackURL` in Better Auth's own link) with the
+ * (decision 0006): the site's account page (`accountPage`, from the `callbackURL` in Better Auth's own link) with the
  * token in the fragment, `#reset=<token>`, like the confirmation link. Never Better Auth's `GET /reset-password/:token`,
  * whose redirect puts the token in the site's query string, where proxies' logs and analytics keep it: a reset token
  * takes over the account. The page reads it, takes it off the address bar, and posts it with the new password to
@@ -281,7 +281,7 @@ function accountPageWith(betterAuthLink: string, key: 'confirm' | 'reset', token
 
 /**
  * Confirms a visitor's address with the token from the confirmation email and the account's password, then signs
- * them in (decision 0069, pre-account hijacking): the token proves the mailbox, the password that it is the account
+ * them in (decision 0006, pre-account hijacking): the token proves the mailbox, the password that it is the account
  * its owner created. Someone who signed up with another person's address has the password but never the token; the
  * owner has the token but not the stranger's password, and chooses a new one instead (a reset confirms the address
  * and ends every session). A confirmed address only signs in.
@@ -318,7 +318,7 @@ export async function confirmVisitorAddress(auth: VisitorAuth, db: Database, raw
 
 export type VisitorAuth = ReturnType<typeof createVisitorAuth>
 
-/** A signed-in visitor as plugins' visitor routes get them (decision 0053). */
+/** A signed-in visitor as plugins' visitor routes get them (decision 0011). */
 export interface SignedInVisitor {
   id: string
   /** Confirmed, lowercase. */
@@ -326,7 +326,7 @@ export interface SignedInVisitor {
 }
 
 /**
- * The visitor a request is signed in as (decision 0053): their account's id and address, only once the address is
+ * The visitor a request is signed in as (decision 0011): their account's id and address, only once the address is
  * confirmed; null without a session or with an unconfirmed address. `headers` are Better Auth's answer headers (a
  * renewed session cookie), to pass on.
  */

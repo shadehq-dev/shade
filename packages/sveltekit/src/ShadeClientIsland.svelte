@@ -1,8 +1,8 @@
 <script lang="ts">
   /**
-   * A client island (decision 0063): its state in a rune, its view rendered by Svelte, its events caught on its
+   * A client island (decision 0017): its state in a rune, its view rendered by Svelte, its events caught on its
    * wrapper and run by `@shadestack/render`'s islands' runtime (`@shadestack/render/island`: the runtime alone, never the
-   * resolver), its plugin routes called with `callVisitorRoute` (decision 0053). SvelteKit keeps a route's components
+   * resolver), its plugin routes called with `callVisitorRoute` (decision 0011). SvelteKit keeps a route's components
    * between its pages: new island data (the next page, a refresh) makes a new island, and the effect below moves its
    * subscription and its listener over to it.
    */

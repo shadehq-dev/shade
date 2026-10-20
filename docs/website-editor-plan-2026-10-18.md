@@ -1,5 +1,8 @@
 # Website editor plan (October 2026)
 
+*Decision numbers in this document were changed on 20 October 2026 to the records that now hold those decisions;
+the table under "Earlier records" in [the decisions index](decisions/index.md) maps each old number to its new record.*
+
 The plan for SHADE's new visual editor, which replaces the block editor completely. Nothing has been built with the
 block editor yet, so nothing needs migrating.
 
@@ -14,8 +17,9 @@ Agreed with Dimitri on 18 October 2026. It runs alongside the platform plan (`pl
 - Track B (B1–B6) builds the editor's foundations as standalone packages while the platform steps run.
 - Track C (C1–C9) builds the editor itself in the website plugin, once platform step 7 has created that plugin.
 
-Steps B1–B6, C1, C5 and C6 record decisions 0060–0068 (B1 0060, B2 0061, B3 0062, B4 0063, B5 0064, B6 0065,
-C1 0066, C5 0067, C6 0068); the other steps (C2–C4, C7–C9) record none. Each decision lists what changes in the
+Steps B1–B6 recorded decisions now part of 0014, 0015, 0016 and 0017 (B1 0014, B2 0014, B3 0015, B4 0017, B5 0015,
+B6 0016); C1, C5 and C6 each record a new one, with the next free number, when decided; the other steps (C2–C4,
+C7–C9) record none. Each decision lists what changes in the
 earlier ones.
 
 ## Context: what the research found
@@ -95,14 +99,14 @@ These come on top of the platform plan's rules:
 
 | Area | Model |
 | --- | --- |
-| Structure | **Element nodes:** an allow-listed HTML tag, allow-listed attributes, and children. **Component instances.** Structural nodes that match code one to one: **If / Else**, **Each** (a loop over data, with an explicit item name and key), **Slot**. Text per language (0015). |
+| Structure | **Element nodes:** an allow-listed HTML tag, allow-listed attributes, and children. **Component instances.** Structural nodes that match code one to one: **If / Else**, **Each** (a loop over data, with an explicit item name and key), **Slot**. Text per language (0005). |
 | Styling | **Starts from classes.** Selectors with states (hover, focus, focus-visible, active) and pseudo-elements, and controls that map 1:1 to CSS properties. **Variables** (colour, size, font, radius, shadow) with modes. **Breakpoints:** a cascade with a chosen base breakpoint (desktop-first or mobile-first). **Container queries** on components, and fluid sizes with `clamp()`. Each value shows where it comes from (this class, another class, another breakpoint). Everything compiles at publish to one static CSS file. |
 | Components | **Typed properties:** text, rich text, number, toggle, choice, link, image, data source, class. Also **slots** (with allowed components), **variants**, and property bindings to inner nodes. Components are **data** in the website plugin's library, so renderers need no code per component. The 17 old blocks come back as starter components. |
 | Logic | **Expressions** are pure: paths (`entry.title`, `visitor.name`, `props.x`, `item.price`, `state.open`), operators, ternaries and approved functions (format a date, number or money; translate; string and list helpers). You pick a value with a data picker that shows the scope as a tree with live values, or write it in an `fx` formula bar with autocomplete and type checking. **State and actions** (set, toggle, navigate, submit a form, call a plugin's route, play an interaction) belong to islands only, and marking a component as an island is what decides hydration. |
-| Data | Collections, through data sources (0013); plugins' data; the signed-in visitor (platform step 1); the page's own entry for item templates (0021). |
+| Data | Collections, through data sources (0005); plugins' data; the signed-in visitor (platform step 1); the page's own entry for item templates (0013). |
 | Interactions | Declarative triggers (load, hover, click, in view, scroll progress), targets and keyframes or timelines, scoped to breakpoints. One small shared runtime, loaded only on pages that use it. Reduced motion drops movement and keeps opacity. |
 | Roles | **Designer:** everything. **Builder:** builds pages from approved components and fills their slots. **Content editor:** text, media and properties only. Locks can be set per node, per property and per component, and are enforced by the API. |
-| Editing | The real frontend, in any of the four frameworks, inside an iframe. Its package renders an edit mode with `data-shade-node` markers. The admin owns the tree (undo and redo; multiplayer later) and sends patches over `postMessage`. Each save is a version. Reviews and AI changes compare versions node by node (0037). |
+| Editing | The real frontend, in any of the four frameworks, inside an iframe. Its package renders an edit mode with `data-shade-node` markers. The admin owns the tree (undo and redo; multiplayer later) and sends patches over `postMessage`. Each save is a version. Reviews and AI changes compare versions node by node (0012). |
 
 ## What the web packages own, not the editor
 
@@ -129,7 +133,7 @@ TypeScript package in SHADE's `packages/` folder with its own tests; final names
 
 ### B1: the tree, its schema and versions
 
-**Decision to record: 0060, "Pages are a typed node tree".**
+**Decision to record: 0014, "Pages are a typed node tree".**
 - **Node types:** element, text, component instance, If/Else, Each, Slot, and island.
 - **Values:** literal or bound.
 - **Validation:** nesting rules (no interactive element inside another, such as a link inside a link); allowed tags
@@ -140,7 +144,7 @@ TypeScript package in SHADE's `packages/` folder with its own tests; final names
 
 ### B2: expressions
 
-**Decision to record: 0061, "Expressions are a typed tree, never code".**
+**Decision to record: 0014, "Expressions are a typed tree, never code".**
 - **The format:** an AST with paths, literals, operators, ternaries and calls to approved functions, plus the
   function registry.
 - **A type checker** against a scope, so a text can't stand where a toggle is expected.
@@ -152,7 +156,7 @@ TypeScript package in SHADE's `packages/` folder with its own tests; final names
 
 ### B3: styles and the CSS compiler
 
-**Decision to record: 0062, "Styles are classes, variables and breakpoints, compiled once".**
+**Decision to record: 0015, "Styles are classes, variables and breakpoints, compiled once".**
 - **The model:**
   - classes and selectors with states;
   - local styles;
@@ -164,11 +168,11 @@ TypeScript package in SHADE's `packages/` folder with its own tests; final names
 - **The compiler:** turns a site's styles into one ordered, minified CSS file, with a stable output for snapshot
   tests.
 - **Where values come from:** the rules for showing the origin of each value in the editor.
-- **The theme:** today's theme tokens (0018) become the default variables.
+- **The theme:** today's theme tokens (0015) become the default variables.
 
 ### B4: the rendering core and the four renderers
 
-**Decision to record: 0063, "One rendering core; the packages own routing, SEO, images and accessible widgets".**
+**Decision to record: 0017, "One rendering core; the packages own routing, SEO, images and accessible widgets".**
 - **The rendering core,** framework-free:
   - it resolves bindings, conditions, loops, slots, variants and the visitor projection on the server;
   - its output is a resolved tree.
@@ -181,7 +185,7 @@ TypeScript package in SHADE's `packages/` folder with its own tests; final names
 
 ### B5: interactions
 
-**Decision to record: 0064, "Interactions are data, run by one small runtime".**
+**Decision to record: 0015, "Interactions are data, run by one small runtime".**
 - **The format:** trigger, target, keyframes or timeline, breakpoint scope.
 - **One runtime** in vanilla TypeScript, loaded per page. It is built on the Web Animations API, so no animation
   library is needed (if one turns out to be worth it, adding it is asked first).
@@ -189,7 +193,7 @@ TypeScript package in SHADE's `packages/` folder with its own tests; final names
 
 ### B6: the accessibility checker
 
-**Decision to record: 0065, "Accessibility is checked on the tree and blocks publishing".**
+**Decision to record: 0016, "Accessibility is checked on the tree and blocks publishing".**
 - **Rules:**
   - heading order;
   - alt text and accessible names;
@@ -209,32 +213,32 @@ components (platform step 4). Within track C, C1 and C2 come first; C3–C8 can 
 
 | Step | What | Decision |
 | --- | --- | --- |
-| C1 | **Canvas and transport.** The frontend's edit mode in an iframe; `postMessage` patches; selection and hover overlays from the node markers; breakpoint and mode previews. | 0066, "Editing over the real frontend" |
+| C1 | **Canvas and transport.** The frontend's edit mode in an iframe; `postMessage` patches; selection and hover overlays from the node markers; breakpoint and mode previews. | Next free number, "Editing over the real frontend" |
 | C2 | **Structure.** The structure panel; drag and drop under the nesting rules; multi-select; copy and paste checked against the schema; keyboard shortcuts; undo and redo. | — |
 | C3 | **Style panel.** Classes and selectors, controls per CSS property, variables, breakpoints and container queries, origin indicators. | — |
 | C4 | **Data and logic panel.** The data picker with live values; the `fx` formula bar; If/Else and Each; island state and actions. | — |
-| C5 | **Components.** Create from a selection; properties, slots and variants; the library; the starter components (the old blocks rebuilt). | 0067, "Components are data; code components live in the frontend's repository" |
-| C6 | **Roles and locks.** Designer, builder and content editor; locks per node, property and component; enforced when saving. | 0068, "What each editor role may change" |
+| C5 | **Components.** Create from a selection; properties, slots and variants; the library; the starter components (the old blocks rebuilt). | Next free number, "Components are data; code components live in the frontend's repository" |
+| C6 | **Roles and locks.** Designer, builder and content editor; locks per node, property and component; enforced when saving. | Next free number, "What each editor role may change" |
 | C7 | **Interactions panel** on B5. | — |
 | C8 | **Versions, reviews and publishing.** Comparison per node; the accessibility checker blocks publishing; AI tools (MCP) on the new tree. | — |
 | C9 | **SHADE's site rebuilt on the new renderer, and the old blocks removed.** The 17 Astro components, `html.ts` and `blocks.css` go; SHADE's e2e and accessibility tests run on the new site. | — |
 
 ## Earlier decisions and what changes
 
-- **0052** ("the blocks field is the block system's") and **0013** (data blocks): the block tree becomes the node tree
+- **0005** ("the blocks field is the block system's") and **0005** (data blocks): the block tree becomes the node tree
   (B1). Data sources stay. The List and Cards blocks become Each nodes inside starter components.
-- **0018** (layered design, theme first): the theme's tokens become the default variables (B3). "Theme first, client
+- **0015** (layered design, theme first): the theme's tokens become the default variables (B3). "Theme first, client
   CSS on top" becomes "variables first, classes on top".
-- **0041** ("blocks as data"): stays true for the node tree.
-- **0042**, section 2, and **0047**, point 3 (packages released with SHADE): stay true. Components are data, so the
+- **0017** ("blocks as data"): stays true for the node tree.
+- **0017**, section 2, and **0017**, point 3 (packages released with SHADE): stay true. Components are data, so the
   renderers in SHADE's packages need no code per component.
-- **0008** (layout in the visual builder): the header and footer are component instances in the layout, edited in
+- **0013** (layout in the visual builder): the header and footer are component instances in the layout, edited in
   the same editor.
-- **0015** (multi-language): text and bindable values per language in the tree; the editor's language switch stays.
-- **0021** (item pages): a template is a page whose bindings read `entry.*`.
-- **0037** and **0038** (reviews, releases): they compare and publish node trees; their workflow is unchanged.
-- **0019** (WCAG 2.1 AA): enforced on publish by B6.
-- **0014** (server islands): islands become an explicit node type (B1). Personal content still renders on the
+- **0005** (multi-language): text and bindable values per language in the tree; the editor's language switch stays.
+- **0013** (item pages): a template is a page whose bindings read `entry.*`.
+- **0012** and **0012** (reviews, releases): they compare and publish node trees; their workflow is unchanged.
+- **0016** (WCAG 2.1 AA): enforced on publish by B6.
+- **0017** (server islands): islands become an explicit node type (B1). Personal content still renders on the
   server.
 
 ## How the work runs

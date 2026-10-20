@@ -1,9 +1,9 @@
 import { findPage as findPageAt, shadeFromEnv as fromEnv, type PublicPage, type ShadeClient } from '@shadestack/client'
 
 /**
- * `@shadestack/next`: SHADE for a Next.js site (decision 0042).
+ * `@shadestack/next`: SHADE for a Next.js site (decision 0017).
  * - `ShadeBlocks`: a page's blocks, as a server component; a site's own components per block type.
- * - `ShadeTree`: a page of the new website editor, resolved by `@shadestack/render`'s `resolvePage` (decision 0063), with
+ * - `ShadeTree`: a page of the new website editor, resolved by `@shadestack/render`'s `resolvePage` (decision 0017), with
  *   its client islands as client components; `shadeMetadata(headData(…))` for `generateMetadata`, `ShadeJsonLd` for
  *   its structured data, `await shadeNoStore(result)` for a page that is the visitor's own.
  * - `@shadestack/next/preview`: `ShadePreview`, the draft in SHADE's visual editor (a client component).

@@ -4,7 +4,7 @@ import type { FieldDescriptor } from '../../../entries/shared'
 import { SHOWABLE_KINDS } from '../../shared/sources'
 
 /**
- * The Data section of a data block in the inspector (decision 0013): which source it shows and that source's
+ * The Data section of a data block in the inspector (decision 0005): which source it shows and that source's
  * settings (sort, limit, filters), generated from the source's parameters. Changing the source resets the
  * settings to its defaults.
  * - A List repeats the blocks inside it; their bindings are set on those blocks.

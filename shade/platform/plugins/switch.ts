@@ -1,5 +1,5 @@
 /*
- * Which plugins are on (decision 0011). Every plugin of the catalog is loaded at start; this switch decides which
+ * Which plugins are on (decision 0007). Every plugin of the catalog is loaded at start; this switch decides which
  * of them are reachable. Off means: its actions are refused (`can`), its routes answer 404, its hooks, jobs and
  * AI tools stop, and its blocks and collections are hidden.
  *
@@ -11,7 +11,7 @@ let known: readonly string[] = []
 let on = new Set<string>()
 /** Whether the switch is set: before, nothing is off (tests, scripts); after, only known plugins that are on are on. */
 let switched = false
-/** The foundation services each plugin of the catalog needs (decision 0012), set by the plugin loader. */
+/** The foundation services each plugin of the catalog needs (decision 0010), set by the plugin loader. */
 let services = new Map<string, readonly string[]>()
 /** Sets the known plugin names and the ones that are on. No names resets it: nothing is off (as tests do between runs). */
 export function setPluginSwitch(names: readonly string[], enabled: Iterable<string>): void {
@@ -20,7 +20,7 @@ export function setPluginSwitch(names: readonly string[], enabled: Iterable<stri
   switched = known.length > 0
 }
 
-/** The plugins each plugin requires (decision 0057), set by the plugin loader. */
+/** The plugins each plugin requires (decision 0009), set by the plugin loader. */
 let requirements = new Map<string, readonly string[]>()
 
 /** Sets which plugins each plugin requires (`requires`); the plugin loader calls it with the catalog. */
@@ -29,7 +29,7 @@ export function setPluginRequirements(needs: Iterable<readonly [string, readonly
 }
 
 /**
- * True for a known plugin that is on, and whose required plugins (decision 0057) are on too. A name the catalog does
+ * True for a known plugin that is on, and whose required plugins (decision 0009) are on too. A name the catalog does
  * not know (a plugin that failed to load, or was removed) is off, so nothing of it stays reachable; so is a plugin
  * that builds on one that is off, whatever its own row says. Before the switch is set, everything is on.
  */
@@ -68,7 +68,7 @@ export function setPluginServices(needs: Iterable<readonly [string, readonly str
 }
 
 /**
- * True when a plugin that is on needs `service` (decision 0012): the service may then not stop working. For the
+ * True when a plugin that is on needs `service` (decision 0010): the service may then not stop working. For the
  * services themselves, which may not import the loader (it loads them).
  */
 export function isServiceNeeded(service: string): boolean {

@@ -3,7 +3,7 @@ import type { Action } from '../../../platform/actions'
 import type { PluginAction } from '../../../platform/plugins/define'
 
 /*
- * Where a plugin appears in the admin (decision 0056): its pages and sidebar entries (decision 0044), a sidebar group of
+ * Where a plugin appears in the admin (decision 0009): its pages and sidebar entries (decision 0007), a sidebar group of
  * its own, cards on the dashboard (`widgets`), panels beside the entry editor (`panels`) and sections of the Settings
  * screen (`settings`). The manifest's `admin` part, declared on `ShadePlugin` by the plugin manager's slot
  * (server/plugin-slot.ts), which checks it with `PluginAdminPart` below. Every screen part is a Vue file compiled like a
@@ -31,7 +31,7 @@ export interface PluginSidebarEntry<N extends string = string> {
   badge?: string
 }
 
-/** The plugin's own sidebar group (decision 0056), placed after core's groups, instead of "Extensions". */
+/** The plugin's own sidebar group (decision 0009), placed after core's groups, instead of "Extensions". */
 export interface PluginSidebarGroup {
   /** Translation key from the plugin's admin texts, or plain text. */
   label: string
@@ -43,7 +43,7 @@ export interface PluginSidebarGroup {
 export const WIDGET_SIZES = ['small', 'medium', 'large'] as const
 export type PluginWidgetSize = (typeof WIDGET_SIZES)[number]
 
-/** A card on the dashboard (decision 0056). Shown to editors who may perform `requires`, while the plugin is on. */
+/** A card on the dashboard (decision 0009). Shown to editors who may perform `requires`, while the plugin is on. */
 export interface PluginWidget<N extends string = string> {
   /** kebab-case, unique among the plugin's widgets. */
   id: string
@@ -57,7 +57,7 @@ export interface PluginWidget<N extends string = string> {
 }
 
 /**
- * A panel beside the entry editor of the named collections (decision 0056): core's collections (not the pages, which
+ * A panel beside the entry editor of the named collections (decision 0009): core's collections (not the pages, which
  * have the visual editor) or the plugin's own. It gets the entry to read (`PluginPanelProps`); whatever it changes goes
  * through the API, with the editor's own rights.
  */
@@ -70,7 +70,7 @@ export interface PluginPanel<N extends string = string> {
 }
 
 /**
- * A section of the Settings screen, as a tab of its own (decision 0056). Plugin configuration: shown to admins only,
+ * A section of the Settings screen, as a tab of its own (decision 0009). Plugin configuration: shown to admins only,
  * whatever the plugin's own actions (Dimitri's rule: only admins do anything plugin-related), so it has no `requires`.
  */
 export interface PluginSettingsSection {
@@ -201,7 +201,7 @@ export interface PluginSettingsView {
   module: string
 }
 
-/** What the admin gets of a plugin's places (decision 0056), next to its pages and sidebar entries. */
+/** What the admin gets of a plugin's places (decision 0009), next to its pages and sidebar entries. */
 export interface PluginAdminPartsView {
   sidebarGroup: { label: string, icon: string } | null
   widgets: PluginWidgetView[]
@@ -226,7 +226,7 @@ export function adminPartsView(part: PluginAdmin | undefined, moduleOf: (file: s
 const PlaceNames = z.array(z.string().min(1).max(100)).max(100)
 
 /**
- * Where a package's code shows in the admin besides its own pages (decision 0056): its dashboard widgets (by id), the
+ * Where a package's code shows in the admin besides its own pages (decision 0009): its dashboard widgets (by id), the
  * collections its entry panels sit beside, its settings sections (by id). `shade-plugin build` writes it into the
  * package, where the signature covers it, and the install consent lists it for information: these parts run with the
  * editor's own rights, as the plugin's pages do, so they reach no new data and nothing is asked again when an update

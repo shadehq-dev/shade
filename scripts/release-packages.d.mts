@@ -31,7 +31,7 @@ export function shadeVersion(repo?: string): string
 /** The title (first line) of each licence's LICENSE.md, by its SPDX id. */
 export const LICENCE_TITLES: { 'BUSL-1.1': string, 'FSL-1.1-ALv2': string }
 export type Licence = keyof typeof LICENCE_TITLES
-/** A package folder's licence (decision 0073): the SDK and packages/* FSL-1.1-ALv2, everything else BUSL-1.1. */
+/** A package folder's licence (decision 0020): the SDK and packages/* FSL-1.1-ALv2, everything else BUSL-1.1. */
 export function licenceFor(folder: string): Licence
 /** The licence a LICENSE.md text is, by its first line, or null. */
 export function licenceOfText(text: string): Licence | null

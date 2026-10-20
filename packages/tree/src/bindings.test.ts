@@ -9,7 +9,7 @@ import { validateTree, type ValidateTreeOptions } from './validate'
 import { VALUE_TYPES } from './values'
 
 /*
- * Bindings checked by the real type checker (`createExpressionChecker`, decision 0061): what each place in the tree
+ * Bindings checked by the real type checker (`createExpressionChecker`, decision 0014): what each place in the tree
  * expects, the types of every name in scope, and issues that point into the expression.
  */
 

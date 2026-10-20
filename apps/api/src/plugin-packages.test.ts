@@ -26,7 +26,7 @@ const pkg = (version: string, abilities?: PluginPackageFile['abilities']): Plugi
 const root = mkdtempSync(join(tmpdir(), 'shade-plugin-packages-'))
 afterAll(() => rmSync(root, { recursive: true, force: true }))
 
-describe('loading installed packages (decisions 0044, 0053)', () => {
+describe('loading installed packages (decisions 0007, 0011)', () => {
   it('refuses a package whose manifest can do more than its signed list of abilities says', async () => {
     const listed = await importPluginPackages(unpackPluginPackages([pkg('1.0.0', { visitorRoutes: ['GET /mine'], publicRoutes: ['GET /count'] })], join(root, 'listed')))
     expect(listed.refused).toEqual([])
@@ -42,7 +42,7 @@ describe('loading installed packages (decisions 0044, 0053)', () => {
     expect(old.refused).toEqual([{ name: 'wish-list', version: '1.0.2', reason: 'abilities', detail: expect.stringContaining('visitorRoutes GET /mine; publicRoutes GET /count') }])
   })
 
-  it('refuses a package whose manifest shows in more places of the admin than its signed list says (decision 0056)', async () => {
+  it('refuses a package whose manifest shows in more places of the admin than its signed list says (decision 0009)', async () => {
     const admin = 'admin: { widgets: [{ id: "to-ship", label: "To ship", file: "admin/ToShip.vue", requires: "site.read" }], panels: [{ id: "facts", label: "Facts", file: "admin/Facts.vue", requires: "site.read", collections: ["posts"] }] }, '
     const withAdmin = (version: string, adminPlaces?: PluginPackageFile['adminPlaces']): PluginPackageFile => {
       const base = pkg(version, { visitorRoutes: ['GET /mine'], publicRoutes: ['GET /count'] })
@@ -60,7 +60,7 @@ describe('loading installed packages (decisions 0044, 0053)', () => {
   })
 })
 
-describe('loading installed packages that build on other plugins (decision 0057)', () => {
+describe('loading installed packages that build on other plugins (decision 0009)', () => {
   it('refuses a package whose manifest requires other plugins than its signed list says', async () => {
     const abilities = { visitorRoutes: ['GET /mine'], publicRoutes: ['GET /count'] }
     const requiring = (version: string, signed?: Record<string, string>): PluginPackageFile => {
@@ -79,7 +79,7 @@ describe('loading installed packages that build on other plugins (decision 0057)
   })
 })
 
-describe('deprecated names the loaded plugins use (decision 0057)', () => {
+describe('deprecated names the loaded plugins use (decision 0009)', () => {
   it('warns about each, naming the plugin: its manifest’s parts, and the SDK’s names its plugin.mjs imports', () => {
     const contract = {
       entries: {

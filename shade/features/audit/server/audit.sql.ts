@@ -6,7 +6,7 @@ export const auditLog = pgTable('audit_log', {
   id: id(),
   actorId: uuid('actor_id').references(() => users.id, { onDelete: 'set null' }),
   actorName: text('actor_name'),
-  /** The plugin that acted as itself (decision 0055), else null. Set only by `recordAudit`, never from a name. */
+  /** The plugin that acted as itself (decision 0008), else null. Set only by `recordAudit`, never from a name. */
   actorPlugin: text('actor_plugin'),
   action: text('action').notNull(),
   targetType: text('target_type').notNull(),

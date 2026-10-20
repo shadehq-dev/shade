@@ -12,7 +12,7 @@ import { MAX_SELF_STARTED_MS, validateInteractions } from './validate'
 
 const styles = siteStyles()
 
-describe('a page\'s interactions (decision 0064)', () => {
+describe('a page\'s interactions (decision 0015)', () => {
   it('are null for a page without any, so it loads no runtime', () => {
     const site: SiteInteractions = { version: 1, trees: { 'page-1': [fadeIn()], 'page-2': [] } }
     expect(pageInteractions(site, ['page-2', 'page-3'], styles)).toBeNull()

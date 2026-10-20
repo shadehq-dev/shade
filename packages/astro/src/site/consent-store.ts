@@ -1,6 +1,6 @@
 /*
  * The visitor's consent choice, kept in their own browser (localStorage), never sent to SHADE. Browser-safe and
- * free of the DOM, so it can be tested on its own; ConsentBanner.astro wires it to the page (decision 0027).
+ * free of the DOM, so it can be tested on its own; ConsentBanner.astro wires it to the page (decision 0018).
  */
 
 export const CONSENT_STORAGE_KEY = 'shade-consent'

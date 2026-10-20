@@ -6,7 +6,7 @@ import type { Media } from '../../../features/media/shared'
 /**
  * A document (PDF) from the media library: choose or upload one in the picker, see which is chosen, remove it.
  * The value is stored like an image's (`{ mediaId }`). A field whose `accept` takes only images opens the picker on
- * images, one that takes only fonts on web fonts (a plugin's theme screen, decision 0059); otherwise on documents. The
+ * images, one that takes only fonts on web fonts (a plugin's theme screen, decision 0013); otherwise on documents. The
  * server checks `accept` on save.
  */
 const props = defineProps<{ field: FieldOf<'file'> }>()

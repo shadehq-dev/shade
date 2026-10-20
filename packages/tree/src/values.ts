@@ -19,7 +19,7 @@ import { LINK_SCHEMES, urlProblem } from './urls'
  *   media library image there is its address, resolved and checked the same way;
  * - `link`: a `LinkLiteral`; `image`: an `ImageLiteral` (a media library image, resolved by the renderer);
  * - `list`: what an Each loops over: a list of items;
- * - `source`: a data source with its parameters (`SourceLiteral`, decision 0013), what a component property of type
+ * - `source`: a data source with its parameters (`SourceLiteral`, decision 0005), what a component property of type
  *   `source` holds. A source counts as a list (`acceptsValue`): an Each over it loops over the items the renderer
  *   fetches from it;
  * - `key`: what tells an Each's items apart (text or a number);
@@ -74,7 +74,7 @@ export const binding = (expression: Expression): Binding => ({ kind: 'binding', 
 export const MAX_TEXT = 10_000
 
 /**
- * Text per language (decision 0015): `{ nl: 'Welkom', en: 'Welcome' }`. One structure, text per language: the tree
+ * Text per language (decision 0005): `{ nl: 'Welkom', en: 'Welcome' }`. One structure, text per language: the tree
  * is shared by every language and only its texts differ. A language without its text falls back to the site's default
  * language, which `validateTree` requires when it is told the site's languages.
  */
@@ -129,14 +129,14 @@ export const LinkLiteral: z.ZodType<LinkLiteral> = z.discriminatedUnion('kind', 
 
 export const ImageLiteral: z.ZodType<ImageLiteral> = z.strictObject({ mediaId: z.uuid() })
 
-/** A data source's name, as core's data sources name them (decision 0013): `collection:posts`, `commerce.products`. */
+/** A data source's name, as core's data sources name them (decision 0005): `collection:posts`, `commerce.products`. */
 export const SourceName = z.string().max(100).regex(/^(collection:[a-z][a-z0-9-]*|[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*)$/)
 
 /** The most parameters one source takes. */
 export const MAX_SOURCE_PARAMETERS = 32
 
 /**
- * A data source with its parameters (decision 0013): `{ source: 'collection:posts', parameters: { order: 'newest',
+ * A data source with its parameters (decision 0005): `{ source: 'collection:posts', parameters: { order: 'newest',
  * limit: 6 } }`. What an Each loops over when it names a source itself, and what a component property of type
  * `source` holds. The parameters are the source's to define and check (core's data sources, when the tree is saved
  * through core); the tree checks their shape only. The renderer (B4) resolves a source on the server as core resolves

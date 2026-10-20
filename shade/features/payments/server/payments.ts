@@ -17,7 +17,7 @@ import './kept-data'
 import { payments as paymentsTable } from './payments.sql'
 
 /*
- * The payments service (decisions 0006, 0012). Plugins call `createCheckout` and send the visitor to the
+ * The payments service (decision 0010). Plugins call `createCheckout` and send the visitor to the
  * provider's hosted checkout; the provider's webhook updates the payment, and the plugin hears every change
  * through its `payments.onStatus`. The client enters the Mollie API key on the Payments screen.
  */
@@ -98,7 +98,7 @@ export async function getPaymentSettings(ctx: ServiceContext): Promise<PaymentSe
  * Saves the payment settings. Permission: `settings.update`. The key: a string replaces the stored one, `null`
  * removes it, absent keeps it; whether it is a test or live key is remembered (never the key itself in the
  * clear). Audit `settings.update`. CONFLICT when the key is removed while a plugin that takes payments is on
- * (decision 0012): switch it off first.
+ * (decision 0010): switch it off first.
  */
 export async function updatePaymentSettings(ctx: ServiceContext, input: z.input<typeof UpdatePaymentSettingsInput>): Promise<PaymentSettingsView> {
   assertCan(ctx.actor, 'settings.update')
@@ -106,7 +106,7 @@ export async function updatePaymentSettings(ctx: ServiceContext, input: z.input<
   await ctx.db.transaction(async (tx) => {
     const previous = (await readServiceSettings(tx, SERVICE)).settings
     if (mollieApiKey === null && (await neededBy(tx, SERVICE)).plugins && (await stored(tx)).configured) {
-      // A fixed message, so the admin can show it in Dutch too (decision 0012: a needed service stays on).
+      // A fixed message, so the admin can show it in Dutch too (decision 0010: a needed service stays on).
       throw conflict('Payments are still needed by a plugin that takes payments: switch it off first')
     }
     const mode = typeof mollieApiKey === 'string' ? (mollieApiKey.startsWith('live_') ? 'live' : 'test') : previous.mode
@@ -183,7 +183,7 @@ export async function createCheckout(ctx: ServiceContext, input: z.input<typeof 
  * - Refunds Mollie reports that are not recorded yet (the update after a refund was lost) are taken over.
  * - The plugin's `onStatus` runs for every status it has not handled yet; when it throws, so does this (the
  *   provider retries the webhook later and the plugin gets another go). Nobody signed in started it: the handler acts
- *   as the plugin itself, with only what its `uses` lists (decision 0055).
+ *   as the plugin itself, with only what its `uses` lists (decision 0008).
  */
 export async function handlePaymentWebhook(ctx: ServiceContext, request: { rawBody: string, headers: Record<string, string | undefined> }): Promise<void> {
   const provider = await providerFor(ctx)
@@ -213,7 +213,7 @@ export async function handlePaymentWebhook(ctx: ServiceContext, request: { rawBo
  * Passes on the payment statuses a plugin has not heard yet (`handled_status` behind `status`): those that came in
  * while it was off (its handler does not run then, and the provider does not repeat the webhook), or whose handler
  * failed. Runs when a plugin is switched on. A failing handler is logged and stays due for the next run. The handler
- * acts as the plugin itself (decision 0055), not as the admin who switched it on: the statuses are no admin's doing.
+ * acts as the plugin itself (decision 0008), not as the admin who switched it on: the statuses are no admin's doing.
  */
 export async function deliverMissedPaymentStatuses(ctx: ServiceContext, source: string): Promise<number> {
   const handler = handlers.get(source)

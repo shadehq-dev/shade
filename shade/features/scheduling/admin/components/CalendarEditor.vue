@@ -2,7 +2,7 @@
 import type { CalendarSettings, OpeningPeriod } from '../../shared/scheduling'
 
 /**
- * When a calendar is open (decision 0012), for the admin pages of plugins that book time: opening periods per
+ * When a calendar is open (decision 0010), for the admin pages of plugins that book time: opening periods per
  * weekday, slot length, places per slot, notice, how far ahead, and closed days. Emits the whole settings
  * object on save; the plugin's page sends it to its own route. Times are in the site's time zone (`timeZone`).
  */

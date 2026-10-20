@@ -23,7 +23,7 @@ async function renderPage(result: Pick<RenderResult, 'nodes'> & Partial<Pick<Ren
   return { html, warnings }
 }
 
-describe('ShadeTree for Vue and Nuxt: the conformance suite (decision 0063)', () => {
+describe('ShadeTree for Vue and Nuxt: the conformance suite (decision 0017)', () => {
   for (const fixture of FIXTURES) {
     it(`${fixture.name}: ${fixture.checks}`, async () => {
       const { html, warnings } = await renderPage(resolvePage(fixture.input))

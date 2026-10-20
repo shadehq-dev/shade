@@ -12,7 +12,7 @@ import BlockPicker from './BlockPicker.vue'
  * remove, nest; the same tree operations and nesting rules as the page editor. In another language only the
  * text changes: the structure is fixed.
  *
- * The value is a node tree (decision 0058); this editor works on its block view and writes a node tree back, until
+ * The value is a node tree (decision 0014); this editor works on its block view and writes a node tree back, until
  * the website editor replaces it (editor plan C9).
  */
 const props = defineProps<{ field: FieldOf<'blocks'>, path?: string }>()

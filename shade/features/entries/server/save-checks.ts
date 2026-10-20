@@ -3,8 +3,8 @@ import { asPlugin, type ServiceContext } from '../../../platform/context'
 import type { DbOrTx } from '../../../platform/db'
 
 /**
- * Rules a collection's owner adds for saving its entries, beyond what fields can say on their own (decision 0048,
- * cleanup step 4; a plugin's own collections through the manifest's `saveChecks` since decision 0059): the website's
+ * Rules a collection's owner adds for saving its entries, beyond what fields can say on their own (decision 0004,
+ * cleanup step 4; a plugin's own collections through the manifest's `saveChecks` since decision 0013): the website's
  * pages keep the site's own paths free and one item template per collection. Every write path runs them (create,
  * save, restore), in its transaction (`tx`) before writing, so the generic routes keep the rules as a collection's
  * own screens do. Issues refuse with VALIDATION; a check may throw another error itself (CONFLICT). A check may also

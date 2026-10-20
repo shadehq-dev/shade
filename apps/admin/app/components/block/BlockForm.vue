@@ -8,7 +8,7 @@ import { bindingFits, fieldShown, isBinding, type FieldDescriptor, type Validati
  * Stateless: receives props, emits a new props object. Reused by the page editor (phase 02)
  * and the visual editor's side panel (phase 05).
  *
- * Inside a data block (`bindable` set, decision 0013) each field can show an item field instead of fixed
+ * Inside a data block (`bindable` set, decision 0005) each field can show an item field instead of fixed
  * content: the prop becomes `{ bind: '<field>' }` and the form shows which field it shows.
  */
 const props = defineProps<{
@@ -46,7 +46,7 @@ const boundTo = (name: string) => {
 const fieldLabel = (name: string) => props.bindable?.find(field => field.name === name)?.label ?? name
 
 function bindMenu(field: FieldDescriptor): DropdownMenuItem[] {
-  // Only item fields that fit this field (decision 0013): an image field offers images, a text field what reads as text.
+  // Only item fields that fit this field (decision 0005): an image field offers images, a text field what reads as text.
   return (props.bindable ?? []).filter(item => !item.kind || bindingFits(field.kind, item.kind)).map(item => ({ label: item.label, onSelect: () => update(field.name, { bind: item.name }) }))
 }
 

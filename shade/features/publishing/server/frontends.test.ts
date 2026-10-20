@@ -11,7 +11,7 @@ import { clearRebuildTargets, registerRebuildTarget, requestRebuild, type Rebuil
 import { createFrontend, deleteFrontend, frontendOrigins, listFrontends, updateFrontend } from './frontends'
 
 /*
- * More than one frontend (decision 0041): listed by admins; their origins for CORS; their webhooks called on rebuild.
+ * More than one frontend (decision 0017): listed by admins; their origins for CORS; their webhooks called on rebuild.
  */
 describe.skipIf(!TEST_DATABASE_URL)('frontends', () => {
   let test: TestDatabase
@@ -78,7 +78,7 @@ describe.skipIf(!TEST_DATABASE_URL)('frontends', () => {
     expect(listed.find(frontend => frontend.name === 'Live')?.lastDeploy).toBeNull()
   })
 
-  it('calls the frontends’ webhooks, then each plugin’s rebuild target that is on, once per burst (decision 0059)', async () => {
+  it('calls the frontends’ webhooks, then each plugin’s rebuild target that is on, once per burst (decision 0013)', async () => {
     await createFrontend(as('admin'), { name: 'App', address: 'https://app.example.org', deployWebhookUrl: 'https://deploy.example.test/app' })
     const called: string[] = []
     const fakeFetch = (async (url: string) => {

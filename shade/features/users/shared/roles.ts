@@ -1,7 +1,7 @@
 import * as z from 'zod'
 import { RoleKey } from './auth'
 
-/* Custom roles (decision 0036): a named set of actions, for editors. */
+/* Custom roles (decision 0006): a named set of actions, for editors. */
 
 /** Actions that stay with admins: they are never part of a custom role. */
 const ADMIN_ONLY = ['users.', 'tokens.', 'audit.', 'errors.', 'plugins.', 'roles.']

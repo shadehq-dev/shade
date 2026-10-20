@@ -4,7 +4,7 @@ import { definePlugin } from '@shadestack/plugin-sdk/server'
 const refused = new Set<string>()
 
 /**
- * A fixture of core's tests (decision 0055): a plugin that receives the submissions of the forms an admin connects to
+ * A fixture of core's tests (decision 0010): a plugin that receives the submissions of the forms an admin connects to
  * it. It keeps nothing: a submission whose first answer is `fail-once` fails the first time, as a plugin whose
  * service is down would, and is taken when it is sent again. The browser tests install it; no instance ever has it.
  */

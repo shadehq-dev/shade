@@ -3,7 +3,7 @@ import { connectPreview } from '@shadestack/client/preview'
 import { defineComponent, h, nextTick, onBeforeUnmount, onMounted, ref, type Component, type PropType, type VNode, type VNodeChild } from 'vue'
 
 /*
- * SHADE's blocks for Vue and Nuxt (decision 0042), as render functions: no compiler needed. The content blocks come
+ * SHADE's blocks for Vue and Nuxt (decision 0017), as render functions: no compiler needed. The content blocks come
  * from `blockHtml` (style them with `@shadestack/client/blocks.css`), the layout blocks are elements around their
  * children, and a site's own `components` render any type it wants to render itself (they get `block` and `context`
  * as props and the child blocks as their default slot).

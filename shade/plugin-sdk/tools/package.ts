@@ -16,14 +16,14 @@ import { compileAdminPages } from './admin'
 import { deprecatedHostNamesIn, deprecatedUses, deprecationWarning, deprecationWarningsOf, SDK_CONTRACT, type SdkContract } from '../contract'
 
 /*
- * Packaging a plugin (decision 0044, roadmap 15.1): one file an instance installs, `<name>-<version>.shade-plugin.json`.
+ * Packaging a plugin (decision 0007, roadmap 15.1): one file an instance installs, `<name>-<version>.shade-plugin.json`.
  * Its `files` mirror the plugin's folder, so installing is unpacking them: `plugin.mjs` (the manifest and server code,
  * bundled into one ES module), the migrations, the admin pages compiled for the admin to load at runtime
- * (`admin-dist/`, tools/admin.ts: its pages, and its dashboard widgets, entry panels and settings sections, decision 0056)
+ * (`admin-dist/`, tools/admin.ts: its pages, and its dashboard widgets, entry panels and settings sections, decision 0009)
  * with the admin texts, and the site and shared parts as sources, which the site build
  * compiles with the site (roadmap 15.3). Next to them, `abilities`: what the plugin can do beyond the admin, for the
- * consent screen (decision 0053), and `adminPlaces`: where it shows in the admin besides its pages, for information
- * there (decision 0056). Signed like the files of decision 0040: Ed25519 over the canonical JSON without its
+ * consent screen (decision 0008), and `adminPlaces`: where it shows in the admin besides its pages, for information
+ * there (decision 0009). Signed like the files of decision 0007: Ed25519 over the canonical JSON without its
  * signature.
  */
 
@@ -64,7 +64,7 @@ export function environmentReaders(dir: string, inputs: readonly string[]): stri
 }
 
 /**
- * The SDK's entry points for tests only (decision 0070): `testing` makes what core alone makes on an instance (a
+ * The SDK's entry points for tests only (decision 0011): `testing` makes what core alone makes on an instance (a
  * visitor route's context, `visitorRouteContext`; a context made for any plugin, `pluginContext`) and seeds core's
  * tables; `test-database` points at SHADE's test server. A plugin's tests (`*.test.ts`) and browser tests (`e2e/`) use
  * them; the code it ships never does. This is a lint, for the imports as written (a name put together at run time
@@ -104,7 +104,7 @@ export function testEntryImports(dir: string, inputs: Record<string, { imports: 
  */
 export interface BuildOptions {
   /**
-   * Told each warning, such as a deprecated name of the SDK the plugin uses (decision 0057): the manifest's parts, the
+   * Told each warning, such as a deprecated name of the SDK the plugin uses (decision 0009): the manifest's parts, the
    * SDK's names its server code imports, the admin host's names its screens use. The build goes on.
    */
   onWarning?: (message: string) => void
@@ -159,7 +159,7 @@ export async function buildPluginPackage(folder: string, options: BuildOptions =
 }
 
 /**
- * The deprecated names a plugin uses (decision 0057), as warnings naming it: its manifest's parts and the SDK's names
+ * The deprecated names a plugin uses (decision 0009), as warnings naming it: its manifest's parts and the SDK's names
  * its bundled server code imports (as the API warns when it loads the package), and the admin host's names its admin
  * folder and screens mention, which the compiled screens no longer show.
  */

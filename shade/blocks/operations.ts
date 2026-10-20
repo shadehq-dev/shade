@@ -6,7 +6,7 @@ import { getBlock } from './registry'
 import { withItemIds } from './tree/utils'
 
 /*
- * The blocks field's tree operations (decision 0058): `@shadestack/tree`'s immutable operations (structure, ids, sizes,
+ * The blocks field's tree operations (decision 0014): `@shadestack/tree`'s immutable operations (structure, ids, sizes,
  * the tree's nesting rules, structural sharing for undo and redo), with the blocks' own rules checked first, in their
  * words: where a block may stand (`nesting.ts`: accepts, allowed parents, the top level, no self-nesting) and how many
  * children a container holds (min, max, per variant). The AI tools and the core services use these; the old editors
@@ -83,7 +83,7 @@ function checkMinimum(found: FoundBlockNode): void {
 
 const clamp = (index: number, length: number) => Math.max(0, Math.min(Math.trunc(index), length))
 
-/** A block node with an id on every item of its repeater props (translations attach to them, decision 0015). */
+/** A block node with an id on every item of its repeater props (translations attach to them, decision 0005). */
 function withNodeItemIds(node: ComponentNode): ComponentNode {
   const block = nodeToBlock(node)
   if (!block) return node

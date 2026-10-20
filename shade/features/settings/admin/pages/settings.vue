@@ -61,7 +61,7 @@ function changes(next: SiteSettings): Partial<SiteSettings> {
 useUnsavedGuard(computed(() => Object.keys(changes(state)).length > 0))
 
 /**
- * The plugins' sections (decision 0056), a tab each after the site's own: plugin configuration, so admins only
+ * The plugins' sections (decision 0009), a tab each after the site's own: plugin configuration, so admins only
  * (`plugins.manage`), whatever else this editor may read here. Without them there are no tabs. The open tab is in the
  * address (`?tab=<plugin>-<section>`).
  */
@@ -258,13 +258,13 @@ async function onSubmit(event: FormSubmitEvent<SiteSettings>) {
         <!-- The navbar's Save is for the form above; the cards below save on their own, and say so. -->
         <USeparator :label="t('settings.settings.savedApart')" />
 
-        <!-- Saved on its own: other sites showing this content (decision 0041). -->
+        <!-- Saved on its own: other sites showing this content (decision 0017). -->
         <FrontendsCard />
 
-        <!-- Saved on its own: how long personal data is kept (decision 0026). -->
+        <!-- Saved on its own: how long personal data is kept (decision 0018). -->
         <RetentionSettings />
 
-        <!-- Saved on its own: which security alerts are on (decision 0054); admins only. -->
+        <!-- Saved on its own: which security alerts are on (decision 0019); admins only. -->
         <ErrorAlertSettings v-if="can('errors.read')" />
       </DefineSite>
 

@@ -6,7 +6,7 @@ declare module '../../../platform/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
   interface ShadePlugin<N extends string = string> {
     /**
-     * Personal data the plugin keeps, and how long (decision 0026). Each kind gets a period in Settings (its default,
+     * Personal data the plugin keeps, and how long (decision 0018). Each kind gets a period in Settings (its default,
      * never below `minDays`); the core retention job calls `purge` with the cut-off, also while the plugin is off.
      * Keys are short (`appointments`); SHADE registers them as `<plugin>.<key>`. Labels are admin translation keys.
      */

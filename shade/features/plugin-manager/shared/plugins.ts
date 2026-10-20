@@ -3,7 +3,7 @@ import type { FieldDescriptor } from '../../entries/shared'
 import { RedirectTarget } from '../../paths/shared'
 import type { UploadedPluginInfo } from './uploads'
 
-/** A plugin of the catalog as the Plugins page sees it (decision 0011). */
+/** A plugin of the catalog as the Plugins page sees it (decision 0007). */
 export interface PluginInfo {
   name: string
   version: string
@@ -20,7 +20,7 @@ export interface PluginInfo {
   /** Plugins that are on and need this one (it cannot be switched off before them). */
   requiredBy: string[]
   /**
-   * Every installed plugin that builds on this one, on or off (decision 0057): uninstalling this one deletes the
+   * Every installed plugin that builds on this one, on or off (decision 0009): uninstalling this one deletes the
    * entries of its collections they use, so the uninstall says so.
    */
   builtOnBy: string[]
@@ -31,7 +31,7 @@ export interface PluginInfo {
     /** Secret setting name → whether it holds a value (the value itself never leaves the server). */
     secrets: Record<string, boolean>
   } | null
-  /** Set for a plugin an admin uploaded (decision 0034): what it may do. Removed with "Remove", not uninstalled. */
+  /** Set for a plugin an admin uploaded (decision 0007): what it may do. Removed with "Remove", not uninstalled. */
   uploaded: UploadedPluginInfo | null
 }
 
@@ -45,7 +45,7 @@ export type SetPluginEnabledInput = z.infer<typeof SetPluginEnabledInput>
 export const UpdatePluginSettingsInput = z.object({ values: z.record(z.string(), z.unknown()) })
 export type UpdatePluginSettingsInput = z.infer<typeof UpdatePluginSettingsInput>
 
-/** What switching a plugin off affects (decision 0011, the impact report). */
+/** What switching a plugin off affects (decision 0007, the impact report). */
 export interface PluginImpact {
   plugin: string
   enabled: boolean

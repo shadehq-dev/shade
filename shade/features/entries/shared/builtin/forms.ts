@@ -1,7 +1,7 @@
 import { defineCollection } from '../define'
 
 /**
- * Built-in: forms editors build themselves (decision 0012, the form builder). The Form block shows one on a page;
+ * Built-in: forms editors build themselves (decision 0010, the form builder). The Form block shows one on a page;
  * what visitors send arrives under Form submissions, and by email when addresses are set.
  */
 export const formsCollection = defineCollection({

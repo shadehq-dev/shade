@@ -2,7 +2,7 @@ import { expect, test } from '../test'
 import { e2eAuthFile } from '../servers'
 
 /*
- * The entry screens, on the entry-probe fixture's collections (decision 0059: the built-in collections are forms
+ * The entry screens, on the entry-probe fixture's collections (decision 0013: the built-in collections are forms
  * only): its menu (a singleton with links), its posts (with dates) and its pages.
  */
 

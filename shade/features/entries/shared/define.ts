@@ -39,7 +39,7 @@ export interface CollectionConfig<
    */
   itemPages?: boolean
   /**
-   * Its entries have an address of their own on the site, which a plugin's address source gives (decision 0059: the
+   * Its entries have an address of their own on the site, which a plugin's address source gives (decision 0013: the
    * website plugin's pages): links may point at them, and the read API resolves those links to paths.
    */
   linkable?: boolean
@@ -50,7 +50,7 @@ export interface CollectionConfig<
    */
   templates?: { collection: F[number]['name'], path: F[number]['name'] }
   /**
-   * Lists and Cards (data blocks, decision 0013) may stand in its blocks fields: a page chooses which data they show.
+   * Lists and Cards (data blocks, decision 0005) may stand in its blocks fields: a page chooses which data they show.
    * Other collections' blocks fields take every other block.
    */
   dataBlocks?: boolean
@@ -65,7 +65,7 @@ export interface CollectionConfig<
     defaultSort?: string
     /**
      * Which editor: `form`, the entry form (the default). `visual` is kept for the website editor (editor plan C1);
-     * until it comes, such a collection is edited in the form too (decision 0059 dropped the old page editor).
+     * until it comes, such a collection is edited in the form too (decision 0013 dropped the old page editor).
      */
     editor?: 'form' | 'visual'
     /** Not listed in the generic collection navigation (built-ins with their own screens). */

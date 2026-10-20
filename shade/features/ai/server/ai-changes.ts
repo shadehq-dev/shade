@@ -114,7 +114,7 @@ export async function listAiChanges(ctx: ServiceContext, query: z.input<typeof P
   return { items, total: results.reduce((sum, result) => sum + result.total, 0), page: parsed.page, perPage: parsed.perPage }
 }
 
-// The review queue shows the pending AI changes (decision 0037); publishing asks for them through this hook.
+// The review queue shows the pending AI changes (decision 0012); publishing asks for them through this hook.
 registerPendingAiChanges(async ctx => (await listAiChanges(ctx, { pendingOnly: true, perPage: 100 })).items)
 
 /**

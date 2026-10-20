@@ -1,7 +1,7 @@
 import type { FieldDescriptor } from '../descriptor'
 
 /*
- * The fields of a block type's props, for finding a path inside a block tree (decision 0052). Blocks sit above
+ * The fields of a block type's props, for finding a path inside a block tree (decision 0005). Blocks sit above
  * fields, so the block registry sets the lookup when it loads; until then no block type has fields.
  */
 let lookup: (type: string) => readonly FieldDescriptor[] | undefined = () => undefined

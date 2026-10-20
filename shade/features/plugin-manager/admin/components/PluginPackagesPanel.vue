@@ -5,12 +5,12 @@ import { MAX_PLUGIN_PACKAGE_BYTES, PLUGIN_ABILITY_KINDS, pluginUseText, type Ins
 import type { UploadSettingsInfo } from '../../shared/uploads'
 
 /**
- * Plugin packages with full access (decision 0044): signed by a key this instance trusts, they run like SHADE's own
+ * Plugin packages with full access (decision 0007): signed by a key this instance trusts, they run like SHADE's own
  * plugins. A chosen package is checked by the API first; the consent lists what it can do beyond the admin, in plain
- * words, with what an update newly can marked (decision 0053), each action its own actor may perform in plain words
- * too (decision 0055), and the admin installs it after agreeing to full access and to that list. Where it shows in the
+ * words, with what an update newly can marked (decision 0011), each action its own actor may perform in plain words
+ * too (decision 0008), and the admin installs it after agreeing to full access and to that list. Where it shows in the
  * admin besides its pages (dashboard cards, entry panels, settings sections) is listed for information (decision
- * 0056): nothing to agree to. Installs, updates and removals take effect after a restart, which this panel asks for.
+ * 0009): nothing to agree to. Installs, updates and removals take effect after a restart, which this panel asks for.
  */
 interface PackageSummary {
   name: string
@@ -47,22 +47,22 @@ const restarting = ref(false)
 /** The kinds of abilities the pending package has, in the consent screen's order. */
 const abilityKinds = computed(() => PLUGIN_ABILITY_KINDS.filter(kind => pending.value?.summary.abilities[kind]?.length))
 const isNewAbility = (kind: PluginAbilityKind, name: string) => !!pending.value?.summary.previousVersion && !!pending.value.summary.newAbilities[kind]?.includes(name)
-/** Where the pending package shows in the admin besides its pages, in the consent screen's order (decision 0056). */
+/** Where the pending package shows in the admin besides its pages, in the consent screen's order (decision 0009). */
 const placeKinds = computed(() => ADMIN_PLACE_KINDS.filter(kind => pending.value?.summary.adminPlaces?.[kind]?.length))
 const isNewPlace = (kind: AdminPlaceKind, name: string) => !!pending.value?.summary.previousVersion && !!pending.value.summary.newAdminPlaces?.[kind]?.includes(name)
 /** A panel's collection by its name when known; widgets and sections by their ids. */
 const placeName = (kind: AdminPlaceKind, name: string) => kind === 'panels' ? collections.bySlug.get(name)?.labels.plural ?? name : name
 
-/** What a granted action lets the plugin do, in plain words (decision 0055); a collection by its name when known. */
+/** What a granted action lets the plugin do, in plain words (decision 0008); a collection by its name when known. */
 const collections = useCollections()
 function useWords(action: string): string {
   const { key, params } = pluginUseText(action)
   const words = t(key, params.collection ? { collection: collections.bySlug.get(params.collection)?.labels.plural ?? params.collection } : params)
-  // Another plugin's shared collection (decision 0057): the consent names that plugin too.
+  // Another plugin's shared collection (decision 0009): the consent names that plugin too.
   const shared = params.collection ? pending.value?.summary.sharedUses?.find(use => use.collection === params.collection) : undefined
   return shared ? `${words} ${t('plugins.packages.consent.uses.sharedBy', { plugin: shared.plugin })}` : words
 }
-/** The shared collections of a required plugin this package uses, by their names when known (decision 0057). */
+/** The shared collections of a required plugin this package uses, by their names when known (decision 0009). */
 const sharedOf = (plugin: string) => (pending.value?.summary.sharedUses ?? []).filter(use => use.plugin === plugin).map(use => collections.bySlug.get(use.collection)?.labels.plural ?? use.collection)
 
 async function chosen(event: Event) {

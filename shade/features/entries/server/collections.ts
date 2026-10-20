@@ -175,7 +175,7 @@ const underData = (issues: readonly { path: PropertyKey[], message: string }[]):
 
 /**
  * Validates entry data: the collection's Zod schema in `mode`, then every `blocks` field with `validateBlocksValue`
- * (and its `allowed` list) — normalised node trees replace the input (an old block tree is converted, decision 0058).
+ * (and its `allowed` list) — normalised node trees replace the input (an old block tree is converted, decision 0014).
  * Throws VALIDATION with every issue.
  */
 function validateData(model: Model, data: unknown, mode: 'draft' | 'publish'): Data {
@@ -497,7 +497,7 @@ async function save(ctx: ServiceContext, model: Model, id: string, input: z.inpu
 }
 
 /**
- * Saves the text of another language (decision 0015): `raw` is that language's translation (translatable fields
+ * Saves the text of another language (decision 0005): `raw` is that language's translation (translatable fields
  * only). Same guard as a save; the entry's structure and default-language text stay as they are; a new snapshot holds
  * every language. Unchanged → no snapshot.
  */
@@ -643,7 +643,7 @@ async function versionToPublish(db: DbOrTx, model: Model, key: Key, requested: s
 }
 
 /**
- * Runs the plugins' prechecks of a publish (`PublishPrecheck`, decision 0059) on the version it would put live, before
+ * Runs the plugins' prechecks of a publish (`PublishPrecheck`, decision 0013) on the version it would put live, before
  * and outside its transaction: null when the collection has none. Permission: publish.
  */
 export async function precheckPublish(ctx: ServiceContext, slug: string, id: string, input: z.input<typeof PublishEntryInput>): Promise<Prechecked | null> {
@@ -712,7 +712,7 @@ async function publish(ctx: ServiceContext, model: Model, id: string, input: z.i
     return (await readEntry(tx, model, key))!
   })
   if (model.config.publicApi) ctx.deploy.request(deployReason(model, 'publish', title), ctx.actor?.id)
-  // Publishing and redirects follow (an item page whose slug changed redirects from its old address, decision 0021).
+  // Publishing and redirects follow (an item page whose slug changed redirects from its old address, decision 0013).
   await emitCoreEvent(ctx, 'entry.published', { collection: slug, entry })
   if (hooks) await ctx.hooks.run(ctx, 'onEntryPublish', { collection: slug, entry })
   return entry
@@ -1033,7 +1033,7 @@ function publicModel(ctx: ServiceContext, slug: string): Model {
   }
   if (!model.config.publicApi) throw notFound('Not found')
   // A plugin's own actor that may read the published site (`site.read` in its `uses`) reads any public collection's
-  // published entries, as the read API serves them to a read token (decision 0059: the website plugin's item pages of
+  // published entries, as the read API serves them to a read token (decision 0013: the website plugin's item pages of
   // another plugin's collection); never their drafts, which need the collection's own read action.
   if (ctx.actor?.role === 'plugin' && checkCan(ctx.actor, 'site.read')) return model
   can(ctx, model, 'read')
@@ -1067,8 +1067,8 @@ async function toPublicEntries(ctx: ServiceContext, model: Model, rows: Publishe
   const allowed = model.config.publicApi && model.config.publicApi.fields ? new Set<string>(model.config.publicApi.fields) : null
   const visible = rows.map((row) => {
     const data = allowed ? Object.fromEntries(Object.entries(row.data).filter(([key]) => allowed.has(key))) : { ...row.data }
-    // The site reads the block view of every blocks field, nested ones too (decision 0058: its renderers render blocks
-    // as before). Blocks of plugins that are off stay in the entry but never reach the site (decision 0011).
+    // The site reads the block view of every blocks field, nested ones too (decision 0014: its renderers render blocks
+    // as before). Blocks of plugins that are off stay in the entry but never reach the site (decision 0007).
     return publicBlockViews(model.fields, data)
   })
 

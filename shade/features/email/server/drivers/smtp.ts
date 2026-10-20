@@ -10,7 +10,7 @@ export interface SmtpOptions {
   password: string | null
 }
 
-/** SMTP through nodemailer (decision 0020): any provider the client already has. */
+/** SMTP through nodemailer (decision 0010): any provider the client already has. */
 export function createSmtpDriver(options: SmtpOptions): EmailDriver {
   const transport = createTransport({
     host: options.host,

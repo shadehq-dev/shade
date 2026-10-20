@@ -13,7 +13,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "SHADE for a Next.js site: the block renderer, the preview and the read client (decision 0042).",
+  "description": "SHADE for a Next.js site: the block renderer, the preview and the read client (decision 0017).",
   "exports": {
     ".": "./src/index.ts",
     "./preview": "./src/preview.tsx"

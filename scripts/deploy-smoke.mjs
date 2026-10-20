@@ -1,4 +1,4 @@
-// The release smoke test of decision 0071, point 2: starts a built image with exactly the deployment template's
+// The release smoke test of decision 0019: starts a built image with exactly the deployment template's
 // settings (deploy/compose.yml: read-only filesystem, every capability dropped, no published ports, limits) and checks
 // that SHADE works inside them: both roles healthy, security.txt, the admin's page, signing in, and an upload, which
 // writes to the data volume and through sharp. A change that makes SHADE write outside its volumes fails here.

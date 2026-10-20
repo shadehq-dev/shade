@@ -3,7 +3,7 @@ import { canContain, type BlockCategory, type SerializedBlockDefinition } from '
 
 /**
  * Modal listing insertable block types, grouped by category, with search: the blocks field's picker (it came with
- * the old visual editor, which went with decision 0059).
+ * the old visual editor, which went with decision 0013).
  * - Only types the nesting rules allow at the insertion point (`canContain`, the server's rules), so internal
  *   types like `column` never show at the top level.
  * - Search matches label, type and description (label matches first); Enter picks the first match.

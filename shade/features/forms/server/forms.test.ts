@@ -11,7 +11,7 @@ import { createVault } from '../../../platform/vault'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import type { EmailDriver } from '../../email/server/drivers/types'
 import { updateEmailSettings } from '../../email/server/email'
-// Pages get their addresses from a plugin's address source (decision 0059), as in the API.
+// Pages get their addresses from a plugin's address source (decision 0013), as in the API.
 import '../../paths/server'
 import { createEntry, getEntry, publishEntry, saveEntry, deleteEntry } from '../../entries/server/collections'
 import { eq } from 'drizzle-orm'
@@ -167,7 +167,7 @@ describe.skipIf(!TEST_DATABASE_URL)('form builder', () => {
     await expect(deleteFormSubmission(ctx(), id, list.items[0]!.id)).rejects.toMatchObject({ code: 'NOT_FOUND' })
   })
 
-  it('is an inbox: new submissions are marked, counted and can be read or unread (decision 0025)', async () => {
+  it('is an inbox: new submissions are marked, counted and can be read or unread (decision 0010)', async () => {
     const { id, ids } = await form()
     const values = (name: string) => ({ [ids.Naam!]: name, [ids['E-mail']!]: 'ann@example.org', [ids.Akkoord!]: true })
     await submitForm(ctx(null), id, { values: values('Ann'), elapsedMs: 9000 }, { ip: null })

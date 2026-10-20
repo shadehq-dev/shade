@@ -5,7 +5,7 @@ import * as z from 'zod'
 import type { CollectionConfig } from './define'
 import type { InferFields } from './infer'
 
-// Field types validate in these modes (decision 0052); here for the engine's own callers.
+// Field types validate in these modes (decision 0005); here for the engine's own callers.
 export type { EntrySchemaMode }
 
 /**
@@ -20,7 +20,7 @@ export type { EntrySchemaMode }
  * - select: `z.enum(values)`. richtext: `RichTextValue`. link: `LinkValue`. image/file: `ImageValue`.
  * - relation: `Id`, or `z.array(Id)` (unique ids) when `many`. Existence is checked by the service.
  * - group: nested strict object. repeater: array of strict objects, `max` always, `min` when publishing.
- *   blocks: a node tree, or an old block tree (structure only; the service runs `validateBlocksValue`, decision 0058).
+ *   blocks: a node tree, or an old block tree (structure only; the service runs `validateBlocksValue`, decision 0014).
  * - Not required → nullable (lists default to `[]`); `defaultValue` → `.default()`.
  * - Unknown keys → error (strict objects): never store fields that are not in the definition.
  *

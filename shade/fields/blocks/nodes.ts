@@ -2,7 +2,7 @@ import { migrateTree, SCHEMA_VERSION, type ComponentNode, type JsonValue, type N
 import type { BlockNode, BlockTree } from './tree'
 
 /*
- * The blocks field stores node trees (decision 0058, platform plan step 6): `@shadestack/tree`'s `{ version, nodes }`.
+ * The blocks field stores node trees (decision 0014, platform plan step 6): `@shadestack/tree`'s `{ version, nodes }`.
  * Until the website editor rebuilds SHADE's site (editor plan C9), the old blocks keep working unchanged: each block is
  * a **component node** naming its registered node type (the block type), with its props as literal values and its
  * child blocks in the slot `children`:
@@ -70,7 +70,7 @@ export function toNodes(blocks: readonly BlockNode[]): TreeNode[] {
 /** One block (with its children) as a node. */
 export const blockToNode = (block: BlockNode): ComponentNode => toNodes([block])[0] as ComponentNode
 
-/** A block tree (the stored value before decision 0058) as the node tree the blocks field stores. */
+/** A block tree (the stored value before decision 0014) as the node tree the blocks field stores. */
 export function toNodeTree(blocks: readonly BlockNode[]): NodeTree {
   return { version: SCHEMA_VERSION, nodes: toNodes(blocks) }
 }

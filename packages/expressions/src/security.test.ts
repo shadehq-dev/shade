@@ -13,7 +13,7 @@ import { pick, randomExpression, seeded } from './test-helpers'
 import { t } from './types'
 
 /*
- * The package's promise (decision 0061): no input reaches `eval`, `new Function` or a prototype. Proven three ways:
+ * The package's promise (decision 0014): no input reaches `eval`, `new Function` or a prototype. Proven three ways:
  * the source never names them, a fuzz run with them replaced by traps never calls them, and data that would hand over
  * a prototype or a function (proxies recording every key read, objects with prototypes, getters) is never read
  * beyond its own plain fields.

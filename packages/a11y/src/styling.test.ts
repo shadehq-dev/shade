@@ -165,7 +165,7 @@ describe('focus styles', () => {
   const base = { declarations: { 'background-color': hex('#1d4ed8'), 'color': hex('#ffffff') } }
   const button = (classes: string[], id = 'btn') => el('button', { type: 'button' }, [txt('Go')], { id, classes })
 
-  it('warns about a hover style without a focus style of its own, and still publishes (decision 0072)', () => {
+  it('warns about a hover style without a focus style of its own, and still publishes (decision 0016)', () => {
     const report = checkPage({ page: inMain(button(['primary'])), styles: site([style('primary', [base, hover])]) })
     expect(issuesOf(report, 'focus-style')).toMatchObject([{ severity: 'warning', nodeId: 'btn' }])
     expect(report.errors).toEqual([])
@@ -184,7 +184,7 @@ describe('focus styles', () => {
     const styles = site([style('primary', [base, hover, { state: 'focus-visible', declarations: { 'outline-style': keyword('none') } }])])
     const report = checkPage({ page: inMain(button(['primary'])), styles })
     expect(rulesOf(report)).toEqual(['focus-removed', 'focus-style'])
-    // The outline taken away with nothing else showing focus fails WCAG 2.4.7: still an error (decision 0072).
+    // The outline taken away with nothing else showing focus fails WCAG 2.4.7: still an error (decision 0016).
     expect(report.errors.map(issue => issue.rule)).toEqual(['focus-removed'])
   })
 
@@ -236,7 +236,7 @@ describe('backgrounds the old check could be gamed with', () => {
     const over = checkPage({ page: on(['veil']), styles: site([style('veil', [{ declarations: { 'background-color': hex('#000000'), 'background-image': gradient('#ffffff00', '#ffffff10'), 'color': hex('#ffffff') } }])]) })
     expect(issuesOf(over, 'contrast')).toEqual([])
     // Two see-through gradients of eight colours over one another: too many colours to read, so a warning to check it by
-    // hand (decision 0072), never a silent pass.
+    // hand (decision 0016), never a silent pass.
     const channel = (value: number) => (value % 256).toString(16).padStart(2, '0')
     const busy = (shift: number) => gradient(...Array.from({ length: 8 }, (_, at) => `#${channel(at * 31 + shift)}${channel(at * 67 + shift)}4080`))
     const styles = site([style('a', [{ declarations: { 'background-image': busy(0) } }]), style('b', [{ declarations: { 'background-image': busy(90) } }])])

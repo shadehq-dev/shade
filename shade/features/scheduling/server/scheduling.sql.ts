@@ -2,7 +2,7 @@ import { index, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizz
 import { createdAt, id, updatedAt } from '../../../platform/db/columns'
 import type { CalendarSettings } from '../shared/scheduling'
 
-/** Calendars of plugins that book time (decision 0012): opening hours, slot length, capacity, closed days. */
+/** Calendars of plugins that book time (decision 0010): opening hours, slot length, capacity, closed days. */
 export const calendars = pgTable('calendars', {
   id: id(),
   /** The plugin it belongs to: `appointments`. */

@@ -3,7 +3,7 @@ import { createdAt, id, updatedAt } from '../../../platform/db/columns'
 import { users } from '../../users/server'
 
 /**
- * State and settings of each plugin of the catalog (decision 0011). No row: the plugin is off, with no settings.
+ * State and settings of each plugin of the catalog (decision 0007). No row: the plugin is off, with no settings.
  * Plugins' own tables always exist (created on start), empty while unused.
  */
 export const plugins = pgTable('plugins', {
@@ -19,7 +19,7 @@ export const plugins = pgTable('plugins', {
 })
 
 /**
- * What an uninstall deleted (decision 0011: uninstall takes a backup first): the plugin's settings without
+ * What an uninstall deleted (decision 0007: uninstall takes a backup first): the plugin's settings without
  * secrets, its tables and its collections' entries, as JSON. Kept until an admin deletes it; it may hold personal
  * data (form submissions), so it is only readable with `plugins.manage`.
  */

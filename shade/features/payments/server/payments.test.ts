@@ -1,4 +1,4 @@
-// Every feature's plugin slot, as the API loads them (decision 0048).
+// Every feature's plugin slot, as the API loads them (decision 0004).
 import * as tables from '../../../exports/tables'
 import '../../../exports/plugin-slots'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -91,7 +91,7 @@ describe.skipIf(!TEST_DATABASE_URL)('payments', () => {
     expect((await getPaymentSettings(context())).configured).toBe(true)
   })
 
-  it('keeps the key while a plugin that takes payments is on (decision 0012; architecture review, bug 5)', async () => {
+  it('keeps the key while a plugin that takes payments is on (decision 0010; architecture review, bug 5)', async () => {
     await loadPlugins([{ name: 'shop', version: '1.0.0', description: 'Takes payments', services: ['payments'] }], { db: test.db, migrate: false, pluginsDir: '.' })
     try {
       await updatePaymentSettings(context(), { provider: 'mollie', mollieApiKey: 'test_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' })
@@ -130,7 +130,7 @@ describe.skipIf(!TEST_DATABASE_URL)('payments', () => {
     await webhook('tr_1aaaa')
     expect(heard.map(payment => payment.status)).toEqual(['paid'])
     expect(heard[0]!.paidAt).not.toBeNull()
-    // Nobody signed in started it (decision 0055): the plugin acts as itself, with only what its `uses` lists.
+    // Nobody signed in started it (decision 0008): the plugin acts as itself, with only what its `uses` lists.
     expect(actors).toEqual([{ actor: pluginActor('shop'), plugin: 'shop' }])
 
     // Unknown payments are ignored; a request without one is refused.
@@ -155,7 +155,7 @@ describe.skipIf(!TEST_DATABASE_URL)('payments', () => {
     const adminCtx: ServiceContext = { ...context(), actor: { id: '11111111-1111-4111-8111-111111111111', role: 'admin', name: 'Ann' } }
     expect(await deliverMissedPaymentStatuses(adminCtx, 'shop')).toBe(1)
     expect(heard).toEqual(['paid'])
-    // The status is no admin's doing (decision 0055): the handler acts with the plugin's own actor and its uses.
+    // The status is no admin's doing (decision 0008): the handler acts with the plugin's own actor and its uses.
     expect(actors).toEqual([{ actor: pluginActor('shop'), plugin: 'shop' }])
     // Delivered once: the next switch-on has nothing left to pass on.
     expect(await deliverMissedPaymentStatuses(adminCtx, 'shop')).toBe(0)

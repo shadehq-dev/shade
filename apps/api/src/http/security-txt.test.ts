@@ -5,7 +5,7 @@ import { loadConfig } from '../config'
 import { DEFAULT_SECURITY_CONTACT, securityContacts, securityTxt } from './security-txt'
 
 /*
- * `/.well-known/security.txt` (RFC 9116, decision 0071, point 3): the instance's contact for security reports, an
+ * `/.well-known/security.txt` (RFC 9116, decision 0019): the instance's contact for security reports, an
  * expiry date and the preferred languages, on every role.
  */
 

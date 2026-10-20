@@ -7,7 +7,7 @@ import type { Paginated } from '../../../../platform/common'
 definePageMeta({ can: 'settings.update' })
 
 /**
- * The email service (decisions 0012, 0020): which driver sends the site's email (SMTP or Brevo), the sender,
+ * The email service (decision 0010): which driver sends the site's email (SMTP or Brevo), the sender,
  * the driver's settings, a test email, and the log of what was sent. Secrets are never shown: a field says
  * whether one is stored; typing replaces it.
  */

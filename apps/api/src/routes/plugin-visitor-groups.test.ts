@@ -12,9 +12,9 @@ import { baseContext } from '../http/context'
 import { loadConfig } from '../config'
 
 /*
- * Visitor groups (decision 0070), end to end on the real app: core's visitor-probe fixture (helpers read a place's
+ * Visitor groups (decision 0011), end to end on the real app: core's visitor-probe fixture (helpers read a place's
  * tasks, keepers also give the helper group there), a plugin that builds on it, and plugins that try to give groups
- * they may not. Each test is a row of 0070's threat model.
+ * they may not. Each test is a row of 0011's threat model.
  */
 
 const SITE = 'https://www.example.test'
@@ -68,7 +68,7 @@ const forger = definePlugin({
   }
 })
 
-describe.skipIf(!TEST_DATABASE_URL)('visitor groups on plugins’ visitor routes (decision 0070)', () => {
+describe.skipIf(!TEST_DATABASE_URL)('visitor groups on plugins’ visitor routes (decision 0011)', () => {
   let test: TestDatabase
   let loaded: LoadedPlugins
   let places: { a: string, b: string }

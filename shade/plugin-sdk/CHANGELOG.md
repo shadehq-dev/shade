@@ -1,19 +1,19 @@
 # Changelog of the plugin SDK
 
-What each SHADE version added to the plugin SDK's contract, deprecated or removed (decision 0057): the names of
+What each SHADE version added to the plugin SDK's contract, deprecated or removed (decision 0009): the names of
 `@shadestack/plugin-sdk`'s entry points, the manifest's parts and the admin host's imports and components. Written
 from `contract.json` by `pnpm sdk:changelog`; `sdk.test.ts` fails when this file differs from it.
 
 ## 0.1.0 (not released yet)
 
-- The first contract: every name SHADE 0.1.0 offers plugins, from the SDK's entry points, the manifest and the admin host. Not published yet: publishing waits for RG Digital's package registry (decision 0046).
-- Before 1.0 a minor version may still break plugins (decision 0057); deprecated names keep working for at least one minor version all the same.
-- The manifest's `requires` names each plugin with the versions it works with, a range within one major version of it (`1.2.0`, `^1.2.0` or `~1.2.0`: `{ shop: '^1.0.0' }`), instead of a list of names; `shares.collections` lists the collections plugins that require it may be granted (decision 0057).
-- Keeping a site moves to a plugin (decision 0059): the manifest gains `read` (read models under the plugin's own prefix, /api/v1/content/<name>/…, and parts of the site data), `paths` (address sources and item paths), `rebuild` (a part in every rebuild), `saveChecks`, `mediaUsers` and `adminFrames`; the server entry gains preview tokens per plugin (`createPreviewToken`, `readPreviewToken`), `requestRebuild`, `checkAccessibilityOnServer` and what a site's read models need (entry versions, public media, the blocks' node trees, addresses, webhooks).
-- A `PublishCheck` and a `SaveCheck` get the caller's context as a third argument (decision 0059); checks written for two arguments keep working.
-- The manifest's `publishPrechecks` (a `PublishPrecheck` per collection) runs a publish check's slow work (the website's accessibility check) before the publish's transaction, on the version being published, and hands its result to the check as `entry.prechecked`; core refuses with CONFLICT when the entry was saved meanwhile (decision 0059). `versionsAwaitingPublish` names the versions of an entry an open release, a pending schedule or a pending review keeps, so what a plugin keeps beside them (local styles) stays.
-- Core's page hooks (`onPageSave`, `onPublish`, `onUnpublish`, `onPageDelete`) went with the pages (decision 0059): listen to `onEntrySave`, `onEntryPublish`, `onEntryUnpublish` and `onEntryDelete` for the pages' collection. Core's actions `theme.read`, `theme.update`, `redirects.read` and `redirects.manage` went too: the plugin that keeps a site has its own. New: `deploy.request`, which a plugin's own actor needs in `uses` to ask for a rebuild.
-- Visitor groups (decision 0070): the manifest's `visitorGroups` declares groups with abilities, `includes`, a `scope` (one of the plugin's own tables) and `assigns`; a visitor route needs an ability with `auth: { visitor: '<ability>' }` (403 otherwise); `request.visitor` gains `groups`; `inScope` narrows rows to the scopes where the visitor has an ability, and `assignVisitorGroup` is the only way a plugin gives groups, only as the visitor who called the route (`visitorRouteContext` in the testing entry makes such a context for tests); `shares.visitorGroups` shares groups with the plugins that require it.
+- The first contract: every name SHADE 0.1.0 offers plugins, from the SDK's entry points, the manifest and the admin host. Not published yet: publishing waits for the first release to npm (decision 0020).
+- Before 1.0 a minor version may still break plugins (decision 0009); deprecated names keep working for at least one minor version all the same.
+- The manifest's `requires` names each plugin with the versions it works with, a range within one major version of it (`1.2.0`, `^1.2.0` or `~1.2.0`: `{ shop: '^1.0.0' }`), instead of a list of names; `shares.collections` lists the collections plugins that require it may be granted (decision 0009).
+- Keeping a site moves to a plugin (decision 0013): the manifest gains `read` (read models under the plugin's own prefix, /api/v1/content/<name>/…, and parts of the site data), `paths` (address sources and item paths), `rebuild` (a part in every rebuild), `saveChecks`, `mediaUsers` and `adminFrames`; the server entry gains preview tokens per plugin (`createPreviewToken`, `readPreviewToken`), `requestRebuild`, `checkAccessibilityOnServer` and what a site's read models need (entry versions, public media, the blocks' node trees, addresses, webhooks).
+- A `PublishCheck` and a `SaveCheck` get the caller's context as a third argument (decision 0013); checks written for two arguments keep working.
+- The manifest's `publishPrechecks` (a `PublishPrecheck` per collection) runs a publish check's slow work (the website's accessibility check) before the publish's transaction, on the version being published, and hands its result to the check as `entry.prechecked`; core refuses with CONFLICT when the entry was saved meanwhile (decision 0013). `versionsAwaitingPublish` names the versions of an entry an open release, a pending schedule or a pending review keeps, so what a plugin keeps beside them (local styles) stays.
+- Core's page hooks (`onPageSave`, `onPublish`, `onUnpublish`, `onPageDelete`) went with the pages (decision 0013): listen to `onEntrySave`, `onEntryPublish`, `onEntryUnpublish` and `onEntryDelete` for the pages' collection. Core's actions `theme.read`, `theme.update`, `redirects.read` and `redirects.manage` went too: the plugin that keeps a site has its own. New: `deploy.request`, which a plugin's own actor needs in `uses` to ask for a rebuild.
+- Visitor groups (decision 0011): the manifest's `visitorGroups` declares groups with abilities, `includes`, a `scope` (one of the plugin's own tables) and `assigns`; a visitor route needs an ability with `auth: { visitor: '<ability>' }` (403 otherwise); `request.visitor` gains `groups`; `inScope` narrows rows to the scopes where the visitor has an ability, and `assignVisitorGroup` is the only way a plugin gives groups, only as the visitor who called the route (`visitorRouteContext` in the testing entry makes such a context for tests); `shares.visitorGroups` shares groups with the plugins that require it.
 
 ### Added
 
@@ -35,7 +35,7 @@ from `contract.json` by `pnpm sdk:changelog`; `sdk.test.ts` fails when this file
 
 ### Deprecated
 
-- @shadestack/plugin-sdk/testing: `createRedirect`. Redirects are a plugin's since decision 0059: call that plugin's own service.. Kept until at least 0.2.0.
-- @shadestack/plugin-sdk/testing: `getPublicPage`. The site's pages are a plugin's read models since decision 0059: readPluginModel(ctx, '/<plugin>/pages/by-slug', { slug, locale }), under the plugin's prefix.. Kept until at least 0.2.0.
-- @shadestack/plugin-sdk/testing: `listPublicPages`. readPluginModel(ctx, '/<plugin>/pages') (decision 0059).. Kept until at least 0.2.0.
-- @shadestack/plugin-sdk/testing: `listPublicRedirects`. readPluginModel(ctx, '/<plugin>/redirects') (decision 0059).. Kept until at least 0.2.0.
+- @shadestack/plugin-sdk/testing: `createRedirect`. Redirects are a plugin's since decision 0013: call that plugin's own service.. Kept until at least 0.2.0.
+- @shadestack/plugin-sdk/testing: `getPublicPage`. The site's pages are a plugin's read models since decision 0013: readPluginModel(ctx, '/<plugin>/pages/by-slug', { slug, locale }), under the plugin's prefix.. Kept until at least 0.2.0.
+- @shadestack/plugin-sdk/testing: `listPublicPages`. readPluginModel(ctx, '/<plugin>/pages') (decision 0013).. Kept until at least 0.2.0.
+- @shadestack/plugin-sdk/testing: `listPublicRedirects`. readPluginModel(ctx, '/<plugin>/redirects') (decision 0013).. Kept until at least 0.2.0.

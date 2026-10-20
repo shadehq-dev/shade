@@ -10,7 +10,7 @@ import { DEFAULT_SETTINGS } from '../shared/settings'
 import { getPublicSettings, getSettings, updateSettings } from './settings'
 
 /*
- * The site settings (decision 0015). The theme and the deploy webhook are the website plugin's (decision 0059): its
+ * The site settings (decision 0005). The theme and the deploy webhook are the website plugin's (decision 0013): its
  * own table, and a secret setting of the plugin.
  */
 describe.skipIf(!TEST_DATABASE_URL)('site settings', () => {

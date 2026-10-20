@@ -19,7 +19,7 @@ test('adds a language that is being prepared', async ({ page }) => {
 test('translates a singleton into another language', async ({ page }) => {
   await withHiddenEnglish(page.request)
   // Dutch text to translate: empty text is not missing, so a fresh menu shows no warning. The entry-probe fixture's
-  // menu (decision 0059: the built-in collections are forms only).
+  // menu (decision 0013: the built-in collections are forms only).
   const dutch = `Voorbeeld ${Date.now()}`
   const footer = await (await page.request.get('/api/collections/entry-probe-menu/singleton')).json() as { id: string, data: Record<string, unknown>, meta: { latestVersionId: string | null } }
   const saved = await page.request.put(`/api/collections/entry-probe-menu/${footer.id}`, { data: { data: { ...footer.data, note: dutch }, baseVersionId: footer.meta.latestVersionId } })

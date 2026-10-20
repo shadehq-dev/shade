@@ -1,7 +1,7 @@
 import * as z from 'zod'
 
 /*
- * More than one frontend (decision 0041): sites besides SHADE's own (the Site URL setting) that show its content. Their visitors
+ * More than one frontend (decision 0017): sites besides SHADE's own (the Site URL setting) that show its content. Their visitors
  * may use the visitor routes (forms, page views, accounts), and publishing calls their deploy webhooks too.
  */
 

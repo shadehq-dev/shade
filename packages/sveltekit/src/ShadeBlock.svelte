@@ -1,5 +1,5 @@
 <script lang="ts">
-  /** One block and its children (decision 0042): see ShadeBlocks. Recursive. */
+  /** One block and its children (decision 0017): see ShadeBlocks. Recursive. */
   import { blockHtml, layoutElement, type HtmlContext, type RenderBlock } from '@shadestack/client'
   import type { ShadeComponents } from './types'
   import ShadeBlock from './ShadeBlock.svelte'

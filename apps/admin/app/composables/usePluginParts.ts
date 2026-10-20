@@ -22,7 +22,7 @@ export interface PluginPartItem {
 const importModule = (url: string) => () => import(/* @vite-ignore */ url).then((module: { default: Component }) => module.default)
 
 /**
- * The plugins' places in the admin (decision 0056): their dashboard widgets, entry panels and settings sections, from
+ * The plugins' places in the admin (decision 0009): their dashboard widgets, entry panels and settings sections, from
  * installed packages (the API, usePluginPackages) and development plugins (built in, modules/shade-plugins.ts; a
  * package of the same name replaces its parts). Only what the signed-in editor may see, of plugins that are on:
  * - widgets and panels: the editor may perform their `requires`;

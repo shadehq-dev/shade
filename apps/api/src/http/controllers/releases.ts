@@ -3,7 +3,7 @@ import { AddToReleaseInput, CreateReleaseInput, PublishReleaseInput, ReleaseList
 import type { Ctx } from '../env'
 import { body, param, query } from '../input'
 
-/** Releases (routes/api.ts: /api/releases; decision 0038). Scheduling one goes through /api/schedules. */
+/** Releases (routes/api.ts: /api/releases; decision 0012). Scheduling one goes through /api/schedules. */
 export const index = async (c: Ctx) => c.json(await listReleases(c.var.ctx, query(c, ReleaseListQuery)))
 export const forItem = async (c: Ctx) => c.json(await releaseOfItem(c.var.ctx, query(c, ReleaseTarget)))
 export const show = async (c: Ctx) => c.json(await getRelease(c.var.ctx, param(c, 'id')))

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { changelogOf, contractProblems, deprecatedUses, deprecationWarning, earliestRemoval, sdkImportsOf, type ActualNames, type SdkContract } from './contract'
 
 /*
- * The rules of the SDK's contract (decision 0057), on a small contract of their own: `sdk.test.ts` holds the real SDK
+ * The rules of the SDK's contract (decision 0009), on a small contract of their own: `sdk.test.ts` holds the real SDK
  * to the real contract with the same function.
  */
 

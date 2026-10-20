@@ -3,7 +3,7 @@ import type { AttributeValues, ResolvedElement, ResolvedNode } from './resolved'
 import { tokenize } from './tokenize'
 
 /*
- * The embed sanitiser (editor plan rule 1, decision 0063): a raw HTML embed's string becomes plain resolved elements,
+ * The embed sanitiser (editor plan rule 1, decision 0017): a raw HTML embed's string becomes plain resolved elements,
  * built from a strict allow-list of tags and attributes, and is never written as HTML again: renderers render the
  * elements like any others, and their text and attribute values are escaped on the way out. The tree's first check
  * (`embedProblem`, on save) is a tripwire; this is the defence.

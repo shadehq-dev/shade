@@ -5,7 +5,7 @@
  * dist/shared-modules in the built API), so permissions, blocks and tables are the instance's own and not a second
  * copy. Only for files under the packages' folders: everything else resolves as usual.
  *
- * The SDK's entries for tests only (`testing`, `test-database`, decision 0070) never load for a package: they make what
+ * The SDK's entries for tests only (`testing`, `test-database`, decision 0011) never load for a package: they make what
  * only SHADE makes on an instance (a visitor route's context, a plugin's context). `shade-plugin build` and the install
  * refuse a package that names them; this refuses the import however it is written (a name put together at run time,
  * or a path to the file built from a shared module's address).

@@ -29,7 +29,7 @@ export interface RateLimitOptions {
   /**
    * What a "client" is: the IP (anonymous visitors, sign-in; IPv6 by its /64), the API token, `{ account }`: one
    * account however many addresses ask for it (sign-in, on top of the per-IP limit), or `{ visitor }`: one signed-in
-   * visitor by their account's id (plugins' visitor routes, decision 0053).
+   * visitor by their account's id (plugins' visitor routes, decision 0011).
    */
   key: 'ip' | 'token' | { account: string } | { visitor: string }
   /** Namespace so different routes have separate budgets, e.g. `appointments.book`. */

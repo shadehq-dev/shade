@@ -5,7 +5,7 @@ import type { Paginated } from '../../../../platform/common'
 
 /**
  * API tokens: `read` tokens for the site build, `mcp` tokens for AI clients (owned by an AI user), `data` tokens for
- * other systems, with the collections they may read or write (decision 0041). A new token's value is shown once;
+ * other systems, with the collections they may read or write (decision 0017). A new token's value is shown once;
  * revoking stops whatever uses it at once.
  */
 
@@ -35,7 +35,7 @@ const ownerOf = (id: string) => users.value.find(user => user.id === id)
 const createOpen = ref(false)
 const state = reactive<Partial<CreateApiTokenInput>>({ name: undefined, scope: 'read', userId: undefined, expiresAt: null, grants: {} })
 /** Collections a data token may be given (pages are not a collection here). */
-// The site's pages (entries with an address of their own) are never a data token's (decision 0041).
+// The site's pages (entries with an address of their own) are never a data token's (decision 0006).
 const grantable = computed(() => useCollections().groups.flatMap(group => group.collections).filter(collection => !collection.linkable))
 const accessItems = computed(() => [
   { label: t('users.tokens.access.none'), value: 'none' },

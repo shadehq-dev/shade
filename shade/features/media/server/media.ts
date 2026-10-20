@@ -117,7 +117,7 @@ async function usageOf(db: DbOrTx, id: string): Promise<MediaUsage[]> {
   if (seoImage?.mediaId === id) {
     usage.push({ kind: 'settings', collection: null, id: 'settings', title: 'Site settings', in: ['latest', 'published'], locations: ['defaultSeo.image'] })
   }
-  // Where plugins use it beyond their collections' fields (decision 0059): the website plugin's theme fonts.
+  // Where plugins use it beyond their collections' fields (decision 0013): the website plugin's theme fonts.
   for (const [plugin, find] of pluginMediaUsers()) {
     for (const use of await find(db, id)) {
       usage.push({ kind: 'plugin', collection: null, id: plugin, title: use.title, in: use.live === false ? ['latest'] : ['latest', 'published'], locations: use.locations })
@@ -130,7 +130,7 @@ async function usageOf(db: DbOrTx, id: string): Promise<MediaUsage[]> {
  * Lists media, newest first.
  * - Permission: `media.read`.
  * - `search` matches filename and alt (ILIKE). `mime`: exact, or `image/*` → `LIKE 'image/%'`.
- * - `missingAlt` → images without alt text in the default language or in any other site language (decision 0015:
+ * - `missingAlt` → images without alt text in the default language or in any other site language (decision 0005:
  *   on the site a missing translation falls back to the default alt, so this is where editors find them). Paginate.
  * - Map rows to `Media` adding `url`/variant urls via `ctx.storage.url(key)`.
  */

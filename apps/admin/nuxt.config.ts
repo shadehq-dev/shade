@@ -8,7 +8,7 @@ export default defineNuxtConfig({
   ],
 
   // The admin screens are a single-page app, built to static files (`nuxt generate`) that the API (apps/api) serves
-  // on its own origin (decision 0033): one origin for the session cookie and passkeys, no CORS. This app has no
+  // on its own origin (decision 0004): one origin for the session cookie and passkeys, no CORS. This app has no
   // server code; in development its dev server forwards the API's paths to the API (`pnpm dev` starts both).
   ssr: false,
 
@@ -67,7 +67,7 @@ export default defineNuxtConfig({
     }
   },
 
-  // Admin text in Dutch and English (decision 0019). The app's own texts are in i18n/locales; every feature and
+  // Admin text in Dutch and English (decision 0018). The app's own texts are in i18n/locales; every feature and
   // module adds its own locales folder (modules/shade-features.ts, modules/shade-plugins.ts). Each editor's choice
   // is kept in a cookie; the first visit follows the browser.
   i18n: {

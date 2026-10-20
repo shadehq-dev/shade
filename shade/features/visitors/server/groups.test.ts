@@ -18,7 +18,7 @@ import { visitorProbeTasks } from '../../../platform/plugins/fixtures/visitor-pr
 import { assignVisitorGroupAs, giveVisitorGroup, listVisitorGroupOptions, listVisitorMemberships, takeVisitorGroup, visitorGroupsFor } from './groups'
 
 /*
- * Visitor groups (decision 0070) on Postgres, with core's visitor-probe fixture: helpers of a place read its tasks,
+ * Visitor groups (decision 0011) on Postgres, with core's visitor-probe fixture: helpers of a place read its tasks,
  * keepers of a place also give the helper group there, members ping. Admins give and take groups on the visitor's
  * screen; a visitor only through the SDK's `assignVisitorGroup`.
  */
@@ -43,7 +43,7 @@ const flat: ShadePlugin = {
 /** No groups of its own and no requirements: sees nobody's groups. */
 const stranger: ShadePlugin = { name: 'stranger', version: '1.0.0', description: 'Test only' }
 
-describe.skipIf(!TEST_DATABASE_URL)('visitor groups (decision 0070)', () => {
+describe.skipIf(!TEST_DATABASE_URL)('visitor groups (decision 0011)', () => {
   let test: TestDatabase
   let places: { a: string, b: string }
   let admin: { id: string }

@@ -1,6 +1,6 @@
 import * as z from 'zod'
 
-/* Releases (decision 0038): pages and entries that go live together, now or at a set time, all or nothing. */
+/* Releases (decision 0012): pages and entries that go live together, now or at a set time, all or nothing. */
 
 export const ReleaseStatus = z.enum(['open', 'published'])
 export type ReleaseStatus = z.infer<typeof ReleaseStatus>
@@ -58,7 +58,7 @@ export interface Release {
   description: string
   status: ReleaseStatus
   itemCount: number
-  /** The pending scheduled publish, if any (decision 0035). */
+  /** The pending scheduled publish, if any (decision 0012). */
   scheduledAt: string | null
   scheduleId: string | null
   /** Why the last attempt to publish failed; cleared when it is published. */

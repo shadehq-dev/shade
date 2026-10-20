@@ -2,7 +2,7 @@ import { bindItem, expandTemplate, type BlockTemplates } from '@shadestack/core/
 import type { BlockNode, DataResult } from '@shadestack/core/schema'
 
 /*
- * What every framework's block renderer does the same way (decision 0042): fill in blocks built from existing blocks,
+ * What every framework's block renderer does the same way (decision 0017): fill in blocks built from existing blocks,
  * and say which block the visual editor selects. A renderer walks the result and picks a component per `type`.
  */
 

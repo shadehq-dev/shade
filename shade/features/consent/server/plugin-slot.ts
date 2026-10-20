@@ -6,7 +6,7 @@ declare module '../../../platform/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
   interface ShadePlugin<N extends string = string> {
     /**
-     * What the plugin's site parts need the visitor's consent for (decision 0027): an embedded map, a video, a
+     * What the plugin's site parts need the visitor's consent for (decision 0018): an embedded map, a video, a
      * tracking pixel. While a plugin with categories is on, the site shows its consent banner; the plugin's scripts
      * check `window.shadeConsent.has('<plugin>.<key>')` and listen for the `shade:consent` event before loading
      * anything. Texts in Dutch and English.

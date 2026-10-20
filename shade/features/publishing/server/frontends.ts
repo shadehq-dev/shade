@@ -10,7 +10,7 @@ import { FrontendInput, type Frontend } from '../shared/frontends'
 import { frontends as frontendsTable } from './frontends.sql'
 
 /*
- * More than one frontend (decision 0041): sites besides SHADE's own that show its content. Admins list them in the
+ * More than one frontend (decision 0017): sites besides SHADE's own that show its content. Admins list them in the
  * settings; the visitor routes accept their origins (CORS) and every rebuild calls their deploy webhooks too.
  */
 

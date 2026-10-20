@@ -7,7 +7,7 @@ import { hasAdminPlaces, type PluginPackageFile, type PluginPackageLeftOut } fro
 import { deprecationWarningsOf, SDK_CONTRACT, type SdkContract } from '@shadestack/plugin-sdk/contract'
 
 /*
- * Installed plugin packages at start (decision 0044): each is unpacked into `<root>/<name>@<version>/` (the folder
+ * Installed plugin packages at start (decision 0007): each is unpacked into `<root>/<name>@<version>/` (the folder
  * is emptied first, so a removed or updated package leaves nothing behind) and its plugin.mjs imported. The module
  * hooks (plugin-modules.ts) give it the API's own SDK, zod and drizzle. Package paths were checked to stay inside the
  * package (PluginPackageFile), so unpacking never writes outside its folder.
@@ -29,10 +29,10 @@ export function unpackPluginPackages(packages: readonly PluginPackageFile[], roo
 
 /**
  * Imports each unpacked package's plugin.mjs. Throws when its manifest isn't the package it came in (another name or
- * version). A package whose manifest can do more than its signed list of abilities says (decision 0053: what the
- * admin consented to), or shows in more places of the admin than its signed list says (decision 0056: what the
+ * version). A package whose manifest can do more than its signed list of abilities says (decision 0008: what the
+ * admin consented to), or shows in more places of the admin than its signed list says (decision 0009: what the
  * consent screen showed), is refused: left out with the reason, like a package whose signature no longer checks out.
- * So is one whose manifest requires other plugins than its signed `requires` says (decision 0057): the consent named
+ * So is one whose manifest requires other plugins than its signed `requires` says (decision 0009): the consent named
  * those, and installing checked them and the shared collections it uses against them.
  */
 export async function importPluginPackages(unpacked: readonly { pkg: PluginPackageFile, dir: string }[]): Promise<{ loaded: (DevPlugin & { pkg: PluginPackageFile })[], refused: ({ name: string } & PluginPackageLeftOut)[] }> {
@@ -71,7 +71,7 @@ function requirementsText(requires: Record<string, string>): string {
 }
 
 /**
- * What the plugins loaded at start use that the SDK's contract deprecates (decision 0057), as warnings naming each
+ * What the plugins loaded at start use that the SDK's contract deprecates (decision 0009), as warnings naming each
  * plugin: the parts its manifest sets, and for a package the SDK's names its plugin.mjs imports. The API logs them; a
  * deprecated name keeps working for at least one minor version, so the plugin's maker has time to move.
  */

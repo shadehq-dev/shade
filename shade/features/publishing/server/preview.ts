@@ -11,7 +11,7 @@ export const PREVIEW_TOKEN_TTL_SECONDS = 10 * 60
 const sign = (secret: string, data: string) => createHmac('sha256', secret).update(data).digest('base64url')
 
 /**
- * Signs a preview token for one version of a plugin's record (decision 0059).
+ * Signs a preview token for one version of a plugin's record (decision 0013).
  *
  * Format: `base64url(JSON payload) + '.' + base64url(HMAC-SHA256(secret, that first part))`,
  * payload = `{ plugin, subject, versionId, locale?, exp }` with `exp = now + PREVIEW_TOKEN_TTL_SECONDS` (seconds).
@@ -72,7 +72,7 @@ const previewsOf = (ctx: ServiceContext): PreviewTokens => {
 }
 
 /**
- * Signs a preview token for the plugin whose code calls it (decision 0059; `@shadestack/plugin-sdk/server`): `subject`
+ * Signs a preview token for the plugin whose code calls it (decision 0013; `@shadestack/plugin-sdk/server`): `subject`
  * names the record in the plugin's terms (a page's id), `versionId` the version to show. Valid 10 minutes. The token
  * names its plugin, which only the context SHADE gave that plugin's code can set, and `readPreviewToken` gives it back
  * to that plugin only. Permission: the caller needs `site.read`; the plugin decides what else the record needs (its
@@ -91,7 +91,7 @@ export function createPreviewToken(ctx: ServiceContext, claims: Omit<PreviewToke
 export const PUBLISHED_ONLY = Symbol('shade.publishedOnly')
 
 /**
- * The claims of a preview token this plugin issued (decision 0059), or null: expired, forged, or another plugin's
+ * The claims of a preview token this plugin issued (decision 0013), or null: expired, forged, or another plugin's
  * (a token one plugin signed never opens another's preview). Never throws for a bad token.
  */
 export function readPreviewToken(ctx: ServiceContext, token: string): Omit<PreviewTokenPayload, 'exp'> | null {

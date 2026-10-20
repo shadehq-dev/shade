@@ -1,9 +1,9 @@
 <script setup lang="ts">
 /**
- * A plugin page whose form is built from the admin host's field components (FieldForm, decision 0056): the field
+ * A plugin page whose form is built from the admin host's field components (FieldForm, decision 0009): the field
  * editors, labels and the server's messages next to their fields, as on SHADE's own screens. It also checks the
  * package's stylesheet reaches a plugin page (the layout's PluginScope, by the route's `meta.plugin`) and a modal it
- * opens with `useOverlay().create(…)` (the host's `useOverlay`, decision 0056): `hidden md:block` in both.
+ * opens with `useOverlay().create(…)` (the host's `useOverlay`, decision 0009): `hidden md:block` in both.
  */
 import ProbeOverlay from './ProbeOverlay.vue'
 

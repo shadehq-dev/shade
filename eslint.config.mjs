@@ -1,6 +1,6 @@
 // @ts-check
 // Lints everything outside apps/admin (which has its own Nuxt-aware config). Same style as the admin, plus the
-// folder rules of decision 0009 (browser parts never reach server code) and decision 0044, point 9 (core never
+// folder rules of decision 0004 (browser parts never reach server code) and decision 0007 (core never
 // names a plugin: scripts/plugin-names.mjs).
 import { createConfigForNuxt } from '@nuxt/eslint-config/flat'
 import { pluginNamesPlugin } from './scripts/plugin-names.mjs'
@@ -12,26 +12,26 @@ const SERVER_PARTS = ['**/server', '**/server/**', '**/platform/db', '**/platfor
 const INSIDE = { group: ['@shadestack/core/*'], message: 'Inside shade/, import the defining file by relative path.' }
 /** Core's code never imports its fixture plugins; only tests use them. */
 const TESTS = '**/*.test.ts'
-const NO_PLUGINS = { regex: 'plugins/fixtures/', message: 'Core never imports a plugin; its fixture plugins are for tests (decision 0044).' }
+const NO_PLUGINS = { regex: 'plugins/fixtures/', message: 'Core never imports a plugin; its fixture plugins are for tests (decision 0007).' }
 /*
- * Plugins reach SHADE only through its plugin SDK package, `@shadestack/plugin-sdk/*` (decisions 0031, 0044), as they do
+ * Plugins reach SHADE only through its plugin SDK package, `@shadestack/plugin-sdk/*` (decisions 0007, 0009), as they do
  * from their own repositories: no relative import leaves the plugin's folder, and no other SHADE package is used.
  * DEEP is for files in a part folder (server/, shared/, admin/, site/), ROOT for the manifest and its test.
  */
 const sdkOnly = levels => ({
   regex: `^(([.][.]/){${levels}}|@shadestack/core($|/))`,
-  message: 'Plugins use SHADE only through @shadestack/plugin-sdk, never a path out of their own folder (decision 0044).'
+  message: 'Plugins use SHADE only through @shadestack/plugin-sdk, never a path out of their own folder (decision 0007).'
 })
 const SDK_DEEP = sdkOnly(2)
 const SDK_ROOT = sdkOnly(1)
 
 const SHARED_RULE = {
   group: ['**/server', '**/server/**', '**/admin', '**/admin/**', '**/site', '**/site/**', ...SERVER_ONLY],
-  message: 'shared/ is browser-safe: types and input schemas only (decision 0009).'
+  message: 'shared/ is browser-safe: types and input schemas only (decision 0004).'
 }
 const BROWSER_RULE = {
   group: [...SERVER_PARTS, ...SERVER_ONLY],
-  message: 'admin/ and site/ run in the browser or the site build: no server code (decision 0009). Use shared/ or the API.'
+  message: 'admin/ and site/ run in the browser or the site build: no server code (decision 0004). Use shared/ or the API.'
 }
 
 // A later `no-restricted-imports` replaces an earlier one for the same file, so each group lists all its patterns.

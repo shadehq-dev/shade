@@ -4,7 +4,7 @@ import { createIsland, isScriptJson, isWritableTag, listenIsland, writableAttrib
 import { defineComponent, h, onBeforeUnmount, onMounted, ref, shallowRef, useSSRContext, watch, type PropType, type VNodeChild } from 'vue'
 
 /*
- * A page of the new website editor (decision 0063) in Vue and Nuxt, as render functions: the resolved tree of
+ * A page of the new website editor (decision 0017) in Vue and Nuxt, as render functions: the resolved tree of
  * `resolvePage` (`@shadestack/render`) as Vue elements, its client islands as components holding their state in a ref,
  * hydrated by Vue with the rest of the page. Text goes in as children, which Vue escapes; attributes as they were
  * checked; never `innerHTML`. An element whose tag can't be written, or an attribute whose name can't, is left out
@@ -46,7 +46,7 @@ function renderNode(node: ResolvedNode, key: string | number): VNodeChild {
 /**
  * A client island: its state in a ref, its view rendered by Vue, its events caught on its wrapper and run by
  * `@shadestack/render`'s islands' runtime (`@shadestack/render/island`: the runtime alone, never the resolver), its plugin
- * routes called with `callVisitorRoute` (decision 0053). New data for the same component (a refresh after a publish)
+ * routes called with `callVisitorRoute` (decision 0011). New data for the same component (a refresh after a publish)
  * makes a new island: the old one stops listening, the new one starts.
  */
 export const ShadeClientIsland = defineComponent({

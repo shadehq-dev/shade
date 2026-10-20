@@ -11,7 +11,7 @@ describe('SHADE_VERSION', () => {
     expect(SHADE_VERSION).toBe(versionOf('../../plugin-sdk/package.json'))
   })
 
-  it('is the version of every package SHADE publishes: they move with it (decision 0057)', () => {
+  it('is the version of every package SHADE publishes: they move with it (decision 0009)', () => {
     for (const name of ['client', 'astro', 'next', 'nuxt', 'sveltekit', 'render', 'tree', 'expressions', 'styles']) {
       expect(versionOf(`../../../packages/${name}/package.json`), name).toBe(SHADE_VERSION)
     }
@@ -63,7 +63,7 @@ describe('isVersionRange', () => {
   })
 })
 
-describe('isRangeWithinMajor (requires, decision 0057)', () => {
+describe('isRangeWithinMajor (requires, decision 0009)', () => {
   it('accepts an exact version, a caret and a tilde range: bounded within one major version', () => {
     for (const range of ['1.2.0', '0.3.1', '1.2.0-beta.1', '^1.2.0', '^0.2.3', '^0.0.3', '^2.0.0-rc.1', '~1.2.0', '~0.2.0']) {
       expect(isRangeWithinMajor(range), range).toBe(true)

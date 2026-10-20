@@ -7,7 +7,7 @@ process.env.SITE_PORT ??= String(4322 + portOffset())
 /**
  * The base of site browser tests: site-server.ts seeds content in two languages, builds SHADE's site (`shade-site`)
  * against the API and serves it. `shade-site` and the plugins use it through plugin-config.ts (`siteE2eConfig`,
- * `pluginSiteE2eConfig`); SHADE itself has no site tests since its site moved out (decision 0047).
+ * `pluginSiteE2eConfig`); SHADE itself has no site tests since its site moved out (decision 0013).
  */
 export default defineConfig({
   fullyParallel: false,

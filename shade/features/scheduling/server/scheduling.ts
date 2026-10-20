@@ -11,7 +11,7 @@ import { addDays, localParts, minutesOf, timeOf, weekdayOf, zonedInstant } from 
 import { calendarBookings, calendars as calendarsTable } from './scheduling.sql'
 
 /*
- * The scheduling service (decision 0012). Plugins own calendars (`ensureCalendar`), show free slots
+ * The scheduling service (decision 0010). Plugins own calendars (`ensureCalendar`), show free slots
  * (`availableSlots`) and reserve them (`reserveSlot`); what a booking is about stays in the plugin. No
  * permission checks here: plugins call these after their own (visitors book through the plugin's routes).
  * - Times are in the site's time zone (site setting `timeZone`).

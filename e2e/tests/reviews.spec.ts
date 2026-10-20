@@ -1,9 +1,9 @@
 import { expect, test } from '../test'
 
 /*
- * Review workflows (decision 0037): a writer whose role may edit pages but not publish them submits a page for review;
+ * Review workflows (decision 0012): a writer whose role may edit pages but not publish them submits a page for review;
  * a reviewer sends it back with a comment the writer sees in the editor, then approves the next request, which
- * publishes the submitted version. The pages are the entry-probe fixture's (decision 0059).
+ * publishes the submitted version. The pages are the entry-probe fixture's (decision 0013).
  */
 test('a writer submits for review, a reviewer sends back and then approves', async ({ page, browser }) => {
   const stamp = Date.now()

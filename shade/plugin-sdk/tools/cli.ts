@@ -7,14 +7,14 @@ import { buildPluginPackage, packageFileName, signPluginPackage, type PluginPack
 import { createPluginRepository } from './template'
 
 /*
- * `shade-plugin`, the plugin SDK's command (decision 0044):
+ * `shade-plugin`, the plugin SDK's command (decision 0007):
  *   shade-plugin build [folder] [--out <folder>]            → <name>-<version>.shade-plugin.json
  *   shade-plugin sign <package> --name <key name> [--key <private key file>]
  *   shade-plugin keys --out <private key file>              → prints the public key for SHADE_TRUSTED_PLUGIN_KEYS
  *   shade-plugin init <name> [--out <folder>] [--registry <url>] → a new plugin repository, ./shade-plugin-<name>
  *   shade-plugin collections [folder]                       → server/collections.generated.sql.ts
  * `sign` reads the private key from --key, else from SHADE_PLUGIN_SIGNING_KEY (CI keeps it as a secret). `init` writes
- * an .npmrc for RG Digital's package registry (decision 0046) from --registry, else SHADE_REGISTRY_URL, when given.
+ * an .npmrc for the package registry (decision 0020) from --registry, else SHADE_REGISTRY_URL, when given.
  */
 
 const USAGE = `Usage:

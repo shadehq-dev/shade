@@ -4,7 +4,7 @@ import { nestingProblem } from '../nesting'
 import { duplicateBlockNode, insertBlockNode, moveBlockNode, removeBlockNode, updateBlockNode, type BlockPosition } from '../operations'
 
 /*
- * The old block tree's operations, kept as a thin adapter over the node tree's (decision 0058): each converts the
+ * The old block tree's operations, kept as a thin adapter over the node tree's (decision 0014): each converts the
  * block view to the node tree, runs the blocks field's operation (`../operations.ts`: the blocks' rules, then
  * `@shadestack/tree`'s `insertNode`, `moveNode`…) and converts back. Only the old editors call them (the page editor's
  * `useEditor` and `FieldBlocks`, which edit the block view until the website editor replaces them, editor plan C9);

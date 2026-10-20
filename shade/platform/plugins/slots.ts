@@ -2,7 +2,7 @@ import type { PluginAbilities } from './abilities'
 import type { ShadePlugin } from './define'
 
 /*
- * Parts of the plugin manifest that a feature owns (decision 0048): retention kinds, MCP tools, data sources, blocks,
+ * Parts of the plugin manifest that a feature owns (decision 0004): retention kinds, MCP tools, data sources, blocks,
  * collections, … The feature declares its key on `ShadePlugin` (module augmentation in its `plugin-slot.ts`) and
  * registers a slot here that checks and registers that part. The loader runs the slots and never names a feature;
  * `exports/plugin-slots.ts` loads every slot before plugins are loaded.
@@ -28,12 +28,12 @@ export interface PluginSlot {
   /** Runs once every plugin registered (the content model is registered as a whole). */
   finish?: (plugins: readonly ShadePlugin[]) => void
   /**
-   * Uploaded plugins (decision 0034) may have this part: called with all of them whenever they change. Without it,
+   * Uploaded plugins (decision 0007) may have this part: called with all of them whenever they change. Without it,
    * an uploaded plugin with this part is refused.
    */
   uploaded?: (plugins: readonly ShadePlugin[]) => void
   /**
-   * What the plugin's part lets it do that the install consent screen lists (`abilities.ts`, decision 0053): personal
+   * What the plugin's part lets it do that the install consent screen lists (`abilities.ts`, decision 0008): personal
    * data it keeps, tables referring to visitors. Read when a package is built and again when it is loaded.
    */
   abilities?: (plugin: ShadePlugin) => PluginAbilities

@@ -7,7 +7,7 @@ import { ImageValue, LinkValue } from '../../entries/shared'
 import type { UploadBlock, UploadBlockField } from '../shared/uploads'
 
 /*
- * Blocks built from existing blocks (decision 0040, point 3): an uploaded plugin's block becomes a block definition
+ * Blocks built from existing blocks (decision 0007): an uploaded plugin's block becomes a block definition
  * whose props are its fields, and whose `template` the site renders instead. No plugin code is involved.
  */
 

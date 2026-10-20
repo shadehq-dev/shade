@@ -3,7 +3,7 @@ import { Id, ListQuery, Timestamp } from '../../../platform/common'
 import { ConsentText, GivenConsent } from '../../consent/shared/consent'
 
 /*
- * The form builder (decision 0012): editors build forms in the `forms` collection; the Form block shows one; what
+ * The form builder (decision 0010): editors build forms in the `forms` collection; the Form block shows one; what
  * visitors send is kept as submissions.
  */
 
@@ -58,7 +58,7 @@ export const FormSubmission = z.object({
   /** Opened in the admin. */
   read: z.boolean(),
   /**
-   * What the plugins connected to the form were sent (decision 0055): delivered; failed (the error is in the error
+   * What the plugins connected to the form were sent (decision 0008): delivered; failed (the error is in the error
    * log), which the screen offers to send again; or sending, while the plugin's handler runs.
    */
   deliveries: z.array(z.object({ plugin: z.string(), status: z.enum(['delivered', 'failed', 'sending']), at: Timestamp })),
@@ -67,7 +67,7 @@ export const FormSubmission = z.object({
 export type FormSubmission = z.infer<typeof FormSubmission>
 
 /**
- * A submission as a connected plugin receives it (`forms.onSubmission`, decision 0055): the form and its fields'
+ * A submission as a connected plugin receives it (`forms.onSubmission`, decision 0008): the form and its fields'
  * answers, as stored. Personal data: whatever the plugin keeps of it must be in its `personalData`.
  */
 export interface PluginFormSubmission {
@@ -84,7 +84,7 @@ export interface PluginFormSubmission {
   createdAt: string
 }
 
-/** The plugins of a form (decision 0055): those connected to it, and those that could be. */
+/** The plugins of a form (decision 0008): those connected to it, and those that could be. */
 export interface FormPlugins {
   /** Connected plugins; `on` false while one is switched off or not loaded (it then receives nothing). */
   connected: { plugin: string, on: boolean, connectedAt: string }[]

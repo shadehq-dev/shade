@@ -86,7 +86,7 @@ describe.skipIf(!TEST_DATABASE_URL)('releases', () => {
     expect(await releaseOfItem(eva, { collection: PAGES, id: sale.id })).toBeNull()
   })
 
-  it('publishes the version saved when an item was added; later edits wait (decision 0038, amended)', async () => {
+  it('publishes the version saved when an item was added; later edits wait (decision 0012)', async () => {
     const news = await post('Pinned', 'pinned')
     const release = await createRelease(eva, { name: 'Pinned', description: '' })
     const added = await addToRelease(eva, release.id, { collection: POSTS, id: news.id })

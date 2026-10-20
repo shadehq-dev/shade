@@ -65,7 +65,7 @@ export interface BlockDefinition<
    */
   itemTemplate?: boolean
   /**
-   * A data block that shows the item fields editors choose (decision 0013, level 2 "what to show"): `props.source`,
+   * A data block that shows the item fields editors choose (decision 0005, level 2 "what to show"): `props.source`,
    * `props.parameters` and `props.show` (`[{ id?, field, label }]`). No children. The labels are text: translated per
    * language like a repeater's items, by item id.
    */
@@ -73,12 +73,12 @@ export interface BlockDefinition<
   /** The one data source this block shows (the product grid: `commerce.products`, decision 20): not chosen by editors. */
   dataSource?: string
   /**
-   * Differs per visitor (decision 0014): on the site it renders as a server island, on the site's server for each
+   * Differs per visitor (decision 0017): on the site it renders as a server island, on the site's server for each
    * request, with the signed-in visitor in `context.visitor`. Static pages stay static around it.
    */
   personal?: boolean
   /**
-   * A block built from existing blocks (an uploaded plugin's, decision 0040): the site renders these built-in blocks
+   * A block built from existing blocks (an uploaded plugin's, decision 0007): the site renders these built-in blocks
    * instead, with this block's field values filled in (`expandTemplate`). It has no component of its own.
    */
   template?: readonly BlockNode[]
@@ -114,7 +114,7 @@ export type SerializedBlockDefinition = Omit<BlockDefinition, 'props' | 'fields'
 }
 
 /**
- * A block type for other frameworks (decision 0041): everything to render SHADE's block trees without SHADE's code,
+ * A block type for other frameworks (decision 0017): everything to render SHADE's block trees without SHADE's code,
  * with the props as JSON Schema (from the Zod definition, the shape a client receives).
  */
 export type PublicBlockType = Omit<SerializedBlockDefinition, 'template'> & {

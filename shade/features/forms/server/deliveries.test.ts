@@ -21,7 +21,7 @@ import { connectFormPlugin, disconnectFormPlugin, listFormPlugins, resendFormSub
 import { listFormSubmissions, submitForm } from './forms'
 
 /*
- * Form submissions for plugins (decision 0055): a plugin with `forms.onSubmission` receives the submissions of the
+ * Form submissions for plugins (decision 0010): a plugin with `forms.onSubmission` receives the submissions of the
  * forms an admin connected to it, after they are stored, as the plugin's own actor; a handler that fails loses
  * nothing, its error goes to the error log, and the submission can be sent again.
  */
@@ -57,7 +57,7 @@ const mailer = definePlugin({
 /** Without `forms`: it cannot receive submissions. */
 const quiet = definePlugin({ name: 'quiet', version: '1.0.0', description: 'Test only' })
 
-describe.skipIf(!TEST_DATABASE_URL)('form submissions for plugins (decision 0055)', () => {
+describe.skipIf(!TEST_DATABASE_URL)('form submissions for plugins (decision 0010)', () => {
   let test: TestDatabase
 
   beforeAll(async () => {

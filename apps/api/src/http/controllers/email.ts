@@ -3,7 +3,7 @@ import { EmailLogQuery, SendTestEmailInput, UpdateEmailSettingsInput } from '@sh
 import type { Ctx } from '../env'
 import { body, query } from '../input'
 
-/** The email service's settings, test email and log (routes/api.ts: /api/email; decisions 0012, 0020). */
+/** The email service's settings, test email and log (routes/api.ts: /api/email; decision 0010). */
 export const settings = async (c: Ctx) => c.json(await getEmailSettings(c.var.ctx))
 export const updateSettings = async (c: Ctx) => c.json(await updateEmailSettings(c.var.ctx, await body(c, UpdateEmailSettingsInput)))
 export const test = async (c: Ctx) => c.json(await sendTestEmail(c.var.ctx, await body(c, SendTestEmailInput)))

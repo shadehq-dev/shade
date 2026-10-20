@@ -5,7 +5,7 @@ import { hasDataSource, registerDataSource, unregisterDataSource, type DataSourc
 declare module '../../../platform/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
   interface ShadePlugin<N extends string = string> {
-    /** Data sources for data blocks (decision 0013); names are `<plugin>.<name>`. */
+    /** Data sources for data blocks (decision 0005); names are `<plugin>.<name>`. */
     dataSources?: DataSource[]
   }
 }

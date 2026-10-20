@@ -1,5 +1,5 @@
 /**
- * `@shadestack/client`: SHADE for a site in any framework (decision 0042). Framework-free: the framework packages
+ * `@shadestack/client`: SHADE for a site in any framework (decision 0017). Framework-free: the framework packages
  * (`@shadestack/astro`, `@shadestack/next`, `@shadestack/sveltekit`, `@shadestack/nuxt`) build on it.
  *
  * - `createShadeClient({ baseUrl, token })`: the typed read client for `/api/v1/content` (a read token).
@@ -9,7 +9,7 @@
  * - `blockHtml`, `layoutElement` and `richTextToHtml`: SHADE's content blocks as safe HTML, styled by
  *   `@shadestack/client/blocks.css` with the theme's variables; the framework packages render with them.
  * - `callVisitorRoute(plugin, path, options)`: a plugin's visitor routes from the visitor's browser, with their
- *   session cookie (decision 0053).
+ *   session cookie (decision 0011).
  * - `reportErrors({ visitorUrl })`: the site's browser errors to SHADE's error log; off until the site calls it.
  * - `@shadestack/client/preview`: the preview bridge to SHADE's visual editor.
  */

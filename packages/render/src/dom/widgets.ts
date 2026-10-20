@@ -1,5 +1,5 @@
 /*
- * The widgets' behaviour (decision 0063), as custom elements that upgrade the markup the rendering core writes
+ * The widgets' behaviour (decision 0017), as custom elements that upgrade the markup the rendering core writes
  * (widgets.ts): one small script for all four frameworks. Each follows ARIA's authoring pattern for its widget, and
  * leaves the markup usable as it is until it upgrades (a dialog's button, the first tab, a menu's button).
  * Disclosures and accordions are `<details>` and need no script.

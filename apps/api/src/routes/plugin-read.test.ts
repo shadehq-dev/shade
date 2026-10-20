@@ -9,7 +9,7 @@ import { createRuntime } from '../bootstrap/runtime'
 import { loadConfig } from '../config'
 
 /*
- * A plugin's read models on the real app (decision 0059): `GET /api/v1/content/<plugin><path>` with a read token, under
+ * A plugin's read models on the real app (decision 0013): `GET /api/v1/content/<plugin><path>` with a read token, under
  * the plugin's own prefix only, 404 for a path nothing serves; JSON, or the plugin's own answer of an allowed type, never cached and never sniffed. A plugin's
  * "not found" stays one; a redirect or another status from a read model is an error, never sent on.
  */

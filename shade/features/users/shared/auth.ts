@@ -18,7 +18,7 @@ export const ResetPasswordInput = z.object({ token: z.string().min(20).max(200),
 export type ResetPasswordInput = z.infer<typeof ResetPasswordInput>
 
 /**
- * A person's name. Never `plugin:…`: that is how a plugin acting as itself is named (decision 0055), and a person
+ * A person's name. Never `plugin:…`: that is how a plugin acting as itself is named (decision 0008), and a person
  * could pass their work off as a plugin's in places that show the name.
  */
 export const UserName = z.string().trim().min(1).max(120)
@@ -36,7 +36,7 @@ export type RequestEmailChangeInput = z.infer<typeof RequestEmailChangeInput>
 export const ConfirmEmailChangeInput = z.object({ token: z.string().min(20).max(200) })
 export type ConfirmEmailChangeInput = z.infer<typeof ConfirmEmailChangeInput>
 
-/** The admin's languages (decision 0019). */
+/** The admin's languages (decision 0018). */
 export const AdminLocale = z.enum(['en', 'nl'])
 export type AdminLocale = z.infer<typeof AdminLocale>
 
@@ -51,7 +51,7 @@ export const User = z.object({
   name: z.string(),
   role: UserRole,
   /**
-   * Editors only: their custom role (decision 0036), whose actions replace the editor defaults. `actions` lets the
+   * Editors only: their custom role (decision 0006), whose actions replace the editor defaults. `actions` lets the
    * admin check permissions for the signed-in user (`useCan`).
    */
   customRole: z.object({ key: RoleKey, name: z.string(), actions: z.array(z.string()) }).nullable(),
@@ -74,7 +74,7 @@ export const CreateUserInput = z.object({
   password: Password.optional(),
   /** Email an invitation to choose a password right away (decision 16). Only without a password, not for AI users. */
   invite: z.boolean().optional(),
-  /** Editors only: a custom role (decision 0036). */
+  /** Editors only: a custom role (decision 0006). */
   customRole: RoleKey.nullable().optional()
 })
 export type CreateUserInput = z.infer<typeof CreateUserInput>
@@ -83,7 +83,7 @@ export const UpdateUserInput = z.object({
   email: Email.optional(),
   name: UserName.optional(),
   role: UserRole.optional(),
-  /** Editors only: a custom role, or `null` for the editor defaults (decision 0036). */
+  /** Editors only: a custom role, or `null` for the editor defaults (decision 0006). */
   customRole: RoleKey.nullable().optional(),
   active: z.boolean().optional()
 })
@@ -112,7 +112,7 @@ export type ChangePasswordInput = z.infer<typeof ChangePasswordInput>
 
 /**
  * `read`: public read API. `build`: the site builder, the read API plus reporting builds (`deploy.report`).
- * `mcp`: MCP endpoint (ai-role users only). `data`: the data API for its collections (decision 0041).
+ * `mcp`: MCP endpoint (ai-role users only). `data`: the data API for its collections (decision 0017).
  */
 export const ApiTokenScope = z.enum(['read', 'mcp', 'data', 'build'])
 export type ApiTokenScope = z.infer<typeof ApiTokenScope>

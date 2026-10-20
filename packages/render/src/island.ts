@@ -6,17 +6,17 @@ import { HANDLER_ATTRIBUTE, type ClientIslandData, type ResolvedNode, type State
 import { evaluateLive, evaluateTemplate, type Handler, type LiveScope, type TemplateIssue } from './template'
 
 /*
- * The client islands' runtime (decision 0063), shared by the four renderers: an island's state, what it shows for that
- * state (`view`), and its events' actions (decision 0061). The frameworks hold the state their own way (React's
+ * The client islands' runtime (decision 0017), shared by the four renderers: an island's state, what it shows for that
+ * state (`view`), and its events' actions (decision 0014). The frameworks hold the state their own way (React's
  * `useSyncExternalStore`, Vue's refs, Svelte's runes; Astro patches the DOM itself) and render the view's nodes with
  * their own components; events are caught once on the island's wrapper (`listenIsland`) and run here, so every
  * framework runs exactly the same actions:
  * - `setState` and `toggleState` change the island's own declared state, with values of exactly its type;
  * - `navigate` goes only to a URL that passes the links' scheme allow-list, checked here before going;
  * - `submitForm` submits a form of the island, by its id;
- * - `callRoute` calls a plugin's visitor route through the caller's `callRoute` (`callVisitorRoute`, decision 0053);
+ * - `callRoute` calls a plugin's visitor route through the caller's `callRoute` (`callVisitorRoute`, decision 0011);
  * - `playInteraction` asks the interactions' runtime (B5) to play one, with an event on the island.
- * An action that fails stops the ones after it and is reported with its code, never the values (decision 0054).
+ * An action that fails stops the ones after it and is reported with its code, never the values (decision 0019).
  */
 
 export interface IslandOptions {
@@ -44,7 +44,7 @@ export interface IslandError {
 
 /**
  * The default for `onError`: in the browser, an error with the island's key and what failed (never the values),
- * thrown outside the island so the page goes on, and so `reportErrors` (`@shadestack/client`, decision 0054) sends it
+ * thrown outside the island so the page goes on, and so `reportErrors` (`@shadestack/client`, decision 0019) sends it
  * to the error log when the site has turned that on. On a server (no `window`: a framework rendering the island's
  * first view) nothing is thrown: an error thrown there would be an uncaught exception that stops the server. The
  * server's first view is reported by `resolvePage` instead, as issues of the island.

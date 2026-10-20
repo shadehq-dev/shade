@@ -5,7 +5,7 @@ import { importsIn, readGraph, SHADE_ROOT, type Graph } from './graph.ts'
 import { PARTS, MOVED_PARTS } from './map.ts'
 
 /*
- * SHADE's architecture rules (decision 0048, scripts/architecture/map.ts) held against every import in `shade/`.
+ * SHADE's architecture rules (decision 0004, scripts/architecture/map.ts) held against every import in `shade/`.
  * What breaks them today is in baseline.json and may only shrink:
  * - a new violation fails: fix it, or change the map in review;
  * - a fixed one that the baseline still lists fails too: run `pnpm architecture:baseline` to remove it.
@@ -31,7 +31,7 @@ describe('SHADE’s architecture', () => {
     expect(added, message).toEqual({ layer: [], door: [], cycle: [] })
   })
 
-  // Decision 0059: website editing is an official plugin; core keeps none of its parts and imports none.
+  // Decision 0013: website editing is an official plugin; core keeps none of its parts and imports none.
   it('has none of the website’s parts and imports none', () => {
     const found = movedParts(graph)
     expect(found, `The website's parts (${MOVED_PARTS.join(', ')}) are the website plugin's:\n${list(found)}`).toEqual([])
@@ -81,7 +81,7 @@ describe('the architecture checks', () => {
     expect(mayUse(PARTS, 'entries', 'data')).toBe(false)
   })
 
-  it('finds a website part in core and every import of one (decision 0059)', () => {
+  it('finds a website part in core and every import of one (decision 0013)', () => {
     expect(movedParts(graph([
       ['features/ai/server/mcp/tools.ts', 'features/pages/server/index.ts'],
       ['features/publishing/server/public.ts', 'features/layout/server/index.ts', true],

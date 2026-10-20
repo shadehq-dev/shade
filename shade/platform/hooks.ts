@@ -3,7 +3,7 @@ import { isPluginOn } from './plugins/switch'
 
 /**
  * Payload per lifecycle hook. Hooks run after the transaction commits. Empty here: the part that fires a hook adds
- * it (module augmentation, decision 0048), so the kernel names no feature. Entries add `onEntry*`
+ * it (module augmentation, decision 0004), so the kernel names no feature. Entries add `onEntry*`
  * (entries/shared/entries.ts), pages `onPage*`, `onPublish`, `onUnpublish` (pages/shared/pages.ts), media
  * `onMediaUpload` (media/shared/media.ts).
  */
@@ -37,8 +37,8 @@ export const noopHooks: HookRunner = {
  *   handler still runs.
  * - Each handler receives the caller's ctx with its own `plugin` (`asPlugin`): it acts with the editor's, token's or
  *   system's rights, never more. When the caller is another plugin acting as itself, the handler acts as its own
- *   plugin instead, with its own `uses` (decision 0055), never with the plugin that caused the event.
- * - Handlers of plugins that are switched off are skipped (decision 0011).
+ *   plugin instead, with its own `uses` (decision 0008), never with the plugin that caused the event.
+ * - Handlers of plugins that are switched off are skipped (decision 0007).
  */
 export function createHookRunner(
   modules: readonly { name: string, hooks?: HookHandlers }[],

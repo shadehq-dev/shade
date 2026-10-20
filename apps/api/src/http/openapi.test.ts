@@ -11,7 +11,7 @@ const plugin = (name: string) => definePlugin({
   server: { routes: [{ method: 'GET', path: '/ping', auth: 'public', rateLimit: { limit: 60, windowMs: 60_000, key: 'ip' }, handler: async () => null }] }
 })
 
-describe('the OpenAPI document (decision 0053)', () => {
+describe('the OpenAPI document (decision 0011)', () => {
   afterEach(() => setPluginSwitch([], []))
 
   it('is built once and kept until a plugin is switched, or other plugins are loaded', () => {

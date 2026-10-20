@@ -19,7 +19,7 @@ import { OBJECT_MEMBERS } from './names'
 import type { SourceLiteral, Value, ValueType } from './values'
 
 /*
- * Expressions in the tree (decision 0061): a binding's expression and an Each's key are `@shadestack/expressions`' AST,
+ * Expressions in the tree (decision 0014): a binding's expression and an Each's key are `@shadestack/expressions`' AST,
  * stored as it is. This file says what the tree knows of them: the schema (`readExpression`'s strict check), the
  * scope a binding sees where it stands (computed by `validateTree`), and the checker hook that types an expression
  * there. `createExpressionChecker` is that hook, built on the expressions' type checker. Schema version 1 stored
@@ -37,7 +37,7 @@ export const Expression: z.ZodType<Expression> = z.custom<Expression>().superRef
 
 /**
  * The names an expression may read at the place it stands, computed by `validateTree` from the tree around it.
- * - `roots`: the always-available data. `entry` (the page's own entry, an item template's item, decision 0021) and
+ * - `roots`: the always-available data. `entry` (the page's own entry, an item template's item, decision 0013) and
  *   `site` everywhere; `visitor` (the signed-in visitor's allow-listed projection, editor plan rule 2) only inside a
  *   server island, because a static page has no visitor and a client island's content reaches the browser as it is
  *   (it gets the visitor's data only through a server island around the part that shows it); `props` only in a
@@ -75,7 +75,7 @@ export interface ScopeItem {
   nodeId: string
   /**
    * What the Each loops over, as written: a data source with its parameters (the items are the source's item shape,
-   * decision 0013), or a binding whose expression gives a `list` or a `source`, which types the item.
+   * decision 0005), or a binding whose expression gives a `list` or a `source`, which types the item.
    */
   from: Value<SourceLiteral>
   /**
@@ -137,14 +137,14 @@ export type ExpressionChecker = (expression: Expression, place: ExpressionPlace)
  * Absent means nothing can be read from it: deny by default.
  */
 export interface TypeEnvironment {
-  /** The page's own entry (an item template's item, decision 0021). */
+  /** The page's own entry (an item template's item, decision 0013). */
   entry?: ObjectType
   site?: ObjectType
   /** The signed-in visitor's allow-listed projection (editor plan rule 2), in server islands only. */
   visitor?: ObjectType
   /** A component's properties, in its own tree (`propertyTypes` maps an interface to them). */
   props?: ObjectType
-  /** The item type of a data source written in the tree (decision 0013), or undefined for a source that doesn't exist. */
+  /** The item type of a data source written in the tree (decision 0005), or undefined for a source that doesn't exist. */
   sources?: (source: SourceLiteral) => ExpressionType | undefined
   /** The site's translation keys, for `translate`. */
   translations?: readonly string[]

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-// Today's theme, read from core by path in this test only, so the package itself depends on nothing (decision 0062).
+// Today's theme, read from core by path in this test only, so the package itself depends on nothing (decision 0015).
 import { themeToCssVariables } from '../../../shade/blocks/theme'
 import { DEFAULT_THEME, type ThemeTokens } from '../../../shade/features/settings/shared/theme'
 import { compileStyles, variablesCss } from './compile'

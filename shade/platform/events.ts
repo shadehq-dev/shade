@@ -1,7 +1,7 @@
 import type { ServiceContext } from './context'
 
 /*
- * Core events (decision 0048): a lower part says what happened, the parts above it that care listen, so the lower
+ * Core events (decision 0004): a lower part says what happened, the parts above it that care listen, so the lower
  * part never imports them (entries publishes an entry; redirects follows the public paths). Unlike plugin hooks
  * (`ctx.hooks`) they always run, in the order the listeners registered, awaited, after the change committed; a
  * listener's error reaches the caller, as a direct call would.

@@ -3,7 +3,7 @@ import { MAX_JSON_DEPTH, MAX_JSON_VALUES } from '@shadestack/expressions'
 /*
  * Size limits, checked on the raw input before any schema reads it. A tree arrives from the editor, the API or the
  * AI; a deeply nested or huge one must be refused cheaply, without recursion that a crafted input could overflow.
- * The expressions in it (decision 0061) have their own, tighter limits (`readExpression`), so this check allows for
+ * The expressions in it (decision 0014) have their own, tighter limits (`readExpression`), so this check allows for
  * one expression's depth and size on top of the nodes'.
  */
 

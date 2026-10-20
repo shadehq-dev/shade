@@ -31,7 +31,7 @@ describe('importedModules', () => {
   })
 })
 
-describe('a package’s list of what it can do, against its manifest (decision 0053)', () => {
+describe('a package’s list of what it can do, against its manifest (decision 0011)', () => {
   it('finds what the manifest can do that the signed list leaves out, so the API refuses to load it', async () => {
     const dir = fileURLToPath(new URL('../../../platform/plugins/fixtures/visitor-probe', import.meta.url))
     const [dev] = await loadDevPlugins([dir])
@@ -43,7 +43,7 @@ describe('a package’s list of what it can do, against its manifest (decision 0
       visitorRoutes: ['DELETE /notes/:id', 'GET /members/ping (ping)', 'GET /tasks (tasks.read)', 'POST /groups (tasks.manage)', 'POST /notes'],
       visitorTables: ['visitor_probe_notes']
     })
-    // A list that hides an ability of a group, what a group assigns, or a shared group (decision 0070).
+    // A list that hides an ability of a group, what a group assigns, or a shared group (decision 0011).
     const groups = pkg.abilities!.visitorGroups!
     expect(groups).toEqual(expect.arrayContaining(['keeper assigns helper', 'keeper per places', 'keeper: tasks.manage', 'keeper: tasks.read', 'helper: tasks.read', 'member: ping']))
     expect(pkg.abilities!.sharedVisitorGroups).toEqual(['helper'])
@@ -56,7 +56,7 @@ describe('a package’s list of what it can do, against its manifest (decision 0
     expect(unlistedAbilities(dev!.plugin, { ...pkg, abilities: { ...pkg.abilities, jobs: ['sync'] } })).toEqual({})
   }, 60_000)
 
-  it('lists what the plugin’s own actor may do, and refuses code that does more than its signed list (decision 0055)', async () => {
+  it('lists what the plugin’s own actor may do, and refuses code that does more than its signed list (decision 0008)', async () => {
     const dir = fileURLToPath(new URL('../../../platform/plugins/fixtures/content-probe', import.meta.url))
     const [dev] = await loadDevPlugins([dir])
     const pkg = await buildPluginPackage(dir)
@@ -71,7 +71,7 @@ describe('a package’s list of what it can do, against its manifest (decision 0
     expect(unlistedAbilities(dev!.plugin, { ...pkg, abilities: { ...pkg.abilities, uses: ['collections.entry-probe-posts.read'] } })).toEqual({ uses: ['collections.entry-probe-posts.create'] })
   }, 60_000)
 
-  it('lists receiving form submissions, and refuses code that receives them when its signed list does not say so (decision 0055)', async () => {
+  it('lists receiving form submissions, and refuses code that receives them when its signed list does not say so (decision 0010)', async () => {
     const dir = fileURLToPath(new URL('../../../platform/plugins/fixtures/lead-probe', import.meta.url))
     const [dev] = await loadDevPlugins([dir])
     const pkg = await buildPluginPackage(dir)
@@ -82,7 +82,7 @@ describe('a package’s list of what it can do, against its manifest (decision 0
     expect(unlistedAbilities(dev!.plugin, old)).toEqual({ formSubmissions: ['onSubmission'] })
   }, 60_000)
 
-  it('lists where it shows in the admin, and finds the places its signed list leaves out (decision 0056)', async () => {
+  it('lists where it shows in the admin, and finds the places its signed list leaves out (decision 0009)', async () => {
     const dir = fileURLToPath(new URL('../../../platform/plugins/fixtures/slot-probe', import.meta.url))
     const [dev] = await loadDevPlugins([dir])
     const pkg = await buildPluginPackage(dir)
@@ -121,7 +121,7 @@ describe('a loaded package’s admin screens and site part (roadmap 15.3)', () =
       version: '0.0.1',
       pages: [{ path: '/plugins/dev-probe/probe', name: 'dev-probe', module: '/api/plugins/packages/dev-probe/0.0.1/admin-dist/admin/ProbePage.mjs' }],
       sidebar: [{ label: 'devProbe.sidebar', icon: 'i-lucide-flask-conical', to: '/plugins/dev-probe/probe', requires: 'dev-probe.read' }],
-      // Its places on the dashboard, in the entry editor and on Settings (decision 0056): none.
+      // Its places on the dashboard, in the entry editor and on Settings (decision 0009): none.
       sidebarGroup: null,
       widgets: [],
       panels: [],
@@ -142,7 +142,7 @@ describe('a loaded package’s admin screens and site part (roadmap 15.3)', () =
       expect(() => pluginPackageFile(as('admin'), loaded, 'dev-probe', version, path)).toThrow(expect.objectContaining({ code: 'NOT_FOUND' }))
     }
     expect(() => pluginPackageFile(as(null), loaded, 'dev-probe', '0.0.1', 'admin-dist/style.css')).toThrow(expect.objectContaining({ code: 'UNAUTHORIZED' }))
-    // A plugin acting as itself is nobody signed in (decision 0055).
+    // A plugin acting as itself is nobody signed in (decision 0008).
     expect(() => pluginPackageFile(as('plugin'), loaded, 'dev-probe', '0.0.1', 'admin-dist/style.css')).toThrow(expect.objectContaining({ code: 'FORBIDDEN' }))
   })
 
@@ -154,7 +154,7 @@ describe('a loaded package’s admin screens and site part (roadmap 15.3)', () =
   })
 })
 
-describe.skipIf(!TEST_DATABASE_URL)('plugin packages with full access (decision 0044)', () => {
+describe.skipIf(!TEST_DATABASE_URL)('plugin packages with full access (decision 0007)', () => {
   let test: TestDatabase
   let pkg: PluginPackage
   const keys = generatePluginKeys()
@@ -201,14 +201,14 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin packages with full access (decision 
       signedBy: 'rg-digital',
       replaces: null,
       previousVersion: null,
-      // What the consent screen lists (decision 0053): a new install asks for all of it.
+      // What the consent screen lists (decision 0008): a new install asks for all of it.
       abilities: { publicRoutes: ['GET /hello'] },
       newAbilities: { publicRoutes: ['GET /hello'] },
       asksForMore: true,
-      // Where it shows in the admin besides its pages (decision 0056): nowhere.
+      // Where it shows in the admin besides its pages (decision 0009): nowhere.
       adminPlaces: {},
       newAdminPlaces: {},
-      // It builds on no other plugin (decision 0057).
+      // It builds on no other plugin (decision 0009).
       requires: [],
       sharedUses: []
     })
@@ -216,7 +216,7 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin packages with full access (decision 
     await expect(inspectPluginPackage(ctx(), signed({ abilities: { mindReading: ['all'] } as never }))).rejects.toMatchObject({ code: 'VALIDATION' })
   })
 
-  it('installs only with consent to what it can do, and asks again when an update can do more (decision 0053)', async () => {
+  it('installs only with consent to what it can do, and asks again when an update can do more (decision 0008)', async () => {
     // Without the admin agreeing to its public route, nothing is installed.
     await expect(installPluginPackage(ctx(), signed())).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'acceptAbilities', message: 'Not agreed to: publicRoutes GET /hello' }] })
     await expect(installPluginPackage(ctx(), signed(), { visitorRoutes: ['GET /hello'] })).rejects.toMatchObject({ code: 'VALIDATION' })
@@ -253,7 +253,7 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin packages with full access (decision 
     expect(await installPluginPackage(ctx(), update)).toMatchObject({ version: '0.0.2', asksForMore: false })
   })
 
-  it('asks again when an update’s own actor may do more (decision 0055)', async () => {
+  it('asks again when an update’s own actor may do more (decision 0008)', async () => {
     const grants = signed({ version: '0.0.4', abilities: { publicRoutes: ['GET /hello'], uses: ['collections.posts.read', 'media.read'] } })
     expect(await inspectPluginPackage(ctx(), grants)).toMatchObject({ asksForMore: true, newAbilities: { uses: ['collections.posts.read', 'media.read'] } })
     await expect(installPluginPackage(ctx(), grants, pkg.abilities)).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ message: 'Not agreed to: uses collections.posts.read, media.read' }] })
@@ -266,7 +266,7 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin packages with full access (decision 
     expect(await installPluginPackage(ctx(), signed({ version: '0.0.2' }))).toMatchObject({ version: '0.0.2', asksForMore: false })
   })
 
-  it('asks again when an update adds a visitor group, an ability of one, or widens what a group assigns (decision 0070)', async () => {
+  it('asks again when an update adds a visitor group, an ability of one, or widens what a group assigns (decision 0011)', async () => {
     const staff = ['staff', 'staff per locations', 'staff: bookings.read']
     const groups = signed({ version: '0.0.9', abilities: { publicRoutes: ['GET /hello'], visitorGroups: staff } })
     expect(await inspectPluginPackage(ctx(), groups)).toMatchObject({ asksForMore: true, newAbilities: { visitorGroups: staff } })
@@ -283,7 +283,7 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin packages with full access (decision 
     expect(await installPluginPackage(ctx(), signed({ version: '0.0.2' }))).toMatchObject({ version: '0.0.2', asksForMore: false })
   })
 
-  it('lists where an update shows in the admin for information, and asks nothing again for it (decision 0056)', async () => {
+  it('lists where an update shows in the admin for information, and asks nothing again for it (decision 0009)', async () => {
     const places = signed({ version: '0.0.7', adminPlaces: { widgets: ['to-ship'], panels: ['forms'], settings: ['general'] } })
     expect(await inspectPluginPackage(ctx(), places)).toMatchObject({
       previousVersion: '0.0.2',
@@ -301,7 +301,7 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin packages with full access (decision 
     expect(await installPluginPackage(ctx(), signed({ version: '0.0.2' }))).toMatchObject({ version: '0.0.2', asksForMore: false })
   })
 
-  it('lists receiving form submissions on the consent, and asks again when an update starts to (decision 0055)', async () => {
+  it('lists receiving form submissions on the consent, and asks again when an update starts to (decision 0010)', async () => {
     const leads = signed({ version: '0.0.6', abilities: { publicRoutes: ['GET /hello'], formSubmissions: ['onSubmission'] } })
     expect(await inspectPluginPackage(ctx(), leads)).toMatchObject({
       abilities: { publicRoutes: ['GET /hello'], formSubmissions: ['onSubmission'] },
@@ -315,7 +315,7 @@ describe.skipIf(!TEST_DATABASE_URL)('plugin packages with full access (decision 
     expect(await installPluginPackage(ctx(), signed({ version: '0.0.2' }))).toMatchObject({ version: '0.0.2', asksForMore: false })
   })
 
-  it('installs a plugin that builds on another only next to a version it works with, naming both and the shared collections it uses (decision 0057)', async () => {
+  it('installs a plugin that builds on another only next to a version it works with, naming both and the shared collections it uses (decision 0009)', async () => {
     const shelf = (version: string, shared: string[]) => signed({ name: 'shelf', version, abilities: { sharedCollections: shared } })
     const reader = (version: string, uses: string[], range = '^1.0.0') => signed({ name: 'reader', version, requires: { shelf: range }, abilities: { uses } })
 

@@ -3,7 +3,7 @@ import { registerActions, resetPermissions, setCustomRoles } from '../platform/p
 import { assertPluginAdmin } from './server'
 
 /*
- * What a plugin's settings section saves through (decision 0056): only admins configure plugins, whatever the
+ * What a plugin's settings section saves through (decision 0009): only admins configure plugins, whatever the
  * plugin's own actions, which editors and custom roles can hold.
  */
 

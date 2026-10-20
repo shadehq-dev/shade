@@ -5,7 +5,7 @@ import { setPluginSwitch } from '../../../platform/plugins/switch'
 import { publicBlockViews } from './public-blocks'
 
 /*
- * The public entries API gives every blocks field as its block view (decision 0058, point 9), wherever the field is:
+ * The public entries API gives every blocks field as its block view (decision 0014), wherever the field is:
  * a plugin's collection may put one in a group or a repeater (the save gate checks them there too), and they are
  * stored as node trees like a top-level one.
  */
@@ -50,7 +50,7 @@ describe('publicBlockViews', () => {
     expect(Object.hasOwn(out, 'content')).toBe(false)
   })
 
-  it('leaves out the blocks of plugins that are off, in nested fields too (decision 0011)', () => {
+  it('leaves out the blocks of plugins that are off, in nested fields too (decision 0007)', () => {
     setPluginSwitch(['shop'], [])
     const out = publicBlockViews(fields, { content: [offBlock, hero], aside: { body: toNodeTree([section]) }, steps: [{ id: 'r1', body: toNodeTree([offBlock]) }] })
     expect(out).toEqual({ content: [hero], aside: { body: [{ ...section, children: [hero] }] }, steps: [{ id: 'r1', body: [] }] })

@@ -1,7 +1,7 @@
 import { createdAt, id } from '@shadestack/plugin-sdk/server'
 import { index, pgTable, text, uuid } from 'drizzle-orm/pg-core'
 
-/** Places (a test's locations): the scope of the probe's helper and keeper groups (decision 0070). */
+/** Places (a test's locations): the scope of the probe's helper and keeper groups (decision 0011). */
 export const visitorProbePlaces = pgTable('visitor_probe_places', {
   id: id(),
   name: text('name').notNull(),

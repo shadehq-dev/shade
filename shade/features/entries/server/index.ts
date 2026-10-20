@@ -1,4 +1,4 @@
-// Entries' front door for other parts' server code (decision 0048). Grows as parts move off its internals.
+// Entries' front door for other parts' server code (decision 0004). Grows as parts move off its internals.
 export { setDataBlockChecks, setEntryLinks, type DataBlockChecks, type EntryLinks } from './outside'
 export { registerSaveCheck, type SaveCheck } from './save-checks'
 export { registerPublishCheck, type Prechecked, type PublishCheck, type PublishPrecheck } from './publish-checks'

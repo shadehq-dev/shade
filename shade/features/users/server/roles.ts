@@ -9,7 +9,7 @@ import { CreateCustomRoleInput, isAssignable, UpdateCustomRoleInput, type Custom
 import { customRoles, users as usersTable } from '../../../platform/identity/identity.sql'
 
 /*
- * Custom roles (decision 0036): named sets of actions for editors, kept in `custom_roles`. The permission check reads
+ * Custom roles (decision 0006): named sets of actions for editors, kept in `custom_roles`. The permission check reads
  * them from memory (`setCustomRoles`): loaded at start, after each change here, and every few seconds by the API.
  */
 

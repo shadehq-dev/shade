@@ -1,7 +1,7 @@
 import * as z from 'zod'
 
 /*
- * The ports of the service context (decision 0048): what the kernel lends every service, defined here and
+ * The ports of the service context (decision 0004): what the kernel lends every service, defined here and
  * implemented by the parts that own them (storage by media, email drivers by email, payment providers by payments,
  * the deploy trigger by publishing). Services depend on these shapes, never on an implementation.
  */
@@ -41,7 +41,7 @@ export const PaymentStatus = z.enum(['open', 'pending', 'paid', 'failed', 'cance
 export type PaymentStatus = z.infer<typeof PaymentStatus>
 
 /**
- * A hosted-checkout payment provider (decision 0006: card data never touches the server). Mollie is the first;
+ * A hosted-checkout payment provider (decision 0010: card data never touches the server). Mollie is the first;
  * Stripe or others implement the same interface. Amounts are integer cents, always.
  */
 export interface PaymentProvider {
@@ -85,7 +85,7 @@ export interface PaymentProvider {
 }
 
 /**
- * Asks the frontends to rebuild (decision 0041). Services call `ctx.deploy.request(...)` after committing a change
+ * Asks the frontends to rebuild (decision 0017). Services call `ctx.deploy.request(...)` after committing a change
  * that affects the live site.
  */
 export interface DeployTrigger {
@@ -100,7 +100,7 @@ export interface DeployTrigger {
 }
 
 /**
- * What a signed preview token says (decision 0059): which plugin issued it, the record it previews (`subject`, such as
+ * What a signed preview token says (decision 0013): which plugin issued it, the record it previews (`subject`, such as
  * a page's id), the version, and the language. Tokens are only ever read back by the plugin that issued them.
  */
 export interface PreviewTokenClaims {
@@ -111,7 +111,7 @@ export interface PreviewTokenClaims {
 }
 
 /**
- * Signs and reads preview tokens with the instance's secret, which never leaves this port (decision 0059). The API
+ * Signs and reads preview tokens with the instance's secret, which never leaves this port (decision 0013). The API
  * makes one from APP_SECRET; plugins reach it through the SDK (`createPreviewToken`, `readPreviewToken`), which name
  * the plugin themselves.
  */
@@ -128,11 +128,11 @@ export type WorkerCheckResult<T>
     | { status: 'failed', error: string }
 
 /**
- * Checks that run in a worker thread with a time budget (decision 0059), so a page that takes long to check never
+ * Checks that run in a worker thread with a time budget (decision 0013), so a page that takes long to check never
  * holds up the API: past the budget the worker is stopped and the check counts as failed. The API makes one with the
  * worker script of its build.
  */
 export interface WorkerChecks {
-  /** `@shadestack/a11y`'s `checkAccessibility` on `input` (decision 0065). */
+  /** `@shadestack/a11y`'s `checkAccessibility` on `input` (decision 0016). */
   accessibility(input: unknown, options: { timeoutMs: number }): Promise<WorkerCheckResult<unknown>>
 }

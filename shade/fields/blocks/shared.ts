@@ -11,7 +11,7 @@ export interface BlocksField<N extends string = string> extends BaseField<N> {
 }
 
 /**
- * A blocks field's value as it arrives: a node tree (`{ version, nodes }`, decision 0058), or an old block tree (a
+ * A blocks field's value as it arrives: a node tree (`{ version, nodes }`, decision 0014), or an old block tree (a
  * list), which the service converts. Shape only; the service runs `validateBlocksValue`, which needs the block registry.
  */
 const BlocksValue = z.union([

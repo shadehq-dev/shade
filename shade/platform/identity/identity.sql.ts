@@ -3,7 +3,7 @@ import { UserRole, Via } from '../actor'
 import { createdAt, enumValues, id, updatedAt } from '../db/columns'
 
 /*
- * Who can act in SHADE, as the kernel knows it (decision 0048): the editors' table, their roles and the surfaces a
+ * Who can act in SHADE, as the kernel knows it (decision 0004): the editors' table, their roles and the surfaces a
  * call comes through. What an actor is (`platform/actor.ts`) is stored here, so every part may refer to a user
  * (audit's actor, a version's author) without using the users part. Signing in, tokens and managing editors stay
  * in the users part (features/users), with Better Auth's tables.
@@ -13,7 +13,7 @@ export const roleEnum = pgEnum('role', enumValues(UserRole))
 export const viaEnum = pgEnum('via', enumValues(Via))
 
 /**
- * Custom roles (decision 0036): a named set of actions an admin chose on the Roles screen. An editor with one has
+ * Custom roles (decision 0006): a named set of actions an admin chose on the Roles screen. An editor with one has
  * exactly these actions instead of the editor defaults.
  */
 export const customRoles = pgTable('custom_roles', {
@@ -32,7 +32,7 @@ export const users = pgTable('users', {
   email: text('email').notNull().unique(),
   name: text('name').notNull(),
   role: roleEnum('role').notNull(),
-  /** Editors only: a custom role whose actions replace the editor defaults (decision 0036). */
+  /** Editors only: a custom role whose actions replace the editor defaults (decision 0006). */
   customRole: text('custom_role').references(() => customRoles.key, { onDelete: 'restrict', onUpdate: 'cascade' }),
   active: boolean('active').notNull().default(true),
   /** Better Auth: verified email address. Editors are created by admins, so this starts false and is informational. */

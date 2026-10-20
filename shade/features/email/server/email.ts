@@ -19,7 +19,7 @@ import { editorLanguages, type EmailLanguage } from './editors'
 import { emailLog } from './email.sql'
 
 /*
- * The email service (decisions 0012, 0020). Plugins and core call `sendEmail`; the client chooses SMTP or Brevo
+ * The email service (decision 0010). Plugins and core call `sendEmail`; the client chooses SMTP or Brevo
  * and enters the settings on the Email screen. Every attempt is logged without its body.
  */
 
@@ -93,7 +93,7 @@ async function driverFor(ctx: ServiceContext, settings: EmailSettings): Promise<
   return createSmtpDriver({ ...settings.smtp, password: secrets.smtpPassword ?? null })
 }
 
-/** The languages emails to the business are written in (decision 0019). */
+/** The languages emails to the business are written in (decision 0018). */
 export type { EmailLanguage }
 
 /**

@@ -1,10 +1,10 @@
 /**
- * `@shadestack/a11y`: the website editor's accessibility checker (decisions 0065 and 0072, editor plan B6). Framework-free; it
+ * `@shadestack/a11y`: the website editor's accessibility checker (decision 0016, editor plan B6). Framework-free; it
  * reads `@shadestack/tree`'s node trees and `@shadestack/styles`' styles and depends on nothing else.
  *
  * `checkAccessibility({ page, layout, components, styles, languages })` gives `{ errors, warnings }`. **Errors block
  * publishing** (`canPublish`); warnings are shown and don't. Only WCAG 2.1 AA failures and what the checker can't read
- * are errors; what WCAG doesn't require, however questionable, is a warning (decision 0072). The editor runs it as an editor works (in a Web Worker);
+ * are errors; what WCAG doesn't require, however questionable, is a warning (decision 0016). The editor runs it as an editor works (in a Web Worker);
  * the publish service runs it on every publish (in a worker thread, with a time budget), and only that run decides.
  *
  * - **Where it looks** (`render.ts`): the rendered page: inside components (their trees, with the instance's slot

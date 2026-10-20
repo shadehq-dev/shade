@@ -3,7 +3,7 @@
   "name": "shelf",
   "version": "1.2.0",
   "shade": "*",
-  "description": "For the e2e tests of decision 0057",
+  "description": "For the e2e tests of decision 0009",
   "abilities": {
     "sharedCollections": [
       "shelf-items"
@@ -11,7 +11,7 @@
   },
   "adminPlaces": {},
   "files": {
-    "plugin.mjs": "export default {\"description\":\"For the e2e tests of decision 0057\",\"shade\":\"*\",\"name\":\"shelf\",\"version\":\"1.2.0\"}\n"
+    "plugin.mjs": "export default {\"description\":\"For the e2e tests of decision 0009\",\"shade\":\"*\",\"name\":\"shelf\",\"version\":\"1.2.0\"}\n"
   },
   "signature": {
     "key": "shade-tests-requires",

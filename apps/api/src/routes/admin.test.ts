@@ -8,7 +8,7 @@ import { createRuntime } from '../bootstrap/runtime'
 import { loadConfig } from '../config'
 
 /*
- * Decision 0033: the API serves the admin's built files (`nuxt generate`) itself, on the same origin as /api, with
+ * Decision 0004: the API serves the admin's built files (`nuxt generate`) itself, on the same origin as /api, with
  * the admin's Content-Security-Policy; and the icons the admin asks for.
  */
 const INLINE = 'window.__NUXT__={}'

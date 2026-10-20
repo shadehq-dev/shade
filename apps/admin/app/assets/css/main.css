@@ -39,7 +39,7 @@
 }
 
 /*
- * Contrast (decision 0019: WCAG 2.1 AA, 4.5:1 for text). Nuxt UI's defaults use the 500 shades, too light behind
+ * Contrast (decision 0016: WCAG 2.1 AA, 4.5:1 for text). Nuxt UI's defaults use the 500 shades, too light behind
  * white text and as text on white; light mode takes the darker shades, dark mode keeps the light ones.
  */
 :root {

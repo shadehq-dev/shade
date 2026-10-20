@@ -3,12 +3,12 @@ import type { Schedule, ScheduleAction } from '../../shared/schedules'
 import type { Schedules } from '../composables/useSchedules'
 
 /**
- * The schedules of one page or entry and the form to add one (decision 0035): pending ones with *Cancel*, a publish or
+ * The schedules of one page or entry and the form to add one (decision 0012): pending ones with *Cancel*, a publish or
  * unpublish at a day and time in the site's time zone, and the last ones that ran with their outcome.
  */
 const props = defineProps<{
   schedules: Schedules
-  /** Only publishing can be scheduled (a release, decision 0038). */
+  /** Only publishing can be scheduled (a release, decision 0012). */
   publishOnly?: boolean
 }>()
 

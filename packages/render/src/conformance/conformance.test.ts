@@ -3,7 +3,7 @@ import { pageHtml } from '../page'
 import { resolvePage } from '../resolve'
 import { FIXTURES, normalizeHtml } from './index'
 
-describe('the conformance suite: the core (decision 0063)', () => {
+describe('the conformance suite: the core (decision 0017)', () => {
   for (const fixture of FIXTURES) {
     it(`${fixture.name}: ${fixture.checks}`, () => {
       expect(pageHtml(resolvePage(fixture.input))).toBe(fixture.html)

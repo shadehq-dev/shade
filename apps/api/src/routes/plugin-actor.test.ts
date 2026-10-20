@@ -3,7 +3,7 @@ import * as tables from '@shadestack/core/tables'
 import { createVisitorAuth, pluginActor, publishEntry, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
 import { loadDevPlugins, startPluginJobs, type LoadedPlugins } from '@shadestack/core/plugins'
-// The posts the probe reads and adds are the entry-probe fixture's (decision 0059: no built-in posts).
+// The posts the probe reads and adds are the entry-probe fixture's (decision 0013: no built-in posts).
 import { loadEntryProbe, resetEntryProbe } from '../../../../shade/platform/plugins/fixtures/entry-probe/testing'
 import { entryProbePosts } from '../../../../shade/platform/plugins/fixtures/entry-probe/server/collections.generated.sql'
 import { desc, eq } from 'drizzle-orm'
@@ -14,7 +14,7 @@ import { baseContext } from '../http/context'
 import { loadConfig } from '../config'
 
 /*
- * A plugin acting as itself (decision 0055), end to end on the real app: core's content-probe fixture reads and adds
+ * A plugin acting as itself (decision 0008), end to end on the real app: core's content-probe fixture reads and adds
  * posts through the SDK's content services in its public and visitor routes and its job, with exactly what its
  * manifest's `uses` lists; publishing, which it does not list, is refused.
  */
@@ -22,7 +22,7 @@ import { loadConfig } from '../config'
 const SITE = 'https://www.example.test'
 const fixtures = fileURLToPath(new URL('../../../../shade/platform/plugins/fixtures', import.meta.url))
 
-describe.skipIf(!TEST_DATABASE_URL)('a plugin acting as itself (decision 0055)', () => {
+describe.skipIf(!TEST_DATABASE_URL)('a plugin acting as itself (decision 0008)', () => {
   let test: TestDatabase
   let loaded: LoadedPlugins
 

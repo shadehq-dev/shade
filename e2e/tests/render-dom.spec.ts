@@ -9,7 +9,7 @@ import { FIXTURES } from '../../packages/render/src/conformance/index'
 import { bound, el, ex, lit, text, tree } from '../../packages/render/src/test-helpers'
 
 /*
- * The rendering core's browser side in a real browser (decision 0063): SHADE's widgets' keyboard behaviour and focus
+ * The rendering core's browser side in a real browser (decision 0017): SHADE's widgets' keyboard behaviour and focus
  * (`defineWidgets`), and a client island patched in place by `@shadestack/render/dom` (Astro's renderer), its actions
  * run by the same islands' runtime the other frameworks use. No server: the page and the package's own TypeScript
  * modules are served from the repository by the test, types stripped, so the browser runs exactly this source.
@@ -78,7 +78,7 @@ async function open(page: Page, input: RenderInput): Promise<void> {
 
 const widgets = FIXTURES.find(fixture => fixture.name === 'widgets')!.input
 
-test.describe('SHADE\'s widgets in the browser (decision 0063)', () => {
+test.describe('SHADE\'s widgets in the browser (decision 0017)', () => {
   test('tabs move with the arrow keys, Home and End, showing their panel', async ({ page }) => {
     await open(page, widgets)
     const summer = page.getByRole('tab', { name: 'Summer' })
@@ -153,7 +153,7 @@ test.describe('SHADE\'s widgets in the browser (decision 0063)', () => {
   })
 })
 
-test.describe('a client island in the browser (decision 0063)', () => {
+test.describe('a client island in the browser (decision 0017)', () => {
   const island = (): RenderInput => ({
     locale: 'en',
     tree: tree({

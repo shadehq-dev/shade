@@ -6,7 +6,7 @@ import { e2eAuthFile, e2eBaseUrl } from './servers'
 import site from './site.config'
 
 /*
- * Playwright configs for a plugin's own browser tests (decision 0044), against SHADE's test instance with the plugin
+ * Playwright configs for a plugin's own browser tests (decision 0007), against SHADE's test instance with the plugin
  * installed as a package (plugins.ts). In a plugin repository, inside the SHADE workspace:
  *
  *   // e2e/playwright.config.ts
@@ -19,7 +19,7 @@ import site from './site.config'
  */
 const here = fileURLToPath(new URL('.', import.meta.url))
 
-/** Other plugins a site's tests install first, each its folder (decision 0059: the plugin that keeps the website's pages). */
+/** Other plugins a site's tests install first, each its folder (decision 0013: the plugin that keeps the website's pages). */
 export interface SiteE2eOptions {
   plugins?: readonly (URL | string)[]
 }
@@ -59,8 +59,8 @@ export function pluginE2eConfig(pluginDir: URL | string, options: SiteE2eOptions
 }
 
 /**
- * SHADE's own site (`shade-site`, decision 0047): its browser tests in `e2e/`, against the test instance with the generic
- * content, the site built from that folder. Its pages are a plugin's (decision 0059): `plugins` names the folders to
+ * SHADE's own site (`shade-site`, decision 0017): its browser tests in `e2e/`, against the test instance with the generic
+ * content, the site built from that folder. Its pages are a plugin's (decision 0013): `plugins` names the folders to
  * install as packages, switched on, with their `e2e/site-seed.ts` content (the website plugin's, next to the site in
  * the SHADE workspace), as SHADE_E2E_PLUGINS does. The workspace's `pnpm test:site` runs them.
  */

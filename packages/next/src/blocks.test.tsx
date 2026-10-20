@@ -18,7 +18,7 @@ const page = {
 }
 const site = { links: {}, blockTemplates: { 'shop.offer': [{ id: 'cta', type: 'cta', variant: 'card', props: { headline: 'Nu: {{product}}', body: '', primaryLabel: 'Bekijk', primaryLink: null, secondaryLabel: '', secondaryLink: null } }] as BlockNode[] } }
 
-describe('ShadeBlocks for Next.js (decision 0042)', () => {
+describe('ShadeBlocks for Next.js (decision 0017)', () => {
   it('renders the content blocks, the layout blocks around their children, and templates', () => {
     const html = renderToStaticMarkup(<ShadeBlocks page={page} site={site} />)
     expect(html).toContain('<h1 class="shade-hero__headline">Welkom</h1>')

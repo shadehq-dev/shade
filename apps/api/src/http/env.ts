@@ -11,7 +11,7 @@ export interface AppEnv {
     /** Set by an auth middleware (`withSession`, `withToken`, `withAnonymous`) before the handler runs. */
     ctx: ServiceContext
     requestId: string
-    /** Set by a plugin's cross-origin public route: other sites may load the answer (decision 0047). */
+    /** Set by a plugin's cross-origin public route: other sites may load the answer (decision 0013). */
     crossOrigin?: boolean
   }
 }

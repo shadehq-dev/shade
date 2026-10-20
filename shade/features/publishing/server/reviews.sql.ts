@@ -4,7 +4,7 @@ import { createdAt, id } from '../../../platform/db/columns'
 import { users } from '../../users/server'
 
 /**
- * Review requests (decision 0037): a version of a page or entry submitted for review, and the reviewer's decision.
+ * Review requests (decision 0012): a version of a page or entry submitted for review, and the reviewer's decision.
  * At most one pending request per item.
  */
 export const reviewRequests = pgTable('review_requests', {

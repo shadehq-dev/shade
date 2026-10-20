@@ -3,7 +3,7 @@ import { registerRetention } from '../../retention/server'
 import { payments as paymentsTable } from './payments.sql'
 
 /*
- * How long payments are kept (decisions 0026, 0027). Registered by payments itself (cleanup step 5), so retention
+ * How long payments are kept (decision 0018). Registered by payments itself (cleanup step 5), so retention
  * never reads its table. A payment holds no address of its own: the plugin that took it keeps the customer.
  */
 

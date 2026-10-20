@@ -18,7 +18,7 @@ import './kept-data'
 import { visitorSessions, visitors as visitorsTable } from './visitors.sql'
 
 /*
- * Visitor accounts as the admin manages them (decisions 0012, 0016): switching them on, the list of visitors,
+ * Visitor accounts as the admin manages them (decisions 0006, 0010): switching them on, the list of visitors,
  * and deleting an account (a visitor's request under the GDPR). Signing up and in is Better Auth's (auth.ts).
  */
 
@@ -94,7 +94,7 @@ export async function listVisitors(ctx: ServiceContext, query: z.input<typeof Vi
 
 /**
  * Helps a visitor: corrects their name. Permission `settings.update`. NOT_FOUND; VALIDATION for anything else, such as
- * confirming the address by hand (decision 0069: `sendVisitorPasswordLink` instead). Audited as `visitors.update`,
+ * confirming the address by hand (decision 0006: `sendVisitorPasswordLink` instead). Audited as `visitors.update`,
  * without the name or address.
  */
 export async function updateVisitor(ctx: ServiceContext, id: string, input: z.input<typeof UpdateVisitorInput>): Promise<Visitor> {
@@ -122,7 +122,7 @@ export async function resendVisitorConfirmation(ctx: ServiceContext, id: string,
 }
 
 /**
- * Sends a visitor a link to choose a password (decision 0069): Better Auth's reset email for the address. Once used it
+ * Sends a visitor a link to choose a password (decision 0006): Better Auth's reset email for the address. Once used it
  * confirms the address and ends every session of the account, so it also helps an owner who can't confirm (someone
  * else chose the account's password, or they forgot it). An admin never confirms an address by hand. Permission
  * `settings.update`. NOT_FOUND. `send` is Better Auth's (the route passes it in: the link is signed by the visitor
@@ -174,7 +174,7 @@ const WORDS = {
 /**
  * The language a visitor email is written in (known issue 3.7): the language of the page the visitor came from. The
  * account page asks Better Auth to send them back to itself (`callbackURL`, `/en/account`); a confirmation or reset
- * link is that page itself, the token in its fragment (`confirmationLink`, `resetLink`, decision 0069), and Better
+ * link is that page itself, the token in its fragment (`confirmationLink`, `resetLink`, decision 0006), and Better
  * Auth's own links carry it as `callbackURL`. Its first path segment is the language when it is one of the site's
  * other languages. Otherwise the default language.
  */

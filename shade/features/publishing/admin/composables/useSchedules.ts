@@ -1,7 +1,7 @@
 import type { Schedule, ScheduleAction, ScheduleTarget } from '../../shared/schedules'
 
 /**
- * The schedules of one page, entry or release (decisions 0035, 0038), for the editors: pending and past ones, scheduling and
+ * The schedules of one page, entry or release (decision 0012), for the editors: pending and past ones, scheduling and
  * canceling. Failures are shown as toasts; `schedule` resolves to whether it worked.
  */
 export async function useSchedules(target: MaybeRefOrGetter<ScheduleTarget>) {

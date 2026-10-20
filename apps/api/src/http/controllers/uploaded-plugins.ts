@@ -6,7 +6,7 @@ import type { Ctx } from '../env'
 import { body, param } from '../input'
 
 /*
- * Uploaded plugins (routes/api.ts: /api/plugins/uploads; decision 0034). After every change the sandbox is
+ * Uploaded plugins (routes/api.ts: /api/plugins/uploads; decision 0007). After every change the sandbox is
  * brought in line at once in this process (other processes follow within seconds).
  */
 
@@ -38,7 +38,7 @@ export async function remove(c: Ctx) {
   return c.body(null, 204)
 }
 
-/** Admin pages described with fields (decision 0040): the sidebar's list, one page, saving it. */
+/** Admin pages described with fields (decision 0007): the sidebar's list, one page, saving it. */
 export const pages = async (c: Ctx) => c.json(await listUploadedPluginPages(c.var.ctx))
 export const page = async (c: Ctx) => c.json(await getUploadedPluginPage(c.var.ctx, param(c, 'name'), param(c, 'slug')))
 export const savePage = async (c: Ctx) => c.json(await saveUploadedPluginPage(c.var.ctx, param(c, 'name'), param(c, 'slug'), await body(c, SaveUploadedPluginPageInput)))

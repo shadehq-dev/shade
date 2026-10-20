@@ -4,7 +4,7 @@ import { validatePlugin } from '../../platform/plugins/loader'
 import { SHADE_VERSION } from '../../platform/version'
 
 /*
- * A new plugin repository (decision 0044, point 10; roadmap 15.1): `shade-plugin init <name>` writes a plugin that
+ * A new plugin repository (decision 0007; roadmap 15.1): `shade-plugin init <name>` writes a plugin that
  * loads in development mode, passes validation and packages as it is. It shows the parts a plugin has: a permission,
  * a public route and a signed-in one, a service starting with its permission check, an admin page with texts in
  * English and Dutch, and a test. Placeholders in the files below: __NAME__ (kebab-case), __CAMEL__, __PASCAL__,
@@ -12,7 +12,7 @@ import { SHADE_VERSION } from '../../platform/version'
  */
 
 /**
- * Where the SDK comes from, and the README's words on it (decision 0057). With a registry: the published SDK of this
+ * Where the SDK comes from, and the README's words on it (decision 0009). With a registry: the published SDK of this
  * SHADE version (the SDK's version is SHADE's), from that registry only (`.npmrc`). Without one: the workspace's own
  * SDK (`workspace:^`), never a bare range, which pnpm would look up on the public npm registry, where anyone could
  * publish under the name.
@@ -22,7 +22,7 @@ function sdkSource(registry: boolean): { dependency: string, note: string } {
     return {
       dependency: `^${SHADE_VERSION}`,
       note: [
-        `\`@shadestack/plugin-sdk\` ^${SHADE_VERSION} comes from RG Digital's package registry (decision 0046), which needs a`,
+        `\`@shadestack/plugin-sdk\` ^${SHADE_VERSION} comes from the package registry (decision 0020), which needs a`,
         'token: `.npmrc` names the registry for `@shadestack`, and `SHADE_REGISTRY_TOKEN` in your environment signs in.'
       ].join('\n')
     }
@@ -86,7 +86,7 @@ dist
 A SHADE plugin (\`__NAME__\`). It uses SHADE only through \`@shadestack/plugin-sdk\`, and works with SHADE __SHADE__.
 
 ## The SDK
-__SDKNOTE__ Its names are a promise (decision 0057): its \`CHANGELOG.md\` says what each SHADE version added,
+__SDKNOTE__ Its names are a promise (decision 0009): its \`CHANGELOG.md\` says what each SHADE version added,
 deprecated or removed.
 
 ## Working on it
@@ -269,7 +269,7 @@ const words = (name: string) => name.split('-')
 const capitalised = (word: string) => word.charAt(0).toUpperCase() + word.slice(1)
 
 /**
- * The `.npmrc` of a plugin repository: where the SDK comes from (RG Digital's package registry, decision 0046), and
+ * The `.npmrc` of a plugin repository: where the SDK comes from (the package registry, decision 0020), and
  * its token from the environment, never written down.
  */
 export function registryConfig(registry: string): string {
@@ -283,7 +283,7 @@ export function registryConfig(registry: string): string {
  * Writes a new plugin repository for `name` into `dir` (which must not exist yet); returns the files written.
  * Refuses a name a plugin may not have (validatePlugin's rules: kebab-case, not one of core's). With `registry` its
  * `package.json` depends on the published SDK of this SHADE version and an `.npmrc` installs it from there (decision
- * 0057); without, on the workspace's SDK (`sdkSource`).
+ * 0020); without, on the workspace's SDK (`sdkSource`).
  */
 export function createPluginRepository(name: string, dir: string, options: { registry?: string } = {}): string[] {
   const npmrc = options.registry ? registryConfig(options.registry) : undefined

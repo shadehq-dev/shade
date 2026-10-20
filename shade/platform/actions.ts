@@ -22,7 +22,7 @@ export const CORE_ACTIONS = [
    */
   'private.read',
   /**
-   * Give and take visitors' groups, which plugins declare (decision 0070), on the visitor's screen. Admins only, never
+   * Give and take visitors' groups, which plugins declare (decision 0011), on the visitor's screen. Admins only, never
    * part of a custom role, never a plugin's: a group may let its members give groups themselves.
    */
   'visitors.groups',
@@ -34,10 +34,10 @@ export const CORE_ACTIONS = [
   'tokens.manage',
 
   'audit.read',
-  /** Read the error log and the security alerts (decision 0054). Admins only, never part of a custom role. */
+  /** Read the error log and the security alerts (decision 0019). Admins only, never part of a custom role. */
   'errors.read',
   /**
-   * Resolve and reopen error groups, switch security alert rules on and off (decision 0054). Admins only, never part
+   * Resolve and reopen error groups, switch security alert rules on and off (decision 0019). Admins only, never part
    * of a custom role, never a read token's.
    */
   'errors.manage',
@@ -48,17 +48,17 @@ export const CORE_ACTIONS = [
   'deploy.report',
   /**
    * A plugin's own actor asks for a rebuild of the frontends after a change of its own (`requestRebuild`, decision
-   * 0059), only when its manifest's `uses` lists it. An editor's changes ask without it.
+   * 0013), only when its manifest's `uses` lists it. An editor's changes ask without it.
    */
   'deploy.request',
 
   /** See the plugin catalog. */
   'plugins.read',
-  /** Switch plugins on and off, change their settings (decision 0011). */
+  /** Switch plugins on and off, change their settings (decision 0007). */
   'plugins.manage',
 
   'releases.read',
-  /** Create releases, change what is in them, publish or schedule them (decision 0038). Publishing also needs each item's publish permission. */
+  /** Create releases, change what is in them, publish or schedule them (decision 0012). Publishing also needs each item's publish permission. */
   'releases.manage'
 ] as const
 

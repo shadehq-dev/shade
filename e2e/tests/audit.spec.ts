@@ -1,7 +1,7 @@
 import { expect, test } from '../test'
 
 test('an admin reads the audit log: search, filter and details', async ({ page }) => {
-  // Something to find: a post made through the API (the entry-probe fixture's, decision 0059).
+  // Something to find: a post made through the API (the entry-probe fixture's, decision 0013).
   const from = `Oud ${Date.now()}`
   expect((await page.request.post('/api/collections/entry-probe-posts', { data: { data: { title: from, slug: from.toLowerCase().replace(' ', '-') } } })).ok()).toBe(true)
 

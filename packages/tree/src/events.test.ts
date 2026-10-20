@@ -9,7 +9,7 @@ import { el, ex, lit, text, tree } from './test-helpers'
 import { validateTree, type IssueCode, type ValidateTreeOptions } from './validate'
 
 /*
- * Events and actions (decision 0061): only inside client islands, only on elements that answer them, naming only the
+ * Events and actions (decision 0014): only inside client islands, only on elements that answer them, naming only the
  * island's state, its forms, visitor routes and interactions that exist. Each check is proven to refuse here.
  */
 

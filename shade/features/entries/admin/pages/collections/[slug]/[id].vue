@@ -11,7 +11,7 @@ import type { ValidationIssue } from '../../../../../../platform/common'
  * - Save: `new` → POST, then the URL becomes the new id; otherwise PUT …/:id { data, baseVersionId }. A 409 means
  *   someone else saved in between: the editor can reload their version or keep editing.
  * - Publish / unpublish / delete per can(); version history; unsaved-changes guard; Ctrl+S saves.
- * - Languages (decision 0015): with other site languages and translatable fields, a switch edits another language
+ * - Languages (decision 0005): with other site languages and translatable fields, a switch edits another language
  *   (`?language=en`). The entry loads with `?locale=en`; text that is not translated yet shows the default
  *   language with a warning; a save sends only that language's text (`locale`), the rest is locked.
  */
@@ -118,7 +118,7 @@ await load()
 watch([id, language], () => load())
 
 /**
- * The plugins' panels beside this editor (decision 0056). One that changed the entry through the API asks for it to be
+ * The plugins' panels beside this editor (decision 0009). One that changed the entry through the API asks for it to be
  * loaded again; with unsaved changes the editor keeps them, and saving meets the usual conflict instead.
  */
 const panels = usePluginParts().panelsFor(() => slug)
@@ -171,7 +171,7 @@ async function handleSaveError(error: unknown, action: 'save' | 'publish'): Prom
   toast.add({ title: failed, description: apiErrorMessage(error), color: 'error' })
 }
 
-/** Pending changes are saved before a review request (decision 0037); false when saving failed. */
+/** Pending changes are saved before a review request (decision 0012); false when saving failed. */
 const saveFirst = async () => !dirty.value || await save()
 
 /** The save under way, if any. */
@@ -443,7 +443,7 @@ watch([headerWidth, buttonsWidth, title], async () => {
               :disabled="isNew && !dirty"
               @click="publish"
             />
-            <!-- Writers who may not publish submit for review instead (decision 0037). -->
+            <!-- Writers who may not publish submit for review instead (decision 0012). -->
             <ReviewSubmit
               v-else-if="drafts && !isNew && entry && verb('update')"
               :id="entry.id"
@@ -467,10 +467,10 @@ watch([headerWidth, buttonsWidth, title], async () => {
     </template>
 
     <template #body>
-      <!-- With plugins' panels for this collection (decision 0056), they go beside the form on a wide editor. -->
+      <!-- With plugins' panels for this collection (decision 0009), they go beside the form on a wide editor. -->
       <div :class="panels.length && entry && !isNew ? 'mx-auto flex w-full max-w-6xl flex-col gap-6 xl:flex-row xl:items-start' : 'contents'">
         <div class="mx-auto flex w-full max-w-2xl flex-col gap-4">
-          <!-- The latest review request, for the writer (decision 0037). -->
+          <!-- The latest review request, for the writer (decision 0012). -->
           <ReviewStatus v-if="drafts && entry && !isNew" :id="entry.id" :collection="slug" />
           <UAlert
             v-if="translating && missing.size"

@@ -7,7 +7,7 @@ import { validateCollections } from '../../features/entries/shared/registry'
 import type { ShadePlugin } from '../../platform/plugins/define'
 
 /*
- * A plugin's collections get tables of their own (decision 0044, point 9): `shade-plugin collections` writes their
+ * A plugin's collections get tables of their own (decision 0007): `shade-plugin collections` writes their
  * Drizzle tables to `server/collections.generated.sql.ts`, as `pnpm db:collections` does core's. The plugin declares
  * them (`db.collectionTables`) and lists the file in its drizzle-kit schema, so `pnpm db:generate` puts the tables in
  * its own migrations next to its other tables.

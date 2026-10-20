@@ -82,7 +82,7 @@ const KINDS: Record<Kind, { name: 'link-name' | 'button-name', empty: 'link-empt
   button: { name: 'button-name', empty: 'button-empty', fix: 'Give it text that says what it does, an image inside it alt text, or an aria-label' }
 }
 
-/** Events that make an element a control someone operates (decision 0061's events). */
+/** Events that make an element a control someone operates (decision 0014's events). */
 const CONTROL_EVENTS = new Set(['click', 'keydown'])
 
 /** An `<a>` without an href that answers a click or a key: it acts as a button, but a keyboard can't reach it. */

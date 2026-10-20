@@ -3,7 +3,7 @@ import { index, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } fro
 import { id } from '../../../platform/db/columns'
 
 /**
- * The error log (decision 0054): one row per group of the same error (its fingerprint), with a count and one
+ * The error log (decision 0019): one row per group of the same error (its fingerprint), with a count and one
  * sample. Never a request's body, headers, cookies or the IP address; paths without their query string.
  */
 export const errorLog = pgTable('error_log', {
@@ -16,8 +16,8 @@ export const errorLog = pgTable('error_log', {
   /** The hook or job it came from. */
   scope: text('scope'),
   /**
-   * Who wrote the sample: `server` (SHADE's own capture points) or `browser` (a site's visitors, decision 0054; a
-   * plugin's admin part in an editor's browser, decision 0056). A browser's name, message and stack are its own text,
+   * Who wrote the sample: `server` (SHADE's own capture points) or `browser` (a site's visitors, decision 0019; a
+   * plugin's admin part in an editor's browser, decision 0019). A browser's name, message and stack are its own text,
    * or an attacker's: shown to admins on the Errors screen, never quoted in an alert or an email.
    */
   reported: text('reported').notNull().default('server'),
@@ -66,7 +66,7 @@ export const permissionRefusals = pgTable('permission_refusals', {
 ])
 
 /**
- * Permission refusals of a plugin acting as itself (decision 0055), per plugin per hour, for the plugin refusal alert.
+ * Permission refusals of a plugin acting as itself (decision 0008), per plugin per hour, for the plugin refusal alert.
  * Every plugin actor shares the system's id, so they are counted by the plugin's name instead.
  */
 export const pluginRefusals = pgTable('plugin_refusals', {

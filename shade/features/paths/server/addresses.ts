@@ -5,10 +5,10 @@ import type { SiteSettings } from '../../settings/shared'
 import type { PublicPageSummary } from '../shared'
 
 /*
- * Public addresses (decision 0048, cleanup step 4; plugins' since decision 0059): the one place that says where
+ * Public addresses (decision 0004, cleanup step 4; plugins' since decision 0013): the one place that says where
  * entries live on the site. A source per kind of address registers here, from the plugin that gives them (the website
- * plugin: pages by their slug, items through their collection's template, decision 0013); the read models, redirects,
- * plugins and the sitemap read them all through `publicAddresses`. Languages (decision 0015): the default language
+ * plugin: pages by their slug, items through their collection's template, decision 0005); the read models, redirects,
+ * plugins and the sitemap read them all through `publicAddresses`. Languages (decision 0005): the default language
  * lives at `/<slug>`, every visible other language at `/<code>/<slug>`.
  */
 
@@ -100,7 +100,7 @@ export async function publicAddresses(ctx: ServiceContext, languages: PublicLang
 }
 
 /**
- * The paths of linked entries in a language, by id (entries' links, decision 0048): each source's own `paths` for the
+ * The paths of linked entries in a language, by id (entries' links, decision 0004): each source's own `paths` for the
  * entries it covers, else its `list`. Entries without an address there are left out (a site renders the link as text).
  */
 export async function entryPaths(ctx: ServiceContext, languages: PublicLanguages, links: readonly { collection: string, id: string }[], locale: string): Promise<Map<string, string>> {

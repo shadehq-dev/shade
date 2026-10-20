@@ -5,7 +5,7 @@ import type { CustomRole } from '../../shared/roles'
 definePageMeta({ can: 'users.manage' })
 
 /**
- * Custom roles (decision 0036): named sets of actions for editors, e.g. "Blog editor: only posts". An editor with
+ * Custom roles (decision 0006): named sets of actions for editors, e.g. "Blog editor: only posts". An editor with
  * one has exactly its actions instead of the editor defaults. Admins only (`users.manage`). What stays with admins
  * (users, tokens, the audit log, settings, plugins) is never offered.
  */

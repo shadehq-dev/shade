@@ -3,7 +3,7 @@ import { LIMITS } from './limits'
 import { FONT_FAMILY, GENERIC_FONTS, type FontValue, type LengthValue, type StyleValue } from './values'
 
 /*
- * Today's theme (decision 0018: the theme's tokens in the settings, `shade/blocks/theme.ts` turning them into CSS
+ * Today's theme (decision 0015: the theme's tokens in the settings, `shade/blocks/theme.ts` turning them into CSS
  * variables) becomes the default variables of a site's styles: "theme first, client CSS on top" becomes "variables
  * first, classes on top". Every token keeps the custom property it has today (`--color-primary`, `--text-lg`,
  * `--space-4`, `--radius`, `--container`), so the old blocks' CSS reads the same values while both exist. A test

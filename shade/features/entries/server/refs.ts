@@ -272,7 +272,7 @@ export function titleOf(model: Model, data: Record<string, unknown>): string {
   return typeof value === 'string' && value.trim() ? value : model.singleton ? model.config.labels.singular : 'Untitled'
 }
 
-/** An entry whose blocks include a block type of a plugin (decision 0011, turning a plugin off). */
+/** An entry whose blocks include a block type of a plugin (decision 0007, turning a plugin off). */
 export interface BlockUser {
   collection: string
   id: string
@@ -286,7 +286,7 @@ export interface BlockUser {
  * (`appointments.`), anywhere in the tree, in the working copy or the published version.
  */
 export async function findBlockUsers(db: DbOrTx, typePrefix: string): Promise<BlockUser[]> {
-  // A block is a component node naming its type (decision 0058); a value no migration converted (a plugin's table)
+  // A block is a component node naming its type (decision 0014); a value no migration converted (a plugin's table)
   // may still be an old block tree, with the type in `type`.
   const prefix = JSON.stringify(typePrefix)
   const path = `$.** ? (@.component starts with ${prefix} || @.type starts with ${prefix})`
@@ -338,5 +338,5 @@ function blockColumns(fields: readonly FieldDescriptor[], prefix: string[] = [])
   })
 }
 
-// Media asks which entries use an item (decision 0051).
+// Media asks which entries use an item (decision 0004).
 registerMediaUsers('entries', findMediaUsers)

@@ -2,7 +2,7 @@
 import type { Frontend } from '../../shared/frontends'
 
 /**
- * Frontends besides this website (decision 0041): other sites showing SHADE's content. Their visitors may use forms,
+ * Frontends besides this website (decision 0017): other sites showing SHADE's content. Their visitors may use forms,
  * page views and accounts, and each rebuild calls their deploy webhook. Saved on its own, not with the settings form.
  */
 const { t, locale } = useI18n()

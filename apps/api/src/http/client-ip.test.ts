@@ -38,7 +38,7 @@ describe('rateLimitSubject', () => {
     expect(rateLimitSubject(' 203.0.113.7 ')).toBe('203.0.113.7')
   })
 
-  it('counts every address of one /64 as one, and the next /64 apart (decision 0069)', () => {
+  it('counts every address of one /64 as one, and the next /64 apart (decision 0006)', () => {
     const subjects = ['2001:db8:1:2::a', '2001:db8:1:2::b', '2001:db8:1:2:ffff:ffff:ffff:ffff', '2001:0DB8:0001:0002:0:0:0:1', '2001:db8:1:2::1.2.3.4']
     expect(new Set(subjects.map(rateLimitSubject))).toEqual(new Set(['2001:db8:1:2::/64']))
     expect(rateLimitSubject('2001:db8:1:3::a')).toBe('2001:db8:1:3::/64')

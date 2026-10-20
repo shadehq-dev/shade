@@ -2,7 +2,7 @@ import { RuleTester } from 'eslint'
 import { describe, expect, it } from 'vitest'
 import { EVERYDAY_WORDS, namedInFiles, pluginNames, pluginNamesPlugin } from './plugin-names.mjs'
 
-/* Core never knows a plugin (decision 0044, point 9): the rule itself, and core as it is now. */
+/* Core never knows a plugin (decision 0007): the rule itself, and core as it is now. */
 describe('the plugin names rule', () => {
   const name = pluginNames()[0]!
   const word = [...EVERYDAY_WORDS][0]!
@@ -14,7 +14,7 @@ describe('the plugin names rule', () => {
     valid: [
       `// The ${name} plugin uses this slot.\nconst slot = 'example'`,
       `/* like ${name} */ export const x = 1`,
-      // A name that is an everyday word, as the word (decision 0059).
+      // A name that is an everyday word, as the word (decision 0013).
       `const meta = { property: 'og:type', content: '${word}' }`,
       `const help = 'The ${word}. Its address.'`
     ],

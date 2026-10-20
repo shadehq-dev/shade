@@ -3,7 +3,7 @@ import { ApproveReviewInput, ReviewTargetQuery, SendBackReviewInput, SubmitRevie
 import type { Ctx } from '../env'
 import { body, param, query } from '../input'
 
-/** Review workflows (routes/api.ts: /api/reviews; decision 0037). */
+/** Review workflows (routes/api.ts: /api/reviews; decision 0012). */
 export const queue = async (c: Ctx) => c.json(await getReviewQueue(c.var.ctx))
 export const count = async (c: Ctx) => c.json(await countReviewQueue(c.var.ctx))
 export const forItem = async (c: Ctx) => c.json(await listReviewRequests(c.var.ctx, query(c, ReviewTargetQuery)))

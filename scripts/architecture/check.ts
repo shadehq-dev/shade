@@ -2,7 +2,7 @@ import { partOf, pathInPart, type Graph } from './graph.ts'
 import { ASSEMBLERS, FRONT_DOORS, INTENDED_CYCLES, LAYERS, OPEN_PARTS, PARTS, MOVED_PARTS, type Part } from './map.ts'
 
 /*
- * The architecture rules (decision 0048) as checks on an import graph. Each finding has a stable key, so the
+ * The architecture rules (decision 0004) as checks on an import graph. Each finding has a stable key, so the
  * baseline (baseline.json) can list what breaks the rules today and the test can see what is new or fixed.
  */
 
@@ -100,7 +100,7 @@ export function check(graph: Graph, parts: Record<string, Part> = PARTS): Findin
 }
 
 /**
- * Files of core in one of the website's parts, and imports of one (decision 0059): `file` or `from -> to`. Never
+ * Files of core in one of the website's parts, and imports of one (decision 0013): `file` or `from -> to`. Never
  * accepted, never in the baseline: those parts are the website plugin's.
  */
 export function movedParts(graph: Graph, parts: readonly string[] = MOVED_PARTS): string[] {

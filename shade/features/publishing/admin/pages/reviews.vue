@@ -7,7 +7,7 @@ import type { ReviewQueue, ReviewRequest } from '../../shared/reviews'
 definePageMeta({ can: 'site.read' })
 
 /**
- * What waits for review (decision 0037), for those who may publish it: review requests from writers, and the AI's
+ * What waits for review (decision 0012), for those who may publish it: review requests from writers, and the AI's
  * changes nobody reviewed yet, in the same comparison (field by field, block by block). A request is approved
  * (its version is published, by the reviewer) or sent back with a comment; an AI change is published or reverted.
  */

@@ -5,8 +5,8 @@ import { can } from '../../../platform/permissions'
 import { isPluginOn } from '../../../platform/plugins/switch'
 
 /*
- * Rebuilds (decision 0059): core's deploy trigger gathers every request for a rebuild of the frontends into one burst
- * (deploy.ts); what a burst rebuilds besides the other frontends' webhooks (decision 0041) is a plugin's business. A
+ * Rebuilds (decision 0013): core's deploy trigger gathers every request for a rebuild of the frontends into one burst
+ * (deploy.ts); what a burst rebuilds besides the other frontends' webhooks (decision 0017) is a plugin's business. A
  * plugin adds a rebuild target with the manifest's `rebuild` (the website plugin calls the site's own deploy webhook
  * and keeps the deploy log), and asks for a rebuild after a change of its own with `requestRebuild`.
  */
@@ -44,7 +44,7 @@ export function rebuildTargets(): { plugin: string, run: RebuildTarget }[] {
 const reasonOf = (plugin: string, reason: string) => `${plugin}: ${String(reason).replace(/\s+/g, ' ').trim().slice(0, 200) || 'rebuild'}`
 
 /**
- * Asks for a rebuild of the frontends after a change of the plugin's own that the sites show (decision 0059;
+ * Asks for a rebuild of the frontends after a change of the plugin's own that the sites show (decision 0013;
  * `@shadestack/plugin-sdk/server`): the theme, a redirect. Gathered with every other request (one rebuild per burst,
  * at most one every two minutes under a steady stream), so it never rebuilds more often than publishing does.
  * - Only from the plugin's own code, with the context SHADE gave it: the reason in the deploy log names the plugin.

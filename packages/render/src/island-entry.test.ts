@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
 /*
- * What a page's browser bundle carries for SHADE's client islands and widgets (decision 0063). Client islands are
+ * What a page's browser bundle carries for SHADE's client islands and widgets (decision 0017). Client islands are
  * interpreted in the browser, so their runtime ships there; the resolver, the embed sanitiser, the tree's schemas
  * (and zod), the type checker and the compilers must not. This follows every import a browser loads from the
  * islands' entries and the four renderers' island components (a bundler can only drop less), and holds them to a
@@ -72,7 +72,7 @@ const NEVER_IN_THE_BROWSER = [
 /** The most source (in characters, before minifying) the islands and widgets may bring to a browser. */
 const BUDGET = 200_000
 
-describe('the client islands\' browser bundle (decision 0063)', () => {
+describe('the client islands\' browser bundle (decision 0017)', () => {
   const entries = {
     'the islands\' runtime': ['render/src/island-entry.ts'],
     'the DOM runtime and widgets (Astro)': ['render/src/dom/index.ts', 'astro/src/tree/ShadeClientIsland.astro', 'astro/src/tree/ShadeTree.astro'],

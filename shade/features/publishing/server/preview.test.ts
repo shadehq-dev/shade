@@ -29,7 +29,7 @@ describe('preview tokens', () => {
     expect(() => signPreviewToken('short', { plugin: 'pages-probe', subject: PAGE, versionId: VERSION })).toThrow()
   })
 
-  // Decision 0059, threat model: preview tokens used by another plugin.
+  // Decision 0013, threat model: preview tokens used by another plugin.
   it('gives a token back only to the plugin that issued it, and only to code SHADE called as that plugin', () => {
     const base = { db: {} as never, actor: { id: VERSION, role: 'editor', name: 'Editor' }, via: 'admin', storage: {} as never, deploy: { request: () => {}, flush: async () => {} }, hooks: noopHooks, previews: createPreviewTokens(SECRET) } as ServiceContext
     const pages = asPlugin(base, 'pages-probe')

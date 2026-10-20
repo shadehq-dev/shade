@@ -2,7 +2,7 @@
 import type { Release, ReleaseItemAction, ReleaseMembership, ReleaseWithItems } from '../../shared/releases'
 
 /**
- * Releases from the editor (decision 0038): *Add to release* (an open one, or a new one by name; to publish or to
+ * Releases from the editor (decision 0012): *Add to release* (an open one, or a new one by name; to publish or to
  * unpublish), or, when the page or entry is in one, which, with a link and *Remove from release*.
  * - `block`: a full-width button for the page editor's Inspector; otherwise an icon button for the entry editor's bar.
  */

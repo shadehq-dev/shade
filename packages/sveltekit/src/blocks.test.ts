@@ -21,7 +21,7 @@ const site = { links: {}, blockTemplates: { 'shop.offer': [{ id: 'cta', type: 'c
 
 const html = (props: Record<string, unknown>) => render(ShadeBlocks, { props: { page, site, ...props } as never }).body
 
-describe('ShadeBlocks for SvelteKit (decision 0042)', () => {
+describe('ShadeBlocks for SvelteKit (decision 0017)', () => {
   it('renders the content blocks, the layout blocks around their children, and templates', () => {
     const out = html({})
     expect(out).toContain('<h1 class="shade-hero__headline">Welkom</h1>')

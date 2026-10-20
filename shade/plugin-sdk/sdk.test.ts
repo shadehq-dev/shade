@@ -9,12 +9,12 @@ import { actualContractNames } from './tools/contract-names'
 import { sdkEntryFiles } from './tools/exports'
 
 /*
- * The plugin SDK is a promise to plugin authors (decisions 0031, 0057): its names are listed in contract.json, each
+ * The plugin SDK is a promise to plugin authors (decision 0009): its names are listed in contract.json, each
  * with the SHADE version that added it, and change deliberately, never as a side effect of a refactor in core. A new
  * name is added there with `since`; a name is removed or renamed only after a deprecation, at least one minor version
  * later (from 1.0: in a major version). The changelog is written from the contract (`pnpm sdk:changelog`).
  */
-describe('the plugin SDK’s contract (decision 0057)', () => {
+describe('the plugin SDK’s contract (decision 0009)', () => {
   // TypeScript reads every entry point, with core behind it: slower than the 5 seconds a test gets by default.
   it('is kept: every name the SDK, the manifest and the admin host offer is listed, and none went without a deprecation', () => {
     expect(contractProblems(SDK_CONTRACT, actualContractNames(), SHADE_VERSION)).toEqual([])

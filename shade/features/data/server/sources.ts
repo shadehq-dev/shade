@@ -13,8 +13,8 @@ import type { ValidationIssue } from '../../../platform/common'
 import { DataSourceName, MAX_ITEMS, itemFieldsOf, type DataItem, type DataSourceInfo, type ItemField } from '../shared/sources'
 
 /*
- * The data source registry (decision 0013). Sources return published content only, with validated and capped
- * parameters; sources of a switched-off plugin disappear (0011).
+ * The data source registry (decision 0005). Sources return published content only, with validated and capped
+ * parameters; sources of a switched-off plugin disappear (0007).
  */
 
 export interface DataSource extends DataSourceInfo {
@@ -217,7 +217,7 @@ export async function resolveDataSource(ctx: ServiceContext, name: string, param
   return items.slice(0, MAX_ITEMS)
 }
 
-/** How the site shows a source's item fields (decision 0013, level 2). NOT_FOUND like `resolveDataSource`. */
+/** How the site shows a source's item fields (decision 0005, level 2). NOT_FOUND like `resolveDataSource`. */
 export async function dataSourceShape(ctx: ServiceContext, name: string): Promise<ItemField[]> {
   assertCan(ctx.actor, 'site.read')
   return itemFieldsOf(sourceNamed(name).item)
@@ -277,7 +277,7 @@ export function dataBlockIssues(tree: readonly BlockNode[], base: string): Valid
 
 /**
  * Problems with the Each nodes of a node tree that loop over a data source written in the tree (`{ source,
- * parameters }`, decisions 0013, 0058): the node tree checks only their shape (0060), so core checks that the source
+ * parameters }`, decisions 0005, 0014): the node tree checks only their shape (0014), so core checks that the source
  * exists (and is on) and takes those parameters, as it does for a List block's. An Each over a binding (`entry.items`,
  * a component's source property) is the expression checker's. Issue paths are under `base`
  * (`content.nodes.2.source.value.parameters.limit`).
@@ -306,5 +306,5 @@ export function eachSourceIssues(tree: NodeTree, base: string): ValidationIssue[
   return issues
 }
 
-// Entries validates blocks fields with these (decision 0048: data registers, entries asks).
+// Entries validates blocks fields with these (decision 0004: data registers, entries asks).
 setDataBlockChecks({ sourceFields: dataSourceFields, issues: dataBlockIssues, eachIssues: eachSourceIssues })

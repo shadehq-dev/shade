@@ -5,9 +5,9 @@ import { reviewRequests } from './reviews.sql'
 import { scheduledPublications } from './schedules.sql'
 
 /**
- * The versions of an entry that are waiting to be published (`@shadestack/plugin-sdk/server`, decision 0059): the
- * version kept by an item of an open release (0038), by a pending schedule to publish it (0035), or by a pending review
- * request (0037). Each goes live as it was kept, whatever was saved since, so what belongs to the entry beside its
+ * The versions of an entry that are waiting to be published (`@shadestack/plugin-sdk/server`, decision 0013): the
+ * version kept by an item of an open release (0012), by a pending schedule to publish it (0012), or by a pending review
+ * request (0012). Each goes live as it was kept, whatever was saved since, so what belongs to the entry beside its
  * versions (the website's local styles of its nodes) must stay while one of them still has it. Older release items and
  * schedules without a version publish the latest one, which is the working copy; they add none here. A release's own
  * schedule publishes its items, which are counted already. Ids as stored, lowercase, each once.

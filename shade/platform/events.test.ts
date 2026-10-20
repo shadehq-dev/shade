@@ -11,7 +11,7 @@ declare module './events' {
 
 const ctx = {} as ServiceContext
 
-describe('core events (decision 0048)', () => {
+describe('core events (decision 0004)', () => {
   it('runs every listener in the order they registered, one after another, and waits for them', async () => {
     const heard: string[] = []
     onCoreEvent('test.happened', async (_ctx, { what }) => {

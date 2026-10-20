@@ -9,9 +9,9 @@ import type { AppEnv } from './env'
 import type { DescribedRoute } from './router'
 
 /*
- * The OpenAPI document of the versioned API (decision 0039), built from the routes' own descriptions (`doc(...)` in
+ * The OpenAPI document of the versioned API (decision 0004), built from the routes' own descriptions (`doc(...)` in
  * routes/content.ts and routes/visitor.ts) and the Zod schemas the controllers parse with (Zod's own JSON Schema
- * export), plus the visitor routes of the plugins that are on (decision 0053), from their manifests. Responses are
+ * export), plus the visitor routes of the plugins that are on (decision 0011), from their manifests. Responses are
  * described in words for now; their shapes are in `@shadestack/core/schema`.
  */
 
@@ -52,7 +52,7 @@ function operationOf(route: DescribedRoute): JsonSchema {
 }
 
 /**
- * The visitor routes of the plugins loaded at start that are on (decision 0053), under `/api/v1/visitor/<plugin>`:
+ * The visitor routes of the plugins loaded at start that are on (decision 0011), under `/api/v1/visitor/<plugin>`:
  * public routes open to anyone, visitor routes under the `visitorSession` scheme. Uploaded plugins' routes stay out.
  */
 export function pluginRoutesDescribed(plugins: readonly ShadePlugin[]): DescribedRoute[] {
@@ -94,8 +94,8 @@ export function buildOpenApi(described: readonly DescribedRoute[], plugins: read
     tags: [
       { name: 'Content', description: 'Read published content. Needs an API token with read scope: `Authorization: Bearer <token>`.' },
       { name: 'Visitor', description: 'Called by visitors\' browsers on the site; CORS allows the site\'s origin.' },
-      { name: 'Data', description: 'Manage collections from other systems (decision 0041). Needs a data token: `Authorization: Bearer <token>`; it reaches only the collections it was given, read or write.' },
-      // A plugin's routes, under its name: called by visitors' browsers like the Visitor routes (decision 0053).
+      { name: 'Data', description: 'Manage collections from other systems (decision 0017). Needs a data token: `Authorization: Bearer <token>`; it reaches only the collections it was given, read or write.' },
+      // A plugin's routes, under its name: called by visitors' browsers like the Visitor routes (decision 0011).
       ...plugins.filter(plugin => tagged.has(pluginTag(plugin.name))).map(plugin => ({
         name: pluginTag(plugin.name),
         description: `${plugin.description} Routes under \`visitorSession\` need a signed-in visitor; a request that changes something must come from the site's origin.`
@@ -106,7 +106,7 @@ export function buildOpenApi(described: readonly DescribedRoute[], plugins: read
       securitySchemes: {
         readToken: { type: 'http', scheme: 'bearer', description: 'An API token with read or build scope (Settings → API tokens). Reporting builds needs build scope.' },
         dataToken: { type: 'http', scheme: 'bearer', description: 'A data token with its collections (Settings → API tokens).' },
-        visitorSession: { type: 'apiKey', in: 'cookie', name: 'shade_visitor.session_token', description: 'A signed-in visitor\'s session (decision 0016).' }
+        visitorSession: { type: 'apiKey', in: 'cookie', name: 'shade_visitor.session_token', description: 'A signed-in visitor\'s session (decision 0006).' }
       }
     }
   }

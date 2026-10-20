@@ -5,7 +5,7 @@ import { resetPermissions, setPluginGrants } from '../../../platform/permissions
 import { requestRebuild } from './rebuild'
 
 /*
- * A plugin asks for a rebuild after a change of its own (decision 0059): gathered with every other request by the
+ * A plugin asks for a rebuild after a change of its own (decision 0013): gathered with every other request by the
  * deploy trigger, named after the plugin in the deploy log, and never from a request that changes nothing.
  */
 describe('requestRebuild', () => {

@@ -7,24 +7,24 @@ import { PluginAdminPlaces } from './admin-parts'
 export { PLUGIN_ABILITY_KINDS, type PluginAbilityKind } from '../../../platform/plugins/abilities'
 
 /*
- * A plugin package (decision 0044): one file, `<name>-<version>.shade-plugin.json`, made by `shade-plugin build` and
+ * A plugin package (decision 0007): one file, `<name>-<version>.shade-plugin.json`, made by `shade-plugin build` and
  * installed with full access when it is signed by a trusted key. Format 2; format 1 is the sandboxed plugin file of
- * decision 0040 (uploads.ts). Its `files` mirror the plugin's folder, so installing is unpacking them.
+ * decision 0007 (uploads.ts). Its `files` mirror the plugin's folder, so installing is unpacking them.
  */
 
 /**
  * What a package takes from the instance instead of bundling it: the SDK, and the libraries whose values cross
- * between a plugin and core (schemas, tables, queries), which must be the instance's own copies (0044, point 5).
+ * between a plugin and core (schemas, tables, queries), which must be the instance's own copies (0007).
  * Packaging leaves these out; the API resolves a package's imports of them to its own; installing refuses a package
  * that imports any other module of these libraries.
  */
 export const SHARED_MODULES = ['@shadestack/plugin-sdk/server', '@shadestack/plugin-sdk/shared', 'zod', 'drizzle-orm', 'drizzle-orm/pg-core'] as const
 
-/** The core actions a plugin's own actor can be granted in `uses` (decision 0055): each has its own consent text. */
+/** The core actions a plugin's own actor can be granted in `uses` (decision 0008): each has its own consent text. */
 export const PLUGIN_GRANTABLE_CORE_ACTIONS: readonly string[] = CORE_ACTIONS.filter(action => !isForbiddenToPlugins(action))
 
 /**
- * An action a plugin's actor is granted, as the install consent words it (decision 0055): the translation key under
+ * An action a plugin's actor is granted, as the install consent words it (decision 0008): the translation key under
  * `plugins.packages.consent.uses` and the values its text needs. A core action has its own text, a collection's action
  * names the collection (by slug: the screen shows its name when it knows it), its publish and delete saying what they
  * change, and anything else is one of the plugin's own actions, shown by name.
@@ -55,18 +55,18 @@ export const PluginPackageFile = z.object({
   shade: z.string().min(1).max(100),
   description: z.string().max(300),
   /**
-   * The plugins it builds on, by name → the versions it works with (decision 0057), written by `shade-plugin build`
+   * The plugins it builds on, by name → the versions it works with (decision 0009), written by `shade-plugin build`
    * from the manifest's `requires` and covered by the signature: installing checks them against what is installed.
    */
   requires: z.record(z.string().regex(/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/).max(40), z.string().min(1).max(100)).optional(),
   /**
-   * What the plugin can do beyond the admin (decision 0053), written by `shade-plugin build` from the manifest and
+   * What the plugin can do beyond the admin (decision 0011), written by `shade-plugin build` from the manifest and
    * covered by the signature: the consent screen lists it, and the API refuses the package when its manifest can do
    * more. A package without it (built before) may do none of it.
    */
   abilities: PluginAbilities.optional(),
   /**
-   * Where it shows in the admin besides its pages (decision 0056: dashboard widgets, entry panels, settings sections),
+   * Where it shows in the admin besides its pages (decision 0009: dashboard widgets, entry panels, settings sections),
    * written by `shade-plugin build` and covered by the signature: the consent screen lists it for information, and the
    * API refuses the package when its manifest shows in more places. A package without it (built before) shows in none.
    */
@@ -98,10 +98,10 @@ export interface InstalledPluginPackage {
  * - `signature`: not (or no longer) signed by a key this instance trusts, or changed after it was signed.
  * - `shade`: made for other SHADE versions than this one.
  * - `modules`: it imports modules this SHADE doesn't share.
- * - `abilities`: its code can do more than its signed list of abilities, what the admin agreed to (decision 0053).
+ * - `abilities`: its code can do more than its signed list of abilities, what the admin agreed to (decision 0008).
  * - `requires`: a plugin it builds on is missing, of a version outside its range, or left out itself; plugins
  *   require each other in a cycle; it is granted a collection another plugin does not share with it; or its manifest
- *   requires other plugins than its signed list (decision 0057).
+ *   requires other plugins than its signed list (decision 0009).
  */
 export const PLUGIN_PACKAGE_LEFT_OUT_REASONS = ['invalid', 'signature', 'shade', 'modules', 'abilities', 'requires'] as const
 export type PluginPackageLeftOutReason = typeof PLUGIN_PACKAGE_LEFT_OUT_REASONS[number]

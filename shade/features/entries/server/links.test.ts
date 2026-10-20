@@ -7,13 +7,13 @@ import { noopHooks } from '../../../platform/hooks'
 import { loadEntryProbe, PAGES, POSTS, resetEntryProbe } from '../../../platform/plugins/fixtures/entry-probe/testing'
 import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
 import { createLocalStorage } from '../../media/server/storage'
-// Links resolve to paths through the address sources (decision 0059), as in the API.
+// Links resolve to paths through the address sources (decision 0013), as in the API.
 import '../../paths/server'
 import { createEntry, deleteEntry, getPublicEntry, publishEntry } from './collections'
 
 /*
  * Links point at an entry of any collection with an address, by collection and id, without a foreign key (cleanup
- * step 4): a page, or a post's item page, wherever an address source (a plugin's, decision 0059) gives them an
+ * step 4): a page, or a post's item page, wherever an address source (a plugin's, decision 0013) gives them an
  * address. The reference checks refuse what cannot be linked and protect what is.
  */
 describe.skipIf(!TEST_DATABASE_URL)('links to entries', () => {

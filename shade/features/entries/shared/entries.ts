@@ -23,7 +23,7 @@ export const EntryMeta = z.object({
   updatedAt: Timestamp,
   createdBy: Id.nullable(),
   updatedBy: Id.nullable(),
-  /** Set when the entry was read in a language other than the default (decision 0015). */
+  /** Set when the entry was read in a language other than the default (decision 0005). */
   locale: z.string().optional(),
   /** With `locale`: paths of text that is not translated yet and shows the default language. */
   missing: z.array(z.string()).optional()
@@ -99,7 +99,7 @@ export const SaveEntryInput = z.object({
   note: z.string().trim().max(200).optional(),
   /**
    * Save the text of another language: `data` holds its translatable fields only (repeater items with their `id`,
-   * blocks as `{ [blockId]: props }`); everything else stays as it is (decision 0015).
+   * blocks as `{ [blockId]: props }`); everything else stays as it is (decision 0005).
    */
   locale: z.string().max(10).optional()
 })
@@ -129,7 +129,7 @@ export interface PublicEntry<T = Record<string, unknown>> {
 export const PublicEntryListQuery = ListQuery.omit({ order: true }).extend({
   where: EntryListQuery.shape.where,
   depth: EntryListQuery.shape.depth,
-  /** One of the site's visible languages (decision 0015). Filters and search use the default language's text. */
+  /** One of the site's visible languages (decision 0005). Filters and search use the default language's text. */
   locale: z.string().max(10).optional()
 })
 export type PublicEntryListQuery = z.infer<typeof PublicEntryListQuery>

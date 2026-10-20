@@ -9,7 +9,7 @@ import { publicPaths } from './paths.sql'
 import './hooks'
 
 /*
- * Moved addresses (decisions 0012, 0059). SHADE remembers where every entry with an address was last public, per
+ * Moved addresses (decisions 0010, 0013). SHADE remembers where every entry with an address was last public, per
  * language (`public_paths`). After a publish it compares that with where they are now and tells the plugins
  * (`onAddressesMoved`): the website plugin's redirects send an old path to the new one, and drop the redirect of a
  * path that is an address again. Entries that went offline keep their last path, so republishing them under a new
@@ -55,12 +55,12 @@ export async function followPublicPaths(ctx: ServiceContext): Promise<AddressMov
   return moves
 }
 
-// Where a deleted entry was last public is no longer needed: nothing can move it any more (decision 0012).
+// Where a deleted entry was last public is no longer needed: nothing can move it any more (decision 0010).
 onCoreEvent('entry.deleted', async (ctx, { id }) => {
   await ctx.db.delete(publicPaths).where(like(publicPaths.key, `${id}:%`))
 })
 
-// An entry with an address that was published may have moved (decisions 0012, 0021), whichever route published it.
+// An entry with an address that was published may have moved (decisions 0010, 0013), whichever route published it.
 onCoreEvent('entry.published', async (ctx, { collection }) => {
   if (hasAddresses(collection)) await followPublicPaths(ctx)
 })

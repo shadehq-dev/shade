@@ -3,7 +3,7 @@ import { DEFAULT_LIMITS, MAX_RENDERED_DEPTH, type ComponentEntry, type InstanceS
 import { quote, type Reporter } from './report'
 
 /*
- * The page as it renders, for the rules to read (decision 0065). The checker reaches where Webflow's audit stops:
+ * The page as it renders, for the rules to read (decision 0016). The checker reaches where Webflow's audit stops:
  * - **inside components**: an instance is replaced by its component's tree, with the instance's slot content where
  *   the component's slots stand (or their fallback), its properties resolved where a binding reads `props.<name>`,
  *   and its classes on the component's top elements;
@@ -58,9 +58,9 @@ export interface RenderedElement extends RenderedBase {
   attributes: ReadonlyMap<string, Known>
   /** Its style classes, with an instance's on a component's top elements. */
   classes: readonly string[]
-  /** Its local styles' keys (decision 0062): its own `[tree id, node id]`, with an instance's on a component's top elements. */
+  /** Its local styles' keys (decision 0015): its own `[tree id, node id]`, with an instance's on a component's top elements. */
   local: readonly (readonly [string, string])[]
-  /** The events it answers (decision 0061: `click`, `keydown`…), inside a client island. */
+  /** The events it answers (decision 0014: `click`, `keydown`…), inside a client island. */
   events: readonly string[]
   children: RenderedNode[]
 }
@@ -353,7 +353,7 @@ export function renderPage(input: RenderInput, reporter: Reporter): RenderedPage
           }
           if (scope.chain.length >= maxComponents) throw new TooLarge(`Components are nested more than ${maxComponents} deep here: use fewer components inside components`)
           if (entry.tree === null) break // its tree couldn't be read: reported once, where it was read
-          // A code component, variants and all, is its frontend's: the checker can't see into it (decision 0059: the
+          // A code component, variants and all, is its frontend's: the checker can't see into it (decision 0013: the
           // website's blocks, whose variants their renderers draw).
           if (!entry.tree) {
             const opaque: RenderedOpaque = { kind: 'opaque', what: 'code-component', ref, choices, parent, order: count() }

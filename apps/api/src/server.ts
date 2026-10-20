@@ -8,16 +8,16 @@ import { loadConfig } from './config'
 import { loadEnvFiles } from './env-file'
 
 /**
- * The API's own server (decision 0033): parses the environment (exits on invalid configuration), starts up
+ * The API's own server (decision 0004): parses the environment (exits on invalid configuration), starts up
  * (migrations, plugins, content model, jobs) and only then listens. On SIGTERM or SIGINT it stops taking requests,
  * fires a pending deploy and closes the database pool.
  */
 async function main(): Promise<void> {
   loadEnvFiles()
   const config = loadConfig()
-  // The accessibility check's worker (decision 0059): built next to the server, or its source under tsx.
+  // The accessibility check's worker (decision 0013): built next to the server, or its source under tsx.
   const runtime = createRuntime(config, { accessibilityWorker: new URL(import.meta.url.endsWith('.ts') ? './accessibility-worker.ts' : './accessibility-worker.mjs', import.meta.url) })
-  // A promise nobody waited for that failed (decision 0054): logged, recorded in the error log (waiting a second at
+  // A promise nobody waited for that failed (decision 0019): logged, recorded in the error log (waiting a second at
   // most), then the process stops with exit code 1 as Node's default would, and the container restarts.
   process.on('unhandledRejection', (reason) => {
     void onUnhandledRejection(reason, error => runtime.reportError(error))
@@ -43,7 +43,7 @@ async function main(): Promise<void> {
   process.on('SIGTERM', () => shutdown('SIGTERM'))
   process.on('SIGINT', () => shutdown('SIGINT'))
 
-  // Installed plugin packages take effect after a restart (decision 0044). When an admin asks for one, every process
+  // Installed plugin packages take effect after a restart (decision 0007). When an admin asks for one, every process
   // that started before the request stops gracefully, and the platform (Coolify) starts it again. In development
   // `pnpm dev` would not, so it says what to do instead.
   const startedAt = new Date()

@@ -2,7 +2,7 @@ import type { AngleValue, LengthValue, NumberValue, TimeValue, VarValue } from '
 import type { Direction, Easing, ReducedMotion } from './runtime'
 
 /*
- * A site's interactions, kept beside its node trees as styles are (decision 0064): keyed by tree id, each naming the
+ * A site's interactions, kept beside its node trees as styles are (decision 0015): keyed by tree id, each naming the
  * nodes of its own tree it starts from and animates. The tree only refers to them by id (an island's
  * `playInteraction`, `@shadestack/tree`'s `InteractionId`); everything about what they do is here.
  *
@@ -21,7 +21,7 @@ import type { Direction, Easing, ReducedMotion } from './runtime'
 /** What starts an interaction. A trigger's `node` is in the interaction's tree. */
 export type Trigger
   = | { on: 'load' }
-    /** Played only by an island's `playInteraction` (decision 0061). */
+    /** Played only by an island's `playInteraction` (decision 0014). */
     | { on: 'action' }
     /** Plays while the pointer is over the node or focus is inside it; leaving plays it back. */
     | { on: 'hover', node: string }

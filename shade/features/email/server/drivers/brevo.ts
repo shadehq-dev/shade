@@ -2,7 +2,7 @@ import type { EmailDriver } from './types'
 
 const BREVO_URL = 'https://api.brevo.com/v3/smtp/email'
 
-/** Brevo's transactional email API over fetch (decision 0020). */
+/** Brevo's transactional email API over fetch (decision 0010). */
 export function createBrevoDriver(options: { apiKey: string, fetch?: typeof fetch }): EmailDriver {
   const fetchImpl = options.fetch ?? globalThis.fetch
   return {

@@ -5,7 +5,7 @@ import { toasts } from '../helpers'
 import { e2eDatabaseName } from '../servers'
 
 /**
- * What the sandbox's watchdog leaves when a plugin used too much CPU (decision 0040): switched off, with the reason.
+ * What the sandbox's watchdog leaves when a plugin used too much CPU (decision 0007): switched off, with the reason.
  * Written to the e2e database directly; `stopUploadedPlugin` itself is tested in uploads.test.ts.
  */
 async function stopLikeTheWatchdog(name: string, reason: string): Promise<void> {
@@ -22,7 +22,7 @@ async function stopLikeTheWatchdog(name: string, reason: string): Promise<void> 
 }
 
 /*
- * Uploaded plugins (decision 0034): allowed by an admin, checked, consented to, installed switched off, set up and
+ * Uploaded plugins (decision 0007): allowed by an admin, checked, consented to, installed switched off, set up and
  * switched on; then it answers visitors from the sandbox (workerd), keeping its own data; finally removed.
  */
 test('uploads a plugin, consents, runs it in the sandbox and removes it', async ({ page }) => {
@@ -99,7 +99,7 @@ test('uploads a plugin, consents, runs it in the sandbox and removes it', async 
 })
 
 /*
- * Signed plugins (decision 0040): with uploads off, a plugin signed with a key the instance trusts can still be
+ * Signed plugins (decision 0007): with uploads off, a plugin signed with a key the instance trusts can still be
  * uploaded; the consent says who signed it, and so does its card.
  */
 test('installs a plugin signed with a trusted key while uploads are off', async ({ page }) => {
@@ -129,7 +129,7 @@ test('installs a plugin signed with a trusted key while uploads are off', async 
 })
 
 /*
- * Admin pages described with fields (decision 0040): an uploaded plugin's page in the sidebar, a form SHADE renders;
+ * Admin pages described with fields (decision 0007): an uploaded plugin's page in the sidebar, a form SHADE renders;
  * what is saved lands in the plugin's own storage.
  */
 test('shows the admin page of an uploaded plugin and keeps what is saved for the plugin', async ({ page }) => {

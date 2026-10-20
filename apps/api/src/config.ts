@@ -11,7 +11,7 @@ const bool = z.enum(['true', 'false', '1', '0', '']).transform(value => value ==
 /**
  * Every environment variable the API and its console commands read, parsed once at start. Nothing else reads
  * `process.env` for its settings (the sandbox only passes the system's own variables, such as PATH, on to workerd).
- * Documented in .env.example. The site's address is not here: it is the Site URL setting (decision 0049). Where the
+ * Documented in .env.example. The site's address is not here: it is the Site URL setting (decision 0017). Where the
  * values come from (the environment, SHADE_ENV_FILE, the development .env): env-file.ts.
  */
 const Env = z.object({
@@ -54,25 +54,25 @@ const Env = z.object({
   STORAGE_S3_FORCE_PATH_STYLE: bool.default(false),
   STORAGE_S3_PREFIX: z.string().default(''),
 
-  /** The admin's built files (`nuxt generate`), served by the admin role (decision 0033). The image puts them in /app/admin. */
+  /** The admin's built files (`nuxt generate`), served by the admin role (decision 0004). The image puts them in /app/admin. */
   ADMIN_DIST: z.string().default('../admin/.output/public'),
 
   MIGRATE_ON_START: bool.default(false),
   MIGRATIONS_DIR: z.string().default('../../shade/platform/db/migrations'),
-  /** Uploaded plugins (decision 0040): the V8 heap per plugin process in MB, and its CPU cap in percent of one core. */
+  /** Uploaded plugins (decision 0007): the V8 heap per plugin process in MB, and its CPU cap in percent of one core. */
   SANDBOX_MEMORY_MB: z.coerce.number().int().min(16).max(4096).default(128),
   SANDBOX_CPU_PERCENT: z.coerce.number().int().min(1).max(400).default(50),
   /**
-   * Keys uploaded plugins may be signed with (decision 0040): `name=<Ed25519 public key, base64>`, comma-separated.
+   * Keys uploaded plugins may be signed with (decision 0007): `name=<Ed25519 public key, base64>`, comma-separated.
    * A plugin signed with one installs even while uploads are not allowed. `pnpm --filter @shadestack/api plugin:keys`.
    */
   SHADE_TRUSTED_PLUGIN_KEYS: z.string().default(''),
   /**
-   * Development only (decision 0044): plugin folders to load as if installed, comma-separated, relative to the
+   * Development only (decision 0007): plugin folders to load as if installed, comma-separated, relative to the
    * repository (`../plugins/appointments` in the workspace). A folder's plugin replaces an installed one of the same name.
    */
   SHADE_DEV_PLUGINS: z.string().default(''),
-  /** Where installed plugin packages are unpacked at start (decision 0044); emptied every start. */
+  /** Where installed plugin packages are unpacked at start (decision 0007); emptied every start. */
   PLUGIN_PACKAGES_DIR: z.string().default('.data/plugin-packages'),
   DEPLOY_DEBOUNCE_MS: z.coerce.number().int().min(0).default(30_000),
   /** A steady stream of changes still deploys this long after the first one (at least the debounce). */
@@ -83,7 +83,7 @@ const Env = z.object({
   /** Mollie's API. Only changed for tests (a local stand-in) or a proxy. */
   MOLLIE_API_URL: z.url().default('https://api.mollie.com/v2'),
   /**
-   * Where whoever finds a hole in this instance reports it, for `/.well-known/security.txt` (decision 0071): mailto:,
+   * Where whoever finds a hole in this instance reports it, for `/.well-known/security.txt` (decision 0019): mailto:,
    * https: or tel: addresses (or plain email addresses), comma-separated. Empty: RG Digital's.
    */
   SHADE_SECURITY_CONTACT: z.string().max(1000).default('')
@@ -109,12 +109,12 @@ export interface Config extends Env {
   servePublic: boolean
   /** Where visitors reach `/api/v1/visitor`, without trailing slash: SHADE_VISITOR_URL, else PUBLIC_URL. */
   visitorUrl: string
-  /** `SHADE_TRUSTED_PLUGIN_KEYS`, parsed (decision 0040). */
+  /** `SHADE_TRUSTED_PLUGIN_KEYS`, parsed (decision 0007). */
   trustedPluginKeys: TrustedPluginKey[]
   /** `SHADE_DEV_PLUGINS`, as absolute folders; empty in production (refused there). */
   devPlugins: string[]
   /**
-   * Whether a restart an admin asks for (installed plugin packages, decision 0044) stops this process, for the
+   * Whether a restart an admin asks for (installed plugin packages, decision 0007) stops this process, for the
    * platform to start it again: in production, where Coolify restarts it. In development `pnpm dev` would not.
    */
   restartOnRequest: boolean
@@ -125,18 +125,18 @@ export interface Config extends Env {
 
 /**
  * Variables SHADE no longer reads, said at start instead of silently running on defaults: those still named after
- * SHADE's old name, and SITE_URL, whose place is the Site URL setting (decision 0049).
+ * SHADE's old name, and SITE_URL, whose place is the Site URL setting (decision 0017).
  */
 export function legacyEnvWarnings(env: NodeJS.ProcessEnv): string[] {
   const renamed = Object.keys(env)
     .filter(key => key.startsWith('LEGACY_'))
     .map(key => `${key} is ignored: SHADE reads ${key.replace(/^LEGACY_/, 'SHADE_')} (compare your .env with .env.example)`)
-  return env.SITE_URL ? [...renamed, 'SITE_URL is ignored: the site\'s address is the Site URL in Settings (decision 0049)'] : renamed
+  return env.SITE_URL ? [...renamed, 'SITE_URL is ignored: the site\'s address is the Site URL in Settings (decision 0017)'] : renamed
 }
 
 /**
  * Visitor emails link to `visitorUrl`, and the sign-in cookie is set there: it must be the site's host (decisions
- * 0014, 0016). Ports may differ (local). Returns the warning to log at start, or null.
+ * 0006, 0017). Ports may differ (local). Returns the warning to log at start, or null.
  */
 export function visitorUrlWarning(visitorUrl: string, siteOrigin: string): string | null {
   const visitorHost = new URL(visitorUrl).host

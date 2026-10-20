@@ -5,11 +5,11 @@ import type { PluginBackupSummary, PluginInfo } from '../../shared/plugins'
 definePageMeta({ can: 'plugins.read' })
 
 /**
- * The plugin catalog (decision 0011): every plugin with its state, a switch to turn it on or off, and its
+ * The plugin catalog (decision 0007): every plugin with its state, a switch to turn it on or off, and its
  * settings. Admins only (`plugins.read` to see, `plugins.manage` to change). A plugin that needs setup cannot be
  * switched on; requirements are named. Switching off is the guided turn-off (PluginTurnOffModal). A plugin that is
  * off but holds data shows "Off, data kept" with export and uninstall; uninstall backups are listed below.
- * Switching reloads the plugin switch, so the sidebar follows at once. Uploaded plugins (decision 0034) are marked,
+ * Switching reloads the plugin switch, so the sidebar follows at once. Uploaded plugins (decision 0007) are marked,
  * show what they may do, and are removed instead of uninstalled; admins allow and upload them above the list.
  */
 const { t, te } = useI18n()
@@ -180,7 +180,7 @@ const servicePath = (service: string) => (service === 'visitor-accounts' ? '/vis
                   ({{ plugin.uploaded.hosts.join(', ') }})
                 </template>
               </p>
-              <!-- The sandbox stopped it for using too much CPU or memory (decision 0040); the detail in the tooltip. -->
+              <!-- The sandbox stopped it for using too much CPU or memory (decision 0007); the detail in the tooltip. -->
               <p
                 v-if="plugin.uploaded?.stoppedReason"
                 class="mt-1 text-xs text-error"

@@ -5,7 +5,7 @@ import { blocksOf } from '../content'
 test('reviews a change an AI client made over MCP, and reverts it', async ({ page }) => {
   const stamp = Date.now()
   const spacer = (size: string) => [{ id: 'gap', type: 'spacer', variant: 'space', props: { size } }]
-  // A page (the entry-probe fixture's, decision 0059), an AI user and its MCP token: what an AI client gets from an admin.
+  // A page (the entry-probe fixture's, decision 0013), an AI user and its MCP token: what an AI client gets from an admin.
   const created = await page.request.post('/api/collections/entry-probe-pages', {
     data: { data: { title: `AI review ${stamp}`, slug: `ai-review-${stamp}`, content: spacer('md') } }
   })

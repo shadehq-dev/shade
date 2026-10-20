@@ -11,7 +11,7 @@ import type { StyleValue } from './values'
 import { variableValue } from './variables'
 
 /*
- * The compiler: a site's styles in, one ordered, minified CSS file out, written once at publish (decision 0062).
+ * The compiler: a site's styles in, one ordered, minified CSS file out, written once at publish (decision 0015).
  * The same styles always give the same bytes, whatever order an object's keys came in, so the output can be compared
  * in snapshot tests and cached by its hash.
  *
@@ -203,7 +203,7 @@ function rulesCss(styles: StyleSheet, options: CompileOptions, warnings: Compile
  * pseudo-element), and the `@media` and `@container` queries rules stand under, one level deep. Declarations: custom
  * properties on the variables' heads; on a rule's, a property from the allow-list or a container class's `container`.
  * A class is its id as it is, with a leading digit escaped (`\32 col`, `-\31 x`), or, for the id `-`, `\2d `. No class
- * is under SHADE's reserved class prefixes and no custom property under its variable prefixes (decision 0062).
+ * is under SHADE's reserved class prefixes and no custom property under its variable prefixes (decision 0015).
  */
 const IDENT_CHARS = '[A-Za-z0-9_-]'
 const CLASS_HEAD = String.raw`\.(?:-?\\3[0-9] ${IDENT_CHARS}*|\\2d |-[A-Za-z_-]${IDENT_CHARS}*|[A-Za-z_]${IDENT_CHARS}*)`

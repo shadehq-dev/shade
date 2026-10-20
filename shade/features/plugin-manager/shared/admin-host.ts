@@ -1,7 +1,7 @@
 import type { PluginAdminPartsView } from './admin-parts'
 
 /*
- * Admin screens of installed plugin packages (decision 0044, roadmap 15.3). `shade-plugin build` compiles a plugin's
+ * Admin screens of installed plugin packages (decision 0007, roadmap 15.3). `shade-plugin build` compiles a plugin's
  * admin pages into ES modules that bring no Vue, Nuxt UI or composables of their own: they take the admin's, from a
  * global the admin sets before it imports a page (the "host"). A page is written like a page of a SHADE feature: the
  * names below are used without importing them (as Nuxt's auto-imports), and `vue` may be imported as usual.
@@ -36,7 +36,7 @@ export const ADMIN_HOST_IMPORTS = [
 ] as const
 
 /**
- * The admin's components a plugin's screens build their forms with (decision 0056), by name in a template as in a
+ * The admin's components a plugin's screens build their forms with (decision 0009), by name in a template as in a
  * feature's own screen (`<FieldForm :fields="fields" v-model="values" />`), so they don't copy them. Part of the SDK's
  * promise, like the names above: the admin provides each of them (`apps/admin/scripts/plugin-host.test.ts`).
  * - `FieldForm`: a form from a list of field descriptors (`fields`, `v-model`, `issues` from a VALIDATION answer, with
@@ -60,14 +60,14 @@ export function adminModulePath(pageFile: string): string {
 export const ADMIN_STYLE_PATH = 'admin-dist/style.css'
 
 /**
- * The attribute on the element around a plugin's own markup in the admin (decision 0056): its pages, widgets, panels
+ * The attribute on the element around a plugin's own markup in the admin (decision 0009): its pages, widgets, panels
  * and settings sections, and the container its overlays open in (`pluginPortalId`). Every style rule of a package's
  * stylesheet matches inside it only (`shade-plugin build` puts each under `:where([data-shade-plugin="<name>"])`). What
  * cannot be scoped applies to the whole admin, so the build allows only names that cannot clash with the admin's: a
  * plugin's own `@keyframes`, `@property` and `@font-face` family names start with `<name>-` (Tailwind's, the same as
  * the admin's, excepted), and `@scope`, `@import` and other global at-rules are refused (`plugin-sdk/tools/scope-css.ts`).
  * That keeps a package's mistakes off the admin's own screens; a plugin's code, which runs in the admin, can still add
- * styles of its own at runtime (decision 0056, "What this is not").
+ * styles of its own at runtime (decision 0009, "What this is not").
  */
 export const PLUGIN_ROOT_ATTRIBUTE = 'data-shade-plugin'
 
@@ -76,7 +76,7 @@ export const pluginPortalId = (plugin: string) => `shade-plugin-portal-${plugin}
 
 /**
  * What the admin needs of an installed package to show its screens: read at start from the API. Its places on the
- * dashboard, in the entry editor and on Settings, and its sidebar group, are `PluginAdminPartsView`'s (decision 0056).
+ * dashboard, in the entry editor and on Settings, and its sidebar group, are `PluginAdminPartsView`'s (decision 0009).
  */
 export interface PluginPackageAdmin extends PluginAdminPartsView {
   name: string

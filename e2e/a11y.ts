@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, type Page } from '@playwright/test'
 
 /**
- * Checks the page against WCAG 2.1 A and AA with axe (decision 0019) and fails with a readable list of what is
+ * Checks the page against WCAG 2.1 A and AA with axe (decision 0016) and fails with a readable list of what is
  * wrong: the rule, how many elements, and the first few selectors. `exclude` leaves out parts we do not own.
  */
 export async function expectAccessible(page: Page, options: { exclude?: string[] } = {}): Promise<void> {

@@ -13,7 +13,7 @@ import { adminRoutes, webRoutes } from '../routes/web'
 import type { Runtime } from './runtime'
 
 /**
- * Builds the HTTP app for this process's role (decision 0033): the app-wide middleware, then the route groups the
+ * Builds the HTTP app for this process's role (decision 0004): the app-wide middleware, then the route groups the
  * role serves. Each group brings its own middleware (routes/*.ts).
  *
  * admin role  — routes/api.ts (editors, session cookie; plus the plugins' editor routes), routes/content.ts (read
@@ -39,7 +39,7 @@ export function createApp(runtime: Runtime): Hono<AppEnv> {
     // Media may be used by other origins (the site's /preview, other frontends).
     if (path.startsWith('/uploads/')) return secureMedia(c, next)
     await (path === '/health' || path === '/api' || path.startsWith('/api/') ? secure : secureAdmin)(c, next)
-    // A plugin's cross-origin public route (decision 0047), after the headers above were set.
+    // A plugin's cross-origin public route (decision 0013), after the headers above were set.
     if (c.var.crossOrigin) c.res.headers.set('Cross-Origin-Resource-Policy', 'cross-origin')
   })
   app.use(async (c, next) => {

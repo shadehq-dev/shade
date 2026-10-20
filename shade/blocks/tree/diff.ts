@@ -16,7 +16,7 @@ export type BlockChange
 const shown = (node: TreeNode): BlockNode => nodeToBlock(node) ?? { id: node.id, type: node.type, props: {} }
 
 /**
- * What changed from `before` to `after`, block by block (decision 0058: the node tree's `diffTrees`, for reviews, AI
+ * What changed from `before` to `after`, block by block (decision 0014: the node tree's `diffTrees`, for reviews, AI
  * changes and the version history): blocks added and removed, blocks moved to another parent or reordered among the
  * siblings they kept, and blocks whose fields changed. Every field `diffTrees` reports is listed: a prop by its name
  * (`props.items.0.question` is `items`), the variant as `variant`, and anything else (a changed block type, classes,

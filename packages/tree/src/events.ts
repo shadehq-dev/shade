@@ -5,7 +5,7 @@ import { LINK_SCHEMES, urlProblem } from './urls'
 import { valueOf, type Value } from './values'
 
 /*
- * Events and actions (decision 0061, editor plan "Logic"): what a client island does when its visitor clicks, types or
+ * Events and actions (decision 0014, editor plan "Logic"): what a client island does when its visitor clicks, types or
  * submits. Never code and never an `on*` attribute: an element inside a client island lists the events it answers
  * and, for each, the actions to run in order, as data the islands' runtime (B4) runs.
  *
@@ -15,7 +15,7 @@ import { valueOf, type Value } from './values'
  * | `toggleState`     | turns one of the island's on/off state around                          |
  * | `navigate`        | goes to a URL, through the same scheme allow-list as links             |
  * | `submitForm`      | submits a form of the island, by its id                                |
- * | `callRoute`       | calls a plugin's visitor route (decision 0053, `callVisitorRoute`)     |
+ * | `callRoute`       | calls a plugin's visitor route (decision 0011, `callVisitorRoute`)     |
  * | `playInteraction` | plays one of the page's interactions (B5)                              |
  *
  * Actions run one after the other; one that fails (a route that answers an error, a URL refused when it is known)

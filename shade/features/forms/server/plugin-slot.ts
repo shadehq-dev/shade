@@ -7,7 +7,7 @@ declare module '../../../platform/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
   interface ShadePlugin<N extends string = string> {
     /**
-     * Receiving form submissions (decision 0055): `onSubmission` runs for each submission of a form an admin connected
+     * Receiving form submissions (decision 0010): `onSubmission` runs for each submission of a form an admin connected
      * to the plugin (on the Form submissions screen), after it is stored, as the plugin's own actor with what `uses`
      * lists. A handler that throws loses nothing: the error goes to the error log and the admin can send it again.
      * The install consent lists it ("can receive the submissions of forms you connect to it"). Whatever the plugin

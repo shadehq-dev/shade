@@ -7,7 +7,7 @@ import { createRuntime } from '../bootstrap/runtime'
 import { loadConfig } from '../config'
 
 /*
- * SHADE's own limits stay in front of Better Auth's (decision 0069): signing in and signing up are counted by SHADE's
+ * SHADE's own limits stay in front of Better Auth's (decision 0006): signing in and signing up are counted by SHADE's
  * Postgres limiter before Better Auth sees the request, per address, with an IPv6 /64 as one address and an
  * IPv4-mapped IPv6 address as the IPv4 address it carries. Better Auth is replaced here by a stand-in that lets every
  * attempt through, as if its own limiter had been bypassed (GHSA-p6v2-xcpg-h6xw): SHADE alone must still refuse.
@@ -160,7 +160,7 @@ describe.skipIf(!TEST_DATABASE_URL)('SHADE’s limits in front of Better Auth', 
     })
   }
 
-  describe('per visitor account, however many networks ask (decision 0069)', () => {
+  describe('per visitor account, however many networks ask (decision 0006)', () => {
     /** A fresh /64 for every attempt: the per-address budget never runs out (a /48 holds 65,536 of them). */
     let network = 0
     const fresh = () => `2001:db8:${(++network).toString(16)}:${network.toString(16)}::1`

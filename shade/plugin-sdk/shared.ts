@@ -1,22 +1,22 @@
 /*
- * The plugin SDK, browser-safe part (`@shadestack/plugin-sdk/shared`, decision 0031): what a plugin's `shared/` and
+ * The plugin SDK, browser-safe part (`@shadestack/plugin-sdk/shared`, decision 0009): what a plugin's `shared/` and
  * `admin/` parts may use from core. Types and input schemas only; the server part re-exports all of it.
  */
 export { defineBlock } from '../blocks/define'
-// What a plugin's entry panels and settings sections get (decision 0056).
+// What a plugin's entry panels and settings sections get (decision 0009).
 export type { PluginPanelProps, PluginSettingsProps } from '../features/plugin-manager/shared/admin-parts'
 export { displayValue, itemContext, type BlockComponentProps, type RenderContext } from '../features/rendering/shared'
 export type { BlockNode, BlockTree } from '../blocks/types'
-// A block's id and type as the blocks field takes them, for a plugin's tool inputs (decision 0059).
+// A block's id and type as the blocks field takes them, for a plugin's tool inputs (decision 0013).
 export { BlockId, BlockType } from '../blocks/types'
-// A blocks field's stored value (decision 0058): a node tree whose nodes are blocks; `BlockTree` is its block view.
+// A blocks field's stored value (decision 0014): a node tree whose nodes are blocks; `BlockTree` is its block view.
 export type { NodeTree, TreeNode } from '@shadestack/tree'
 export { Id, ListQuery, Timestamp, type Paginated } from '../platform/common'
 export { ConsentText, GivenConsent } from '../features/consent/shared/consent'
 export type { DataItem, ItemField } from '../features/data/shared/sources'
 export { defineCollection, type CollectionAction } from '../features/entries/shared'
 export { ImageValue, RichTextValue } from '../fields'
-// The read API's shapes SHADE's renderers read, and the preview bridge's messages (decision 0059): a plugin that
+// The read API's shapes SHADE's renderers read, and the preview bridge's messages (decision 0013): a plugin that
 // keeps a website gives them, its editor speaks the bridge.
 export { FooterContent, NavigationContent, NavigationItem, PreviewLayoutBody, PublicMedia, PublicPage, PublicPageSummary, PublicSiteData } from '../features/publishing/shared'
 export { AdminToPreviewMessage, BRIDGE_PROTOCOL_VERSION, PreviewFragmentBody, PreviewLink, PreviewToAdminMessage, PreviewTokenPayload, type BridgePayload } from '../features/preview/shared'

@@ -17,7 +17,7 @@ import { errorLog, errorLogHours, permissionRefusals, pluginRefusals } from './e
 import { cleanPath, describeError, fingerprint, MAX_MESSAGE, MAX_STACK, scrub } from './fingerprint'
 
 /*
- * The error log (decision 0054). The API, the hook runner, the jobs, the plugin loader and the sandbox report what
+ * The error log (decision 0019). The API, the hook runner, the jobs, the plugin loader and the sandbox report what
  * fails with `recordError`; sites report their browsers' errors through `reportSiteError`. Errors are grouped by
  * fingerprint, with a count per hour and one sample, and never hold a request's body, headers, cookies or IP address.
  * Admins read them on the Errors screen (`errors.read`) and resolve them (`errors.manage`); a resolved group opens
@@ -88,7 +88,7 @@ function prepare(report: ErrorReport, now: Date) {
  * capture points call it, never a request. Not audited: the log is its own record. Never throws (an error log that
  * fails must not turn a failure into another one): what goes wrong is written to the console, and null comes back.
  * A permission refusal of a plugin acting as itself (its job or hook failed on it) is counted for that plugin too
- * (`countPluginRefusal`, decision 0055).
+ * (`countPluginRefusal`, decision 0008).
  */
 export async function recordError(ctx: ServiceContext, report: ErrorReport, now = new Date()): Promise<ErrorGroup | null> {
   const refused = refusedPlugin(report.error)
@@ -151,10 +151,10 @@ export const PLUGIN_PART_GROUPS_PER_HOUR = 50
 
 /**
  * A plugin's dashboard widget, entry panel or settings section that failed in a signed-in editor's browser
- * (`POST /api/errors/plugin-parts`, decision 0056): the admin's error boundary caught it and the rest of the screen
+ * (`POST /api/errors/plugin-parts`, decision 0019): the admin's error boundary caught it and the rest of the screen
  * went on. Stored as `source: 'plugin:<name>'`, with the plugin, the part as its scope (`widget notes`) and the
  * admin's path only; who was signed in is not kept (the log holds no personal data). Its text is the browser's, or
- * whatever an editor sends: stored as `reported: 'browser'`, so no alert or email quotes it (decision 0054), and in
+ * whatever an editor sends: stored as `reported: 'browser'`, so no alert or email quotes it (decision 0019), and in
  * groups of its own (the part is in the fingerprint), so it never lands in, overwrites or reopens a group the plugin's
  * server code made. Any signed-in editor may report (the part was shown to them); a plugin acting as itself may not.
  * `knownPart` says whether an installed plugin that is on has that part: anything else is NOT_FOUND, so nobody fills
@@ -216,7 +216,7 @@ export async function countPermissionRefusal(db: DbOrTx, actor: Pick<Actor, 'id'
 
 /**
  * Counts one permission refusal of a plugin acting as itself in the current hour, for the plugin refusal alert
- * (decision 0055). Called by the API when it answers a plugin's refusal, and by `recordError` for a plugin's job or
+ * (decision 0008). Called by the API when it answers a plugin's refusal, and by `recordError` for a plugin's job or
  * hook that failed on one. Never throws.
  */
 export async function countPluginRefusal(db: DbOrTx, plugin: string, action: string, now = new Date()): Promise<void> {

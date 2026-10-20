@@ -1,7 +1,7 @@
 /*
  * SHADE's content blocks, styled only with the theme's CSS variables (`themeToCss(site.theme)` or
  * `/api/v1/content/website/theme.css`). One stylesheet for every renderer (frontend plan step 10): @shadestack/astro's block
- * components import it, and sites in other frameworks import it once in their layout (decision 0042). The markup of
+ * components import it, and sites in other frameworks import it once in their layout (decision 0017). The markup of
  * `blockHtml` and `layoutElement` is the Astro components' own, so the same rules style both.
  */
 

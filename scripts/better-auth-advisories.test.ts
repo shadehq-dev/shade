@@ -4,9 +4,9 @@ import { describe, expect, it } from 'vitest'
 import { compareVersions, covering, DECISION, inRange, installedPackages, namedIn } from './better-auth-advisories.mjs'
 
 /*
- * The release check of Better Auth's advisories (decision 0069, point 3; `pnpm advisories:better-auth`). It needs
+ * The release check of Better Auth's advisories (decision 0006; `pnpm advisories:better-auth`). It needs
  * GitHub, so only its logic is tested here: which advisories cover the pinned version, and which of those decision
- * 0069 has reviewed.
+ * 0006 has reviewed.
  */
 
 describe('the Better Auth advisory check', () => {
@@ -96,12 +96,12 @@ describe('the Better Auth advisory check', () => {
       ['GHSA-9999-9999-9999', ['better-auth@1.7.6']],
       ['GHSA-cccc-cccc-cccc', ['better-auth@1.7.6']]
     ])
-    // Not named in 0069, so the check fails on them (UNREVIEWED).
+    // Not named in 0006, so the check fails on them (UNREVIEWED).
     const named = namedIn(readFileSync(fileURLToPath(new URL(`../${DECISION}`, import.meta.url)), 'utf8'))
     expect(found.filter(entry => !named.has(entry.id))).toHaveLength(5)
   })
 
-  it('reads the advisories decision 0069 reviewed, including the three that cover 1.7.6', () => {
+  it('reads the advisories decision 0006 reviewed, including the three that cover 1.7.6', () => {
     const named = namedIn(readFileSync(fileURLToPath(new URL(`../${DECISION}`, import.meta.url)), 'utf8'))
     for (const id of ['GHSA-44jh-23m7-hpcf', 'GHSA-965c-763c-88jm', 'GHSA-r4xp-prcw-77qf', 'GHSA-xg6x-h9c9-2m83']) expect(named.has(id), id).toBe(true)
     expect(namedIn('no ids here, nor GHSA-abcd-0000-1111')).toEqual(new Set())

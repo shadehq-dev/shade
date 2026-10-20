@@ -14,7 +14,7 @@ import type { PublishCheck } from './publish-checks'
 import type { SaveCheck } from './save-checks'
 
 /*
- * A plugin's save checks on its own collections (the `saveChecks` slot, decision 0059): every write path runs them in
+ * A plugin's save checks on its own collections (the `saveChecks` slot, decision 0013): every write path runs them in
  * its transaction before writing, with the saving caller's context; issues refuse the save, and what a check tidies
  * in the transaction is undone with a save that fails.
  */

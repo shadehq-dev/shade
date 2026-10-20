@@ -1,5 +1,5 @@
 /*
- * Site-level settings, not a collection. The theme is the website plugin's since decision 0059.
+ * Site-level settings, not a collection. The theme is the website plugin's since decision 0013.
  */
 import type { SiteSettings } from '../shared/settings'
 import { sql } from 'drizzle-orm'

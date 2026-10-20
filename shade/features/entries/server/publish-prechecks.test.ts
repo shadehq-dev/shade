@@ -18,7 +18,7 @@ import { createEntry, getEntry, publishEntry, saveEntry } from './collections'
 import type { PublishCheck, PublishPrecheck } from './publish-checks'
 
 /*
- * A plugin's publish prechecks (the `publishPrechecks` slot, decision 0059): slow work a publish check needs (the
+ * A plugin's publish prechecks (the `publishPrechecks` slot, decision 0013): slow work a publish check needs (the
  * website's accessibility check in a worker thread) runs before the publish's transaction, on the version being
  * published, so it holds no row lock and no pooled connection while it runs or waits; the check in the transaction
  * gets what it gave, and core refuses with CONFLICT when the entry was saved meanwhile.

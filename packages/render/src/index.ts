@@ -1,5 +1,5 @@
 /**
- * `@shadestack/render`: the website editor's rendering core (decision 0063, editor plan B4). Framework-free; the
+ * `@shadestack/render`: the website editor's rendering core (decision 0017, editor plan B4). Framework-free; the
  * framework packages (`@shadestack/astro`, `@shadestack/next`, `@shadestack/nuxt`, `@shadestack/sveltekit`) render what it
  * gives with their own components.
  *

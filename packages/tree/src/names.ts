@@ -34,7 +34,7 @@ export type Name = string
 
 /**
  * A component, as a component instance names it: a library component (`card`, `pricing-table`) or a plugin's or code
- * component (`appointments.booking`), or one of SHADE's accessible widgets (`shade:dialog`, decision 0063), whose
+ * component (`appointments.booking`), or one of SHADE's accessible widgets (`shade:dialog`, decision 0017), whose
  * colon keeps them apart from every library, plugin and code component. The website plugin's library and the
  * frontends' code components resolve it (editor plan C5); the tree only stores the name.
  */
@@ -46,7 +46,7 @@ export type ComponentName = string
 export const ClassId = z.string().min(1).max(64).regex(/^[A-Za-z0-9_-]+$/).refine(notObjectMember, RESERVED)
 export type ClassId = string
 
-/** A language code, as SHADE's settings write it (decision 0015): `nl`, `en`, `nl-BE`. */
+/** A language code, as SHADE's settings write it (decision 0005): `nl`, `en`, `nl-BE`. */
 export const LanguageCode = z.string().regex(/^[a-z]{2,3}(-[A-Z]{2})?$/, 'A language code such as nl, en or nl-BE')
 export type LanguageCode = string
 

@@ -1,8 +1,8 @@
 import { expect, test } from '../test'
 import { expectAccessible } from '../a11y'
 
-// The admin's main screens (decision 0019). Runs last, so the earlier tests left content on every screen. The website's
-// screens (pages, theme, redirects) are the website plugin's: its own browser tests check them (decision 0059).
+// The admin's main screens (decision 0016). Runs last, so the earlier tests left content on every screen. The website's
+// screens (pages, theme, redirects) are the website plugin's: its own browser tests check them (decision 0013).
 const screens = ['/', '/media', '/form-submissions', '/collections/entry-probe-posts', '/collections/forms', '/users', '/tokens', '/plugins', '/email', '/payments', '/visitors', '/settings', '/privacy', '/audit', '/errors', '/account', '/plugins/dev-probe/probe']
 
 for (const path of screens) {

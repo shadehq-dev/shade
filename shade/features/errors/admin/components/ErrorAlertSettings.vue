@@ -2,7 +2,7 @@
 import type { AlertRule, AlertRulesView } from '../../shared/errors'
 
 /**
- * Settings card: which security alert rules are on (decision 0054). Every rule is on until an admin switches it off;
+ * Settings card: which security alert rules are on (decision 0019). Every rule is on until an admin switches it off;
  * each switch saves at once (PUT /api/errors/alert-rules, audited). Shown to admins only (`errors.read`); switching
  * needs `errors.manage`, and a rule switched off is emailed to every active admin.
  */

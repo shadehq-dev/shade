@@ -2,10 +2,10 @@
 import { MAX_PLUGIN_FILE_BYTES, type PluginConsent, type UploadSettingsInfo } from '../../shared/uploads'
 
 /**
- * Uploaded plugins (decision 0034): the admin's switch that allows them (off by default, with a warning) and the
+ * Uploaded plugins (decision 0007): the admin's switch that allows them (off by default, with a warning) and the
  * upload. A chosen file is checked by the API first; what it asks for is shown in the consent dialog
  * (PluginConsentModal), where the admin installs it by typing its name. With uploads off, plugins signed with a key
- * this instance trusts can still be uploaded (decision 0040).
+ * this instance trusts can still be uploaded (decision 0007).
  */
 const emit = defineEmits<{ installed: [] }>()
 

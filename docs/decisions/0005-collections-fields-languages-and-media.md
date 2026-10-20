@@ -1,0 +1,263 @@
+# 0005 — Collections, field kinds, languages, media and data sources
+
+**Status: Proposed** (20 October 2026). Consolidates SHADE's data model: old records 0003 (collections as tables), 0052
+(field kinds and the blocks field), 0015 (multi-language), 0022 (S3 storage) and 0013 (data sources), with the parts of
+0058 (point 7 and its amendment of 0052), 0043 (point 7), 0044 (point 9) and 0051 that are about data.
+
+## Context
+Every client keeps different data: team members, products, events, bookings, orders. Writing a module for each kind
+would never end, and a generic table of entries with a JSON blob per row would be simple but leave the data
+unstructured: hard to query, to index and to relate. So content types are collections, defined in code and compiled to
+real SQL tables.
+
+Translations change the tables of every collection. Adding them after clients have content would mean migrating every
+client, so languages were part of the model before launch.
+
+What changed against the old records:
+- Pages, navigation, footer and posts are no longer core's built-in collections: they are the website plugin's
+  ([0013](0013-website-editing-is-an-official-plugin.md)). Core's one built-in collection is `forms`
+  (`shade/features/entries/shared/builtin/forms.ts`).
+- The blocks field stores node trees, not block lists. The tree, its gate and its operations are in
+  [0014](0014-pages-are-a-typed-node-tree.md); this record keeps what the field is.
+- Data blocks became Each nodes over data sources. Data sources stay in core.
+- The part that plans tables is named by its own name, entries, so no general word for SHADE's insides creeps in.
+- Postgres stays the only database of record; Redis holds only work in flight
+  ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)). Nothing in this record lives in Redis.
+
+## Decision
+1. **Collections are defined in code.** `defineCollection`, versioned in git, reviewed in pull requests.
+   - A generator turns collections into Drizzle tables; drizzle-kit writes SQL migrations, reviewed like any change.
+     Renames must be confirmed; destructive changes show in review.
+   - Every table, column and constraint name must fit Postgres's 63-byte limit: the generator refuses longer names, and
+     shortens an index name that is too long with a stable hash at its end (`shade/features/entries/shared/plan.ts`), so
+     the name never drifts between migrations (0012). The golden schema test,
+     `apps/api/src/console/collections.test.ts`, checks the generated file matches core's built-in collections.
+   - Core's generated file (`shade/features/entries/server/collections.generated.sql.ts`) holds core's built-in
+     collections only. A plugin's collections are its own: `shade-plugin collections` generates their tables with the
+     same generator, the plugin declares them (`db.collectionTables`), and its own migrations create them. The loader
+     refuses a plugin collection without its generated tables, and a slug without the plugin's prefix.
+   - Admin-defined content types (made in the admin) may come later on top, generating the same migrations.
+2. **The column mapping.**
+
+   | Field | Stored as |
+   | --- | --- |
+   | text, textarea, email, url, slug, number, toggle, date | a typed column |
+   | select | text with a check constraint on its options |
+   | image, file (media) | a foreign key to media |
+   | relation, one | a foreign key |
+   | relation, many | a join table |
+   | repeater | a child table |
+   | group, link | prefixed columns |
+   | rich text, blocks | JSON (`jsonb`), validated before saving |
+
+   JSON only where the value is a document: rich text and node trees. Everything else is real columns, indexes, foreign
+   keys and join tables, as in an application written for the data.
+3. **Drafts and history.** The main table is the working copy. `<collection>_versions`, with the same typed columns,
+   holds immutable snapshots; `published_version_id` points at the live one.
+   - A draft may be incomplete; publishing needs complete content.
+   - Concurrent edits are guarded; a save that changes nothing makes no snapshot.
+   - Restoring an old version makes it a new version; nothing is rewritten.
+   - Schedules, reviews and releases build on these versions ([0012](0012-drafts-schedules-reviews-and-releases.md)).
+4. **Collection actions.** Every registered collection gets `collections.<slug>.<verb>` (read, create, update, publish,
+   delete) in the permission registry, plugins' collections included. Who holds them is in
+   [0006](0006-accounts-roles-and-permissions.md) (roles, tokens) and [0008](0008-one-capabilities-declaration.md)
+   (plugins).
+5. **Field kinds describe; entries plans.**
+   - What a field produces belongs to the fields part: `shade/fields/plan.ts` holds `ColumnType`, `ColumnPlan`,
+     `IndexPlan`, `TablePlan` and `EntrySchemaMode`. Entries plans whole collections from them and re-exports them for
+     its own callers.
+   - A field kind's checks see other collections only as `{ singleton? }`, which is all the relation field asks. The
+     relation picker describes the little it shows of an entry (title, status) itself.
+   - Field kinds are a fixed, typed table, `FIELD_TYPES` (`shade/fields/shared.ts`): text, textarea, email, url, slug,
+     number, toggle, date, select, richtext, link, image, file, relation, group, repeater, blocks. Plugins cannot add
+     field kinds; that would be a decision of its own.
+6. **The blocks field stores node trees** (`{ version, nodes }`), through one gate, `validateBlocksValue`, before any
+   blocks value is stored (the collection service, so every route). The tree, the gate, the block profile and the block
+   view that old consumers read are in [0014](0014-pages-are-a-typed-node-tree.md).
+   - The block tree types (`BlockNode`, `BlockTree`, `BlockId`, `BlockType`) live in `shade/fields/blocks/tree.ts` as
+     the field's block view, with the conversion beside them (`shade/fields/blocks/nodes.ts`).
+   - The field finds block types through a hook, `setBlockFields` (`shade/fields/blocks/catalog.ts`), which the block
+     registry sets when it loads. Until then a path inside a tree finds no block fields; everything that reads block
+     content loads the blocks first.
+   - The field's editor, `FieldBlocks`, lives in `shade/blocks/admin`, until editor plan C9, and is mounted as a global
+     component the way a field kind's folder mounts its own. The field kind itself (schema, columns, server half) stays
+     a folder under `shade/fields/`. The blocks part re-exports the field's tree types for its own callers
+     (`shade/blocks/types.ts`; 0052).
+   - A blocks value is JSON in a column of its collection; the other languages' text of it is in `_locales` (point 7).
+7. **Every collection is multi-language.**
+   - **Languages are a site setting**: `languages: { default, others: [{ code, visible }] }`. A code is a language with
+     an optional region (`nl`, `en`, `de`, `nl-BE`) and is also the address prefix. The default language is chosen when
+     the site is set up and cannot change once content exists (settings refuse it then; the content check is the
+     references registry's `hasContent`, point 9).
+   - **Every entry exists in every language.** Publishing publishes all languages together.
+   - **One structure, text per language.** Structure (repeater items, blocks, relations, images) is shared and edited in
+     the default language; text is stored per language. Each field kind has a default: text, textarea, rich text and
+     slug are translatable; numbers, dates, toggles, selects, relations, images, files and links are not. A field may
+     say `translatable: true` or `false`. Groups and repeaters are structure: their members decide. Block properties
+     follow the same rule through the block's field descriptors.
+   - **Storage.** The default language stays in the existing columns, so sorting, filtering, unique constraints and
+     foreign keys work as before, and a one-language site stores nothing extra. Every table with translatable columns
+     (main, versions, repeater items) has a `<table>_locales` table: `id`, `parent_id` (cascading), `locale`, and one
+     nullable column per translatable field under the same name; one row per language that has any text, unique on
+     (`parent_id`, `locale`). A translated slug is unique per language. A blocks field's other languages are stored in
+     the `_locales` column of the same name as `{ [blockId]: { [prop]: value } }` until editor plan C9, which moves them
+     into the tree's own text per language.
+   - **Reading and writing.** Reads take a `locale` and give the entry in that language with fallbacks filled in, plus
+     the paths that fell back, so the editor can warn. Writing in another language changes only translatable fields.
+     Required fields are enforced for the default language only. Missing text is NULL and falls back to the default
+     language. Publishing snapshots every language together, and publishing is allowed with fallbacks: the editor warns
+     per missing text, it does not block.
+   - **The editor's language tools.** The entry editor has a language switch (`?language=<code>`) that selects the
+     language being written: untranslated text shows the default language with a warning, and a save sends only that
+     language's text, the rest locked. A text view listing every text on a page with the default language alongside and
+     missing translations marked (0015) left with the old page editor; the website plugin's editor gets one again (to be
+     built).
+   - **Preparing a language**: added in settings as "not visible yet", translated, then made visible. A new language
+     appears on every entry at once, with fallback text until translated. Removing a language keeps its text, so adding
+     it again brings it back. Entries in a hidden language are not public; preview links can show them.
+   - **Addresses**: the default language without a prefix (`/about`), others with one (`/en/about`); the home page is
+     `/` and `/<code>`; translated slugs, falling back to the default slug (on a collision the translated one wins and
+     the other entry is left out of that language); `hreflang` alternates with `x-default`, `<html lang>`, and a sitemap
+     per language, and a language switcher block (`shade/blocks/definitions/language-switcher.ts`). The website plugin
+     renders these ([0013](0013-website-editing-is-an-official-plugin.md)).
+   - Media alt text is per language, falling back to the default. Data sources, item pages, plugin emails and the AI
+     tools follow the language asked for.
+8. **Media.**
+   - Uploads are typed by their content, not by what they claim; image metadata is stripped and variants made; PDFs are
+     documents (no variants, no alt text needed); WOFF2 web fonts are kept for plugins that use them. Files are replaced
+     and cropped in place (same id, alt text and focal point). A used item cannot be deleted; an unused one goes with
+     every stored file, and files the storage would not delete are remembered and deleted later.
+   - Media is stored on the local volume or in an S3-compatible bucket (AWS, Scaleway, Hetzner, Cloudflare R2, MinIO,
+     RustFS), behind `StorageDriver` (`shade/features/media/server/storage/`). Nothing outside the driver knows which
+     client it is.
+   - S3 goes through **`@aws-sdk/client-s3`** (`storage/s3.ts`), the SDK AWS maintains and Cloudflare recommends for R2,
+     which any developer taking over an instance knows. It uses four commands: PutObject, GetObject, DeleteObject and
+     HeadObject.
+   - Checksums only where S3 requires them (`requestChecksumCalculation` and `responseChecksumValidation:
+     'WHEN_REQUIRED'`): the SDK's default CRC32 headers are refused by some S3-compatible services.
+   - Errors name the action, the key, the HTTP status and S3's error code, never the credentials. Each call times out
+     after 30 seconds; the SDK retries at most three times. Unsafe keys are refused.
+   - A provider that needs something special (a region name, path-style addressing) is configured through
+     `STORAGE_S3_*`, not code.
+   - Tests answer the SDK's HTTP requests with an in-memory S3. A real-server test runs when `SHADE_TEST_S3_ENDPOINT`
+     (with `SHADE_TEST_S3_ACCESS_KEY_ID` and `SHADE_TEST_S3_SECRET_ACCESS_KEY`) is set and makes its own bucket; it was
+     run against RustFS (`rustfs/rustfs`, Apache 2.0), since MinIO no longer publishes a public image. CI runs only the
+     unit tests: no extra image pull per run.
+   - Private file storage per plugin will use the same drivers ([0010](0010-services-shade-gives-plugins.md); to be
+     built).
+9. **"Who uses this?" is answered by the parts that know** (`shade/features/references`). The registry holds questions,
+   not data: `findMediaUsers(db, mediaId)` and `hasContent(db)`. A part that can answer registers when it loads
+   (`registerMediaUsers`, `registerContentCheck`, by name; registering a name again replaces it); the asking part reads
+   every answer without knowing who gave it.
+   - Entries answers for every collection, plugins' included, so plugins register nothing for their collections. A
+     plugin that keeps media ids elsewhere (the website plugin's web fonts) answers through the `mediaUsers` slot.
+   - A data token's collections are those with collection actions (`collections.<slug>.read` in the permission
+     registry): the users part asks the permission registry, not entries. Data tokens never reach collections whose
+     entries have an address of their own (`linkable`), as they never reached pages.
+10. **Data sources.** Plugins and core register named sources (`shade/features/data/server/sources.ts`); renderers and
+    blocks use them instead of calling APIs themselves. A source declares:
+    - **parameters** editors may change, as a Zod schema with editor fields, validated and capped (at most 100 items);
+    - **an item shape**: the fields that come out;
+    - **a resolver**: server code returning published content and public fields only;
+    - **a mode**: at build (baked into static pages; publishing the data rebuilds the site), live, or both; and which
+      collections it reads.
+
+    Built:
+    - Every public, non-singleton collection is a source, `collection:<slug>`. Its settings are an order (newest,
+      oldest, then each sortable public field A–Z or Z–A), a number of items (1–100, default 12), and a filter for each
+      public choice, yes/no, date and single relation field (top level or one group deep, `seo.noindex`), named
+      `filter<Field>`. Choices and yes/no offer "any" (`*`, the default) first; dates offer upcoming or past, compared
+      with the moment of resolving (on a static site, the build); a relation filter is an entry picker, empty for all.
+      The source turns them into `where` conditions on the public listing (`filterWhere`). The settings' labels are
+      translation keys (`data.parameters.*`, `data.sort.*`, `data.filter.*`); field labels come from the collection.
+    - Plugins add sources through `dataSources` in their manifest, named `<plugin>.<name>`. A switched-off plugin's
+      sources disappear. A plugin's source runs with the context of whoever asked
+      ([0008](0008-one-capabilities-declaration.md)).
+    - `GET /api/v1/content/data/:name?parameters=<json>&locale=` resolves a source and answers `{ items, fields }`, so
+      the site shows option labels, dates and numbers in the page's language. A source that is gone renders no items;
+      other errors fail the build.
+    - Editors control a loop in levels: **settings** (generated from the parameters), **what to show** (`showsFields`
+      blocks such as Cards: up to 12 fields with optional labels, from the item shape, checked on save; a new source
+      starts with its first three showable fields), and **design the item** (a loop is an Each node over the source,
+      checked against the registry of sources, the source and its parameters by `eachSourceIssues`).
+    - The List and Cards blocks stay registered blocks and render as today until editor plan C5's starter components; a
+      List's item template keeps its `{ bind: '<field>' }` values as the List block's data. A loop's source and settings
+      are checked when content is saved, so a build never meets one it cannot resolve.
+    - Lists never nest inside lists (the List block's `noSelfNesting`: lists inside lists would multiply requests); the
+      blocks inside a List are its item template.
+    - The site resolves every list on a page the same way for the static build, `/preview` and the live fragment: items
+      go into `RenderContext.data` by block id (`shade/features/rendering/shared/render.ts`), fetched with the client's
+      `shade.data(...)`. Content validation allows bindings anywhere on a template page when given the page's source
+      (`rootSource` in `shade/blocks/validate.ts`).
+    - A List or Cards block marked *Always up to date* (`live: true`) is built: it renders as a server island, the same
+      for everyone ([0017](0017-frontends-and-the-rendering-core.md)). What is still to be built (below) is a live data
+      *source*, one whose resolver runs per request.
+    - Item templates and item pages are the website plugin's ([0013](0013-website-editing-is-an-official-plugin.md));
+      core keeps item paths through its paths registry.
+
+    To be built: live sources (fetched through a rate-limited visitor route or rendered as a server island,
+    [0017](0017-frontends-and-the-rendering-core.md)), and labels in "what to show" translated per language by item id.
+    No custom queries and no code from editors, ever: the AI sets parameters and bindings like any validated setting.
+11. **All of it lives in Postgres** ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)): collections,
+    versions, translations, media rows and references. A client who needs data that lives elsewhere gets a data source
+    over it, not a second database.
+
+## Rejected alternatives
+- **One `entries` table with a JSON blob per row.** Simple, but unstructured: no typed columns, indexes, foreign keys or
+  join tables, hard to query and relate.
+- **Plugins adding field kinds.** Field kinds are a fixed, typed table the planner, the admin's editors, translations
+  and validation all know; a plugin's kind would touch all of them. A decision of its own if ever needed.
+- **Adding translations after launch.** Every collection's tables change; after launch that means migrating every
+  client.
+- **Pages choosing their own languages.** Languages are the site's; every entry exists in every language.
+- **Our own S3 signer** (about 80 lines with `node:crypto`) and **`aws4fetch`** (signing only). The official SDK is
+  maintained by AWS, recommended for R2, and known to whoever takes an instance over; its few MB in the image are the
+  price.
+- **Custom queries or code from editors in data sources.** Parameters, filters and bindings only, all validated.
+- **Media and settings importing entries** to ask what refers to them: against the layers. The references registry
+  answers instead.
+- **A second database for a plugin's or a client's data.** Loses transactions, foreign keys, privacy and retention
+  queries and the single backup ([0003](0003-postgres-holds-records-redis-holds-work-in-flight.md)).
+
+## Threat model
+| Threat | Defence | Proven by |
+| --- | --- | --- |
+| An oversized request body | The API refuses bodies over its limit with 413 | `apps/api/src/bootstrap/app.test.ts`: "rejects bodies over the limit with 413" |
+| Prototype keys or an oversized tree in a blocks field | The gate refuses `__proto__` before any schema reads the input, and size and depth on the raw input | `shade/blocks/node-tree.test.ts`: "refuses prototype keys anywhere, before any schema reads the input", "refuses oversized and too deeply nested trees cheaply, without overflowing the stack" |
+| A value that doesn't fit its column: an option not offered, media of the wrong kind, a reference to nothing | Each field kind validates; the collection service checks references and media kinds | `shade/features/entries/server/collections.test.ts`: "validates select options and enforces collection permissions", "checks that media is the kind its field takes, in fields and in blocks", "checks references exist on save and alt text on publish" |
+| Two editors overwriting each other | Concurrent edits are guarded | `collections.test.ts`: "guards concurrent edits and skips snapshots for unchanged saves" |
+| A draft reaching the public API, or filtering on private fields to learn them | Public reads give published versions and public fields only | `collections.test.ts`: "keeps drafts off the public API until published, and restores old versions as new ones", "lets the public API filter, search and sort only on public fields" |
+| A data source returning drafts, private fields or more than 100 items | Resolvers read published, public fields; parameters validated and capped | `shade/features/data/server/sources.test.ts`: "offers a source per public collection, with settings and item fields", "resolves published items with validated, capped settings, in a language" |
+| A switched-off plugin's source still answering | Sources of a plugin that is off disappear | `sources.test.ts`: "takes plugin sources, which disappear while their plugin is off" |
+| A loop over a source that doesn't exist, or with parameters it refuses | `eachSourceIssues` checks an Each against the registry | `sources.test.ts`: "checks the loops of a node tree over its data sources: Each nodes (decisions 0013, 0058)" |
+| A data token reaching other collections, writing with a read grant, or reaching collections with addresses | Grants per collection; collections with addresses refused | `apps/api/src/routes/data.test.ts`: "refuses everything else: other collections, writing with a read grant, no token", "needs collections for a data token, and only for a data token" |
+| S3 errors leaking credentials, or keys escaping the prefix | Errors name action, key, status and code only; unsafe keys refused | `shade/features/media/server/storage/s3.test.ts`: "refuses unsafe keys and reports S3 errors without credentials" |
+| A file claiming to be an image | The type is sniffed from the content | `shade/features/media/server/media.test.ts`: "refuses files that are not allowed images, whatever they claim" |
+| Deleting media that is still used | Usage from the references registry guards deletes | `media.test.ts`: "reports usage, guards deletes and rebuilds the site when live images change"; `shade/features/references/server/references.test.ts`: "has the answers of the entries part once SHADE has loaded" |
+| Changing the default language under existing content | Settings refuse it once there is content | `shade/features/settings/server/languages.test.ts`: "fixes the default language once there is content" |
+| A translation changing structure, or two entries with one slug in a language | Other languages write translatable text only; translated slugs unique per language | `shade/features/entries/server/translations.test.ts`: "only changes translatable text and refuses anything else", "keeps translated slugs unique per language" |
+
+What the tree's gate refuses beyond this (scripts, embeds, bindings) is in [0014](0014-pages-are-a-typed-node-tree.md).
+
+## Consequences
+- Data is organised like an application written for it: real columns, indexes, foreign keys, join tables.
+- Schema changes are migrations; renames are confirmed, destructive changes visible in review. Releases only add tables
+  and columns ([0002](0002-an-instance-anywhere-docker-runs.md)).
+- Every collection has `_locales` tables where it has translatable fields; a one-language site stores nothing extra.
+- The image carries the AWS SDK (a few MB of `@aws-sdk/*` and `@smithy/*`), also for clients who store media locally.
+- Plugins mostly contribute data sources and a few specialised components; editors compose the rest (0013). With
+  components as data ([0014](0014-pages-are-a-typed-node-tree.md)) this holds more than ever.
+- `findMediaReferences` (media ids inside a blocks value) is exported from `exports/core.ts` and the SDK, no longer
+  re-exported by the media service (0051).
+- What was a compile error between parts is a missing registration: `references.test.ts` checks that loading SHADE
+  (`exports/core.ts`) registers the entries part's answers, and tests that call media or settings directly load entries,
+  as the API does. Lower parts ask, higher parts register: the pattern of address sources (`paths`), save and publish
+  checks and plugin slots.
+- A plugin brings its collections' tables in its own migrations; core's migrations hold none of a plugin's.
+
+## Revisit when
+- Admin-defined content types are wanted: generate the same tables and migrations from the admin.
+- A client needs data that must live outside Postgres: a data source over it, not a second database.
+- A plugin needs a field kind that isn't there: a decision of its own.
+- Editor plan C9 moves the blocks field's other languages into the tree, with a migration.
+- Live data sources are built with the frontends' server islands.

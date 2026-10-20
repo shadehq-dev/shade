@@ -10,7 +10,7 @@ import { adminPageKey, SaveUploadedPluginPageInput, type UploadAdminPage, type U
 import { uploadedPluginData, uploadedPlugins } from './uploads.sql'
 
 /*
- * Admin pages of uploaded plugins (decision 0040, point 3): forms described with fields in the plugin file, rendered
+ * Admin pages of uploaded plugins (decision 0007): forms described with fields in the plugin file, rendered
  * by SHADE in the admin, for admins. What is saved goes to the plugin's own storage under `admin:<slug>`, where its
  * code reads it with `shade.storage.get('admin:<slug>')`. No plugin code runs in the admin.
  */

@@ -9,8 +9,8 @@ import { SYSTEM_ACTOR_ID } from '../features/audit/server/audit'
 import { getPublicPage, listPublicPages, listPublicRedirects } from './testing'
 
 /*
- * The testing entry's names for the website's read models, deprecated since decision 0059 and kept by the contract
- * (0057): they read the route of whichever plugin that is on serves it, under that plugin's prefix, so core names no
+ * The testing entry's names for the website's read models, deprecated since decision 0013 and kept by the contract
+ * (0009): they read the route of whichever plugin that is on serves it, under that plugin's prefix, so core names no
  * plugin and no plugin's path prefix.
  */
 const library = definePlugin({

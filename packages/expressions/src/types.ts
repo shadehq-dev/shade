@@ -9,7 +9,7 @@
  *   media library image); their insides are not read by expressions;
  * - `null`: nothing; `optional`: a value that may be nothing (`visitor.phone`, `first(list)`);
  * - `list` of one item type; `object` with named fields; `source`: a data source whose items the renderer fetches
- *   (decision 0013), with its item type.
+ *   (decision 0005), with its item type.
  */
 
 export type ScalarKind = 'text' | 'number' | 'boolean' | 'date' | 'money' | 'url' | 'richtext' | 'link' | 'image' | 'null'

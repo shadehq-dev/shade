@@ -9,7 +9,7 @@ import { adminPathProblem, PluginAdminPart, sidebarEntriesOf, type PluginAdmin }
 declare module '../../../platform/plugins/define' {
   interface ShadePlugin<N extends string = string> {
     /**
-     * Settings edited on the Plugins page with the standard field components (decision 0011). A plugin whose
+     * Settings edited on the Plugins page with the standard field components (decision 0007). A plugin whose
      * required settings are empty "needs setup" and cannot be switched on. Its server code reads them with
      * `getPluginSettings`.
      */
@@ -22,15 +22,15 @@ declare module '../../../platform/plugins/define' {
       secrets?: readonly string[]
     }
     /**
-     * Where the plugin appears in the admin (decision 0056; `shared/admin-parts.ts`): its pages, sidebar entries (in
+     * Where the plugin appears in the admin (decision 0009; `shared/admin-parts.ts`): its pages, sidebar entries (in
      * "Extensions", or in a group of its own), cards on the dashboard, panels beside the entry editor and sections of
      * the Settings screen. Each a .vue file compiled like its pages. Widgets and panels show to editors who may
      * perform their `requires`, settings sections to admins only; nothing shows while the plugin is off. Not for
-     * uploaded plugins, which describe their admin pages with fields instead (decision 0040).
+     * uploaded plugins, which describe their admin pages with fields instead (decision 0007).
      */
     admin?: PluginAdmin<N>
     /**
-     * The origins the plugin's admin screens frame (decision 0059): the website plugin's Preview address, whose
+     * The origins the plugin's admin screens frame (decision 0013): the website plugin's Preview address, whose
      * /preview its theme screen shows. Read when the admin is served (at most every 10 seconds), with the system's
      * context made for the plugin (its settings), so a changed setting needs no restart; only `http(s)://host[:port]`
      * origins count. Added to the admin's `frame-src` while the plugin is on.
@@ -81,10 +81,10 @@ function requiresProblem(plugin: ShadePlugin, where: string, action: string, col
 }
 
 /*
- * The admin's parts of a plugin (decision 0056): checked like every part of the manifest (decision 0048), all at
+ * The admin's parts of a plugin (decision 0009): checked like every part of the manifest (decision 0004), all at
  * once and before anything loads. Nothing is registered on the server: the admin reads the parts (development
  * plugins' at build time, installed packages' from the API). Uploaded plugins may not have this part (no `uploaded`):
- * they describe their admin pages with fields (decision 0040), and admin slots for them would need a decision of
+ * they describe their admin pages with fields (decision 0007), and admin slots for them would need a decision of
  * their own (platform plan, rule 3).
  */
 registerPluginSlot({

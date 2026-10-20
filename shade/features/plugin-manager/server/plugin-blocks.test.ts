@@ -25,7 +25,7 @@ const card = UploadBlock.parse({
   }]
 })
 
-describe('blocks built from existing blocks (decision 0040)', () => {
+describe('blocks built from existing blocks (decision 0007)', () => {
   it('fills a template in with the block\'s values, under ids of its own', () => {
     const node = { id: 'b1', type: 'shop.price-card', props: { plan: 'Pro', price: 25, signUp: { kind: 'url', url: 'https://example.com', newTab: false } } } as unknown as BlockNode
     const [cta] = expandTemplate(node, card.template as BlockNode[])

@@ -1,5 +1,5 @@
 /*
- * Visitor groups (decision 0070): what a plugin declares in its manifest's `visitorGroups`, read the same way by the
+ * Visitor groups (decision 0011): what a plugin declares in its manifest's `visitorGroups`, read the same way by the
  * visitors part's slot (which checks and registers them), the plugin requirements (shared groups of a required
  * plugin) and the consent. Browser-safe, no imports: a manifest is read here before it is checked, so everything
  * here takes malformed input without throwing and finds only a group's own entries (never `constructor` through the
@@ -7,7 +7,7 @@
  */
 
 /**
- * A visitor group as a plugin declares it (decision 0070), by a short name (`staff`):
+ * A visitor group as a plugin declares it (decision 0011), by a short name (`staff`):
  * - `abilities`: what its members may do on the plugin's visitor routes and in `inScope`, such as `bookings.read`;
  * - `includes`: the plugin's lower groups whose abilities it has too (a manager has everything a staff member has);
  * - `scope`: a group given for one row of one of the plugin's own tables, by the table's name without the plugin's
@@ -119,7 +119,7 @@ export function visitorAbilityRef(ref: unknown): { plugin: string | null, abilit
 export const storedVisitorGroup = (plugin: string, group: string): string => `${plugin}:${group}`
 
 /**
- * The consent's lines for a plugin's groups (decision 0070), each a name the signature covers, so an update that adds
+ * The consent's lines for a plugin's groups (decision 0011), each a name the signature covers, so an update that adds
  * a group or an ability (its own or through `includes`), changes a scope or widens `assigns` lists a new line and
  * asks again: `staff`, `staff per locations`, `staff: bookings.read`, `manager assigns staff`. A group without a scope
  * is `member everywhere`, so removing a scope (which makes the group apply everywhere) is a new line too.

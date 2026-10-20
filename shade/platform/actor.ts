@@ -2,7 +2,7 @@ import * as z from 'zod'
 import { Id } from './common'
 
 /*
- * Who performs a call (decision 0048: the kernel's own types). Users (editors, tokens) and the API build actors;
+ * Who performs a call (decision 0004: the kernel's own types). Users (editors, tokens) and the API build actors;
  * permissions check them. Browser-safe: the admin uses these too.
  */
 
@@ -12,7 +12,7 @@ export type UserRole = z.infer<typeof UserRole>
 
 /**
  * Who an actor is: a user's role, or `plugin` for a plugin doing its own work, which no editor started (decision
- * 0055): its jobs and its public and visitor routes. A plugin actor may do exactly what its manifest's `uses` lists.
+ * 0008): its jobs and its public and visitor routes. A plugin actor may do exactly what its manifest's `uses` lists.
  * No user ever has the `plugin` role, and it never gets a custom role.
  */
 export const Role = z.enum([...UserRole.options, 'plugin'])
@@ -31,11 +31,11 @@ export const SYSTEM_ACTOR_ID = '00000000-0000-0000-0000-000000000000'
 export const Via = z.enum(['admin', 'api', 'mcp', 'cli'])
 export type Via = z.infer<typeof Via>
 
-/** A custom role's key (decision 0036): `blog-editor`. */
+/** A custom role's key (decision 0006): `blog-editor`. */
 export const RoleKey = z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/, 'Use lowercase letters, digits and dashes').min(2).max(40)
 
 /**
- * What a data token may do per collection (decision 0041): `read`, or `write` (also create, update, delete and
+ * What a data token may do per collection (decision 0006): `read`, or `write` (also create, update, delete and
  * publish). Keys are collection slugs.
  */
 export const TokenGrants = z.record(z.string().regex(/^[a-z][a-z0-9-]*$/).max(100), z.enum(['read', 'write']))
@@ -53,21 +53,21 @@ export const Actor = z.object({
   id: Id,
   role: Role,
   name: z.string(),
-  /** An editor's custom role key (decision 0036): `can` then checks that role's actions instead of the editor's. */
+  /** An editor's custom role key (decision 0006): `can` then checks that role's actions instead of the editor's. */
   customRole: RoleKey.nullish(),
   /** Set for a read API token: only `….read` actions are allowed, whatever the owner's role (`can`). */
   readOnly: z.literal(true).optional(),
   /** Set for a build API token (with `readOnly`): it may also report builds (`deploy.report`), nothing else. */
   build: z.literal(true).optional(),
-  /** Set for a data token (decision 0041): only these collections, with this access, within the owner's role. */
+  /** Set for a data token (decision 0006): only these collections, with this access, within the owner's role. */
   grants: TokenGrants.optional(),
-  /** Set for a plugin actor (`role: 'plugin'`, decision 0055): the plugin whose declared `uses` it holds. */
+  /** Set for a plugin actor (`role: 'plugin'`, decision 0008): the plugin whose declared `uses` it holds. */
   plugin: z.string().optional()
 })
 export type Actor = z.infer<typeof Actor>
 
 /**
- * The actor a plugin acts as when no editor started its work (decision 0055): its jobs, its public and visitor routes.
+ * The actor a plugin acts as when no editor started its work (decision 0008): its jobs, its public and visitor routes.
  * It holds exactly the actions the plugin's manifest lists in `uses`, nothing by default. Its name, `plugin:<name>`,
  * is what the audit log records.
  */
@@ -76,7 +76,7 @@ export function pluginActor(plugin: string): Actor {
 }
 
 /**
- * The actor a plugin's read models act as (decision 0059): the plugin's own actor, reading only. Behind a read or
+ * The actor a plugin's read models act as (decision 0013): the plugin's own actor, reading only. Behind a read or
  * build token, a read model may read what the plugin's `uses` lists and nothing more: never another plugin's
  * collections (unless shared), and never a write.
  */

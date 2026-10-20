@@ -7,7 +7,7 @@ import type { Ctx } from '../env'
 import { body, param } from '../input'
 
 /*
- * Plugin packages with full access (routes/api.ts: /api/plugins/packages; decision 0044). Installs, updates and
+ * Plugin packages with full access (routes/api.ts: /api/plugins/packages; decision 0007). Installs, updates and
  * removals take effect after a restart, which `restart` asks every API process for.
  */
 
@@ -22,7 +22,7 @@ export const fileLimit = bodyLimit({
 const CheckBody = z.object({ file: z.unknown() })
 /**
  * Installing gives the package full access: the admin's consent is part of the request, with what the consent screen
- * listed the plugin can do (`acceptAbilities`, decision 0053), which must cover what this version newly can.
+ * listed the plugin can do (`acceptAbilities`, decision 0008), which must cover what this version newly can.
  */
 const InstallBody = z.object({ file: z.unknown(), acceptFullAccess: z.literal(true, { message: 'Agree to give this plugin full access' }), acceptAbilities: PluginAbilities.optional() })
 

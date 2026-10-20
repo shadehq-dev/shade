@@ -1,9 +1,9 @@
-// Bundles the API for production with esbuild (decision 0033): the server (`dist/server.mjs`) and the console
+// Bundles the API for production with esbuild (decision 0004): the server (`dist/server.mjs`) and the console
 // commands (`dist/console/<name>.mjs`). Workspace code is inlined; sharp and workerd (native) stay outside the bundle and are
 // installed next to it in the image.
-//   node scripts/build.mjs   → dist/server.mjs, dist/accessibility-worker.mjs (decision 0059), dist/console/create-admin.mjs,
+//   node scripts/build.mjs   → dist/server.mjs, dist/accessibility-worker.mjs (decision 0013), dist/console/create-admin.mjs,
 //                               dist/console/env-file.mjs
-// Installed plugin packages (decision 0044) run on the API's own SDK, zod and drizzle: the server is built together with
+// Installed plugin packages (decision 0007) run on the API's own SDK, zod and drizzle: the server is built together with
 // `plugin-hooks.mjs` and one file per shared module (`shared-modules/<name>.mjs`, src/plugin-modules.ts), with code
 // splitting, so those files and the server share one copy of everything (`chunks/`).
 import { build } from 'esbuild'

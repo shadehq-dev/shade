@@ -1,7 +1,7 @@
 import type { ErrorReport } from '@shadestack/core/services'
 
 /*
- * Where the API process catches what fails, for the error log (decision 0054). Each capture point still writes to the
+ * Where the API process catches what fails, for the error log (decision 0019). Each capture point still writes to the
  * console, then hands the error to `report` (the runtime's `reportError`, which never throws). Kept apart from the
  * runtime so each one is tested on its own.
  */

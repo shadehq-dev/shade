@@ -48,11 +48,11 @@ describe.skipIf(!TEST_DATABASE_URL)('visitor accounts', () => {
   /** The cookies a response sets, as a request `cookie` header. */
   const cookiesOf = (response: Response) => response.headers.getSetCookie().map(cookie => cookie.split(';')[0]).join('; ')
 
-  /** The token in a confirmation email: the link leads to the site's account page with it in the fragment (decision 0069). */
+  /** The token in a confirmation email: the link leads to the site's account page with it in the fragment (decision 0006). */
   const tokenOf = (mail: VisitorMail) => new URLSearchParams(new URL(mail.url).hash.slice(1)).get('confirm')!
   /** Confirms an address as the account page does: the token from the email, with the password. */
   const confirm = (token: string, password: string) => confirmVisitorAddress(auth(), test.db, { token, password }, new Headers())
-  /** The token in a reset email: the site's account page with it in the fragment, `#reset=` (decision 0069). */
+  /** The token in a reset email: the site's account page with it in the fragment, `#reset=` (decision 0006). */
   const resetTokenOf = (mail: VisitorMail) => new URLSearchParams(new URL(mail.url).hash.slice(1)).get('reset')!
   /** Better Auth's own confirmation link, as a mail scanner or a stranger would try it. */
   const verifyLink = (token: string) => `/verify-email?token=${token}&callbackURL=${encodeURIComponent(`${SITE}/account`)}`
@@ -94,7 +94,7 @@ describe.skipIf(!TEST_DATABASE_URL)('visitor accounts', () => {
     expect((await confirm(tokenOf(mails[0]!), 'een-lang-wachtwoord')).headers.getSetCookie()).not.toEqual([])
   })
 
-  it('never confirms through Better Auth’s own link, however it is reached (decision 0069)', async () => {
+  it('never confirms through Better Auth’s own link, however it is reached (decision 0006)', async () => {
     await post('/sign-up/email', { name: 'Not Ann', email: 'ann@example.org', password: 'het-wachtwoord-van-een-ander' })
     const token = tokenOf(mails[0]!)
     // A mail scanner opening the link, in any spelling: nothing is confirmed and no session is made.
@@ -143,7 +143,7 @@ describe.skipIf(!TEST_DATABASE_URL)('visitor accounts', () => {
     expect((await post('/request-password-reset', { email: 'ann@example.org', redirectTo: `${SITE}/account` })).ok).toBe(true)
     const reset = mails.find(mail => mail.kind === 'reset')!
     // The link is the site's account page with the token in the fragment only: a browser never sends a fragment, so
-    // no proxy's log or analytics keeps it (decision 0069). Never Better Auth's GET, which redirects with `?token=`.
+    // no proxy's log or analytics keeps it (decision 0006). Never Better Auth's GET, which redirects with `?token=`.
     const link = new URL(reset.url)
     expect(`${link.origin}${link.pathname}${link.search}`).toBe(`${SITE}/account`)
     expect([...new URLSearchParams(link.hash.slice(1)).keys()]).toEqual(['reset'])
@@ -168,7 +168,7 @@ describe.skipIf(!TEST_DATABASE_URL)('visitor accounts', () => {
     return post('/reset-password', { token: resetTokenOf(mails.find(mail => mail.kind === 'reset')!), newPassword: password })
   }
 
-  it('gives the address to its owner when someone signed up with it first (pre-account hijacking, decision 0069)', async () => {
+  it('gives the address to its owner when someone signed up with it first (pre-account hijacking, decision 0006)', async () => {
     // Someone signs up with Ann's address and a password of their own, before she does.
     await post('/sign-up/email', { name: 'Not Ann', email: 'ann@example.org', password: 'het-wachtwoord-van-een-ander' })
     expect((await post('/sign-in/email', { email: 'ann@example.org', password: 'het-wachtwoord-van-een-ander' })).status).toBe(403)
@@ -200,7 +200,7 @@ describe.skipIf(!TEST_DATABASE_URL)('visitor accounts', () => {
     expect(audit).toMatchObject([{ summary: 'A visitor confirmed their address by choosing a new password', via: 'api', actorId: null }])
   })
 
-  it('ends every session when the password is reset, so nobody keeps a way in (decision 0069)', async () => {
+  it('ends every session when the password is reset, so nobody keeps a way in (decision 0006)', async () => {
     await post('/sign-up/email', { name: 'Ann', email: 'ann@example.org', password: 'een-lang-wachtwoord' })
     await confirm(tokenOf(mails[0]!), 'een-lang-wachtwoord')
     // Signed in twice: on her own computer, and on one that someone else now holds.
@@ -255,7 +255,7 @@ describe.skipIf(!TEST_DATABASE_URL)('visitor accounts', () => {
     expect(sent).toEqual(['ann@example.org'])
     await expect(resendVisitorConfirmation(ctx('editor'), ann.id, async () => {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
 
-    // An admin never confirms an address by hand (decision 0069): that would confirm whatever password the account
+    // An admin never confirms an address by hand (decision 0006): that would confirm whatever password the account
     // has, whoever chose it. The typo in the name is corrected; the address stays unconfirmed.
     await expect(updateVisitor(ctx(), ann.id, { emailVerified: true } as never)).rejects.toMatchObject({ code: 'VALIDATION' })
     await expect(updateVisitor(ctx(), ann.id, { name: 'Ann de Vries', emailVerified: true } as never)).rejects.toMatchObject({ code: 'VALIDATION' })
@@ -308,7 +308,7 @@ describe('linkLanguage', () => {
     expect(linkLanguage('https://www.example.org/api/v1/visitor/auth/verify-email?token=x&callbackURL=https%3A%2F%2Fwww.example.org%2Faccount', languages)).toBe('nl')
     expect(linkLanguage('https://www.example.org/api/v1/visitor/auth/reset-password/x?callbackURL=%2Fde%2Faccount', languages)).toBe('nl')
     expect(linkLanguage('not a url', languages)).toBe('nl')
-    // A confirmation link is the account page itself (decision 0069).
+    // A confirmation link is the account page itself (decision 0006).
     expect(linkLanguage('https://www.example.org/en/account#confirm=x', languages)).toBe('en')
     expect(linkLanguage('https://www.example.org/account#confirm=x', languages)).toBe('nl')
     // So is a reset link.
@@ -335,7 +335,7 @@ describe('the confirmation link', () => {
 describe('the reset link', () => {
   const SITE_URL = 'https://www.example.org'
   const link = (back: string) => `https://admin.example.org/api/v1/visitor/auth/reset-password/tok?callbackURL=${encodeURIComponent(back)}`
-  it('leads to the account page the visitor came from, on the site only, with the token in the fragment (decision 0069)', () => {
+  it('leads to the account page the visitor came from, on the site only, with the token in the fragment (decision 0006)', () => {
     expect(resetLink(link('https://www.example.org/en/account'), 'tok', SITE_URL)).toBe('https://www.example.org/en/account#reset=tok')
     expect(resetLink(link('https://www.example.org/en/account?token=old#top'), 'tok', SITE_URL)).toBe('https://www.example.org/en/account#reset=tok')
     expect(resetLink(link('https://evil.example/account'), 'tok', SITE_URL)).toBe('https://www.example.org/account#reset=tok')

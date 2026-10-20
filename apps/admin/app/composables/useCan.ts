@@ -6,7 +6,7 @@ let registered = ''
 
 /**
  * Permission check for the UI, using the same `ROLE_PERMISSIONS` as the server. An editor with a custom role
- * (decision 0036) is checked against that role's actions, which `/api/auth/me` sends with the user.
+ * (decision 0006) is checked against that role's actions, which `/api/auth/me` sends with the user.
  * Actions of plugins that are off are refused (usePluginSwitch). UI hiding is a convenience only — the server
  * enforces every action.
  *

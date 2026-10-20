@@ -1,5 +1,5 @@
 /*
- * The layer map of SHADE's core (`shade/`): every part, its layer, and what it may use (decision 0048). The
+ * The layer map of SHADE's core (`shade/`): every part, its layer, and what it may use (decision 0004). The
  * architecture test (architecture.test.ts) holds every import to it; what breaks it today is listed in baseline.json
  * and may only shrink.
  *
@@ -36,11 +36,11 @@ export const PARTS: Record<string, Part> = {
   'media': { layer: 'foundation', uses: ['audit', 'settings', 'users', 'references'], role: 'the media library' },
   'privacy': { layer: 'foundation', uses: ['audit'], role: 'the registry of personal data' },
   'retention': { layer: 'foundation', uses: ['audit', 'settings', 'services'], role: 'the registry of what is deleted after a period' },
-  // Who uses what, answered by the parts that know (decision 0051): uses nothing but platform.
+  // Who uses what, answered by the parts that know (decision 0004): uses nothing but platform.
   'references': { layer: 'foundation', role: 'who uses what: media users, whether there is content' },
   // Below content: forms ask consent with their texts, and the public site data carries the categories.
   'consent': { layer: 'foundation', role: 'consent categories' },
-  // Core needs it itself (decision 0054): the API, hooks, jobs, plugins and sites report to it; alerts email admins.
+  // Core needs it itself (decision 0019): the API, hooks, jobs, plugins and sites report to it; alerts email admins.
   'errors': { layer: 'foundation', uses: ['audit', 'settings', 'services', 'email', 'privacy', 'retention'], role: 'the error log and security alerts' },
 
   'fields': { layer: 'content', role: 'field types' },
@@ -59,7 +59,7 @@ export const PARTS: Record<string, Part> = {
   'payments': { layer: 'capabilities', role: 'payments' },
   'visitors': { layer: 'capabilities', role: 'visitor accounts' },
   'ai': { layer: 'capabilities', role: 'MCP tools and AI changes' },
-  // Payments it delivers missed statuses of; scheduling's calendars and the visitor groups' memberships (decision 0070)
+  // Payments it delivers missed statuses of; scheduling's calendars and the visitor groups' memberships (decision 0011)
   // of a plugin it backs up and removes.
   'plugin-manager': { layer: 'capabilities', uses: ['payments', 'scheduling', 'visitors'], role: 'installing and switching plugins' },
 
@@ -70,7 +70,7 @@ export const PARTS: Record<string, Part> = {
 
 /**
  * Runtime cycles that are meant to be. None in core since the Astro block renderer (which renders nested blocks, which
- * render the renderer) moved to @shadestack/astro (decision 0047).
+ * render the renderer) moved to @shadestack/astro (decision 0013).
  */
 export const INTENDED_CYCLES: readonly ((files: readonly string[]) => boolean)[] = []
 
@@ -83,7 +83,7 @@ export const ASSEMBLERS: readonly string[] = ['exports', 'plugin-sdk']
 
 /**
  * The website's parts: pages, their layout and theme, redirects and the site's deploys are the website plugin's since
- * platform plan step 7 (decision 0059; core never knows a plugin, 0044). No part of core may be named after one, nor
+ * platform plan step 7 (decision 0013; core never knows a plugin, 0007). No part of core may be named after one, nor
  * import a file of one; the architecture test refuses both (`movedParts`).
  */
 export const MOVED_PARTS: readonly string[] = ['pages', 'layout', 'theme', 'redirects', 'deploys']

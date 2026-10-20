@@ -1,4 +1,4 @@
-// The core events entries sends (decision 0048: the part that sends an event declares it on the kernel's
+// The core events entries sends (decision 0004: the part that sends an event declares it on the kernel's
 // `CoreEvents`), after the change committed. The parts above it listen instead of being called: redirects follow
 // moved addresses, pages passes them on as its page hooks.
 import type { Entry } from '../shared/entries'

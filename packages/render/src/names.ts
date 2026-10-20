@@ -1,7 +1,7 @@
 import type { AttributeValues } from './resolved'
 
 /*
- * The names every writer checks before it writes a resolved element (decision 0063): the core's `toHtml`, the four
+ * The names every writer checks before it writes a resolved element (decision 0017): the core's `toHtml`, the four
  * renderers and the DOM patcher alike. A resolved tree only holds tags and attributes from the allow-lists, but a
  * renderer can't know that what it was given came from `resolvePage` (a cache, a framework's page data, a bug), so
  * it checks again: an element whose tag fails is left out with what is in it, an attribute whose name fails is left

@@ -1,5 +1,5 @@
 /**
- * `@shadestack/expressions`: the website editor's expressions (decision 0061, editor plan B2). A typed tree, never code.
+ * `@shadestack/expressions`: the website editor's expressions (decision 0014, editor plan B2). A typed tree, never code.
  * Framework-free, with no dependencies.
  *
  * - **The AST** (`ast.ts`): literals, paths, members, `!` and `-`, the binary operators, a ternary and calls;

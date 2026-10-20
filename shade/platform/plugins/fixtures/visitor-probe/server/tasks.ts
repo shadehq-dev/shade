@@ -4,7 +4,7 @@ import * as z from 'zod'
 import { visitorProbeTasks } from './places.sql'
 
 /*
- * Tasks per place, behind the probe's visitor groups (decision 0070): core lets only a visitor whose group gives
+ * Tasks per place, behind the probe's visitor groups (decision 0011): core lets only a visitor whose group gives
  * `tasks.read` reach the list, and `inScope` narrows it to the places where they have it. A keeper gives and takes
  * the helper group in their own places, through `assignVisitorGroup`, the only way a plugin gives groups.
  */

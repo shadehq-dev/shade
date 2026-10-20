@@ -30,7 +30,7 @@ export function diffEntryData(
       if (field.kind === 'group') {
         visit(field.fields, asRecord(old), asRecord(now), at, labelled)
       } else if (field.kind === 'blocks') {
-        // Node by node (decision 0058), whichever form a version holds (one saved before the migration: a list).
+        // Node by node (decision 0014), whichever form a version holds (one saved before the migration: a list).
         const blockChanges = diffBlockNodes(asNodeTree(old), asNodeTree(now))
         if (blockChanges.length) changes.push({ kind: 'blocks', path: at, labels: labelled, changes: blockChanges })
       } else if (stable(old) !== stable(now)) {

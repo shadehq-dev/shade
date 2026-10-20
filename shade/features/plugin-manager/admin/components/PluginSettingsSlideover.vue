@@ -4,7 +4,7 @@ import type { ValidationIssue } from '../../../../platform/common'
 import type { PluginInfo } from '../../shared/plugins'
 
 /**
- * A plugin's settings, generated from its fields with the standard field components (decision 0011).
+ * A plugin's settings, generated from its fields with the standard field components (decision 0007).
  * Secret settings (API keys) are never shown: the field says whether one is saved; typing replaces it, "Remove"
  * clears it, leaving it empty keeps it. Labels and help may be translation keys from the plugin's admin texts.
  */

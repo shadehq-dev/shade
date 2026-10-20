@@ -81,7 +81,7 @@ describe('through every branch', () => {
   })
 })
 
-/** A theme like today's default (0018): dark text on white. */
+/** A theme like today's default (0015): dark text on white. */
 const theme = {
   colors: { primary: '#2563eb', primaryContrast: '#ffffff', secondary: '#64748b', accent: '#f59e0b', background: '#ffffff', surface: '#f8fafc', text: '#0f172a', muted: '#64748b', border: '#e2e8f0' },
   fonts: { heading: 'Inter, sans-serif', body: 'Inter, sans-serif', mono: 'monospace' },

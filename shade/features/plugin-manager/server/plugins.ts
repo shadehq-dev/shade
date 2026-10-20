@@ -22,7 +22,7 @@ import { readyServices } from '../../services/server'
 import { plugins as pluginsTable } from './plugins.sql'
 
 /*
- * Switching plugins on and off, and their settings (decision 0011). Every plugin of the catalog is loaded at
+ * Switching plugins on and off, and their settings (decision 0007). Every plugin of the catalog is loaded at
  * start; the `plugins` table says which are on, and the plugin switch (platform/plugins/switch.ts) enforces it.
  */
 
@@ -66,7 +66,7 @@ function completeness(plugin: ShadePlugin, row: PluginRow | undefined) {
   return settingsSchema(fields, 'publish').safeParse(values)
 }
 
-// A plugin needing a foundation service that is not ready needs setup (decision 0012; the registry, `readyServices`).
+// A plugin needing a foundation service that is not ready needs setup (decision 0010; the registry, `readyServices`).
 const missingServices = (plugin: ShadePlugin, ready: ReadonlySet<string>) => (plugin.services ?? []).filter(service => !ready.has(service))
 
 function needsSetup(plugin: ShadePlugin, row: PluginRow | undefined, ready: ReadonlySet<string>): boolean {
@@ -112,7 +112,7 @@ export async function listPlugins(ctx: ServiceContext): Promise<PluginInfo[]> {
 export async function listEnabledPlugins(ctx: ServiceContext): Promise<string[]> {
   assertSignedIn(ctx.actor)
   const all = await rows(ctx.db)
-  // A plugin counts as off while a plugin it requires is off (decision 0057), as the server's switch has it.
+  // A plugin counts as off while a plugin it requires is off (decision 0009), as the server's switch has it.
   const on = (name: string, seen: ReadonlySet<string> = new Set()): boolean => {
     const plugin = installedPlugins().find(candidate => candidate.name === name)
     if (!plugin || !all.get(name)?.enabled || seen.has(name)) return false
@@ -133,7 +133,7 @@ export async function pluginInfo(db: DbOrTx, name: string): Promise<PluginInfo> 
  * - Off: CONFLICT while a plugin that is on requires it.
  * - Audit `plugins.enable` / `plugins.disable` (with `meta`); `alsoInTransaction` runs in the same transaction.
  * - Then the switch is refreshed, `onEnable`/`onDisable` run, the other plugins hear it (`onPluginSwitch`, with the
- *   turn-off's `redirectItemsTo` and item page paths: the website plugin's redirects follow it, decision 0059), and the
+ *   turn-off's `redirectItemsTo` and item page paths: the website plugin's redirects follow it, decision 0013), and the
  *   site rebuilds when the plugin shows anything there (blocks, collections, visitor routes).
  */
 export async function switchPlugin(
@@ -185,7 +185,7 @@ export async function switchPlugin(
     }
     // Payments that changed while it was off: the provider does not repeat its webhooks.
     if (enabled) await deliverMissedPaymentStatuses(ctx, name)
-    // The other plugins hear it (decision 0059): its item pages are gone or back.
+    // The other plugins hear it (decision 0013): its item pages are gone or back.
     await ctx.hooks.run(ctx, 'onPluginSwitch', { plugin: name, enabled, redirectItemsTo: enabled ? null : turnOff.redirectItemsTo, itemPaths: enabled ? [] : turnOff.itemPaths })
     const onSite = !!plugin.blocks?.definitions.length || !!plugin.collections?.length || (plugin.server?.routes ?? []).some(route => route.auth === 'public')
     if (onSite) ctx.deploy.request(`Plugin ${name} switched ${enabled ? 'on' : 'off'}`, ctx.actor.id)
@@ -193,7 +193,7 @@ export async function switchPlugin(
 }
 
 /**
- * The plugins that are on and build on `name` (`requires`, decision 0057): while there is one, `name` can't be switched
+ * The plugins that are on and build on `name` (`requires`, decision 0009): while there is one, `name` can't be switched
  * off, uninstalled or removed. `rows` is the `plugins` table by name.
  */
 export function enabledDependents(name: string, rows: ReadonlyMap<string, { enabled: boolean }>): string[] {
@@ -282,7 +282,7 @@ export async function updatePluginSettings(ctx: ServiceContext, name: string, in
 /**
  * A plugin's settings with secrets decrypted, for the plugin's own server code (the plugin SDK's
  * `getPluginSettings`). No permission check: never return this to a client.
- * - Only on a context core made for that plugin (`asPlugin`, `asPluginItself`; `pluginOfContext`, decision 0055):
+ * - Only on a context core made for that plugin (`asPlugin`, `asPluginItself`; `pluginOfContext`, decision 0008):
  *   any other context is FORBIDDEN, so plugin code can't name another plugin through a copied context
  *   (`{ ...ctx, plugin }`), leave the name out (`{ ...ctx, plugin: undefined }`) or build one (`{ db, vault }`).
  *   Plugin tests make such a context with `pluginContext` from `@shadestack/plugin-sdk/testing`.

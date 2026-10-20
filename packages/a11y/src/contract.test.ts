@@ -7,7 +7,7 @@ import { interfaces } from './test-helpers'
 import { textIn } from './text'
 
 /*
- * The renderers' contract (decision 0065, B4): what the checker assumes a renderer renders, pinned as fixtures in
+ * The renderers' contract (decision 0016, B4): what the checker assumes a renderer renders, pinned as fixtures in
  * `fixtures/renderer-contract.json`. This test renders each case with the checker's own expansion and compares the
  * HTML; B4's conformance suite runs the same file against every renderer.
  */

@@ -11,7 +11,7 @@ import { baseContext } from '../http/context'
 import { loadConfig } from '../config'
 
 /*
- * Plugins' routes for signed-in visitors (decision 0053), end to end on the real app: core's visitor-probe fixture
+ * Plugins' routes for signed-in visitors (decision 0011), end to end on the real app: core's visitor-probe fixture
  * (a visitor's own notes) and a small plugin that answers what it was handed.
  */
 
@@ -32,7 +32,7 @@ const echo = definePlugin({
   }
 })
 
-describe.skipIf(!TEST_DATABASE_URL)('plugins’ routes for signed-in visitors (decision 0053)', () => {
+describe.skipIf(!TEST_DATABASE_URL)('plugins’ routes for signed-in visitors (decision 0011)', () => {
   let test: TestDatabase
   let loaded: LoadedPlugins
 
@@ -85,7 +85,7 @@ describe.skipIf(!TEST_DATABASE_URL)('plugins’ routes for signed-in visitors (d
     return api.request(`/api/v1/visitor${path}`, { method, headers, ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}) })
   }
 
-  it('hands the handler the visitor, who is no actor: the plugin acts as itself (decision 0055), in its own context', async () => {
+  it('hands the handler the visitor, who is no actor: the plugin acts as itself (decision 0008), in its own context', async () => {
     const api = app()
     const cookie = await signedIn(api, 'ann@example.test', '203.0.113.1')
     const res = await call(api, 'GET', '/visitor-echo/who', { cookie })

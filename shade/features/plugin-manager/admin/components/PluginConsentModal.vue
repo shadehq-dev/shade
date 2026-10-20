@@ -2,7 +2,7 @@
 import type { PluginConsent } from '../../shared/uploads'
 
 /**
- * The consent for an uploaded plugin (decision 0034): what it asks for, in plain words, and what changed since the
+ * The consent for an uploaded plugin (decision 0008): what it asks for, in plain words, and what changed since the
  * installed version. The admin installs it by typing its name. It is installed switched off.
  */
 const props = defineProps<{ file: unknown, consent: PluginConsent }>()
@@ -52,7 +52,7 @@ async function install() {
             {{ consent.author ? t('plugins.uploads.consent.author', { author: consent.author }) : t('plugins.uploads.consent.noAuthor') }}
           </p>
         </div>
-        <!-- Who signed it (decision 0040): a signature says who made it, not what it may do. -->
+        <!-- Who signed it (decision 0007): a signature says who made it, not what it may do. -->
         <UAlert
           v-if="consent.signature.status === 'trusted'"
           color="success"
@@ -101,7 +101,7 @@ async function install() {
             <li v-if="consent.hooks.length">
               {{ t('plugins.uploads.consent.hooks') }}
             </li>
-            <!-- Admin pages described with fields (decision 0040): forms SHADE renders, for admins. -->
+            <!-- Admin pages described with fields (decision 0007): forms SHADE renders, for admins. -->
             <li v-if="consent.adminPages.length">
               {{ t('plugins.uploads.consent.adminPages', { names: consent.adminPages.join(', ') }) }}
               <UBadge
@@ -112,7 +112,7 @@ async function install() {
                 :label="t('plugins.uploads.consent.new')"
               />
             </li>
-            <!-- Blocks built from existing blocks (decision 0040): no code reaches visitors. -->
+            <!-- Blocks built from existing blocks (decision 0007): no code reaches visitors. -->
             <li v-if="consent.blocks.length">
               {{ t('plugins.uploads.consent.blocks', { names: consent.blocks.join(', ') }) }}
               <UBadge

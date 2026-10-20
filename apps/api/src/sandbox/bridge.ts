@@ -5,7 +5,7 @@ import { bodyLimit } from 'hono/body-limit'
 import { ERROR_STATUS } from '../http/errors'
 
 /*
- * The bridge (decision 0034): the only way out of the sandbox. It listens on 127.0.0.1 and is reached only through
+ * The bridge (decision 0007): the only way out of the sandbox. It listens on 127.0.0.1 and is reached only through
  * each plugin's gate worker, which adds the plugin's token. `/rpc` runs the plugin's calls (checked in core,
  * `sandboxCall`); `/egress` runs its `fetch`, to the hosts it was allowed, over https.
  */

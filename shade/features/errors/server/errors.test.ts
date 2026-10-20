@@ -15,7 +15,7 @@ import { countPermissionRefusal, listErrors, PLUGIN_PART_GROUPS_PER_HOUR, record
 
 const HOUR = 60 * 60 * 1000
 
-describe.skipIf(!TEST_DATABASE_URL)('the error log (decision 0054)', () => {
+describe.skipIf(!TEST_DATABASE_URL)('the error log (decision 0019)', () => {
   let test: TestDatabase
   let heard: { occurrence: string, count: number }[]
   beforeEach(async () => {
@@ -125,7 +125,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the error log (decision 0054)', () => {
     await expect(reportSiteError(context(), { message: '', path: 'no-slash' })).rejects.toMatchObject({ code: 'VALIDATION' })
   })
 
-  describe('plugins’ admin parts (decision 0056)', () => {
+  describe('plugins’ admin parts (decision 0009)', () => {
     const known = (plugin: string, part: string, id: string) => plugin === 'slot-probe' && part === 'widget' && id === 'broken'
     const report = { plugin: 'slot-probe', part: 'widget' as const, id: 'broken', name: 'Error', message: 'The widget is broken on purpose', stack: 'Error: x\n    at setup (http://localhost/api/plugins/packages/slot-probe/0.1.0/admin-dist/admin/BrokenWidget.mjs:1:20)', path: '/collections/posts/1?token=secret#top' }
 

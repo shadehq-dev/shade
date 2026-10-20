@@ -2,7 +2,7 @@ import type { ComponentInterface } from '@shadestack/tree'
 import type { AttributeValues, TemplateNode } from './resolved'
 
 /*
- * SHADE's accessible widgets (decision 0063, editor plan "What the web packages own"): components a tree names by a
+ * SHADE's accessible widgets (decision 0017, editor plan "What the web packages own"): components a tree names by a
  * reserved id (`shade:dialog`), so editors choose what something is (a dialog, tabs, a menu) and never write ARIA.
  * The rendering core writes their markup with the roles, states and relations ARIA's patterns ask for; behaviour that
  * needs script (opening a dialog, moving between tabs, a menu's keys) is one framework-free set of custom elements

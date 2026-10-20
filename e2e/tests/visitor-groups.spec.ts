@@ -17,7 +17,7 @@ async function onDatabase<T>(run: (sql: ReturnType<typeof createDb>['$client']) 
 }
 
 /*
- * Visitor groups (decision 0070) on the built admin and API, with core's visitor-probe fixture installed as a package
+ * Visitor groups (decision 0011) on the built admin and API, with core's visitor-probe fixture installed as a package
  * (e2e/server.ts): an admin gives a visitor the helper group of one place on the visitor's screen, the visitor reads
  * that place's tasks through the plugin, and taking the group away refuses the same session at once.
  */

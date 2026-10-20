@@ -34,7 +34,7 @@ describe.skipIf(!TEST_DATABASE_URL)('review workflows', () => {
   beforeEach(async () => {
     test = await createTestDatabase()
     await loadEntryProbe(test.db)
-    // A writer role: may edit pages, not publish them (decision 0036).
+    // A writer role: may edit pages, not publish them (decision 0006).
     setCustomRoles([{ key: 'writer', actions: ['site.read', 'collections.entry-probe-pages.read', 'collections.entry-probe-pages.create', 'collections.entry-probe-pages.update', 'media.read'] }])
     await test.db.insert(tables.customRoles).values({ key: 'writer', name: 'Writer', actions: ['site.read', 'collections.entry-probe-pages.read', 'collections.entry-probe-pages.create', 'collections.entry-probe-pages.update', 'media.read'] })
     writer = await createUser(system(), { email: 'wendy@example.test', name: 'Wendy', role: 'editor', customRole: 'writer' })
@@ -74,7 +74,7 @@ describe.skipIf(!TEST_DATABASE_URL)('review workflows', () => {
     await expect(approveReview(asWriter(), request.id)).rejects.toMatchObject({ code: 'FORBIDDEN' })
     expect((await getReviewQueue(asReviewer())).requests.map(item => item.id)).toEqual([request.id])
     expect((await getReviewQueue(asWriter())).requests).toEqual([])
-    // A plugin acting as itself has no review queue (decision 0055), whatever it may publish.
+    // A plugin acting as itself has no review queue (decision 0008), whatever it may publish.
     await expect(getReviewQueue(context(pluginActor('shop')))).rejects.toMatchObject({ code: 'FORBIDDEN' })
     expect(await countReviewQueue(asReviewer())).toEqual({ count: 1 })
 

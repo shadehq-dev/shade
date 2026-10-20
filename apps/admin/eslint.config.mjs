@@ -6,7 +6,7 @@ import { pluginNamesPlugin } from '../../scripts/plugin-names.mjs'
 
 export default withNuxt(
   {
-    // Core never names a plugin (decision 0044, point 9; scripts/plugin-names.mjs).
+    // Core never names a plugin (decision 0007; scripts/plugin-names.mjs).
     plugins: { shade: pluginNamesPlugin },
     rules: {
       'vue/no-multiple-template-root': 'off',
@@ -15,7 +15,7 @@ export default withNuxt(
     }
   },
   {
-    // The admin screens run in the browser: they reach the server only through /api (CLAUDE.md, decision 0009).
+    // The admin screens run in the browser: they reach the server only through /api (CLAUDE.md, decision 0004).
     files: ['app/**'],
     rules: {
       'no-restricted-imports': ['error', {

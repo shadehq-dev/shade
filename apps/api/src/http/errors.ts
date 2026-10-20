@@ -19,11 +19,11 @@ export const ERROR_STATUS: Record<ErrorCode, ContentfulStatusCode> = {
 /**
  * App-wide error handler: ShadeError → status + `ApiErrorBody`; Hono's HTTPException (body limit,
  * malformed JSON) keeps its status; anything else is logged with the request id, recorded in the error log (decision
- * 0054: the request's id, method and path, never its query string, body, headers or address) and answered with a
+ * 0019: the request's id, method and path, never its query string, body, headers or address) and answered with a
  * generic 500 — never a stack trace. UNAVAILABLE (503, the server too busy, such as too many passwords waiting to be
  * checked) is the server's doing too: answered with its message and recorded the same way. A permission refusal
  * (`assertCan`) is counted for the actor, for the surge alert; a plugin acting as itself is counted for the plugin
- * instead, for the plugin refusal alert (decision 0055). None of it is waited for (all never throw): a slow or broken
+ * instead, for the plugin refusal alert (decision 0008). None of it is waited for (all never throw): a slow or broken
  * database must not hold up the answer.
  */
 /** When an UNAVAILABLE (503) was last reported: a flood of them is reported once a few seconds, not once a request. */
@@ -55,7 +55,7 @@ export const onError: ErrorHandler<AppEnv> = (error, c) => {
     const action = refusedAction(error)
     const plugin = refusedPlugin(error)
     const actor = (c.get('ctx') as ServiceContext | undefined)?.actor
-    // A plugin acting as itself is no account (decision 0055): anyone on the internet can make a public route try what
+    // A plugin acting as itself is no account (decision 0008): anyone on the internet can make a public route try what
     // its uses leave out, so it is counted for its own alert, never for the accounts' one.
     if (action && plugin && runtime) void countPluginRefusal(runtime.db, plugin, action)
     else if (action && actor && actor.role !== 'plugin' && runtime) void countPermissionRefusal(runtime.db, actor, action)

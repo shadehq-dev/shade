@@ -3,7 +3,7 @@ import type { JsonValue, NodeTree } from '@shadestack/tree'
 import type { RuleId, Severity } from './rules'
 
 /*
- * What the checker takes and what it gives back (decision 0065).
+ * What the checker takes and what it gives back (decision 0016).
  *
  * It takes a page as the website plugin will publish it: the page's tree, the layout parts around it, the component
  * library its instances name, the site's styles and its languages. It gives back `{ errors, warnings }`; errors block
@@ -24,7 +24,7 @@ export interface TreePart {
  *   reviewed there. The checker can't see inside it: it lets it through as content it can't read (it counts as text
  *   where a name is needed) with a `code-component-unchecked` warning.
  * An entry with neither is refused (`component-missing`): a record that lost its tree never passes as a code component.
- * - `treeId`: the id its local styles are keyed by (decision 0062): the component's record. Default: its name;
+ * - `treeId`: the id its local styles are keyed by (decision 0015): the component's record. Default: its name;
  * - `defaults`: the values of properties an instance doesn't set, so a text bound to `props.label` is known. A
  *   property neither set nor defaulted renders nothing, and is checked as empty.
  */
@@ -56,7 +56,7 @@ export interface CheckInput {
   /** The page (or template) being published. */
   page: TreePart
   /**
-   * The layout around it (decision 0008: the header and footer are component instances in the layout): its parts
+   * The layout around it (decision 0013: the header and footer are component instances in the layout): its parts
    * before and after the page, and whether the layout wraps the page in `<main>`. Without it, only the page is
    * checked, and a missing `<main>` may be the layout's.
    */
@@ -69,12 +69,12 @@ export interface CheckInput {
   components?: ComponentLibrary | undefined
   /** The site's styles (`@shadestack/styles`). Without them, contrast and focus styles aren't checked. */
   styles?: StyleSheet | undefined
-  /** The site's languages (decision 0015): every text is checked in each, as each language's page shows it. */
+  /** The site's languages (decision 0005): every text is checked in each, as each language's page shows it. */
   languages?: { default: string, others?: readonly string[] | undefined } | undefined
   /**
    * The page's own colours, what text and background are where no style sets them: a hex colour (`#111111`) or a
    * colour value of the styles (`{ kind: 'var', name: 'ink' }`); anything else is an `input` error, and one that doesn't
-   * resolve in every mode a `contrast-unresolved` warning (decision 0072).
+   * resolve in every mode a `contrast-unresolved` warning (decision 0016).
    * Default: the variables `color-text` and `color-background` when the styles have them (the theme's), else black
    * on white.
    */

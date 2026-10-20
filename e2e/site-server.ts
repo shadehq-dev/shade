@@ -2,10 +2,10 @@
  * The test instance and SHADE's site on it, for site browser tests (site.config.ts): `shade-site`'s own, and the plugins'.
  * 1. A fresh database `<db>_site` with an admin, a read token, the site's settings in Dutch and English, an image, a
  *    price list, two forms, an uploaded plugin's and an installed package's blocks, and a visitor. The pages, their
- *    navigation and footer, the theme and the redirects are a plugin's (decision 0059): the website plugin's
+ *    navigation and footer, the theme and the redirects are a plugin's (decision 0013): the website plugin's
  *    `e2e/site-seed.ts` makes them once the API has loaded it (the site's own tests install it, siteE2eConfig).
  * 2. The built API (`pnpm --filter @shadestack/api build` first; it serves the built admin too).
- * 3. `astro build` of SHADE's site (`shade-site`, decision 0047) against that API, then `astro preview` on
+ * 3. `astro build` of SHADE's site (`shade-site`, decision 0013) against that API, then `astro preview` on
  *    SITE_PORT. The site is found at SHADE_SITE_DIR, else next to SHADE (`site/` in the SHADE workspace).
  */
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
@@ -132,7 +132,7 @@ async function seed(databaseUrl: string, plugins: readonly E2ePlugin[]): Promise
     // A price list, for the website's Download block.
     await uploadMedia(ctx, { filename: 'prijslijst.pdf', data: new Uint8Array(readFileSync(`${root}e2e/fixtures/prijslijst.pdf`)) })
 
-    // A contact form from the form builder (decision 0025): email set up (to a host that does not exist: submissions
+    // A contact form from the form builder (decision 0010): email set up (to a host that does not exist: submissions
     // are kept, the notification waits for a retry); the website plugin puts it on the about page.
     await updateEmailSettings(ctx, { driver: 'smtp', fromName: 'Voorbeeld', fromAddress: 'site@voorbeeld.test', smtp: { host: 'smtp.mail.invalid', port: 587, secure: false, username: '' } })
     const contactForm = await createEntry(ctx, 'forms', { data: {
@@ -144,7 +144,7 @@ async function seed(databaseUrl: string, plugins: readonly E2ePlugin[]): Promise
       notify: 'info@voorbeeld.test'
     } })
     await publishEntry(ctx, 'forms', contactForm.id, {})
-    // An uploaded plugin with a block built from existing blocks (decision 0040), switched on, on the website's
+    // An uploaded plugin with a block built from existing blocks (decision 0007), switched on, on the website's
     // /afspraak. The API loads it from the database at start; here its block is registered so the page can be saved.
     const offerBlock = {
       name: 'offer',
@@ -160,7 +160,7 @@ async function seed(databaseUrl: string, plugins: readonly E2ePlugin[]): Promise
     })
     await db.insert(tables.plugins).values({ name: 'offer-kit', enabled: true, settings: {} })
     setRuntimeBlocks([pluginBlockDefinition('offer-kit', offerBlock)])
-    // An installed plugin package (decision 0044), switched on, on /afspraak too: the site build fetches its block's
+    // An installed plugin package (decision 0007), switched on, on /afspraak too: the site build fetches its block's
     // component from the API and compiles it with the site (roadmap 15.3). Registered here so the page can be saved.
     const probe = JSON.parse(readFileSync(`${root}e2e/fixtures/dev-probe-0.0.1.shade-plugin.json`, 'utf8')) as Record<string, unknown>
     await db.insert(tables.pluginPackages).values({ name: 'dev-probe', version: '0.0.1', package: probe, signedBy: 'shade-tests-packages' })

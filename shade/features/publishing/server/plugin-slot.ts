@@ -7,13 +7,13 @@ declare module '../../../platform/plugins/define' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- an augmentation repeats the interface's type parameters
   interface ShadePlugin<N extends string = string> {
     /**
-     * Read models under the plugin's prefix, `/api/v1/content/<name>`, and parts of the site data (decision 0059), served
+     * Read models under the plugin's prefix, `/api/v1/content/<name>`, and parts of the site data (decision 0013), served
      * like core's own: a read or build token, as the plugin's reader (its `uses`, reading only). Listed on the consent
      * screen.
      */
     read?: PluginRead
     /**
-     * What the plugin rebuilds when the frontends rebuild (decision 0059): called once per gathered burst of rebuild
+     * What the plugin rebuilds when the frontends rebuild (decision 0013): called once per gathered burst of rebuild
      * requests, while the plugin is on, with the system's context made for the plugin (the website plugin calls the
      * site's deploy webhook, a secret setting, and keeps its deploy log). Listed on the consent screen.
      */

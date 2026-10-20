@@ -3,7 +3,7 @@ import { LinkValue } from '../../entries/shared'
 
 /**
  * The site layout around every page as the read API gives it (`PublicSiteData.navigation`, `.footer`): header
- * navigation and footer. Core keeps these shapes, which SHADE's renderers read (decision 0059); the website plugin
+ * navigation and footer. Core keeps these shapes, which SHADE's renderers read (decision 0013); the website plugin
  * stores and serves them, and checks its collections still produce them.
  */
 const NavLink = z.object({

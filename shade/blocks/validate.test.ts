@@ -151,7 +151,7 @@ describe('bindings in data blocks', () => {
     expect(issues([list('collection:gone', [heroBound({ bind: 'name' })])], { sourceFields })[0]!.message).toMatch(/does not exist/)
   })
 
-  it('refuses an item field that does not fit the block field (decision 0013)', () => {
+  it('refuses an item field that does not fit the block field (decision 0005)', () => {
     // An image in a headline, a text in an image.
     expect(issues([list('collection:team', [heroBound({ bind: 'photo' })])], { sourceFields })[0]!.message).toMatch(/cannot show "photo", a field of kind image/)
     const imageBound = node('hero', { props: { ...createBlockNode('hero').props, image: { bind: 'name' } } })

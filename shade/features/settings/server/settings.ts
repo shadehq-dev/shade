@@ -39,7 +39,7 @@ function readSettings(stored: unknown): SiteSettings {
  * Site settings, for the Settings screen.
  * - Permission: `settings.read`. No row → `DEFAULT_SETTINGS`.
  * - The site gets `PublicSettings` through the read API, and editors through `getPublicSettings`. The site's deploy
- *   webhook and its Preview address are the website plugin's settings since decision 0059.
+ *   webhook and its Preview address are the website plugin's settings since decision 0013.
  */
 export async function getSettings(ctx: ServiceContext): Promise<SiteSettings> {
   assertCan(ctx.actor, 'settings.read')

@@ -4,7 +4,7 @@ import { toasts } from '../helpers'
 import { e2eAuthFile } from '../servers'
 
 /*
- * Plugin packages with full access (decision 0044). e2e/server.ts installs `dev-probe` 0.0.1, signed by a key the test
+ * Plugin packages with full access (decision 0007). e2e/server.ts installs `dev-probe` 0.0.1, signed by a key the test
  * instance trusts, before the API starts: the API (the production build) loads it on the API's own SDK, so its route
  * answers, and the admin shows its screen, compiled into the package and loaded at runtime (roadmap 15.3). The admin
  * then uploads 0.0.2: checked, consented to as full access, waiting for a restart.
@@ -77,10 +77,10 @@ test('a package installed with full access runs on the instance, and an update w
   await expect(visitorRoutes).toContainText('GET /mine')
   await expect(visitorRoutes).toContainText('New')
   await expect(more.getByTestId('plugin-package-ability-publicRoutes')).not.toContainText('New')
-  // And what its own actor may do (decision 0055): each grant in plain words, with its name, marked new.
+  // And what its own actor may do (decision 0008): each grant in plain words, with its name, marked new.
   const uses = more.getByTestId('plugin-package-ability-uses')
   await expect(uses).toContainText('Acts on its own')
-  // A collection this instance doesn't have (decision 0059: no built-in posts) is named by its slug.
+  // A collection this instance doesn't have (decision 0013: no built-in posts) is named by its slug.
   await expect(uses.getByTestId('plugin-package-use-collections.posts.read')).toContainText('Read posts, drafts included')
   await expect(uses.getByTestId('plugin-package-use-collections.posts.read')).toContainText('New')
   await expect(uses.getByTestId('plugin-package-use-media.update')).toContainText('Change media in the library: replace and crop its files')
@@ -95,14 +95,14 @@ test('a package installed with full access runs on the instance, and an update w
   await expect(consent).toContainText('(now 0.0.1)')
   await expect(consent).toContainText('Signed by shade-tests-packages')
   await expect(consent).toContainText('This plugin gets full access')
-  // What it does beyond the admin, in plain words (decision 0053): the same as 0.0.1, so nothing is marked new.
+  // What it does beyond the admin, in plain words (decision 0011): the same as 0.0.1, so nothing is marked new.
   const abilities = consent.getByTestId('plugin-package-abilities')
   await expect(abilities.getByTestId('plugin-package-ability-publicRoutes')).toContainText('Routes anyone on the internet can call')
   await expect(abilities.getByTestId('plugin-package-ability-publicRoutes')).toContainText('GET /hello')
   await expect(abilities.getByTestId('plugin-package-ability-visitorRoutes')).toHaveCount(0)
   await expect(abilities.getByTestId('plugin-package-ability-uses')).toHaveCount(0)
   await expect(abilities.getByTestId('plugin-package-asks-more')).toHaveCount(0)
-  // Where it shows in the admin besides its pages (decision 0056): nowhere, as its signed list says.
+  // Where it shows in the admin besides its pages (decision 0009): nowhere, as its signed list says.
   await expect(consent.getByTestId('plugin-package-places')).toContainText('Only on its own pages.')
   await expect(page.getByTestId('plugin-package-confirm')).toBeDisabled()
   await page.getByTestId('plugin-package-accept').click()
@@ -150,7 +150,7 @@ test('an installed package the API left out at start says why, in English and in
   }
 })
 
-test('a plugin that builds on another: its consent names both plugins and the shared collections it uses, and it is left out at start while the other is missing (decision 0057)', async ({ page }) => {
+test('a plugin that builds on another: its consent names both plugins and the shared collections it uses, and it is left out at start while the other is missing (decision 0009)', async ({ page }) => {
   await page.goto('/plugins')
   const panel = page.getByTestId('plugin-packages')
 

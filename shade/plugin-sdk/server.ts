@@ -1,5 +1,5 @@
 /*
- * The plugin SDK (`@shadestack/plugin-sdk/server`, decision 0031): everything a plugin's manifest and `server/` part may
+ * The plugin SDK (`@shadestack/plugin-sdk/server`, decision 0009): everything a plugin's manifest and `server/` part may
  * use from core. Plugins import this and their own folder, nothing else of core; lint and `sdk.test.ts` check it.
  * What is exported here is a promise to plugin authors: add or remove names deliberately, with the plugins guide.
  */
@@ -17,7 +17,7 @@ import { recordError } from '../features/errors/server'
 import type { PublicMedia } from '../features/media/shared/media'
 import type { PluginVisitor, PluginVisitorGroup } from '../platform/plugins/define'
 import { normalizeUuid } from '../platform/service-helpers'
-// Every part of the manifest (each feature's slot declares its own, decision 0048).
+// Every part of the manifest (each feature's slot declares its own, decision 0004).
 import '../exports/plugin-slots'
 
 export * from './shared'
@@ -35,18 +35,18 @@ export {
   type PluginVisitorGroup,
   type ShadePlugin
 } from '../platform/plugins/define'
-// Visitor groups (decision 0070): what the manifest's `visitorGroups` declares.
+// Visitor groups (decision 0011): what the manifest's `visitorGroups` declares.
 export type { PluginVisitorGroupDefinition, PluginVisitorGroups } from '../platform/plugins/visitor-groups'
 export type { PluginMcpTool } from '../features/ai/server/mcp/plugin-slot'
-// The admin's parts: pages, sidebar entries and group, dashboard widgets, entry panels, settings sections (decision 0056).
+// The admin's parts: pages, sidebar entries and group, dashboard widgets, entry panels, settings sections (decision 0009).
 export type { PluginAdmin, PluginAdminPage, PluginPanel, PluginSettingsSection, PluginSidebarEntry, PluginSidebarGroup, PluginWidget, PluginWidgetSize } from '../features/plugin-manager/shared/admin-parts'
-// What a plugin's `forms.onSubmission` receives (decision 0055).
+// What a plugin's `forms.onSubmission` receives (decision 0008).
 export type { PluginFormSubmission } from '../features/forms/shared/forms'
 
 // Services: context, permissions, errors, audit, hooks.
 export type { ServiceContext } from '../platform/context'
 /**
- * The context for the plugin's own work, acting as itself (decision 0055): `ctx` with the plugin's own actor, which
+ * The context for the plugin's own work, acting as itself (decision 0008): `ctx` with the plugin's own actor, which
  * may do exactly what the manifest's `uses` lists, audited as `plugin:<name>`. Core already hands this to the
  * plugin's jobs, its public and visitor routes and its payment handlers. A data source gets its caller's context (a
  * read token, the preview, an editor) and uses this when it reads with the plugin's grants instead:
@@ -67,7 +67,7 @@ export function actAsPlugin<C extends ServiceContext>(ctx: C): C {
 }
 /**
  * What every route a plugin's settings section calls to change (or read) the plugin's configuration checks first
- * (decision 0056): FORBIDDEN unless the editor may manage plugins (`plugins.manage`), UNAUTHORIZED without one. Plugin
+ * (decision 0009): FORBIDDEN unless the editor may manage plugins (`plugins.manage`), UNAUTHORIZED without one. Plugin
  * configuration is for admins only, whatever the plugin's own actions say: those can be granted to editors and to
  * custom roles, `plugins.manage` never. Hiding the section's tab from others is a convenience; this is the check. (Or
  * save through core's `PUT /api/plugins/catalog/<name>/settings`, which checks it itself.)
@@ -82,7 +82,7 @@ export { recordAudit, SYSTEM_ACTOR_ID } from '../features/audit/server/audit'
 export type { HookHandler, HookName, HookPayloads } from '../platform/hooks'
 export { likePattern, normalizeUuid, pageOf, toIso, toIsoOrNull } from '../platform/service-helpers'
 
-// The database: the plugin's own tables use these columns. Core's tables are not part of the SDK (decision 0050): a
+// The database: the plugin's own tables use these columns. Core's tables are not part of the SDK (decision 0009): a
 // plugin reads and writes core's data through the services below; tests seed it through `testing`'s `tables`.
 export type { DbOrTx } from '../platform/db'
 export { createdAt, id } from '../platform/db/columns'
@@ -91,13 +91,13 @@ export const collectionReferences = { media }
 /** A column referring to an editor (`created_by`, `updated_by`), set to null when the editor is deleted. */
 export const userReference = (name: string) => uuid(name).references(() => users.id, { onDelete: 'set null' })
 /**
- * A column referring to a visitor's account (decision 0053), such as the owner of a wishlist. The rows go with the
+ * A column referring to a visitor's account (decision 0011), such as the owner of a wishlist. The rows go with the
  * account (on delete cascade), and the table must be in the `tables` of one of the plugin's `personalData` sources
  * that erases, or the plugin does not load.
  */
 export const visitorReference = (name: string) => uuid(name).references(() => visitors.id, { onDelete: 'cascade' })
 /**
- * The where-clause for "only this visitor's rows" on a `visitorReference` column (decision 0053):
+ * The where-clause for "only this visitor's rows" on a `visitorReference` column (decision 0011):
  * - with a visitor route's `request.visitor`, the rows of that account;
  * - with `{ email }` (a `personalData` source's `find` and `erase`), the rows of the account with that address.
  * Without a visitor (a public route, a missing session) it throws UNAUTHORIZED instead of matching every row.
@@ -111,7 +111,7 @@ export function ownedBy(column: PgColumn, visitor: Pick<PluginVisitor, 'id'> | P
   throw unauthorized('Sign in first')
 }
 /**
- * The where-clause for "rows in a scope where this visitor has this ability" (decision 0070), on a column holding a
+ * The where-clause for "rows in a scope where this visitor has this ability" (decision 0011), on a column holding a
  * scope's id (a booking's location), beside `ownedBy`:
  * - `visitor` is a visitor route's `request.visitor`, whose groups core read from the memberships for this request;
  * - `ability` is one of the plugin's own (`bookings.read`) or one a plugin it requires gives through a shared group
@@ -129,7 +129,7 @@ export function inScope(column: PgColumn, visitor: Pick<PluginVisitor, 'id' | 'g
   return scopes.length ? inArray(column, scopes) : sql`false`
 }
 /**
- * Gives or takes one of the plugin's own visitor groups (decision 0070), for a visitor whose group `assigns` it: the
+ * Gives or takes one of the plugin's own visitor groups (decision 0011), for a visitor whose group `assigns` it: the
  * only way a plugin gives groups. `by` is the visitor route's `request.visitor`; core checks, from the memberships now:
  * - the group is this plugin's (never another plugin's, shared or not), and one of `by`'s groups of this plugin
  *   `assigns` it, which is always a group below their own;
@@ -165,7 +165,7 @@ export {
 // Content and publishing.
 export { listPublicEntries } from '../features/entries/server/collections'
 /*
- * Content services (decision 0055): core's own, so each call checks the permission, validates its input, writes in a
+ * Content services (decision 0008): core's own, so each call checks the permission, validates its input, writes in a
  * transaction and is audited as the context's actor. That is the editor on session routes and in hooks an editor
  * caused (their own rights, never more), and the plugin itself in its jobs, its public and visitor routes, its
  * payment handlers and its hooks for another plugin's work, which may do what the manifest's `uses` lists
@@ -182,14 +182,14 @@ export { isSitePath } from '../features/paths/server'
 export { readSiteSettings } from '../features/settings/server/settings'
 export { getPluginSettings } from '../features/plugin-manager/server/plugins'
 export type { SaveCheck } from '../features/entries/server/save-checks'
-// Versions and the public reads of entries (decision 0059): a plugin's read models read its published versions.
+// Versions and the public reads of entries (decision 0013): a plugin's read models read its published versions.
 export { getEntryVersion, getPublicEntry, listEntryVersions } from '../features/entries/server/collections'
-/** The versions of an entry a release, a schedule or a review holds to publish (decision 0059): what belongs to the entry beside its versions stays while one of them has it. */
+/** The versions of an entry a release, a schedule or a review holds to publish (decision 0013): what belongs to the entry beside its versions stays while one of them has it. */
 export { versionsAwaitingPublish } from '../features/publishing/server/waiting'
 export type { EntryVersion, PublicEntry } from '../features/entries/shared/entries'
 
 /*
- * What a plugin needs to keep a website (decision 0059; the website plugin is the first): its part of the read API, the
+ * What a plugin needs to keep a website (decision 0013; the website plugin is the first): its part of the read API, the
  * paths registry, preview tokens, rebuilds, the accessibility check on publish, and its own uses of media.
  */
 export type { PluginRead, PluginReadRequest, PluginReadRoute } from '../features/publishing/server/read-api'
@@ -210,7 +210,7 @@ export async function getPublicMediaById(ctx: ServiceContext, ids: readonly stri
   return publicMediaById(ctx, [...new Set(ids)].slice(0, 500), locale)
 }
 /**
- * Records an error of the plugin's own in the error log (decision 0054), as `plugin:<name>`, without throwing it: what
+ * Records an error of the plugin's own in the error log (decision 0019), as `plugin:<name>`, without throwing it: what
  * went wrong inside a check the plugin runs (the website's accessibility check that stopped before the end), where the
  * caller gets a refusal of its own. `scope` names where (at most 100 characters). Only from the plugin's own code, with
  * the context SHADE gave it. Never throws; the error log keeps nothing of the browser's.
@@ -220,12 +220,12 @@ export async function reportError(ctx: ServiceContext, error: unknown, scope?: s
   if (!plugin) throw new Error('reportError is called by a plugin\'s code, with the context SHADE gave it')
   await recordError(ctx, { source: `plugin:${plugin}`, plugin, scope: scope?.slice(0, 100) ?? null, error })
 }
-// The blocks field's node trees and their block view (decision 0058), and the blocks' operations, for a plugin's tools.
+// The blocks field's node trees and their block view (decision 0014), and the blocks' operations, for a plugin's tools.
 export { asNodeTree, blockToNode, blockTreeRules, blockView, createBlockNode, findBlockNode, getBlock, insertBlockNode, listBlocks, moveBlockNode, removeBlockNode, toNodeTree, TreeOperationError, updateBlockNode, validateBlocksValue, withoutUnavailableBlocks } from '../blocks'
 export { findEntryLinks, findMediaReferences } from '../fields/blocks/server'
 export { isAvailable } from '../platform/plugins/switch'
 
-// Foundation services (decision 0012).
+// Foundation services (decision 0010).
 export { languageGroups, sendEmail } from '../features/email/server/email'
 export { cancelPayment, createCheckout, getPaymentById, refundPayment } from '../features/payments/server/payments'
 export { availableSlots, cancelBooking, ensureCalendar, reserveSlot, updateCalendar } from '../features/scheduling/server/scheduling'

@@ -6,8 +6,8 @@ type Data = Record<string, unknown>
 
 /**
  * Published entry data as the public API gives it: every blocks field, at the top, in groups and in repeater items, as
- * its block view (decision 0058: the site and the framework packages render blocks as before), without the blocks of
- * plugins that are off (decision 0011).
+ * its block view (decision 0014: the site and the framework packages render blocks as before), without the blocks of
+ * plugins that are off (decision 0007).
  *
  * Only fields the data holds are touched: a field `publicApi.fields` left out stays out, and a value that is no tree
  * (`null`) stays as it is.

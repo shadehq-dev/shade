@@ -28,7 +28,7 @@ export const unauthorized = (message = 'Unauthorized') => new ShadeError('UNAUTH
 export const conflict = (message = 'Conflict') => new ShadeError('CONFLICT', message)
 /**
  * UNAVAILABLE (503): too busy for this request just now, try again shortly. Unlike the other codes it is the server's
- * doing, not the caller's, so the API records it in the error log (decision 0054).
+ * doing, not the caller's, so the API records it in the error log (decision 0019).
  */
 export const serviceUnavailable = (message = 'Service unavailable') => new ShadeError('UNAVAILABLE', message)
 
@@ -37,8 +37,8 @@ const REFUSED_PLUGIN = Symbol('refused plugin')
 
 /**
  * FORBIDDEN for an actor whose role lacks `action` (thrown by `assertCan`). It carries the action, so the API can
- * count permission refusals per actor (decision 0054), and the plugin when a plugin acting as itself was refused, so
- * they are counted per plugin (decision 0055); other FORBIDDEN errors carry none.
+ * count permission refusals per actor (decision 0019), and the plugin when a plugin acting as itself was refused, so
+ * they are counted per plugin (decision 0008); other FORBIDDEN errors carry none.
  */
 export function permissionRefused(action: string, message: string, plugin?: string): ShadeError {
   return Object.assign(new ShadeError('FORBIDDEN', message), { [REFUSED]: action, ...(plugin ? { [REFUSED_PLUGIN]: plugin } : {}) })

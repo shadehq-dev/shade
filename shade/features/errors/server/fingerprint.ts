@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 
 /*
- * What the error log keeps of an error, and how errors are grouped (decision 0054). Pure functions: no database.
+ * What the error log keeps of an error, and how errors are grouped (decision 0019). Pure functions: no database.
  *
  * - `scrub` takes out what may be personal or secret before anything is stored: email addresses, IP addresses, query
  *   strings, credentials in URLs, API tokens, bearer and basic credentials, payment providers' keys.

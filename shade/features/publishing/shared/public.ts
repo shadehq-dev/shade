@@ -12,7 +12,7 @@ import { PreviewLink, PreviewTokenPayload } from '../../preview/shared'
 /*
  * Shapes of the public read API (`/api/v1/content/*`), consumed by @shadestack/sdk, the framework packages and the Astro
  * site. Everything is resolved server-side: absolute URLs, page links as paths, media inlined. Core keeps the shapes
- * SHADE's renderers read (decision 0059); a page, the layout and the theme are the website plugin's read models, which
+ * SHADE's renderers read (decision 0013); a page, the layout and the theme are the website plugin's read models, which
  * give them through the read API's slot.
  */
 
@@ -74,18 +74,18 @@ export const PublicSiteData = z.object({
   footer: FooterContent.default({ columns: [], social: [], copyright: '' }),
   /** Paths of pages linked from navigation/footer, keyed by page id. */
   links: z.record(Id, z.string()).default({}),
-  /** The installed plugins that are on: the layout renders their site parts' `head` (decision 0047). */
+  /** The installed plugins that are on: the layout renders their site parts' `head` (decision 0013). */
   plugins: z.array(z.string()).default([]),
-  /** What switched-on plugins need consent for (decision 0027); the layout shows the banner only when not empty. */
+  /** What switched-on plugins need consent for (decision 0018); the layout shows the banner only when not empty. */
   consent: z.array(PublicConsentCategory).default([]),
   /** Outside hosts switched-on plugins' site parts load from, for the page's Content-Security-Policy. */
   contentSources: ContentSources.default({}),
-  /** The client's own CSS (decision 0018), written after the theme and the blocks' styles; empty when there is none. */
+  /** The client's own CSS (decision 0015), written after the theme and the blocks' styles; empty when there is none. */
   clientCss: z.string().default(''),
-  /** Whether visitors can have accounts (decision 0016): without them personal blocks (the Account block) render nothing. */
+  /** Whether visitors can have accounts (decision 0006): without them personal blocks (the Account block) render nothing. */
   visitorAccounts: z.boolean().default(false),
   /**
-   * Blocks built from existing blocks (uploaded plugins that are on, decision 0040), by type: the built-in blocks the
+   * Blocks built from existing blocks (uploaded plugins that are on, decision 0007), by type: the built-in blocks the
    * site renders instead, with the block's values filled in (`expandTemplate`).
    */
   blockTemplates: z.record(z.string(), BlockTree).default({})

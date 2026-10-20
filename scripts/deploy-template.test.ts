@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
 /*
- * The deployment template (deploy/compose.yml, decision 0071, point 2) keeps the settings an instance must have. It is
+ * The deployment template (deploy/compose.yml, decision 0019) keeps the settings an instance must have. It is
  * read as Docker Compose reads it (`docker compose config`), so what is checked is what would run; the release smoke
  * test (scripts/deploy-smoke.mjs) then starts the image with it.
  */
@@ -39,7 +39,7 @@ function template(): Record<string, Service> {
 const services = template()
 const API = ['admin', 'public'] as const
 
-describe('the deployment template (decision 0071)', () => {
+describe('the deployment template (decision 0019)', () => {
   it('runs Postgres and the two roles as separate containers', () => {
     expect(Object.keys(services).sort()).toEqual(['admin', 'postgres', 'public'])
     expect(services.admin!.environment?.SHADE_API_ROLE).toBe('admin')

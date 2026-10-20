@@ -1,4 +1,4 @@
-# SHADE: the API (apps/api), which also serves the admin screens' built files (decision 0033). Build from the
+# SHADE: the API (apps/api), which also serves the admin screens' built files (decision 0004). Build from the
 # repository root:
 #   docker build -f apps/api/Dockerfile -t shade .
 #
@@ -7,8 +7,8 @@
 #   public  visitor-facing routes: forms, checkout, webhooks              (one or more containers)
 # `all` runs both in one process (development, small sites, self-hosting): the default when SHADE_API_ROLE is not set.
 #
-# Debian slim, not Alpine: workerd, the sandbox for uploaded plugins (decision 0034), needs glibc.
-# The base is pinned to a digest, so every build of a version is the same image (decision 0017); to take Node's
+# Debian slim, not Alpine: workerd, the sandbox for uploaded plugins (decision 0007), needs glibc.
+# The base is pinned to a digest, so every build of a version is the same image (decision 0002); to take Node's
 # patches, look up the tag's digest (`docker buildx imagetools inspect node:22-bookworm-slim`) and update both lines.
 
 FROM node:22-bookworm-slim@sha256:c3de60bf2f9dd0ac6370e6117950ff62d6e339527e7472301c9c78a017978392 AS build
@@ -31,7 +31,7 @@ RUN pnpm --filter @shadestack/admin build \
 
 FROM node:22-bookworm-slim@sha256:c3de60bf2f9dd0ac6370e6117950ff62d6e339527e7472301c9c78a017978392 AS runtime
 # workerd will not start without the system's CA certificates, which slim leaves out. The base's own packages get
-# Debian's security fixes released since the digest above (decision 0071: Trivy fails the image on fixable ones).
+# Debian's security fixes released since the digest above (decision 0019: Trivy fails the image on fixable ones).
 # npm, corepack and yarn come with the Node image but nothing runs them here (the build stage installed every package),
 # so they go, with the advisories of the packages they bundle.
 RUN apt-get update \

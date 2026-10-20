@@ -1,7 +1,7 @@
 import { expect, test } from '../test'
 
-// The site settings (decision 0015). The theme, the deploy webhook and the Preview address are the website plugin's
-// (decision 0059): its own browser tests have them.
+// The site settings (decision 0005). The theme, the deploy webhook and the Preview address are the website plugin's
+// (decision 0013): its own browser tests have them.
 
 test('saves the site name, and keeps editors to the public settings', async ({ page, browser, request }) => {
   await page.goto('/settings')

@@ -8,7 +8,7 @@ import { createEditorAuth } from '../../shade/features/users/server/auth'
 import { createVisitorAuth } from '../../shade/features/visitors/server/auth'
 
 /*
- * Better Auth kept within bounds (decision 0069). Better Auth signs editors and visitors in; it never decides what
+ * Better Auth kept within bounds (decision 0006). Better Auth signs editors and visitors in; it never decides what
  * they may do, and SHADE uses only the parts of it that were reviewed: its core (email and password, sessions),
  * two-factor and passkeys. These tests fail when that changes without a review:
  * - the Better Auth plugins each instance loads are listed here exactly;
@@ -19,22 +19,22 @@ import { createVisitorAuth } from '../../shade/features/visitors/server/auth'
  *   storage or account linking; rate-limit records never in the database; sign-up off for editors; visitors confirm
  *   their address with the link and the password, a reset ends every session, and Better Auth's reset redirect, which
  *   would put the token in a query string, is refused);
- * - decision 0069 names every plugin, import and option listed here, and the reviewed version, so none of them changes
+ * - decision 0006 names every plugin, import and option listed here, and the reviewed version, so none of them changes
  *   without the record.
  *
- * Changing any list here means updating decision 0069 (docs/decisions) in the same change, with the review: what the
+ * Changing any list here means updating decision 0006 (docs/decisions) in the same change, with the review: what the
  * plugin or import adds, and which of Better Auth's security advisories touch it.
  */
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url))
-const DECISION = 'docs/decisions/0069-better-auth-within-bounds.md'
+const DECISION = 'docs/decisions/0006-accounts-roles-and-permissions.md'
 
 /** The plugins the editors' instance loads (shade/features/users/server/auth.ts), in order. */
 const EDITOR_PLUGINS = ['two-factor', 'passkey', 'shade-sign-in']
 /** The plugins the visitors' instance loads (shade/features/visitors/server/auth.ts): none, only Better Auth's core. */
 const VISITOR_PLUGINS: string[] = []
 /**
- * Never loaded (decision 0069): Better Auth's 2026 advisories were mostly in these (refresh-token replay, weak crypto
+ * Never loaded (decision 0006): Better Auth's 2026 advisories were mostly in these (refresh-token replay, weak crypto
  * defaults, device approval by anyone). An identity provider for a client's own apps would use the OAuth 2.1 provider
  * plugin, with its own decision first.
  */
@@ -53,7 +53,7 @@ interface CoreOptions {
   hooks?: { before?: unknown }
 }
 
-/** The version pinned in shade/package.json, and the one whose GitHub security advisories were checked (0069). */
+/** The version pinned in shade/package.json, and the one whose GitHub security advisories were checked (0006). */
 const REVIEWED_VERSION = '1.7.10'
 
 /**
@@ -172,7 +172,7 @@ const sorted = (imports: Record<string, Record<string, string[]>>) => Object.fro
 
 const pluginIds = (auth: { options: { plugins?: { id: string }[] } }) => (auth.options.plugins ?? []).map(plugin => plugin.id)
 
-describe('Better Auth kept within bounds (decision 0069)', () => {
+describe('Better Auth kept within bounds (decision 0006)', () => {
   // Every source file is parsed once, for both tests that read the imports; on a busy machine that takes longer than a
   // test's five seconds, so it has its own time.
   let imports: Record<string, Record<string, string[]>> = {}
@@ -186,14 +186,14 @@ describe('Better Auth kept within bounds (decision 0069)', () => {
   const visitors = createVisitorAuth({ db, secret: 'x'.repeat(32), baseURL: 'https://admin.example.test', siteOrigin: async () => 'https://www.example.test', sendMail: async () => {} })
 
   it('loads exactly the reviewed plugins for editors and for visitors', () => {
-    const update = 'A Better Auth plugin was added or removed. Review it, then update this list and decision 0069 (docs/decisions/0069-better-auth-within-bounds.md) in the same change.'
+    const update = 'A Better Auth plugin was added or removed. Review it, then update this list and decision 0006 (docs/decisions/0006-accounts-roles-and-permissions.md) in the same change.'
     expect(pluginIds(editors), update).toEqual(EDITOR_PLUGINS)
     expect(pluginIds(visitors), update).toEqual(VISITOR_PLUGINS)
   })
 
   it('never loads the OIDC provider, MCP or device authorisation plugins', () => {
     for (const id of [...pluginIds(editors), ...pluginIds(visitors), ...EDITOR_PLUGINS, ...VISITOR_PLUGINS]) {
-      expect(NEVER, `${id} is never used (decision 0069)`).not.toContain(id)
+      expect(NEVER, `${id} is never used (decision 0006)`).not.toContain(id)
     }
   })
 
@@ -201,23 +201,23 @@ describe('Better Auth kept within bounds (decision 0069)', () => {
     const offending = Object.entries(imports).flatMap(([file, modules]) => Object.entries(modules)
       .filter(([module, names]) => neverSpecifier(module) || names.some(name => NEVER_NAMES.includes(name)))
       .map(([module, names]) => `${file}: ${module} { ${names.join(', ')} }`))
-    expect(offending, 'These Better Auth plugins are never used (decision 0069).').toEqual([])
+    expect(offending, 'These Better Auth plugins are never used (decision 0006).').toEqual([])
   })
 
   it('keeps Better Auth’s imports to the users and visitors parts’ auth files, and to what they import today', () => {
     expect(sorted(imports), [
-      'Only the users and visitors parts\' auth files import Better Auth (decision 0069): everything else asks them',
+      'Only the users and visitors parts\' auth files import Better Auth (decision 0006): everything else asks them',
       '(isAuthRefusal, resolveVisitorSession, …). Better Auth never decides permissions; SHADE\'s can(), roles and',
-      'tokens do. A new import of Better Auth in these files is reviewed and listed here and in 0069.'
+      'tokens do. A new import of Better Auth in these files is reviewed and listed here and in 0006.'
     ].join(' ')).toEqual(sorted(ALLOWED_IMPORTS))
   })
 
   it('keeps the core options the advisory check relied on', () => {
     const update = [
-      'A security-relevant Better Auth option changed. Its advisories were checked against these options (decision 0069:',
+      'A security-relevant Better Auth option changed. Its advisories were checked against these options (decision 0006:',
       'GHSA-xg6x-h9c9-2m83 cookie cache, GHSA-g38m-r43w-p2q7 and GHSA-965c-763c-88jm social sign-in, GHSA-2vg6-77g8-24mp',
       'secondary storage, GHSA-44jh-23m7-hpcf rate limits in the database, pre-account hijacking for visitors). Review the',
-      'change against them, then update this test and 0069 in the same change.'
+      'change against them, then update this test and 0006 in the same change.'
     ].join(' ')
     for (const [who, auth] of [['editors', editors], ['visitors', visitors]] as const) {
       const options = auth.options as CoreOptions
@@ -240,7 +240,7 @@ describe('Better Auth kept within bounds (decision 0069)', () => {
     expect(typeof visitorOptions.hooks?.before, `visitors: Better Auth's reset redirect (the token in a query string) refused. ${update}`).toBe('function')
   })
 
-  it('has decision 0069 name every plugin, every file that imports Better Auth, and the reviewed version', () => {
+  it('has decision 0006 name every plugin, every file that imports Better Auth, and the reviewed version', () => {
     const record = readFileSync(join(ROOT, DECISION), 'utf8')
     const missing = [
       ...[...EDITOR_PLUGINS, ...VISITOR_PLUGINS, ...NEVER].filter(id => !record.includes(`\`${id}\``)).map(id => `the plugin \`${id}\``),
@@ -249,7 +249,7 @@ describe('Better Auth kept within bounds (decision 0069)', () => {
     ]
     expect(missing, `${DECISION} must name these (in backticks): update it with the review in the same change.`).toEqual([])
     // The advisory check is recorded for the version pinned: "## The advisory check of <date>" and "Against `<version>`".
-    // 0069 is Accepted, so its body is not rewritten (docs/decisions/index.md): a later upgrade records its check in a
+    // Once 0006 is accepted its body is not rewritten (docs/decisions/index.md): a later upgrade records its check in a
     // dated note under the Status line, "**Since then** (<date>): … the advisory check against `<version>` …", newest
     // last. The latest check recorded is the one that counts.
     const sections = record.split(/^## /m)
@@ -278,8 +278,8 @@ describe('Better Auth kept within bounds (decision 0069)', () => {
     expect(ranges.length, 'shade/package.json depends on Better Auth').toBeGreaterThan(0)
     const notExact = ranges.filter(entry => !entry.endsWith(`@${REVIEWED_VERSION}`))
     expect(notExact, [
-      `Better Auth stays pinned to exactly ${REVIEWED_VERSION} (decision 0069). For another version, check Better Auth's GitHub`,
-      'security advisories against it and the plugins in use, record the check in 0069 and the release notes, then change',
+      `Better Auth stays pinned to exactly ${REVIEWED_VERSION} (decision 0006). For another version, check Better Auth's GitHub`,
+      'security advisories against it and the plugins in use, record the check in 0006 and the release notes, then change',
       'REVIEWED_VERSION here.'
     ].join(' ')).toEqual([])
 

@@ -8,7 +8,7 @@ import type { PublicMedia } from '../shared/media'
 import { media as mediaTable, mediaLocales } from './media.sql'
 
 /*
- * Media as the public read API serves it (decision 0048: media's own shape, read by publishing and by entries'
+ * Media as the public read API serves it (decision 0004: media's own shape, read by publishing and by entries'
  * public reads alike): absolute URLs, alt text in the page's language with the default language's as fallback.
  */
 

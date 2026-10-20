@@ -9,7 +9,7 @@ import { resolvePage, type LibraryComponent, type RenderInput } from './resolve'
 import { bound, el, ex, lit, text, tree } from './test-helpers'
 
 /*
- * What the review of the rendering core (decision 0063) found, each held by a test that fails without its fix: bound
+ * What the review of the rendering core (decision 0017) found, each held by a test that fails without its fix: bound
  * properties off their declared type, widget ids across renders, attribute values past the text limit, an island's
  * first view failing on the server, rich text, links and images in their places, and an embed where it stands.
  */

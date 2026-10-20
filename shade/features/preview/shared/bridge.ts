@@ -66,7 +66,7 @@ export const AdminToPreviewMessage = z.discriminatedUnion('type', [
     fontFaces: z.array(z.object({ family: z.string().max(60), url: z.string().max(2000), weight: z.enum(['variable', 'normal', 'bold']), style: z.enum(['normal', 'italic']) })).max(12).optional()
   }),
   /**
-   * The Theme screen's unsaved custom CSS (decision 0018; previewed, decision 14): the preview puts it where the
+   * The Theme screen's unsaved custom CSS (decision 0013; previewed, decision 14): the preview puts it where the
    * site's own custom CSS goes, last. Checked like saving it (`ClientCss`). An older bridge ignores it.
    */
   z.object({ ...envelope, type: z.literal('css'), css: ClientCss.shape.css }),
@@ -76,7 +76,7 @@ export const AdminToPreviewMessage = z.discriminatedUnion('type', [
    */
   z.object({ ...envelope, type: z.literal('token'), token: z.string().min(1).max(2000) }),
   /**
-   * The header or footer editor's unsaved content (decision 0008): the preview re-renders its header and footer
+   * The header or footer editor's unsaved content (decision 0013): the preview re-renders its header and footer
    * from it (`POST /preview/layout`). An older bridge ignores it.
    */
   z.object({ ...envelope, type: z.literal('layout'), navigation: z.unknown().optional(), footer: z.unknown().optional() })

@@ -2,7 +2,7 @@
 import type { ReviewRequest } from '../../shared/reviews'
 
 /**
- * The latest review request of a page or entry (decision 0037), for the writer in the editor: waiting for review
+ * The latest review request of a page or entry (decision 0012), for the writer in the editor: waiting for review
  * (with *Withdraw*), approved, or sent back with the reviewer's comment. Nothing when there is none.
  */
 const props = defineProps<{ collection: string, id: string }>()
