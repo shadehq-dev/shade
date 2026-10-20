@@ -54,7 +54,12 @@ function backToPassword() {
   <div class="flex min-h-svh items-center justify-center p-4">
     <UPageCard class="w-full max-w-sm" variant="subtle">
       <div class="mb-6 flex flex-col items-center gap-2 text-center">
-        <UColorModeImage light="/shade-logo-ink.svg" dark="/shade-logo-white.svg" alt="SHADE" class="mb-2 h-8 w-auto" />
+        <UColorModeImage
+          light="/shade-logo-ink.svg"
+          dark="/shade-logo-white.svg"
+          alt="SHADE"
+          class="mb-2 h-8 w-auto"
+        />
         <h1 class="text-xl font-semibold text-highlighted">
           {{ t('users.login.title') }}
         </h1>

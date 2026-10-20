@@ -278,7 +278,10 @@ export function registerCollectionActions(
   collections: readonly { slug: string, access?: Partial<Record<GrantableRole, readonly string[]>>, linkable?: boolean }[]
 ): void {
   // The site's pages (entries with an address of their own) are never a data token's (decision 0041, point 1).
-  for (const collection of collections) (collection.linkable ? pageCollections.add(collection.slug) : pageCollections.delete(collection.slug))
+  for (const collection of collections) {
+    if (collection.linkable) pageCollections.add(collection.slug)
+    else pageCollections.delete(collection.slug)
+  }
   const verbs = ['read', 'create', 'update', 'publish', 'delete'] as const
   const actions: string[] = []
   const roleGrants: Partial<Record<GrantableRole, string[]>> = { editor: [], ai: [] }

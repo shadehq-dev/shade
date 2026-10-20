@@ -11,9 +11,9 @@ import {
   resetPermissions,
   setPluginSwitch,
   type TestDatabase
-} from '../../../../plugin-sdk/testing'
-import { createEntry, deleteEntry, getEntry, publishEntry, saveEntry, type Entry, type ServiceContext, type ShadePlugin } from '../../../../plugin-sdk/server'
-import type { CollectionConfig } from '../../../../plugin-sdk/shared'
+} from '@shadestack/plugin-sdk/testing'
+import { createEntry, deleteEntry, getEntry, publishEntry, saveEntry, type Entry, type ServiceContext, type ShadePlugin } from '@shadestack/plugin-sdk/server'
+import type { CollectionConfig } from '@shadestack/plugin-sdk/shared'
 import entryProbe from './plugin'
 import { PAGES, probeCollections } from './shared/collections'
 

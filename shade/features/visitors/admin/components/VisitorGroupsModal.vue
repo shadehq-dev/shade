@@ -60,13 +60,33 @@ const givenBy = (membership: VisitorMembership) => membership.givenBy
           {{ t('visitors.groups.none') }}
         </p>
         <ul v-else class="flex flex-col gap-2">
-          <li v-for="membership in memberships" :key="membership.id" class="flex items-center justify-between gap-2" :data-testid="`visitor-group-${membership.group}`">
+          <li
+            v-for="membership in memberships"
+            :key="membership.id"
+            class="flex items-center justify-between gap-2"
+            :data-testid="`visitor-group-${membership.group}`"
+          >
             <div class="min-w-0">
               <p class="font-medium">
                 <code>{{ membership.group }}</code>
                 <span v-if="membership.scope"> · {{ membership.scopeLabel ?? membership.scope }}</span>
-                <UBadge v-if="!membership.known" color="neutral" variant="subtle" size="sm" class="ml-1" :label="t('visitors.groups.unknown')" />
-                <UBadge v-else-if="membership.outdated" color="warning" variant="subtle" size="sm" class="ml-1" :label="t('visitors.groups.outdated')" :data-testid="`visitor-group-outdated-${membership.id}`" />
+                <UBadge
+                  v-if="!membership.known"
+                  color="neutral"
+                  variant="subtle"
+                  size="sm"
+                  class="ml-1"
+                  :label="t('visitors.groups.unknown')"
+                />
+                <UBadge
+                  v-else-if="membership.outdated"
+                  color="warning"
+                  variant="subtle"
+                  size="sm"
+                  class="ml-1"
+                  :label="t('visitors.groups.outdated')"
+                  :data-testid="`visitor-group-outdated-${membership.id}`"
+                />
               </p>
               <p class="text-xs text-muted">
                 {{ givenBy(membership) }} · {{ timeAgo(membership.createdAt) }}
@@ -85,7 +105,13 @@ const givenBy = (membership: VisitorMembership) => membership.givenBy
 
         <form v-if="options.length" class="flex flex-col gap-3 border-t border-default pt-4" @submit.prevent="give">
           <UFormField :label="t('visitors.groups.group')">
-            <USelect v-model="group" :items="groupItems" :placeholder="t('visitors.groups.choose')" class="w-full" data-testid="visitor-group-select" />
+            <USelect
+              v-model="group"
+              :items="groupItems"
+              :placeholder="t('visitors.groups.choose')"
+              class="w-full"
+              data-testid="visitor-group-select"
+            />
           </UFormField>
           <template v-if="chosen">
             <p class="text-xs text-muted">
@@ -99,7 +125,13 @@ const givenBy = (membership: VisitorMembership) => membership.givenBy
               :description="t('visitors.groups.assigns', { groups: chosen.assigns.join(', ') })"
             />
             <UFormField v-if="chosen.scope" :label="t('visitors.groups.scope', { scope: chosen.scope })">
-              <USelect v-model="scope" :items="scopeItems" :placeholder="t('visitors.groups.chooseScope')" class="w-full" data-testid="visitor-group-scope" />
+              <USelect
+                v-model="scope"
+                :items="scopeItems"
+                :placeholder="t('visitors.groups.chooseScope')"
+                class="w-full"
+                data-testid="visitor-group-scope"
+              />
             </UFormField>
           </template>
           <p v-if="!visitor.emailVerified" class="text-xs text-muted">

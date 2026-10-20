@@ -253,7 +253,6 @@ async function onSubmit(event: FormSubmitEvent<SiteSettings>) {
               />
             </UFormField>
           </UPageCard>
-
         </UForm>
 
         <!-- The navbar's Save is for the form above; the cards below save on their own, and say so. -->

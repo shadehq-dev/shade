@@ -20,11 +20,11 @@
 
 type Code = 'UNAUTHORIZED' | 'FORBIDDEN'
 
-export type ServiceAccess =
-  | { kind: 'refuses', anonymous: Code, noRights?: Code, args?: readonly unknown[], why?: string }
-  | { kind: 'readsFirst', why: string }
-  | { kind: 'open', why: string }
-  | { kind: 'internal', why: string }
+export type ServiceAccess
+  = | { kind: 'refuses', anonymous: Code, noRights?: Code, args?: readonly unknown[], why?: string }
+    | { kind: 'readsFirst', why: string }
+    | { kind: 'open', why: string }
+    | { kind: 'internal', why: string }
 
 const checks = (...args: unknown[]): ServiceAccess => ({ kind: 'refuses', anonymous: 'UNAUTHORIZED', noRights: 'FORBIDDEN', args })
 const signedIn = (...args: unknown[]): ServiceAccess => ({ kind: 'refuses', anonymous: 'UNAUTHORIZED', args })
@@ -44,7 +44,7 @@ const PROTECTION = 'the API\'s request protection (rate limits, idempotency keys
 const PLUGIN_LOADER = 'the plugin loader\'s own reads, at start and when plugins change'
 const SERVER_START = 'builds a part of the server at start'
 const SETTLED = 'a read inside services that checked already (the settings, the paths registry, the plugin catalog)'
-const CORE_WORK ='core\'s own work outside a request (a job or the server), with the system\'s context'
+const CORE_WORK = 'core\'s own work outside a request (a job or the server), with the system\'s context'
 
 export const SERVICE_ACCESS: Readonly<Record<string, ServiceAccess>> = {
   // Permission checks first.

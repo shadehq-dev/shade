@@ -30,10 +30,16 @@ RUN pnpm --filter @shadestack/admin build \
  && (cd /out/app && npm install --omit=dev --no-audit --no-fund)
 
 FROM node:22-bookworm-slim@sha256:c3de60bf2f9dd0ac6370e6117950ff62d6e339527e7472301c9c78a017978392 AS runtime
-# workerd will not start without the system's CA certificates, which slim leaves out.
+# workerd will not start without the system's CA certificates, which slim leaves out. The base's own packages get
+# Debian's security fixes released since the digest above (decision 0071: Trivy fails the image on fixable ones).
+# npm, corepack and yarn come with the Node image but nothing runs them here (the build stage installed every package),
+# so they go, with the advisories of the packages they bundle.
 RUN apt-get update \
+ && apt-get upgrade -y --no-install-recommends \
  && apt-get install -y --no-install-recommends ca-certificates \
- && rm -rf /var/lib/apt/lists/*
+ && rm -rf /var/lib/apt/lists/* \
+ && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /opt/yarn-* \
+ && rm -f /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg
 WORKDIR /app
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \

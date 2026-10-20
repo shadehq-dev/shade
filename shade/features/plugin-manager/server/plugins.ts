@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import type * as z from 'zod'
 import { pluginOfContext, type ServiceContext } from '../../../platform/context'
 import type { DbOrTx } from '../../../platform/db'
@@ -199,7 +199,6 @@ export async function switchPlugin(
 export function enabledDependents(name: string, rows: ReadonlyMap<string, { enabled: boolean }>): string[] {
   return pluginsRequiring(installedPlugins(), name).filter(other => rows.get(other)?.enabled)
 }
-
 
 /** True when the plugin's tables or collections hold rows ("Off, data kept"; uninstall would delete them). */
 async function holdsData(db: DbOrTx, plugin: ShadePlugin): Promise<boolean> {
