@@ -1,16 +1,33 @@
+import { createHmac } from 'node:crypto'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import * as tables from '@shadestack/core/tables'
-import { assertCan, createApiToken, createCustomRole, createEditorAuth, createUser, createVisitorAuth, noopHooks, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/core/services'
+import {
+  assertCan,
+  createApiToken,
+  createCustomRole,
+  createEditorAuth,
+  createEntry,
+  createSchedule,
+  createUser,
+  createVisitorAuth,
+  noopHooks,
+  submitForReview,
+  SYSTEM_ACTOR_ID,
+  uploadedPluginOf,
+  type SandboxRouteRequest,
+  type ServiceContext
+} from '@shadestack/core/services'
 import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '@shadestack/core/db/testing'
-import { definePlugin, loadDevPlugins, type LoadedPlugins } from '@shadestack/core/plugins'
+import { definePlugin, loadDevPlugins, setPluginSwitch, setUploadedPlugins, type LoadedPlugins } from '@shadestack/core/plugins'
 import { serve, type ServerType } from '@hono/node-server'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 // The collections with tables beside forms (decision 0059: the built-in collections are forms only): the entry-probe fixture's.
-import { loadEntryProbe, resetEntryProbe } from '../../../../shade/platform/plugins/fixtures/entry-probe/testing'
+import { loadEntryProbe, PAGES, POSTS, resetEntryProbe } from '../../../../shade/platform/plugins/fixtures/entry-probe/testing'
+import { visitorProbeNotes } from '../../../../shade/platform/plugins/fixtures/visitor-probe/server/notes.sql'
 import { createApp } from '../bootstrap/app'
 import { createRuntime, type Runtime } from '../bootstrap/runtime'
 import { loadConfig } from '../config'
@@ -22,12 +39,16 @@ import { ACCESS, ACTORS, type Actor } from './access-table'
  * with core's fixture plugins) lists every route it serves; each is called as each actor of `ACTORS` and must answer
  * what `access-table.ts` says. A route missing from the table fails, so each new route is decided on purpose; a route
  * in the table that the app no longer serves fails too. Plugin routes are the fixture plugins' (their editor, token,
- * public and visitor routes, with the grants their manifests list).
+ * public and visitor routes, with the grants their manifests list), this test's own plugin's (a token route and a
+ * webhook) and an uploaded plugin's, through the same wrapper the sandbox's plugins get (`uploadedPluginOf`).
  *
  * Each call carries what the actor's own client would send (the admin's origin for /api, the site's for the visitor
  * routes) and input that passes the route's schema (`INPUT`; an empty JSON body when the schema takes it), from an
  * address of its own (so no rate limit answers instead). Ids in paths are made up: a route that checks first refuses
- * before it looks for the row.
+ * before it looks for the row. Some routes are called again in another way, each a line `METHOD /path#variant` of its
+ * own (`variantsOf`): on a second collection (`#pages`, which the custom role and the data tokens were not given), on
+ * a real row made for that one call (`#real`), on a visitor's own note or another visitor's, with a valid webhook
+ * signature, or with a real MCP call.
  */
 
 const SITE = 'https://www.example.test'
@@ -35,13 +56,18 @@ const ADMIN = 'http://localhost:3000'
 const fixtures = fileURLToPath(new URL('../../../../shade/platform/plugins/fixtures', import.meta.url))
 const ID = '00000000-0000-4000-8000-00000000c0de'
 const PASSWORD = 'a-long-enough-password'
+const WEBHOOK_SECRET = 'the-access-probe-signing-secret'
+const WEBHOOK_HEADER = 'x-access-probe-signature'
+/** A day a schedule may be set for (within a year). */
+const IN_A_MONTH = new Date(Date.now() + 30 * 24 * 60 * 60_000).toISOString().slice(0, 10)
 
-/** A plugin of this test's own: an editor route that needs its permission, and a token route. */
+/** A plugin of this test's own: an editor route that needs its permission, a token route, and a signed webhook. */
 const accessProbe = definePlugin({
   name: 'access-probe',
   version: '1.0.0',
   description: 'Test only',
   permissions: { actions: ['access-probe.read'] as never },
+  settings: { fields: [{ kind: 'text', name: 'signing', label: 'Signing secret' }] as never, secrets: ['signing'] },
   server: {
     routes: [
       { method: 'GET', path: '/editors', handler: async (ctx) => {
@@ -51,9 +77,40 @@ const accessProbe = definePlugin({
       { method: 'GET', path: '/build', auth: 'token', handler: async (ctx) => {
         assertCan(ctx.actor, 'access-probe.read' as never)
         return { ok: true }
-      } }
+      } },
+      { method: 'POST', path: '/hook', auth: 'public', rateLimit: { limit: 1000, windowMs: 60_000, key: 'ip' }, webhook: { header: WEBHOOK_HEADER, secret: 'signing' }, handler: async () => ({ ok: true }) }
     ]
   }
+})
+
+/** What the uploaded plugin's routes passed to the sandbox, for the check that only a session route names its caller. */
+const sandboxed: SandboxRouteRequest[] = []
+/** An uploaded plugin (decision 0034) whose sandbox answers every route, recording what it was given. */
+const sandboxProbe = uploadedPluginOf({
+  name: 'sandbox-probe',
+  version: '1.0.0',
+  createdAt: new Date(),
+  manifest: {
+    format: 1,
+    name: 'sandbox-probe',
+    version: '1.0.0',
+    description: 'Test only',
+    capabilities: [],
+    routes: [
+      { method: 'GET', path: '/open', auth: 'public', rateLimit: { limit: 1000, windowMs: 60_000 } },
+      { method: 'POST', path: '/editors', auth: 'session' }
+    ],
+    hooks: [],
+    blocks: [],
+    adminPages: [],
+    code: 'export default {}'
+  } as never
+}, {
+  route: async (_plugin, request) => {
+    sandboxed.push(request)
+    return Response.json({ ok: true })
+  },
+  hook: async () => {}
 })
 
 /** What each path parameter is called with. */
@@ -68,12 +125,11 @@ const PARAMS: Record<string, string> = {
   version: '1.0.0',
   // Not the custom role the `custom` actor has, which a DELETE would remove.
   key: 'no-such-role',
-  slug: 'entry-probe-posts',
+  slug: POSTS,
   idOrSlug: 'no-such-entry',
   collection: 'lucide.json'
 }
 
-const POSTS = 'entry-probe-posts'
 /** One transparent pixel, for the routes that take an uploaded file. */
 const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64')
 const WRONG_PASSWORD = 'not-the-password'
@@ -148,17 +204,38 @@ const INPUT: Record<string, { body?: unknown | ((actor: Actor) => unknown), quer
   'GET /api/v1/content/media': { query: { ids: ID } },
   'POST /api/v1/data/collections/:slug': { body: { data: {} } },
   'PUT /api/v1/data/collections/:slug/:id': { body: { data: {}, baseVersionId: null } },
+  'POST /api/v1/visitor/access-probe/hook': { body: { event: 'swept' } },
   'POST /api/v1/visitor/content-probe/posts': { body: { title: 'From the sweep' } },
   'POST /api/v1/visitor/errors': { body: { message: 'Swept', path: '/' } },
   'POST /api/v1/visitor/forms/:id/submit': { body: { values: {} } },
   'POST /api/v1/visitor/visitor-probe/notes': { body: { text: 'From the sweep' } }
 }
 
+/**
+ * The routes registered for every method that are middleware (`app.use`), not handlers: the sweep skips them. A
+ * handler registered with `.all()` is not among them: it is listed as `ALL /path` and fails the sweep as a route with no
+ * line, until it is registered for the methods it serves (each then swept), or shown to be middleware and added here.
+ */
+const MIDDLEWARE = new Set(['/*', '/api/v1/visitor/*'])
+
+/** The routes that read a collection from their path (`:slug`) or their input: called again on the pages. */
+const onCollection = (route: string) =>
+  /^[A-Z]+ (\/api\/collections|\/api\/v1\/data\/collections|\/api\/v1\/content\/collections)\/:slug(\/|$)/.test(route) || JSON.stringify(INPUT[route] ?? {}).includes(POSTS)
+
+/** A way of calling a route again: its own line `METHOD /path#label`. */
+interface Variant {
+  params?: Record<string, string>
+  headers?: Record<string, string>
+  body?: unknown
+  /** INPUT with the posts replaced by the pages. */
+  onPages?: true
+}
+
 /** The concrete path a route pattern is called at. */
-function concrete(pattern: string): string {
+function concrete(pattern: string, params: Record<string, string> = {}): string {
   return pattern
     .replace(/:([A-Za-z]+)/g, (_, name: string) => {
-      const value = PARAMS[name]
+      const value = params[name] ?? PARAMS[name]
       if (!value) throw new Error(`No value for :${name} in ${pattern}`)
       return value
     })
@@ -177,6 +254,10 @@ describe.skipIf(!TEST_DATABASE_URL)('every route against every kind of actor (de
   let scratch: string
   /** Each actor's credentials: a cookie or a bearer token. */
   const credentials = new Map<Actor, Record<string, string>>()
+  let system: ServiceContext
+  /** The sweep's visitor and another one, for the notes one may and may not delete. */
+  let visitorId: string
+  let otherVisitorId: string
 
   beforeAll(async () => {
     test = await createTestDatabase()
@@ -185,6 +266,10 @@ describe.skipIf(!TEST_DATABASE_URL)('every route against every kind of actor (de
     writeFileSync(join(scratch, '200.html'), '<!DOCTYPE html><html><head></head><body></body></html>')
     const plugins = await loadDevPlugins(['content-probe', 'visitor-probe', 'slot-probe'].map(name => `${fixtures}/${name}`))
     loaded = await loadEntryProbe(test.db, { plugins: [...plugins.map(({ plugin }) => plugin), accessProbe] })
+    // The uploaded plugin joins as the runtime adds uploaded plugins, and is switched on with the others.
+    setUploadedPlugins([sandboxProbe])
+    const names = [...loaded.plugins.map(plugin => plugin.name), sandboxProbe.name]
+    setPluginSwitch(names, names)
 
     runtime = createRuntime(loadConfig({
       DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test',
@@ -202,27 +287,42 @@ describe.skipIf(!TEST_DATABASE_URL)('every route against every kind of actor (de
       server = serve({ fetch: api.fetch, port: 0, hostname: '127.0.0.1' }, info => resolve(`http://127.0.0.1:${info.port}`))
     })
 
-    const system = { db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, via: 'cli', hooks: noopHooks, deploy: { request: () => {}, flush: async () => {} } } as unknown as ServiceContext
+    system = { db: test.db, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'CLI' }, via: 'cli', hooks: noopHooks, deploy: { request: () => {}, flush: async () => {} } } as unknown as ServiceContext
     // A custom role that may read media and the posts, nothing else (decision 0036).
-    await createCustomRole(system, { key: 'media-reader', name: 'Media reader', actions: ['media.read', 'collections.entry-probe-posts.read'] })
+    await createCustomRole(system, { key: 'media-reader', name: 'Media reader', actions: ['media.read', `collections.${POSTS}.read`] })
     const admin = await createUser(system, { email: 'admin@example.test', name: 'Admin', role: 'admin', password: PASSWORD })
     await createUser(system, { email: 'editor@example.test', name: 'Editor', role: 'editor', password: PASSWORD })
-    await createUser(system, { email: 'custom@example.test', name: 'Custom', role: 'editor', customRole: 'media-reader', password: PASSWORD })
+    const custom = await createUser(system, { email: 'custom@example.test', name: 'Custom', role: 'editor', customRole: 'media-reader', password: PASSWORD })
     await createUser(system, { email: 'sign-in@example.test', name: 'Signs in', role: 'editor', password: PASSWORD })
     const ai = await createUser(system, { email: 'ai@example.test', name: 'Assistant', role: 'ai' })
+    const formerAi = await createUser(system, { email: 'former-ai@example.test', name: 'Former assistant', role: 'ai' })
     const token = async (scope: 'read' | 'build' | 'data' | 'mcp', userId: string, grants: Record<string, 'read' | 'write'> = {}) =>
       ({ authorization: `Bearer ${(await createApiToken(system, { name: scope, scope, userId, grants })).raw}` })
     // The tokens of an admin, who holds the most a token can be given.
     credentials.set('read', await token('read', admin.id))
     credentials.set('build', await token('build', admin.id))
-    credentials.set('data', await token('data', admin.id, { 'entry-probe-posts': 'write' }))
+    credentials.set('data', await token('data', admin.id, { [POSTS]: 'write' }))
+    // A data token that may only read the posts, and one whose owner's role may only read them (decision 0041).
+    credentials.set('data-read', await token('data', admin.id, { [POSTS]: 'read' }))
+    credentials.set('data-custom', await token('data', custom.id, { [POSTS]: 'write' }))
     credentials.set('mcp', await token('mcp', ai.id))
+    // An MCP token whose owner is no longer an ai user (made an admin after the token was given).
+    credentials.set('mcp-admin', await token('mcp', formerAi.id))
+    await test.db.update(tables.users).set({ role: 'admin' }).where(eq(tables.users.id, formerAi.id))
     for (const actor of ['admin', 'editor', 'custom'] as const) credentials.set(actor, { cookie: await signIn(`${actor}@example.test`) })
     credentials.set('anonymous', {})
     await test.db.insert(tables.serviceSettings).values({ name: 'visitor-accounts', settings: { enabled: true } })
-    credentials.set('visitor', { cookie: await visitorSignIn() })
+    credentials.set('visitor', { cookie: await visitorSignIn('vera@example.test') })
+    await visitorSignIn('olga@example.test')
+    const idOf = async (email: string) => (await test.db.select({ id: tables.visitors.id }).from(tables.visitors).where(eq(tables.visitors.email, email)))[0]!.id
+    visitorId = await idOf('vera@example.test')
+    otherVisitorId = await idOf('olga@example.test')
+    // The webhook's signing secret, set as an admin sets it (stored sealed).
+    const settings = await request('/api/plugins/catalog/access-probe/settings', { method: 'PUT', headers: { 'content-type': 'application/json', 'origin': ADMIN, 'x-forwarded-for': nextAddress(), ...credentials.get('admin') }, body: JSON.stringify({ values: { signing: WEBHOOK_SECRET } }) })
+    expect(settings.status, await settings.clone().text()).toBe(200)
   })
   afterAll(async () => {
+    setUploadedPlugins([])
     resetEntryProbe()
     await new Promise(resolve => server ? server.close(resolve) : resolve(undefined))
     await runtime?.close().catch(() => {})
@@ -241,21 +341,51 @@ describe.skipIf(!TEST_DATABASE_URL)('every route against every kind of actor (de
     return cookiesOf(response)
   }
 
-  async function visitorSignIn(): Promise<string> {
+  async function visitorSignIn(email: string): Promise<string> {
     const headers = { 'content-type': 'application/json', 'origin': SITE, 'x-forwarded-for': nextAddress() }
-    const body = JSON.stringify({ name: 'Vera', email: 'vera@example.test', password: PASSWORD })
+    const body = JSON.stringify({ name: 'Visitor', email, password: PASSWORD })
     expect((await request('/api/v1/visitor/auth/sign-up/email', { method: 'POST', headers, body })).ok).toBe(true)
-    await test.db.update(tables.visitors).set({ emailVerified: true }).where(eq(tables.visitors.email, 'vera@example.test'))
-    const response = await request('/api/v1/visitor/auth/sign-in/email', { method: 'POST', headers, body: JSON.stringify({ email: 'vera@example.test', password: PASSWORD }) })
+    await test.db.update(tables.visitors).set({ emailVerified: true }).where(eq(tables.visitors.email, email))
+    const response = await request('/api/v1/visitor/auth/sign-in/email', { method: 'POST', headers, body: JSON.stringify({ email, password: PASSWORD }) })
     expect(response.ok).toBe(true)
     return cookiesOf(response)
   }
 
+  let seeded = 0
+  /** A post of its own, saved by the system, for a row made for one call. */
+  const seedPost = async () => (await createEntry(system, POSTS, { data: { title: `Seeded ${++seeded}`, slug: `seeded-${seeded}` } })).id
+  const seedNote = async (owner: string) => (await test.db.insert(visitorProbeNotes).values({ visitorId: owner, text: 'Seeded' }).returning())[0]!.id
+
+  /**
+   * The variants of a route, made for each call: a real review request or schedule (one each call: approving one
+   * decides it), a note of the sweep's visitor or another's, a signed webhook, a real MCP call.
+   */
+  function variantsOf(route: string): Record<string, () => Promise<Variant>> {
+    const variants: Record<string, () => Promise<Variant>> = {}
+    if (onCollection(route)) variants.pages = async () => ({ params: { slug: PAGES }, onPages: true })
+    const review = async () => ({ params: { id: (await submitForReview(system, { collection: POSTS, id: await seedPost() })).id } })
+    if (['POST /api/reviews/:id/approve', 'POST /api/reviews/:id/send-back', 'POST /api/reviews/:id/withdraw'].includes(route)) variants.real = review
+    if (route === 'POST /api/schedules/:id/cancel') {
+      variants.real = async () => ({ params: { id: (await createSchedule(system, { target: { type: 'entry', collection: POSTS, id: await seedPost() }, action: 'publish', date: IN_A_MONTH, time: '12:00' })).id } })
+    }
+    if (route === 'DELETE /api/v1/visitor/visitor-probe/notes/:id') {
+      variants.own = async () => ({ params: { id: await seedNote(visitorId) } })
+      variants.other = async () => ({ params: { id: await seedNote(otherVisitorId) } })
+    }
+    if (route === 'POST /api/v1/visitor/access-probe/hook') {
+      const body = JSON.stringify(INPUT[route]!.body)
+      variants.signed = async () => ({ headers: { [WEBHOOK_HEADER]: `sha256=${createHmac('sha256', WEBHOOK_SECRET).update(body).digest('hex')}` } })
+    }
+    if (route === 'POST /api/mcp') variants.tools = async () => ({ body: { jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} } })
+    return variants
+  }
+
   /** Every route the app serves, as `METHOD /path`: the plugins' dispatchers stand for each route of each plugin. */
-  function servedRoutes(app: ReturnType<typeof createApp>): string[] {
+  function servedRoutes(app: ReturnType<typeof createApp>, withVariants = false): string[] {
     const served = new Set<string>()
     for (const { method, path } of app.routes) {
-      if (method === 'ALL') continue
+      // Middleware; any other route for every method stays `ALL /path`, a route with no line.
+      if (method === 'ALL' && MIDDLEWARE.has(path)) continue
       const dispatcher = /^(\/api\/plugins|\/api\/v1\/visitor)\/:name\/\*$/.exec(path)
       if (dispatcher) {
         for (const { plugin, route } of loaded.routes.values()) {
@@ -265,35 +395,42 @@ describe.skipIf(!TEST_DATABASE_URL)('every route against every kind of actor (de
       }
       served.add(`${method} ${path}`)
     }
-    return [...served].sort()
+    const routes = [...served]
+    if (withVariants) routes.push(...routes.flatMap(route => Object.keys(variantsOf(route)).map(label => `${route}#${label}`)))
+    return routes.sort()
   }
 
   /** Why each refused or failed call answered as it did, for the record. */
   const reasons = new Map<string, string>()
 
   async function call(route: string, actor: Actor): Promise<number> {
-    const [method, pattern] = route.split(' ') as [string, string]
-    const input = INPUT[route] ?? {}
-    const path = concrete(pattern) + (input.query ? `?${new URLSearchParams(input.query)}` : '')
-    const headers: Record<string, string> = { 'x-forwarded-for': nextAddress(), ...credentials.get(actor) }
+    const [base, label] = route.split('#') as [string, string | undefined]
+    const [method, pattern] = base.split(' ') as [string, string]
+    const variant = label ? await variantsOf(base)[label]!() : {}
+    let input = INPUT[base] ?? {}
+    if (variant.onPages) input = JSON.parse(JSON.stringify(input).replaceAll(POSTS, PAGES)) as typeof input
+    const path = concrete(pattern, variant.params) + (input.query ? `?${new URLSearchParams(input.query)}` : '')
+    const headers: Record<string, string> = { 'x-forwarded-for': nextAddress(), ...credentials.get(actor), ...variant.headers }
     headers.origin = path.startsWith('/api/v1/visitor') ? SITE : ADMIN
+    // What an MCP client accepts (Streamable HTTP): without it the transport refuses before any tool is reached.
+    if (path === '/api/mcp') headers.accept = 'application/json, text/event-stream'
     let body: string | FormData | undefined
     if (input.file) {
       body = new FormData()
       body.append('file', new Blob([PIXEL], { type: 'image/png' }), 'pixel.png')
     } else if (['POST', 'PUT', 'PATCH'].includes(method)) {
-      body = JSON.stringify((typeof input.body === 'function' ? input.body(actor) : input.body) ?? {})
+      body = JSON.stringify(variant.body ?? (typeof input.body === 'function' ? input.body(actor) : input.body) ?? {})
       headers['content-type'] = 'application/json'
     }
     const response = await request(path, { method, headers, ...(body ? { body } : {}) })
     if (response.status >= 400) reasons.set(`${route} ${actor}`, (await response.text()).slice(0, 160))
     // Signing out ends the session: sign in again for the routes after it.
-    if (route === 'POST /api/auth/logout' && (actor === 'admin' || actor === 'editor' || actor === 'custom')) credentials.set(actor, { cookie: await signIn(`${actor}@example.test`) })
+    if (base === 'POST /api/auth/logout' && (actor === 'admin' || actor === 'editor' || actor === 'custom')) credentials.set(actor, { cookie: await signIn(`${actor}@example.test`) })
     return response.status
   }
 
   it('answers every route as the table says, for every actor', async () => {
-    const routes = servedRoutes(api)
+    const routes = servedRoutes(api, true)
     const observed: Record<string, Record<Actor, number>> = {}
     for (const route of routes) {
       observed[route] = {} as Record<Actor, number>
@@ -311,7 +448,15 @@ describe.skipIf(!TEST_DATABASE_URL)('every route against every kind of actor (de
     const wrong = routes.flatMap(route => ACTORS.filter(actor => observed[route]![actor] !== ACCESS[route]![actor])
       .map(actor => `${route} as ${actor}: ${observed[route]![actor]}, the table says ${ACCESS[route]![actor]}`))
     expect(wrong).toEqual([])
-  }, 300_000)
+  }, 600_000)
+
+  it('passes the caller to an uploaded plugin on its session routes only (decision 0034)', async () => {
+    sandboxed.length = 0
+    const headers = { 'x-forwarded-for': nextAddress(), 'content-type': 'application/json', ...credentials.get('admin') }
+    expect((await request('/api/v1/visitor/sandbox-probe/open', { headers: { ...headers, origin: SITE } })).status).toBe(200)
+    expect((await request('/api/plugins/sandbox-probe/editors', { method: 'POST', headers: { ...headers, origin: ADMIN }, body: '{}' })).status).toBe(200)
+    expect(sandboxed.map(({ path, actor }) => ({ path, role: actor?.role ?? null }))).toEqual([{ path: '/open', role: null }, { path: '/editors', role: 'admin' }])
+  })
 
   it('lists every route of the OpenAPI document among the routes it checks (decision 0039)', () => {
     const routes = new Set(servedRoutes(api))
