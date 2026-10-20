@@ -50,34 +50,45 @@ organisations.
      directly or through others, never itself, a group beside it or one above it. A group with a scope assigns only
      groups with the same scope (its members give them in their own scope); a group without one may assign any of
      the groups below it, in any scope.
+   - One ability, one scope table: groups given per different tables never include each other, and no ability is
+     given by groups per two tables (a group without a scope may give it too). `inScope` reads a membership's scope
+     as an id of the column it is given, so a team's id is never read as a location's.
    - The groups, their scopes, their abilities (with those of the groups they include) and what they assign are in the
      package's signed abilities list (`visitorGroups`, one line each: `staff`, `staff per locations`,
-     `staff: bookings.read`, `manager assigns staff`), and listed on the install consent, in English and Dutch. An
-     update that adds a group, an ability (its own or through `includes`), a scope, or widens `assigns` has a new
-     line, so it asks again (security rule 2); taking something away asks nothing. At the API's start a package whose
+     `staff: bookings.read`, `manager assigns staff`; a group without a scope is `customer everywhere`), and listed on
+     the install consent, in English and Dutch. An update that adds a group, an ability (its own or through
+     `includes`), changes or removes a scope (a group without one applies everywhere), or widens `assigns` has a new
+     line, so it asks again (security rule 2); taking an ability, a group or an assign away asks nothing. At the API's start a package whose
      manifest declares a line its signed list does not is left out (`unlistedAbilities`, 0053). Visitor routes are
      listed with the ability they need (`GET /bookings (bookings.read)`).
    - Uploaded plugins (0034) have no groups and no ability routes (platform plan rule 3).
 2. **Core keeps the memberships.** A core table, `visitor_memberships` (migration `0007_visitors_memberships`): the
-   visitor (`on delete cascade`), the group (`<plugin>:<group>`), an optional scope, who gave it (an admin,
-   `given_by_user`, or a visitor, `given_by_visitor`; set null when that account goes) and when; one row per visitor,
-   group and scope. The visitors part owns it and registers it with privacy (`visitor-groups`): found, exported to the
+   visitor (`on delete cascade`), the group (`<plugin>:<group>`), an optional scope with the name of the table it is a
+   row of (`scope_table`, both or neither), who gave it (an admin, `given_by_user`, or a visitor, `given_by_visitor`;
+   set null when that account goes) and when; one row per visitor, group and scope. The visitors part owns it and registers it with privacy (`visitor-groups`): found, exported to the
    visitor, erased. Uninstalling a plugin backs its memberships up with its data and removes them, so a reinstalled
    plugin's groups start empty.
 3. **One optional scope.** A group with `scope: 'locations'` is given for one row of the plugin's own table
    `<plugin>_locations` (a location, a team), which must be in its `db.tables` and have an `id` column; the scope is
    that row's id, checked to exist when a group is given. There is no other nesting: no groups of groups across
-   plugins, no per-row permission lists, no policy language.
+   plugins, no per-row permission lists, no policy language. A membership counts only while it fits its group as
+   the plugin declares it now: a scope of the same table for a scoped group, none for a group without one. One given
+   before an update added a scope, changed its table or removed it gives nothing (routes, `inScope`, `assigns`), so
+   an update never widens what existing members may do; the admin sees it marked as changed by the plugin, and takes
+   it or gives the group again.
 4. **Core checks before the plugin's code runs.** A visitor route declares what it needs:
    `auth: { visitor: 'bookings.manage' }` (only that key). The dispatcher reads the session (0053, 401 without one),
-   then the visitor's memberships (`visitorGroupsFor`), and answers 403 unless one of them gives the ability. The
+   then the visitor's memberships (`visitorGroupsFor`), and answers 403 unless one of them gives the ability; a route
+   whose ability it cannot read (`{ visitor: 123 }`, which the loader refuses) answers 403 too, never as a plain
+   visitor route. The
    handler gets `request.visitor.groups`: each group the plugin can see, with its scope and every ability it gives.
    Memberships are read on every request of a visitor route (one indexed query, only for plugins that have groups or
    require one that shares them), never kept in the session cookie, so taking a group away counts at once. For rows,
    the SDK gains `inScope(column, visitor, ability)`, beside `ownedBy`: the where-clause for "rows in a scope where
    this visitor has this ability". Only memberships with a scope count: a group without one gives its abilities on
    routes, never rows through `inScope`. It throws UNAUTHORIZED without a visitor instead of matching every row, and
-   matches nothing when the visitor has no such membership.
+   matches nothing when the visitor has no such membership; on a uuid column a scope that is no uuid matches nothing
+   instead of failing the query.
 5. **Who gives groups.**
    - Admins give and take every loaded plugin's groups, on the visitor's screen in the admin (Visitors, *Groups*),
      with the new permission `visitors.groups`: in the admin role, never part of a custom role (like `private.read`),
@@ -90,8 +101,14 @@ organisations.
      refuses (FORBIDDEN) a group of another plugin (shared or not), one none of the giver's groups of this plugin
      assigns (so also every group of a plugin without `assigns`), a scope where the giver is not in that group (unless
      their group has no scope), and the giver's own groups; an unknown or unconfirmed account is NOT_FOUND, a scope
-     that is no row of the scope table VALIDATION. It works only with the context SHADE made for the plugin's code
-     (as `actAsPlugin`), and needs a visitor: a plugin's job never gives a group.
+     that is no row of the scope table VALIDATION. It works only with the context SHADE made for a visitor route's
+     request (as `actAsPlugin`), as the visitor who called it: the dispatcher records that visitor on the context
+     (`bindRequestVisitor`), and a `by` naming anyone else is FORBIDDEN. So a plugin's job, a public or session
+     route, or an id taken from a request body never gives a group. The giver's memberships are read locked
+     (`FOR SHARE`) until the change is written, so an admin taking the giver's group meanwhile either waits for it or
+     wins.
+   - A manager learns whether an address has a confirmed account (NOT_FOUND otherwise). Accepted: managers are the
+     client's own trusted staff, and in an internal tool who works there is no secret among them.
    - Every change is audited as `visitors.groups`: the visitor (target), the group, the scope, give or take, and who
      (the admin as actor, or the plugin as actor with the giving visitor in the entry). Giving a group that assigns
      others raises a security alert (0054), a rule of its own (`visitor-groups`, switched like the others), as an
@@ -155,6 +172,10 @@ Choices made the safer way, open to change:
 - Groups are given only to accounts with a confirmed address, by admins too, and a visitor never changes their own.
 - `inScope` ignores memberships without a scope (deny by default); an "every location" group would be a group without
   a scope that the plugin checks itself.
+- A membership that no longer fits its group's scope (an update added, changed or removed it) gives nothing until an
+  admin gives the group again, rather than being moved over: the old scope may mean nothing in the new table.
+- Groups per different tables may not include each other or share an ability, rather than `inScope` taking a table.
+- `assignVisitorGroup` keeps its `by` argument (the SDK's contract) but accepts only the request's own visitor.
 - There is no SDK call to list who is in a group (a manager's list of their staff): plugins don't read the table.
 
 ## Threat model
@@ -164,6 +185,10 @@ Choices made the safer way, open to change:
 | A staff member of location A reading location B | `inScope` with the scopes of the memberships that give the ability; the route's ability alone is not enough | `plugin-visitor-groups.test.ts`: "keeps a helper of one place to that place’s rows (inScope) …"; `features/visitors/server/groups.test.ts`: "narrows rows to the scopes …"; appointments `service.test.ts`: "shows staff the appointments of their own location only, …", `staff.spec.ts`: "a staff member sees and cancels the appointments of their own location only" |
 | A manager making themselves or others a manager, giving staff elsewhere, or giving another plugin's group | `assignVisitorGroup` refuses a group not in a giver's group's `assigns` (never at their level or above: the loader keeps `assigns` below), outside their scope, of another plugin, or their own groups | `plugin-visitor-groups.test.ts`: "lets a keeper give the helper group in their own place only, never their own level, another plugin’s group or to themselves"; `groups.test.ts`: "lets a keeper give and take …"; `plugin-slot.test.ts`: "refuses assigns of a group at the same level or above, …"; appointments `service.test.ts`: "lets a manager give and take the staff group in their own location only, …", `staff.spec.ts`: "a manager …" |
 | A plugin without `assigns` giving groups, or giving them some other way | `assignVisitorGroup` is the SDK's only write path and refuses a group no giver's group assigns, without a visitor, or with a context SHADE did not make; the table is core's, outside the SDK | `plugin-visitor-groups.test.ts`: "refuses a plugin without assigns giving groups, its own or another plugin’s"; `groups.test.ts`: "refuses giving groups through the SDK for a plugin without assigns, …"; `plugin-sdk/sdk.test.ts` (the SDK's names) |
+| A plugin giving groups as a manager it did not get the request from: in a job, on a public or session route, or with a `by` from the request body | The dispatcher records the visitor on the request's context; `assignVisitorGroup` gives only as that visitor | `groups.test.ts`: "gives groups only as the signed-in visitor of the request: …"; `plugin-visitor-groups.test.ts`: "gives groups only as the visitor who called the route: …" |
+| A manager giving staff while an admin takes their manager group | The giver's memberships are read `FOR SHARE` in the change's transaction | `groups.test.ts`: "makes a giver's group taken away while they give count: …" |
+| An update giving a group a scope (or another table, or none), so existing members count everywhere or in the wrong rows | A membership keeps its scope table and counts only while it fits the group as declared now; a scope removed is a new consent line (`… everywhere`); groups per different tables never share an ability | `groups.test.ts`: "counts a membership only while it fits its group's scope as declared now: …", "matches no row for a scope that is no id of a uuid column, …"; `plugin-slot.test.ts`: "refuses groups per different tables that include each other or give one ability, …", "lists the groups on the consent, …" |
+| A route whose ability core cannot read letting every signed-in visitor in | The dispatcher answers 403 for an ability route whose ability is not a name; the loader refuses such a route first | `plugin-visitor-groups.test.ts`: "closes a route whose ability SHADE cannot read, …" |
 | A plugin reading another plugin's groups | Only its own, or the shared groups of a plugin it requires; refused at load otherwise, left out at start | `groups.test.ts`: "shows each plugin its own groups and the shared groups of the plugins it requires, never any other"; `plugin-visitor-groups.test.ts`: "shows a plugin another plugin’s groups only when …"; `plugin-slot.test.ts`: "refuses a route needing an ability no group gives, and another plugin's ability unless …" |
 | A removed member keeping access with an old session | Memberships are read on every request, never kept in the session | `plugin-visitor-groups.test.ts`: "refuses a removed member at once, with the session they still have"; e2e `visitor-groups.spec.ts`; `staff.spec.ts`: "a manager … takes it back" |
 | An update quietly adding a powerful group or ability | Groups, scopes, abilities and `assigns` are signed and on the consent, a line each; a new line asks again; a manifest that declares more than its signed list is left out at start | `plugin-manager/server/packages.test.ts`: "asks again when an update adds a visitor group, an ability of one, or widens what a group assigns (decision 0070)", "finds what the manifest can do that the signed list leaves out, …"; `plugin-slot.test.ts`: "lists the groups on the consent, …" |
