@@ -10,8 +10,9 @@
  * - `signedIn`: refuses an anonymous caller (UNAUTHORIZED) before it reads anything; what it then shows or changes is
  *   the caller's own, or filtered by the caller's rights.
  * - `refuses`: refuses with these codes before it reads anything, for the reason given.
- * - `readsFirst`: reads its target first, because the target decides which permission applies (a review request's
- *   collection), then checks; the test checks that its own code calls a permission check.
+ * - `readsFirst`: refuses an anonymous caller (UNAUTHORIZED) before it reads anything, then reads its target, because
+ *   the target decides which permission applies (a review request's collection), and checks that permission; the test
+ *   checks the first and that its own code calls a permission check.
  * - `open`: needs no actor, on purpose, for the reason given.
  */
 

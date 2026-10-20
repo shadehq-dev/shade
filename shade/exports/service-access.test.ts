@@ -180,8 +180,9 @@ describe('every service checks who calls it (decision 0071)', () => {
   })
 
   const readingFirst = Object.entries(SERVICE_ACCESS).flatMap(([name, access]) => access.kind === 'readsFirst' ? [name] : [])
-  it.each(readingFirst)('%s checks a permission in its own code once it has read its target', (name) => {
-    expect(services.get(name)?.body).toMatch(/\b(assertCan|assertSignedIn|can)\(/)
+  it.each(readingFirst)('%s refuses nobody before it reads its target, and checks a permission in its own code', async (name) => {
+    expect(await outcome(name, null, []), `${name} called by nobody`).toBe('UNAUTHORIZED')
+    expect(services.get(name)?.body).toMatch(/\b(assertCan|can)\(/)
   })
 
   it('says why each service that needs no actor needs none', () => {

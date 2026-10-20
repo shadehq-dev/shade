@@ -143,6 +143,8 @@ async function pendingRow(ctx: ServiceContext, id: string): Promise<Row> {
  * - Audit `reviews.approve` (with the comment); the publish is audited as the reviewer's.
  */
 export async function approveReview(ctx: ServiceContext, id: string, input: z.input<typeof ApproveReviewInput> = {}): Promise<ReviewRequest> {
+  // Nobody signed in is refused before the request is looked up (decision 0071).
+  assertSignedIn(ctx.actor)
   const { comment } = parseInput(ApproveReviewInput, input)
   const row = await pendingRow(ctx, id)
   assertCan(ctx.actor, actionOn(row.collection, 'publish'))
@@ -159,6 +161,8 @@ export async function approveReview(ctx: ServiceContext, id: string, input: z.in
 
 /** Sends a review request back with a comment; nothing is published. Permission: publishing the item. Audit `reviews.send-back`. */
 export async function sendBackReview(ctx: ServiceContext, id: string, input: z.input<typeof SendBackReviewInput>): Promise<ReviewRequest> {
+  // Nobody signed in is refused before the request is looked up (decision 0071).
+  assertSignedIn(ctx.actor)
   const { comment } = parseInput(SendBackReviewInput, input)
   const row = await pendingRow(ctx, id)
   assertCan(ctx.actor, actionOn(row.collection, 'publish'))
@@ -174,6 +178,8 @@ export async function sendBackReview(ctx: ServiceContext, id: string, input: z.i
 
 /** Withdraws a pending request: the writer who submitted it, or a reviewer. Audit `reviews.withdraw`. */
 export async function withdrawReview(ctx: ServiceContext, id: string): Promise<ReviewRequest> {
+  // Nobody signed in is refused before the request is looked up (decision 0071).
+  assertSignedIn(ctx.actor)
   const row = await pendingRow(ctx, id)
   if (!(ctx.actor && row.submittedBy === ctx.actor.id)) assertCan(ctx.actor, actionOn(row.collection, 'publish'))
   const [updated] = await ctx.db.transaction(async (tx) => {
