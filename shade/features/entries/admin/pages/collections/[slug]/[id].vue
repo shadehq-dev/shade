@@ -531,5 +531,4 @@ watch([headerWidth, buttonsWidth, title], async () => {
       </UModal>
     </template>
   </UDashboardPanel>
-
 </template>

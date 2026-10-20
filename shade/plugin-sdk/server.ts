@@ -5,14 +5,14 @@
  */
 import { eq, inArray, sql, type SQL } from 'drizzle-orm'
 import { uuid, type PgColumn } from 'drizzle-orm/pg-core'
-import { media } from '../features/media/server'
+import { media, publicMediaById } from '../features/media/server'
 import { users } from '../features/users/server'
 import { assignVisitorGroupAs } from '../features/visitors/server/groups'
 import { visitors } from '../features/visitors/server/visitors.sql'
 import { asPluginItself, pluginOfContext, type ServiceContext } from '../platform/context'
 import { forbidden, unauthorized } from '../platform/errors'
 import { assertCan } from '../platform/permissions'
-import { publicMediaById } from '../features/media/server'
+
 import { recordError } from '../features/errors/server'
 import type { PublicMedia } from '../features/media/shared/media'
 import type { PluginVisitor, PluginVisitorGroup } from '../platform/plugins/define'

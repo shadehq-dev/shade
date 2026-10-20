@@ -380,4 +380,3 @@ export async function forgetVisitorGroupsOf(db: DbOrTx, plugin: string): Promise
 export async function visitorGroupsBackupOf(db: DbOrTx, plugin: string): Promise<unknown[]> {
   return db.select().from(visitorMemberships).where(sql`${visitorMemberships.groupName} like ${`${plugin}:%`}`)
 }
-

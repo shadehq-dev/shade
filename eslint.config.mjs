@@ -11,6 +11,7 @@ const SERVER_PARTS = ['**/server', '**/server/**', '**/platform/db', '**/platfor
 /** Code inside shade/ never imports the package's own entry points. */
 const INSIDE = { group: ['@shadestack/core/*'], message: 'Inside shade/, import the defining file by relative path.' }
 /** Core's code never imports its fixture plugins; only tests use them. */
+const TESTS = '**/*.test.ts'
 const NO_PLUGINS = { regex: 'plugins/fixtures/', message: 'Core never imports a plugin; its fixture plugins are for tests (decision 0044).' }
 /*
  * Plugins reach SHADE only through its plugin SDK package, `@shadestack/plugin-sdk/*` (decisions 0031, 0044), as they do
@@ -69,21 +70,28 @@ export default createConfigForNuxt({
   },
   {
     files: ['shade/features/**', 'shade/blocks/**', 'shade/fields/**'],
+    ignores: [TESTS],
     rules: restrict(INSIDE, NO_PLUGINS)
   },
   {
     files: ['shade/features/*/shared/**', 'shade/fields/*/shared.ts', 'shade/fields/shared.ts', 'shade/fields/types.ts', 'shade/fields/base.ts', 'shade/plugin-sdk/shared.ts'],
+    ignores: [TESTS],
     rules: restrict(INSIDE, NO_PLUGINS, SHARED_RULE)
   },
   {
     files: ['shade/features/*/admin/**', 'shade/fields/*/admin/**', 'shade/plugin-sdk/site.ts'],
+    ignores: [TESTS],
     rules: restrict(INSIDE, NO_PLUGINS, BROWSER_RULE)
   },
   {
     files: ['shade/plugin-sdk/**'],
-    ignores: ['shade/plugin-sdk/shared.ts', 'shade/plugin-sdk/site.ts'],
+    ignores: ['shade/plugin-sdk/shared.ts', 'shade/plugin-sdk/site.ts', TESTS],
     rules: restrict(INSIDE, NO_PLUGINS)
   },
+  // Tests may load the fixture plugins (that is what they are for); everything else about their part still holds.
+  { files: ['shade/features/**/*.test.ts', 'shade/blocks/**/*.test.ts', 'shade/fields/**/*.test.ts', 'shade/plugin-sdk/**/*.test.ts'], rules: restrict(INSIDE) },
+  { files: ['shade/features/*/shared/**/*.test.ts'], rules: restrict(INSIDE, SHARED_RULE) },
+  { files: ['shade/features/*/admin/**/*.test.ts', 'shade/fields/*/admin/**/*.test.ts'], rules: restrict(INSIDE, BROWSER_RULE) },
   // Core's fixture plugins are written like any plugin: only the SDK, and the browser parts' own rules on top.
   { files: ['shade/platform/plugins/fixtures/*/*.ts'], rules: restrict(INSIDE, SDK_ROOT) },
   { files: ['shade/platform/plugins/fixtures/*/server/**'], rules: restrict(INSIDE, SDK_DEEP) },
