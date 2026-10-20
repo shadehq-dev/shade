@@ -195,6 +195,7 @@
   "No plugin has this visitor group": "Geen plugin heeft deze bezoekersgroep",
   "No visitor account with a confirmed address": "Geen bezoekersaccount met een bevestigd adres",
   "Only a signed-in visitor gives groups": "Alleen een ingelogde bezoeker geeft groepen",
+  "Only the signed-in visitor of this request gives groups": "Alleen de ingelogde bezoeker van dit verzoek geeft groepen",
   "The visitor has this group already": "De bezoeker heeft deze groep al",
   "Your visitor groups do not allow this": "Je bezoekersgroepen staan dit niet toe"
 }
