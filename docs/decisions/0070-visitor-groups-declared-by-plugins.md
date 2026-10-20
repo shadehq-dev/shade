@@ -1,6 +1,6 @@
 # 0070 — Visitor groups, declared by plugins and enforced by core
 
-**Status: Proposed** (October 2026). Step 9 of the platform plan (`docs/platform-plan-2026-10-18.md`), built while
+**Status: Accepted** (20 October 2026, by Dimitri on the Open Calls page, after it was built and merged). Step 9 of the platform plan (`docs/platform-plan-2026-10-18.md`), built while
 step 7 is (Dimitri, 20 October 2026). It amends 0053, 0036 and 0055. Becomes Accepted when the step lands.
 
 ## Context

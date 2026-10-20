@@ -23,7 +23,7 @@ Twelve records that describe SHADE as it is:
   together.
 - [0047](0047-site-as-a-frontend.md): SHADE's own site is a frontend in its own repository, analytics is a plugin.
   Its points 1 and 2 (pages, layout, theme and redirects in core) are replaced by
-  [0059](0059-website-editing-is-an-official-plugin.md) (proposed): website editing is the official plugin `website`; forms stay in core.
+  [0059](0059-website-editing-is-an-official-plugin.md): website editing is the official plugin `website`; forms stay in core.
 - [0044](0044-installed-plugins.md): every plugin is installed, none built in; signed by a trusted key it gets full
   access, otherwise the sandbox; core never knows a plugin.
 - [0015](0015-multi-language.md): every language is part of the base: content, slugs and settings per language, with
@@ -61,7 +61,7 @@ replaced.
 - Collections as SQL tables (0003); field kinds describe, the engine plans (0052). The blocks field stores
   `@shadestack/tree`'s node trees, its blocks as component nodes of the registry's node types, behind one gate
   (`validateBlocksValue`) with the tree's operations and comparison; the site reads their block view until editor plan
-  C9; a migration converted every stored block tree (0058, proposed, amending 0052, 0013 and 0060).
+  C9; a migration converted every stored block tree (0058, amending 0052, 0013 and 0060).
 - Multi-language in the base (0015). Data sources, data blocks and item templates (0013, amended by 0058: loops over
   data sources are Each nodes); posts and item pages, the website plugin's (0021, amended by 0059).
 - Scheduled publishing (0035), review workflows (0037), releases (0038).
@@ -70,7 +70,7 @@ replaced.
 - *History:* none replaced. 0013 and 0052 are amended by 0058 (platform plan step 6); 0008 and 0021 by 0059 (step 7).
 
 **Website and publishing**
-- Website editing is the official plugin `website` (0059, proposed): pages, navigation, footer and posts as its
+- Website editing is the official plugin `website` (0059): pages, navigation, footer and posts as its
   collections, the theme and the site's styles, redirects, item pages, deploys, the Preview address, its read models
   under `/api/v1/content`, and an accessibility check on every publish, in a worker with a budget. Core keeps the node
   tree, forms, data sources, the paths registry, preview tokens and the Site URL, and gives plugins a read-API slot, a
@@ -89,7 +89,7 @@ replaced.
   repositories, joined in `shade-workspace` (0044, points 9 and 10).
 - Plugins are switched on and off by admins, with settings and a guided turn-off (0011).
 - The plugin SDK, `@shadestack/plugin-sdk`, is the contract (0031, 0050). Plugin routes for signed-in visitors (0053),
-  which may need an ability of the visitor's groups (0070, proposed).
+  which may need an ability of the visitor's groups (0070).
 - The SDK's promise: every name a plugin may rely on (exports and types, the manifest's parts, the admin host's
   names) is in `contract.json` with the version that added it; a name goes only after a deprecation kept a minor
   version (from 1.0, in a major version), with a warning naming the plugin; a changelog written from it. SHADE's
@@ -106,7 +106,7 @@ replaced.
   log; plugins' forms use the admin host's field components (0056).
 - A plugin can serve read models and site data under `/api/v1/content` (as its reader), say where its entries live,
   sign its own preview tokens, rebuild the frontends after a change of its own and frame its preview in the admin
-  (0059, proposed).
+  (0059).
 - *History:* 0011's catalog replaced by 0044; 0025's "analytics in core" by 0047; 0031 point 3 dropped by 0033.
 
 **Users, security and privacy**
@@ -126,7 +126,7 @@ replaced.
   give; core keeps the memberships, checks a visitor route's ability before the plugin's code runs, reads them on
   every request, and audits every change; admins give them on the visitor's screen (`visitors.groups`), visitors
   only lower groups in their own scope through `assignVisitorGroup`; `inScope` narrows rows. Bounded on purpose: no
-  policy language, not multi-tenant, no SSO (0070, proposed, being built).
+  policy language, not multi-tenant, no SSO (0070).
 - *History:* none replaced. 0016 is amended by 0069; 0036 by 0070.
 
 **Website editor**
@@ -171,13 +171,13 @@ replaced.
 0043 point 3 took the website out of core, as an official plugin. The first draft of 0047 worked that out as one
 `website` plugin and found the website threaded through core; Dimitri then chose to keep pages, blocks, layout,
 theme, redirects, preview and forms in core, and 0047 as accepted moves only SHADE's Astro site (to `shade-site`)
-and analytics (to a plugin) out of core. Platform plan step 7, decision 0059 (proposed), makes website editing an
+and analytics (to a plugin) out of core. Platform plan step 7, decision 0059, makes website editing an
 official plugin again, now that the coupling 0047 found is gone; forms, data sources and the node tree stay in core.
 
 ## All decisions
 Numbers 0066–0068 are reserved by the website editor plan; 0055–0059 are platform plan steps 3–7 and 0069 was step 8;
-each record is written with its step. 0057 (step 5), 0058 (step 6) and 0059 (step 7) are Proposed while they are
-built, and so is 0070 (platform plan step 9); 0071 (security testing) is Proposed while its code parts are built.
+each record is written with its step. 0057 (step 5) is Proposed while it is
+built; 0058 (step 6), 0059 (step 7) and 0070 (step 9) were accepted on 20 October 2026, once built; 0071 (security testing) is Proposed while its code parts are built.
 
 | # | Decision | Status |
 | --- | --- | --- |
@@ -238,8 +238,8 @@ built, and so is 0070 (platform plan step 9); 0071 (security testing) is Propose
 | [0055](0055-plugins-act-as-themselves.md) | Plugins act as themselves, with permissions they declare | Accepted, amended by [0070](0070-visitor-groups-declared-by-plugins.md) |
 | [0056](0056-where-plugins-appear-in-the-admin.md) | Where plugins appear in the admin | Accepted |
 | [0057](0057-the-sdks-promise-to-plugin-authors.md) | The SDK's promise to plugin authors | Proposed |
-| [0058](0058-core-keeps-the-node-tree.md) | Core keeps the node tree; components are data | Proposed |
-| [0059](0059-website-editing-is-an-official-plugin.md) | Website editing is an official plugin | Proposed |
+| [0058](0058-core-keeps-the-node-tree.md) | Core keeps the node tree; components are data | Accepted |
+| [0059](0059-website-editing-is-an-official-plugin.md) | Website editing is an official plugin | Accepted |
 | [0060](0060-typed-node-tree.md) | Pages are a typed node tree | Accepted, amended by [0061](0061-expressions-typed-tree.md), [0062](0062-styles-and-the-css-compiler.md), [0064](0064-interactions-runtime.md), [0058](0058-core-keeps-the-node-tree.md) |
 | [0061](0061-expressions-typed-tree.md) | Expressions are a typed tree, never code | Accepted, amended by [0063](0063-rendering-core.md), [0064](0064-interactions-runtime.md) |
 | [0062](0062-styles-and-the-css-compiler.md) | Styles are classes, variables and breakpoints, compiled once | Accepted, amended by [0065](0065-accessibility-checked-on-the-tree.md) |
@@ -247,7 +247,7 @@ built, and so is 0070 (platform plan step 9); 0071 (security testing) is Propose
 | [0064](0064-interactions-runtime.md) | Interactions are data, run by one small runtime | Accepted |
 | [0065](0065-accessibility-checked-on-the-tree.md) | Accessibility is checked on the tree and blocks publishing | Accepted, amended by [0072](0072-accessibility-blocks-only-wcag-failures.md) |
 | [0069](0069-better-auth-within-bounds.md) | Better Auth kept within bounds | Accepted |
-| [0070](0070-visitor-groups-declared-by-plugins.md) | Visitor groups, declared by plugins and enforced by core (platform plan step 9, being built) | Proposed |
+| [0070](0070-visitor-groups-declared-by-plugins.md) | Visitor groups, declared by plugins and enforced by core (platform plan step 9) | Accepted |
 | [0071](0071-security-testing-built-in.md) | Security testing built into SHADE and its releases | Proposed |
 | [0072](0072-accessibility-blocks-only-wcag-failures.md) | The accessibility check blocks only WCAG failures | Accepted |
 | [0073](0073-public-with-an-agpl-future.md) | Public from the start, with AGPL-3.0 as the future licence | Accepted |
